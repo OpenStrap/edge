@@ -982,56 +982,43 @@ class WorkoutController {
   /// those flushes wrote the session twice, cancelled the first stop's
   /// recovery tail, and, when the first finished under it, hit a null
   /// `activeWorkout` — so a workout that was saved was reported as unsaved.
-  Future<void>? _stopping;
+  /// The stop in progress for each session. A second session can start while
+  /// a dropped one is still clearing up, and its stop is its own: never
+  /// answered by, or queued behind, the first's.
+  final Expando<Future<void>> _stopOf = Expando<Future<void>>();
 
-  /// The session [_stopping] belongs to: a second session can start while a
-  /// dropped one's clean-up is still running, and its stop is its own.
-  LiveWorkoutState? _stoppingSession;
+  /// The latest stop still running, for a caller that asks after its session
+  /// has already gone.
+  Future<void>? _lastStop;
 
-  /// The stop time a stop in progress captured. While it is set the tallies
-  /// (zones, strain, calories) hold: a stop can wait on the set read, and what
-  /// accrues in that wait would be saved beside the earlier end time.
-  DateTime? _stopBoundary;
+  /// The stop time a session's stop captured. While it is set that session's
+  /// clock, pause state and tallies hold: a stop can wait on the set read, and
+  /// what accrues in that wait would be saved beside the earlier end time.
+  final Expando<DateTime> _stopBoundary = Expando<DateTime>();
 
   /// The last session a stop dropped as too short (B7), so Finish can tell a
   /// drop from a save without reading the row back.
   String? droppedSessionId;
 
-  Future<void> stopWorkout() => _stopWorkout();
-
-  Future<void> _stopWorkout(
-      {DateTime? at, Duration? elapsed, ({int? steps})? steps}) {
-    final inFlight = _stopping;
+  Future<void> stopWorkout() {
     final w = activeWorkout;
-    if (inFlight != null) {
-      // The same session (or none left): share the stop already running.
-      if (w == null || identical(w, _stoppingSession)) return inFlight;
-      // Another session started during that stop's clean-up: it is stopped
-      // after, not reported done by a stop that was never about it. Its stop
-      // time, clock and steps are taken now, when it was asked for, not after
-      // the wait.
-      final asked = DateTime.now();
-      final askedElapsed = _sessionClock(w, asked);
-      final askedSteps = (steps: _workoutStepsMeasuredAt(asked.millisecondsSinceEpoch));
-      return inFlight.then<void>((_) {}, onError: (Object _) {}).then((_) =>
-          identical(activeWorkout, w)
-              ? _stopWorkout(at: asked, elapsed: askedElapsed, steps: askedSteps)
-              : _stopWorkout());
-    }
-    if (w == null) return Future<void>.value();
-    final stop = _stopOrDrop(w, at: at, elapsed: elapsed, steps: steps);
-    _stopping = stop;
-    _stoppingSession = w;
+    // No session left: whatever stop is still clearing up is the answer.
+    if (w == null) return _lastStop ?? Future<void>.value();
+    final inFlight = _stopOf[w];
+    if (inFlight != null) return inFlight;
+    final stop = _stopOrDrop(w);
+    _stopOf[w] = stop;
+    _lastStop = stop;
     // Cleared on failure too: a failed write keeps the session live, and the
     // retry has to run a fresh stop rather than replay the error.
     return stop.whenComplete(() {
-      if (identical(_stopping, stop)) {
-        _stopping = null;
-        _stoppingSession = null;
+      if (identical(_stopOf[w], stop)) {
+        _stopOf[w] = null;
         // A failed stop keeps the session live: its tallies run again.
-        _stopBoundary = null;
-        LiveDraft.dropping = false;
+        _stopBoundary[w] = null;
       }
+      if (identical(_lastStop, stop)) _lastStop = null;
+      LiveDraft.dropping = false;
     });
   }
 
@@ -1041,30 +1028,31 @@ class WorkoutController {
   /// and the `status='live'` row from start goes too: the relaunch reconcile
   /// would otherwise resume it, or finalize it into the "00:00 · 0.0 strain"
   /// row History showed.
-  Future<void> _stopOrDrop(LiveWorkoutState w,
-      {DateTime? at, Duration? elapsed, ({int? steps})? steps}) async {
+  Future<void> _stopOrDrop(LiveWorkoutState w) async {
     final id = w.workoutId;
     // The stop time is taken before any await: the set read below can wait
     // behind other database work, and that wait is not session time.
-    final now = at ?? DateTime.now();
-    _stopBoundary = now;
-    // The session clock at that moment too: a Pause tapped while the stop
-    // waits would otherwise be read back as a negative open pause and add
-    // time the session did not have.
-    final elapsedAtStop = elapsed ?? _sessionClock(w, now);
-    // And the step count (the computed one, not the raw total, which a
-    // reconnect can rebase): steps taken during the waits below are not this
-    // session's.
-    final stepsAtStop =
-        steps ?? (steps: _workoutStepsMeasuredAt(now.millisecondsSinceEpoch));
+    final now = DateTime.now();
+    _stopBoundary[w] = now;
+    // Everything the stop reads is read now, before any wait: the pause-
+    // adjusted clock (a Pause tapped during the wait would read back as a
+    // negative open pause), the step count (the computed one, not the raw
+    // total, which a reconnect can rebase) and the heart rate the recovery
+    // check compares against.
+    final snap = _StopSnapshot(
+      at: now,
+      elapsed: _sessionClock(w, now),
+      steps: _workoutStepsMeasuredAt(now.millisecondsSinceEpoch),
+      hr: _liveHrFresh(),
+    );
     // A typed set is the one thing in a session no sensor can reproduce, so
     // its session is kept, and so is one whose sets could not be read. The
     // draft counts too: a failed set bank leaves a set there and not in the
     // table.
     if (id == null ||
-        elapsedAtStop.inSeconds >= kMinManualWorkoutSec ||
+        snap.elapsed.inSeconds >= kMinManualWorkoutSec ||
         _draftHasSets()) {
-      return _stopWorkoutOnce(now, elapsedAtStop, stepsAtStop);
+      return _stopWorkoutOnce(snap);
     }
     final typed = await LocalDb.strengthSets(
       id,
@@ -1074,7 +1062,7 @@ class WorkoutController {
     if (!identical(activeWorkout, w)) return;
     // A set typed while the read waited is in the draft, not yet in the
     // table: it counts too.
-    if (typed || _draftHasSets()) return _stopWorkoutOnce(now, elapsedAtStop, stepsAtStop);
+    if (typed || _draftHasSets()) return _stopWorkoutOnce(snap);
     // From here a new set would be deleted with the session: the log refuses
     // them until the stop settles (cleared with the stop, kept or dropped).
     LiveDraft.dropping = true;
@@ -1146,8 +1134,7 @@ class WorkoutController {
     if (id != null) unawaited(_maybeStartRouteTracking(id, w.type));
   }
 
-  Future<void> _stopWorkoutOnce(
-      [DateTime? at, Duration? elapsedAtStop, ({int? steps})? stepsAtStop]) async {
+  Future<void> _stopWorkoutOnce([_StopSnapshot? snap]) async {
     final w = activeWorkout;
     if (w == null) return;
     // "Delete everything" can run while the teardown below is awaiting:
@@ -1159,18 +1146,16 @@ class WorkoutController {
         !identical(activeWorkout, w) || ResetGate.changedSince(resetGen);
     // Step coverage is judged at the moment of stop: the teardown awaited
     // below can take long enough to look like an accel gap that never happened.
-    final stopMs = (at ?? DateTime.now()).millisecondsSinceEpoch;
+    final stopMs = (snap?.at ?? DateTime.now()).millisecondsSinceEpoch;
     // Read before the teardown awaits below: the recovery check compares the
     // heart rate a minute later against this one.
-    final hrAtStop = _liveHrFresh();
+    final hrAtStop = snap != null ? snap.hr : _liveHrFresh();
     // The step count too, before the flushes: steps taken while they wait are
     // not this session's. The computed count, not the raw total, which a
     // reconnect can rebase underneath a captured one. Nullable: an unmeasured
     // workout must leave the column unset rather than bank a zero that reads
     // as "you took no steps".
-    final wSteps = stepsAtStop != null
-        ? stepsAtStop.steps
-        : _workoutStepsMeasuredAt(stopMs);
+    final wSteps = snap != null ? snap.steps : _workoutStepsMeasuredAt(stopMs);
     _workoutTimer?.cancel();
     _workoutTimer = null;
     // Stop GPS route recording and AWAIT the buffered-tail flush before the
@@ -1208,7 +1193,7 @@ class WorkoutController {
     _setWorkoutActive(false);
     // Off the clock, not the last tick: a session finished while still paused
     // after a relaunch has never ticked, and its elapsed is still zero.
-    w.elapsed = elapsedAtStop ??
+    w.elapsed = snap?.elapsed ??
         _sessionClock(w, DateTime.fromMillisecondsSinceEpoch(stopMs));
     // Nullable for the same reason `steps` below is: an unanchored profile
     // means this session was never costed, and a 0 in the column reads as
@@ -1577,7 +1562,7 @@ class WorkoutController {
     // A stop holds the clock, the pause state and the tallies at the time it
     // captured: a pause that starts after it would be read back as a negative
     // open pause, and what accrues in the wait is saved past the end time.
-    if (_stopBoundary != null && identical(w, _stoppingSession)) return;
+    if (_stopBoundary[w] != null) return;
     final now = DateTime.now();
     w.elapsed = _sessionClock(w, now);
     _autoPauseTick(w, now);
@@ -2254,4 +2239,21 @@ class LiveWorkoutState {
     _scoreStrain();
     _scoreCalories();
   }
+}
+
+/// What a stop reads at the moment it is asked for, before any wait: its time,
+/// the pause-adjusted session clock, the computed step count and the heart
+/// rate. A null step count or heart rate is a measurement that was absent,
+/// kept as such rather than replaced by a later reading.
+class _StopSnapshot {
+  const _StopSnapshot({
+    required this.at,
+    required this.elapsed,
+    required this.steps,
+    required this.hr,
+  });
+  final DateTime at;
+  final Duration elapsed;
+  final int? steps;
+  final int? hr;
 }
