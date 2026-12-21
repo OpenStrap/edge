@@ -75,6 +75,17 @@ void main() {
     expect(find.textContaining('Everything else'), findsNothing);
   });
 
+  testWidgets('a rebuild that failed after an import that added nothing is '
+      'still shown', (tester) async {
+    await _pump(
+      tester,
+      const ImportOutcome(source: 'Settings CSV', rollupError: 'boom'),
+    );
+    expect(find.textContaining('Nothing was imported'), findsOneWidget);
+    expect(find.textContaining('updating your trends failed (boom)'),
+        findsOneWidget);
+  });
+
   test('the skipped-archive line never claims the rest imported, and every '
       'language has the archive strings', () {
     final en = lookupAppLocalizations(const Locale('en'));

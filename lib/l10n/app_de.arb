@@ -146,12 +146,6 @@
   "bandNotifBuzzes": "Vibriert",
   "dataNavTitle": "Deine Daten",
   "dataExportGroup": "Exportieren",
-  "dataExportSpreadsheets": "Als Tabellen exportieren",
-  "dataExportSpreadsheetsSub": "{count} CSV-Dateien mit Tageswerten, Trainings, Schlafdaten, Journaleinträgen, Laborwerten und weiteren Eingaben. Für jeden Tag sind Datenquelle und verwendete Algorithmusversion vermerkt",
-  "dataExportDatabase": "Datenbank exportieren",
-  "dataExportDatabaseSub": "Eine vollständige, verlustfreie .db-Datei. Nur dieses Format lässt sich auf einem anderen Smartphone wiederherstellen. Die Datei kann mit SQLite-Programmen gelesen werden – auch von anderen Personen, die Zugriff darauf erhalten",
-  "dataExportEncrypted": "Verschlüsseltes Backup exportieren",
-  "dataExportEncryptedSub": "Eine vollständige Kopie deiner Daten, geschützt durch eine Passphrase – beispielsweise für iCloud. Wenn du die Passphrase vergisst, kannst du das Backup nicht wiederherstellen: Es gibt kein Konto, bei dem ein Schlüssel hinterlegt ist",
   "dataAutoBackupGroup": "Automatische Sicherung",
   "dataHowOften": "Wie oft",
   "dataHowOftenSub": "Speichert eine komprimierte, unverschlüsselte Sicherung unter {dir} und behält die letzten {kept} Versionen",
@@ -160,7 +154,7 @@
   "dataBackUpNow": "Jetzt sichern",
   "dataBringDataInGroup": "Daten importieren",
   "dataImportFile": "Datei importieren",
-  "dataImportFileSub": "Ein OpenStrap-Backup (verschlüsselt oder nicht), eine bearbeitete Journal-CSV, ein Rohdaten-Export oder eine CSV eines Herstellers. Tage, die dieses Band bereits gemessen hat, werden nie überschrieben",
+  "dataImportFileSub": "Ein OpenStrap-Backup oder -Export, ein Rohsensor-Export oder eine Hersteller-CSV. Vom Band bereits gemessene Tage werden nie überschrieben",
   "dataFromYourPhone": "Von deinem Smartphone",
   "dataFromYourPhoneSub": "Ruhepuls, Blutdruck, Blutzucker und Körpertemperatur",
   "dataRebuildGroup": "Neuberechnung",
@@ -3462,9 +3456,6 @@
   "dayTimelineZoomPerMinute": "1-Minuten-Mittelwerte. Zieh an den Griffen zum Zoomen; bei zwei Stunden oder weniger wird jede Sekunde gezeigt, solange sie noch gespeichert ist.",
   "dayTimelineZoomPerMinuteOnly": "1-Minuten-Mittelwerte. Sekundengenaue Werte sind für diesen Abschnitt nicht mehr gespeichert.",
   "dayTimelineZoomPerSecond": "Jede Sekunde, die das Band aufgezeichnet hat. Sekundengenaue Werte werden nur für die letzten Tage gespeichert.",
-  "dataExportHeartRate": "Herzfrequenz minutengenau exportieren",
-  "dataExportHeartRateSub": "Eine CSV-Datei für die gewählten Tage mit einem 1-Minuten-Mittelwert für jede aufgezeichnete Minute. Sekundengenaue Daten sind im Datenbankexport enthalten",
-  "dataHeartRateRangeHelp": "Herzfrequenz ist vom {first} bis {last} gespeichert",
   "pairSensorUnreachableIos": "Dieses iPhone lässt die App nur Sensoren erreichen, die im Kopplungsfenster des Systems bestätigt wurden, und ein {label} kann dort noch nicht angeboten werden: Seine Werbung enthält den Dienst nicht, an dem er erkannt wird. Kopple ihn vorerst unter Android.",
   "sleepDetailStagedBy": "Phasen von {label}",
   "sleepDetailDeviceMissingStages": "{label} meldet {stages} nicht; diese Zeit zählt zu seinen anderen Phasen.",
@@ -4251,7 +4242,7 @@
   "profileDevModeOn": "Entwicklermodus an. Du findest ihn unter {settings} › {advanced}",
   "dataBackupTitle": "Backup",
   "dataImportTitle": "Import",
-  "dataExportRowSub": "Tabellen, Herzfrequenz, die Datenbank",
+  "dataExportRowSub": "Die Datenbank, ausgewählte Messwerte oder Einstellungen",
   "dataBackupRowSub": "Automatische Kopien und jetzt sichern",
   "dataImportRowSub": "Eine Datei oder Werte von deinem Telefon",
   "dataStorageRowSub": "Rohwerte und Komprimieren",
@@ -4587,5 +4578,157 @@
   "loadingNamed": "Wird geladen, {section}",
   "loadedNamed": "Geladen, {section}",
   "helpSomethingWentWrong": "Ist etwas schiefgelaufen?",
-  "ecgOpenFailed": "Diese Aufnahme konnte nicht geöffnet werden."
+  "ecgOpenFailed": "Diese Aufnahme konnte nicht geöffnet werden.",
+  "dataExportWhatGroup": "Was exportieren",
+  "dataExportScopeFull": "Gesamte Datenbank",
+  "dataExportScopeFullSub": "Alle Daten und Einstellungen in einer Datei, für ein neues Telefon oder eine Neuinstallation. Passwörter, Kopplungsschlüssel, App-Sperre, Coach-Chats und einige weitere Einstellungen bleiben hier",
+  "dataExportScopeFullCsvSub": "Alle Datentabellen, zum Öffnen in einer Tabellenkalkulation. Kein Backup: Einstellungen, GPS-Routen, rohe Sensordaten und minütliche Herzfrequenz fehlen",
+  "dataExportScopeMetrics": "Bestimmte Messwerte",
+  "dataExportScopeMetricsSub": "Unten auswählen",
+  "dataExportScopeSettings": "Einstellungen",
+  "dataExportScopeSettingsSub": "Deine Einstellungen, um ein neues Telefon einzurichten. Passwörter, Kopplungsschlüssel, App-Sperre und einige weitere Einstellungen bleiben auf diesem",
+  "dataExportMetricsGroup": "Messwerte",
+  "dataExportFormatGroup": "Format",
+  "dataExportFormatDb": "Datenbank (.db)",
+  "dataExportFormatDbSub": "Kopie dessen, was du exportierst, außer der angegebenen Zykluseinstellung, der App-Sperre, den Sprachhinweisen, den Wetter- und Kalender-Schaltern und einigen Einstellungen verbundener Dienste: sie bleiben aus dem Export und müssen auf einem neuen Telefon neu gesetzt werden. Jeder SQLite-Reader kann sie öffnen, also sicher aufbewahren",
+  "dataExportFormatCsv": "Tabelle (CSV)",
+  "dataExportFormatCsvSub": "Öffnet sich in Excel oder Sheets. Einstellungen, Tagebuch, Laborwerte, Ernährung, Atmung und Zyklus lassen sich wieder importieren. Eigene Laborwerte müssen auf dem importierenden Telefon bereits angelegt sein",
+  "dataExportFormatEncrypted": "Verschlüsselt",
+  "dataExportFormatEncryptedSub": "Die .db mit einer Passphrase gesperrt. Ohne die Passphrase kann niemand die Datei öffnen",
+  "dataExportMetricsCsvOnly": "Ausgewählte Messwerte nur als Tabelle",
+  "dataExportPickMetric": "Wähle mindestens einen Messwert.",
+  "dataExportSaveTo": "Speichern unter…",
+  "dataExportShare": "Teilen",
+  "dataExportDatesGroup": "Zeitraum",
+  "dataExportDates": "Datumsbereich",
+  "dataExportAllData": "Alle Daten",
+  "dataExportUseAllData": "Alle Daten verwenden",
+  "dataExportMetricHeartRate": "Herzfrequenz, Minute für Minute",
+  "importSourceSettingsCsv": "Einstellungen-CSV",
+  "dataExportSavedAs": "Gespeichert als {name}.",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "Tageswerte",
+  "dataExportSetWorkouts": "Trainings",
+  "dataExportSetSleep": "Schlafphasen",
+  "dataExportSetMetrics": "Messwertverlauf",
+  "dataExportSetJournal": "Tagebuch",
+  "dataExportSetLabs": "Laborwerte",
+  "dataExportSetNutrition": "Ernährung",
+  "dataExportSetMedication": "Medikamente",
+  "dataExportSetHabits": "Gewohnheiten",
+  "dataExportSetStrength": "Kraftsätze",
+  "dataExportSetBreathing": "Atemübungen",
+  "dataExportSetCycle": "Zyklusprotokoll",
+  "importStepUnpacking": "{name} wird geöffnet…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "{name} wird entsperrt…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "{name} wird wiederhergestellt ({i} von {n}). Ein großes Backup dauert einige Minuten",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "{name} wird gelesen…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, one{Bisher {n} Tag ausgewertet} other{Bisher {n} Tage ausgewertet}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "Jede Einstellung darin ist hier bereits gesetzt, daher wurde nichts geändert",
+  "importSettingsReenterShort": "Anmeldungen werden nie exportiert, gib sie auf diesem Telefon erneut ein",
+  "importSourceOwnSheet": "OpenStrap-Tabelle",
+  "importFileReadOnly": "Eine Tabellenkopie, die nicht wieder importiert werden kann. Zum Wiederherstellen einen Datenbank-Export (.db) importieren",
+  "importFileVendor": "Als Export einer anderen App gelesen",
+  "importFileNotRecognised": "Nicht als Export einer anderen App erkannt, daher wurde nichts daraus gelesen",
+  "importFileNothingNew": "Nichts Neues: alles darin ist bereits auf diesem Telefon",
+  "importFileNothingNewImported": "Nichts Neues wurde importiert",
+  "importEntriesAdded": "{n, plural, one{{n} Eintrag hinzugefügt} other{{n} Einträge hinzugefügt}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, one{{n} bereits vorhanden und unverändert} other{{n} bereits vorhanden und unverändert}}",
+  "importEntriesDiffer": "{n, plural, one{{n} weicht vom Eintrag auf diesem Telefon ab, der behalten wurde} other{{n} weichen von den Einträgen auf diesem Telefon ab, die behalten wurden}}",
+  "@importEntriesDiffer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "Jede Datei",
+  "importFinished": "Import abgeschlossen. Der Bericht steht oben.",
+  "alarmListGroup": "Wecker",
+  "alarmAdd": "Wecker hinzufügen",
+  "alarmNewTitle": "Neuer Wecker",
+  "alarmEditTitle": "Wecker bearbeiten",
+  "alarmEmptyBody": "Füge einen wiederkehrenden Plan für gewählte Tage oder einen einmaligen Wecker hinzu.",
+  "alarmTypeOneTime": "Einmalig",
+  "alarmTypeRecurring": "Wiederkehrend",
+  "alarmDateRowTitle": "Datum",
+  "alarmToday": "Heute",
+  "alarmLabelField": "Bezeichnung (optional)",
+  "alarmLabelHint": "z. B. Arbeit, Sport, Früher Flug",
+  "alarmSmartWakeTag": "Smart Wake · {minutes} Min.",
+  "alarmSmartWakeSheetHint": "Vibriert im Leichtschlaf früher — weckt aber spätestens zur gewählten Zeit.",
+  "alarmTurnOffAll": "Alle Wecker ausschalten",
+  "alarmAllTurnedOff": "Alle Wecker ausgeschaltet",
+  "alarmNotConnectedOfflineBody": "Änderungen werden gespeichert und beim nächsten Verbinden an das Band gesendet. Der Vibrationstest braucht eine Verbindung.",
+  "alarmSameDayNote": "Das Band speichert jeweils nur einen Wecker. Für aufeinanderfolgende Wecker muss das Telefon dazwischen verbunden sein.",
+  "guideAlarmAddStep": "Tippe unter **{group}** auf **{add}**, um die Zeit zu wählen, einmalig oder wiederkehrend festzulegen und zu speichern."
 }

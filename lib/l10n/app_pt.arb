@@ -143,12 +143,6 @@
   "bandNotifBuzzes": "Vibra",
   "dataNavTitle": "Seus dados",
   "dataExportGroup": "Exportar",
-  "dataExportSpreadsheets": "Exportar como planilhas",
-  "dataExportSpreadsheetsSub": "{count} arquivos CSV: métricas diárias, treinos, sono, diário, exames e tudo o que você registrou. Cada dia indica a origem e a versão da pontuação",
-  "dataExportDatabase": "Exportar o banco de dados",
-  "dataExportDatabaseSub": "Um arquivo .db, sem perdas, e o único formato que restaura em outro celular. Qualquer leitor de SQLite consegue abrir, então guarde em local seguro",
-  "dataExportEncrypted": "Exportar um backup criptografado",
-  "dataExportEncryptedSub": "A mesma cópia completa, protegida por senha, para guardar em lugares como o iCloud. Se esquecer a senha, ninguém consegue abrir o arquivo",
   "dataAutoBackupGroup": "Backup automático",
   "dataHowOften": "Frequência",
   "dataHowOftenSub": "Grava uma cópia compactada e não criptografada em {dir}, mantendo as últimas {kept}",
@@ -157,7 +151,7 @@
   "dataBackUpNow": "Fazer backup agora",
   "dataBringDataInGroup": "Trazer dados",
   "dataImportFile": "Importar um arquivo",
-  "dataImportFileSub": "Um backup do OpenStrap, um CSV de diário, uma exportação bruta de sensores ou um CSV de outro fabricante. Dias que a pulseira já mediu nunca são sobrescritos",
+  "dataImportFileSub": "Uma cópia ou exportação do OpenStrap, uma exportação de sensores em bruto ou um CSV de outro fabricante. Os dias já medidos pela pulseira nunca são substituídos",
   "dataFromYourPhone": "Do seu celular",
   "dataFromYourPhoneSub": "Frequência cardíaca em repouso, pressão arterial, glicose e temperatura corporal",
   "dataRebuildGroup": "Reconstruir",
@@ -3504,9 +3498,6 @@
   "dayTimelineZoomPerMinute": "Médias de 1 minuto. Arraste as alças para aproximar; duas horas ou menos mostram cada segundo enquanto ele ainda estiver guardado.",
   "dayTimelineZoomPerMinuteOnly": "Médias de 1 minuto. As leituras segundo a segundo não estão mais guardadas para este trecho.",
   "dayTimelineZoomPerSecond": "Cada segundo que a pulseira gravou. As leituras segundo a segundo só ficam guardadas para os dias recentes.",
-  "dataExportHeartRate": "Exportar frequência cardíaca, minuto a minuto",
-  "dataExportHeartRateSub": "Um CSV para os dias que você escolher, com uma média de 1 minuto para cada minuto gravado. Os dados segundo a segundo estão na exportação do banco de dados",
-  "dataHeartRateRangeHelp": "A frequência cardíaca está guardada de {first} a {last}",
   "trendNormalForYou": "Normal para você",
   "trendAboveUsual": "Acima do habitual",
   "trendBelowUsual": "Abaixo do habitual",
@@ -4253,7 +4244,7 @@
   "profileDevModeOn": "Modo desenvolvedor ativado. Ele fica em {settings} › {advanced}",
   "dataBackupTitle": "Backup",
   "dataImportTitle": "Importar",
-  "dataExportRowSub": "Planilhas, frequência cardíaca, o banco de dados",
+  "dataExportRowSub": "A base de dados, métricas escolhidas ou definições",
   "dataBackupRowSub": "Cópias automáticas e backup agora",
   "dataImportRowSub": "Um arquivo, ou leituras do seu celular",
   "dataStorageRowSub": "Leituras brutas e compactação",
@@ -4573,5 +4564,157 @@
   "loadingNamed": "Carregando, {section}",
   "loadedNamed": "Carregado, {section}",
   "helpSomethingWentWrong": "Algo deu errado?",
-  "ecgOpenFailed": "Não foi possível abrir esta medição."
+  "ecgOpenFailed": "Não foi possível abrir esta medição.",
+  "dataExportWhatGroup": "O que exportar",
+  "dataExportScopeFull": "Base de dados completa",
+  "dataExportScopeFullSub": "Todos os seus dados e definições num só ficheiro, para mudar de telemóvel ou reinstalar. Palavras-passe, chaves de emparelhamento, bloqueio do app, conversas com o treinador e algumas outras definições ficam aqui",
+  "dataExportScopeFullCsvSub": "Todas as folhas de dados, para abrir numa folha de cálculo. Não é uma cópia de segurança: ficam de fora as definições, os percursos GPS, as linhas brutas dos sensores e a frequência cardíaca minuto a minuto",
+  "dataExportScopeMetrics": "Métricas específicas",
+  "dataExportScopeMetricsSub": "Escolha quais abaixo",
+  "dataExportScopeSettings": "Definições",
+  "dataExportScopeSettingsSub": "As suas preferências, para configurar um telemóvel novo. Palavras-passe, chaves de emparelhamento, bloqueio do app e algumas outras definições ficam neste",
+  "dataExportMetricsGroup": "Métricas",
+  "dataExportFormatGroup": "Formato",
+  "dataExportFormatDb": "Base de dados (.db)",
+  "dataExportFormatDbSub": "Cópia do que escolher exportar, exceto a definição de ciclo que indicou, o bloqueio da app, os avisos de voz, os interruptores de meteorologia e calendário e algumas definições de serviços ligados: ficam fora da exportação, por isso volte a defini-los num telemóvel novo. Qualquer leitor de SQLite a abre, por isso guarde-a bem",
+  "dataExportFormatCsv": "Folha de cálculo (CSV)",
+  "dataExportFormatCsvSub": "Abre no Excel ou no Sheets. As folhas de definições, diário, análises, nutrição, respiração e ciclo podem ser importadas de volta. Os marcadores de análises personalizados já têm de existir no telemóvel que os importa",
+  "dataExportFormatEncrypted": "Encriptado",
+  "dataExportFormatEncryptedSub": "A .db trancada com uma frase-passe. Se a esquecer, ninguém consegue abrir o ficheiro",
+  "dataExportMetricsCsvOnly": "As métricas escolhidas só se exportam como folha de cálculo",
+  "dataExportPickMetric": "Escolha pelo menos uma métrica.",
+  "dataExportSaveTo": "Guardar em…",
+  "dataExportShare": "Partilhar",
+  "dataExportDatesGroup": "Datas",
+  "dataExportDates": "Intervalo de datas",
+  "dataExportAllData": "Todos os dados",
+  "dataExportUseAllData": "Usar todos os dados",
+  "dataExportMetricHeartRate": "Frequência cardíaca, minuto a minuto",
+  "importSourceSettingsCsv": "CSV de definições",
+  "dataExportSavedAs": "Guardado como {name}.",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "Métricas diárias",
+  "dataExportSetWorkouts": "Treinos",
+  "dataExportSetSleep": "Fases do sono",
+  "dataExportSetMetrics": "Histórico de métricas",
+  "dataExportSetJournal": "Diário",
+  "dataExportSetLabs": "Resultados de análises",
+  "dataExportSetNutrition": "Nutrição",
+  "dataExportSetMedication": "Medicação",
+  "dataExportSetHabits": "Hábitos",
+  "dataExportSetStrength": "Séries de força",
+  "dataExportSetBreathing": "Sessões de respiração",
+  "dataExportSetCycle": "Registo do ciclo",
+  "importStepUnpacking": "A abrir {name}…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "A desbloquear {name}…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "A restaurar {name} ({i} de {n}). Uma cópia grande demora alguns minutos",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "A ler {name}…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, one{{n} dia calculado até agora} other{{n} dias calculados até agora}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "Todas as definições já estão configuradas aqui, por isso nenhuma foi alterada",
+  "importSettingsReenterShort": "Os inícios de sessão nunca são exportados, por isso introduza-os de novo neste telemóvel",
+  "importSourceOwnSheet": "Folha de cálculo do OpenStrap",
+  "importFileReadOnly": "Uma cópia em folha de cálculo, que não pode ser importada de volta. Para a restaurar, importe uma exportação de base de dados (.db)",
+  "importFileVendor": "Lido como exportação de outra app",
+  "importFileNotRecognised": "Não reconhecido como exportação de outra app, por isso nada foi lido",
+  "importFileNothingNew": "Nada de novo: tudo o que contém já está neste telemóvel",
+  "importFileNothingNewImported": "Nada de novo foi importado",
+  "importEntriesAdded": "{n, plural, one{{n} entrada adicionada} other{{n} entradas adicionadas}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, one{{n} já estava aqui e ficou como estava} other{{n} já estavam aqui e ficaram como estavam}}",
+  "importEntriesDiffer": "{n, plural, one{{n} difere da entrada deste telemóvel, que foi mantida} other{{n} diferem das entradas deste telemóvel, que foram mantidas}}",
+  "@importEntriesDiffer": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "Cada ficheiro",
+  "importFinished": "Importação concluída. O relatório está acima.",
+  "alarmListGroup": "Alarmes",
+  "alarmAdd": "Adicionar alarme",
+  "alarmNewTitle": "Novo alarme",
+  "alarmEditTitle": "Editar alarme",
+  "alarmEmptyBody": "Adicione um horário recorrente para os dias escolhidos ou um alarme único.",
+  "alarmTypeOneTime": "Único",
+  "alarmTypeRecurring": "Recorrente",
+  "alarmDateRowTitle": "Data",
+  "alarmToday": "Hoje",
+  "alarmLabelField": "Etiqueta (opcional)",
+  "alarmLabelHint": "ex. Trabalho, Treino, Voo cedo",
+  "alarmSmartWakeTag": "Despertar inteligente · {minutes} min",
+  "alarmSmartWakeSheetHint": "Vibra mais cedo no sono leve — mas toca igualmente no horário escolhido.",
+  "alarmTurnOffAll": "Desativar todos os alarmes",
+  "alarmAllTurnedOff": "Todos os alarmes desativados",
+  "alarmNotConnectedOfflineBody": "As alterações são salvas agora e enviadas quando a pulseira reconectar. Testar a vibração exige conexão.",
+  "alarmSameDayNote": "A pulseira guarda apenas um alarme por vez. Alarmes seguidos precisam do celular conectado entre eles para armar o próximo.",
+  "guideAlarmAddStep": "Em **{group}**, toque em **{add}** para escolher o horário, único ou recorrente, e salvar."
 }

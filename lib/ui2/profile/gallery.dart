@@ -60,7 +60,7 @@ import '../activity/tiles.dart';
 import '../pairing/whoop_firmware_warning.dart';
 import '../activity/share.dart' show ShareSheet, shareOrigin;
 import '../activity/summary.dart';
-import '../onboarding/welcome.dart' show ImportOutcome, ImportReport;
+import '../onboarding/welcome.dart' show ImportFileResult, ImportOutcome, ImportReport;
 // Screens are deliberately not re-exported from the ui2 barrel (see the
 // barrel test), so their components are imported by path.
 import '../screens/screens.dart';
@@ -2066,6 +2066,23 @@ Map<String, Widget> _whatChangedCases() => {
 Map<String, Widget> _onboardingCases() => {
       'import_report': const ImportReport(ImportOutcome(
           source: 'WHOOP export', days: 412, lateRows: 38, strandedDays: 2)),
+      // Several files at once: one line each, the last a read-only copy.
+      'import_report_files': const ImportReport(ImportOutcome(
+          source: 'OpenStrap backup + OpenStrap spreadsheet',
+          days: 14,
+          entriesAdded: 37,
+          entriesAlreadyHere: 210,
+          prefsRestored: 12,
+          files: [
+            ImportFileResult('openstrap_database_2026-12-14.db',
+                '14 days imported · 12 settings restored'),
+            ImportFileResult('openstrap_nutrition_1797284459008.csv',
+                '37 entries added · 210 already here and left alone'),
+            ImportFileResult('openstrap_heart_rate_2026-11-20_2026-11-26_1797284459173.csv',
+                "A spreadsheet copy, which can't be imported back. To restore "
+                    'it, import a database (.db) export',
+                problem: true),
+          ])),
       'import_report_failed': const ImportReport(ImportOutcome(
           source: 'physiological_cycles.csv',
           error: 'The first row named columns this importer does not know, so '

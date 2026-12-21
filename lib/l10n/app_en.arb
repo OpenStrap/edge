@@ -614,35 +614,6 @@
   "@dataExportGroup": {
     "description": "Group header."
   },
-  "dataExportSpreadsheets": "Export as spreadsheets",
-  "@dataExportSpreadsheets": {
-    "description": "Row title."
-  },
-  "dataExportSpreadsheetsSub": "{count} CSV files: daily metrics, workouts, sleep, journal, labs and all you entered. Each day notes its source and scoring version",
-  "@dataExportSpreadsheetsSub": {
-    "description": "Row sub with file count.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "dataExportDatabase": "Export the database",
-  "@dataExportDatabase": {
-    "description": "Row title."
-  },
-  "dataExportDatabaseSub": "One .db file, lossless, and the only format that restores onto another phone. Any SQLite reader can open it, so keep it safe",
-  "@dataExportDatabaseSub": {
-    "description": "Row sub."
-  },
-  "dataExportEncrypted": "Export an encrypted backup",
-  "@dataExportEncrypted": {
-    "description": "Row title."
-  },
-  "dataExportEncryptedSub": "The same full copy, locked with a passphrase, for somewhere like iCloud. Forget the passphrase and no one can open the file",
-  "@dataExportEncryptedSub": {
-    "description": "Row sub."
-  },
   "dataAutoBackupGroup": "Automatic backup",
   "@dataAutoBackupGroup": {
     "description": "Group header."
@@ -683,7 +654,7 @@
   "@dataImportFile": {
     "description": "Row title."
   },
-  "dataImportFileSub": "An OpenStrap backup, a journal CSV, a raw sensor export or a vendor CSV. Days the band already measured are never overwritten",
+  "dataImportFileSub": "An OpenStrap backup or export, a raw sensor export or a vendor CSV. Days the band already measured are never overwritten",
   "@dataImportFileSub": {
     "description": "Row sub."
   },
@@ -16093,26 +16064,6 @@
   "@dayTimelineZoomPerSecond": {
     "description": "Footnote when the zoomed day chart shows per-second readings."
   },
-  "dataExportHeartRate": "Export heart rate, minute by minute",
-  "@dataExportHeartRate": {
-    "description": "Data screen row: export per-minute heart rate as CSV."
-  },
-  "dataExportHeartRateSub": "One CSV for the days you pick, with a 1-minute average for every recorded minute. Second-by-second data is in the database export",
-  "@dataExportHeartRateSub": {
-    "description": "Subtitle for the per-minute heart rate CSV export row."
-  },
-  "dataHeartRateRangeHelp": "Heart rate is kept from {first} to {last}",
-  "@dataHeartRateRangeHelp": {
-    "description": "Date range picker heading for the heart rate export, naming the available range.",
-    "placeholders": {
-      "first": {
-        "type": "String"
-      },
-      "last": {
-        "type": "String"
-      }
-    }
-  },
   "pairSensorUnreachableIos": "iPhone only lets apps reach sensors offered in the system pairing sheet, and a {label} can’t be offered there yet. Pair it on Android for now.",
   "@pairSensorUnreachableIos": {
     "description": "Pairing a sensor iOS cannot reach through the system pairing sheet.",
@@ -19293,7 +19244,7 @@
   },
   "dataBackupTitle": "Backup",
   "dataImportTitle": "Import",
-  "dataExportRowSub": "Spreadsheets, heart rate, the database",
+  "dataExportRowSub": "The database, chosen metrics or settings",
   "dataBackupRowSub": "Automatic copies and backing up now",
   "dataImportRowSub": "A file, or readings from your phone",
   "dataStorageRowSub": "Raw readings and compacting",
@@ -20331,5 +20282,320 @@
   "helpSomethingWentWrong": "Something went wrong?",
   "@helpSomethingWentWrong": {
     "description": "Link at the foot of the Help screen, every settings section and the Double-tap screen. Opens the issue report form."
-  }
+  },
+  "dataExportWhatGroup": "What to export",
+  "@dataExportWhatGroup": {
+    "description": "Data > Export screen."
+  },
+  "dataExportScopeFull": "Full database",
+  "@dataExportScopeFull": {
+    "description": "Data > Export screen."
+  },
+  "dataExportScopeFullSub": "All your data and settings in one file, to move to a new phone or reinstall. Passwords, pairing keys, app lock, coach chats and a few other settings stay here",
+  "@dataExportScopeFullSub": {
+    "description": "Data > Export screen."
+  },
+  "dataExportScopeFullCsvSub": "Every data sheet, to open in a spreadsheet. Not a backup: settings, GPS routes, raw sensor rows and minute-by-minute heart rate are left out",
+  "@dataExportScopeFullCsvSub": {
+    "description": "Subtitle for Full database when the format is CSV: what the spreadsheet export leaves out."
+  },
+  "dataExportScopeMetrics": "Specific metrics",
+  "@dataExportScopeMetrics": {
+    "description": "Data > Export screen."
+  },
+  "dataExportScopeMetricsSub": "Pick which ones below",
+  "@dataExportScopeMetricsSub": {
+    "description": "Data > Export screen."
+  },
+  "dataExportScopeSettings": "Settings",
+  "@dataExportScopeSettings": {
+    "description": "Data > Export screen."
+  },
+  "dataExportScopeSettingsSub": "Your preferences, to set up a new phone. Passwords, pairing keys, app lock and a few other settings stay on this one",
+  "@dataExportScopeSettingsSub": {
+    "description": "Data > Export screen."
+  },
+  "dataExportMetricsGroup": "Metrics",
+  "@dataExportMetricsGroup": {
+    "description": "Data > Export screen."
+  },
+  "dataExportFormatGroup": "Format",
+  "@dataExportFormatGroup": {
+    "description": "Data > Export screen."
+  },
+  "dataExportFormatDb": "Database (.db)",
+  "@dataExportFormatDb": {
+    "description": "Data > Export screen."
+  },
+  "dataExportFormatDbSub": "A copy of what you chose to export, except the cycle setting you declared, app lock, voice cues, the weather and calendar switches and some connected-service settings: they stay out of the export, so set them again on a new phone. Any SQLite reader can open it, so keep it safe",
+  "@dataExportFormatDbSub": {
+    "description": "Data > Export screen."
+  },
+  "dataExportFormatCsv": "Spreadsheet (CSV)",
+  "@dataExportFormatCsv": {
+    "description": "Data > Export screen."
+  },
+  "dataExportFormatCsvSub": "Opens in Excel or Sheets. Settings, journal, lab, nutrition, breathing and cycle sheets can be imported back. Custom lab markers must already exist on the phone that imports them",
+  "@dataExportFormatCsvSub": {
+    "description": "Data > Export screen."
+  },
+  "dataExportFormatEncrypted": "Encrypted",
+  "@dataExportFormatEncrypted": {
+    "description": "Data > Export screen."
+  },
+  "dataExportFormatEncryptedSub": "The .db locked with a passphrase. Forget the passphrase and no one can open the file",
+  "@dataExportFormatEncryptedSub": {
+    "description": "Data > Export screen."
+  },
+  "dataExportMetricsCsvOnly": "Chosen metrics export as spreadsheets only",
+  "@dataExportMetricsCsvOnly": {
+    "description": "Data > Export screen."
+  },
+  "dataExportPickMetric": "Pick at least one metric.",
+  "@dataExportPickMetric": {
+    "description": "Data > Export screen."
+  },
+  "dataExportSaveTo": "Save to…",
+  "@dataExportSaveTo": {
+    "description": "Data > Export screen."
+  },
+  "dataExportShare": "Share",
+  "@dataExportShare": {
+    "description": "Data > Export screen."
+  },
+  "dataExportDatesGroup": "Dates",
+  "@dataExportDatesGroup": {
+    "description": "Data > Export screen."
+  },
+  "dataExportDates": "Date range",
+  "@dataExportDates": {
+    "description": "Data > Export screen."
+  },
+  "dataExportAllData": "All data",
+  "@dataExportAllData": {
+    "description": "Data > Export screen."
+  },
+  "dataExportUseAllData": "Use all data",
+  "@dataExportUseAllData": {
+    "description": "Data > Export screen."
+  },
+  "dataExportMetricHeartRate": "Heart rate, minute by minute",
+  "@dataExportMetricHeartRate": {
+    "description": "Data > Export screen."
+  },
+  "importSourceSettingsCsv": "Settings CSV",
+  "@importSourceSettingsCsv": {
+    "description": "Import report: the source was a settings spreadsheet exported by this app."
+  },
+  "dataExportSavedAs": "Saved as {name}.",
+  "@dataExportSavedAs": {
+    "description": "Data > Export: the file was written where the user chose.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dataExportSetDaily": "Daily metrics",
+  "@dataExportSetDaily": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetWorkouts": "Workouts",
+  "@dataExportSetWorkouts": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetSleep": "Sleep stages",
+  "@dataExportSetSleep": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetMetrics": "Metric history",
+  "@dataExportSetMetrics": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetJournal": "Journal",
+  "@dataExportSetJournal": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetLabs": "Lab results",
+  "@dataExportSetLabs": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetNutrition": "Nutrition",
+  "@dataExportSetNutrition": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetMedication": "Medication",
+  "@dataExportSetMedication": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetHabits": "Habits",
+  "@dataExportSetHabits": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetStrength": "Strength sets",
+  "@dataExportSetStrength": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetBreathing": "Breathing sessions",
+  "@dataExportSetBreathing": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "dataExportSetCycle": "Cycle log",
+  "@dataExportSetCycle": {
+    "description": "Data > Export: one metric in the Specific metrics list."
+  },
+  "importStepUnpacking": "Opening {name}…",
+  "@importStepUnpacking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepUnlocking": "Unlocking {name}…",
+  "@importStepUnlocking": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepRestoring": "Restoring {name} ({i} of {n}). A large backup takes a few minutes",
+  "@importStepRestoring": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "i": {
+        "type": "int"
+      },
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importStepReading": "Reading {name}…",
+  "@importStepReading": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importStepDaysScored": "{n, plural, one{1 day scored so far} other{{n} days scored so far}}",
+  "@importStepDaysScored": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importSettingsAlreadySetShort": "Every setting in it is already set here, so none were changed",
+  "@importSettingsAlreadySetShort": {
+    "description": "Data > Import."
+  },
+  "importSettingsReenterShort": "Sign-ins are never exported, so enter them again on this phone",
+  "@importSettingsReenterShort": {
+    "description": "Data > Import. One settings file's line in the report when it named sign-ins (coach key, server, ChatGPT) that the export left out; cards below say which."
+  },
+  "importSourceOwnSheet": "OpenStrap spreadsheet",
+  "@importSourceOwnSheet": {
+    "description": "Data > Import."
+  },
+  "importFileReadOnly": "A spreadsheet copy, which can't be imported back. To restore it, import a database (.db) export",
+  "@importFileReadOnly": {
+    "description": "Data > Import."
+  },
+  "importFileVendor": "Read as an export from another app",
+  "@importFileVendor": {
+    "description": "Data > Import."
+  },
+  "importFileNotRecognised": "Not recognised as an export from another app, so nothing was read from it",
+  "@importFileNotRecognised": {
+    "description": "Data > Import."
+  },
+  "importFileNothingNew": "Nothing new: everything in it is already on this phone",
+  "importFileNothingNewImported": "Nothing new was imported",
+  "@importFileNothingNewImported": {
+    "description": "Data > Import. A file brought nothing new, without claiming its contents are already on the phone."
+  },
+  "@importFileNothingNew": {
+    "description": "Data > Import."
+  },
+  "importEntriesAdded": "{n, plural, one{1 entry added} other{{n} entries added}}",
+  "@importEntriesAdded": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importEntriesAlreadyHere": "{n, plural, one{1 already here and left alone} other{{n} already here and left alone}}",
+  "importEntriesDiffer": "{n, plural, one{1 differs from this phone's entry, which was kept} other{{n} differ from this phone's entries, which were kept}}",
+  "@importEntriesDiffer": {
+    "description": "Data > Import. Rows whose place on the phone holds a different entry; the phone's entry was kept.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "@importEntriesAlreadyHere": {
+    "description": "Data > Import.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "importFilesTitle": "Each file",
+  "@importFilesTitle": {
+    "description": "Data > Import."
+  },
+  "importFinished": "Import finished. The report is above.",
+  "@importFinished": {
+    "description": "Data > Import."
+  },
+  "alarmListGroup": "Alarms",
+  "@alarmListGroup": {"description": "Section title for the list of saved band alarms."},
+  "alarmAdd": "Add alarm",
+  "@alarmAdd": {"description": "Button or row that opens the editor to create a new alarm."},
+  "alarmNewTitle": "New alarm",
+  "@alarmNewTitle": {"description": "Title of the alarm editor sheet when creating an alarm."},
+  "alarmEditTitle": "Edit alarm",
+  "@alarmEditTitle": {"description": "Title of the alarm editor sheet when editing an existing alarm."},
+  "alarmEmptyBody": "Add a recurring schedule for chosen days, or a one-time alarm.",
+  "@alarmEmptyBody": {"description": "Empty-state explanation when no alarms have been created yet."},
+  "alarmTypeOneTime": "One-time",
+  "@alarmTypeOneTime": {"description": "Schedule mode chip for an alarm that fires once on a chosen date."},
+  "alarmTypeRecurring": "Recurring",
+  "@alarmTypeRecurring": {"description": "Schedule mode chip for an alarm that repeats on chosen weekdays."},
+  "alarmDateRowTitle": "Date",
+  "@alarmDateRowTitle": {"description": "Label for the date picker row on a one-time alarm."},
+  "alarmToday": "Today",
+  "@alarmToday": {"description": "Relative date label when a one-time alarm is set for today."},
+  "alarmLabelField": "Label (optional)",
+  "@alarmLabelField": {"description": "Section label above the optional alarm name field."},
+  "alarmLabelHint": "e.g. Work, Gym, Early flight",
+  "@alarmLabelHint": {"description": "Placeholder hint inside the optional alarm label field."},
+  "alarmSmartWakeTag": "Smart wake · {minutes} min",
+  "@alarmSmartWakeTag": {"description": "Compact tag shown on an alarm row when smart wake is enabled.", "placeholders": {"minutes": {"type": "int"}}},
+  "alarmSmartWakeSheetHint": "Buzzes early during light sleep — still fires at the wake time either way.",
+  "@alarmSmartWakeSheetHint": {"description": "Explanation under the smart wake window chips in the alarm editor."},
+  "alarmTurnOffAll": "Turn off all alarms",
+  "@alarmTurnOffAll": {"description": "Action button that turns off all saved alarms without deleting them."},
+  "alarmAllTurnedOff": "All alarms turned off",
+  "@alarmAllTurnedOff": {"description": "Snackbar confirmation after turning off all alarms."},
+  "alarmNotConnectedOfflineBody": "Changes save now and sync when the band reconnects. Testing the buzz needs a live connection.",
+  "@alarmNotConnectedOfflineBody": {"description": "Banner body when viewing or editing alarms while the band is disconnected."},
+  "alarmSameDayNote": "The band holds one alarm at a time. Back-to-back alarms need the phone connected between them to arm the next one.",
+  "@alarmSameDayNote": {"description": "Honesty note shown when multiple alarms are enabled on the same day."},
+  "guideAlarmAddStep": "Under **{group}**, tap **{add}** to pick the time, choose one-time or recurring days, and save.",
+  "@guideAlarmAddStep": {"description": "Step 2 of the alarm live guide.", "placeholders": {"group": {"type": "String"}, "add": {"type": "String"}}}
 }
