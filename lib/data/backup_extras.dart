@@ -301,6 +301,22 @@ bool _backedUp(String key) => !kPrefsNotBackedUp.containsKey(key);
   _ => null,
 };
 
+/// The profile with its declared reproductive state taken out. The cycle
+/// screen promises that answer never leaves the phone, and every export —
+/// full, settings-only, CSV — reads its settings from here. A profile that
+/// will not parse goes as it is: it cannot be checked, and dropping the whole
+/// profile would lose every other setting in it.
+Object? _withoutReproState(Object? raw) {
+  if (raw is! String) return raw;
+  try {
+    final m = jsonDecode(raw);
+    if (m is! Map || !m.containsKey('repro_state')) return raw;
+    return jsonEncode(Map.of(m)..remove('repro_state'));
+  } catch (_) {
+    return raw;
+  }
+}
+
 Future<void> writeBackupPrefs(String path) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.reload();
@@ -311,7 +327,9 @@ Future<void> writeBackupPrefs(String path) async {
           '(key TEXT PRIMARY KEY, type TEXT NOT NULL, value TEXT NOT NULL)');
       for (final key in prefs.getKeys()) {
         if (!_backedUp(key)) continue;
-        final value = _encode(prefs.get(key));
+        final raw = prefs.get(key);
+        final value = _encode(
+            key == 'local_profile_json' ? _withoutReproState(raw) : raw);
         if (value == null) continue;
         await tx.insert('backup_prefs', {
           'key': key, 'type': value.$1, 'value': value.$2,

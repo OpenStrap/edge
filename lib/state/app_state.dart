@@ -774,12 +774,14 @@ class AppState extends ChangeNotifier {
   Future<int> importNoopCsv(
     String path, {
     void Function(int days)? onProgress,
+    int? resetGeneration,
   }) async {
     final res = await NoopImporter.importFile(
       path,
       _profile,
       _derive,
       onProgress: onProgress,
+      resetGeneration: resetGeneration,
     );
     lastNoopImport = res;
     // The rows are durable — tell the screens that read them. Without this an
@@ -807,17 +809,26 @@ class AppState extends ChangeNotifier {
   Future<int> importWhoopCsvs(
     List<String> paths, {
     void Function(int days)? onProgress,
+    int? resetGeneration,
   }) async {
-    final res = await WhoopImporter.importFiles(
-      paths,
-      engine: _derive,
-      profile: _profile,
-      onProgress: onProgress,
-    );
-    lastWhoopImport = res;
-    bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
-    notifyListeners();
-    return res.days;
+    try {
+      final res = await WhoopImporter.importFiles(
+        paths,
+        engine: _derive,
+        profile: _profile,
+        onProgress: onProgress,
+        resetGeneration: resetGeneration,
+      );
+      lastWhoopImport = res;
+      bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
+      notifyListeners();
+      return res.days;
+    } on WhoopPartialImportException catch (e) {
+      lastWhoopImport = e.partial;
+      bumpInsights();
+      notifyListeners();
+      rethrow;
+    }
   }
 
   /// Another device's exported OpenStrap DB (.db) → merge into the local store.
@@ -840,6 +851,7 @@ class AppState extends ChangeNotifier {
   List<String> lastImportNeedsReentry = const [];
   int lastImportPrefsRestored = 0;
   int lastImportPrefsRefused = 0;
+  int lastImportRowsRestored = 0;
 
   /// Settings an import wrote take effect now, without a restart.
   Future<void> _adoptRestoredSettings(ImportSummary counts) async {
@@ -870,13 +882,14 @@ class AppState extends ChangeNotifier {
     settingsRestoredSignal.value++;
   }
 
-  Future<int> importEdgeBackup(String path) async {
+  Future<int> importEdgeBackup(String path, {int? resetGeneration}) async {
     lastImportNeedsReentry = const [];
     lastImportPrefsRestored = 0;
     lastImportPrefsRefused = 0;
     importRollupError = null;
     lastImportArchiveSkipped = 0;
     lastImportArchiveRestored = 0;
+    lastImportRowsRestored = 0;
     // Gzipped auto-backups (`.db.gz`) are inflated INSIDE importFromDbFile —
     // do not add it back here. Its inflate checks the gzip trailer, so a
     // truncated backup fails loudly; `gzip.decoder` returns partial output
@@ -888,21 +901,28 @@ class AppState extends ChangeNotifier {
     final progress = RestoreProgress();
     ImportSummary counts;
     try {
-      counts = await LocalDb.importFromDbFile(path, progress: progress);
+      counts = await LocalDb.importFromDbFile(path, progress: progress, resetGeneration: resetGeneration);
     } catch (e) {
-      if (!progress.committed) {
+      if (!progress.committed && progress.keysWritten.isEmpty) {
         // Nothing committed to report: the caller's zero-count error path.
         invalidateLiveStepCalibration();
         await _loadAlarmSchedule();
         if (isConnected) await _syncArmNextAlarmOccurrence();
         rethrow;
       }
-      // Some pages are already durable. Report them and carry on with the
-      // normal follow-up work instead of calling it a total failure.
-      lastImportPartial = 'restored ${progress.days} days '
-          '(${progress.rows} rows in finished tables), then stopped: '
-          '${progress.phase}: $e'
-          '${progress.settingsError == null ? '' : '; settings not restored: ${progress.settingsError}'}';
+      // Some pages, or some settings, are already durable. Report them and
+      // carry on with the normal follow-up work instead of calling it a total
+      // failure: a setting written before the failure has to take effect and
+      // be counted, not sit in storage behind a report that says nothing came
+      // in.
+      lastImportPartial = progress.committed
+          ? 'restored ${progress.days} days '
+              '(${progress.rows} rows in finished tables), then stopped: '
+              '${progress.phase}: $e'
+              '${progress.settingsError == null ? '' : '; settings not restored: ${progress.settingsError}'}'
+          : 'restored ${progress.keysWritten.length} '
+              'setting${progress.keysWritten.length == 1 ? '' : 's'}, then '
+              'stopped: ${progress.phase}: $e';
       _log('[import] $lastImportPartial');
       counts = ImportSummary({...progress.counts, '_days': progress.days},
           keysWritten: progress.keysWritten,
@@ -937,6 +957,10 @@ class AppState extends ChangeNotifier {
     // the `finally` above is what makes that true.
     lastImportArchiveSkipped = counts['_substrate_archive_skipped'] ?? 0;
     lastImportArchiveRestored = counts['substrate_archive'] ?? 0;
+    // Rows that changed something, not rows offered: a REPLACE of an
+    // identical row or an ignored insert is a no-op, and restoring the same
+    // backup twice must report nothing added.
+    lastImportRowsRestored = counts[LocalDb.kRestoreChangedRowsKey] ?? 0;
     if (lastImportArchiveSkipped > 0) {
       _log(
         'import: $lastImportArchiveSkipped raw-history archive buckets are in '

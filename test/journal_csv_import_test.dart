@@ -141,6 +141,14 @@ void main() {
     expect(p.rows.single.note, note);
   });
 
+  test("a note that already begins with an apostrophe before a formula "
+      'character comes home unchanged', () {
+    const note = "'=x";
+    final line = csvRow(['2026-01-01', 'work', note]);
+    final p = parse('date,tags,note\n$line\n');
+    expect(p.rows.single.note, note);
+  });
+
   test('a note that legitimately begins with an apostrophe is untouched', () {
     final p = parse("date,tags,note\n2026-01-01,a,'twas fine\n");
     expect(p.rows.single.note, "'twas fine");
@@ -151,6 +159,27 @@ void main() {
     final p = parse('date,tags,note\n$line\n');
     expect(p.rows.single.note, note);
     expect(p.rows.single.tags, ["'@home"]);
+  });
+
+  test('a note starting with two apostrophes then a leader survives too', () {
+    const note = "''-5 on the scale";
+    final line = csvRow(['2026-01-01', 'work', note]);
+    final p = parse('date,tags,note\n$line\n');
+    expect(p.rows.single.note, note);
+  });
+
+  test('tags round-trip exactly, whichever one starts with an escape-like '
+      'apostrophe', () {
+    for (final tags in [
+      ['ok', "'=x"],
+      ['=x', 'ok'],
+      ["'=x", 'ok'],
+      ['ok', '+1', "'@home"],
+    ]) {
+      final line = csvRow(['2026-01-01', tags.join('; '), 'n']);
+      final p = parse('date,tags,note\n$line\n');
+      expect(p.rows.single.tags, tags, reason: 'cell $line');
+    }
   });
 
   test('a cp1252 file out of a spreadsheet fails as a FormatException, before '

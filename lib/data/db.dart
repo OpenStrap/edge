@@ -13525,13 +13525,13 @@ class LocalDb {
   /// [progress], when given, is filled as the merge runs so a caller that
   /// catches an error can say how much was already committed.
   static Future<ImportSummary> importFromDbFile(String path,
-      {RestoreProgress? progress}) {
-    final resetGeneration = ResetGate.generation;
-    final acceptedBeforeReset = !ResetGate.active;
+      {RestoreProgress? progress, int? resetGeneration}) {
+    final gen = resetGeneration ?? ResetGate.generation;
+    final acceptedBeforeReset = !ResetGate.active && !ResetGate.changedSince(gen);
     return withStorageOperation(() {
-      // Reset owns the storage slot through its wipe. A restore queued before
-      // or during it must not take the next slot and repopulate the new store.
-      if (!acceptedBeforeReset || ResetGate.changedSince(resetGeneration)) {
+      // Reset owns the storage slot through its wipe. A restore started before
+      // or queued during it must not take the next slot and repopulate the new store.
+      if (!acceptedBeforeReset || ResetGate.changedSince(gen)) {
         throw StateError(
             'The restore was cancelled because app data was reset.');
       }
@@ -13928,6 +13928,7 @@ class LocalDb {
   static Future<int> _mergeRawArchive(Database src, Database db, {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
+    void Function(int added)? onRowsAdded,
   }) async {
     var copied = 0;
     Future<void> pageFrom(String table, String hexSql) async {
@@ -13947,6 +13948,7 @@ class LocalDb {
         );
         if (page.isEmpty) return;
         after = (page.last['_r'] as num).toInt();
+        var added = 0;
         await db.transaction((txn) async {
           await beforePageCommit(txn);
           final batch = txn.batch();
@@ -13968,9 +13970,13 @@ class LocalDb {
             );
             copied++;
           }
-          await batch.commit(noResult: true);
+          // An ignored insert (a frame already here) returns no row id.
+          added = (await batch.commit())
+              .where((id) => id is int && id > 0)
+              .length;
         });
         onPageCommitted();
+        onRowsAdded?.call(added);
       }
     }
 
@@ -14004,6 +14010,117 @@ class LocalDb {
     } finally {
       debugRowByRowMerge = previous;
     }
+  }
+
+  /// Where a restore keeps the rows it actually changed, apart from the
+  /// per-table counts (which count every row it offered). A restore of the
+  /// same backup twice changes nothing the second time, and the report must
+  /// say so instead of "N entries added".
+  static const String kRestoreChangedRowsKey = '_rows_changed';
+
+  /// SQLite values compared the way the column holds them: 1 and 1.0 are the
+  /// same number, a blob by its bytes.
+  static bool _sameStoredValue(Object? a, Object? b) {
+    if (a is num && b is num) return a == b;
+    if (a is List<int> && b is List<int>) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (a[i] != b[i]) return false;
+      }
+      return true;
+    }
+    return a == b;
+  }
+
+  static String _storedKeyPart(Object? v) => v is num
+      ? 'n${v.toDouble()}'
+      : v is List<int>
+          ? 'b${base64.encode(v)}'
+          : 's$v';
+
+  /// How many of [rows] writing into [table] changes: a row whose primary key
+  /// is new, or (when [ignore] is false for it) whose key is here holding a
+  /// different value in a column the row carries. A REPLACE of an identical
+  /// row and an INSERT OR IGNORE of a key already here change nothing.
+  /// [before] are rows of [table] this restore removed ahead of the write (a
+  /// set it replaces wholesale), read as if still there. A table with no
+  /// declared primary key counts every row: each insert adds one.
+  static Future<int> _countChangingRows(
+    DatabaseExecutor x,
+    String table,
+    List<String> pk,
+    List<Map<String, Object?>> rows,
+    bool Function(Map<String, Object?> row) ignore, {
+    Map<String, Map<String, Object?>> before = const {},
+  }) async {
+    // `observation` declares no key; its identity is the UNIQUE expression
+    // index (device_id, ts_ms, source_kind, COALESCE(vendor_key, key)).
+    final byIdentity = pk.isEmpty && table == 'observation';
+    if (pk.isEmpty && !byIdentity) return rows.length;
+    const obsIdentity = ['device_id', 'ts_ms', 'source_kind'];
+    final width = byIdentity ? 4 : pk.length;
+    Object? idPart(Map<String, Object?> r, int i) => byIdentity
+        ? (i < 3 ? r[obsIdentity[i]] : r['vendor_key'] ?? r['key'])
+        : r[pk[i]];
+    final idSql = byIdentity
+        ? const [
+            '"device_id"',
+            '"ts_ms"',
+            '"source_kind"',
+            'COALESCE("vendor_key", "key")',
+          ]
+        : [for (final c in pk) '"${c.replaceAll('"', '""')}"'];
+    String keyOf(Map<String, Object?> r) => [
+          for (var i = 0; i < width; i++) _storedKeyPart(idPart(r, i)),
+        ].join('\u0000');
+    var changed = 0;
+    const chunk = 100;
+    for (var i = 0; i < rows.length; i += chunk) {
+      final part =
+          rows.sublist(i, i + chunk > rows.length ? rows.length : i + chunk);
+      final keyed = [
+        for (final r in part)
+          if (List.generate(width, (i) => i).every((i) => idPart(r, i) != null))
+            r,
+      ];
+      changed += part.length - keyed.length;
+      final here = <String, Map<String, Object?>>{};
+      if (keyed.isNotEmpty) {
+        final clause = '(${idSql.map((c) => '$c = ?').join(' AND ')})';
+        for (final r in await x.rawQuery(
+          'SELECT * FROM "${table.replaceAll('"', '""')}" WHERE '
+          '${List.filled(keyed.length, clause).join(' OR ')}',
+          [
+            for (final r in keyed)
+              for (var i = 0; i < width; i++) idPart(r, i),
+          ],
+        )) {
+          here[keyOf(r)] = r;
+        }
+      }
+      for (final r in keyed) {
+        final k = keyOf(r);
+        final old = here[k] ?? before[k];
+        if (old == null) {
+          changed++;
+        } else if (!ignore(r) &&
+            r.entries.any((e) => !_sameStoredValue(e.value, old[e.key]))) {
+          changed++;
+        }
+      }
+    }
+    return changed;
+  }
+
+  static Future<List<String>> _primaryKeyColumns(
+      DatabaseExecutor x, String table) async {
+    final info = await x.rawQuery(
+        'PRAGMA main.table_info("${table.replaceAll('"', '""')}")');
+    final pk = [
+      for (final c in info)
+        if (((c['pk'] as num?) ?? 0) > 0) c,
+    ]..sort((a, b) => (a['pk'] as num).compareTo(b['pk'] as num));
+    return [for (final c in pk) c['name'] as String];
   }
 
   static Future<Map<String, int>> _mergeFromDbFile(
@@ -14111,6 +14228,20 @@ class LocalDb {
     }
 
     final counts = progress?.counts ?? <String, int>{};
+    // Rows that changed something, committed page by page so a restore that
+    // stops partway still reports what it did land. See
+    // [kRestoreChangedRowsKey]. The raw archive buckets are reported apart.
+    counts[kRestoreChangedRowsKey] = 0;
+    void addChanged(String t, int n) {
+      // activity_review_meta is folded on every restore (its revision always
+      // moves), so it is bookkeeping, not something the backup brought.
+      if (t == SubstrateArchive.table || t == 'activity_review_meta') return;
+      counts[kRestoreChangedRowsKey] = (counts[kRestoreChangedRowsKey] ?? 0) + n;
+    }
+    // Rows a wholesale replace removed ahead of re-writing them (a hyrox
+    // race's segments), keyed as [_countChangingRows] keys them, so writing
+    // the same segments back does not count as a change.
+    final removedBeforeWrite = <String, Map<String, Map<String, Object?>>>{};
     // DISTINCT DAYS ACTUALLY WRITTEN — the number the caller reports as
     // "N days imported".
     //
@@ -14453,6 +14584,38 @@ class LocalDb {
       // on the per-row path.
       final insertSql = 'INSERT OR REPLACE INTO main.${quoteSql(t)} '
           '(${columns.map(quoteSql).join(', ')}) $selectSql ORDER BY s.rowid';
+      // Source rows whose write changes something: a key that is new here,
+      // or one held with a different value in a column the copy writes.
+      // changes() after the REPLACE counts an identical row too, so a second
+      // restore of the same file would report every row as added.
+      final pk = [
+        for (final c in destInfo.where((c) => ((c['pk'] as num?) ?? 0) > 0)
+            .toList()
+          ..sort((a, b) => (a['pk'] as num).compareTo(b['pk'] as num)))
+          c['name'] as String,
+      ];
+      // `observation` declares no key: what a REPLACE collides on is its
+      // UNIQUE expression index, so that is the identity a row is matched by.
+      final byIdentity = pk.isEmpty &&
+          t == 'observation' &&
+          const ['device_id', 'ts_ms', 'source_kind', 'vendor_key', 'key']
+              .every(expressions.containsKey);
+      final changedSql = (pk.isEmpty && !byIdentity) ||
+              !pk.every(expressions.containsKey)
+          ? null
+          : 'SELECT COUNT(*) FROM imp.${quoteSql(t)} s WHERE $where AND '
+              'NOT EXISTS (SELECT 1 FROM main.${quoteSql(t)} m WHERE ${[
+              if (byIdentity) ...[
+                'm.device_id = ${expressions['device_id']}',
+                'm.ts_ms = ${expressions['ts_ms']}',
+                'm.source_kind = ${expressions['source_kind']}',
+                'COALESCE(m.vendor_key, m.key) = '
+                    'COALESCE(${expressions['vendor_key']}, ${expressions['key']})',
+              ] else
+                for (final c in pk) 'm.${quoteSql(c)} = ${expressions[c]}',
+              for (final c in columns)
+                if (!pk.contains(c)) 'm.${quoteSql(c)} IS ${expressions[c]}',
+            ].join(' AND ')})';
 
       // Small enough that a band-sync commit (which must land before the ACK)
       // never waits long behind one, and a salvage loses little to one
@@ -14508,6 +14671,7 @@ class LocalDb {
         var lower = _kBeforeEveryRowid;
         for (final upper in ends) {
           final first = lower == _kBeforeEveryRowid;
+          var pageChanged = 0;
           await db.transaction((txn) async {
             await beforePageCommit(txn);
             if (t == 'day_result' && first) {
@@ -14530,11 +14694,17 @@ class LocalDb {
                 days.map((row) => '${row['day_id']}'),
               );
             }
+            final changing = changedSql == null
+                ? null
+                : Sqflite.firstIntValue(
+                    await txn.rawQuery(changedSql, [lower, upper]));
             await txn.execute(insertSql, [lower, upper]);
-            copied += Sqflite.firstIntValue(
+            final wrote = Sqflite.firstIntValue(
                   await txn.rawQuery('SELECT changes()'),
                 ) ??
                 0;
+            copied += wrote;
+            pageChanged = changing ?? wrote;
             if (t == 'decoded_rr') {
               // Materialised and driven from the chunk's seconds, so the
               // delete walks decoded_rr's (device_id, ts_ms, beat_index) key
@@ -14552,10 +14722,17 @@ class LocalDb {
                 SELECT r.rowid FROM temp._restore_rr_carried c
                 JOIN main.decoded_rr r
                   ON r.device_id = c.d AND r.ts_ms = c.k AND r.beat_index > c.m)''');
+              // A stale local beat removed here is a change to what is stored,
+              // even when every beat the backup carries matches.
+              pageChanged += Sqflite.firstIntValue(
+                    await txn.rawQuery('SELECT changes()'),
+                  ) ??
+                  0;
               await txn.execute('DROP TABLE temp._restore_rr_carried');
             }
           });
           onPageCommitted();
+          addChanged(t, pageChanged);
           lower = upper;
         }
         failed = false;
@@ -14658,7 +14835,8 @@ class LocalDb {
             await detachImp(); // a detach a bulk table left failed
             counts[t] = await _mergeRawArchive(src, db,
                 beforePageCommit: beforePageCommit,
-                onPageCommitted: onPageCommitted);
+                onPageCommitted: onPageCommitted,
+                onRowsAdded: (n) => addChanged(t, n));
           } catch (_) {
             if (!tolerant) rethrow;
             counts[t] = 0;
@@ -14861,6 +15039,7 @@ class LocalDb {
           // local set is cleared once, on the first row, never per page.
           final replacedSets = <String>{};
           var copied = 0;
+          final pk = await _primaryKeyColumns(db, t);
           var page = firstPage;
           // ONE TRANSACTION PER PAGE, not per table. The whole-table transaction
           // this replaces could only ever commit if the entire table fit in
@@ -14891,6 +15070,7 @@ class LocalDb {
                 }
               }
             }
+            var pageChanged = 0;
             await db.transaction((txn) async {
               // Rotate atomically with the first committed page. A killed
               // process must not leave old scratch valid after partial restore.
@@ -15193,6 +15373,15 @@ class LocalDb {
                   // sessions never reach here, so their segments stay protected.
                   // MUST run on the transaction (txn), not db — calling db.*
                   // inside db.transaction deadlocks.
+                  // Kept aside first: the same segments written back are not
+                  // a change (see [_countChangingRows]).
+                  final segPk = await _primaryKeyColumns(txn, 'hyrox_segment');
+                  final gone = removedBeforeWrite['hyrox_segment'] ??= {};
+                  for (final r in await txn.query('hyrox_segment',
+                      where: 'session_id = ?', whereArgs: ['${row['id']}'])) {
+                    gone[[for (final c in segPk) _storedKeyPart(r[c])]
+                        .join('\u0000')] = r;
+                  }
                   await txn.delete(
                     'hyrox_segment',
                     where: 'session_id = ?',
@@ -15305,19 +15494,24 @@ class LocalDb {
               // tail sweep can only ever clear the WRITING device's stale
               // beats, never the other band's for the same second.
               final highestBeat = <(Object?, Object?), int>{};
+              // A device with its own finalized history keeps its own
+              // baselines (the frozen movement floor among them).
+              bool keepsLocal(Map<String, Object?> row) =>
+                  t == 'baselines' &&
+                  (row['key'] == 'sleep_user_profile'
+                      ? SleepProfilePolicy.foldedDays(
+                                  row['payload_json'] as String?)
+                              .length <=
+                          localProfileNights
+                      : finalizedDays.isNotEmpty);
+              pageChanged = await _countChangingRows(
+                  txn, t, pk, rows, keepsLocal,
+                  before: removedBeforeWrite[t] ?? const {});
               for (final row in rows) {
                 batch.insert(
                   t,
                   row,
-                  // A device with its own finalized history keeps its own
-                  // baselines (the frozen movement floor among them).
-                  conflictAlgorithm: t == 'baselines' &&
-                          (row['key'] == 'sleep_user_profile'
-                              ? SleepProfilePolicy.foldedDays(
-                                          row['payload_json'] as String?)
-                                      .length <=
-                                  localProfileNights
-                              : finalizedDays.isNotEmpty)
+                  conflictAlgorithm: keepsLocal(row)
                       ? ConflictAlgorithm.ignore
                       : ConflictAlgorithm.replace,
                 );
@@ -15334,6 +15528,14 @@ class LocalDb {
                 if (++ops >= chunkOps) await flush();
               }
               for (final e in highestBeat.entries) {
+                // The sweep removes stale local beats: count them, they change
+                // what is stored even when the beats carried here are identical.
+                pageChanged += Sqflite.firstIntValue(await txn.rawQuery(
+                      'SELECT COUNT(*) FROM decoded_rr WHERE device_id = ? '
+                      'AND ts_ms = ? AND beat_index > ?',
+                      [e.key.$1, e.key.$2, e.value],
+                    )) ??
+                    0;
                 batch.delete(
                   'decoded_rr',
                   where: 'device_id = ? AND ts_ms = ? AND beat_index > ?',
@@ -15344,6 +15546,7 @@ class LocalDb {
               await flush();
             });
             onPageCommitted();
+            addChanged(t, pageChanged);
             // Advance past the last row this page actually delivered. Read the
             // cursor BEFORE dropping the page, and stop on a short page rather
             // than issuing one more query to discover the end.
@@ -17447,6 +17650,80 @@ class LocalDb {
     await db.delete('cycle_log', where: 'date = ?', whereArgs: [date]);
   }
 
+  /// Add a cycle marker for [date] unless that date already has one. Inside
+  /// the caller's transaction [tx]. For imports, which never replace what is
+  /// already on the phone: a date that has a marker is left alone, and the
+  /// answer says whether that marker is the same one or a different one, so
+  /// the report never calls a different entry "already here".
+  static Future<ImportRowFate> addCycleLogIfAbsent(DatabaseExecutor tx,
+      String date, String kind, {String? note}) async {
+    final here = await tx.rawQuery(
+        'SELECT kind, note FROM cycle_log WHERE date = ? LIMIT 1', [date]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      return h['kind'] == kind && _sameNote(h['note'], note)
+          ? ImportRowFate.alreadyHere
+          : ImportRowFate.differs;
+    }
+    await tx.insert('cycle_log', {'date': date, 'kind': kind, 'note': note});
+    return ImportRowFate.added;
+  }
+
+  /// Notes as a sheet carries them: absent and empty are the same, and the
+  /// surrounding whitespace a spreadsheet trims is not a difference.
+  static bool _sameNote(Object? a, Object? b) =>
+      ('${a ?? ''}').trim() == ('${b ?? ''}').trim();
+
+  /// Add [date]'s symptoms unless that date already has an entry. Same
+  /// contract as [addCycleLogIfAbsent]; the symptoms compare as a set.
+  static Future<ImportRowFate> addCycleSymptomIfAbsent(DatabaseExecutor tx,
+      String date, List<String> symptoms, {String? note}) async {
+    final here = await tx.rawQuery(
+        'SELECT symptoms_json, note FROM cycle_symptom WHERE date = ? LIMIT 1',
+        [date]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      Set<String>? stored;
+      try {
+        stored = {
+          for (final x in jsonDecode('${h['symptoms_json']}') as List) '$x',
+        };
+      } catch (_) {
+        stored = null; // unreadable here: not provably the same
+      }
+      final same = stored != null &&
+          stored.length == symptoms.toSet().length &&
+          stored.containsAll(symptoms) &&
+          _sameNote(h['note'], note);
+      return same ? ImportRowFate.alreadyHere : ImportRowFate.differs;
+    }
+    await tx.insert('cycle_symptom', {
+      'date': date,
+      'symptoms_json': jsonEncode(symptoms),
+      'note': note,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    });
+    return ImportRowFate.added;
+  }
+
+  /// Add a breathing session unless one already starts at the same moment.
+  /// Same contract as [addCycleLogIfAbsent]: the one here is compared on
+  /// every column [row] carries.
+  static Future<ImportRowFate> addBreathingSessionIfAbsent(
+      DatabaseExecutor tx, Map<String, Object?> row) async {
+    final here = await tx.rawQuery(
+        'SELECT * FROM breathing_session WHERE started_at = ? LIMIT 1',
+        [row['started_at']]);
+    if (here.isNotEmpty) {
+      final h = here.single;
+      return row.entries.every((e) => _sameStoredValue(e.value, h[e.key]))
+          ? ImportRowFate.alreadyHere
+          : ImportRowFate.differs;
+    }
+    await tx.insert('breathing_session', row);
+    return ImportRowFate.added;
+  }
+
   /// All cycle markers, oldest first.
   static Future<List<Map<String, dynamic>>> cycleLogs() async {
     final db = await instance;
@@ -18871,3 +19148,9 @@ List<String?> _reencodeBatch(List<String> payloads) {
   }
   return out;
 }
+
+/// What an import did with one row it was offered: wrote it, found the same
+/// entry already on the phone, or found a DIFFERENT entry where it would go.
+/// Imports never overwrite the phone's copy, so the last is left alone too,
+/// but it is not "already here" and the report says so.
+enum ImportRowFate { added, alreadyHere, differs }
