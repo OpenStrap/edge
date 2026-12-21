@@ -3257,7 +3257,7 @@
   "activityMergeOverlapping": "Ces séances se chevauchent désormais et ne peuvent pas être fusionnées. Vérifiez-les une par une.",
   "activityMergeTooFar": "Ces séances sont désormais trop éloignées pour être fusionnées.",
   "activityMergeWindowMissesOne": "Gardez une partie de la première et de la dernière séance dans ces horaires pour les fusionner.",
-  "activityMergeOverlapsPendingWorkout": "Cela chevauche une autre séance en attente. Réduisez les horaires aux séances que vous fusionnez et réessayez.",
+  "activityMergeOverlapsPendingWorkout": "Cela chevauche une autre séance en attente. Réduisez les horaires aux séances que vous fusionnez, ou revenez en arrière et examinez d’abord cette séance.",
   "activityMergeSavedOtherType": "Cette séance est déjà enregistrée avec son premier type. Modifiez le type depuis la séance enregistrée.",
   "activitySaveConfirm": "Enregistrer et confirmer",
   "activityNothing": "Rien à vérifier",
