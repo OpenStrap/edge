@@ -48,6 +48,7 @@ import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
 import '../activity/stopwatch.dart';
+import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
 import '../activity/zones.dart' show ZonesDetail;
 import 'slot_scrub.dart';
@@ -989,6 +990,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       const SizedBox(height: S.x3),
       ..._importCard(c, d),
       ..._morningAfter(c, p, d),
+      if (d.setHistory.isNotEmpty) ...[
+        const SizedBox(height: S.x3),
+        detailLinkRow(
+            c,
+            LucideIcons.dumbbell,
+            loc?.strengthProgressTitle ?? 'Strength progress',
+            loc?.strengthProgressSub ??
+                'History, volume and records for each exercise',
+            () => _push(c, const StrengthProgressScreen())),
+      ],
       const SizedBox(height: S.x5),
       for (final w in d.workouts) ...[
         _HistoryRow(w,

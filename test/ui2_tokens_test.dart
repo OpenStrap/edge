@@ -221,6 +221,9 @@ const _notComponents = {
   // `CuffReadingRow` is the pure row and is in the gallery;
   // blood_pressure_ui_test.dart pumps both with a fake loader.
   'CuffBpEntryCard', 'BloodPressureScreen',
+  // Strength progress: two screens that read the database; their body is the
+  // gallery's 'exercise_progress', and strength_progress_test.dart pumps both.
+  'StrengthProgressScreen', 'ExerciseProgressScreen',
   // Focus timer: a screen wired to AppState's timer and the band, reached from Wellness.
   'FocusTimerScreen',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart

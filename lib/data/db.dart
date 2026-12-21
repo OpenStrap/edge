@@ -6811,6 +6811,25 @@ class LocalDb {
     );
   }
 
+  /// Every logged set of the finished sessions, oldest session first, with the
+  /// time its session started as `session_ts` (the set's own time when the
+  /// session row is gone). The open session is left out: a workout still
+  /// running is not a point on a history. [exerciseKey] narrows it to one lift.
+  static Future<List<Map<String, Object?>>> strengthProgressRows(
+      {String? exerciseKey}) async {
+    final db = await instance;
+    return db.rawQuery('''
+      SELECT s.*, COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
+      FROM strength_set s
+      LEFT JOIN sessions se ON se.id = s.session_id
+      WHERE se.status IS NOT 'live'
+        AND s.reps > 0
+        AND COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) IS NOT NULL
+        ${exerciseKey == null ? '' : 'AND s.exercise_key = ?'}
+      ORDER BY session_ts ASC, s.session_id ASC, s.seq ASC
+    ''', [?exerciseKey]);
+  }
+
   /// Newest-set and heaviest-set candidates per logged exercise, in two
   /// queries. The caller keeps the first row per key (most reps wins a tie).
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.
