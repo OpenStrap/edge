@@ -5440,9 +5440,13 @@ class BleEngine {
 
   Future<bool> _sendGetDataRange({_Session? owner}) {
     // Until this request is answered, the window in [state] is an earlier
-    // session's (it is only ever replaced, never cleared, so the support
-    // report keeps it); see [DeviceState.dataRangeFresh].
-    state.dataRangeFresh = false;
+    // one's (it is only ever replaced, never cleared, so the support report
+    // keeps it); see [DeviceState.dataRangeFresh]. Published, so a reader
+    // drops the old window now rather than on the next unrelated change.
+    if (state.dataRangeFresh) {
+      state.dataRangeFresh = false;
+      onState(state);
+    }
     return _send(Cmd.getDataRange, _offloadPayload, owner: owner);
   }
   /// [beforeTransport]: see [_write] — where a request becomes the one the
