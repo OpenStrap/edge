@@ -1000,6 +1000,11 @@ class WorkoutController {
   /// drop from a save without reading the row back.
   String? droppedSessionId;
 
+  /// The last few sessions a stop dropped, so a Finish still finds its own
+  /// drop when a second session was dropped before it read the answer.
+  final List<String> _droppedIds = [];
+  bool wasDropped(String id) => _droppedIds.contains(id);
+
   Future<void> stopWorkout() {
     final w = activeWorkout;
     // No session left: whatever stop is still clearing up is the answer.
@@ -1077,6 +1082,8 @@ class WorkoutController {
     }
     if (!identical(activeWorkout, w)) return;
     droppedSessionId = id;
+    _droppedIds.add(id);
+    if (_droppedIds.length > 8) _droppedIds.removeAt(0);
     await _cancelActiveWorkoutTeardown();
     // The session is gone and its draft with it: a session that starts during
     // the clean-up below is not under this drop's gate.

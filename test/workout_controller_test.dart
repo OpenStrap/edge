@@ -203,6 +203,22 @@ void main() {
       );
     });
 
+    // `droppedSessionId` holds only the last one; Finish asks about its own.
+    test('each dropped session is still reported after another is dropped',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-drop-1', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      await r.c.stopWorkout();
+      await started(r, 'wc-drop-2', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      await r.c.stopWorkout();
+      expect(r.c.droppedSessionId, 'wc-drop-2');
+      expect(r.c.wasDropped('wc-drop-1'), isTrue);
+      expect(r.c.wasDropped('wc-drop-2'), isTrue);
+      expect(r.c.wasDropped('wc-never'), isFalse);
+    });
+
     test('a session of exactly a minute is stored', () async {
       final r = _Rig();
       await started(r, 'wc-minute', type: 'volleyball');

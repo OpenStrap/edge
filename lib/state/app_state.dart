@@ -8045,6 +8045,7 @@ class AppState extends ChangeNotifier {
 
   /// The last session a stop dropped as under a minute with nothing typed.
   String? get droppedSessionId => _workoutController.droppedSessionId;
+  bool wasDropped(String id) => _workoutController.wasDropped(id);
 
   Future<void> deleteWorkout(String id) => _workoutController.deleteWorkout(id);
 

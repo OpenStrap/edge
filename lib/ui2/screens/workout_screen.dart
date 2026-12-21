@@ -1837,7 +1837,7 @@ Future<ActivityResult> _finishSession(
   // Under a minute with nothing typed, the stop dropped the session: nothing
   // below has a row to write against, and the live screen shows a notice
   // instead of a summary.
-  if (app.droppedSessionId == id) return draft.copyWith(dropped: true);
+  if (app.wasDropped(id)) return draft.copyWith(dropped: true);
   // The row exists from here on, so the summary can carry its id — which is
   // what TS-09's rating is written against. A draft that never reached the
   // database keeps a null id and is never offered the prompt.
