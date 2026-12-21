@@ -269,6 +269,30 @@ void main() {
     expect(repo.mergedWith, ['after']);
   });
 
+  testWidgets('a merge across midnight shows the date on the next day\'s rows',
+      (t) async {
+    int ts(int d, int h, int m) =>
+        DateTime(2026, 12, d, h, m).millisecondsSinceEpoch ~/ 1000;
+    ActivitySuggestion at(String id, int a, int b) => ActivitySuggestion(
+          id: id,
+          kind: ActivityKind.workout,
+          startTs: a,
+          endTs: b,
+          revision: 0,
+          details: const {'sport': 'unrecognized'},
+        );
+    await pump(t, items: [
+      at('after', ts(19, 0, 10), ts(19, 0, 40)),
+      at('before', ts(18, 23, 20), ts(18, 23, 50)),
+    ]);
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Dec 19 12:10'), findsWidgets);
+    // The first bout is on the group's own day: time only.
+    expect(find.textContaining('Dec 18 11:20'), findsNothing);
+    expect(find.textContaining('11:20 PM – 11:50 PM'), findsOneWidget);
+  });
+
   testWidgets('a merge whose later workout grew keeps both on reload', (
     t,
   ) async {

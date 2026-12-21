@@ -13604,7 +13604,7 @@
   "@activityMergeWindowMissesOne": {
     "description": "Merge editor: the chosen times drop the first or last workout entirely, so the merge cannot save."
   },
-  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to the workouts you are merging and try again.",
+  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to the workouts you are merging, or go back and review that workout first.",
   "@activityMergeOverlapsPendingWorkout": {
     "description": "Merge refused: the chosen times also cover another pending detected workout."
   },

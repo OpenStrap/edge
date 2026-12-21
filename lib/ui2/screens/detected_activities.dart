@@ -564,6 +564,16 @@ class MergeGroupCard extends StatelessWidget {
         alwaysUse24HourFormat: h24);
     final (first, last) = (workouts.last, workouts.first);
     final total = ((last.endTs - first.startTs) / 60).round();
+    // The group's date sits above the rows once; a row on another day (a
+    // merge across midnight) carries its own, so no bout loses its day.
+    final firstDay =
+        DateTime.fromMillisecondsSinceEpoch(first.startTs * 1000);
+    String stamp(int ts) {
+      final at = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+      return DateUtils.isSameDay(at, firstDay)
+          ? time(ts)
+          : '${material.formatShortMonthDay(at)} ${time(ts)}';
+    }
     // A fixed-width gutter: dots for the bouts, a dashed line for the stops,
     // so the column reads as one strand.
     Widget gutter(Widget child) => SizedBox(width: 24, child: Center(child: child));
@@ -603,7 +613,7 @@ class MergeGroupCard extends StatelessWidget {
                 const SizedBox(width: S.x2),
                 Expanded(
                   child: Text(
-                    '${time(w.startTs)} – ${time(w.endTs)}',
+                    '${stamp(w.startTs)} – ${stamp(w.endTs)}',
                     style: F.body.copyWith(color: p.ink),
                   ),
                 ),
@@ -651,7 +661,7 @@ class MergeGroupCard extends StatelessWidget {
           ],
           const SizedBox(height: S.x3),
           Text(
-            '${time(first.startTs)} – ${time(last.endTs)} · '
+            '${stamp(first.startTs)} – ${stamp(last.endTs)} · '
             '${l?.activityLengthMinutes(total) ?? '$total min'}',
             style: F.body.copyWith(color: accent, fontWeight: FontWeight.w600),
           ),
