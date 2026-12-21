@@ -490,6 +490,34 @@ void main() {
       );
     });
 
+    test('a failed pick is cleared before the next one extracts', () async {
+      final bad = await write(
+        'nested.gz',
+        gzip.encode(_zipOf({'inner.csv': 'a,b'})),
+      );
+      final good = await write('data.csv.gz', gzip.encode(utf8.encode('a,b')));
+      final failures = <String, Object>{};
+      final out = await resolveImportCsvPaths(
+        [bad, good],
+        flavor: 'WHOOP',
+        failures: failures,
+      );
+      try {
+        expect(failures.keys, [bad]);
+        final tmp = File(out.paths.single).parent.parent;
+        expect(
+          [
+            for (final e in tmp.listSync())
+              e.uri.pathSegments.where((x) => x.isNotEmpty).last,
+          ],
+          ['a1'],
+          reason: 'the failed pick kept its unpacked files until the end',
+        );
+      } finally {
+        await out.dispose();
+      }
+    });
+
     test('a corrupt gzip fails with guidance and leaves nothing behind',
         () async {
       // Valid magic so the sniff routes it here, garbage where the deflate

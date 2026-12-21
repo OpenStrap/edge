@@ -17,6 +17,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart' show DatabaseException;
 
 import '../compute/derivation_engine.dart' show kAlgoVersion, DerivationEngine;
 import '../compute/profile.dart';
@@ -262,6 +263,11 @@ class WhoopImporter {
           finalizeError = e;
         }
       }
+      // A file that failed while being processed is named against the pick it
+      // came from, beside the picks that could not be opened at all.
+      for (final e in r.failedFiles.entries) {
+        failed.putIfAbsent(resolved.origin[e.key] ?? e.key, () => e.value);
+      }
       // Back to what the user picked: a file is unread only when nothing was
       // read from any CSV it resolved to (an archive can be partly supported).
       final bad = r.unrecognisedFiles.toSet();
@@ -307,9 +313,14 @@ class WhoopImporter {
     } catch (_) {
       deletedWorkouts = const {};
     }
+    // A file that cannot be processed (a cell that will not convert, say) is
+    // named and the rest still run; what it already contributed stays. A reset
+    // or a storage failure is the batch's, not the file's, and still stops it.
+    final fileErrors = <String, Object>{};
     try {
       for (final path in csvPaths) {
       _stopIfReset(resetGeneration);
+      try {
       final rows = await _readCsv(path);
       if (rows.isEmpty) {
         unrecognised.add(path);
@@ -358,6 +369,10 @@ class WhoopImporter {
           }
         }
       }
+      } catch (e) {
+        if (e is StateError || e is DatabaseException) rethrow;
+        fileErrors[path] = e;
+      }
     }
     for (final entry in pendingDays.entries) {
       _stopIfReset(resetGeneration);
@@ -386,12 +401,13 @@ class WhoopImporter {
       );
     }
 
-      return WhoopImportResult(days, workouts, skipped, unrecognised);
+      return WhoopImportResult(
+          days, workouts, skipped, unrecognised, fileErrors);
     } catch (e) {
       if (days > 0 || workouts > 0 || skipped > 0) {
         throw WhoopPartialImportException(
           e,
-          WhoopImportResult(days, workouts, skipped, unrecognised),
+          WhoopImportResult(days, workouts, skipped, unrecognised, fileErrors),
         );
       }
       rethrow;

@@ -13437,9 +13437,26 @@ class LocalDb {
     bool Function(Map<String, Object?> row) ignore, {
     Map<String, Map<String, Object?>> before = const {},
   }) async {
-    if (pk.isEmpty) return rows.length;
-    String keyOf(Map<String, Object?> r) =>
-        [for (final c in pk) _storedKeyPart(r[c])].join('\u0000');
+    // `observation` declares no key; its identity is the UNIQUE expression
+    // index (device_id, ts_ms, source_kind, COALESCE(vendor_key, key)).
+    final byIdentity = pk.isEmpty && table == 'observation';
+    if (pk.isEmpty && !byIdentity) return rows.length;
+    const obsIdentity = ['device_id', 'ts_ms', 'source_kind'];
+    final width = byIdentity ? 4 : pk.length;
+    Object? idPart(Map<String, Object?> r, int i) => byIdentity
+        ? (i < 3 ? r[obsIdentity[i]] : r['vendor_key'] ?? r['key'])
+        : r[pk[i]];
+    final idSql = byIdentity
+        ? const [
+            '"device_id"',
+            '"ts_ms"',
+            '"source_kind"',
+            'COALESCE("vendor_key", "key")',
+          ]
+        : [for (final c in pk) '"${c.replaceAll('"', '""')}"'];
+    String keyOf(Map<String, Object?> r) => [
+          for (var i = 0; i < width; i++) _storedKeyPart(idPart(r, i)),
+        ].join('\u0000');
     var changed = 0;
     const chunk = 100;
     for (var i = 0; i < rows.length; i += chunk) {
@@ -13447,17 +13464,20 @@ class LocalDb {
           rows.sublist(i, i + chunk > rows.length ? rows.length : i + chunk);
       final keyed = [
         for (final r in part)
-          if (pk.every((c) => r[c] != null)) r,
+          if (List.generate(width, (i) => i).every((i) => idPart(r, i) != null))
+            r,
       ];
       changed += part.length - keyed.length;
       final here = <String, Map<String, Object?>>{};
       if (keyed.isNotEmpty) {
-        final clause =
-            '(${pk.map((c) => '"${c.replaceAll('"', '""')}" = ?').join(' AND ')})';
+        final clause = '(${idSql.map((c) => '$c = ?').join(' AND ')})';
         for (final r in await x.rawQuery(
           'SELECT * FROM "${table.replaceAll('"', '""')}" WHERE '
           '${List.filled(keyed.length, clause).join(' OR ')}',
-          [for (final r in keyed) for (final c in pk) r[c]],
+          [
+            for (final r in keyed)
+              for (var i = 0; i < width; i++) idPart(r, i),
+          ],
         )) {
           here[keyOf(r)] = r;
         }
@@ -13958,11 +13978,25 @@ class LocalDb {
           ..sort((a, b) => (a['pk'] as num).compareTo(b['pk'] as num)))
           c['name'] as String,
       ];
-      final changedSql = pk.isEmpty || !pk.every(expressions.containsKey)
+      // `observation` declares no key: what a REPLACE collides on is its
+      // UNIQUE expression index, so that is the identity a row is matched by.
+      final byIdentity = pk.isEmpty &&
+          t == 'observation' &&
+          const ['device_id', 'ts_ms', 'source_kind', 'vendor_key', 'key']
+              .every(expressions.containsKey);
+      final changedSql = (pk.isEmpty && !byIdentity) ||
+              !pk.every(expressions.containsKey)
           ? null
           : 'SELECT COUNT(*) FROM imp.${quoteSql(t)} s WHERE $where AND '
               'NOT EXISTS (SELECT 1 FROM main.${quoteSql(t)} m WHERE ${[
-              for (final c in pk) 'm.${quoteSql(c)} = ${expressions[c]}',
+              if (byIdentity) ...[
+                'm.device_id = ${expressions['device_id']}',
+                'm.ts_ms = ${expressions['ts_ms']}',
+                'm.source_kind = ${expressions['source_kind']}',
+                'COALESCE(m.vendor_key, m.key) = '
+                    'COALESCE(${expressions['vendor_key']}, ${expressions['key']})',
+              ] else
+                for (final c in pk) 'm.${quoteSql(c)} = ${expressions[c]}',
               for (final c in columns)
                 if (!pk.contains(c)) 'm.${quoteSql(c)} IS ${expressions[c]}',
             ].join(' AND ')})';
@@ -14072,6 +14106,12 @@ class LocalDb {
                 SELECT r.rowid FROM temp._restore_rr_carried c
                 JOIN main.decoded_rr r
                   ON r.device_id = c.d AND r.ts_ms = c.k AND r.beat_index > c.m)''');
+              // A stale local beat removed here is a change to what is stored,
+              // even when every beat the backup carries matches.
+              pageChanged += Sqflite.firstIntValue(
+                    await txn.rawQuery('SELECT changes()'),
+                  ) ??
+                  0;
               await txn.execute('DROP TABLE temp._restore_rr_carried');
             }
           });
@@ -14806,6 +14846,14 @@ class LocalDb {
                 if (++ops >= chunkOps) await flush();
               }
               for (final e in highestBeat.entries) {
+                // The sweep removes stale local beats: count them, they change
+                // what is stored even when the beats carried here are identical.
+                pageChanged += Sqflite.firstIntValue(await txn.rawQuery(
+                      'SELECT COUNT(*) FROM decoded_rr WHERE device_id = ? '
+                      'AND ts_ms = ? AND beat_index > ?',
+                      [e.key.$1, e.key.$2, e.value],
+                    )) ??
+                    0;
                 batch.delete(
                   'decoded_rr',
                   where: 'device_id = ? AND ts_ms = ? AND beat_index > ?',

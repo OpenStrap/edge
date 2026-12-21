@@ -504,6 +504,7 @@ Future<ImportOutcome> _runImport(
   // A zip the export screen wrote is its CSVs, each routed as if picked on
   // its own. Anything else — a vendor's ZIP included — is left as it is.
   final paths = <String>[];
+  final members = <(String, String)>[];
   for (final p in picked) {
     final List<String>? unpacked;
     try {
@@ -516,8 +517,23 @@ Future<ImportOutcome> _runImport(
     }
     if (unpacked != null) {
       say(l?.importStepUnpacking(nameOf(p)) ?? 'Opening ${nameOf(p)}…');
+      for (final m in unpacked) {
+        members.add((nameOf(p), m));
+      }
     }
     paths.addAll(unpacked ?? [p]);
+  }
+  // Two archives can hold a sheet of the same name: those carry their
+  // archive's name, so a refused one says which archive to fix. A sheet with
+  // a name of its own keeps it.
+  final sheetNames = <String, int>{};
+  for (final (_, m) in members) {
+    final n = m.split(Platform.pathSeparator).last;
+    sheetNames[n] = (sheetNames[n] ?? 0) + 1;
+  }
+  for (final (zip, m) in members) {
+    final n = m.split(Platform.pathSeparator).last;
+    if (sheetNames[n]! > 1) shown[m] = '$zip / $n';
   }
   // An encrypted backup is identified by its MAGIC, not its extension: it comes
   // back off iCloud Drive or a mail attachment with whatever name that round

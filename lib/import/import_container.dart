@@ -776,6 +776,9 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
   var archiveIndex = 0;
   try {
     for (final path in paths) {
+      // This pick's own extraction directory, so a failed pick can be cleared
+      // before the next one needs the space.
+      Directory? pickDir;
       try {
         final kind = await sniffFile(path);
         switch (kind) {
@@ -790,6 +793,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
             // destination made the second overwrite the first (and returned the
             // survivor's path twice).
             final into = Directory(p.join(tempDir.path, 'a${archiveIndex++}'));
+            pickDir = into;
             await into.create(recursive: true);
             final members =
                 await _extractCsvMembers(path, flavor: flavor, dir: into);
@@ -812,6 +816,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
             tempDir ??=
                 await Directory.systemTemp.createTemp('openstrap_import_');
             final gzInto = Directory(p.join(tempDir.path, 'a${archiveIndex++}'));
+            pickDir = gzInto;
             await gzInto.create(recursive: true);
             final inflated = await inflateGzip(path, gzInto);
             // Re-sniff rather than assume: a gzipped ZIP or database is still not
@@ -840,8 +845,12 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
         }
       } catch (e) {
         if (failures == null) rethrow;
-        // Whatever this pick already unpacked sits in its own subdirectory
-        // and goes with the temp directory on dispose; none of it is returned.
+        // Whatever this pick already unpacked is not returned: clear it now,
+        // so a later pick is not starved of the space it took. Other picks'
+        // directories stay.
+        try {
+          await pickDir?.delete(recursive: true);
+        } catch (_) {}
         failures[path] = e;
       }
     }
