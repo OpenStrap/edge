@@ -1888,6 +1888,23 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     var ok = false;
     try {
       final saved = await widget.onRetrySave!();
+      // The retry can land as a drop: too short, so nothing is stored. Say
+      // so, as Finish does, rather than show a summary of nothing.
+      if (saved.dropped) {
+        if (!mounted) return;
+        final l = AppLocalizations.of(context);
+        // The failed attempt's own notice may still be up.
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content:
+                  Text(l?.activityLiveTooShortToSave ?? 'Too short to save'),
+            ),
+          );
+        Navigator.of(context).popUntil((r) => r.isFirst);
+        return;
+      }
       if (saved.sessionId != null) {
         try {
           await LocalDb.replaceStrengthSets(

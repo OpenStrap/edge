@@ -272,6 +272,21 @@ void main() {
       await r.c.stopWorkout();
     });
 
+    test('the tallies hold at the stop time while the set read waits', () async {
+      final r = _Rig()..hr = 140;
+      await started(r, 'wc-hold', type: 'volleyball');
+      backdateRig(r, const Duration(seconds: 30));
+      final w = r.c.activeWorkout!;
+      double zoneTotal() => w.zoneSeconds.fold(0.0, (a, b) => a + b);
+      final before = zoneTotal();
+      final stop = r.c.stopWorkout();
+      // Inside the set read: a tick lands.
+      r.c.debugTickWorkout();
+      expect(zoneTotal(), before,
+          reason: 'what accrues in the wait would be saved past end_ts');
+      await stop;
+    });
+
     test(
       'a failed delete keeps a short session live, and a retry drops it',
       () async {

@@ -973,6 +973,11 @@ class WorkoutController {
   /// `activeWorkout` — so a workout that was saved was reported as unsaved.
   Future<void>? _stopping;
 
+  /// The stop time a stop in progress captured. While it is set the tallies
+  /// (zones, strain, calories) hold: a stop can wait on the set read, and what
+  /// accrues in that wait would be saved beside the earlier end time.
+  DateTime? _stopBoundary;
+
   /// The last session a stop dropped as too short (B7), so Finish can tell a
   /// drop from a save without reading the row back.
   String? droppedSessionId;
@@ -987,7 +992,11 @@ class WorkoutController {
     // Cleared on failure too: a failed write keeps the session live, and the
     // retry has to run a fresh stop rather than replay the error.
     return stop.whenComplete(() {
-      if (identical(_stopping, stop)) _stopping = null;
+      if (identical(_stopping, stop)) {
+        _stopping = null;
+        // A failed stop keeps the session live: its tallies run again.
+        _stopBoundary = null;
+      }
     });
   }
 
@@ -1002,6 +1011,7 @@ class WorkoutController {
     // The stop time is taken before any await: the set read below can wait
     // behind other database work, and that wait is not session time.
     final now = DateTime.now();
+    _stopBoundary = now;
     // A typed set is the one thing in a session no sensor can reproduce, so
     // its session is kept, and so is one whose sets could not be read. The
     // draft counts too: a failed set bank leaves a set there and not in the
@@ -1512,6 +1522,8 @@ class WorkoutController {
       }
       return;
     }
+    // A stop holds the tallies at the time it captured.
+    if (_stopBoundary != null) return;
     // [liveHr], not `device.liveHr`: a reading that is stale or arriving from a
     // band that has dropped is NOT a measurement of this second, and billing it
     // into the peak, the per-zone seconds and (through accrueHr) strain and

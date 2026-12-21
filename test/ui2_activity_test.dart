@@ -3169,6 +3169,37 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a retry that lands as a drop says too short, not a summary',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      var attempts = 0;
+      final r = _result(Arch.route);
+      await tester.pumpWidget(_frame(
+          ActivitySummary(r, weightKg: 72.4, onRetrySave: () async {
+            attempts++;
+            if (attempts == 1) throw StateError('disk');
+            return r.copyWith(dropped: true);
+          }),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('This session is not saved yet'), findsOneWidget);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('This session is not saved yet'), findsOneWidget,
+          reason: 'the first retry threw');
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      // The notice, not a summary of a session that is not stored. (The test
+      // frame has no route under the summary, so the pop has nowhere to go.)
+      expect(find.text('Too short to save'), findsOneWidget);
+    });
+
     testWidgets('retry save synchronizes edited strength sets',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
