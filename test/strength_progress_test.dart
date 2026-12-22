@@ -147,6 +147,9 @@ void main() {
     expect(of('Dumbbell Split Squat'), Movement.lunge);
     expect(of('Upright Row, SZ-bar'), Movement.shrug);
     expect(of('Renegade Row'), Movement.row);
+    expect(of('Bench dip'), Movement.dip); // not the bench press
+    expect(of('Nordic hamstring curl'), Movement.legMachine); // not the arms
+    expect(of('Muscle-up'), Movement.pullUp);
     expect(movementOf('not_in_the_catalogue'), isNull);
   });
 
