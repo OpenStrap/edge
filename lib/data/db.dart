@@ -18004,7 +18004,9 @@ class LocalDb {
   /// The activity streak's input: when each finished workout started and how
   /// long it ran, and nothing else. Two narrow columns instead of the full
   /// session payload, because the streak walks the whole history. Band and
-  /// manual sessions come from `sessions` (finished only), workouts another app
+  /// manual sessions come from `sessions` (finished only, and never a private
+  /// one: private means hidden from summaries and exports, and the streak card
+  /// is both), workouts another app
   /// recorded from `imported_workout` (a row without a source is skipped, the
   /// same rule the Activity list uses). Epoch SECONDS; `minutes` is null when
   /// the row carries no duration.
@@ -18013,7 +18015,7 @@ class LocalDb {
     final out = <({int startTs, int? minutes})>[];
     final own = await db.rawQuery(
       "SELECT start_ts, end_ts, duration_min FROM sessions "
-      "WHERE status IS NOT 'live' AND start_ts IS NOT NULL",
+      "WHERE status IS NOT 'live' AND start_ts IS NOT NULL AND private = 0",
     );
     for (final r in own) {
       final s = (r['start_ts'] as num?)?.toInt();

@@ -218,7 +218,7 @@ class StreakSheetBody extends StatelessWidget {
           padding: const EdgeInsets.only(top: S.x3),
           child: Text(
             l?.streakHeatNote ??
-                'Darker means more workout minutes. An outlined day was '
+                'Stronger orange means more workout minutes. An outlined day was '
                     'missed but did not break the current streak; one a week '
                     'is kept.',
             style: cap,

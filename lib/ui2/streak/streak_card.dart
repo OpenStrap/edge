@@ -313,6 +313,26 @@ class _FitLabel extends StatelessWidget {
   }
 }
 
+/// The off-screen overlay the card is drawn in for capture.
+///
+/// The overlay has no Material above it, and a Text without one is drawn with
+/// the framework's yellow double underline, which the capture would keep. So
+/// the card brings its own (transparent) Material.
+OverlayEntry streakCardOverlayEntry(GlobalKey key, StreakData data) =>
+    OverlayEntry(
+      builder: (_) => Positioned(
+        left: -10000,
+        top: 0,
+        child: RepaintBoundary(
+          key: key,
+          child: Material(
+            type: MaterialType.transparency,
+            child: StreakCard(data),
+          ),
+        ),
+      ),
+    );
+
 /// The streak card straight to the system share sheet, modelled on
 /// [shareCardDirect]: drawn once in the overlay, off screen, read back as a
 /// 1080 x 1920 PNG, then removed. No preview step; the card has no options.
@@ -327,13 +347,7 @@ Future<void> shareStreakCard(BuildContext c, StreakData data) async {
       'Could not open the share sheet.';
   final name = 'openstrap-streak-${data.days}.png';
   final key = GlobalKey();
-  final entry = OverlayEntry(
-    builder: (_) => Positioned(
-      left: -10000,
-      top: 0,
-      child: RepaintBoundary(key: key, child: StreakCard(data)),
-    ),
-  );
+  final entry = streakCardOverlayEntry(key, data);
   Overlay.of(c).insert(entry);
   try {
     final ByteData? png;

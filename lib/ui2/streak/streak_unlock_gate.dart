@@ -48,5 +48,12 @@ AwardTier? tierToCelebrate(StreakData d, {int? shown, void Function(int)? markSh
   return null;
 }
 
+/// A tier above the marker is waiting to be shown. No side effects (unlike
+/// [tierToCelebrate], which also seeds the marker on the first run).
+bool hasPendingStreakTier(StreakData d) {
+  final seen = streakTierShown();
+  return seen != null && d.tier > seen;
+}
+
 /// Records that [t] was shown, so it never plays again.
 void markStreakTierShown(AwardTier t) => _remember(t.index);

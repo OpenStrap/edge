@@ -2925,12 +2925,30 @@ class _HomeScreenState extends State<HomeScreen>
   /// when the screen was handed its data (goldens, gallery).
   StreakData? _streak;
 
+  /// A new tier was reached while another route covered this screen; ask again
+  /// when it is uncovered.
+  bool _unlockDeferred = false;
+
   void _loadStreak() {
     loadStreak(repoOf(context)).then((d) {
       if (!mounted || d == null) return;
       setState(() => _streak = d);
-      maybeShowStreakUnlock(context, d);
+      _unlockDeferred = maybeShowStreakUnlock(context, d);
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reading TickerMode here is what runs this again when a route above pops.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_unlockDeferred && visible) {
+      _unlockDeferred = false;
+      // A fresh read: what the held-back check saw may be stale by now.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadStreak();
+      });
+    }
   }
 
   // Home's reads. Event handlers call it; the display reads its sections.
@@ -3060,6 +3078,9 @@ class _HomeScreenState extends State<HomeScreen>
         away: away,
     );
     _dayAtHide = null;
+    // The streak card rolls over at midnight with no database change to say so
+    // ("Done today" from yesterday must not outlive the day).
+    if (widget.data == null) _loadStreak();
     // A past day kept after a short absence needs no read here: if its data
     // changes, the database revision reloads it like any other day.
     if (_day != null && !back) return;
@@ -3738,6 +3759,7 @@ class _HomeScreenState extends State<HomeScreen>
       }
     }
     await _model.refresh(LoadCause.pullToRefresh);
+    if (mounted && widget.data == null) _loadStreak();
   }
 
   Widget _glance(BuildContext c, HomeData d, {required bool isToday, bool pending = false,

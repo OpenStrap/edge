@@ -61,7 +61,7 @@ class StreakTile extends StatelessWidget {
     final none = d.days == 0;
     final next = d.next;
     final status = none
-        ? (l?.streakNoneSub ?? 'Any activity today starts one')
+        ? (l?.streakNoneSub ?? 'Record a workout today to start one')
         : d.doneToday
         ? (l?.streakDone ?? 'Done today')
         : (l?.streakOpen ?? 'Today still open');
@@ -251,7 +251,7 @@ class StreakHomeCard extends StatelessWidget {
           '${data.days}',
           unit: l?.streakDaysUnit ?? 'days',
           sub: data.days == 0
-              ? (l?.streakHomeNoneSub ?? 'Any activity starts one')
+              ? (l?.streakHomeNoneSub ?? 'Record a workout to start one')
               : data.doneToday
                   ? (l?.streakDone ?? 'Done today')
                   : (l?.streakOpen ?? 'Today still open'),

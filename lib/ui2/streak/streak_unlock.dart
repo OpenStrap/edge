@@ -19,10 +19,15 @@ bool _showing = false;
 
 /// Offers the unlock sheet when [d] reached a tier above the one last shown.
 /// Does nothing while another route covers this screen or a sheet is up.
-void maybeShowStreakUnlock(BuildContext context, StreakData d) {
-  if (_showing || !TickerMode.valuesOf(context).enabled) return;
+///
+/// Returns true when a tier is waiting but another route covers the screen, so
+/// it was held back: the caller asks again, with fresh data, once it is
+/// uncovered. The marker is not written for a held-back tier.
+bool maybeShowStreakUnlock(BuildContext context, StreakData d) {
+  if (_showing) return false;
+  if (!TickerMode.valuesOf(context).enabled) return hasPendingStreakTier(d);
   final t = tierToCelebrate(d);
-  if (t == null) return;
+  if (t == null) return false;
   _showing = true;
   // Marked first: a reload that lands while the sheet is open must not queue
   // a second one.
@@ -57,4 +62,5 @@ void maybeShowStreakUnlock(BuildContext context, StreakData d) {
     // Written again on close, in case a settings re-read undid the first write.
     markStreakTierShown(t);
   });
+  return false;
 }

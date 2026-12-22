@@ -227,7 +227,7 @@ void main() {
         ),
       );
       expect(find.text('No streak yet'), findsOneWidget);
-      expect(find.text('Any activity today starts one'), findsOneWidget);
+      expect(find.text('Record a workout today to start one'), findsOneWidget);
       expect(find.textContaining(' in '), findsNothing);
     });
 

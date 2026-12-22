@@ -120,7 +120,19 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     // finish, the gesture path, the Live Activity and an import alike.
     _load ??= _loadWorkoutData(context.read<AppState>());
     if (_streak == null) _loadStreak();
+    // A tier reached while a route covered this screen (a workout summary opens
+    // over it as the save lands) is offered when it is uncovered. Reading
+    // TickerMode here is what runs this again when that route pops.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_unlockDeferred && visible) {
+      _unlockDeferred = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadStreak();
+      });
+    }
   }
+
+  bool _unlockDeferred = false;
 
   /// Reads the streak, then offers the unlock sheet when a new tier was
   /// reached. A reload (a workout just saved) comes through here too.
@@ -128,7 +140,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     loadStreak(context.read<AppState>().repo).then((d) {
       if (!mounted || d == null) return;
       setState(() => _streak = d);
-      maybeShowStreakUnlock(context, d);
+      _unlockDeferred = maybeShowStreakUnlock(context, d);
     });
   }
 
@@ -1116,6 +1128,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     setState(() {
       _load = _loadWorkoutData(context.read<AppState>());
     });
+    // Neither a delete here nor an import bumps the insights revision, so the
+    // streak is re-read by hand.
+    _loadStreak();
   }
 
   /// Bring in what another app recorded. On History because that is the list
@@ -1285,6 +1300,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           _importing = false;
           _load = _loadWorkoutData(context.read<AppState>());
         });
+        _loadStreak();
       }
     }
   }

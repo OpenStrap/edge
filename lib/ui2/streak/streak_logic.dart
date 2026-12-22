@@ -92,6 +92,64 @@ StreakResult streakOf(
   return StreakResult(n, kept, i + 1);
 }
 
+/// The longest streak ever reached: the best of [streakOf] over every prefix of
+/// [cells], in one pass over them instead of one scan per prefix.
+///
+/// A run's length at a worked day depends only on the cells to its left, so it
+/// is carried forward: [base] is what the latest missed day, kept as a bridge,
+/// brings in from further left, and [since] counts the workout days after it.
+/// What a bridge brings in is read from [bridged], filled as each missed day
+/// goes by. A prefix that ends on a missed or rest day never beats the one
+/// before it, because a bridge only makes later bridges stricter.
+int bestStreakOf(
+  List<StreakDay> cells, {
+  StreakRestMode rest = StreakRestMode.free,
+}) {
+  final n = cells.length;
+  // bridged[i]: workout days in the run that continues left of a missed day i
+  // kept as its latest bridge.
+  final bridged = List<int>.filled(n, 0);
+  var best = 0, base = 0, since = 0;
+  for (var i = 0; i < n; i++) {
+    final c = cells[i];
+    if (c == StreakDay.active) {
+      since++;
+      if (base + since > best) best = base + since;
+      continue;
+    }
+    if (c == StreakDay.open) continue;
+    if (c == StreakDay.rest && rest == StreakRestMode.free) continue;
+    if (c == StreakDay.rest && rest == StreakRestMode.breaks) {
+      base = 0;
+      since = 0;
+      continue;
+    }
+    // A missed day, or a rest day that counts as one.
+    var a = 0, k = i - 1;
+    while (k >= 0) {
+      final d = cells[k];
+      if (d == StreakDay.active) {
+        a++;
+        k--;
+        continue;
+      }
+      if (d == StreakDay.rest && rest == StreakRestMode.breaks) break;
+      if (d == StreakDay.rest && rest == StreakRestMode.free) {
+        k--;
+        continue;
+      }
+      if (k > 0 && cells[k - 1] == StreakDay.active && i - k >= 7) {
+        a += bridged[k];
+      }
+      break;
+    }
+    bridged[i] = a;
+    base = i > 0 && cells[i - 1] == StreakDay.active ? a : 0;
+    since = 0;
+  }
+  return best;
+}
+
 /// Index of the tier held at [days], or -1 before the first tier.
 int tierIndexOf(int days) {
   var t = -1;
@@ -267,11 +325,7 @@ StreakData buildStreak({
         StreakDay.missed,
   ];
   final cur = streakOf(cells, rest: rest);
-  var best = 0;
-  for (var e = 0; e < cells.length; e++) {
-    final r = streakOf(cells.sublist(0, e + 1), rest: rest).days;
-    if (r > best) best = r;
-  }
+  final best = bestStreakOf(cells, rest: rest);
   final windowDays = (kStreakWeeks - 1) * 7 + weekday;
   final windowStart = dayLabelBefore(today, windowDays - 1)!;
   final inWindow = <String, int>{

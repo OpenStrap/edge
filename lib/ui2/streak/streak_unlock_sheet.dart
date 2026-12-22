@@ -106,7 +106,10 @@ class _StreakUnlockSheetState extends State<StreakUnlockSheet>
     if (!Motion.enabled(context)) {
       if (_ticker.isActive) _ticker.stop();
       _ui.value = _total;
-    } else if (!_started) {
+    } else if (!_started || !_ticker.isActive) {
+      // Motion came back after a reduce-motion stop part-way: join the idle
+      // loop where a skip would, so the art catches up with the settled UI.
+      if (_started) _base = _kSkipTo;
       _started = true;
       _ticker.start();
     }
@@ -158,6 +161,11 @@ class _StreakUnlockSheetState extends State<StreakUnlockSheet>
     // Sheet inset S.x5 on the sides and bottom (the top is the art's own headroom).
     return Padding(
       padding: const EdgeInsets.fromLTRB(S.x5, 0, S.x5, S.x5),
+      // Scrolls only if it does not fit (a short screen), and then keeps Done and
+      // Share reachable. Not primary: a scroll view that has nothing to scroll
+      // must not take the sheet's swipe-down from it.
+      child: SingleChildScrollView(
+      primary: false,
       child: LayoutBuilder(
       builder: (c, box) {
         final aw = math.min(box.maxWidth, _authoredW),
@@ -248,6 +256,7 @@ class _StreakUnlockSheetState extends State<StreakUnlockSheet>
           },
         );
       },
+    ),
     ),
     );
   }
