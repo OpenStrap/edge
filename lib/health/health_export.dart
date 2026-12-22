@@ -1929,13 +1929,7 @@ class HealthExporter {
         end: dayEnd,
         useAndroidBatch: Platform.isAndroid,
         androidWriter: _androidHeartRate,
-        writeGeneric: (sample, sampleEnd) => _health.writeHealthData(
-          value: sample.beatsPerMinute.toDouble(),
-          type: HealthDataType.HEART_RATE,
-          startTime: sample.time,
-          endTime: sampleEnd,
-          unit: HealthDataUnit.BEATS_PER_MINUTE,
-        ),
+        writeApple: saveHealthKitHeartRate,
         clearGeneric: (from, to) =>
             _deleteOwnSamples(HealthDataType.HEART_RATE, from, to),
       );
