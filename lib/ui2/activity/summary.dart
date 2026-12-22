@@ -1356,6 +1356,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     super.didUpdateWidget(old);
     if (!identical(old.result, widget.result)) {
       _rated = null;
+      _stored = null;
       _rpeDismissed = false;
       _routeByEffort = false;
     }
@@ -1882,12 +1883,17 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     }
   }
 
+  /// What a retry stored, when the sets after it did not land. The next retry
+  /// writes only the sets: a second [ActivitySummary.onRetrySave] would store
+  /// the session twice.
+  ActivityResult? _stored;
+
   Future<void> _retrySave() async {
     if (_saving) return;
     setState(() => _saving = true);
     var ok = false;
     try {
-      final saved = await widget.onRetrySave!();
+      final saved = _stored ??= await widget.onRetrySave!();
       // The retry can land as a drop: too short, so nothing is stored. Say
       // so, as Finish does, rather than show a summary of nothing.
       if (saved.dropped) {
@@ -1906,12 +1912,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         return;
       }
       if (saved.sessionId != null) {
-        try {
-          await LocalDb.replaceStrengthSets(
-            saved.sessionId!,
-            strengthSetsToRows(r.strength.sets),
-          );
-        } catch (_) {}
+        await LocalDb.replaceStrengthSets(
+          saved.sessionId!,
+          strengthSetsToRows(r.strength.sets),
+        );
       }
       if (mounted) {
         setState(() {
