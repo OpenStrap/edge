@@ -280,7 +280,37 @@ class _MoreSettingsState extends State<MoreSettings>
 
   @override
   Widget build(BuildContext c) {
-    final app = c.watch<AppState>();
+    // Only what the rows draw: AppState notifies about once a second with a
+    // band live. A field read below but missing here goes stale.
+    c.select((AppState a) => (
+          a.reanalyzing,
+          a.reanalyzeProgress,
+          a.isPaired,
+          a.cycleTrackingEnabled,
+          a.autoPause,
+          a.bedtimeGuardEnabled,
+          a.zoneAlertEnabled,
+          a.zoneAlertTargetZone,
+          !a.isConnected || a.engine.isWhoopLink,
+          a.hrBroadcastEnabled,
+          a.hrBroadcastBusy,
+          a.phoneStepsEnabled,
+          a.sleepHmmStagesEnabled,
+          a.telemetryConsent,
+          a.healthShareConsent,
+          a.updateChecksAvailable,
+          a.updateChecksEnabled,
+          a.updateAvailable,
+          a.updateMandatory,
+          a.hrAlertEnabled ? a.hrAlertTarget : null,
+          // Stored values a backup restore rewrites under this screen.
+          offLookupAllowed,
+          workoutMapOn,
+          liveMapOn,
+          Prefs.logDayRollover,
+          AppLock.instance.enabled,
+        ));
+    final app = c.read<AppState>();
     final units = c.watch<UnitsController>();
     final theme = c.watch<ThemeController>();
     final clock = c.watch<ClockFormatController>();
