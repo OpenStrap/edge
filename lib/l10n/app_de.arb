@@ -4763,5 +4763,14 @@
   "alarmAllTurnedOff": "Alle Wecker ausgeschaltet",
   "alarmNotConnectedOfflineBody": "Änderungen werden gespeichert und beim nächsten Verbinden an das Band gesendet. Der Vibrationstest braucht eine Verbindung.",
   "alarmSameDayNote": "Das Band speichert jeweils nur einen Wecker. Für aufeinanderfolgende Wecker muss das Telefon dazwischen verbunden sein.",
-  "guideAlarmAddStep": "Tippe unter **{group}** auf **{add}**, um die Zeit zu wählen, einmalig oder wiederkehrend festzulegen und zu speichern."
+  "guideAlarmAddStep": "Tippe unter **{group}** auf **{add}**, um die Zeit zu wählen, einmalig oder wiederkehrend festzulegen und zu speichern.",
+  "historyPeriodToday": "Heute",
+  "historyPeriod7d": "7 Tage",
+  "historyPeriod30d": "30 Tage",
+  "historyPeriod12m": "12 Monate",
+  "historyTypeAll": "Alle",
+  "historySessionCount": "{count, plural, one{1 Einheit} other{{count} Einheiten}}",
+  "historySessionCountType": "{count, plural, one{1 Einheit} other{{count} Einheiten}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum"
 }

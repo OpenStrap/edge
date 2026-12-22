@@ -4763,5 +4763,14 @@
   "alarmAllTurnedOff": "Toutes les alarmes désactivées",
   "alarmNotConnectedOfflineBody": "Les modifications sont enregistrées et envoyées dès que le bracelet se reconnecte. Le test de vibration nécessite une connexion.",
   "alarmSameDayNote": "Le bracelet ne garde qu'une alarme à la fois. Deux alarmes nécessitent une connexion entre elles pour armer la suivante.",
-  "guideAlarmAddStep": "Sous **{group}**, touchez **{add}** pour choisir l'heure, ponctuelle ou récurrente, puis enregistrer."
+  "guideAlarmAddStep": "Sous **{group}**, touchez **{add}** pour choisir l'heure, ponctuelle ou récurrente, puis enregistrer.",
+  "historyPeriodToday": "Aujourd'hui",
+  "historyPeriod7d": "7 jours",
+  "historyPeriod30d": "30 jours",
+  "historyPeriod12m": "12 mois",
+  "historyTypeAll": "Toutes",
+  "historySessionCount": "{count, plural, one{{count} séance} other{{count} séances}}",
+  "historySessionCountType": "{count, plural, one{{count} séance} other{{count} séances}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "Aucune séance sur cette période"
 }

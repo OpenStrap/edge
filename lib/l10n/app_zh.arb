@@ -4763,5 +4763,14 @@
   "alarmAllTurnedOff": "已关闭所有闹钟",
   "alarmNotConnectedOfflineBody": "更改会先保存，并在手环重新连接时自动同步。测试震动需要保持连接。",
   "alarmSameDayNote": "手环一次只保存一个闹钟。连续闹钟之间需要手机连接手环才能设定下一个。",
-  "guideAlarmAddStep": "在 **{group}** 下点击 **{add}**，选择时间、一次性或重复日期并保存。"
+  "guideAlarmAddStep": "在 **{group}** 下点击 **{add}**，选择时间、一次性或重复日期并保存。",
+  "historyPeriodToday": "今天",
+  "historyPeriod7d": "7 天",
+  "historyPeriod30d": "30 天",
+  "historyPeriod12m": "12 个月",
+  "historyTypeAll": "全部",
+  "historySessionCount": "{count, plural, other{{count} 次训练}}",
+  "historySessionCountType": "{count, plural, other{{count} 次训练}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "这段时间没有训练"
 }

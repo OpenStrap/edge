@@ -4763,5 +4763,14 @@
   "alarmAllTurnedOff": "सभी अलार्म बंद हो गए",
   "alarmNotConnectedOfflineBody": "बदलाव अभी सहेजे जाते हैं और बैंड दोबारा जुड़ने पर सिंक होते हैं। कंपन जांच के लिए कनेक्शन जरूरी है।",
   "alarmSameDayNote": "बैंड एक समय में केवल एक अलार्म रखता है। लगातार अलार्म के बीच अगला सेट करने के लिए फोन जुड़ा होना चाहिए।",
-  "guideAlarmAddStep": "**{group}** के नीचे **{add}** पर टैप करें, समय और एक बार या नियमित दिन चुनकर सहेजें।"
+  "guideAlarmAddStep": "**{group}** के नीचे **{add}** पर टैप करें, समय और एक बार या नियमित दिन चुनकर सहेजें।",
+  "historyPeriodToday": "आज",
+  "historyPeriod7d": "7 दिन",
+  "historyPeriod30d": "30 दिन",
+  "historyPeriod12m": "12 महीने",
+  "historyTypeAll": "सभी",
+  "historySessionCount": "{count, plural, one{{count} सेशन} other{{count} सेशन}}",
+  "historySessionCountType": "{count, plural, one{{count} सेशन} other{{count} सेशन}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "इस अवधि में कोई सेशन नहीं"
 }

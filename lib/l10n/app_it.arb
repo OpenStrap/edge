@@ -4765,5 +4765,14 @@
   "bpBandRecovery": "Recupero {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "Impossibile leggere le misure della pressione.",
-  "bpLoadFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo."
+  "bpLoadFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo.",
+  "historyPeriodToday": "Oggi",
+  "historyPeriod7d": "7 giorni",
+  "historyPeriod30d": "30 giorni",
+  "historyPeriod12m": "12 mesi",
+  "historyTypeAll": "Tutte",
+  "historySessionCount": "{count, plural, one{1 sessione} other{{count} sessioni}}",
+  "historySessionCountType": "{count, plural, one{1 sessione} other{{count} sessioni}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "Nessuna sessione in questo periodo"
 }

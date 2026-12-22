@@ -4749,5 +4749,14 @@
   "alarmAllTurnedOff": "Todos os alarmes desativados",
   "alarmNotConnectedOfflineBody": "As alterações são salvas agora e enviadas quando a pulseira reconectar. Testar a vibração exige conexão.",
   "alarmSameDayNote": "A pulseira guarda apenas um alarme por vez. Alarmes seguidos precisam do celular conectado entre eles para armar o próximo.",
-  "guideAlarmAddStep": "Em **{group}**, toque em **{add}** para escolher o horário, único ou recorrente, e salvar."
+  "guideAlarmAddStep": "Em **{group}**, toque em **{add}** para escolher o horário, único ou recorrente, e salvar.",
+  "historyPeriodToday": "Hoje",
+  "historyPeriod7d": "7 dias",
+  "historyPeriod30d": "30 dias",
+  "historyPeriod12m": "12 meses",
+  "historyTypeAll": "Todas",
+  "historySessionCount": "{count, plural, one{{count} sessão} other{{count} sessões}}",
+  "historySessionCountType": "{count, plural, one{{count} sessão} other{{count} sessões}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "Nenhuma sessão neste período"
 }

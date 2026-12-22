@@ -18364,5 +18364,14 @@
   "alarmAllTurnedOff": "ปิดนาฬิกาปลุกทั้งหมดแล้ว",
   "alarmNotConnectedOfflineBody": "การเปลี่ยนแปลงจะถูกบันทึกไว้และส่งเมื่อสายรัดเชื่อมต่อใหม่ การทดสอบการสั่นต้องเชื่อมต่ออยู่",
   "alarmSameDayNote": "สายรัดเก็บนาฬิกาปลุกได้ครั้งละหนึ่งรายการ หากตั้งปลุกติดกันต้องเชื่อมต่อโทรศัพท์ระหว่างนั้นเพื่อตั้งรายการถัดไป",
-  "guideAlarmAddStep": "ใต้หัวข้อ **{group}** แตะ **{add}** เพื่อเลือกเวลา ตั้งแบบครั้งเดียวหรือปลุกซ้ำ แล้วบันทึก"
+  "guideAlarmAddStep": "ใต้หัวข้อ **{group}** แตะ **{add}** เพื่อเลือกเวลา ตั้งแบบครั้งเดียวหรือปลุกซ้ำ แล้วบันทึก",
+  "historyPeriodToday": "วันนี้",
+  "historyPeriod7d": "7 วัน",
+  "historyPeriod30d": "30 วัน",
+  "historyPeriod12m": "12 เดือน",
+  "historyTypeAll": "ทั้งหมด",
+  "historySessionCount": "{count, plural, other{{count} ครั้ง}}",
+  "historySessionCountType": "{count, plural, other{{count} ครั้ง}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้"
 }

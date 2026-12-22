@@ -10503,5 +10503,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "historyPeriodToday": "Сегодня",
+  "historyPeriod7d": "7 дней",
+  "historyPeriod30d": "30 дней",
+  "historyPeriod12m": "12 месяцев",
+  "historyTypeAll": "Все",
+  "historySessionCount": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}}",
+  "historySessionCountType": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "За этот период тренировок нет"
 }

@@ -4763,5 +4763,14 @@
   "alarmAllTurnedOff": "Todas las alarmas desactivadas",
   "alarmNotConnectedOfflineBody": "Los cambios se guardan ahora y se envían cuando la banda vuelva a conectarse. Probar la vibración requiere conexión.",
   "alarmSameDayNote": "La banda solo guarda una alarma a la vez. Las alarmas seguidas necesitan el teléfono conectado entre ellas para activar la siguiente.",
-  "guideAlarmAddStep": "En **{group}**, toca **{add}** para elegir la hora, decidir si es puntual o repetitiva y guardar."
+  "guideAlarmAddStep": "En **{group}**, toca **{add}** para elegir la hora, decidir si es puntual o repetitiva y guardar.",
+  "historyPeriodToday": "Hoy",
+  "historyPeriod7d": "7 días",
+  "historyPeriod30d": "30 días",
+  "historyPeriod12m": "12 meses",
+  "historyTypeAll": "Todas",
+  "historySessionCount": "{count, plural, one{1 sesión} other{{count} sesiones}}",
+  "historySessionCountType": "{count, plural, one{1 sesión} other{{count} sesiones}} · {type}",
+  "historyWeekRange": "{from} – {to}",
+  "historyNothingInPeriod": "No hay sesiones en este periodo"
 }
