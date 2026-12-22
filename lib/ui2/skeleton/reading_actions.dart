@@ -29,7 +29,7 @@ class ReadingActions extends StatelessWidget {
     // is none, so today carries no blank band under the day bar. Back and retry
     // share the same height, so swapping one for the other never moves content.
     return AnimatedSize(
-      duration: const Duration(milliseconds: 180),
+      duration: motion(context, Motion.base),
       curve: Curves.easeOut,
       alignment: Alignment.topCenter,
       child: failed || showBack
