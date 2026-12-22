@@ -143,6 +143,27 @@ void main() {
         plain);
   });
 
+  test('a zip that fails off thread keeps its error and leaves no file',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('zipfail');
+    addTearDown(() => dir.delete(recursive: true));
+    await expectLater(
+        writeReportZip('${dir.path}/r.zip',
+            draft: const ReportDraft(
+                category: ReportCategory.sync,
+                title: 't',
+                description: 'd',
+                includeDatabase: true),
+            meta: const {},
+            device: const {},
+            state: const {},
+            syncLog: '',
+            telemetry: const [],
+            databaseGz: File('${dir.path}/gone.db.gz')),
+        throwsA(isA<FileSystemException>()));
+    expect(dir.listSync(), isEmpty);
+  });
+
   test('report file creation holds the storage operation gate', () async {
     final dir = await Directory.systemTemp.createTemp('report_storage');
     addTearDown(() => dir.delete(recursive: true));

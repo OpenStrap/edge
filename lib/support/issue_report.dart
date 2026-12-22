@@ -151,23 +151,37 @@ Future<File> writeReportZip(
   int? rawDays,
 }) => _withReportStorage(ReportStorageStep.zip, () async {
   try {
-    return await _writeReportZip(
-      path,
-      draft: draft,
-      meta: meta,
-      device: device,
-      state: state,
-      syncLog: syncLog,
-      telemetry: telemetry,
-      screenshot: screenshot,
-      databaseGz: databaseGz,
-      rawDays: rawDays,
-    );
+    return await _zipOffThread(path, draft, meta, device, state, syncLog,
+        telemetry, screenshot, databaseGz, rawDays);
   } catch (_) {
     await _rm(path);
     rethrow;
   }
 });
+
+/// The CRC and copy of an attached database are synchronous, so they run off
+/// the UI thread. Top-level for the same reason as [sealReport].
+Future<File> _zipOffThread(
+        String path,
+        ReportDraft draft,
+        Map<String, Object?> meta,
+        Map<String, Object?> device,
+        Map<String, Object?> state,
+        String syncLog,
+        List<Map<String, dynamic>> telemetry,
+        Uint8List? screenshot,
+        File? databaseGz,
+        int? rawDays) =>
+    Isolate.run(() => _writeReportZip(path,
+        draft: draft,
+        meta: meta,
+        device: device,
+        state: state,
+        syncLog: syncLog,
+        telemetry: telemetry,
+        screenshot: screenshot,
+        databaseGz: databaseGz,
+        rawDays: rawDays));
 
 Future<File> _writeReportZip(
   String path, {
