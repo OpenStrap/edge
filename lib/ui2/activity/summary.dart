@@ -3246,6 +3246,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   Future<void> _editSet(LoggedSet s, int n,
       [String? exerciseKey, int? setIndexInExercise]) async {
+    // A retry is writing the sets as they were; an edit now would not be in it.
+    if (_saving) return;
     final res = await showEditSetDialog(
       context,
       set: s,
