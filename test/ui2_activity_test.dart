@@ -2558,6 +2558,13 @@ void main() {
       expect(f.points, hasLength(3));
       expect(f.route, hasLength(3));
       expect(f.position, isNotNull);
+      // No new fix: same lists. A new fix: rebuilt.
+      expect(routeFeedOf(t).route, same(f.route));
+      expect(routeFeedOf(t).gaps, same(f.gaps));
+      ctrl.add(GpsSample(lat: 0, lng: 60 / 111319.49, tsMs: 3000));
+      await pumpEventQueue();
+      expect(routeFeedOf(t).route, hasLength(4));
+      expect(routeFeedOf(t).gaps, hasLength(4));
       await t.stop();
       await ctrl.close();
     });
@@ -2773,6 +2780,23 @@ void main() {
           await t.pump();
           expect(t.takeException(), isNull);
         }
+      });
+
+      testWidgets('a rebuild with no new fix keeps the same line layer',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        PolylineLayer layer() => t.widget(find.byType(PolylineLayer));
+        Future<void> show(List<RouteVertex> v) => t.pumpWidget(_frame(
+            SizedBox(width: 300, height: 300, child: LiveRouteMap(vertices: v)),
+            Brightness.light,
+            1.0));
+        await show(verts);
+        final first = layer();
+        await show(verts);
+        expect(layer(), same(first));
+        await show([...verts]);
+        expect(layer(), isNot(same(first)));
       });
 
       testWidgets('a theme flip keeps the map building', (t) async {

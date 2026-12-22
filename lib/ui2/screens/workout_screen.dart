@@ -1781,8 +1781,11 @@ LiveFeed _feedOf(AppState app) {
 }
 
 /// The route half of the live feed, straight from the recorder.
-// ponytail: normalised again each call, O(fixes); cache on the fix count if a
-// long ride shows it.
+// Read about once a second by several live widgets, so the per-fix lists are
+// cached on the fix count (fixes are only ever appended).
+final _routeCache =
+    Expando<({int n, List<Offset> route, List<bool> gaps})>();
+
 @visibleForTesting
 ({
   List<Offset> route,
@@ -1790,15 +1793,23 @@ LiveFeed _feedOf(AppState app) {
   List<bool> gaps,
   List<RouteVertex> vertices,
   LatLng? position,
-}) routeFeedOf(RouteTracker? t) => (
-      route: _normalise(t?.points ?? const []),
-      points: t?.points ?? const [],
-      gaps: t?.gaps ?? const [],
-      vertices: t?.path.value ?? const [],
-      // No fix while the stream is stalled: `current` keeps the last accepted
-      // fix, and a frozen runner against a moving ghost is a false gap.
-      position: t?.stalled.value == true ? null : t?.current.value,
-    );
+}) routeFeedOf(RouteTracker? t) {
+  final points = t?.points ?? const <RoutePoint>[];
+  var half = t == null ? null : _routeCache[t];
+  if (t != null && half?.n != points.length) {
+    half = _routeCache[t] =
+        (n: points.length, route: _normalise(points), gaps: t.gaps);
+  }
+  return (
+    route: half?.route ?? const [],
+    points: points,
+    gaps: half?.gaps ?? const [],
+    vertices: t?.path.value ?? const [],
+    // No fix while the stream is stalled: `current` keeps the last accepted
+    // fix, and a frozen runner against a moving ghost is a false gap.
+    position: t?.stalled.value == true ? null : t?.current.value,
+  );
+}
 
 /// The per-minute curve, padded out to the session's OWN length.
 ///
