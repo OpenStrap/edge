@@ -21,6 +21,13 @@ class GuidePlaceholderPaint {
   final P palette;
   final double fade, pulse;
   final bool maskValues;
+
+  /// Paint the real content, with only its leaves at [fade]. Used when a
+  /// value arrives or leaves: the card it sits on never fades with it.
+  final bool revealContent;
+
+  /// A reveal that runs down the region instead of one uniform alpha.
+  final bool directional;
   final Set<RenderImage> images;
   GuidePlaceholderPaint._(
     this.paragraphs,
@@ -33,8 +40,18 @@ class GuidePlaceholderPaint {
     this.fade,
     this.pulse, {
     this.maskValues = false,
+    this.revealContent = false,
+    this.directional = false,
     this.images = const {},
   });
+
+  /// The real content under [unit] with its text, plots and images at [fade].
+  /// Surfaces, outlines and icons keep full opacity: the same leaves the
+  /// placeholder substitutes are the only ones that fade.
+  factory GuidePlaceholderPaint.reveal(Element unit,
+          {required double fade, bool directional = true}) =>
+      GuidePlaceholderPaint.of(unit, fade: fade, pulse: 1, maskValues: true,
+          revealContent: true, directional: directional);
 
   factory GuidePlaceholderPaint.of(
     Element unit, {
@@ -42,6 +59,8 @@ class GuidePlaceholderPaint {
     required double pulse,
     GuideKeepsControls? keeps,
     bool maskValues = false,
+    bool revealContent = false,
+    bool directional = false,
   }) {
     final paragraphs = <RenderParagraph>{};
     final images = <RenderImage>{};
@@ -103,6 +122,8 @@ class GuidePlaceholderPaint {
       fade,
       pulse,
       maskValues: maskValues,
+      revealContent: revealContent,
+      directional: directional,
       images: images,
     );
   }
@@ -132,7 +153,7 @@ class GuidePlaceholderPaint {
   ) {
     final layer = OffsetLayer();
     context.pushLayer(layer, (_, at) {
-      final content = _PlaceholderContext(layer, at & size, this);
+      final content = _PlaceholderContext(layer, at & size, this, at & size);
       content.paintContents(child, at);
     }, offset);
   }
@@ -143,10 +164,14 @@ class GuidePlaceholderPaint {
 /// their cached original pictures must not reintroduce hidden data/axes.
 class _PlaceholderContext extends PaintingContext {
   final GuidePlaceholderPaint treatment;
+
+  /// The whole region being painted, which a reveal's direction spans.
+  final Rect region;
   _PlaceholderContext(
     super.containerLayer,
     super.estimatedBounds,
     this.treatment,
+    this.region,
   );
 
   void paintContents(RenderBox child, Offset offset) {
@@ -159,7 +184,7 @@ class _PlaceholderContext extends PaintingContext {
 
   @override
   PaintingContext createChildContext(ContainerLayer childLayer, Rect bounds) =>
-      _PlaceholderContext(childLayer, bounds, treatment);
+      _PlaceholderContext(childLayer, bounds, treatment, region);
 
   void _paintShapes(Iterable<SkeletonShape> shapes, Rect bounds) {
     final t = treatment;
@@ -180,9 +205,86 @@ class _PlaceholderContext extends PaintingContext {
     if (t.maskValues) canvas.restore();
   }
 
+  // A leaf painted for real, then masked by the reveal. The reveal runs down
+  // the whole region, so upper content arrives a little before lower content
+  // even when they sit in different leaves.
+  void _revealLeaf(Rect bounds, void Function() paint) {
+    final fade = treatment.fade;
+    if (!treatment.directional) {
+      // One alpha operation, rounded as an opacity layer rounds it.
+      canvas.saveLayer(
+        null,
+        Paint()..color = Color.fromARGB((fade * 255).round(), 255, 255, 255),
+      );
+      paint();
+      canvas.restore();
+      return;
+    }
+    final travel = .2 * fade * (1 - fade);
+    canvas.saveLayer(null, Paint());
+    paint();
+    canvas.drawRect(
+      bounds.inflate(16),
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            C.white.withValues(alpha: fade + travel),
+            C.white.withValues(alpha: fade - travel),
+          ],
+        ).createShader(region),
+    );
+    canvas.restore();
+  }
+
+  void _paintReal(RenderObject child, Offset offset) {
+    if (child.isRepaintBoundary) {
+      child.paint(this, offset);
+    } else {
+      super.paintChild(child, offset);
+    }
+  }
+
+  void _reveal(RenderObject child, Offset offset) {
+    final t = treatment;
+    if (child is RenderParagraph &&
+            (t.paragraphs.contains(child) || t.hidden.contains(child)) ||
+        child is RenderImage && t.images.contains(child) ||
+        child is RenderCustomPaint && t.plots.contains(child)) {
+      _revealLeaf(offset & (child as RenderBox).size,
+          () => _paintReal(child, offset));
+      return;
+    }
+    if (child is RenderCustomPaint && t.framePaint.contains(child)) {
+      // A chart frame's own marks fade; whatever it wraps is visited, so a
+      // card inside it keeps its paint.
+      void painted(CustomPainter? painter) {
+        if (painter == null) return;
+        _revealLeaf(offset & child.size, () {
+          canvas.save();
+          canvas.translate(offset.dx, offset.dy);
+          painter.paint(canvas, child.size);
+          canvas.restore();
+        });
+      }
+      painted(child.painter);
+      final content = child.child;
+      if (content != null) paintChild(content, offset);
+      painted(child.foregroundPainter);
+      return;
+    }
+    _paintReal(child, offset);
+  }
+
   @override
   void paintChild(RenderObject child, Offset offset) {
     final t = treatment;
+    if (t.revealContent) {
+      _reveal(child, offset);
+      return;
+    }
     if (t.maskValues && child is PendingFillRender && child is RenderBox) {
       canvas.saveLayer(
         offset & child.size,

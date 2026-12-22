@@ -114,6 +114,9 @@ void main() {
       expect(find.text('?'), findsOneWidget);
       expect(find.text('No night to show'), findsNothing);
 
+      // the retry pill opens over Motion.base; a tap in its first frame lands
+      // outside its still-zero bounds
+      await t.pump(const Duration(milliseconds: 250));
       await t.tap(find.text('Try again'));
       await t.pump();
       await _settle(t);

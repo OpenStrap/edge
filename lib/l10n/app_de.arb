@@ -2316,6 +2316,7 @@
   "activityExercisePickerAllFilter": "Alle",
   "activityExercisePickerNoMatch": "Keine passenden Übungen",
   "activityExercisePickerWgerCredit": "Übungskatalog von wger",
+  "activityExercisePickerDrawingsCredit": "Übungszeichnungen von Workout Guide",
   "activityExercisePickerSourceLabel": "Quelle und Lizenzen für {exercise} ansehen",
   "activityLiveAddALap": "Bahn hinzufügen",
   "activityLiveAddExerciseTitle": "Übung hinzufügen",
