@@ -18542,7 +18542,7 @@
       }
     }
   },
-  "guideLogPastStep2": "Scroll to the bottom and tap **{log}**.",
+  "guideLogPastStep2": "Tap **{log}**.",
   "@guideLogPastStep2": {
     "description": "Step 2 caption. {log} is the Log a past workout button.",
     "placeholders": {
@@ -18584,7 +18584,7 @@
       }
     }
   },
-  "guideLogPastMissingBody": "It sits at the very bottom of **{history}**, below your sessions. Scroll all the way down.",
+  "guideLogPastMissingBody": "It is near the top of **{history}**, above your sessions. Scroll all the way up.",
   "@guideLogPastMissingBody": {
     "description": "Footer card body.",
     "placeholders": {
