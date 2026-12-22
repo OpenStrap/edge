@@ -2771,6 +2771,13 @@ class LocalRepositoryImpl extends LocalRepository {
       case 'week':
         return now.subtract(const Duration(days: 7)).millisecondsSinceEpoch ~/
             1000;
+      // Imports are never pruned by age (only by source, user delete, or a
+      // health-store window read), but ingest reads just 90d (Apple) / 30d
+      // (Android) back, so older imports exist only if synced earlier.
+      case 'year':
+        return DateTime(now.year - 1, now.month, now.day)
+                .millisecondsSinceEpoch ~/
+            1000;
       case 'quarter':
       case '3m':
         return now.subtract(const Duration(days: 90)).millisecondsSinceEpoch ~/

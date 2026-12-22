@@ -4718,10 +4718,13 @@ class LocalDb {
   /// Imported workouts, newest first.
   static Future<List<Map<String, dynamic>>> importedWorkouts({
     int limit = 200,
+    int? sinceTs,
   }) async {
     final db = await instance;
     return db.query(
       'imported_workout',
+      where: sinceTs == null ? null : 'start_ts >= ?',
+      whereArgs: sinceTs == null ? null : [sinceTs],
       orderBy: 'start_ts DESC',
       limit: limit,
     );
