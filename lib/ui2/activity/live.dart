@@ -2654,6 +2654,8 @@ class _LiveSwimState extends State<LiveSwim> {
   int poolLen = 25;
   int stroke = 0;
   final lapAt = <int>[]; // elapsed seconds at each lap
+  // Same instance until the laps change, so the clock tick skips the rows.
+  LapRows? _rows;
   static const strokes = ['Free', 'Back', 'Breast', 'Fly'];
   static const pools = [20, 25, 33, 50];
 
@@ -2737,7 +2739,10 @@ class _LiveSwimState extends State<LiveSwim> {
             counterButton(p, LucideIcons.minus, p.ink,
                 l?.activityLiveOneLapFewer ?? 'One lap fewer', () {
               if (lapAt.isEmpty) return;
-              setState(() => lapAt.removeLast());
+              setState(() {
+                lapAt.removeLast();
+                _rows = null;
+              });
               _persist();
             }),
             const SizedBox(width: S.x6),
@@ -2745,7 +2750,10 @@ class _LiveSwimState extends State<LiveSwim> {
               semanticLabel: l?.activityLiveAddALap ?? 'Add a lap',
               onTap: () {
                 HapticFeedback.mediumImpact();
-                setState(() => lapAt.add(elapsed));
+                setState(() {
+                  lapAt.add(elapsed);
+                  _rows = null;
+                });
                 _persist();
               },
               child: Container(
@@ -2819,7 +2827,7 @@ class _LiveSwimState extends State<LiveSwim> {
                         color: p.ink, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(height: S.x3),
-              LapRows(secs, C.blue),
+              _rows ??= LapRows(secs, C.blue),
               if (fastest != null) ...[
                 const SizedBox(height: S.x3),
                 Text(
@@ -3370,6 +3378,8 @@ class _LiveIntervalState extends State<LiveInterval> {
   late final _engine = IntervalEngine(
       workSec: widget.workSec, restSec: widget.restSec, rounds: widget.rounds);
   Timer? _t;
+  // Bumped per engine tick: only the body follows it, not the whole screen.
+  final _ticked = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -3391,7 +3401,7 @@ class _LiveIntervalState extends State<LiveInterval> {
       if (_engine.tick(widget.feed?.call().hr)) {
         _onFlip(_engine, context, widget.buzz, widget.buzzOn);
       }
-      setState(() {});
+      _ticked.value++;
       // Phase flips and every fifth second: a kill replays at most 4 s, and
       // the whole draft is not re-encoded and written on every tick.
       if (_engine.left % 5 == 0 ||
@@ -3407,6 +3417,7 @@ class _LiveIntervalState extends State<LiveInterval> {
   void dispose() {
     _t?.cancel();
     _persist();
+    _ticked.dispose();
     super.dispose();
   }
 
@@ -3424,7 +3435,9 @@ class _LiveIntervalState extends State<LiveInterval> {
           widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
           widget.private,
           rounds: _engine.done),
-      body: (ctx, elapsed) {
+      body: (_, elapsed) => ValueListenableBuilder<int>(
+          valueListenable: _ticked,
+          builder: (ctx, _, _) {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
         final f = widget.feed?.call() ?? LiveFeed.none;
@@ -3491,7 +3504,7 @@ class _LiveIntervalState extends State<LiveInterval> {
           const SizedBox(height: S.x6),
           LiveHeart(f),
         ]);
-      },
+      }),
     );
   }
 }
