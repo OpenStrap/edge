@@ -949,15 +949,25 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
     if (d.workouts.isEmpty) {
+      // An empty month is not an empty history: keep 12 months reachable, and
+      // keep "No sessions recorded yet" for the user who has none at all.
+      final never = _period.needsYear || (d.workoutsTracked ?? 0) == 0;
       return [
         ..._suggestionCards(c, d),
-        StatusCard(
-          loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet',
-          loc?.workoutNoSessionsBody ?? 'Sessions appear here once you start one.',
-          fix: loc?.workoutStartWorkoutFix ?? 'Start a workout',
-          onFix: () => _openPicker(c, d),
-          icon: LucideIcons.dumbbell,
-        ),
+        _periodChips(c),
+        const SizedBox(height: S.x3),
+        if (!never)
+          Text(loc?.historyNothingInPeriod ?? 'No sessions in this period',
+              style: F.cap.copyWith(color: p.ink2))
+        else
+          StatusCard(
+            loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet',
+            loc?.workoutNoSessionsBody ??
+                'Sessions appear here once you start one.',
+            fix: loc?.workoutStartWorkoutFix ?? 'Start a workout',
+            onFix: () => _openPicker(c, d),
+            icon: LucideIcons.dumbbell,
+          ),
         const SizedBox(height: S.x5),
         _logPastCard(c),
         const SizedBox(height: S.x5),

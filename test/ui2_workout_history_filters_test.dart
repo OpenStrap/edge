@@ -72,6 +72,33 @@ class _Repo extends LocalRepository {
   }
 }
 
+/// Nothing in the last month; one walk 60 days ago, which only the year read
+/// returns (as the real repo does). [tracked] is the lifetime session count.
+class _OldRepo extends _Repo {
+  final int tracked;
+  _OldRepo({this.tracked = 1});
+
+  @override
+  Future<Map<String, dynamic>> getRecords() async => {
+    'workouts_tracked': tracked,
+  };
+  @override
+  Future<Map<String, dynamic>> getWorkouts({String range = 'month'}) async {
+    ranges.add(range);
+    return {
+      'workouts': [
+        if (range == 'year' && tracked > 0)
+          {
+            'id': 'old',
+            'type': 'walking',
+            'start_ts': _ts(_daysAgo(60, 8)),
+            'duration_min': 40,
+          },
+      ],
+    };
+  }
+}
+
 Future<void> _mount(
   WidgetTester t,
   _Repo repo, {
@@ -252,6 +279,28 @@ void main() {
         findsOneWidget,
       );
     }
+  });
+
+  testWidgets('an empty month still offers 12 months, and does not say '
+      '"no sessions recorded"', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    await _mount(t, _OldRepo());
+    expect(_selected(t, _periodKey), '30 days');
+    expect(find.text(l.historyNothingInPeriod), findsOneWidget);
+    expect(find.text(l.workoutNoSessionsTitle), findsNothing);
+    await _tapChip(t, _periodKey, '12 months');
+    expect(find.text('1 session'), findsOneWidget);
+    expect(_rows('Walking'), 1);
+  });
+
+  testWidgets('with nothing ever recorded the full empty card stays', (
+    t,
+  ) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    await _mount(t, _OldRepo(tracked: 0));
+    expect(find.text(l.workoutNoSessionsTitle), findsOneWidget);
+    expect(find.text(l.historyNothingInPeriod), findsNothing);
+    expect(find.text(l.workoutLogPastFix), findsOneWidget);
   });
 
   for (final scale in [1.0, 1.3]) {
