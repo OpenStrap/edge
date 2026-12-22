@@ -1014,7 +1014,6 @@ const _calisthenicsExerciseLibrary = <ExerciseDef>[
     category: 'Back',
     equipment: ['Pull-up bar'],
     aliases: ['muscle up', 'bar muscle-up'],
-    step: 0,
     localizedLabels: {
       'de': 'Muscle-up',
       'es': 'Muscle-up',

@@ -378,6 +378,8 @@ void main() {
       expect(dip.matches('dips', 'en'), isTrue);
       expect(dip.labelFor('it'), 'Dip alle parallele');
       expect(exerciseByKey('handstand_push_up')!.matches('HSPU', 'en'), isTrue);
+      expect(exerciseByKey('muscle_up')!.step, exerciseByKey('pull_up')!.step,
+          reason: 'muscle-ups are loaded with a belt like pull-ups');
       expect(
           exerciseByKey('inverted_row')!.matches('australian', 'en'), isTrue);
       expect(exerciseByKey('chin_up')!.labelFor('ru'),
