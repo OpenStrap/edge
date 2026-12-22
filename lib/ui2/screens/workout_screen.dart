@@ -60,6 +60,11 @@ import '../revision.dart';
 import '../theme.dart';
 import '../../data/day_label.dart' show calendarDaysBetween, dayLabelOf;
 import '../../state/vitals_only.dart';
+import '../streak/streak_loader.dart';
+import '../streak/streak_logic.dart';
+import '../streak/streak_sheet.dart';
+import '../streak/streak_tile.dart';
+import '../streak/streak_unlock.dart';
 import 'log_workout.dart';
 import 'metric_detail.dart' show MetricDetail, detailLinkRow;
 import 'nutrition_screen.dart';
@@ -81,6 +86,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       ];
 
   Future<_WorkoutData>? _load;
+
+  /// The activity streak, read beside the workout data (see `streak_loader`).
+  /// Null until it loads, and stays null if the database cannot be read, in
+  /// which case the tile is simply not drawn.
+  StreakData? _streak;
 
 
   /// Settings › Vitals only flipped: the zone week is only read while it is
@@ -109,14 +119,28 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     // was restarted. `RevisionReload` re-reads when the data moves: the manual
     // finish, the gesture path, the Live Activity and an import alike.
     _load ??= _loadWorkoutData(context.read<AppState>());
+    if (_streak == null) _loadStreak();
+  }
+
+  /// Reads the streak, then offers the unlock sheet when a new tier was
+  /// reached. A reload (a workout just saved) comes through here too.
+  void _loadStreak() {
+    loadStreak(context.read<AppState>().repo).then((d) {
+      if (!mounted || d == null) return;
+      setState(() => _streak = d);
+      maybeShowStreakUnlock(context, d);
+    });
   }
 
   @override
   // Block bodies, not `=>`: the arrow form returns the assigned Future, which
   // setState asserts against (debug builds throw and skip the rebuild).
-  void reload() => setState(() {
-        _load = _loadWorkoutData(context.read<AppState>());
-      });
+  void reload() {
+    setState(() {
+      _load = _loadWorkoutData(context.read<AppState>());
+    });
+    _loadStreak();
+  }
 
   @override
   Widget build(BuildContext c) {
@@ -235,6 +259,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           ],
         );
       }),
+      if (_streak != null) ...[
+        const SizedBox(height: S.x3),
+        StreakTile(_streak!, onTap: () => openStreak(c, _streak!)),
+      ],
       // Steps and food, which used to be a Home tile and a tab of their own.
       // Doors, not cards: the numbers live one tap down.
       Section(

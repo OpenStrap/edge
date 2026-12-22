@@ -1101,7 +1101,7 @@ class ProgressCard extends StatelessWidget {
             ],
           ),
         const SizedBox(height: S.x2),
-        _Bar(frac: frac, color: color),
+        ProgressBar(frac: frac, color: color),
       ],
     );
   }
@@ -1109,11 +1109,12 @@ class ProgressCard extends StatelessWidget {
 
 /// The one progress bar. Everything with a fraction uses it. A null [frac]
 /// is the moving bar of work under way with no fraction to show yet.
-class _Bar extends StatelessWidget {
+class ProgressBar extends StatelessWidget {
   final double? frac;
   final Color color;
   final double height;
-  const _Bar({required this.frac, required this.color, this.height = 8});
+  const ProgressBar(
+      {super.key, required this.frac, required this.color, this.height = 8});
 
   @override
   Widget build(BuildContext c) {
@@ -1785,7 +1786,7 @@ class StatusCard extends StatelessWidget {
               value: pr.fraction == null
                   ? null
                   : '${(pr.fraction!.clamp(0, 1) * 100).round()}%',
-              child: _Bar(frac: pr.fraction, color: C.blue, height: 6),
+              child: ProgressBar(frac: pr.fraction, color: C.blue, height: 6),
             ),
             const SizedBox(height: S.x2),
             // Already the bar's semantic label: read once, not twice.
@@ -2293,7 +2294,7 @@ class GoalTrajectory extends StatelessWidget {
             ],
           ),
           const SizedBox(height: S.x3),
-          _Bar(frac: frac, color: color),
+          ProgressBar(frac: frac, color: color),
           const SizedBox(height: S.x2),
           Row(
             children: [
@@ -2392,8 +2393,9 @@ class Observation extends StatelessWidget {
   }
 }
 
-/// Consistency, never a streak. "18 of 24 days" cannot reset to zero, so a
-/// missed day costs a day rather than costing everything.
+/// Consistency: "18 of 24 days". It cannot reset to zero, so a missed day costs
+/// a day rather than costing everything. The activity streak is a separate
+/// widget; see ui2/README.md.
 class Consistency extends StatelessWidget {
   final int have, of;
   final String label;

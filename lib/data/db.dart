@@ -18001,6 +18001,42 @@ class LocalDb {
     return (r.first['c'] as num?)?.toInt() ?? 0;
   }
 
+  /// The activity streak's input: when each finished workout started and how
+  /// long it ran, and nothing else. Two narrow columns instead of the full
+  /// session payload, because the streak walks the whole history. Band and
+  /// manual sessions come from `sessions` (finished only), workouts another app
+  /// recorded from `imported_workout` (a row without a source is skipped, the
+  /// same rule the Activity list uses). Epoch SECONDS; `minutes` is null when
+  /// the row carries no duration.
+  static Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() async {
+    final db = await instance;
+    final out = <({int startTs, int? minutes})>[];
+    final own = await db.rawQuery(
+      "SELECT start_ts, end_ts, duration_min FROM sessions "
+      "WHERE status IS NOT 'live' AND start_ts IS NOT NULL",
+    );
+    for (final r in own) {
+      final s = (r['start_ts'] as num?)?.toInt();
+      if (s == null) continue;
+      final e = (r['end_ts'] as num?)?.toInt();
+      final m = (r['duration_min'] as num?)?.toInt() ??
+          (e != null && e > s ? ((e - s) / 60).round() : null);
+      out.add((startTs: s, minutes: m));
+    }
+    final imp = await db.rawQuery(
+      "SELECT start_ts, end_ts FROM imported_workout "
+      "WHERE start_ts IS NOT NULL AND end_ts IS NOT NULL AND end_ts > start_ts "
+      "AND source IS NOT NULL AND TRIM(source) <> ''",
+    );
+    for (final r in imp) {
+      final s = (r['start_ts'] as num?)?.toInt();
+      final e = (r['end_ts'] as num?)?.toInt();
+      if (s == null || e == null) continue;
+      out.add((startTs: s, minutes: ((e - s) / 60).round()));
+    }
+    return out;
+  }
+
   /// TS-03 — the highest heart rate the band has ever OBSERVED on this user,
   /// and the local day it was held on. Null when no day ever produced one.
   ///
