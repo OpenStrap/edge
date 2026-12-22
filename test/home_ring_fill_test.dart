@@ -213,6 +213,18 @@ void main() {
     expect(_swept(t), _at(_full));
   });
 
+  testWidgets('reduced motion switched on during a fill: the rings are at '
+      'their value at once', (t) async {
+    await _show(t, _day());
+    await t.pump(const Duration(milliseconds: 200));
+    expect(_swept(t).first, lessThan(_full.first));
+
+    await _show(t, _day(), reduced: true);
+    expect(_swept(t), _at(_full));
+    await t.pump(const Duration(milliseconds: 200));
+    expect(_swept(t), _at(_full));
+  });
+
   testWidgets('reduced motion: the rings are at their value on the first '
       'frame, and a change lands at once', (t) async {
     await _show(t, _day(), reduced: true);

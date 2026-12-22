@@ -2049,7 +2049,12 @@ class _DialState extends State<_Dial> {
       tween: Tween(begin: 0, end: _to),
       duration: motion(c, Motion.reveal),
       curve: Curves.easeOutCubic,
-      builder: (c, swept, _) => _paint(c, widget.waiting ? 0 : swept),
+      // Reduced motion can come on during a fill. A zero duration does not stop
+      // a fill that is running, so the value is drawn directly.
+      builder: (c, swept, _) => _paint(
+        c,
+        widget.waiting ? 0 : (Motion.enabled(c) ? swept : _to),
+      ),
     );
   }
 
