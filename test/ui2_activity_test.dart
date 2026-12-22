@@ -2082,6 +2082,31 @@ void main() {
           reason: 'a retry that lands clears the draft');
     });
 
+    testWidgets('a session ended elsewhere finishes the screen', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('weight_training')!;
+      var finished = 0;
+      LiveDraft.begin(a, weightKg: 72.4);
+      await tester.pumpWidget(_frame(
+          liveFor(a,
+              host: ActivityHost(onFinish: (draft) async {
+                finished++;
+                return draft;
+              })),
+          Brightness.light,
+          1.0));
+      await tester.pump(const Duration(seconds: 1));
+      expect(finished, 0);
+      LiveDraft.clear(); // what a lock-screen or band stop leaves behind
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(finished, 1);
+      expect(find.byType(ActivitySummary), findsOneWidget);
+    });
+
     testWidgets('private off on setup wins over a private-by-default activity',
         (tester) async {
       ActivityResult? handed;

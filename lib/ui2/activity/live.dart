@@ -642,9 +642,13 @@ class LiveShellState extends State<LiveShell> {
   late bool paused = LiveDraft.current?.pausedAt != null;
   Timer? _t;
 
+  /// The draft this screen opened on; null without one (tests, previews).
+  LiveDraft? _mine;
+
   @override
   void initState() {
     super.initState();
+    _mine = LiveDraft.current;
     // The session clock is real time, not motion: it runs whether or not the
     // platform wants animation, and it stops in dispose so nothing outlives
     // the screen. With a draft it is READ from wall time rather than counted
@@ -653,6 +657,13 @@ class LiveShellState extends State<LiveShell> {
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
       final d = LiveDraft.current;
+      // Ended somewhere else (lock screen, band double-tap): finish here too,
+      // so what was typed is saved and the screen does not count on.
+      if (_mine != null && !identical(d, _mine)) {
+        clock.value = _mine!.elapsedSec;
+        finish();
+        return;
+      }
       if (d != null) {
         clock.value = d.elapsedSec;
         // The draft owns the pause: an auto-pause from the workout tick has to
@@ -711,7 +722,8 @@ class LiveShellState extends State<LiveShell> {
     VoiceCues.cancelPending();
     final draft = widget.result(elapsed);
     // Read now: the draft is cleared before the summary is built.
-    final pausedMs = LiveDraft.current?.pauseSpansMs ?? const <(int, int)>[];
+    final mine = _mine ?? LiveDraft.current;
+    final pausedMs = mine?.pauseSpansMs ?? const <(int, int)>[];
     // The app writes the session, flushes the GPS tail and hands back what it
     // could add. A failure here must still land the user on their summary —
     // losing the screen is worse than losing the enrichment.
@@ -721,7 +733,6 @@ class LiveShellState extends State<LiveShell> {
     // losing the screen is worse — but it is told, so it can say so and offer
     // the retry instead of drawing a plausible summary of nothing.
     final onFinish = widget.onFinish;
-    final mine = LiveDraft.current;
     Future<ActivityResult> Function()? retrySave;
     try {
       _saving = true;
@@ -748,7 +759,10 @@ class LiveShellState extends State<LiveShell> {
       if (!mounted) _release();
     }
     // Saved: the session is over, no draft to reopen and no resume bar.
-    if (retrySave == null) LiveDraft.clear();
+    // A newer session's draft stays.
+    if (retrySave == null && identical(LiveDraft.current, mine)) {
+      LiveDraft.clear();
+    }
     if (!mounted) return;
     // Dropped as too short: nothing is stored, so a notice, not a summary.
     // The stop decides, not this screen's clock: each truncates its own

@@ -1655,13 +1655,23 @@ ActivityHost activityHost(AppState app,
   // the sets lost — used to read a null id, return the draft untouched, throw
   // nothing, and be reported to the user as saved.
   String? sessionId;
+  // The session this host started or reopened. A stop from the lock screen or
+  // the band has already cleared `activeWorkout` when the live screen asks.
+  var openedId = app.activeWorkout?.workoutId;
   return ActivityHost(
     feed: () => _feedOf(app),
-    onStart: (a) => _startSession(app, a),
+    onStart: (a) async {
+      final ok = await _startSession(app, a);
+      if (ok) openedId = app.activeWorkout?.workoutId;
+      return ok;
+    },
     onFinish: (draft) {
       // Kept on the draft too: a retry from a reopened draft has a new host.
-      sessionId ??= app.activeWorkout?.workoutId ??
-          LiveDraft.current?.data['session_id'] as String?;
+      // This host's own session before whatever is running now: a session
+      // started since is not the one being finished.
+      sessionId ??= LiveDraft.current?.data['session_id'] as String? ??
+          openedId ??
+          app.activeWorkout?.workoutId;
       if (sessionId != null) LiveDraft.current?.put('session_id', sessionId);
       return _finishSession(app, draft, sessionId);
     },
@@ -1851,8 +1861,10 @@ Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
 /// [activityHost].
 Future<ActivityResult> _finishSession(
     AppState app, ActivityResult draft, String? id) async {
-  // Idempotent: on a retry the session is already stopped and this is a no-op.
-  await app.stopWorkout();
+  // Idempotent: on a retry the session is already stopped and this is a no-op,
+  // and a session started since is not this one's to stop.
+  final running = app.activeWorkout?.workoutId;
+  if (id == null || running == null || running == id) await app.stopWorkout();
   if (id == null) return draft;
   // Under a minute with nothing typed, the stop dropped the session: nothing
   // below has a row to write against, and the live screen shows a notice
