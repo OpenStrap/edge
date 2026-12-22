@@ -1186,8 +1186,8 @@ void _wiredFamilies() {
     });
   });
 
-  test('gen4 tonight has no temperature row in the readiness breakdown', () {
-    List<String> labels(String? family) {
+  test('the temperature row follows the readiness composite', () {
+    List<String> labels(String? family, bool? inReadiness) {
       final days = _synthDays(30);
       for (final d in days) {
         if (family == null) {
@@ -1198,6 +1198,7 @@ void _wiredFamilies() {
       }
       days.last['is_today'] = true;
       days.last['skin_temp_z'] = 1.5;
+      if (inReadiness != null) days.last['skin_temp_in_readiness'] = inReadiness;
       final b = buildCrossDayBundle(days, const {});
       return [
         for (final m in (((b['readiness_glassbox'] as Map)['value'] as Map)['breakdown']
@@ -1206,11 +1207,17 @@ void _wiredFamilies() {
       ];
     }
 
-    expect(labels('gen4'), isNot(contains('temp')));
-    // An unstamped night has no settled fraction either, so the headline
-    // refuses it and the breakdown must not show it as a used driver.
-    expect(labels(null), isNot(contains('temp')));
-    expect(labels('gen5'), contains('temp'));
+    // A settled gen4 night (handed over as `gen4_u16_72`, which has a settle
+    // band) whose composite used the driver shows it.
+    expect(labels('gen4', true), contains('temp'));
+    // The same night with the driver refused (unsettled, under sixty samples,
+    // short baseline) does not, even with a z-score.
+    expect(labels('gen4', false), isNot(contains('temp')));
+    // gen5 has no settle band, so its composite refuses the driver.
+    expect(labels('gen5', false), isNot(contains('temp')));
+    // No stored composite decision, or an unstamped night: not shown.
+    expect(labels('gen4', null), isNot(contains('temp')));
+    expect(labels(null, null), isNot(contains('temp')));
   });
 
   group('PE-1: a device-HRV night has an HRV row', () {

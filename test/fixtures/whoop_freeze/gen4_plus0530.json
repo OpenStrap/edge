@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 156,
+   "algo_version": 157,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -25968,7 +25968,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 156,
+   "algo_version": 157,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -51609,7 +51609,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 156,
+   "algo_version": 157,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -76485,7 +76485,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 156,
+   "algo_version": 157,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76493,7 +76493,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 156,
+   "algo_version": 157,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76501,7 +76501,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 156,
+   "algo_version": 157,
    "source": "band",
    "device_family": "gen4",
    "coverage_devices": "",
@@ -76511,7 +76511,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 156,
+   "algo_version": 157,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -77719,7 +77719,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 156,
+   "algo_version": 157,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
@@ -78927,7 +78927,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 156,
+   "algo_version": 157,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,
@@ -80124,6 +80124,7 @@
    "skin_temp_z": 3.8090587513754603,
    "skin_temp_adc": 30406.0,
    "skin_temp_family": "gen4",
+   "skin_temp_in_readiness": true,
    "skin_temp_illness_ok": false,
    "trimp": 227.58418327980579,
    "strain": null,
@@ -80322,6 +80323,7 @@
    "skin_temp_z": 2.5820748428079483,
    "skin_temp_adc": 30406.000332864856,
    "skin_temp_family": "gen4",
+   "skin_temp_in_readiness": true,
    "skin_temp_illness_ok": false,
    "trimp": 221.15132594116335,
    "strain": null,
@@ -80520,6 +80522,7 @@
    "skin_temp_z": 2.083348400888466,
    "skin_temp_adc": 30406.00018492492,
    "skin_temp_family": "gen4",
+   "skin_temp_in_readiness": true,
    "skin_temp_illness_ok": false,
    "trimp": 218.15549360346523,
    "strain": null,
