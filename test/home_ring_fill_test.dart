@@ -1,7 +1,8 @@
 // Home's three rings draw themselves in: they open empty and fill to their
 // value over Motion.reveal. They do it once. A rebuild with the same values
 // leaves them still, and a value that changes moves from the old sweep to the
-// new one, not from zero. With reduced motion they are at their value at once.
+// new one, not from zero, also when a refresh hides the ring while it reads.
+// With reduced motion they are at their value at once.
 //
 // "Swept" is what the painter draws: its value times its draw-in progress, so
 // these tests hold whether the dial animates the value or the progress.
@@ -12,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
+import 'package:openstrap_edge/ui2/skeleton/shown.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 HomeData _day({num strain = 9}) => HomeData(
@@ -27,7 +29,33 @@ HomeData _day({num strain = 9}) => HomeData(
   sleepStages: const SleepStageMin(deep: 70, rem: 95, light: 277, awake: 30),
 );
 
-Future<void> _show(WidgetTester t, HomeData d, {bool reduced = false}) async {
+/// Home's load model, as the rings see it: every ring is read, or being read
+/// again because the wearer pulled to refresh.
+class _Source extends ChangeNotifier implements SectionSource {
+  HomeData? _d;
+  void publish(HomeData? d) {
+    _d = d;
+    notifyListeners();
+  }
+
+  @override
+  SectionState<Object?>? section(Object key) {
+    if (key is! HomeRingKind) return null;
+    final about = About.day(key.name, '2026-10-09');
+    return switch (_d) {
+      final d? => SectionValue(about, LoadCause.pullToRefresh, d),
+      null => SectionUnread(about, LoadCause.pullToRefresh),
+    };
+  }
+}
+
+Future<void> _show(
+  WidgetTester t,
+  HomeData d, {
+  bool reduced = false,
+  bool noScores = false,
+  _Source? source,
+}) async {
   t.view.physicalSize = const Size(390 * 3, 800 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -42,7 +70,14 @@ Future<void> _show(WidgetTester t, HomeData d, {bool reduced = false}) async {
           disableAnimations: reduced,
         ),
         child: Scaffold(
-          body: SingleChildScrollView(child: RingTrio(d: d)),
+          body: SingleChildScrollView(
+            child: source == null
+                ? RingTrio(d: d, noScores: noScores)
+                : ShownScope(
+                    source: source,
+                    builder: (_) => RingTrio(d: d),
+                  ),
+          ),
         ),
       ),
     ),
@@ -122,6 +157,61 @@ void main() {
       expect(_swept(t)[1], closeTo(to / 21, 1e-9));
     });
   }
+
+  for (final to in const [9, 12]) {
+    testWidgets('a refresh that reads strain 9 -> $to does not empty the '
+        'rings and fill them again', (t) async {
+      final source = _Source()..publish(_day());
+      addTearDown(source.dispose);
+      await _show(t, _day(), source: source);
+      await t.pumpAndSettle();
+      expect(_swept(t), _at(_full));
+
+      // The read is slower than the fill, so a ring that drained would be empty.
+      source.publish(null);
+      await t.pump();
+      expect(_swept(t), _at([0, 0, 0]), reason: 'blank under the placeholder');
+      await t.pump(const Duration(seconds: 1));
+
+      source.publish(_day(strain: to));
+      await t.pump();
+      expect(_swept(t), _at(_full));
+      await t.pump(Motion.reveal);
+      expect(_swept(t), _at([_full[0], to / 21, _full[2]]));
+    });
+  }
+
+  testWidgets('leaving vitals only: the scores fill from empty, not from the '
+      'nights counted on the dashed rings', (t) async {
+    final d = HomeData(
+      dayId: '2026-10-09',
+      readiness: _day().readiness,
+      strain: _day().strain,
+      sleepMin: _day().sleepMin,
+      sleepStages: _day().sleepStages,
+      sleepAvgNights: 10,
+      rhr: const Metric(value: 50, confidence: .8, tier: MetricTier.high),
+      hrv: const Metric(value: 60, confidence: .8, tier: MetricTier.high),
+      baselines: const {
+        'resting_hr': {'n_valid': 10},
+        'hrv': {'n_valid': 10},
+      },
+    );
+    await _show(t, d, noScores: true);
+    await t.pumpAndSettle();
+    expect(
+      find
+          .byType(CustomPaint)
+          .evaluate()
+          .where((e) => (e.widget as CustomPaint).painter is DashedRing),
+      hasLength(3),
+    );
+
+    await _show(t, d);
+    expect(_swept(t), _at([0, 0, 0]));
+    await t.pump(Motion.reveal);
+    expect(_swept(t), _at(_full));
+  });
 
   testWidgets('reduced motion: the rings are at their value on the first '
       'frame, and a change lands at once', (t) async {

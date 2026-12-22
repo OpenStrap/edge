@@ -2016,11 +2016,23 @@ List<RingArc>? _stageArcs(_RingState r, P p) {
 
 /// The dial itself. An empty [frac] draws the track and nothing else — which is
 /// exactly what [Ring] already does with a zero sweep.
-class _Dial extends StatelessWidget {
+class _Dial extends StatefulWidget {
   final _RingState r;
   final double stroke;
 
-  const _Dial(this.r, {required this.stroke});
+  /// The section is being read again and [r] is the blank ring.
+  final bool waiting;
+
+  const _Dial(this.r, {super.key, required this.stroke, this.waiting = false});
+
+  @override
+  State<_Dial> createState() => _DialState();
+}
+
+class _DialState extends State<_Dial> {
+  /// The sweep of the last reading. Kept while a refresh waits, so the ring
+  /// does not empty and fill again when the same value comes back.
+  double _to = 0;
 
   /// The arc moves from what it drew to what is true: from empty the first
   /// time the ring has a value (Home opening, or a placeholder resolving), and
@@ -2029,15 +2041,21 @@ class _Dial extends StatelessWidget {
   /// The sweep is animated, not `t`: `t` scales up from zero and stops at 1,
   /// so it can draw a ring in but not take one down to a lower value.
   @override
-  Widget build(BuildContext c) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: r.frac ?? 0),
-    duration: motion(c, Motion.reveal),
-    curve: Curves.easeOutCubic,
-    builder: (c, swept, _) => _paint(c, swept),
-  );
+  Widget build(BuildContext c) {
+    final r = widget.r;
+    // Calibrating dashes count nights, not a reading: nothing to move from.
+    if (!widget.waiting) _to = r.calibrating ? 0 : r.frac ?? 0;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: _to),
+      duration: motion(c, Motion.reveal),
+      curve: Curves.easeOutCubic,
+      builder: (c, swept, _) => _paint(c, widget.waiting ? 0 : swept),
+    );
+  }
 
   Widget _paint(BuildContext c, double swept) {
     final p = P.of(c);
+    final r = widget.r, stroke = widget.stroke;
     final stages = r.z == null && !r.calibrating ? _stageArcs(r, p) : null;
     // The stage arcs keep their split while the night's sweep moves. At rest
     // [swept] is exactly the sweep, so they are the night's own fractions.
@@ -2109,7 +2127,9 @@ class _RingColumn extends StatelessWidget {
               child: Stack(alignment: Alignment.center, children: [
                 Positioned.fill(child: Slow(section: r.kind,
                   memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r, stroke: 7),
+                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
+                    key: ValueKey(r.kind), stroke: 7,
+                    waiting: Shown.waiting(c, r.kind)),
                 )),
                 Icon(r.icon, size: 20, color: r.ink(P.of(c))),
               ]),
@@ -2141,7 +2161,9 @@ class _RingRow extends StatelessWidget {
               child: Stack(alignment: Alignment.center, children: [
                 Positioned.fill(child: Slow(section: r.kind,
                   memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r, stroke: 5),
+                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
+                    key: ValueKey(r.kind), stroke: 5,
+                    waiting: Shown.waiting(c, r.kind)),
                 )),
                 Icon(r.icon, size: 15, color: r.ink(P.of(c))),
               ]),
