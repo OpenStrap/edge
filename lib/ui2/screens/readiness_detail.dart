@@ -208,7 +208,14 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
     super.showDay(next);
   }
 
-  int? _pick;
+  /// A notifier, so a scrub rebuilds only the history chart and its panel.
+  final _pick = ValueNotifier<int?>(null);
+
+  @override
+  void dispose() {
+    _pick.dispose();
+    super.dispose();
+  }
 
   // A dated score with no inputs, so the ring card and its sections mount.
   // The figure is a placeholder under the mask, never a score.
@@ -451,7 +458,8 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
     final scored = [for (final v in win) ?v];
     // "Steady" is the usual band; abstains under two weeks of scored days.
     final band = usualRangeFor('readiness', scored, null);
-    final pick = _pick == null || _pick! >= win.length ? null : _pick;
+    int? picked() =>
+        (_pick.value ?? win.length) < win.length ? _pick.value : null;
     // The day the series was built for, never the day it is drawn.
     final n = d.anchor ?? DateTime.now();
     final behindToday = calendarDaysBetween(n, DateTime.now());
@@ -464,6 +472,11 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
       }
       return '${dayOf(i)} · ${v.round()} · ${readinessBand(v, l).label}';
     }
+
+    String dayName(int k) => dayNavLabel(
+        dayLabelOf(DateTime(n.year, n.month, n.day - (win.length - 1 - k))), l);
+    // Built once per screen build, not on every scrubbed day.
+    final span = [for (var k = 0; k < win.length; k++) dayName(k)];
 
     // A bar owns its whole column, so the finger picks the column it is in.
     int slot(double v) => (v * win.length).floor().clamp(0, win.length - 1);
@@ -507,12 +520,16 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                     axis: axis,
                     colorOf: (v) => p.on(readinessBand(v, l).color)),
               )
-            : Scrubber(
+            : ValueListenableBuilder<int?>(
+                valueListenable: _pick,
+                builder: (c, _, _) {
+                  final pick = picked();
+                  return Scrubber(
                 value: pick == null ? null : (pick + .5) / win.length,
                 step: 1 / win.length,
                 label: l?.readinessDetailTitle ?? 'Recovery',
                 describe: (v) => says(slot(v)),
-                onChanged: (v) => setState(() => _pick = slot(v)),
+                onChanged: (v) => _pick.value = slot(v),
                 child: CustomPaint(
                   size: Size.infinite,
                   painter: Bars(win, p.on(C.green),
@@ -521,6 +538,8 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                       axis: axis,
                       colorOf: (v) => p.on(readinessBand(v, l).color)),
                 ),
+              );
+                },
               ),
       ),
       // Always there: the newest scored day at rest, the touched one while a
@@ -528,7 +547,10 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
       // the same reading in print.
       if (win.length >= 2) ...[
         const SizedBox(height: S.x3),
-        Builder(builder: (c) {
+        ValueListenableBuilder<int?>(
+            valueListenable: _pick,
+            builder: (c, _, _) {
+          final pick = picked();
           var latest = win.length - 1;
           while (latest > 0 && win[latest] == null) {
             latest--;
@@ -536,15 +558,9 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
           final i = pick ?? latest;
           final v = win[i];
           final band = v == null ? null : readinessBand(v, l);
-          String dayName(int k) {
-            final day =
-                dayLabelOf(DateTime(n.year, n.month, n.day - (win.length - 1 - k)));
-            return dayNavLabel(day, l);
-          }
-
           return ChartPanel(
             time: pick == null && v == null ? null : dayName(i),
-            timeSpan: [for (var k = 0; k < win.length; k++) dayName(k)],
+            timeSpan: span,
             scrubbed: pick != null,
             color: p.on(C.green),
             cells: [

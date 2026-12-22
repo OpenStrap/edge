@@ -616,7 +616,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final day = _model.dates.day;
     if (_shownDay != day) {
       _shownDay = day;
-      _scrubT = null;
+      _scrubT.value = null;
       _staging = null;
     }
     if (_overrideWaiting &&
@@ -695,7 +695,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// for both: a device's night and ours can have different bounds, so a
   /// fraction of one is a different time on the other. A chart whose night does
   /// not contain the instant shows no cursor.
-  int? _scrubT;
+  ///
+  /// A notifier, so a scrub rebuilds only the two charts and their panels.
+  final _scrubT = ValueNotifier<int?>(null);
 
   /// Whose staging the hypnogram shows: null for ours, else a device id from
   /// [SleepData.deviceNights].
@@ -742,6 +744,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
     _model.dispose();
+    _scrubT.dispose();
     super.dispose();
   }
 
@@ -958,7 +961,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           selected: _staging,
           onSelect: (id) => setState(() {
             _staging = id;
-            _scrubT = null;
+            _scrubT.value = null;
           }),
         ),
           ),
@@ -1669,7 +1672,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ],
           child: _labelledHypnogram(c, p, d, stages, n, lane, totals),
         ),
-        _values(_scrubPanel(c, p, d, n)),
+        _values(ValueListenableBuilder<int?>(
+          valueListenable: _scrubT,
+          builder: (c, _, _) => _scrubPanel(c, p, d, n),
+        )),
         if (device != null) ..._deviceStaging(c, p, device),
         // Not our staging: say whose it is, wherever it is drawn.
         if (device == null && n['sleep_source'] == 'vendor_staged') ...[
@@ -1814,9 +1820,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   Widget _hypnogram(BuildContext c, P p, SleepData d, List<SleepStage?> stages,
           Map<String, dynamic> n, double height,
   ) =>
-      Scrubber(
-        value: _fracIn(_scrubT, _spanOf(n)),
-        onChanged: (v) => setState(() => _scrubT = _instantAt(v, _spanOf(n))),
+      ValueListenableBuilder<int?>(
+valueListenable: _scrubT,
+builder: (c, _, _) => Scrubber(
+        value: _fracIn(_scrubT.value, _spanOf(n)),
+        onChanged: (v) => _scrubT.value = _instantAt(v, _spanOf(n)),
         label: AppLocalizations.of(c)?.sleepDetailHypnogramLabel ?? 'Hypnogram',
         describe: (v) {
           final l = AppLocalizations.of(c);
@@ -1865,7 +1873,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 ),
             ],
           ),
-            if (_fracIn(_scrubT, _spanOf(n)) case final f?)
+            if (_fracIn(_scrubT.value, _spanOf(n)) case final f?)
               // Aligned by fraction rather than by a measured offset, so the
               // cursor needs no width from the layout.
               Align(
@@ -1877,7 +1885,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ],
       ),
         ),
-      );
+      ),
+);
 
   /// The stretch a night's chart runs over: onset to wake, or a unit-less
   /// stand-in when the night has no bounds (then the cursor is a percentage and
@@ -2002,8 +2011,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final t1 = (n['wake_ts'] as num?)?.toInt();
     if (t0 == null || t1 == null || t1 <= t0) return const SizedBox.shrink();
     // The shared instant, when this night contains it; else this chart rests.
-    final scrubbed = _fracIn(_scrubT, (t0, t1)) != null;
-    final t = scrubbed ? _scrubT! : t1;
+    final scrubbed = _fracIn(_scrubT.value, (t0, t1)) != null;
+    final t = scrubbed ? _scrubT.value! : t1;
 
     final (known, stage) = SleepData.stageAt(n, t);
     final pigment = stage == null ? null : Hypnogram.pigment[stage];
@@ -2808,10 +2817,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           // under each. Only when the night has both ends, which is what
           // makes the two time bases one.
           child: linked
-              ? Scrubber(
-                  value: _fracIn(_scrubT, (t0, t1)),
-                  onChanged: (v) =>
-                      setState(() => _scrubT = _instantAt(v, (t0, t1))),
+              ? ValueListenableBuilder<int?>(
+valueListenable: _scrubT,
+builder: (c, _, _) => Scrubber(
+                  value: _fracIn(_scrubT.value, (t0, t1)),
+                  onChanged: (v) => _scrubT.value = _instantAt(v, (t0, t1)),
                   label: loc?.sleepDetailThroughTheNight ?? 'Through the night',
                   describe: (v) {
                     final t = _instantAt(v, (t0, t1));
@@ -2824,17 +2834,22 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                       size: Size.infinite,
                       painter: NightStack(series, colors,
                           axes: axes,
-                          selectedX: _fracIn(_scrubT, (t0, t1)),
+                          selectedX: _fracIn(_scrubT.value, (t0, t1)),
                           cursor: p.ink,
                       ),
                     ),
-                )
+                ),
+)
               : CustomPaint(
                   size: Size.infinite,
                   painter: NightStack(series, colors, axes: axes),
                   ),
         ),
-        if (linked) _scrubPanel(c, p, d, n),
+        if (linked)
+          ValueListenableBuilder<int?>(
+            valueListenable: _scrubT,
+            builder: (c, _, _) => _scrubPanel(c, p, d, n),
+          ),
       ],
       ),
     );
