@@ -187,7 +187,7 @@ final _byName = <(RegExp, Movement)>[
     (r'calf', Movement.calfRaise),
     (r'crunch|woodchop|rotation|rotary|pallof|side bend', Movement.core),
     (r'shrug|upright row', Movement.shrug),
-    (r'glute|hip thrust', Movement.hipThrust),
+    (r'hip thrust', Movement.hipThrust),
     (r'leg (press|extension|curl)', Movement.legMachine),
     (r'lunge|split squat|bulgarian|step-up', Movement.lunge),
     (r'squat', Movement.squat),

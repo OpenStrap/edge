@@ -53,7 +53,7 @@ import '../grammar.dart';
 import '../paint_activity.dart';
 import '../profile/profile.dart';
 import '../screens/home_screen.dart' show unitsOf;
-import '../screens/log_workout.dart' show bumpInsights;
+import '../screens/log_workout.dart' show appOf, bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
 import 'conditions.dart';
@@ -1907,6 +1907,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   Future<void> _retrySave() async {
     if (_saving) return;
+    final app = appOf(context);
     // The failed attempt's own notice may still be up.
     ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
     setState(() => _saving = true);
@@ -1931,6 +1932,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           saved.sessionId!,
           strengthSetsToRows(r.strength.sets),
         );
+        app?.insightsRevision.value++;
       }
       if (mounted) {
         setState(() {
@@ -3270,6 +3272,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   Future<void> _editSet(LoggedSet s, int n,
       [String? exerciseKey, int? setIndexInExercise]) async {
+    // A retry is writing the sets as they were; an edit now would not be in it.
+    if (_saving) return;
     final res = await showEditSetDialog(
       context,
       set: s,
@@ -3307,12 +3311,16 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     setState(() => _rated = r.copyWith(strength: StrengthLog(updated)));
 
     final sid = r.sessionId;
+    // Taken before the write: leaving this screen meanwhile must not lose the
+    // signal that tells the others to read the sets again.
+    final app = appOf(context);
     if (sid != null) {
       try {
         await LocalDb.replaceStrengthSets(
           sid,
           strengthSetsToRows(updated),
         );
+        app?.insightsRevision.value++;
       } catch (_) {
         if (mounted) {
           final l = AppLocalizations.of(context);
@@ -3329,6 +3337,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                       sid,
                       strengthSetsToRows(r.strength.sets),
                     );
+                    app?.insightsRevision.value++;
                   } catch (_) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
