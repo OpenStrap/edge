@@ -70,8 +70,8 @@ Future<void> _settle(WidgetTester t) async {
       sw.elapsed < const Duration(seconds: 10);) {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pump(const Duration(milliseconds: 16));
-    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) return;
+    await t.pump(const Duration(milliseconds: 100));
+    if (find.bySemanticsLabel('Loading').evaluate().isEmpty) return;
   }
 }
 
