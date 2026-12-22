@@ -13381,10 +13381,9 @@ class LocalDb {
     if (row == null) return false;
     if (((row['skipped'] as num?) ?? 0).toInt() == 1) return false;
     try {
-      final p = SeriesCodec.decodePayloadJson(
-        (row['payload_json'] as String?) ?? '{}',
-      );
-      if (p != null) {
+      // Only top-level flags are read; SeriesCodec only rewrites curves.
+      final p = jsonDecode((row['payload_json'] as String?) ?? '{}');
+      if (p is Map) {
         if (p['skipped'] == true) return false;
         // A prior import (any importer) is replaceable — all of them are
         // snapshots, none of them is measured on-device data.

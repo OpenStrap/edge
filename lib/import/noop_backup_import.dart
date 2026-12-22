@@ -33,6 +33,7 @@
 // walk one LOCAL DAY at a time (the unit [NoopIngest] derives anyway) and read
 // each table for that day in pages.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:collection/collection.dart';
@@ -44,7 +45,6 @@ import '../compute/derivation_engine.dart';
 import '../compute/profile.dart';
 import '../compute/substrate.dart' show localDateLabel;
 import '../data/db.dart';
-import '../data/series_codec.dart';
 import 'import_container.dart';
 import 'noop_import.dart';
 import 'noop_ingest.dart';
@@ -535,8 +535,11 @@ class NoopBackupImporter {
       // a backup exported mid-night left the rest of that night out. That edge
       // is the snapshot day's last sample, so the date is only held when this
       // backup has nothing later on it. Unknown edge: read it, as before.
-      final p = SeriesCodec.decodePayloadJson(row!['payload_json']);
-      if (p != null && p['import_snapshot'] == true) {
+      Object? p;
+      try {
+        p = jsonDecode(row!['payload_json'] as String);
+      } catch (_) {}
+      if (p is Map && p['import_snapshot'] == true) {
         final edge = (p['data_edge_sec'] as num?)?.toInt();
         final (_, to) = bounds[d]!;
         if (edge == null ||
