@@ -983,8 +983,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         Section(l?.sleepDetailVersusUsualSection ?? 'Against your usual',
           Slow(section: SleepSection.history, memoryId: 'sleep-history',
             label: l?.sleepDetailVersusUsualSection ?? 'Against your usual',
+            // Pending: the card's own shape (nothing read), masked by the Slow,
+            // not a blank box. A failed read keeps its dash.
             child: usual ?? (Shown.failed(c, SleepSection.history)
-                ? const Text('—') : const SizedBox(height: 96)),
+                ? const Text('—')
+                : (_versusUsual(c, p, const SleepData(), n) ??
+                    const SizedBox(height: 96))),
           ),
         ),
 
@@ -1008,7 +1012,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             label: l?.sleepDetailOvernightSection ?? 'Overnight signals',
             child: signals == null
                 ? (Shown.failed(c, SleepSection.signals)
-                    ? const Text('—') : const SizedBox(height: 96))
+                    ? const Text('—')
+                    : _overnight(c, p, const SleepData()))
                 : ExcludeSemantics(
                     excluding: !signalsReady,
                     child: IgnorePointer(
