@@ -130,7 +130,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
   /// own throw and returns early when another one is already running, so an
   /// edit that changed nothing on disk is indistinguishable from one that
   /// worked unless the screen checks, which is what the comparison below is.
-  Future<void> _edit(Future<void> Function() write) async {
+  Future<void> _edit(String day, Future<void> Function() write) async {
     if (_busy) return;
     // Read BEFORE the first await: the re-derive is the second half of every
     // edit, and reaching back through `context` for it after the write has
@@ -140,8 +140,11 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
       _busy = true;
       _failed = null;
     });
-    final editedDay = requestedDay;
-    final before = model.last?.naps.map((n) => n['start']).toList();
+    // The day the write targets, not the day the screen shows by the time the
+    // write runs: `_log` awaits a read first, and the user can step days in it.
+    final editedDay = day;
+    final before =
+        model.last?.day == day ? model.last?.naps.map((n) => n['start']).toList() : null;
     String? failed;
     try {
       await write();
@@ -176,7 +179,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
     }
   }
 
-  Future<void> _remove(String day, Map<String, dynamic> nap) => _edit(() async {
+  Future<void> _remove(String day, Map<String, dynamic> nap) => _edit(day, () async {
         // DB edit + Health delete in one critical section, so a concurrently
         // running per-day export cannot write this nap back after the delete.
         await HealthNapExporter.shared.synchronized(() async {
@@ -200,7 +203,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
         });
       });
 
-  Future<void> _restore(String day, int start) => _edit(() async {
+  Future<void> _restore(String day, int start) => _edit(day, () async {
         await HealthNapExporter.shared.synchronized(() async {
           await LocalDb.deleteNapEdit(day, start);
           // "Put it back" restores the row as 'confirmed' — re-export it.
@@ -266,7 +269,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
       return;
     }
     if (!mounted) return;
-    await _edit(() async {
+    await _edit(day, () async {
       await HealthNapExporter.shared.synchronized(() async {
         await LocalDb.putNapEdit(
             dayId: day, startTs: s, endTs: e, source: 'manual');
