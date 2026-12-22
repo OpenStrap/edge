@@ -185,6 +185,29 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
           ? ReadinessData.load(repo)
           : ReadinessData.loadForDay(repo, requestedDay!);
 
+  // Opened with no day: every read is today's, so a retry after midnight reads
+  // the new today and publishes it as such. Stepping to a date fixes the
+  // screen on it.
+  late bool _followsToday = widget.day == null;
+
+  @override
+  void didUpdateWidget(ReadinessDetail old) {
+    super.didUpdateWidget(old);
+    if (old.day != widget.day) _followsToday = widget.day == null;
+  }
+
+  @override
+  Future<RefreshOutcome> load(LoadCause cause) {
+    if (_followsToday) requestedDay = todayLabel();
+    return super.load(cause);
+  }
+
+  @override
+  void showDay(String next) {
+    _followsToday = false;
+    super.showDay(next);
+  }
+
   int? _pick;
 
   // A dated score with no inputs, so the ring card and its sections mount.
