@@ -18372,6 +18372,5 @@
   "historyTypeAll": "ทั้งหมด",
   "historySessionCount": "{count, plural, other{{count} ครั้ง}}",
   "historySessionCountType": "{count, plural, other{{count} ครั้ง}} · {type}",
-  "historyWeekRange": "{from} – {to}",
   "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้"
 }

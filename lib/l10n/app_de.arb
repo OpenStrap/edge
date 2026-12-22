@@ -4771,6 +4771,5 @@
   "historyTypeAll": "Alle",
   "historySessionCount": "{count, plural, one{1 Einheit} other{{count} Einheiten}}",
   "historySessionCountType": "{count, plural, one{1 Einheit} other{{count} Einheiten}} · {type}",
-  "historyWeekRange": "{from} – {to}",
   "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum"
 }

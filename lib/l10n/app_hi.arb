@@ -4771,6 +4771,5 @@
   "historyTypeAll": "सभी",
   "historySessionCount": "{count, plural, one{{count} सेशन} other{{count} सेशन}}",
   "historySessionCountType": "{count, plural, one{{count} सेशन} other{{count} सेशन}} · {type}",
-  "historyWeekRange": "{from} – {to}",
   "historyNothingInPeriod": "इस अवधि में कोई सेशन नहीं"
 }

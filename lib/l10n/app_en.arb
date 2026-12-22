@@ -20803,8 +20803,6 @@
   "@historySessionCount": {"description": "Count line under the History chips when all types are shown.", "placeholders": {"count": {"type": "int"}}},
   "historySessionCountType": "{count, plural, =1{1 session} other{{count} sessions}} · {type}",
   "@historySessionCountType": {"description": "Count line under the History chips for one activity type; {type} is the activity's display name.", "placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
-  "historyWeekRange": "{from} – {to}",
-  "@historyWeekRange": {"description": "Week header date range on History, e.g. 'Dec 15 – Dec 21'. Both dates are already formatted.", "placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
   "historyNothingInPeriod": "No sessions in this period",
   "@historyNothingInPeriod": {"description": "Shown on History when the chosen period and activity type have no sessions."}
 }

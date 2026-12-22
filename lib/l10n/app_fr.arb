@@ -4771,6 +4771,5 @@
   "historyTypeAll": "Toutes",
   "historySessionCount": "{count, plural, one{{count} séance} other{{count} séances}}",
   "historySessionCountType": "{count, plural, one{{count} séance} other{{count} séances}} · {type}",
-  "historyWeekRange": "{from} – {to}",
   "historyNothingInPeriod": "Aucune séance sur cette période"
 }

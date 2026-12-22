@@ -10511,6 +10511,7 @@
   "historyTypeAll": "Все",
   "historySessionCount": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}}",
   "historySessionCountType": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}} · {type}",
-  "historyWeekRange": "{from} – {to}",
+  "@historySessionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@historySessionCountType": {"placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
   "historyNothingInPeriod": "За этот период тренировок нет"
 }

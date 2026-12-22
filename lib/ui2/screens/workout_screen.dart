@@ -103,7 +103,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     });
   }
 
-
   /// Settings › Vitals only flipped: the zone week is only read while it is
   /// on, so read again rather than just rebuild.
   void _onNoScores() {
@@ -951,7 +950,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     if (d.workouts.isEmpty) {
       // An empty month is not an empty history: keep 12 months reachable, and
       // keep "No sessions recorded yet" for the user who has none at all.
-      final never = _period.needsYear || (d.workoutsTracked ?? 0) == 0;
+      final never = (d.workoutsTracked ?? 0) == 0;
       return [
         ..._suggestionCards(c, d),
         _periodChips(c),
@@ -1000,7 +999,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final day = DateFormat.MMMd(loc?.localeName);
     String header(HistoryWeek<_PastWorkout> wk) {
       final f = day.format(wk.from), t = day.format(wk.to);
-      return '${loc?.historyWeekRange(f, t) ?? '$f – $t'} · ${wk.items.length}';
+      return '$f – $t · ${wk.items.length}';
     }
 
     final n = shown.length;

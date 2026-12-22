@@ -4773,6 +4773,5 @@
   "historyTypeAll": "Tutte",
   "historySessionCount": "{count, plural, one{1 sessione} other{{count} sessioni}}",
   "historySessionCountType": "{count, plural, one{1 sessione} other{{count} sessioni}} · {type}",
-  "historyWeekRange": "{from} – {to}",
   "historyNothingInPeriod": "Nessuna sessione in questo periodo"
 }

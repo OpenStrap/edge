@@ -4771,6 +4771,5 @@
   "historyTypeAll": "全部",
   "historySessionCount": "{count, plural, other{{count} 次训练}}",
   "historySessionCountType": "{count, plural, other{{count} 次训练}} · {type}",
-  "historyWeekRange": "{from} – {to}",
   "historyNothingInPeriod": "这段时间没有训练"
 }

@@ -260,7 +260,6 @@ void main() {
   testWidgets('week headers: one per Monday week with its range and count', (
     t,
   ) async {
-    final l = lookupAppLocalizations(const Locale('en'));
     await _mount(t, _Repo());
     await _tapChip(t, _typeKey, 'Walking');
     final now = DateTime.now();
@@ -273,9 +272,7 @@ void main() {
       final sun = DateTime(m.year, m.month, m.day + 6);
       final to = sun.isAfter(today) ? today : sun;
       expect(
-        find.text(
-          '${l.historyWeekRange(fmt.format(from), fmt.format(to))} · 1',
-        ),
+        find.text('${fmt.format(from)} – ${fmt.format(to)} · 1'),
         findsOneWidget,
       );
     }
