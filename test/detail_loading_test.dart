@@ -23,6 +23,9 @@ import 'package:openstrap_edge/ui2/screens/what_changed.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:path/path.dart' as p;
 
 class _Held extends LocalRepository implements CustomChartSource {
   @override
@@ -62,6 +65,23 @@ class _Held extends LocalRepository implements CustomChartSource {
 }
 
 void main() {
+  // The Health tab's blood pressure card reads the local database directly,
+  // not through the held repo: without one it fails at once and offers a retry,
+  // which this file means to assert against.
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDb.dbName = 'openstrap_detail_loading_test.db';
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+  });
+
+  tearDownAll(() async {
+    await LocalDb.close();
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+  });
+
   for (final screen in const <Widget>[
     Beats(),
     DayStepsDetail(),
