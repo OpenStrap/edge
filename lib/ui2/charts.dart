@@ -722,16 +722,15 @@ class Ring extends CustomPainter implements GuideRing {
     final r = min(s.width, s.height) / 2 - stroke / 2;
     if (r <= 0 || !g.at.isFinite) return;
     double angle(double f) => -pi / 2 + 2 * pi * f.clamp(0.0, 1.0);
-    // The zone: only the part the arc has not reached yet. It starts a short
-    // gap past the arc's round end cap, so it never reads as the arc itself.
+    // The zone: only the part the arc has not reached yet. It keeps a short
+    // gap from the arc's round caps, past its end and before its start at 12
+    // o'clock, so it never reads as the arc itself.
     final low = g.low, high = g.high;
     if (low != null && high != null && low.isFinite && high.isFinite) {
       final fill = v.isFinite && v > 0 ? v * t.clamp(0.0, 1.0) : 0.0;
-      final from = max(
-        low,
-        fill <= 0 ? 0.0 : fill + .8 * stroke / (2 * pi * r),
-      );
-      final to = min(high, 1.0);
+      final gap = fill <= 0 ? 0.0 : .8 * stroke / (2 * pi * r);
+      final from = max(low, fill + gap);
+      final to = min(high, 1.0 - gap);
       if (to > from) {
         cv.drawArc(
           Rect.fromCircle(center: c, radius: r),

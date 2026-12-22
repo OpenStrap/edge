@@ -20,15 +20,18 @@ const _target = {'value': 12.0, 'low': 10.0, 'high': 14.0};
 
 Metric _m(num v) => Metric(value: v, confidence: .8, tier: MetricTier.high);
 
-HomeData _day(double strain, {Map<String, dynamic>? target = _target}) =>
-    HomeData(
-      dayId: '2026-10-04',
-      readiness: _m(68),
-      strain: _m(strain),
-      sleepMin: _m(412),
-      sleepNeedMin: _m(486),
-      strainTarget: target,
-    );
+HomeData _day(
+  double? strain, {
+  Map<String, dynamic>? target = _target,
+  String? note,
+}) => HomeData(
+  dayId: '2026-10-04',
+  readiness: _m(68),
+  strain: strain == null ? Metric(note: note) : _m(strain),
+  sleepMin: _m(412),
+  sleepNeedMin: _m(486),
+  strainTarget: target,
+);
 
 Future<void> _pump(
   WidgetTester t,
@@ -139,9 +142,11 @@ void _expectTick(
   // only about 2.5:1, so the card keeps the tick apart from the arc.
   final halo = ring.lines(p.card).toList();
   expect(halo, hasLength(1));
+  // Drawn last, so neither the arc nor the zone can cover them.
   expect(
-    ring.calls.indexOf(halo.single),
-    lessThan(ring.calls.indexOf(ticks.single)),
+    ring.calls.sublist(ring.calls.length - 2),
+    [same(halo.single), same(ticks.single)],
+    reason: 'the band, then the tick, on top of everything else',
   );
   expect(
     (halo.single.positionalArguments[2] as Paint).strokeWidth,
@@ -200,6 +205,31 @@ void main() {
       final strain = _rings(t)[1];
       _expectTick(t, strain, 12 / 21, stroke: 7);
       expect(strain.arcs(_p(t).ink3), isEmpty);
+    });
+
+    testWidgets('no strain reading yet: the whole target, on an empty ring', (
+      t,
+    ) async {
+      await _pump(t, _day(null));
+      expect(find.text('No strain'), findsOneWidget);
+      final strain = _rings(t)[1];
+      _expectTick(t, strain, 12 / 21, stroke: 7);
+      final zone = strain.arcs(_p(t).ink3).single.positionalArguments;
+      expect(zone[1] as double, closeTo(_angle(10 / 21), 1e-9));
+      expect(zone[2] as double, closeTo(2 * pi * 4 / 21, 1e-9));
+    });
+
+    testWidgets('calibrating: the dashes count days, so no mark', (t) async {
+      await _pump(t, _day(null, note: 'need_baseline:have=3,need=7'));
+      expect(find.text('No strain'), findsNothing);
+      final strain = _rings(t)[1];
+      expect(strain.lines(_p(t).ink), isEmpty);
+      expect(
+        strain
+            .arcs(_p(t).ink3)
+            .where((a) => (a.positionalArguments[4] as Paint).strokeWidth < 7),
+        isEmpty,
+      );
     });
 
     testWidgets('a target with no range: the tick alone', (t) async {
@@ -278,6 +308,21 @@ void main() {
       final strain = _rings(t)[1];
       _expectTick(t, strain, 1, stroke: 7);
       final zone = strain.arcs(_p(t).ink3).single.positionalArguments;
+      // The arc's round start cap reaches half a stroke back past 12 o'clock.
+      final r = strain.size.shortestSide / 2 - 7 / 2;
+      final end = (zone[1] as double) + (zone[2] as double);
+      expect(end, lessThan(_angle(1) - 7 / 2 / r));
+      expect(end, greaterThan(_angle(1) - 7 / r));
+    });
+
+    testWidgets('past 21 with no arc: the zone runs to the end of the lap', (
+      t,
+    ) async {
+      await _pump(
+        t,
+        _day(0, target: const {'value': 20.0, 'low': 19.0, 'high': 30.0}),
+      );
+      final zone = _rings(t)[1].arcs(_p(t).ink3).single.positionalArguments;
       expect(
         (zone[1] as double) + (zone[2] as double),
         closeTo(_angle(1), 1e-9),
