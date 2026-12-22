@@ -33,7 +33,8 @@ import '../../l10n/sweep_text.dart';
 import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import 'day_timeline.dart' show DayTimelineScreen;
-import 'home_screen.dart' show go, repoOf;
+import 'detail_load.dart';
+import 'home_screen.dart' show go;
 import 'metric_detail.dart'
     show dayNavRow, detailLinkRow, detailScaffold, pickDay;
 import 'month_grid.dart';
@@ -107,29 +108,28 @@ class WhatChangedScreen extends StatefulWidget {
   State<WhatChangedScreen> createState() => _WhatChangedScreenState();
 }
 
-class _WhatChangedScreenState extends State<WhatChangedScreen> {
-  WhatChangedData? _d;
-  bool _loading = true;
-  bool _failed = false;
-  String? _day;
-  // A quick second tap on the day stepper starts a second load; the first
-  // can finish last and must not paint the old day under the new label.
-  int _loadToken = 0;
+class _WhatChangedScreenState extends DetailState<WhatChangedScreen, WhatChangedData> {
+  _WhatChangedScreenState() : super('what_changed');
+
+  @override
+  WhatChangedData? get handed => widget.data;
+  @override
+  String? get initialDay => widget.day;
+  @override
+  List<Object> get filters => [VitalsOnlyMode.instance.on];
+  @override
+  String? resolvedDay(WhatChangedData data) => data.day;
+  @override
+  Future<WhatChangedData> read(LocalRepository repo) =>
+      WhatChangedData.load(repo, want: requestedDay);
 
   @override
   void initState() {
     super.initState();
-    _day = widget.day;
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-    // The findings are filtered by the mode at load: a flip while this screen
-    // sits in the stack must not leave score findings on it.
-    VitalsOnlyMode.instance.addListener(_modeChanged);
+    if (handed == null) VitalsOnlyMode.instance.addListener(_modeChanged);
   }
+
+  void _modeChanged() => load(LoadCause.filter);
 
   @override
   void dispose() {
@@ -137,57 +137,26 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
     super.dispose();
   }
 
-  void _modeChanged() {
-    if (!mounted) return;
-    // The old result was filtered for the other mode: drop it first, so a
-    // failed reload shows nothing rather than score findings in Vitals only.
-    setState(() {
-      _d = null;
-      _loading = true;
-    });
-    _load();
-  }
-
-  Future<void> _load() async {
-    final token = ++_loadToken;
-    _failed = false;
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) setState(() => _loading = false);
-      return;
-    }
-    try {
-      final d = await WhatChangedData.load(repo, want: _day);
-      if (mounted && token == _loadToken) {
-        setState(() => (_d = d, _loading = false));
-      }
-    } catch (_) {
-      if (mounted && token == _loadToken) {
-        setState(() => (_d = null, _loading = false, _failed = true));
-      }
-    }
-  }
-
-  void _goDay(String day) {
-    setState(() {
-      _day = day;
-      _loading = true;
-    });
-    _load();
-  }
+  // One placeholder finding per finding the last day had, so the findings
+  // card mounts with its rows. The rows' words and sizes are not carried over.
+  @override
+  WhatChangedData shape(WhatChangedData? last) => WhatChangedData(
+    hadToday: true,
+    longestHistory: kSweepMinHistory,
+    findings: [
+      for (var i = 0; i < (last?.findings.length ?? 0).clamp(1, 12); i++)
+        heldSweepFinding,
+    ],
+  );
 
   @override
-  Widget build(BuildContext c) {
-    final d = _d ?? const WhatChangedData();
+  Widget detail(BuildContext c, WhatChangedData? value) {
     final l = AppLocalizations.of(c);
     return detailScaffold(
         c, l?.whatChangedTitle ?? 'What changed',
         sub: l?.whatChangedSub ?? 'AGAINST YOUR OWN HISTORY', [
-      ...dayNavRow(_day ?? d.day, d.days, _goDay),
-      if (_loading) ...[
-        const SizedBox(height: S.x8),
-        const Center(child: CircularProgressIndicator()),
-      ] else if (_failed)
+      ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
+      if (Shown.failed(c, model.key))
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
           l?.wellnessLoadFailedBody ??
@@ -195,13 +164,10 @@ class _WhatChangedScreenState extends State<WhatChangedScreen> {
                   'a read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() => _loading = true);
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         )
       else
-        ...whatChangedBody(c, d),
+        detailBody(c, (d) => whatChangedBody(c, d)),
     ]);
   }
 }
@@ -276,6 +242,13 @@ List<Widget> whatChangedBody(BuildContext c, WhatChangedData d) {
   ];
 }
 
+/// The row a held read draws in place of each finding. It has no direction:
+/// the placeholder painter keeps icons, so an arrow here would show a
+/// direction no reading gave.
+const heldSweepFinding = SweepFinding(
+    key: 'hrv', text: 'A reading that moved against your history', z: 0,
+    high: false);
+
 /// One finding, translated for display with its evidence and window intact.
 class SweepFindingRow extends StatelessWidget {
   const SweepFindingRow(this.f, {super.key});
@@ -291,14 +264,16 @@ class SweepFindingRow extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(
-              f.high ? LucideIcons.arrowUp : LucideIcons.arrowDown,
-              size: 17,
-              // Direction, in plain ink. A red arrow would be this screen
-              // deciding that up is bad, which it cannot know for strain,
-              // steps or time asleep.
-              color: p.ink3,
-            ),
+            child: identical(f, heldSweepFinding)
+                ? const SizedBox.square(dimension: 17)
+                : Icon(
+                    f.high ? LucideIcons.arrowUp : LucideIcons.arrowDown,
+                    size: 17,
+                    // Direction, in plain ink. A red arrow would be this
+                    // screen deciding that up is bad, which it cannot know
+                    // for strain, steps or time asleep.
+                    color: p.ink3,
+                  ),
           ),
           const SizedBox(width: S.x3),
           Expanded(
