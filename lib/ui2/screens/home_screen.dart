@@ -2022,10 +2022,26 @@ class _Dial extends StatelessWidget {
 
   const _Dial(this.r, {required this.stroke});
 
+  /// The arc moves from what it drew to what is true: from empty the first
+  /// time the ring has a value (Home opening, or a placeholder resolving), and
+  /// from the old value, not from zero, when a sync changes it. A rebuild
+  /// with the same value does not move; reduced motion lands at once.
+  /// The sweep is animated, not `t`: `t` scales up from zero and stops at 1,
+  /// so it can draw a ring in but not take one down to a lower value.
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: r.frac ?? 0),
+    duration: motion(c, Motion.reveal),
+    curve: Curves.easeOutCubic,
+    builder: (c, swept, _) => _paint(c, swept),
+  );
+
+  Widget _paint(BuildContext c, double swept) {
     final p = P.of(c);
     final stages = r.z == null && !r.calibrating ? _stageArcs(r, p) : null;
+    // The stage arcs keep their split while the night's sweep moves. At rest
+    // [swept] is exactly the sweep, so they are the night's own fractions.
+    final to = r.frac ?? 0, k = to > 0 ? swept / to : 1.0;
     return CustomPaint(
         size: Size.infinite,
         // Calibrating draws as discrete dashes filling in night by night;
@@ -2059,12 +2075,13 @@ class _Dial extends StatelessWidget {
                 stroke: stroke, segments: r.need ?? 24,
                 )
             : stages != null
-            ? StageRing(stages, p.track,
-                stroke: stroke, t: animate(c, 1), background: p.card,
+            ? StageRing(
+                [for (final a in stages) RingArc(a.color, a.fraction * k)],
+                p.track,
+                stroke: stroke, background: p.card,
                 )
-            : Ring(r.frac ?? 0, r.arc(p), p.track,
+            : Ring(swept, r.arc(p), p.track,
                 stroke: stroke,
-                t: animate(c, 1),
                 solid: r.measured,
                 background: p.card,
                 ),

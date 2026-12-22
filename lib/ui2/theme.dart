@@ -404,6 +404,7 @@ class Motion {
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion
   /// like the rest (the guide then shows the finished state at once).
+  /// Also Home's rings filling in to their value (`_Dial`, home_screen.dart).
   static const reveal = Duration(milliseconds: 800);
 
   /// Minimum interval between live-guide plans during page animations.
