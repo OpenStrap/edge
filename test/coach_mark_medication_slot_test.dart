@@ -71,6 +71,20 @@ void main() {
     expect(slots.single.state, DoseState.taken);
   });
 
+  test('several doses and no time: refused, nothing written', () async {
+    final db = await open();
+    await CoachActions.addMedication(db, {'name': 'Vitamin D', 'time': '20:00'});
+    await expectLater(
+      CoachActions.markMedication(db, {
+        'name': 'Vitamin D',
+        'date': '2026-10-19',
+        'state': 'taken',
+      }),
+      throwsA(isA<CoachActionError>()),
+    );
+    expect(await MedDb.dosesForDay(db, '2026-10-19'), isEmpty);
+  });
+
   test('adding a dose to a paused med makes it active again', () async {
     final db = await open();
     final def = (await MedDb.defs(db)).single;

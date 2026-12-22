@@ -179,6 +179,21 @@ class _CoachScreenState extends State<CoachScreen> {
       config: cfg,
       api: repo,
       storageKey: (app.user?['id'] ?? 'local').toString(),
+      startLiveWorkout: (type) {
+        final running = app.activeWorkout?.workoutId;
+        if (running != null) return (id: running, started: false);
+        app.startWorkout(type: type);
+        return (id: app.activeWorkout!.workoutId!, started: true);
+      },
+      stopLiveWorkout: (id) async {
+        if (app.activeWorkout?.workoutId != id) return null;
+        await app.stopWorkout();
+        return {
+          'workout_id': id,
+          'ended': true,
+          if (app.wasDropped(id)) 'saved': false,
+        };
+      },
     );
     await engine.restore();
     if (!mounted) {

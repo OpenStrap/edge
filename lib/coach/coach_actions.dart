@@ -628,6 +628,39 @@ class CoachActions {
     Database db,
     Map<String, dynamic> a,
   ) async {
+    final s = await doseSlot(db, a);
+    final def = s.def, d = s.date, slot = s.slot;
+    final state = str(a['state']).toLowerCase();
+    if (!const ['taken', 'skipped', 'not_taken'].contains(state)) {
+      throw CoachActionError('State must be taken, skipped or not_taken.');
+    }
+    await MedDb.mark(
+      db,
+      medKey: def.key,
+      date: d,
+      slotMin: slot,
+      taken: state == 'taken',
+      skipped: state == 'skipped',
+    );
+    return jsonEncode({
+      'saved': true,
+      'name': def.label,
+      'date': d,
+      'state': state,
+    });
+  }
+
+  static String clock(int minute) =>
+      '${(minute ~/ 60).toString().padLeft(2, '0')}:'
+      '${(minute % 60).toString().padLeft(2, '0')}';
+
+  /// Which scheduled dose a mark lands on. Resolved before the confirmation
+  /// too, so the user approves the slot that is written. With several doses
+  /// that day and no time given it refuses rather than picking one.
+  static Future<({MedDef def, String date, int slot})> doseSlot(
+    Database db,
+    Map<String, dynamic> a,
+  ) async {
     final name = str(a['name']);
     final defs = await MedDb.defs(db);
     MedDef? def;
@@ -652,33 +685,21 @@ class CoachActions {
     if (slots.isEmpty) {
       throw CoachActionError('"$name" has no scheduled dose on $d.');
     }
+    final scheduled = slots.map(clock).join(', ');
+    if (str(a['time']).isEmpty && slots.length > 1) {
+      throw CoachActionError(
+        '"$name" has more than one dose on $d: $scheduled. Ask the user which '
+        'one and pass it as time.',
+      );
+    }
     final slot =
         str(a['time']).isEmpty ? slots.first : minuteOfDay(a['time']);
     if (!slots.contains(slot)) {
       throw CoachActionError(
         '"$name" has no dose scheduled at ${str(a['time'])} on $d. Scheduled: '
-        '${slots.map((m) => '${(m ~/ 60).toString().padLeft(2, '0')}:'
-            '${(m % 60).toString().padLeft(2, '0')}').join(', ')}. '
-        'Pass the scheduled slot time, not the time it was taken.',
+        '$scheduled. Pass the scheduled slot time, not the time it was taken.',
       );
     }
-    final state = str(a['state']).toLowerCase();
-    if (!const ['taken', 'skipped', 'not_taken'].contains(state)) {
-      throw CoachActionError('State must be taken, skipped or not_taken.');
-    }
-    await MedDb.mark(
-      db,
-      medKey: def.key,
-      date: d,
-      slotMin: slot,
-      taken: state == 'taken',
-      skipped: state == 'skipped',
-    );
-    return jsonEncode({
-      'saved': true,
-      'name': def.label,
-      'date': d,
-      'state': state,
-    });
+    return (def: def, date: d, slot: slot);
   }
 }
