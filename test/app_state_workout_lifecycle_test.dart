@@ -1082,10 +1082,11 @@ void main() {
       await sessionLanded('w4-next');
       final saved = await host.onFinish!(ActivityResult(a,
           start: DateTime.now(),
-          duration: const Duration(minutes: 2),
+          duration: const Duration(minutes: 9),
           strength: StrengthLog(
               [LoggedSet('bench_press', 5, loadKg: 60, at: DateTime.now())])));
       expect(saved.sessionId, 'w4-ext');
+      expect(saved.duration.inMinutes, 2, reason: 'the stop\'s clock');
       expect(await LocalDb.strengthSets('w4-ext'), hasLength(1));
       expect(app.activeWorkout?.workoutId, 'w4-next');
       await finish(app);

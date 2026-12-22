@@ -362,6 +362,18 @@ class LiveDraft {
     _current = null;
   }
 
+  /// Run [f] with an already cleared draft readable again, in memory only:
+  /// a session ended elsewhere still builds its summary from what it held.
+  static T readAs<T>(LiveDraft ended, T Function() f) {
+    final before = current;
+    _current = before ?? ended;
+    try {
+      return f();
+    } finally {
+      _current = before;
+    }
+  }
+
   /// The session is over (or was never really there).
   static void clear() {
     _loaded = true;
@@ -720,7 +732,10 @@ class LiveShellState extends State<LiveShell> {
     _t?.cancel();
     // A rest cue still queued must not speak over the save; 'done' follows it.
     VoiceCues.cancelPending();
-    final draft = widget.result(elapsed);
+    final ended = _mine;
+    final draft = ended == null
+        ? widget.result(elapsed)
+        : LiveDraft.readAs(ended, () => widget.result(elapsed));
     // Read now: the draft is cleared before the summary is built.
     final mine = _mine ?? LiveDraft.current;
     final pausedMs = mine?.pauseSpansMs ?? const <(int, int)>[];

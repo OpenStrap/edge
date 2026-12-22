@@ -895,6 +895,8 @@ class ActivityResult {
   /// recorded route above all. Every field defaults to `this`, so enrichment
   /// can never silently drop the sets or the score the user typed.
   ActivityResult copyWith({
+    Duration? duration,
+    int? steps,
     String? sessionId,
     bool? dropped,
     double? rpe,
@@ -925,7 +927,7 @@ class ActivityResult {
       ActivityResult(
         activity,
         start: start,
-        duration: duration,
+        duration: duration ?? this.duration,
         private: private,
         sessionId: sessionId ?? this.sessionId,
         dropped: dropped ?? this.dropped,
@@ -947,7 +949,7 @@ class ActivityResult {
         // Carried, never re-derived: every enrichment pass on this object goes
         // through here, and a field left off this list is a measurement the
         // detail screen silently loses the moment it opens.
-        steps: steps,
+        steps: steps ?? this.steps,
         traceCoveragePct: traceCoveragePct ?? this.traceCoveragePct,
         route: route ?? this.route,
         geo: geo ?? this.geo,
