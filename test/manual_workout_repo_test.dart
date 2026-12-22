@@ -924,6 +924,35 @@ void main() {
     expect(row['trace_json'], '{"trace_seconds":3600}');
   });
 
+  test('a dense tail that out-counts a gappy trace is still a pruned head',
+      () async {
+    final start = sessionStart - 23 * 86400;
+    await _seedHr(start + 1800, 1800, 120); // 180 rows survive
+    await LocalDb.putSession({
+      'id': 'w-gappy',
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 12.0,
+      'max_hr': 182,
+      'avg_hr': 150,
+      // fewer banked seconds than survive, but starting at the session start
+      'trace_json': '{"trace_seconds":100,"hr":[{"t":$start,"v":150}]}',
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-gappy'));
+
+    await repo.getWorkout('w-gappy');
+    expect((await LocalDb.session('w-gappy'))!['max_hr'], 182);
+    await expectLater(
+      repo.setWorkoutWindow('w-gappy', startTs: start, endTs: start + 3600),
+      throwsA(isA<ManualWindowException>()),
+    );
+  });
+
   test('retiming a session with an intact substrate rescores it', () async {
     final start = sessionStart - 21 * 86400;
     // true 1 Hz here (the shared fixture is 1 per 10 s), since the guard

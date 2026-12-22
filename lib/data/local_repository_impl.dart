@@ -2831,7 +2831,9 @@ class LocalRepositoryImpl extends LocalRepository {
           : null;
       final covered =
           spans == null ? hrRows.length : spans.fold<int>(0, (a, b) => a + b);
-      if (hrRows.isNotEmpty && (banked == null || covered >= banked)) {
+      if (hrRows.isNotEmpty &&
+          (banked == null || covered >= banked) &&
+          !_headPruned(row, hrRows)) {
         w.addAll(_sessionTrace(ts, hr, startTs, endTs,
             row['device_family'] as String?, await _zoneAnchors(),
             caps: _cadencesOf(hrRows)));
@@ -3383,10 +3385,27 @@ class LocalRepositoryImpl extends LocalRepository {
     final banked = _bankedSeconds(existing);
     if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
       final rows = await LocalDb.hrSamplesInRange(oStart, oEnd - 1);
-      if (_coveredSeconds(rows, oEnd) < banked) {
+      if (_coveredSeconds(rows, oEnd) < banked || _headPruned(existing, rows)) {
         throw const ManualWindowException(
             ManualWindowError.scoreNotRecomputable);
       }
+    }
+  }
+
+  /// The prune cuts from the front, and a dense tail can out-count a gappy
+  /// trace: rows that start after the banked curve's first minute have lost
+  /// the head of the session.
+  static bool _headPruned(
+      Map<String, dynamic> row, List<Map<String, dynamic>> rows) {
+    try {
+      final t = jsonDecode(row['trace_json'] as String);
+      final curve = SeriesCodec.decodeCurve((t as Map)['hr']);
+      final first = curve is List && curve.isNotEmpty ? curve.first : null;
+      return first != null &&
+          rows.isNotEmpty &&
+          (rows.first['rec_ts'] as num) >= (first['t'] as num) + 60;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -3641,9 +3660,13 @@ class LocalRepositoryImpl extends LocalRepository {
       // its tail is left; scoring that would overwrite the full-window max and
       // avg HR with the tail's, with no rows left to restore them from.
       final banked = _bankedSeconds(row);
-      if (hrRows.isEmpty ||
-          (banked != null && _coveredSeconds(hrRows, endTs) < banked)) {
+      if (hrRows.isEmpty) {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
+      }
+      if ((banked != null && _coveredSeconds(hrRows, endTs) < banked) ||
+          _headPruned(row, hrRows)) {
+        // Null rows: the sweep must not record a refusal as settled.
+        return (row: row, hrRows: null, zoneMinutesRebinned: true);
       }
       final profile = Profile.fromMap(getProfileMap());
       final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];

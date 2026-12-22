@@ -1041,7 +1041,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                         start: w.start,
                         // The stored end, not start + duration: duration
                         // leaves pauses out, so that would cut the window short.
-                        end: w.end ?? w.start.add(w.duration),
+                        end: (w.end?.isAfter(w.start) ?? false)
+                            ? w.end
+                            : w.start.add(w.duration),
                         activity: w.activity,
                         title: loc?.workoutFixTimes ?? 'Fix the times',
                       ),
