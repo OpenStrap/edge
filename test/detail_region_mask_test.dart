@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/screens/detail_load.dart';
-import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
-import 'package:openstrap_edge/ui2/skeleton/shown.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 class _Source extends ChangeNotifier implements SectionSource {
