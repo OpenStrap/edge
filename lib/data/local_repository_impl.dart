@@ -3293,6 +3293,7 @@ class LocalRepositoryImpl extends LocalRepository {
     final same = prior != null &&
         (prior['end_ts'] as num?)?.toInt() == endTs &&
         prior['type'] == type;
+    if (same) await _assertRecomputable(prior, startTs, endTs);
     return _writeManualSession(
       startTs: startTs,
       endTs: endTs,
@@ -3325,40 +3326,8 @@ class LocalRepositoryImpl extends LocalRepository {
     if (existing['status'] == 'live') {
       throw StateError('setWorkoutWindow: session $id is still live');
     }
-    // The rescore reads only the 1 Hz substrate, which is pruned after
-    // `rawRetentionDays` and never existed for an imported session. With none
-    // over the new window the replace-write would land every banked figure as
-    // null — strain, calories, HR, zones, the frozen trace — and nothing could
-    // rebuild them. Refuse before touching the Health store or the row.
-    if (_hasBankedScore(existing)) {
-      if ((await LocalDb.hrSamplesInRange(startTs, endTs - 1)).isEmpty) {
-        throw const ManualWindowException(
-            ManualWindowError.scoreNotRecomputable);
-      }
-      // Same for a session the prune has cut into: only its tail is left, and
-      // rescoring that would replace the full figures and frozen trace with
-      // tail-only ones. Judge the OLD window against what the trace banked.
-      final oStart = (existing['start_ts'] as num?)?.toInt();
-      final oEnd = (existing['end_ts'] as num?)?.toInt();
-      // Known gap: a banked score with no trace has nothing to compare, so a
-      // prune-cut session like that is not caught here (rare; scored rows
-      // nearly always carry a trace).
-      final banked = _bankedSeconds(existing);
-      if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
-        final rows = await LocalDb.hrSamplesInRange(oStart, oEnd - 1);
-        final ts = [for (final e in rows) (e['rec_ts'] as num).toInt()];
-        final c = _cadencesOf(rows);
-        final spans = c.any((v) => v > 1)
-            ? sampleSpansSec(ts, capsSec: c, endSec: oEnd)
-            : null;
-        final covered =
-            spans == null ? rows.length : spans.fold<int>(0, (a, b) => a + b);
-        if (covered < banked) {
-          throw const ManualWindowException(
-              ManualWindowError.scoreNotRecomputable);
-        }
-      }
-    }
+    // Refuse before touching the Health store or the row.
+    await _assertRecomputable(existing, startTs, endTs);
     // Same check the write seam runs, but BEFORE the Health delete below: a
     // refused retime must leave the old Health sample where it is.
     final invalid = validateManualWindow(
@@ -3389,6 +3358,45 @@ class LocalRepositoryImpl extends LocalRepository {
       return HealthExporter.retimeWorkout(oldStart, oldEnd, write);
     }
     return write();
+  }
+
+  /// The rescore reads only the 1 Hz substrate, which is pruned after
+  /// `rawRetentionDays` and never existed for an imported session. With none
+  /// over the new window the replace-write would land every banked figure as
+  /// null — strain, calories, HR, zones, the frozen trace — and nothing could
+  /// rebuild them.
+  static Future<void> _assertRecomputable(
+      Map<String, dynamic> existing, int startTs, int endTs) async {
+    if (!_hasBankedScore(existing)) return;
+    if ((await LocalDb.hrSamplesInRange(startTs, endTs - 1)).isEmpty) {
+      throw const ManualWindowException(
+          ManualWindowError.scoreNotRecomputable);
+    }
+    // Same for a session the prune has cut into: only its tail is left, and
+    // rescoring that would replace the full figures and frozen trace with
+    // tail-only ones. Judge the OLD window against what the trace banked.
+    final oStart = (existing['start_ts'] as num?)?.toInt();
+    final oEnd = (existing['end_ts'] as num?)?.toInt();
+    // Known gap: a banked score with no trace has nothing to compare, so a
+    // prune-cut session like that is not caught here (rare; scored rows
+    // nearly always carry a trace).
+    final banked = _bankedSeconds(existing);
+    if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
+      final rows = await LocalDb.hrSamplesInRange(oStart, oEnd - 1);
+      if (_coveredSeconds(rows, oEnd) < banked) {
+        throw const ManualWindowException(
+            ManualWindowError.scoreNotRecomputable);
+      }
+    }
+  }
+
+  /// The seconds HR rows stand for, clipped as the scorer clips them.
+  static int _coveredSeconds(List<Map<String, dynamic>> rows, int endTs) {
+    final c = _cadencesOf(rows);
+    if (!c.any((v) => v > 1)) return rows.length;
+    return sampleSpansSec([for (final e in rows) (e['rec_ts'] as num).toInt()],
+            capsSec: c, endSec: endTs)
+        .fold<int>(0, (a, b) => a + b);
   }
 
   static bool _hasBankedScore(Map<String, dynamic> row) =>
@@ -3629,7 +3637,12 @@ class LocalRepositoryImpl extends LocalRepository {
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
       final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
-      if (hrRows.isEmpty) {
+      // Thinner than the banked trace = the prune cut into the window and only
+      // its tail is left; scoring that would overwrite the full-window max and
+      // avg HR with the tail's, with no rows left to restore them from.
+      final banked = _bankedSeconds(row);
+      if (hrRows.isEmpty ||
+          (banked != null && _coveredSeconds(hrRows, endTs) < banked)) {
         return (row: row, hrRows: hrRows, zoneMinutesRebinned: true);
       }
       final profile = Profile.fromMap(getProfileMap());

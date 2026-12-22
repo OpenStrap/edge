@@ -885,6 +885,45 @@ void main() {
     expect(row['trace_json'], isNotNull);
   });
 
+  test('a prune-cut session keeps its score on open and on an identical re-log',
+      () async {
+    final start = sessionStart - 22 * 86400;
+    // only the cooldown survives of a 60 min session
+    await _seedHr(start + 1800, 1800, 120);
+    final id = manualSessionId(start);
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 12.0,
+      'calories': 600.0,
+      'max_hr': 182,
+      'avg_hr': 150,
+      'trace_json': '{"trace_seconds":3600}',
+      'trace_samples': 3600,
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession(id));
+
+    await repo.getWorkout(id);
+    expect((await LocalDb.session(id))!['max_hr'], 182,
+        reason: 'the on-read rescore must not score the surviving tail');
+    await expectLater(
+      repo.logManualWorkout(startTs: start, endTs: start + 3600, type: 'run'),
+      throwsA(isA<ManualWindowException>().having((e) => e.error, 'error',
+          ManualWindowError.scoreNotRecomputable)),
+    );
+    final row = await LocalDb.session(id);
+    expect(row!['max_hr'], 182);
+    expect(row['avg_hr'], 150);
+    expect(row['strain'], 12.0);
+    expect(row['trace_json'], '{"trace_seconds":3600}');
+  });
+
   test('retiming a session with an intact substrate rescores it', () async {
     final start = sessionStart - 21 * 86400;
     // true 1 Hz here (the shared fixture is 1 per 10 s), since the guard
