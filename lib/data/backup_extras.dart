@@ -236,6 +236,7 @@ const Map<String, String> kPrefTypes = {
   'ui.wearable_show_estimates': 'bool',
   'ui.wearable_side_by_side': 'bool',
   'ui.vitals_only': 'bool',
+  'ui.workouts_range': 'string',
   'units_system': 'string',
   'update_checks_enabled': 'bool',
   'whoop_import_deleted_workouts': 'stringList',
