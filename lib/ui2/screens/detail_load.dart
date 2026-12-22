@@ -240,7 +240,10 @@ Widget detailRegion<T>(
   required Widget Function(T value) body,
   bool rememberSize = true,
 }) {
-  final from = value ?? (Shown.placeholder(c, section) ? shape() : null);
+  // Masked: the shape, even when a value about this same thing is still held.
+  // A retained reading would draw under the mask, and the painter keeps icons,
+  // so a reading-dependent icon would show.
+  final from = Shown.placeholder(c, section) ? shape() : value;
   return Slow(
     // These settings can reformat stored values without issuing a new query.
     // Retire transitions as soon as their labels or units change.
