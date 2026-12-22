@@ -4763,5 +4763,20 @@
   "alarmAllTurnedOff": "Todas las alarmas desactivadas",
   "alarmNotConnectedOfflineBody": "Los cambios se guardan ahora y se envían cuando la banda vuelva a conectarse. Probar la vibración requiere conexión.",
   "alarmSameDayNote": "La banda solo guarda una alarma a la vez. Las alarmas seguidas necesitan el teléfono conectado entre ellas para activar la siguiente.",
-  "guideAlarmAddStep": "En **{group}**, toca **{add}** para elegir la hora, decidir si es puntual o repetitiva y guardar."
+  "guideAlarmAddStep": "En **{group}**, toca **{add}** para elegir la hora, decidir si es puntual o repetitiva y guardar.",
+  "strengthProgressTitle": "Progreso de fuerza",
+  "strengthProgressSub": "Historial, volumen y récords de cada ejercicio",
+  "strengthProgressAction": "Progreso",
+  "strengthProgressFailed": "No se pudieron leer tus series.",
+  "strengthProgressFailedWhy": "Siguen guardadas. Intenta leerlas de nuevo.",
+  "strengthProgressEmptyWhy": "Registra series en una sesión de fuerza y cada ejercicio aparecerá aquí cuando termines la sesión.",
+  "strengthProgressRow": "{n, plural, one{{n} sesión} other{{n} sesiones}} · mejor {best}",
+  "strengthProgressRecords": "Récords",
+  "strengthProgressHeaviest": "Serie más pesada",
+  "strengthProgressOneRepMax": "1RM estimado",
+  "strengthProgressOneRepMaxNote": "El 1RM es una estimación (Epley) a partir de series de {n} repeticiones o menos, no un levantamiento que hayas hecho.",
+  "strengthProgressMostVolume": "Mayor volumen en una sesión",
+  "strengthProgressMostReps": "Más repeticiones con peso corporal",
+  "strengthProgressVolume": "Volumen",
+  "strengthProgressSpacing": "Un espacio por sesión, a intervalos iguales, sin importar cuántos días pasen entre ellas."
 }

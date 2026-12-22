@@ -65,6 +65,7 @@ import 'picker.dart';
 // not a layering mistake.
 import 'poster.dart' show PosterStatRow, posterStatIcon, splitStatUnit;
 import 'share.dart';
+import 'strength_progress.dart' show ExerciseProgressScreen;
 import 'tiles.dart' show workoutMapOn;
 
 /// The defining visual object of an activity. Everything else supports it.
@@ -307,6 +308,22 @@ String strengthLoadRangeText(BuildContext c, UnitsController? u) => uiText(
 
 /// Imperial loads show and step on half-pound increments.
 double roundLbHalf(double lb) => (lb * 2).roundToDouble() / 2;
+
+/// A set's load with its unit. Null [u] (a golden) is metric.
+String loadText(BuildContext c, double v, UnitsController? u) {
+  if (u == null) {
+    return v == v.roundToDouble()
+        ? '${v.round()} ${uiText(c, 'kg')}'
+        : '${v.toStringAsFixed(1)} ${uiText(c, 'kg')}';
+  }
+  if (!u.isImperial) return '${u.weightField(v)} ${uiText(c, u.weightUnit)}';
+  // Same half-pound steps the logger and the live list use.
+  final lb = roundLbHalf(u.weightValue(v));
+  final n = lb == lb.roundToDouble()
+      ? '${lb.round()}'
+      : lb.toStringAsFixed(1);
+  return '$n ${uiText(c, u.weightUnit)}';
+}
 
 /// One stepper press on a load in kg, clamped to the cap. Imperial steps in
 /// whole display-unit increments (re-derived from the stored kg each time), so
@@ -2965,21 +2982,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   /// [v] is always in kg (storage unit); [_u] converts + rounds for display
   /// the same way its edit-field does.
-  String _kg(BuildContext c, double v) {
-    final u = _u;
-    if (u == null) {
-      return v == v.roundToDouble()
-          ? '${v.round()} ${uiText(c, 'kg')}'
-          : '${v.toStringAsFixed(1)} ${uiText(c, 'kg')}';
-    }
-    if (!u.isImperial) return '${u.weightField(v)} ${uiText(c, u.weightUnit)}';
-    // Same half-pound steps the logger and the live list use.
-    final lb = roundLbHalf(u.weightValue(v));
-    final n = lb == lb.roundToDouble()
-        ? '${lb.round()}'
-        : lb.toStringAsFixed(1);
-    return '$n ${uiText(c, u.weightUnit)}';
-  }
+  String _kg(BuildContext c, double v) => loadText(c, v, _u);
 
   // ─────────────────── SPLITS ───────────────────
   // "Splits" is whatever this archetype breaks into: kilometres for a run,
@@ -3180,6 +3183,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   ],
                 ]),
               ),
+              action: l?.strengthProgressAction ?? 'Progress',
+              onAction: () => Navigator.of(c).push(MaterialPageRoute<void>(
+                  builder: (_) => ExerciseProgressScreen(key))),
             ),
           ],
         ];

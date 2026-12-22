@@ -10503,5 +10503,37 @@
         "type": "String"
       }
     }
-  }
+  },
+  "strengthProgressTitle": "Прогресс в силовых",
+  "strengthProgressSub": "История, объём и рекорды по каждому упражнению",
+  "strengthProgressAction": "Прогресс",
+  "strengthProgressFailed": "Не удалось прочитать ваши подходы.",
+  "strengthProgressFailedWhy": "Они по-прежнему сохранены. Попробуйте прочитать их ещё раз.",
+  "strengthProgressEmptyWhy": "Записывайте подходы в силовой тренировке: после её завершения каждое упражнение появится здесь.",
+  "strengthProgressRow": "{n, plural, one{{n} тренировка} few{{n} тренировки} many{{n} тренировок} other{{n} тренировки}} · лучшее: {best}",
+  "@strengthProgressRow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "best": {
+        "type": "String"
+      }
+    }
+  },
+  "strengthProgressRecords": "Рекорды",
+  "strengthProgressHeaviest": "Самый тяжёлый подход",
+  "strengthProgressOneRepMax": "Оценка 1RM",
+  "strengthProgressOneRepMaxNote": "1RM — это оценка (по Эпли) по подходам не более чем из {n} повторов, а не вес, который вы подняли.",
+  "@strengthProgressOneRepMaxNote": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "strengthProgressMostVolume": "Наибольший объём за тренировку",
+  "strengthProgressMostReps": "Больше всего повторов с собственным весом",
+  "strengthProgressVolume": "Объём",
+  "strengthProgressSpacing": "Одно деление на тренировку с равными промежутками, сколько бы дней между ними ни прошло."
 }

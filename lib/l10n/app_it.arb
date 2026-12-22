@@ -4765,5 +4765,20 @@
   "bpBandRecovery": "Recupero {score}",
   "bpUnit": "mmHg",
   "bpLoadFailed": "Impossibile leggere le misure della pressione.",
-  "bpLoadFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo."
+  "bpLoadFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo.",
+  "strengthProgressTitle": "Progressi di forza",
+  "strengthProgressSub": "Cronologia, volume e record di ogni esercizio",
+  "strengthProgressAction": "Progressi",
+  "strengthProgressFailed": "Impossibile leggere le tue serie.",
+  "strengthProgressFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo.",
+  "strengthProgressEmptyWhy": "Registra le serie in una sessione di forza: ogni esercizio comparirà qui al termine della sessione.",
+  "strengthProgressRow": "{n, plural, one{{n} sessione} other{{n} sessioni}} · migliore {best}",
+  "strengthProgressRecords": "Record",
+  "strengthProgressHeaviest": "Serie più pesante",
+  "strengthProgressOneRepMax": "1RM stimato",
+  "strengthProgressOneRepMaxNote": "L'1RM è una stima (Epley) ricavata dalle serie fino a {n} ripetizioni, non un carico che hai sollevato.",
+  "strengthProgressMostVolume": "Volume massimo in una sessione",
+  "strengthProgressMostReps": "Più ripetizioni a corpo libero",
+  "strengthProgressVolume": "Volume",
+  "strengthProgressSpacing": "Uno spazio per sessione, a distanza uguale, indipendentemente dai giorni trascorsi tra l'una e l'altra."
 }
