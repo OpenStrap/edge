@@ -4794,12 +4794,26 @@ class AppState extends ChangeNotifier {
   static const Duration _schemaHealthCheckInterval = Duration(hours: 24);
   DateTime? _lastSchemaHealthCheckAt;
 
+  /// When a check last passed. Persisted, or every cold start (iOS background
+  /// relaunches included) reads the whole database again. Keyed by schema
+  /// version so an upgrade's migration is checked at once.
+  static const _schemaHealthOkKey =
+      'db.health_ok_ms.v${LocalDb.schemaVersion}';
+
+  @visibleForTesting
+  Future<void> debugCheckSchemaHealth() => _checkSchemaHealth();
+
   Future<void> _checkSchemaHealth({bool force = false}) async {
     final last = _lastSchemaHealthCheckAt;
-    if (!force &&
-        last != null &&
-        DateTime.now().difference(last) < _schemaHealthCheckInterval) {
-      return;
+    if (!force) {
+      if (last != null &&
+          DateTime.now().difference(last) < _schemaHealthCheckInterval) {
+        return;
+      }
+      final age = DateTime.now().millisecondsSinceEpoch -
+          Prefs.getInt(_schemaHealthOkKey, 0);
+      // A negative age is a clock that was set back: check again.
+      if (age >= 0 && age < _schemaHealthCheckInterval.inMilliseconds) return;
     }
     _lastSchemaHealthCheckAt = DateTime.now();
     try {
@@ -4809,6 +4823,10 @@ class AppState extends ChangeNotifier {
       final health = await LocalDb.schemaHealth();
       if (health['ok'] != true) {
         _log('[db] schemaHealth FAILED: $health');
+      } else {
+        // Only a pass is stamped: a failure or a killed run checks again.
+        await Prefs.setIntAcked(
+            _schemaHealthOkKey, DateTime.now().millisecondsSinceEpoch);
       }
     } catch (e) {
       _log('[db] schemaHealth check skipped: $e');
