@@ -260,8 +260,9 @@ class Substrate {
   final List<int> hrValid;
 
   /// The band's own sleep envelope per second (0 wake, 1 still, 2 sleep, 3 up).
-  /// Parallel to [tsSec]. **`-1` means absent** (gen4, or a row decoded before
-  /// the column existed) — 0 is a real "wake". Corroboration only; see
+  /// Parallel to [tsSec]. **`-1` means absent** (a record without it, such as a
+  /// gen4 record without the v24 tail, or a row decoded before the column
+  /// existed or before gen4 stored it) — 0 is a real "wake". Corroboration only; see
   /// analytics band_offset.dart. Read it through [bandSleepStateSlice].
   final List<int> bandSleepState;
 
@@ -707,10 +708,15 @@ Substrate decodeSubstrate(List<String> hexes) {
   for (final hex in hexes) {
     proto.R24? r;
     int? cand;
+    int? band;
     try {
       final bytes = proto.hexToBytes(hex);
       r = decoder.decode(bytes);
-      cand = proto.parseV24Status(bytes)?.temperatureCandidateRaw;
+      final v24 = proto.parseV24Status(bytes);
+      cand = v24?.temperatureCandidateRaw;
+      // The 4.0's own sleep flag, v24 inner[80] bits 4-5: same 2-bit code
+      // and same column as gen5 (see Sample.bandSleepState).
+      band = v24?.activityState.index;
     } catch (_) {
       r = null;
     }
@@ -725,7 +731,7 @@ Substrate decodeSubstrate(List<String> hexes) {
     // nothing this path can use. Same refusal as `LocalDb._decodeOneHzSample`.
     if (r != null && r.histVersion == 25) continue;
     if (r != null && r.tsEpoch > 0) {
-      recs.add(_Rec(r, cand));
+      recs.add(_Rec(r, cand, band));
       continue;
     }
     final live = proto.realtimeRr(hex);
@@ -829,8 +835,9 @@ Substrate decodeSubstrate(List<String> hexes) {
     // replay, which carries no device stamp either — so it would refuse at
     // `hrValidAt` regardless.
     hrValid: List<int>.filled(n, -1),
-    // Raw-hex replay carries no band envelope either: ABSENT.
-    bandSleepState: List<int>.filled(n, -1),
+    // The 4.0's v24 sleep flag where the record carries the v24 tail;
+    // ABSENT (-1) for every record that does not.
+    bandSleepState: [for (final rec in recs) rec.band ?? -1],
   );
 }
 
@@ -1104,7 +1111,9 @@ class _Rec {
   final int ts;
   // v24 u16 @72 (relative temperature candidate), null without the v24 tail.
   final int? cand;
-  _Rec(this.r, [this.cand]) : ts = r.tsEpoch;
+  // v24 inner[80] bits 4-5, the band's sleep flag; null without the v24 tail.
+  final int? band;
+  _Rec(this.r, [this.cand, this.band]) : ts = r.tsEpoch;
 }
 
 class _Beat {

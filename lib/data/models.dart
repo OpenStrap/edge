@@ -131,7 +131,9 @@ class Sample {
   /// external sensor), never zero — 0 is a legitimate sub-second.
   final int? tsSubsec;
 
-  /// The band's own coarse wake/sleep state for this second — GEN5/MG ONLY.
+  /// The band's own coarse wake/sleep state for this second — gen5/MG, and
+  /// gen4 v24 records (inner[80] bits 4-5, protocol `V24ActivityState`, the
+  /// same 2-bit code). Null on records that do not carry it.
   /// Stored as protocol's raw 2-bit code: 0 wake, 1 still, 2 sleep, 3 up.
   ///
   /// CORROBORATION, NEVER A STAGE. protocol is explicit that it is an ENVELOPE:

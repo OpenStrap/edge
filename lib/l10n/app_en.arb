@@ -1942,7 +1942,7 @@
   "@welcomeSummariesDidNotTitle": {
     "description": "Status card title: rollup error."
   },
-  "welcomeSummariesDidNotBody": "Every imported row is saved, but updating your trends failed ({error}). To fix it, open Data & storage and tap Re-analyze everything.",
+  "welcomeSummariesDidNotBody": "Every imported row is saved, but updating your trends failed ({error}). To fix it, open Analytics and tap Re-analyze everything.",
   "@welcomeSummariesDidNotBody": {
     "description": "Status card body: rollup error.",
     "placeholders": {
@@ -9160,7 +9160,7 @@
   "@sleepDetailWakeTimeHelp": {
     "description": "Help text on the time picker for when the user got up."
   },
-  "sleepDetailReanalyseFailed": "The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Data & storage and tap Re-analyze everything.",
+  "sleepDetailReanalyseFailed": "The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Analytics and tap Re-analyze everything.",
   "sleepDetailWindowUnrecorded": "Your times are saved, but the band wasn’t recording for most of those hours (off your wrist or charging), so there’s no night to score.",
   "sleepDetailWindowNoSleep": "Your times are saved, but the band’s recordings for those hours show no sleep to score.",
   "sleepDetailNightUnrecorded": "Your heart rate shows a night’s sleep, but the band recorded too little movement data for most of it, so there’s no night to score.",
@@ -11113,6 +11113,10 @@
   "@activitySummaryTooShortBody": {
     "description": "Status card body when a session is too short to chart heart rate"
   },
+  "activityLiveTooShortToSave": "Too short to save",
+  "@activityLiveTooShortToSave": {
+    "description": "Brief notice, no buttons, shown in place of the summary when a live session is finished under a minute with nothing typed in it; the app does not keep a session that short"
+  },
   "activitySummaryNoHrTitle": "No heart rate for this session",
   "@activitySummaryNoHrTitle": {
     "description": "Status card title when a non-thermal session recorded no heart rate at all"
@@ -12174,10 +12178,6 @@
   "settingsUnitsRowTitle": "Units",
   "@settingsUnitsRowTitle": {
     "description": "Settings row title cycling the measurement unit system"
-  },
-  "settingsAppearanceRowTitle": "Appearance",
-  "@settingsAppearanceRowTitle": {
-    "description": "Settings row title cycling the app theme"
   },
   "settingsClockFormatRowTitle": "Time format",
   "@settingsClockFormatRowTitle": {
@@ -13530,6 +13530,66 @@
   "activityNotAWorkout": "Not a workout",
   "@activityNotAWorkout": {
     "description": "One-tap correction on a detected workout: it was not a workout. Kept across re-analysis."
+  },
+  "activityMerge": "Merge into one workout",
+  "@activityMerge": {
+    "description": "Action between two detected workouts close together in time: join them into one workout, e.g. a ride split by a cafe stop."
+  },
+  "activityMergeGap": "{minutes} min apart",
+  "@activityMergeGap": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeTitle": "Merge workouts",
+  "activityMergeGroupTitle": "{count} workouts → 1 workout",
+  "@activityMergeGroupTitle": {
+    "description": "Heading of the card that holds detected workouts the user joined for a merge: these become one workout. count is 2 or more.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "activityMergeStop": "{minutes} min stop",
+  "@activityMergeStop": {
+    "description": "Row in the merge card between two joined workouts: how long the break between them was.",
+    "placeholders": { "minutes": { "type": "int" } }
+  },
+  "activityMergeSplit": "Split here",
+  "@activityMergeSplit": {
+    "description": "Screen-reader label of the x button on a stop in the merge card: splits the joined workouts at that stop."
+  },
+  "activityMergeCount": "Merge {count} workouts",
+  "@activityMergeCount": {
+    "description": "Button under a run of detected workouts the user joined: opens the editor to save them as one workout. count is 2 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityMergeNotWorkouts": "Only workouts can be merged. Review these one at a time.",
+  "@activityMergeNotWorkouts": {
+    "description": "Merge refused: one of the detections is no longer a workout."
+  },
+  "activityMergeOverlapping": "These workouts now overlap, so they cannot be merged. Review them one at a time.",
+  "@activityMergeOverlapping": {
+    "description": "Merge refused: the two detected workouts now overlap in time."
+  },
+  "activityMergeTooFar": "These workouts are now too far apart to merge.",
+  "@activityMergeTooFar": {
+    "description": "Merge refused: the two detected workouts are now more than the merge gap apart."
+  },
+  "activityMergeWindowMissesOne": "Keep part of the first and last workouts inside these times to merge them.",
+  "@activityMergeWindowMissesOne": {
+    "description": "Merge editor: the chosen times drop the first or last workout entirely, so the merge cannot save."
+  },
+  "activityMergeOverlapsPendingWorkout": "That overlaps another pending workout. Trim the times to the workouts you are merging, or go back and review that workout first.",
+  "@activityMergeOverlapsPendingWorkout": {
+    "description": "Merge refused: the chosen times also cover another pending detected workout."
+  },
+  "activityMergeSavedOtherType": "This workout is already saved with its first type. Change the type from the saved workout.",
+  "@activityMergeSavedOtherType": {
+    "description": "Merge refused: a retry of a merge already saved under a different workout type."
   },
   "activitySaveConfirm": "Save and confirm",
   "activityNothing": "Nothing to review",
@@ -16238,6 +16298,22 @@
   "@settingsGroupApp": {
     "description": "Settings group: notifications, units, appearance, time format, cycle tracking."
   },
+  "settingsGroupGeneral": "General",
+  "@settingsGroupGeneral": {
+    "description": "App settings group: language, units, time format, day rollover, notifications, cycle tracking."
+  },
+  "settingsGroupAppearance": "Appearance",
+  "@settingsGroupAppearance": {
+    "description": "App settings group: theme, app icon, vitals only."
+  },
+  "settingsGroupWorkouts": "Workouts",
+  "@settingsGroupWorkouts": {
+    "description": "App settings group: voice cues, workout maps, auto-pause."
+  },
+  "settingsThemeRowTitle": "Theme",
+  "@settingsThemeRowTitle": {
+    "description": "App settings > Appearance: the row that cycles light, dark and system theme."
+  },
   "settingsGroupData": "Data",
   "@settingsGroupData": {
     "description": "Settings group: export, health app sync, phone steps."
@@ -18718,13 +18794,13 @@
   "@healthShareDoctorReport": {
     "description": "Button on the health screen that shares a 90-day PDF summary"
   },
-  "profileConnectedApps": "Connected apps",
+  "profileConnectedApps": "Connections",
   "@profileConnectedApps": {
     "description": "Profile row that opens the screen for connecting other services"
   },
-  "profileConnectedAppsSub": "AI coach, intervals.icu, weather, calendar, Hue",
+  "profileConnectedAppsSub": "AI coach, health apps, intervals.icu, weather, calendar, Hue",
   "@profileConnectedAppsSub": {
-    "description": "Subtitle of the Connected apps row in Profile"
+    "description": "Subtitle of the Connections row in Profile"
   },
   "connectedAppsSendLast7": "Send the last 7 days now",
   "@connectedAppsSendLast7": {
@@ -19181,7 +19257,15 @@
   "profileSettingsData": "Data & storage",
   "profileSettingsDeviceSub": "Alarm, alerts, double-tap, background sync",
   "profileSettingsAppSub": "Language, notifications, units, appearance",
-  "profileSettingsDataSub": "Export, backup, import, health apps, steps",
+  "profileSettingsAnalytics": "Analytics",
+  "@profileSettingsAnalytics": {
+    "description": "Profile > Settings row and page title for how metrics are worked out: experimental algorithms, step sources and calibration, re-analysing stored days."
+  },
+  "profileSettingsAnalyticsSub": "Sleep staging, steps, re-analysing",
+  "@profileSettingsAnalyticsSub": {
+    "description": "Subtitle of the Analytics row in Profile > Settings."
+  },
+  "profileSettingsDataSub": "Export, backup, import",
   "profileSettingsPrivacySub": "Crash reports, barcode lookups, updates",
   "profileDevModeOn": "Developer mode on. It is under {settings} › {advanced}",
   "@profileDevModeOn": {
@@ -19696,6 +19780,26 @@
   "@coachLocalServeNote": {
     "description": "Coach AI settings: under the API key field while a local endpoint is set. How to let Ollama or LM Studio take requests from the Wi-Fi."
   },
+  "coachNotesTitle": "About you",
+  "@coachNotesTitle": {
+    "description": "Coach AI settings: title of the section where the person leaves a note for the coach."
+  },
+  "coachNotesLabel": "Notes for the coach",
+  "@coachNotesLabel": {
+    "description": "Coach AI settings: label of the free-text note sent in the coach chat's system prompt."
+  },
+  "coachNotesHint": "e.g. Training for a half marathon in April. Keep answers short.",
+  "@coachNotesHint": {
+    "description": "Coach AI settings: example shown in the empty note field."
+  },
+  "coachNotesHelp": "Sent with every question in the coach chat, to the same model as your data. The coach’s own rules still come first. Saved as you type.",
+  "@coachNotesHelp": {
+    "description": "Coach AI settings: under the note field. Where the note goes, that it never outranks the coach's rules, and that it saves as it is typed."
+  },
+  "coachNotesSaveFailed": "The note wasn’t saved. Edit it to try again.",
+  "@coachNotesSaveFailed": {
+    "description": "Coach AI settings: under the note field when storage refused the last write of the note."
+  },
   "guideCoachTitle": "How to set up the AI coach",
   "@guideCoachTitle": {
     "description": "Title of the navigation guide for connecting the AI coach to a model."
@@ -19716,7 +19820,7 @@
   },
   "guideCoachAppSettings": "Under **{settings}**, tap **{appSettings}**.",
   "@guideCoachAppSettings": {
-    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its App settings row (it holds Connected apps).",
+    "description": "Step 2 caption. {settings} is the Settings group on Profile, {appSettings} its Connections row.",
     "placeholders": {
       "settings": {
         "type": "String",
@@ -19724,23 +19828,13 @@
       },
       "appSettings": {
         "type": "String",
-        "description": "Name of the App settings row"
-      }
-    }
-  },
-  "guideCoachStep2": "Tap **{connectedApps}**.",
-  "@guideCoachStep2": {
-    "description": "Step 2 caption. {connectedApps} is the Profile row that opens Connected apps.",
-    "placeholders": {
-      "connectedApps": {
-        "type": "String",
-        "description": "Name of the Connected apps row"
+        "description": "Name of the Connections row"
       }
     }
   },
   "guideCoachStep3": "Tap **{aiCoach}**.",
   "@guideCoachStep3": {
-    "description": "Step 3 caption. {aiCoach} is the AI coach row in Connected apps.",
+    "description": "Step 3 caption. {aiCoach} is the AI coach row in Connections.",
     "placeholders": {
       "aiCoach": {
         "type": "String",

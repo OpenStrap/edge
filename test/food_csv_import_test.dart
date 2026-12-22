@@ -70,6 +70,28 @@ void main() {
     expect(r.skipped, 2);
   });
 
+  test('says which row was skipped and why, in spreadsheet row numbers', () {
+    const csv = 'Date,Meal,Name,Calories\n'
+        ',Lunch,No date here,100\n'
+        '2026-03-05,Lunch,,100\n'
+        'someday,Lunch,Pear,50\n'
+        '2026-03-05,Lunch,Apple,95\n';
+    final r = parseFoodCsv(csv);
+    expect(r.skippedRows, [
+      'row 2: no date',
+      'row 3: no food name',
+      'row 4: "someday" is not a date',
+    ]);
+    expect(r.skipped, r.skippedRows.length);
+  });
+
+  test('a blank line or a cell spanning lines does not shift the row numbers '
+      'after it', () {
+    final r = parseFoodCsv(
+        'Date,Food,Note\n\n2026-03-05,Apple,"two\nlines"\nnot-a-date,Pear,\n');
+    expect(r.skippedRows, ['row 5: "not-a-date" is not a date']);
+  });
+
   test('re-importing the same row is idempotent (stable id)', () {
     const row = 'Date,Meal,Name,Calories\n2026-03-05,Lunch,Apple,95\n';
     expect(parseFoodCsv(row).entries.single.id,

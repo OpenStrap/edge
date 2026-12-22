@@ -29,6 +29,8 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 
+import 'support/app_state_workout_harness.dart' show backdate;
+
 /// One 100 Hz frame of walking-shaped |a|(g): a ~2 Hz gait oscillation riding
 /// the 1 g gravity baseline, which is what the AN-2554 counter expects. Indexed
 /// on the ABSOLUTE frame number so the gait stays phase-continuous across a
@@ -371,6 +373,7 @@ void main() {
       } else {
         expect(app.workoutStepsMeasured, isNull);
       }
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       return LocalDb.session('gap$gapMs');
     }
@@ -384,6 +387,7 @@ void main() {
         app.debugFeedLiveAccel(_walkFrame(f, 10), atMs: base + f * 100);
       }
       expect(app.workoutStepsMeasured, isNull);
+      backdate(app, const Duration(minutes: 2));
       await app.stopWorkout();
       expect((await LocalDb.session('late'))!['steps'], isNull);
     });

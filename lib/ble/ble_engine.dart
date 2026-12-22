@@ -315,6 +315,56 @@ Sample? sampleFromGen5Historical(Gen5HistoricalRecord? g) {
   );
 }
 
+/// Map one decoded gen4 (R24) historical record to a band-agnostic [Sample].
+///
+/// [inner] is the same buffer [r] was decoded from; its v24 tail, when
+/// present, carries the temperature candidate and the band's sleep flag.
+@visibleForTesting
+Sample sampleFromGen4Historical(R24 r, Uint8List inner) {
+  final v24 = parseV24Status(inner);
+  return Sample(
+    tsEpoch: r.tsEpoch,
+    counter: r.counter,
+    hr: r.hr,
+    rrIntervalsMs: List<int>.from(r.rrIntervalsMs),
+    // NULL, not 0: a decoder that emitted no gravity vector said the
+    // accel is ABSENT, and 0 g is a reading no wrist can produce (which
+    // is exactly why a run of them reads as a perfectly still one).
+    ax: r.accelG.isNotEmpty ? r.accelG[0] : null,
+    ay: r.accelG.length > 1 ? r.accelG[1] : null,
+    az: r.accelG.length > 2 ? r.accelG[2] : null,
+    spo2RedRaw: r.spo2RedRaw,
+    spo2IrRaw: r.spo2IrRaw,
+    // stored raw under the column it's always had. nothing reads it as a
+    // temperature — that's what the deprecation is warning about.
+    // ignore: deprecated_member_use
+    skinTempRaw: r.skinTempRaw,
+    // gen4 ambient-light ADC (u16 @inner[70]). Decoded on every
+    // historical record since forever and thrown away here — this was
+    // the ONLY hole left in SD-04: the column, the Sample field and the
+    // write all exist, but the live drain never handed the value over,
+    // so `ambient_raw` was NULL on every row the band ever delivered.
+    // 0 is the ADC-ABSENT sentinel (records.dart emits `optical ? u16@70
+    // : 0` for unconfirmed versions) and is mapped to NULL at the write
+    // in `_queueDecodedOneHz` — do not "fix" it by zero-filling here.
+    ambientRaw: r.ambientRaw,
+    // v24 u16 @72, the temperature candidate (relative). Null for any
+    // record without the v24 tail; never filled from skinTempRaw.
+    skinTempCand: v24?.temperatureCandidateRaw,
+    // Same field, same offset, same omission on this side: the record's
+    // sub-second was decoded and thrown away here too.
+    tsSubsec: r.tsSubsec,
+    // The 4.0's own coarse sleep flag, v24 inner[80] bits 4-5. Same
+    // 2-bit code as gen5's sleepStateRawNibble (0 wake, 1 still,
+    // 2 sleep, 3 up), so it lands in the same column and feeds the same
+    // band_offset end-of-night trim that gen5 already gets. It was
+    // decoded by protocol and never stored, so the trim never ran for a
+    // 4.0. Null for any record without the v24 tail. Corroboration
+    // only, never a stage: see Sample.bandSleepState.
+    bandSleepState: v24?.activityState.index,
+  );
+}
+
 /// Decode a gen5 historical inner frame to a band-agnostic [Sample], or null.
 @visibleForTesting
 Sample? decodeGen5HistoricalSample(Uint8List inner) =>
@@ -6154,39 +6204,7 @@ class BleEngine {
       final r = _firmwareDecoder.decode(decodeTarget);
       if (r != null) {
         _logHistoricalOptics(r);
-        sample = Sample(
-          tsEpoch: r.tsEpoch,
-          counter: r.counter,
-          hr: r.hr,
-          rrIntervalsMs: List<int>.from(r.rrIntervalsMs),
-          // NULL, not 0: a decoder that emitted no gravity vector said the
-          // accel is ABSENT, and 0 g is a reading no wrist can produce (which
-          // is exactly why a run of them reads as a perfectly still one).
-          ax: r.accelG.isNotEmpty ? r.accelG[0] : null,
-          ay: r.accelG.length > 1 ? r.accelG[1] : null,
-          az: r.accelG.length > 2 ? r.accelG[2] : null,
-          spo2RedRaw: r.spo2RedRaw,
-          spo2IrRaw: r.spo2IrRaw,
-          // stored raw under the column it's always had. nothing reads it as a
-          // temperature — that's what the deprecation is warning about.
-          // ignore: deprecated_member_use
-          skinTempRaw: r.skinTempRaw,
-          // gen4 ambient-light ADC (u16 @inner[70]). Decoded on every
-          // historical record since forever and thrown away here — this was
-          // the ONLY hole left in SD-04: the column, the Sample field and the
-          // write all exist, but the live drain never handed the value over,
-          // so `ambient_raw` was NULL on every row the band ever delivered.
-          // 0 is the ADC-ABSENT sentinel (records.dart emits `optical ? u16@70
-          // : 0` for unconfirmed versions) and is mapped to NULL at the write
-          // in `_queueDecodedOneHz` — do not "fix" it by zero-filling here.
-          ambientRaw: r.ambientRaw,
-          // v24 u16 @72, the temperature candidate (relative). Null for any
-          // record without the v24 tail; never filled from skinTempRaw.
-          skinTempCand: parseV24Status(decodeTarget)?.temperatureCandidateRaw,
-          // Same field, same offset, same omission on this side: the record's
-          // sub-second was decoded and thrown away here too.
-          tsSubsec: r.tsSubsec,
-        );
+        sample = sampleFromGen4Historical(r, decodeTarget);
       }
     } else if (recType == Record.r10) {
       final r = parseR10Lite(frame.inner);

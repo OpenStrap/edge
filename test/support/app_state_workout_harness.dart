@@ -367,16 +367,27 @@ class BreathRepo extends LocalRepository {
 
 /// Make the running workout look [ago] old, so a test that needs "longer than
 /// a second" (or a stale session) does not have to wait for it. The state is
-/// swapped in place of the one startWorkout built, keeping its id and type.
-void backdate(AppState app, Duration ago) {
-  final w = app.activeWorkout!;
-  app.activeWorkout = LiveWorkoutState(
-    startTime: DateTime.now().subtract(ago),
-    targetKcal: w.targetKcal,
-    workoutId: w.workoutId,
-    type: w.type,
-  );
-}
+/// swapped in place of the one startWorkout built, keeping its id, type and
+/// scoring inputs.
+void backdate(AppState app, Duration ago) =>
+    app.activeWorkout = backdated(app.activeWorkout!, ago);
+
+/// [w] as if it had started [ago] ago, with the scoring inputs it was pinned
+/// to at start. A stop keeps no session under a minute with nothing typed in
+/// it (kMinManualWorkoutSec), so a test of what a stop banks backdates first.
+LiveWorkoutState backdated(LiveWorkoutState w, Duration ago) =>
+    LiveWorkoutState(
+      startTime: DateTime.now().subtract(ago),
+      targetKcal: w.targetKcal,
+      workoutId: w.workoutId,
+      type: w.type,
+      profile: w.profile,
+      hrMax: w.hrMax,
+      zoneSet: w.zoneSet,
+      restingHr: w.restingHr,
+      quietHrr: w.quietHrr,
+      quietSettled: w.quietSettled,
+    );
 
 // Live frames as the breathing buffer sees them: the router only looks at the
 // packet type and, for a 0x2B envelope, whether the record byte is R10 (0x0a).

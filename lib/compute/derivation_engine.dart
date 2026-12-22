@@ -2032,7 +2032,8 @@ import 'vendor_sleep.dart';
 // compared against @72. The ambient check now measures @72 against ambient.
 // gen4's 40-count settle band was measured on @68, so there is no settled
 // fraction or settled mean for @72 until one is measured: the nightly mean is
-// the raw one and readiness's temperature driver is refused for gen4.
+// the raw one and readiness's temperature driver is refused for gen4. (Since
+// the analytics pin carries #123, `gen4_u16_72` has its own band: see 154.)
 // 146 → 147: three sleep fixes and one analytics pin. Analytics moves to
 // e3836c2 (main, with the vo2max figures, #124-#126): the personal profile can no longer pull the arousal gate below
 // tonight's own (a night with hr well above the usual for a few hours on a still
@@ -2089,7 +2090,33 @@ import 'vendor_sleep.dart';
 // to the session's exact current window (the route screen keeps a 5 s pad),
 // so a shortened workout no longer rates kms outside it. No day metric
 // changes.
-const int kAlgoVersion = 154;
+// 154 → 155: the WHOOP 4.0's own sleep flag (v24 inner[80] bits 4-5, the same
+// 2-bit code as gen5) is now stored in `band_sleep_state` on every gen4 decode
+// path (live drain, raw replay, raw-hex substrate), so the band-state
+// end-of-night trim (analytics band_offset.dart) runs on gen4 nights as it
+// already did on gen5. Gen4 sleep end, TST and the stages after the trimmed
+// lie-in can move on nights decoded after this build; nights stored before it
+// have no flag and do not move. gen5 output unchanged.
+// 155 → 156: edge#1382. A day with no night of its own (no sleep, or one under
+// 3 h) now runs workout detection against the resting HR its strain already
+// uses, the typed value or the median of the prior nights, instead of skipping
+// it. `workout_suggestions` on such a day goes from null to the detected
+// bouts; a day with its own night, and a day with no resting HR from anywhere,
+// are unchanged. The freeze fixtures' days all have a night, so only their
+// stamps move.
+// 156 → 157: the cross-day readiness breakdown's temperature row follows the
+// readiness composite's own decision instead of the device family. The
+// analytics pin has carried #123 since 148, so gen4 nights (handed over as
+// `gen4_u16_72`) get a settled fraction and readiness has used the driver on
+// settled nights, while the breakdown hid it for every gen4 night; and gen5 has
+// no settle band, so readiness has never used its temperature, while the
+// breakdown showed it. The engine now stores, per cross-day record,
+// `skin_temp_in_readiness`: true only when the composite produced a score and
+// listed `temp` in `inputs_used`. The breakdown shows the row only then.
+// Readiness itself does not move; the breakdown payload can (gen4 settled
+// nights gain the row; gen5 nights, unsettled or short nights and short
+// baselines lose it).
+const int kAlgoVersion = 157;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -9713,6 +9740,16 @@ class DerivationEngine {
     final series = asMap(payload['series']);
     final oldGen4Temp = isLegacyGen4Temp(
         row['algo_version'] as num?, payload['device_family']);
+    // Whether the readiness composite used the temperature driver tonight: it
+    // lists `temp` in `inputs_used` only when the driver passed every gate
+    // (settled fraction, baseline, dispersion). An ABSENT composite (value '—')
+    // can still list its inputs, but produced no score, so that is false. Null
+    // when no composite block was stored.
+    final rc = asMap(asMap(payload['clinical'])?['readiness_composite']);
+    final rcInputs = rc?['inputs_used'];
+    final bool? tempInReadiness = rc == null || rcInputs is! List
+        ? null
+        : asMap(rc['value']) != null && rcInputs.contains('temp');
 
     final onsetMs = (winVal?['onset_ms'] as num?)?.toDouble();
     final offsetMs = (winVal?['offset_ms'] as num?)?.toDouble();
@@ -9744,6 +9781,9 @@ class DerivationEngine {
       'skin_temp_z': oldGen4Temp ? null : sc('skin_temp_z'),
       'skin_temp_adc': oldGen4Temp ? null : sc('skin_temp_adc'),
       'skin_temp_family': payload['device_family'] as String?,
+      // The readiness breakdown shows its temperature row only when this is
+      // true, so it never lists a driver the headline refused.
+      'skin_temp_in_readiness': tempInReadiness,
       // Only the refusal is written: an eligible night reads as before.
       if (!skinTempIllnessEligible(
           payload['device_family'] as String?, sc('skin_temp_ambient_r')))
@@ -12821,7 +12861,15 @@ class DerivationEngine {
     final wc = _computeWorkouts(
       s: daySub,
       maxHr: inp.maxHrUsed,
-      rhrScalar: inp.rhr,
+      // Same resting HR, same order as the day's strain (`applyDayActivity`):
+      // the night's own, else the typed value, else the median of the user's
+      // prior nights. Detection used to take the night's own only, so a day
+      // whose night was under 3 h (`kRhrMinSleepSec`) suggested nothing until
+      // a later sleep was booked to it, days after the workout (edge#1382).
+      // With none of the three it still abstains.
+      rhrScalar: inp.rhr ??
+          inp.profile.restingHrManual?.toDouble() ??
+          inp.rhrFallback,
       saved: inp.savedSessions,
       date: inp.date,
       dayEndSec: inp.dayEndSec,
@@ -12953,8 +13001,9 @@ class DerivationEngine {
       final rhr = rhrScalar?.round();
       // Auto-detection needs a real resting-HR baseline. Without one the detector
       // can't compute a trustworthy %HRR floor and ordinary daytime HR reads as a
-      // workout. If we don't have a nightly RHR for this day yet, skip detection
-      // entirely (HRR for already-saved sessions below still runs).
+      // workout. With no resting HR for this day (see the caller for which ones
+      // count), skip detection entirely (HRR for already-saved sessions below
+      // still runs).
       final bouts = rhr == null
           ? const <ana.DetectedWorkout>[]
           : (ana.autoDetectWorkouts(
@@ -13529,9 +13578,8 @@ class _DayBlocksInput {
   /// back to daytime HR for the resting-HR card and is not a TRIMP reference.
   final double? rhr;
 
-  /// Prior nights' median resting HR, for strain and energy on a day with no
-  /// night of its own ([rhrFallbackFromHistory]). Never used for workout
-  /// detection, which keeps needing a real night.
+  /// Prior nights' median resting HR, for strain, energy and workout detection
+  /// on a day with no night of its own ([rhrFallbackFromHistory]).
   final double? rhrFallback;
 
   /// Prior nights' resting HR, so strain is scored against the same slow

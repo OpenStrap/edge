@@ -2153,6 +2153,64 @@ void main() {
       expect(handed!.strength.sets.first.rpe, isNull);
     });
 
+    // B7: the app keeps no session under a minute with nothing typed in it.
+    // The finish says so instead of drawing a summary of a deleted row.
+    Future<void> finishShort(
+      WidgetTester tester, {
+      String? storedId,
+      bool dropped = false,
+    }) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _frame(
+          Scaffold(
+            body: Builder(
+              builder: (c) => TextButton(
+                onPressed: () => Navigator.of(c).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => liveFor(
+                      activityByName('volleyball')!,
+                      host: ActivityHost(
+                        onFinish: (d) async =>
+                            d.copyWith(sessionId: storedId, dropped: dropped),
+                      ),
+                    ),
+                  ),
+                ),
+                child: const Text('Start'),
+              ),
+            ),
+          ),
+          Brightness.light,
+          1.0,
+        ),
+      );
+      await tester.tap(find.text('Start'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a short session the app did not keep gets a notice, not a '
+        'summary', (tester) async {
+      await finishShort(tester, dropped: true);
+      expect(find.text('Too short to save'), findsOneWidget);
+      expect(find.byType(ActivitySummary), findsNothing);
+      expect(find.text('Start'), findsOneWidget, reason: 'back where it began');
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('a short session the app kept still gets its summary', (
+      tester,
+    ) async {
+      await finishShort(tester, storedId: 'kept');
+      expect(find.text('Too short to save'), findsNothing);
+      expect(find.byType(ActivitySummary), findsOneWidget);
+    });
+
     testWidgets(
         'interval work/rest/rounds are configurable, not the old 45/30/8',
         (tester) async {
@@ -3111,50 +3169,35 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('retry save synchronizes edited strength sets',
+    testWidgets('a retry that lands as a drop says too short, not a summary',
         (tester) async {
-      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
 
-      final initialSets = [
-        LoggedSet('bench_press', 8, loadKg: 50.0, at: DateTime.now()),
-      ];
-      final draft = _result(Arch.strength).copyWith(
-        strength: StrengthLog(initialSets),
-      );
-
-      ActivityResult? savedResult;
+      var attempts = 0;
+      final r = _result(Arch.route);
       await tester.pumpWidget(_frame(
-          ActivitySummary(draft, weightKg: 75.0, onRetrySave: () async {
-            savedResult = draft.copyWith(sessionId: 'sess-saved-1');
-            return savedResult!;
+          ActivitySummary(r, weightKg: 72.4, onRetrySave: () async {
+            attempts++;
+            if (attempts == 1) throw StateError('disk');
+            return r.copyWith(dropped: true);
           }),
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-
       expect(find.text('This session is not saved yet'), findsOneWidget);
-
-      await tester.tap(find.text('Splits'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('50 kg × 8'));
-      await tester.pumpAndSettle();
-
-      final textFields = find.byType(TextField);
-      await tester.enterText(textFields.first, '55');
-      await tester.tap(find.text('Save'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Overview'));
-      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Try again'));
       await tester.pumpAndSettle();
+      expect(find.text('This session is not saved yet'), findsOneWidget,
+          reason: 'the first retry threw');
 
-      expect(find.text('This session is not saved yet'), findsNothing);
-      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      // The notice, not a summary of a session that is not stored. (The test
+      // frame has no route under the summary, so the pop has nowhere to go.)
+      expect(find.text('Too short to save'), findsOneWidget);
     });
 
     testWidgets('the picker lists every activity and searches by name',

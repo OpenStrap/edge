@@ -1262,7 +1262,7 @@ class ImportReport extends StatelessWidget {
     l?.welcomeSummariesDidNotTitle ??
         'The days landed, the summaries did not',
     l?.welcomeSummariesDidNotBody('${o.rollupError}') ??
-        'Every imported row is saved, but updating your trends failed (${o.rollupError}). To fix it, open Data & storage and tap Re-analyze everything.',
+        'Every imported row is saved, but updating your trends failed (${o.rollupError}). To fix it, open Analytics and tap Re-analyze everything.',
     icon: LucideIcons.triangleAlert,
   );
 

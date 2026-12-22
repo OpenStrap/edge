@@ -116,7 +116,7 @@ enum ScreenLabel implements GuideText {
         ScreenLabel.homeProfileSettings => l.homeProfileSettings,
         ScreenLabel.profileSettingsApp => l.profileSettingsApp,
         ScreenLabel.profileConnectedApps => l.profileConnectedApps,
-        // Connected apps prints it through uiText, which maps it to this getter.
+        // Connections prints it through uiText, which maps it to this getter.
         ScreenLabel.connectedAppsAiCoach => l.profileAiCoach,
         ScreenLabel.coachSetupNavTitle => l.coachSetupNavTitle,
         // Provider names are brands the setup screen prints as literals.

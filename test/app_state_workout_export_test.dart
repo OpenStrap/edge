@@ -77,15 +77,18 @@ void main() {
     await finish(app);
   });
 
-  test('a session stopped at once is saved as done; whether it exports '
-      'depends on the second boundary, so this pins only the save', () async {
+  // It used to be saved as done. Under a minute with nothing typed, the stop
+  // keeps no session (B7), so there is nothing to export either.
+  test('a session stopped at once is not saved, and nothing is exported',
+      () async {
     final app = AppState.forTesting();
     app.healthSyncEnabled = true;
     app.startWorkout(workoutId: 'w4-x4', type: 'strength');
     await sessionLanded('w4-x4');
     await app.stopWorkout();
     await settleMs(400);
-    expect((await sessionRow('w4-x4'))!['status'], 'done');
+    expect(await sessionRow('w4-x4'), isNull);
+    expect(health(), isEmpty);
     await finish(app);
   });
 

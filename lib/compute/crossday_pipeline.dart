@@ -32,7 +32,8 @@ import 'onehz_pipeline.dart' show kSleepClockAnchorSec, needInputNote;
 /// Each [daysOldestFirst] element is one day shaped like:
 ///   {'date': 'YYYY-MM-DD', 'rhr': num?, 'rmssd': num?, 'readiness': num?,
 ///    'resp_rate': num?, 'skin_temp_z': num?, 'skin_temp_adc': num?,
-///    'skin_temp_family': String?, 'trimp': num?,
+///    'skin_temp_family': String?, 'skin_temp_in_readiness': bool?,
+///    'trimp': num?,
 ///    'onset_sec': int?, 'wake_sec': int?, 'tst_min': int?,
 ///    'clock_shift_sec': int? (present only for a night recorded in another
 ///      zone than the phone's current one — see [recordedClockShiftSec]),
@@ -332,11 +333,14 @@ Map<String, dynamic> buildCrossDayBundle(
   // the raw-ADC dispersion before the z is computed at all). It's continuous,
   // not integer-quantized, so no quantum here (unlike readiness_composite's
   // `tempInput`, which is fed the raw ADC mean and genuinely needs quantum:1).
-  // gen4's temperature driver is refused by the composite (no settle band
-  // measured on u16@72), and so is a night whose family nobody stamped (no
-  // settled fraction to gate it on), so the breakdown must not show it as a
-  // used driver either.
-  final gbTemp = family == null || family == 'gen4'
+  // The breakdown shows temperature only when tonight's readiness composite
+  // used it (`skin_temp_in_readiness`, from its `inputs_used`). The composite
+  // refuses the driver on an unsettled or short night, on a short baseline,
+  // and for a family with no settle band (an unstamped night; gen5), and the
+  // breakdown must not show a driver the headline refused. gen4 is handed to
+  // analytics as `gen4_u16_72`, which has a settle band (analytics#123), so a
+  // settled gen4 night shows it.
+  final gbTemp = n == 0 || days[n - 1]['skin_temp_in_readiness'] != true
       ? null
       : _glassInput(
           'temp',
