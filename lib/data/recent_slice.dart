@@ -184,10 +184,11 @@ Future<String?> _where(DatabaseExecutor db, String table, int cutoff,
   return switch (rule.$1) {
     SliceKeep.all => '',
     SliceKeep.none => null,
-    // ponytail: the seconds/ms switch skips the time index (a full scan);
-    // per-column units would let SQLite seek if a slice ever gets slow.
+    // The first term is implied by the second (a ms value is above any
+    // seconds cutoff); it only lets SQLite seek on the time index.
     SliceKeep.recent || SliceKeep.highRate =>
-      ' WHERE (CASE WHEN $col > 100000000000 THEN $col / 1000 ELSE $col END)'
+      ' WHERE $col >= ${rule.$1 == SliceKeep.highRate ? rawCutoff : cutoff}'
+          ' AND (CASE WHEN $col > 100000000000 THEN $col / 1000 ELSE $col END)'
           ' >= ${rule.$1 == SliceKeep.highRate ? rawCutoff : cutoff}',
     SliceKeep.recentDay => " WHERE $col >= '$cutoffDay'",
   };
