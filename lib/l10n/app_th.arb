@@ -10821,6 +10821,10 @@
   "@activityExercisePickerWgerCredit": {
     "description": "Attribution under the strength exercise picker."
   },
+  "activityExercisePickerDrawingsCredit": "ภาพวาดท่าออกกำลังกายจาก Workout Guide",
+  "@activityExercisePickerDrawingsCredit": {
+    "description": "Attribution for the exercise drawings, under the strength exercise picker."
+  },
   "activityExercisePickerSourceLabel": "ดูที่มาและเครดิตของ {exercise}",
   "@activityExercisePickerSourceLabel": {
     "description": "Accessibility label and tooltip for a wger exercise's exact source record.",
@@ -18364,5 +18368,20 @@
   "alarmAllTurnedOff": "ปิดนาฬิกาปลุกทั้งหมดแล้ว",
   "alarmNotConnectedOfflineBody": "การเปลี่ยนแปลงจะถูกบันทึกไว้และส่งเมื่อสายรัดเชื่อมต่อใหม่ การทดสอบการสั่นต้องเชื่อมต่ออยู่",
   "alarmSameDayNote": "สายรัดเก็บนาฬิกาปลุกได้ครั้งละหนึ่งรายการ หากตั้งปลุกติดกันต้องเชื่อมต่อโทรศัพท์ระหว่างนั้นเพื่อตั้งรายการถัดไป",
-  "guideAlarmAddStep": "ใต้หัวข้อ **{group}** แตะ **{add}** เพื่อเลือกเวลา ตั้งแบบครั้งเดียวหรือปลุกซ้ำ แล้วบันทึก"
+  "guideAlarmAddStep": "ใต้หัวข้อ **{group}** แตะ **{add}** เพื่อเลือกเวลา ตั้งแบบครั้งเดียวหรือปลุกซ้ำ แล้วบันทึก",
+  "strengthProgressTitle": "ความก้าวหน้าด้านความแข็งแรง",
+  "strengthProgressSub": "ประวัติ ปริมาณการฝึก และสถิติของแต่ละท่า",
+  "strengthProgressAction": "ความก้าวหน้า",
+  "strengthProgressFailed": "อ่านเซ็ตของคุณไม่ได้",
+  "strengthProgressFailedWhy": "ข้อมูลยังถูกบันทึกอยู่ ลองอ่านอีกครั้ง",
+  "strengthProgressEmptyWhy": "บันทึกเซ็ตในการฝึกความแข็งแรง แล้วแต่ละท่าจะแสดงที่นี่เมื่อจบการฝึก",
+  "strengthProgressRow": "{n, plural, other{{n} ครั้งที่ฝึก}} · ดีที่สุด {best}",
+  "strengthProgressRecords": "สถิติ",
+  "strengthProgressHeaviest": "เซ็ตที่หนักที่สุด",
+  "strengthProgressOneRepMax": "ประมาณ 1RM",
+  "strengthProgressOneRepMaxNote": "1RM เป็นค่าประมาณ (Epley) จากเซ็ตที่ไม่เกิน {n} ครั้ง ไม่ใช่น้ำหนักที่คุณยกจริง",
+  "strengthProgressMostVolume": "ปริมาณการฝึกสูงสุดในหนึ่งครั้งที่ฝึก",
+  "strengthProgressMostReps": "จำนวนครั้งมากที่สุดด้วยน้ำหนักตัว",
+  "strengthProgressVolume": "ปริมาณการฝึก",
+  "strengthProgressSpacing": "หนึ่งช่องต่อการฝึกหนึ่งครั้ง เว้นระยะเท่ากัน ไม่ว่าจะห่างกันกี่วัน"
 }

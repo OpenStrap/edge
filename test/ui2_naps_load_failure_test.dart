@@ -34,7 +34,7 @@ class _FlakyRepo extends LocalRepository {
 }
 
 /// `_load` reaches sqflite on a real event loop, so real time has to pass
-/// between pumps. Polls until the spinner is gone; false if it never goes.
+/// between pumps. Wait for the loading announcement to clear.
 Future<bool> _settle(WidgetTester t) async {
   // A time budget, not a poll count: one poll costs 40-100 ms of real time
   // and more under a full parallel run, while the first database open runs.
@@ -42,8 +42,8 @@ Future<bool> _settle(WidgetTester t) async {
       sw.elapsed < const Duration(seconds: 10);) {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pump(const Duration(milliseconds: 16));
-    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) return true;
+    await t.pump(const Duration(milliseconds: 100));
+    if (find.bySemanticsLabel('Loading').evaluate().isEmpty) return true;
   }
   return false;
 }
@@ -79,7 +79,7 @@ void main() {
     await _pump(t, repo);
 
     expect(await _settle(t), isTrue,
-        reason: 'the Naps screen never left its spinner');
+        reason: 'the Naps screen never finished loading');
     expect(find.text('This could not be read'), findsOneWidget);
 
     await t.tap(find.text('Try again'));

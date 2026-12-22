@@ -60,6 +60,9 @@ import '../activity/setup.dart' show ActivitySetup;
 import '../activity/tiles.dart';
 import '../pairing/whoop_firmware_warning.dart';
 import '../activity/share.dart' show ShareSheet, shareOrigin;
+import '../activity/exercise_drawing.dart';
+import '../activity/exercise_icon.dart';
+import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
 import '../onboarding/welcome.dart' show ImportFileResult, ImportOutcome, ImportReport;
 // Screens are deliberately not re-exported from the ui2 barrel (see the
@@ -1295,6 +1298,48 @@ Map<String, Widget> extraCases() => {
       // and is one row, not five rows of dashes.
       'session_stats': SessionStats(_sessions['route']!),
       'session_stats_strength': SessionStats(_sessions['strength']!),
+      // Every movement pictogram, at the size the list draws them.
+      'exercise_icons': Builder(
+        builder: (c) => Surface(
+          child: Wrap(spacing: S.x4, runSpacing: S.x4, children: [
+            for (final m in Movement.values)
+              CustomPaint(
+                  size: const Size.square(30),
+                  painter: MovementPainter(m, P.of(c).on(C.purple))),
+            // The lift with no pictogram.
+            ExerciseIcon('', color: P.of(c).on(C.purple), size: 30),
+          ]),
+        ),
+      ),
+      // The two ends of a lift, one after the other; a lift with no drawing
+      // falls back to its pictogram.
+      'exercise_drawings': Builder(
+        builder: (c) => Surface(
+          child: Wrap(spacing: S.x4, runSpacing: S.x4, children: [
+            ExerciseDrawing('bench_press',
+                color: P.of(c).on(C.purple), size: 96),
+            ExerciseDrawing('', color: P.of(c).on(C.purple), size: 96),
+          ]),
+        ),
+      ),
+      // A lift over four sessions: records, both charts, one card per session.
+      'exercise_progress': Builder(
+        builder: (c) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: exerciseProgressBody(
+                c,
+                ExerciseProgress('bench_press', [
+                  for (var i = 0; i < 4; i++)
+                    ExerciseSession(
+                        DateTime(2026, 7, 21 + i * 7, 18, 40),
+                        StrengthLog([
+                          for (var j = 0; j < 3; j++)
+                            LoggedSet('bench_press', 8 - j,
+                                loadKg: 60.0 + i * 5 + j * 5,
+                                at: DateTime(2026, 7, 21 + i * 7, 18, 45)),
+                        ])),
+                ]))),
+      ),
       'session_stats_bare': SessionStats(ActivityResult(
         activityByName('Walking')!,
         start: DateTime(2026, 8, 16, 8, 0),
