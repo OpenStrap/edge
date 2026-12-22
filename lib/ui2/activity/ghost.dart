@@ -945,7 +945,19 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
   @override
   void initState() {
     super.initState();
-    // The win moment: one firm tap, once, when the card first shows a win.
+    _winHaptic();
+  }
+
+  // A held read draws this card with no comparison and keeps the same State
+  // when the comparison arrives, so the win is checked then too.
+  @override
+  void didUpdateWidget(GhostSummaryCard old) {
+    super.didUpdateWidget(old);
+    if (old.comparison == null && widget.comparison != null) _winHaptic();
+  }
+
+  // The win moment: one firm tap, once, when the card first shows a win.
+  void _winHaptic() {
     if (widget.comparison?.won == true && widget.comparison!.finalGapSec >= 1) {
       final k = widget.hapticKey;
       if (k != null && !_hapticDone.add(k)) return;

@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:openstrap_edge/gps/ghost_math.dart';
@@ -251,6 +252,51 @@ void main() {
       expect(find.text('-17 s'), findsOneWidget);
       expect(find.textContaining('Most time gained: km 3'), findsOneWidget);
       expect(find.textContaining('Most time lost: km 2'), findsOneWidget);
+      await t.pumpAndSettle();
+    });
+
+    // why: CodeRabbit on #1390: a held read draws the card with no comparison
+    // and keeps its State when the comparison arrives, so the win check that
+    // ran only in initState never fired.
+    // catches: a winning result that arrives after the card was built, silent.
+    testWidgets('a win that arrives after the card was built plays its haptic',
+        (t) async {
+      final haptics = <String?>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String?);
+          }
+          return null;
+        },
+      );
+      addTearDown(() => t.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      const win = GhostComparison(
+        23,
+        3000,
+        [
+          GhostSplit(1, 0, 1000, 320, 333),
+          GhostSplit(2, 1000, 2000, 350, 333),
+          GhostSplit(3, 2000, 3000, 310, 333),
+        ],
+        GhostSplit(3, 2000, 3000, 310, 333),
+        GhostSplit(2, 1000, 2000, 350, 333),
+      );
+      await t.pumpWidget(_frame(
+          const GhostSummaryCard(null, hapticKey: 'late-win', held: true)));
+      await t.pump();
+      expect(haptics, isEmpty);
+      await t.pumpWidget(
+          _frame(const GhostSummaryCard(win, hapticKey: 'late-win')));
+      await t.pump();
+      expect(haptics.where((h) => h?.contains('heavy') ?? false), hasLength(1));
+      // Rebuilt with the same result: once per key, not again.
+      await t.pumpWidget(
+          _frame(const GhostSummaryCard(win, hapticKey: 'late-win')));
+      await t.pump();
+      expect(haptics.where((h) => h?.contains('heavy') ?? false), hasLength(1));
       await t.pumpAndSettle();
     });
 
