@@ -4075,7 +4075,7 @@
   "guideLogPastScoreTitle": "¿Tendrá puntuación?",
   "guideLogPastScoreBody": "Si la banda registró tu frecuencia cardíaca en ese tiempo y tu perfil tiene tu edad y tu sexo, la sesión se puntúa con ella. Si no, se guarda sin puntuación.",
   "guideLogPastMissingTitle": "¿No ves «{log}»?",
-  "guideLogPastMissingBody": "Está cerca del principio de **{history}**, encima de tus sesiones. Desplázate hasta arriba del todo.",
+  "guideLogPastMissingBody": "Está en **{history}**, encima de tus sesiones. Desplázate hacia arriba para encontrarlo. Si aún no tienes sesiones, desplázate hacia abajo.",
   "guideSearchOrPick": "busca o elige",
   "profileHelpRow": "Ayuda",
   "guideAddNapMissingTitle": "¿No ves «{naps}»?",

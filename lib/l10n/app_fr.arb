@@ -4072,7 +4072,7 @@
   "guideLogPastScoreTitle": "Aura-t-elle un score ?",
   "guideLogPastScoreBody": "Si le bracelet a enregistré votre fréquence cardiaque sur cette période et que votre profil contient votre âge et votre sexe, la séance reçoit un score. Sinon, elle est enregistrée sans score.",
   "guideLogPastMissingTitle": "Vous ne voyez pas « {log} » ?",
-  "guideLogPastMissingBody": "Il se trouve vers le haut de **{history}**, au-dessus de vos séances. Faites défiler jusqu’en haut.",
+  "guideLogPastMissingBody": "Il se trouve dans **{history}**, au-dessus de vos séances. Faites défiler vers le haut pour le trouver. Si vous n’avez pas encore de séance, faites plutôt défiler vers le bas.",
   "guideSearchOrPick": "cherchez ou choisissez",
   "profileHelpRow": "Aide",
   "guideAddNapMissingTitle": "Vous ne voyez pas « {naps} » ?",

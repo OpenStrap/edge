@@ -4150,7 +4150,7 @@
   "guideLogPastScoreTitle": "Avrà un punteggio?",
   "guideLogPastScoreBody": "Se la fascia ha registrato la frequenza cardiaca in quell'intervallo e il tuo profilo contiene età e sesso, l'allenamento viene calcolato da essa. Altrimenti viene salvato senza punteggio.",
   "guideLogPastMissingTitle": "Non vedi «{log}»?",
-  "guideLogPastMissingBody": "Si trova verso l'inizio di **{history}**, sopra le tue sessioni. Scorri fino in cima.",
+  "guideLogPastMissingBody": "Si trova in **{history}**, sopra le tue sessioni. Scorri verso l'alto per trovarlo. Se non hai ancora sessioni, scorri invece verso il basso.",
   "guideSearchOrPick": "cerca o scegli",
   "profileHelpRow": "Aiuto",
   "guideAddNapMissingTitle": "Non vedi «{naps}»?",

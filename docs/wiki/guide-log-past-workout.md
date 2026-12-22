@@ -14,7 +14,7 @@ Start it from **Profile** > **Help**, under **Activity**. See [Live guides](Guid
 
 The guide's **Don't see it?** link opens this note, titled "Don't see "Log a past workout"?".
 
-> It is near the top of **History**, above your sessions. Scroll all the way up.
+> It is on **History**, above your sessions. Scroll up to find it. If you have no sessions yet, scroll down instead.
 
 ## On the last card
 

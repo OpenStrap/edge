@@ -4072,7 +4072,7 @@
   "guideLogPastScoreTitle": "क्या इसे स्कोर मिलेगा?",
   "guideLogPastScoreBody": "अगर बैंड ने उस समय की आपकी हृदय गति दर्ज की थी और आपकी प्रोफ़ाइल में उम्र और लिंग भरा है, तो उसी से सेशन का स्कोर बनता है। नहीं तो यह बिना स्कोर के सेव होता है।",
   "guideLogPastMissingTitle": "\"{log}\" नहीं दिख रहा?",
-  "guideLogPastMissingBody": "यह **{history}** में ऊपर की ओर, आपके सेशन से पहले है। पूरा ऊपर तक स्क्रोल करें।",
+  "guideLogPastMissingBody": "यह **{history}** में, आपके सेशन से ऊपर है। इसे देखने के लिए ऊपर स्क्रोल करें। अगर अभी कोई सेशन नहीं है, तो नीचे स्क्रोल करें।",
   "guideSearchOrPick": "खोजें या चुनें",
   "profileHelpRow": "सहायता",
   "guideAddNapMissingTitle": "\"{naps}\" नहीं दिख रहा?",

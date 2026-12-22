@@ -4072,7 +4072,7 @@
   "guideLogPastScoreTitle": "会有评分吗？",
   "guideLogPastScoreBody": "如果手环记录了那段时间的心率，且你的个人资料里有年龄和性别，训练就会据此评分；否则保存时不带评分。",
   "guideLogPastMissingTitle": "没有看到“{log}”？",
-  "guideLogPastMissingBody": "它在**{history}**靠近顶部的位置，位于你的训练记录上方。请一直滚动到顶部。",
+  "guideLogPastMissingBody": "它在**{history}**中，位于你的训练记录上方。向上滚动即可找到。如果还没有训练记录，请向下滚动。",
   "guideSearchOrPick": "搜索或选择",
   "profileHelpRow": "帮助",
   "guideAddNapMissingTitle": "没有看到“{naps}”？",
