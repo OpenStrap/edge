@@ -1518,6 +1518,18 @@ String strainMetTitle(AppLocalizations? l, Map<String, dynamic> target) {
           'Strain target met ($low–$high)');
 }
 
+/// The day's strain target as fractions of the 0–21 ring, or null when there
+/// is none to draw (no plan). The zone needs both of its ends.
+({double at, double? low, double? high})? _strainAim(Map<String, dynamic>? t) {
+  final at = t?['value'];
+  if (at is! num || !at.isFinite) return null;
+  double? lap(Object? v) =>
+      v is num && v.isFinite ? (v / 21).clamp(0.0, 1.0) : null;
+  final low = lap(t!['low']), high = lap(t['high']);
+  final zone = low != null && high != null && low < high;
+  return (at: lap(at)!, low: zone ? low : null, high: zone ? high : null);
+}
+
 /// "Updated 8:12 · 2 → 28" off a `todayHeadlineOf` `recovery_update`, or null.
 String? recoveryUpdatedLine(Object? update, AppLocalizations? l) {
   if (update case {
@@ -1652,6 +1664,10 @@ class _RingState {
   /// arc. Null for every other ring and state.
   final List<SleepArc>? arcs;
 
+  /// The strain ring's target as fractions of the lap ([_strainAim]). Null for
+  /// every other ring, and on a day with no plan.
+  final ({double at, double? low, double? high})? aim;
+
   const _RingState(
     this.kind,
     this.label,
@@ -1671,6 +1687,7 @@ class _RingState {
     this.twoSided = true,
     this.reading = false,
     this.range,
+    this.aim,
   });
 
   /// The usual range's limits as drawn on the gauge, e.g. ('51', '57').
@@ -1697,6 +1714,11 @@ class _RingState {
 
   Color arc(P p) => calibrating || provisional ? p.ink3 : p.on(color);
   Color ink(P p) => measured && !provisional ? p.on(color) : p.ink3;
+
+  RingTarget? target(P p) => switch (aim) {
+        final a? => RingTarget.of(p, a.at, low: a.low, high: a.high),
+        null => null,
+      };
 
   String get spoken => [
         label,
@@ -1766,11 +1788,14 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
       return v == null
           ? _gap(k, l?.homeRingStrain ?? 'Strain', LucideIcons.zap, C.purple,
               d.strain, l?.homeRingNoStrain ?? 'No strain', l, unit: 'days',
+              // The plan row names the target before there is a reading.
+              aim: _strainAim(d.strainTarget),
             )
           : _RingState(k, l?.homeRingStrain ?? 'Strain', LucideIcons.zap, C.purple,
               value: displayFixed(v, 1), sub: l?.homeStrainOf21 ?? 'of 21',
               // Bounded 0-21 scale: out of range is bad data, not overflow.
               frac: (v / 21).clamp(0.0, 1.0),
+              aim: _strainAim(d.strainTarget),
               );
     case HomeRingKind.sleep:
       final label = l?.homeRingSleep ?? 'Sleep';
@@ -1958,6 +1983,7 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
 _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
     Metric m, String word, AppLocalizations? l,
     {String unit = 'nights', String fallbackWhy = '',
+    ({double at, double? low, double? high})? aim,
 }) {
   final counts = baselineCountsFromNote(m.note);
   if (counts != null) {
@@ -1983,6 +2009,8 @@ _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
           (fallbackWhy.isNotEmpty
               ? fallbackWhy
               : (l?.homeGapNoReason ?? 'No reason recorded.')),
+      // Not on the calibrating ring above: its dashes count days, not strain.
+      aim: aim,
   );
 }
 
@@ -2067,6 +2095,7 @@ class _Dial extends StatelessWidget {
                 t: animate(c, 1),
                 solid: r.measured,
                 background: p.card,
+                target: r.target(p),
                 ),
       );
   }

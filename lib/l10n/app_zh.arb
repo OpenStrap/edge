@@ -4763,5 +4763,20 @@
   "alarmAllTurnedOff": "已关闭所有闹钟",
   "alarmNotConnectedOfflineBody": "更改会先保存，并在手环重新连接时自动同步。测试震动需要保持连接。",
   "alarmSameDayNote": "手环一次只保存一个闹钟。连续闹钟之间需要手机连接手环才能设定下一个。",
-  "guideAlarmAddStep": "在 **{group}** 下点击 **{add}**，选择时间、一次性或重复日期并保存。"
+  "guideAlarmAddStep": "在 **{group}** 下点击 **{add}**，选择时间、一次性或重复日期并保存。",
+  "strengthProgressTitle": "力量进展",
+  "strengthProgressSub": "每个动作的历史、训练量和纪录",
+  "strengthProgressAction": "进展",
+  "strengthProgressFailed": "无法读取你的组记录。",
+  "strengthProgressFailedWhy": "它们仍已保存。请再试一次读取。",
+  "strengthProgressEmptyWhy": "在力量训练中记录各组，训练结束后每个动作都会显示在这里。",
+  "strengthProgressRow": "{n, plural, other{{n} 次训练}} · 最佳 {best}",
+  "strengthProgressRecords": "纪录",
+  "strengthProgressHeaviest": "最重一组",
+  "strengthProgressOneRepMax": "预估单次最大力量",
+  "strengthProgressOneRepMaxNote": "单次最大力量是根据不超过 {n} 次的组估算的（Epley 公式），并非你实际举起的重量。",
+  "strengthProgressMostVolume": "单次训练最大训练量",
+  "strengthProgressMostReps": "自重最多次数",
+  "strengthProgressVolume": "训练量",
+  "strengthProgressSpacing": "每次训练占一格，间距相等，与相隔天数无关。"
 }

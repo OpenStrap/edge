@@ -4763,5 +4763,20 @@
   "alarmAllTurnedOff": "सभी अलार्म बंद हो गए",
   "alarmNotConnectedOfflineBody": "बदलाव अभी सहेजे जाते हैं और बैंड दोबारा जुड़ने पर सिंक होते हैं। कंपन जांच के लिए कनेक्शन जरूरी है।",
   "alarmSameDayNote": "बैंड एक समय में केवल एक अलार्म रखता है। लगातार अलार्म के बीच अगला सेट करने के लिए फोन जुड़ा होना चाहिए।",
-  "guideAlarmAddStep": "**{group}** के नीचे **{add}** पर टैप करें, समय और एक बार या नियमित दिन चुनकर सहेजें।"
+  "guideAlarmAddStep": "**{group}** के नीचे **{add}** पर टैप करें, समय और एक बार या नियमित दिन चुनकर सहेजें।",
+  "strengthProgressTitle": "स्ट्रेंथ में प्रगति",
+  "strengthProgressSub": "हर व्यायाम का इतिहास, वॉल्यूम और रिकॉर्ड",
+  "strengthProgressAction": "प्रगति",
+  "strengthProgressFailed": "आपके सेट पढ़े नहीं जा सके।",
+  "strengthProgressFailedWhy": "वे अब भी सहेजे हुए हैं। उन्हें फिर से पढ़ने की कोशिश करें।",
+  "strengthProgressEmptyWhy": "स्ट्रेंथ सत्र में सेट दर्ज करें, सत्र पूरा होने पर हर व्यायाम यहाँ दिखेगा।",
+  "strengthProgressRow": "{n, plural, one{{n} सत्र} other{{n} सत्र}} · सर्वश्रेष्ठ {best}",
+  "strengthProgressRecords": "रिकॉर्ड",
+  "strengthProgressHeaviest": "सबसे भारी सेट",
+  "strengthProgressOneRepMax": "अनुमानित 1RM",
+  "strengthProgressOneRepMaxNote": "1RM {n} या उससे कम रेप्स वाले सेट से निकाला गया अनुमान (Epley) है, आपका उठाया हुआ वज़न नहीं।",
+  "strengthProgressMostVolume": "एक सत्र में सबसे ज़्यादा वॉल्यूम",
+  "strengthProgressMostReps": "शरीर के वज़न पर सबसे ज़्यादा रेप्स",
+  "strengthProgressVolume": "वॉल्यूम",
+  "strengthProgressSpacing": "हर सत्र के लिए बराबर दूरी पर एक जगह, बीच में चाहे जितने दिन हों।"
 }

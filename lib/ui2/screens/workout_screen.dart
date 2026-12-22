@@ -48,6 +48,7 @@ import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
 import '../activity/stopwatch.dart';
+import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
 import '../activity/zones.dart' show ZonesDetail;
 import 'slot_scrub.dart';
@@ -929,6 +930,23 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     );
   }
 
+  /// The list under it holds a month of sessions; the sets go back further, so
+  /// this shows after a longer break too.
+  List<Widget> _strengthProgressLink(BuildContext c, _WorkoutData d) {
+    if (!d.hasStrengthProgress) return const [];
+    final loc = AppLocalizations.of(c);
+    return [
+      const SizedBox(height: S.x3),
+      detailLinkRow(
+          c,
+          LucideIcons.dumbbell,
+          loc?.strengthProgressTitle ?? 'Strength progress',
+          loc?.strengthProgressSub ??
+              'History, volume and records for each exercise',
+          () => _push(c, const StrengthProgressScreen())),
+    ];
+  }
+
   List<Widget> _history(BuildContext c, _WorkoutData d) {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
@@ -942,6 +960,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           onFix: () => _openPicker(c, d),
           icon: LucideIcons.dumbbell,
         ),
+        ..._strengthProgressLink(c, d),
         const SizedBox(height: S.x5),
         _logPastCard(c),
         const SizedBox(height: S.x5),
@@ -998,6 +1017,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       const SizedBox(height: S.x3),
       ..._importCard(c, d),
       ..._morningAfter(c, p, d),
+      ..._strengthProgressLink(c, d),
       const SizedBox(height: S.x5),
       for (final w in d.workouts) ...[
         _HistoryRow(w,
@@ -1875,6 +1895,8 @@ Future<ActivityResult> _finishSession(
   // Written on every set already; written again here because the last one
   // may have landed while the app was being torn down.
   await LocalDb.replaceStrengthSets(id, _setRows(draft.strength.sets));
+  // `stopWorkout` told open screens to re-read before that write landed.
+  app.insightsRevision.value++;
 
   // The GPS tail is flushed by stopWorkout before it returns, so the route
   // read here is the whole route.
@@ -2504,6 +2526,9 @@ class _WorkoutData {
   /// Previous and best set per exercise, from this user's own log.
   final Map<String, SetHistory> setHistory;
 
+  /// Whether the strength progress screen has something to show, or might.
+  final bool hasStrengthProgress;
+
   /// TS-12. Null whenever the two facts do NOT coincide — including every day
   /// the load history is too short to have an opinion. Silence is the output.
   final Overreach? overreach;
@@ -2541,6 +2566,7 @@ class _WorkoutData {
     this.workoutsTracked,
     this.mostUsed = const [],
     this.setHistory = const {},
+    this.hasStrengthProgress = false,
     this.overreach,
     this.morningAfter = const [],
     this.suggestions = const [],
@@ -2799,6 +2825,13 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
     // "First time on this lift" was showing forever because nothing loaded
     // them.
     final history = await loadSetHistory();
+    // The progress screen's own rows, not [history], which also holds the open
+    // session. A failed read keeps the door: the screen behind it can retry.
+    var hasStrengthProgress = true;
+    try {
+      hasStrengthProgress =
+          (await LocalDb.strengthProgressRows(limit: 1)).isNotEmpty;
+    } catch (_) {}
 
     return _WorkoutData(
       weightKg: weight,
@@ -2823,6 +2856,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       workoutsTracked: tracked,
       mostUsed: mostUsed,
       setHistory: history,
+      hasStrengthProgress: hasStrengthProgress,
       overreach: overreach,
       morningAfter: morningAfter,
       suggestions: await activeSuggestions(repo),
