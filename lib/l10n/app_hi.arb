@@ -2226,6 +2226,7 @@
   "activityExercisePickerAllFilter": "सभी",
   "activityExercisePickerNoMatch": "कोई मेल खाता व्यायाम नहीं",
   "activityExercisePickerWgerCredit": "wger का व्यायाम कैटलॉग",
+  "activityExercisePickerDrawingsCredit": "Workout Guide के व्यायाम चित्र",
   "activityExercisePickerSourceLabel": "{exercise} का स्रोत और लाइसेंस देखें",
   "activityLiveAddALap": "एक चक्कर जोड़ें",
   "activityLiveAddExerciseTitle": "व्यायाम जोड़ें",

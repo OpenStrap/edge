@@ -5251,6 +5251,7 @@
   "activityExercisePickerAllFilter": "Все",
   "activityExercisePickerNoMatch": "Подходящих упражнений нет",
   "activityExercisePickerWgerCredit": "Каталог упражнений wger",
+  "activityExercisePickerDrawingsCredit": "Рисунки упражнений — Workout Guide",
   "activityExercisePickerSourceLabel": "Источник и авторы: {exercise}",
   "@activityExercisePickerSourceLabel": {
     "placeholders": {

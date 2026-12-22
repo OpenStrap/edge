@@ -10817,6 +10817,10 @@
   "@activityExercisePickerWgerCredit": {
     "description": "Attribution under the strength exercise picker."
   },
+  "activityExercisePickerDrawingsCredit": "ภาพวาดท่าออกกำลังกายจาก Workout Guide",
+  "@activityExercisePickerDrawingsCredit": {
+    "description": "Attribution for the exercise drawings, under the strength exercise picker."
+  },
   "activityExercisePickerSourceLabel": "ดูที่มาและเครดิตของ {exercise}",
   "@activityExercisePickerSourceLabel": {
     "description": "Accessibility label and tooltip for a wger exercise's exact source record.",

@@ -11328,6 +11328,10 @@
   "@activityExercisePickerWgerCredit": {
     "description": "Attribution under the strength exercise picker."
   },
+  "activityExercisePickerDrawingsCredit": "Exercise drawings from Workout Guide",
+  "@activityExercisePickerDrawingsCredit": {
+    "description": "Attribution for the exercise drawings, under the strength exercise picker."
+  },
   "activityExercisePickerSourceLabel": "View source and credits for {exercise}",
   "@activityExercisePickerSourceLabel": {
     "description": "Accessibility label and tooltip for a wger exercise's exact source record.",

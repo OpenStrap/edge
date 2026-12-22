@@ -2275,6 +2275,7 @@
   "activityExercisePickerAllFilter": "Tutti",
   "activityExercisePickerNoMatch": "Nessun esercizio corrisponde",
   "activityExercisePickerWgerCredit": "Catalogo degli esercizi di wger",
+  "activityExercisePickerDrawingsCredit": "Disegni degli esercizi di Workout Guide",
   "activityExercisePickerSourceLabel": "Vedi fonte e crediti per {exercise}",
   "activityLiveAddALap": "Aggiungi un giro",
   "activityLiveAddExerciseTitle": "Aggiungi esercizio",
