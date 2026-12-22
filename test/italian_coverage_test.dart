@@ -125,10 +125,15 @@ const _sameInItalian = {
 
 /// Exercises whose Italian name is the English one, as used in Italian gyms.
 const _sameExerciseNameInItalian = {
+  'dragon_flag',
   'front_squat',
   'hip_thrust',
   'leg_press',
+  'muscle_up',
+  'pistol_squat',
   'plank',
+  'shrimp_squat',
+  'v_up',
   'wger:99449eae-0eae-44ab-a57f-fc094bbdda13', // Butterfly
   'wger:91c47c8b-6290-4885-8921-df9aa7958c00', // Landmine press
   'wger:9ccd53e0-8392-4e61-91aa-e4e5f4ea339c', // Pullover

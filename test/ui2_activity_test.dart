@@ -269,14 +269,19 @@ void main() {
 
     test('the offline strength catalogue keeps old keys and wger provenance',
         () {
-      expect(coreExerciseCount, 19);
+      expect(coreExerciseCount, 20);
+      expect(calisthenicsExerciseCount, 20);
       expect(wgerExerciseCount, wgerWeightliftingSelection.length);
       expect(
           {for (final e in exerciseLibrary.where((e) => e.fromWger))
             e.sourceId: e.label},
           wgerWeightliftingSelection,
           reason: 'only explicitly reviewed lifting additions may ship');
-      expect(exerciseLibrary, hasLength(coreExerciseCount + wgerExerciseCount));
+      expect(
+          exerciseLibrary,
+          hasLength(coreExerciseCount +
+              calisthenicsExerciseCount +
+              wgerExerciseCount));
       expect(exerciseLibrary.map((e) => e.key).toSet(),
           hasLength(exerciseLibrary.length),
           reason: 'a duplicate key would merge two exercises in history');
@@ -315,7 +320,8 @@ void main() {
 
     test('the core lifts are named and searchable in the shipped languages',
         () {
-      for (final e in exerciseLibrary.take(coreExerciseCount)) {
+      for (final e in exerciseLibrary
+          .take(coreExerciseCount + calisthenicsExerciseCount)) {
         for (final code in ['de', 'es', 'fr', 'it', 'pt']) {
           expect(e.localizedLabels[code], isNotEmpty,
               reason: '${e.key} has no $code name');
@@ -335,6 +341,51 @@ void main() {
       expect(searchFold('Elevação Pélvica'), 'elevacao pelvica');
       // The same accents typed as separate combining marks.
       expect(searchFold('Eleva\u0063\u0327a\u0303o'), 'elevacao');
+    });
+
+    test('calisthenics lifts are bodyweight, searchable and off the short list',
+        () {
+      final calisthenics = exerciseLibrary
+          .skip(coreExerciseCount)
+          .take(calisthenicsExerciseCount)
+          .toList();
+      expect(
+          calisthenics.map((e) => e.key),
+          containsAll([
+            'handstand_push_up',
+            'pike_push_up',
+            'chin_up',
+            'muscle_up',
+            'inverted_row',
+            'pistol_squat',
+            'toes_to_bar',
+          ]));
+      for (final e in calisthenics) {
+        expect(e.bodyweight, isTrue,
+            reason: '${e.key} starts at bodyweight, not the last kilos');
+        expect(e.fromWger, isFalse);
+        expect(e.labelFor('ru'), matches(RegExp('[А-Яа-яЁё]')),
+            reason: '${e.key} has no Russian name');
+      }
+      final shortList = exerciseLibrary.take(coreExerciseCount);
+      expect(shortList, contains(exerciseByKey('dip')),
+          reason: 'dips are an everyday lift, next to push-ups and pull-ups');
+      expect(shortList, isNot(contains(exerciseByKey('muscle_up'))),
+          reason: 'the short list stays the everyday lifts');
+
+      final dip = exerciseByKey('dip')!;
+      expect(dip.bodyweight, isTrue);
+      expect(dip.matches('dips', 'en'), isTrue);
+      expect(dip.labelFor('it'), 'Dip alle parallele');
+      expect(exerciseByKey('handstand_push_up')!.matches('HSPU', 'en'), isTrue);
+      expect(
+          exerciseByKey('inverted_row')!.matches('australian', 'en'), isTrue);
+      expect(exerciseByKey('chin_up')!.labelFor('ru'),
+          'Подтягивания обратным хватом');
+      expect(
+          exerciseByKey('pistol_squat')!.matches('one-leg squat', 'en'), isTrue);
+      expect(exerciseByKey('push_up')!.matches('dips', 'en'), isFalse,
+          reason: 'aliases must not pull other lifts into a dips search');
     });
 
     test('the lifting catalogue excludes other workouts and mobility drills', () {
