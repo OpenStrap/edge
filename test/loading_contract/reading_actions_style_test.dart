@@ -59,6 +59,27 @@ void main() {
     expect(pill.width, lessThan(slot.width / 2));
   });
 
+  // why: on today there is no pill, and a reserved blank band under the day bar
+  // read as a layout bug; the slot opens only when a pill needs it.
+  testWidgets('the slot collapses with no pill and opens when one is needed',
+      (t) async {
+    await pumpActions(t, accent: C.domHome, showBack: false);
+    expect(t.getRect(find.byType(ReadingActions)).height, 0);
+    expect(find.byType(TextButton), findsNothing);
+
+    await pumpActions(t, accent: C.domHome, showBack: true);
+    await t.pumpAndSettle();
+    expect(t.getRect(find.byType(ReadingActions)).height, 48);
+
+    await pumpActions(t, accent: C.domHome, showBack: false);
+    await t.pumpAndSettle();
+    expect(t.getRect(find.byType(ReadingActions)).height, 0);
+
+    await pumpActions(t, accent: C.domHome, showBack: false, failed: true);
+    await t.pumpAndSettle();
+    expect(t.getRect(find.byType(ReadingActions)).height, 48);
+  });
+
   // why: CodeRabbit on #1212/#1213: vertical padding inside the fixed 48 dp
   // slot left 24 dp for the label, clipping it from about 1.34x text size.
   for (final failed in [false, true]) {
@@ -103,6 +124,7 @@ void main() {
   testWidgets('today with nothing failed draws no pill', (t) async {
     await pumpActions(t, accent: C.domHome, showBack: false);
     expect(find.byType(TextButton), findsNothing);
-    expect(t.getRect(find.byType(ReadingActions)).height, 48);
+    // no pill, no slot: the band used to stay 48 dp tall and read as a gap
+    expect(t.getRect(find.byType(ReadingActions)).height, 0);
   });
 }
