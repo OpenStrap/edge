@@ -12,7 +12,7 @@ import 'exercise_drawings.dart';
 import 'exercise_icon.dart';
 
 /// How long each pose stays up.
-const kExerciseDrawingPose = Duration(milliseconds: 700);
+const kExerciseDrawingPose = Motion.exercisePose;
 
 /// Decorative: the exercise's name is always beside it. Falls back to the
 /// pictogram for an exercise with no drawing, or a drawing that does not load.
