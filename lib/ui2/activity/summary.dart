@@ -1904,6 +1904,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             saved.sessionId!,
             strengthSetsToRows(r.strength.sets),
           );
+          if (mounted) bumpInsights(context);
         } catch (_) {}
       }
       if (mounted) {
@@ -3287,6 +3288,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           sid,
           strengthSetsToRows(updated),
         );
+        // A progress screen under this one read the old sets.
+        if (mounted) bumpInsights(context);
       } catch (_) {
         if (mounted) {
           final l = AppLocalizations.of(context);
@@ -3303,6 +3306,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                       sid,
                       strengthSetsToRows(r.strength.sets),
                     );
+                    if (mounted) bumpInsights(context);
                   } catch (_) {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(

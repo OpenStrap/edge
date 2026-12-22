@@ -133,6 +133,8 @@ void main() {
       for (final e in exerciseLibrary)
         if (movementOf(e.key) == null) e.label,
     }, {
+      'Cable glute extension',
+      'Glute Kickback (Machine)',
       'Machine Hip Abduction',
       'Standing Adduction (Cable)',
       'Turkish Get-Up',
@@ -228,6 +230,26 @@ void main() {
             loader: _rows([_row(1, 5, 100), _row(8, 12, 0), _row(8, 5, 90)])));
     expect(find.text('12 reps · 90 kg × 5'), findsOneWidget);
     expect(find.textContaining('0 kg × 12'), findsNothing);
+    expect(find.textContaining('this is a floor'), findsOneWidget);
+  });
+
+  testWidgets('a session with no load at all makes the volume a floor too',
+      (t) async {
+    await _pump(
+        t,
+        ExerciseProgressScreen('bench_press',
+            loader: _rows(
+                [_row(1, 5, 100), _row(8, 12, null), _row(9, 5, 90)])));
+    expect(find.textContaining('this is a floor'), findsOneWidget);
+  });
+
+  testWidgets('one session says its volume is a floor, with no chart to say it',
+      (t) async {
+    await _pump(
+        t,
+        ExerciseProgressScreen('bench_press',
+            loader: _rows([_row(8, 5, 90), _row(8, 12, null)])));
+    expect(find.text('450 kg'), findsWidgets);
     expect(find.textContaining('this is a floor'), findsOneWidget);
   });
 

@@ -25,12 +25,14 @@ const _undrawn = 'wger:04e7d7e4-f8d2-406d-97df-3df3bceec22c';
 
 /// Fails to load the assets whose name contains [missing].
 class _Bundle extends CachingAssetBundle {
-  _Bundle(this.missing);
+  _Bundle(this.missing, this.after);
   final String missing;
+  final Duration after;
 
   @override
   Future<ByteData> load(String key) => key.contains(missing)
-      ? Future.error(FlutterError('Unable to load asset: $key'))
+      ? Future.delayed(
+          after, () => throw FlutterError('Unable to load asset: $key'))
       : rootBundle.load(key);
 }
 
@@ -53,11 +55,12 @@ Widget _drawing(String key) => Scaffold(
 /// unhandled. The drawing is built inside a zone that takes that second copy.
 ///
 /// The wait is real time and long enough for a flip.
-Future<void> _pumpMissing(WidgetTester t, String missing, String key) async {
+Future<void> _pumpMissing(WidgetTester t, String missing, String key,
+    {Duration after = Duration.zero}) async {
   final on = ValueNotifier(false);
   addTearDown(on.dispose);
   await t.pumpWidget(DefaultAssetBundle(
-    bundle: _Bundle(missing),
+    bundle: _Bundle(missing, after),
     child: _app(
       ValueListenableBuilder(
         valueListenable: on,
@@ -74,6 +77,8 @@ Future<void> _pumpMissing(WidgetTester t, String missing, String key) async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     await t.pump(); // the error reaches the screen before the first flip
     await Future<void>.delayed(kExerciseDrawingPose);
+    await t.pump();
+    await Future<void>.delayed(after);
   });
   expect(leaked, everyElement(predicate((e) => '$e'.contains(missing))));
   await t.pump();
@@ -220,6 +225,19 @@ void main() {
     await _pumpMissing(t, 'leg-press-3', 'leg_press');
     expect(_icon('leg_press'), findsNothing);
     expect(_shown(t), endsWith('leg-press-1.svg'));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a second pose that fails while it is up gives way to the first',
+      (t) async {
+    await _pumpMissing(t, 'hip-thrust-3', 'hip_thrust',
+        after: kExerciseDrawingPose * 1.5);
+    expect(_icon('hip_thrust'), findsNothing);
+    expect(
+        (t.widgetList<SvgPicture>(find.byType(SvgPicture)).last.bytesLoader
+                as SvgAssetLoader)
+            .assetName,
+        endsWith('hip-thrust-1.svg'));
     expect(t.takeException(), isNull);
   });
 

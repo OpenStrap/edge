@@ -338,9 +338,11 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
   final spacing = l?.strengthProgressSpacing ??
       'One slot per session, evenly spaced, however many days lie between '
           'them.';
-  final partial = shown.any((s) => s.volumeKg != null && s.log.hasUnloadedSets);
-  final volumeNote = '${l?.workoutTonnageFootnoteIntro ?? 'Reps × load over the sets you logged with a weight. '}'
-      '${partial ? l?.workoutTonnageFootnotePartial ?? 'Sets logged without one are not in it, so this is a floor rather than a total. ' : ''}';
+  final volumeNote = l?.workoutTonnageFootnoteIntro ??
+      'Reps × load over the sets you logged with a weight. ';
+  // Said under the records, not on the chart: one session draws no chart, and
+  // the record or the history below may hold a floor the chart does not reach.
+  final partial = e.loaded && all.any((s) => s.log.hasUnloadedSets);
 
   return [
     Center(child: ExerciseDrawing(e.key, color: p.on(C.purple), size: 200)),
@@ -387,6 +389,14 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
         l?.strengthProgressOneRepMaxNote(kOneRepMaxReps) ??
             '1RM is an estimate (Epley) from sets of $kOneRepMaxReps reps or '
                 'fewer, not a lift you did.',
+        style: F.cap.copyWith(color: p.ink3),
+      ),
+    ],
+    if (partial) ...[
+      const SizedBox(height: S.x2),
+      Text(
+        '$volumeNote${l?.workoutTonnageFootnotePartial ?? 'Sets logged without one are not in it, so this is a floor rather than a total. '}'
+            .trimRight(),
         style: F.cap.copyWith(color: p.ink3),
       ),
     ],

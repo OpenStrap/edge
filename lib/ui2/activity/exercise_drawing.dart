@@ -93,7 +93,7 @@ class _ExerciseDrawingState extends State<ExerciseDrawing> {
 
   // Keyed, or a list row reused for another exercise keeps the old drawing until
   // the new one has loaded.
-  Widget _drawing(String asset) => SvgPicture.asset(
+  Widget _drawing(String asset, Widget Function() fallback) => SvgPicture.asset(
         asset,
         key: ValueKey(asset),
         width: widget.size,
@@ -102,24 +102,25 @@ class _ExerciseDrawingState extends State<ExerciseDrawing> {
         excludeFromSemantics: true,
         errorBuilder: (_, _, _) {
           _broken = true;
-          return _icon();
+          return fallback();
         },
       );
 
   @override
   Widget build(BuildContext context) {
     final assets = _assets;
+    Widget first() => _drawing(assets.first, _icon);
     return SizedBox.square(
       dimension: widget.size,
       child: assets.isEmpty
           ? _icon()
           : !_moving
-              ? _drawing(assets.first)
+              ? first()
               // Both stay loaded, so a pose never blinks in.
               : RepaintBoundary(
                   child: IndexedStack(
                     index: _pose,
-                    children: [for (final a in assets) _drawing(a)],
+                    children: [first(), _drawing(assets.last, first)],
                   ),
                 ),
     );
