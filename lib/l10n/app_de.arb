@@ -4075,7 +4075,7 @@
   "guideLogPastScoreTitle": "Bekommt es eine Bewertung?",
   "guideLogPastScoreBody": "Hat das Band in dieser Zeit deine Herzfrequenz aufgezeichnet und stehen Alter und Geschlecht in deinem Profil, wird das Training damit bewertet. Wenn nicht, wird es ohne Bewertung gespeichert.",
   "guideLogPastMissingTitle": "„{log}“ nicht zu sehen?",
-  "guideLogPastMissingBody": "Es steht unter **{history}**, über deinen Trainings. Scrolle dafür nach oben. Wenn du noch keine Trainings hast, scrolle stattdessen nach unten.",
+  "guideLogPastMissingBody": "Es steht unter **{history}**, unter den Summen und über deinen Trainings. Wenn du noch keine Trainings hast, steht es unter dem Hinweis dazu.",
   "guideSearchOrPick": "suchen oder wählen",
   "profileHelpRow": "Hilfe",
   "guideAddNapMissingTitle": "„{naps}“ nicht zu sehen?",

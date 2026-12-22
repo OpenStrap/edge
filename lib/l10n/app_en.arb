@@ -18584,7 +18584,7 @@
       }
     }
   },
-  "guideLogPastMissingBody": "It is on **{history}**, above your sessions. Scroll up to find it. If you have no sessions yet, scroll down instead.",
+  "guideLogPastMissingBody": "It is on **{history}**, below the totals and above your sessions. If you have no sessions yet, it is below the message that says so.",
   "@guideLogPastMissingBody": {
     "description": "Footer card body.",
     "placeholders": {

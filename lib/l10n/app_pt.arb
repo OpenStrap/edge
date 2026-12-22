@@ -4077,7 +4077,7 @@
   "guideLogPastScoreTitle": "Ele vai ter pontuação?",
   "guideLogPastScoreBody": "Se a pulseira registrou sua frequência cardíaca nesse período e seu perfil tem idade e sexo, o treino é pontuado a partir dela. Se não, ele é salvo sem pontuação.",
   "guideLogPastMissingTitle": "Não está vendo \"{log}\"?",
-  "guideLogPastMissingBody": "Ele fica em **{history}**, acima das suas sessões. Role para cima para encontrá-lo. Se você ainda não tem sessões, role para baixo.",
+  "guideLogPastMissingBody": "Ele fica em **{history}**, abaixo dos totais e acima das suas sessões. Se você ainda não tem sessões, ele fica abaixo da mensagem que informa isso.",
   "guideSearchOrPick": "busque ou escolha",
   "profileHelpRow": "Ajuda",
   "guideAddNapMissingTitle": "Não está vendo \"{naps}\"?",
