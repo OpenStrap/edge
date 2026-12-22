@@ -726,9 +726,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             shape: () => const HealthData(),
             body: (d) => _tab == 0 ? _overview(c, d) : _trends(c, d)),
       },
-      // Wearable readings have their own store. They remain available
-      // even if the overview repository is missing or its read failed.
-      if (_tab == 0 && widget.data == null && Shown.failed(c, _day.key))
+      // The active wearable's heart rows, each with its class, source line and
+      // reason; nothing on a WHOOP-only install, nor when handed data. They
+      // have their own store, so they stand outside the Health region: one
+      // instance, readable while Health is pending, loaded or failed, where
+      // inside the region a retry would mask them with it.
+      if (_tab == 0 && widget.data == null)
         const Fast(child: WearableCells(kHealthWearableRows)),
       const SizedBox(height: S.x4),
       BigButton(uiText(c, 'Share a report for your doctor'),
@@ -1040,10 +1043,6 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           ]),
         ),
       for (final g in gaps) ...[const SizedBox(height: S.x3), g],
-      // The active wearable's heart rows, each with its class, source line
-      // and reason. Nothing on a WHOOP-only install, nor when handed data.
-      if (widget.data == null) const Fast(child: WearableCells(kHealthWearableRows)),
-
       // OBSERVATIONS — the illness watch, wrapped, plus a door to the other
       // three detectors.
       //
@@ -1371,12 +1370,20 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (rows.isEmpty)
-        StatusCard(
-          l?.healthNothingMeasuredDay ?? 'Nothing measured for this day',
-          l?.healthNoBandRecordings ?? 'No band recordings reached this day.',
-          fix: syncOf(c) == null ? '' : (l?.healthSyncTheBand ?? 'Sync your device'),
-          icon: LucideIcons.watch,
-          onFix: syncOf(c),
+        // Skin temperature comes from the Health read, so until that lands
+        // this day is not known to be empty: the card is held under the mask
+        // rather than saying nothing was measured and then being replaced.
+        Slow(
+          section: _day.key,
+          child: StatusCard(
+            l?.healthNothingMeasuredDay ?? 'Nothing measured for this day',
+            l?.healthNoBandRecordings ?? 'No band recordings reached this day.',
+            fix: syncOf(c) == null
+                ? ''
+                : (l?.healthSyncTheBand ?? 'Sync your device'),
+            icon: LucideIcons.watch,
+            onFix: syncOf(c),
+          ),
         )
       else
         Surface(
