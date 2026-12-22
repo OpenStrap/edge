@@ -6,6 +6,9 @@
 // "cable-standing-hip-adduction" draws an abduction, "machine-glute-kickback" a
 // cable, and "assisted-dip" the seated dip machine.
 //
+// The one exception is the equipment itself, when the movement is the same:
+// the straight-bar barbell curl uses the EZ-bar curl drawing.
+//
 // Plain Dart, because tool/update_exercise_drawings.dart reads it too. Run that
 // tool after changing the table.
 
