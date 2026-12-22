@@ -966,7 +966,15 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
         ),
-      ] else detailBody(c, (r) {
+      ] else ...[
+        // The range tabs stand outside the pending region: a retry or a locale
+        // refresh masks the region, and the tabs would be disabled with it.
+        // They use the last accepted read's history until the new one lands.
+        if (model.last case final last?) ...[
+          _ranges(c, last.data, spec.color),
+          const SizedBox(height: S.x5),
+        ],
+        detailBody(c, (r) {
         final d = r.data;
         final all = d.series;
         final win = _windows[_range.clamp(0, _offered(d) - 1)];
@@ -978,8 +986,6 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         final vals = [for (final v in series) ?v];
         return [
         if (vals.isEmpty) ...[
-          _ranges(c, d, spec.color),
-          const SizedBox(height: S.x5),
           StatusCard(
             win == 1
                 ? (l?.metricDetailNothingRecordedToday ??
@@ -1027,8 +1033,6 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         const SizedBox(height: S.x5),
         investigateRow(c, () => go(c, Investigate(widget.metricKey))),
       ] else ...[
-        _ranges(c, d, spec.color),
-        const SizedBox(height: S.x5),
         _hero(c, spec, all, series, vals, win, d.wear, d.algoBreaks, d),
         // Today's count against the goal set on this screen's own edit
         // affordance — a trend average has no goal to be measured against, so
@@ -1094,6 +1098,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
       ],
       ];
       }),
+      ],
     ]);
   }
 
