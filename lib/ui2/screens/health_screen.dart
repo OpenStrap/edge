@@ -1369,23 +1369,26 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (rows.isEmpty)
+      if (rows.isEmpty) ...[
         // Skin temperature comes from the Health read, so until that lands
         // this day is not known to be empty: the card is held under the mask
         // rather than saying nothing was measured and then being replaced.
-        Slow(
-          section: _day.key,
-          child: StatusCard(
-            l?.healthNothingMeasuredDay ?? 'Nothing measured for this day',
-            l?.healthNoBandRecordings ?? 'No band recordings reached this day.',
-            fix: syncOf(c) == null
-                ? ''
-                : (l?.healthSyncTheBand ?? 'Sync your device'),
-            icon: LucideIcons.watch,
-            onFix: syncOf(c),
+        // A failed Health read has its own card above, and the day is still
+        // not known to be empty: no claim of an empty day beside it.
+        if (!Shown.failed(c, _day.key))
+          Slow(
+            section: _day.key,
+            child: StatusCard(
+              l?.healthNothingMeasuredDay ?? 'Nothing measured for this day',
+              l?.healthNoBandRecordings ?? 'No band recordings reached this day.',
+              fix: syncOf(c) == null
+                  ? ''
+                  : (l?.healthSyncTheBand ?? 'Sync your device'),
+              icon: LucideIcons.watch,
+              onFix: syncOf(c),
+            ),
           ),
-        )
-      else
+      ] else
         Surface(
           pad: const EdgeInsets.symmetric(horizontal: S.x4),
           child: Column(children: [
