@@ -3,7 +3,11 @@
 // (#1340). With sessions, a row under the summary tiles replaces that card.
 // With none, the full card stays: its explanation is useful when nothing else
 // is on screen.
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -96,9 +100,9 @@ Future<AppLocalizations> _history(
   );
   await t.pumpAndSettle();
   final l = lookupAppLocalizations(const Locale('en'));
-  // The test font is wider than a phone's, so the History tab can sit past
-  // the right edge. Bring it into view, open it, then put the page back at
-  // its top: what a user sees on opening History.
+  // At large text the History tab can sit past the right edge. Bring it into
+  // view, open it, then put the page back at its top: what a user sees on
+  // opening History.
   await t.ensureVisible(find.text(l.workoutTabHistory));
   await t.pumpAndSettle();
   await t.tap(find.text(l.workoutTabHistory));
@@ -119,6 +123,19 @@ final _list = find
 
 void main() {
   setUpAll(() async {
+    // The default test font is a block one em wide per glyph. At 3.1x the
+    // session cards overflow in it, and in the font the app ships they don't.
+    final fonts = Directory(
+      'assets/fonts/Manrope',
+    ).listSync().whereType<File>().where((f) => f.path.endsWith('.ttf'));
+    for (final family in const ['Manrope', '.SF Pro Text']) {
+      final loader = FontLoader(family);
+      for (final file in fonts) {
+        loader.addFont(file.readAsBytes().then(ByteData.sublistView));
+      }
+      await loader.load();
+    }
+
     sqfliteFfiInit();
     // Keep SQLite replies on the widget test's event loop, as the History
     // layout test does, so no real-time waits are needed.
@@ -158,7 +175,8 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.text(l.workoutLogPastTitle), findsNothing);
-      expect(find.text(l.workoutLogPastFix), findsNothing);
+      // The row is still built up there: History builds its whole list.
+      expect(find.text(l.workoutLogPastFix).hitTestable(), findsNothing);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
     },
