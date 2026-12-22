@@ -1890,6 +1890,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   Future<void> _retrySave() async {
     if (_saving) return;
+    // The failed attempt's own notice may still be up.
+    ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
     setState(() => _saving = true);
     var ok = false;
     try {
@@ -1899,15 +1901,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       if (saved.dropped) {
         if (!mounted) return;
         final l = AppLocalizations.of(context);
-        // The failed attempt's own notice may still be up.
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content:
-                  Text(l?.activityLiveTooShortToSave ?? 'Too short to save'),
-            ),
-          );
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(l?.activityLiveTooShortToSave ?? 'Too short to save'),
+          ),
+        );
         Navigator.of(context).popUntil((r) => r.isFirst);
         return;
       }

@@ -86,6 +86,7 @@ void main() {
     await tester.runAsync(() => db.execute('DROP TRIGGER fail_sets'));
     await retry();
     expect(find.text(_notSaved), findsNothing);
+    expect(find.text('Failed to save changes'), findsNothing);
     expect(sessionSaves, 1);
     final rows = await tester.runAsync(() => LocalDb.strengthSets('sess-1'));
     expect(rows!.map((s) => s['load_kg']), [55.0]);
