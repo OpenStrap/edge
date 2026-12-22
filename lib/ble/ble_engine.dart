@@ -315,6 +315,56 @@ Sample? sampleFromGen5Historical(Gen5HistoricalRecord? g) {
   );
 }
 
+/// Map one decoded gen4 (R24) historical record to a band-agnostic [Sample].
+///
+/// [inner] is the same buffer [r] was decoded from; its v24 tail, when
+/// present, carries the temperature candidate and the band's sleep flag.
+@visibleForTesting
+Sample sampleFromGen4Historical(R24 r, Uint8List inner) {
+  final v24 = parseV24Status(inner);
+  return Sample(
+    tsEpoch: r.tsEpoch,
+    counter: r.counter,
+    hr: r.hr,
+    rrIntervalsMs: List<int>.from(r.rrIntervalsMs),
+    // NULL, not 0: a decoder that emitted no gravity vector said the
+    // accel is ABSENT, and 0 g is a reading no wrist can produce (which
+    // is exactly why a run of them reads as a perfectly still one).
+    ax: r.accelG.isNotEmpty ? r.accelG[0] : null,
+    ay: r.accelG.length > 1 ? r.accelG[1] : null,
+    az: r.accelG.length > 2 ? r.accelG[2] : null,
+    spo2RedRaw: r.spo2RedRaw,
+    spo2IrRaw: r.spo2IrRaw,
+    // stored raw under the column it's always had. nothing reads it as a
+    // temperature — that's what the deprecation is warning about.
+    // ignore: deprecated_member_use
+    skinTempRaw: r.skinTempRaw,
+    // gen4 ambient-light ADC (u16 @inner[70]). Decoded on every
+    // historical record since forever and thrown away here — this was
+    // the ONLY hole left in SD-04: the column, the Sample field and the
+    // write all exist, but the live drain never handed the value over,
+    // so `ambient_raw` was NULL on every row the band ever delivered.
+    // 0 is the ADC-ABSENT sentinel (records.dart emits `optical ? u16@70
+    // : 0` for unconfirmed versions) and is mapped to NULL at the write
+    // in `_queueDecodedOneHz` — do not "fix" it by zero-filling here.
+    ambientRaw: r.ambientRaw,
+    // v24 u16 @72, the temperature candidate (relative). Null for any
+    // record without the v24 tail; never filled from skinTempRaw.
+    skinTempCand: v24?.temperatureCandidateRaw,
+    // Same field, same offset, same omission on this side: the record's
+    // sub-second was decoded and thrown away here too.
+    tsSubsec: r.tsSubsec,
+    // The 4.0's own coarse sleep flag, v24 inner[80] bits 4-5. Same
+    // 2-bit code as gen5's sleepStateRawNibble (0 wake, 1 still,
+    // 2 sleep, 3 up), so it lands in the same column and feeds the same
+    // band_offset end-of-night trim that gen5 already gets. It was
+    // decoded by protocol and never stored, so the trim never ran for a
+    // 4.0. Null for any record without the v24 tail. Corroboration
+    // only, never a stage: see Sample.bandSleepState.
+    bandSleepState: v24?.activityState.index,
+  );
+}
+
 /// Decode a gen5 historical inner frame to a band-agnostic [Sample], or null.
 @visibleForTesting
 Sample? decodeGen5HistoricalSample(Uint8List inner) =>
@@ -2926,7 +2976,18 @@ class BleEngine {
         syncClockLost: state.syncClockLost,
         bondRefusals: state.bondRefusals,
         bandFirmware: state.firmware,
+        liveHrRecent: liveHrIsRecent(
+            _liveHrMono == null ? null : _monotonicSecs() - _liveHrMono!),
       );
+
+  /// Monotonic time of the last live heart rate from the band on this link,
+  /// for [bandStatus] only. Cleared when the link tears down and when another
+  /// band connects, so a reading never speaks for a later link or band.
+  double? _liveHrMono;
+
+  /// Fires once [kLiveHrFresh] after the last live heart rate, so a status
+  /// screen that is open re-reads [bandStatus] when the reading goes stale.
+  Timer? _liveHrExpiry;
 
   /// Read past pre-init/resetting states without an unbounded startup await.
   static const Duration _blockerProbe = Duration(seconds: 2);
@@ -3246,6 +3307,9 @@ class BleEngine {
       if (bandChanged) {
         state.strapNeedsReboot = false;
         state.syncClockLost = false;
+        _liveHrMono = null;
+        _liveHrExpiry?.cancel();
+        _liveHrExpiry = null;
       }
       _frameCorruption = FrameCorruptionDetector();
       _crcFailuresThisSession = 0;
@@ -5438,8 +5502,17 @@ class BleEngine {
         owner: owner,
       );
 
-  Future<bool> _sendGetDataRange({_Session? owner}) =>
-      _send(Cmd.getDataRange, _offloadPayload, owner: owner);
+  Future<bool> _sendGetDataRange({_Session? owner}) {
+    // Until this request is answered, the window in [state] is an earlier
+    // one's (it is only ever replaced, never cleared, so the support report
+    // keeps it); see [DeviceState.dataRangeFresh]. Published, so a reader
+    // drops the old window now rather than on the next unrelated change.
+    if (state.dataRangeFresh) {
+      state.dataRangeFresh = false;
+      onState(state);
+    }
+    return _send(Cmd.getDataRange, _offloadPayload, owner: owner);
+  }
   /// [beforeTransport]: see [_write] — where a request becomes the one the
   /// band's traffic can answer.
   Future<bool> _sendHistoricalData({
@@ -6131,39 +6204,7 @@ class BleEngine {
       final r = _firmwareDecoder.decode(decodeTarget);
       if (r != null) {
         _logHistoricalOptics(r);
-        sample = Sample(
-          tsEpoch: r.tsEpoch,
-          counter: r.counter,
-          hr: r.hr,
-          rrIntervalsMs: List<int>.from(r.rrIntervalsMs),
-          // NULL, not 0: a decoder that emitted no gravity vector said the
-          // accel is ABSENT, and 0 g is a reading no wrist can produce (which
-          // is exactly why a run of them reads as a perfectly still one).
-          ax: r.accelG.isNotEmpty ? r.accelG[0] : null,
-          ay: r.accelG.length > 1 ? r.accelG[1] : null,
-          az: r.accelG.length > 2 ? r.accelG[2] : null,
-          spo2RedRaw: r.spo2RedRaw,
-          spo2IrRaw: r.spo2IrRaw,
-          // stored raw under the column it's always had. nothing reads it as a
-          // temperature — that's what the deprecation is warning about.
-          // ignore: deprecated_member_use
-          skinTempRaw: r.skinTempRaw,
-          // gen4 ambient-light ADC (u16 @inner[70]). Decoded on every
-          // historical record since forever and thrown away here — this was
-          // the ONLY hole left in SD-04: the column, the Sample field and the
-          // write all exist, but the live drain never handed the value over,
-          // so `ambient_raw` was NULL on every row the band ever delivered.
-          // 0 is the ADC-ABSENT sentinel (records.dart emits `optical ? u16@70
-          // : 0` for unconfirmed versions) and is mapped to NULL at the write
-          // in `_queueDecodedOneHz` — do not "fix" it by zero-filling here.
-          ambientRaw: r.ambientRaw,
-          // v24 u16 @72, the temperature candidate (relative). Null for any
-          // record without the v24 tail; never filled from skinTempRaw.
-          skinTempCand: parseV24Status(decodeTarget)?.temperatureCandidateRaw,
-          // Same field, same offset, same omission on this side: the record's
-          // sub-second was decoded and thrown away here too.
-          tsSubsec: r.tsSubsec,
-        );
+        sample = sampleFromGen4Historical(r, decodeTarget);
       }
     } else if (recType == Record.r10) {
       final r = parseR10Lite(frame.inner);
@@ -6435,6 +6476,7 @@ class BleEngine {
         _strapHistoryNewestTs = newest;
         state.dataRangeOldest = oldest;
         state.dataRangeNewest = newest;
+        state.dataRangeFresh = true;
         onState(state);
         // A rejected read is not a range seen: the ledger row is written only
         // for the value we actually adopted. Through the same best-effort
@@ -6545,6 +6587,12 @@ class BleEngine {
       if (hr > 0) {
         state.liveHr = hr;
         state.liveHrAt = DateTime.now().millisecondsSinceEpoch;
+        _liveHrMono = _monotonicSecs();
+        _liveHrExpiry?.cancel();
+        _liveHrExpiry = Timer(kLiveHrFresh, () {
+          _liveHrExpiry = null;
+          onState(state);
+        });
         state.wristOn = (f['wearing'] as bool?) ?? state.wristOn;
       _wristMark = _nowSec();
         onState(state);
@@ -9652,7 +9700,8 @@ class BleEngine {
     if (_liveApplied.hr) {
       final hrAtMs = state.liveHrAt;
       final hrDelivering = hrAtMs != null &&
-          DateTime.now().millisecondsSinceEpoch - hrAtMs < 60 * 1000;
+          DateTime.now().millisecondsSinceEpoch - hrAtMs <
+              kLiveHrFresh.inMilliseconds;
       if (!hrDelivering) {
         await _send(Cmd.toggleRealtimeHr, const [0x01], owner: session);
       }
@@ -9716,6 +9765,14 @@ class BleEngine {
     if (session == null) return;
     session.intentionalClose = intentional;
     _linkDownAt = _monotonicSecs();
+    // The band's window describes this link's drain; the next link has to
+    // ask again before anything reads it as current. The values stay for the
+    // support report; see [DeviceState.dataRangeFresh]. Published here, when
+    // it flips: not every teardown is followed by a phase change that would.
+    if (state.dataRangeFresh) {
+      state.dataRangeFresh = false;
+      onState(state);
+    }
     // SYNCHRONOUSLY, before any await: see `_Session.closing`. Ingress freezes
     // here — the receive guards drop anything for a closing session, and the
     // notification subscriptions are cancelled before anything is awaited —
@@ -9791,6 +9848,10 @@ class BleEngine {
     // debounce timer so it doesn't fire into a dead connection.
     _deriveTimer?.cancel();
     _deriveTimer = null;
+    // Live HR freshness describes this link only.
+    _liveHrExpiry?.cancel();
+    _liveHrExpiry = null;
+    _liveHrMono = null;
     if (_firstPending != null) {
       _firstPending = null;
       onDataStored?.call();

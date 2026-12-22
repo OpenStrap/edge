@@ -79,6 +79,28 @@ class DeriveCoordinator {
     onChanged: _notify,
   );
 
+  /// Days the running scheduled pass has worked through, and how many it
+  /// planned — the "Crunching" card's progress. Null between passes and until
+  /// the pass has scoped its days, so the card shows a bar only while there is
+  /// a real count behind it.
+  ///
+  /// Its own listenable rather than [_notify]: the host's notify cadence
+  /// during a pass (first day, every third, last, end) is deliberate — a full
+  /// repaint per day of a long backfill is what it avoids — so the card
+  /// listens here and follows every day, and the clearing, on its own.
+  ValueListenable<({int done, int total})?> get dayProgress => _dayProgress;
+  final _dayProgress = ValueNotifier<({int done, int total})?>(null);
+  void _setDayProgress(({int done, int total})? v) {
+    if (_closed) return;
+    _dayProgress.value = v;
+  }
+
+  /// Which pass last wrote [_dayProgress]. Passes can overlap around the
+  /// engine latch (one finishing its post-pass work while the next is already
+  /// computing), so a pass clears the count only if it is still the writer.
+  int _dayProgressPass = 0;
+  int _passSerial = 0;
+
   /// Bumped whenever stored insights change so listeners can re-query without a
   /// full ChangeNotifier repaint.
   final ValueNotifier<int> insightsRevision = ValueNotifier<int>(0);
@@ -108,6 +130,10 @@ class DeriveCoordinator {
     // not clear the heavy pass's hold.
     var holdingDeferral = heavy;
     if (heavy) _heavyPassesOpen++;
+    // Only the pass that last wrote the count clears it: neither a pass
+    // dropped on the engine latch nor an earlier pass finishing its post-pass
+    // work after the next one started may wipe the running pass's count.
+    final pass = ++_passSerial;
     void releaseDeferral() {
       if (!holdingDeferral) return;
       holdingDeferral = false;
@@ -124,7 +150,15 @@ class DeriveCoordinator {
       TelemetryService.instance.breadcrumb('derive: $mode start');
       // Refresh the UI after EACH day so Today/trends fill in as the sweep runs,
       // not only at the end (a multi-day backfill can be many days of work).
+      void onDaysPlanned(int total) {
+        if (total <= 0) return;
+        _dayProgressPass = pass;
+        _setDayProgress((done: 0, total: total));
+      }
+
       void onDayDone(String day, int index, int total) {
+        _dayProgressPass = pass;
+        _setDayProgress((done: index, total: total));
         if (index == total || index == 1 || index % 3 == 0) {
           _notify();
         }
@@ -149,6 +183,7 @@ class DeriveCoordinator {
         return _derive().run(
           _profile(),
           heavy: heavy,
+          onDaysPlanned: onDaysPlanned,
           onDayDone: onDayDone,
           // a pass with unresolved days isn't done, the job retries it.
           onOutcome: (failedDays, error) => outcome =
@@ -269,6 +304,9 @@ class DeriveCoordinator {
       // came from the post-pass work, the derive already landed.
       return outcome;
     } finally {
+      // Through the listenable, so the card drops the finished count on a
+      // throw too, not only when the next host notify happens along.
+      if (_dayProgressPass == pass) _setDayProgress(null);
       TelemetryService.instance.setContext('derive_active', false);
       if (holdingDeferral) {
         // An early exit: nothing is holding the engine for a rescan any more.
@@ -449,5 +487,6 @@ class DeriveCoordinator {
     cancelActivityReviewRetry();
     disposeScheduler();
     disposeInsightsRevision();
+    _dayProgress.dispose();
   }
 }

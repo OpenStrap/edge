@@ -25,6 +25,8 @@ import 'package:flutter/foundation.dart';
 
 import '../data/day_label.dart' show dayLabelOf;
 import '../data/db.dart';
+import '../data/storage_operation.dart' show withStorageOperation;
+import '../sync/reset_gate.dart';
 
 /// Exactly the columns `csv_export.dart` emits for the journal set. A file
 /// whose header is anything else is a different file, and guessing at column
@@ -219,9 +221,7 @@ JournalCsvParse parseJournalCsv(String text, {DateTime? today}) {
     // spreadsheet cannot execute a note as a formula. Undo exactly that, and
     // only that: it is our own escape coming home, not user content.
     String unescape(String s) =>
-        RegExp(r"^''?[=+\-@\t\r]").hasMatch(s)
-            ? s.substring(1)
-            : s;
+        RegExp(r"^'+[=+\-@\t\r]").hasMatch(s) ? s.substring(1) : s;
 
     final note = unescape(r[2]);
     if (note.length > kMaxNoteChars) {
@@ -232,9 +232,13 @@ JournalCsvParse parseJournalCsv(String text, {DateTime? today}) {
       continue;
     }
 
-    final rawTags = r[1]
+    // The escape is on the CELL, which the exporter writes as `a; b`: undo it
+    // before splitting. Undone per tag, a later tag the user typed as `'=x`
+    // lost its apostrophe, because only the cell's first character was ever
+    // escaped.
+    final rawTags = unescape(r[1])
         .split(';')
-        .map((t) => unescape(t.trim()))
+        .map((t) => t.trim())
         .where((t) => t.isNotEmpty)
         .toList();
     if (rawTags.any((t) => t.length > kMaxTagChars)) {
@@ -284,14 +288,40 @@ Future<String> readCsvText(String path) async =>
 /// copy, which is the entire point of editing it in a spreadsheet. Dates the
 /// file does not mention are untouched, so a partial file is a partial import
 /// and never a deletion.
+/// A write failed partway through a sheet. Rows before it are committed, so
+/// the count travels with the failure and the report cannot say "nothing".
+class ImportWriteInterrupted implements Exception {
+  const ImportWriteInterrupted(this.imported, this.cause);
+  final int imported;
+  final Object cause;
+  @override
+  String toString() => '$cause';
+}
+
 Future<JournalImportResult> importJournalCsvFile(
   String path, {
   DateTime? today,
+  int? resetGeneration,
 }) async {
+  final gen = resetGeneration ?? ResetGate.generation;
   final text = await readCsvText(path);
   final parsed = parseJournalCsv(text, today: today);
-  for (final row in parsed.rows) {
-    await LocalDb.putJournal(row.date, jsonEncode(row.tags), row.note);
-  }
-  return JournalImportResult(parsed.rows.length, parsed.rejected);
+  return withStorageOperation(() async {
+    if (ResetGate.changedSince(gen)) {
+      throw StateError('The import was cancelled because app data was reset.');
+    }
+    var written = 0;
+    for (final row in parsed.rows) {
+      if (ResetGate.changedSince(gen)) {
+        throw StateError('The import was cancelled because app data was reset.');
+      }
+      try {
+        await LocalDb.putJournal(row.date, jsonEncode(row.tags), row.note);
+      } catch (e) {
+        throw ImportWriteInterrupted(written, e);
+      }
+      written++;
+    }
+    return JournalImportResult(written, parsed.rejected);
+  });
 }

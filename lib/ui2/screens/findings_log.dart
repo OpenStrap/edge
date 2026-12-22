@@ -43,6 +43,7 @@ Color _ink(P p, Finding f) => p.on(f.medical ? C.orange : C.blue);
 
 IconData _icon(Finding f) => switch (f.kind) {
       FindingKind.illness => LucideIcons.stethoscope,
+      FindingKind.possibleIllness => LucideIcons.thermometerSun,
       FindingKind.anomaly => LucideIcons.waves,
       FindingKind.tempElevated => LucideIcons.thermometer,
       FindingKind.irregularRhythm => LucideIcons.heartPulse,

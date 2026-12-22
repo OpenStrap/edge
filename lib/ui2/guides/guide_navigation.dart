@@ -121,11 +121,11 @@ const guideNavigationTree = <GuideNode, GuideDestination>{
   ]),
   GuideNode.coach: GuideDestination(GuideNode.today, ['CoachScreen']),
   // The settings door (coach.dart keeps it out of the chat's own menu):
-  // the avatar on any tab -> Profile -> App settings -> Connected apps -> AI coach.
+  // the avatar on any tab -> Profile -> Connections -> AI coach.
   GuideNode.profileHome: GuideDestination(GuideNode.today, ['ProfileHome']),
-  // Connected apps lives in the App settings section page (Profile -> Settings group).
+  // Connections is a row in Profile's Settings group, beside the section pages.
   GuideNode.appSettings: GuideDestination(GuideNode.profileHome),
-  GuideNode.connectedApps: GuideDestination(GuideNode.appSettings, ['ConnectedApps']),
+  GuideNode.connectedApps: GuideDestination(GuideNode.profileHome, ['ConnectedApps']),
   GuideNode.coachSetup: GuideDestination(GuideNode.connectedApps, ['CoachSetup']),
   GuideNode.month: GuideDestination(GuideNode.today, ['MonthGrid']),
   GuideNode.whatChanged: GuideDestination(GuideNode.today, [

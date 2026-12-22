@@ -1107,11 +1107,13 @@ class ProgressCard extends StatelessWidget {
   }
 }
 
-/// The one progress bar. Everything with a fraction uses it.
+/// The one progress bar. Everything with a fraction uses it. A null [frac]
+/// is the moving bar of work under way with no fraction to show yet.
 class _Bar extends StatelessWidget {
-  final double frac;
+  final double? frac;
   final Color color;
-  const _Bar({required this.frac, required this.color});
+  final double height;
+  const _Bar({required this.frac, required this.color, this.height = 8});
 
   @override
   Widget build(BuildContext c) {
@@ -1119,8 +1121,8 @@ class _Bar extends StatelessWidget {
     return ClipRRect(
       borderRadius: R.rPill,
       child: LinearProgressIndicator(
-        value: frac.clamp(0, 1),
-        minHeight: 8,
+        value: frac?.clamp(0, 1),
+        minHeight: height,
         backgroundColor: p.track,
         valueColor: AlwaysStoppedAnimation(p.on(color)),
       ),
@@ -1239,9 +1241,11 @@ class _TrendCardState extends State<TrendCard> {
           ),
           const SizedBox(width: S.x1),
         ],
-        Text(
-          w.delta,
-          style: F.cap.copyWith(color: dir, fontWeight: FontWeight.w600),
+        Flexible(
+          child: Text(
+            w.delta,
+            style: F.cap.copyWith(color: dir, fontWeight: FontWeight.w600),
+          ),
         ),
       ],
     );
@@ -1324,49 +1328,46 @@ class _TrendCardState extends State<TrendCard> {
               ],
             )
           else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Flexible(
-                  child: Text(
-                    w.value,
-                    style: F.n34.copyWith(color: p.ink),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                const SizedBox(width: S.x1),
-                // `unit` used to be Expanded purely to shove the delta
-                // rightwards. That made it a flex PEER of the value, so the two
-                // split the row 50/50 and a long reading ellipsised at half
-                // width with empty space beside it. A Spacer does the shoving
-                // and the unit goes back to its own size.
-                Text(displayUnit, style: F.cap.copyWith(color: p.ink3)),
-                const Spacer(),
-                if (band == null) ...[
-                  if (j != null) ...[
-                    Icon(
-                      w.up
-                          ? LucideIcons.arrowUpRight
-                          : LucideIcons.arrowDownRight,
-                      size: 14,
-                      color: dir,
-                    ),
-                    const SizedBox(width: S.x1),
-                  ],
-                  Flexible(
-                    child: Text(
-                      w.delta,
-                      style: F.cap.copyWith(
-                        color: dir,
-                        fontWeight: FontWeight.w600,
+            // The value and the change share a line only when both fit, the
+            // change at the end; otherwise the change takes the next run, and
+            // the value is cut only when it is wider than the whole card. A
+            // Row could not say that: the value, a Spacer and the change were
+            // three flex peers, so each got a third of the line and `8h 32m`
+            // read `8h 3…` with room beside it. (`unit` was once Expanded for
+            // the same shove, and split the line 50/50.) Full width, or
+            // spaceBetween has no room to push into.
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: S.x2,
+                runSpacing: S.x1,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          w.value,
+                          style: F.n34.copyWith(color: p.ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      textAlign: TextAlign.end,
-                    ),
+                      if (displayUnit.isNotEmpty) ...[
+                        const SizedBox(width: S.x1),
+                        Text(displayUnit, style: F.cap.copyWith(color: p.ink3)),
+                      ],
+                    ],
                   ),
+                  // An empty change is still a line tall: beside a full-width
+                  // value it would take a blank run of its own.
+                  if (band == null && (j != null || w.delta.isNotEmpty)) change,
                 ],
-              ],
+              ),
             ),
           if (band != null) ...[
             const SizedBox(height: S.x1),
@@ -1658,10 +1659,24 @@ String _clock(int epochSec) {
 ///
 /// This is the only correct rendering of an absent metric anywhere in the app.
 /// Never an error, never a bare dash, never a zero.
+/// A bar under a [StatusCard]'s body: what has been done of what is in
+/// flight, with one line saying what the bar is a fraction OF. A null
+/// [fraction] draws the moving bar of work under way with no count yet.
+class StatusProgress {
+  final double? fraction;
+  final String line;
+  const StatusProgress(this.fraction, this.line);
+}
+
 class StatusCard extends StatelessWidget {
   final String what, why, fix;
   final IconData icon;
   final VoidCallback? onFix;
+
+  /// Progress of the thing the card says is happening. Null draws no bar,
+  /// which every card had before; only a card backed by a real count or a
+  /// real time window passes one.
+  final StatusProgress? progress;
 
   /// Replaces the [icon] glyph — a small spinner in place of a static icon is
   /// the whole difference between "this is missing" and "this is happening",
@@ -1676,6 +1691,7 @@ class StatusCard extends StatelessWidget {
     this.icon = LucideIcons.circleHelp,
     this.onFix,
     this.leading,
+    this.progress,
   });
 
   /// Build straight from an abstention — turns the metric's own note into the
@@ -1760,6 +1776,24 @@ class StatusCard extends StatelessWidget {
             Text(
               presentationText(AppLocalizations.of(c), why),
               style: F.cap.copyWith(color: p.ink3, height: 1.5),
+            ),
+          ],
+          if (progress case final pr?) ...[
+            const SizedBox(height: S.x3),
+            Semantics(
+              label: pr.line,
+              value: pr.fraction == null
+                  ? null
+                  : '${(pr.fraction!.clamp(0, 1) * 100).round()}%',
+              child: _Bar(frac: pr.fraction, color: C.blue, height: 6),
+            ),
+            const SizedBox(height: S.x2),
+            // Already the bar's semantic label: read once, not twice.
+            ExcludeSemantics(
+              child: Text(
+                pr.line,
+                style: F.cap.copyWith(color: p.ink3),
+              ),
             ),
           ],
           if (fix.isNotEmpty) ...[

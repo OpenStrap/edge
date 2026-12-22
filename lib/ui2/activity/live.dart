@@ -320,6 +320,10 @@ class LiveDraft {
   static LiveDraft? _current;
   static bool _loaded = false;
 
+  /// True while a stop is dropping the session as too short. A set logged in
+  /// that moment would be deleted with it, so the log refuses new ones.
+  static bool dropping = false;
+
   /// The session in progress, or null. Read from Prefs once per process, so a
   /// relaunch after a kill still finds a workout that was never finished.
   static LiveDraft? get current {
@@ -746,6 +750,19 @@ class LiveShellState extends State<LiveShell> {
     // Saved: the session is over, no draft to reopen and no resume bar.
     if (retrySave == null) LiveDraft.clear();
     if (!mounted) return;
+    // Dropped as too short: nothing is stored, so a notice, not a summary.
+    // The stop decides, not this screen's clock: each truncates its own
+    // pauses, and at the minute they can fall either side of it.
+    if (result.dropped) {
+      final l = AppLocalizations.of(context);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: Text(l?.activityLiveTooShortToSave ?? 'Too short to save'),
+        ),
+      );
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
+    }
     if (retrySave == null) unawaited(VoiceCues.say('done'));
     // Everything under the summary belongs to setting this session up —
     // picker, setup, the live screen itself. Back from a summary used to land
@@ -1785,7 +1802,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   }
 
   void logSet() {
-    if (plan.isEmpty) return;
+    if (plan.isEmpty || LiveDraft.dropping) return;
     HapticFeedback.mediumImpact();
     final now = DateTime.now();
     // The rest ACTUALLY taken before this set, not the 90 s target — the

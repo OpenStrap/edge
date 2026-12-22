@@ -41,6 +41,7 @@
 //      any AI-briefing prompt — exports are allow-listed to views, so keeping
 //      it out is one line, and it is worth a test.
 
+import '../../data/cycle_symptoms.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -79,18 +80,6 @@ const kCycleLengthReviewMinGaps = 12;
 /// most alarming bar on the screen.
 const kCycleLengthUnloggableGapDays = 60;
 
-/// What the user may attach to a day. A short, plain, non-diagnostic list —
-/// these are observations, not symptoms of anything the app claims to know.
-const kCycleSymptoms = <String>[
-  'cramps',
-  'headache',
-  'bloating',
-  'fatigue',
-  'low mood',
-  'acne',
-  'tender breasts',
-  'nausea',
-];
 
 /// WH-07 — what she may declare, and nothing beyond it. There is no "trying to
 /// conceive" and no due date: this list exists to switch things OFF, and every

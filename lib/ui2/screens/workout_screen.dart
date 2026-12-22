@@ -1834,6 +1834,10 @@ Future<ActivityResult> _finishSession(
   // Idempotent: on a retry the session is already stopped and this is a no-op.
   await app.stopWorkout();
   if (id == null) return draft;
+  // Under a minute with nothing typed, the stop dropped the session: nothing
+  // below has a row to write against, and the live screen shows a notice
+  // instead of a summary.
+  if (app.wasDropped(id)) return draft.copyWith(dropped: true);
   // The row exists from here on, so the summary can carry its id — which is
   // what TS-09's rating is written against. A draft that never reached the
   // database keeps a null id and is never offered the prompt.
@@ -2131,6 +2135,12 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
       // one frozen mid-dropout has to read as partial rather than draw a
       // confident line across the gap.
       traceCoveragePct: (b['trace_coverage_pct'] as num?)?.toInt(),
+      // The VO2max estimate from the same read: opening a session can score
+      // it for the first time (a fast run rated on joined kms), and the list
+      // row loaded before that still has none.
+      vo2max: b['vo2max_estimate'] is num
+          ? (b['vo2max_estimate'] as num).toDouble()
+          : null,
       // TS-04 — the anchors the bands on this card were binned against, read
       // off the bands themselves. `_zoneBands` stamps every row with the set's
       // `source`, and zone 5's `hi` IS the ceiling (both `zonesFromMaxHr` and
@@ -2341,8 +2351,10 @@ class _PastWorkout {
   final int? hrr60;
 
   /// `sessions.vo2max_estimate` — submax estimate from one completed km route
-  /// split. Carried for the same reason [hrr60] is: opening the detail screen
-  /// converts this row straight to an `ActivityResult`.
+  /// split or a few consecutive steady ones. Carried for the same reason
+  /// [hrr60] is: opening the detail screen converts this row straight to an
+  /// `ActivityResult` (then `_detailOf` takes a newer estimate from the
+  /// session read).
   final double? vo2max;
 
   /// `sessions.steps` — banked at finish from the live 100 Hz pedometer and

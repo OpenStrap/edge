@@ -537,7 +537,8 @@ String _briefingSystemPrompt(BriefingPeriod period, {bool scores = true}) {
       'if individual sub-metrics (HRV, RHR) look fine in isolation.\n'
       '- The app calls the readiness score "recovery". Write "recovery", '
       'never "readiness"; say "HRV", never RMSSD; "your usual", never '
-      '"baseline".\n'
+      '"baseline"; a duration in the form given ("8h 32m", or "45m" under '
+      'an hour), never as a total of minutes.\n'
       '- Under "reasons" are things that came with this reading, found by the '
       'app from the user\'s own history. Explain the "why" using ONLY those '
       'lines, as associations ("came with", "alongside", "after"), never '
@@ -554,6 +555,16 @@ String _briefingSystemPrompt(BriefingPeriod period, {bool scores = true}) {
       'each, one glanceable fact or gentle nudge per bullet, grounded in the '
       'numbers. No filler openers ("It\'s worth noting", "Additionally").';
 }
+
+/// A `_min` entry as [buildBriefingUserPrompt] sends it: the key without its
+/// unit and the value in hours and minutes (`sleep: 8h 32m`). Null for any
+/// other entry. Every `_min` key here is a duration; bare minutes came back as
+/// "512 minutes of sleep" where every screen says 8h 32m. The "What was sent"
+/// screen shows durations through this too.
+(String, String)? promptHmEntry(String k, dynamic v) =>
+    k.endsWith('_min') && v is num
+    ? (k.substring(0, k.length - 4), promptHm(v))
+    : null;
 
 String buildBriefingUserPrompt(
   BriefingPeriod period,
@@ -583,11 +594,14 @@ String buildBriefingUserPrompt(
   } else {
     for (final k in measured) {
       final v = inputs[k];
+      final d = promptHmEntry(k, v);
       if (k == 'readiness' && v is num) {
         // Inject the band label the model must treat as authoritative (see
         // the system prompt) — a bare "readiness: 16" otherwise reads as
         // just another number and gets free-associated a positive tone.
         b.writeln('$k: $v (${readinessBand(v)})');
+      } else if (d != null) {
+        b.writeln('${d.$1}: ${d.$2}');
       } else {
         b.writeln(v is List ? '$k: ${v.join(', ')}' : '$k: $v');
       }
@@ -755,6 +769,7 @@ class BriefingEngine {
       lang: lang,
       journalReasons: period == BriefingPeriod.morning ? jr : null,
       vitalsOnly: !scores,
+      promptFormat: kBriefingPromptFormat,
     );
     // Flipped while the model was answering: this note was built under the
     // old mode. Redo once under the new one; never store it as is.
