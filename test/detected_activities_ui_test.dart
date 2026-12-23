@@ -142,6 +142,13 @@ void main() {
     expect(repo.items.single.id, 'workout');
     await t.tap(find.text('Not a workout'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
+    expect(repo.items, hasLength(1));
+    await t.tap(find.text('Not a workout'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Discard'));
+    await t.pumpAndSettle();
     expect(repo.items, isEmpty);
     expect(find.text('Nothing to review'), findsOneWidget);
   });

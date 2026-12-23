@@ -565,11 +565,24 @@ class AlarmScreenView extends StatelessWidget {
                     icon: LucideIcons.bellOff,
                     color: C.red,
                     soft: true,
-                    onTap: () => _run(
-                      c,
-                      onDisableAll,
-                      l?.alarmAllTurnedOff ?? 'All alarms turned off',
-                    ),
+                    onTap: () async {
+                      // One stray tap under "Test the buzz" would otherwise
+                      // cost a wake-up, and there is no undo.
+                      final ok = await confirmRemove(c,
+                          title: l?.alarmTurnOffAllTitle ??
+                              'Turn off all alarms?',
+                          body: l?.alarmTurnOffAllBody ??
+                              'None of them will go off until you switch them back on.',
+                          remove: l?.alarmTurnOffAllConfirm ?? 'Turn off all',
+                          keep: l?.alarmTurnOffAllKeep ?? 'Keep them',
+                          icon: LucideIcons.bellOff);
+                      if (!ok || !c.mounted) return;
+                      await _run(
+                        c,
+                        onDisableAll,
+                        l?.alarmAllTurnedOff ?? 'All alarms turned off',
+                      );
+                    },
                   ),
                 ],
               ],

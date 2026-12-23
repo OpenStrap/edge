@@ -205,6 +205,16 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     final repo = repoOf(context);
     if (repo == null) return;
     final l = AppLocalizations.of(context);
+    if (discard) {
+      // A discard wins over every re-detection and nothing restores it.
+      final ok = await confirmRemove(context,
+          title: s.kind == ActivityKind.nap
+              ? (l?.activityDiscardNapTitle ?? 'Not a nap?')
+              : (l?.activityDiscardWorkoutTitle ?? 'Not a workout?'),
+          body: l?.activityDiscardBody ?? 'It will not be suggested again.',
+          remove: l?.activityDiscardConfirm ?? 'Discard');
+      if (!ok || !mounted || _busy) return;
+    }
     setState(() => _busy = true);
     String? error;
     try {

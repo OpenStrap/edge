@@ -240,6 +240,17 @@ void main() {
       expect(find.text('Tell it what happened'), findsNothing);
     });
 
+    testWidgets('declining can be undone while the card is up', (t) async {
+      await pump(t, const RoughNightCard(night: night, ask: 'on'));
+      await t.ensureVisible(find.text('Do not ask again'));
+      await t.tap(find.text('Do not ask again'));
+      await t.pump();
+      expect(find.text('alcohol'), findsNothing);
+      await t.tap(find.text('Will not ask again. Undo'));
+      await t.pump();
+      expect(find.text('alcohol'), findsOneWidget);
+    });
+
     testWidgets('joins the moved signs in the reader\'s language', (t) async {
       await t.pumpWidget(MaterialApp(
         locale: const Locale('de'),

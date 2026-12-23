@@ -74,6 +74,18 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     }
   }
 
+  /// Cancel sits beside "I'm awake" and is tapped half asleep; the stored
+  /// start cannot be brought back.
+  Future<void> _cancel(AppState app, AppLocalizations? l) async {
+    final ok = await confirmRemove(context,
+        title: l?.sleepLiveDiscardTitle ?? 'Discard this bedtime?',
+        body: l?.sleepLiveDiscardBody ?? 'Tonight’s start time will not be kept.',
+        remove: l?.sleepLiveDiscardConfirm ?? 'Discard');
+    if (!ok || !mounted) return;
+    app.cancelSleepLive();
+    setState(() => _note = null);
+  }
+
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
@@ -101,7 +113,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
             label: Text(l?.sleepLiveEnd ?? 'I’m awake'),
           ),
           TextButton(
-            onPressed: _busy ? null : app.cancelSleepLive,
+            onPressed: _busy ? null : () => _cancel(app, l),
             child: Text(l?.sleepLiveCancel ?? 'Cancel'),
           ),
         ]),

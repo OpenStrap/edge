@@ -145,6 +145,16 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           } else if (choice == 'auto') {
             await _intervals.setAutoPush(!_intervals.autoPush);
           } else if (choice == 'out') {
+            if (!mounted) return;
+            final l = AppLocalizations.of(context);
+            if (!await confirmRemove(context,
+                title: l?.intervalsDisconnectTitle ?? 'Disconnect intervals.icu?',
+                body: l?.intervalsDisconnectBody ??
+                    'Nothing more is sent. You will need to sign in again.',
+                remove: 'Disconnect',
+                icon: LucideIcons.unlink)) {
+              return;
+            }
             await _intervals.signOut();
           }
           return;
@@ -270,6 +280,15 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           ),
         );
         if (pick == '__forget') {
+          final l = AppLocalizations.of(context);
+          if (!await confirmRemove(context,
+              title: l?.hueForgetTitle ?? 'Forget this bridge?',
+              body: l?.hueForgetBody ??
+                  'To link it again you will need to press the button on the bridge.',
+              remove: l?.hueForgetConfirm ?? 'Forget',
+              icon: LucideIcons.unlink)) {
+            return;
+          }
           final cleared = await hueClearAll();
           await hue.forget();
           await setHueRoom(null);

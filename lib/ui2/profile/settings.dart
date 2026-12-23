@@ -864,9 +864,20 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
   if (ok != true || !c.mounted) return;
   final messenger = ScaffoldMessenger.of(c);
   String? backupCleanupError;
+  // The wipe takes a while: show it, and keep a second tap out.
+  final nav = Navigator.of(c, rootNavigator: true);
+  showDialog<void>(
+    context: c,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+            content: Text(l?.settingsResetting ?? 'Deleting everything…'))),
+  );
   try {
     backupCleanupError = await app.resetAllData();
   } catch (e) {
+    nav.pop();
     if (c.mounted) {
       ScaffoldMessenger.of(c).showSnackBar(SnackBar(
         content: Text(l?.dataFailed(e.toString()) ?? 'Failed: $e'),
@@ -877,7 +888,7 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
   // resetAllData swaps the gate to Welcome, which is UNDER this screen —
   // without this the user stays on Settings, reading a profile that has been
   // deleted.
-  if (c.mounted) backToRoot(c);
+  nav.popUntil((r) => r.isFirst);
   if (backupCleanupError != null && messenger.mounted) {
     messenger.showSnackBar(SnackBar(
       content: Text(l?.settingsResetBackupWarning ??

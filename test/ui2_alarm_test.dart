@@ -231,6 +231,29 @@ void main() {
       expect(find.text('Buzz sent to the band'), findsNothing);
     });
 
+    testWidgets('turning every alarm off asks first', (t) async {
+      var offs = 0;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              armedAt: DateTime(2026, 8, 23, 6, 30),
+              state: AlarmArmState.confirmed,
+              connected: true,
+              now: DateTime(2026, 8, 22, 9),
+              onDisableAll: () async => offs++)));
+      final button = find.text('Turn off all alarms');
+      await t.ensureVisible(button);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep them'));
+      await t.pumpAndSettle();
+      expect(offs, 0);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Turn off all'));
+      await t.pumpAndSettle();
+      expect(offs, 1);
+    });
+
     testWidgets('the fall-back-asleep row shows only with an alarm on',
         (t) async {
       await t.binding.setSurfaceSize(const Size(800, 3000));

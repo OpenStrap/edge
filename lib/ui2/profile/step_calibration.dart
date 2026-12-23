@@ -207,7 +207,18 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     return true;
   }
 
-  void _cancel() {
+  /// A routine is minutes of walking or chores with the phone in a pocket:
+  /// a stray Cancel or back swipe asks first.
+  Future<void> _cancel() async {
+    final s = _session;
+    if (s == null || _busy) return;
+    final l = AppLocalizations.of(context);
+    final ok = await confirmRemove(context,
+        title: l?.stepCalStopTitle ?? 'Stop this routine?',
+        body: l?.stepCalStopBody ?? 'What it has measured so far is not saved.',
+        remove: l?.stepCalStopConfirm ?? 'Stop',
+        keep: l?.stepCalStopKeep ?? 'Keep going');
+    if (!ok || !mounted || _session != s) return;
     _ticker?.cancel();
     _releaseImuWindow();
     setState(() {
@@ -422,10 +433,16 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final s = _session;
-    return detailScaffold(
-      c,
-      l?.stepCalTitle ?? 'Step calibration',
-      s == null ? _overview(c, l) : _running(c, l, s),
+    return PopScope(
+      canPop: s == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: detailScaffold(
+        c,
+        l?.stepCalTitle ?? 'Step calibration',
+        s == null ? _overview(c, l) : _running(c, l, s),
+      ),
     );
   }
 

@@ -57,7 +57,15 @@ void main() {
     expect(app.sleepLiveStart, isNotNull);
 
     await t.tap(find.text('Cancel'));
-    await t.pump();
+    await t.pumpAndSettle();
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
+    expect(app.sleepLiveStart, isNotNull);
+
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Discard'));
+    await t.pumpAndSettle();
     expect(app.sleepLiveStart, isNull);
     expect(find.text('Going to bed'), findsOneWidget);
   });
