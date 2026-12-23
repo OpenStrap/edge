@@ -56,6 +56,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../screens/log_workout.dart' show appOf, bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
+import '../../gps/route_models.dart' show WorkoutRoute;
 import 'conditions.dart';
 import 'live.dart' show counterButton;
 import 'picker.dart';
@@ -3477,79 +3478,93 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   }
 }
 
-/// Heat and altitude, one line each, when the session had them. Context for
-/// reading the heart rate above; it changes no number on this screen.
+/// Heat, altitude and poor air, one line each, when the session had them.
+/// Context for reading the heart rate above; it changes no number on this screen.
 class ConditionsNote extends StatefulWidget {
   final ActivityResult r;
-  const ConditionsNote(this.r, {super.key});
+  const ConditionsNote(this.r, {super.key, this.read = workoutConditions});
+
+  /// Swappable for tests.
+  final Future<Conditions> Function(WorkoutRoute?, DateTime) read;
 
   @override
   State<ConditionsNote> createState() => _ConditionsNoteState();
 }
 
 class _ConditionsNoteState extends State<ConditionsNote> {
-  Future<Conditions>? _f;
+  Conditions _cond = kNoConditions;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
 
   // A draft summary has no session id yet, and is rebuilt with one once the
   // save lands: the lookup runs again for the saved workout, not just once.
   @override
   void didUpdateWidget(ConditionsNote old) {
     super.didUpdateWidget(old);
-    if (old.r.sessionId != widget.r.sessionId) _f = null;
+    if (old.r.sessionId != widget.r.sessionId) {
+      _cond = kNoConditions;
+      _load();
+    }
   }
 
-  Future<Conditions> _load() async {
+  // Nothing is drawn while it reads: most workouts have no note.
+  Future<void> _load() async {
     final id = widget.r.sessionId;
-    final repo = context.read<AppState>().repo;
-    if (id == null || repo == null) return kNoConditions;
+    if (id == null) return;
     try {
-      return await workoutConditions(
-          await repo.getWorkoutRoute(id), widget.r.start);
-    } catch (_) {
-      return kNoConditions; // a note about the weather is never worth an error
-    }
+      final repo = context.read<AppState>().repo;
+      if (repo == null) return;
+      final cond =
+          await widget.read(await repo.getWorkoutRoute(id), widget.r.start);
+      // The summary may have moved on to another session meanwhile.
+      if (mounted && widget.r.sessionId == id) setState(() => _cond = cond);
+    } catch (_) {} // a note about the weather is never worth an error
   }
 
   @override
   Widget build(BuildContext c) {
-    return FutureBuilder<Conditions>(
-      future: _f ??= _load(),
-      builder: (c, snap) {
-        final cond = snap.data;
-        if (cond == null) return const SizedBox.shrink();
-        final flags = conditionFlags(cond);
-        if (!flags.hot && !flags.high) return const SizedBox.shrink();
-        final l = AppLocalizations.of(c);
-        final u = unitsOf(c);
-        final p = P.of(c);
-        final lines = [
-          if (flags.hot)
-            () {
-              final t = cond.feelsLikeC!;
-              final temp = '${(u?.tempValue(t) ?? t).round()} ${u?.tempUnit ?? '°C'}';
-              return l?.activityConditionsHot(temp) ??
-                  'Hot out: it felt like $temp. Heat can raise your heart rate '
-                      'for the same effort, so this session may read higher '
-                      'than it would on a cool day.';
-            }(),
-          if (flags.high)
-            () {
-              final alt = elevationText(cond.altitudeM!, u);
-              return l?.activityConditionsAltitude(alt) ??
-                  'Up at $alt: thinner air can raise your heart rate for the '
-                      'same effort.';
-            }(),
-        ];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: S.x3),
-          child: Surface(
-            elevation: 0,
-            color: p.card2,
-            child: Text(lines.join(' '),
-                style: F.cap.copyWith(color: p.ink3, height: 1.5)),
-          ),
-        );
-      },
+    final cond = _cond;
+    final flags = conditionFlags(cond);
+    if (!flags.hot && !flags.high && !flags.poorAir) {
+      return const SizedBox.shrink();
+    }
+    final l = AppLocalizations.of(c);
+    final u = unitsOf(c);
+    final p = P.of(c);
+    final lines = [
+      if (flags.hot)
+        () {
+          final t = cond.feelsLikeC!;
+          final temp = '${(u?.tempValue(t) ?? t).round()} ${u?.tempUnit ?? '°C'}';
+          return l?.activityConditionsHot(temp) ??
+              'Hot out: it felt like $temp. Heat can raise your heart rate '
+                  'for the same effort, so this session may read higher '
+                  'than it would on a cool day.';
+        }(),
+      if (flags.high)
+        () {
+          final alt = elevationText(cond.altitudeM!, u);
+          return l?.activityConditionsAltitude(alt) ??
+              'Up at $alt: thinner air can raise your heart rate for the '
+                  'same effort.';
+        }(),
+      if (flags.poorAir)
+        l?.activityConditionsAir('${cond.aqi!.round()}') ??
+            'Air quality was poor (AQI ${cond.aqi!.round()}). That can '
+                'raise heart rate for the same effort.',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x3),
+      child: Surface(
+        elevation: 0,
+        color: p.card2,
+        child: Text(lines.join(' '),
+            style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+      ),
     );
   }
 }

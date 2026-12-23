@@ -243,7 +243,11 @@ const _notComponents = {
   'ProfileSetupScreen', 'ProfileSetupView',
   // Connections: a settings screen that signs in to and reads each service.
   'ConnectedApps',
-  // The summary's heat and altitude line: it reads the stored route and, with
+  // The Health card reads the weather switch, and the screen behind it reads
+  // stored nights and asks the network. air_nights_test.dart pumps both with a
+  // fake fetch.
+  'AirNightsEntryCard', 'AirNightsScreen',
+  // The summary's heat, altitude and air line: it reads the stored route and, with
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',

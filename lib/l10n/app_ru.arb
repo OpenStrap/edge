@@ -9480,6 +9480,69 @@
       }
     }
   },
+  "activityConditionsAir": "Качество воздуха было плохим (AQI {aqi}). Из-за этого пульс при той же нагрузке может быть выше.",
+  "@activityConditionsAir": {
+    "placeholders": {
+      "aqi": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsTitle": "Воздух и ваши ночи",
+  "airNightsEntryMeta": "Пульс в покое и ВСР после дней с плохим воздухом",
+  "airNightsDefinition": "День с плохим воздухом: в среднем больше {limit} мкг/м³ мелких частиц (PM2.5).",
+  "@airNightsDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsDays": "Дней с данными о воздухе: {days}. С плохим воздухом: {badDays}.",
+  "@airNightsDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "badDays": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsAfterBad": "После плохого воздуха",
+  "airNightsAfterClean": "После чистого воздуха",
+  "airNightsDifference": "Разница",
+  "airNightsCounts": "Ночей после дней с плохим воздухом: {bad}. После дней с чистым: {clean}.",
+  "@airNightsCounts": {
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsThinTitle": "Пока недостаточно ночей для сравнения",
+  "airNightsThin": "Записано ночей после дней с плохим воздухом: {bad}. После дней с чистым: {clean}. Нужно не меньше {min} в каждой группе.",
+  "@airNightsThin": {
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsCaveat": "Воздух в вашем текущем месте, поездки не учитываются. На эти показатели влияет и другое.",
+  "airNightsErrorTitle": "Не удалось сравнить ваши ночи",
+  "airNightsErrorBody": "Данные о качестве воздуха для вашего места не загрузились. Проверьте подключение и доступ к геопозиции.",
+  "airNightsOffTitle": "«Погода и воздух» выключено",
+  "airNightsOffBody": "Включите в разделе «Профиль > Подключения», чтобы сравнить ночи.",
   "settingsGroupWrite": "Запись",
   "settingsGroupPermissions": "Разрешения",
   "settingsGroupManage": "Управление",

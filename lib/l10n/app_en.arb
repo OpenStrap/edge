@@ -18994,6 +18994,107 @@
       }
     }
   },
+  "activityConditionsAir": "Air quality was poor (AQI {aqi}). That can raise heart rate for the same effort.",
+  "@activityConditionsAir": {
+    "description": "Workout summary note for a session with a US AQI of 101 or more",
+    "placeholders": {
+      "aqi": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsTitle": "Air and your nights",
+  "@airNightsTitle": {
+    "description": "Title of the screen comparing nights after bad-air days with nights after clean days"
+  },
+  "airNightsEntryMeta": "Resting heart rate and HRV after bad-air days",
+  "@airNightsEntryMeta": {
+    "description": "Line under the title on the Health card that opens that screen"
+  },
+  "airNightsDefinition": "A bad-air day averaged more than {limit} µg/m³ of fine particles (PM2.5).",
+  "@airNightsDefinition": {
+    "description": "What counts as a bad-air day; limit is a PM2.5 concentration",
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsDays": "Days with an air reading: {days}. Bad-air days: {badDays}.",
+  "@airNightsDays": {
+    "description": "How many days had an air reading and how many of them were bad-air days",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "badDays": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsAfterBad": "After bad-air days",
+  "@airNightsAfterBad": {
+    "description": "Column label: average on nights after bad-air days"
+  },
+  "airNightsAfterClean": "After clean days",
+  "@airNightsAfterClean": {
+    "description": "Column label: average on nights after clean days"
+  },
+  "airNightsDifference": "Difference",
+  "@airNightsDifference": {
+    "description": "Column label: first average minus the second"
+  },
+  "airNightsCounts": "Nights after bad-air days: {bad}. After clean days: {clean}.",
+  "@airNightsCounts": {
+    "description": "How many nights are in each average",
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsThinTitle": "Not enough nights to compare yet",
+  "@airNightsThinTitle": {
+    "description": "Shown when either group has too few nights"
+  },
+  "airNightsThin": "Nights recorded after bad-air days: {bad}. After clean days: {clean}. Each needs {min}.",
+  "@airNightsThin": {
+    "description": "Nights found in each group and how many each needs",
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsCaveat": "Air at your current location, so trips are not accounted for. Other things change these numbers too.",
+  "@airNightsCaveat": {
+    "description": "Limits of the comparison, under the numbers"
+  },
+  "airNightsErrorTitle": "Could not compare your nights",
+  "@airNightsErrorTitle": {
+    "description": "The air history or the stored nights could not be read"
+  },
+  "airNightsErrorBody": "The air quality for your location did not load. Check your connection and location access.",
+  "@airNightsErrorBody": {
+    "description": "Body of the error card; a Try again button follows"
+  },
+  "airNightsOffTitle": "Weather and air is off",
+  "@airNightsOffTitle": {
+    "description": "Shown when the Weather and air connection is switched off"
+  },
+  "airNightsOffBody": "Turn it on in Profile > Connections to compare your nights.",
+  "@airNightsOffBody": {
+    "description": "Where to switch Weather and air on"
+  },
   "settingsGroupWrite": "Write",
   "@settingsGroupWrite": {
     "description": "Health-store sub-screen group title for the write switch"

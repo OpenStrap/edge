@@ -378,7 +378,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                 ]),
                 settingsGroup(c, t('Coach context'), [
                   SetRow(LucideIcons.cloudSun, C.teal, t('Weather and air'),
-                      sub: t('Lets the coach check weather, air quality and pollen, and adds a heat note to outdoor workouts. $kWeatherAttribution'),
+                      sub: t('Lets the coach check weather, air quality and pollen, adds a heat or air note to outdoor workouts, and compares your nights after bad-air days in Health. $kWeatherAttribution'),
                       value: _weather ? on : off,
                       chevron: false,
                       onTap: _tapWeather),

@@ -17560,6 +17560,69 @@
       }
     }
   },
+  "activityConditionsAir": "คุณภาพอากาศไม่ดี (AQI {aqi}) ซึ่งอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม",
+  "@activityConditionsAir": {
+    "placeholders": {
+      "aqi": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsTitle": "อากาศกับคืนของคุณ",
+  "airNightsEntryMeta": "อัตราการเต้นหัวใจขณะพักและ HRV หลังวันที่อากาศแย่",
+  "airNightsDefinition": "วันที่อากาศแย่คือวันที่ฝุ่นละเอียด (PM2.5) เฉลี่ยเกิน {limit} µg/m³",
+  "@airNightsDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsDays": "วันที่มีข้อมูลอากาศ: {days} วันที่อากาศแย่: {badDays}",
+  "@airNightsDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "badDays": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsAfterBad": "หลังวันอากาศแย่",
+  "airNightsAfterClean": "หลังวันอากาศดี",
+  "airNightsDifference": "ส่วนต่าง",
+  "airNightsCounts": "จำนวนคืนหลังวันอากาศแย่: {bad} หลังวันอากาศดี: {clean}",
+  "@airNightsCounts": {
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsThinTitle": "ยังมีคืนไม่พอให้เปรียบเทียบ",
+  "airNightsThin": "คืนที่บันทึกไว้หลังวันอากาศแย่: {bad} หลังวันอากาศดี: {clean} ต้องมีอย่างน้อยกลุ่มละ {min}",
+  "@airNightsThin": {
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsCaveat": "เป็นอากาศ ณ ตำแหน่งปัจจุบันของคุณ จึงไม่ได้นับรวมการเดินทาง และยังมีสิ่งอื่นที่ทำให้ตัวเลขเหล่านี้เปลี่ยนได้",
+  "airNightsErrorTitle": "เปรียบเทียบคืนของคุณไม่ได้",
+  "airNightsErrorBody": "โหลดคุณภาพอากาศสำหรับตำแหน่งของคุณไม่ได้ ตรวจสอบการเชื่อมต่อและสิทธิ์เข้าถึงตำแหน่ง",
+  "airNightsOffTitle": "สภาพอากาศและอากาศปิดอยู่",
+  "airNightsOffBody": "เปิดได้ที่ โปรไฟล์ > การเชื่อมต่อ เพื่อเปรียบเทียบคืนของคุณ",
   "settingsGroupWrite": "เขียน",
   "settingsGroupPermissions": "สิทธิ์",
   "settingsGroupManage": "จัดการ",
