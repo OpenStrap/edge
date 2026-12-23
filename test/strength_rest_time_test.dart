@@ -1,7 +1,9 @@
 // The rest between strength sets: chosen per exercise, kept for next time, and
 // still counting after the live screen is minimised and reopened.
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
@@ -87,6 +89,101 @@ void main() {
     await _reopenAfter(tester, const Duration(minutes: 5));
     expect(find.text('Log set'), findsOneWidget);
     expect(find.text('Skip rest'), findsNothing);
+  });
+
+  testWidgets('a saved rest that makes no sense is ignored', (tester) async {
+    for (final junk in [
+      'x',
+      [1],
+      ['a', 90],
+      [1, 0],
+      [9000000000000000000, -5],
+    ]) {
+      await _open(tester);
+      LiveDraft.current!.put('rest', junk);
+      await _reopenAfter(tester, Duration.zero);
+      expect(tester.takeException(), isNull, reason: '$junk');
+      expect(find.text('Log set'), findsOneWidget, reason: '$junk');
+    }
+  });
+
+  testWidgets('a finished rest is dropped from the draft on reopening',
+      (tester) async {
+    await _open(tester);
+    await tester.tap(find.text('Log set'));
+    await tester.pump();
+    expect(LiveDraft.current!.data['rest'], isNotNull);
+    await _reopenAfter(tester, const Duration(minutes: 5));
+    expect(LiveDraft.current!.data['rest'], isNull);
+  });
+
+  group('the phone clock', () {
+    /// Runs [body] on a clock it can push forward or back.
+    Future<void> shifted(
+        Future<void> Function(void Function(Duration) shift) body) {
+      final real = clock;
+      var by = Duration.zero;
+      return withClock(
+          Clock(() => real.now().add(by)), () => body((d) => by += d));
+    }
+
+    List<Object?> haptics(WidgetTester tester) {
+      final calls = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') calls.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      return calls;
+    }
+
+    testWidgets('set back mid-rest does not stretch it', (tester) async {
+      await shifted((shift) async {
+        await _open(tester);
+        await tester.tap(find.text('Log set'));
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(find.text('00:30'), findsOneWidget);
+        shift(const Duration(hours: -1));
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(find.text('00:20'), findsOneWidget);
+      });
+    });
+
+    testWidgets('a rest that ends on screen gives its cue', (tester) async {
+      await shifted((shift) async {
+        await _open(tester);
+        await tester.tap(find.text('Log set'));
+        await tester.pump();
+        final calls = haptics(tester);
+        for (var i = 0; i < 90; i++) {
+          await tester.pump(const Duration(seconds: 1));
+        }
+        expect(find.text('Log set'), findsOneWidget);
+        expect(calls, hasLength(1));
+      });
+    });
+
+    testWidgets('a rest that ended while suspended gives none',
+        (tester) async {
+      await shifted((shift) async {
+        await _open(tester);
+        await tester.tap(find.text('Log set'));
+        await tester.pump();
+        final calls = haptics(tester);
+        // Suspended: the clock moves on, the timer does not.
+        shift(const Duration(minutes: 5));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(find.text('Log set'), findsOneWidget);
+        expect(calls, isEmpty);
+      });
+    });
   });
 
   testWidgets('a skipped rest does not come back', (tester) async {
