@@ -11056,6 +11056,23 @@ class LocalDb {
     return out;
   }
 
+  /// Just who has [signal] rows overlapping [from]..[to], for a caller that
+  /// never reads the intervals themselves.
+  static Future<Set<String>> coveringDeviceIds(
+    InputSignal signal,
+    int from,
+    int to,
+  ) async {
+    final rows = await (await instance).query(
+      'device_coverage',
+      distinct: true,
+      columns: ['device_id'],
+      where: 'signal = ? AND end_ts > ? AND start_ts < ?',
+      whereArgs: [signal.name, from, to], // rides idx_coverage_window
+    );
+    return {for (final r in rows) r['device_id'] as String};
+  }
+
   /// [signal]'s coverage intervals overlapping [from, to), every device.
   static Future<List<CoverageInterval>> coverageIntervals(
     InputSignal signal,

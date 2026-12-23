@@ -146,20 +146,26 @@ class InvestigateData {
   });
 
   static Future<InvestigateData> load(LocalRepository repo, String key,
-      {String? want}) async {
-    final today = await repo.getToday();
+      {String? want, ana.Metric<ana.CvhrDistribution>? cvhrDist}) async {
     final days = await repo.availableDays();
-    final day = pickDay(
-        days, want, (today['status'] as Map?)?['today_day']?.toString());
+    // Not `getToday()`: that decodes today's whole bundle for this one label.
+    final day = pickDay(days, want, todayLabel());
     if (day == null) return InvestigateData(days: days);
 
     final spec = specOf(key);
-    // One bundle decode shared by the four getters, not four.
-    final (hrv, heart, wear, lungs) = await repo.sharingDayReads(() async => (
+    // One bundle decode shared by every getter for this day, not one each.
+    final (hrv, heart, wear, lungs, night, timeline) =
+        await repo.sharingDayReads(() async => (
           await repo.getDayHrv(day),
           await repo.getDayHeart(day),
           await repo.getDayWear(day),
           await repo.getDayLungs(day),
+          key == 'sleep'
+              ? await repo.getDaySleepV2(day)
+              : const <String, dynamic>{},
+          key == 'resp_rate'
+              ? await repo.getDayTimeline(day)
+              : const <String, dynamic>{},
         ));
     final row = await LocalDb.dayResult(day);
     final win = lungs['sleep_window'];
@@ -207,10 +213,12 @@ class InvestigateData {
       hrv: hrv,
       heart: heart,
       cvhr: lungs['cvhr'],
-      cvhrDist: key == 'resp_rate' ? await _cvhrHistory(repo, days) : null,
-      night: key == 'sleep' ? await repo.getDaySleepV2(day) : const {},
+      cvhrDist: key == 'resp_rate'
+          ? cvhrDist ?? await _cvhrHistory(repo, days)
+          : null,
+      night: night,
       steps: steps,
-      timeline: key == 'resp_rate' ? await repo.getDayTimeline(day) : const {},
+      timeline: timeline,
       dcPoints: dc,
       rhythmPoints: rhythm,
       coveragePct: (wear['coverage_pct'] as num?)?.toInt(),
@@ -286,7 +294,13 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
   String? resolvedDay(InvestigateData data) => data.day;
   @override
   Future<InvestigateData> read(LocalRepository repo) =>
-      InvestigateData.load(repo, widget.metricKey, want: requestedDay);
+      InvestigateData.load(repo, widget.metricKey,
+          want: requestedDay,
+          // The across-nights figure does not depend on the viewed day, so a
+          // day step keeps it. Any other reload reads it again.
+          cvhrDist: model.section(model.key)?.cause == LoadCause.day
+              ? model.last?.cvhrDist
+              : null);
 
   // A dated day with no figures: every panel and the provenance table mount.
   @override

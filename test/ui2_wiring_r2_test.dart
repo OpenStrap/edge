@@ -75,14 +75,22 @@ class _FakeRepo extends LocalRepository {
       this.baselines,
       this.charts = const {}});
 
+  int dayReads = 0;
+  final chartReads = <String>[];
+
   @override
-  Future<Map<String, dynamic>> getDayHeart(String date) async => {
-        'daytime_hrv': ?daytimeHrv[date],
-        if (date == _day(0)) 'baselines': ?baselines,
-      };
+  Future<Map<String, dynamic>> getDayHeart(String date) async {
+    dayReads++;
+    return {
+      'daytime_hrv': ?daytimeHrv[date],
+      if (date == _day(0)) 'baselines': ?baselines,
+    };
+  }
   @override
-  Future<Map<String, dynamic>> getDaySleepV2(String date) async =>
-      nights[date] ?? const {};
+  Future<Map<String, dynamic>> getDaySleepV2(String date) async {
+    dayReads++;
+    return nights[date] ?? const {};
+  }
 
   @override
   Future<Map<String, dynamic>> getToday() async => today;
@@ -94,8 +102,10 @@ class _FakeRepo extends LocalRepository {
   Future<List<String>> availableDays() async => days;
   @override
   Future<Map<String, dynamic>> getChart(String metric,
-          {int? from, int? to, Set<String> signals = const {}}) async =>
-      {'points': charts[metric] ?? const []};
+          {int? from, int? to, Set<String> signals = const {}}) async {
+    chartReads.add(metric);
+    return {'points': charts[metric] ?? const []};
+  }
   // Health reads the wear block for the night's off-wrist stretches and the
   // day's naps. Absent here on purpose: an empty map is "we never looked",
   // which is what a fake with no fixture is.
@@ -1054,6 +1064,18 @@ void main() {
       expect(d.hourly[14], isNull, reason: 'two stretches is not an hour');
       expect(d.hourlyN[9], 3);
       expect(d.hourlyDays, 3);
+    });
+
+    test('the default view reads no per-day bundle', () async {
+      final repo = _FakeRepo(days: [_day(1), _day(2)]);
+      await CircadianData.load(repo, nights: false);
+      expect(repo.dayReads, 0);
+    });
+
+    test('what changed reads each history once', () async {
+      final repo = _FakeRepo(days: [_day(1)]);
+      await WhatChangedData.load(repo);
+      expect(repo.chartReads.toSet().length, repo.chartReads.length);
     });
 
     test('today is never in it', () async {

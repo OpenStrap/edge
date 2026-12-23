@@ -70,6 +70,11 @@ class WhatChangedData {
     final days = await repo.availableDays();
     final today = await repo.getToday();
     final scores = !VitalsOnlyMode.instance.on;
+    // The sweep and the grid both read sleep, recovery and strain; each history
+    // is read once per load. Nothing is kept between loads.
+    final charts = <String, Future<Map<String, dynamic>>>{};
+    Future<Map<String, dynamic>> chart(String k) =>
+        charts[k] ??= repo.getChart(k);
     final day = pickDay(
         days, want, (today['status'] as Map?)?['today_day']?.toString());
     if (day == null) {
@@ -82,7 +87,8 @@ class WhatChangedData {
     // in the past is swept against what was known then, not against everything
     // that has happened since.
     final at = DateTime.tryParse(day) ?? DateTime.now();
-    final series = await collectSweepSeries(repo, at, scores: scores);
+    final series = await collectSweepSeries(repo, at,
+        scores: scores, chart: chart);
     var longest = 0;
     for (final s in series) {
       if (s.history.length > longest) longest = s.history.length;
@@ -91,7 +97,7 @@ class WhatChangedData {
       day: day,
       days: days,
       findings: sweepFindings(series),
-      grid: await loadGridRows(repo, asOf: at, scores: scores),
+      grid: await loadGridRows(repo, asOf: at, scores: scores, chart: chart),
       longestHistory: longest,
       hadToday: series.isNotEmpty,
     );

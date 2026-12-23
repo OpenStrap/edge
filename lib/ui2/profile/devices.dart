@@ -783,7 +783,7 @@ Future<Map<InputSignal, String?>> signalWinners(
   final coverageBySig = Map.fromIterables(
     needsCoverage,
     await Future.wait([
-      for (final sig in needsCoverage) LocalDb.coverageIntervals(sig, fromSec, nowSec),
+      for (final sig in needsCoverage) LocalDb.coveringDeviceIds(sig, fromSec, nowSec),
     ]),
   );
 
@@ -800,7 +800,7 @@ Future<Map<InputSignal, String?>> signalWinners(
         ? const [LocalDb.kPrimaryDeviceId]
         : await flagOnOrPrimary([
             ...rawPriority,
-            ...{for (final iv in coverageBySig[sig] ?? const []) iv.deviceId}
+            ...(coverageBySig[sig] ?? const <String>{})
                 .difference(rawPriority.toSet())
                 .toList()
               ..sort(),

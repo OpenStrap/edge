@@ -127,13 +127,15 @@ GridRow gridRow(String key, List<ChartPoint> points, {DateTime? asOf}) {
 ///
 /// [scores] false (Settings › Vitals only) leaves out the score rows.
 Future<List<GridRow>> loadGridRows(LocalRepository repo,
-    {DateTime? asOf, bool scores = true}) async {
+    {DateTime? asOf,
+    bool scores = true,
+    Future<Map<String, dynamic>> Function(String)? chart}) async {
   final out = <GridRow>[];
   for (final key in kGridMetrics) {
     if (!scores && isScoreKey(key)) continue;
     try {
       out.add(gridRow(
-          key, pointsOf(await repo.getChart(specOf(key).chartKey)),
+          key, pointsOf(await (chart ?? repo.getChart)(specOf(key).chartKey)),
           asOf: asOf));
     } catch (_) {/* a series we cannot read is a row we do not draw */}
   }

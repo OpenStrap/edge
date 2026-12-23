@@ -114,7 +114,10 @@ class CircadianData {
   /// motion gate catches a slow climb.
   static double _median(List<double> xs) => ana.median(xs)!;
 
-  static Future<CircadianData> load(LocalRepository repo) async {
+  /// [nights] false is the default view, which draws none of the per-day
+  /// reads, so none of those bundles are decoded for it.
+  static Future<CircadianData> load(LocalRepository repo,
+      {bool nights = true}) async {
     final cd = await repo.getInsights();
     final chrono = cd['chronotype'];
     final sjl = cd['social_jetlag'];
@@ -132,7 +135,8 @@ class CircadianData {
     // a fortnight of no records closed up, and every column left of it moved.
     // An actogram is a picture of when things happen; the x spacing IS the
     // measurement.
-    final days = await repo.availableDays(); // newest first
+    final days =
+        nights ? await repo.availableDays() : const <String>[]; // newest first
     final have = days.toSet();
     final cols = <List<double>?>[];
     final labels = <String>[];
@@ -140,6 +144,11 @@ class CircadianData {
     // walks past it. MIND-11 needs exactly this and nothing else, so it costs no
     // read of its own — the loop below is already decoding every one of them.
     Map<String, dynamic>? latestNight;
+    // The rolling week, TODAY EXCLUDED — today's daytime bins are a handful of
+    // five-minute windows and this row is only honest as a weekly median.
+    final today = dayLabelOf(DateTime.now());
+    final week = days.where((d) => d != today).take(7).toList();
+    final heart = <String, Map<String, dynamic>>{};
     if (days.isNotEmpty) {
       final a = DateTime.parse(days.first);
       for (var back = _nights - 1; back >= 0; back--) {
@@ -149,23 +158,20 @@ class CircadianData {
           cols.add(null);
           continue;
         }
-        final n = await repo.getDaySleepV2(day);
+        // A week night's heart block comes off the same bundle decode.
+        final n = await repo.sharingDayReads(() async {
+          if (week.contains(day)) heart[day] = await repo.getDayHeart(day);
+          return repo.getDaySleepV2(day);
+        });
         cols.add(_column(n['onset_ts'] as num?, n['wake_ts'] as num?));
         if (n['wake_ts'] is num) latestNight = n;
       }
     }
 
-    // The rolling week, TODAY EXCLUDED — today's daytime bins are a handful of
-    // five-minute windows and this row is only honest as a weekly median.
-    final today = dayLabelOf(DateTime.now());
-    // ponytail: 7 more bundle decodes on a screen that already does 42. If
-    // this screen ever feels slow the fix is one repo method that reads
-    // `daytime_hrv` without the payload, not a smaller week.
-    final week = days.where((d) => d != today).take(7).toList();
     final byHour = List.generate(24, (_) => <double>[]);
     String? hourlyNote;
     for (final day in week) {
-      final dh = (await repo.getDayHeart(day))['daytime_hrv'];
+      final dh = (heart[day] ?? await repo.getDayHeart(day))['daytime_hrv'];
       if (dh is! Map) continue;
       hourlyNote ??= dh['note']?.toString();
       final tl = dh['timeline'];
@@ -294,7 +300,7 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
   List<Object> get filters => [widget.advanced];
   @override
   Future<CircadianData> read(LocalRepository repo) =>
-      CircadianData.load(repo);
+      CircadianData.load(repo, nights: widget.advanced);
 
   bool _showStrength = false;
   bool _showNights = false;
