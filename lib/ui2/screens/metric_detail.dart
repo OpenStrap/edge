@@ -1867,12 +1867,26 @@ builder: (c, _, _) => Scrubber(
                             style: F.over.copyWith(color: p.ink3)),
                       ]),
                 ),
-                Text(
-                  _signed(rows[i]['delta'] as num?, rows[i]['unit']?.toString()),
-                  style: F.body.copyWith(
-                      color: p.on(rows[i]['helped'] == true ? C.green : C.orange),
-                      fontWeight: FontWeight.w600),
-                ),
+                Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        _signed(rows[i]['delta'] as num?,
+                            rows[i]['unit']?.toString()),
+                        style: F.body.copyWith(
+                            color: p.on(rows[i]['helped'] == true
+                                ? C.green
+                                : C.orange),
+                            fontWeight: FontWeight.w600),
+                      ),
+                      // The sign alone does not say good or bad, and the
+                      // colour is not readable by everyone.
+                      Text(
+                          rows[i]['helped'] == true
+                              ? l?.metricDetailMoverBetter ?? 'better'
+                              : l?.metricDetailMoverWorse ?? 'worse',
+                          style: F.over.copyWith(color: p.ink3)),
+                    ]),
               ]),
             ),
           ],

@@ -676,7 +676,13 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
           l?.investigate12WeeksAgo ?? '12 weeks ago',
           l?.investigateThisWeek ?? 'This week',
         ],
-        legend: [(l?.investigateScreenRan ?? 'Screen ran', p.on(C.purple))],
+        // The two swatches are [HeatMap]'s own fills for 0 and 1.
+        legend: [
+          (l?.investigateScreenRan ?? 'Screen ran',
+              p.on(C.purple).withValues(alpha: .3)),
+          (l?.investigateFlagRaised ?? 'raised',
+              p.on(C.purple).withValues(alpha: .92)),
+        ],
         footnote: l?.investigateRhythmStripFootnote(ran, raised) ??
             'Ran on $ran day${ran == 1 ? '' : 's'}, raised its flag on '
             '$raised. An outlined square is a day it did not run. A clear '

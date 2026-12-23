@@ -28,6 +28,7 @@ import '../../data/session_load.dart';
 import '../../data/local_repository.dart';
 import '../../import/journal_csv_import.dart' show isValidDayLabel;
 import '../../l10n/app_localizations.dart';
+import '../../l10n/date_text.dart';
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../state/app_state.dart';
@@ -1695,8 +1696,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         ),
         const SizedBox(height: S.x3),
         Text(
-            loc?.healthLastPanel(lastDraw?.toString() ?? '') ??
-                'Last panel ${lastDraw ?? ''} · logged by hand',
+            loc?.healthLastPanel(displayDay(lastDraw?.toString(), loc)) ??
+                'Last panel ${displayDay(lastDraw?.toString(), loc)} · logged by hand',
             style: F.over.copyWith(color: p.ink3)),
       ],
       if (mine.isNotEmpty) _myMarkers(p, mine, counts),
@@ -1749,6 +1750,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final judge = m != null && m.judgesUnit(r['unit']) ? m : null;
     final range = judge?.rangeFor(sex);
     final inRange = v == null ? null : judge?.inRange(v, sex: sex);
+    final drawn = displayDay(r['taken_on'].toString(), l);
 
     // The whole row is the control, with the bin as its affordance — the same
     // shape a logged meal takes, and it costs no width, which at 3x text is
@@ -1758,23 +1760,39 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       semanticLabel:
           l?.healthRemoveMarkerFrom(
             _markerName(m, r['marker'].toString()),
-            r['taken_on'].toString(),
+            drawn,
           ) ??
-          'Remove ${m?.label ?? r['marker']} from ${r['taken_on']}',
+          'Remove ${m?.label ?? r['marker']} from $drawn',
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              // No interval means NO OPINION — a grey dot, never a green one.
-              color: inRange == null
-                  ? p.ink3
-                  : (inRange ? p.on(C.green) : p.on(C.orange)),
-                shape: BoxShape.circle,
-              ),
+          // Out of range changes SHAPE, not only hue: an arrow says which side.
+          SizedBox(
+            width: 12,
+            child: Center(
+              child: inRange == false
+                  ? Icon(
+                      v! > range!.high
+                          ? LucideIcons.arrowUp
+                          : LucideIcons.arrowDown,
+                      size: 12,
+                      color: p.on(C.orange),
+                      semanticLabel: v > range.high
+                          ? l?.healthDirectionAbove ?? 'above'
+                          : l?.healthDirectionBelow ?? 'below',
+                    )
+                  : Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        // No interval means NO OPINION — a grey dot, never a
+                        // green one.
+                        color: inRange == null ? p.ink3 : p.on(C.green),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
             ),
+          ),
             const SizedBox(width: S.x3),
             Expanded(
               child: Column(
@@ -1786,12 +1804,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                   ),
               Text(
                   range == null
-                      ? (l?.healthNoReferenceInterval(r['taken_on'].toString()) ??
-                          'No reference interval · ${r['taken_on']}')
-                      : (l?.healthTypicalRange(_num(range.low), _num(range.high),
-                              r['taken_on'].toString()) ??
+                      ? (l?.healthNoReferenceInterval(drawn) ??
+                          'No reference interval · $drawn')
+                      : (l?.healthTypicalRange(
+                              _num(range.low), _num(range.high), drawn) ??
                           'Typical ${_num(range.low)}–${_num(range.high)} · '
-                              '${r['taken_on']}'),
+                              '$drawn'),
                   style: F.over.copyWith(color: p.ink3)),
             ]),
           ),
@@ -1842,18 +1860,21 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       (o) => o['marker'] == marker && o['taken_on'] != takenOn,
       orElse: () => const <String, dynamic>{},
     )['taken_on'];
+    final drawn = displayDay(takenOn, loc);
+    final olderDrawn =
+        older == null ? '' : displayDay(older.toString(), loc);
 
     final ok = await confirmRemove(
       context,
-      title: loc?.healthRemoveLabelFrom(label, takenOn) ??
-          'Remove $label from $takenOn?',
+      title: loc?.healthRemoveLabelFrom(label, drawn) ??
+          'Remove $label from $drawn?',
       body: (loc?.healthRemoveLabBody(_valueOf(m, r, v), unit) ??
               'The ${_valueOf(m, r, v)} $unit you logged for that draw. '
                   'It leaves this device and there is no undo.') +
           (older == null
               ? ''
-              : (loc?.healthRemoveLabOlderNote(older) ??
-                  ' Your $older draw stays, and shows here instead.')),
+              : (loc?.healthRemoveLabOlderNote(olderDrawn) ??
+                  ' Your $olderDrawn draw stays, and shows here instead.')),
     );
     if (!ok || !mounted) return;
     await LocalDb.deleteLabResult(marker, takenOn);
@@ -1861,10 +1882,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(older == null
-          ? (loc?.healthRemovedNoneLeft(label, takenOn) ??
-              'Removed $label from $takenOn. No $label results left.')
-          : (loc?.healthRemovedShowingOlder(label, takenOn, older) ??
-              'Removed $label from $takenOn. Showing your $older draw now.')),
+          ? (loc?.healthRemovedNoneLeft(label, drawn) ??
+              'Removed $label from $drawn. No $label results left.')
+          : (loc?.healthRemovedShowingOlder(label, drawn, olderDrawn) ??
+              'Removed $label from $drawn. Showing your $olderDrawn draw now.')),
     ));
   }
 

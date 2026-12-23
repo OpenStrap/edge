@@ -476,13 +476,23 @@ Widget? batteryLine(BuildContext c) {
   final (pct, charging) = battery;
   final p = P.of(c);
   final color = lowBattery(pct, charging) ? p.on(C.red) : p.ink3;
-  return Row(mainAxisSize: MainAxisSize.min, children: [
-    Icon(charging ? LucideIcons.batteryCharging : LucideIcons.battery,
-        size: 13, color: color,
+  return Semantics(
+    label: '${AppLocalizations.of(c)?.devicesBattery ?? 'Battery'} '
+        '${pct.round()}%',
+    excludeSemantics: true,
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(
+        charging
+            ? LucideIcons.batteryCharging
+            : lowBattery(pct, charging)
+                ? LucideIcons.batteryLow
+                : LucideIcons.battery,
+        size: 13,
+        color: color,
       ),
-    const SizedBox(width: 3),
-    Text('${pct.round()}%', style: F.cap.copyWith(color: color)),
-  ],
+      const SizedBox(width: 3),
+      Text('${pct.round()}%', style: F.cap.copyWith(color: color)),
+    ]),
   );
 }
 

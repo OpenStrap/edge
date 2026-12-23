@@ -376,7 +376,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
             legend: d.mixed
                 ? [
                     (d.bandLabel, p.on(C.green)),
-                    (l?.dayStepsYourPhone ?? 'Your phone', p.on(C.teal)),
+                    (l?.dayStepsYourPhone ?? 'Your phone', p.on(C.blue)),
                   ]
                 : const [],
             footnote: _honesty(c, d),
@@ -396,7 +396,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
                   size: Size.infinite,
                   painter: Bars(
                     phone,
-                    p.on(C.teal),
+                    p.on(C.blue),
                     axis: axis,
                     t: animate(c, 1),
                   ),
@@ -410,7 +410,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
                 ? [
                     (l?.dayStepsCounted ?? 'Counted', thousands(d.total), C.green),
                     (d.bandLabel, thousands(d.strap), C.green),
-                    (l?.dayStepsYourPhone ?? 'Your phone', thousands(d.phone), C.teal),
+                    (l?.dayStepsYourPhone ?? 'Your phone', thousands(d.phone), C.blue),
                   ]
                 : [
                     (
@@ -418,7 +418,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
                           ? d.bandLabel
                           : (l?.dayStepsYourPhone ?? 'Your phone'),
                       thousands(d.total),
-                      d.strap > 0 ? C.green : C.teal,
+                      d.strap > 0 ? C.green : C.blue,
                     ),
                   ],
           ),
@@ -483,7 +483,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
               // The device is the icon and the colour, and it is said in words
               // on the line below — the same three channels the chart uses.
               s.fromBand ? LucideIcons.watch : LucideIcons.smartphone,
-              s.fromBand ? C.green : C.teal,
+              s.fromBand ? C.green : C.blue,
               '${clockOfTs(s.startTs)} – ${clockOfTs(s.endTs)}',
               // No `steps` unit on the row. A clock range is already a long
               // name, and at 3× text the unit pushed the measurement out of
