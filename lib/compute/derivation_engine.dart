@@ -91,6 +91,7 @@ import 'night_checkpoint.dart';
 import 'substrate_retention.dart';
 import 'substrate_union.dart';
 import 'derive_prepare.dart';
+import 'hr_dip_baseline.dart';
 import 'onehz_pipeline.dart';
 import 'step_cadence.dart';
 import 'profile.dart';
@@ -2116,7 +2117,12 @@ import 'vendor_sleep.dart';
 // Readiness itself does not move; the breakdown payload can (gen4 settled
 // nights gain the row; gen5 nights, unsettled or short nights and short
 // baselines lose it).
-const int kAlgoVersion = 157;
+// 157 → 158: the overnight HR dip compares sleep HR with the waking day BEFORE
+// the sleep (previous wake to this onset), not the day that follows it, and
+// leaves out saved workouts and moving minutes. `hr_dip` / `dip_pct` move and
+// are fixed from the moment the night is scored; with no HR from the day before
+// (first day of wear, pruned raw) the dip is absent. Nothing else moves.
+const int kAlgoVersion = 158;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -5033,7 +5039,21 @@ class DerivationEngine {
       dayEndSec: dayEnd,
       sleepOffsetSec: candidate.present ? candidate.sleepOffsetSec : 0,
     );
+    var dipHr = const <int>[];
+    if (candidate.present) {
+      final window = await _dipWindow(
+          dayStart: dayStart, onsetSec: candidate.sleepOnsetSec);
+      final before = wearable != null
+          ? await wearableSubstrate(wearable, window.$1, window.$2 - 1)
+          : await _loadSubstrateRange(window.$1, window.$2 - 1,
+              dayId: dayId,
+              stats: stats,
+              ownership: (await _resolveOwnership(window.$1, window.$2)).$1,
+              load: 'dip');
+      dipHr = dipBaselineHr(before, window, await _workoutSpans(window));
+    }
     final prepared = candidate.toPreparedDay(
+      dipBaselineHr: dipHr,
       useHmmStages: useHmmStages,
       daySub: daySub,
       napSub: napSub,
@@ -7433,6 +7453,29 @@ class DerivationEngine {
     }
   }
 
+  /// The HR dip's baseline window: the previous morning's stored wake to
+  /// this sleep's onset.
+  Future<(int, int)> _dipWindow(
+      {required int dayStart, required int onsetSec}) async {
+    final previousDay =
+        localDateLabel(dayStart - 43200); // noon of the day before
+    final span =
+        storedWindowSpan(await LocalDb.sleepWindowJsonFor(previousDay));
+    return dipBaselineWindow(
+      previousWakeSec: span?.endSec,
+      dayStartSec: dayStart,
+      onsetSec: onsetSec,
+    );
+  }
+
+  Future<List<(int, int)>> _workoutSpans((int, int) window) async => [
+        // A day of slack: a session is found by its start.
+        for (final r in await LocalDb.sessionsInRange(
+            window.$1 - 86400, window.$2))
+          if (r['start_ts'] is num && r['end_ts'] is num)
+            ((r['start_ts'] as num).toInt(), (r['end_ts'] as num).toInt()),
+      ];
+
   // ── derive one day ──────────────────────────────────────────────────────────
 
   /// False when the day did not complete: a kept existing row, or a second
@@ -7472,6 +7515,12 @@ class DerivationEngine {
         : (win.offsetMs != null
               ? (win.offsetMs! / 1000).round() + 1
               : ((sleepSub.lastTs ?? -1) + 1));
+    var dipHr = const <int>[];
+    if (win != null) {
+      final window = await _dipWindow(
+          dayStart: _localDayLabelToSec(day.date), onsetSec: onsetSec);
+      dipHr = dipBaselineHr(sub, window, await _workoutSpans(window));
+    }
     final nextWin = next?.sleep.window;
     final tonight = tonightSleep(
       nextWin?.onsetMs == null || nextWin?.offsetMs == null
@@ -7498,6 +7547,7 @@ class DerivationEngine {
         daySub: daySub,
         napSub: napSub,
         sleepSub: sleepSub,
+        dipBaselineHr: dipHr,
         tonightSleepOnsetSec: tonight?.startSec ?? 0,
         tonightSleepOffsetSec: tonight?.endSec ?? 0,
       ),
@@ -7631,6 +7681,7 @@ class DerivationEngine {
       sleepOnsetSec: day.sleepOnsetSec,
       sleepOffsetSec: day.sleepOffsetSec,
       tonightSleepOnsetSec: day.tonightSleepOnsetSec,
+      dipBaselineHr: day.dipBaselineHr,
       profile: profile.toMap(),
       dayConfidence: day.confidence,
       dayFlags: day.flags,

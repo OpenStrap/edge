@@ -377,6 +377,10 @@ class DayBundleInput {
   // day's midnight), 0 if none. Everything from it on is asleep, not waking.
   final int tonightSleepOnsetSec;
 
+  /// Waking HR of the day before this sleep, exercise and movement left out
+  /// (hr_dip_baseline.dart). The HR dip's only day side.
+  final List<int> dipBaselineHr;
+
   // ── profile + trailing baseline history ───────────────────────────────────
   final Map<String, dynamic> profile;
   final List<double> lnRmssdHistory;
@@ -484,6 +488,7 @@ class DayBundleInput {
     required this.sleepOnsetSec,
     required this.sleepOffsetSec,
     this.tonightSleepOnsetSec = 0,
+    this.dipBaselineHr = const [],
     required this.profile,
     this.lnRmssdHistory = const [],
     this.lnRmssdDates = const [],
@@ -524,6 +529,7 @@ class DayBundleInput {
     'sleep_onset_sec': sleepOnsetSec,
     'sleep_offset_sec': sleepOffsetSec,
     'tonight_sleep_onset_sec': tonightSleepOnsetSec,
+    'dip_baseline_hr': dipBaselineHr,
     'profile': profile,
     'ln_rmssd_history': lnRmssdHistory,
     'ln_rmssd_dates': lnRmssdDates,
@@ -581,6 +587,7 @@ class DayBundleInput {
       hypnoStages: strs('hypno_stages'),
       sleepOnsetSec: (m['sleep_onset_sec'] as num?)?.toInt() ?? 0,
       sleepOffsetSec: (m['sleep_offset_sec'] as num?)?.toInt() ?? 0,
+      dipBaselineHr: ints('dip_baseline_hr'),
       tonightSleepOnsetSec:
           (m['tonight_sleep_onset_sec'] as num?)?.toInt() ?? 0,
       profile: ((m['profile'] as Map?) ?? const {}).cast<String, dynamic>(),
@@ -692,6 +699,7 @@ class DayBundleInput {
     sleepOnsetSec: sleepOnsetSec,
     sleepOffsetSec: sleepOffsetSec,
     tonightSleepOnsetSec: tonightSleepOnsetSec,
+    dipBaselineHr: dipBaselineHr,
     profile: profile,
     lnRmssdHistory: lnRmssdHistory,
     lnRmssdDates: lnRmssdDates,
@@ -960,9 +968,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
               note: 'no sleep was scored for this day — resting HR is only ever '
                   'measured over a sleep window, never over waking hours',
             );
-  // HR dip: day-side = waking HR outside the sleep window; night-side = sleep HR.
-  final dayOnly = _dayHrOutsideSleep(d);
-  final dip = hrDip(dayOnly, sleepHr);
+  // HR dip: the waking day BEFORE this sleep against the sleep itself.
+  final dip = hrDip(
+      [for (final h in d.dipBaselineHr) h.toDouble()], sleepHr);
   final prsa = nightMemo('prsa', null, () {
     if (streams != null) return streams.nightPrsa();
     streamDiagnostics?.observeBatch('prsa', nn.length);
@@ -1871,7 +1879,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   //    with NO baseline; the "vs baseline" comparison is added at the seam from
   //    the rhr history series.
   final nadir = rhr.present ? rhr.value!.p1 : null;
-  final wakingHr = dip.present ? dip.value!.dayMean : null;
+  // This day's own waking mean, not the dip's baseline (the day before).
+  final sameDay = hrDip(_dayHrOutsideSleep(d), sleepHr);
+  final wakingHr = sameDay.present ? sameDay.value!.dayMean : null;
   // Nadir INSTANT: epoch-second of the lowest valid sleeping-HR second, so the
   // nocturnal card can render "@ HH:MM" instead of "@ -". From the sleep-window
   // HR series (parallel to sleepTsSec); null when no valid sleep HR.
@@ -2375,22 +2385,15 @@ List<bool>? _nremMaskAlignedToNn(
   return mask;
 }
 
-/// Day-side HR: the day-span HR samples that fall OUTSIDE the sleep window
-/// (and before tonight's sleep, see [DayBundleInput.tonightSleepOnsetSec]).
-List<double> _dayHrOutsideSleep(DayBundleInput d) {
-  final out = <double>[];
-  for (var i = 0; i < d.dayHr.length; i++) {
-    final t = d.dayTsSec[i];
-    if (_asleepAt(d, t)) continue;
-    out.add(d.dayHr[i].toDouble());
-  }
-  return out;
-}
-
-/// Whether [t] is inside this morning's sleep window or tonight's sleep.
-bool _asleepAt(DayBundleInput d, int t) =>
-    (t >= d.sleepOnsetSec && t < d.sleepOffsetSec) ||
-    (d.tonightSleepOnsetSec > 0 && t >= d.tonightSleepOnsetSec);
+/// This day's HR samples outside last night's sleep and tonight's.
+List<double> _dayHrOutsideSleep(DayBundleInput d) => [
+      for (var i = 0; i < d.dayHr.length; i++)
+        if (!(d.dayTsSec[i] >= d.sleepOnsetSec &&
+                d.dayTsSec[i] < d.sleepOffsetSec) &&
+            !(d.tonightSleepOnsetSec > 0 &&
+                d.dayTsSec[i] >= d.tonightSleepOnsetSec))
+          d.dayHr[i].toDouble(),
+    ];
 
 /// Per-minute mean HR over the WAKE span (day minus sleep window), valid only.
 class _WakeMinuteHr {
