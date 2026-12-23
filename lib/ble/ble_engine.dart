@@ -3120,7 +3120,10 @@ class BleEngine {
       // connect immediately makes Darwin reject it with generic "Bluetooth
       // must be turned on" text, forcing an unnecessary user retry.
       final adapter = await _readAdapterState();
-      if (adapter != 'on') {
+      // Still `unknown` after the wait is not proof the radio is off: connect
+      // anyway and let CoreBluetooth answer, or every retry stops here for as
+      // long as the cached state stays unknown (edge#1367).
+      if (adapter != 'on' && adapter != 'unknown') {
         final blocker = classifyBleBlocker(adapterState: adapter);
         if (blocker != null) {
           _noteBlocker(blocker);
@@ -9303,7 +9306,9 @@ class BleEngine {
   /// `allowDangerous: true`.
   Future<bool> setHrBroadcast(
     bool enabled, {
-    Duration timeout = CommandAwaiter.defaultTimeout,
+    // Longer than the default: mid-offload the reply can land after 5 s, and a
+    // dropped "off" leaves the switch showing on.
+    Duration timeout = const Duration(seconds: 15),
   }) async {
     final session = _session;
     if (session == null || !session.connected || session.closing) return false;
