@@ -68,7 +68,7 @@ void main() {
     }
     var asks = 0;
     await expectLater(
-      runImport(_Spy(), enc, askPassphrase: () async {
+      runImport(_Spy(), enc, askPassphrase: (_) async {
         if (++asks == 2) throw const FileSystemException('evicted');
         return 'pw';
       }),

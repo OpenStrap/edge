@@ -3827,6 +3827,8 @@ class AppState extends ChangeNotifier {
         },
       );
       await LocalDb.refreshComputeFreshness();
+      // Trends are rebuilt, so a failed post-import rebuild no longer stands.
+      if (runError == null && failedDays == 0) importRollupError = null;
       bumpInsights();
       return (
         days: n,

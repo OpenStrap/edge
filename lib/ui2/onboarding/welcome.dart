@@ -150,9 +150,7 @@ class ImportOutcome {
       corruptTables.isNotEmpty ||
       archiveBucketsSkipped > 0;
 
-  /// Rows landed, but part of the import was refused or left half-done. On a
-  /// first run this report is the only place the user ever hears about it, so
-  /// the gate waits for them instead of moving on to pairing.
+  /// Rows landed, but part of the import was refused or left half-done.
   bool get needsReading =>
       lostSomething ||
       needsReentry.isNotEmpty ||
@@ -203,18 +201,23 @@ const int kMinPassphraseChars = 8;
 ///
 /// [creating] switches this between the two halves of the same promise.
 /// Writing a file asks twice and says out loud that a forgotten passphrase is
-/// the end of that backup; opening one asks once. There is deliberately NO
+/// the end of that backup; opening one asks once, and again with [wrong] set
+/// while the file will not open with what was typed. There is deliberately NO
 /// hint field and NO recovery code: both would make it feel safer while being
 /// the thing that lets someone else open the file.
-Future<String?> askBackupPassphrase(BuildContext c, {bool creating = false}) =>
+Future<String?> askBackupPassphrase(BuildContext c,
+        {bool creating = false, bool wrong = false}) =>
     showDialog<String>(
       context: c,
-      builder: (_) => _PassphraseDialog(creating: creating),
+      builder: (_) => _PassphraseDialog(creating: creating, wrong: wrong),
     );
 
 class _PassphraseDialog extends StatefulWidget {
-  const _PassphraseDialog({required this.creating});
+  const _PassphraseDialog({required this.creating, this.wrong = false});
   final bool creating;
+
+  /// The last passphrase did not open the file.
+  final bool wrong;
 
   @override
   State<_PassphraseDialog> createState() => _PassphraseDialogState();
@@ -257,6 +260,13 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
   Widget build(BuildContext c) {
     final creating = widget.creating;
     final l = AppLocalizations.of(c);
+    // A damaged file reads the same as a mistyped passphrase (GCM cannot tell
+    // them apart), so the line names both and Cancel is the way out.
+    final error = _error ??
+        (widget.wrong
+            ? (l?.welcomePassphraseWrong ??
+                'Wrong passphrase, or the file has been changed.')
+            : null);
     return AlertDialog(
       scrollable: true,
       title: Text(creating
@@ -291,9 +301,9 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
             onSubmitted: (_) => _submit(),
           ),
         ],
-        if (_error != null) ...[
+        if (error != null) ...[
           const SizedBox(height: S.x3),
-          Text(_error!, style: F.cap.copyWith(color: P.of(c).on(C.red))),
+          Text(error, style: F.cap.copyWith(color: P.of(c).on(C.red))),
         ],
       ]),
       actions: [
@@ -322,9 +332,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   String? _progress;
   ImportOutcome? _outcome;
 
-  /// Rows landed but the report has something to say. Onboarding is finished
-  /// only once the user moves on, because finishing it swaps this screen for
-  /// pairing in the same frame and the report is never drawn.
+  /// Something landed. Onboarding is finished only once the user moves on,
+  /// because finishing it swaps this screen for pairing in the same frame and
+  /// the report is never drawn.
   bool _holding = false;
 
   Future<void> _import() async {
@@ -359,8 +369,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     });
     try {
       final outcome = await runImport(app, paths,
-          askPassphrase: () =>
-              mounted ? askBackupPassphrase(context) : Future.value(null),
+          askPassphrase: (wrong) => mounted
+              ? askBackupPassphrase(context, wrong: wrong)
+              : Future.value(null),
           l: l,
           onProgress: (step) {
             if (mounted) setState(() => _progress = step);
@@ -408,17 +419,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-/// Finish onboarding after an import, unless the report has to be read first.
-/// Returns true when it held back so the caller can offer Continue.
+/// Whether to hold on the report and offer Continue. Anything that landed is
+/// held, so a successful import is confirmed before pairing replaces it.
 ///
 /// Anything that landed counts as bringing history in — a workouts-only
 /// vendor export writes sessions and no days, and the gate used to sit there
 /// as though the import had not happened.
 Future<bool> settleOnboardImport(AppState app, ImportOutcome outcome) async {
-  if (outcome.nothingLanded) return false;
-  if (outcome.needsReading) return true;
-  await app.completeImportOnboard();
-  return false;
+  return !outcome.nothingLanded;
 }
 
 /// Route [paths] to the importer that understands them and normalise the
@@ -431,7 +439,7 @@ Future<bool> settleOnboardImport(AppState app, ImportOutcome outcome) async {
 Future<ImportOutcome> runImport(
   AppState app,
   List<String> paths, {
-  Future<String?> Function()? askPassphrase,
+  Future<String?> Function(bool wrong)? askPassphrase,
   AppLocalizations? l,
   void Function(String step)? onProgress,
 }) async {
@@ -470,7 +478,7 @@ Future<ImportOutcome> _runImport(
   AppState app,
   List<String> picked,
   Directory scratch, {
-  Future<String?> Function()? askPassphrase,
+  Future<String?> Function(bool wrong)? askPassphrase,
   AppLocalizations? l,
   void Function(String step)? onProgress,
 }) async {
@@ -571,18 +579,27 @@ Future<ImportOutcome> _runImport(
         files.add(ImportFileResult(nameOf(p), cryptoError, problem: true));
         continue;
       }
-      final pass = await askPassphrase();
-      if (pass == null) throw PassphraseCancelled();
-      say(l?.importStepUnlocking(nameOf(p)) ?? 'Unlocking ${nameOf(p)}…');
-      try {
-        final d = await decryptToTemp(p, pass);
-        shown[d] = nameOf(p);
-        decrypted.add(d);
-      } on BackupFormatException catch (e) {
-        // ONE message for a wrong passphrase and a tampered file, because GCM
-        // cannot tell them apart and pretending otherwise would be a guess.
-        cryptoError = e.message;
-        files.add(ImportFileResult(nameOf(p), e.message, problem: true));
+      var wrong = false;
+      while (true) {
+        final pass = await askPassphrase(wrong);
+        if (pass == null) throw PassphraseCancelled();
+        say(l?.importStepUnlocking(nameOf(p)) ?? 'Unlocking ${nameOf(p)}…');
+        try {
+          final d = await decryptToTemp(p, pass);
+          shown[d] = nameOf(p);
+          decrypted.add(d);
+        } on BackupFormatException catch (e) {
+          // ONE message for a wrong passphrase and a tampered file, because GCM
+          // cannot tell them apart and pretending otherwise would be a guess.
+          // Ask again; any other refusal is about the file.
+          if (e.message.startsWith('wrong passphrase')) {
+            wrong = true;
+            continue;
+          }
+          cryptoError = e.message;
+          files.add(ImportFileResult(nameOf(p), e.message, problem: true));
+        }
+        break;
       }
     }
   } catch (_) {
@@ -1152,8 +1169,8 @@ class WelcomeView extends StatelessWidget {
   final VoidCallback onNew;
   final VoidCallback onImport;
 
-  /// Shown under the report when the import landed but the report has to be
-  /// read before the gate moves on to pairing.
+  /// Shown under the report when the import landed, so it is seen before the
+  /// gate moves on to pairing.
   final VoidCallback? onContinue;
 
   const WelcomeView({
@@ -1235,7 +1252,7 @@ class WelcomeView extends StatelessWidget {
             ],
             if (o != null) ...[
               const SizedBox(height: S.x6),
-              ImportReport(o),
+              ImportReport(o, onRetry: busy ? null : onImport),
               if (onContinue != null) ...[
                 const SizedBox(height: S.x4),
                 BigButton(l?.actionContinue ?? 'Continue',
@@ -1256,7 +1273,13 @@ class WelcomeView extends StatelessWidget {
 /// of omission.
 class ImportReport extends StatelessWidget {
   final ImportOutcome o;
-  const ImportReport(this.o, {super.key});
+
+  /// Picks another file. Null leaves the cards as text.
+  final VoidCallback? onRetry;
+
+  /// False when the screen already shows its own summaries-failed card.
+  final bool showRollup;
+  const ImportReport(this.o, {super.key, this.onRetry, this.showRollup = true});
 
   Widget _rollupFailed(ImportOutcome o, AppLocalizations? l) => StatusCard(
     l?.welcomeSummariesDidNotTitle ??
@@ -1272,6 +1295,35 @@ class ImportReport extends StatelessWidget {
         'Those keep this phone\'s values.',
     icon: LucideIcons.fileWarning,
   );
+
+  Widget _lost(ImportOutcome o, AppLocalizations? l) => StatusCard(
+      l?.welcomePartOfFileNotUsedTitle ??
+          'Part of that file could not be used',
+      [
+        if (o.strandedDays > 0)
+          l?.welcomeStrandedDays(o.strandedDays) ??
+              '${o.strandedDays} day${o.strandedDays == 1 ? '' : 's'} arrived '
+              'out of order and were only used as context for the day '
+              'that followed.',
+        if (o.lateRows > 0)
+          l?.welcomeLateRows(o.lateRows) ??
+              '${o.lateRows} row${o.lateRows == 1 ? '' : 's'} arrived after '
+                  'their day had already been scored and closed.',
+        if (o.corruptTables.isNotEmpty)
+          l?.welcomeCorruptTablesPlain(o.corruptTables.join(', ')) ??
+              'Part of this backup is damaged and could not be read '
+                  '(${o.corruptTables.join(', ')}).',
+        if (o.archiveBucketsSkipped > 0) _archiveSkipped(o, l),
+      ].join(' '),
+      fix: o.corruptTables.isNotEmpty
+          ? (l?.actionTryAnotherFile ?? 'Try another file')
+          : (o.lateRows > 0 || o.strandedDays > 0)
+          ? (l?.welcomeExportAgainInDateOrder ??
+                'Export again in date order')
+          : (l?.actionUpdateApp ?? 'Update the app'),
+      icon: LucideIcons.fileWarning,
+      onFix: o.corruptTables.isNotEmpty ? onRetry : null,
+    );
 
   Widget _keyReentry(AppLocalizations? l, List<String> keys) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1345,6 +1397,7 @@ class ImportReport extends StatelessWidget {
         o.error!,
         fix: l?.actionTryAnotherFile ?? 'Try another file',
         icon: LucideIcons.triangleAlert,
+        onFix: onRetry,
       );
     }
     // A zero is not a success. Same tick, same words, nothing in the database.
@@ -1360,18 +1413,22 @@ class ImportReport extends StatelessWidget {
                 if (o.readError != null) o.readError!,
               ].join('\n')
             : o.readError ??
-                (l?.welcomeNothingUsableInFile ??
-                    'The file was read but there was nothing in it this app could '
-                        'use, or every day in it was one this band had already '
-                        'measured.'),
+                // With a loss card below, that card is the reason.
+                (o.lostSomething
+                    ? ''
+                    : l?.welcomeNothingUsableInFile ??
+                        'The file was read but there was nothing in it this app '
+                            'could use, or every day in it was one this band had '
+                            'already measured.'),
         fix: l?.actionTryAnotherFile ?? 'Try another file',
         icon: LucideIcons.fileWarning,
+        onFix: onRetry,
       );
       // A re-import of days this phone already finalized lands nothing — and
       // can still have skipped archive buckets it could not read. That is the
       // one part of the answer the user can act on, so it is not swallowed
       // by the empty case.
-      if (o.archiveBucketsSkipped == 0 &&
+      if (!o.lostSomething &&
           o.needsReentry.isEmpty &&
           o.prefsRefused == 0 &&
           o.rollupError == null &&
@@ -1389,14 +1446,8 @@ class ImportReport extends StatelessWidget {
         if (o.prefsRefused > 0) _prefsSkipped(o, l),
         // The rebuild after an import that added nothing can still have
         // failed; the recovery step is the same.
-        if (o.rollupError != null) _rollupFailed(o, l),
-        if (o.archiveBucketsSkipped > 0) StatusCard(
-          l?.welcomePartOfFileNotUsedTitle ??
-              'Part of that file could not be used',
-          _archiveSkipped(o, l),
-          fix: l?.actionUpdateApp ?? 'Update the app',
-          icon: LucideIcons.fileWarning,
-        ),
+        if (showRollup && o.rollupError != null) _rollupFailed(o, l),
+        if (o.lostSomething) _lost(o, l),
       ]);
     }
     // A journal or lab CSV writes no days, so the old headline read "0 days
@@ -1512,39 +1563,13 @@ class ImportReport extends StatelessWidget {
           icon: LucideIcons.fileWarning,
         ),
       ],
-      if (o.rollupError != null) ...[
+      if (showRollup && o.rollupError != null) ...[
         const SizedBox(height: S.x3),
         _rollupFailed(o, l),
       ],
       if (o.lostSomething) ...[
         const SizedBox(height: S.x3),
-        StatusCard(
-          l?.welcomePartOfFileNotUsedTitle ??
-              'Part of that file could not be used',
-          [
-            if (o.strandedDays > 0)
-              l?.welcomeStrandedDays(o.strandedDays) ??
-                  '${o.strandedDays} day${o.strandedDays == 1 ? '' : 's'} arrived '
-                  'out of order and were only used as context for the day '
-                  'that followed.',
-            if (o.lateRows > 0)
-              l?.welcomeLateRows(o.lateRows) ??
-                  '${o.lateRows} row${o.lateRows == 1 ? '' : 's'} arrived after '
-                      'their day had already been scored and closed.',
-            if (o.corruptTables.isNotEmpty)
-              l?.welcomeCorruptTablesPlain(o.corruptTables.join(', ')) ??
-                  'Part of this backup is damaged and could not be read '
-                      '(${o.corruptTables.join(', ')}).',
-            if (o.archiveBucketsSkipped > 0) _archiveSkipped(o, l),
-          ].join(' '),
-          fix: o.corruptTables.isNotEmpty
-              ? (l?.actionTryAnotherFile ?? 'Try another file')
-              : (o.lateRows > 0 || o.strandedDays > 0)
-              ? (l?.welcomeExportAgainInDateOrder ??
-                    'Export again in date order')
-              : (l?.actionUpdateApp ?? 'Update the app'),
-          icon: LucideIcons.fileWarning,
-        ),
+        _lost(o, l),
       ],
     ]);
   }

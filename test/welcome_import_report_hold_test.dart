@@ -62,13 +62,13 @@ void main() {
     expect(find.text('PAIRING:pairing'), findsOneWidget);
   });
 
-  testWidgets('a clean onboarding import moves straight on to pairing',
+  testWidgets('a clean onboarding import is confirmed before pairing',
       (tester) async {
     final app = await _fresh();
     addTearDown(app.dispose);
     const o = ImportOutcome(source: 'OpenStrap backup', days: 30);
-    expect(await settleOnboardImport(app, o), isFalse);
-    expect(app.route, AppRoute.pairing);
+    expect(await settleOnboardImport(app, o), isTrue);
+    expect(app.route, AppRoute.welcome);
   });
 
   testWidgets('an import that landed nothing leaves onboarding open',
