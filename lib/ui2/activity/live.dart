@@ -1062,23 +1062,22 @@ void say(BuildContext c, String what) =>
 /// screen reader unusable for exactly as long as the session lasts. The
 /// elapsed time is on the shell's own label; the moments worth hearing are
 /// announced explicitly (see [say]).
+/// Large text shrinks it to fit: the number being logged is never cut to "…".
 Widget bigNum(P p, String v, String unit) => ExcludeSemantics(
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Flexible(
-            child: Text(v,
-                style: F.n48.copyWith(color: p.ink),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis)),
-        if (unit.isNotEmpty) ...[
-          const SizedBox(width: S.x2),
-          Text(unit, style: F.t2.copyWith(color: p.ink3)),
-        ],
-      ],
-    ));
+    child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(v, style: F.n48.copyWith(color: p.ink), maxLines: 1),
+            if (unit.isNotEmpty) ...[
+              const SizedBox(width: S.x2),
+              Text(unit, style: F.t2.copyWith(color: p.ink3)),
+            ],
+          ],
+        )));
 
 /// Up to three supporting numbers. A stat with nothing behind it is omitted,
 /// never rendered as a dash — and an entirely empty row is no row.
@@ -2316,23 +2315,23 @@ class _LiveStrengthState extends State<LiveStrength> {
             () => _stepLoad(c, stepKg, u),
             onTapValue: () => _editWeight(c, u)),
         const SizedBox(height: S.x3),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: S.x5,
+          runSpacing: S.x2,
           children: [
-            if (!bodyweight) ...[
+            if (!bodyweight)
               Pressable(
                 onTap: () => _editWeight(c, u),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(LucideIcons.pencil, size: 13, color: p.on(C.purple)),
                   const SizedBox(width: S.x1),
-                  Text(uiText(c, 'Custom weight'),
-                      style: F.cap.copyWith(color: p.on(C.purple))),
+                  Flexible(
+                      child: Text(uiText(c, 'Custom weight'),
+                          style: F.cap.copyWith(color: p.on(C.purple)))),
                 ]),
               ),
-              const SizedBox(width: S.x3),
-              Text('·', style: F.cap.copyWith(color: p.ink3)),
-              const SizedBox(width: S.x3),
-            ],
             Pressable(
               onTap: () => setState(() => bodyweight = !bodyweight),
               child: Text(

@@ -3019,6 +3019,17 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// the same way its edit-field does.
   String _kg(BuildContext c, double v) => loadText(c, v, _u);
 
+  /// A fixed-column table header: shrinks rather than wrapping mid-word.
+  Widget _colHead(P p, String text, double width, {bool right = false}) =>
+      SizedBox(
+        width: width,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+          child: Text(text, style: F.over.copyWith(color: p.ink3)),
+        ),
+      );
+
   // ─────────────────── SPLITS ───────────────────
   // "Splits" is whatever this archetype breaks into: kilometres for a run,
   // sets for a lift, rounds for HIIT, laps for a swim.
@@ -3028,6 +3039,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// present.
   List<Widget> _roundsTable(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
+    // Columns grow with the text size.
+    final k = MediaQuery.textScalerOf(c).scale(11) / 11;
     // The heart-rate column exists only when the rounds carry one. A header
     // over four blank cells reads as "your heart stopped".
     final anyHr = r.rounds.any((x) => x.avgHr != null);
@@ -3036,10 +3049,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
         child: Column(children: [
           Row(children: [
-            SizedBox(
-                width: 34,
-                child: Text(l?.activitySummaryRoundHeader ?? 'R',
-                    style: F.over.copyWith(color: p.ink3))),
+            _colHead(p, l?.activitySummaryRoundHeader ?? 'R',
+                34 * k),
             Expanded(
                 child: Text(l?.activitySummaryWorkHeader ?? 'WORK',
                     style: F.over.copyWith(color: p.ink3))),
@@ -3047,13 +3058,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 child: Text(l?.activitySummaryRestHeader ?? 'REST',
                     style: F.over.copyWith(color: p.ink3))),
             if (anyHr)
-              SizedBox(
-                  width: 52,
-                  child: Text(l?.activitySummaryAvgBpm ?? 'AVG BPM',
-                      textAlign: TextAlign.right,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: F.over.copyWith(color: p.ink3))),
+              _colHead(p, l?.activitySummaryAvgBpm ?? 'AVG BPM',
+                  52 * k, right: true),
           ]),
           const SizedBox(height: S.x2),
           for (var i = 0; i < r.rounds.length; i++)
@@ -3061,10 +3067,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               padding: const EdgeInsets.symmetric(vertical: S.x1),
               child: Row(children: [
                 SizedBox(
-                  width: 34,
+                  width: 34 * k,
                   child: Container(
-                    width: 22,
-                    height: 22,
+                    width: 22 * k,
+                    height: 22 * k,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                         color: p.wash(C.red), borderRadius: R.rSm),
@@ -3080,7 +3086,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                         style: F.cap.copyWith(color: p.ink3))),
                 if (anyHr)
                   SizedBox(
-                    width: 52,
+                    width: 52 * k,
                     child: Text(r.rounds[i].avgHr?.toString() ?? '',
                         textAlign: TextAlign.right,
                         style: F.cap.copyWith(
@@ -3095,6 +3101,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   List<Widget> _splits(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
+    final k = MediaQuery.textScalerOf(c).scale(11) / 11;
     // Intervals added to a run/ride (not a dedicated interval sport) show their
     // rounds under the splits, so the record is visible for a measured session
     // just as it is for HIIT.
@@ -3136,20 +3143,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
             child: Column(children: [
               Row(children: [
-                SizedBox(
-                    width: 26,
-                    child: Text(l?.activitySummaryKm ?? 'KM',
-                        style: F.over.copyWith(color: p.ink3))),
-                SizedBox(
-                    width: 46,
-                    child: Text(l?.activitySummaryPace ?? 'PACE',
-                        style: F.over.copyWith(color: p.ink3))),
+                _colHead(p, l?.activitySummaryKm ?? 'KM',
+                    26 * k),
+                _colHead(p, l?.activitySummaryPace ?? 'PACE',
+                    46 * k),
                 const Expanded(child: SizedBox()),
-                SizedBox(
-                    width: 34,
-                    child: Text(l?.activitySummaryHr ?? 'HR',
-                        textAlign: TextAlign.right,
-                        style: F.over.copyWith(color: p.ink3))),
+                _colHead(p, l?.activitySummaryHr ?? 'HR',
+                    44 * k, right: true),
               ]),
               const SizedBox(height: S.x2),
               for (var i = 0; i < r.splits.length; i++)
@@ -3157,7 +3157,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   padding: const EdgeInsets.symmetric(vertical: S.x1),
                   child: Row(children: [
                     SizedBox(
-                        width: 26,
+                        width: 26 * k,
                         // A partial split is not kilometre N — it is the
                         // 0.4 km that was left, and it says so.
                         child: Text(
@@ -3166,7 +3166,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                 : r.splits[i].km.toStringAsFixed(1),
                             style: F.cap.copyWith(color: p.ink3))),
                     SizedBox(
-                        width: 46,
+                        width: 46 * k,
                         child: Text(
                             paces[i] == null
                                 ? ''
@@ -3178,7 +3178,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                             ? const SizedBox()
                             : PaceBar(fastest / paces[i]!, C.green)),
                     SizedBox(
-                        width: 34,
+                        width: 44 * k,
                         child: Text(r.splits[i].avgHr?.toString() ?? '',
                             textAlign: TextAlign.right,
                             style: F.cap.copyWith(color: p.ink2))),
@@ -3251,14 +3251,10 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
             child: Column(children: [
               Row(children: [
-                SizedBox(
-                    width: 34,
-                    child: Text(l?.activitySummaryLapHeader ?? 'LAP',
-                        style: F.over.copyWith(color: p.ink3))),
-                SizedBox(
-                    width: 52,
-                    child: Text(l?.activitySummaryTimeHeader ?? 'TIME',
-                        style: F.over.copyWith(color: p.ink3))),
+                _colHead(p, l?.activitySummaryLapHeader ?? 'LAP',
+                    34 * k),
+                _colHead(p, l?.activitySummaryTimeHeader ?? 'TIME',
+                    52 * k),
                 Expanded(
                     child: Text(
                         l?.activitySummarySpeedVsFastest ?? 'SPEED vs FASTEST',
@@ -3273,11 +3269,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   padding: const EdgeInsets.symmetric(vertical: S.x1),
                   child: Row(children: [
                     SizedBox(
-                        width: 34,
+                        width: 34 * k,
                         child: Text('${i + 1}',
                             style: F.cap.copyWith(color: p.ink3))),
                     SizedBox(
-                        width: 52,
+                        width: 52 * k,
                         child: Text(clock(r.lapSecs[i]),
                             style: F.cap.copyWith(
                                 color: p.ink, fontWeight: FontWeight.w600))),

@@ -226,7 +226,8 @@ class _ActivityPickerState extends State<ActivityPicker> {
                         Text(heading, style: F.over.copyWith(color: p.ink3)),
                         const SizedBox(height: S.x3),
                         SizedBox(
-                          height: 96,
+                          // Two name lines, growing with the text size.
+                          height: 82 + MediaQuery.textScalerOf(c).scale(28),
                           child: ListView.separated(
                             scrollDirection: Axis.horizontal,
                             itemCount: row.length,
@@ -451,7 +452,8 @@ class _Quick extends StatelessWidget {
               child: Text(
                 a.displayName(c),
                 style: F.over.copyWith(color: p.ink2),
-                maxLines: 1,
+                textAlign: TextAlign.center,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis),
           ),
         ]),
