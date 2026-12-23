@@ -161,6 +161,7 @@ void main() {
       await t.pumpWidget(_harness(_pills(2)));
       await t.pumpAndSettle();
       expect(find.byIcon(LucideIcons.chevronRight), findsNothing);
+      expect(find.byType(ShaderMask), findsNothing);
     });
 
     testWidgets('marks the edge when the content does not fit', (t) async {

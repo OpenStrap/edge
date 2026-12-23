@@ -34,18 +34,20 @@ class _BootSplashState extends State<BootSplash> {
 
   @override
   Widget build(BuildContext c) {
-    if (_gone) return widget.child;
+    // The same tree shape before and after the cover goes: returning the bare
+    // child would dispose and re-inflate the whole app.
+    if (_gone) return Stack(fit: StackFit.passthrough, children: [widget.child]);
     // Reduced motion has no fade to hide behind, so the cover simply stops
     // existing the moment the app is ready — and latches here, because the
     // AnimatedOpacity's onEnd is not on this path. Without the latch a retry
     // after a failed init (route back to `loading`) re-covered the screen and
-    // hid the spinner it had just started. No setState: the widget returned
-    // is the same one either way.
+    // hid the spinner it had just started. No setState: this build already
+    // returns the latched shape.
     if (widget.ready && !Motion.enabled(c)) {
       _gone = true;
-      return widget.child;
+      return Stack(fit: StackFit.passthrough, children: [widget.child]);
     }
-    return Stack(children: [
+    return Stack(fit: StackFit.passthrough, children: [
       widget.child,
       Positioned.fill(
         // `IgnorePointer` blocks touch and NOT semantics, so while the user saw

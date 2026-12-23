@@ -70,7 +70,9 @@ class GuidePlaceholderPaint {
     final framePaint = <RenderCustomPaint>{};
     var card = isGuideCard(unit.widget);
     final palette = paletteOf(unit);
-    void visit(Element e) {
+    // [frame] is the nearest ChartFrame above [e], carried down the walk so it is
+    // not searched for from every leaf on every tick.
+    void visit(Element e, ChartFrame? frame) {
       final w = e.widget;
       if (w is GuideNavigationHeader || isGuideChromeWidget(w)) return;
       if (w is Icon || w is ImageIcon ||
@@ -92,13 +94,12 @@ class GuidePlaceholderPaint {
       // itself ([guide_plot.dart]) or that marks data over a plot is hidden too. Only
       // its child is painted. CLAIM(guide-painters-classified).
       if (ro is RenderCustomPaint &&
-          (e.findAncestorWidgetOfExactType<ChartFrame>() != null ||
+          (frame != null ||
               !guideKeepsPainter(ro.painter) ||
               !guideKeepsPainter(ro.foregroundPainter))) {
         framePaint.add(ro);
       }
       if (ro is RenderParagraph) {
-        final frame = e.findAncestorWidgetOfExactType<ChartFrame>();
         if (frame != null && ro.text.toPlainText() != frame.title) {
           hidden.add(ro);
           return;
@@ -107,10 +108,11 @@ class GuidePlaceholderPaint {
         inks[ro] = placeholderBarColor(placeholderSurfaceOf(e, palette.bg));
         return;
       }
-      e.debugVisitOnstageChildren(visit);
+      final below = w.runtimeType == ChartFrame ? w as ChartFrame : frame;
+      e.debugVisitOnstageChildren((child) => visit(child, below));
     }
 
-    visit(unit);
+    visit(unit, unit.findAncestorWidgetOfExactType<ChartFrame>());
     return GuidePlaceholderPaint._(
       paragraphs,
       inks,

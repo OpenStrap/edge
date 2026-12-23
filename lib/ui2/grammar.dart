@@ -3062,7 +3062,9 @@ class ChartFrame extends StatelessWidget {
       textScaler: sc,
       maxLines: 1,
     )..layout();
-    return tp.size;
+    final size = tp.size;
+    tp.dispose();
+    return size;
   }
 
   /// The chart in a sentence: what it ends on, what it spanned, and which way

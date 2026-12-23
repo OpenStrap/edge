@@ -774,12 +774,31 @@ List<SkeletonShape> skeletonOfComponent(Element component, RenderBox box) {
 }
 
 /// What a loose paragraph paints over itself when its look is skeleton, in the
-/// PARAGRAPH's own coordinates.
+/// PARAGRAPH's own coordinates. Memoised: a pulsing placeholder asks every tick
+/// and only a change to a layout input moves a line.
 List<SkeletonShape> skeletonOfParagraph(RenderParagraph paragraph, Color scaffold) {
+  final _LineKey key = (
+    paragraph.text, paragraph.size, paragraph.textAlign, paragraph.textDirection,
+    paragraph.textScaler, paragraph.maxLines, paragraph.overflow, paragraph.softWrap,
+    paragraph.strutStyle, paragraph.locale, paragraph.textWidthBasis,
+    paragraph.textHeightBehavior, scaffold,
+  );
+  final hit = _paragraphShapes[paragraph];
+  if (hit != null && hit.$1 == key) return hit.$2;
   final unit = _Planner(paragraph, scaffold, const [], heading: true).looseUnit(paragraph, dimLook: true);
-  if (unit == null) return const [];
-  return [for (final d in unit.drafts) SkeletonShape(kind: d.kind, rect: d.rect, color: d.color, section: 0)];
+  final shapes = [
+    for (final d in unit?.drafts ?? const <_Draft>[])
+      SkeletonShape(kind: d.kind, rect: d.rect, color: d.color, section: 0),
+  ];
+  _paragraphShapes[paragraph] = (key, shapes);
+  return shapes;
 }
+
+typedef _LineKey = (
+  InlineSpan, Size, TextAlign, TextDirection, TextScaler, int?, TextOverflow, bool,
+  StrutStyle?, Locale?, TextWidthBasis, TextHeightBehavior?, Color,
+);
+final _paragraphShapes = Expando<(_LineKey, List<SkeletonShape>)>();
 
 /// The opaque surface already painted beneath an element. No fill is added.
 Color placeholderSurfaceOf(Element element, Color fallback) {

@@ -325,6 +325,8 @@ class _PendingContentState extends State<PendingContent>
 
   void _checkVisibility() {
     if (!mounted) return;
+    // Geometry only matters for the pulse and for an in-flight fade.
+    if (!_pulsing && !_fade.isAnimating && !(_presenting && _ink)) return;
     final visible = _inViewport();
     final wanted =
         _presenting && _ink && _enabled && !_reduced && !_nested && visible;
