@@ -144,12 +144,15 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
       ).generate(widget.period, now: _at, wallNow: DateTime.now());
       if (mounted) setState(() => _b = b);
     } catch (e) {
+      debugPrint('[ai] briefing failed: $e');
       if (mounted) {
         final l = AppLocalizations.of(context);
         setState(
           () => _error = e is CoachException
               ? e.message
-              : (l?.aiBriefingFailedGeneric('$e') ?? 'It failed: $e'),
+              : (l?.aiBriefingFailedRetry ??
+                    'The briefing was not written. Check your connection and '
+                        'the model settings, then try again.'),
         );
       }
     } finally {

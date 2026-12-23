@@ -569,14 +569,17 @@ void main() {
       await tester.pumpAndSettle();
       // Folded: the chips are the thing, the history is behind a tap.
       expect(find.text('What you usually notice'), findsOneWidget);
-      expect(find.textContaining('per week of the cycle'), findsNothing);
+      expect(find.textContaining('weeks 1 to 4+'), findsNothing);
 
       await tester.tap(find.text('What you usually notice'));
       await tester.pumpAndSettle();
       // cramps on 5 of the 7 logged days; the denominator sentence names the
       // days she logged, never the calendar.
       expect(find.text('cramps'), findsWidgets);
-      expect(find.textContaining('logged days per week'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'logged in each: \d+ · \d+ · \d+ · \d+\.')),
+        findsOneWidget,
+      );
 
       // One logged start is not two cycles — nothing to count over, so the
       // control is not offered at all.

@@ -1260,7 +1260,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         final loc = AppLocalizations.of(context);
         setState(() {
           _importNote = loc?.workoutImportDenied(storeName) ??
-              '$storeName did not grant workouts. Nothing was read.';
+              'Allow OpenStrap to read workouts in $storeName, then tap '
+                  'refresh.';
           _importFailed = true;
         });
         return;
@@ -1271,8 +1272,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         final loc = AppLocalizations.of(context);
         setState(() {
           _importNote = loc?.workoutImportEmpty(storeName) ??
-              'Nothing came back. $storeName holds no workouts '
-                  'inside the window it will share.';
+              'No workouts found in $storeName. If you expected some, check '
+                  'that OpenStrap is allowed to read them.';
           _importFailed = false;
         });
         return;
@@ -1302,10 +1303,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         _importFailed = false;
       });
     } catch (e) {
+      debugPrint('workout import: $e');
       if (!mounted) return;
       final loc = AppLocalizations.of(context);
       setState(() {
-        _importNote = loc?.workoutImportFailed(e.toString()) ?? 'Failed: $e';
+        _importNote = loc?.workoutImportFailedRetry(storeName) ??
+            'Could not import from $storeName. Try again.';
         _importFailed = true;
       });
     } finally {

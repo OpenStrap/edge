@@ -486,8 +486,8 @@ class _CoachScreenState extends State<CoachScreen> {
               if (engine != null) ...[
                 const SizedBox(height: S.x4),
                 Text(
-                  l?.coachPastChats ?? 'PAST CHATS',
-                  style: F.over.copyWith(color: p.ink3),
+                  l?.coachPastChats ?? 'Past chats',
+                  style: F.head.copyWith(color: p.ink),
                 ),
                 const SizedBox(height: S.x2),
                 if (Shown.failed(sheet, _sessions.key))

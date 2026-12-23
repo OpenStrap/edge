@@ -75,6 +75,11 @@ class _HelpScreenState extends State<HelpScreen> {
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: p.ink3,
+              minimumSize: const Size(0, 48),
+              textStyle: F.cap,
+            ),
             onPressed: () => setState(() => _showAll = true),
             child: Text(l.helpAllGuides),
           ),

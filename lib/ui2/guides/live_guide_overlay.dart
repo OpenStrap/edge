@@ -1011,7 +1011,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     // CLAIM(off-path-one-dim): tab sections belong to their component painters,
     // never the overlay as well [guide_r2_off_path_test].
     final tabPlan = SkeletonPlan(out, units, {...plan.seen, ...tabElements}, plan.seenLoose);
-    return (tabPlan, out, route, routeElement == null ? null : _Route.of(routeElement, isTab: backIsTab));
+    return (tabPlan, out, route, routeElement == null ? null : _Route.of(routeElement, isTab: backIsTab, isPage: hop?.kind == GuideHopKind.page));
   }
 
   /// The index of the tab of the shell under [page], other than the one on screen, whose
@@ -1772,7 +1772,8 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
         )),
         if (routeMarked && _routeInfo != null) Positioned.fromRect(rect: _route!, child: Semantics(
           key: LiveGuideOverlay.routeProxyKey, container: true, button: true,
-          label: _routeInfo!.isTab ? l.guideTabProxy(_routeInfo!.tabName ?? '') : l.guideBackProxy,
+          label: _routeInfo!.isTab ? l.guideTabProxy(_routeInfo!.name ?? '')
+              : _routeInfo!.isPage && _routeInfo!.name != null ? l.guideTargetProxy(_routeInfo!.name!) : l.guideBackProxy,
           onTap: _activateRoute,
           child: const SizedBox.expand(),
         )),
@@ -1901,20 +1902,26 @@ class _ScrollAnchor {
   const _ScrollAnchor(this.position, this.pixels);
 }
 
-/// The highlighted route-back control: the tab of the guide's start, or a pushed
-/// page's back arrow. [object] receives the proxy's activation.
+/// The highlighted route-back control: the tab of the guide's start, a pushed
+/// page's back arrow, or a row that opens the next page. [object] receives the
+/// proxy's activation.
 class _Route {
   final RenderBox? object;
-  final bool isTab;
+  final bool isTab, isPage;
 
-  /// A tab's name as the tab bar prints it (its Pressable's semantic label).
-  final String? tabName;
-  const _Route(this.object, this.isTab, this.tabName);
+  /// The control's own name (its Pressable's semantic label, else its first
+  /// text). Read for a tab and a page row only.
+  final String? name;
+  const _Route(this.object, this.isTab, this.isPage, this.name);
 
-  factory _Route.of(Element e, {required bool isTab}) {
-    final w = e.widget;
-    final label = isTab && w is Pressable ? w.semanticLabel ?? onstageElements(e).map((c) => c.widget).whereType<Text>().map((t) => t.data).whereType<String>().firstOrNull : null;
-    return _Route(laidOutBox(e), isTab, label);
+  factory _Route.of(Element e, {required bool isTab, required bool isPage}) {
+    String? name;
+    if (isTab || isPage) {
+      final widgets = onstageElements(e).map((c) => c.widget);
+      name = widgets.whereType<Pressable>().map((w) => w.semanticLabel).whereType<String>().firstOrNull ??
+          widgets.whereType<Text>().map((t) => t.data).whereType<String>().firstOrNull;
+    }
+    return _Route(laidOutBox(e), isTab, isPage, name);
   }
 }
 

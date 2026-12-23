@@ -752,12 +752,12 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             ),
           Text(
             l?.cycleSymptomShapeSummary(
-                  s.daysByWeek.join(', '),
+                  s.daysByWeek.join(' · '),
                   s.cycles,
                 ) ??
-                'One number per week of the cycle, counted from the starts you '
-                    'logged. Only the ${s.daysByWeek.join(', ')} logged days per '
-                    'week across ${s.cycles} cycles count.',
+                'Each row counts weeks 1 to 4+ of your cycle, from the starts '
+                    'you logged. Days you logged in each: '
+                    '${s.daysByWeek.join(' · ')}. Cycles: ${s.cycles}.',
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ],

@@ -24,7 +24,7 @@ import 'ui2.dart';
 const Map<String, List<String>> kWhatsNew = {
   '0.14.0': [
     'One-time alarms, plus reminders for medication and habits.',
-    'Optional app lock with Face ID or your passcode.',
+    'Optional app lock with Face ID, fingerprint or your passcode.',
     'Compare two days, or any two metrics, on Trends.',
     'Spoken workout cues, and Polar Loop support (experimental).',
   ],
