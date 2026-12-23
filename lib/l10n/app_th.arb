@@ -18415,5 +18415,6 @@
   "streakTierComet": "ดาวหาง",
   "streakTierPhoenix": "ฟีนิกซ์",
   "streakDaysUnit": "วัน",
-  "streakDaysCount": "{n, plural, other{{n} วัน}}"
+  "streakDaysCount": "{n, plural, other{{n} วัน}}",
+  "streakTopTier": "ระดับสูงสุด"
 }

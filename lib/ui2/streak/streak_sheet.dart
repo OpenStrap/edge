@@ -24,6 +24,8 @@ import 'streak_logic.dart';
 import 'streak_strings.dart';
 import 'streak_tile.dart';
 
+const bool _kShowHeatMap = false;
+
 /// Opens the streak screen. Share goes straight to the system share sheet.
 Future<void> openStreak(BuildContext c, StreakData data) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => StreakScreen(data)));
@@ -208,7 +210,10 @@ class StreakSheetBody extends StatelessWidget {
           l?.streakTiersOf(d.bestTier + 1, kStreakTierDays.length) ??
               '${d.bestTier + 1} of ${kStreakTierDays.length}',
         ),
-        // heat map
+        // The 26-week heat map is off for now (the owner is undecided on it,
+        // 2026-12-23). Flip _kShowHeatMap to bring it back; the widget, its
+        // strings and its tests stay.
+        if (_kShowHeatMap) ...[
         Padding(
           padding: const EdgeInsets.only(top: S.x5, bottom: S.x2),
           child: Text(l?.streakHeat ?? 'Last 26 weeks', style: sec),
@@ -224,6 +229,7 @@ class StreakSheetBody extends StatelessWidget {
             style: cap,
           ),
         ),
+        ],
         // tiers shelf
         Padding(
           padding: const EdgeInsets.only(top: S.x5, bottom: S.x2),

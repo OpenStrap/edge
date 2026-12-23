@@ -464,16 +464,23 @@ void main() {
         );
         await tester.pump();
         expect(tester.getSize(find.byType(StreakCard)).width, 300);
-        final box = tester.widget<Container>(
+        final box = tester.widget<ColoredBox>(
           find
               .descendant(
                 of: find.byType(StreakCard),
-                matching: find.byType(Container),
+                matching: find.byType(ColoredBox),
               )
               .first,
         );
         expect(box.color, C.n900);
-        expect(box.decoration, isNull, reason: 'no corners, no shadow');
+        expect(
+          find.descendant(
+            of: find.byType(StreakCard),
+            matching: find.byType(PhysicalModel),
+          ),
+          findsNothing,
+          reason: 'no shadow',
+        );
       }
     });
 

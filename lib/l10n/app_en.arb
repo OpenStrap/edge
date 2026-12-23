@@ -20890,5 +20890,7 @@
   "streakDaysUnit": "days",
   "@streakDaysUnit": {"description": "Unit word after the streak number on the Home card."},
   "streakDaysCount": "{n, plural, one{{n} day} other{{n} days}}",
-  "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}}
+  "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}},
+  "streakTopTier": "Top tier",
+  "@streakTopTier": {"description": "Share card line when the top tier is held."}
 }

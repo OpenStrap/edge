@@ -7,13 +7,17 @@
 // 1920 Stories want), and it has square corners and no shadow, because a
 // rounded card with a shadow exports with transparent corners.
 //
-// Safe zones (Meta's Stories guidance, see the spec): 250 px top, 340 px
-// bottom and 64 px at the sides of the 1080 x 1920 canvas stay empty. Every
-// string and the heat map sit inside the rectangle that is left.
+// Look: a frosted-glass panel over a blurred motion backdrop, the streak first
+// (shield, tier, number), then the next tier, then three stats.
 //
-// Privacy: no heart rate, location, body metric, name, account id. The card
-// shows which days the user trained, and exists only once they tap Share.
+// Safe zones (Meta's Stories guidance, see the spec): 250 px top, 340 px
+// bottom and 64 px at the sides of the 1080 x 1920 canvas stay empty. The
+// panel is exactly the rectangle that is left (72 / 259 / 346 px).
+//
+// Privacy: no heart rate, location, body metric, name, account id. Private
+// workouts are not in the numbers. It exists only once they tap Share.
 
+import 'dart:math' as math;
 import 'dart:typed_data' show ByteData;
 import 'dart:ui' as ui;
 
@@ -23,13 +27,11 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
-import '../../l10n/presentation_text.dart';
 import '../activity/poster.dart' show PosterFormat, kPosterW;
 import '../activity/share.dart' show shareOrigin;
 import '../theme.dart';
 import 'award_hero.dart';
 import 'award_tier.dart';
-import 'streak_heatmap.dart';
 import 'streak_logic.dart';
 import 'streak_strings.dart';
 
@@ -51,107 +53,42 @@ class StreakCard extends StatelessWidget {
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final tier = AwardTier.at(data.tier) ?? AwardTier.spark;
-    final (from, to) = streakHeatSpan(data);
-    final days = l == null ? 'days' : localizedText(l, 'days');
     return MediaQuery(
       data: MediaQuery.of(c).copyWith(textScaler: TextScaler.noScaling),
-      child: Container(
+      child: SizedBox(
         width: kPosterW,
         height: PosterFormat.story.height,
-        color: C.n900,
-        padding: const EdgeInsets.fromLTRB(_sidePt, _topPt, _sidePt, _bottomPt),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Hero(tier: tier, days: data.days, l: l),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          (l?.streakHeat ?? 'Last $kStreakWeeks weeks')
-                              .toUpperCase(),
-                          style: _over(C.orange).copyWith(letterSpacing: 1.1),
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: S.x2),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          streakDateRange(c, from, to),
-                          style: _over(_white(.72)).copyWith(
-                            fontWeight: FontWeight.w400,
-                            letterSpacing: 0,
-                          ),
-                          maxLines: 1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: S.x2),
-                StreakHeatMap(data, width: kHeatCardW, card: true),
-              ],
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 4,
-                  child: _Stat(
-                    (l?.streakCardActive ?? 'Active days').toUpperCase(),
-                    '${data.activeDays}',
-                    consistencyOf(l, data.windowDays, 'days'),
+        child: ColoredBox(
+          color: C.n900,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _Backdrop(tier),
+              // A light scrim top and bottom, where the Story chrome sits.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      C.n900.withValues(alpha: .28),
+                      C.n900.withValues(alpha: 0),
+                      C.n900.withValues(alpha: 0),
+                      C.n900.withValues(alpha: .34),
+                    ],
+                    stops: const [0, .3, .7, 1],
                   ),
                 ),
-                const SizedBox(width: S.x3),
-                Expanded(
-                  flex: 3,
-                  child: _Stat(
-                    (l?.streakBest ?? 'Best streak').toUpperCase(),
-                    '${data.best}',
-                    days,
-                  ),
-                ),
-                const SizedBox(width: S.x3),
-                Expanded(
-                  flex: 3,
-                  child: _Stat(
-                    (l?.streakCardWorkouts ?? 'Workouts').toUpperCase(),
-                    '${data.workouts}',
-                    '',
-                  ),
-                ),
-              ],
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'OpenStrap',
-                  style: _over(
-                    _white(.72),
-                  ).copyWith(fontWeight: FontWeight.w700, letterSpacing: 0),
-                ),
-                Text(
-                  'openstrap.org',
-                  style: _over(
-                    _white(.72),
-                  ).copyWith(fontWeight: FontWeight.w400, letterSpacing: 0),
-                ),
-              ],
-            ),
-          ],
+              ),
+              Positioned(
+                left: _sidePt,
+                right: _sidePt,
+                top: _topPt,
+                bottom: _bottomPt,
+                child: _Panel(data: data, tier: tier, l: l),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -159,156 +96,296 @@ class StreakCard extends StatelessWidget {
 }
 
 Color _white(double a) => C.white.withValues(alpha: a);
-TextStyle _over(Color c) => F.over.copyWith(color: c);
 
-/// Award frame at the left, tier name, number and unit at the right.
-class _Hero extends StatelessWidget {
+// The Story card is authored at 1080 px; every size below is its px / 3.6.
+const double _px = 1 / kStreakCardRatio;
+
+/// A line of text at [px] on the 1080 px canvas. The type comes from the F
+/// tokens (a caption or a number step) and is scaled to size, because the card
+/// is a poster with its own proportions and F has no step this large.
+Widget _txt(
+  String text,
+  double px,
+  FontWeight weight, {
+  Color? color,
+  double? height,
+  bool number = false,
+}) {
+  final base = number ? F.n48 : F.cap;
+  final pt = px * _px;
+  return Text(
+    text,
+    maxLines: 1,
+    textScaler: TextScaler.linear(pt / base.fontSize!),
+    style: base.copyWith(
+      fontWeight: weight,
+      color: color ?? C.white,
+      height: height ?? (number ? 1 : null),
+      letterSpacing: number ? -0.02 * pt : 0,
+    ),
+  );
+}
+
+Widget _num(String text, double px) =>
+    _txt(text, px, FontWeight.w800, number: true);
+
+Widget _sub(String text, double px, {double? height}) =>
+    _txt(text, px, FontWeight.w500, color: _white(.78), height: height);
+
+/// The backdrop is one blurred motion texture (orange and violet), turned to
+/// each tier's colour. [AwardTier] picks the hue turn and how much colour stays.
+class _Backdrop extends StatelessWidget {
   final AwardTier tier;
-  final int days;
-  final AppLocalizations? l;
-  const _Hero({required this.tier, required this.days, required this.l});
+  const _Backdrop(this.tier);
+
+  static const asset = 'assets/streak/streak_backdrop.jpg';
+
+  (double, double) get _turn => switch (tier) {
+    AwardTier.spark => (20, 1),
+    AwardTier.fire => (0, 1),
+    AwardTier.thunder => (190, 1),
+    AwardTier.comet => (165, .6),
+    AwardTier.phoenix => (295, 1),
+  };
 
   @override
   Widget build(BuildContext c) {
-    return SizedBox(
-      height: 108,
-      child: Row(
-        children: [
-          AwardHero(
-            tier: tier,
-            size: 71,
-            mode: AwardMode.frozen,
-            forceDark: true,
-          ),
-          const SizedBox(width: S.x4),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: 20,
-                  width: double.infinity,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      awardTierName(l, tier).toUpperCase(),
-                      style: F.n17.copyWith(color: C.orange, letterSpacing: .6),
-                      maxLines: 1,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 64,
-                  width: double.infinity,
-                  child: FittedBox(
-                    fit: BoxFit.contain,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      '$days',
-                      style: streakNumStyle(F.n48).copyWith(color: C.white),
-                      maxLines: 1,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: double.infinity,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      l?.streakUnit ?? 'day streak',
-                      style: F.cap.copyWith(color: _white(.7)),
-                      maxLines: 1,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    final (deg, sat) = _turn;
+    return ColorFiltered(
+      colorFilter: ColorFilter.matrix(_hueRotate(deg)),
+      child: ColorFiltered(
+        colorFilter: ColorFilter.matrix(_saturate(sat)),
+        child: Image.asset(
+          asset,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          gaplessPlayback: true,
+        ),
       ),
     );
   }
 }
 
-/// One stat: a two-line label in a 32 pt box, then the value with its unit.
-/// The label shrinks to 80 % before it ellipsises; the value never truncates.
-class _Stat extends StatelessWidget {
-  final String label, value, unit;
-  const _Stat(this.label, this.value, this.unit);
+List<double> _hueRotate(double deg) {
+  final a = deg * math.pi / 180, cs = math.cos(a), sn = math.sin(a);
+  return [
+    .213 + cs * .787 - sn * .213, .715 - cs * .715 - sn * .715, .072 - cs * .072 + sn * .928, 0, 0,
+    .213 - cs * .213 + sn * .143, .715 + cs * .285 + sn * .140, .072 - cs * .072 - sn * .283, 0, 0,
+    .213 - cs * .213 - sn * .787, .715 - cs * .715 + sn * .715, .072 + cs * .928 + sn * .072, 0, 0,
+    0, 0, 0, 1, 0,
+  ];
+}
+
+List<double> _saturate(double s) => [
+  .213 + .787 * s, .715 - .715 * s, .072 - .072 * s, 0, 0,
+  .213 - .213 * s, .715 + .285 * s, .072 - .072 * s, 0, 0,
+  .213 - .213 * s, .715 - .715 * s, .072 + .928 * s, 0, 0,
+  0, 0, 0, 1, 0,
+];
+
+/// Glass: the backdrop again, blurred, inside the panel, under a dark tint and
+/// a hairline. Drawn as a blurred copy of the image, not a BackdropFilter, so
+/// the off-screen capture does not depend on how the platform composites one.
+class _Panel extends StatelessWidget {
+  final StreakData data;
+  final AwardTier tier;
+  final AppLocalizations? l;
+  const _Panel({required this.data, required this.tier, required this.l});
 
   @override
   Widget build(BuildContext c) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    const radius = R.rLg;
+    return Stack(
+      fit: StackFit.expand,
       children: [
-        SizedBox(
-          height: 32,
-          width: double.infinity,
-          child: _FitLabel(label, _over(C.orange).copyWith(letterSpacing: 1.1)),
-        ),
-        const SizedBox(height: S.x1),
-        SizedBox(
-          width: double.infinity,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
+        ClipRRect(
+          borderRadius: radius,
+          child: ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: 48 * _px,
+              sigmaY: 48 * _px,
+              tileMode: TileMode.clamp,
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Text(
-                  value,
-                  style: streakNumStyle(F.n24).copyWith(color: C.white),
+                Positioned(
+                  left: -_sidePt,
+                  top: -_topPt,
+                  width: kPosterW,
+                  height: PosterFormat.story.height,
+                  child: _Backdrop(tier),
                 ),
-                if (unit.isNotEmpty) ...[
-                  const SizedBox(width: S.x1),
-                  Text(unit, style: F.cap.copyWith(color: _white(.6))),
-                ],
               ],
             ),
           ),
+        ),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: C.n900.withValues(alpha: .42),
+            borderRadius: radius,
+            border: Border.all(color: _white(.24), width: 1.5 * _px),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(64 * _px, 56 * _px, 64 * _px, 52 * _px),
+          child: _Content(data: data, tier: tier, l: l),
         ),
       ],
     );
   }
 }
 
-/// Two lines at most. When the longest word is wider than the box the label
-/// scales down to 80 % first, so a long German word is not cut in the middle.
-class _FitLabel extends StatelessWidget {
-  final String text;
-  final TextStyle style;
-  const _FitLabel(this.text, this.style);
+class _Content extends StatelessWidget {
+  final StreakData data;
+  final AwardTier tier;
+  final AppLocalizations? l;
+  const _Content({required this.data, required this.tier, required this.l});
 
   @override
   Widget build(BuildContext c) {
-    return LayoutBuilder(
-      builder: (c, box) {
-        var widest = 0.0;
-        for (final word in text.split(' ')) {
-          final tp = TextPainter(
-            text: TextSpan(text: word, style: style),
-            textDirection: Directionality.of(c),
-            maxLines: 1,
-          )..layout();
-          if (tp.width > widest) widest = tp.width;
-          tp.dispose();
-        }
-        final k = widest <= box.maxWidth || widest == 0
-            ? 1.0
-            : (box.maxWidth / widest).clamp(.8, 1.0);
-        return Text(
-          text,
-          style: style,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          textScaler: TextScaler.linear(k),
+    final next = data.next;
+    final big = '${data.days}'.length > 2;
+    final days = l == null ? 'days' : localizedText(l!, 'days');
+    final left = next == null
+        ? (l?.streakTopTier ?? 'Top tier')
+        : streakNextInText(l, AwardTier.values[next.tier], next.left);
+    final right = next == null
+        ? (l?.streakTiersOf(data.bestTier + 1, kStreakTierDays.length) ??
+            '${data.bestTier + 1} of ${kStreakTierDays.length}')
+        : streakNextOfText(l, data.days, next.need);
+    final rule = ColoredBox(
+      color: _white(.18),
+      child: SizedBox(height: 1.5 * _px, width: double.infinity),
+    );
+    Widget col(String label, String value, String unit, {bool first = false}) =>
+        Expanded(
+          child: Container(
+            padding: EdgeInsetsDirectional.only(start: first ? 0 : 28 * _px),
+            decoration: BoxDecoration(
+              border: first
+                  ? null
+                  : BorderDirectional(
+                      start: BorderSide(color: _white(.18), width: 1.5 * _px),
+                    ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _fit(_sub(label, 32, height: 40 / 32)),
+                SizedBox(height: 10 * _px),
+                _fit(_num(value, 88)),
+                SizedBox(height: 8 * _px),
+                SizedBox(
+                  height: 40 * _px,
+                  child: unit.isEmpty ? null : _fit(_sub(unit, 30)),
+                ),
+              ],
+            ),
+          ),
         );
-      },
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // The hero takes what the rest leaves and shrinks to fit before it
+        // could overflow.
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AwardHero(
+                  tier: tier,
+                  size: 300 * _px,
+                  mode: AwardMode.frozen,
+                  forceDark: true,
+                ),
+                SizedBox(height: 22 * _px),
+                _txt(awardTierName(l, tier), 46, FontWeight.w700,
+                    height: 56 / 46),
+                SizedBox(height: 8 * _px),
+                _num('${data.days}', big ? 250 : 290),
+                SizedBox(height: 6 * _px),
+                _sub(l?.streakUnit ?? 'day streak', 46, height: 56 / 46),
+              ],
+            ),
+          ),
+        ),
+        SizedBox(height: 16 * _px),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(
+                  child: _fit(_txt(left, 38, FontWeight.w600),
+                      align: Alignment.centerLeft),
+                ),
+                SizedBox(width: 12 * _px),
+                _fit(_sub(right, 34), align: Alignment.centerRight),
+              ],
+            ),
+            SizedBox(height: 16 * _px),
+            _Bar(next?.fraction ?? 1),
+          ],
+        ),
+        SizedBox(height: 16 * _px),
+        rule,
+        SizedBox(height: 16 * _px),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            col(l?.streakBest ?? 'Best streak', '${data.best}', days,
+                first: true),
+            col(l?.streakCardWorkouts ?? 'Workouts', '${data.streakWorkouts}',
+                ''),
+          ],
+        ),
+        SizedBox(height: 16 * _px),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _txt('OpenStrap', 34, FontWeight.w700),
+            _sub('openstrap.org', 32),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// One line that scales down rather than wrap or cut.
+Widget _fit(Widget text, {Alignment align = Alignment.centerLeft}) =>
+    FittedBox(fit: BoxFit.scaleDown, alignment: align, child: text);
+
+/// The next-tier bar: an orange fill on a pale track, drawn here because the
+/// card is dark whatever the app theme and the app's bar follows the theme.
+class _Bar extends StatelessWidget {
+  final double fraction;
+  const _Bar(this.fraction);
+
+  @override
+  Widget build(BuildContext c) {
+    final h = 16 * _px;
+    return ClipRRect(
+      borderRadius: R.rPill,
+      child: SizedBox(
+        height: h,
+        child: Stack(
+          children: [
+            Positioned.fill(child: ColoredBox(color: _white(.16))),
+            FractionallySizedBox(
+              widthFactor: fraction.clamp(0.0, 1.0),
+              child: const ColoredBox(color: C.orange, child: SizedBox.expand()),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -342,13 +419,19 @@ Future<void> shareStreakCard(BuildContext c, StreakData data) async {
   // Everything the context is needed for is read before the first await.
   final origin = shareOrigin(c);
   final messenger = ScaffoldMessenger.of(c);
+  final overlay = Overlay.of(c);
   final failed =
       AppLocalizations.of(c)?.activityShareOpenFailed ??
       'Could not open the share sheet.';
   final name = 'openstrap-streak-${data.days}.png';
+  // The backdrop image must be decoded before the capture, or the card is
+  // exported with a flat background.
+  try {
+    await precacheImage(const AssetImage(_Backdrop.asset), c);
+  } catch (_) {/* a missing image draws the flat dark card */}
   final key = GlobalKey();
   final entry = streakCardOverlayEntry(key, data);
-  Overlay.of(c).insert(entry);
+  overlay.insert(entry);
   try {
     final ByteData? png;
     try {

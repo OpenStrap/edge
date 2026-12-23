@@ -254,6 +254,9 @@ class StreakData {
   /// Workouts in the window.
   final int workouts;
 
+  /// Workouts inside the current run (the streak the number above counts).
+  final int streakWorkouts;
+
   const StreakData({
     required this.days,
     required this.best,
@@ -267,6 +270,7 @@ class StreakData {
     required this.activeDays,
     required this.windowDays,
     required this.workouts,
+    this.streakWorkouts = 0,
   });
 
   NextTier? get next => nextTierOf(days);
@@ -341,6 +345,10 @@ StreakData buildStreak({
       workouts += workoutsByDay[l] ?? 0;
     }
   }
+  var inRun = 0;
+  for (var i = cur.from; i < labels.length; i++) {
+    inRun += workoutsByDay[labels[i]] ?? 0;
+  }
   return StreakData(
     days: cur.days,
     best: best,
@@ -354,5 +362,6 @@ StreakData buildStreak({
     activeDays: active,
     windowDays: windowDays,
     workouts: workouts,
+    streakWorkouts: cur.days == 0 ? 0 : inRun,
   );
 }

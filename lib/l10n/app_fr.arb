@@ -4814,5 +4814,6 @@
   "streakTierComet": "Comète",
   "streakTierPhoenix": "Phénix",
   "streakDaysUnit": "jours",
-  "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}"
+  "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
+  "streakTopTier": "Niveau maximal"
 }

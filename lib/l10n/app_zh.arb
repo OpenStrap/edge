@@ -4814,5 +4814,6 @@
   "streakTierComet": "彗星",
   "streakTierPhoenix": "凤凰",
   "streakDaysUnit": "天",
-  "streakDaysCount": "{n, plural, other{{n} 天}}"
+  "streakDaysCount": "{n, plural, other{{n} 天}}",
+  "streakTopTier": "最高等级"
 }

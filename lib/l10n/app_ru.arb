@@ -10582,5 +10582,6 @@
   "@streakHeatA11y": {"placeholders": {"have": {"type": "int"}, "total": {"type": "int"}}},
   "@streakUnlockNext": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
   "@streakA11y": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
-  "@streakDaysCount": {"placeholders": {"n": {"type": "int"}}}
+  "@streakDaysCount": {"placeholders": {"n": {"type": "int"}}},
+  "streakTopTier": "Высший уровень"
 }

@@ -4814,5 +4814,6 @@
   "streakTierComet": "धूमकेतु",
   "streakTierPhoenix": "फ़ीनिक्स",
   "streakDaysUnit": "दिन",
-  "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}"
+  "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}",
+  "streakTopTier": "सर्वोच्च स्तर"
 }
