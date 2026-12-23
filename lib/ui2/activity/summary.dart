@@ -1643,8 +1643,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                     children: [
                       Text(label, style: F.body.copyWith(color: p.ink)),
                       Text(
-                          l?.activityMachineDistanceHint ??
-                              'Read off the treadmill, entered by you',
+                          shown == null
+                              ? (l?.activityMachineDistanceTap ??
+                                  'Tap to add what the treadmill showed')
+                              : l?.activityMachineDistanceHint ??
+                                  'Read off the treadmill, entered by you',
                           style: F.over.copyWith(color: p.ink3)),
                     ]),
               ),
@@ -2357,23 +2360,34 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         if (!workoutMapOn) {
           return [
             Surface(
-              child: ChartFrame(
-                title: l?.activitySummaryRouteTitle ?? 'Route',
-                unit: _distanceUnit,
-                footnote: _distance == null
-                    ? null
-                    : '${displayFixed(_distance!.$1, 2)} ${_distance!.$2}',
-                child: ClipRRect(
-                  borderRadius: R.rLg,
-                  child: Container(
-                    key: const ValueKey('route-start-pin'),
-                    color: p.card2,
-                    alignment: Alignment.center,
-                    child: Icon(LucideIcons.mapPin,
-                        size: 28, color: p.on(C.green)),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ChartFrame(
+                    title: l?.activitySummaryRouteTitle ?? 'Route',
+                    unit: _distanceUnit,
+                    footnote: _distance == null
+                        ? null
+                        : '${displayFixed(_distance!.$1, 2)} ${_distance!.$2}',
+                    child: ClipRRect(
+                      borderRadius: R.rLg,
+                      child: Container(
+                        key: const ValueKey('route-start-pin'),
+                        color: p.card2,
+                        alignment: Alignment.center,
+                        child: Icon(LucideIcons.mapPin,
+                            size: 28, color: p.on(C.green)),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                    const SizedBox(height: S.x2),
+                    // Says why there is a pin and no line.
+                    Text(
+                        l?.activitySummaryRouteOff ??
+                            'Route line is off. Turn on Map on workouts in '
+                                'Settings.',
+                        style: F.cap.copyWith(color: p.ink3)),
+                  ]),
             ),
           ];
         }
@@ -2741,6 +2755,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             _thermalWhy!,
             icon: _thermalIcon,
           )
+        : r.avgHr != null || r.maxHr != null
+        ? _noTraceCard(c)
         : StatusCard(
             l?.activitySummaryNoHrTitle ?? 'No heart rate for this session',
                 l?.activitySummaryNoHrBody ??
@@ -2752,6 +2768,16 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                 onFix: () => openProfile(c),
                 icon: LucideIcons.heartPulse,
               );
+  }
+
+  /// Totals with no trace: the band did report, the minutes were not kept.
+  Widget _noTraceCard(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    return StatusCard(
+      l?.activitySummaryNoTraceTitle ?? 'No heart-rate trace for this session',
+      l?.activitySummaryNoTraceBody ?? 'Only the totals are kept for it.',
+      icon: LucideIcons.heartPulse,
+    );
   }
 
   /// The heart-rate trace, framed — the one chart both `basic` and `match`
@@ -3432,6 +3458,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             _thermalWhy!,
             icon: _thermalIcon,
           )
+        else if (r.avgHr != null || r.maxHr != null)
+          _noTraceCard(c)
         else
           StatusCard(
             l?.activitySummaryNoSeriesTitle ?? 'No series to plot',

@@ -412,7 +412,9 @@ class _JournalComposeState extends State<_JournalEditor> {
                           onChanged: (v) => _set('mood', v?.toDouble()),
                         ),
                         Section(
-                          l?.journalComposeTodaySection ?? 'Today',
+                          _date == dayLabelOf(_now)
+                              ? (l?.journalComposeTodaySection ?? 'Today')
+                              : displayDay(_date, l),
                           Surface(
                             pad: const EdgeInsets.symmetric(horizontal: S.x4),
                             child: Column(
@@ -431,6 +433,7 @@ class _JournalComposeState extends State<_JournalEditor> {
                                   // fills, which is its own kind of dishonest.
                                   if (s.key == 'weight_kg')
                                     _WeightRow(
+                                      today: _date == dayLabelOf(_now),
                                       kg: _values[s.key]?.value,
                                       onChanged: (v) => _set(s.key, v),
                                     )
@@ -908,7 +911,14 @@ const int kWeightTrendDays = 180;
 
 /// One journal row, typed rather than stepped, plus the way into the trend.
 class _WeightRow extends StatelessWidget {
-  const _WeightRow({required this.kg, required this.onChanged});
+  const _WeightRow({
+    required this.today,
+    required this.kg,
+    required this.onChanged,
+  });
+
+  /// False when the journal is open for another day.
+  final bool today;
 
   /// Today's entry in kilograms, or null when nothing was entered. Null is not
   /// zero and it is not a missed target — it is a day she did not weigh.
@@ -948,7 +958,7 @@ class _WeightRow extends StatelessWidget {
               Pressable(
                 semanticLabel: l?.journalComposeEnterWeight ?? 'Enter weight',
                 onTap: () async {
-                  final next = await _askWeight(c, u, v);
+                  final next = await _askWeight(c, u, v, today);
                   if (next != null) onChanged(next.value);
                 },
                 child: Container(
@@ -989,6 +999,7 @@ class _WeightRow extends StatelessWidget {
     BuildContext c,
     UnitsController? u,
     double? kg,
+    bool today,
   ) {
     final imperial = u?.isImperial ?? false;
     final ctrl = TextEditingController(text: u?.weightField(kg) ?? '');
@@ -998,7 +1009,9 @@ class _WeightRow extends StatelessWidget {
       builder: (dc) => AlertDialog(
         backgroundColor: P.of(dc).card,
         title: Text(
-          l?.journalComposeWeightToday ?? 'Weight today',
+          today
+              ? (l?.journalComposeWeightToday ?? 'Weight today')
+              : (l?.journalComposeWeightLabel ?? 'Weight'),
           style: F.head.copyWith(color: P.of(dc).ink),
         ),
         content: Column(

@@ -902,7 +902,9 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                           : categoryOf(w.adapter) ==
                                   DeviceCategory.healthMeasurement
                               ? l.deviceUseReadingsSub
-                              : l.deviceUseBetaSub,
+                              : wearable
+                                  ? l.deviceUseBetaSub
+                                  : l.deviceUseBetaSubOther,
                       style: F.cap.copyWith(color: p.ink3)),
                 ]),
               ),

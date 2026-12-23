@@ -53,7 +53,8 @@ import '../profile/wearable_numbers.dart' show deviceScoreLabel, observationTitl
 import '../ui2.dart';
 import 'detail_load.dart';
 import 'home_screen.dart' show clockOfTs, prettyDay, repoOf;
-import 'metric_detail.dart' show dayNavRow, detailScaffold, pickDay;
+import 'metric_detail.dart'
+    show dayNavLabel, dayNavRow, detailScaffold, pickDay;
 
 /// One thing that happened, at a time it is known to have happened at.
 @immutable
@@ -893,8 +894,13 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
         ? _anyHrCandidates(c, c.read<AppState>())
         : const <DeviceOption>[];
     final l = AppLocalizations.of(c);
+    final days = model.last?.days ?? const <String>[];
+    final shownDay = requestedDay ?? model.last?.day;
     return detailScaffold(c, l?.dayTimelineTitle ?? 'Breakdown of your day',
-        sub: l?.dayTimelineSub ?? 'MIDNIGHT TO MIDNIGHT', [
+        // Below two days there is no stepper, so this line names the day.
+        sub: days.length < 2 && shownDay != null
+            ? dayNavLabel(shownDay, l).toUpperCase()
+            : l?.dayTimelineSub ?? 'MIDNIGHT TO MIDNIGHT', [
       ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
       if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),

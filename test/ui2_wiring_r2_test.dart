@@ -381,7 +381,7 @@ void main() {
             'sleep': [(t: _noon(1), v: 400.0), (t: _noon(0), v: 420.0)],
           }));
       expect(
-          find.text('Your usual range appears after 14 days. 2 so far.'),
+          find.text('Your usual range appears after 15 days. 2 so far.'),
           findsOneWidget);
       expect(find.text('Above usual'), findsNothing);
     });

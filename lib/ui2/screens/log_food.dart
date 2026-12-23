@@ -648,7 +648,10 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                               carbsG: r.carbsG,
                               fatG: r.fatG,
                               fibreG: r.fibreG,
-                              source: FoodSource.repeat,
+                              // Scanned numbers stay scanned numbers when logged again.
+                              source: r.source == FoodSource.barcode
+                                  ? FoodSource.barcode
+                                  : FoodSource.repeat,
                               confirmed: r.confirmed,
                             ),
                           ),

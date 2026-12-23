@@ -1738,7 +1738,7 @@ class StatusCard extends StatelessWidget {
       what,
       told != null
           ? (gap == null ? told : '$told $gap')
-          : gap ??
+          : (need == null ? gap : null) ??
               (why.isNotEmpty
                   ? why
                   : need != null

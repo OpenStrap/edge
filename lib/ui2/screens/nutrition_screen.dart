@@ -143,6 +143,19 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     if (ok == true) await _load(LoadCause.background);
   }
 
+  /// Edit the newest of [entries] that lacks [figure]; a new log would add an
+  /// occasion and leave the gap where it was.
+  void _addNumbers(
+      Iterable<FoodEntry> entries, Object? Function(FoodEntry) figure) {
+    final e = entries.where((e) => figure(e) == null).toList();
+    if (e.isEmpty) {
+      _logFood();
+    } else {
+      e.sort((a, b) => (a.atTs ?? 0).compareTo(b.atTs ?? 0));
+      _editFood(e.last);
+    }
+  }
+
   /// One tap's worth of water, from the field spec that performs the tap.
   static JournalFieldSpec get _waterSpec => kJournalFieldsByKey['water_ml']!;
 
@@ -424,7 +437,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                     'the least you ate rather than what you ate.',
             fix: l?.nutritionAddNumbersFix ?? 'Add the numbers to an occasion',
             icon: LucideIcons.circleDashed,
-            onFix: _logFood,
+            onFix: () => _addNumbers(day.entries, (e) => e.kcal),
           ),
         ],
         if (w.daysExcluded > 0) ...[
@@ -513,7 +526,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                   InlineMetrics([
                     (l?.nutritionLabelEaten ?? 'EATEN',
                         '${balance.eaten.round()} ${uiText(c, 'kcal')}', C.domFood),
-                    (l?.nutritionLabelBurned ?? 'BURNED',
+                    (l?.nutritionLabelEstBurned ?? 'EST. BURNED',
                         '${balance.burned.round()} ${uiText(c, 'kcal')}', C.purple),
                     (
                       l?.nutritionLabelBalance ?? 'BALANCE',
@@ -831,7 +844,11 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
             ? (l?.nutritionAddNumbersFix ?? 'Add the numbers to an occasion')
             : (l?.nutritionLogOccasionFix ?? 'Log an eating occasion'),
         icon: LucideIcons.target,
-        onFix: _logFood,
+        onFix: (m?.floorDays ?? 0) > 0 || data.week.counted.isNotEmpty
+            ? () => _addNumbers(
+                data.week.counted.expand((d) => d.entries),
+                (e) => g.$1 == 'kcal_target' ? e.kcal : e.proteinG)
+            : _logFood,
       );
     }
     // The nutrient's OWN denominator, not the window's count of complete days:
@@ -936,7 +953,7 @@ class DayEnergyCard extends StatelessWidget {
           if (burned?.value != null) ...[
             const SizedBox(height: S.x4),
             InlineMetrics([
-              (l?.nutritionLabelBurned ?? 'BURNED',
+              (l?.nutritionLabelEstBurnedSoFar ?? 'EST. BURNED SO FAR',
                   '${burned!.value!.round()} ${uiText(c, 'kcal')}', C.purple),
               if (k.value != null)
                 (

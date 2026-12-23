@@ -363,8 +363,11 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
               // The number that MOVES, said plainly, because that is why the
               // edit is a recompute: these minutes come off tonight's sleep
               // need and your sleep debt one for one.
-              l?.napsCountsToward(hm(d.napMin)) ??
-                  '${hm(d.napMin)} of nap counts toward tonight’s sleep need.',
+              day == todayLabel()
+                  ? (l?.napsCountsToward(hm(d.napMin)) ??
+                      '${hm(d.napMin)} of nap counts toward tonight’s sleep need.')
+                  : (l?.napsCountedThatDay(hm(d.napMin)) ??
+                      '${hm(d.napMin)} of nap counted toward that day’s sleep need.'),
               style: F.cap.copyWith(color: p.ink3, height: 1.5),
             ),
           ],

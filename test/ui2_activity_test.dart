@@ -853,7 +853,7 @@ void main() {
           _frame(ActivitySummary(belt(id: 'b1')), Brightness.light, 1.0));
       await tester.pumpAndSettle();
       expect(find.text('Distance'), findsOneWidget);
-      expect(find.text('Read off the treadmill, entered by you'),
+      expect(find.text('Tap to add what the treadmill showed'),
           findsOneWidget);
       // Nothing typed: no distance, and no pace worked out from nothing.
       expect(find.text('Pace'), findsNothing);
@@ -873,7 +873,7 @@ void main() {
       await tester.pumpWidget(
           _frame(ActivitySummary(belt(id: 'b3')), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Read off the treadmill, entered by you'));
+      await tester.tap(find.text('Tap to add what the treadmill showed'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'abc');
@@ -893,7 +893,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('Read off the treadmill, entered by you'),
+      expect(find.text('Tap to add what the treadmill showed'),
           findsNothing);
     });
 

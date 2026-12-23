@@ -74,6 +74,7 @@ void main() {
     await _pump(t, _run(id: 's1'));
     expect(find.byKey(const ValueKey('route-start-pin')), findsOneWidget);
     expect(_routeMap, findsNothing);
+    expect(find.textContaining('Route line is off'), findsOneWidget);
   });
 
   testWidgets('map on: the route is drawn as before', (t) async {
@@ -82,5 +83,16 @@ void main() {
     await _pump(t, _run(id: 's1'));
     expect(find.byKey(const ValueKey('route-start-pin')), findsNothing);
     expect(_routeMap, findsOneWidget);
+  });
+
+  testWidgets('totals without a trace are not blamed on the band', (t) async {
+    await _pump(
+        t,
+        ActivityResult(_first(Arch.match),
+            start: DateTime(2026, 5, 20, 7, 15),
+            duration: const Duration(minutes: 40),
+            avgHr: 142));
+    expect(find.text('No heart-rate trace for this session'), findsOneWidget);
+    expect(find.text('Check band connection'), findsNothing);
   });
 }

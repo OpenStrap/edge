@@ -308,7 +308,8 @@ class _PhoneImportState extends State<PhoneImport> {
                       // number, so it stays — but as a range the reader can
                       // picture, not as the word "spread".
                       sub: seed == null
-                          ? ''
+                          ? (l?.phoneImportUsualFrom(storeName) ??
+                              'your usual, from $storeName')
                           : l?.phoneImportUsuallyRange(
                               (seed.baseline - seed.spread).round(),
                               (seed.baseline + seed.spread).round(),
