@@ -52,7 +52,7 @@ const _mustTravel = {
   'ui.vitals_only',
   'ui.whats_new_seen_version',
   'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
-  'rough_night.ask', 'rough_night.dismissed',
+  'rough_night.ask', 'rough_night.dismissed', 'rough_night.no_drink',
   // Existing history/dedupe state travels to avoid repeated alerts/imports.
   'ai.journal_done_day', 'last_recovery_notif_day', 'last_stepgoal_day',
   'last_inactivity_ms', 'last_staleness_notified_ms', 'notif_relay_seen',

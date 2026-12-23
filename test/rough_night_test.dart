@@ -9,10 +9,15 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/grammar.dart';
 import 'package:openstrap_edge/ui2/screens/rough_night.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The longest state the card can reach: every sign fired, every knowable
 /// known, the full chip vocabulary. The fixtures here are deliberately the
@@ -75,6 +80,33 @@ Map<String, Map<String, double>> _series([
   });
   return out;
 }
+
+/// A journal that keeps what it is given.
+class _Repo extends LocalRepository {
+  final journal = <String, (List<String>, String)>{};
+  bool failWrites = false;
+
+  @override
+  Future<List<Map<String, dynamic>>> getJournal({String range = '30d'}) async =>
+      [
+        for (final e in journal.entries)
+          {'date': e.key, 'tags': [...e.value.$1], 'note': e.value.$2},
+      ];
+  @override
+  Future<void> postJournal(String date, List<String> tags, String note) async {
+    if (failWrites) throw StateError('disk');
+    journal[date] = ([...tags], note);
+  }
+}
+
+/// Nine ordinary nights, then 2026-09-10 with a high resting heart rate and a
+/// low HRV. [temp] is that night's skin temperature; the nights before it sit
+/// at -0.1, 0 and 0.1, so 3 is a rise and 0 is not.
+Map<String, (double?, double?, double?, double?)> _rough({double? temp}) => {
+  for (var i = 1; i <= 9; i++)
+    '2026-09-0$i': (58.0 + i % 3, 50.0 - i % 4, 30.0 + i % 3, (i % 3 - 1) / 10),
+  '2026-09-10': (75.0, 20.0, 31.0, temp),
+};
 
 void main() {
   group('late training', () {
@@ -170,6 +202,51 @@ void main() {
       s['rhr']!['2026-08-15'] = 64.231;
       s['rmssd']!['2026-08-15'] = 43.103;
       expect(roughNightSignCount('2026-08-15', s)!.signs, before);
+    });
+  });
+
+  group('whether a drink is asked about', () {
+    RoughNightDrink of({bool settled = true, bool? rose, bool? logged}) =>
+        roughNightDrink(settled: settled, tempRose: rose, logged: logged);
+
+    test('only on a settled night whose temperature did not rise', () {
+      expect(of(rose: false, logged: false), RoughNightDrink.ask);
+      expect(of(rose: true, logged: false), RoughNightDrink.none);
+      expect(of(rose: null, logged: false), RoughNightDrink.none);
+      expect(
+        of(settled: false, rose: false, logged: false),
+        RoughNightDrink.none,
+      );
+      // The journal could not be read, so the answer may already be in it.
+      expect(of(rose: false, logged: null), RoughNightDrink.none);
+    });
+
+    test('a logged drink is not asked about again', () {
+      expect(of(rose: false, logged: true), RoughNightDrink.yes);
+      expect(of(rose: null, logged: true), RoughNightDrink.yes);
+      expect(of(rose: true, logged: true), RoughNightDrink.none);
+      expect(
+        of(settled: false, rose: false, logged: true),
+        RoughNightDrink.none,
+      );
+    });
+
+    test('a missing temperature is not a temperature that held', () {
+      bool? rose(double? temp) =>
+          roughNightSignCount('2026-09-10', _series(_rough(temp: temp)))!
+              .tempRose;
+      expect(rose(null), isNull);
+      expect(rose(0), isFalse);
+      expect(rose(3), isTrue);
+    });
+
+    test('the numbers are the night and the centre it was judged against', () {
+      final r = roughNightSignCount('2026-09-10', _series(_rough(temp: 0)))!;
+      // The dip did not move past its own change, so it has no row.
+      expect(r.shifts, [
+        (key: 'rhr', value: 75.0, usual: 59.0),
+        (key: 'rmssd', value: 20.0, usual: 49.0),
+      ]);
     });
   });
 
@@ -330,6 +407,119 @@ void main() {
       expect(night.ask, isNot(contains('poor sleep')));
       await pump(t, const RoughNightCard(night: flagged, ask: 'on'));
       expect(find.text('sick'), findsNothing);
+    });
+  });
+
+  group('the drink question on the card', () {
+    RoughNight night(RoughNightDrink drink) => RoughNight(
+      day: '2026-09-10',
+      signs: 2,
+      descriptor: 'x',
+      moved: const ['your resting heart rate ran higher', 'your HRV ran lower'],
+      knows: const [],
+      shifts: const [
+        (key: 'rhr', value: 61.4, usual: 53.6),
+        (key: 'rmssd', value: 38, usual: 62),
+      ],
+      drink: drink,
+    );
+    const question = 'Had a drink last night?';
+    const heading = 'How it affected your night';
+    const invite = 'Tell it what happened';
+
+    late _Repo repo;
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
+      repo = _Repo();
+    });
+
+    Future<void> pump(WidgetTester t, RoughNight n, {String? ask}) async {
+      final app = AppState.forTesting()..repo = repo;
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              // A new key each time, so a second pump is a reopened screen.
+              child: RoughNightCard(key: UniqueKey(), night: n, ask: ask),
+            ),
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('takes the place of the open question', (t) async {
+      await pump(t, night(RoughNightDrink.ask));
+      expect(find.text(question), findsOneWidget);
+      expect(find.text(invite), findsNothing);
+      expect(find.text(heading), findsNothing);
+    });
+
+    testWidgets('is not asked where the night does not call for it',
+        (t) async {
+      await pump(t, night(RoughNightDrink.none));
+      expect(find.text(question), findsNothing);
+      expect(find.text(invite), findsOneWidget);
+    });
+
+    testWidgets('is not asked once questions were declined for good',
+        (t) async {
+      await pump(t, night(RoughNightDrink.ask), ask: 'never');
+      expect(find.text(question), findsNothing);
+    });
+
+    testWidgets('yes tags the evening before and shows what moved', (t) async {
+      repo.journal['2026-09-09'] = (['gym'], 'leg day');
+      await pump(t, night(RoughNightDrink.ask));
+      await t.tap(find.text('Yes'));
+      await t.pumpAndSettle();
+
+      expect(repo.journal.keys, ['2026-09-09']);
+      expect(repo.journal['2026-09-09']!.$1, ['gym', 'alcohol']);
+      expect(repo.journal['2026-09-09']!.$2, 'leg day');
+      expect(find.text(question), findsNothing);
+      expect(find.text(heading), findsOneWidget);
+      // 61 and 54 are what is printed, so the difference is 7 and not 8.
+      expect(
+        find.text('Resting heart rate 61, usually 54 (+7 bpm)'),
+        findsOneWidget,
+      );
+      expect(find.text('HRV 38, usually 62 (−24 ms)'), findsOneWidget);
+    });
+
+    testWidgets('a yes that could not be saved is still a question',
+        (t) async {
+      repo.failWrites = true;
+      await pump(t, night(RoughNightDrink.ask));
+      await t.tap(find.text('Yes'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      expect(find.text('That has not been applied'), findsOneWidget);
+      expect(find.text(heading), findsNothing);
+    });
+
+    testWidgets('no is remembered and leaves the plain card', (t) async {
+      await pump(t, night(RoughNightDrink.ask));
+      await t.tap(find.text('No'));
+      await t.pumpAndSettle();
+      expect(repo.journal, isEmpty);
+      expect(find.text(question), findsNothing);
+      expect(find.text(invite), findsOneWidget);
+
+      await pump(t, night(RoughNightDrink.ask));
+      expect(find.text(question), findsNothing);
+      expect(find.text(invite), findsOneWidget);
+    });
+
+    testWidgets('a night already logged goes straight to what moved',
+        (t) async {
+      await pump(t, night(RoughNightDrink.yes));
+      expect(find.text(question), findsNothing);
+      expect(find.text(invite), findsNothing);
+      expect(find.text(heading), findsOneWidget);
     });
   });
 }
