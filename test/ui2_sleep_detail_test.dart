@@ -123,6 +123,20 @@ void main() {
     expect(find.textContaining('1h 00m shorter than usual'), findsOneWidget);
   });
 
+  testWidgets('a dismissed rough night is not swapped for the high-HR card',
+      (t) async {
+    SharedPreferences.setMockInitialValues(
+        {'rough_night.dismissed': '2026-05-20'});
+    await Prefs.reload();
+    addTearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
+    });
+    await _pump(t,
+        SleepData(day: '2026-05-20', night: _night(elevated: true)));
+    expect(find.text('Sleeping heart rate ran high'), findsNothing);
+  });
+
   testWidgets('an extreme night and an elevated sleeping heart rate are called '
       'out; nothing else is', (t) async {
     await _pump(

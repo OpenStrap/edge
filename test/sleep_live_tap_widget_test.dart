@@ -69,4 +69,30 @@ void main() {
     expect(app.sleepLiveStart, isNull);
     expect(find.text('Going to bed'), findsOneWidget);
   });
+
+  testWidgets('the too-long note goes with the start it was about', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+      value: app,
+      child: MaterialApp(
+        home: Scaffold(
+          body: SleepLiveTap(onSaved: () {}, onTooLong: (_) {}),
+        ),
+      ),
+    ));
+    await app.startSleepLive(
+        DateTime.now().subtract(const Duration(hours: 20)));
+    await t.pump();
+    await t.tap(find.text('I’m awake'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await t.pump();
+    expect(find.textContaining('longer than a night'), findsOneWidget);
+
+    app.cancelSleepLive();
+    await t.pump();
+    expect(find.textContaining('longer than a night'), findsNothing);
+  });
 }

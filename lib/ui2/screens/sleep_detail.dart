@@ -814,7 +814,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     }
 
     if (_failed && !Shown.has(c, SleepSection.night)) {
-      return _frame(c, title, [_answer(c, p, const SleepData(), const {})]);
+      return _frame(c, title, [
+        Text(l?.wellnessLoadFailedTitle ?? 'This could not be read',
+            style: F.body.copyWith(color: p.ink2)),
+        const SizedBox(height: S.x2),
+        _answer(c, p, const SleepData(), const {}),
+      ]);
     }
 
     if (!d.hasNight) {
@@ -2559,7 +2564,9 @@ builder: (c, _, _) => Scrubber(
 
     final noc = n['nocturnal'];
     final vsBase = noc is Map ? noc['vs_baseline_bpm'] as num? : null;
+    // Closing or answering the rough card must not bring this one up instead.
     if (rough == null &&
+        Prefs.getString(kRoughNightDismissed, '') != d.day &&
         noc is Map &&
         noc['elevated'] == true &&
         vsBase != null) {

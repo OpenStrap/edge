@@ -25,6 +25,8 @@ class SleepLiveTap extends StatefulWidget {
 
 class _SleepLiveTapState extends State<SleepLiveTap> {
   String? _note;
+  /// [_note] talks about the pending start, so it goes when the start does.
+  bool _noteNeedsStart = false;
   bool _busy = false;
 
   @override
@@ -37,6 +39,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
   Future<void> _start(AppState app, AppLocalizations? l) async {
     final ok = await app.startSleepLive();
     if (!mounted) return;
+    _noteNeedsStart = false;
     setState(() => _note = ok
         ? null
         : l?.sleepLiveStartFailed ??
@@ -44,7 +47,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
   }
 
   Future<void> _wake(AppState app, AppLocalizations? l) async {
-    setState(() => (_busy = true, _note = null));
+    setState(() => (_busy = true, _note = null, _noteNeedsStart = false));
     String? note;
     try {
       final r = await app.endSleepLive();
@@ -60,9 +63,11 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
                       'Saved. If your band has this night stored, it scores after the next sync.';
           widget.onSaved();
         case LiveSleepVerdict.tooShort:
+          _noteNeedsStart = true;
           note = l?.sleepLiveTooShort ??
               'That was under 10 minutes, so nothing was saved. Cancel it, or keep going.';
         case LiveSleepVerdict.tooLong:
+          _noteNeedsStart = true;
           note = l?.sleepLiveTooLong ??
               'That was longer than a night. Set the times you were actually in bed.';
           widget.onTooLong(r);
@@ -118,7 +123,10 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
           ),
         ]),
       ],
-      if (_note != null)
+      if (_busy)
+        Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
+            style: F.cap.copyWith(color: p.ink3)),
+      if (_note != null && !(_noteNeedsStart && start == null))
         Semantics(
           container: true,
           liveRegion: true,
