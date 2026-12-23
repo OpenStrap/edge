@@ -330,8 +330,7 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted — this is a '
-                  'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),

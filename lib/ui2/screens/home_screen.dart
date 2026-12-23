@@ -3517,8 +3517,7 @@ class _HomeScreenState extends State<HomeScreen>
               : (l?.homeDayLoadFailedTitle(prettyDay(_day, l)) ??
                   '${prettyDay(_day, l)} could not be read'),
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted — this is a '
-              'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           icon: LucideIcons.databaseZap,
         ),
       // A sync or a derive in flight on an ordinary morning. It used to show
@@ -3550,8 +3549,7 @@ class _HomeScreenState extends State<HomeScreen>
         StatusCard(
           l?.homeWearableLoadFailedTitle ?? 'Device readings could not be read',
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted — this is a '
-              'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => _model.refresh(LoadCause.retry),

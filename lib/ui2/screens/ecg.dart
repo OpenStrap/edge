@@ -210,8 +210,7 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
             StatusCard(
               l?.wellnessLoadFailedTitle ?? 'This could not be read',
               l?.wellnessLoadFailedBody ??
-                  'Reading your stored data failed. Nothing was deleted — this '
-                      'is a read that went wrong, not missing data.',
+                  'Nothing was deleted.',
               fix: l?.homeTryAgain ?? 'Try again',
               icon: LucideIcons.databaseZap,
               onFix: _load,

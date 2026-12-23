@@ -189,7 +189,7 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
       return detailScaffold(c, title, [
         const SizedBox(height: S.x4),
         StatusCard(l?.wellnessLoadFailedTitle ?? 'This could not be read',
-            l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
+            l?.wellnessLoadFailedBody ?? 'Nothing was deleted.',
             fix: l?.reportSaveRetry ?? 'Try again',
             onFix: () => have == null
                 ? _loadMetrics(LoadCause.retry)

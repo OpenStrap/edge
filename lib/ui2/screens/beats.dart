@@ -246,8 +246,7 @@ class _BeatsState extends DetailState<Beats, BeatsData> {
                 : (l?.homeDayLoadFailedTitle(prettyDay(requestedDay, l)) ??
                     '${prettyDay(requestedDay, l)} could not be read'),
             l?.homeLoadFailedBody ??
-                'The stored day failed to load. Nothing was deleted — this is a '
-                    'read that went wrong, not missing data.',
+                'Nothing was deleted.',
             fix: l?.homeTryAgain ?? 'Try again',
             icon: LucideIcons.databaseZap,
             onFix: () => load(LoadCause.retry),

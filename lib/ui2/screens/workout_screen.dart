@@ -177,9 +177,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                       loc?.workoutLoadFailedTitle ??
                           'Activity could not be read',
                       loc?.workoutLoadFailedBody ??
-                          'Your sessions failed to load. Nothing was deleted '
-                              '— this is a read that went wrong, not missing '
-                              'data.',
+                          'Nothing was deleted.',
                       icon: LucideIcons.triangleAlert,
                       fix: loc?.homeTryAgain ?? 'Try again',
                       onFix: () => _load(LoadCause.retry),
@@ -512,8 +510,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           loc?.workoutZonesUnreadableTitle ??
               'Heart-rate zones could not be read',
           loc?.workoutZonesUnreadableBody ??
-              'Your heart-rate zone data failed to load. Nothing was deleted; this '
-                  'is a read that went wrong, not missing data.',
+              'Nothing was deleted.',
           icon: LucideIcons.triangleAlert,
           fix: loc?.homeTryAgain ?? 'Try again',
           onFix: () => _load(LoadCause.retry),

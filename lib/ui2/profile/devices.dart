@@ -404,7 +404,7 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
                   if (Shown.failed(c, _model.key))
                     StatusCard(
                       l?.wellnessLoadFailedTitle ?? 'This could not be read',
-                      l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
+                      l?.wellnessLoadFailedBody ?? 'Nothing was deleted.',
                       fix: l?.homeTryAgain ?? 'Try again',
                       onFix: () => _load(LoadCause.retry),
                     )

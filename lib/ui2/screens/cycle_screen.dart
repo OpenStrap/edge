@@ -384,8 +384,7 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             ? 'Could not read your cycle data'
             : l.healthCouldNotRead(l.cycleWhatCycleData),
         l?.healthReadFailedBody ??
-            'The stored rows failed to load. Nothing was deleted — this is a '
-                'read that went wrong.',
+            'Nothing was deleted.',
         fix: l?.healthTryAgain ?? 'Try again',
         icon: LucideIcons.databaseZap,
         onFix: () => _load(LoadCause.retry),

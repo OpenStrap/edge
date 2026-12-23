@@ -294,7 +294,7 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
         if (Shown.failed(c, model.key))
           StatusCard(
             l?.wellnessLoadFailedTitle ?? 'This could not be read',
-            l?.homeLoadFailedBody ?? 'The stored day failed to load.',
+            l?.homeLoadFailedBody ?? 'Nothing was deleted.',
             fix: l?.homeTryAgain ?? 'Try again',
             onFix: () => load(LoadCause.retry),
           )

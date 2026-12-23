@@ -679,8 +679,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     return StatusCard(
       l?.healthCouldNotRead(what) ?? 'Could not read your $what',
       l?.healthReadFailedBody ??
-          'The stored rows failed to load. Nothing was deleted — this is a '
-              'read that went wrong.',
+          'Nothing was deleted.',
       fix: l?.healthTryAgain ?? 'Try again',
       icon: LucideIcons.databaseZap,
       onFix: retry,

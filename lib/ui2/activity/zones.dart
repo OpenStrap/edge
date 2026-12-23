@@ -346,12 +346,8 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
         const SizedBox(height: S.x2),
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
-          // NOT `homeLoadFailedBody`: this screen reads zone anchors, not a
-          // stored day, so "the stored day failed to load" would name the wrong
-          // thing. The generic body says what actually failed.
           l?.wellnessLoadFailedBody ??
-              'Reading your stored data failed. Nothing was deleted — this is a '
-                  'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),

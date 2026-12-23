@@ -576,7 +576,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final l = AppLocalizations.of(c);
     return StatusCard(
       l?.wellnessLoadFailedTitle ?? 'This could not be read',
-      l?.wellnessLoadFailedBody ?? 'Reading your stored data failed.',
+      l?.wellnessLoadFailedBody ?? 'Nothing was deleted.',
       fix: l?.coachTryAgainFix ?? 'Try again',
       icon: LucideIcons.databaseZap,
       onFix: retry,
