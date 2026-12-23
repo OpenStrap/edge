@@ -237,10 +237,32 @@ void main() {
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: 18.5), _man20)));
       expect(find.text('Diesel'), findsOneWidget);
       expect(
-          find.text('Big engine, quick recovery, holds pace.'), findsOneWidget);
+          find.text('Big engine, quick recovery, heart rate holds steady.'),
+          findsOneWidget);
       expect(find.textContaining('High, from 3 workouts'), findsNWidgets(3));
       expect(find.text('18.5'), findsOneWidget);
       expect(find.text('Closest change: Rebound'), findsOneWidget);
+    });
+
+    testWidgets('a reading that rounds onto its line shows which side it is on',
+        (t) async {
+      await pump(
+          t,
+          AthleteTypeScreen(
+              data: athleteTypeOf(
+                  _r(vo2: 54.38, hrr: 17.96, drift: 4.9587), _man20)));
+      expect(find.text('<54.4'), findsOneWidget);
+      expect(find.text('<18.0'), findsOneWidget);
+      expect(find.text('<5.0'), findsOneWidget);
+
+      await pump(
+          t,
+          AthleteTypeScreen(
+              key: UniqueKey(),
+              data: athleteTypeOf(_r(vo2: 54.4, hrr: 18, drift: 5), _man20)));
+      expect(find.text('54.4'), findsOneWidget);
+      expect(find.text('18.0'), findsOneWidget);
+      expect(find.text('5.0'), findsOneWidget);
     });
 
     testWidgets('a missing axis: no name, and what it needs', (t) async {

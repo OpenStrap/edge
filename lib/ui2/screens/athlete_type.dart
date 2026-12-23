@@ -144,11 +144,16 @@ Widget _row(AppLocalizations? l, AthleteAxis a, AthleteResult r) {
         'Heart rate drop in the first minute after effort. High is 18 bpm or '
             'more.',
     AthleteAxis.durability => l?.atypeDurabilityHow ??
-        'Heart rate rise from the first half of a steady workout to the '
-            'second. High is a rise under 5%.',
+          'Heart rate rise between the two halves of a steady '
+              'workout, leaving out the first 10 minutes and any '
+              'cool-down. High is a rise under 5%.',
   };
-  // One decimal: as a whole number, 17.6 would print as a low 18.
-  return MetricRow(icon, color, _axisName(l, a), displayFixed(m.value, 1),
+  // A reading under its line can still round up onto it (4.96 against 5.0),
+  // and would then contradict its own level. Durability is high when under.
+  final under = (a == AthleteAxis.durability) == m.high;
+  final shown = displayFixed(m.value, 1);
+  final onLine = under && shown == displayFixed(m.threshold, 1);
+  return MetricRow(icon, color, _axisName(l, a), onLine ? '<$shown' : shown,
       unit: unit, sub: '$level\n$how');
 }
 
@@ -161,25 +166,33 @@ String _needs(AppLocalizations? l, AthleteAxis a, AthleteResult r) =>
       AthleteAxis.rebound =>
         l?.atypeNeedsRecovery ?? 'Needs 3 workouts with a recovery reading',
       AthleteAxis.durability => l?.atypeNeedsSteady ??
-          'Needs 3 runs, walks, rides or rows of 30 minutes or more, '
-              'averaging over 100 bpm',
+          'Needs 3 runs, walks, rides or rows with 20 minutes '
+              'averaging over 100 bpm, not counting the first 10 minutes '
+              'or the cool-down',
     };
 
 String _line(AppLocalizations? l, AthleteType t) => switch (t) {
       AthleteType.diesel =>
-        l?.atypeDiesel ?? 'Big engine, quick recovery, holds pace.',
+        l?.atypeDiesel ??
+          'Big engine, quick recovery, heart rate holds steady.',
       AthleteType.racer => l?.atypeRacer ??
-          'Big engine and quick recovery; fades on long efforts.',
+          'Big engine and quick recovery; heart rate climbs during '
+              'steady workouts.',
       AthleteType.grinder => l?.atypeGrinder ??
-          'Big engine, steady for hours; slower to recover.',
+          'Big engine, heart rate holds steady; slower to recover.',
       AthleteType.powerhouse =>
-        l?.atypePowerhouse ?? 'Big engine that burns fast.',
+        l?.atypePowerhouse ??
+          'Big engine; slower to recover, and heart rate climbs '
+              'during steady workouts.',
       AthleteType.metronome => l?.atypeMetronome ??
-          'Very steady and quick to recover; engine has room to grow.',
+          'Heart rate holds steady and recovery is quick; engine has '
+              'room to grow.',
       AthleteType.sparkplug => l?.atypeSparkplug ??
-          'Quick bursts and quick recovery; short range.',
+          'Quick recovery; heart rate climbs during steady workouts, '
+              'and engine has room to grow.',
       AthleteType.steady => l?.atypeSteady ??
-          'Holds an even effort; engine and recovery have room to grow.',
+          'Heart rate holds steady; engine and recovery have room to '
+              'grow.',
       AthleteType.starter => l?.atypeStarter ??
           'Early days on all three, the most room to move.',
     };
