@@ -4816,5 +4816,6 @@
   "streakTierPhoenix": "Phönix",
   "streakDaysUnit": "{n, plural, one{Tag} other{Tage}}",
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
-  "streakTopTier": "Höchste Stufe"
+  "streakTopTier": "Höchste Stufe",
+  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen."
 }

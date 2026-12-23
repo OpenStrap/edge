@@ -4816,5 +4816,6 @@
   "streakTierPhoenix": "Phénix",
   "streakDaysUnit": "{n, plural, one{jour} other{jours}}",
   "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
-  "streakTopTier": "Niveau maximal"
+  "streakTopTier": "Niveau maximal",
+  "whyHrvTooNoisy": "Le rythme des battements était trop bruité pour mesurer la VFC de cette nuit."
 }

@@ -572,6 +572,10 @@ class LocalRepositoryImpl extends LocalRepository {
         : null;
 
     final rmssd = showOvernight ? _scalar(sleepBundle, 'rmssd') : null;
+    // A night whose beats were refused says so, or the tile is blank with no
+    // reason. Note only, no value.
+    final hrvSession = clinical['rmssd_sleep_session'];
+    final hrvNote = hrvSession is Map ? '${hrvSession['note']}' : '';
     // Readiness/recovery: when the composite abstains for lack of baseline, the
     // envelope carries a `need_baseline:have=H,need=N` note. Pass that note
     // through so the hero can render "Need N more nights" instead of a number.
@@ -713,7 +717,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
     final hrv = rmssd == null
         ? null
-        : {
+        : <String, dynamic>{
             'rmssd': rmssd,
             'sdnn': _scalar(b, 'sdnn'),
             // Same baseline getDayHeart emits: the 28 nights before this
@@ -754,7 +758,10 @@ class LocalRepositoryImpl extends LocalRepository {
       if (provisionalSkin?['value'] != null ||
           provisionalSkin?['dev_c'] != null)
         'skin_temp_provisional': provisionalSkin,
-      'hrv': hrv,
+      'hrv': hrv ??
+          (showOvernight && hrvNote.startsWith('rmssd_refused:')
+              ? {'note': hrvNote}
+              : null),
       'skin_temp': sleepBundle != null
           ? await _skinTempBlock(sleepBundle)
           : const {'value': null},

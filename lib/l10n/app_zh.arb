@@ -4816,5 +4816,6 @@
   "streakTierPhoenix": "凤凰",
   "streakDaysUnit": "{n, plural, other{天}}",
   "streakDaysCount": "{n, plural, other{{n} 天}}",
-  "streakTopTier": "最高等级"
+  "streakTopTier": "最高等级",
+  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。"
 }

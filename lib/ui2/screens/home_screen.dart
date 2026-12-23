@@ -2705,7 +2705,8 @@ class HomeData {
         settledRhr.value == null && provisionalRhr.value != null;
     final rhrProvisional = rhrFromProvisional && greyWhileSettling;
     final settledHrv = overnightMetric(
-        today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l,
+        // With no value, today['hrv'] carries only the reason it was refused.
+        today, rmssd == null ? today['hrv'] : {'value': rmssd, 'unit': 'ms'}, l,
       );
     final hrvProv = today['hrv_provisional'];
     final provisionalRmssd = vitalsOn && hrvProv is Map && hrvProv['provisional'] == true

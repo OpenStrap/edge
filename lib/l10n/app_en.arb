@@ -20896,5 +20896,9 @@
   "streakDaysCount": "{n, plural, one{{n} day} other{{n} days}}",
   "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}},
   "streakTopTier": "Top tier",
-  "@streakTopTier": {"description": "Share card line when the top tier is held."}
+  "@streakTopTier": {"description": "Share card line when the top tier is held."},
+  "whyHrvTooNoisy": "Beat timing was too noisy to measure HRV for this night.",
+  "@whyHrvTooNoisy": {
+    "description": "Why a night has no HRV: the beat-to-beat intervals were too noisy"
+  }
 }

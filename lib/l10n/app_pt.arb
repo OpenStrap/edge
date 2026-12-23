@@ -4802,5 +4802,6 @@
   "streakTierPhoenix": "Fênix",
   "streakDaysUnit": "{n, plural, =0{dias} one{dia} other{dias}}",
   "streakDaysCount": "{n, plural, =0{{n} dias} one{{n} dia} other{{n} dias}}",
-  "streakTopTier": "Nível máximo"
+  "streakTopTier": "Nível máximo",
+  "whyHrvTooNoisy": "O intervalo entre batimentos tinha ruído demais para medir a VFC desta noite."
 }

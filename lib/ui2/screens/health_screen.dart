@@ -149,7 +149,7 @@ class HealthData {
   Metric get hrv {
     final b = today['hrv'];
     final rmssd = b is Map ? b['rmssd'] as num? : null;
-    if (rmssd == null || b is! Map) return Metric.empty;
+    if (b is! Map) return Metric.empty;
     return Metric.parse(
         {...b.cast<String, dynamic>(), 'value': rmssd, 'unit': 'ms'});
   }
