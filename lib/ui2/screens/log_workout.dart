@@ -293,6 +293,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     final picked = await showModalBottomSheet<Activity>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       sheetAnimationStyle: sheetMotion(context),
       backgroundColor: P.of(context).card,
       shape: const RoundedRectangleBorder(borderRadius: R.rXl),

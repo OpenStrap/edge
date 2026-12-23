@@ -48,7 +48,8 @@ class _ScanSheet extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     return SafeArea(
-      child: Padding(
+      // the square preview is taller than a landscape screen
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(S.x5, S.x4, S.x5, S.x6),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -103,7 +104,8 @@ class _CameraProblem extends StatelessWidget {
     final l = AppLocalizations.of(c);
     final denied = error.permissionDenied;
     return Center(
-      child: Padding(
+      // the card can be taller than the preview square it sits in
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(S.x4),
         child: StatusCard(
           denied

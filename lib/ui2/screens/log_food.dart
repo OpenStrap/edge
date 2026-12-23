@@ -538,34 +538,32 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
               ],
             ),
             const SizedBox(height: S.x4),
-            Row(
+            // wraps: four equal quarters broke words in longer languages
+            Wrap(
+              spacing: S.x2,
+              runSpacing: S.x2,
               children: [
-                for (final m in kMeals) ...[
-                  Expanded(
-                    child: Semantics(
-                      selected: m == _meal,
-                      child: Pressable(
-                        onTap: () => setState(() => _meal = m),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: S.x3),
-                          decoration: BoxDecoration(
-                            color: m == _meal ? p.fill(C.domFood) : p.card2,
-                            borderRadius: R.rSm,
-                          ),
-                          child: Center(
-                            child: Text(
-                              _mealLabel(c, m),
-                              style: F.cap.copyWith(
-                                color: m == _meal ? p.inkOnFill : p.ink2,
-                              ),
-                            ),
+                for (final m in kMeals)
+                  Semantics(
+                    selected: m == _meal,
+                    child: Pressable(
+                      onTap: () => setState(() => _meal = m),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: S.x4, vertical: S.x3),
+                        decoration: BoxDecoration(
+                          color: m == _meal ? p.fill(C.domFood) : p.card2,
+                          borderRadius: R.rSm,
+                        ),
+                        child: Text(
+                          _mealLabel(c, m),
+                          style: F.cap.copyWith(
+                            color: m == _meal ? p.inkOnFill : p.ink2,
                           ),
                         ),
                       ),
                     ),
                   ),
-                  if (m != kMeals.last) const SizedBox(width: S.x2),
-                ],
               ],
             ),
             const SizedBox(height: S.x3),

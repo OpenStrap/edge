@@ -148,6 +148,12 @@ void main() {
     expect(find.text('Nothing you have logged matches that.'), findsOneWidget);
   });
 
+  testWidgets('the meal chips wrap rather than share one row', (t) async {
+    await _pump(t, const LogFoodSheet());
+    expect(find.ancestor(of: find.text('Dinner'), matching: find.byType(Wrap)),
+        findsOneWidget);
+  });
+
   testWidgets('a meal can be logged at a chosen time', (t) async {
     await _pump(t, const LogFoodSheet(meal: 'breakfast'));
     await t.tap(find.text('Time'));

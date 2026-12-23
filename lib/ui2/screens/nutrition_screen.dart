@@ -619,6 +619,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       sheetAnimationStyle: sheetMotion(context),
       backgroundColor: P.of(context).card,
       shape: const RoundedRectangleBorder(
@@ -626,7 +627,8 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       ),
       builder: (_) => StatefulBuilder(builder: (s, setSheet) {
         final l = AppLocalizations.of(s);
-        return Padding(
+        // scrolls, so Save stays reachable above the keyboard at large text
+        return SingleChildScrollView(
           padding: EdgeInsets.only(
               left: S.x5,
               right: S.x5,
@@ -1137,8 +1139,6 @@ class _WaterRow extends StatelessWidget {
                   ? (l?.nutritionNotLogged ?? 'Not logged')
                   : (l?.nutritionTapToChange ?? 'Tap − or + to change'),
               style: F.over.copyWith(color: p.ink3),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ]),
         ),
@@ -1147,20 +1147,28 @@ class _WaterRow extends StatelessWidget {
         // steps through 0.8 → 1.0 → 1.2.
         ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 78, maxWidth: 120),
-          child: Text(
-            // NEVER a bare em-dash. An absent value says the word; a dash is a
-            // shrug the reader has to interpret, and the suite pins this.
-            held
-                ? ''
-                : ml == null
-                ? (l?.nutritionNoneYet ?? 'None yet')
-                : '${displayFixed(ml! / 1000, 1)} L',
-            textAlign: TextAlign.center,
-            style: ml == null
-                ? F.cap.copyWith(color: p.ink3)
-                : F.n24.copyWith(color: p.ink),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          // Shrinks rather than cuts: a truncated amount is a different number.
+          // Center keeps FittedBox from being stretched to the minimum width.
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                // NEVER a bare em-dash. An absent value says the word; a dash is a
+                // shrug the reader has to interpret, and the suite pins this.
+                held
+                    ? ''
+                    : ml == null
+                    ? (l?.nutritionNoneYet ?? 'None yet')
+                    : '${displayFixed(ml! / 1000, 1)} L',
+                textAlign: TextAlign.center,
+                style: ml == null
+                    ? F.cap.copyWith(color: p.ink3)
+                    : F.n24.copyWith(color: p.ink),
+                maxLines: 1,
+              ),
+            ),
           ),
         ),
         _WaterStep(LucideIcons.plus, onUp),

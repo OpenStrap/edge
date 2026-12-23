@@ -136,8 +136,14 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
               options: [
                 for (final m in _presets)
                   (m, l?.focusTimerMinutes(m) ?? '$m min'),
-                (_custom, l?.focusTimerCustom ?? 'Custom'),
               ],
+              selected: _pick,
+              onPick: (v) => setState(() => _pick = v),
+            ),
+            // own row: five equal tiles broke "Custom" mid-word
+            const SizedBox(height: S.x2),
+            ChoiceTiles<int>(
+              options: [(_custom, l?.focusTimerCustom ?? 'Custom')],
               selected: _pick,
               onPick: (v) => setState(() => _pick = v),
             ),

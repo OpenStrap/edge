@@ -2019,6 +2019,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                   label: loc?.healthMarkerLabel ?? 'Marker',
                   child: DropdownButton<LabMarker>(
                     isExpanded: true,
+                    // a long name wraps at large text instead of being cut
+                    itemHeight: null,
                     value: marker,
                     items: [
                       for (final m in l.markers)

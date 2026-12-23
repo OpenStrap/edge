@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/ui2/grammar.dart';
 import 'package:openstrap_edge/ui2/screens/focus_timer.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
 import 'package:provider/provider.dart';
@@ -34,6 +35,11 @@ void main() {
     expect(find.textContaining('at about the end time'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     expect(find.textContaining('could not be cleared'), findsNothing);
+  });
+
+  testWidgets('Custom has its own row under the presets', (t) async {
+    await t.pumpWidget(_host(app));
+    expect(find.byType(ChoiceTiles<int>), findsNWidgets(2));
   });
 
   testWidgets('a custom length states its range', (t) async {
