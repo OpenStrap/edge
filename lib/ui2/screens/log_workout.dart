@@ -540,22 +540,6 @@ class _LogWorkoutState extends State<LogWorkout> {
                           ? (l?.logWorkoutTimesUpdatedTitle ?? 'Times updated')
                           : (l?.logWorkoutLoggedTitle ?? 'Workout logged'),
                       _wrote!, icon: LucideIcons.circleCheck)
-                else
-                  VitalsOnlyMode.instance.on
-                      ? StatusCard(
-                          l?.logWorkoutMeasuredTitle ??
-                              'Measured from what the band recorded',
-                          l?.logWorkoutMeasuredBody ??
-                              'Calories come from your heart rate within these times. Nothing is guessed from duration.',
-                          icon: LucideIcons.heartPulse,
-                        )
-                      : StatusCard(
-                          l?.logWorkoutScoredTitle ??
-                              'Scored from what the band recorded',
-                          l?.logWorkoutScoredBody ??
-                              'Strain and calories come from your heart rate within these times, the same way the day is scored. Nothing is guessed from duration.',
-                          icon: LucideIcons.heartPulse,
-                        ),
                 const SizedBox(height: S.x4),
                 BigButton(
                   _saving

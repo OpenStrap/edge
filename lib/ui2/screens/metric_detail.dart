@@ -421,9 +421,8 @@ const _specs = <String, MetricSpec>{
     color: C.orange,
     icon: LucideIcons.thermometer,
     higherBetter: false,
-    suppress: 'A deviation, not a temperature. Imported nights carry different '
-              'units, so they are not charted together.',
-    suppressFix: 'Shown tonight on Vitals',
+    suppress: 'This is a change from your usual, not a temperature. Last '
+        'night\'s reading is on Vitals.',
     method: 'The night\'s mean raw sensor reading, expressed as distance from '
         'your own recent nights. The charted trend is that uncalibrated ADC '
         'distance, with no conversion to degrees. (A WHOOP 5 reads in real '
@@ -1019,8 +1018,8 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                     // their own HRV (on their device page) instead, and a
                     // chest strap records only during workouts.
                     : widget.metricKey == 'hrv' && !_bandPaired(context)
-                        ? (l?.metricDetailHrvNeedsBeatsFix ??
-                            'This chart needs beat-to-beat intervals recorded overnight, which only a device that records beats supplies. A chest strap records only during workouts, and many watches, rings and straps report their own HRV instead: it is on their device page')
+                        ? (l?.metricDetailOwnHrvOnDevicePage ??
+                            'If your device reports its own HRV, it is on its device page.')
                         : (l?.metricDetailWearBandFix ??
                             'Wear your device overnight to start the series'))
                 : '',
@@ -1394,13 +1393,15 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                     color: p.on(spec.color), fontWeight: FontWeight.w600),
               ),
             ),
-          const SizedBox(height: S.x1),
-          Text(
-            l?.metricDetailHistoryKeepsSource ??
-                'Days already finished keep the source they were calculated '
-                    'with.',
-            style: F.over.copyWith(color: p.ink3),
-          ),
+          if (_preferCandidate(d) != null) ...[
+            const SizedBox(height: S.x1),
+            Text(
+              l?.metricDetailHistoryKeepsSource ??
+                  'Days already finished keep the source they were calculated '
+                      'with.',
+              style: F.over.copyWith(color: p.ink3),
+            ),
+          ],
         ],
         // No chart on Today. These series carry one value per day, so a
         // one-day window is a single point — and a single point drawn on an

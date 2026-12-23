@@ -148,8 +148,8 @@ String _solBand(BuildContext c, double m) {
 Widget _noOvernightLines(BuildContext c) {
   final l = AppLocalizations.of(c);
   return StatusCard(
-    l?.sleepDetailNoOvernightTitle ?? 'No overnight signal lines',
-    l?.sleepDetailNoOvernightBody ?? 'No overnight recordings reached this day.',
+    l?.sleepDetailNoNightDataTitle ?? 'No overnight data',
+    l?.sleepDetailNoNightDataBody ?? 'Nothing was recorded for this night.',
     icon: LucideIcons.activity,
   );
 }
@@ -1132,7 +1132,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           InlineMetrics([
             if (waiting || inBed != null) (l?.sleepDetailInBed ?? 'IN BED', hm(inBed), C.indigo),
             if (watched != null)
-              (l?.sleepDetailWatched ?? 'WATCHED', hm(watched), C.sky),
+              (l?.sleepDetailRecorded ?? 'RECORDED', hm(watched), C.sky),
             if (waiting || eff != null)
               (watched == null
                   ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
@@ -1145,10 +1145,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         if (watched != null) ...[
           const SizedBox(height: S.x3),
           _values(Figure(
-            l?.sleepDetailWatchedExplain(hm(watched), hm(inBed!)) ??
-                'We watched ${hm(watched)} of your ${hm(inBed!)} in bed; the rest '
-                    'is not a measurement. Asleep, and the stage shares below, are out '
-                    'of the time we watched.',
+            l?.sleepDetailRecordedExplain(hm(watched), hm(inBed!)) ??
+                'Recorded ${hm(watched)} of your ${hm(inBed!)} in bed. '
+                    'Percentages use the recorded time.',
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
             ),
@@ -1219,12 +1218,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 mine
                     ? (l?.sleepDetailWindowMine ?? 'You set this window')
                     : fallback
-                        ? (l?.sleepDetailWindowFallback ??
-                            'This window was inferred from heart rate')
+                        ? (l?.sleepDetailWindowEstimatedHr ??
+                            'Sleep times estimated from heart rate')
                         : vendor
                         ? (l?.sleepDetailStagedByRing ?? 'Staged by your device')
-                        : (l?.sleepDetailWindowAuto ??
-                            'This window was staged from the signals'),
+                        : (l?.sleepDetailWindowDetected ??
+                            'Sleep times detected automatically'),
                 style: F.body.copyWith(color: p.ink),
               ),
             ),
@@ -1233,9 +1232,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           if (fallback) ...[
             const SizedBox(height: S.x2),
             Text(
-              l?.sleepDetailWindowFallbackBody ??
-                  'Staging could not find the edges, so the times are a best '
-                      'guess.',
+              l?.sleepDetailWindowBestGuess ??
+                  'These are a best guess. Check them.',
               style: F.cap.copyWith(color: p.ink3),
             ),
           ],
@@ -1705,22 +1703,19 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               ),
             ),
         ],
-        const SizedBox(height: S.x2),
-        _values(Figure(
-          cycles > 0
-              ? (mean == null
-                  ? (l?.sleepDetailTapDragCycles(cycles) ??
-                      'Tap or drag the chart for any moment. $cycles '
-                          '${cycles == 1 ? 'cycle' : 'cycles'}.')
-                  : (l?.sleepDetailTapDragCyclesAvg(cycles, hm(mean)) ??
-                      'Tap or drag the chart for any moment. $cycles '
-                          '${cycles == 1 ? 'cycle' : 'cycles'}, ${hm(mean)} '
-                          'on average.'))
-              : (l?.sleepDetailTapDragNone ??
-                  'Tap or drag the chart for any moment of the night.'),
-          style: F.over.copyWith(color: p.ink3, height: 1.5),
-        ),
+        if (cycles > 0) ...[
+          const SizedBox(height: S.x2),
+          _values(Figure(
+            mean == null
+                ? (l?.sleepDetailCycleCount(cycles) ??
+                    '$cycles ${cycles == 1 ? 'cycle' : 'cycles'}.')
+                : (l?.sleepDetailCycleCountAvg(cycles, hm(mean)) ??
+                    '$cycles ${cycles == 1 ? 'cycle' : 'cycles'}, ${hm(mean)} '
+                        'on average.'),
+            style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
+          ),
+        ],
         if (_shape(c, d) case final shape?) ...[
           const SizedBox(height: S.x2),
           _values(Figure(shape, style: F.over.copyWith(color: p.ink3, height: 1.5)),
@@ -1797,12 +1792,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final parts = [
       if (w != null)
         w == 0
-            ? (l?.sleepDetailNoWakeups ??
-                'No wake-ups of 5 minutes or more; shorter ones are invisible to '
-                    'a wrist.')
-            : (l?.sleepDetailAtLeastWakeups(w) ??
-                'At least $w wake-up${w == 1 ? '' : 's'} of 5 minutes or more; '
-                    'shorter ones are invisible to a wrist.'),
+            ? (l?.sleepDetailNoLongWakeups ??
+                'No wake-ups of 5 minutes or more.')
+            : (l?.sleepDetailLongWakeups(w) ??
+                'At least $w wake-up${w == 1 ? '' : 's'} of 5 minutes or more.'),
       if (longest != null)
         l?.sleepDetailLongestStretch(hm(longest)) ??
             'Longest unbroken stretch ${hm(longest)}.',
@@ -2273,9 +2266,6 @@ builder: (c, _, _) => Scrubber(
       {bool device = false,
   }) {
     final l = AppLocalizations.of(c);
-    // A device-staged night: the device counted its stages, so its own
-    // minutes, not our estimator's ranges.
-    final r = device || n['sleep_source'] == 'vendor_staged' ? null : _ranges(n);
     // The same figures, and the same colours, as the lanes on the chart.
     final totals = _stageTotals(n, device: device);
     final ink = Hypnogram.cols(P.of(c));
@@ -2311,18 +2301,6 @@ builder: (c, _, _) => Scrubber(
         ],
           ),
       ),
-      if (r != null) ...[
-        const SizedBox(height: S.x2),
-        // The range IS the reading, and the copy says so straight. A wrist
-        // infers stages from beat timing and movement; it does not count them.
-        // The width is this night's own — better coverage, narrower range —
-        // rather than one published figure applied to every night.
-        Text(
-            l?.sleepDetailStageRangeExplain ??
-                'Each stage is a range, narrower the better we saw the night. Deep is the widest; awake is one figure. Nerd stats has exact counts.',
-            style: F.over.copyWith(color: p.ink3, height: 1.5),
-          ),
-      ],
     ],
     );
   }

@@ -401,8 +401,8 @@ String localizedText(AppLocalizations? l, String text) {
     "Polar sensor" => l.presentationPolarSensor,
     "Garmin watch" => l.presentationGarminWatch,
     "Bluetooth heart rate sensor" => l.presentationBluetoothHeartRateSensor,
-    "A deviation, not a temperature. Imported nights carry different units, so they are not charted together." =>
-      l.supplementADeviationNotATemperaturefc109f,
+    "This is a change from your usual, not a temperature. Last night's reading is on Vitals." =>
+      l.skinTempChangeNotTemperature,
     "A dose is due." => l.supplementADoseIsDue1543e3,
     "A local model can take a while to load before its first reply. Default is 5 minutes (300s). Cloud providers always use 2 minutes." =>
       l.supplementALocalModelCanTake62d4a8,
@@ -607,7 +607,6 @@ String localizedText(AppLocalizations? l, String text) {
     "Rounds" => l.activitySetupRoundsLabel,
     "Save step goal" => l.supplementSaveStepGoalf99049,
     "Set step goal" => l.supplementSetStepGoalb12cf1,
-    "Shown tonight on Vitals" => l.supplementShownTonightOnVitalsa1d4ef,
     "Skin temperature" => l.signalSkinTempRaw,
     "Skin temperature elevated" => l.supplementSkinTemperatureElevated8165c1,
     "Sleep debt min" => l.supplementSleepDebtMin0cdfc7,

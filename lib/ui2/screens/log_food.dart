@@ -428,9 +428,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     return switch (o) {
       OffOutcome.ok => StatusCard(
           l?.logFoodNoNumbersTitle ?? 'No numbers for this one',
-          l?.logFoodNoNumbersBody ??
-              'Open Food Facts has the product but nothing usable on its '
-                  'nutrition — or what it had did not survive a sanity check.',
+          l?.logFoodNoUsableNumbers ??
+              'Open Food Facts has the product but no usable nutrition numbers. '
+                  'Type them off the pack.',
           icon: LucideIcons.scanBarcode,
         ),
       OffOutcome.notFound => StatusCard(
@@ -693,9 +693,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   C.domFood,
                   l?.logFoodScanBarcode ?? 'Scan a barcode',
                   sub: offLookupAllowed
-                      ? (l?.logFoodScanSubOn ??
-                          'Asks openfoodfacts.org about the barcode, and fills '
-                              'in what it can stand behind')
+                      ? (l?.logFoodScanLookupSub ??
+                          'Looks the pack up on openfoodfacts.org')
                       : (l?.logFoodScanSubOff ?? 'Looks the pack up online. Asks first'),
                   chevron: false,
                   onTap: _looking ? null : _scan,
@@ -904,11 +903,10 @@ Future<bool?> _askLookupConsent(BuildContext c) => showModalBottomSheet<bool>(
                 ),
                 const SizedBox(height: S.x3),
                 Text(
-                  l?.logFoodConsentBody2 ??
-                      'Their numbers are typed in by the public and a fair few of '
-                          'them are wrong, so anything that fails a sanity check is '
-                          'left blank rather than filled in. Everything it does fill '
-                          'in is yours to edit before you save.',
+                  l?.logFoodPublicNumbersConsent ??
+                      'Their numbers are typed in by the public and some are '
+                          'wrong. Ones that look impossible are left blank, and '
+                          'you can edit the rest before you save.',
                   style: F.body.copyWith(color: p.ink2, height: 1.5),
                 ),
                 const SizedBox(height: S.x3),

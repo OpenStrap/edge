@@ -393,14 +393,15 @@ void main() {
         unobservedMin: 106, // 486 in bed, 380 watched
       ),
     );
-    expect(find.text('WATCHED'), findsOneWidget);
+    expect(find.text('RECORDED'), findsOneWidget);
     expect(find.text('6h 20m'), findsOneWidget);
-    expect(find.textContaining('is not a measurement'), findsOneWidget);
+    expect(find.textContaining('Percentages use the recorded time'),
+        findsOneWidget);
   });
 
   testWidgets('a fully observed night says nothing about watching', (t) async {
     await _pump(t, SleepData(day: '2026-05-20', night: _night()));
-    expect(find.text('WATCHED'), findsNothing);
+    expect(find.text('RECORDED'), findsNothing);
     expect(find.text('ASLEEP OF THAT'), findsOneWidget);
   });
 
@@ -497,7 +498,7 @@ void main() {
     );
     expect(find.textContaining('At least 3 wake-ups of 5 minutes or more'),
         findsOneWidget);
-    expect(find.textContaining('invisible to a wrist'), findsOneWidget);
+    expect(find.textContaining('invisible to a wrist'), findsNothing);
     expect(
         find.textContaining('Longest unbroken stretch 2h 42m'), findsOneWidget);
   });
