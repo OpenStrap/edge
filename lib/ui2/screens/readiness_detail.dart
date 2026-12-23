@@ -142,7 +142,12 @@ class ReadinessData {
       ],
       inputsUsed: (v['inputs_used'] as num?)?.toInt() ?? 0,
       insightsStale: staleReasonOf(cd),
-      heldOverNight: heldOverNightOf(today),
+      // The held-over night is the last one with SLEEP, which need not have a
+      // score. Date the sentence from the history below it, so the two agree.
+      heldOverNight: heldOverNightOf(today) == null || pointsOf(chart).isEmpty
+          ? null
+          : dayLabelOf(DateTime.fromMillisecondsSinceEpoch(
+              pointsOf(chart).last.t * 1000)),
       series: denseDays(pointsOf(chart), 90),
       anchor: DateTime.now(),
       // Only read when there is nothing to explain away — a scored day has no
