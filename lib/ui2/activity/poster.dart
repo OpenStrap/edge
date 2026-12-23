@@ -187,10 +187,14 @@ class PosterCard extends StatelessWidget {
                   // decoded whole is 50-200 MB for a 300 pt card. The box is
                   // 16:9 wide so a landscape photo still keeps the full 3x
                   // height that cover needs.
-                  image: ResizeImage(photo!,
-                      width: (format.height * 3 * 16 / 9).round(),
-                      height: (format.height * 3 * 16 / 9).round(),
-                      policy: ResizeImagePolicy.fit),
+                  // The share sheet already sized its provider, and a
+                  // ResizeImage cannot wrap another one.
+                  image: photo is ResizeImage
+                      ? photo!
+                      : ResizeImage(photo!,
+                          width: (format.height * 3 * 16 / 9).round(),
+                          height: (format.height * 3 * 16 / 9).round(),
+                          policy: ResizeImagePolicy.fit),
                   fit: BoxFit.cover,
                   gaplessPlayback: true,
                 )
@@ -340,6 +344,16 @@ class PosterCard extends StatelessWidget {
           uiText(c, hero.$2),
           localizedExportCaption(c, r, hero.$3),
         )),
+        // A lifted total is meaningless unnamed, and 'loaded sets' is a
+        // caveat. Route and lap captions only repeat the title or the grid.
+        if (r.arch == Arch.strength && r.strength.volumeKg != null)
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(localizedExportCaption(c, r, hero.$3),
+                style: F.cap.copyWith(color: C.white.withValues(alpha: .70)),
+                maxLines: 1),
+          ),
         // The slack lives here, so the stats and the stamp stay pinned to
         // the bottom whether the session printed six or none. The map is
         // not in this column at all — it is behind everything, or in the
@@ -374,24 +388,15 @@ class PosterCard extends StatelessWidget {
 
   /// The activity, set large. It is the card's subject — what this picture is
   /// OF — and it spent a long time as an 11pt caption next to a 48pt number.
-  Widget _activity(BuildContext c, Color accent) => Row(
-    children: [
-      Flexible(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            r.activity.displayName(c).toUpperCase(),
-            style: F.n17.copyWith(color: accent, letterSpacing: .6),
-            maxLines: 1,
-          ),
+  Widget _activity(BuildContext c, Color accent) => FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          r.activity.displayName(c).toUpperCase(),
+          style: F.n17.copyWith(color: accent, letterSpacing: .6),
+          maxLines: 1,
         ),
-      ),
-        if (r.private) ...[
-          const SizedBox(width: S.x2),
-          Icon(LucideIcons.lock, size: 13, color: accent),
-        ],
-      ]);
+      );
 
   /// The one big number. scaleDown, not ellipsis — this is a fixed-size
   /// PICTURE, so a long value has nowhere to wrap to, and a truncated distance

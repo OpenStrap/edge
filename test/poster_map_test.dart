@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'dart:async';
+import 'dart:convert' show base64Decode;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -18,6 +19,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/poster.dart';
@@ -302,6 +304,50 @@ void main() {
     // large, is still one measurement.
     expect(find.text('DISTANCE'), findsNothing);
     expect(find.textContaining('12.42'), findsOneWidget);
+  });
+
+  testWidgets('an already sized photo is not wrapped again', (t) async {
+    final photo = ResizeImage(
+        MemoryImage(base64Decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
+            'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')),
+        width: 100,
+        height: 100,
+        policy: ResizeImagePolicy.fit);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(body: Center(child: PosterCard(_run, photo: photo))),
+      ),
+    );
+    expect(t.widget<Image>(find.byType(Image)).image, same(photo));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a lifted total is named, and no padlock is exported', (t) async {
+    final at = DateTime(2026, 8, 13, 18, 20);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: Scaffold(
+          body: Center(
+            child: PosterCard(ActivityResult(
+              allActivities.firstWhere((a) => archOf(a) == Arch.strength),
+              start: at,
+              duration: const Duration(minutes: 40),
+              private: true,
+              strength: StrengthLog([
+                LoggedSet('bench_press', 8, loadKg: 80, at: at),
+                LoggedSet('pull_up', 9, at: at),
+              ]),
+            )),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Volume of the loaded sets'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.lock), findsNothing);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('the poster draws without a basemap', (t) async {

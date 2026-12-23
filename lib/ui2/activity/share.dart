@@ -338,8 +338,9 @@ class _ShareSheetState extends State<ShareSheet> {
                     StatusCard(
                       l?.activityShareStatusPrivateTitle ??
                           'This session is private',
-                      l?.activityShareStatusPrivateBody ??
-                          'Hidden from summaries and exports.',
+                      l?.activityShareStatusPrivateSharedBody ??
+                          'Sharing this card still sends it. It stays out of '
+                              'summaries and data exports.',
                       icon: LucideIcons.lock,
                     ),
                     const SizedBox(height: S.x4),
@@ -399,7 +400,6 @@ class _ShareSheetState extends State<ShareSheet> {
                               ? (l?.activityShareAddPhoto ?? 'Add a photo')
                               : (l?.activityShareChangePhoto ??
                                   'Change photo'),
-                          sub: _photo?.path.split('/').last ?? '',
                           onTap: _pickPhoto),
                       if (_photo != null) ...[
                         Divider(color: p.line, height: 1),
