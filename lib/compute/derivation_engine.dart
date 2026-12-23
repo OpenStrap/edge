@@ -2675,10 +2675,14 @@ List<Map<String, dynamic>> composeOneHzFrames(
   final accelSpans = ownership[InputSignal.accel1Hz] ?? const <OwnedSpan>[];
   final ppgSpans = ownership[InputSignal.ppgRedIr] ?? const <OwnedSpan>[];
   final skinTempSpans = ownership[InputSignal.skinTempRaw] ?? const <OwnedSpan>[];
-  if (accelSpans.isEmpty && ppgSpans.isEmpty && skinTempSpans.isEmpty) {
-    // No secondary ownership resolved for any spliced signal (the single-
-    // device/import case oneHzSpans itself already covers) — skip the
-    // grouping allocation entirely and fall back to the plain row filter.
+  // Ownership resolves a span per signal even on a single-device install, so
+  // empty spans alone never catch that case: with one device in the page every
+  // splice below returns its base row.
+  final device = decodedRows.isEmpty ? null : decodedRows.first['device_id'];
+  if ((accelSpans.isEmpty && ppgSpans.isEmpty && skinTempSpans.isEmpty) ||
+      decodedRows.every((r) => r['device_id'] == device)) {
+    // Nothing to splice — skip the grouping allocation entirely and fall back
+    // to the plain row filter.
     if (oneHzSpans.isEmpty) return decodedRows;
     return [
       for (final r in decodedRows)
@@ -6235,7 +6239,12 @@ class DerivationEngine {
               (isFinalPage || splitIdx == 0) ? combined : combined.sublist(0, splitIdx);
           carry = (isFinalPage || splitIdx == 0)
               ? const <Map<String, dynamic>>[]
-              : combined.sublist(splitIdx);
+              // Plain maps: a sqflite row holds its whole result set, which
+              // would be copied into the next worker message with it.
+              : [
+                  for (final r in combined.sublist(splitIdx))
+                    Map<String, dynamic>.of(r),
+                ];
           if (toSend.isNotEmpty) {
             // decoded_rr carries the same rec_ts as its decoded_onehz parent,
             // so [rrFrom, lastSentRecTs] is a range read on decoded_rr's

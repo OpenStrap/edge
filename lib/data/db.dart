@@ -11194,48 +11194,52 @@ class LocalDb {
     // merging and patching plain [{t,v}] lists in memory. Lossless or no-op:
     // SeriesCodec leaves anything it cannot encode exactly as it found it.
     await db.transaction((txn) async {
-      var reviewedPayload = payloadJson;
       var reviewedSeries = series;
-      if (source == 'band') {
-        final previous = await txn.query('day_result', where: 'day_id = ? AND algo_version <= ?',
-          whereArgs: [dayId, kAlgoVersion], orderBy: 'algo_version DESC', limit: 1);
-        if (previous.isNotEmpty) {
-          // a corrupt stored row must not block replacing it
-          Map<String, dynamic>? old;
-          try {
-            old = Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map);
-          } catch (_) {}
-          if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
-        }
-        final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
-        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
-            nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
-        reviewedPayload = jsonEncode(bundle);
-        reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
+      // The served row this write replaces and the incoming bundle, each
+      // decoded once: this runs on the caller's isolate for every derived day.
+      Map<String, dynamic>? old;
+      final previous = await txn.query('day_result',
+          columns: ['payload_json'],
+          where: 'day_id = ? AND algo_version <= ?',
+          whereArgs: [dayId, kAlgoVersion],
+          orderBy: 'algo_version DESC',
+          limit: 1);
+      if (previous.isNotEmpty) {
+        // a corrupt stored row must not block replacing it
+        try {
+          old = Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map);
+        } catch (_) {}
       }
-      // Any source that stores a night window, an import included, can take or
-      // hand back a neighbouring day's auto-logged nap credit.
       Object? incoming;
       try {
         incoming = jsonDecode(payloadJson);
       } catch (_) {}
-      if (incoming is Map) {
-        final replaced = await txn.query('day_result',
-            columns: ['payload_json'],
-            where: 'day_id = ? AND algo_version <= ?',
-            whereArgs: [dayId, kAlgoVersion],
-            orderBy: 'algo_version DESC',
-            limit: 1);
-        Object? before;
-        if (replaced.isNotEmpty) {
-          try {
-            before = jsonDecode(replaced.single['payload_json'] as String);
-          } catch (_) {}
-        }
-        await ActivityStore.queueNapsCoveredBy(txn, dayId, incoming,
-            previous: before is Map ? before : null);
+      Map<String, dynamic>? bundle;
+      if (source == 'band') {
+        if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+        // Shallow copy: composing replaces top-level keys only, so [incoming]
+        // keeps the night window as it arrived.
+        bundle = Map<String, dynamic>.from(incoming as Map);
+        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
+            nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
+        reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
       }
-      final encodedPayload = SeriesCodec.encodePayloadJson(reviewedPayload);
+      // Any source that stores a night window, an import included, can take or
+      // hand back a neighbouring day's auto-logged nap credit.
+      if (incoming is Map) {
+        await ActivityStore.queueNapsCoveredBy(txn, dayId, incoming,
+            previous: old);
+      }
+      // A bundle that cannot be encoded is stored as it came, never lost.
+      final toStore = bundle ?? incoming;
+      String? encodedPayload;
+      if (toStore is Map) {
+        try {
+          encodedPayload = jsonEncode(
+              SeriesCodec.encodePayload(toStore.cast<String, dynamic>()));
+        } catch (_) {}
+      }
+      encodedPayload ??= bundle != null ? jsonEncode(bundle) : payloadJson;
       await txn.insert('day_result', {
         'day_id': dayId,
         'algo_version': algoVersion,
