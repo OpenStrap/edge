@@ -311,6 +311,8 @@ void main() {
     await t.tap(find.bySemanticsLabel('Play sample'));
     await t.pumpAndSettle();
     expect(find.bySemanticsLabel('Play sample'), findsOneWidget);
+    expect(find.text('Could not play the sample. Check your connection.'),
+        findsOneWidget);
   });
 
   testWidgets('an unexpected install error shows the failure message', (t) async {

@@ -2325,6 +2325,19 @@ class _DeviceDetailState extends State<DeviceDetail> {
   }
 }
 
+/// Set while a manual sync runs: a link answers a second call with `false` at
+/// once, which would read as "could not reach it".
+bool _manualSync = false;
+
+/// What forgetting a sensor costs. A ring or Mi Band also loses the pairing
+/// key this app minted, and the device keeps it.
+String forgetSensorBody(AppLocalizations? l, String? adapterId) =>
+    adapterId == kOura.id || adapterId == kMiBand234.id
+        ? (l?.devicesForgetKeyedSensorBody ??
+            'Nothing more is collected from it until you pair it again. Its pairing key is deleted from this phone, so you may have to factory reset it first. Everything already saved on this phone stays.')
+        : (l?.devicesForgetAnySensorBody ??
+            'Nothing more is collected from it until you pair it again. Everything already saved on this phone stays.');
+
 /// One manual sync tap: "syncing" snackbar, await [sync], then "synced" or
 /// the [fail] sentence. [fail] runs AFTER the await so it can read post-sync
 /// link state, and [AppLocalizations] is captured before it, as the
@@ -2336,12 +2349,21 @@ Future<void> syncWith(
   required Future<bool> Function() sync,
   required String Function(AppLocalizations?) fail,
 }) async {
+  if (_manualSync) return; // the first run reports its own result
+  _manualSync = true;
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
-  messenger?.showSnackBar(SnackBar(content: Text(start(l))));
-  final ok = await sync();
+  // Stays up for as long as the sync does; hidden below on every exit.
+  messenger?.showSnackBar(SnackBar(
+      content: Text(start(l)), duration: const Duration(minutes: 2)));
+  final bool ok;
+  try {
+    ok = await sync();
+  } finally {
+    _manualSync = false;
+    messenger?.hideCurrentSnackBar();
+  }
   if (!c.mounted) return;
-  messenger?.hideCurrentSnackBar();
   messenger?.showSnackBar(
       SnackBar(content: Text(ok ? (l?.devicesSynced ?? 'Synced.') : fail(l))));
 }
@@ -2481,8 +2503,7 @@ Future<void> _confirmForgetSensor(BuildContext c, HealthSource s) async {
         l?.devicesForgetSensor(s.displayName(c)) ?? 'Forget ${s.name}?',
       ),
       content: Text(
-        withIosUninstallWarning(c, l?.devicesForgetSensorBody ??
-            'It stops being used in workouts and has to be paired again. Everything already saved on this phone stays.'),
+        withIosUninstallWarning(c, forgetSensorBody(l, s.family)),
       ),
       actions: [
         TextButton(

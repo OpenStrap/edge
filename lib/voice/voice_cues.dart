@@ -166,8 +166,8 @@ class VoiceCues {
   }
 
   /// Downloads the ~20 KB demo to the temp dir and plays it. No install needed.
-  /// Completes when the sample ended, failed, was refused or was stopped, so
-  /// the caller can reset its control.
+  /// Completes when the sample ended, was refused or was stopped, and throws
+  /// when it could not be fetched or played, so the caller can say so.
   static Future<void> playDemo(VoicePack p) async {
     final gen = ++_gen;
     final c = http.Client();
@@ -181,6 +181,7 @@ class VoiceCues {
       await _play(f, gen);
     } catch (e) {
       debugPrint('[voice] demo failed: $e');
+      rethrow;
     } finally {
       c.close();
     }

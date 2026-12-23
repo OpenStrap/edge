@@ -513,7 +513,8 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
       const SizedBox(height: S.x2),
       Text(
         isHousehold
-            ? (l?.stepCalElapsed ?? 'Keep going — this one is timed.')
+            ? '${l?.stepCalElapsed ?? 'Keep going — this one is timed.'} '
+                '${_timeLeft(s.targetSeconds - s.bandSeconds)}'
             : (l?.stepCalCountYourself(s.targetSteps) ??
                 'Count your own steps. Stop when you reach ${s.targetSteps}.'),
         style: F.cap.copyWith(color: p.ink2),
@@ -536,7 +537,9 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
           ),
         ],
       ),
-      if (!s.canFinish) ...[
+      // Not canFinish: the timed routine stays unfinishable for three minutes
+      // however much it has recorded.
+      if (s.bandRawSteps <= 0) ...[
         const SizedBox(height: S.x2),
         Text(
           isHousehold
@@ -548,6 +551,11 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
         ),
       ],
     ];
+  }
+
+  static String _timeLeft(int seconds) {
+    final s = seconds < 0 ? 0 : seconds;
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
   }
 
   Widget _feedback(BuildContext c, String text) {

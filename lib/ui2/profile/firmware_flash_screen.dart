@@ -83,6 +83,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
               'until you confirm, and that cannot be undone.\n\n'
               '${f.fileName}\nsha256 ${f.sha}',
       remove: l?.flashConfirmInstall ?? 'Install',
+      icon: LucideIcons.upload,
       keep: l?.flashConfirmCancel ?? 'Cancel',
     );
     if (sure) {

@@ -216,9 +216,8 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     final l = _l(context);
     final messenger = ScaffoldMessenger.of(context);
     if (_busy) return;
-    // The row is the whole tap target and its title is the ID people come
-    // here to copy, while the delete drops the ticket on the server and the
-    // only copy of its delete token, so one stray tap had no way back.
+    // The delete drops the ticket on the server and the only copy of its
+    // delete token, so one stray tap had no way back.
     final ok = await confirmRemove(context,
         title: l.reportDeleteConfirmTitle(r.id),
         body: l.reportDeleteConfirmBody,
@@ -233,6 +232,14 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _copyId(BuildContext c, String id) async {
+    final l = _l(c);
+    final messenger = ScaffoldMessenger.of(c);
+    await Clipboard.setData(ClipboardData(text: id));
+    HapticFeedback.selectionClick();
+    messenger.showSnackBar(SnackBar(content: Text(l.reportIdCopied(id))));
   }
 
   static AppLocalizations _l(BuildContext c) =>
@@ -393,13 +400,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                   StatusCard(l.reportSentTitle, l.reportSentBody(sent.id),
                       icon: LucideIcons.check,
                       fix: l.reportCopyId,
-                      onFix: () async {
-                        final messenger = ScaffoldMessenger.of(c);
-                        await Clipboard.setData(ClipboardData(text: sent.id));
-                        HapticFeedback.selectionClick();
-                        messenger.showSnackBar(
-                            SnackBar(content: Text(l.reportIdCopied(sent.id))));
-                      }),
+                      onFix: () => _copyId(c, sent.id)),
                 ],
                 if (err != null && err != -1) ...[
                   const SizedBox(height: S.x5),
@@ -447,11 +448,13 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                   settingsGroup(c, l.reportMyReportsGroup, [
                     for (final r in _reports.reversed)
                       SetRow(LucideIcons.fileText, C.n500, r.id,
-                          sub: l.reportMyReportsSub(
+                          sub: l.reportMyReportsCopySub(
                               date.formatMediumDate(r.expiresAt.toLocal())),
-                          value: l.reportDelete,
+                          trailing: Pressable(
+                              onTap: _busy ? null : () => _delete(r),
+                              child: Pill(l.reportDelete, C.red)),
                           chevron: false,
-                          onTap: _busy ? null : () => _delete(r)),
+                          onTap: () => _copyId(c, r.id)),
                   ]),
                 ],
               ],

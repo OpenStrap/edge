@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
@@ -65,4 +67,30 @@ void main() {
       expect(newR.last, ok ? 'Synced.' : 'post');
     });
   }
+
+  testWidgets('a second tap while a sync runs does not start another',
+      (t) async {
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox();
+      })),
+    ));
+    final gate = Completer<bool>();
+    var calls = 0;
+    Future<void> tap() => syncWith(ctx,
+        start: (_) => 'go',
+        sync: () {
+          calls++;
+          return gate.future;
+        },
+        fail: (_) => 'failed');
+    final first = tap();
+    await tap();
+    expect(calls, 1);
+    gate.complete(true);
+    await first;
+    await t.pumpAndSettle();
+  });
 }
