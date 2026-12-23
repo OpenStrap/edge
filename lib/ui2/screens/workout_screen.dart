@@ -1048,7 +1048,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                       LogWorkout(
                         sessionId: w.id,
                         start: w.start,
-                        end: w.start.add(w.duration),
+                        // The stored end, not start + duration: duration
+                        // leaves pauses out, so that would cut the window short.
+                        end: (w.end?.isAfter(w.start) ?? false)
+                            ? w.end
+                            : w.start.add(w.duration),
                         activity: w.activity,
                         title: loc?.workoutFixTimes ?? 'Fix the times',
                       ),
@@ -2410,6 +2414,10 @@ class _PastWorkout {
   final Activity activity;
   final DateTime start;
   final Duration duration;
+
+  /// `sessions.end_ts` for a session of ours. [duration] is active time, so
+  /// `start + duration` falls short of this by every pause.
+  final DateTime? end;
   final double? strain;
   final int? calories, avgHr, maxHr;
 
@@ -2453,7 +2461,8 @@ class _PastWorkout {
   final double? distanceM;
 
   const _PastWorkout(this.id, this.activity, this.start, this.duration,
-      {this.strain,
+      {this.end,
+      this.strain,
       this.calories,
       this.avgHr,
       this.maxHr,
@@ -2715,6 +2724,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
           final a = activityByName(r['type'] as String?) ??
               Activity(importedWorkoutTitle(r['type']), LucideIcons.activity,
                   C.purple, Track.duration, 5.0);
+          final endTs = (r['end_ts'] as num?)?.toInt();
           past.add(_PastWorkout(
             (r['id'] as String?) ?? '',
             a,
@@ -2722,6 +2732,9 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
             // duration_min is minutes; Motion.tick × 60 × n keeps the one
             // Duration literal in theme.dart.
             Motion.tick * 60 * ((r['duration_min'] as num?)?.toInt() ?? 0),
+            end: endTs == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(endTs * 1000),
             strain: (r['strain'] as num?)?.toDouble(),
             calories: (r['calories'] as num?)?.round(),
             // The session's mean over its own HR stream, computed by the repo
