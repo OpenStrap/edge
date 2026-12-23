@@ -493,7 +493,9 @@ class WidgetService {
       // excluded: write-time metadata, and any genuinely new data moves at
       // least one value in the list.
       final fpValues = <Object>[
-        statusDay,
+        // The calendar day too: native readers drop strain unless `updated_at`
+        // is today, so a new day must push even when nothing else moved.
+        '$statusDay/${todayLabel()}',
         hasData,
         readinessInt,
         tier,

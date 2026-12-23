@@ -567,7 +567,12 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     // runs inside `build`, so a leaf of the wrong type here costs the whole
     // screen rather than this one card. See [_reading].
     final stress = data.stress['stress'];
-    final score = _reading(stress is Map ? stress['score'] : null);
+    // getDayStress falls back to an older day too: its score is not last
+    // night's, so the card says there is none.
+    final stressServed = data.stress['served_day'];
+    final score = stressServed is String && stressServed != _date
+        ? null
+        : _reading(stress is Map ? stress['score'] : null);
     final level = stress is Map && stress['level'] is String
         ? stressLevelLabel(l, stress['level'] as String)
         : null;

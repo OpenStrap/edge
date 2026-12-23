@@ -20,14 +20,20 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 
 /// [served] is the day getDayHeart actually read.
 class _Repo extends LocalRepository {
-  _Repo(this.served);
+  _Repo(this.served, {this.stressDay});
   final String served;
+  final String? stressDay;
 
   @override
   Future<Map<String, dynamic>> getToday() async => const {};
 
   @override
-  Future<Map<String, dynamic>> getDayStress(String date) async => const {};
+  Future<Map<String, dynamic>> getDayStress(String date) async => stressDay == null
+      ? const {}
+      : {
+          'served_day': stressDay,
+          'stress': {'score': 61},
+        };
 
   @override
   Future<Map<String, dynamic>> getInsights() async => const {};
@@ -54,23 +60,24 @@ class _Repo extends LocalRepository {
 
 /// sqflite answers on a real event loop: real time for the queries, a pump
 /// to commit the setState they land in, polled rather than guessed.
-Future<void> _settle(WidgetTester t) async {
+Future<void> _settle(WidgetTester t, [String until = '47']) async {
   for (final sw = Stopwatch()..start();
       sw.elapsed < const Duration(seconds: 10);) {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump(const Duration(milliseconds: 16));
-    if (find.text('47').evaluate().isNotEmpty) return;
+    if (find.text(until).evaluate().isNotEmpty) return;
   }
 }
 
-Future<void> _pump(WidgetTester t, String served) async {
+Future<void> _pump(WidgetTester t, String served,
+    {String? stressDay, String until = '47'}) async {
   t.view.physicalSize = const Size(390 * 3, 844 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   final app = AppState.forTesting();
   addTearDown(app.dispose);
-  app.repo = _Repo(served);
+  app.repo = _Repo(served, stressDay: stressDay);
   await t.pumpWidget(MaterialApp(
     theme: buildTheme(Brightness.light),
     home: ChangeNotifierProvider<AppState>.value(
@@ -78,7 +85,7 @@ Future<void> _pump(WidgetTester t, String served) async {
       child: const Scaffold(body: WellnessScreen()),
     ),
   ));
-  await _settle(t);
+  await _settle(t, until);
 }
 
 void main() {
@@ -111,5 +118,14 @@ void main() {
     expect(find.text('HRV last night'), findsOneWidget);
     expect(find.text('Latest HRV'), findsNothing);
     expect(find.textContaining('AUG 14'), findsNothing);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets("an older day's stress score is not last night's", (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    await _pump(t, todayLabel(),
+        stressDay: '2026-08-14', until: 'No stress reading last night');
+    expect(find.text('No stress reading last night'), findsOneWidget);
+    expect(find.text('61'), findsNothing);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

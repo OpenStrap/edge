@@ -1311,8 +1311,16 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final wearAsOf = v.wear['as_of'] as num?;
     final wearAsOfText =
         wearAsOf == null ? '' : asOfText(wearAsOf, v.day ?? todayLabel(), l);
+    // It is that one night's reading: a past day picked in the switcher must
+    // not wear it.
+    final tempHere = isToday ||
+        v.day == null ||
+        v.day == tempNight ||
+        v.day == v.days.firstOrNull;
     final temp = skinTempText(
-        (d?.today['skin_temp'] as Map?)?.cast<String, dynamic>(),
+        !tempHere
+            ? null
+            : (d?.today['skin_temp'] as Map?)?.cast<String, dynamic>(),
         night: tempNight,
         units: unitsOf(c),
         l: l);

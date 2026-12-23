@@ -393,6 +393,27 @@ void main() {
     expect(find.textContaining('Provisional'), findsNothing);
   });
 
+  testWidgets("a past day on Vitals does not wear the latest night's skin temp",
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_frame(
+      const HealthScreen(
+        data: HealthData(daysWithData: 30, today: {
+          'skin_temp': {'value': 0.4},
+        }),
+        vitals: VitalsData(
+            day: '2020-01-01', days: ['2020-01-05', '2020-01-01']),
+        tab: 3,
+      ),
+      Brightness.light,
+      1,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Skin temperature'), findsNothing);
+  });
+
   testWidgets("a PE-1 breakdown's HRV row says it was the device's readings",
       (tester) async {
     Future<void> show(bool device) async {

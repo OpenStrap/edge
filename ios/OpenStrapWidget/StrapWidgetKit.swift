@@ -124,7 +124,9 @@ enum SW {
     let hasData: Bool
     let updatedAt: Int          // epoch sec of the last push, 0 = unknown
     let tier: Int               // -1 not scored · 0 rest · 1 easy · 2 steady · 3 good
-    let recovery, strain, sleep: RingData
+    let recovery: RingData
+    var strain: RingData        // blanked by [dated] once its day is over
+    let sleep: RingData
     let hrv, hrvBaseline, rhr, efficiency: Int  // -1 = none
     /// Why the overnight figures are missing, when they are held over from a
     /// night that is not today's. "" when they are today's own.
@@ -184,6 +186,18 @@ enum SW {
     return date.timeIntervalSince1970 - Double(s.updatedAt) < staleAfter
   }
 
+  /// [s] as drawn at [date]. Strain is a per-day total, so it gets none of the
+  /// 26 h grace: past local midnight yesterday's is left blank.
+  static func dated(_ s: Snapshot, at date: Date) -> Snapshot {
+    guard s.updatedAt > 0,
+          !Calendar.current.isDate(Date(timeIntervalSince1970: Double(s.updatedAt)),
+                                   inSameDayAs: date)
+    else { return s }
+    var out = s
+    out.strain = RingData(state: 2, value: "", sub: "", why: "", frac: -1)
+    return out
+  }
+
   /// The instant [s] stops being today's answer, or nil if it already is not.
   static func stalenessDeadline(_ s: Snapshot, after date: Date) -> Date? {
     guard s.hasData, s.updatedAt > 0 else { return nil }
@@ -197,8 +211,14 @@ enum SW {
   static func timeline<E: TimelineEntry>(
     _ s: Snapshot, _ now: Date, _ make: (Date) -> E
   ) -> Timeline<E> {
-    var entries = [make(now)]
-    if let deadline = stalenessDeadline(s, after: now) { entries.append(make(deadline)) }
+    var dates = [now]
+    if let deadline = stalenessDeadline(s, after: now) { dates.append(deadline) }
+    // Local midnight, where the day's strain ends.
+    if let midnight = Calendar.current.date(
+      byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) {
+      dates.append(midnight)
+    }
+    let entries = dates.sorted().map(make)
     let next = Calendar.current.date(byAdding: .hour, value: 1, to: now)
       ?? now.addingTimeInterval(3600)
     return Timeline(entries: entries, policy: .after(next))

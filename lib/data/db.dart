@@ -4616,7 +4616,9 @@ class LocalDb {
       columns: ['value'],
       where: "device_id = ? AND date = ? AND key = 'steps' AND value > 0",
       whereArgs: [deviceId, date],
-      orderBy: 'ts_ms DESC',
+      // A day total only grows, and a time-zone change leaves two rows whose
+      // timestamps do not say which is newer: the larger one is.
+      orderBy: 'value DESC',
       limit: 1,
     );
     final v = rows.isEmpty ? null : rows.first['value'];

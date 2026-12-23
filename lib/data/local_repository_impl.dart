@@ -1853,6 +1853,8 @@ class LocalRepositoryImpl extends LocalRepository {
     }
 
     return {
+      // Today falls back to the latest complete day, as getDayHeart does.
+      'served_day': (b['date'] as String?) ?? date,
       'stress': {
         'score': score,
         'si': si,

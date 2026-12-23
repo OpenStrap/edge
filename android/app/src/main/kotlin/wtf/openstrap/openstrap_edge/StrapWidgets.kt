@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.text.format.DateUtils
 import androidx.core.content.ContextCompat
 
 /**
@@ -175,13 +176,21 @@ internal object StrapWidgets {
         fun color(accent: Int, pal: Pal): Int = if (measured) accent else pal.inkMuted
     }
 
-    fun ring(prefs: SharedPreferences, key: String): RingData = RingData(
-        readInt(prefs, "ring_${key}_state", 2),
-        prefs.getString("ring_${key}_value", "") ?: "",
-        prefs.getString("ring_${key}_sub", "") ?: "",
-        prefs.getString("ring_${key}_why", "") ?: "",
-        readDouble(prefs, "ring_${key}_frac", -1.0),
-    )
+    fun ring(prefs: SharedPreferences, key: String): RingData {
+        // Strain is a per-day total, so it gets none of the 26 h grace: a
+        // snapshot written before local midnight holds yesterday's.
+        val at = readLong(prefs, "updated_at", 0)
+        if (key == "strain" && at > 0L && !DateUtils.isToday(at * 1000)) {
+            return RingData(2, "", "", "", -1.0)
+        }
+        return RingData(
+            readInt(prefs, "ring_${key}_state", 2),
+            prefs.getString("ring_${key}_value", "") ?: "",
+            prefs.getString("ring_${key}_sub", "") ?: "",
+            prefs.getString("ring_${key}_why", "") ?: "",
+            readDouble(prefs, "ring_${key}_frac", -1.0),
+        )
+    }
 
     // ── formatting ───────────────────────────────────────────────────────────
     /** "45m" / "7h 05m" — the phone's own `hm()` (lib/ui2/screens/home_screen.dart),
