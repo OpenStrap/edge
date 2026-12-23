@@ -63,8 +63,8 @@ Future<void> _pump(WidgetTester t, Widget body, {AppState? app}) async {
   await _settle(t);
 }
 
-Finder _field(String upperLabel) => find.descendant(
-      of: find.widgetWithText(OsTextField, upperLabel),
+Finder _field(String label) => find.descendant(
+      of: find.widgetWithText(OsTextField, label),
       matching: find.byType(TextField),
     );
 
@@ -139,11 +139,11 @@ void main() {
     });
     await _pump(t, const LogFoodSheet());
     expect(find.text('Food 0'), findsNothing, reason: 'only five by default');
-    await t.enterText(_field('SEARCH YOUR FOODS'), 'Food 0');
+    await t.enterText(_field('Search your foods'), 'Food 0');
     await _settle(t);
     expect(find.widgetWithText(FoodRow, 'Food 0'), findsOneWidget);
     expect(find.text('Oat porridge'), findsNothing);
-    await t.enterText(_field('SEARCH YOUR FOODS'), 'zzz');
+    await t.enterText(_field('Search your foods'), 'zzz');
     await _settle(t);
     expect(find.text('Nothing you have logged matches that.'), findsOneWidget);
   });
@@ -199,14 +199,14 @@ void main() {
     TextEditingController ctl(String label) =>
         t.widget<TextField>(_field(label)).controller!;
 
-    ctl('PORTION (G)').selection = const TextSelection.collapsed(offset: 0);
+    ctl('Portion (g)').selection = const TextSelection.collapsed(offset: 0);
     await t.pump();
-    expect(ctl('ENERGY (KCAL)').text, '200');
-    expect(ctl('PROTEIN (G)').text, '8');
+    expect(ctl('Energy (kcal)').text, '200');
+    expect(ctl('Protein (g)').text, '8');
 
-    await t.enterText(_field('PORTION (G)'), '50');
+    await t.enterText(_field('Portion (g)'), '50');
     await t.pump();
-    expect(ctl('ENERGY (KCAL)').text, '80');
+    expect(ctl('Energy (kcal)').text, '80');
   });
 
   testWidgets('an entry is edited from the Today tab, not just deleted',
@@ -223,7 +223,7 @@ void main() {
     await t.tap(find.text('Chocolate bar'));
     await t.pumpAndSettle();
     expect(find.text('Edit this entry'), findsOneWidget);
-    await t.enterText(_field('ENERGY (KCAL)'), '480');
+    await t.enterText(_field('Energy (kcal)'), '480');
     await t.tap(find.descendant(
         of: find.byType(LogFoodSheet), matching: find.text('Dinner')));
     await t.pump();
@@ -298,17 +298,17 @@ void main() {
     await _pump(t, const LogFoodSheet(meal: 'lunch'));
     await t.tap(find.text('Add the numbers'));
     await t.pumpAndSettle();
-    await t.enterText(_field('WHAT'), 'Toast');
+    await t.enterText(_field('What'), 'Toast');
     await t.pump();
     expect(find.text('I ate lunch'), findsNothing);
-    await t.enterText(_field('WHAT'), '');
+    await t.enterText(_field('What'), '');
     await t.pump();
     expect(find.text('I ate lunch'), findsOneWidget);
   });
 
   testWidgets('closing the sheet asks before dropping typed food', (t) async {
     await _pump(t, const LogFoodSheet());
-    await t.enterText(_field('WHAT'), 'Toast');
+    await t.enterText(_field('What'), 'Toast');
     await t.pump();
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();

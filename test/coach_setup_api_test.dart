@@ -36,7 +36,7 @@ CoachApi? _selectedApi(WidgetTester tester) =>
 // field below the viewport is built but offstage: find it, then scroll to it.
 Finder _textField(String label) => find.descendant(
   of: find.ancestor(
-    of: find.text(label.toUpperCase(), skipOffstage: false),
+    of: find.text(label, skipOffstage: false),
     matching: find.byType(OsTextField, skipOffstage: false),
   ),
   matching: find.byType(TextField, skipOffstage: false),

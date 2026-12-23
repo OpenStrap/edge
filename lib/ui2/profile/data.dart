@@ -1048,6 +1048,7 @@ class _DataScreenState extends State<DataScreen> {
                   settingsGroup(c, l?.dataAutoBackupGroup ?? 'Automatic backup', [
                     SetRow(LucideIcons.calendarClock, C.purple,
                         l?.dataHowOften ?? 'How often',
+                        chevron: false,
                         // Unencrypted, and it says so. The encrypted format is
                         // new and its restore path has not yet run green against
                         // a file written by an older build — defaulting the
@@ -1095,6 +1096,7 @@ class _DataScreenState extends State<DataScreen> {
                           chevron: false),
                     SetRow(LucideIcons.hardDriveDownload, C.teal,
                         l?.dataBackUpNow ?? 'Back up now',
+                        chevron: false,
                         onTap: _busy ? null : () => _run(() => _backupNow(app))),
                   ]),
                   const SizedBox(height: S.x5),
@@ -1133,6 +1135,7 @@ class _DataScreenState extends State<DataScreen> {
                   settingsGroup(c, l?.dataStorageGroup ?? 'Storage', [
                     SetRow(LucideIcons.archive, C.teal,
                         l?.dataKeepHistory ?? 'Keep raw readings',
+                        chevron: false,
                         sub: l?.dataKeepHistorySub ??
                             "A compressed copy of each day's second-by-second "
                                 'readings, kept after the app clears them. A day '
@@ -1145,6 +1148,7 @@ class _DataScreenState extends State<DataScreen> {
                         onTap: _busy ? null : () => _run(() => _stepArchiveWindow(app))),
                     SetRow(LucideIcons.minimize2, C.blue,
                         l?.dataCompact ?? 'Compact database',
+                        chevron: false,
                         sub: l?.dataCompactSub ??
                             'Clears what the settings above no longer keep, then '
                                 'gives the unused space back to the phone. Needs '

@@ -442,13 +442,14 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
         ],
         if (w.daysExcluded > 0) ...[
           const SizedBox(height: S.x4),
-          Observation(
+          StatusCard(
             l?.nutritionDaysNotCounted(w.daysExcluded, w.span) ??
                 '${w.daysExcluded} of the last ${w.span} days could not be '
                     'counted',
             l?.nutritionDayCountsRule ??
                 'A day counts once every occasion carries an energy figure '
                     'and the log reaches the evening.',
+            icon: LucideIcons.circleDashed,
           ),
         ],
       ],

@@ -90,7 +90,7 @@ Finder _row(String title) =>
     find.byWidgetPredicate((w) => w is SetRow && w.title == title);
 Finder _field(String label) => find.descendant(
   of: find.ancestor(
-    of: find.text(label.toUpperCase()),
+    of: find.text(label),
     matching: find.byType(OsTextField),
   ),
   matching: find.byType(TextField),

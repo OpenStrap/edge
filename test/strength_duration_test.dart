@@ -62,4 +62,29 @@ void main() {
     expect(find.semantics.byValue('0 min'), findsOneWidget);
     sem.dispose();
   });
+
+  testWidgets('a weight step leaves bodyweight mode', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.ensureLoaded();
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+
+    final a = activityByName('weight_training')!;
+    LiveDraft.begin(a);
+    addTearDown(LiveDraft.clear);
+
+    await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light), home: LiveStrength(a)));
+    await t.pump();
+
+    await t.tap(find.text('Log as bodyweight'));
+    await t.pump();
+    expect(find.text('Add weight'), findsOneWidget);
+
+    await t.tap(find.byWidgetPredicate(
+        (w) => w is Pressable && w.semanticLabel == 'WEIGHT up'));
+    await t.pump();
+    expect(find.text('Log as bodyweight'), findsOneWidget);
+  });
 }

@@ -1177,7 +1177,7 @@ class MoreSettingsView extends StatelessWidget {
                               'after your usual bedtime. Not during workouts. '
                               'Heart rate only. Needs the app running and the '
                               'band connected. At most two alerts a night.',
-                      value: bedtimeGuard ? on : off,
+                      toggle: bedtimeGuard,
                       chevron: false,
                       onTap: onToggleBedtimeGuard),
                   // Off by default — an existing user did not ask their band
@@ -1219,7 +1219,8 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsHrBroadcastRowTitle ?? 'HR broadcast',
                       sub: l?.settingsHrBroadcastRowSub ??
                           'Broadcast live heart rate over standard Bluetooth to gym equipment and fitness apps',
-                      value: hrBroadcastBusy ? '…' : (hrBroadcast ? on : off),
+                      value: hrBroadcastBusy ? '…' : '',
+                      toggle: hrBroadcastBusy ? null : hrBroadcast,
                       chevron: false,
                       onTap: hrBroadcastBusy ? null : onToggleHrBroadcast,
                     ),
@@ -1276,7 +1277,9 @@ class MoreSettingsView extends StatelessWidget {
                       onTap: () => pickLanguage(c))),
                   SetRow(LucideIcons.ruler, C.blue,
                       l?.settingsUnitsRowTitle ?? 'Units',
-                      value: units, onTap: onCycleUnits),
+                      value: units,
+                      chevron: false,
+                      onTap: onCycleUnits),
                   SetRow(LucideIcons.clock, C.teal,
                       l?.settingsClockFormatRowTitle ?? 'Time format',
                       value: switch (clockFormat) {
@@ -1287,6 +1290,7 @@ class MoreSettingsView extends StatelessWidget {
                         ClockFormat.h12 =>
                           l?.settingsClockFormat12h ?? clockFormat.label,
                       },
+                      chevron: false,
                       onTap: onCycleClockFormat),
                   SetRow(LucideIcons.sunMoon, C.indigo,
                       l?.settingsLogDayRowTitle ?? 'Day rolls over at',
@@ -1322,7 +1326,9 @@ class MoreSettingsView extends StatelessWidget {
                 settingsGroup(c, l?.settingsGroupAppearance ?? 'Appearance', [
                   SetRow(LucideIcons.sun, C.yellow,
                       l?.settingsThemeRowTitle ?? 'Theme',
-                      value: appearance, onTap: onCycleAppearance),
+                      value: appearance,
+                      chevron: false,
+                      onTap: onCycleAppearance),
                   if (appIcon != null)
                     _IconRow(chosen: appIcon!, onPick: onPickIcon),
                   SetRow(LucideIcons.activity, C.red,
@@ -1330,7 +1336,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsVitalsOnlyRowSub ??
                           'Only shows vitals and hides scores. Scores '
                               'are still calculated and saved',
-                      value: vitalsOnly ? on : off,
+                      toggle: vitalsOnly,
                       chevron: false,
                       onTap: onToggleVitalsOnly),
                 ]),
@@ -1354,7 +1360,7 @@ class MoreSettingsView extends StatelessWidget {
                           'Street map under your route during a run, walk or '
                               'ride. Asks CARTO for the tiles around your '
                               'position. Off, the route draws on its own',
-                      value: liveMap ? on : off,
+                      toggle: liveMap,
                       chevron: false,
                       onTap: onToggleLiveMap),
                   SetRow(LucideIcons.pause, C.orange,
@@ -1362,7 +1368,7 @@ class MoreSettingsView extends StatelessWidget {
                       sub: l?.settingsAutoPauseRowSub ??
                           'Pauses a GPS run, walk or ride when you stop and '
                               'resumes once you are moving fast enough again',
-                      value: autoPause ? on : off,
+                      toggle: autoPause,
                       chevron: false,
                       onTap: onToggleAutoPause),
                 ]),

@@ -858,7 +858,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final hrvMetric = d.hrv;
     row(hrvMetric, LucideIcons.activity, C.green, l?.healthRowHrv ?? 'HRV',
-        ofNight(l?.healthSubRmssdAsleep ?? 'HRV, asleep'),
+        ofNight(l?.healthSubAsleep ?? 'Asleep'),
         hrvMetric.value == null ? '' : '${hrvMetric.value!.round()}', 'ms',
         d.spark('hrv', 24), 'hrv',
         rising: Rising.good,

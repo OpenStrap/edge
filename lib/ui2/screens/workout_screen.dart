@@ -1598,7 +1598,7 @@ class _HistoryRow extends StatelessWidget {
         for (var i = 0; i < stats.length; i++) ...[
           if (i > 0) Divider(color: p.line, height: S.x5),
           PosterStatRow(
-            icon: statIcon(stats[i].$1),
+            icon: stats[i].$4,
             label: stats[i].$1,
             value: stats[i].$2,
             unit: stats[i].$3,
@@ -1645,7 +1645,7 @@ class _HistoryRow extends StatelessWidget {
   /// quietly loses its calorie line reads as a lighter session rather than an
   /// uncosted one. The unit is null in that case — 'Not costed kcal' is not a
   /// sentence.
-  List<(String, String, String?)> _stats(BuildContext c) {
+  List<(String, String, String?, IconData)> _stats(BuildContext c) {
     final loc = AppLocalizations.of(c);
     final units = c.watch<UnitsController>();
     final timeLabel = loc?.workoutTimeStatLabel ?? 'Time';
@@ -1659,25 +1659,33 @@ class _HistoryRow extends StatelessWidget {
           // shown under the source's name a line above — never added to ours,
           // because two devices' calorie models summed is a number neither of
           // them would stand behind.
-          (timeLabel, hms(w.duration), null),
+          (timeLabel, hms(w.duration), null, statIcon('Time')),
           if (w.distanceM != null && w.distanceM! > 0)
             (loc?.workoutDistanceStatLabel ?? 'Distance',
                 displayFixed(units.distanceValue(w.distanceM!), 2),
-                units.distanceUnit),
+                units.distanceUnit,
+                statIcon('Distance')),
           if (w.calories != null)
-            (caloriesLabel, grouped(w.calories!), 'kcal'),
+            (caloriesLabel, grouped(w.calories!), 'kcal', statIcon('Calories')),
         ]
       : [
-          (timeLabel, hms(w.duration), null),
+          (timeLabel, hms(w.duration), null, statIcon('Time')),
           if (w.calories == null)
-            (caloriesLabel, loc?.workoutNotCostedValue ?? 'Not calculated', null)
+            (
+              caloriesLabel,
+              loc?.workoutNotCostedValue ?? 'Not calculated',
+              null,
+              statIcon('Calories'),
+            )
           else
-            (caloriesLabel, grouped(w.calories!), 'kcal'),
+            (caloriesLabel, grouped(w.calories!), 'kcal', statIcon('Calories')),
           if (w.maxHr == null)
             (loc?.workoutMaxHrStatLabel ?? 'Max HR',
-                loc?.workoutNoReadingValue ?? 'No reading', null)
+                loc?.workoutNoReadingValue ?? 'No reading', null,
+                statIcon('Max HR'))
           else
-            (loc?.workoutMaxHrStatLabel ?? 'Max HR', '${w.maxHr}', 'bpm'),
+            (loc?.workoutMaxHrStatLabel ?? 'Max HR', '${w.maxHr}', 'bpm',
+                statIcon('Max HR')),
         ];
   }
 }

@@ -183,12 +183,13 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
   Widget _permRow(
       BuildContext c, AppLocalizations? l, HealthPermType t, HealthWriteAuth? s) {
     final a = s ?? HealthWriteAuth.unknown;
+    // Allowed is the normal state: plain text. Badges are for the exceptions.
+    if (a == HealthWriteAuth.authorized) {
+      return SetRow(_typeIcon(t), _typeColor(t), _typeLabel(l, t),
+          value: l?.healthPermAuthorized ?? 'Allowed', chevron: false);
+    }
     final (color, icon, label) = switch (a) {
-      HealthWriteAuth.authorized => (
-          C.green,
-          LucideIcons.check,
-          l?.healthPermAuthorized ?? 'Allowed'
-        ),
+      HealthWriteAuth.authorized => throw StateError('returned above'),
       HealthWriteAuth.denied => (
           C.red,
           LucideIcons.x,

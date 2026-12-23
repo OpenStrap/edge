@@ -1014,13 +1014,12 @@ class FoodRow extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final stacked = bigText(c);
-    final badge = Pill(
-              entry.source == FoodSource.barcode
-                  ? (l?.logFoodPillOpenFoodFacts ?? 'Open Food Facts')
-                  : (l?.logFoodPillYours ?? 'Yours'),
-      C.n400,
-      wrap: stacked,
-    );
+    // Only the exception is badged (it is also the Open Food Facts credit):
+    // no pill means the user's own entry.
+    final badge = entry.source == FoodSource.barcode
+        ? Pill(l?.logFoodPillOpenFoodFacts ?? 'Open Food Facts', C.n400,
+            wrap: stacked)
+        : null;
     return Pressable(
       onTap: onTap,
       semanticLabel: '${entry.label}. ${_detail(c, entry)}',
@@ -1048,7 +1047,7 @@ class FoodRow extends StatelessWidget {
                     _detail(c, entry),
                     style: F.over.copyWith(color: p.ink3),
                   ),
-                  if (stacked) ...[const SizedBox(height: S.x1), badge],
+                  if (stacked && badge != null) ...[const SizedBox(height: S.x1), badge],
                 ],
               ),
             ),
@@ -1056,7 +1055,7 @@ class FoodRow extends StatelessWidget {
             // and a crowd-sourced record is not one. A barcode row says so by
             // name, which is also the ODbL credit at the point of display;
             // everything else here is the user's own.
-            if (!stacked) ...[const SizedBox(width: S.x2), badge],
+            if (!stacked && badge != null) ...[const SizedBox(width: S.x2), badge],
             if (trailing != null) ...[
               const SizedBox(width: S.x2),
               Icon(trailing, size: 20, color: p.on(C.domFood)),
@@ -1071,8 +1070,7 @@ class FoodRow extends StatelessWidget {
     // No photo pipeline exists, so `FoodSource.photo` is never written and the
     // branch that read it could never run.
     if (e.isBareOccasion) {
-      return AppLocalizations.of(c)?.logFoodBareOccasion ??
-          'LOGGED · ENERGY NOT RECORDED';
+      return AppLocalizations.of(c)?.logFoodNoEnergy ?? 'No energy recorded';
     }
     final parts = <String>['${e.kcal!.round()} ${uiText(c, 'kcal')}'];
     if (e.proteinG != null) {

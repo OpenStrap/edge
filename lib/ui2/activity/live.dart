@@ -2322,8 +2322,7 @@ class _LiveStrengthState extends State<LiveStrength> {
               onTap: () => setState(() => bodyweight = !bodyweight),
               child: Text(
                   bodyweight
-                      ? (l?.activityLiveBodyweightExcludedNote ??
-                          'Bodyweight — left out of volume')
+                      ? (l?.activityLiveAddWeight ?? 'Add weight')
                       : (l?.activityLiveLogAsBodyweight ?? 'Log as bodyweight'),
                   style: F.cap.copyWith(color: p.on(C.purple))),
             ),
@@ -2342,7 +2341,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         const SizedBox(height: S.x5),
         Align(
             alignment: Alignment.centerLeft,
-            child: Text(l?.activityLiveEffortRpeHeader ?? 'Effort (RPE)',
+            child: Text(l?.activityLiveEffortScale ?? 'Effort (10 = no reps left)',
                 style: F.over.copyWith(color: p.ink3))),
         const SizedBox(height: S.x3),
         Row(
@@ -2482,7 +2481,12 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (delta != 0 && (delta > 0 ? next <= kg : next >= kg)) {
       _limitHint(c, strengthLoadRangeText(c, u));
     }
-    setState(() => kg = next);
+    // A press on +/- means "there is a load", so it leaves bodyweight mode;
+    // otherwise the hidden number moves behind "BW".
+    setState(() {
+      kg = next;
+      bodyweight = false;
+    });
   }
 
   void _stepReps(BuildContext c, int delta) {

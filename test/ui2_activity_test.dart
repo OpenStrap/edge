@@ -2762,14 +2762,14 @@ void main() {
                 version: '1', liveMap: on, onToggleLiveMap: () => taps++));
         await t.pumpWidget(row(false));
         expect(
-            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
-            'Off');
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).toggle,
+            isFalse);
         await t.tap(find.text('Live map'));
         expect(taps, 1);
         await t.pumpWidget(row(true));
         expect(
-            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
-            'On');
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).toggle,
+            isTrue);
       });
 
       testWidgets('the map takes two-finger gestures only, so a swipe scrolls',

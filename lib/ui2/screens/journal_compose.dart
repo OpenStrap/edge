@@ -839,7 +839,7 @@ class OsTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: F.over.copyWith(color: p.ink3)),
+        Text(label, style: F.cap.copyWith(color: p.ink3)),
         const SizedBox(height: S.x2),
         _guided(Container(
           padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),

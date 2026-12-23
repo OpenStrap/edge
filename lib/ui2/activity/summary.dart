@@ -2514,6 +2514,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         // poses and no paced breath; what they have is a heart rate the
         // sensor may or may not have been able to read.
         if (thermal) return _thermalObject(p);
+        // Nothing to show but the duration and name already on screen.
+        if (r.poses.isEmpty && r.breathsPerMin == null) return const [];
         // No breath ring here. The live screen's ring is a PACER driven by a
         // controller the user breathes along with; on a finished session there
         // is no phase to draw, and a static ring at some pleasing fraction is
