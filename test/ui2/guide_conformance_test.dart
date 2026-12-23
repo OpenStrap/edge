@@ -84,7 +84,7 @@ void main() { setUpAll(() async { FlutterSecureStorage.setMockInitialValues({});
     final shipped = { for (final e in kGuideCatalogue) for (final v in e.guide.variants) for (final s in v.steps) '${e.guide.id}/${s.id}',
     }; final covered = [for (final s in _scenes) '${s.guideId}/${s.stepId}'];
     expect(covered.toSet(), hasLength(covered.length), reason: 'no scene twice'); expect(covered.toSet(), shipped);
-    expect(shipped, hasLength(31), reason: 'guide #1 has 3 steps, #2 2, #3 2, #4 2, #5 2, #6 2, #7 4, #8 3, #9 11'); });
+    expect(shipped, hasLength(30), reason: 'guide #1 has 3 steps, #2 2, #3 2, #4 2, #5 1, #6 2, #7 4, #8 3, #9 11'); });
   for (final locale in AppLocalizations.supportedLocales) { group(locale.languageCode, () { for (final scene in _scenes) {
         testWidgets('${scene.guideId} / ${scene.stepId}: anchor and target resolve on the real ${scene.screen}', (t) async {
           final l = lookupAppLocalizations(locale); await pumpLiveGuideApp(t, home: scene.home(), locale: locale, textScale: 1.3,

@@ -73,6 +73,8 @@ void main() {
     expect(find.text(l.homeInsightsRebuildingTitle), findsOneWidget);
     expect(find.text(l.workoutNoLoadTitle), findsNothing);
 
+    await t.ensureVisible(find.text(l.workoutTabHistory));
+    await t.pumpAndSettle();
     await t.tap(find.text(l.workoutTabHistory));
     await t.pumpAndSettle();
     expect(find.text(l.workoutNoRecentSessionsTitle), findsOneWidget);

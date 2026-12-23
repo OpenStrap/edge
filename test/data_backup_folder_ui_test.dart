@@ -139,6 +139,7 @@ void main() {
       await pump(t, height: 1800);
       await t.scrollUntilVisible(find.text('Backup folder'), 200,
           scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
       await t.tap(find.text('Backup folder'));
       await t.pumpAndSettle();
       expect(find.textContaining('No folder picker').hitTestable(),

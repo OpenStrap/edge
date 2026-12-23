@@ -276,6 +276,7 @@ void main() {
               onDisableAll: () async => offs++)));
       final button = find.text('Turn off all alarms');
       await t.ensureVisible(button);
+      await t.pumpAndSettle();
       await t.tap(button);
       await t.pumpAndSettle();
       await t.tap(find.text('Keep them'));

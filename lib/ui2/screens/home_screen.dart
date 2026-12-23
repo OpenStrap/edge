@@ -1423,7 +1423,7 @@ class _HomeWhyRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(body,
                     key: ValueKey('home-why-body:$id'),
-                    maxLines: bigText(c) ? null : 3,
+                    maxLines: bigText(c) ? null : 2,
                     overflow: TextOverflow.ellipsis,
                     style: F.cap.copyWith(color: p.ink2),
                 ),
@@ -4159,12 +4159,22 @@ class _HomeScreenState extends State<HomeScreen>
         else
           // A shrinking subtitle can still occupy two lines after its text
           // fits on one. Match the cards using their laid-out heights.
-          Table(
-            columnWidths: const {1: FixedColumnWidth(S.x3)},
-            defaultVerticalAlignment: TableCellVerticalAlignment.intrinsicHeight,
-            children: [
-              TableRow(children: [cards[i], const SizedBox.shrink(), cards[i + 1]]),
-            ],
+          // IntrinsicHeight is here for relayout, not sizing: each cell is laid
+          // out tight, so without an intrinsic query a card that grows later
+          // (the steps dial arriving) overflows its old row height.
+          IntrinsicHeight(
+            child: Table(
+              columnWidths: const {1: FixedColumnWidth(S.x3)},
+              defaultVerticalAlignment:
+                  TableCellVerticalAlignment.intrinsicHeight,
+              children: [
+                TableRow(children: [
+                  cards[i],
+                  const SizedBox.shrink(),
+                  cards[i + 1],
+                ]),
+              ],
+            ),
           ),
         ],
         // One card for everything missing, not one card each: a partial

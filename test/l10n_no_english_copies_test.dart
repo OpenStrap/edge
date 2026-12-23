@@ -41,6 +41,7 @@ final _sameOnPurpose = <String>{
   'fr:investigateStressScore',
   'fr:calmBreathingMinutesSemantic',
   'fr:sleepDetailSolRange',
+  'fr:sleepDetailCycleCount',
   // Portuguese: a product name, placeholder-only patterns and units.
   'pt:logFoodPillOpenFoodFacts',
   'pt:metricDetailSlotWithValue',

@@ -2818,7 +2818,7 @@ class DeviceDetailView extends StatelessWidget {
                             l?.devicesWhatItDoes ?? 'What it does',
                             sub: s.tier == null
                                 ? (l?.devicesWhatItDoesStored ??
-                                    'Its readings are saved. It doesn’t count towards your scores yet.')
+                                    'Its readings are saved. Scores from it are experimental and off for now.')
                                 : (l?.devicesWhatItDoesBeats ??
                                     'Heartbeat timing is saved under its name, during workouts and a few minutes after. Scoring workouts from it is experimental and off for now.'),
                             chevron: false),

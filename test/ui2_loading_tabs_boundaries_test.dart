@@ -217,7 +217,7 @@ void main() {
                     ).first;
       expect(action, findsOneWidget);
       final readingLabels = sleep ? [RegExp('7h 17m'), RegExp('0 of 7 nights')] : [
-        RegExp('73'), RegExp('51 bpm'), RegExp('1,234')];
+        RegExp('73'), RegExp(r'51\s+bpm'), RegExp('1,234')];
       for (final label in readingLabels) {
         expect(find.bySemanticsLabel(label), findsWidgets);
       }

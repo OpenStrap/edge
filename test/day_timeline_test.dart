@@ -318,7 +318,7 @@ void main() {
       await t.pumpWidget(MaterialApp(
           home: Scaffold(body: SingleChildScrollView(child: MomentRow(m)))));
       expect(t.takeException(), isNull);
-      expect(t.getBottomLeft(find.text(clockOfTs(m.at))).dy,
+      expect(t.getBottomLeft(find.text(clockOfTs(m.at)).first).dy,
           lessThanOrEqualTo(t.getTopLeft(find.text(m.title)).dy));
     });
 

@@ -58,7 +58,7 @@ void main() {
     await t.tap(find.text('End set'));
     await t.pump();
     expect(find.text('SETS'), findsNothing);
-    await t.tap(find.bySemanticsLabel(RegExp(' point\$')).first);
+    await t.tap(find.bySemanticsLabel(RegExp(' point\$', multiLine: true)).first);
     await t.pump();
     await t.tap(find.text('End set'));
     await t.pump();

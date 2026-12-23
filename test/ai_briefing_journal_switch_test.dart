@@ -148,9 +148,10 @@ void main() {
         generatedAtMs: 0,
         inputs: const {},
         lang: appLanguageCode(),
+        journalReasons: false,
       ),
     );
-    await _pump(t, period: BriefingPeriod.evening);
+    await _pump(t, period: BriefingPeriod.evening, coach: _ReadyCoach());
     expect(find.text('quiet note'), findsOneWidget);
     expect(find.byType(SentPayload), findsNothing);
   });

@@ -3097,6 +3097,9 @@ void main() {
       await tester.tap(find.text('Log set'));
       await tester.pump();
       expect(sets.single.loadKg, 40, reason: 'bench keeps its stepper load');
+      // The rest timer owns the footer until it is skipped.
+      await tester.tap(find.text('Skip rest'));
+      await tester.pump();
 
       await tester.tap(find.text('Add exercise'));
       await tester.pumpAndSettle();

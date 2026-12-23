@@ -243,7 +243,8 @@ void main() {
       }),
     ));
     expect(blurb,
-        'Liest den Ring direkt aus – kein Konto, kein Schlüsselaustausch.');
+        'Ein Ultrahuman-Ring. Synchronisiert Herzfrequenz, Schritte, '
+            'Hauttemperatur, HRV und SpO2. Experimentell.');
   });
 
   testWidgets('a Mi Band 2/3 row speaks the app language, idle and mid-pair',

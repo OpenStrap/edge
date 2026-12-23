@@ -311,7 +311,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   Widget _focusCard(BuildContext c, AppLocalizations? l) => ActionCard(
         l?.focusTimerTitle ?? 'Focus timer',
         l?.focusTimerMeta ??
-            'Buzzes your band and sends a notification at about the end time. Android may delay it in battery saving.',
+            'You get a notification when time is up. Your band buzzes only if the app is still running and the band is connected.',
         l?.focusTimerStart ?? 'Start',
         LucideIcons.timer,
         C.teal,

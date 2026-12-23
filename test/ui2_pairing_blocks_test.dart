@@ -256,8 +256,9 @@ void main() {
 
     testWidgets('every row is drawn, under the two column heads', (t) async {
       await pumpPair(t, table(slotComparisonFor(kWhoopGen5)));
-      expect(find.text('Every day'), findsOneWidget);
-      expect(find.text('Workouts only'), findsOneWidget);
+      // The heads break between the two words.
+      expect(find.text('Every\nday'), findsOneWidget);
+      expect(find.text('Workouts\nonly'), findsOneWidget);
       expect(find.byKey(const ValueKey('slot-head-everyDay')), findsOneWidget);
       expect(find.byKey(const ValueKey('slot-head-workoutsOnly')), findsOneWidget);
       for (final c in kTableRows) {

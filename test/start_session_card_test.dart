@@ -26,7 +26,8 @@ void main() {
           // COPY the ambient MediaQuery and override only the scale. Building
           // a bare MediaQueryData here sets `size` to zero, which rendered the
           // card at 0 width — a green test about a card nobody can see.
-          return MediaQuery(
+          // Scrollable like the tab, so large text grows the card.
+          return SingleChildScrollView(child: MediaQuery(
             data: MediaQuery.of(c).copyWith(
                 textScaler: TextScaler.linear(scale)),
             // The real parent: a list that pads its other children S.x4 a
@@ -42,7 +43,7 @@ void main() {
                 deep: C.indigo,
               ),
             ),
-          );
+          ));
         }),
       ),
     ));

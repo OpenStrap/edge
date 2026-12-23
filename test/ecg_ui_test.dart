@@ -348,7 +348,7 @@ void main() {
       final text = _allText(t);
       expect(text, contains('Reading failed'));
       expect(text, contains('The band disconnected.'));
-      expect(text, contains('stopped on the next connection'));
+      expect(text, contains('stopped the next time it connects'));
       await _pump(
         t,
         _body(

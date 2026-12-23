@@ -367,7 +367,8 @@ void main() {
         theme: buildTheme(Brightness.light),
         home: const ReportIssueScreen()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('r-abc123'));
+    // The row copies the ID; only the Delete pill deletes.
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete report r-abc123?'), findsOneWidget);
     await tester.tap(find.text('Keep it'));

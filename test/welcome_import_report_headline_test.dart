@@ -90,7 +90,7 @@ void main() {
       const ImportOutcome(source: 'Settings CSV', rollupError: 'boom'),
     );
     expect(find.textContaining('Nothing was imported'), findsOneWidget);
-    expect(find.textContaining('updating your trends failed (boom)'),
+    expect(find.textContaining('trends couldn’t be updated (boom)'),
         findsOneWidget);
   });
 

@@ -76,7 +76,11 @@ void main() {
     ));
 
     expect(
-        find.bySemanticsLabel('Sleep: the morning after your first night'),
+        // The card reads as one node, one step per line; a done step would
+        // start "Done: ".
+        find.bySemanticsLabel(RegExp(
+            r'^Sleep: the morning after your first night$',
+            multiLine: true)),
         findsOneWidget);
     handle.dispose();
   });

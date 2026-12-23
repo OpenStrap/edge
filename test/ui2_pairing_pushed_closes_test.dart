@@ -29,6 +29,10 @@ void main() {
   testWidgets('a pushed pairing screen pops itself once paired', (t) async {
     final app = _PairsAtOnce();
     addTearDown(app.dispose);
+    // A phone's height, so the button under the back bar is built.
+    t.view.physicalSize = const Size(400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
 
     await t.pumpWidget(
       ChangeNotifierProvider<AppState>.value(

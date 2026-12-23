@@ -15466,7 +15466,7 @@
       }
     }
   },
-  "devicesWhatItDoesStored": "Its readings are saved. It doesn’t count towards your scores yet.",
+  "devicesWhatItDoesStored": "Its readings are saved. Scores from it are experimental and off for now.",
   "@devicesWhatItDoesStored": {
     "description": "Row sub: a paired device with no beat-timing tier (wearable, scale, plain sensor)."
   },

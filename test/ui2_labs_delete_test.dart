@@ -255,7 +255,8 @@ void main() {
 
   testWidgets('out of range is an arrow, not only a colour', (t) async {
     final labs = await _seed(t, const [
-      ['ferritin', '2026-03-04', 9000, 'ng/mL'],
+      // HbA1c has one range for everyone; ferritin's needs a sex.
+      ['hba1c', '2026-03-04', 9.0, '%'],
     ]);
     await _pumpLabs(t, labs);
     expect(find.byIcon(LucideIcons.arrowUp), findsOneWidget);

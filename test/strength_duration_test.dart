@@ -72,6 +72,7 @@ void main() {
 
     final a = activityByName('weight_training')!;
     LiveDraft.begin(a);
+    LiveDraft.current!.put('exercise_plan', ['bench_press']);
     addTearDown(LiveDraft.clear);
 
     await t.pumpWidget(MaterialApp(

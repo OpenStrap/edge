@@ -227,7 +227,11 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                 ),
               ),
             ),
-            Padding(
+            // Two buttons share the width, so very large text is capped here
+            // rather than wrapping a word letter by letter off the screen.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x4, S.x4),
               child: Row(
                 children: [
@@ -256,6 +260,7 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                   ),
                 ],
               ),
+            ),
             ),
           ],
         ),

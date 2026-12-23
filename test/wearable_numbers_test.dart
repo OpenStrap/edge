@@ -580,7 +580,7 @@ void main() {
               height: 1600,
               child: PairSensorView(
                   entryLabel: 'Mi Band 2/3', adapterId: kMiBandFamily)));
-      expect(find.textContaining('Working out our numbers from it'),
+      expect(find.textContaining('your scores come from it'),
           findsOneWidget);
       expect(find.textContaining('feeds a score'), findsNothing);
       expect(find.textContaining('for workouts'), findsNothing);
@@ -701,7 +701,7 @@ void main() {
       await _pump(
           t,
           const SizedBox(
-              height: 4000,
+              height: 8000,
               child: MoreSettingsView(version: '1', devMode: true)));
       expect(find.text('Wearable numbers'), findsOneWidget);
       expect(find.text('Garmin watch'), findsOneWidget);

@@ -100,7 +100,7 @@ const Map<String, (SliceKeep, String?, String)> kSliceTables = {
   'session_score_mask': (SliceKeep.recent, _ofSession, 'workouts left out of scores'),
   'workout_split': (SliceKeep.recent, _ofSession, 'per-km workout splits'),
   'strength_set': (SliceKeep.recent,
-      'COALESCE($_ofSession, at_ts)', 'strength sets'),
+      '(COALESCE($_ofSession, at_ts))', 'strength sets'),
   'workout_suggestions': (SliceKeep.recent, 'start_ts', 'detected workouts'),
   'imported_workout': (SliceKeep.recent, 'start_ts', 'workouts from the Health app'),
   'activity_suggestions': (SliceKeep.recent, 'start_ts', 'activity review items'),

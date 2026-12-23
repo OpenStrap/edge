@@ -868,7 +868,7 @@ class Section extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(S.x1, S.x5, S.x1, S.x2),
-          child: Row(
+          child: LayoutBuilder(builder: (c, box) => Row(
             // spaceBetween owns the gap, so the action sits on the right edge
             // however short the title is. Previously the title was Expanded
             // and the action Flexible — both default to flex: 1, so they split
@@ -893,7 +893,7 @@ class Section extends StatelessWidget {
                 // beside a short action.
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                      maxWidth: MediaQuery.sizeOf(c).width * .45),
+                      maxWidth: box.maxWidth * .45),
                   child: Pressable(
                     onTap: onAction,
                     child: Padding(
@@ -911,7 +911,7 @@ class Section extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
+          )),
         ),
         child,
       ],
@@ -977,7 +977,9 @@ class SignalCard extends StatelessWidget {
                 child: Text(
                   label,
                   style: F.cap.copyWith(color: p.ink2),
-                  maxLines: 1,
+                  // Two: a half-width tile cannot hold "Frecuencia
+                  // respiratoria" on one.
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),

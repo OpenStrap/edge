@@ -13,6 +13,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/compute/manual_session.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -287,6 +288,7 @@ void main() {
     }
 
     testWidgets('once saved, the times are read-only', (t) async {
+      SharedPreferences.setMockInitialValues({});
       final app = AppState.forTesting();
       addTearDown(app.dispose);
       app.repo = _UnscoredRepo();

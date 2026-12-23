@@ -308,6 +308,8 @@ void main() {
 
   testWidgets('closing the sheet asks before dropping typed food', (t) async {
     await _pump(t, const LogFoodSheet());
+    await t.tap(find.text('Add the numbers'));
+    await t.pumpAndSettle();
     await t.enterText(_field('What'), 'Toast');
     await t.pump();
     await t.binding.handlePopRoute();

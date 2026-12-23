@@ -253,7 +253,8 @@ void main() {
           final nav = find.text('Активность');
           expect(nav, findsOneWidget);
           final paragraph = tester.renderObject<RenderParagraph>(nav);
-          expect(paragraph.maxLines, isNull);
+          // One line that shrinks to the tab, never cut.
+          expect(paragraph.maxLines, 1);
           expect(paragraph.didExceedMaxLines, isFalse);
           expect(paragraph.size.height, greaterThan(0));
           expect(tester.takeException(), isNull);

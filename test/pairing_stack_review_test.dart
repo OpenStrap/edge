@@ -368,6 +368,13 @@ void main() {
     await pairing;
     expect(find.textContaining('Nothing was saved'), findsOneWidget);
     expect(find.text('Candidate ring'), findsOneWidget);
+    // Both screens' database reads finish before the test does.
+    for (var i = 0; i < 10; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump();
+    }
   });
 
   // WHY: a nearby strap handed to its key screen must stay the one listed,
