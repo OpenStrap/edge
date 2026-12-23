@@ -537,7 +537,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                       retime
                           ? (l?.logWorkoutTimesUpdatedTitle ?? 'Times updated')
                           : (l?.logWorkoutLoggedTitle ?? 'Workout logged'),
-                      _wrote!, icon: LucideIcons.circleCheck)
+                      _wrote!, icon: LucideIcons.circleCheck),
                 const SizedBox(height: S.x4),
                 BigButton(
                   _saving

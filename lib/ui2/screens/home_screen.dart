@@ -4339,8 +4339,8 @@ class _HomeScreenState extends State<HomeScreen>
           ),
           ),
           if (!big) ...[const SizedBox(width: S.x2), side],
-        ],
-    );
+        ]),
+        );
       });
 }
 

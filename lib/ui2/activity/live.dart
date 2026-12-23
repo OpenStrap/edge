@@ -3239,7 +3239,11 @@ class _LiveMatchState extends State<LiveMatch> {
                 icon: LucideIcons.undo2,
                 color: widget.a.color,
                 soft: true,
-                onTap: () => _score(() => (me, them) = sets.removeLast())),
+                onTap: () => _score(() {
+                      final last = sets.removeLast();
+                      me = last.$1;
+                      them = last.$2;
+                    })),
           ],
           const SizedBox(height: S.x5),
           if (sets.isNotEmpty) ...[
