@@ -578,11 +578,24 @@ void main() {
       // here meant the user was never told the band was flat for the whole
       // drain, since re-arming needs 25% or a charger.
       final dropping = _DroppingSink();
-      final a = DeviceAlerts(sink: dropping, store: store);
-      for (var i = 0; i < 3; i++) {
+      var now = DateTime.now();
+      final a = DeviceAlerts(sink: dropping, store: store, now: () => now);
+      Future<void> update() async {
         a.onDeviceState(batteryPct: 12);
         await a.settled;
       }
+
+      // Back-to-back updates cost one attempt, not one each.
+      for (var i = 0; i < 3; i++) {
+        await update();
+      }
+      expect(dropping.attempts, 1);
+      now = now.add(const Duration(seconds: 61));
+      await update();
+      expect(dropping.attempts, 2);
+      // A settings change asks again straight away.
+      a.refreshThreshold();
+      await update();
       expect(dropping.attempts, 3);
       // And nothing was persisted as disarmed, so a restart still tries.
       expect(store.values['device_alerts.low_armed'], isNot(0));
