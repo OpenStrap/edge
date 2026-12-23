@@ -125,6 +125,13 @@ String formatClock(int hour, int minute) {
       : '$h:$mm $period';
 }
 
+/// Start, middle and end of a midnight-to-midnight chart axis.
+List<String> dayAxisLabels() => [
+  formatClock(0, 0),
+  formatClock(12, 0),
+  use24HourClock ? '24:00' : formatClock(0, 0),
+];
+
 /// The time of day of [d], as [formatClock].
 String formatClockOf(DateTime d) => formatClock(d.hour, d.minute);
 

@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../state/prefs.dart';
 import '../grammar.dart';
 import '../screens/home_screen.dart' show unitsOf;
@@ -541,8 +542,8 @@ class _ActivitySetupState extends State<ActivitySetup> {
                                   : (l?.activitySetupCalorieEstimate(
                                           est,
                                           _estimateMin,
-                                          a.met!.toStringAsFixed(1)) ??
-                                      'About $est kcal per $_estimateMin min, from the activity\'s effort level (${a.met!.toStringAsFixed(1)}× resting) and your weight.'),
+                                          displayFixed(a.met!, 1)) ??
+                                      'About $est kcal per $_estimateMin min, from the activity\'s effort level (${displayFixed(a.met!, 1)}× resting) and your weight.'),
                           style: F.cap.copyWith(color: p.ink3, height: 1.5)),
                     ),
                   ]),

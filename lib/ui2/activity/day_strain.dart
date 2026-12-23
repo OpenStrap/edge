@@ -27,6 +27,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
 import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart' show whyFromNote;
+import '../../state/clock_format.dart' show dayAxisLabels;
 import '../screens/detail_load.dart';
 import '../screens/home_screen.dart' show asOfText;
 import '../screens/metric_detail.dart' show dayNavRow, detailScaffold;
@@ -362,7 +363,7 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
             unit: '0–21',
             height: 170,
             yAxis: axis,
-            xLabels: const ['00:00', '12:00', '24:00'],
+            xLabels: dayAxisLabels(),
             series: d.curve,
             footnote: l?.dayStrainChartFootnote(drawn) ??
                 'Effort above your usual waking pace. It can ease later if you slow back toward that pace. From $drawn recorded waking minutes.',

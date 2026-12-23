@@ -286,10 +286,8 @@ String formatStrengthWeight(double v, [UnitsController? u]) {
   if (rounded == rounded.roundToDouble()) {
     return '${rounded.round()}';
   }
-  return rounded
-      .toStringAsFixed(2)
-      .replaceFirst(RegExp(r'0+$'), '')
-      .replaceFirst(RegExp(r'\.$'), '');
+  return displayFixed(
+      rounded, rounded.toStringAsFixed(2).endsWith('0') ? 1 : 2);
 }
 
 const kMaxStrengthKg = 500.0;
@@ -314,14 +312,14 @@ String loadText(BuildContext c, double v, UnitsController? u) {
   if (u == null) {
     return v == v.roundToDouble()
         ? '${v.round()} ${uiText(c, 'kg')}'
-        : '${v.toStringAsFixed(1)} ${uiText(c, 'kg')}';
+        : '${displayFixed(v, 1)} ${uiText(c, 'kg')}';
   }
   if (!u.isImperial) return '${u.weightField(v)} ${uiText(c, u.weightUnit)}';
   // Same half-pound steps the logger and the live list use.
   final lb = roundLbHalf(u.weightValue(v));
   final n = lb == lb.roundToDouble()
       ? '${lb.round()}'
-      : lb.toStringAsFixed(1);
+      : displayFixed(lb, 1);
   return '$n ${uiText(c, u.weightUnit)}';
 }
 
@@ -2272,7 +2270,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       return l?.activitySummaryCaloriesNeedWeight ??
           'Calories need your weight.';
     }
-    final met = a.met?.toStringAsFixed(1);
+    final met = a.met == null ? null : displayFixed(a.met!, 1);
     if (r.calories == null) {
       // Vitals only has no Strain row for the second message to point at.
       return r.strain == null || VitalsOnlyMode.instance.on
@@ -3164,7 +3162,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                         child: Text(
                             r.splits[i].km >= .95
                                 ? '${i + 1}'
-                                : r.splits[i].km.toStringAsFixed(1),
+                                : displayFixed(r.splits[i].km, 1),
                             style: F.cap.copyWith(color: p.ink3))),
                     SizedBox(
                         width: 46 * k,
@@ -3184,6 +3182,16 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                             textAlign: TextAlign.right,
                             style: F.cap.copyWith(color: p.ink2))),
                   ]),
+                ),
+              // The rows stay per kilometre; a miles user reads min/mi
+              // everywhere else.
+              if (_u?.isImperial ?? false)
+                Padding(
+                  padding: const EdgeInsets.only(top: S.x2),
+                  child: Text(
+                      l?.activitySummarySplitsPerKm ??
+                          'Splits are per kilometre, pace in min/km.',
+                      style: F.cap.copyWith(color: p.ink3)),
                 ),
             ]),
           ),

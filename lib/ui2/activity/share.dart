@@ -28,6 +28,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../l10n/display_text.dart';
 import '../../state/units_controller.dart';
 import '../grammar.dart';
@@ -536,7 +537,7 @@ List<(String, String)> _available(ActivityResult r, [UnitsController? u]) => [
     (
       'Distance',
       u == null
-          ? '${r.distanceKm!.toStringAsFixed(2)} km'
+          ? '${displayFixed(r.distanceKm!, 2)} km'
           : u.distance(r.distanceKm! * 1000)!,
     ),
   if (_paceOf(r, u) != null)
@@ -567,8 +568,7 @@ List<(String, String)> _available(ActivityResult r, [UnitsController? u]) => [
       km == null
           ? fallback
           : (
-              (u == null ? km : u.distanceValue(km * 1000))
-                  .toStringAsFixed(2),
+              displayFixed(u == null ? km : u.distanceValue(km * 1000), 2),
               u?.distanceUnit ?? 'km',
               r.gainM == null
                   ? r.activity.name

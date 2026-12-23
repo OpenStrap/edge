@@ -37,6 +37,7 @@ import '../../state/app_state.dart';
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../models/metric.dart' show whyFromNote;
+import '../../state/clock_format.dart' show dayAxisLabels;
 import '../activity/catalogue.dart' show activityByName;
 import '../profile/devices.dart' show bandLabelFor;
 import '../ui2.dart';
@@ -369,7 +370,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
             unit: l?.dayStepsUnit ?? 'steps',
             height: 150,
             yAxis: axis,
-            xLabels: const ['00:00', '12:00', '24:00'],
+            xLabels: dayAxisLabels(),
             series: totals,
             // ONE colour, one key — a day with a single sensor has nothing to
             // tell apart, and a legend of one is noise.

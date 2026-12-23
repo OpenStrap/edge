@@ -22,6 +22,7 @@ import '../../gps/ghost_math.dart';
 import '../../gps/route_models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
+import '../../l10n/decimal_text.dart';
 import '../../state/units_controller.dart';
 import '../grammar.dart';
 import '../screens/detail_load.dart';
@@ -62,21 +63,22 @@ String ghostGapText(double meters, [UnitsController? u]) {
   if (u != null && u.isImperial) {
     final ft = m / 0.3048;
     return ft >= 528
-        ? '${(m / 1609.344).toStringAsFixed(1)} mi'
+        ? '${displayFixed(m / 1609.344, 1)} mi'
         : '${ft.round()} ft';
   }
-  if (m >= 1000) return '${(m / 1000).toStringAsFixed(1)} km';
+  if (m >= 1000) return '${displayFixed(m / 1000, 1)} km';
   return '${m.round()} m';
 }
 
 /// The {km} of a split: its number for a whole kilometre, else the stretch it
 /// really covers ("0.0-0.6", "0.1-1.1"), since a partial split is not "km 1".
-String ghostSplitKm(GhostSplit s) {
+/// [unitM] is the split length: a kilometre, or a mile for miles users.
+String ghostSplitKm(GhostSplit s, [double unitM = 1000]) {
   final whole =
-      (s.fromM % 1000 < 1 || s.fromM % 1000 > 999) &&
-      (s.toM - s.fromM - 1000).abs() < 1;
-  if (whole) return '${(s.fromM / 1000).round() + 1}';
-  String k(double m) => (m / 1000).toStringAsFixed(1);
+      (s.fromM % unitM < 1 || s.fromM % unitM > unitM - 1) &&
+      (s.toM - s.fromM - unitM).abs() < 1;
+  if (whole) return '${(s.fromM / unitM).round() + 1}';
+  String k(double m) => displayFixed(m / unitM, 1);
   return '${k(s.fromM)}-${k(s.toM)}';
 }
 
@@ -653,7 +655,7 @@ typedef GhostPick = ({GhostCandidate? picked});
 String ghostCandidateLabel(BuildContext c, GhostCandidate g) {
   final dist =
       unitsOf(c)?.distance(g.distanceM) ??
-      '${(g.distanceM / 1000).toStringAsFixed(2)} km';
+      '${displayFixed(g.distanceM / 1000, 2)} km';
   return '${displayDate(c, g.start)} · $dist · ${_clock(g.durationSec)}';
 }
 
@@ -866,18 +868,30 @@ class _GhostSummaryState extends _GhostRead<GhostSummary, GhostComparison?> {
   // Survives the card being unmounted by a tab switch: the comparison is not
   // re-read and the win haptic is not replayed.
   static final Map<String, Future<GhostComparison?>> _cache = {};
+
+  /// Split length: a mile for miles users, as the live splits are.
+  double _unitM = 1000;
+
   @override
-  String get identity => '${widget.sessionId}|${widget.ghostId}';
+  void didChangeDependencies() {
+    _unitM = unitsOf(context)?.distanceUnitMeters ?? 1000;
+    super.didChangeDependencies();
+  }
+
+  @override
+  String get identity => '${widget.sessionId}|${widget.ghostId}|$_unitM';
 
   @override
   Future<GhostComparison?> read() => _cache.putIfAbsent(identity, () async {
     final request = widget;
+    final splitM = _unitM;
     final load = request.loadRoute;
     if (load == null) return null;
     final you = await load(request.sessionId);
     final ghost = await load(request.ghostId);
     if (you == null || ghost == null) return null;
     return compareRuns(you, ghost,
+        splitM: splitM,
         pausedMs: request.pausedMs, startMs: request.startMs);
   });
 
@@ -1007,7 +1021,9 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
       (m, s) => math.max(m, s.deltaSec.abs()),
     );
 
-    String km(GhostSplit s) => ghostSplitKm(s);
+    final u = unitsOf(c);
+    final mi = u?.isImperial ?? false;
+    String km(GhostSplit s) => ghostSplitKm(s, u?.distanceUnitMeters ?? 1000);
     final best = cmp.biggestGain, worst = cmp.biggestLoss;
     return Surface(
       color: p.wash(accent),
@@ -1061,18 +1077,23 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
             const SizedBox(height: S.x3),
             if (best != null)
               Text(
-                l?.ghostBestStretch(km(best), ghostTimeText(best.deltaSec)) ??
-                    'Most time gained: km ${km(best)}, '
+                (mi
+                        ? l?.ghostBestStretchMi(
+                            km(best), ghostTimeText(best.deltaSec))
+                        : l?.ghostBestStretch(
+                            km(best), ghostTimeText(best.deltaSec))) ??
+                    'Most time gained: ${mi ? 'mi' : 'km'} ${km(best)}, '
                         '${ghostTimeText(best.deltaSec)} up',
                 style: F.cap.copyWith(color: p.ink2),
               ),
             if (worst != null)
               Text(
-                l?.ghostWorstStretch(
-                      km(worst),
-                      ghostTimeText(worst.deltaSec),
-                    ) ??
-                    'Most time lost: km ${km(worst)}, '
+                (mi
+                        ? l?.ghostWorstStretchMi(
+                            km(worst), ghostTimeText(worst.deltaSec))
+                        : l?.ghostWorstStretch(
+                            km(worst), ghostTimeText(worst.deltaSec))) ??
+                    'Most time lost: ${mi ? 'mi' : 'km'} ${km(worst)}, '
                         '${ghostTimeText(worst.deltaSec)} down',
                 style: F.cap.copyWith(color: p.ink2),
               ),
@@ -1101,7 +1122,11 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
     final up = s.deltaSec >= 0;
     final accent = up ? C.green : C.orange;
     final f = (s.deltaSec.abs() / maxAbs).clamp(0.0, 1.0);
-    final label = l?.ghostSplitLabel(ghostSplitKm(s)) ?? 'km ${ghostSplitKm(s)}';
+    final u = unitsOf(c);
+    final mi = u?.isImperial ?? false;
+    final n = ghostSplitKm(s, u?.distanceUnitMeters ?? 1000);
+    final label = (mi ? l?.ghostSplitLabelMi(n) : l?.ghostSplitLabel(n)) ??
+        '${mi ? 'mi' : 'km'} $n';
     final txt = '${up ? '+' : '-'}${ghostTimeText(s.deltaSec)}';
     return Semantics(
       label: '$label, $txt',

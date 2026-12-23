@@ -2717,10 +2717,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   String _fmt(double d, [UnitsController? u]) {
     final imperial = u?.isImperial ?? false;
     final v = imperial ? roundLbHalf(u!.weightValue(d)) : (u?.weightValue(d) ?? d);
-    final s = v.toStringAsFixed(2);
-    final r = double.parse(s);
-    if (r == r.roundToDouble()) return r.round().toString();
-    return s.endsWith('0') ? r.toStringAsFixed(1) : s;
+    return formatStrengthWeight(v);
   }
 }
 
