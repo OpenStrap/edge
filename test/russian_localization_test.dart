@@ -196,7 +196,7 @@ void main() {
   );
 
   test('exercise names and search localize without changing source keys', () {
-    expect(exerciseLibrary, hasLength(235));
+    expect(exerciseLibrary, hasLength(255));
     for (final exercise in exerciseLibrary) {
       final russian = exercise.labelFor('ru');
       expect(russian, matches(RegExp('[А-Яа-яЁё]')), reason: exercise.key);

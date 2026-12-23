@@ -9,7 +9,8 @@
 //
 // The one exception is the equipment itself, when the movement is the same:
 // the straight-bar barbell curl uses the EZ-bar curl drawing, the handstand
-// push-up is drawn on push-up handles and the dragon flag on a stand.
+// push-up is drawn on push-up handles, the dragon flag on a stand, the crunch
+// with the feet on a bench and the calf raise holding on to bars.
 //
 // Plain Dart, because tool/update_exercise_drawings.dart reads it too. Run that
 // tool after changing the table.
@@ -63,6 +64,20 @@ const exerciseDrawings = <String, String>{
   'nordic_curl': 'nordic-hamstring-curl',
   'dragon_flag': 'dragon-flag',
   'v_up': 'v-up',
+  'incline_push_up': 'incline-push-up',
+  'knee_push_up': 'knee-push-up',
+  'wide_push_up': 'wide-push-up',
+  'superman': 'superman',
+  'lunge': 'forward-lunge',
+  'lateral_lunge': 'lateral-lunge',
+  'glute_bridge': 'glute-bridge',
+  'single_leg_glute_bridge': 'single-leg-glute-bridge',
+  'calf_raise': 'calf-raise',
+  'crunch': 'crunch',
+  'reverse_crunch': 'reverse-crunch',
+  'bicycle_crunch': 'bicycle-crunch',
+  'lying_leg_raise': 'lying-leg-raise',
+  'hanging_knee_raise': 'hanging-knee-raise',
   // 2 Handed Kettlebell Swing
   'wger:1b020b3a-3732-4c7e-92fd-a0cec90ed69b': 'kettlebell-swing',
   // Belt Squat

@@ -270,7 +270,7 @@ void main() {
     test('the offline strength catalogue keeps old keys and wger provenance',
         () {
       expect(coreExerciseCount, 20);
-      expect(calisthenicsExerciseCount, 20);
+      expect(calisthenicsExerciseCount, 40);
       expect(wgerExerciseCount, wgerWeightliftingSelection.length);
       expect(
           {for (final e in exerciseLibrary.where((e) => e.fromWger))
@@ -359,6 +359,11 @@ void main() {
             'inverted_row',
             'pistol_squat',
             'toes_to_bar',
+            'lunge',
+            'glute_bridge',
+            'calf_raise',
+            'sit_up',
+            'superman',
           ]));
       for (final e in calisthenics) {
         expect(e.bodyweight, isTrue,
