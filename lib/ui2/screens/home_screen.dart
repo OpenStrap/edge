@@ -1368,7 +1368,7 @@ class _HomeWhyRow extends StatelessWidget {
                   children: [
                 Text(title,
                     key: ValueKey('home-why-title:$id'),
-                    maxLines: 1,
+                    maxLines: bigText(c) ? null : 2,
                     overflow: TextOverflow.ellipsis,
                     style: F.body
                         .copyWith(fontWeight: FontWeight.w600, color: p.ink,
@@ -1377,7 +1377,7 @@ class _HomeWhyRow extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(body,
                     key: ValueKey('home-why-body:$id'),
-                    maxLines: 2,
+                    maxLines: bigText(c) ? null : 3,
                     overflow: TextOverflow.ellipsis,
                     style: F.cap.copyWith(color: p.ink2),
                 ),
@@ -2282,9 +2282,12 @@ class _RingText extends StatelessWidget {
         ? CrossAxisAlignment.center
         : CrossAxisAlignment.start;
     return Column(crossAxisAlignment: cross, children: [
-      Text(r.label.toUpperCase(),
-          style: F.over.copyWith(color: p.ink3), textAlign: align,
-        ),
+      // A long name in a narrow column shrinks rather than breaking mid-word.
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(r.label.toUpperCase(),
+            maxLines: 1, style: F.over.copyWith(color: p.ink3)),
+      ),
         Slow(section: r.kind, child: Column(crossAxisAlignment: cross, children: [
         const SizedBox(height: S.x1),
         // Absent reads as words, never as a dash and never as a zero, so it
@@ -4259,7 +4262,16 @@ class _HomeScreenState extends State<HomeScreen>
   Widget _row(P p, IconData i, Color col, String title, String kind,
           String meta, bool done,
   ) =>
-      Padding(
+      Builder(builder: (c) {
+        // At large text the right-hand column would squeeze the title to a few
+        // characters, so it goes under the title instead.
+        final big = bigText(c);
+        final side = Text(meta,
+            textAlign: big ? TextAlign.start : TextAlign.right,
+            style: F.cap.copyWith(
+                color: done ? p.on(C.green) : p.ink3,
+                fontWeight: done ? FontWeight.w600 : FontWeight.w400));
+        return Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
           Container(
@@ -4277,20 +4289,14 @@ class _HomeScreenState extends State<HomeScreen>
                   Text(kind, style: F.over.copyWith(color: p.ink3)),
                   const SizedBox(height: 2),
                   Text(title, style: F.body.copyWith(color: p.ink)),
+                  if (big) ...[const SizedBox(height: 2), side],
                 ],
           ),
           ),
-          const SizedBox(width: S.x2),
-          Text(meta,
-              textAlign: TextAlign.right,
-              style: F.cap.copyWith(
-                  color: done ? p.on(C.green) : p.ink3,
-                  fontWeight: done ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
+          if (!big) ...[const SizedBox(width: S.x2), side],
         ],
-    ),
-      );
+    );
+      });
 }
 
 /// What happens in the first weeks, with the counts the pipeline actually
