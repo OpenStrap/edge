@@ -370,7 +370,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         title: Text(uiText(d, 'No bridge found')),
         content: TextField(
             controller: ip,
-            keyboardType: TextInputType.number,
+            // signed + decimal: the iOS number pad has no "."
+            keyboardType:
+                const TextInputType.numberWithOptions(signed: true, decimal: true),
             decoration: InputDecoration(labelText: uiText(d, 'Bridge IP address'), hintText: '192.168.1.20')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: Text(uiText(d, 'Cancel'))),
