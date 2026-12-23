@@ -281,7 +281,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.coachChatgptManageUsage,
     "Sign out of ChatGPT" =>
       l.coachChatgptSignOut,
-    "Your questions and the rows the coach reads are sent to OpenAI under your ChatGPT account, where your ChatGPT data controls, including model training, may apply. Check them in ChatGPT settings. See exactly what is sent on \"What was sent\"." =>
+    "Your questions and the rows the coach reads are sent to OpenAI under your ChatGPT account, where your ChatGPT data controls, including model training, may apply. Check them in ChatGPT settings." =>
       l.coachChatgptPrivacy,
     "Before you sign in" =>
       l.coachChatgptTermsTitle,

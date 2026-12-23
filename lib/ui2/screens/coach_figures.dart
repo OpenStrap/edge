@@ -274,7 +274,10 @@ class CoachFigure extends StatelessWidget {
     final inks = _inks(p);
     final units = [
       for (final k in const ['left', 'right'])
-        if (spec[k] is Map) _str((spec[k] as Map)['unit']),
+        if (spec[k] is Map &&
+            _values((spec[k] as Map)['values'])
+                .any((v) => v != null && v.isFinite))
+          _str((spec[k] as Map)['unit']),
     ];
     return _frame(
       c,

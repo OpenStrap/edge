@@ -281,6 +281,8 @@ class _CoachScreenState extends State<CoachScreen> {
       );
     } catch (e) {
       if (mounted) {
+        // Send is the retry. Not after a confirmed write: it could log twice.
+        if (!wrote && _input.text.isEmpty) _input.text = t;
         setState(() {
           _items.add(
             CoachItem.error(
@@ -470,7 +472,7 @@ class _CoachScreenState extends State<CoachScreen> {
               _MenuRow(
                 LucideIcons.fileText,
                 l?.coachBriefingMenuTitle ?? 'Briefing, and what was sent',
-                sub: l?.coachBriefingMenuSub ?? 'The exact snapshot that left this device',
+                sub: l?.coachBriefingMenuSub ?? 'The numbers each briefing was written from',
                 onTap: () {
                   Navigator.of(sheet).pop();
                   go(
@@ -508,7 +510,7 @@ class _CoachScreenState extends State<CoachScreen> {
                       );
                     }
                     return CoachChatList(
-                      sessions: list.take(20).toList(),
+                      sessions: list, // the store keeps 30
                       locked: locked,
                       onOpen: (id) {
                         if (_busy) return;
@@ -738,10 +740,14 @@ class _CoachScreenState extends State<CoachScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  l?.coachIntroBody ??
-                      'Ask about anything the app measures, and it can log food, '
-                          'water, workouts, doses and how you felt — always asking '
-                          'first.',
+                  cfg.usesApple
+                      ? (l?.coachIntroBodyApple ??
+                          'Ask about your last two weeks. It can’t log or chart '
+                              'anything.')
+                      : (l?.coachIntroBody ??
+                          'Ask about anything the app measures, and it can log food, '
+                              'water, workouts, doses and how you felt — always asking '
+                              'first.'),
                   style: F.body.copyWith(color: p.ink, height: 1.45),
                 ),
               ],
@@ -1243,8 +1249,18 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       // field, so a same-provider URL edit doesn't force retyping it.
       _models = const [];
       _pendingKeyDelete = true;
-      if (_key.text.isNotEmpty) _key.clear();
-      _msg = 'The API key was cleared because the endpoint changed.';
+      final cfg = context.read<CoachConfig>();
+      // Nothing to say when there was never a key.
+      if (_key.text.isNotEmpty || cfg.keyUnreadable) {
+        _key.clear();
+        _msg = 'The API key was cleared because the endpoint changed.';
+      }
+      // Back on the origin the stored key was saved for: undo the clearing.
+      if (origin == coachEndpointOrigin(cfg.baseUrl)) {
+        _key.text = cfg.apiKey ?? '';
+        _pendingKeyDelete = false;
+        _msg = null;
+      }
     }
     if (mounted) setState(() {});
   }
@@ -1361,6 +1377,15 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       return;
     }
     _pendingKeyDelete = false;
+    // Saved, but a cloud endpoint without a key leaves the coach off: say so
+    // here instead of closing as if it worked.
+    if (!cfg.configured && !cfg.keyUnreadable) {
+      if (mounted) {
+        setState(() => _msg = l?.coachAddApiKey ??
+            'Add an API key to use this provider.');
+      }
+      return;
+    }
     guide?.lastActionSucceeded();
     if (mounted && nav.canPop()) nav.pop();
   }
@@ -1649,7 +1674,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       const SizedBox(height: S.x3),
       Text(
         uiText(c,
-            'Your questions and the rows the coach reads are sent to OpenAI under your ChatGPT account, where your ChatGPT data controls, including model training, may apply. Check them in ChatGPT settings. See exactly what is sent on "What was sent".'),
+            'Your questions and the rows the coach reads are sent to OpenAI under your ChatGPT account, where your ChatGPT data controls, including model training, may apply. Check them in ChatGPT settings.'),
         style: F.cap.copyWith(color: p.ink3, height: 1.5),
       ),
     ];
@@ -1906,9 +1931,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                     'your own machine, unless Ollama or LM Studio is '
                                     'running a cloud model there.')
                             : (l?.coachCloudDataNote ??
-                                'Your questions and the rows the coach reads are sent '
-                                    'to this endpoint. See exactly what that is on '
-                                    '"What was sent".'),
+                                'Your questions, your notes and the rows the coach '
+                                    'reads are sent to this endpoint.'),
                         style: F.cap.copyWith(color: p.ink3, height: 1.5),
                       ),
                       // The guide's local-address step points here: the computer
@@ -1922,7 +1946,9 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                   'computer they run on. To reach them from this phone, '
                                   'on a network you trust: in LM Studio, start the server '
                                   'and turn on "Serve on Local Network"; for Ollama, set '
-                                  'OLLAMA_HOST=0.0.0.0 and restart it.',
+                                  'OLLAMA_HOST=0.0.0.0 and restart it. Then replace '
+                                  '"localhost" above with that computer’s address on '
+                                  'your Wi-Fi, for example 192.168.1.20.',
                           style: F.cap.copyWith(color: p.ink3, height: 1.5),
                         ),
                       ],
@@ -1967,7 +1993,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                         padding: const EdgeInsets.only(top: S.x2),
                         child: Column(
                           children: [
-                            for (final m in shown.take(60))
+                            for (final m in shown.take(8)) // keeps Save in reach; search narrows
                               Pressable(
                                 onTap: () => setState(() {
                                   _model = m;

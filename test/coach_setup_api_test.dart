@@ -358,6 +358,46 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('a saved key comes back with its endpoint, and no key is '
+      'reported cleared when there was none', (tester) async {
+    final fresh = CoachConfig();
+    addTearDown(fresh.dispose);
+    await _mount(tester, fresh);
+    await _preset(tester, 'Ollama');
+    expect(
+      find.textContaining('API key was cleared', skipOffstage: false),
+      findsNothing,
+    );
+
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(model: 'gpt-4o', apiKey: 'placeholder-key');
+    await _mount(tester, config);
+    String? key() =>
+        tester.widget<TextField>(_textField('API key')).controller?.text;
+    await _preset(tester, 'Anthropic');
+    expect(key(), '');
+    await _preset(tester, 'OpenAI');
+    expect(key(), 'placeholder-key');
+    await _save(tester);
+    expect(config.apiKey, 'placeholder-key');
+  });
+
+  testWidgets('a cloud provider saved without a key stays open and says why', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await _mount(tester, config);
+    await _enter(tester, 'Model', 'typed-id');
+    await _save(tester);
+    expect(find.byType(CoachSetup), findsOneWidget);
+    expect(
+      find.text('Add an API key to use this provider.', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a model id typed over a saved model is the one saved', (
     tester,
   ) async {

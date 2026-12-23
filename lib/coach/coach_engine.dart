@@ -11,6 +11,7 @@
 // surface, implemented on-device by the future analytics re-layer. The LLM call
 // itself still uses `http` directly (BYOK, the user's own provider — not our backend).
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -828,6 +829,9 @@ class CoachEngine {
     void emit(CoachItem it) { transcript.add(it); onItem(it); }
     emit(CoachItem.user(userText));
     _history.add({'role': 'user', 'content': userText});
+    // Saved now so a screen reopened mid-reply still shows the question. Not
+    // awaited: the request does not wait on the disk.
+    unawaited(persist());
 
     _screenClosed = false;
     const maxIters = 10;
