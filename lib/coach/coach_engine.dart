@@ -587,9 +587,12 @@ class CoachEngine {
   }
 
   /// Persist the current session (caps history, updates the index).
-  Future<void> persist() => _serialFiles(_persist);
+  /// [trim] false caps only what is written: a mid-turn save must not cut the
+  /// history the request in flight is about to be built from.
+  Future<void> persist({bool trim = true}) =>
+      _serialFiles(() => _persist(trim));
 
-  Future<void> _persist() async {
+  Future<void> _persist(bool trim) async {
     // Checked inside the queue: a reset that started while this waited has
     // swept the files by now, and this must not write the chat back.
     if (transcript.isEmpty || ResetGate.changedSince(_resetGen)) return;
@@ -604,6 +607,7 @@ class CoachEngine {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (_createdAt == 0) _createdAt = now;
     if (_title.isEmpty) _title = _deriveTitle();
+    var history = _history;
     if (_history.length > 60) {
       // A message-count cut can orphan function results or reasoning state.
       // Advance to a complete user turn; keep an oversized current turn intact.
@@ -611,7 +615,13 @@ class CoachEngine {
         (m) => m['role'] == 'user',
         _history.length - 60,
       );
-      if (cut > 0) _history.removeRange(0, cut);
+      if (cut > 0) {
+        if (trim) {
+          _history.removeRange(0, cut);
+        } else {
+          history = _history.sublist(cut);
+        }
+      }
     }
     try {
       var f = await _sessionFile(_sessionId);
@@ -626,7 +636,7 @@ class CoachEngine {
       final rev = _newId();
       await _writeAtomic(f, jsonEncode({
         'rev': rev, 'title': _title, 'createdAt': _createdAt, 'updatedAt': now,
-        'history': _history, 'transcript': transcript.map((e) => e.toJson()).toList(),
+        'history': history, 'transcript': transcript.map((e) => e.toJson()).toList(),
       }, toEncodable: _encodable));
       _savedRev = rev;
       // Only after the file holds it, so an engine that opens the chat
@@ -831,7 +841,7 @@ class CoachEngine {
     _history.add({'role': 'user', 'content': userText});
     // Saved now so a screen reopened mid-reply still shows the question. Not
     // awaited: the request does not wait on the disk.
-    unawaited(persist());
+    unawaited(persist(trim: false));
 
     _screenClosed = false;
     const maxIters = 10;
