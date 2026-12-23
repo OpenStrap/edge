@@ -393,7 +393,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   /// No records, no bests, no comparison with last week.
   Widget _tonnageCard(BuildContext c, P p, _WorkoutData data) {
     final loc = AppLocalizations.of(c);
-    final end = d.trimpEnd ?? DateTime.now();
+    final end = data.trimpEnd ?? DateTime.now();
     // Stored in kg; drawn and read out in the unit the sets were logged in.
     final u = unitsOf(c);
     final d = (
