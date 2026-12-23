@@ -670,21 +670,27 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               Text(ld.ctl.round().toString(),
                   style: F.n34.copyWith(color: p.ink)),
               const SizedBox(width: S.x2),
-              Flexible(
+              Expanded(
                 child: Text(loc?.workoutFitnessLabel ?? 'fitness',
                     style: F.cap.copyWith(color: p.ink3)),
               ),
-              const Spacer(),
-              if (ld.estimated) ...[
-                Pill(loc?.wearableEstimated ?? 'Estimated', C.purple),
-                const SizedBox(width: S.x2),
-              ],
-              if (ld.tsb != null)
-                Flexible(
-                  child: Pill(
-                      _form(c, ld.tsb!), ld.tsb! >= 0 ? C.green : C.orange),
-                ),
             ]),
+        // Their own line: sharing the headline's row, the form word (the
+        // card's verdict) got a third of what was left and ellipsized.
+        if (ld.estimated || ld.tsb != null) ...[
+          const SizedBox(height: S.x2),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+              if (ld.estimated)
+                Pill(loc?.wearableEstimated ?? 'Estimated', C.purple,
+                    wrap: true),
+              if (ld.tsb != null)
+                Pill(_form(c, ld.tsb!), ld.tsb! >= 0 ? C.green : C.orange,
+                    wrap: true),
+            ]),
+          ),
+        ],
         if (d.trimp7.any((v) => v != null)) ...[
           const SizedBox(height: S.x4),
           Builder(builder: (_) {
@@ -792,10 +798,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           child: Row(children: [
             Icon(LucideIcons.search, size: 17, color: p.ink3),
             const SizedBox(width: S.x2),
-            Text(
-                loc?.workoutSearchActivitiesCount(allActivities.length) ??
-                    'Search ${allActivities.length} activities',
-                style: F.body.copyWith(color: p.ink3)),
+            Expanded(
+              child: Text(
+                  loc?.workoutSearchActivitiesCount(allActivities.length) ??
+                      'Search ${allActivities.length} activities',
+                  style: F.body.copyWith(color: p.ink3)),
+            ),
           ]),
         ),
       ),
@@ -992,13 +1000,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final importedThisWeek = d.weekImported;
     return [
       ..._suggestionCards(c, d),
-      Row(children: [
+      _sumTiles(c, [
         Expanded(child: _sum(p, '${d.workoutsTracked ?? d.workouts.length}',
             loc?.workoutTrackedLabel ?? 'Tracked')),
-        const SizedBox(width: S.x3),
         Expanded(child: _sum(p, '${d.weekCount}',
             loc?.workoutThisWeek ?? 'This week')),
-        const SizedBox(width: S.x3),
         // Vitals only: the For you headline's figure, in place of summed
         // strain.
         if (VitalsOnlyMode.instance.on)
@@ -1374,10 +1380,32 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     );
   }
 
+  /// Three across; stacked at large text, where a third of a phone splits a
+  /// one-word label down the middle. Each child is an [Expanded].
+  Widget _sumTiles(BuildContext c, List<Expanded> tiles) =>
+      MediaQuery.textScalerOf(c).scale(1) >= 1.3
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, t) in tiles.indexed) ...[
+                  if (i > 0) const SizedBox(height: S.x3),
+                  t.child,
+                ],
+              ])
+          : Row(children: [
+              for (final (i, t) in tiles.indexed) ...[
+                if (i > 0) const SizedBox(width: S.x3),
+                t,
+              ],
+            ]);
+
   Widget _sum(P p, String v, String l) => Surface(
-        pad: const EdgeInsets.symmetric(vertical: S.x4),
+        pad: const EdgeInsets.symmetric(vertical: S.x4, horizontal: S.x1),
         child: Column(children: [
-          Text(v, style: F.n24.copyWith(color: p.ink), maxLines: 1),
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(v,
+                  style: F.n24.copyWith(color: p.ink), maxLines: 1)),
           const SizedBox(height: S.x1),
           Text(l,
               style: F.over.copyWith(color: p.ink3),

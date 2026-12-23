@@ -1303,6 +1303,10 @@ class _MomentRowState extends State<MomentRow> {
   @override
   Widget build(BuildContext c) {
     final m = widget.m, p = P.of(c);
+    // Past this the clock column leaves the title no room: time goes on top.
+    final stacked = MediaQuery.textScalerOf(c).scale(1) > 1.6;
+    final clockWidth =
+        MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84);
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: S.x3),
       child: Row(
@@ -1311,10 +1315,12 @@ class _MomentRowState extends State<MomentRow> {
           // Scaled with the text, not fixed: the column exists so the times
           // line up, and a hard 62 px is a clipped clock at 3.1x on exactly
           // the phones whose owners chose 3.1x.
-          SizedBox(
-            width: MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84),
-            child: Text(clockOfTs(m.at), style: F.n17.copyWith(color: p.ink3)),
-          ),
+          if (!stacked)
+            SizedBox(
+              width: clockWidth,
+              child:
+                  Text(clockOfTs(m.at), style: F.n17.copyWith(color: p.ink3)),
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Icon(m.icon,
@@ -1325,6 +1331,8 @@ class _MomentRowState extends State<MomentRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (stacked)
+                  Text(clockOfTs(m.at), style: F.n17.copyWith(color: p.ink3)),
                 Text(
                   m.title,
                   style: F.body
@@ -1369,7 +1377,7 @@ class _MomentRowState extends State<MomentRow> {
         if (_open)
           Padding(
             padding: EdgeInsets.only(
-                left: MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84),
+                left: stacked ? 0 : clockWidth,
                 bottom: S.x3),
             child: Wrap(
               spacing: S.x4,

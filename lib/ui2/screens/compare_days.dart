@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/vitals_only.dart';
+import '../onboarding/profile_setup.dart' show formatDay;
 import '../ui2.dart';
 import 'detail_load.dart';
 import 'home_screen.dart' show hm, prettyDay, repoOf;
@@ -188,7 +189,10 @@ class _CompareDaysState extends State<CompareDays> {
       _itemsFor = key;
       _items = [
         for (final d in days)
-          DropdownMenuItem(value: d, child: Text(prettyDay(d, l))),
+          // Short form: two pickers share one row. Local day labels, so
+          // parsing is safe.
+          DropdownMenuItem(
+              value: d, child: Text(formatDay(DateTime.parse(d), l))),
       ];
     }
     return _items;
@@ -198,6 +202,7 @@ class _CompareDaysState extends State<CompareDays> {
       DropdownButton<String>(
         value: value,
         isExpanded: true,
+        itemHeight: null,
         items: _dayItems(days, l),
         onChanged: (v) {
           if (v != null) on(v);
@@ -262,6 +267,28 @@ class _CompareDaysState extends State<CompareDays> {
     for (final k in compareKeys) CompareRow(k, null, null),
   ];
 
+  /// One measure. At big text the name takes its own line. Each day's value
+  /// is spoken with its day: the columns have no header of their own.
+  Widget _row(BuildContext c, P p, AppLocalizations? l, CompareRow r) {
+    Widget cell(String s, String? day, Color col) => Expanded(
+        flex: 2,
+        child: Text(s,
+            textAlign: TextAlign.end,
+            semanticsLabel: day == null ? null : '${prettyDay(day, l)}: $s',
+            style: F.body.copyWith(color: col)));
+    final name = Text(_label(r.key, l), style: F.body.copyWith(color: p.ink));
+    final values = [
+      cell(_fmt(r.key, r.a), _a, p.ink),
+      cell(_fmt(r.key, r.b), _b, p.ink),
+      cell(_fmtDiff(r.key, r.diff), null, p.ink2),
+    ];
+    return bigText(c)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [name, Row(children: values)])
+        : Row(children: [Expanded(flex: 3, child: name), ...values]);
+  }
+
   Widget _rowsCard(BuildContext c, P p, AppLocalizations? l,
           List<CompareRow> rows) =>
       Surface(
@@ -270,7 +297,7 @@ class _CompareDaysState extends State<CompareDays> {
           Padding(
             padding: const EdgeInsets.only(top: S.x3),
             child: Row(children: [
-              const Spacer(flex: 7),
+              Spacer(flex: bigText(c) ? 4 : 7),
               Expanded(
                   flex: 2,
                   child: Text(l?.compareDaysDifference ?? 'Difference',
@@ -282,27 +309,7 @@ class _CompareDaysState extends State<CompareDays> {
             if (i > 0) Divider(color: p.line, height: 1),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: S.x3),
-              child: Row(children: [
-                Expanded(
-                    flex: 3,
-                    child: Text(_label(rows[i].key, l),
-                        style: F.body.copyWith(color: p.ink))),
-                Expanded(
-                    flex: 2,
-                    child: Text(_fmt(rows[i].key, rows[i].a),
-                        textAlign: TextAlign.end,
-                        style: F.body.copyWith(color: p.ink))),
-                Expanded(
-                    flex: 2,
-                    child: Text(_fmt(rows[i].key, rows[i].b),
-                        textAlign: TextAlign.end,
-                        style: F.body.copyWith(color: p.ink))),
-                Expanded(
-                    flex: 2,
-                    child: Text(_fmtDiff(rows[i].key, rows[i].diff),
-                        textAlign: TextAlign.end,
-                        style: F.body.copyWith(color: p.ink2))),
-              ]),
+              child: _row(c, p, l, rows[i]),
             ),
           ],
         ]),

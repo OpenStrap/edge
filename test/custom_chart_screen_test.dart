@@ -12,6 +12,7 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/vitals_only.dart';
+import 'package:openstrap_edge/ui2/onboarding/profile_setup.dart' show formatDay;
 import 'package:openstrap_edge/ui2/screens/custom_chart.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
 
@@ -90,6 +91,19 @@ void main() {
     expect(d.lineBarsData, hasLength(2));
     expect(d.minX, 0);
     expect(d.maxX, 29);
+  });
+
+  testWidgets('the end dates sit under the plot, inside the screen', (t) async {
+    await pumpScreen(t, FakeSource(twoKeys));
+    expect(chartData(t).titlesData.bottomTitles.sideTitles.showTitles, isFalse);
+    final en = lookupAppLocalizations(const Locale('en'));
+    final width = t.getSize(find.byType(MaterialApp)).width;
+    for (final ago in [29, 0]) {
+      final date = find.text(formatDay(DateTime.parse(dayAgo(ago)), en));
+      expect(date, findsOneWidget);
+      expect(t.getRect(date).left, greaterThanOrEqualTo(0));
+      expect(t.getRect(date).right, lessThanOrEqualTo(width));
+    }
   });
 
   testWidgets('x bounds stay the full window when values are sparse',
