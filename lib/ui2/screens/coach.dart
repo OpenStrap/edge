@@ -640,12 +640,15 @@ class _CoachScreenState extends State<CoachScreen> {
                     ),
                     const SizedBox(width: S.x3),
                     Expanded(
-                      child: Text(
-                        coachPresentationText(
-                          AppLocalizations.of(context),
-                          _status ?? '',
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          coachPresentationText(
+                            AppLocalizations.of(context),
+                            _status ?? '',
+                          ),
+                          style: F.cap.copyWith(color: p.ink3),
                         ),
-                        style: F.cap.copyWith(color: p.ink3),
                       ),
                     ),
                   ],
@@ -920,10 +923,14 @@ class _Bubble extends StatelessWidget {
       case CoachItemKind.error:
         return Padding(
           padding: const EdgeInsets.only(bottom: S.x4),
-          child: StatusCard(
-            AppLocalizations.of(c)?.coachErrorTitle ?? 'That did not go through',
-            coachPresentationText(AppLocalizations.of(c), item.text ?? ''),
-            icon: LucideIcons.triangleAlert,
+          child: Semantics(
+            container: true,
+            liveRegion: true,
+            child: StatusCard(
+              AppLocalizations.of(c)?.coachErrorTitle ?? 'That did not go through',
+              coachPresentationText(AppLocalizations.of(c), item.text ?? ''),
+              icon: LucideIcons.triangleAlert,
+            ),
           ),
         );
     }

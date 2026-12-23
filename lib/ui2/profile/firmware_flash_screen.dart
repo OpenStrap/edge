@@ -220,11 +220,15 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
             onTap: _pick),
       if (_pickProblem != null) ...[
         const SizedBox(height: S.x2),
-        Text(
-            _pickProblem == _PickProblem.tooLarge
-                ? (l?.flashBlockTooLarge ?? 'That file is too large for an image.')
-                : (l?.flashPickUnreadable ?? 'That file could not be read.'),
-            style: F.cap.copyWith(color: p.on(C.red))),
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Text(
+              _pickProblem == _PickProblem.tooLarge
+                  ? (l?.flashBlockTooLarge ?? 'That file is too large for an image.')
+                  : (l?.flashPickUnreadable ?? 'That file could not be read.'),
+              style: F.cap.copyWith(color: p.on(C.red))),
+        ),
       ],
       const SizedBox(height: S.x3),
       if (f.unresolved && f.failure == null)
@@ -245,15 +249,11 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
             value: f.progress,
             semanticsLabel: l?.flashProgress(f.chunksDone, f.chunksTotal)),
         const SizedBox(height: S.x2),
-        Semantics(
-          liveRegion: true,
-          container: true,
-          child: Text(
-              l?.flashProgress(f.chunksDone, f.chunksTotal) ??
-                  '${f.chunksDone} of ${f.chunksTotal} blocks sent. '
-                      'Keep the app open and the strap close.',
-              style: F.cap.copyWith(color: p.ink2)),
-        ),
+        Text(
+            l?.flashProgress(f.chunksDone, f.chunksTotal) ??
+                '${f.chunksDone} of ${f.chunksTotal} blocks sent. '
+                    'Keep the app open and the strap close.',
+            style: F.cap.copyWith(color: p.ink2)),
         const SizedBox(height: S.x3),
         BigButton(l?.flashStop ?? 'Stop', soft: true, onTap: f.cancel),
       ],

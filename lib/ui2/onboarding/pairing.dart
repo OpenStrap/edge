@@ -285,7 +285,10 @@ class PairingView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: S.x4),
-            Text(resetTitle(l, entry), style: F.t1.copyWith(color: p.ink)),
+            Semantics(
+                liveRegion: true,
+                child: Text(resetTitle(l, entry),
+                    style: F.t1.copyWith(color: p.ink))),
             const SizedBox(height: S.x2),
             Text(l.pairResetBody(label), style: F.body.copyWith(color: p.ink2)),
             const SizedBox(height: S.x4),

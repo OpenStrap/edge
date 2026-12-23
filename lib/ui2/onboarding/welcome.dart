@@ -1245,9 +1245,11 @@ class WelcomeView extends StatelessWidget {
               if (progress != null) ...[
                 const SizedBox(height: S.x3),
                 Center(
-                    child: Text(progress!,
-                        textAlign: TextAlign.center,
-                        style: F.cap.copyWith(color: p.ink2))),
+                    child: Semantics(
+                        liveRegion: true,
+                        child: Text(progress!,
+                            textAlign: TextAlign.center,
+                            style: F.cap.copyWith(color: p.ink2)))),
               ],
             ],
             if (o != null) ...[
@@ -1391,18 +1393,24 @@ class ImportReport extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     if (o.error != null) {
-      return StatusCard(
-        l?.welcomeSourceCouldNotBeRead(o.source) ??
-            '${o.source} could not be read',
-        o.error!,
-        fix: l?.actionTryAnotherFile ?? 'Try another file',
-        icon: LucideIcons.triangleAlert,
-        onFix: onRetry,
-      );
+      return Semantics(
+          container: true,
+          liveRegion: true,
+          child: StatusCard(
+            l?.welcomeSourceCouldNotBeRead(o.source) ??
+                '${o.source} could not be read',
+            o.error!,
+            fix: l?.actionTryAnotherFile ?? 'Try another file',
+            icon: LucideIcons.triangleAlert,
+            onFix: onRetry,
+          ));
     }
     // A zero is not a success. Same tick, same words, nothing in the database.
     if (o.nothingLanded) {
-      final nothing = StatusCard(
+      final nothing = Semantics(
+          container: true,
+          liveRegion: true,
+          child: StatusCard(
         l?.welcomeNothingWasImported ?? 'Nothing was imported',
         // Every row refused is its own answer to "why is it empty?", and it
         // has to survive the empty case or the validation is invisible.
@@ -1423,7 +1431,7 @@ class ImportReport extends StatelessWidget {
         fix: l?.actionTryAnotherFile ?? 'Try another file',
         icon: LucideIcons.fileWarning,
         onFix: onRetry,
-      );
+      ));
       // A re-import of days this phone already finalized lands nothing — and
       // can still have skipped archive buckets it could not read. That is the
       // one part of the answer the user can act on, so it is not swallowed
@@ -1513,7 +1521,9 @@ class ImportReport extends StatelessWidget {
           const SizedBox(width: S.x3),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(headline, style: F.head.copyWith(color: p.ink)),
+              Semantics(
+                  liveRegion: true,
+                  child: Text(headline, style: F.head.copyWith(color: p.ink))),
               Text(o.source, style: F.over.copyWith(color: p.ink3)),
               if (also.isNotEmpty)
                 Text(also.join(' · '), style: F.over.copyWith(color: p.ink3)),

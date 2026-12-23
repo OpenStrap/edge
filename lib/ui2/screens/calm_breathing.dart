@@ -1082,7 +1082,10 @@ class BreathCircle extends StatelessWidget {
               painter: BreathRing(t, p.on(C.domMind)),
             ),
           ),
-          Text(label, style: F.head.copyWith(color: p.ink)),
+          Semantics(
+            liveRegion: true,
+            child: Text(label, style: F.head.copyWith(color: p.ink)),
+          ),
         ],
       ),
     );

@@ -613,11 +613,14 @@ class EcgCaptureBody extends StatelessWidget {
                     'and index finger. Keep still.',
           ),
           const SizedBox(height: S.x4),
-          Text(
-            status,
-            key: const ValueKey('ecg-status'),
-            style: F.head.copyWith(
-              color: s.phase == EcgCapturePhase.contactLost ? p.on(C.orange) : p.ink,
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              status,
+              key: const ValueKey('ecg-status'),
+              style: F.head.copyWith(
+                color: s.phase == EcgCapturePhase.contactLost ? p.on(C.orange) : p.ink,
+              ),
             ),
           ),
           if (measuring) ...[

@@ -911,17 +911,25 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ),
           if (!_model.wholeNightKept && _model.correctable) _eveningPrunedNote(c, l),
           if (_saving)
-            Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
-                style: F.cap.copyWith(color: P.of(c).ink3),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
+                  style: F.cap.copyWith(color: P.of(c).ink3),
+              ),
             ),
           if (!_saving && _noticeFor(d) != null)
-            StatusCard(
-              _overrideWaiting
-                  ? (l?.sleepDetailWindowWaitingTitle ?? 'Saved')
-                  : l?.sleepDetailCorrectionFailedTitle ??
-                      'That correction has not been applied',
-              _noticeFor(d)!,
-              icon: _overrideWaiting ? LucideIcons.clock : LucideIcons.triangleAlert,
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: StatusCard(
+                _overrideWaiting
+                    ? (l?.sleepDetailWindowWaitingTitle ?? 'Saved')
+                    : l?.sleepDetailCorrectionFailedTitle ??
+                        'That correction has not been applied',
+                _noticeFor(d)!,
+                icon: _overrideWaiting ? LucideIcons.clock : LucideIcons.triangleAlert,
+              ),
             ),
         ],
         // A day with no main-sleep window can still have naps — worn all
@@ -1304,17 +1312,25 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           if (_model.correctable && !_model.wholeNightKept) _eveningPrunedNote(c, l),
           if (busy) ...[
             const SizedBox(height: S.x2),
-            Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
-                style: F.cap.copyWith(color: p.ink3),
-              ),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
+                  style: F.cap.copyWith(color: p.ink3),
+                ),
+            ),
           ],
           if (!busy && _noticeFor(d) != null) ...[
             const SizedBox(height: S.x3),
-            StatusCard(
-              l?.sleepDetailCorrectionFailedTitle ??
-                  'That correction has not been applied',
-              _noticeFor(d)!,
-              icon: LucideIcons.triangleAlert,
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: StatusCard(
+                l?.sleepDetailCorrectionFailedTitle ??
+                    'That correction has not been applied',
+                _noticeFor(d)!,
+                icon: LucideIcons.triangleAlert,
+              ),
             ),
           ],
         ],
