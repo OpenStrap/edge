@@ -3,7 +3,7 @@ legacy lib/ui2/activity/live.dart _LiveIntervalState.build LinearProgressIndicat
 legacy lib/ui2/activity/strength_progress.dart _ProgressState.placeholder CircularProgressIndicator 2e38e77b22c3
 legacy lib/ui2/activity/summary.dart _ConditionsNoteState.build FutureBuilder 9db8eae6e55d
 legacy lib/ui2/grammar.dart BigButton.build CircularProgressIndicator 97e579ec8c88
-legacy lib/ui2/grammar.dart ProgressBar.build LinearProgressIndicator d09a9f348003
+legacy lib/ui2/grammar.dart _Bar.build LinearProgressIndicator d09a9f348003
 legacy lib/ui2/onboarding/pairing.dart PairingView.build CircularProgressIndicator 067129be1732
 legacy lib/ui2/onboarding/welcome.dart WelcomeView.build CircularProgressIndicator db700cbe65c0
 legacy lib/ui2/paint_activity.dart PaceBar.build LinearProgressIndicator 660299288097

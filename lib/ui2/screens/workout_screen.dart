@@ -109,6 +109,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
     FavoriteActivities.instance.removeListener(_onFavorites);
+    _lifecycle?.dispose();
     _model.dispose();
     super.dispose();
   }
@@ -135,6 +136,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   }
 
   bool _unlockDeferred = false;
+
+  /// The streak rolls over at midnight with no database change to say so, so it
+  /// is re-read when the app comes back to the foreground.
+  AppLifecycleListener? _lifecycle;
 
   /// Reads the streak, then offers the unlock sheet when a new tier was
   /// reached. A reload (a workout just saved) comes through here too.
@@ -1206,6 +1211,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onRestart: _loadStreak);
     VitalsOnlyMode.instance.addListener(_onNoScores);
     FavoriteActivities.instance.addListener(_onFavorites);
     () async {

@@ -227,7 +227,7 @@ void main() {
         ),
       );
       expect(find.text('No streak yet'), findsOneWidget);
-      expect(find.text('Record a workout today to start one'), findsOneWidget);
+      expect(find.text('Record a workout today (not private) to start one'), findsOneWidget);
       expect(find.textContaining(' in '), findsNothing);
     });
 

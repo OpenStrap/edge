@@ -1292,9 +1292,9 @@ Map<String, Widget> extraCases() => {
       }),
       'progress_bar': Surface(
         child: Column(children: [
-          ProgressBar(frac: .4, color: C.orange),
+          progressBar(frac: .4, color: C.orange),
           const SizedBox(height: S.x3),
-          ProgressBar(frac: .4, color: C.orange, height: 6),
+          progressBar(frac: .4, color: C.orange, height: 6),
         ]),
       ),
       'activity_pace_bar': Builder(

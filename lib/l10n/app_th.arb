@@ -18385,11 +18385,11 @@
   "strengthProgressVolume": "ปริมาณการฝึก",
   "strengthProgressSpacing": "หนึ่งช่องต่อการฝึกหนึ่งครั้ง เว้นระยะเท่ากัน ไม่ว่าจะห่างกันกี่วัน",
   "streakTitle": "สตรีค",
-  "streakUnit": "วันติดต่อกัน",
+  "streakUnit": "{n, plural, other{วันในสตรีค}}",
   "streakDays": "{n} วันติดต่อกัน",
   "streakNone": "ยังไม่มีสตรีค",
-  "streakNoneSub": "บันทึกการออกกำลังกายวันนี้เพื่อเริ่มสตรีค",
-  "streakHomeNoneSub": "บันทึกการออกกำลังกายเพื่อเริ่มสตรีค",
+  "streakNoneSub": "บันทึกการออกกำลังกายวันนี้ (ที่ไม่เป็นส่วนตัว) เพื่อเริ่มสตรีค",
+  "streakHomeNoneSub": "บันทึกการออกกำลังกาย (ที่ไม่เป็นส่วนตัว) เพื่อเริ่มสตรีค",
   "streakOpen": "วันนี้ยังไม่ได้ทำ",
   "streakDone": "วันนี้ทำแล้ว",
   "streakNextIn": "{tier} ในอีก {n, plural, other{{n} วัน}}",
@@ -18418,7 +18418,7 @@
   "streakTierThunder": "สายฟ้า",
   "streakTierComet": "ดาวหาง",
   "streakTierPhoenix": "ฟีนิกซ์",
-  "streakDaysUnit": "วัน",
+  "streakDaysUnit": "{n, plural, other{วัน}}",
   "streakDaysCount": "{n, plural, other{{n} วัน}}",
   "streakTopTier": "ระดับสูงสุด"
 }

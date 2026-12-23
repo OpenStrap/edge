@@ -4781,11 +4781,11 @@
   "strengthProgressVolume": "Volume",
   "strengthProgressSpacing": "Un emplacement par séance, à intervalles réguliers, quel que soit le nombre de jours entre elles.",
   "streakTitle": "Série",
-  "streakUnit": "jours d’affilée",
+  "streakUnit": "{n, plural, one{jour de série} other{jours de série}}",
   "streakDays": "Série de {n, plural, one{{n} jour} other{{n} jours}}",
   "streakNone": "Pas encore de série",
-  "streakNoneSub": "Enregistrez une séance aujourd’hui pour en lancer une",
-  "streakHomeNoneSub": "Enregistrez une séance pour en lancer une",
+  "streakNoneSub": "Enregistrez une séance aujourd’hui (non privée) pour en lancer une",
+  "streakHomeNoneSub": "Enregistrez une séance (non privée) pour en lancer une",
   "streakOpen": "À faire aujourd’hui",
   "streakDone": "Fait aujourd’hui",
   "streakNextIn": "{tier} dans {n, plural, one{{n} jour} other{{n} jours}}",
@@ -4814,7 +4814,7 @@
   "streakTierThunder": "Tonnerre",
   "streakTierComet": "Comète",
   "streakTierPhoenix": "Phénix",
-  "streakDaysUnit": "jours",
+  "streakDaysUnit": "{n, plural, one{jour} other{jours}}",
   "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
   "streakTopTier": "Niveau maximal"
 }

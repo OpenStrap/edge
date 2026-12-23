@@ -4783,11 +4783,11 @@
   "strengthProgressVolume": "Volume",
   "strengthProgressSpacing": "Uno spazio per sessione, a distanza uguale, indipendentemente dai giorni trascorsi tra l'una e l'altra.",
   "streakTitle": "Serie",
-  "streakUnit": "giorni di fila",
+  "streakUnit": "{n, plural, one{giorno di serie} other{giorni di serie}}",
   "streakDays": "Serie di {n, plural, one{{n} giorno} other{{n} giorni}}",
   "streakNone": "Ancora nessuna serie",
-  "streakNoneSub": "Registra un allenamento oggi per avviarne una",
-  "streakHomeNoneSub": "Registra un allenamento per avviarne una",
+  "streakNoneSub": "Registra un allenamento oggi (non privato) per avviarne una",
+  "streakHomeNoneSub": "Registra un allenamento (non privato) per avviarne una",
   "streakOpen": "Oggi da completare",
   "streakDone": "Fatto oggi",
   "streakNextIn": "{tier} tra {n, plural, one{{n} giorno} other{{n} giorni}}",
@@ -4816,7 +4816,7 @@
   "streakTierThunder": "Tuono",
   "streakTierComet": "Cometa",
   "streakTierPhoenix": "Fenice",
-  "streakDaysUnit": "giorni",
+  "streakDaysUnit": "{n, plural, one{giorno} other{giorni}}",
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
   "streakTopTier": "Livello massimo"
 }

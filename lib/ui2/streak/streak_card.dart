@@ -26,7 +26,6 @@ import 'package:flutter/rendering.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../l10n/display_text.dart';
 import '../activity/poster.dart' show PosterFormat, kPosterW;
 import '../activity/share.dart' show shareOrigin;
 import '../theme.dart';
@@ -247,7 +246,7 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext c) {
     final next = data.next;
     final big = '${data.days}'.length > 2;
-    final days = l == null ? 'days' : localizedText(l!, 'days');
+    final days = l?.streakDaysUnit(data.best) ?? (data.best == 1 ? 'day' : 'days');
     final left = next == null
         ? (l?.streakTopTier ?? 'Top tier')
         : streakNextInText(l, AwardTier.values[next.tier], next.left);
@@ -309,7 +308,7 @@ class _Content extends StatelessWidget {
                 SizedBox(height: 8 * _px),
                 _num('${data.days}', big ? 250 : 290),
                 SizedBox(height: 6 * _px),
-                _sub(l?.streakUnit ?? 'day streak', 46, height: 56 / 46),
+                _sub(l?.streakUnit(data.days) ?? 'day streak', 46, height: 56 / 46),
               ],
             ),
           ),

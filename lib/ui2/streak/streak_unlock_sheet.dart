@@ -196,7 +196,7 @@ class _StreakUnlockSheetState extends State<StreakUnlockSheet>
                             days: w.days,
                             ui: ui,
                             p: p,
-                            label: l?.streakUnit ?? 'day streak',
+                            label: l?.streakUnit(w.days) ?? 'day streak',
                           ),
                           _Strip(
                             ui: ui,

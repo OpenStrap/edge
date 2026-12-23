@@ -21,11 +21,11 @@ import 'award_tier.dart';
 import 'streak_logic.dart';
 import 'streak_strings.dart';
 
-/// The next-tier progress bar (tile and sheet): the app's own [ProgressBar] in
+/// The next-tier progress bar (tile and sheet): the app's own [progressBar] in
 /// the accent. 8 high under the sheet's count, 6 in the tile's compact line.
 /// [fraction] is NextTier.fraction, 0..1.
 Widget streakBar(BuildContext c, double fraction, {bool compact = false}) =>
-    ProgressBar(frac: fraction, color: C.orange, height: compact ? 6 : 8);
+    progressBar(frac: fraction, color: C.orange, height: compact ? 6 : 8);
 
 /// The art for the streak as it stands: the tier held, or the locked Spark
 /// teaser (warm by progress) while no tier is held yet.
@@ -61,7 +61,7 @@ class StreakTile extends StatelessWidget {
     final none = d.days == 0;
     final next = d.next;
     final status = none
-        ? (l?.streakNoneSub ?? 'Record a workout today to start one')
+        ? (l?.streakNoneSub ?? 'Record a workout today (not private) to start one')
         : d.doneToday
         ? (l?.streakDone ?? 'Done today')
         : (l?.streakOpen ?? 'Today still open');
@@ -161,7 +161,7 @@ Widget streakCount(
     ),
   );
   final unit = Text(
-    AppLocalizations.of(c)?.streakUnit ?? 'day streak',
+    AppLocalizations.of(c)?.streakUnit(days) ?? 'day streak',
     style: F.head.copyWith(color: p.ink),
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
@@ -249,9 +249,9 @@ class StreakHomeCard extends StatelessWidget {
     return Fast(
       child: SignalCard(LucideIcons.award, C.orange, l?.streakTitle ?? 'Streak',
           '${data.days}',
-          unit: l?.streakDaysUnit ?? 'days',
+          unit: l?.streakDaysUnit(data.days) ?? (data.days == 1 ? 'day' : 'days'),
           sub: data.days == 0
-              ? (l?.streakHomeNoneSub ?? 'Record a workout to start one')
+              ? (l?.streakHomeNoneSub ?? 'Record a workout (not private) to start one')
               : data.doneToday
                   ? (l?.streakDone ?? 'Done today')
                   : (l?.streakOpen ?? 'Today still open'),

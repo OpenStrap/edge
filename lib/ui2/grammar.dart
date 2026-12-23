@@ -1101,7 +1101,7 @@ class ProgressCard extends StatelessWidget {
             ],
           ),
         const SizedBox(height: S.x2),
-        ProgressBar(frac: frac, color: color),
+        _Bar(frac: frac, color: color),
       ],
     );
   }
@@ -1109,12 +1109,11 @@ class ProgressCard extends StatelessWidget {
 
 /// The one progress bar. Everything with a fraction uses it. A null [frac]
 /// is the moving bar of work under way with no fraction to show yet.
-class ProgressBar extends StatelessWidget {
+class _Bar extends StatelessWidget {
   final double? frac;
   final Color color;
   final double height;
-  const ProgressBar(
-      {super.key, required this.frac, required this.color, this.height = 8});
+  const _Bar({required this.frac, required this.color, this.height = 8});
 
   @override
   Widget build(BuildContext c) {
@@ -1130,6 +1129,14 @@ class ProgressBar extends StatelessWidget {
     );
   }
 }
+
+/// The one progress bar, for screens outside this file. A function, not a
+/// widget, so the bar stays one class and the loading baseline keeps its row.
+Widget progressBar({
+  required double? frac,
+  required Color color,
+  double height = 8,
+}) => _Bar(frac: frac, color: color, height: height);
 
 // ══════════════════ C · TREND ══════════════════
 /// Something changing. Value → context → direction.
@@ -1786,7 +1793,7 @@ class StatusCard extends StatelessWidget {
               value: pr.fraction == null
                   ? null
                   : '${(pr.fraction!.clamp(0, 1) * 100).round()}%',
-              child: ProgressBar(frac: pr.fraction, color: C.blue, height: 6),
+              child: _Bar(frac: pr.fraction, color: C.blue, height: 6),
             ),
             const SizedBox(height: S.x2),
             // Already the bar's semantic label: read once, not twice.
@@ -2296,7 +2303,7 @@ class GoalTrajectory extends StatelessWidget {
             ],
           ),
           const SizedBox(height: S.x3),
-          ProgressBar(frac: frac, color: color),
+          _Bar(frac: frac, color: color),
           const SizedBox(height: S.x2),
           Row(
             children: [

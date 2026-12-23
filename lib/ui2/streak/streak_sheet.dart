@@ -9,10 +9,12 @@
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../data/local_repository.dart';
 import '../../l10n/display_text.dart';
-import '../../l10n/presentation_text.dart';
+import '../../state/app_state.dart';
 import '../grammar.dart';
 import '../screens/metric_detail.dart' show detailScaffold;
 import '../theme.dart';
@@ -20,6 +22,7 @@ import 'award_hero.dart';
 import 'award_tier.dart';
 import 'streak_card.dart';
 import 'streak_heatmap.dart';
+import 'streak_loader.dart';
 import 'streak_logic.dart';
 import 'streak_strings.dart';
 import 'streak_tile.dart';
@@ -30,14 +33,49 @@ const bool _kShowHeatMap = false;
 Future<void> openStreak(BuildContext c, StreakData data) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => StreakScreen(data)));
 
-/// The streak as a page: the app's detail frame around [StreakSheetBody].
-class StreakScreen extends StatelessWidget {
+/// The streak as a page: the app's detail frame around [StreakSheetBody]. It
+/// opens on the snapshot it was given and re-reads when the app comes back to
+/// the foreground, so a page left open overnight does not still say "Done
+/// today" (nor share yesterday's numbers).
+class StreakScreen extends StatefulWidget {
   final StreakData data;
   const StreakScreen(this.data, {super.key});
 
   @override
+  State<StreakScreen> createState() => _StreakScreenState();
+}
+
+class _StreakScreenState extends State<StreakScreen> {
+  late StreakData _data = widget.data;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onRestart: _refresh);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final LocalRepository? repo;
+    try {
+      repo = context.read<AppState>().repo;
+    } catch (_) {
+      return; // no app state above (a gallery or a test): keep the snapshot
+    }
+    final d = await loadStreak(repo);
+    if (mounted && d != null) setState(() => _data = d);
+  }
+
+  @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
+    final data = _data;
     return detailScaffold(
       c,
       l?.streakTitle ?? 'Streak',
@@ -203,7 +241,8 @@ class StreakSheetBody extends StatelessWidget {
             l?.streakDaysCount(d.best) ?? '${d.best} $unitDays'),
         _Row(
           l?.streakActive ?? 'Active days, last 26 weeks',
-          '${d.activeDays} ${consistencyOf(l, d.windowDays, 'days')}',
+          l?.monthGridCoverage(d.activeDays, d.windowDays) ??
+              '${d.activeDays} of ${d.windowDays} days',
         ),
         _Row(
           l?.streakTiersEarned ?? 'Tiers earned',

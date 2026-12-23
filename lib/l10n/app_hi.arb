@@ -4781,11 +4781,11 @@
   "strengthProgressVolume": "वॉल्यूम",
   "strengthProgressSpacing": "हर सत्र के लिए बराबर दूरी पर एक जगह, बीच में चाहे जितने दिन हों।",
   "streakTitle": "स्ट्रीक",
-  "streakUnit": "दिन की स्ट्रीक",
+  "streakUnit": "{n, plural, one{दिन की स्ट्रीक} other{दिन की स्ट्रीक}}",
   "streakDays": "{n} दिन की स्ट्रीक",
   "streakNone": "अभी कोई स्ट्रीक नहीं",
-  "streakNoneSub": "आज एक वर्कआउट रिकॉर्ड करें, स्ट्रीक शुरू होगी",
-  "streakHomeNoneSub": "एक वर्कआउट रिकॉर्ड करें, स्ट्रीक शुरू होगी",
+  "streakNoneSub": "आज एक वर्कआउट रिकॉर्ड करें (निजी नहीं), स्ट्रीक शुरू होगी",
+  "streakHomeNoneSub": "एक वर्कआउट रिकॉर्ड करें (निजी नहीं), स्ट्रीक शुरू होगी",
   "streakOpen": "आज अभी बाकी है",
   "streakDone": "आज हो गया",
   "streakNextIn": "{tier} {n, plural, one{{n} दिन} other{{n} दिन}} में",
@@ -4814,7 +4814,7 @@
   "streakTierThunder": "गर्जन",
   "streakTierComet": "धूमकेतु",
   "streakTierPhoenix": "फ़ीनिक्स",
-  "streakDaysUnit": "दिन",
+  "streakDaysUnit": "{n, plural, other{दिन}}",
   "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}",
   "streakTopTier": "सर्वोच्च स्तर"
 }

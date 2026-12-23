@@ -4781,11 +4781,11 @@
   "strengthProgressVolume": "训练量",
   "strengthProgressSpacing": "每次训练占一格，间距相等，与相隔天数无关。",
   "streakTitle": "连续运动",
-  "streakUnit": "连续天数",
+  "streakUnit": "{n, plural, other{天连续运动}}",
   "streakDays": "连续 {n} 天",
   "streakNone": "暂无连续运动",
-  "streakNoneSub": "今天记录一次锻炼就会开始",
-  "streakHomeNoneSub": "记录一次锻炼就会开始",
+  "streakNoneSub": "今天记录一次非私密的锻炼就会开始",
+  "streakHomeNoneSub": "记录一次非私密的锻炼就会开始",
   "streakOpen": "今天还没完成",
   "streakDone": "今天已完成",
   "streakNextIn": "{n, plural, other{{n} 天}}后达到{tier}",
@@ -4814,7 +4814,7 @@
   "streakTierThunder": "雷霆",
   "streakTierComet": "彗星",
   "streakTierPhoenix": "凤凰",
-  "streakDaysUnit": "天",
+  "streakDaysUnit": "{n, plural, other{天}}",
   "streakDaysCount": "{n, plural, other{{n} 天}}",
   "streakTopTier": "最高等级"
 }

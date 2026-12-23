@@ -17,7 +17,8 @@ void main() {
         expect(count.contains('#'), isFalse, reason: count);
         expect(count.contains('$n'), isTrue, reason: '$loc $n -> $count');
       }
-      expect(l.streakDaysUnit.isNotEmpty, isTrue);
+      expect(l.streakDaysUnit(2).isNotEmpty, isTrue);
+      expect(l.streakUnit(2).isNotEmpty, isTrue);
       expect(l.streakTierPhoenix.isNotEmpty, isTrue);
     });
   }
