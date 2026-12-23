@@ -55,6 +55,23 @@ void main() {
     await ctrl.close();
   });
 
+  test('a cached pre-start fix never becomes the anchor', () async {
+    final ctrl = StreamController<GpsSample>();
+    final t = RouteTracker(sink: (_) async {}, notBeforeMs: 600000);
+    t.start(ctrl.stream);
+
+    ctrl.add(GpsSample(lat: 0, lng: 3000 / _mPerDegLngAtEq, tsMs: 0));
+    ctrl.add(_fix(600));
+    ctrl.add(_fix(601));
+    await pumpEventQueue();
+
+    expect(t.points.map((p) => p.tsMs).toList(), [600000, 601000]);
+    expect(t.distanceMeters.value, closeTo(20, 0.5));
+
+    await t.stop();
+    await ctrl.close();
+  });
+
   test('resumeFrom keeps points and gaps aligned across a jump', () {
     final lngs = [0.0, 20, 5000, 5020];
     final stored = [

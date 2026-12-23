@@ -715,6 +715,7 @@ class WorkoutController {
         );
       },
       zoneNow: () => _zoneFor(activeWorkout?.currentHr ?? 0),
+      notBeforeMs: activeWorkout?.startTime.millisecondsSinceEpoch,
     );
     tracker.resumeFrom(stored);
     _routeTracker = tracker;
