@@ -61,7 +61,7 @@ import '../theme.dart';
 import '../../data/day_label.dart' show calendarDaysBetween, dayLabelOf, todayLabel;
 import '../../state/vitals_only.dart';
 import 'detail_load.dart';
-import 'home_screen.dart' show unitsOf;
+import 'home_screen.dart' show staleInsightsCard, staleReasonOf, unitsOf;
 import 'log_workout.dart';
 import 'metric_detail.dart' show MetricDetail, detailLinkRow;
 import 'nutrition_screen.dart';
@@ -637,6 +637,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   Widget _loadCard(BuildContext c, P p, _WorkoutData d) {
     final loc = AppLocalizations.of(c);
     if (d.load == null) {
+      // Trends withheld for a rebuild is not the same as too little history.
+      final stale = staleInsightsCard(d.stale, null, loc);
+      if (stale != null) return stale;
       return StatusCard(
         loc?.workoutNoLoadTitle ?? 'No training load yet',
         d.loadNote ??
@@ -951,11 +954,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
     if (d.workouts.isEmpty) {
+      // The list is one month; the tracked count is all time.
+      final older = (d.workoutsTracked ?? 0) > 0;
       return [
         ..._suggestionCards(c, d),
         StatusCard(
-          loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet',
-          loc?.workoutNoSessionsBody ?? 'Sessions appear here once you start one.',
+          older
+              ? (loc?.workoutNoRecentSessionsTitle ??
+                  'No sessions in the last 31 days')
+              : (loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet'),
+          older
+              ? (loc?.workoutNoRecentSessionsBody ??
+                  'This list shows the last 31 days. Older sessions are still saved.')
+              : (loc?.workoutNoSessionsBody ??
+                  'Sessions appear here once you start one.'),
           fix: loc?.workoutStartWorkoutFix ?? 'Start a workout',
           onFix: () => _openPicker(c, d),
           icon: LucideIcons.dumbbell,
@@ -1019,6 +1031,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       ..._morningAfter(c, p, d),
       ..._strengthProgressLink(c, d),
       const SizedBox(height: S.x5),
+      Text(loc?.workoutLast31Days ?? 'Last 31 days',
+          style: F.cap.copyWith(color: p.ink3)),
+      const SizedBox(height: S.x3),
       for (final w in d.workouts) ...[
         _HistoryRow(w,
             weightKg: d.weightKg,
@@ -1183,9 +1198,21 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   Future<void> _setAutoImport(bool v) async {
     setState(() => _autoImport = v);
     await AutoWorkoutImport.setEnabled(v);
-    // Silent by design: the tick only arms the hourly sweep. The refresh
-    // icon beside it is what asks for access.
-    if (v) unawaited(AutoWorkoutImport.maybeRun());
+    if (!v) {
+      if (mounted) setState(() => _importNote = null);
+      return;
+    }
+    // Never prompts: the tick only arms the hourly sweep. The refresh icon
+    // beside it is what asks for access, so say so when it is still needed.
+    final res = await AutoWorkoutImport.maybeRun();
+    if (!mounted || !_autoImport || _importing) return;
+    if (res != AutoImportOutcome.skipped) return;
+    final loc = AppLocalizations.of(context);
+    setState(() {
+      _importNote = loc?.workoutAutoImportNeedsAccess(storeName) ??
+          'Tap the refresh arrow once to allow access to $storeName.';
+      _importFailed = false;
+    });
   }
 
   /// Read the store, then reload the tab so the new rows are in the list the
@@ -1433,6 +1460,9 @@ class _HistoryRow extends StatelessWidget {
     final loc = AppLocalizations.of(c);
     final a = w.activity;
     final stats = _stats(c);
+    final scoreLabel = VitalsOnlyMode.instance.on
+        ? (loc?.logWorkoutUseBandHr ?? 'Use band heart rate')
+        : (loc?.logWorkoutScoreWithBand ?? 'Score with band heart rate');
     return Surface(
       // An imported row does not open the summary: that screen shows a
       // session THIS band measured and has nowhere to say whose workout it is.
@@ -1531,17 +1561,26 @@ class _HistoryRow extends StatelessWidget {
         // The way to correct a window the detector clipped, or one a session
         // started late. Nested inside the card's own tap: the inner Pressable
         // wins, so the row still opens the summary everywhere else.
-        if (onRetime != null) ...[
+        // An imported row's one action is named the same way.
+        if (onRetime != null || onScore != null) ...[
           Divider(color: p.line, height: S.x5),
           Pressable(
-            onTap: onRetime,
-            semanticLabel: loc?.workoutFixTimesOnSessionLabel ??
-                'Fix the times on this session',
+            onTap: onRetime ?? onScore,
+            semanticLabel: onScore != null
+                ? scoreLabel
+                : (loc?.workoutFixTimesOnSessionLabel ??
+                    'Fix the times on this session'),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(LucideIcons.clock, size: 14, color: p.on(C.blue)),
+              Icon(
+                  onScore != null ? LucideIcons.heartPulse : LucideIcons.clock,
+                  size: 14,
+                  color: p.on(C.blue)),
               const SizedBox(width: S.x2),
               Flexible(
-                child: Text(loc?.workoutFixTimes ?? 'Fix the times',
+                child: Text(
+                    onScore != null
+                        ? scoreLabel
+                        : (loc?.workoutFixTimes ?? 'Fix the times'),
                     textAlign: TextAlign.center,
                     style: F.cap.copyWith(
                         color: p.on(C.blue), fontWeight: FontWeight.w600)),
@@ -2542,6 +2581,9 @@ class _WorkoutData {
   final _Load? load;
   final String? loadNote;
 
+  /// Why the cross-day rollup was withheld, if it was.
+  final Map<String, dynamic>? stale;
+
   /// Daily TRIMP, one slot per calendar day for the seven ending [trimpEnd].
   /// Null is a day that derived nothing — a hole the painter draws as a hole,
   /// rather than a value that silently shifts the whole week along.
@@ -2623,6 +2665,7 @@ class _WorkoutData {
     this.weightKg,
     this.load,
     this.loadNote,
+    this.stale,
     this.trimp7 = const [],
     this.trimpEnd,
     this.tonnage7 = const [],
@@ -2914,6 +2957,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       weightKg: weight,
       load: load,
       loadNote: note,
+      stale: staleReasonOf(insights),
       trimp7: trimp,
       trimpEnd: end,
       tonnage7: tonnage7,

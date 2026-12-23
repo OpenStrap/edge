@@ -997,7 +997,8 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                       ) ??
                       'No history for ${nounInSentence(l, uiText(context, spec.title))} yet'),
             win == 1
-                ? (all.isEmpty
+                // One tab offered: there is nothing "above" to point at.
+                ? (all.isEmpty || _offered(d) == 1
                     ? (l?.metricDetailNoValueYet ??
                         'Today has not produced a value yet.')
                     : (l?.metricDetailNoValueYetWiderRanges ??
