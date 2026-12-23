@@ -781,7 +781,8 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
   /// The slot the user has put a finger on, as an index into the DENSE window.
   /// Null until they touch the chart. A window change clears it: slot 12 of a
   /// 30-day window is not slot 12 of a year.
-  int? _pick;
+  /// A notifier, so a scrub rebuilds only the chart and its panel.
+  final _pick = ValueNotifier<int?>(null);
   List<String> _span = const [];
   String _spanKey = '';
 
@@ -844,7 +845,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
     final note = _lockedNote(c, d);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SubTabs(_labelsOf(c).sublist(0, n), _range.clamp(0, n - 1),
-          (i) => setState(() => (_range = i, _pick = null, _device = null)),
+          (i) => setState(() => (_range = i, _pick.value = null, _device = null)),
           color: color),
       if (note != null) ...[
         const SizedBox(height: S.x2),
@@ -870,7 +871,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.metricKey != widget.metricKey) {
       _range = 0;
-      _pick = null;
+      _pick.value = null;
       _device = null;
     }
     _updateLiveView();
@@ -888,6 +889,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
   @override
   void dispose() {
     _liveHrOwner?.releaseLiveHrView();
+    _pick.dispose();
     super.dispose();
   }
 
@@ -1487,17 +1489,21 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
             // `metric_series`, which gets a row only on a day that DERIVED, so
             // a non-null slot is by construction a day this install can open —
             // no membership check, and a null slot offers no door.
-            child: Scrubber(
+            child: ValueListenableBuilder<int?>(
+valueListenable: _pick,
+builder: (c, _, _) => Scrubber(
               // Slot i sits at i/(len-1) — exactly where `minMaxRuns` plots it,
               // so the readout names the day under the finger rather than the
               // bucket the finger is in.
-              value: _pick == null ? null : _slotAt01(_pick!, series.length),
+              value: _pick.value == null
+                  ? null
+                  : _slotAt01(_pick.value!, series.length),
                     step: 1 / (series.length - 1),
                     label: uiText(context, spec.title),
               describe: (v) =>
                   _slotSays(c, spec, series, _slotAt(v, series.length), d),
               onChanged: (v) =>
-                  setState(() => _pick = _slotAt(v, series.length)),
+                  _pick.value = _slotAt(v, series.length),
               // Fill only when the axis genuinely starts at zero. Shaded to
               // a baseline of 52 bpm, a 52→60 week reads as a mountain — the
               // truncated-axis form with the truncation hidden.
@@ -1510,9 +1516,9 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                           t: animate(c, 1),
                           dotInk: p.card,
                           axis: axis,
-                          selectedX: _pick == null
+                          selectedX: _pick.value == null
                               ? null
-                              : _slotAt01(_pick!, series.length)),
+                              : _slotAt01(_pick.value!, series.length)),
                     )
                   // No painter signature changes: the merged series drawn
                   // dim UNDER the same series masked to the contributing
@@ -1541,12 +1547,13 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                             t: animate(c, 1),
                             dotInk: p.card,
                             axis: axis,
-                            selectedX: _pick == null
+                            selectedX: _pick.value == null
                                 ? null
-                                : _slotAt01(_pick!, series.length)),
+                                : _slotAt01(_pick.value!, series.length)),
                       ),
                     ]),
                   ),
+),
                 );
               },
             ),
@@ -1568,7 +1575,11 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
               style: F.over.copyWith(color: p.ink3),
             ),
           ),
-        if (win > 1) _panel(c, spec, series, d),
+        if (win > 1)
+          ValueListenableBuilder<int?>(
+            valueListenable: _pick,
+            builder: (c, _, _) => _panel(c, spec, series, d),
+          ),
         // L4 — the coverage denominator, under the curve it belongs to.
         //
         // Deliberately unflattering, and gated to the ranges where it changes
@@ -1704,7 +1715,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
     while (latest > 0 && series[latest] == null) {
       latest--;
     }
-    final i = (_pick ?? latest).clamp(0, len - 1);
+    final i = (_pick.value ?? latest).clamp(0, len - 1);
     final day = _dayOfSlot(i, len);
     final v = series[i];
     final ub = unitBeside(spec.unit);
@@ -1737,11 +1748,11 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
       child: ChartPanel(
         // Scrubbed onto a no-value day the slider names no device, so the
         // panel does not either: the screen shows what the slider says.
-        note: _pick != null && v == null ? '' : who,
+        note: _pick.value != null && v == null ? '' : who,
         reserveNote: multi,
         time: dayNavLabel(day, l),
         timeSpan: _span,
-        scrubbed: _pick != null,
+        scrubbed: _pick.value != null,
         color: p.on(spec.color),
         cells: [
           ChartPanelCell(uiText(c, spec.title),
