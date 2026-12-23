@@ -9761,6 +9761,14 @@
   "activityRoutineSave": "บันทึกเป็นรูทีน",
   "activityRoutineSaved": "บันทึกเป็นรูทีนแล้ว",
   "activityRoutineStart": "เริ่มรูทีนนี้",
+  "activityRoutineHeader": "รูทีน",
+  "activityRoutineNone": "ไม่มี",
+  "activityRoutineEdit": "แก้ไขรูทีน",
+  "activityRoutineExercisesHeader": "ท่าออกกำลังกาย",
+  "activityRoutineStartNamed": "เริ่ม {name}",
+  "activityRoutineDelete": "ลบรูทีน",
+  "activityRoutineDeleteTitle": "ลบรูทีนนี้หรือไม่?",
+  "activityRoutineDeleteBody": "การออกกำลังกายที่ทำไปแล้วจะยังอยู่",
   "@activitySetupStart": {
     "description": "Button label to start a new activity session"
   },

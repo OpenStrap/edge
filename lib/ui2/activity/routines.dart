@@ -1,36 +1,51 @@
 import 'dart:convert';
 
-/// Saved strength routines: just the exercise keys in order. Weights and reps
-/// are not stored, the live screen already opens each exercise at what was
-/// lifted last time. Kept in Prefs as a JSON list, newest first.
-const kMaxRoutines = 10;
+import 'package:flutter/foundation.dart' show listEquals;
 
-List<List<String>> decodeRoutines(String raw) {
+import '../../state/prefs.dart';
+
+/// A saved strength routine: a name, which may be empty, and the exercise keys
+/// in order. Weights and reps are not stored, the live screen already opens
+/// each exercise at what was lifted last time. Kept in Prefs as a JSON list,
+/// newest first.
+class Routine {
+  const Routine(this.keys, {this.name = ''});
+  final String name;
+  final List<String> keys;
+}
+
+/// Reads both shapes: a bare key list (every routine saved before names, and
+/// still how an unnamed one is written) and `{name, keys}`.
+List<Routine> decodeRoutines(String raw) {
   try {
     final v = jsonDecode(raw);
     if (v is! List) return const [];
-    return [
-      for (final r in v)
-        if (r is List && r.isNotEmpty && r.every((k) => k is String && k.isNotEmpty))
-          List<String>.from(r),
-    ];
+    return [for (final r in v) ?_decode(r)];
   } catch (_) {
     return const [];
   }
 }
 
-String encodeRoutines(List<List<String>> routines) => jsonEncode(routines);
-
-bool hasRoutine(List<List<String>> routines, List<String> keys) =>
-    routines.any((r) => r.join('\u0000') == keys.join('\u0000'));
-
-/// [keys] at the front, any identical routine dropped, capped at
-/// [kMaxRoutines]. An empty list is not a routine.
-List<List<String>> withRoutine(List<List<String>> routines, List<String> keys) {
-  if (keys.isEmpty) return routines;
-  return [
-    keys,
-    for (final r in routines)
-      if (r.join('\u0000') != keys.join('\u0000')) r,
-  ].take(kMaxRoutines).toList();
+Routine? _decode(Object? r) {
+  final keys = r is Map ? r['keys'] : r;
+  if (keys is! List || keys.isEmpty) return null;
+  if (!keys.every((k) => k is String && k.isNotEmpty)) return null;
+  final name = r is Map ? r['name'] : null;
+  // Once each: the live plan and the edit sheet both tell exercises apart by key.
+  return Routine(List<String>.from(keys.toSet()),
+      name: name is String ? name : '');
 }
+
+String encodeRoutines(List<Routine> routines) => jsonEncode([
+      for (final r in routines)
+        r.name.isEmpty ? r.keys : {'name': r.name, 'keys': r.keys},
+    ]);
+
+bool hasRoutine(List<Routine> routines, List<String> keys) =>
+    routines.any((r) => listEquals(r.keys, keys));
+
+List<Routine> loadRoutines() =>
+    decodeRoutines(Prefs.getString(Prefs.routines, ''));
+
+void storeRoutines(List<Routine> routines) =>
+    Prefs.setString(Prefs.routines, encodeRoutines(routines));

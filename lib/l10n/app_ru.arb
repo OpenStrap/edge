@@ -4706,6 +4706,21 @@
   "activityRoutineSave": "Сохранить как программу",
   "activityRoutineSaved": "Сохранено как программа",
   "activityRoutineStart": "Начать эту программу",
+  "activityRoutineHeader": "ПРОГРАММА",
+  "activityRoutineNone": "Без программы",
+  "activityRoutineEdit": "Изменить программу",
+  "activityRoutineExercisesHeader": "УПРАЖНЕНИЯ",
+  "activityRoutineStartNamed": "Начать: {name}",
+  "@activityRoutineStartNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityRoutineDelete": "Удалить программу",
+  "activityRoutineDeleteTitle": "Удалить эту программу?",
+  "activityRoutineDeleteBody": "Выполненные по ней тренировки останутся.",
   "activityPickerTitle": "Выбрать активность",
   "activityPickerSearchLabel": "Поиск активностей",
   "activityPickerSearchHint": "Поиск среди {count} активностей",

@@ -31,6 +31,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
+import 'routine_sheet.dart';
 import 'routines.dart';
 import 'dart:async' show TimeoutException;
 import 'dart:convert' show utf8;
@@ -1469,6 +1470,17 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     setState(() => _rated = r.copyWith(rpe: v.toDouble()));
   }
 
+  /// Saved from here just now. Its exercises may have been edited on the way,
+  /// so matching them against the session is not enough.
+  bool _routineSaved = false;
+
+  Future<void> _saveRoutine(List<String> keys) async {
+    final r = await showRoutineSheet(context, Routine(keys), isNew: true);
+    if (!mounted || r == null) return;
+    storeRoutines([r, ...loadRoutines()]);
+    setState(() => _routineSaved = true);
+  }
+
   // ─────────────────── THE WEIGHT CARRIED ───────────────────
 
   /// True while a pack-weight write is in flight. The stepper is dimmed and
@@ -2886,18 +2898,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               padding: const EdgeInsets.only(top: S.x4),
               child: Builder(builder: (_) {
                 final keys = r.strength.exercises;
-                final saved = hasRoutine(
-                    decodeRoutines(Prefs.getString(Prefs.routines, '')), keys);
+                final saved =
+                    _routineSaved || hasRoutine(loadRoutines(), keys);
                 return Surface(
                   child: Pressable(
                     onTap: saved
                         ? null
-                        : () => setState(() => Prefs.setString(
-                            Prefs.routines,
-                            encodeRoutines(withRoutine(
-                                decodeRoutines(
-                                    Prefs.getString(Prefs.routines, '')),
-                                keys)))),
+                        : () => _saveRoutine(keys),
                     child: Row(children: [
                       Icon(saved ? LucideIcons.check : LucideIcons.bookmarkPlus,
                           size: 17, color: p.ink2),
