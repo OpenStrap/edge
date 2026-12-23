@@ -26,6 +26,7 @@ import 'package:intl/intl.dart';
 import '../../l10n/date_text.dart';
 import '../../l10n/decimal_text.dart';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -1470,15 +1471,18 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     setState(() => _rated = r.copyWith(rpe: v.toDouble()));
   }
 
-  /// Saved from here just now. Its exercises may have been edited on the way,
-  /// so matching them against the session is not enough.
-  bool _routineSaved = false;
+  /// The session's exercises when it was saved as a routine from here. The
+  /// routine itself may have been edited on the way, so matching the stored
+  /// ones is not enough, and a set deleted since can change the session.
+  List<String>? _routineSavedFor;
 
   Future<void> _saveRoutine(List<String> keys) async {
     final r = await showRoutineSheet(context, Routine(keys), isNew: true);
     if (!mounted || r == null) return;
-    storeRoutines([r, ...loadRoutines()]);
-    setState(() => _routineSaved = true);
+    final ok = await storeRoutines([r, ...loadRoutines()]);
+    if (!mounted) return;
+    if (!ok) return routineNotSaved(context);
+    setState(() => _routineSavedFor = keys);
   }
 
   // ─────────────────── THE WEIGHT CARRIED ───────────────────
@@ -2899,7 +2903,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               child: Builder(builder: (_) {
                 final keys = r.strength.exercises;
                 final saved =
-                    _routineSaved || hasRoutine(loadRoutines(), keys);
+                    listEquals(_routineSavedFor, keys) ||
+                        hasRoutine(loadRoutines(), keys);
                 return Surface(
                   child: Pressable(
                     onTap: saved

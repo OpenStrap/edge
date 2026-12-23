@@ -14,6 +14,8 @@ import 'package:openstrap_edge/ui2/activity/setup.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/bundled_fonts.dart';
 
@@ -46,6 +48,41 @@ void _size(WidgetTester tester, double width) {
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 }
+
+/// Holds what is there and refuses every write.
+class _RefusingStore extends SharedPreferencesStorePlatform {
+  _RefusingStore(this.data);
+  final Map<String, Object> data;
+  @override
+  Future<bool> clear() async => false;
+  @override
+  Future<Map<String, Object>> getAll() async => {...data};
+  @override
+  Future<bool> remove(String key) async => false;
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async =>
+      false;
+}
+
+void _refuseWrites(List<Routine> stored) {
+  final before = SharedPreferencesStorePlatform.instance;
+  SharedPreferencesStorePlatform.instance = _RefusingStore(
+      {'flutter.${Prefs.routines}': encodeRoutines(stored)});
+  addTearDown(() => SharedPreferencesStorePlatform.instance = before);
+}
+
+Future<void> _summary(WidgetTester tester, List<LoggedSet> sets) async {
+  _size(tester, 390);
+  await tester.pumpWidget(_frame(ActivitySummary(ActivityResult(
+      activityByName('weight_training')!,
+      start: DateTime(2026, 12, 1, 18),
+      duration: const Duration(minutes: 30),
+      strength: StrengthLog(sets)))));
+  await tester.pumpAndSettle();
+}
+
+LoggedSet _set(String key) =>
+    LoggedSet(key, 8, loadKg: 60, at: DateTime(2026, 12, 1, 18, 5));
 
 Future<void> _setup(WidgetTester tester, List<Routine> routines,
     {double textScale = 1, double width = 390, Locale? locale}) async {
@@ -189,17 +226,46 @@ void main() {
     });
   });
 
-  testWidgets('a finished session is named as it is saved', (tester) async {
+  testWidgets('a refused write says so and changes nothing', (tester) async {
+    await _setup(tester, [_push]);
+    _refuseWrites([_push]);
+    await _tap(tester, 'Push');
+    await _tap(tester, 'Edit routine');
+    await _tap(tester, 'Delete routine');
+    await _tap(tester, 'Delete');
+    expect(find.text('Failed to save changes'), findsOneWidget);
+    expect(find.text('Start Push'), findsOneWidget);
+    expect(loadRoutines().single.name, 'Push');
+  });
+
+  testWidgets('dragging to the edge scrolls a long routine', (tester) async {
     _size(tester, 390);
-    await _prefs([_push]);
-    final a = activityByName('weight_training')!;
-    await tester.pumpWidget(_frame(ActivitySummary(ActivityResult(a,
-        start: DateTime(2026, 12, 1, 18),
-        duration: const Duration(minutes: 30),
-        strength: StrengthLog([
-          LoggedSet(_row, 8, loadKg: 60, at: DateTime(2026, 12, 1, 18, 5)),
-        ])))));
+    await _prefs([]);
+    await tester.pumpWidget(_frame(const Scaffold()));
+    final keys = [for (var i = 0; i < 30; i++) 'exercise_$i'];
+    Routine? saved;
+    tester.view.physicalSize = const Size(390 * 3, 800 * 3);
+    showRoutineSheet(tester.element(find.byType(Scaffold)), Routine(keys))
+        .then((r) => saved = r);
     await tester.pumpAndSettle();
+    final drag = await tester.startGesture(
+        tester.getCenter(find.byType(ReorderableDragStartListener).first));
+    await tester.pump(const Duration(milliseconds: 100));
+    await drag.moveTo(const Offset(40, 790));
+    for (var i = 0; i < 400; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await drag.up();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Save'), 200,
+        scrollable: find.byType(Scrollable).first);
+    await _tap(tester, 'Save');
+    expect(saved!.keys.indexOf(keys.first), greaterThan(20));
+  });
+
+  testWidgets('a finished session is named as it is saved', (tester) async {
+    await _prefs([_push]);
+    await _summary(tester, [_set(_row)]);
     await tester.ensureVisible(find.text('Save as routine'));
     await _tap(tester, 'Save as routine');
     expect(find.text('Delete routine'), findsNothing);
@@ -207,6 +273,22 @@ void main() {
     await _tap(tester, 'Save');
     expect(find.text('Saved as a routine'), findsOneWidget);
     expect([for (final r in loadRoutines()) r.name], ['Pull', 'Push']);
+  });
+
+  testWidgets('removing an exercise from the session lets it be saved again',
+      (tester) async {
+    await _prefs([]);
+    await _summary(tester, [_set(_bench), _set(_row)]);
+    await _tap(tester, 'Save as routine');
+    await _tap(tester, 'Save');
+    expect(find.text('Saved as a routine'), findsOneWidget);
+    await _tap(tester, 'Splits');
+    await _tap(tester, '60 kg × 8');
+    await tester.tap(find.byIcon(LucideIcons.trash2));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Delete');
+    await _tap(tester, 'Overview');
+    expect(find.text('Save as routine'), findsOneWidget);
   });
 
   for (final code in ['en', 'it', 'de', 'ru']) {

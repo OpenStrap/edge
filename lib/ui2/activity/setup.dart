@@ -177,13 +177,16 @@ class _ActivitySetupState extends State<ActivitySetup> {
   Future<void> _editRoutine(int i) async {
     final r = await showRoutineSheet(context, _routines[i]);
     if (!mounted || r == null) return;
+    final next = [..._routines]..replaceRange(i, i + 1, [
+        if (r.keys.isNotEmpty) r,
+      ]);
+    final ok = await storeRoutines(next);
+    if (!mounted) return;
+    if (!ok) return routineNotSaved(context);
     setState(() {
-      _routines = [..._routines]..replaceRange(i, i + 1, [
-          if (r.keys.isNotEmpty) r,
-        ]);
+      _routines = next;
       if (r.keys.isEmpty) _picked = null;
     });
-    storeRoutines(_routines);
   }
 
   /// Open the session in the app FIRST, then the screen. The screen used to

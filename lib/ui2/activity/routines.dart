@@ -47,5 +47,15 @@ bool hasRoutine(List<Routine> routines, List<String> keys) =>
 List<Routine> loadRoutines() =>
     decodeRoutines(Prefs.getString(Prefs.routines, ''));
 
-void storeRoutines(List<Routine> routines) =>
-    Prefs.setString(Prefs.routines, encodeRoutines(routines));
+/// False when storage refused the write. The cache is then read back, so no
+/// screen goes on showing a change that would be gone at the next start.
+Future<bool> storeRoutines(List<Routine> routines) async {
+  final ok =
+      await Prefs.setStringAcked(Prefs.routines, encodeRoutines(routines));
+  if (!ok) {
+    try {
+      await Prefs.reload();
+    } catch (_) {}
+  }
+  return ok;
+}
