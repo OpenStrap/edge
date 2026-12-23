@@ -15,7 +15,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart'
-    show kAlgoVersion, rawRetentionDays;
+    show rawRetentionDays;
 import 'package:openstrap_edge/compute/strain_backfill.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -30,6 +30,7 @@ Future<void> seedDay(
   required int wakeMin,
   bool finalized = true,
   int algoVersion = 62,
+  String? deviceFamily,
 }) async {
   await LocalDb.putDayResult(
     dayId: day,
@@ -56,6 +57,7 @@ Future<void> seedDay(
     }),
     windowJson: '{}',
     finalized: finalized,
+    deviceFamily: deviceFamily,
     series: {
       'trimp': trimp,
       'strain': strain,
@@ -195,7 +197,8 @@ void main() {
       // is seeded at 611 to keep the pinned 9.03 comparable with the pure test.
       await seedDay('2026-07-09',
           trimp: 177.80394321843846, strain: 12.790964777435558,
-          wornMin: 827, tstMin: 216, wakeMin: 611);
+          wornMin: 827, tstMin: 216, wakeMin: 611,
+          deviceFamily: 'gen4');
       // Data edge, well inside the retention window — must be left for the
       // engine to re-derive from raw rather than patched here.
       await seedDay('2026-07-20',
@@ -210,7 +213,12 @@ void main() {
       expect(await seriesValue('strain', '2026-07-09'), closeTo(9.03, 0.05));
       // …and so does the bundle the day-detail screen reads.
       final row = await LocalDb.dayResult('2026-07-09');
-      expect((row!['algo_version'] as num).toInt(), kAlgoVersion);
+      // Below the current version, so the readiness re-score still visits it.
+      expect((row!['algo_version'] as num).toInt(), kStrainRescaleAlgo);
+      // The day's family stamp is not overwritten.
+      final stamp = await (await LocalDb.instance).query('metric_series_version',
+          where: 'date = ?', whereArgs: ['2026-07-09']);
+      expect(stamp.single['device_family'], 'gen4');
       final scalars = (jsonDecode(row['payload_json'] as String)
           as Map)['scalars'] as Map;
       expect((scalars['strain'] as num).toDouble(), closeTo(9.03, 0.05));

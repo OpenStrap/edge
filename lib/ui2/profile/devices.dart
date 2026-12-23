@@ -356,7 +356,7 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
               for (final id in stored) if (declaring.contains(id)) id,
               for (final id in declaring) if (!stored.contains(id)) id,
             ]
-          : declaring;
+          : unrankedOrder(declaring);
     }
     final userSet = await LocalDb.userSetSignals();
     return (signals: signals, labels: labels, order: order, userSet: userSet);
@@ -711,6 +711,14 @@ List<String> declaringDeviceIds(List<HealthSource> sources, InputSignal sig) => 
         // contended signal.
         if (deviceIdOf(s) case final id?)
           if (rankableSignals(s).contains(sig)) id,
+    ];
+
+/// The order shown for a signal nobody has ranked: the primary band first,
+/// because the engine reads an empty `signal_priority` as the primary alone.
+List<String> unrankedOrder(List<String> declaring) => [
+      if (declaring.contains(LocalDb.kPrimaryDeviceId)) LocalDb.kPrimaryDeviceId,
+      for (final id in declaring)
+        if (id != LocalDb.kPrimaryDeviceId) id,
     ];
 
 /// Who currently wins each of [requires] — `{signal: deviceId}`, in
