@@ -47,7 +47,7 @@ import '../onboarding/welcome.dart'
         PassphraseCancelled,
         askBackupPassphrase,
         runImport;
-import '../screens/home_screen.dart' show dbRebuiltCard;
+import '../screens/home_screen.dart' show dbRebuiltCard, shareRebuiltDb;
 import '../ui2.dart';
 import 'phone_import.dart';
 import 'profile.dart';
@@ -937,7 +937,9 @@ class _DataScreenState extends State<DataScreen> {
             ? (l?.dataBackupFolder ?? 'Backup folder')
             : folder.name;
     final o = _outcome;
-    final rebuilt = dbRebuiltCard(app.dbRebuild);
+    final rebuild = app.dbRebuild;
+    final rebuilt = dbRebuiltCard(rebuild, l,
+        rebuild == null ? null : () => unawaited(shareRebuiltDb(c, rebuild)));
     final sec = widget.section;
     bool show(DataSection s) => sec == null || sec == s;
     return Scaffold(
