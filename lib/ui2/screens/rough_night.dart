@@ -97,11 +97,10 @@ RoughNightDrink roughNightDrink({
   required bool? tempRose,
   required bool? logged,
 }) {
-  if (!settled || tempRose == true || logged == null) {
+  if (!settled || tempRose != false || logged == null) {
     return RoughNightDrink.none;
   }
-  if (logged) return RoughNightDrink.yes;
-  return tempRose == null ? RoughNightDrink.none : RoughNightDrink.ask;
+  return logged ? RoughNightDrink.yes : RoughNightDrink.ask;
 }
 
 /// One measurement that moved: its `metric_series` key, the night's value and
@@ -491,23 +490,40 @@ class _RoughNightCardState extends State<RoughNightCard> {
   bool _failed = false;
   bool _partial = false;
 
-  /// Answered here, before the journal or the prefs have been read back.
-  bool _saidYes = false, _saidNo = false;
+  /// A yes given here, before the journal has been read back.
+  bool _saidYes = false;
+
+  /// Read once per night, not in build: a refused write still lands in the
+  /// prefs cache.
+  late bool _saidNo = _storedNo();
+
+  bool _storedNo() =>
+      Prefs.getString(kRoughNightNoDrink, '') == widget.night.day;
 
   @override
   void didUpdateWidget(RoughNightCard old) {
     super.didUpdateWidget(old);
     final n = widget.night;
-    // The journal's own answer takes over once a read has seen the tag, so
-    // taking the tag off again later is not overruled by this tap.
-    if (n.day != old.night.day || n.drink == RoughNightDrink.yes) {
-      _saidYes = _saidNo = false;
+    // The yes only stands in for a read that has not seen the tag yet. A read
+    // that has, or that no longer finds the night fit to ask about, replaces it.
+    if (n.day != old.night.day || n.drink != RoughNightDrink.ask) {
+      _saidYes = false;
     }
+    if (n.day != old.night.day) _saidNo = _storedNo();
   }
 
-  void _noDrink() {
-    Prefs.setString(kRoughNightNoDrink, widget.night.day);
-    setState(() => (_saidNo = true, _failed = false));
+  Future<void> _noDrink() async {
+    if (_saving) return;
+    setState(() => (_saving = true, _failed = false, _partial = false));
+    final day = widget.night.day;
+    final saved = await Prefs.setStringAcked(kRoughNightNoDrink, day);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      if (widget.night.day != day) return;
+      _saidNo = saved;
+      _failed = !saved;
+    });
   }
 
   void _setAsk(String v) {
@@ -581,8 +597,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
     final asking = !drank &&
         n.drink == RoughNightDrink.ask &&
         _ask != 'never' &&
-        !_saidNo &&
-        Prefs.getString(kRoughNightNoDrink, '') != n.day;
+        !_saidNo;
 
     return Surface(
       child: Column(
@@ -693,6 +708,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
 
   List<Widget> _drinkQuestion(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
+    final day = widget.night.day;
     return [
       Text(
         l?.roughNightDrinkAsk ?? 'Had a drink last night?',
@@ -710,7 +726,8 @@ class _RoughNightCardState extends State<RoughNightCard> {
               onTap: _saving
                   ? null
                   : () => _save(const {'alcohol'}, () {
-                        if (mounted) setState(() => _saidYes = true);
+                        if (!mounted || widget.night.day != day) return;
+                        setState(() => _saidYes = true);
                       }),
             ),
           ),

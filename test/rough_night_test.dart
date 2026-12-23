@@ -18,6 +18,10 @@ import 'package:openstrap_edge/ui2/screens/rough_night.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+
+import 'support/failing_preferences_store.dart';
 
 /// The longest state the card can reach: every sign fired, every knowable
 /// known, the full chip vocabulary. The fixtures here are deliberately the
@@ -223,7 +227,7 @@ void main() {
 
     test('a logged drink is not asked about again', () {
       expect(of(rose: false, logged: true), RoughNightDrink.yes);
-      expect(of(rose: null, logged: true), RoughNightDrink.yes);
+      expect(of(rose: null, logged: true), RoughNightDrink.none);
       expect(of(rose: true, logged: true), RoughNightDrink.none);
       expect(
         of(settled: false, rose: false, logged: true),
@@ -434,7 +438,12 @@ void main() {
       repo = _Repo();
     });
 
-    Future<void> pump(WidgetTester t, RoughNight n, {String? ask}) async {
+    Future<void> pump(
+      WidgetTester t,
+      RoughNight n, {
+      String? ask,
+      Key? key,
+    }) async {
       final app = AppState.forTesting()..repo = repo;
       await t.pumpWidget(MaterialApp(
         theme: buildTheme(Brightness.light),
@@ -443,7 +452,11 @@ void main() {
           child: Scaffold(
             body: SingleChildScrollView(
               // A new key each time, so a second pump is a reopened screen.
-              child: RoughNightCard(key: UniqueKey(), night: n, ask: ask),
+              child: RoughNightCard(
+                key: key ?? UniqueKey(),
+                night: n,
+                ask: ask,
+              ),
             ),
           ),
         ),
@@ -511,6 +524,42 @@ void main() {
 
       await pump(t, night(RoughNightDrink.ask));
       expect(find.text(question), findsNothing);
+      expect(find.text(invite), findsOneWidget);
+    });
+
+    testWidgets('a no that could not be stored is still a question',
+        (t) async {
+      final store = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = FailingPreferencesStore(
+        store,
+        key: kRoughNightNoDrink,
+        throws: false,
+      );
+      addTearDown(() => SharedPreferencesStorePlatform.instance = store);
+      await pump(t, night(RoughNightDrink.ask));
+      await t.tap(find.text('No'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      expect(find.text('That has not been applied'), findsOneWidget);
+
+      // The store fails once, so the same button is the retry.
+      await t.tap(find.text('No'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsNothing);
+      expect(find.text(invite), findsOneWidget);
+    });
+
+    testWidgets('a yes gives way when the night no longer fits the question',
+        (t) async {
+      final key = GlobalKey();
+      await pump(t, night(RoughNightDrink.ask), key: key);
+      await t.tap(find.text('Yes'));
+      await t.pumpAndSettle();
+      // A read that started before the tag was written changes nothing.
+      await pump(t, night(RoughNightDrink.ask), key: key);
+      expect(find.text(heading), findsOneWidget);
+      await pump(t, night(RoughNightDrink.none), key: key);
+      expect(find.text(heading), findsNothing);
       expect(find.text(invite), findsOneWidget);
     });
 

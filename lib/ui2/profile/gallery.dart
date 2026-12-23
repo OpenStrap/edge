@@ -1433,14 +1433,18 @@ Map<String, Widget> extraCases() => {
       // Not photographed for a second reason. A PNG of a card offering
       // "alcohol" is a file in the repo that a reviewer meets out of context,
       // and nobody should meet that vocabulary without a night behind it.
-      'rough_night_invite': const RoughNightCard(night: _roughFull),
-      'rough_night_drink_ask':
-          const RoughNightCard(night: _roughDrinkAsk, ask: 'unset'),
-      'rough_night_drink_yes': const RoughNightCard(night: _roughDrank),
-      'rough_night_asking':
-          const RoughNightCard(night: _roughBare, ask: 'on'),
-      'rough_night_declined':
-          const RoughNightCard(night: _roughTwoSign, ask: 'never'),
+      //
+      // IgnorePointer: its buttons write the real journal and the real answers.
+      'rough_night_invite':
+          const IgnorePointer(child: RoughNightCard(night: _roughFull)),
+      'rough_night_drink_ask': const IgnorePointer(
+          child: RoughNightCard(night: _roughDrinkAsk, ask: 'unset')),
+      'rough_night_drink_yes':
+          const IgnorePointer(child: RoughNightCard(night: _roughDrank)),
+      'rough_night_asking': const IgnorePointer(
+          child: RoughNightCard(night: _roughBare, ask: 'on')),
+      'rough_night_declined': const IgnorePointer(
+          child: RoughNightCard(night: _roughTwoSign, ask: 'never')),
     };
 
 /// The longest realistic night: every sign fired and every knowable known.
