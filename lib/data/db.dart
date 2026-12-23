@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha1;
@@ -10746,7 +10747,8 @@ class LocalDb {
       'samples',
       where: 'device_id = ?',
       whereArgs: [kPrimaryDeviceId],
-      orderBy: 'ts DESC',
+      // ts_ms is ts * 1000 and is in the key, so this is a seek, not a sort.
+      orderBy: 'ts_ms DESC',
       limit: 1,
     );
     final plain = rows.isEmpty ? null : Sample.fromDbMap(rows.first);
@@ -10793,8 +10795,11 @@ class LocalDb {
       // row (e.g. via _queueDecodedOneHz's `raw.recTs ?? decoded.tsEpoch`,
       // which only substitutes on null, not on an explicit 0) would otherwise
       // make MIN(rec_ts) return 0 and render "Data from Jan 1" (1970 epoch).
-      'SELECT MIN(rec_ts) AS lo, MAX(rec_ts) AS hi FROM decoded_onehz '
-      'WHERE rec_ts > 0 AND ${derivableSourceSql()}',
+      // Two subqueries: SQLite seeks a lone MIN or MAX, but scans for both.
+      'SELECT (SELECT MIN(rec_ts) FROM decoded_onehz '
+      'WHERE rec_ts > 0 AND ${derivableSourceSql()}) AS lo, '
+      '(SELECT MAX(rec_ts) FROM decoded_onehz '
+      'WHERE rec_ts > 0 AND ${derivableSourceSql()}) AS hi',
     );
     if (rows.isEmpty) return (null, null);
     final lo = (rows.first['lo'] as num?)?.toInt();
@@ -10834,9 +10839,10 @@ class LocalDb {
       if (end == null) break;
       final rows = await db.rawQuery(
         'SELECT MAX(rec_ts) AS mx FROM decoded_onehz '
-        'WHERE rec_ts > 0 AND ${derivableSourceSql()} '
-        'AND rec_ts >= ? AND rec_ts < ?',
-        [localDayStartSec(day) ?? 0, end],
+        // One lower bound, never below 1: with a second `rec_ts > 0` an empty
+        // day seeks on that one and walks every older row.
+        'WHERE rec_ts >= ? AND rec_ts < ? AND ${derivableSourceSql()}',
+        [math.max(1, localDayStartSec(day) ?? 0), end],
       );
       final mx = rows.isEmpty ? null : (rows.first['mx'] as num?)?.toInt();
       if (mx != null) out[day] = mx;
@@ -10906,7 +10912,10 @@ class LocalDb {
       '(device_id > ? OR (device_id = ? AND ts_ms > ?)))))) '
       '$order',
       [
-        fromRecTs, toRecTs, afterRecTs, afterRecTs, afterCounter, afterCounter,
+        // The cursor second is the seek bound: the OR chain alone is only a
+        // filter, so every page would re-read all the pages before it.
+        math.max(fromRecTs, afterRecTs),
+        toRecTs, afterRecTs, afterRecTs, afterCounter, afterCounter,
         afterDeviceId, afterDeviceId, afterTsMs, limit,
       ],
     );
@@ -15876,9 +15885,7 @@ class LocalDb {
 
   static Future<bool> _dbstatAvailable(Database db) async {
     try {
-      await db.rawQuery(
-        "SELECT SUM(pgsize) AS bytes FROM dbstat WHERE name = 'decoded_onehz'",
-      );
+      await db.rawQuery('SELECT 1 FROM dbstat LIMIT 1');
       return true;
     } catch (_) {
       return false;
@@ -18187,16 +18194,20 @@ class LocalDb {
         .any((s) => !on.contains(s))) {
       return true;
     }
-    final sources = [
-      for (final x in await (executor ?? await instance).rawQuery(
-          'SELECT DISTINCT source FROM decoded_onehz '
-          'WHERE rec_ts >= ? AND rec_ts <= ? AND hr > 0',
-          [s, e]))
-        x['source'],
-    ];
-    return sources.isNotEmpty &&
-        sources.every((x) =>
-            x != null && !kDerivableSources.contains(x) && !on.contains(x));
+    // Two existence probes instead of reading every second: any worn row from
+    // an on source, and any worn row at all. One statement, so a sync that
+    // commits mid-check cannot show the probes two different stores.
+    const window = 'SELECT 1 FROM decoded_onehz '
+        'WHERE rec_ts >= ? AND rec_ts <= ? AND hr > 0';
+    final orOn = on.isEmpty
+        ? ''
+        : ' OR source IN (${List.filled(on.length, '?').join(', ')})';
+    final seen = (await (executor ?? await instance).rawQuery(
+            'SELECT EXISTS($window AND (${derivableSourceSql()}$orOn)) AS ours, '
+            'EXISTS($window) AS worn',
+            [s, e, ...on, s, e]))
+        .first;
+    return seen['ours'] == 0 && seen['worn'] == 1;
   }
 
   /// Rewrites `session_score_mask` to the finished sessions

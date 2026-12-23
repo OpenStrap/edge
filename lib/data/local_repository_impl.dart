@@ -264,6 +264,14 @@ class LocalRepositoryImpl extends LocalRepository {
     if (notOurs.isEmpty) return cd;
     final now = DateTime.now();
     var from = dayLabelOf(DateTime(now.year, now.month, now.day - 90));
+    Map<String, dynamic> flagged() => {
+      ...cd,
+      for (final k in const ['load', 'strain_coach'])
+        if (cd[k] is Map) k: {...cd[k] as Map, 'estimated': true},
+    };
+    // The input's oldest date can only widen the window: skip reading it when
+    // a date is already inside the 90-day floor.
+    if (notOurs.any((d) => d.compareTo(from) >= 0)) return flagged();
     // 90 rows can span more than 90 calendar days: the input's oldest wins.
     // Only the oldest input date is needed: read it in SQL instead of
     // decoding the whole 90-day input on the UI isolate.
@@ -282,11 +290,7 @@ class LocalRepositoryImpl extends LocalRepository {
     }
     if (first is String && first.compareTo(from) < 0) from = first;
     if (!notOurs.any((d) => d.compareTo(from) >= 0)) return cd;
-    return {
-      ...cd,
-      for (final k in const ['load', 'strain_coach'])
-        if (cd[k] is Map) k: {...cd[k] as Map, 'estimated': true},
-    };
+    return flagged();
   });
 
   Future<Map<String, dynamic>?> _freshness(String key) async {
