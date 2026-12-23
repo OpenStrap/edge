@@ -1294,6 +1294,13 @@ List<Widget> timelineBody(BuildContext c, TimelineData d,
           ),
         ),
     ],
+    const SizedBox(height: S.x4),
+    Text(
+      l?.dayTimelinePatternsNote ??
+          'Patterns in your own logs, not causes. Two things next to each other '
+              'here happened near each other, which is all this page claims.',
+      style: F.over.copyWith(color: p.ink3, height: 1.5),
+    ),
   ];
 }
 

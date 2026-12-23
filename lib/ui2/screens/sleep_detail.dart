@@ -2301,6 +2301,14 @@ builder: (c, _, _) => Scrubber(
         ],
           ),
       ),
+      if (!device && n['sleep_source'] != 'vendor_staged' && _ranges(n) != null) ...[
+        const SizedBox(height: S.x2),
+        Text(
+          l?.sleepDetailStageRangeExplain ??
+              'Each stage is a range, narrower the better we saw the night. Deep is the widest; awake is one figure. Nerd stats has exact counts.',
+          style: F.over.copyWith(color: p.ink3, height: 1.5),
+        ),
+      ],
     ],
     );
   }

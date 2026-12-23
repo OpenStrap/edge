@@ -2354,7 +2354,7 @@ Future<void> syncWith(
   final messenger = ScaffoldMessenger.maybeOf(c);
   // Stays up for as long as the sync does; hidden below on every exit.
   messenger?.showSnackBar(SnackBar(
-      content: Text(start(l)), duration: const Duration(minutes: 2)));
+      content: Text(start(l)), duration: Motion.syncToast));
   final bool ok;
   try {
     ok = await sync();

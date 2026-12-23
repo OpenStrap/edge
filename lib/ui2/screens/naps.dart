@@ -371,6 +371,13 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
               style: F.cap.copyWith(color: p.ink3, height: 1.5),
             ),
           ],
+          const SizedBox(height: S.x2),
+          Text(
+            l?.napsRemovalKept ??
+                'A removal is kept as a window rather than an id, so it still '
+                    'applies after the detector’s edges move.',
+            style: F.cap.copyWith(color: p.ink3, height: 1.5),
+          ),
         ],
         if (_failed != null) ...[
           const SizedBox(height: S.x3),

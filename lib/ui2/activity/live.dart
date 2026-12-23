@@ -1038,7 +1038,7 @@ class _DurationSemState extends State<_DurationSem> {
 }
 
 /// The big clock is excluded from the tree (1 Hz), so it speaks through this.
-Widget _spokenDuration(AppLocalizations? l, int elapsed, Widget child) =>
+Widget _spokenTime(AppLocalizations? l, int elapsed, Widget child) =>
     _DurationSem(
         elapsed: elapsed,
         label: l?.activityLiveDurationHeader ?? 'Duration',
@@ -1592,7 +1592,7 @@ class LiveMeasured extends StatelessWidget {
             pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);
         return Column(children: [
           const SizedBox(height: S.x6),
-          _spokenDuration(
+          _spokenTime(
               l,
               elapsed,
               Column(children: [
@@ -3058,7 +3058,7 @@ class _LiveFlowState extends State<LiveFlow>
         final f = widget.feed?.call() ?? LiveFeed.none;
         return Column(children: [
           const SizedBox(height: S.x4),
-          _spokenDuration(l, elapsed, bigNum(p, clock(elapsed), '')),
+          _spokenTime(l, elapsed, bigNum(p, clock(elapsed), '')),
           const SizedBox(height: S.x6),
           Container(
             height: 210,
@@ -3206,7 +3206,7 @@ class _LiveMatchState extends State<LiveMatch> {
         final f = widget.feed?.call() ?? LiveFeed.none;
         return Column(children: [
           const SizedBox(height: S.x4),
-          _spokenDuration(l, elapsed, bigNum(p, clock(elapsed), '')),
+          _spokenTime(l, elapsed, bigNum(p, clock(elapsed), '')),
           const SizedBox(height: S.x6),
           Row(children: [
             Expanded(
@@ -3435,7 +3435,7 @@ void _onFlip(IntervalEngine engine, BuildContext context,
     unawaited(buzz().catchError((_) {}));
     // A second buzz, far enough from the first to be felt as two.
     if (planDone) {
-      unawaited(Future.delayed(const Duration(seconds: 1), buzz)
+      unawaited(Future.delayed(Motion.secondBuzz, buzz)
           .catchError((_) {}));
     }
   }
