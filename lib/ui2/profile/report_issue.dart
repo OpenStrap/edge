@@ -98,6 +98,9 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     if (_full) return; // the full database is never uploaded
     if (_title.text.trim().isEmpty) {
       setState(() => _error = -1);
+      // The field's own error is off screen from the button.
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_l(context).reportNeedTitle)));
       return;
     }
     final l = _l(context);

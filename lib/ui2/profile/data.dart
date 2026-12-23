@@ -171,6 +171,9 @@ class _DataScreenState extends State<DataScreen> {
         _note = s;
         _noteFailed = failed;
       });
+      if (s.isEmpty) return;
+      unawaited(SemanticsService.sendAnnouncement(
+          View.of(context), s, Directionality.of(context)));
     }
   }
 
@@ -965,6 +968,41 @@ class _DataScreenState extends State<DataScreen> {
                 DataSection.storage => l?.dataStorageGroup ?? 'Storage',
               }),
             ),
+            // Pinned: the buttons that start these sit far down the list.
+            if (_busy || (_note?.isNotEmpty ?? false))
+              // Capped so a long error scrolls instead of overflowing.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(c).height * 0.4),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x3),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_busy) ...[
+                          Center(
+                              child: CircularProgressIndicator(
+                                  color: p.on(C.blue))),
+                          if (_progress != null) ...[
+                            const SizedBox(height: S.x3),
+                            Center(
+                                child: Text(_progress!,
+                                    style: F.cap.copyWith(color: p.ink2))),
+                          ],
+                        ],
+                        if (_note != null && _note!.isNotEmpty)
+                          StatusCard(
+                              _noteFailed
+                                  ? (l?.dataThatDidNotWork ??
+                                      'That did not work')
+                                  : (l?.actionDone ?? 'Done'),
+                              _note!,
+                              icon: _noteFailed
+                                  ? LucideIcons.triangleAlert
+                                  : LucideIcons.check),
+                      ]),
+                ),
+              ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
@@ -981,27 +1019,6 @@ class _DataScreenState extends State<DataScreen> {
                   if (rebuilt != null &&
                       (show(DataSection.import) || show(DataSection.storage))) ...[
                     rebuilt,
-                    const SizedBox(height: S.x5),
-                  ],
-                  if (_busy) ...[
-                    Center(child: CircularProgressIndicator(color: p.on(C.blue))),
-                    if (_progress != null) ...[
-                      const SizedBox(height: S.x3),
-                      Center(
-                          child: Text(_progress!,
-                              style: F.cap.copyWith(color: p.ink2))),
-                    ],
-                    const SizedBox(height: S.x5),
-                  ],
-                  if (_note != null && _note!.isNotEmpty) ...[
-                    StatusCard(
-                        _noteFailed
-                            ? (l?.dataThatDidNotWork ?? 'That did not work')
-                            : (l?.actionDone ?? 'Done'),
-                        _note!,
-                        icon: _noteFailed
-                            ? LucideIcons.triangleAlert
-                            : LucideIcons.check),
                     const SizedBox(height: S.x5),
                   ],
                   if (app.importRollupError != null) ...[

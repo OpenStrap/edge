@@ -314,6 +314,25 @@ void main() {
     expect(find.text(noUpload), findsNothing);
   });
 
+  testWidgets('Create ticket without a title says so beside the button',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390 * 3, 3000 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: const ReportIssueScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create ticket'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.text('Add a title first.')),
+        findsOneWidget);
+  });
+
   testWidgets('tapping a sent report asks before deleting it', (tester) async {
     final exp = DateTime.now().add(const Duration(days: 7)).toUtc();
     SharedPreferences.setMockInitialValues({

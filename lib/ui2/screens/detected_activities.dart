@@ -145,8 +145,6 @@ class _DetectedLoad extends ChangeNotifier implements SectionSource {
 class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     with RevisionReload {
   final _model = _DetectedLoad();
-  // An action's refusal; a failed read is the model's own.
-  String? _error;
   bool _busy = false;
   // Saved sessions, so the merge link is not offered over one. Best-effort:
   // empty until read, and the store re-checks on save anyway.
@@ -183,7 +181,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     } catch (_) {/* keep the last read; the save re-checks */}
     final items = _model.items;
     if (!mounted || items == null) return;
-    setState(() => _error = null);
+    setState(() {}); // _saved may have changed
     if (!_focused && items.any((s) => s.id == widget.focusId)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final target = _focusKey.currentContext;
@@ -241,7 +239,13 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     setState(() => _busy = false);
     bumpInsights(context);
     await _load(LoadCause.background);
-    if (mounted && error != null) setState(() => _error = error);
+    // A snackbar, not the card at the top of the list: the tapped row can be
+    // scrolled far below it.
+    if (mounted && error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   Future<void> _edit(ActivitySuggestion s) async {
@@ -331,9 +335,9 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     final l = AppLocalizations.of(c);
     final items = Shown.data<List<ActivitySuggestion>>(c, _DetectedLoad.key);
     final joined = items == null ? null : _joined(items);
-    final error = _error ?? (Shown.failed(c, _DetectedLoad.key)
+    final error = Shown.failed(c, _DetectedLoad.key)
         ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
-        : null);
+        : null;
     return Scaffold(
       backgroundColor: P.of(c).bg,
       body: SafeArea(
