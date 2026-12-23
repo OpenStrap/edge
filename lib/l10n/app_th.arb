@@ -18639,5 +18639,9 @@
   "activityMachineDistanceTap": "แตะเพื่อเพิ่มค่าที่ลู่วิ่งแสดง",
   "activitySummaryRouteOff": "ปิดเส้นทางอยู่ เปิด “แผนที่ในการออกกำลังกาย” ในการตั้งค่า",
   "activitySummaryNoTraceTitle": "ไม่มีกราฟอัตราการเต้นของหัวใจของครั้งนี้",
-  "activitySummaryNoTraceBody": "เก็บไว้เฉพาะค่ารวมเท่านั้น"
+  "activitySummaryNoTraceBody": "เก็บไว้เฉพาะค่ารวมเท่านั้น",
+  "activityLiveAddWeight": "เพิ่มน้ำหนัก",
+  "activityLiveEffortScale": "ความหนัก (10 = ยกต่อไม่ไหว)",
+  "logFoodNoEnergy": "ไม่ได้บันทึกพลังงาน",
+  "wellnessBreathingCard": "การหายใจ"
 }

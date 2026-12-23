@@ -2385,7 +2385,7 @@
       }
     }
   },
-  "calmBreathingPaceOfRate": "ТЕМП {block} ИЗ {total} · {rate} ДЫХАНИЙ В МИНУТУ",
+  "calmBreathingPaceOfRate": "Темп {block} из {total} · {rate} дыханий в минуту",
   "@calmBreathingPaceOfRate": {
     "placeholders": {
       "block": {
@@ -2409,8 +2409,8 @@
   },
   "calmBreathingNoScoreForSession": "Нет оценки согласованности за эту сессию",
   "calmBreathingScoringNeedsBand": "Для оценки нужны интервалы с браслета. Он не подключён: темп задаётся, но сеанс не сохраняется.",
-  "calmBreathingBeforeLabel": "ДО",
-  "calmBreathingAfterLabel": "ПОСЛЕ",
+  "calmBreathingBeforeLabel": "До",
+  "calmBreathingAfterLabel": "После",
   "calmBreathingSitStill": "Немного посидите неподвижно.",
   "calmBreathingStaySitting": "Оставайтесь сидеть.",
   "calmBreathingNothingPacingScored": "Дышите как обычно. Темп не задаётся, оценка не выполняется.",
@@ -2425,9 +2425,9 @@
   "calmBreathingTooFewBeatTimings": "За сеанс слишком мало чистых интервалов для оценки.",
   "calmBreathingThatIsDone": "Готово.",
   "calmBreathingCardiacCoherence": "Согласованность сердечного ритма",
-  "calmBreathingHowStronglyFollowedPace": "НАСКОЛЬКО СИЛЬНО ПУЛЬС СЛЕДОВАЛ ТЕМПУ ДЫХАНИЯ",
+  "calmBreathingHowStronglyFollowedPace": "Насколько сильно пульс следовал темпу дыхания",
   "calmBreathingStoppedThere": "Остановлено.",
-  "calmBreathingHowStronglyEachPace": "НАСКОЛЬКО СИЛЬНО ПУЛЬС СЛЕДОВАЛ КАЖДОМУ ТЕМПУ",
+  "calmBreathingHowStronglyEachPace": "Насколько сильно пульс следовал каждому темпу",
   "calmBreathingBreathsAMinute": "{rate} дыханий в минуту",
   "@calmBreathingBreathsAMinute": {
     "placeholders": {
@@ -2752,8 +2752,8 @@
   "cycleNoPeriodTitle": "Менструация пока не записана",
   "cycleNoPeriodBody": "Подсчёт по записанным вами дням.",
   "cycleLogPeriodButton": "Записать начало менструации сегодня",
-  "cycleLogKindStart": "НАЧАЛО",
-  "cycleLogKindEnd": "КОНЕЦ",
+  "cycleLogKindStart": "Начало",
+  "cycleLogKindEnd": "Конец",
   "cycleAcrossCyclesTitle": "По вашим циклам",
   "cycleUnitCompleteCycle": "полный цикл",
   "cycleUnitCompleteCycles": "полных циклов",
@@ -2763,7 +2763,7 @@
   "cycleReproOptionalHint": "Необязательно. Пока вы не выберете, приложение не показывает фазу.",
   "cycleReproPrivateHint": "Только вы и этот телефон. Никогда не экспортируется.",
   "cycleTurnOffTracking": "Выключить отслеживание цикла",
-  "cycleDayInThisCycle": "ДЕНЬ ЦИКЛА",
+  "cycleDayInThisCycle": "День цикла",
   "cycleCountedFromLastStart": "от последнего записанного начала",
   "cycleOfAboutDays": "из примерно {days}",
   "@cycleOfAboutDays": {
@@ -2777,8 +2777,8 @@
   "cyclePhaseFollicular": "Фолликулярная",
   "cyclePhaseOvulation": "Период овуляции",
   "cyclePhaseLuteal": "Лютеиновая",
-  "cycleNextPeriodBetween": "СЛЕДУЮЩАЯ МЕНСТРУАЦИЯ ОЖИДАЕТСЯ МЕЖДУ",
-  "cycleNextPeriodAround": "СЛЕДУЮЩАЯ МЕНСТРУАЦИЯ ОЖИДАЕТСЯ ОКОЛО",
+  "cycleNextPeriodBetween": "Следующая менструация ожидается между",
+  "cycleNextPeriodAround": "Следующая менструация ожидается около",
   "cycleFromOneMeasuredGap": "по единственному измеренному промежутку: он не показывает изменчивость вашего цикла",
   "cyclePastEndOfIt": "после конца диапазона прошло {days} дн. · ",
   "@cyclePastEndOfIt": {
@@ -2901,7 +2901,7 @@
       }
     }
   },
-  "cycleNightOfLabel": "НОЧЬ НА {date}",
+  "cycleNightOfLabel": "Ночь на {date}",
   "@cycleNightOfLabel": {
     "placeholders": {
       "date": {
@@ -3937,7 +3937,7 @@
   "wellnessSun": "Вс",
   "wellnessWhenYouTakeIt": "Время приёма",
   "wellnessChangeTheTime": "Изменить время",
-  "wellnessWhichDays": "В КАКИЕ ДНИ",
+  "wellnessWhichDays": "В какие дни",
   "wellnessPickAtLeastOneDay": "Выберите хотя бы один день.",
   "wellnessDueDays": "Запланировано: {days}.",
   "@wellnessDueDays": {
@@ -4826,7 +4826,7 @@
   "activityZonesNoCeilingTanakaTail": " Пока максимум не измерен, зоны ниже определяются по возрасту.",
   "activityZonesNoCeilingDefaultBody": "Учитывается только высокий пульс, сохранявшийся 15 секунд во время движения. Односекундный скачок не считается пульсом.",
   "activityZonesWearBandFix": "Носите устройство на обычных интенсивных тренировках",
-  "activityZonesHighestSeenLabel": "НАИБОЛЬШИЙ ИЗМЕРЕННЫЙ",
+  "activityZonesHighestSeenLabel": "Наибольший измеренный",
   "activityZonesBpmUnit": "уд/мин",
   "activityZonesCeilingOnDate": "за {date}",
   "@activityZonesCeilingOnDate": {
@@ -4938,7 +4938,7 @@
   "activityShareStatusPrivateBody": "Скрыта из сводок и экспорта.",
   "activityPosterFormatPost": "Публикация",
   "activityPosterFormatStory": "История",
-  "activitySummaryRpeHeadline": "НАСКОЛЬКО ТЯЖЕЛО БЫЛО?",
+  "activitySummaryRpeHeadline": "Насколько тяжело было?",
   "activitySummaryRpeBody": "Ваша собственная оценка усилия. Это ощущение, а не измерение: оно может отличаться от показателей выше.",
   "activitySummaryRateEffort": "Оценить усилие: {n} из 10",
   "@activitySummaryRateEffort": {
@@ -5300,8 +5300,8 @@
     }
   },
   "activityLiveDeniedForeverBody": "Геолокация запрещена для приложения. Изменить это можно только в настройках.",
-  "activityLiveDurationHeader": "ДЛИТЕЛЬНОСТЬ",
-  "activityLiveEffortRpeHeader": "УСИЛИЕ (RPE)",
+  "activityLiveDurationHeader": "Длительность",
+  "activityLiveEffortRpeHeader": "Усилие (RPE)",
   "activityLiveEndSet": "Завершить сет",
   "activityLiveExerciseOf": "УПРАЖНЕНИЕ {index} ИЗ {total}",
   "@activityLiveExerciseOf": {
@@ -9681,7 +9681,7 @@
   "activityLiveAutoPaused": "Автопауза",
   "activityLiveAvgHrLabel": "средний пульс с начала",
   "activityLiveSplitPaceLabel": "/{unit} этот отрезок",
-  "activityLiveSplitsTitle": "ОТРЕЗКИ",
+  "activityLiveSplitsTitle": "Отрезки",
   "activityLiveCurrentSplit": "Текущий отрезок: {distance} за {time}",
   "@activityLiveSplitPaceLabel": {
     "placeholders": {
@@ -10792,5 +10792,9 @@
   "activityMachineDistanceTap": "Нажмите, чтобы ввести значение с дорожки",
   "activitySummaryRouteOff": "Линия маршрута выключена. Включите «Карта в тренировках» в настройках.",
   "activitySummaryNoTraceTitle": "Нет графика пульса для этой тренировки",
-  "activitySummaryNoTraceBody": "Сохранены только итоговые значения."
+  "activitySummaryNoTraceBody": "Сохранены только итоговые значения.",
+  "activityLiveAddWeight": "Добавить вес",
+  "activityLiveEffortScale": "Усилие (10 = повторов не осталось)",
+  "logFoodNoEnergy": "Калорийность не указана",
+  "wellnessBreathingCard": "ДЫХАНИЕ"
 }

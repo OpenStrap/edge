@@ -5631,7 +5631,7 @@
       }
     }
   },
-  "calmBreathingPaceOfRate": "PACE {block} OF {total} · {rate} BREATHS A MINUTE",
+  "calmBreathingPaceOfRate": "Pace {block} of {total} · {rate} breaths a minute",
   "@calmBreathingPaceOfRate": {
     "description": "Header shown during a sweep block naming its position and pace",
     "placeholders": {
@@ -5663,11 +5663,11 @@
   "@calmBreathingScoringNeedsBand": {
     "description": "Status card body: scoring needs the band connected"
   },
-  "calmBreathingBeforeLabel": "BEFORE",
+  "calmBreathingBeforeLabel": "Before",
   "@calmBreathingBeforeLabel": {
     "description": "Header shown during the pre-session quiet window"
   },
-  "calmBreathingAfterLabel": "AFTER",
+  "calmBreathingAfterLabel": "After",
   "@calmBreathingAfterLabel": {
     "description": "Header shown during the post-session quiet window"
   },
@@ -5704,7 +5704,7 @@
   "@calmBreathingCardiacCoherence": {
     "description": "Result card title for the coherence score"
   },
-  "calmBreathingHowStronglyFollowedPace": "HOW STRONGLY YOUR HEART RATE FOLLOWED THE PACE",
+  "calmBreathingHowStronglyFollowedPace": "How strongly your heart rate followed the pace",
   "@calmBreathingHowStronglyFollowedPace": {
     "description": "Result card subtitle explaining what the coherence score measures"
   },
@@ -5712,7 +5712,7 @@
   "@calmBreathingStoppedThere": {
     "description": "Headline shown when a sweep was aborted early"
   },
-  "calmBreathingHowStronglyEachPace": "HOW STRONGLY YOUR HEART RATE FOLLOWED EACH PACE",
+  "calmBreathingHowStronglyEachPace": "How strongly your heart rate followed each pace",
   "@calmBreathingHowStronglyEachPace": {
     "description": "Header for the sweep results table"
   },
@@ -6279,11 +6279,11 @@
   "@cycleLogPeriodButton": {
     "description": "Button label to log a period start today (used both as a status-card fix action and the main button)."
   },
-  "cycleLogKindStart": "START",
+  "cycleLogKindStart": "Start",
   "@cycleLogKindStart": {
     "description": "Recent-logs row: this entry is a period start (shown uppercased already, so translate as-is)"
   },
-  "cycleLogKindEnd": "END",
+  "cycleLogKindEnd": "End",
   "@cycleLogKindEnd": {
     "description": "Recent-logs row: this entry is a period end (shown uppercased already, so translate as-is)"
   },
@@ -6323,7 +6323,7 @@
   "@cycleTurnOffTracking": {
     "description": "Text button to disable cycle tracking."
   },
-  "cycleDayInThisCycle": "DAY IN THIS CYCLE",
+  "cycleDayInThisCycle": "Day in this cycle",
   "@cycleDayInThisCycle": {
     "description": "Overline label above the current cycle-day number."
   },
@@ -6356,11 +6356,11 @@
   "@cyclePhaseLuteal": {
     "description": "Cycle phase pill label: luteal."
   },
-  "cycleNextPeriodBetween": "NEXT PERIOD, EXPECTED BETWEEN",
+  "cycleNextPeriodBetween": "Next period, expected between",
   "@cycleNextPeriodBetween": {
     "description": "Overline label when the next-period prediction is a date range."
   },
-  "cycleNextPeriodAround": "NEXT PERIOD, EXPECTED AROUND",
+  "cycleNextPeriodAround": "Next period, expected around",
   "@cycleNextPeriodAround": {
     "description": "Overline label when the next-period prediction is a single point date."
   },
@@ -6572,7 +6572,7 @@
       }
     }
   },
-  "cycleNightOfLabel": "NIGHT OF {date}",
+  "cycleNightOfLabel": "Night of {date}",
   "@cycleNightOfLabel": {
     "description": "Overline label naming the night the day-against-itself comparison is about.",
     "placeholders": {
@@ -8704,7 +8704,7 @@
   "@wellnessChangeTheTime": {
     "description": "Accessibility label for the time picker row in the schedule sheet"
   },
-  "wellnessWhichDays": "WHICH DAYS",
+  "wellnessWhichDays": "Which days",
   "@wellnessWhichDays": {
     "description": "All-caps section label in the schedule picker for choosing weekdays"
   },
@@ -10477,7 +10477,7 @@
   "@activityZonesWearBandFix": {
     "description": "Suggested fix action on the no-ceiling card"
   },
-  "activityZonesHighestSeenLabel": "HIGHEST WE HAVE SEEN",
+  "activityZonesHighestSeenLabel": "Highest we have seen",
   "@activityZonesHighestSeenLabel": {
     "description": "Label above the highest measured heart rate figure"
   },
@@ -10724,7 +10724,7 @@
   "@activityPosterFormatStory": {
     "description": "Format switcher label for the 9:16 portrait story crop of the share card"
   },
-  "activitySummaryRpeHeadline": "HOW HARD DID THAT FEEL?",
+  "activitySummaryRpeHeadline": "How hard did that feel?",
   "@activitySummaryRpeHeadline": {
     "description": "Header of the TS-09 post-session effort rating card"
   },
@@ -11423,11 +11423,11 @@
   "@activityLiveDeniedForeverBody": {
     "description": "Live measured session: explanation when location is permanently denied for the app."
   },
-  "activityLiveDurationHeader": "DURATION",
+  "activityLiveDurationHeader": "Duration",
   "@activityLiveDurationHeader": {
     "description": "Live measured session: section header above the elapsed-time display."
   },
-  "activityLiveEffortRpeHeader": "EFFORT (RPE)",
+  "activityLiveEffortRpeHeader": "Effort (RPE)",
   "@activityLiveEffortRpeHeader": {
     "description": "Live strength screen: header above the RPE (rate of perceived exertion) picker."
   },
@@ -19388,7 +19388,7 @@
       }
     }
   },
-  "activityLiveSplitsTitle": "SPLITS",
+  "activityLiveSplitsTitle": "Splits",
   "@activityLiveSplitsTitle": {
     "description": "Small heading above the live list of completed splits"
   },
@@ -21153,5 +21153,9 @@
   "activityMachineDistanceTap": "Tap to add what the treadmill showed",
   "activitySummaryRouteOff": "Route line is off. Turn on Map on workouts in Settings.",
   "activitySummaryNoTraceTitle": "No heart-rate trace for this session",
-  "activitySummaryNoTraceBody": "Only the totals are kept for it."
+  "activitySummaryNoTraceBody": "Only the totals are kept for it.",
+  "activityLiveAddWeight": "Add weight",
+  "activityLiveEffortScale": "Effort (10 = no reps left)",
+  "logFoodNoEnergy": "No energy recorded",
+  "wellnessBreathingCard": "BREATHING"
 }

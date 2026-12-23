@@ -5035,5 +5035,9 @@
   "activityMachineDistanceTap": "ट्रेडमिल पर दिखी दूरी जोड़ने के लिए टैप करें",
   "activitySummaryRouteOff": "रूट लाइन बंद है। सेटिंग्स में “वर्कआउट पर मैप” चालू करें।",
   "activitySummaryNoTraceTitle": "इस सत्र का हृदय गति ग्राफ़ नहीं है",
-  "activitySummaryNoTraceBody": "इसके केवल कुल आँकड़े रखे गए हैं।"
+  "activitySummaryNoTraceBody": "इसके केवल कुल आँकड़े रखे गए हैं।",
+  "activityLiveAddWeight": "वज़न जोड़ें",
+  "activityLiveEffortScale": "मेहनत (10 = और रेप नहीं)",
+  "logFoodNoEnergy": "ऊर्जा दर्ज नहीं",
+  "wellnessBreathingCard": "श्वास अभ्यास"
 }

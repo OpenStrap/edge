@@ -5035,5 +5035,9 @@
   "activityMachineDistanceTap": "点按添加跑步机显示的距离",
   "activitySummaryRouteOff": "路线未显示。请在设置中开启“锻炼中显示地图”。",
   "activitySummaryNoTraceTitle": "本次训练没有心率曲线",
-  "activitySummaryNoTraceBody": "仅保留了汇总数据。"
+  "activitySummaryNoTraceBody": "仅保留了汇总数据。",
+  "activityLiveAddWeight": "添加重量",
+  "activityLiveEffortScale": "用力程度（10 = 一次也做不动了）",
+  "logFoodNoEnergy": "未记录热量",
+  "wellnessBreathingCard": "呼吸"
 }
