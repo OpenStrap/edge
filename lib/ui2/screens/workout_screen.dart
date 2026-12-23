@@ -60,6 +60,11 @@ import '../revision.dart';
 import '../theme.dart';
 import '../../data/day_label.dart' show calendarDaysBetween, dayLabelOf, todayLabel;
 import '../../state/vitals_only.dart';
+import '../streak/streak_loader.dart';
+import '../streak/streak_logic.dart';
+import '../streak/streak_sheet.dart';
+import '../streak/streak_tile.dart';
+import '../streak/streak_unlock.dart';
 import 'detail_load.dart';
 import 'home_screen.dart' show staleInsightsCard, staleReasonOf, unitsOf;
 import 'log_workout.dart';
@@ -85,6 +90,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   final _model = DetailLoad<_WorkoutData>('workout');
   String _units = 'metric';
 
+  /// The activity streak, read beside the workout data (see `streak_loader`).
+  /// Null until it loads, and stays null if the database cannot be read, in
+  /// which case the tile is simply not drawn.
+  StreakData? _streak;
+
   About get _about => About.day(_model.key, todayLabel(), [
     VitalsOnlyMode.instance.on, _units, Localizations.localeOf(context),
   ]);
@@ -99,6 +109,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
     FavoriteActivities.instance.removeListener(_onFavorites);
+    _lifecycle?.dispose();
     _model.dispose();
     super.dispose();
   }
@@ -111,10 +122,40 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     if (current?.about != _about) {
       _load(current == null ? LoadCause.initial : LoadCause.dependencies);
     }
+    if (_streak == null) _loadStreak();
+    // A tier reached while a route covered this screen (a workout summary opens
+    // over it as the save lands) is offered when it is uncovered. Reading
+    // TickerMode here is what runs this again when that route pops.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_unlockDeferred && visible) {
+      _unlockDeferred = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadStreak();
+      });
+    }
+  }
+
+  bool _unlockDeferred = false;
+
+  /// The streak rolls over at midnight with no database change to say so, so it
+  /// is re-read when the app comes back to the foreground.
+  AppLifecycleListener? _lifecycle;
+
+  /// Reads the streak, then offers the unlock sheet when a new tier was
+  /// reached. A reload (a workout just saved) comes through here too.
+  void _loadStreak() {
+    loadStreak(context.read<AppState>().repo).then((d) {
+      if (!mounted || d == null) return;
+      setState(() => _streak = d);
+      _unlockDeferred = maybeShowStreakUnlock(context, d);
+    });
   }
 
   @override
-  void reload() => _load(LoadCause.background);
+  void reload() {
+    _load(LoadCause.background);
+    _loadStreak();
+  }
 
   void _load(LoadCause cause) {
     final about = _about;
@@ -249,6 +290,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           ],
         );
       }),
+      if (_streak != null) ...[
+        const SizedBox(height: S.x3),
+        StreakTile(_streak!, onTap: () => openStreak(c, _streak!)),
+      ],
       // Steps and food, which used to be a Home tile and a tab of their own.
       // Doors, not cards: the numbers live one tap down.
       Section(
@@ -1204,6 +1249,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onRestart: _loadStreak);
     VitalsOnlyMode.instance.addListener(_onNoScores);
     FavoriteActivities.instance.addListener(_onFavorites);
     () async {

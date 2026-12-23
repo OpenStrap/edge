@@ -42,6 +42,11 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../streak/streak_loader.dart';
+import '../streak/streak_logic.dart';
+import '../streak/streak_sheet.dart';
+import '../streak/streak_tile.dart';
+import '../streak/streak_unlock.dart';
 
 import '../../ai/briefing.dart'
     show Briefing, BriefingPeriod, BriefingStore, currentBriefingPeriod, resolveBriefingToShow;
@@ -3003,6 +3008,36 @@ DateTime Function() debugHomeWallClock = DateTime.now;
 
 class _HomeScreenState extends State<HomeScreen>
     with RevisionReload {
+  /// The activity streak card's data. Read beside the model, and not at all
+  /// when the screen was handed its data (goldens, gallery).
+  StreakData? _streak;
+
+  /// A new tier was reached while another route covered this screen; ask again
+  /// when it is uncovered.
+  bool _unlockDeferred = false;
+
+  void _loadStreak() {
+    loadStreak(repoOf(context)).then((d) {
+      if (!mounted || d == null) return;
+      setState(() => _streak = d);
+      _unlockDeferred = maybeShowStreakUnlock(context, d);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reading TickerMode here is what runs this again when a route above pops.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_unlockDeferred && visible) {
+      _unlockDeferred = false;
+      // A fresh read: what the held-back check saw may be stale by now.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadStreak();
+      });
+    }
+  }
+
   // Home's reads. Event handlers call it; the display reads its sections.
   late final _model = HomeLoad(
     repo: () => repoOf(context),
@@ -3166,6 +3201,9 @@ class _HomeScreenState extends State<HomeScreen>
         away: away,
     );
     _dayAtHide = null;
+    // The streak card rolls over at midnight with no database change to say so
+    // ("Done today" from yesterday must not outlive the day).
+    if (widget.data == null) _loadStreak();
     // A past day kept after a short absence needs no read here: if its data
     // changes, the database revision reloads it like any other day.
     if (_day != null && !back) return;
@@ -3177,6 +3215,7 @@ class _HomeScreenState extends State<HomeScreen>
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
     if (widget.data != null) return;
+    _loadStreak();
     _lifecycle = AppLifecycleListener(
         onHide: _onHide, onRestart: _onReturnFromBackground,
     );
@@ -3193,7 +3232,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// offload landed, the derive ran, and Home kept saying "Nothing derived
   /// yet" until the app was relaunched.
   @override
-  void reload() => _model.refresh(LoadCause.background);
+  void reload() {
+    _model.refresh(LoadCause.background);
+    if (widget.data == null) _loadStreak();
+  }
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -3881,6 +3923,7 @@ class _HomeScreenState extends State<HomeScreen>
       }
     }
     await _model.refresh(LoadCause.pullToRefresh);
+    if (mounted && widget.data == null) _loadStreak();
   }
 
   Widget _glance(BuildContext c, HomeData d, {required bool isToday, bool pending = false,
@@ -4041,6 +4084,11 @@ class _HomeScreenState extends State<HomeScreen>
           d.pendingRings.contains(HomeRingKind.strain) ||
           d.failedRings.contains(HomeRingKind.strain),
     );
+    // The activity streak: today only, and only once any workout exists.
+    final streak = _streak;
+    if (isToday && streak != null && streak.hasAnySession) {
+      cards.add(StreakHomeCard(streak, onTap: () => openStreak(c, streak)));
+    }
     if (noScores) {
       final rrLabel = l?.healthRowRespRate ?? 'Respiratory rate';
       add(
