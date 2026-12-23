@@ -56,6 +56,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../screens/log_workout.dart' show appOf, bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
+import '../../gps/route_models.dart' show WorkoutRoute;
 import 'conditions.dart';
 import 'live.dart' show counterButton;
 import 'picker.dart';
@@ -3477,11 +3478,14 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   }
 }
 
-/// Heat and altitude, one line each, when the session had them. Context for
-/// reading the heart rate above; it changes no number on this screen.
+/// Heat, altitude and poor air, one line each, when the session had them.
+/// Context for reading the heart rate above; it changes no number on this screen.
 class ConditionsNote extends StatefulWidget {
   final ActivityResult r;
-  const ConditionsNote(this.r, {super.key});
+  const ConditionsNote(this.r, {super.key, this.read = workoutConditions});
+
+  /// Swappable for tests.
+  final Future<Conditions> Function(WorkoutRoute?, DateTime) read;
 
   @override
   State<ConditionsNote> createState() => _ConditionsNoteState();
@@ -3503,7 +3507,7 @@ class _ConditionsNoteState extends State<ConditionsNote> {
     final repo = context.read<AppState>().repo;
     if (id == null || repo == null) return kNoConditions;
     try {
-      return await workoutConditions(
+      return await widget.read(
           await repo.getWorkoutRoute(id), widget.r.start);
     } catch (_) {
       return kNoConditions; // a note about the weather is never worth an error
@@ -3518,7 +3522,9 @@ class _ConditionsNoteState extends State<ConditionsNote> {
         final cond = snap.data;
         if (cond == null) return const SizedBox.shrink();
         final flags = conditionFlags(cond);
-        if (!flags.hot && !flags.high) return const SizedBox.shrink();
+        if (!flags.hot && !flags.high && !flags.poorAir) {
+          return const SizedBox.shrink();
+        }
         final l = AppLocalizations.of(c);
         final u = unitsOf(c);
         final p = P.of(c);
@@ -3539,6 +3545,10 @@ class _ConditionsNoteState extends State<ConditionsNote> {
                   'Up at $alt: thinner air can raise your heart rate for the '
                       'same effort.';
             }(),
+          if (flags.poorAir)
+            l?.activityConditionsAir('${cond.aqi!.round()}') ??
+                'Air quality was poor (AQI ${cond.aqi!.round()}). That can '
+                    'raise heart rate for the same effort.',
         ];
         return Padding(
           padding: const EdgeInsets.only(bottom: S.x3),

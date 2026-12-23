@@ -1,6 +1,6 @@
 # Privacy Policy — Edge / OpenStrap
 
-_Last updated: December 7, 2026_
+_Last updated: December 24, 2026_
 
 Edge ("the App") is an independent, open-source project. It is not affiliated
 with, sponsored by, or endorsed by WHOOP, Inc.
@@ -144,13 +144,17 @@ downloaded until you ask.
 **Weather and air (optional)**
 If you turn on "Weather and air" in Profile › Connections, the AI Coach can
 look up the weather, air quality and pollen around your days, to check whether
-something outside might explain a rough night or a low HRV.
+something outside might explain a rough night or a low HRV. The App also uses it
+for a line on outdoor workout summaries, and for a screen in Health that
+compares your nights after bad-air days with your nights after clean ones.
 
 - **Off by default**, and it needs location permission.
-- **Only two things start a lookup.** The AI Coach, during a conversation you
-  are having with it, deciding it needs the weather; and opening the summary of
-  an outdoor workout that has a route and is less than 92 days old, which adds a
-  line when it was hot or high. There is no background lookup and no schedule.
+- **Only three things start a lookup.** The AI Coach, during a conversation you
+  are having with it, deciding it needs the weather; opening the summary of an
+  outdoor workout that has a route and is less than 92 days old, which adds a
+  line when it was hot or high or the air was poor; and opening "Air and your
+  nights" in Health, which asks for the air quality of the last 92 days. There
+  is no background lookup and no schedule.
 - **What is sent is a rounded location.** The App takes one coarse location
   reading on your phone, rounds it to one decimal place (about 11 km) and sends
   only that and a number of past days to Open-Meteo (open-meteo.com), a free
@@ -158,9 +162,11 @@ something outside might explain a rough night or a low HRV.
   or your device goes with it. Like any network request it discloses your IP
   address to them. For the workout line it is the route's start point, rounded
   the same way, and how many days ago the workout was. The route itself, the
-  heart rate and everything else stay on the phone.
-- **The answer goes to your AI Coach provider.** The daily weather figures are
-  handed to the coach, so they reach the AI provider you configured, like any
+  heart rate and everything else stay on the phone. "Air and your nights" sends
+  the rounded location and the number of days, and compares the answer with your
+  nights on the phone.
+- **The coach's answer goes to your AI Coach provider.** The daily weather
+  figures are handed to the coach, so they reach the AI provider you configured, like any
   other coach reply. Your coordinates are not included.
 - **For the coach, they stay in that conversation.** The figures become part of
   the chat, so they are saved with it on your phone and sent to your AI Coach
@@ -168,6 +174,8 @@ something outside might explain a rough night or a low HRV.
   else said in it.
 - **The workout line stays on the summary.** It is not given to the coach and
   not saved: opening that summary again looks it up again.
+- **"Air and your nights" stays on its screen.** It is not given to the coach
+  and not saved: opening it again looks it up again.
 
 Turn it off in the same place and the App makes no weather request at all.
 Weather data by Open-Meteo.com (CC BY 4.0).
@@ -181,9 +189,9 @@ so to be specific about it:
   is read while a run, ride or walk is actively recording, and it stops the
   moment you finish. The one other read is the weather lookup described under
   "Weather and air" above: off by default, one coarse reading, only while you
-  are using the AI Coach. The heat line on a workout summary reads no new
-  location, it uses the start point already saved in that workout's route. The
-  App never reads your location in the background at any other time.
+  are using the AI Coach or when you open "Air and your nights". The heat and
+  air line on a workout summary reads no new location, it uses the start point
+  already saved in that workout's route. The App never reads your location in the background at any other time.
 - **We never ask for "always" access.** The App requests *while-in-use*
   location only. Recording does continue while your screen is locked or you
   switch apps — otherwise a workout would stop being recorded the moment you
