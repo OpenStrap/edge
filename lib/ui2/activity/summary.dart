@@ -1278,7 +1278,8 @@ class SessionStats extends StatelessWidget {
         PosterStatRow(
           icon: statIcon(s.$1),
           label: uiText(c, s.$1),
-          value: value,
+          // '24 bpm in 60 s' and '7 of 10' are words, not a number and a unit.
+          value: uiText(c, value),
           unit: unit == null ? null : uiText(c, unit),
           accent: accent,
         ),
@@ -1860,7 +1861,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           .saveFile(fileName: name, bytes: Uint8List.fromList(utf8.encode(body)));
       if (saved == null) return; // cancelled
       if (!strava) {
-        say('Saved $name.');
+        say(AppLocalizations.of(c)?.dataExportSavedAs(name) ?? 'Saved $name.');
         return;
       }
       // Read first, then open: the browser covers the app, so a snackbar

@@ -194,7 +194,28 @@ String localizedText(AppLocalizations? l, String text) {
   if (lowScore != null) {
     return l.findingLowReadinessScoredDetail(int.parse(lowScore[1]!));
   }
+  final hrr = RegExp(r'^(\d+) bpm in 60 s$').firstMatch(text);
+  if (hrr != null) return l.activitySummaryHrrValue(hrr[1]!);
+  final rating = RegExp(r'^(\d+) of 10$').firstMatch(text);
+  if (rating != null) return l.activitySummaryRatingValue(rating[1]!);
   return switch (text) {
+    "Pace" => l.activitySummaryRoutePace,
+    "Elevation" => l.activitySummaryElevationTitle,
+    "Volume" => l.strengthProgressVolume,
+    "Sets" => l.activityLiveSetsListHeader,
+    "Laps" => l.activitySummaryLapsTitle,
+    "Breathing" => l.sleepDetailBreathing,
+    "seconds" => l.activitySummaryUnitSeconds,
+    "This workout has no heart rate or route left on the phone to send." =>
+      l.activityExportNothingToSend,
+    "Location was off, or this activity was not recorded with GPS." =>
+      l.activitySummaryNoRouteBody,
+    "Could not save the file. Try again." => l.activityExportFailed,
+    "Send to intervals.icu" => l.activityIntervalsSendRow,
+    "Sending to intervals.icu..." => l.activityIntervalsSending,
+    "Sent to intervals.icu." => l.activityIntervalsSent,
+    "Could not send to intervals.icu. Check your connection and try again." =>
+      l.activityIntervalsSendFailed,
     "Sign in with OpenRouter" => l.coachSignInOpenRouter,
     "Could not save the pack weight." => l.activityPackWeightSaveFailed,
     "Could not save the distance." => l.activityDistanceSaveFailed,
