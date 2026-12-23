@@ -63,6 +63,12 @@ Map<String, dynamic> _payloadFacts(String payload) {
   };
 }
 
+/// Top-level on purpose: a closure built inside [InvestigateData.load] shares
+/// its context with the ones that capture `repo`, and Isolate.run would then try
+/// to send the repo (and the app state behind it), which cannot cross.
+Future<Map<String, dynamic>> _payloadFactsOffUi(String payload) =>
+    Isolate.run(() => _payloadFacts(payload));
+
 class InvestigateData {
   final String? day;
 
@@ -182,7 +188,7 @@ class InvestigateData {
       // An optional side table: a payload that will not decode is an absent
       // table, not a screen that fails to load.
       try {
-        final f = await Isolate.run(() => _payloadFacts(payload));
+        final f = await _payloadFactsOffUi(payload);
         if (isStress) stress = (f['stress'] as Map).cast<String, dynamic>();
         if (!isStress) steps = (f['steps'] as Map).cast<String, dynamic>();
         if (f['imported'] == true) {
