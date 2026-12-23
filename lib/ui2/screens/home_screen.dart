@@ -3120,13 +3120,17 @@ class _HomeScreenState extends State<HomeScreen>
     );
 
     if (syncing) {
-      return StatusCard(
-        l?.homeSyncingTitle ?? 'Syncing with your band',
-        l?.homeSyncingBody ?? 'Pulling data now — this can take a few minutes '
-            'on a full backlog.',
-        leading: spinner,
-        progress: syncStatusProgress(
-            downloadProgressOf(c), todayLabel(widget.now), l),
+      // Its own context: the download window moves with every banked batch,
+      // and only this card should rebuild for it.
+      return Builder(
+        builder: (c) => StatusCard(
+          l?.homeSyncingTitle ?? 'Syncing with your band',
+          l?.homeSyncingBody ??
+              'Pulling data now — this can take a few minutes on a full backlog.',
+          leading: spinner,
+          progress: syncStatusProgress(
+              downloadProgressOf(c), todayLabel(widget.now), l),
+        ),
       );
     }
     if (deriving) {

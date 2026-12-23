@@ -199,7 +199,10 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// and the check-in are armed ahead of time and never look at the dose or
   /// the day when they fire — so a dose ticked at 07:56 still buzzed at 08:00
   /// until the next resume re-armed them.
-  Future<void> _wrote({bool remind = false}) async {
+  ///
+  /// [shown]: the caller just published the saved value, so let it be drawn
+  /// before the re-read, which would otherwise hold the value before it.
+  Future<void> _wrote({bool remind = false, bool shown = false}) async {
     if (!mounted) return;
     final app = context.read<AppState>();
     // A time saved with "Remind me" on is the user asking to be reminded:
@@ -207,6 +210,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     unawaited(remind
         ? app.enableMedicationReminders()
         : app.refreshAiReminders());
+    if (shown) await WidgetsBinding.instance.endOfFrame;
     await _load();
   }
 
@@ -237,31 +241,34 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       var specs = const <JournalFieldSpec>[];
       if (repo != null) {
         stress = await repo.getDayStress(date);
-        insights = await repo.getInsights();
-        // `readiness_glassbox.breakdown`, NOT `.drivers` — drivers is already
-        // filtered to the inputs that cleared the smallest-worthwhile-change
-        // gate, so an input that sat inside its usual spread was never in it and
-        // the screen could not say "and this one did nothing". Same array
-        // ReadinessDetail renders, so the two agree by construction.
-        final gb = envValue(insights['readiness_glassbox']);
-        final bd = gb?['breakdown'];
         // The baselines block: centre, spread, delta and MDC per input. Written
         // on every derive since long before anything read it.
         final heart = heartDay = await repo.getDayHeart(date);
-        final charts = <String, Object?>{};
-        for (final k in driverChartKeys) {
-          charts[k] = await repo.getChart(k);
+        // Only the sleep plan draws these, and they read whole histories.
+        if (widget.sleepPlanOnly) {
+          insights = await repo.getInsights();
+          // `readiness_glassbox.breakdown`, NOT `.drivers` — drivers is already
+          // filtered to the inputs that cleared the smallest-worthwhile-change
+          // gate, so an input that sat inside its usual spread was never in it and
+          // the screen could not say "and this one did nothing". Same array
+          // ReadinessDetail renders, so the two agree by construction.
+          final gb = envValue(insights['readiness_glassbox']);
+          final bd = gb?['breakdown'];
+          final charts = <String, Object?>{};
+          for (final k in driverChartKeys) {
+            charts[k] = await repo.getChart(k);
+          }
+          driverRows = driverFacts(
+            breakdown: [
+              for (final r in (bd is List ? bd : const []))
+                if (r is Map) r.cast<String, dynamic>(),
+            ],
+            baselines: heart['baselines'] is Map
+                ? (heart['baselines'] as Map).cast<String, dynamic>()
+                : null,
+            charts: charts,
+          );
         }
-        driverRows = driverFacts(
-          breakdown: [
-            for (final r in (bd is List ? bd : const []))
-              if (r is Map) r.cast<String, dynamic>(),
-          ],
-          baselines: heart['baselines'] is Map
-              ? (heart['baselines'] as Map).cast<String, dynamic>()
-              : null,
-          charts: charts,
-        );
         fields = await repo.getJournalMetrics(logDate);
         specs = await repo.getJournalFields();
       }
@@ -715,19 +722,53 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       // field written since. Open Wellness, go and write your journal from the
       // compose screen, come back without the tab reloading, tick one habit,
       // and the journal entry was gone.
-      await repo.editJournalMetrics(date ?? _logDate, (next) {
+      final day = date ?? _logDate;
+      await repo.editJournalMetrics(day, (next) {
         if (v == null) {
           next.remove(key);
         } else {
           next[key] = JournalMetricValue(v);
         }
       });
-      await _wrote();
+      if (!mounted) return;
+      _showField(day, key, v);
+      // Not awaited: the next tick must not wait for the whole tab.
+      unawaited(_wrote(shown: true));
     } on Object catch (_) {
       _saveFailed();
     } finally {
       if (mounted) setState(() => _writingField = false);
     }
+  }
+
+  /// Draw a saved journal field now, ahead of the re-read of the tab.
+  void _showField(String day, String key, double? v) {
+    final d = _model.last;
+    if (d == null || d.logDate != _logDate) return;
+    Map<String, JournalMetricValue> put(Map<String, JournalMetricValue>? m) {
+      final next = {...?m};
+      if (v == null) {
+        next.remove(key);
+      } else {
+        next[key] = JournalMetricValue(v);
+      }
+      return next;
+    }
+
+    _model.accept(_model.lastAbout!, LoadCause.background, (
+      logDate: d.logDate,
+      meds: d.meds,
+      slots: d.slots,
+      adherence: d.adherence,
+      breathing: d.breathing,
+      stress: d.stress,
+      heart: d.heart,
+      insights: d.insights,
+      drivers: d.drivers,
+      todayFields: day == d.logDate ? put(d.todayFields) : d.todayFields,
+      fields: d.fields,
+      habitHistory: {...d.habitHistory, day: put(d.habitHistory[day])},
+    ));
   }
 
   // ── RECOVERY ─────────────────────────────────────────────────────────────
