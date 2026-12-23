@@ -140,6 +140,43 @@ void main() {
     expect(find.text('70'), findsOneWidget);
   });
 
+  testWidgets("a day step fills the rings from empty, not from the other "
+      "day's value", (t) async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    app.repo = _Repo();
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const Scaffold(body: HomeScreen(hour: 9)),
+      ),
+    ));
+    await _settle(t, n: 100);
+
+    double recovery() => t
+        .widgetList<CustomPaint>(find.descendant(
+            of: find.byType(RingTrio), matching: find.byType(CustomPaint)))
+        .map((w) => w.painter)
+        .whereType<Ring>()
+        .first
+        .v;
+    expect(recovery(), closeTo(.70, 1e-9));
+
+    await t.tap(find.bySemanticsLabel('Previous day'));
+    final drawn = <double>[];
+    for (var i = 0; i < 100; i++) {
+      await t.pump(const Duration(milliseconds: 20));
+      drawn.add(recovery());
+    }
+    expect(drawn.first, 0);
+    expect(drawn.last, closeTo(.42, 1e-9));
+    for (var i = 1; i < drawn.length; i++) {
+      expect(drawn[i], greaterThanOrEqualTo(drawn[i - 1]),
+          reason: 'the arc only grows: $drawn');
+    }
+  });
+
   test('a past day is kept only for a short absence on the same day', () {
     const day = '2026-10-31';
     expect(
