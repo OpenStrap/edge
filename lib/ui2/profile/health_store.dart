@@ -24,7 +24,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'profile.dart' show SetRow, settingsGroup;
-import 'settings.dart' show healthSyncSub, toggleHealthSync;
+import 'settings.dart' show healthStoreSub, toggleHealthSync;
 
 /// The route behind the "Apple Health" / "Health Connect" row in Settings → Data.
 class HealthStoreScreen extends StatefulWidget {
@@ -87,24 +87,25 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                   SetRow(LucideIcons.heartPulse, C.red,
                       l?.settingsWriteToHealthStoreRowTitle(store) ??
                           'Write to $store',
-                      sub: healthSyncSub(
-                          c, app.healthSyncEnabled, app.healthState, store),
+                      sub: healthStoreSub(c, app.healthSyncEnabled,
+                          app.healthState, store, app.healthPermissions),
                       trailing: Switch(
                           value: app.healthSyncEnabled,
                           onChanged: (_) => unawaited(toggleHealthSync(app))),
                       chevron: false,
-                      // the sub says "tap to open/get/update it" while on, so the
-                      // row does that; the Switch stays the only off control
-                      onTap: () => unawaited(app.healthSyncEnabled
-                          ? switch (app.healthState) {
+                      // the sub says "tap to open/get/update it" in those
+                      // states, so the row does that; the Switch is the only
+                      // off control
+                      onTap: !app.healthSyncEnabled
+                          ? () => unawaited(toggleHealthSync(app))
+                          : switch (app.healthState) {
                               HealthLinkState.notInstalled ||
                               HealthLinkState.needsUpdate =>
-                                app.installHealthConnect(),
-                              HealthLinkState.needsPermission =>
-                                app.openHealthConnect(),
-                              _ => toggleHealthSync(app),
-                            }
-                          : toggleHealthSync(app))),
+                                () => unawaited(app.installHealthConnect()),
+                              HealthLinkState.needsPermission => () =>
+                                  unawaited(app.openHealthConnect()),
+                              _ => null,
+                            }),
                 ]),
                 if (app.healthSyncEnabled) ...[
                   if (app.healthIsApple)
@@ -130,6 +131,14 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                       // never re-prompted, so this row is a request, not
                       // "manage"; existing choices change in the system
                       // settings (path in the sub-line and the row below).
+                      // and once every type is answered it can do nothing
+                      if (app.healthPermTypes.any((t) =>
+                          switch (app.healthPermissions[t.key]) {
+                            HealthWriteAuth.authorized ||
+                            HealthWriteAuth.denied =>
+                              false,
+                            _ => true,
+                          }))
                       SetRow(LucideIcons.sliders, C.blue,
                           l?.settingsHealthRequestPermsTitle ??
                               'Request permissions',

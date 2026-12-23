@@ -1045,7 +1045,13 @@ class AppState extends ChangeNotifier {
 
   /// Check current permission state WITHOUT prompting (startup-safe).
   Future<void> checkHealth() async {
-    healthState = await _healthExport.check();
+    final s = await _healthExport.check();
+    // `check` cannot see the grant, and closing the permission dialog is
+    // itself a resume: it must not overwrite the answer just given.
+    if (healthState != HealthLinkState.needsPermission ||
+        s != HealthLinkState.ready) {
+      healthState = s;
+    }
     notifyListeners();
   }
 
@@ -1109,6 +1115,11 @@ class AppState extends ChangeNotifier {
   /// Android: open the Health Connect app/settings so the user can enable our
   /// per-app access manually. Re-checks state when they come back.
   Future<void> openHealthConnect() async {
+    // The user is going to change the grant; trust the next `check` again.
+    if (healthState == HealthLinkState.needsPermission) {
+      healthState = HealthLinkState.ready;
+      notifyListeners();
+    }
     await _healthExport.openSettings();
   }
 

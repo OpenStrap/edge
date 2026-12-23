@@ -592,10 +592,9 @@ Future<void> toggleHealthSync(AppState app) async {
     case HealthLinkState.notInstalled:
     case HealthLinkState.needsUpdate:
       await app.installHealthConnect();
+    // Just declined: the row says so and opens Health Connect on tap, rather
+    // than throwing the user into it.
     case HealthLinkState.needsPermission:
-      // Android only sends the user to Health Connect's own screen; on iOS
-      // there is nothing to open, and `openSettings` is a no-op there.
-      await app.openHealthConnect();
     case HealthLinkState.ready:
     case HealthLinkState.unsupported:
     case HealthLinkState.unknown:

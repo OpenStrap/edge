@@ -1114,7 +1114,7 @@ class HealthExporter {
     final un = await _androidUnavailable();
     if (un != null) return un;
     try {
-      await _health.requestAuthorization(
+      final granted = await _health.requestAuthorization(
         _types,
         permissions: _types.map((_) => HealthDataAccess.WRITE).toList(),
       );
@@ -1125,6 +1125,9 @@ class HealthExporter {
         kHealthWeightPermAskedPref,
         true,
       );
+      // Android answers false only when nothing at all was granted. iOS
+      // never tells, so its answer is ignored.
+      if (!_apple && !granted) return HealthLinkState.needsPermission;
     } catch (e) {
       debugPrint('[health] requestAuthorization: $e');
     }
