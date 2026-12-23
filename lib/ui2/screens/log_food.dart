@@ -106,6 +106,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// 100 g and somebody who ate one 33 g packet should not have to do the
   /// arithmetic themselves.
   final _portion = TextEditingController();
+  String _lastPortion = '';
 
   List<FoodEntry> _recent = const [];
   String _lastQ = '';
@@ -381,6 +382,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// a scan is what put them there — a typed number is the user's and is never
   /// overwritten.
   void _rescale() {
+    if (_portion.text == _lastPortion) return; // cursor move, not a text change
+    _lastPortion = _portion.text;
     final p = _scanned;
     final g = Typed.of(_portion.text).value;
     if (p == null || g == null) return;

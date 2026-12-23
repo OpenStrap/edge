@@ -12,6 +12,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
+import 'package:openstrap_edge/data/off_lookup.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart'
@@ -168,6 +169,38 @@ void main() {
     final at = DateTime.fromMillisecondsSinceEpoch(e.atTs! * 1000);
     expect((at.hour, at.minute), (7, 15));
     expect(dayLabelOf(at), todayLabel());
+  });
+
+  testWidgets('a cursor move in Portion keeps hand-typed numbers', (t) async {
+    await t.runAsync(() => NutritionDb.putFoodDef(
+        db,
+        const OffProduct(barcode: '123', label: 'Bar', kcal: 160)
+            .toDefRow()));
+    await _pump(
+        t,
+        LogFoodSheet(
+            entry: FoodEntry(
+          id: 'b1',
+          date: todayLabel(),
+          meal: 'lunch',
+          label: 'Bar',
+          foodKey: '123',
+          quantity: 100,
+          kcal: 200,
+          proteinG: 8,
+          source: FoodSource.barcode,
+        )));
+    TextEditingController ctl(String label) =>
+        t.widget<TextField>(_field(label)).controller!;
+
+    ctl('PORTION (G)').selection = const TextSelection.collapsed(offset: 0);
+    await t.pump();
+    expect(ctl('ENERGY (KCAL)').text, '200');
+    expect(ctl('PROTEIN (G)').text, '8');
+
+    await t.enterText(_field('PORTION (G)'), '50');
+    await t.pump();
+    expect(ctl('ENERGY (KCAL)').text, '80');
   });
 
   testWidgets('an entry is edited from the Today tab, not just deleted',
