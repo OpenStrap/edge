@@ -4779,5 +4779,12 @@
   "strengthProgressMostVolume": "एक सत्र में सबसे ज़्यादा वॉल्यूम",
   "strengthProgressMostReps": "शरीर के वज़न पर सबसे ज़्यादा रेप्स",
   "strengthProgressVolume": "वॉल्यूम",
-  "strengthProgressSpacing": "हर सत्र के लिए बराबर दूरी पर एक जगह, बीच में चाहे जितने दिन हों।"
+  "strengthProgressSpacing": "हर सत्र के लिए बराबर दूरी पर एक जगह, बीच में चाहे जितने दिन हों।",
+  "coachExtraSugar": "शर्करा",
+  "coachExtraSatFat": "संतृप्त वसा",
+  "coachExtraSodium": "सोडियम",
+  "coachExtraIron": "आयरन",
+  "coachExtraCalcium": "कैल्शियम",
+  "coachExtraNote": "नोट",
+  "coachExtraSupplement": "सप्लीमेंट"
 }

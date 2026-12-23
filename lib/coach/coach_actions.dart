@@ -545,6 +545,19 @@ class CoachActions {
     });
   }
 
+  /// The stored med [addMedication] adds [name] onto, if any.
+  static Future<MedDef?> existingMed(Database db, String name) async {
+    final key = MedDb.keyFor(name);
+    // By label too: a med saved before the key kept non-ASCII letters has an
+    // older key ("Grüner Tee" was custom_gr_ner_tee), and must still be the
+    // one added to rather than duplicated.
+    return (await MedDb.defs(db, activeOnly: false))
+        .where((d) =>
+            d.key == key ||
+            d.label.trim().toLowerCase() == name.trim().toLowerCase())
+        .firstOrNull;
+  }
+
   /// Add (or replace) a medication schedule.
   ///
   /// [weekdays] are `DateTime.weekday` values, 1 = Monday. They are REQUIRED in
@@ -571,11 +584,7 @@ class CoachActions {
     // By label too: a med saved before the key kept non-ASCII letters has an
     // older key ("Grüner Tee" was custom_gr_ner_tee), and must still be the
     // one added to rather than duplicated.
-    final existing = (await MedDb.defs(db, activeOnly: false))
-        .where((d) =>
-            d.key == key ||
-            d.label.trim().toLowerCase() == name.trim().toLowerCase())
-        .firstOrNull;
+    final existing = await existingMed(db, name);
     key = existing?.key ?? key;
     final slot = MedSchedule(minute, days);
     // Same time of day twice is one entry, with the newer day-set winning —
@@ -678,22 +687,34 @@ class CoachActions {
     // never read back, so the slot must be one this day actually has.
     final weekday =
         DateTime.fromMillisecondsSinceEpoch(epochOf(d, 0) * 1000);
-    final slots = [
+    final onDay = [
       for (final s in def.schedule)
-        if (s.onDay(weekday)) s.minuteOfDay,
-    ]..sort();
+        if (s.onDay(weekday)) s,
+    ];
+    final slots = [for (final s in onDay) s.minuteOfDay]..sort();
     if (slots.isEmpty) {
       throw CoachActionError('"$name" has no scheduled dose on $d.');
     }
     final scheduled = slots.map(clock).join(', ');
-    if (str(a['time']).isEmpty && slots.length > 1) {
+    // With no time given, a time added after that day is not a candidate.
+    final then = [
+      for (final s in onDay)
+        if (s.since == null ||
+            dayLabelOf(DateTime.fromMillisecondsSinceEpoch(s.since!))
+                    .compareTo(d) <=
+                0)
+          s.minuteOfDay,
+    ]..sort();
+    final candidates = then.isEmpty ? slots : then;
+    if (str(a['time']).isEmpty && candidates.length > 1) {
       throw CoachActionError(
-        '"$name" has more than one dose on $d: $scheduled. Ask the user which '
+        '"$name" has more than one dose on $d: '
+        '${candidates.map(clock).join(', ')}. Ask the user which '
         'one and pass it as time.',
       );
     }
     final slot =
-        str(a['time']).isEmpty ? slots.first : minuteOfDay(a['time']);
+        str(a['time']).isEmpty ? candidates.first : minuteOfDay(a['time']);
     if (!slots.contains(slot)) {
       throw CoachActionError(
         '"$name" has no dose scheduled at ${str(a['time'])} on $d. Scheduled: '

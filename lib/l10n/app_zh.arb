@@ -4779,5 +4779,12 @@
   "strengthProgressMostVolume": "单次训练最大训练量",
   "strengthProgressMostReps": "自重最多次数",
   "strengthProgressVolume": "训练量",
-  "strengthProgressSpacing": "每次训练占一格，间距相等，与相隔天数无关。"
+  "strengthProgressSpacing": "每次训练占一格，间距相等，与相隔天数无关。",
+  "coachExtraSugar": "糖",
+  "coachExtraSatFat": "饱和脂肪",
+  "coachExtraSodium": "钠",
+  "coachExtraIron": "铁",
+  "coachExtraCalcium": "钙",
+  "coachExtraNote": "备注",
+  "coachExtraSupplement": "补充剂"
 }

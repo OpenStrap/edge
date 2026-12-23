@@ -10536,5 +10536,12 @@
   "strengthProgressMostVolume": "Наибольший объём за тренировку",
   "strengthProgressMostReps": "Больше всего повторов с собственным весом",
   "strengthProgressVolume": "Объём",
-  "strengthProgressSpacing": "Одно деление на тренировку с равными промежутками, сколько бы дней между ними ни прошло."
+  "strengthProgressSpacing": "Одно деление на тренировку с равными промежутками, сколько бы дней между ними ни прошло.",
+  "coachExtraSugar": "сахар",
+  "coachExtraSatFat": "насыщ. жиры",
+  "coachExtraSodium": "натрий",
+  "coachExtraIron": "железо",
+  "coachExtraCalcium": "кальций",
+  "coachExtraNote": "заметка",
+  "coachExtraSupplement": "добавка"
 }

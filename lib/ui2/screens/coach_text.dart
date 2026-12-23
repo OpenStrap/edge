@@ -27,7 +27,22 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
   String extras() => CoachEngine.writtenExtras(
     request.tool,
     a,
-    label: (k) => localizedText(l, k),
+    label: (k) => switch (k) {
+      'protein' => l.nutritionLabelProtein,
+      'carbs' => l.nutritionLabelCarbs,
+      'fat' => l.nutritionLabelFat,
+      'fibre' => l.nutritionLabelFibre,
+      'sugar' => l.coachExtraSugar,
+      'sat fat' => l.coachExtraSatFat,
+      'sodium' => l.coachExtraSodium,
+      'iron' => l.coachExtraIron,
+      'calcium' => l.coachExtraCalcium,
+      'time' => l.logFoodTimeLabel,
+      'note' => l.coachExtraNote,
+      'medication' => l.wellnessTabMedication,
+      'supplement' => l.coachExtraSupplement,
+      _ => k,
+    },
   );
 
   switch (request.tool) {

@@ -67,6 +67,16 @@ void main() {
     await finish(app);
   });
 
+  test('a private activity stays private however it is stopped, and is not '
+      'written to Health', () async {
+    final app = await ran('w4-x2p', type: 'intimacy');
+    await app.stopWorkout();
+    await settleMs(400);
+    expect((await sessionRow('w4-x2p'))!['private'], 1);
+    expect(health(), isNot(contains('writeWorkoutData')));
+    await finish(app);
+  });
+
   test('stop does not wait for the export: it is fire-and-forget',
       () async {
     final app = await ran('w4-x3');

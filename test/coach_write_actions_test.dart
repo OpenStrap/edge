@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/ui2/screens/coach.dart' show coachWorkoutType;
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_engine.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -44,7 +46,17 @@ class _ToolCallClient extends http.BaseClient {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('workout words resolve to catalogue keys', () {
+    expect(coachWorkoutType('run'), 'running');
+    expect(coachWorkoutType('Ride'), 'cycling');
+    expect(coachWorkoutType('something else'), 'something else');
+  });
 
   Future<({String summary, String out})> run(
     String tool,
@@ -93,7 +105,7 @@ void main() {
       'protein_g': 11,
       'sodium_mg': 5,
     });
-    for (final s in ['80 g', 'time 08:30', 'protein g 11', 'sodium mg 5']) {
+    for (final s in ['80 g', 'time 08:30', 'protein 11 g', 'sodium 5 mg']) {
       expect(r.summary, contains(s));
     }
   });

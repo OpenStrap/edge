@@ -1103,6 +1103,17 @@ class WorkoutController {
     return sets is List && sets.isNotEmpty;
   }
 
+  /// The setup screen's privacy choice from the matching live draft, else the
+  /// activity's own default (same draft match as [_carriedFromDraft]).
+  bool _isPrivate(String type, int startMs) {
+    final a = activityByName(type);
+    if (a == null) return false;
+    final d = LiveDraft.current;
+    final lag = d == null ? -1 : d.startedAt.millisecondsSinceEpoch - startMs;
+    final mine = d?.activityKey == a.typeKey && lag >= 0 && lag <= 60000;
+    return (mine ? d!.private : null) ?? a.private;
+  }
+
   /// The pack weight and body weight the setup screen put on the live draft,
   /// when that draft is for the session of [type] that started at [startMs];
   /// null otherwise (not a weight-carrying activity, no draft, or a draft for
@@ -1267,6 +1278,12 @@ class WorkoutController {
       'device_family': bandFamily,
       'load_kg': loadKg,
       'body_kg': bodyKg,
+      // Set here, before the export below reads the row, so a stop from
+      // anywhere keeps it (REPLACE would otherwise reset it to 0).
+      'private': existing?['private'] == 1 ||
+              _isPrivate(w.type, w.startTime.millisecondsSinceEpoch)
+          ? 1
+          : 0,
       // entered_distance_m is left out on purpose: putSession keeps the stored
       // one atomically, so a distance saved mid-stop is not overwritten.
       'created_at': w.startTime.millisecondsSinceEpoch,
