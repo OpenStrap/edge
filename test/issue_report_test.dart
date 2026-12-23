@@ -524,5 +524,44 @@ void main() {
       expect((await copy.rawQuery('PRAGMA user_version')).first.values.first,
           LocalDb.schemaVersion);
     });
+
+    test('logs and workouts older than the window stay on the phone', () async {
+      final db = await LocalDb.instance;
+      final now = DateTime(2030, 1, 20, 12);
+      final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+      for (final (id, ts, day) in [
+        ('old', nowSec - 30 * 86400, '2029-12-21'),
+        ('new', nowSec - 86400, '2030-01-19'),
+      ]) {
+        await db.insert('journal', {'date': day, 'updated_at': ts});
+        await db.insert('cycle_log', {'date': day, 'kind': 'k'});
+        await db.insert('sessions', {
+          'id': id,
+          'start_ts': ts,
+          'type': 'run',
+          'status': 'done',
+          'created_at': ts,
+        });
+        await db.insert('workout_split',
+            {'session_id': id, 'km': 1, 'meters': 1000, 'duration_sec': 300});
+      }
+      addTearDown(() async {
+        for (final t in ['journal', 'cycle_log', 'sessions', 'workout_split']) {
+          await db.delete(t);
+        }
+      });
+      final path = await exportRecentSlice(now: now);
+      addTearDown(() => deleteDatabase(path));
+      final copy = await databaseFactory.openDatabase(path);
+      addTearDown(copy.close);
+      expect([for (final r in await copy.query('journal')) r['date']],
+          ['2030-01-19']);
+      expect([for (final r in await copy.query('cycle_log')) r['date']],
+          ['2030-01-19']);
+      expect([for (final r in await copy.query('sessions')) r['id']], ['new']);
+      expect([
+        for (final r in await copy.query('workout_split')) r['session_id']
+      ], ['new']);
+    });
   });
 }

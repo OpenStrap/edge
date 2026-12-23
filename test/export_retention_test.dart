@@ -208,6 +208,8 @@ void main() {
         'openstrap_days_11.db-journal',
         'openstrap_days_12.db-wal',
         'openstrap_days_12.db-shm',
+        'restore-1797669720000.db',
+        'restore-1797669720000.db-wal',
         'openstrap-report-2026-12-19.pdf',
         'openstrap-ecg-2026-12-18-084200-ecg_1797669720000_1797669750.pdf',
         'openstrap-ecg-2026-12-18-084200-ecg_1797669720000_1797669750.pdf.part',

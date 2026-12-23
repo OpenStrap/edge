@@ -2,8 +2,9 @@
 // SAME schema as the live database (tables, indexes, views, triggers,
 // user_version), so every tool that opens a full export opens this too. The
 // bulky time series keep only their last [kSliceDays] days (the second-by-
-// second ones possibly fewer, to fit the upload cap); the small, diagnostic
-// tables come whole. The live database is only ever READ.
+// second ones possibly fewer, to fit the upload cap), and so do the user's logs
+// and workouts; daily scores, settings and small diagnostic tables come whole.
+// The live database is only ever READ.
 //
 // Built entirely inside SQLite by [attachCopy], so no row passes through Dart.
 
@@ -37,6 +38,10 @@ enum SliceKeep {
   /// No rows (the table itself is still created).
   none,
 }
+
+/// The start of the workout a child row belongs to.
+const _ofSession =
+    '(SELECT r.start_ts FROM src.sessions r WHERE r.id = session_id)';
 
 /// Every table in the live schema: what the slice keeps, by which column, and
 /// why. A table missing here falls back to [_fallback]; the test
@@ -87,37 +92,42 @@ const Map<String, (SliceKeep, String?, String)> kSliceTables = {
   'session_ceiling_rev': (SliceKeep.all, null, 'session ceiling revisions'),
   'store_identity': (SliceKeep.none, null, 'local checkpoint store identity'),
   'day_checkpoint': (SliceKeep.none, null, 'disposable night/cardio checkpoints'),
-  'sleep_nap': (SliceKeep.all, null, 'naps'),
-  'sleep_override': (SliceKeep.all, null, 'sleep times the user edited'),
-  // Workouts and activity: one row each.
-  'sessions': (SliceKeep.all, null, 'workouts'),
-  'session_sensor': (SliceKeep.all, null, 'which sensor fed each workout'),
-  'session_score_mask': (SliceKeep.all, null, 'workouts left out of scores'),
-  'workout_split': (SliceKeep.all, null, 'per-km workout splits'),
-  'strength_set': (SliceKeep.all, null, 'strength sets'),
-  'workout_suggestions': (SliceKeep.all, null, 'detected workouts'),
-  'imported_workout': (SliceKeep.all, null, 'workouts from the Health app'),
-  'activity_suggestions': (SliceKeep.all, null, 'activity review items'),
+  'sleep_nap': (SliceKeep.recentDay, 'day_id', 'naps'),
+  'sleep_override': (SliceKeep.recentDay, 'day_id', 'sleep times the user edited'),
+  // Workouts and activity: health data, so the same window as the rest.
+  'sessions': (SliceKeep.recent, 'start_ts', 'workouts'),
+  'session_sensor': (SliceKeep.recent, _ofSession, 'which sensor fed each workout'),
+  'session_score_mask': (SliceKeep.recent, _ofSession, 'workouts left out of scores'),
+  'workout_split': (SliceKeep.recent, _ofSession, 'per-km workout splits'),
+  'strength_set': (SliceKeep.recent,
+      'COALESCE($_ofSession, at_ts)', 'strength sets'),
+  'workout_suggestions': (SliceKeep.recent, 'start_ts', 'detected workouts'),
+  'imported_workout': (SliceKeep.recent, 'start_ts', 'workouts from the Health app'),
+  'activity_suggestions': (SliceKeep.recent, 'start_ts', 'activity review items'),
   'activity_review_days': (SliceKeep.all, null, 'activity review state'),
   'activity_review_meta': (SliceKeep.all, null, 'activity review state'),
-  'breathing_session': (SliceKeep.all, null, 'breathing sessions'),
-  'hyrox_session': (SliceKeep.all, null, 'HYROX sessions'),
-  'hyrox_segment': (SliceKeep.all, null, 'HYROX round segments'),
-  'triathlon_session': (SliceKeep.all, null, 'triathlon sessions'),
-  'triathlon_segment': (SliceKeep.all, null, 'triathlon segments'),
+  'breathing_session': (SliceKeep.recent, 'started_at', 'breathing sessions'),
+  'hyrox_session': (SliceKeep.recent, 'created_at', 'HYROX sessions'),
+  'hyrox_segment': (SliceKeep.recent,
+      '(SELECT r.created_at FROM src.hyrox_session r WHERE r.id = session_id)',
+      'HYROX round segments'),
+  'triathlon_session': (SliceKeep.recent, 'created_at', 'triathlon sessions'),
+  'triathlon_segment': (SliceKeep.recent,
+      '(SELECT r.created_at FROM src.triathlon_session r WHERE r.id = session_id)',
+      'triathlon segments'),
   'exercise_def': (SliceKeep.all, null, 'exercise list'),
-  // What the user logs: small.
-  'journal': (SliceKeep.all, null, 'journal'),
-  'journal_metric': (SliceKeep.all, null, 'journal values'),
+  // What the user logs: the window only. The definitions are settings.
+  'journal': (SliceKeep.recentDay, 'date', 'journal'),
+  'journal_metric': (SliceKeep.recentDay, 'date', 'journal values'),
   'journal_field_def': (SliceKeep.all, null, 'journal fields'),
-  'cycle_log': (SliceKeep.all, null, 'cycle log'),
-  'cycle_symptom': (SliceKeep.all, null, 'cycle symptoms'),
-  'lab_result': (SliceKeep.all, null, 'lab results'),
+  'cycle_log': (SliceKeep.recentDay, 'date', 'cycle log'),
+  'cycle_symptom': (SliceKeep.recentDay, 'date', 'cycle symptoms'),
+  'lab_result': (SliceKeep.recentDay, 'taken_on', 'lab results'),
   'lab_marker_def': (SliceKeep.all, null, 'lab markers'),
   'med_def': (SliceKeep.all, null, 'medications'),
-  'med_dose': (SliceKeep.all, null, 'medication doses'),
+  'med_dose': (SliceKeep.recentDay, 'date', 'medication doses'),
   'food_def': (SliceKeep.all, null, 'foods'),
-  'food_entry': (SliceKeep.all, null, 'food log'),
+  'food_entry': (SliceKeep.recentDay, 'date', 'food log'),
   // Devices, settings and app state.
   'device': (SliceKeep.all, null, 'paired devices'),
   'signal_priority': (SliceKeep.all, null, 'which device feeds which signal'),
@@ -129,7 +139,7 @@ const Map<String, (SliceKeep, String?, String)> kSliceTables = {
   'sync_cursor': (SliceKeep.all, null, 'sync position'),
   'alarm_schedule': (SliceKeep.all, null, 'alarm settings'),
   'alarms': (SliceKeep.all, null, 'alarm settings'),
-  'notifications': (SliceKeep.all, null, 'in-app notifications'),
+  'notifications': (SliceKeep.recent, 'created_at', 'in-app notifications'),
   'notif_fired': (SliceKeep.all, null, 'notification history'),
   'notif_slots': (SliceKeep.all, null, 'notification slots'),
 };
