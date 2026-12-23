@@ -201,6 +201,72 @@ void main() {
       },
     );
 
+    test('one damaged page does not lose the rest of its table', () async {
+      const name = 'rebuild_damaged_page_test.db';
+      created.add(name);
+      final path = await _dbPath(name);
+      await databaseFactory.deleteDatabase(path);
+      // v2 with the same broken metric_series as above, so the open fails.
+      final seed = await databaseFactory.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 2,
+          onCreate: (db, _) async {
+            await db.execute('CREATE TABLE metric_series (bogus INTEGER)');
+            await db.execute('''
+              CREATE TABLE day_result (
+                day_id TEXT NOT NULL,
+                algo_version INTEGER NOT NULL,
+                payload_json TEXT NOT NULL,
+                window_json TEXT NOT NULL DEFAULT '{}',
+                computed_at INTEGER NOT NULL,
+                finalized INTEGER NOT NULL DEFAULT 0,
+                rhr REAL,
+                rmssd REAL,
+                readiness REAL,
+                skipped INTEGER NOT NULL DEFAULT 0,
+                partial INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (day_id, algo_version)
+              )
+            ''');
+          },
+        ),
+      );
+      final batch = seed.batch();
+      for (var i = 0; i < 600; i++) {
+        batch.insert('day_result', {
+          'day_id': DateTime.utc(2024, 1, 1 + i)
+              .toIso8601String()
+              .substring(0, 10),
+          'algo_version': 1,
+          'payload_json': '{"mark":"row-$i-","pad":"${'x' * 500}"}',
+          'computed_at': 1,
+        });
+      }
+      await batch.commit(noResult: true);
+      await seed.close();
+
+      // Zero the one table page holding row 500.
+      final bytes = await File(path).readAsBytes();
+      final pageSize = (bytes[16] << 8) | bytes[17];
+      final at = String.fromCharCodes(bytes).indexOf('row-500-');
+      expect(at, greaterThan(0));
+      final start = at - at % pageSize;
+      bytes.fillRange(start, start + pageSize, 0);
+      await File(path).writeAsBytes(bytes, flush: true);
+
+      await LocalDb.close();
+      LocalDb.dbName = name;
+      final db = await LocalDb.instance;
+
+      final n = (await db.rawQuery('SELECT COUNT(*) AS n FROM day_result'))
+          .single['n'] as int;
+      expect(n, greaterThan(450));
+      expect(n, lessThan(600));
+      expect(LocalDb.lastRebuild!.salvaged['day_result'], n);
+      await LocalDb.close();
+    });
+
     test('a normal open records no rebuild', () async {
       const name = 'rebuild_not_needed_test.db';
       created.add(name);

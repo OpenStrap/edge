@@ -14865,15 +14865,11 @@ class LocalDb {
     }
 
     try {
-      if (!debugRowByRowMerge) {
-        try {
-          await attachImp();
-          bulkAvailable = true;
-        } on DatabaseException {
-          // A damaged-file salvage can still try the per-row reader. A public
-          // restore must propagate its failure instead of claiming success.
-          if (!tolerant) rethrow;
-        }
+      // Never for a damaged-file salvage: the bulk copy reads the whole source
+      // table before its first insert, so one bad page lost all of it.
+      if (!debugRowByRowMerge && !tolerant) {
+        await attachImp();
+        bulkAvailable = true;
       }
       await db.transaction((txn) async {
         finalizedDays.addAll({
@@ -14977,11 +14973,24 @@ class LocalDb {
           final projection = isArchive
               ? SubstrateArchive.metaColumns.join(', ')
               : '*';
-          Future<List<Map<String, Object?>>> nextPage() => src.rawQuery(
-            'SELECT rowid AS $rowidKey, $projection FROM $t '
-            'WHERE rowid > ? ORDER BY rowid ASC LIMIT ?',
-            [lastRowid, pageSize],
-          );
+          // A salvage shrinks the page on a read error, to get every row up to
+          // the damaged one. ponytail: rows past it stay in the quarantined
+          // file; a backwards walk would reach the tail if that ever matters.
+          var limit = pageSize;
+          Future<List<Map<String, Object?>>> nextPage() async {
+            for (;;) {
+              try {
+                return await src.rawQuery(
+                  'SELECT rowid AS $rowidKey, $projection FROM $t '
+                  'WHERE rowid > ? ORDER BY rowid ASC LIMIT ?',
+                  [lastRowid, limit],
+                );
+              } on DatabaseException {
+                if (!tolerant || limit == 1) rethrow;
+                limit ~/= 2;
+              }
+            }
+          }
 
           List<Map<String, Object?>> firstPage;
           try {
@@ -15641,11 +15650,12 @@ class LocalDb {
             });
             onPageCommitted();
             addChanged(t, pageChanged);
+            counts[t] = copied;
             // Advance past the last row this page actually delivered. Read the
             // cursor BEFORE dropping the page, and stop on a short page rather
             // than issuing one more query to discover the end.
             lastRowid = (page.last[rowidKey] as num).toInt();
-            if (page.length < pageSize) break;
+            if (page.length < limit) break;
             page = await nextPage();
           }
           counts[t] = copied;
@@ -15655,7 +15665,7 @@ class LocalDb {
           // the worst available outcome there, whereas a rebuild has no better
           // file to fall back to.
           if (!tolerant) rethrow;
-          counts[t] = 0;
+          counts[t] ??= 0; // pages already committed still count
         }
       }
       failed = false;
