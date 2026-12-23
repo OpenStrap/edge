@@ -2353,8 +2353,12 @@ Future<void> syncWith(
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
   // Stays up for as long as the sync does; hidden below on every exit.
-  messenger?.showSnackBar(SnackBar(
-      content: Text(start(l)), duration: Motion.syncToast));
+  // Nothing queued ahead, so the hide below takes this one down.
+  messenger
+    ?..clearSnackBars()
+    ..removeCurrentSnackBar()
+    ..showSnackBar(
+        SnackBar(content: Text(start(l)), duration: Motion.syncToast));
   final bool ok;
   try {
     ok = await sync();

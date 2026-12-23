@@ -29,11 +29,6 @@ void main() {
   testWidgets('a pushed pairing screen pops itself once paired', (t) async {
     final app = _PairsAtOnce();
     addTearDown(app.dispose);
-    // A phone's height, so the button under the back bar is built.
-    t.view.physicalSize = const Size(400, 900);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.reset);
-
     await t.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
         value: app,
@@ -59,6 +54,10 @@ void main() {
     }
     expect(find.byType(PairingScreen), findsOneWidget);
 
+    // The back bar pushes the button below the fold of the lazy list.
+    await t.scrollUntilVisible(find.text('Find my band'), 200,
+        scrollable: find.byType(Scrollable).last);
+    await t.pump();
     await t.tap(find.text('Find my band'));
     for (var i = 0; i < 30; i++) {
       await t.pump(const Duration(milliseconds: 32));

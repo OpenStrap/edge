@@ -55,6 +55,20 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
     if (state == AppLifecycleState.resumed) _refresh();
   }
 
+  // x-apple-health:// opens the Health app (declared in Info.plist's
+  // LSApplicationQueriesSchemes). Launch directly and fall back to this app's
+  // own Settings page only if the launch actually fails; canLaunchUrl alone is
+  // not reliable for it.
+  Future<void> _openHealthApp() async {
+    try {
+      await launchUrl(Uri.parse('x-apple-health://'),
+          mode: LaunchMode.externalApplication);
+    } catch (_) {
+      await launchUrl(Uri.parse('app-settings:'),
+          mode: LaunchMode.externalApplication);
+    }
+  }
+
   void _refresh() {
     final app = context.read<AppState>();
     if (app.healthSyncEnabled) unawaited(app.refreshHealthPermissions());
@@ -104,6 +118,11 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                                 () => unawaited(app.installHealthConnect()),
                               HealthLinkState.needsPermission => () =>
                                   unawaited(app.openHealthConnect()),
+                              // The sub says "tap to review" after a denial.
+                              _ when app.healthIsApple &&
+                                      app.healthPermissions.values
+                                          .contains(HealthWriteAuth.denied) =>
+                                () => unawaited(_openHealthApp()),
                               _ => null,
                             }),
                 ]),
@@ -153,20 +172,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                           l?.settingsHealthOpenSystemTitle ?? 'Open Health app',
                           sub: l?.settingsHealthOpenSystemSub(store) ??
                               'To change a $store choice: Settings → Health → Data Access & Devices',
-                          onTap: () async {
-                        // x-apple-health:// opens the Health app (declared in
-                        // Info.plist's LSApplicationQueriesSchemes). Launch
-                        // directly and fall back to this app's own Settings
-                        // page only if the launch actually fails —
-                        // canLaunchUrl alone is not reliable for it.
-                        try {
-                          await launchUrl(Uri.parse('x-apple-health://'),
-                              mode: LaunchMode.externalApplication);
-                        } catch (_) {
-                          await launchUrl(Uri.parse('app-settings:'),
-                              mode: LaunchMode.externalApplication);
-                        }
-                      }),
+                          onTap: _openHealthApp),
                     ]),
                 ],
               ],

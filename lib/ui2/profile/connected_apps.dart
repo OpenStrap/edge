@@ -90,7 +90,11 @@ class _ConnectedAppsState extends State<ConnectedApps> {
 
   /// Up while the bridge is being reached, which can take 10 seconds.
   void _sayHueSearching() {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    // Nothing queued ahead, so the hide afterwards takes this one down.
+    final messenger = ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..removeCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
         duration: Motion.searchToast,
         content: Text(AppLocalizations.of(context)?.hueSearching ??
             'Looking for your Hue bridge.')));

@@ -83,7 +83,7 @@ unkeyed lib/ui2/screens/day_timeline.dart dayGraphCard ChartFrame a1bf56e39272
 unkeyed lib/ui2/screens/driver_breakdown.dart _chart ChartFrame b774337ddc98
 unkeyed lib/ui2/screens/health_screen.dart _HealthScreenState._hrvPreview ChartFrame 8a3861acc355
 unkeyed lib/ui2/screens/home_screen.dart _CaptionSpec.build Figure d12e5ba10226
-unkeyed lib/ui2/screens/investigate.dart _InvestigateState._rhythmStrip ChartFrame 88b986bd1d6e
+unkeyed lib/ui2/screens/investigate.dart _InvestigateState._rhythmStrip ChartFrame adf4a7ee7835
 unkeyed lib/ui2/screens/journal_compose.dart _WeightTrendState._chart ChartFrame 0048410a0833
 unkeyed lib/ui2/screens/metric_detail.dart _MetricDetailState._hero ChartFrame 4b6f96b8bca4
 unkeyed lib/ui2/screens/metric_detail.dart _MetricDetailState._hero ChartFrame c88b0817fa71
@@ -91,7 +91,7 @@ unkeyed lib/ui2/screens/metric_detail.dart _MetricDetailState._hero Figure 3450f
 unkeyed lib/ui2/screens/nutrition_screen.dart DayEnergyCard.build InlineMetrics 9d10e8abbc76
 unkeyed lib/ui2/screens/nutrition_screen.dart _NutritionScreenState._weekChart ChartFrame 1964cd522246
 unkeyed lib/ui2/screens/nutrition_screen.dart _NutritionScreenState._weekTab InlineMetrics 1c9204a74503
-unkeyed lib/ui2/screens/readiness_detail.dart _ReadinessDetailState._history ChartFrame fd97ee68c226
+unkeyed lib/ui2/screens/readiness_detail.dart _ReadinessDetailState._history ChartFrame 3248cf1213de
 unkeyed lib/ui2/screens/readiness_detail.dart _ReadinessDetailState.detail Figure f4caff3e360a
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure 7fc6d1cca050
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure abdd2b104db0

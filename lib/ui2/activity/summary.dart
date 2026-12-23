@@ -3028,7 +3028,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   List<Widget> _roundsTable(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
     // Columns grow with the text size.
-    final k = MediaQuery.textScalerOf(c).scale(11) / 11;
+    final k =
+        (MediaQuery.textScalerOf(c).scale(11) / 11).clamp(1.0, 2.0);
     // The heart-rate column exists only when the rounds carry one. A header
     // over four blank cells reads as "your heart stopped".
     final anyHr = r.rounds.any((x) => x.avgHr != null);
@@ -3089,7 +3090,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
 
   List<Widget> _splits(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
-    final k = MediaQuery.textScalerOf(c).scale(11) / 11;
+    final k =
+        (MediaQuery.textScalerOf(c).scale(11) / 11).clamp(1.0, 2.0);
     // Intervals added to a run/ride (not a dedicated interval sport) show their
     // rounds under the splits, so the record is visible for a measured session
     // just as it is for HIIT.

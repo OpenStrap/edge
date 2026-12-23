@@ -2640,7 +2640,10 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
         ? (l?.wellnessPointUnit ?? 'point')
         : u == 'units'
             ? (l?.wellnessUnitSingular ?? 'unit')
-            : localizedText(l, u);
+            // "per cup", but "per ms".
+            : u.length > 2 && u.endsWith('s')
+                ? u.substring(0, u.length - 1)
+                : localizedText(l, u);
     return (1.0, one);
   }
 

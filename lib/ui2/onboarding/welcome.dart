@@ -580,9 +580,17 @@ Future<ImportOutcome> _runImport(
         continue;
       }
       var wrong = false;
+      var refusal = '';
       while (true) {
         final pass = await askPassphrase(wrong);
-        if (pass == null) throw PassphraseCancelled();
+        if (pass == null) {
+          if (!wrong) throw PassphraseCancelled();
+          // A damaged file reads like a wrong passphrase. Giving up on it
+          // must not throw away the other picked files.
+          cryptoError = refusal;
+          files.add(ImportFileResult(nameOf(p), refusal, problem: true));
+          break;
+        }
         say(l?.importStepUnlocking(nameOf(p)) ?? 'Unlocking ${nameOf(p)}…');
         try {
           final d = await decryptToTemp(p, pass);
@@ -594,6 +602,7 @@ Future<ImportOutcome> _runImport(
           // Ask again; any other refusal is about the file.
           if (e.message.startsWith('wrong passphrase')) {
             wrong = true;
+            refusal = e.message;
             continue;
           }
           cryptoError = e.message;

@@ -1257,6 +1257,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       _models = const [];
       _pendingKeyDelete = true;
       final cfg = context.read<CoachConfig>();
+      // A count or error from the old endpoint says nothing about this one.
+      _msg = null;
       // Nothing to say when there was never a key.
       if (_key.text.isNotEmpty || cfg.keyUnreadable) {
         _key.clear();

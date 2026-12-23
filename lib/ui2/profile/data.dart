@@ -119,6 +119,8 @@ class _DataScreenState extends State<DataScreen> {
   /// a green check — a thrown FileSystemException from the export included.
   bool _noteFailed = false;
   ImportOutcome? _outcome;
+  // Which picker made [_outcome], so "Try another file" reopens the same one.
+  bool _outcomeIsFood = false;
 
   final _storage = _StorageLoad();
   Locale? _locale;
@@ -553,7 +555,10 @@ class _DataScreenState extends State<DataScreen> {
       if (mounted) setState(() => _progress = null);
     }
     if (!mounted) return ('', false);
-    setState(() => _outcome = outcome);
+    setState(() {
+      _outcome = outcome;
+      _outcomeIsFood = false;
+    });
     // The report sits above the rows; a screen reader is told it is there
     // rather than left on the row that was tapped.
     unawaited(SemanticsService.sendAnnouncement(
@@ -619,7 +624,10 @@ class _DataScreenState extends State<DataScreen> {
       entriesAdded: error == null ? r!.added : 0,
       rejectedRows: error == null ? r!.skippedRows : const [],
     );
-    setState(() => _outcome = outcome);
+    setState(() {
+      _outcome = outcome;
+      _outcomeIsFood = true;
+    });
     unawaited(SemanticsService.sendAnnouncement(
         View.of(context),
         outcome.error != null || outcome.nothingLanded
@@ -1036,7 +1044,11 @@ class _DataScreenState extends State<DataScreen> {
                   // loss counts in one run-on sentence.
                   if (o != null) ...[
                     ImportReport(o,
-                        onRetry: _busy ? null : () => _run(() => _import(app)),
+                        onRetry: _busy
+                            ? null
+                            : () => _run(() => _outcomeIsFood
+                                ? _importFoodCsv(app)
+                                : _import(app)),
                         showRollup: app.importRollupError == null),
                     const SizedBox(height: S.x5),
                   ],

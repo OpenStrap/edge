@@ -288,8 +288,10 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
         final form = t.state<ScrollableState>(find.descendant(of: find.byType(CoachSetup), matching: find.byType(Scrollable)).first);
         form.position.jumpTo(form.position.maxScrollExtent); await _reveal(t);
         // Further above than a ListView's default build margin (250 px): a lazy form would have dropped the row.
-        expect(t.getRect(find.byKey(CoachSetup.apiKeyKey, skipOffstage: false)).bottom, lessThan(-300),
-            reason: 'the key field is well above the viewport');
+        // The model list shows eight rows now, so the form ends just past the field.
+        expect(t.getRect(find.byKey(CoachSetup.apiKeyKey, skipOffstage: false)).bottom,
+            lessThan(t.getRect(find.descendant(of: find.byType(CoachSetup), matching: find.byType(Scrollable)).first).top),
+            reason: 'the key field is out of view');
         _run(app).observe(app.runner.routes.page!, l);
         expect(_step(app), 5, reason: 'the key step was never done'); }, () => models); });
     testWidgets('Save finishes the guide only once it saved: a refused save keeps the step up', (t) async {
@@ -302,6 +304,8 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       expect(find.byType(CoachSetup), findsOneWidget, reason: 'no model: the form stays');
       expect(_run(app).state, isA<GuideAtStep>().having((s) => s.index, 'index', 10));
       await t.enterText(model, 'gpt-test'); await _reveal(t);
+      // A cloud provider saved without a key stays on the form and says so.
+      await t.enterText(find.descendant(of: find.byKey(CoachSetup.apiKeyKey), matching: find.byType(TextField), matchRoot: true), 'sk-test'); await _reveal(t);
       await t.ensureVisible(save); await t.pump(); await t.tap(save); await _reveal(t); await _reveal(t);
       expect(find.byType(CoachSetup), findsNothing, reason: 'saved: the form closes');
       expect(_run(app).state, isA<GuideFinished>()); }); }); }

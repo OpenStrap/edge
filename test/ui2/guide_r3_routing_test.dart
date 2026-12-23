@@ -79,7 +79,8 @@ LiveGuideOverlayState _overlay(WidgetTester t) => t.state(find.byType(LiveGuideO
   testWidgets('start with History parked walks to Overview by itself', (t) async {
     final app = await pumpLiveGuideApp(t); try { await t.tapAt(t.getRect(r2Tab(2)).center); await settleLiveGuide(t, frames: 18);
       final tabs = find.byType(SubTabs); final items = t.widget<SubTabs>(tabs).items;
-      await t.tap(find.descendant(of: tabs, matching: find.widgetWithText(Pressable, items[2])).first); await settleLiveGuide(t, frames: 18);
+      // History sits partly past the edge of the strip: tap the part on screen.
+      await t.tapAt(t.getRect(find.descendant(of: tabs, matching: find.widgetWithText(Pressable, items[2])).first).intersect(t.getRect(tabs)).center); await settleLiveGuide(t, frames: 18);
       expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityHistory);
       await app.runner.start(r2Guide('start-workout'), band: null); await settleLiveGuide(t, frames: 30);
       expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityOverview);

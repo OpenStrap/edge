@@ -3672,6 +3672,9 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
   void initState() {
     super.initState();
     _engine.restore(_host?.data['interval'], elapsed: _host?.elapsedSec);
+    // Written back at once: Finish reads the draft, and a paused overlay
+    // never ticks to save the rounds it just caught up.
+    _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
       if (_host != null && !identical(LiveDraft.current, _host)) {
