@@ -20,6 +20,13 @@ enum _Ask { discord, donate }
 class CommunityNudge extends StatefulWidget {
   const CommunityNudge({super.key});
 
+  // Decided once per launch: Home's ListView drops and rebuilds this card on
+  // scroll, and a rebuild would find the cooldown it just started.
+  static List<_Ask>? _session;
+
+  @visibleForTesting
+  static void resetSession() => _session = null;
+
   @override
   State<CommunityNudge> createState() => _CommunityNudgeState();
 }
@@ -55,7 +62,11 @@ class _CommunityNudgeState extends State<CommunityNudge> {
   @override
   void initState() {
     super.initState();
-    _asks = [for (final a in _Ask.values) if (_eligible(a)) a];
+    final dev = Prefs.getBool(Prefs.devMode, false);
+    _asks = (dev ? null : CommunityNudge._session) ??
+        (CommunityNudge._session = [
+          for (final a in _Ask.values) if (_eligible(a)) a
+        ]);
     // Mark each shown ask as seen NOW, not only on snooze/silence — otherwise
     // the cooldown never actually starts and leaving Home without tapping
     // anything shows the same ask again on the very next rebuild.
@@ -64,7 +75,6 @@ class _CommunityNudgeState extends State<CommunityNudge> {
     }
   }
 
-  // Home lives in the shell's IndexedStack, so initState runs once a session.
   // In dev mode, re-read eligibility each time Home comes back into view so a
   // dismissed ask returns and can be tested again. Off dev mode a dismissal or
   // snooze stays down until the next launch, as before.

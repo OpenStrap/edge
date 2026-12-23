@@ -3636,7 +3636,11 @@ class _HomeScreenState extends State<HomeScreen>
                             )
                 : null;
             return StatusCard(
-              l?.homeReadinessNotScoredTitle ?? 'Recovery is not scored today',
+              isToday
+                  ? (l?.homeReadinessNotScoredTitle ??
+                      'Recovery is not scored today')
+                  : (l?.readinessDetailNotScoredTitle ??
+                      'Recovery is not scored'),
               need != null
                   ? (l?.homeReadinessNeedBody(need) ??
                       '$need to know what normal looks like for you.')
@@ -3974,8 +3978,11 @@ class _HomeScreenState extends State<HomeScreen>
               ? ''
               : activity.caloriesTotal.value == null
               ? (l?.homeCaloriesEstimated ?? 'Estimated')
-              : (l?.homeCaloriesTotal(thousands(activity.caloriesTotal.value)) ??
-                  '${thousands(activity.caloriesTotal.value)} total'),
+              : [
+                  l?.homeCaloriesTotal(thousands(activity.caloriesTotal.value)) ??
+                      '${thousands(activity.caloriesTotal.value)} total',
+                  l?.homeCaloriesEstimated ?? 'Estimated',
+                ].join(' · '),
           section: HomeRingKind.strain,
           onTap: d.failedRings.contains(HomeRingKind.strain)
               ? null

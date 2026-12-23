@@ -37,6 +37,35 @@ Future<void> _revisitHome(WidgetTester t) async {
 }
 
 void main() {
+  setUp(CommunityNudge.resetSession);
+
+  testWidgets('a due card survives being scrolled out of a lazy list',
+      (t) async {
+    SharedPreferences.setMockInitialValues({
+      'nudge.discord.last_shown_ms': 1,
+      'nudge.donate.last_shown_ms': 1,
+    });
+    await Prefs.reload();
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: Scaffold(
+        body: ListView(children: const [
+          CommunityNudge(),
+          SizedBox(height: 4000),
+        ]),
+      ),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text(_discord), findsOneWidget);
+
+    await t.drag(find.byType(ListView), const Offset(0, -3000));
+    await t.pumpAndSettle();
+    expect(find.text(_discord), findsNothing);
+    await t.drag(find.byType(ListView), const Offset(0, 3000));
+    await t.pumpAndSettle();
+    expect(find.text(_discord), findsOneWidget);
+  });
+
   testWidgets('dev mode: a button takes the card down, revisiting Home brings it back',
       (t) async {
     SharedPreferences.setMockInitialValues({Prefs.devMode: true});

@@ -54,6 +54,32 @@ void main() {
   bool exited() =>
       platformCalls.any((call) => call.method == 'SystemNavigator.pop');
 
+  testWidgets('tapping the current tab scrolls it back to the top', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(
+          Brightness.light,
+        ).copyWith(platform: TargetPlatform.android),
+        home: AppShell(
+          builder: (_, domain) => ListView(
+            children: [
+              for (var i = 0; i < 60; i++)
+                SizedBox(height: 50, child: Text('row $i')),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    expect(find.text('row 0'), findsNothing);
+
+    await select(tester, ShellDomain.today);
+    expect(find.text('row 0'), findsOneWidget);
+  });
+
   testWidgets('Android Back returns through visited tabs before exiting', (
     tester,
   ) async {

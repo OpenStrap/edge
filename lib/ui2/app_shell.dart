@@ -100,6 +100,9 @@ class _AppShellState extends State<AppShell> {
     if (widget.initial != ShellDomain.today) ShellDomain.today,
   ];
 
+  // One primary scroll controller per tab, so a re-tap can scroll that tab up.
+  final _scroll = {for (final d in ShellDomain.values) d: ScrollController()};
+
   @override
   void initState() {
     super.initState();
@@ -134,6 +137,9 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     widget.selection?.removeListener(_followSelection);
+    for (final s in _scroll.values) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -165,6 +171,19 @@ class _AppShellState extends State<AppShell> {
     if (notify) widget.onSelect?.call(d);
   }
 
+  void _tap(ShellDomain d) {
+    final s = _scroll[d]!;
+    if (d == _current && s.hasClients) {
+      final duration = motion(context, Motion.base);
+      if (duration == Duration.zero) {
+        s.jumpTo(0);
+      } else {
+        s.animateTo(0, duration: duration, curve: Curves.easeOut);
+      }
+    }
+    _select(d);
+  }
+
   void _back() {
     if (_history.isEmpty) return;
     setState(() {
@@ -182,7 +201,10 @@ class _AppShellState extends State<AppShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
+      // The iOS status bar tap scrolls whatever the Scaffold finds here.
+      child: PrimaryScrollController(
+        controller: _scroll[_current]!,
+        child: Scaffold(
         backgroundColor: p.bg,
         body: SafeArea(
           bottom: false,
@@ -196,7 +218,10 @@ class _AppShellState extends State<AppShell> {
                     // old shell built all forty screens' worth of state on launch.
                     for (final d in ShellDomain.values)
                       if (_built.contains(d))
-                        widget.builder(c, d)
+                        PrimaryScrollController(
+                          controller: _scroll[d]!,
+                          child: widget.builder(c, d),
+                        )
                       else
                         const SizedBox.shrink(),
                   ],
@@ -206,7 +231,8 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
         ),
-        bottomNavigationBar: _TabBar(current: _current, onTap: _select),
+        bottomNavigationBar: _TabBar(current: _current, onTap: _tap),
+        ),
       ),
     );
   }
