@@ -23,11 +23,15 @@ import 'guide_accordion.dart';
 /// (test/guards, AGENTS.md section 3) resolves method calls but not calls through
 /// function values, and a visitor parameter is one.
 Iterable<Element> onstageElements(Element element) sync* {
-  yield element;
+  // A stack, not recursion: `yield*` passes every element up through each level.
+  final stack = [element];
   final children = <Element>[];
-  element.debugVisitOnstageChildren(children.add);
-  for (final child in children) {
-    yield* onstageElements(child);
+  while (stack.isNotEmpty) {
+    final e = stack.removeLast();
+    yield e;
+    children.clear();
+    e.debugVisitOnstageChildren(children.add);
+    stack.addAll(children.reversed);
   }
 }
 
@@ -35,16 +39,19 @@ Iterable<Element> onstageElements(Element element) sync* {
 /// those inside the cache extent beyond the viewport: a target there exists and
 /// only needs scrolling into view, so it must not be reported as unbuilt.
 Iterable<Element> builtElements(Element element) sync* {
-  yield element;
-  final w = element.widget;
+  final stack = [element];
   final children = <Element>[];
-  if (w is GuideAccordionBody || element is SliverMultiBoxAdaptorElement || w is Viewport || w is ShrinkWrappingViewport || w is SliverMainAxisGroup) {
-    element.visitChildren(children.add);
-  } else {
-    element.debugVisitOnstageChildren(children.add);
-  }
-  for (final child in children) {
-    yield* builtElements(child);
+  while (stack.isNotEmpty) {
+    final e = stack.removeLast();
+    yield e;
+    final w = e.widget;
+    children.clear();
+    if (w is GuideAccordionBody || e is SliverMultiBoxAdaptorElement || w is Viewport || w is ShrinkWrappingViewport || w is SliverMainAxisGroup) {
+      e.visitChildren(children.add);
+    } else {
+      e.debugVisitOnstageChildren(children.add);
+    }
+    stack.addAll(children.reversed);
   }
 }
 

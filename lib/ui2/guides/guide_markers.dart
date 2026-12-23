@@ -219,10 +219,10 @@ class _RenderGuideNudge extends RenderTransform {
 ///
 /// [textOut], when given, receives the text rects alone (paragraphs; icon glyphs only inside what is
 /// kept): the label slides clear of those while it may lie over a plain background.
-List<Rect> legibleContent(Element root, {required List<Rect> keep, List<Rect>? textOut}) {
+List<Rect> legibleContent(Element root, {required List<Rect> keep, List<Rect>? textOut, List<Rect>? chrome}) {
   final rootBox = laidOutBox(root);
   if (rootBox == null) return const [];
-  final plan = skeletonPlan(root, keep: keep, chrome: defaultSkeletonChrome(root));
+  final plan = skeletonPlan(root, keep: keep, chrome: chrome ?? defaultSkeletonChrome(root));
   final found = <Rect>[], text = <Rect>[];
   for (final e in onstageElements(root)) {
     final ro = e is RenderObjectElement ? e.renderObject : null;
@@ -403,7 +403,7 @@ List<Rect> liveStatusRects(Element root) {
       final w = a.widget;
       card |= isGuideCard(w);
       scrolling |= w is Scrollable;
-      header = header || w is ScreenTitle || w is NavBar || w.runtimeType.toString() == 'HeaderRows';
+      header = header || w is ScreenTitle || w is NavBar;
       return !identical(a, root) && !(card && scrolling && header);
     });
     final visible = visibleBoundsInRoot(ro, rootBox);

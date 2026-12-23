@@ -557,7 +557,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
   /// invalidate the plan; another animation still triggers geometry discovery.
   /// CLAIM(pulse-no-plan-walk) CLAIM(hand-cached-paths) [guide_r7_test].
   bool _ownedMotionFrame(Element? page, Size size) {
-    if ((!_pulse.isAnimating && !handActive) || _planDirty || _plannedSignature == null) return false;
+    if ((!_pulse.isAnimating && !handActive && !_reveal.isAnimating) || _planDirty || _plannedSignature == null) return false;
     if (!identical(page, _signedPage) || size != _signedSize) return false;
     final others = SchedulerBinding.instance.transientCallbackCount - (_pulse.isAnimating ? 1 : 0) - (handActive ? 1 : 0) - (_reveal.isAnimating ? 1 : 0);
     if (others > 0) return false; // another animation moves the page: read it as before
@@ -794,7 +794,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     GuideBuildChanges.addListener(_markDirty);
     GuideBuildChanges.addListener(_buildScheduled);
     _pulse = AnimationController(vsync: this, duration: kGuidePulseDuration)..addListener(_pulsed);
-    _reveal = AnimationController(vsync: this, duration: kGuideRevealDuration)..addListener(_changed);
+    _reveal = AnimationController(vsync: this, duration: kGuideRevealDuration)..addListener(_revealed);
     widget.run.addListener(_changed);
     widget.routes.addListener(_routeChanged);
     GestureBinding.instance.pointerRouter.addGlobalRoute(_pointer);
@@ -841,6 +841,18 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     _markDirty();
     _publish(); // The reveal moves on; the components repaint, nothing rebuilds.
     setState(() {});
+  }
+
+  bool _revealDone = false;
+
+  /// A reveal tick only fades: the components and the static painter repaint.
+  /// The overlay rebuilds (markers) when the reveal completes or restarts.
+  void _revealed() {
+    if (!mounted) return;
+    final done = _reveal.value == 1;
+    if (done == _revealDone) return _publish();
+    _revealDone = done;
+    _changed();
   }
 
   // CLAIM(overlay-hit-target): geometry alone cannot prove a tap reaches a
@@ -1184,6 +1196,19 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     }
     if (_ownedMotionFrame(page, layer.size)) return;
     _walk = null; // The page is read again: so are its holes and ink.
+    final now = SchedulerBinding.instance.currentFrameTimeStamp;
+    // Avoid full-tree walks and planning at animation cadence. Request a trailing
+    // frame so even the last throttled layout is eventually measured. New pages,
+    // popups and completed animations are always reflected immediately.
+    // The overlay's own clock (placeholder pulse, card motion) is not a page animation.
+    final animating = SchedulerBinding.instance.transientCallbackCount >
+        (_reveal.isAnimating ? 1 : 0) + (_pulse.isAnimating ? 1 : 0) + (handActive ? 1 : 0);
+    if (page != null && identical(page, _page) && animating &&
+        _lastPlanTime != null && now - _lastPlanTime! < motion(context, Motion.guidePlanInterval)) {
+      _planDirty = true;
+      SchedulerBinding.instance.scheduleFrame();
+      return;
+    }
     // One traversal replaces repeated anchor, target, chrome, legibility and
     // skeleton walks on idle/reveal frames. Widget identity catches replacement
     // structure (including same-text controls). Transforms catch controls moving
@@ -1243,18 +1268,6 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     _signedPage = page;
     _signedSize = layer.size;
     if (_plannedSignature == planSignature) return;
-    final now = SchedulerBinding.instance.currentFrameTimeStamp;
-    // Avoid full-tree planning at animation cadence. Request a trailing frame
-    // so even the last throttled layout is eventually measured. New pages,
-    // popups and completed animations are always reflected immediately.
-    // The overlay's own clock (placeholder pulse, card motion) is not a page animation.
-    final animating = SchedulerBinding.instance.transientCallbackCount >
-        (_reveal.isAnimating ? 1 : 0) + (_pulse.isAnimating ? 1 : 0) + (handActive ? 1 : 0);
-    if (page != null && identical(page, _page) && animating &&
-        _lastPlanTime != null && now - _lastPlanTime! < motion(context, Motion.guidePlanInterval)) {
-      SchedulerBinding.instance.scheduleFrame();
-      return;
-    }
     _plannedSignature = planSignature;
     _lastPlanTime = now;
     _planningCount++;
@@ -1362,8 +1375,10 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
           }
         }
         // P7/P8: caption-offered controls and caption-named details stay full colour.
+        // A multi step offers the same content again: resolve it once per plan.
+        final resolved = <GuideContent, List<TargetFound>>{};
         for (final content in [...step.alsoTap, ...step.alsoRead]) {
-          for (final found in content.resolve(page, l)) {
+          for (final found in resolved[content] = content.resolve(page, l)) {
             keep.add(found.rect);
             keepBoxes.add(found.renderObject);
             if (step.alsoTap.contains(content)) {
@@ -1380,7 +1395,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
         // Every target the hover highlight marks stays real, including the visiting set.
         if (Motion.enabled(context)) {
           final multi = accordionHop == null ? step.multi : null;
-          final all = multi == null ? <TargetFound>[TargetFound(rect, renderObject: renderObject)] : [...multi.targets.resolve(page, l)];
+          final all = multi == null ? <TargetFound>[TargetFound(rect, renderObject: renderObject)] : [...resolved[multi.targets] ?? multi.targets.resolve(page, l)];
           var visit = all;
           final opens = multi?.opens;
           if (multi != null && opens != null) {
@@ -1408,7 +1423,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
         // The kept previous/next controls are real and tappable: the card keeps clear of them too.
         final keptRects = [for (final e in keptControls) if (laidOutBox(e) case final RenderBox b when b.hasSize) rectInRoot(b, box).intersect(visibleBoundsInRoot(b, box))];
         final pageText = <Rect>[];
-        legible = [...legibleContent(page, keep: keep, textOut: pageText), ...status, for (final r in keptRects) if (!r.isEmpty) r].map(intoOverlay).toList();
+        legible = [...legibleContent(page, keep: keep, textOut: pageText, chrome: localChrome), ...status, for (final r in keptRects) if (!r.isEmpty) r].map(intoOverlay).toList();
         legibleText = [...pageText, ...status].map(intoOverlay).toList();
         // A built target's window belongs to layout, independently of clipping.
         final policy = DimPolicy.of(page, resolution);
@@ -1742,8 +1757,9 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
             // (GuideDimScope); this layer paints only the sections no component
             // paints (a control that is not a Surface/Section/Pressable, a loose chart)
             // and decides hit testing.
-            child: CustomPaint(key: LiveGuideOverlay.skeletonKey,
-              painter: _GuidePainter(this, p, _staticTick)),
+            // Its own layer: the pulse must not repaint the card with it.
+            child: RepaintBoundary(child: CustomPaint(key: LiveGuideOverlay.skeletonKey,
+              painter: _GuidePainter(this, p, _staticTick))),
           ))),
         if (!moving && (marked || routeMarked)) Positioned.fromRect(rect: (marked ? outline : routeOutline)!, child: ExcludeSemantics(child: IgnorePointer(child: DecoratedBox(
           key: LiveGuideOverlay.outlineKey,
