@@ -302,8 +302,8 @@ const activityLibrary = <ActGroup>[
 /// What the app has to say about a calorie figure, in one place because it was
 /// said in four and drifted: one site kept quoting a "±15%" error bar that no
 /// estimator computes, long after the others dropped it.
-const kCalorieWhy = 'MET value × your weight, refined by heart rate — or '
-    'heart rate alone, for an activity that carries no MET.';
+const kCalorieWhy =
+    'Calories are estimates based on the activity, your weight and heart rate.';
 
 /// TS-03 — what every zone chart in the app has to admit about its own edges.
 ///

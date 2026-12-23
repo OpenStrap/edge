@@ -433,16 +433,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                       'Reps × load over the sets you logged with a weight. ') +
                   (d.tonnagePartial
                       ? (loc?.workoutTonnageFootnotePartial ??
-                          'Sets logged without one are not in it, so '
-                              'this is a floor rather than a total. ')
+                          'Sets logged without a weight are not counted, so the real '
+                              'total is higher. ')
                       : '') +
                   (VitalsOnlyMode.instance.on
                       ? (loc?.workoutTonnageFootnoteOutroNoScores ??
-                          'Exact for what you typed and worthless across '
-                              'exercises.')
+                          "Don't compare totals between different exercises.")
                       : (loc?.workoutTonnageFootnoteOutro ??
-                          'Exact for what you typed and worthless across exercises — '
-                              'kept out of strain and recovery for that reason.')),
+                          "Don't compare totals between different exercises. "
+                              'Not counted in Strain or Recovery.')),
               series: d.tonnage7,
               child: scrub(CustomPaint(
                 size: Size.infinite,
@@ -594,8 +593,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                     (recorded.length == 7
                         ? (loc?.workoutDailyLoadAllDays ?? 'Last seven days.')
                         : (loc?.workoutDailyLoadPartialDays(recorded.length) ??
-                            '${recorded.length} of the last seven days '
-                                'produced a figure.')),
+                            'Data for ${recorded.length} of the last 7 days.')),
                 series: totals,
                 child: scrub(CustomPaint(
                   size: Size.infinite,
@@ -734,13 +732,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                             c, DateTime(end.year, end.month, end.day - i)),
                     ],
                     footnote: (loc?.workoutDailyLoadFootnoteIntro ??
-                            'Heart points with no cap: minutes in each heart-rate zone, harder zones counting more. Strain reads the same heart rate on a 0–21 scale. ') +
+                            'Minutes in each heart-rate zone, with harder zones counting more. No upper limit, unlike Strain (0–21). ') +
                         (days == 7
                             ? (loc?.workoutDailyLoadAllDays ??
                                 'Last seven days.')
                             : (loc?.workoutDailyLoadPartialDays(days) ??
-                                '$days of the last '
-                                    'seven days produced a figure.')),
+                                'Data for $days of the last 7 days.')),
                     series: d.trimp7,
                     child: scrub(CustomPaint(
                       size: Size.infinite,
@@ -895,11 +892,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         ),
       if (d.weightKg != null) ...[
         const SizedBox(height: S.x5),
-        StatusCard(
-          loc?.workoutCalorieEstimatesTitle ?? 'Calorie figures are estimates',
-          uiText(c, kCalorieWhy),
-          icon: LucideIcons.flame,
-        ),
+        Text(uiText(c, kCalorieWhy),
+            style: F.cap.copyWith(color: p.ink3)),
       ],
     ];
   }

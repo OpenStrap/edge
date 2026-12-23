@@ -1101,8 +1101,7 @@ class _GhostSummaryCardState extends State<GhostSummaryCard> {
           const SizedBox(height: S.x3),
           Text(
             l?.ghostEstimateNote ??
-                'Gaps come from GPS fixes and are estimates. A few metres is '
-                    'inside GPS drift, so it reads as level.',
+                'Gaps are GPS estimates.',
             style: F.over.copyWith(color: p.ink3),
           ),
         ],

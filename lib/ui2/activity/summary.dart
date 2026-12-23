@@ -1693,13 +1693,6 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(l?.activitySummaryRpeHeadline ?? 'HOW HARD DID THAT FEEL?',
             style: F.over.copyWith(color: p.ink3)),
-        const SizedBox(height: S.x2),
-        Text(
-            l?.activitySummaryRpeBody ??
-                'Your own rating of the effort. It is a feeling, not a '
-                    'measurement — which is the point, because it can '
-                    'disagree with the numbers above.',
-            style: F.cap.copyWith(color: p.ink2, height: 1.4)),
         const SizedBox(height: S.x4),
         for (var row = 0; row < 2; row++) ...[
           if (row > 0) const SizedBox(height: S.x2),
@@ -2224,75 +2217,44 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     }
   }
 
-  /// What the numbers on this screen were made of. The calorie sentence is
-  /// always here; the step one joins it whenever a count is on the card,
-  /// because a step row that does not name its sensor is weaker than the day
-  /// screens beside it, which have named theirs all along.
+  /// Why there is no calorie figure, and what to set to get one. A session
+  /// that has a figure says nothing.
   Widget _basisNote(P p) {
-    final l = AppLocalizations.of(context);
+    if (widget.weightKg != null && r.calories != null) {
+      return const SizedBox.shrink();
+    }
     return Surface(
       elevation: 0,
       color: p.card2,
       child: Row(children: [
         Expanded(
-          child: Text(
-              [
-                _calorieBasis(),
-                if (r.stepsCounted != null)
-                  l?.activitySummaryStepsBasis ??
-                      "Steps came from the strap's own motion sensor, which "
-                          'only counts them on foot.',
-              ].join(' '),
+          child: Text(_calorieBasis(),
               style: F.cap.copyWith(color: p.ink3, height: 1.5)),
         ),
       ]),
     );
   }
 
-  /// What the calorie figure was actually made of — or why there isn't one.
+  /// Why there isn't a calorie figure.
   ///
-  /// It claimed heart rate on every session, including the ones scored from
-  /// MET and weight alone because no beat ever arrived — printed three cards
-  /// under 'The band reported nothing while this was running'. Without a curve
-  /// there is no heart rate in the number: `_kcal` falls through to
-  /// `Activity.kcal`, which is MET × weight × minutes and nothing else.
-  ///
-  /// It also described a figure that was not on the screen. A session scored
-  /// from the substrate only banks kcal when the profile carries a real HRmax
-  /// AND a real resting HR (`manual_session.dart` refuses to persist one built
-  /// on the 220/60 fallback), so a stored session very often has no calorie
-  /// stat at all — and this card still explained how it had been estimated.
-  /// When there is no number, say which anchor is missing and point at the
-  /// effort measure that does not need one.
+  /// A session scored from the substrate only banks kcal when the profile
+  /// carries a real HRmax AND a real resting HR (`manual_session.dart` refuses
+  /// to persist one built on the 220/60 fallback), so say which anchor is
+  /// missing and point at the effort measure that does not need one.
   String _calorieBasis() {
     final l = AppLocalizations.of(context);
     if (widget.weightKg == null) {
       return l?.activitySummaryCaloriesNeedWeight ??
           'Calories need your weight.';
     }
-    final met = a.met == null ? null : displayFixed(a.met!, 1);
-    if (r.calories == null) {
-      // Vitals only has no Strain row for the second message to point at.
-      return r.strain == null || VitalsOnlyMode.instance.on
-          ? l?.activitySummaryNoCalorieNoStrain ??
-              'No calorie figure for this session. An energy estimate from '
-                  'heart rate needs your maximum and resting heart rates, and '
-                  'one of them is not set.'
-          : l?.activitySummaryNoCalorieWithStrain ??
-              'No calories for this session: set your maximum and resting heart rates to get them. Strain above is the measured effort, on 0–21.';
-    }
-    // No MET (the catch-all, or a named sport the compendium does not price)
-    // means the figure is entirely the heart-rate estimate — saying "from MET"
-    // over it would name a basis this session does not have.
-    if (met == null) {
-      return l?.activitySummaryCalorieNoMet ??
-          'Estimated from your heart rate and weight. This activity has no published effort level, so none is used.';
-    }
-    return r.avgHr == null
-        ? l?.activitySummaryCalorieNoHr(met) ??
-            'Estimated from the activity\'s effort level ($met× resting) and your weight. No heart rate reached this session.'
-        : l?.activitySummaryCalorieWithHr(met) ??
-            'Estimated from the activity\'s effort level ($met× resting), your weight and heart rate.';
+    // Vitals only has no Strain row for the second message to point at.
+    return r.strain == null || VitalsOnlyMode.instance.on
+        ? l?.activitySummaryNoCalorieNoStrain ??
+            'No calorie figure for this session. An energy estimate from '
+                'heart rate needs your maximum and resting heart rates, and '
+                'one of them is not set.'
+        : l?.activitySummaryNoCalorieWithStrain ??
+            'No calories for this session: set your maximum and resting heart rates to get them. Strain above is the measured effort, on 0–21.';
   }
 
   /// (value, unit, caption). The hero is the archetype's own headline — and

@@ -377,7 +377,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Energy" => l.logFoodEnergyLabel,
     "Sleep quality" => l.presentationSleepQuality,
     "Mood" => l.presentationMood,
-    "MET value × your weight, refined by heart rate — or heart rate alone, for an activity that carries no MET." =>
+    "Calories are estimates based on the activity, your weight and heart rate." =>
       l.presentationMETValueYourWeightRefinedByHeartRateOr,
     "no readiness inputs present — \"—\" (never imputed)." =>
       l.presentationNoReadinessInputsPresentNeverImputed,
@@ -728,7 +728,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Working…" => l.supplementWorking13b7bf,
     "You have no wake alarm armed for tonight." =>
       l.supplementYouHaveNoWakeAlarmaf3d5a,
-    "You have set your zones manually, so there is no measured reserve anchor to plot a distribution against." =>
+    "This chart only works with the zones we calculate. Clear your own zones to use it." =>
       l.supplementYouHaveSetYourZones535d10,
     "You've been still for a couple of hours." =>
       l.supplementYouVeBeenStillForbb79a9,

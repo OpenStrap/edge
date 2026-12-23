@@ -311,12 +311,8 @@ class _ActivityPickerState extends State<ActivityPicker> {
                   ],
                   if (widget.weightKg != null) ...[
                     const SizedBox(height: S.x5),
-                    StatusCard(
-                      l?.activityPickerCalorieEstimatesTitle ??
-                          'Calorie figures are estimates',
-                        uiText(c, kCalorieWhy),
-                        icon: LucideIcons.flame,
-                      ),
+                    Text(uiText(c, kCalorieWhy),
+                        style: F.cap.copyWith(color: p.ink3)),
                     ],
                   ],
                 ],

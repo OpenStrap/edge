@@ -228,8 +228,8 @@ const _inputWhy = {
   'resting_hr_days':
       'Not enough nights of resting heart rate behind the reserve yet.',
   'manual_zones':
-      'You have set your zones manually, so there is no measured reserve '
-          'anchor to plot a distribution against.',
+      'This chart only works with the zones we calculate. Clear your own '
+          'zones to use it.',
   'sessions':
       'Too few recorded sessions to describe a pattern rather than noise.',
 };

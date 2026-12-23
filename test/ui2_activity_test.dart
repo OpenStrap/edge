@@ -1266,7 +1266,7 @@ void main() {
           reason: 'the night WAS scored — a cause nobody gave this screen');
       expect(find.textContaining('Wear your device through the day'), findsNothing,
           reason: 'an action that cannot change the outcome is worse than none');
-      expect(find.textContaining('Nothing recorded says why'), findsOneWidget);
+      expect(find.textContaining('There is no strain for this day'), findsOneWidget);
 
       // The same absence WITH the pipeline's reason attached renders that
       // reason, and still offers nothing to tap — no button can fix it.
@@ -1275,7 +1275,7 @@ void main() {
           coveragePct: 89,
           note: 'unknown_device_family:id=none'));
       expect(find.textContaining('which strap'), findsOneWidget);
-      expect(find.textContaining('Nothing recorded says why'), findsNothing);
+      expect(find.textContaining('There is no strain for this day'), findsNothing);
 
       // A day the band genuinely never saw is the ONE state where "wear the
       // band" is an instruction rather than an insult, so it survives there.
@@ -3353,7 +3353,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the unpriced session still explains a measured figure',
+    testWidgets('the unpriced session explains only a missing figure',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
@@ -3380,7 +3380,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('MET,'), findsNothing);
       expect(find.textContaining('MET and your weight'), findsNothing);
-      expect(find.textContaining('no published effort level'), findsOneWidget);
+      // A figure needs no method note under it.
+      expect(find.textContaining('Estimated from your'), findsNothing);
 
       // WITHOUT calories: the missing-anchors explanation is the one that
       // applies, and it is about heart rate, not about a MET either.
@@ -3402,7 +3403,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('padel has no MET but was named, and the copy says so',
+    testWidgets('padel has no MET but was named, and no copy says otherwise',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
@@ -3430,7 +3431,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.textContaining('no published effort level'), findsOneWidget);
+      expect(find.textContaining('Estimated from your'), findsNothing);
       expect(find.textContaining('named no activity'), findsNothing);
       expect(tester.takeException(), isNull);
     });

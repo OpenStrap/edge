@@ -340,10 +340,10 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
           s == null
               ? why ??
                   (l?.dayStrainNoReasonBody ??
-                      'Nothing recorded says why this day produced no strain.')
+                      'There is no strain for this day.')
               : (l?.dayStrainScoredNoTraceBody(displayFixed(s, 1)) ??
-                  'The day strain is ${displayFixed(s, 1)}. The waking minutes '
-                      'it was built from are not stored for this day.'),
+                  'The day strain is ${displayFixed(s, 1)}. There is no '
+                      'minute-by-minute chart for it.'),
           fix: (s == null && !saw)
               ? (l?.dayStrainWearBandFix ?? 'Wear your device through the day')
               : '',
@@ -458,9 +458,8 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
               'How hard your heart worked while awake, by minutes in each heart-rate zone, on a 0–21 scale.',
           if (max != null)
             l?.dayStrainInputsMaxHr(max.round()) ??
-                'It was integrated against an assumed maximum of '
-                    '${max.round()} bpm — estimated from your age and your strap, '
-                    'not measured.',
+                'It assumes a maximum of ${max.round()} bpm, estimated '
+                    'from your age, not measured.',
           // Said out loud because the zone bar above can now be banded on a
           // MEASURED ceiling while this number is still the age estimate, and
           // two different ceilings on one screen with nothing saying so is
@@ -468,7 +467,7 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
           if (max != null &&
               (d.zoneSource == 'karvonen' || d.zoneSource == 'observed'))
             l?.dayStrainInputsMeasuredCeilingNote ??
-                'The zone bar uses your measured maximum. Strain does not, so the strain scores you have already seen stay the same.',
+                'The zone bar uses your measured maximum. Strain uses the estimate.',
           l?.dayStrainInputsRhrAnchor ??
               'The other anchor is your resting heart rate from the night before, '
                   'so a night the band missed moves the whole day.',
