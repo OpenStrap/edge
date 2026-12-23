@@ -52,6 +52,7 @@ void main() {
     }, quitDate: '2026-06-01', today: '2026-06-20',
         imported: {'2026-05-30', '2026-06-19'});
     expect(r.beforeNights, 4);
+    expect(r.importedBefore, 1);
     expect(r.before, isNull);
     expect(r.nowNights, 2);
     expect(r.now, isNull);

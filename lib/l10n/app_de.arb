@@ -1790,6 +1790,8 @@
   "quitNoBefore": "Keine Daten aus den 14 Tagen vor dem Aufhören",
   "quitFewBefore": "Zu wenige Nächte vor dem Aufhören: {have} von {need} nötigen",
   "quitNeedsMore": "{n, plural, one{Noch {n} Nacht nötig} other{Noch {n} Nächte nötig}}",
+  "quitOnlyImported": "Nur importierte Nächte aus den 14 Tagen vor dem Aufhören, und die werden nicht verglichen",
+  "quitNowNeedsMore": "{n, plural, one{Jetzt: noch {n} Nacht nötig} other{Jetzt: noch {n} Nächte nötig}}",
   "quitFootnote": "Deine eigenen Nächte davor und danach. Auch anderes verändert diese Werte.",
   "quitReset": "Tracking beenden",
   "quitResetTitle": "Tracking beenden?",

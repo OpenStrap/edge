@@ -2,6 +2,8 @@
 // person's own nights before that date next to their last week. It states
 // numbers only: no praise, no warning, no cause.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -56,11 +58,11 @@ Future<QuitNights> loadQuitNights(String quitDate) async {
 }
 
 class QuitTracker extends StatefulWidget {
-  /// Non-null skips the database, and [today] fixes the date, for tests.
+  /// Non-null skips the database, and [now] replaces the clock, for tests.
   final QuitNights? nights;
-  final String? today;
+  final DateTime Function()? now;
 
-  const QuitTracker({super.key, this.nights, this.today});
+  const QuitTracker({super.key, this.nights, this.now});
 
   @override
   State<QuitTracker> createState() => _QuitTrackerState();
@@ -75,7 +77,44 @@ class _QuitTrackerState extends DetailState<QuitTracker, QuitNights> {
   String? _picked;
   bool _saveFailed = false;
 
-  String get _today => widget.today ?? todayLabel();
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
+  String get _today => todayLabel(_now);
+
+  // The count and the "now" window follow the calendar, so an open screen
+  // moves on at midnight, or on resume when the phone slept through it.
+  Timer? _midnight;
+  late final AppLifecycleListener _lifecycle;
+  late String _day;
+
+  @override
+  void initState() {
+    super.initState();
+    _day = _today;
+    _armMidnight();
+    _lifecycle = AppLifecycleListener(onResume: _checkDay);
+  }
+
+  @override
+  void dispose() {
+    _midnight?.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _armMidnight() {
+    _midnight?.cancel();
+    final now = _now;
+    _midnight = Timer(
+        DateTime(now.year, now.month, now.day + 1).difference(now), _checkDay);
+  }
+
+  void _checkDay() {
+    if (!mounted) return;
+    _armMidnight();
+    if (_today == _day) return;
+    setState(() => _day = _today);
+    if (widget.nights == null) load(LoadCause.timer);
+  }
 
   @override
   QuitNights? get handed => widget.nights;
@@ -103,11 +142,26 @@ class _QuitTrackerState extends DetailState<QuitTracker, QuitNights> {
     setState(() => _picked = dayLabelOf(picked));
   }
 
+  /// The preferences cache takes a write before storage does and keeps it when
+  /// storage refuses. After a refusal, re-read what is stored, so the screen
+  /// shows that and the same button is there to try again.
+  Future<void> _write(Future<bool> Function() write) async {
+    try {
+      if (await write()) return;
+    } catch (_) {/* re-read below */}
+    try {
+      await Prefs.reload();
+    } catch (_) {/* storage cannot be read either; keep what we have */}
+  }
+
   Future<void> _start() async {
     final date = _picked ?? _today;
-    final ok = await Prefs.setStringAcked(kQuitKind, _kind) &&
-        await Prefs.setStringAcked(kQuitDate, date);
+    final wanted = (kind: _kind, date: date);
+    await _write(() async =>
+        await Prefs.setStringAcked(kQuitKind, wanted.kind) &&
+        await Prefs.setStringAcked(kQuitDate, wanted.date));
     if (!mounted) return;
+    final ok = readQuit() == wanted;
     setState(() => _saveFailed = !ok);
     if (ok && widget.nights == null) load(LoadCause.filter);
   }
@@ -120,12 +174,14 @@ class _QuitTrackerState extends DetailState<QuitTracker, QuitNights> {
           'The day count and the quit date are removed. Your recorded nights stay.',
     );
     if (!sure || !mounted) return;
-    var ok = false;
-    try {
+    // The date goes first: without it there is no tracker, whatever happens
+    // to the second removal.
+    await _write(() async {
       final sp = await SharedPreferences.getInstance();
-      ok = await sp.remove(kQuitDate) && await sp.remove(kQuitKind);
-    } catch (_) {/* said on screen below */}
+      return await sp.remove(kQuitDate) && await sp.remove(kQuitKind);
+    });
     if (!mounted) return;
+    final ok = readQuit() == null;
     setState(() {
       _saveFailed = !ok;
       _picked = null;
@@ -262,26 +318,35 @@ class _QuitTrackerState extends DetailState<QuitTracker, QuitNights> {
   }
 
   /// The nights before the quit date are in the past and will not grow, so
-  /// only the "now" side is ever said to need more nights.
+  /// only the "now" side is ever said to need more nights. With no before
+  /// figure that line says "now", because it brings no comparison.
   String _sub(AppLocalizations? l, QuitCompare r, int? before, int? now,
       String Function(int) text) {
     if (before != null && now != null) {
       return l?.quitBeforeNow(text(before), text(now)) ??
           'Before ${text(before)}, now ${text(now)}';
     }
+    final n = kQuitMinNow - r.nowNights;
     if (before != null) {
-      final n = kQuitMinNow - r.nowNights;
       return l?.quitNeedsMore(n) ??
           'Needs $n more ${n == 1 ? 'night' : 'nights'}';
     }
     return [
-      if (r.beforeNights == 0)
+      if (r.beforeNights == 0 && r.importedBefore > 0)
+        l?.quitOnlyImported ??
+            'Only imported nights in the 14 days before you quit, and those '
+                'are not compared'
+      else if (r.beforeNights == 0)
         l?.quitNoBefore ?? 'No data from the 14 days before you quit'
       else
         l?.quitFewBefore(r.beforeNights, kQuitMinBefore) ??
             'Too few nights from before you quit: ${r.beforeNights} of '
                 '$kQuitMinBefore needed',
-      if (now != null) l?.quitNowOnly(text(now)) ?? 'Now ${text(now)}',
+      if (now != null)
+        l?.quitNowOnly(text(now)) ?? 'Now ${text(now)}'
+      else
+        l?.quitNowNeedsMore(n) ??
+            'Now: needs $n more ${n == 1 ? 'night' : 'nights'}',
     ].join('\n');
   }
 }

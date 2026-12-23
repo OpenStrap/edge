@@ -1729,6 +1729,8 @@
   "quitNoBefore": "Aucune donnée des 14 jours avant l’arrêt",
   "quitFewBefore": "Trop peu de nuits avant l’arrêt : {have} sur {need} nécessaires",
   "quitNeedsMore": "{n, plural, one{Encore {n} nuit nécessaire} other{Encore {n} nuits nécessaires}}",
+  "quitOnlyImported": "Seulement des nuits importées dans les 14 jours avant l’arrêt, et elles ne sont pas comparées",
+  "quitNowNeedsMore": "{n, plural, one{Maintenant : encore {n} nuit nécessaire} other{Maintenant : encore {n} nuits nécessaires}}",
   "quitFootnote": "Vos propres nuits avant et après. D’autres choses changent aussi ces chiffres.",
   "quitReset": "Arrêter le suivi",
   "quitResetTitle": "Arrêter le suivi ?",

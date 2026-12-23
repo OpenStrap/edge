@@ -36,12 +36,16 @@ String logDayLabel([DateTime? now, int rolloverMin = 0]) {
       local.year, local.month, local.day, local.hour, local.minute - rolloverMin));
 }
 
+/// The digit counts are bounded so a restored '999999999-01-01' is malformed,
+/// not an out-of-range DateTime that throws.
+final _labelShape = RegExp(r'^\d{4}-\d{1,2}-\d{1,2}$');
+
 /// Parse a 'YYYY-MM-DD' label into its (year, month, day) parts, or null if it
 /// isn't one. Deliberately strict — a malformed label must not silently become
 /// epoch 0 and delete/export the wrong window.
 List<int>? _partsOf(String dayId) {
+  if (!_labelShape.hasMatch(dayId)) return null;
   final p = dayId.split('-');
-  if (p.length != 3) return null;
   final y = int.tryParse(p[0]);
   final m = int.tryParse(p[1]);
   final d = int.tryParse(p[2]);

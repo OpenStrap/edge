@@ -8615,6 +8615,19 @@
       }
     }
   },
+  "quitOnlyImported": "Only imported nights in the 14 days before you quit, and those are not compared",
+  "@quitOnlyImported": {
+    "description": "Quit tracker row: every night in the 14 days before the quit date was imported from another service"
+  },
+  "quitNowNeedsMore": "{n, plural, one{Now: needs {n} more night} other{Now: needs {n} more nights}}",
+  "@quitNowNeedsMore": {
+    "description": "Quit tracker row: nights still to record before the now figure shows, when there is no before figure",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "quitFootnote": "Your own nights before and after. Other things change these numbers too.",
   "@quitFootnote": {
     "description": "Quit tracker: line under the comparison"

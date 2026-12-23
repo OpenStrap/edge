@@ -96,5 +96,8 @@ void main() {
     // hours back from local midnight would land on 2026-03-07.
     expect(dayLabelBefore('2026-03-10', 2), '2026-03-08');
     expect(dayLabelBefore('bad', 1), isNull);
+    // Out of DateTime's range: null, never a throw.
+    expect(dayLabelBefore('999999999-01-01', 0), isNull);
+    expect(dayLabelBefore('2026-999999999-01', 0), isNull);
   });
 }

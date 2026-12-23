@@ -9,10 +9,12 @@ const int kQuitMinBefore = 5;
 const int kQuitMinNow = 3;
 
 /// [before] and [now] are null below their minimum night count, so a mean of
-/// too few nights cannot reach the screen. The counts are always real.
+/// too few nights cannot reach the screen. The counts are always real, and
+/// [importedBefore] is how many nights before the quit date were left out.
 typedef QuitCompare = ({
   double? before,
   int beforeNights,
+  int importedBefore,
   double? now,
   int nowNights,
 });
@@ -29,11 +31,18 @@ QuitCompare quitCompare(
   final beforeFrom = dayLabelBefore(quitDate, kQuitBeforeDays);
   final weekFrom = dayLabelBefore(today, kQuitNowDays - 1);
   final before = <double>[], now = <double>[];
+  var importedBefore = 0;
   if (beforeFrom != null && weekFrom != null) {
     for (final MapEntry(key: day, value: v) in nights.entries) {
-      if (imported.contains(day)) continue;
       if (day.compareTo(quitDate) < 0) {
-        if (day.compareTo(beforeFrom) >= 0) before.add(v);
+        if (day.compareTo(beforeFrom) < 0) continue;
+        if (imported.contains(day)) {
+          importedBefore++;
+        } else {
+          before.add(v);
+        }
+      } else if (imported.contains(day)) {
+        continue;
       } else if (day.compareTo(weekFrom) >= 0 && day.compareTo(today) <= 0) {
         now.add(v);
       }
@@ -44,6 +53,7 @@ QuitCompare quitCompare(
   return (
     before: mean(before, kQuitMinBefore),
     beforeNights: before.length,
+    importedBefore: importedBefore,
     now: mean(now, kQuitMinNow),
     nowNights: now.length,
   );
