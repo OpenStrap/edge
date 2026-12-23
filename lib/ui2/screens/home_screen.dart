@@ -1136,6 +1136,7 @@ class RingTrio extends StatelessWidget {
       );
     }
     final rings = [for (final k in _kinds(noScores)) ring(k)];
+    String? day(HomeRingKind k) => (Shown.data<HomeData>(c, k) ?? d).dayId;
     final info = d;
     final gaps = [for (final k in _kinds(noScores)) _ringOf(k, info, l, noScores: noScores)]
         .where((r) => r.why != null && !info.pendingRings.contains(r.kind) && !info.failedRings.contains(r.kind)).toList();
@@ -1211,7 +1212,8 @@ class RingTrio extends StatelessWidget {
           // size and the type gets the width instead.
           for (var i = 0; i < rings.length; i++) ...[
             if (i > 0) const SizedBox(height: S.x2),
-            _RingRow(rings[i], onTap: _open(c, rings[i].kind)),
+            _RingRow(rings[i],
+                day: day(rings[i].kind), onTap: _open(c, rings[i].kind)),
           ]
         else
           Row(
@@ -1220,7 +1222,9 @@ class RingTrio extends StatelessWidget {
               for (var i = 0; i < rings.length; i++) ...[
                 if (i > 0) const SizedBox(width: S.x3),
                 Expanded(
-                    child: _RingColumn(rings[i], onTap: _open(c, rings[i].kind)),
+                    child: _RingColumn(rings[i],
+                        day: day(rings[i].kind),
+                        onTap: _open(c, rings[i].kind)),
                   ),
               ],
             ],
@@ -2048,10 +2052,14 @@ class _Dial extends StatefulWidget {
   final _RingState r;
   final double stroke;
 
+  /// The day [r] was read for.
+  final String? day;
+
   /// The section is being read again and [r] is the blank ring.
   final bool waiting;
 
-  const _Dial(this.r, {super.key, required this.stroke, this.waiting = false});
+  const _Dial(this.r,
+      {super.key, required this.stroke, this.day, this.waiting = false});
 
   @override
   State<_Dial> createState() => _DialState();
@@ -2065,10 +2073,14 @@ class _DialState extends State<_Dial> {
   /// Where a new tween starts: empty, or the value reduced motion landed on.
   double _from = 0;
 
+  /// What [_to] is a reading of: its day, and whether there is one at all.
+  (String?, bool) _of = (null, false);
+
   /// The arc moves from what it drew to what is true: from empty the first
-  /// time the ring shows a value (Home opening, or a placeholder resolving),
-  /// and from the old value, not from zero, when a sync changes it. A rebuild
-  /// with the same value does not move; reduced motion lands at once.
+  /// time the ring shows a day's value (Home opening, a placeholder resolving,
+  /// a step to another day), and from the old value, not from zero, when a
+  /// sync changes it. A value that goes away takes its arc with it at once. A
+  /// rebuild with the same value does not move; reduced motion lands at once.
   /// The sweep is animated, not `t`: `t` scales up from zero and stops at 1,
   /// so it can draw a ring in but not take one down to a lower value.
   @override
@@ -2077,14 +2089,22 @@ class _DialState extends State<_Dial> {
     // The placeholder outlasts the read. An arc that moved under it would be
     // most of the way there by the time the ring shows.
     final hidden = widget.waiting || PendingContent.covers(c);
-    // Calibrating dashes count nights, not a reading: nothing to move from.
-    if (!hidden) _to = r.calibrating ? 0 : r.frac ?? 0;
+    if (!hidden) {
+      // Calibrating dashes count nights, not a reading.
+      final read = r.calibrating ? null : r.frac;
+      final of = (widget.day, read != null);
+      // Another day, or no reading on one side: nothing to move from.
+      if (of != _of) _from = 0;
+      _of = of;
+      _to = read ?? 0;
+    }
     // No tween here: a zero duration does not stop one that is running.
     if (!Motion.enabled(c)) {
       _from = _to;
       return _paint(c, hidden ? 0 : _to);
     }
     return TweenAnimationBuilder<double>(
+      key: ValueKey(_of),
       tween: Tween(begin: _from, end: _to),
       duration: Motion.reveal,
       curve: Curves.easeOutCubic,
@@ -2152,8 +2172,9 @@ class _DialState extends State<_Dial> {
 /// accessibility step, and nothing about "7h 45m" gets shorter.
 class _RingColumn extends StatelessWidget {
   final _RingState r;
+  final String? day;
   final VoidCallback? onTap;
-  const _RingColumn(this.r, {this.onTap});
+  const _RingColumn(this.r, {this.day, this.onTap});
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -2168,7 +2189,7 @@ class _RingColumn extends StatelessWidget {
                 Positioned.fill(child: Slow(section: r.kind,
                   memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
                     ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
-                    key: ValueKey(r.kind), stroke: 7,
+                    key: ValueKey(r.kind), stroke: 7, day: day,
                     waiting: Shown.waiting(c, r.kind)),
                 )),
                 Icon(r.icon, size: 20, color: r.ink(P.of(c))),
@@ -2185,8 +2206,9 @@ class _RingColumn extends StatelessWidget {
 /// The accessibility layout: ring left, type in the width it needs.
 class _RingRow extends StatelessWidget {
   final _RingState r;
+  final String? day;
   final VoidCallback? onTap;
-  const _RingRow(this.r, {this.onTap});
+  const _RingRow(this.r, {this.day, this.onTap});
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -2202,7 +2224,7 @@ class _RingRow extends StatelessWidget {
                 Positioned.fill(child: Slow(section: r.kind,
                   memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
                     ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
-                    key: ValueKey(r.kind), stroke: 5,
+                    key: ValueKey(r.kind), stroke: 5, day: day,
                     waiting: Shown.waiting(c, r.kind)),
                 )),
                 Icon(r.icon, size: 15, color: r.ink(P.of(c))),
