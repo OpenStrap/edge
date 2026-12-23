@@ -8077,6 +8077,24 @@
   "@wellnessWhatYouLogTitle": {
     "description": "Action card title linking to journal findings analysis"
   },
+  "quitTitle": "ติดตามการเลิก",
+  "quitCardInvite": "นับจำนวนวันตั้งแต่คุณเลิกบุหรี่ บุหรี่ไฟฟ้า หรือแอลกอฮอล์",
+  "quitDay": "วันที่ {n}",
+  "quitSince": "{what} เลิกเมื่อ {date}",
+  "quitWhat": "คุณเลิกอะไร",
+  "quitSmoking": "บุหรี่",
+  "quitVaping": "บุหรี่ไฟฟ้า",
+  "quitDateLabel": "วันที่เลิก",
+  "quitNights": "ก่อนและตอนนี้",
+  "quitBeforeNow": "ก่อน {before} ตอนนี้ {now}",
+  "quitNowOnly": "ตอนนี้ {now}",
+  "quitNoBefore": "ไม่มีข้อมูลจาก 14 วันก่อนที่คุณเลิก",
+  "quitFewBefore": "จำนวนคืนก่อนเลิกน้อยเกินไป: มี {have} จาก {need} คืนที่ต้องใช้",
+  "quitNeedsMore": "{n, plural, other{ต้องการอีก {n} คืน}}",
+  "quitFootnote": "คืนของคุณเองก่อนและหลังเลิก สิ่งอื่นก็ทำให้ค่าเหล่านี้เปลี่ยนได้เช่นกัน",
+  "quitReset": "หยุดติดตาม",
+  "quitResetTitle": "หยุดติดตามหรือไม่?",
+  "quitResetBody": "จำนวนวันและวันที่เลิกจะถูกลบ คืนที่บันทึกไว้จะยังอยู่",
   "wellnessWhatYouLogSubtitle": "ปริมาณ ความต่างของนิสัย และวันในสัปดาห์",
   "@wellnessWhatYouLogSubtitle": {
     "description": "Action card subtitle describing what the journal findings screen covers"

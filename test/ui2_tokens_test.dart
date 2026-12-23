@@ -230,6 +230,9 @@ const _notComponents = {
   'StrengthProgressScreen', 'ExerciseProgressScreen',
   // Focus timer: a screen wired to AppState's timer and the band, reached from Wellness.
   'FocusTimerScreen',
+  // Quit tracker: a screen that reads the database, reached from Wellness.
+  // quit_tracker_screen_test.dart pumps it.
+  'QuitTracker',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart
   'StopwatchScreen',
   // Trends custom chart: a full screen that reads the database; its math is

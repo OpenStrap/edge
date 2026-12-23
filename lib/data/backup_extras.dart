@@ -224,6 +224,8 @@ const Map<String, String> kPrefTypes = {
   'onboarding_choice': 'string',
   'phone_steps': 'bool',
   'phone_steps_healthstore_purged': 'bool',
+  'quit.date': 'string',
+  'quit.kind': 'string',
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
   'share.map_tiles.carto': 'bool',
