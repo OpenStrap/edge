@@ -100,7 +100,7 @@ class AppLock extends ChangeNotifier {
   Duration? _leftMono;
   DateTime? _leftWall;
   // Bumped on every trip to the background; a prompt that finishes after one
-  // does not unlock.
+  // unlocks only if the whole prompt took no longer than the grace.
   int _bgEpoch = 0;
 
   bool get enabled => _enabled;
@@ -279,8 +279,10 @@ class AppLock extends ChangeNotifier {
 
   /// Shows the credential prompt. Only a CONFIRMED removal of the phone's
   /// credential (not a failed check) switches the lock off rather than trap
-  /// the user. Anything else (error, cancel, a result that arrives after the
-  /// app went to the background again) leaves it locked for another try.
+  /// the user. Anything else (error, cancel) leaves it locked for another try,
+  /// and so does a result that arrives after a trip to the background longer
+  /// than the grace. A shorter trip is allowed because the prompt itself can
+  /// cause one (Android's separate PIN / pattern screen stops the activity).
   Future<void> unlock(String reason) async {
     if (!_locked || _prompting) return;
     _prompting = true;
@@ -293,7 +295,15 @@ class AppLock extends ChangeNotifier {
       final s = await _support();
       if (s == _Support.error) return;
       if (s == _Support.removed) return _removed();
-      if (await authenticate(reason) && epoch == _bgEpoch && _enabled) {
+      final mono = monotonic(), w = wall();
+      final ok = await authenticate(reason);
+      final stale = epoch != _bgEpoch &&
+          shouldLockOnResume(
+            enabled: _enabled,
+            monoAway: monotonic() - mono,
+            wallAway: wall().difference(w),
+          );
+      if (ok && !stale && _enabled) {
         _locked = false;
         notifyListeners();
       }
