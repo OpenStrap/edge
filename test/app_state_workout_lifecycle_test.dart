@@ -1082,13 +1082,19 @@ void main() {
       // A session started since must not be stopped by it.
       app.startWorkout(workoutId: 'w4-next', type: 'walking');
       await sessionLanded('w4-next');
+      final next = LiveDraft.begin(activityByName('walking')!);
       expect(LiveDraft.readAs(draft, () => host.feed!()).maxHr, 150,
           reason: 'the old screen keeps its own tallies');
-      final saved = await host.onFinish!(ActivityResult(a,
+      final result = ActivityResult(a,
           start: DateTime.now(),
           duration: const Duration(minutes: 9),
           strength: StrengthLog(
-              [LoggedSet('bench_press', 5, loadKg: 60, at: DateTime.now())])));
+              [LoggedSet('bench_press', 5, loadKg: 60, at: DateTime.now())]));
+      final saved =
+          await LiveDraft.readAs(draft, () => host.onFinish!(result));
+      expect(next.data['session_id'], isNull,
+          reason: 'the old id stays off the newer draft');
+      expect(LiveDraft.current, same(next));
       expect(saved.sessionId, 'w4-ext');
       expect(saved.duration.inMinutes, 2, reason: 'the stop\'s clock');
       expect(await LocalDb.strengthSets('w4-ext'), hasLength(1));

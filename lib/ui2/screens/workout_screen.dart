@@ -1668,7 +1668,9 @@ ActivityHost activityHost(AppState app,
       final newer = running != null &&
           d != null &&
           d.startedAt.isBefore(running.startTime);
-      return _feedOf(app, newer ? opened : running ?? opened);
+      return newer
+          ? _feedOf(app, opened, ownRoute: false)
+          : _feedOf(app, running ?? opened);
     },
     onStart: (a) async {
       final ok = await _startSession(app, a);
@@ -1679,10 +1681,16 @@ ActivityHost activityHost(AppState app,
       // Kept on the draft too: a retry from a reopened draft has a new host.
       // This host's own session before whatever is running now: a session
       // started since is not the one being finished.
+      final running = app.activeWorkout?.workoutId;
       sessionId ??= LiveDraft.current?.data['session_id'] as String? ??
           opened?.workoutId ??
-          app.activeWorkout?.workoutId;
-      if (sessionId != null) LiveDraft.current?.put('session_id', sessionId);
+          running;
+      // Writing to an old draft would persist it over the newer session's.
+      final newer =
+          opened != null && running != null && running != opened!.workoutId;
+      if (sessionId != null && !newer) {
+        LiveDraft.current?.put('session_id', sessionId);
+      }
       return _finishSession(app, draft, sessionId,
           opened?.workoutId == sessionId ? opened : null);
     },
@@ -1745,8 +1753,9 @@ Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
 /// Six of these ten fields used to be left unset, which is why the zone
 /// pill, the zone bar, the live distance and the session average heart rate
 /// were all inert. They all have producers; none of them needed new science.
-LiveFeed _feedOf(AppState app, LiveWorkoutState? w) {
-  final rf = routeFeedOf(app.routeTracker);
+LiveFeed _feedOf(AppState app, LiveWorkoutState? w, {bool ownRoute = true}) {
+  // The recorder and the step count belong to whichever session is running.
+  final rf = routeFeedOf(ownRoute ? app.routeTracker : null);
   return LiveFeed(
     // The freshness-checked getter, not `device.liveHr`: the raw field keeps
     // its last value forever after an unintentional drop, which suppressed
@@ -1757,7 +1766,7 @@ LiveFeed _feedOf(AppState app, LiveWorkoutState? w) {
     zone: app.liveZone,
     calories: w?.caloriesOrNull,
     strain: w?.strain,
-    steps: app.workoutStepsMeasured,
+    steps: ownRoute ? app.workoutStepsMeasured : null,
     zoneMinutes: w?.zoneMinutes() ?? const [],
     // The SET those minutes were binned with, not a second resolution of the
     // anchors: `zoneSet` is pinned at session start precisely so a mid-session
@@ -1774,7 +1783,7 @@ LiveFeed _feedOf(AppState app, LiveWorkoutState? w) {
     points: rf.points,
     routeGaps: rf.gaps,
     vertices: rf.vertices,
-    distanceKm: app.liveDistanceKm,
+    distanceKm: ownRoute ? app.liveDistanceKm : null,
     position: rf.position,
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,

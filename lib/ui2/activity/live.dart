@@ -747,7 +747,12 @@ class LiveShellState extends State<LiveShell> {
     // the session is NOT in the database. The summary still opens, because
     // losing the screen is worse — but it is told, so it can say so and offer
     // the retry instead of drawing a plausible summary of nothing.
-    final onFinish = widget.onFinish;
+    final hostFinish = widget.onFinish;
+    // The host reads the draft as it is called: hand it this screen's own,
+    // never a newer session's.
+    final SessionFinish? onFinish = hostFinish == null || ended == null
+        ? hostFinish
+        : (d) => LiveDraft.readAs(ended, () => hostFinish(d));
     Future<ActivityResult> Function()? retrySave;
     try {
       _saving = true;
