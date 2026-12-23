@@ -2461,9 +2461,9 @@ class _EditProfileViewState extends State<EditProfileView> {
                   const SizedBox(height: S.x2),
                   Text(
                       l?.profileSetupOtherSexNote ??
-                          'Calories use the mean of the two published sets. '
-                              'Training load and strain have only two published '
-                              'constants and no third, so they use the male pair.',
+                          'Calories use an average of the male and female '
+                              'formulas. Training load and strain use the male '
+                              'formula.',
                       style: F.cap.copyWith(color: p.ink3, height: 1.45)),
                 ],
                 const SizedBox(height: S.x4),

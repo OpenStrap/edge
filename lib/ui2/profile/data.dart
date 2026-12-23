@@ -942,7 +942,8 @@ class _DataScreenState extends State<DataScreen> {
     final o = _outcome;
     final rebuild = app.dbRebuild;
     final rebuilt = dbRebuiltCard(rebuild, l,
-        rebuild == null ? null : () => unawaited(shareRebuiltDb(c, rebuild)));
+        rebuild == null ? null : () => unawaited(shareRebuiltDb(c, rebuild)),
+        true);
     final sec = widget.section;
     bool show(DataSection s) => sec == null || sec == s;
     // Leaving would drop an import's report and unlock a second job over the

@@ -119,7 +119,7 @@ void main() {
       expect(find.descendant(of: pill, matching: find.text('Every day')), findsOneWidget);
       expect(_opacityOf(t, 'workoutsOnly'), 0.28);
       expect(_opacityOf(t, 'everyDay'), 1);
-      const note = 'Fills days without your WHOOP. Experimental, so switch it on below.';
+      const note = 'Experimental. It fills days that have no band data.';
       expect(find.text(note), findsOneWidget);
       expect(find.text('Turn on “Use during workouts” to record heart rate while you work out.'), findsNothing);
       // Orange, not the grey of the strap's note.

@@ -895,7 +895,14 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                         Pill(l.deviceUseBeta, C.orange),
                       ]),
                   const SizedBox(height: S.x1),
-                  Text(d.busy ? l.deviceUseWorking : l.deviceUseBetaSub,
+                  // A scale has readings, not scores.
+                  Text(
+                      d.busy
+                          ? l.deviceUseWorking
+                          : categoryOf(w.adapter) ==
+                                  DeviceCategory.healthMeasurement
+                              ? l.deviceUseReadingsSub
+                              : l.deviceUseBetaSub,
                       style: F.cap.copyWith(color: p.ink3)),
                 ]),
               ),

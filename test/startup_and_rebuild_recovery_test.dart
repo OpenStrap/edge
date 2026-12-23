@@ -481,7 +481,7 @@ void main() {
       expect((await LocalDb.schemaHealth())['ok'], isTrue);
 
       // THE USER IS TOLD. A rebuild nobody hears about is data vanishing.
-      final card = dbRebuiltCard(r);
+      final card = dbRebuiltCard(r, null, null, true);
       expect(card, isNotNull);
       expect(card!.what, contains('rebuilt'));
       expect(card.why, contains('journal 1'));

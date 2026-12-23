@@ -99,18 +99,18 @@ void main() {
   test('focusTimerMeta is set in every locale and drops the unconditional buzz',
       () {
     final en = File('lib/l10n/app_en.arb').readAsStringSync();
-    expect(en.contains('Your band buzzes only while the app is still running'),
+    expect(en.contains('Your band buzzes only if the app is still running'),
         isTrue);
     expect(en.contains('Buzzes your band and sends'), isFalse);
     // Each locale's wording of "only while the app is still running", so an
     // outdated unconditional-buzz copy fails here instead of passing on length.
     const appRunning = {
-      'de': 'solange die App noch läuft',
-      'es': 'mientras la app sigue abierta',
-      'fr': "si l'app tourne encore",
+      'de': 'wenn die App noch läuft',
+      'es': 'si la app sigue abierta',
+      'fr': 'si l’app tourne encore',
       'hi': 'जब ऐप चल रहा हो',
-      'it': "solo se l'app è ancora in esecuzione",
-      'pt': 'enquanto o app ainda estiver em execução',
+      'it': 'solo se l’app è ancora in esecuzione',
+      'pt': 'se o app ainda estiver em execução',
       'ru': 'только если приложение ещё работает',
       'th': 'เฉพาะเมื่อแอปยังทำงานอยู่',
       'zh': '只有应用仍在运行',

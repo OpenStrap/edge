@@ -447,7 +447,7 @@ class PairingView extends StatelessWidget {
       PairPhase.cancelled => l?.pairingCancelledBody ??
           'The system picker was dismissed before a band was chosen.',
       PairPhase.failed => l?.pairingFailedBody ??
-          'The band was reachable but the session did not finish.',
+          'The band was found, but pairing stopped before it finished.',
       PairPhase.paired => l?.pairingPairedBody ?? 'Setting up the first sync.',
     };
   }
@@ -503,9 +503,9 @@ class PairingView extends StatelessWidget {
           const SizedBox(height: S.x6),
           StatusCard(
             l?.pairingFailedAdviceTitle ??
-                'The band was found but the session did not finish',
+                'Put the band in pairing mode',
             l?.pairingFailedAdviceBody ??
-                'Put the band in pairing mode (flashing blue), then tap Try again.',
+                'It should flash blue. Then tap Try again.',
             icon: LucideIcons.triangleAlert,
           ),
           if (detail.isNotEmpty) ...[

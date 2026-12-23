@@ -179,8 +179,8 @@ Widget? noBandCard(BuildContext c, AppLocalizations? l) {
   }
   return StatusCard(
     l?.devicesNoBandPaired ?? 'No band is paired',
-    l?.pairingSkipNote ??
-        'The app opens without a band. Nothing is measured until one is paired.',
+    l?.homeNoBandBody ??
+        'Nothing is measured until a band or watch is paired.',
     fix: l?.devicesPairABand ?? 'Pair a band',
     icon: LucideIcons.watch,
     onFix: () => goto(c, const RePair()),
@@ -768,20 +768,51 @@ Map<String, dynamic>? staleReasonOf(Map<String, dynamic> insights) =>
 /// The counts are stated per table rather than summed. "1,204 rows recovered"
 /// reads as reassurance; "nutrition 0" is the sentence that actually tells
 /// someone their food log is gone.
+///
+/// [details] (Your data) keeps the raw table names, the path and the cause for
+/// a support report. Home names only what was entered by hand, in plain words.
 StatusCard? dbRebuiltCard(DbRebuild? r,
-    [AppLocalizations? l, VoidCallback? onShare]) {
+    [AppLocalizations? l, VoidCallback? onShare, bool details = false]) {
   if (r == null) return null;
-  final saved = r.salvaged.entries.where((e) => e.value > 0).toList()
+  final names = <String, String>{
+    'journal': l?.dataExportSetJournal ?? 'Journal',
+    'food_entry': l?.homeDbRebuiltFood ?? 'Food log',
+    'med_dose': l?.dataExportSetMedication ?? 'Medication',
+    'lab_result': l?.dataExportSetLabs ?? 'Lab results',
+    'strength_set': l?.dataExportSetStrength ?? 'Strength sets',
+    'cycle_log': l?.dataExportSetCycle ?? 'Cycle log',
+    'sessions': l?.dataExportSetWorkouts ?? 'Workouts',
+    'day_result': l?.homeDbRebuiltDays ?? 'Days of results',
+  };
+  final shown = r.salvaged.entries
+      .where((e) => details || names.containsKey(e.key))
+      .toList();
+  final saved = shown.where((e) => e.value > 0).toList()
     ..sort((a, b) => b.value.compareTo(a.value));
-  final lost = r.salvaged.entries.where((e) => e.value == 0).toList();
-  final savedList = saved.map((e) => '${e.key} ${thousands(e.value)}').join(' · ');
-  final lostList = lost.map((e) => e.key).join(' · ');
+  final lost = shown.where((e) => e.value == 0).toList();
+  String name(String table) => details ? table : names[table]!;
+  final savedList =
+      saved.map((e) => '${name(e.key)} ${thousands(e.value)}').join(' · ');
+  final lostList = lost.map((e) => name(e.key)).join(' · ');
+  // From every table, not just the named ones: band data alone coming back is
+  // not "nothing".
+  final nothing = !r.salvaged.values.any((v) => v > 0);
+  final body = [
+    if (nothing)
+      l?.homeDbRebuiltNothingRecovered ?? 'Nothing could be read back.'
+    else if (saved.isNotEmpty)
+      l?.homeDbRebuiltRecovered(savedList) ?? 'Recovered: $savedList.',
+    if (lost.isNotEmpty)
+      l?.homeDbRebuiltEmpty(lostList) ?? 'Empty: $lostList.',
+  ].join(' ');
+  final kept = details
+      ? '${l?.homeDbRebuiltKept(r.quarantinePath) ?? 'The original file is kept at ${r.quarantinePath} — nothing was deleted.'}'
+          '\n\n${r.cause}'
+      : l?.homeDbRebuiltKeptHere ??
+          'The original file is kept on this phone. Nothing was deleted.';
   return StatusCard(
     l?.homeDbRebuiltTitle ?? 'Your database was rebuilt',
-    '${saved.isEmpty ? (l?.homeDbRebuiltNothingRecovered ?? 'Nothing could be read back.') : (l?.homeDbRebuiltRecovered(savedList) ?? 'Recovered: $savedList.')}'
-        '${lost.isEmpty ? '' : ' ${l?.homeDbRebuiltEmpty(lostList) ?? 'Empty: $lostList.'}'}'
-        '\n\n${l?.homeDbRebuiltKept(r.quarantinePath) ?? 'The original file is kept at ${r.quarantinePath} — nothing was deleted.'}'
-        '\n\n${r.cause}',
+    body.isEmpty ? kept : '$body\n\n$kept',
     fix: onShare == null ? '' : (l?.homeDbRebuiltShare ?? 'Share the old file'),
     onFix: onShare,
     icon: LucideIcons.databaseBackup,
@@ -835,9 +866,9 @@ StatusCard? staleInsightsCard(
           'Updating after the latest app update.',
       'stale' => built == null || built.isEmpty
           ? (l?.homeInsightsStaleOverWeek ??
-              'Your trends were last updated over a week ago. Sync your device to bring them up to date.')
+              'Your trends were last updated over a week ago.')
           : (l?.homeInsightsStaleOnDay(prettyDay(built, l)) ??
-              'Your trends were last updated on ${prettyDay(built, l)}. Sync your device to bring them up to date.'),
+              'Your trends were last updated on ${prettyDay(built, l)}.'),
       _ => l?.homeInsightsNoVersionStamp ?? 'Your trends are being updated. This takes a minute after a sync.',
     },
     fix: onSync == null ? '' : (l?.homeSyncBand ?? 'Sync your device'),
@@ -3218,7 +3249,7 @@ class _HomeScreenState extends State<HomeScreen>
         builder: (c) => StatusCard(
           l?.homeSyncingTitle ?? 'Syncing with your band',
           l?.homeSyncingBody ??
-              'Pulling data now — this can take a few minutes on a full backlog.',
+              'This can take a few minutes if there is a lot to catch up on.',
           leading: spinner,
           progress: syncStatusProgress(
               downloadProgressOf(c), todayLabel(widget.now), l),
@@ -3942,7 +3973,7 @@ class _HomeScreenState extends State<HomeScreen>
       l?.homeSteps ?? 'Steps',
       d.failedRings.contains(HomeRingKind.strain)
             ? '?'
-            : activity.steps.value == null ? (l?.homeStepsNone ?? 'None') : thousands(activity.steps.value),
+            : activity.steps.value == null ? (l?.homeStepsNone ?? 'No count') : thousands(activity.steps.value),
       // The sensor rides the line that is already there rather than adding a
       // row: the day is resolved per window now, so "8,412" can be the strap's
       // count, the phone's, or both, and the card has to say which. The split
@@ -3950,7 +3981,7 @@ class _HomeScreenState extends State<HomeScreen>
       sub: d.failedRings.contains(HomeRingKind.strain)
             ? ''
             : activity.steps.value == null
-          ? (l?.homeStepsNotRecorded ?? 'NOT RECORDED')
+          ? (l?.homeStepsNotRecorded ?? 'Not recorded')
           : [
               if (activity.stepGoal > 0)
                 l?.homeStepsPercentGoal(
@@ -4102,8 +4133,13 @@ class _HomeScreenState extends State<HomeScreen>
                 : (l?.homeSomeDayDataMissingTitle ??
                     'Some of this day\'s data is missing'),
             [
+              // Translated part by part: the joined block matches no string.
               for (final s in absent)
-                [s.what, s.why, s.fix].where((t) => t.isNotEmpty).join('. '),
+                [s.what, s.why, s.fix]
+                    .where((t) => t.isNotEmpty)
+                    .map((t) => presentationText(AppLocalizations.of(c), t))
+                    .map((t) => RegExp(r'[.!?。।]$').hasMatch(t) ? t : '$t.')
+                    .join(' '),
             ].join('\n'),
             icon: LucideIcons.circleDashed,
           ),
@@ -4193,7 +4229,7 @@ class _HomeScreenState extends State<HomeScreen>
                 // withheld.
                 why: d.insightsStale != null
                     ? (l?.homeNoPlanWhyStale ?? 'Your trends are being updated. This takes a minute after a sync.')
-                    : (l?.homeNoPlanWhyNone ?? 'None are established yet.'),
+                    : (l?.homeNoPlanWhyNone ?? 'No step, strain or sleep targets yet.'),
               ) ??
             const SizedBox.shrink()
         : Surface(

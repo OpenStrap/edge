@@ -353,7 +353,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
         else if (!day.logged)
           StatusCard(
             l?.nutritionEmptyTodayTitle ?? 'Nothing logged today',
-            l?.nutritionEmptyTodayBody ?? 'One tap is a complete log.',
+            l?.nutritionEmptyTodayBody ?? 'Log what you ate. Calories and protein are optional.',
             fix: l?.nutritionLogOccasionFix ?? 'Log an eating occasion',
             icon: LucideIcons.utensils,
             onFix: _logFood,
@@ -478,7 +478,12 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                       ? ''
                       : l?.nutritionNoCompleteDayTitle ??
                           'No complete day to average yet',
-                  held ? '' : l?.nutritionNoCompleteDayBody ?? 'You have none.',
+                  held
+                      ? ''
+                      : l?.nutritionDayCountsRuleFull(w.span) ??
+                          'A day counts once every occasion carries a figure '
+                              'and the log reaches the evening. None of the '
+                              'last ${w.span} days has.',
                   icon: LucideIcons.chartNoAxesColumn,
                 )
               : Surface(
@@ -721,7 +726,9 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
         else if (set.isEmpty)
           StatusCard(
             l?.nutritionNoTargetsTitle ?? 'No targets set',
-            l?.nutritionNoTargetsBody ?? 'A target here is one you type.',
+            l?.nutritionNoTargetsBody ??
+                'Set a daily energy or protein goal to compare with your '
+                    'seven-day average.',
             fix: l?.nutritionSetTargetFix ?? 'Set a target',
             icon: LucideIcons.target,
             onFix: () => _editTargets(data),

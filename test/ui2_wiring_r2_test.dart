@@ -639,7 +639,7 @@ void main() {
         cause: 'database disk image is malformed',
         quarantinePath: '/data/openstrap.corrupt.1755300000.db',
         salvaged: const {'day_result': 412, 'food_entry': 0, 'med_dose': 0},
-      ))!;
+      ), null, null, true)!;
       // The reassuring half.
       expect(card.why, contains('day_result 412'));
       // The half that actually tells someone their food log is gone. A summed
@@ -650,6 +650,20 @@ void main() {
       // And the original is still on disk — never imply a delete.
       expect(card.why, contains('/data/openstrap.corrupt.1755300000.db'));
       expect(card.why, contains('nothing was '));
+    });
+
+    test('Home leaves out table names, the path and the cause', () {
+      final card = dbRebuiltCard((
+        cause: 'database disk image is malformed',
+        quarantinePath: '/data/x.db',
+        salvaged: const {'decoded_onehz': 9, 'food_entry': 0},
+      ))!;
+      expect(card.why, contains('Empty: Food log.'));
+      expect(card.why, contains('kept on this phone'));
+      expect(card.why, isNot(contains('decoded_onehz')));
+      expect(card.why, isNot(contains('/data/x.db')));
+      expect(card.why, isNot(contains('malformed')));
+      expect(card.why, isNot(contains('Nothing could be read back')));
     });
 
     test('does not pretend when nothing came back', () {
