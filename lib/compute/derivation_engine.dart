@@ -11468,7 +11468,10 @@ class DerivationEngine {
     // sample — so a day worn 4 h out of 24 reported coverage 1.0. Only
     // `.minutes` is read here today; passing it keeps the result honest if
     // coverage is ever surfaced.
-    return ana.enmoSeries(samples, expectedMinutes: 1440).minutes;
+    //
+    // gRef only feeds `enmo`, which nothing reads off these rows, so skip the
+    // two day-length calibration sorts. Remove this before reading `.enmo`.
+    return ana.enmoSeries(samples, gRef: 1.0, expectedMinutes: 1440).minutes;
   }
 
   /// See `workoutSex` in profile.dart — the one definition, shared with the
