@@ -858,7 +858,7 @@ class _Setup extends StatelessWidget {
                         ? (l?.calmBreathingNeedsBandBeatTiming ??
                             'Needs the band on — the comparison is made from '
                                 'beat timing.')
-                        : breathingEffectLine(e ?? _noSessionsYet),
+                        : breathingEffectLine(e ?? _noSessionsYet, l),
                     style: F.cap.copyWith(color: p.ink3, height: 1.4),
                   ),
                   // The caveat rides WITH the finding, never as a footnote
@@ -867,7 +867,7 @@ class _Setup extends StatelessWidget {
                   if (connected && e != null && e.detected) ...[
                     const SizedBox(height: S.x2),
                     Text(
-                      kBreathingEffectCaveat,
+                      l?.breathingEffectCaveat ?? kBreathingEffectCaveat,
                       style: F.over.copyWith(color: p.ink3, height: 1.5),
                     ),
                   ],
@@ -1154,10 +1154,12 @@ class _Result extends StatelessWidget {
           ? (l?.calmBreathingPatternNotScored(app.breathingPattern.label) ??
               '${app.breathingPattern.label} is not scored. Resonance is the '
                   'one paced at the rate the score is built for.')
-          : app.breathingError ??
-                (l?.calmBreathingTooFewBeatTimings ??
+          : app.breathingError == null
+                ? (l?.calmBreathingTooFewBeatTimings ??
                     'Too few clean beat timings across the session to score '
-                        'it.'),
+                        'it.')
+                // the controller's only error is the connect one
+                : l?.calmBreathingConnectFirst ?? app.breathingError!,
     );
     return ListView(
       children: [

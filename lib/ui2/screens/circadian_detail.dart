@@ -531,11 +531,11 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         const SizedBox(height: S.x3),
         Text(
           l?.circadianDetailTroughText(
-                v.troughLabel,
+                _partLabel(v.troughLabel, l),
                 _hourClock(v.troughStartHour),
                 _hourClock(v.troughEndHour),
               ) ??
-              'The flattest stretch lands in ${v.troughLabel}, around '
+              'The flattest stretch lands in ${_partLabel(v.troughLabel, l)}, around '
                   '${_hourClock(v.troughStartHour)}–${_hourClock(v.troughEndHour)}.',
           style: F.body.copyWith(color: p.ink, height: 1.5),
         ),
@@ -562,7 +562,8 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     final showNights = _showNights && worst != null;
     final rows = <(String, String)>[
       if (d.chronotypeLabel.isNotEmpty)
-        (l?.circadianDetailChronotype ?? 'Natural bedtime', d.chronotypeLabel),
+        (l?.circadianDetailChronotype ?? 'Natural bedtime',
+            _chronoLabel(d.chronotypeLabel, l)),
       if (d.midFreeH != null)
         (l?.circadianDetailMidSleepFree ?? 'Mid-sleep, free days',
             _hourClock(d.midFreeH)),
@@ -718,3 +719,24 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         ]),
       );
 }
+
+// Analytics returns these as fixed English; unknown ones pass through.
+String _partLabel(String s, AppLocalizations? l) => switch (s) {
+      'the small hours' => l?.dayPartSmallHours ?? s,
+      'early morning' => l?.dayPartEarlyMorning ?? s,
+      'mid-morning' => l?.dayPartMidMorning ?? s,
+      'early afternoon' => l?.dayPartEarlyAfternoon ?? s,
+      'late afternoon' => l?.dayPartLateAfternoon ?? s,
+      'evening' => l?.dayPartEvening ?? s,
+      'late evening' => l?.dayPartLateEvening ?? s,
+      _ => s,
+    };
+
+String _chronoLabel(String s, AppLocalizations? l) => switch (s) {
+      'early type' => l?.chronotypeEarly ?? s,
+      'moderate early type' => l?.chronotypeModerateEarly ?? s,
+      'intermediate type' => l?.chronotypeIntermediate ?? s,
+      'moderate evening type' => l?.chronotypeModerateEvening ?? s,
+      'evening type' => l?.chronotypeEvening ?? s,
+      _ => s,
+    };

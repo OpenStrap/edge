@@ -3829,7 +3829,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _refreshable(Widget list) => LoadingStatus(pending: _model.loading,
       failed: _model.failed, query: _day ?? todayLabel(widget.now),
-      userInitiated: _model.cause.requested, label: 'Today',
+      userInitiated: _model.cause.requested,
+    label: AppLocalizations.of(context)?.tabToday ?? 'Today',
       child: RefreshIndicator(onRefresh: _pullToSync, child: list));
 
   Future<void> _pullToSync() async {

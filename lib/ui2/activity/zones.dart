@@ -397,7 +397,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
       return StatusCard(
         l?.activityZonesNoCeilingTitle ?? 'No measured ceiling yet',
         why != null
-            ? '$why$tail'
+            ? '${localizedText(l, why)}$tail'
             : (l?.activityZonesNoCeilingDefaultBody ??
                     'We only count a high reading the band held for 15 seconds while '
                         'you were moving. A one-second spike is not a heart '

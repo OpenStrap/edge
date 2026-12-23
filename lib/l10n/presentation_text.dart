@@ -29,6 +29,23 @@ String presentationText(AppLocalizations? l, String text) {
   if (needNights != null) {
     return l.supplementNeedNights(int.parse(needNights[1]!));
   }
+  final scoreNights = RegExp(
+    r'^Needs (\d+) more nights? before (?:recovery|readiness) can score\.$',
+  ).firstMatch(text);
+  if (scoreNights != null) {
+    return l.supplementRecoveryNeedsNights(int.parse(scoreNights[1]!));
+  }
+  if (RegExp(
+    r'^Needs more consistently measured nights before '
+    r'(?:recovery|readiness) can score\.$',
+  ).hasMatch(text)) {
+    return l.supplementRecoveryNeedsSteadyNights;
+  }
+  if (RegExp(
+    r'^Today.s (?:recovery|readiness) looked too extreme',
+  ).hasMatch(text)) {
+    return l.supplementRecoveryTooExtreme;
+  }
   final needDays = RegExp(
     r'^Wear (\d+) more days? to unlock$',
   ).firstMatch(text);

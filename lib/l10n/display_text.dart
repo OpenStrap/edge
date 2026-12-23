@@ -583,6 +583,13 @@ String localizedText(AppLocalizations? l, String text) {
     "The mean of RMSSD across every 5-minute window of the detected sleep session that holds at least 20 clean successive differences. Beats outside 300–2000 ms, and beats more than 20% from their local median, are dropped first. On a night whose beat timing looks noisy, only windows that pass the jitter check on their own, or that sit on a steady breathing line, count; a window, or a night, whose beats add up to more time than passed is left out. Older nights whose raw beats are gone keep the value an earlier version of this method gave them. Pulse-derived, so this is PRV: real and trendable, but not ECG HRV." =>
       l.investigateMethodHrvRmssd,
     "Readiness" => l.readinessDetailTitle,
+    "Thinking…" => l.coachStatusThinking,
+    "Reading today…" => l.coachStatusReadingToday,
+    "Checking the weather…" => l.coachStatusWeather,
+    "Reading your calendar…" => l.coachStatusCalendar,
+    "The API key was cleared because the endpoint changed." =>
+      l.coachKeyClearedEndpoint,
+    "stage" => l.coachFiguresStageUnit,
     "Reading your food log…" => l.supplementReadingYourFoodLog4efdaa,
     "Reading your medications…" => l.supplementReadingYourMedications855987,
     "Recommended bedtime" => l.supplementRecommendedBedtime4cba4c,

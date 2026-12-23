@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../l10n/app_localizations.dart';
 import '../theme.dart';
 import 'placeholder_paint.dart';
 import 'settling_height.dart';
@@ -364,7 +365,9 @@ class _PendingContentState extends State<PendingContent>
         active: _nested || _presenting || _fade.isAnimating,
         child: Semantics(
           label: _presenting && !_nested && widget.pendingLabel == null
-              ? (widget.refreshing ? 'Updating' : 'Loading')
+              ? (widget.refreshing
+                  ? AppLocalizations.of(context)?.loadingUpdating ?? 'Updating'
+                  : AppLocalizations.of(context)?.loadingPlain ?? 'Loading')
               : null,
           child: ExcludeFocus(
             excluding: _presenting,

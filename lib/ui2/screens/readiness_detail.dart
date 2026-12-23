@@ -109,7 +109,8 @@ class ReadinessData {
     );
   }
 
-  static Future<ReadinessData> load(LocalRepository repo) async {
+  static Future<ReadinessData> load(LocalRepository repo,
+      [AppLocalizations? l]) async {
     final today = await repo.getToday();
     final cd = await repo.getInsights();
     final chart = await repo.getChart('recovery');
@@ -124,7 +125,7 @@ class ReadinessData {
     final readiness = head['recovery_state'] == 'provisional'
         ? metricOf(daily is Map ? daily['readiness_provisional'] : null)
         : overnightMetric(
-            today, daily is Map ? daily['readiness'] : null);
+            today, daily is Map ? daily['readiness'] : null, l);
 
     return ReadinessData(
       head: head,
@@ -182,7 +183,7 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
   @override
   Future<ReadinessData> read(LocalRepository repo) =>
       requestedDay == todayLabel()
-          ? ReadinessData.load(repo)
+          ? ReadinessData.load(repo, AppLocalizations.of(context))
           : ReadinessData.loadForDay(repo, requestedDay!);
 
   // Opened with no day: every read is today's, so a retry after midnight reads
@@ -268,9 +269,11 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
           // (every input already cleared its floor), so the first function
           // alone fell straight to the generic fallback for it.
           Builder(builder: (c) {
-            final diagReason = readinessInputShortfallNote(d.absentDiag) ??
+            final diagReason = readinessInputShortfallNote(d.absentDiag,
+                    metricName: 'recovery') ??
                 readinessUnstableBaselineNote(
-                    d.absentDiag?['note']?.toString());
+                    d.absentDiag?['note']?.toString(),
+                    metricName: 'recovery');
             // StatusCard.forMetric prefers a prose note already ON the
             // metric (`told`, via whyFromNote) over `why:` — deliberately,
             // for screen-authored text like the held-over "nothing synced

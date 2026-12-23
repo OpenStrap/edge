@@ -28,6 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/display_text.dart';
 import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../ui2.dart';
@@ -127,7 +128,7 @@ class DriverFacts {
 
   /// The plain name. `driverLabel`, not `spec.title` — this row says "Breathing
   /// rate", and its own chart must not be headed "Respiratory rate".
-  String get label => driverLabel(key);
+  String label([AppLocalizations? l]) => driverLabel(key, l);
 
   /// Skin temperature is a raw uncalibrated ADC deviation. Its spec suppresses
   /// the chart for that reason, and the same flag suppresses the NUMBERS: a row
@@ -393,13 +394,13 @@ class _DriverTile extends StatelessWidget {
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(f.label, style: F.body.copyWith(color: p.ink)),
+            Text(f.label(l), style: F.body.copyWith(color: p.ink)),
             if (value != null)
               Text(value, style: F.cap.copyWith(color: p.ink2, height: 1.4)),
             if (quals.isNotEmpty)
               Text(quals, style: F.over.copyWith(color: p.ink3, height: 1.4)),
             if (why != null)
-              Text(why, style: F.over.copyWith(color: p.ink3, height: 1.4)),
+              Text(uiText(c, why), style: F.over.copyWith(color: p.ink3, height: 1.4)),
           ]),
         ),
         // No contribution number means no number — never a bare em-dash. The
@@ -428,10 +429,10 @@ class _DriverTile extends StatelessWidget {
         Pressable(
           onTap: onTap,
           semanticLabel: open
-              ? (l?.driverBreakdownHideHistory(f.label) ??
-                  '${f.label}, hide its history')
-              : (l?.driverBreakdownShowHistory(f.label) ??
-                  '${f.label}, show its history'),
+              ? (l?.driverBreakdownHideHistory(f.label(l)) ??
+                  '${f.label(l)}, hide its history')
+              : (l?.driverBreakdownShowHistory(f.label(l)) ??
+                  '${f.label(l)}, show its history'),
           child: head,
         ),
       if (open) ...[
@@ -465,7 +466,7 @@ Widget _chart(BuildContext c, P p, DriverFacts f) {
   );
 
   return ChartFrame(
-    title: f.label,
+    title: f.label(l),
     unit: f.spec.unit,
     height: 110,
     yAxis: axis,

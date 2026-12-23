@@ -713,7 +713,7 @@ void main() {
           findsOneWidget);
       // The banner says it once, off the note. 14 − 6 = 8.
       expect(find.textContaining('Need 8 more nights'), findsOneWidget);
-      expect(find.textContaining('before readiness can score'), findsNothing);
+      expect(find.textContaining('before recovery can score'), findsNothing);
     });
 
     testWidgets('a scored day carries no diagnostic at all', (t) async {
@@ -744,7 +744,7 @@ void main() {
             'rhr': {'value': true, 'baseline_n': 6, 'baseline_sd': 1.2},
             'note': 'need_baseline:have=6,need=14',
           })));
-      expect(find.textContaining('before readiness can score'), findsNothing);
+      expect(find.textContaining('before recovery can score'), findsNothing);
       expect(find.textContaining('Need 8 more nights'), findsOneWidget);
     });
 
@@ -755,7 +755,7 @@ void main() {
               data: ReadinessData(
                   heldOverNight: '2026-05-16', absentDiag: diag)));
       expect(find.textContaining('The last night scored was'), findsOneWidget);
-      expect(find.textContaining('before readiness can score'),
+      expect(find.textContaining('before recovery can score'),
           findsOneWidget);
     });
   });
