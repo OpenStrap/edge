@@ -140,14 +140,17 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              ValueListenableBuilder<int>(
-                                valueListenable: _tick,
-                                builder: (_, _, _) => Text(
-                                  formatStopwatch(_sw.elapsed),
-                                  style: F.n48.copyWith(
-                                    color: p.ink,
-                                    fontFeatures: _tabular,
-                                    height: 1,
+                              // Repaints every frame; keep it off the rest.
+                              RepaintBoundary(
+                                child: ValueListenableBuilder<int>(
+                                  valueListenable: _tick,
+                                  builder: (_, _, _) => Text(
+                                    formatStopwatch(_sw.elapsed),
+                                    style: F.n48.copyWith(
+                                      color: p.ink,
+                                      fontFeatures: _tabular,
+                                      height: 1,
+                                    ),
                                   ),
                                 ),
                               ),

@@ -10,6 +10,7 @@ import '../../l10n/date_text.dart';
 import '../../l10n/display_text.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -348,7 +349,8 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
   EcgController? _c;
   Ticker? _ticker;
   Timer? _slowTick;
-  double _phase = 0;
+  // A listenable: only the illustration follows the per-frame pulse.
+  final _phase = ValueNotifier<double>(0);
   Duration _lastPreview = Duration.zero;
 
   @override
@@ -383,10 +385,21 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
       _lastPreview = elapsed;
       _c?.preview.tick();
     }
-    if (mounted) setState(() => _phase = t);
+    _phase.value = t;
   }
 
   void _onController() {
+    // Nothing animates once the reading is over, so neither does the ticker.
+    final ticker = _ticker;
+    final live = EcgCaptureBody.isCapturingPhase(_c!.state.phase);
+    if (ticker != null && live != ticker.isActive) {
+      if (live) {
+        _lastPreview = Duration.zero;
+        ticker.start();
+      } else {
+        ticker.stop();
+      }
+    }
     if (mounted) setState(() {});
   }
 
@@ -395,6 +408,7 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
     _ticker?.dispose();
     _slowTick?.cancel();
     _c?.removeListener(_onController);
+    _phase.dispose();
     // Leaving the screen by any route stops the reading (fire-and-forget:
     // the controller's own cleanup path is idempotent).
     final c = _c;
@@ -443,7 +457,8 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
                       : EcgCaptureBody(
                           state: s,
                           wrist: widget.wrist,
-                          phase: _phase,
+                          phase: _phase.value,
+                          pulse: _phase,
                           live: ctl.live,
                           scheduler: ctl.preview,
                           onRetry: ctl.retry,
@@ -470,6 +485,9 @@ class EcgCaptureBody extends StatelessWidget {
   final EcgCaptureState state;
   final EcgWrist wrist;
   final double phase;
+
+  /// The running pulse; [phase] is the frozen value when there is none.
+  final ValueListenable<double>? pulse;
   final EcgWaveformBuffer live;
   final EcgPreviewScheduler scheduler;
   final VoidCallback onRetry;
@@ -482,6 +500,7 @@ class EcgCaptureBody extends StatelessWidget {
     required this.state,
     required this.wrist,
     required this.phase,
+    this.pulse,
     required this.live,
     required this.scheduler,
     required this.onRetry,
@@ -489,6 +508,17 @@ class EcgCaptureBody extends StatelessWidget {
     required this.onDone,
     required this.onView,
   });
+
+  static bool isCapturingPhase(EcgCapturePhase phase) => switch (phase) {
+    EcgCapturePhase.recovering ||
+    EcgCapturePhase.preparing ||
+    EcgCapturePhase.starting ||
+    EcgCapturePhase.waiting ||
+    EcgCapturePhase.active ||
+    EcgCapturePhase.contactLost ||
+    EcgCapturePhase.restarting => true,
+    _ => false,
+  };
 
   @override
   Widget build(BuildContext c) {
@@ -519,16 +549,7 @@ class EcgCaptureBody extends StatelessWidget {
           ),
         );
 
-    final capturing = switch (s.phase) {
-      EcgCapturePhase.recovering ||
-      EcgCapturePhase.preparing ||
-      EcgCapturePhase.starting ||
-      EcgCapturePhase.waiting ||
-      EcgCapturePhase.active ||
-      EcgCapturePhase.contactLost ||
-      EcgCapturePhase.restarting => true,
-      _ => false,
-    };
+    final capturing = isCapturingPhase(s.phase);
     final armed = switch (s.phase) {
       EcgCapturePhase.starting ||
       EcgCapturePhase.waiting ||
@@ -559,14 +580,17 @@ class EcgCaptureBody extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: S.x8),
         children: [
           const SizedBox(height: S.x2),
-          EcgTouchIllustration(
-            wrist: wrist,
-            t: phase,
-            contact: measuring,
-            semanticLabel:
-                l?.ecgIllustration ??
-                'Illustration: the band on your wrist, and the thumb and index '
-                    'finger of your other hand touching its two metal sides.',
+          ValueListenableBuilder<double>(
+            valueListenable: pulse ?? AlwaysStoppedAnimation(phase),
+            builder: (_, t, _) => EcgTouchIllustration(
+              wrist: wrist,
+              t: t,
+              contact: measuring,
+              semanticLabel:
+                  l?.ecgIllustration ??
+                  'Illustration: the band on your wrist, and the thumb and index '
+                      'finger of your other hand touching its two metal sides.',
+            ),
           ),
           const SizedBox(height: S.x4),
           body(
