@@ -438,6 +438,13 @@ void main() {
         'chunk_id': 'new', 'kind': 'k', 'status': 's',
         'created_at': recent * 1000, 'updated_at': recent * 1000,
       });
+      // A ms column: the old row is above any seconds cutoff and must still go.
+      for (final ts in [old, recent]) {
+        await db.insert('raw_archive_frames', {
+          'hash': Uint8List.fromList([ts % 256]), 'packet_type': 1,
+          'captured_at': ts * 1000, 'reason': 'test',
+        });
+      }
       for (final day in ['2029-12-01', '2030-01-19']) {
         await db.insert('day_result', {
           'day_id': day, 'algo_version': 1, 'payload_json': '{}',
@@ -463,6 +470,10 @@ void main() {
           r['rec_ts']
       ], [recent, recent + 1]);
       expect(await counts(db), before, reason: 'live database untouched');
+      expect([
+        for (final r in await copy.query('raw_archive_frames'))
+          r['captured_at']
+      ], [recent * 1000]);
 
       // Fewer days of second-by-second data: only those tables shrink.
       final mid = nowSec - 5 * 86400;

@@ -12668,6 +12668,10 @@ class LocalDb {
     /// The `$rowidKey` cursor column is read off the raw page here and
     /// stripped before the rows are written.
     ///
+    /// [bounded]: for the big raw tables, whose filtered column is indexed.
+    /// Looks the range's rowid bounds up first so the walk does not cover the
+    /// whole table once per exported day.
+    ///
     /// PAGING COLUMN: rowid, not the filtered column, so one helper serves
     /// every table regardless of what it is filtered on. That means a filtered
     /// page walks the rowid chain and tests the predicate per row rather than
@@ -12683,10 +12687,21 @@ class LocalDb {
       String table, {
       String? where,
       List<Object?> whereArgs = const [],
+      bool bounded = false,
     }) async {
       var lastRowid = 0;
+      var clause = where == null ? '' : 'AND ($where) ';
+      if (bounded) {
+        final b = (await src.rawQuery(
+          'SELECT MIN(rowid) AS lo, MAX(rowid) AS hi FROM $table WHERE $where',
+          whereArgs,
+        ))
+            .first;
+        if (b['lo'] == null) return;
+        lastRowid = (b['lo'] as int) - 1;
+        clause = 'AND rowid <= ${b['hi']} $clause';
+      }
       while (true) {
-        final clause = where == null ? '' : 'AND ($where) ';
         final page = await src.rawQuery(
           'SELECT rowid AS $rowidKey, * FROM $table '
           'WHERE rowid > ? $clause'
@@ -12721,7 +12736,13 @@ class LocalDb {
       String table, {
       String? where,
       List<Object?> whereArgs = const [],
-    }) => copyPaged(table, where: where, whereArgs: whereArgs);
+      bool bounded = false,
+    }) => copyPaged(
+          table,
+          where: where,
+          whereArgs: whereArgs,
+          bounded: bounded,
+        );
 
     Future<void> copyRawRange(int startSec, int endSec) async {
       // Both decoded tables are copied on their own ranges. R-R is NOT pulled
@@ -12731,6 +12752,7 @@ class LocalDb {
         'decoded_onehz',
         where: 'rec_ts >= ? AND rec_ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       // By hour, on decoded_rr's rec_ts index: a rowid walk filtered on
       // rec_ts would scan the whole table once per exported day, and an hour
@@ -12758,16 +12780,19 @@ class LocalDb {
         'samples',
         where: 'ts >= ? AND ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       await copyRows(
         'events',
         where: 'ts >= ? AND ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       await copyRows(
         'band_events',
         where: 'ts >= ? AND ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       await copyRows(
         'band_battery',
