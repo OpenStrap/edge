@@ -391,12 +391,24 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   /// nullable so a bodyweight set is not a zero-kilo set, which means a week of
   /// pull-ups contributes nothing here and must not be read as an easy week.
   /// No records, no bests, no comparison with last week.
-  Widget _tonnageCard(BuildContext c, P p, _WorkoutData d) {
+  Widget _tonnageCard(BuildContext c, P p, _WorkoutData data) {
     final loc = AppLocalizations.of(c);
     final end = d.trimpEnd ?? DateTime.now();
+    // Stored in kg; drawn and read out in the unit the sets were logged in.
+    final u = unitsOf(c);
+    final d = (
+      trimpEnd: data.trimpEnd,
+      tonnagePartial: data.tonnagePartial,
+      tonnage7: <double?>[
+        for (final v in data.tonnage7)
+          v == null ? null : u?.weightValue(v) ?? v,
+      ],
+    );
     final axis = AxisSpec.of([for (final v in d.tonnage7) ?v], floor: 0);
     final title = loc?.workoutMechanicalLoadTitle ?? 'Mechanical load';
-    final unit = loc?.workoutKgLiftedUnit ?? 'kg lifted';
+    final unit = u?.isImperial == true
+        ? (loc?.workoutLbLiftedUnit ?? 'lb lifted')
+        : (loc?.workoutKgLiftedUnit ?? 'kg lifted');
     return Surface(
       child: SlotScrub(
         series: d.tonnage7,

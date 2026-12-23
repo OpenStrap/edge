@@ -40,6 +40,7 @@ import '../../health/health_measurement_import.dart';
 import '../../health/health_rhr_seed.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../screens/home_screen.dart' show unitsOf;
 import '../ui2.dart';
 import 'devices.dart' show formatDayTime;
 
@@ -215,6 +216,7 @@ class _PhoneImportState extends State<PhoneImport> {
     final labels = _kindLabels(c);
     final seed = _seed;
     final cmp = _compare;
+    final units = unitsOf(c);
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -394,8 +396,15 @@ class _PhoneImportState extends State<PhoneImport> {
                         LucideIcons.clipboardList,
                         C.teal,
                         labels[kind]!,
-                        _formatValue(row['value']),
-                        unit: '${row['unit'] ?? ''}',
+                        // Stored in °C; shown in the user's unit.
+                        _formatValue(kind == kKindBodyTemp && row['value'] is num
+                            ? units?.tempValue(
+                                    (row['value'] as num).toDouble()) ??
+                                row['value']
+                            : row['value']),
+                        unit: kind == kKindBodyTemp
+                            ? units?.tempUnit ?? '°C'
+                            : '${row['unit'] ?? ''}',
                         sub: _sourceLine(c, row),
                       ),
                     ],

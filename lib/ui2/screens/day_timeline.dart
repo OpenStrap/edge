@@ -46,6 +46,7 @@ import '../../data/med_store.dart';
 import '../../data/nutrition_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/units_controller.dart';
 import '../activity/catalogue.dart' show activityByName;
 import '../profile/devices.dart'
     show DeviceFilter, DeviceOption, signalCandidates;
@@ -666,11 +667,12 @@ class TimelineData {
     LocalRepository repo, {
     String? want,
     AppLocalizations? l,
+    UnitsController? units,
   }) =>
-      repo.sharingDayReads(() => _read(repo, want, l));
+      repo.sharingDayReads(() => _read(repo, want, l, units));
 
-  static Future<TimelineData> _read(
-      LocalRepository repo, String? want, AppLocalizations? l) async {
+  static Future<TimelineData> _read(LocalRepository repo, String? want,
+      AppLocalizations? l, UnitsController? units) async {
     final days = await repo.availableDays();
     final today = await repo.getToday();
     final day = pickDay(
@@ -751,7 +753,7 @@ class TimelineData {
                 l, (r['vendor_key'] as String?) ?? (r['key'] as String?) ?? ''),
             r['value'] == null
                 ? '${r['attribution']}'
-                : '${observationValue(r['value'] as num)}${(r['unit'] as String?)?.isNotEmpty == true ? ' ${r['unit']}' : ''} · ${r['attribution']}',
+                : '${observationText(r['value'] as num, r['unit'] as String?, units)} · ${r['attribution']}',
             LucideIcons.tag,
           ),
           if (bmiOf(
@@ -785,6 +787,18 @@ String measurementTitle(AppLocalizations? l, String name) => switch ((l, name)) 
 /// A stored observation's value: whole, or to one decimal.
 String observationValue(num v) =>
     v == v.roundToDouble() ? '${v.round()}' : displayFixed(v, 1);
+
+/// [observationValue] with its unit, in the user's units. A scale's kg and a
+/// thermometer's °C are absolute readings; null [units] keeps them as stored.
+String observationText(num v, String? unit, UnitsController? units) {
+  if (units != null && units.isImperial) {
+    if (unit == 'kg') return units.weight(v);
+    if (unit == '°C') {
+      return '${observationValue(units.tempValue(v.toDouble()))} ${units.tempUnit}';
+    }
+  }
+  return '${observationValue(v)}${unit?.isNotEmpty == true ? ' $unit' : ''}';
+}
 
 class DayTimelineScreen extends StatefulWidget {
   const DayTimelineScreen({super.key, this.day, this.data});
@@ -827,8 +841,14 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
   }
 
   @override
-  Future<TimelineData> read(LocalRepository repo) =>
-      TimelineData.load(repo, want: requestedDay, l: AppLocalizations.of(context));
+  Future<TimelineData> read(LocalRepository repo) {
+    UnitsController? units;
+    try {
+      units = context.read<UnitsController>();
+    } catch (_) {}
+    return TimelineData.load(repo,
+        want: requestedDay, l: AppLocalizations.of(context), units: units);
+  }
 
   Future<void> _selectDevice(String? id) async {
     final token = ++_deviceToken;
