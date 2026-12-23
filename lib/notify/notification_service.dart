@@ -747,6 +747,26 @@ class NotificationService {
     }
   }
 
+  /// [cancel] for a slot band, limited to the ids that hold something (pending
+  /// or shown). On Android every cancel rewrites the plugin's whole schedule
+  /// cache, even for an empty slot. A failed query cancels the whole band.
+  Future<void> cancelBand(int base, int count) async {
+    Set<int>? held;
+    try {
+      // Pending first: one that fires in between then shows up as active.
+      final pending = await _plugin.pendingNotificationRequests();
+      final active = await _plugin.getActiveNotifications();
+      held = {
+        ...pending.map((r) => r.id),
+        ...active.map((n) => n.id).whereType<int>(),
+      };
+    } catch (_) {}
+    await Future.wait([
+      for (var i = base; i < base + count; i++)
+        if (held == null || held.contains(i)) cancel(i),
+    ]);
+  }
+
   /// Ids of the currently PENDING (armed, not yet fired) OS notifications.
   /// A one-shot that already fired is no longer in this list — that is the
   /// only way Dart can tell "armed" from "delivered" for a scheduled slot.
