@@ -173,6 +173,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     s.observe(
       bandTotal: app.liveStrapRawSteps,
       nowMs: DateTime.now().millisecondsSinceEpoch,
+      linked: app.isConnected,
     );
     // The household family's reference is the phone. Read it as the routine
     // runs rather than only at the end, so a permission failure surfaces while
@@ -412,6 +413,10 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
           l?.stepCalCadenceOutOfRange ??
               'The band could not find a walking rhythm in that routine. Start '
                   'walking right after you press start and keep a steady pace.',
+        StepRunRejection.linkDropped =>
+          l?.stepCalLinkDropped ??
+              'The band disconnected during that routine, so some steps were '
+                  'missed. Start it again.',
         StepRunRejection.routineTooShort =>
           l?.stepCalRoutineTooShort ??
               'That routine ended before the timer finished. Keep going until '
