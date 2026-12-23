@@ -504,7 +504,8 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
                 : (l?.investigateNo ?? 'no'))),
       ]),
       const SizedBox(height: S.x3),
-      if (freq['total'] == null)
+      // No envelope = never computed, so there is no reason to report.
+      if (d.hrv['hrv_freq'] != null && freq['total'] == null)
         StatusCard(
           l?.investigateNoFrequencySpectrum ??
               'No frequency-domain spectrum for this night',

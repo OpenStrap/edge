@@ -235,6 +235,13 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
                       'compute for you.',
               style: F.cap.copyWith(color: P.of(s).ink3, height: 1.4),
             ),
+            const SizedBox(height: S.x1),
+            Text(
+              l?.activityZonesManualHidesChart ??
+                  'While your own zones are set, the 28-day intensity chart '
+                      'is hidden.',
+              style: F.cap.copyWith(color: P.of(s).ink3, height: 1.4),
+            ),
             const SizedBox(height: S.x4),
             for (var i = 0; i < 5; i++) ...[
               OsTextField(
@@ -242,7 +249,10 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
                 label:
                     l?.supplementZoneStartsAt(i + 1, localizedText(l, names[i])) ??
                     'Z${i + 1} · ${names[i]} starts at',
-                hint: l?.activityZonesBpmUnit ?? 'bpm',
+                // the edge in force now, so one change needs no recall
+                hint: d.zones.length == 5
+                    ? '${d.zones[i].lo} ${l?.activityZonesBpmUnit ?? 'bpm'}'
+                    : l?.activityZonesBpmUnit ?? 'bpm',
                 keyboard: TextInputType.number,
               ),
               const SizedBox(height: S.x3),

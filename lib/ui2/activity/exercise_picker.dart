@@ -285,11 +285,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
       child: Semantics(
         selected: selected,
         child: Pressable(
-          onTap: () => setState(() {
-            filter = value;
-            query = '';
-            search.clear();
-          }),
+          onTap: () => setState(() => filter = value),
           child: Container(
             padding:
                 const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),

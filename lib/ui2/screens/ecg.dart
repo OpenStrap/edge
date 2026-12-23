@@ -105,6 +105,7 @@ class EcgHomeScreen extends StatefulWidget {
 class _EcgHomeScreenState extends State<EcgHomeScreen> {
   List<EcgReading> _readings = const [];
   bool _loaded = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -120,9 +121,10 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
       setState(() {
         _readings = list;
         _loaded = true;
+        _failed = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loaded = true);
+      if (mounted) setState(() => _failed = true);
     }
   }
 
@@ -204,7 +206,17 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
             onTap: canTake ? () => _take(c, app) : null,
           ),
           const SizedBox(height: S.x4),
-          if (_loaded && _readings.isEmpty)
+          if (_failed)
+            StatusCard(
+              l?.wellnessLoadFailedTitle ?? 'This could not be read',
+              l?.wellnessLoadFailedBody ??
+                  'Reading your stored data failed. Nothing was deleted — this '
+                      'is a read that went wrong, not missing data.',
+              fix: l?.homeTryAgain ?? 'Try again',
+              icon: LucideIcons.databaseZap,
+              onFix: _load,
+            )
+          else if (_loaded && _readings.isEmpty)
             StatusCard(
               l?.ecgHistoryEmpty ?? 'No readings yet.',
               l?.ecgHistoryEmptyWhy ??
