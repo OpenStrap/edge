@@ -631,7 +631,7 @@ class PosterStatRow extends StatelessWidget {
 /// print '1h' in the value slot.
 (String, String?) splitStatUnit(String s) {
   // No letters in the value: '24 bpm in 60 s' is not '24 bpm in 60' + 's'.
-  final m = RegExp(r'^([^a-zA-Z]+?)\s+([a-zA-Z/][a-zA-Z/]*)$')
+  final m = RegExp(r'^([^a-zA-Z]+?)\s+([°a-zA-Z/][a-zA-Z/]*)$')
       .firstMatch(s.trim());
   return m == null ? (s, null) : (m.group(1)!, m.group(2)!);
 }
@@ -649,6 +649,8 @@ IconData posterStatIcon(String name) => switch (name) {
       'Volume' => LucideIcons.dumbbell,
       'Sets' => LucideIcons.layers,
       'Laps' => LucideIcons.repeat,
+      'Critical speed' => LucideIcons.chevronsRight,
+      'Core temp (est.)' => LucideIcons.thermometer,
       _ => LucideIcons.activity,
     };
 

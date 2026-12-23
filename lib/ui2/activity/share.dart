@@ -552,6 +552,8 @@ List<(String, String)> _available(ActivityResult r, [UnitsController? u]) => [
     ),
   if (!r.strength.isEmpty) ('Sets', '${r.strength.setCount}'),
   if (r.lapCount != null) ('Laps', '${r.lapCount}'),
+  if (criticalSpeedText(r, u) case final v?) ('Critical speed', v),
+  if (coreTempText(r, u) case final v?) ('Core temp (est.)', v),
 ];
 
 
