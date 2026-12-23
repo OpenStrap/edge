@@ -239,6 +239,7 @@ void main() {
       expect(dayLabel(DateTime(2026, 3, 9, 7), now: now), 'Today');
       expect(dayLabel(DateTime(2026, 3, 8, 7), now: now), 'Yesterday');
       expect(dayLabel(DateTime(2026, 3, 7, 7), now: now), 'Sat 7 Mar');
+      expect(dayLabel(DateTime(2025, 3, 7, 7), now: now), 'Fri 7 Mar 2025');
     },
     skip: Platform.isWindows ? 'POSIX setenv/tzset only' : null,
   );

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/clock_format.dart';
 import '../../state/live_sleep_policy.dart';
 import '../ui2.dart';
 
@@ -99,8 +100,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     final p = P.of(c);
     final since = start == null
         ? null
-        : MaterialLocalizations.of(c).formatTimeOfDay(TimeOfDay.fromDateTime(
-            DateTime.fromMillisecondsSinceEpoch(start * 1000)));
+        : formatClockOf(DateTime.fromMillisecondsSinceEpoch(start * 1000));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (start == null)
         TextButton.icon(

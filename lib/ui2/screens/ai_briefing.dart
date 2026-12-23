@@ -27,7 +27,7 @@ import '../../coach/coach_engine.dart' show CoachException;
 import '../../l10n/app_localizations.dart';
 import '../ui2.dart';
 import 'coach.dart' show CoachSetup, kCoachAccent;
-import 'home_screen.dart' show go, pad, repoOf;
+import 'home_screen.dart' show go, pad, prettyDay, repoOf;
 
 class AiBriefingScreen extends StatefulWidget {
   final BriefingPeriod period;
@@ -174,7 +174,8 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                 uiText(c, widget.period.title),
                 sub: b == null
                     ? ''
-                    : (l?.aiBriefingForDay(b.day) ?? 'FOR ${b.day}'),
+                    : (l?.aiBriefingForDay(prettyDay(b.day, l)) ??
+                        'For ${prettyDay(b.day)}'),
               ),
             ),
             Expanded(

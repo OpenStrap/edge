@@ -884,7 +884,7 @@ class _DataScreenState extends State<DataScreen> {
               l?.dataExportDates ?? 'Date range',
               value: _range == null
                   ? (l?.dataExportAllData ?? 'All data')
-                  : '${dayLabelOf(_range!.start)} – ${dayLabelOf(_range!.end)}',
+                  : '${displayDate(c, _range!.start)} – ${displayDate(c, _range!.end)}',
               onTap: _busy ? null : _pickRange),
           if (_range != null)
             SetRow(LucideIcons.calendar, C.n500,

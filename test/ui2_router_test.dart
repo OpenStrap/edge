@@ -26,6 +26,7 @@ import 'package:openstrap_edge/notify/tap_router.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/sync/paired_device.dart' show PairedDevice;
 import 'package:openstrap_edge/import/backup_crypto.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/onboarding/pairing.dart';
 import 'package:openstrap_edge/ui2/onboarding/profile_setup.dart';
 import 'package:openstrap_edge/ui2/onboarding/welcome.dart'
@@ -425,6 +426,11 @@ void main() {
     test('the date reads as a date a person can hold', () {
       expect(formatDay(DateTime(2026, 9, 3)), 'Thu 3 Sep');
       expect(formatDay(DateTime(2026, 1, 1)), 'Thu 1 Jan');
+    });
+
+    test('a translated date keeps its own word order', () {
+      final zh = lookupAppLocalizations(const Locale('zh'));
+      expect(formatDay(DateTime(2026, 9, 3), zh), startsWith('9月3日'));
     });
   });
 

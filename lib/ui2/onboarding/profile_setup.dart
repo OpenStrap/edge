@@ -342,7 +342,12 @@ class _Field extends StatelessWidget {
 
 /// "Thu 4 Sep" — a date a person can hold, not an ISO string. Local by
 /// construction; the app's day labels are local everywhere.
-String formatDay(DateTime d, [AppLocalizations? l]) =>
-    l?.localeName.startsWith('ru') == true
-    ? localizedDate(d, l!.localeName, pattern: 'EEE d MMM')
-    : '${weekdayShortName(d.weekday, l)} ${d.day} ${monthShortName(d.month, l)}';
+/// Translated locales use their own word order; [year] appends the year.
+String formatDay(DateTime d, [AppLocalizations? l, bool year = false]) =>
+    l == null || l.localeName == 'en'
+    ? '${weekdayShortName(d.weekday, l)} ${d.day} ${monthShortName(d.month, l)}'
+        '${year ? ' ${d.year}' : ''}'
+    : localizedDate(d, l.localeName,
+        pattern: year
+            ? 'yMMMEd'
+            : (l.localeName == 'ru' ? 'EEE d MMM' : 'MMMEd'));

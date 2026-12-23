@@ -1281,9 +1281,8 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                                                   : p.card2,
                                         ),
                                         child: Text(
-                                          weekdayShortName(d, l)
-                                              .characters
-                                              .first,
+                                          MaterialLocalizations.of(c)
+                                              .narrowWeekdays[d % 7],
                                           style: F.cap.copyWith(
                                             color: isRecurring &&
                                                     _days.contains(d)
