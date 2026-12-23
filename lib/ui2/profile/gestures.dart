@@ -95,7 +95,7 @@ class BandGesturesView extends StatelessWidget {
                     ),
                   ),
                 ),
-                settingsGroup(c, l?.gesturesItDoesTitle ?? 'It does', [
+                settingsGroup(c, l?.gesturesItDoesTitle ?? 'Action', [
                   for (final a in offered)
                     _ActionRow(
                       action: a,

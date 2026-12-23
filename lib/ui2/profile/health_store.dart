@@ -143,7 +143,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                           l?.settingsHealthRequestPermsTitle ??
                               'Request permissions',
                           sub: l?.settingsHealthRequestPermsSub(store) ??
-                              'Asks $store for the types not yet decided — to change an existing choice use Settings → Health → Data Access & Devices',
+                              'Asks $store only about types marked Not asked',
                           onTap: () async {
                         await app.requestHealth();
                         if (!c.mounted) return;
@@ -152,7 +152,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                       SetRow(LucideIcons.settings, C.blue,
                           l?.settingsHealthOpenSystemTitle ?? 'Open Health app',
                           sub: l?.settingsHealthOpenSystemSub(store) ??
-                              'Existing choices change in iOS Settings under Health → Data Access & Devices → this app',
+                              'To change a $store choice: Settings → Health → Data Access & Devices',
                           onTap: () async {
                         // x-apple-health:// opens the Health app (declared in
                         // Info.plist's LSApplicationQueriesSchemes). Launch

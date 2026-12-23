@@ -107,7 +107,9 @@ void main() {
     testWidgets('is not while it is on', (t) async {
       await pump(t, enabled: true);
       expect(find.text('The band still has an old alarm'), findsNothing);
-      expect(find.text('The band has this alarm'), findsOneWidget);
+      // Confirmed is said once, by the pill; no card repeats it.
+      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
     });
   });
 

@@ -1238,29 +1238,25 @@ class ProfileHomeView extends StatelessWidget {
                   SetRow.brand(brandGlyph('assets/icons/github.svg'), C.n500,
                       l?.profileGithubTitle ?? 'GitHub',
                       sub: l?.profileGithubSub ??
-                          'Please star and show your support — it helps '
-                              'the project grow',
+                          'Source code. A star helps.',
                       external: true,
                       onTap: () => open3rdPartyLink(kGithubUrl)),
                   SetRow.brand(brandGlyph('assets/icons/reddit.svg'), C.orange,
                       l?.profileRedditTitle ?? 'Reddit',
                       sub: l?.profileRedditSub ??
-                          'Join r/OpenStrap — post your achievements, '
-                              'questions, anything',
+                          'r/OpenStrap',
                       external: true,
                       onTap: () => open3rdPartyLink(kRedditUrl)),
                   SetRow.brand(brandGlyph('assets/icons/discord.svg'),
                       C.indigo, l?.profileDiscordTitle ?? 'Discord',
                       sub: l?.profileDiscordSub ??
-                          'Hang out with other users and the people '
-                              'building this',
+                          'Chat with users and builders',
                       external: true,
                       onTap: () => open3rdPartyLink(kDiscordUrl)),
                   SetRow(LucideIcons.heartHandshake, C.pink,
                       l?.profileSponsorTitle ?? 'Sponsor',
                       sub: l?.profileSponsorSub ??
-                          'This is a free, open-source project — '
-                              'sponsoring keeps it going',
+                          'Help fund the project',
                       external: true,
                       onTap: () => open3rdPartyLink(kSponsorUrl)),
                 ]),
@@ -1278,7 +1274,7 @@ class ProfileHomeView extends StatelessWidget {
                       l?.settingsNoticesLicencesRowTitle ??
                           'Notices and licences',
                       sub: l?.settingsNoticesLicencesRowSub ??
-                          'Who this app is not, and whose data it uses',
+                          'Trademarks, data sources, open-source licences',
                       external: true,
                       onTap: () => launchUrl(
                           Uri.parse(

@@ -167,8 +167,8 @@ class _PhoneImportState extends State<PhoneImport> {
     if (mounted) setState(() => _seed = state);
     return (
       l?.phoneImportRhrSeeded(state.nValid) ??
-          '${state.nValid} day${state.nValid == 1 ? '' : 's'} added to your '
-              'usual range. No day was added to any chart.',
+          'Read ${state.nValid} day${state.nValid == 1 ? '' : 's'} from your '
+              'phone.',
       false,
     );
   }
@@ -281,7 +281,7 @@ class _PhoneImportState extends State<PhoneImport> {
                             // can never be a chart value — another device's
                             // resting HR is on another device's scale.
                             l?.phoneImportRhrLimit ??
-                                'Not used yet. Once the band has 14 nights of its own, it is compared with them below. It never becomes a reading of its own.',
+                                'Only for comparison. After 14 nights on the band, it shows here whether the two agree.',
                             style: F.cap.copyWith(color: p.ink3, height: 1.5),
                           ),
                           const SizedBox(height: S.x4),
@@ -369,14 +369,6 @@ class _PhoneImportState extends State<PhoneImport> {
                                 'A cuff, a glucose meter, a thermometer. The band can’t measure these, so each reading shows the app that recorded it.',
                             style: F.body.copyWith(color: p.ink2, height: 1.4),
                           ),
-                          const SizedBox(height: S.x3),
-                          Text(
-                            l?.phoneImportNeverAveraged ??
-                                'Shown as they arrived. Never averaged into one of '
-                                    'this app’s own numbers, never used to teach it to '
-                                    'guess one from the wrist.',
-                            style: F.cap.copyWith(color: p.ink3, height: 1.5),
-                          ),
                           const SizedBox(height: S.x4),
                           BigButton(
                             l?.phoneImportReadFrom(storeName) ??
@@ -413,17 +405,6 @@ class _PhoneImportState extends State<PhoneImport> {
                         sub: _sourceLine(c, row),
                       ),
                     ],
-                  const SizedBox(height: S.x5),
-                  // The two reads that MOVED, said once, so somebody who
-                  // remembers them being here is not left hunting.
-                  StatusCard(
-                    l?.phoneImportMovedTitle ?? 'Height, weight and workouts moved',
-                    l?.phoneImportMovedBody ??
-                        'Height and weight are on Edit profile now, and workouts '
-                            'this phone recorded are on Workout, under History. '
-                            'Each one sits on the screen it fills.',
-                    icon: LucideIcons.arrowRight,
-                  ),
                   const SizedBox(height: S.x2),
                 ],
               ),

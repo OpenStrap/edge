@@ -382,8 +382,9 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                       screenshotExt: draft.screenshotExt,
                       database: draft.includeDatabase,
                       fullDatabase: draft.fullDatabase))
-                    SetRow(LucideIcons.fileText, C.n500, path,
-                        sub: describeReportFile(l, path), chevron: false),
+                    SetRow(LucideIcons.fileText, C.n500,
+                        describeReportFile(l, path),
+                        sub: path, chevron: false),
                 ]),
                 const SizedBox(height: S.x2),
                 Text(l.reportIncludedNote,

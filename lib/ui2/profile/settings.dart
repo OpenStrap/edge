@@ -931,7 +931,7 @@ Future<void> _toggleHrBroadcast(BuildContext c, AppState app) async {
   if (!app.isConnected) {
     messenger.showSnackBar(SnackBar(
       content: Text(l?.settingsHrBroadcastNeedConnection ??
-          'Connect to your strap first'),
+          'Connect to your band first'),
     ));
     return;
   }
@@ -940,9 +940,9 @@ Future<void> _toggleHrBroadcast(BuildContext c, AppState app) async {
   messenger.showSnackBar(SnackBar(
     content: Text(r == HrBroadcastResult.notSaved
         ? (l?.settingsHrBroadcastNotSaved ??
-            'Strap updated, but the setting could not be saved')
+            'Band updated, but the setting could not be saved')
         : (l?.settingsHrBroadcastFailed ??
-            'Could not update strap — try again when connected')),
+            "Couldn't update the band. Try again when it's connected.")),
   ));
 }
 
@@ -1292,9 +1292,9 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsLogDayRowTitle ?? 'Day rolls over at',
                       sub: l?.settingsLogDayRowSub ??
                           'Habits, journal entries and your daily check-in count as the '
-                              'previous day until this time. Strain, sleep and '
-                              'recovery still follow the calendar day. Water, '
-                              'caffeine and alcohol follow the calendar day',
+                              'previous day until this time. Strain, sleep, '
+                              'recovery, water, caffeine and alcohol still follow '
+                              'the calendar day.',
                       value: logDayRollover == 0
                           ? (l?.settingsLogDayMidnight ?? 'Midnight')
                           : formatClockMinute(logDayRollover),
@@ -1516,9 +1516,11 @@ class MoreSettingsView extends StatelessWidget {
                       // The row states the asymmetry rather than leaving it to
                       // the screen: someone on an iPhone should learn what they
                       // are not getting before they tap into it.
-                      sub: l?.settingsTaskerShortcutsRowSub ??
-                          'Android only for events out. iOS can buzz the band '
-                              'but cannot be triggered by it',
+                      sub: defaultTargetPlatform == TargetPlatform.android
+                          ? (l?.settingsAutomationSubAndroid ??
+                              'React to a sync, or buzz the band')
+                          : (l?.settingsAutomationSubIos ??
+                              'Buzz the band from a shortcut'),
                       onTap: onAutomation),
                 ]),
                 // How a non-WHOOP wearable's numbers are drawn. Developer
@@ -1540,7 +1542,7 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsNoticesLicencesRowTitle ??
                           'Notices and licences',
                       sub: l?.settingsNoticesLicencesRowSub ??
-                          'Who this app is not, and whose data it uses',
+                          'Trademarks, data sources, open-source licences',
                       external: true,
                       onTap: () => launchUrl(
                           Uri.parse(
@@ -1855,12 +1857,14 @@ class NotificationSettingsView extends StatelessWidget {
                             remindersEnabled: !prefs.remindersEnabled))),
                     SetRow(LucideIcons.radar, C.green,
                         l?.settingsDetectedWorkoutsRowTitle ?? 'Detected workouts',
-                        sub: l?.activityPushHint ?? 'Push alerts only. Suggestions remain in Detected activities.',
+                        sub: l?.settingsDetectedWorkoutsSub ??
+                            'Notifies you when a workout is detected. It is listed in Detected activities either way',
                         toggle: prefs.autoDetectEnabled, chevron: false,
                         onTap: () => set(prefs.copyWith(autoDetectEnabled: !prefs.autoDetectEnabled))),
                     SetRow(LucideIcons.moon, C.blue,
                         l?.activityNapAlerts ?? 'Detected naps',
-                        sub: l?.activityPushHint ?? 'Push alerts only. Suggestions remain in Detected activities.',
+                        sub: l?.settingsDetectedNapsSub ??
+                            'Notifies you when a nap is detected. It is listed in Detected activities either way',
                         toggle: prefs.napDetectEnabled, chevron: false,
                         onTap: () => set(prefs.copyWith(napDetectEnabled: !prefs.napDetectEnabled))),
                     // Off by default, and it is the switch that lets the nudge

@@ -39,7 +39,6 @@ import 'package:provider/provider.dart';
 import '../../compute/step_calibration_fit.dart';
 import '../../data/db.dart';
 import '../../health/phone_pedometer.dart';
-import '../../l10n/decimal_text.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../screens/metric_detail.dart' show detailLinkRow, detailScaffold;
@@ -375,7 +374,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
         StepRunRejection.rawTooSmall =>
           l?.stepCalBandQuiet ??
               'The band saw almost no movement. It is worth checking the strap is '
-                  'worn snugly and streaming.',
+                  'worn snugly and connected.',
         StepRunRejection.expectedTooSmall =>
           l?.stepCalTooShort ??
               'That routine was too short to measure against. Walk the full '
@@ -385,9 +384,9 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
               'The band counted far more than you did. Something other than '
                   'walking was being picked up.',
         StepRunRejection.referenceWrongSource =>
-          l?.stepCalWrongSource ?? 'That routine used the wrong reference.',
+          l?.stepCalWrongSource ?? 'That routine could not be used. Try it again.',
         StepRunRejection.nonFiniteFeature =>
-          l?.stepCalBadData ?? 'That routine produced unreadable sensor data.',
+          l?.stepCalBadData ?? 'The band\u2019s readings from that routine could not be used. Try it again.',
         StepRunRejection.ratioOutsideGainRange =>
           l?.stepCalRatioOutOfRange ??
               'Your count and the band\u2019s are too far apart to use. Repeat '
@@ -419,14 +418,10 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
               '${run.rawSteps}. From now on this kind of walking is corrected '
               'by $pct%.';
     }
-    return l?.stepCalDoneHousehold(
-          run.expectedSteps,
-          run.rawSteps,
-          displayFixed(profile.gain, 2),
-        ) ??
-        'Saved. Your phone counted ${run.expectedSteps} steps of the '
-            '${run.rawSteps} the band saw. Household movement is now scaled to '
-            '${profile.gain.toStringAsFixed(2)}.';
+    return l?.stepCalDoneAroundHouse(run.expectedSteps, run.rawSteps, pct) ??
+        'Saved. Your phone counted ${run.expectedSteps} steps where the band '
+            'counted ${run.rawSteps}. Around-the-house steps are now adjusted '
+            'by $pct%.';
   }
 
   @override
