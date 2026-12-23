@@ -1845,10 +1845,13 @@ class LocalDb {
     final bytes = Uint8List(length <= maxBytes ? length : 0);
     row['state'] = bytes;
     if (length > maxBytes) return row;
-    for (var off = 0; off < length; off += 128 * 1024) {
+    // substr() loads the whole blob on every call, so take few slices; 1 MB
+    // stays under Android's 2 MB CursorWindow.
+    const chunk = 1024 * 1024;
+    for (var off = 0; off < length; off += chunk) {
       final parts = await db.rawQuery(
         'SELECT substr(state, ?, ?) AS part FROM day_checkpoint WHERE $where',
-        [off + 1, 128 * 1024, day, algorithm]);
+        [off + 1, chunk, day, algorithm]);
       if (parts.isEmpty) return null;
       final part = parts.single['part'] as Uint8List;
       if (part.length > length - off) return null;
