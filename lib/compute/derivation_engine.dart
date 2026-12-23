@@ -11766,7 +11766,8 @@ class DerivationEngine {
   static List<Map<String, num>> dayRespCurve(Substrate s,
       {int sleepOnsetSec = 0,
       int sleepOffsetSec = 0,
-      int tonightSleepOnsetSec = 0}) {
+      int tonightSleepOnsetSec = 0,
+      List<bool>? still}) {
     // RESP-05 — the gate is per-FAMILY, and an unknown strap gets no cut rather
     // than gen4's (device.dart contract). Refusing the whole curve is the
     // correct output for every pre-schema-41 day and every import: we cannot
@@ -11776,7 +11777,7 @@ class DerivationEngine {
     if (cut == null) return const [];
     // Running count of still seconds, over substrate index. Prefix-summed so a
     // window's stillness is two array reads instead of a rescan.
-    final still = _stillSeconds(s, cut);
+    still ??= _stillSeconds(s, cut);
     final quietPrefix = List<int>.filled(s.length + 1, 0);
     for (var i = 0; i < s.length; i++) {
       quietPrefix[i + 1] = quietPrefix[i] + (still[i] ? 1 : 0);
@@ -12004,7 +12005,7 @@ class DerivationEngine {
   /// timeline of RMSSD over still minutes, labelled as variability, is the
   /// whole allowed surface.
   static Map<String, dynamic> _daytimeHrv(Substrate s, int onsetSec, int offsetSec,
-      {int tonightSleepOnsetSec = 0}) {
+      {int tonightSleepOnsetSec = 0, List<bool>? still}) {
     const binSec = 300;
     final cut = ana.calibrationFor(_quietEnmoCutG, s.deviceFamily);
     if (cut == null) {
@@ -12018,11 +12019,22 @@ class DerivationEngine {
     // The seconds we can call still. Built once over the day substrate; a
     // second with no gravity vector never lands here, so it can only break a
     // pair, never join one.
-    final still = _stillSeconds(s, cut);
-    final quiet = <int>{
-      for (var i = 0; i < s.length; i++)
-        if (still[i]) s.tsSec[i],
-    };
+    still ??= _stillSeconds(s, cut);
+    // Cursor over the sorted `tsSec`: is any record at second [t] still?
+    var j = 0;
+    bool quietAt(int t) {
+      while (j < s.length && s.tsSec[j] < t) {
+        j++;
+      }
+      while (j > 0 && s.tsSec[j - 1] >= t) {
+        j--; // a beat slightly out of order
+      }
+      for (var m = j; m < s.length && s.tsSec[m] == t; m++) {
+        if (still![m]) return true;
+      }
+      return false;
+    }
+
     final bins = <int, List<double>>{};
     double? prev;
     var prevTs = 0.0;
@@ -12033,7 +12045,7 @@ class DerivationEngine {
         prev = null;
         continue; // skip the sleep window (and tonight's, begun before midnight)
       }
-      if (!quiet.contains(tSec)) {
+      if (!quietAt(tSec)) {
         prev = null; // moving, or no accel to say otherwise — break the pair
         continue;
       }
@@ -12812,13 +12824,17 @@ class DerivationEngine {
       quietHrrHistory: inp.quietHrrHistory,
     );
 
+    // One stillness pass for the two daytime series that gate on it.
+    final cut = ana.calibrationFor(_quietEnmoCutG, daySub.deviceFamily);
+    final still = cut == null ? null : _stillSeconds(daySub, cut);
     bundlePatch['daytime_hrv'] = _daytimeHrv(daySub, onset, offset,
-        tonightSleepOnsetSec: inp.tonightSleepOnsetSec);
+        tonightSleepOnsetSec: inp.tonightSleepOnsetSec, still: still);
     seriesPatch['hrv_day'] = dayHrvCurve(daySub);
     seriesPatch['resp_day'] = dayRespCurve(daySub,
         sleepOnsetSec: onset,
         sleepOffsetSec: offset,
-        tonightSleepOnsetSec: inp.tonightSleepOnsetSec);
+        tonightSleepOnsetSec: inp.tonightSleepOnsetSec,
+        still: still);
     seriesPatch['skin_temp_day'] = _daySkinTempCurve(daySub);
     bundlePatch['restlessness'] = _restlessness(sleepSub);
     // napSub extends a few hours past this day's calendar end so a nap/
@@ -12858,8 +12874,6 @@ class DerivationEngine {
       onset,
       offset,
     );
-    // Overrides wake's activity_curve (same value, computed once here).
-    bundlePatch['activity_curve'] = _activityCurve(daySub);
     // `detected_workouts` is NOT written. It was a permanently-empty stub kept
     // for a WorkoutDetector pass that was going to be re-homed here; analytics
     // has since deleted `workout_detect.dart`, so there is no pass to re-home

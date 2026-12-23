@@ -889,6 +889,14 @@ List<int> segmentClockMinutes(int startSec, int endSec, Map<String, dynamic> d) 
   if (endSec <= startSec) return const [];
   final base = startSec - (startSec % 60); // start of the first touched minute
   final n = math.min(((startSec % 60) + (endSec - startSec) + 59) ~/ 60, 1440);
+  Duration zone(int s) =>
+      DateTime.fromMillisecondsSinceEpoch(s * 1000).timeZoneOffset;
+  // Same offset at both ends: consecutive minutes are consecutive clock
+  // minutes, so only the first needs a zone conversion.
+  if (zone(base) == zone(base + (n - 1) * 60)) {
+    final first = _nightClockMin(base, d).floor();
+    return [for (var k = 0; k < n; k++) (first + k) % 1440];
+  }
   return [
     for (var k = 0; k < n; k++) _nightClockMin(base + k * 60, d).floor() % 1440,
   ];
