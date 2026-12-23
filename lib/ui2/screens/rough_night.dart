@@ -516,7 +516,11 @@ class _RoughNightCardState extends State<RoughNightCard> {
     if (_saving) return;
     setState(() => (_saving = true, _failed = false, _partial = false));
     final day = widget.night.day;
+    final before = Prefs.getString(kRoughNightNoDrink, '');
     final saved = await Prefs.setStringAcked(kRoughNightNoDrink, day);
+    // The prefs cache keeps a refused value, and a reopened card would read it
+    // as an answer.
+    if (!saved) await Prefs.setStringAcked(kRoughNightNoDrink, before);
     if (!mounted) return;
     setState(() {
       _saving = false;

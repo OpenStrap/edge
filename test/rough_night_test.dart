@@ -542,6 +542,10 @@ void main() {
       expect(find.text(question), findsOneWidget);
       expect(find.text('That has not been applied'), findsOneWidget);
 
+      // Reopened, it is asked again: the refused answer was not kept.
+      await pump(t, night(RoughNightDrink.ask));
+      expect(find.text(question), findsOneWidget);
+
       // The store fails once, so the same button is the retry.
       await t.tap(find.text('No'));
       await t.pumpAndSettle();

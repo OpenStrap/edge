@@ -1434,18 +1434,20 @@ Map<String, Widget> extraCases() => {
       // "alcohol" is a file in the repo that a reviewer meets out of context,
       // and nobody should meet that vocabulary without a night behind it.
       //
-      // IgnorePointer: its buttons write the real journal and the real answers.
-      'rough_night_invite':
-          const IgnorePointer(child: RoughNightCard(night: _roughFull)),
-      'rough_night_drink_ask': const IgnorePointer(
-          child: RoughNightCard(night: _roughDrinkAsk, ask: 'unset')),
-      'rough_night_drink_yes':
-          const IgnorePointer(child: RoughNightCard(night: _roughDrank)),
-      'rough_night_asking': const IgnorePointer(
-          child: RoughNightCard(night: _roughBare, ask: 'on')),
-      'rough_night_declined': const IgnorePointer(
-          child: RoughNightCard(night: _roughTwoSign, ask: 'never')),
+      // Inert: its buttons write the real journal and the real answers.
+      'rough_night_invite': _inert(const RoughNightCard(night: _roughFull)),
+      'rough_night_drink_ask':
+          _inert(const RoughNightCard(night: _roughDrinkAsk, ask: 'unset')),
+      'rough_night_drink_yes': _inert(const RoughNightCard(night: _roughDrank)),
+      'rough_night_asking':
+          _inert(const RoughNightCard(night: _roughBare, ask: 'on')),
+      'rough_night_declined':
+          _inert(const RoughNightCard(night: _roughTwoSign, ask: 'never')),
     };
+
+/// Out of reach of a tap and of the keyboard, which IgnorePointer alone lets in.
+Widget _inert(Widget child) =>
+    IgnorePointer(child: ExcludeFocus(child: child));
 
 /// The longest realistic night: every sign fired and every knowable known.
 const _roughFull = RoughNight(
