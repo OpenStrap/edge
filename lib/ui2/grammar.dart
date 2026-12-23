@@ -977,9 +977,7 @@ class SignalCard extends StatelessWidget {
                 child: Text(
                   label,
                   style: F.cap.copyWith(color: p.ink2),
-                  // Two: a half-width tile cannot hold "Frecuencia
-                  // respiratoria" on one.
-                  maxLines: 2,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
