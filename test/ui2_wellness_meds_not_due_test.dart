@@ -20,6 +20,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/med_store.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart' show OnOffSwitch;
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -56,7 +57,7 @@ void main() {
         MedDef(
           key: 'vitamin_d',
           label: 'Vitamin D',
-          schedule: [MedSchedule(8 * 60, [tomorrow])],
+          schedule: [MedSchedule(8 * 60, [tomorrow], remind: false)],
         ),
       );
     });
@@ -108,5 +109,12 @@ void main() {
     expect(find.text('Vitamin D'), findsOneWidget);
     expect(find.textContaining('08:00'), findsWidgets);
     expect(find.byType(MedRow), findsNothing);
+
+    // Editing this row must not turn a switched-off reminder back on.
+    await t.tap(find.text('Vitamin D'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 32));
+    }
+    expect(t.widget<OnOffSwitch>(find.byType(OnOffSwitch)).on, isFalse);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

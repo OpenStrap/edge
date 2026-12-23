@@ -1298,6 +1298,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       def: d,
       date: _date,
       slotMin: sch.minuteOfDay,
+      // Or the edit sheet opens with "Remind me" on and saving turns it back on.
+      remind: sch.remind,
       state: DoseState.upcoming,
     );
     return _SheetAction(
@@ -1437,14 +1439,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     if (picked == null || !mounted) return;
     // Only THIS slot is rewritten. A medication with a morning and an evening
     // dose keeps the other one exactly as it was.
-    final rest = [
-      for (final sch in s.def.schedule)
-        if (sch.minuteOfDay != s.slotMin) sch,
-    ];
-    final since = s.def.schedule
-        .where((sch) => sch.minuteOfDay == s.slotMin)
-        .firstOrNull
-        ?.since;
+    final schedule = MedDb.retimedSchedule(s.def.schedule, s.slotMin, picked);
     final db = await LocalDb.instance;
     // One transaction: committed apart, a kill between the schedule write and
     // the dose move left past doses at the old minute, read as missed.
@@ -1460,27 +1455,16 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           note: s.def.note,
           active: s.def.active,
           createdAt: s.def.createdAt,
-          schedule: [
-            ...rest,
-            MedSchedule(
-              picked.minuteOfDay,
-              picked.days,
-              remind: picked.remind,
-              since: since,
-            ),
-          ],
+          schedule: schedule,
         ),
       );
-      // Another slot already at the picked minute owns the doses there; merging
-      // this slot's history into it would count them twice.
-      if (!rest.any((sch) => sch.minuteOfDay == picked.minuteOfDay)) {
-        await MedDb.retimeSlot(
-          txn,
-          medKey: s.def.key,
-          fromMin: s.slotMin,
-          toMin: picked.minuteOfDay,
-        );
-      }
+      // A day with doses at both minutes keeps the one already at the new one.
+      await MedDb.retimeSlot(
+        txn,
+        medKey: s.def.key,
+        fromMin: s.slotMin,
+        toMin: picked.minuteOfDay,
+      );
     });
     await _wrote(remind: picked.remind);
   }

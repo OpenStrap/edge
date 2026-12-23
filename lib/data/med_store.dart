@@ -424,6 +424,38 @@ class MedDb {
     );
   }
 
+  /// [schedule] with the time at [fromMin] replaced by [to]. Landing on
+  /// another of the med's times makes one entry, not two: it is due on either
+  /// one's days, so neither loses its past doses.
+  static List<MedSchedule> retimedSchedule(
+    List<MedSchedule> schedule,
+    int fromMin,
+    MedSchedule to,
+  ) {
+    final old = schedule.where((e) => e.minuteOfDay == fromMin).firstOrNull;
+    final clash = schedule
+        .where(
+          (e) => e.minuteOfDay != fromMin && e.minuteOfDay == to.minuteOfDay,
+        )
+        .toList();
+    final all = [to, ...clash];
+    // Empty means every day, so it absorbs any other set.
+    final days = all.any((e) => e.days.isEmpty)
+        ? <int>[]
+        : ({for (final e in all) ...e.days}.toList()..sort());
+    // Earliest start wins; null means "since creation".
+    final starts = [old?.since, for (final e in clash) e.since];
+    final since = starts.contains(null)
+        ? null
+        : starts.cast<int>().reduce((a, b) => a < b ? a : b);
+    return [
+      ...schedule.where(
+        (e) => e.minuteOfDay != fromMin && e.minuteOfDay != to.minuteOfDay,
+      ),
+      MedSchedule(to.minuteOfDay, days, remind: to.remind, since: since),
+    ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
+  }
+
   /// Moves a slot's recorded doses with the slot when its time changes.
   ///
   /// [slotsForDay] resolves every day, past ones included, against the def's

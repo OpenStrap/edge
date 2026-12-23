@@ -72,6 +72,20 @@ void main() {
     expect(clashDay.single.state, DoseState.skipped);
   });
 
+  test('retiming onto another time of the med leaves one slot', () {
+    final out = MedDb.retimedSchedule(
+      const [
+        MedSchedule(480, [1, 2, 3, 4, 5]),
+        MedSchedule(600, [6, 7], since: 500),
+      ],
+      600,
+      const MedSchedule(480, [6, 7]),
+    );
+    expect(out.single.minuteOfDay, 480);
+    expect(out.single.days, [1, 2, 3, 4, 5, 6, 7]);
+    expect(out.single.since, isNull);
+  });
+
   test('schedule write and dose move commit together or not at all', () async {
     final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
     addTearDown(db.close);
