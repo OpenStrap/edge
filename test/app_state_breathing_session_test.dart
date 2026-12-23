@@ -68,6 +68,16 @@ void main() {
       await finish(app);
     });
 
+    test('a refused start drops the previous result', () async {
+      final app = AppState.forTesting();
+      app.breathingResult = {'ok': true, 'score': 72.0};
+      final box = kBreathPatternsByKey['box']!;
+      await app.startBreathingSession(pattern: box);
+      expect(app.breathingResult, isNull);
+      expect(app.breathingPattern, same(box));
+      await finish(app);
+    });
+
     test('a window without a band is the same refusal', () async {
       final app = AppState.forTesting();
       final ticks = TickCounter(app);
