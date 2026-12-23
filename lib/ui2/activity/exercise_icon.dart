@@ -84,6 +84,16 @@ enum Movement {
     [12, 16, 10, 19, 11, 22],
     [12, 16, 14, 19, 13, 22],
   ]),
+  /// Between two bars, elbows bent.
+  dip([(12, 4.5)], [
+    [12, 8, 12, 15],
+    [12, 15, 10.5, 18, 12, 21.5],
+    [12, 15, 14.5, 18, 16, 21.5],
+    [12, 8.5, 7, 8, 6, 13],
+    [12, 8.5, 17, 8, 18, 13],
+    [3, 13, 8.5, 13],
+    [15.5, 13, 21, 13],
+  ]),
   curl([(9, 4.5)], [
     [9, 8, 9, 15],
     [9, 15, 7, 21],
@@ -181,14 +191,16 @@ enum Movement {
 final _byName = <(RegExp, Movement)>[
   for (final (pattern, movement) in const [
     (r'push-?ups?', Movement.pushUp),
-    (r'(pull|chin)[- ]?ups?', Movement.pullUp),
+    (r'(pull|chin|muscle)[- ]?ups?', Movement.pullUp),
+    (r'\bdips?\b', Movement.dip),
     (r'plank', Movement.plank),
-    (r'leg raise', Movement.legRaise),
+    (r'hanging (leg|knee) raise|toes-to-bar', Movement.legRaise),
     (r'calf', Movement.calfRaise),
-    (r'crunch|woodchop|rotation|rotary|pallof|side bend', Movement.core),
+    (r'crunch|sit-up|twist|leg raise|woodchop|rotation|rotary|pallof|side bend|dragon flag|\bv-up',
+        Movement.core),
     (r'shrug|upright row', Movement.shrug),
-    (r'hip thrust', Movement.hipThrust),
-    (r'leg (press|extension|curl)', Movement.legMachine),
+    (r'hip thrust|glute bridge', Movement.hipThrust),
+    (r'leg (press|extension|curl)|hamstring curl', Movement.legMachine),
     (r'lunge|split squat|bulgarian|step-up', Movement.lunge),
     (r'squat', Movement.squat),
     (r'dead ?lift|rdl|pull through|swing', Movement.hinge),
