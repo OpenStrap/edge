@@ -139,6 +139,10 @@ class _PairSensorScreenState extends State<PairSensorScreen>
   List<BandCandidate> _found = const [];
   bool _scanning = false;
 
+  /// A scan has run since the screen opened or since the last pair; only then
+  /// is an empty list "nothing found".
+  bool _searched = false;
+
   /// Why a scan should not start yet (the iOS gate), or null. Cleared — not
   /// re-checked — once the user has chosen to scan anyway: it is their call to
   /// make once, not a question to re-ask every time the list refreshes.
@@ -264,7 +268,12 @@ class _PairSensorScreenState extends State<PairSensorScreen>
           : (AppLocalizations.of(context)?.pairSensorScanDidNotRun(e.toString()) ??
               'The scan did not run: $e'));
     } finally {
-      if (mounted) setState(() => _scanning = false);
+      if (mounted) {
+        setState(() {
+          _scanning = false;
+          _searched = true;
+        });
+      }
     }
   }
 
@@ -394,7 +403,10 @@ class _PairSensorScreenState extends State<PairSensorScreen>
       _problem = failure;
       // On success the list has done its job; keeping it would invite a second
       // pair of a device that is now the paired one.
-      if (failure == null) _found = const [];
+      if (failure == null) {
+        _found = const [];
+        _searched = false;
+      }
     });
     // The key belonged to the device just paired; a second pair from this
     // screen must not silently reuse it.
@@ -521,7 +533,16 @@ class _PairSensorScreenState extends State<PairSensorScreen>
   }
 
   Future<void> _forget(String id) async {
-    await HrsLink.forgetDevice(id);
+    final l = AppLocalizations.of(context);
+    try {
+      await HrsLink.forgetDevice(id);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _problem = l?.devicesCouldNotForget(e.toString()) ??
+            'Could not forget the sensor: $e');
+      }
+      return;
+    }
     if (!mounted) return;
     // `_load()` refreshes only THIS screen's own `_paired` field.
     // `AppState.sensors` is a separate, shared copy of the same device rows
@@ -539,6 +560,7 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     adapterId: widget.entry.id,
     candidates: _found,
     scanning: _scanning,
+    searched: _searched,
     heldBack: _heldBack,
     problem: _problem,
     paired: _paired,
@@ -561,6 +583,9 @@ class PairSensorView extends StatelessWidget {
   final String? adapterId;
   final List<BandCandidate> candidates;
   final bool scanning;
+
+  /// A search has run, so an empty list means nothing answered.
+  final bool searched;
 
   /// The iOS gate's sentence, or null when a scan may just run.
   final String? heldBack;
@@ -586,6 +611,7 @@ class PairSensorView extends StatelessWidget {
     this.adapterId,
     this.candidates = const [],
     this.scanning = false,
+    this.searched = false,
     this.heldBack,
     this.problem,
     this.paired,
@@ -717,7 +743,7 @@ class PairSensorView extends StatelessWidget {
                               'Listening for sensors…'),
                     ),
                   )
-                else if (heldBack == null && problem == null)
+                else if (searched && heldBack == null && problem == null)
                   Padding(
                     padding: const EdgeInsets.only(top: S.x6),
                     child: StatusCard(

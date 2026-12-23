@@ -117,6 +117,13 @@ void main() {
       expect(find.text('Nothing nearby matches that search.'), findsOneWidget);
     });
 
+    testWidgets('a search that matches nothing says so with nothing nearby',
+        (t) async {
+      await _pump(t, _view(query: 'zzz'));
+      expect(find.text('Nothing nearby matches that search.'), findsOneWidget);
+      expect(find.text('Nothing found yet'), findsNothing);
+    });
+
     testWidgets('a pair notice is not followed by "Nothing found yet"',
         (t) async {
       await _pump(t, _view(notice: 'Paired'));
@@ -157,6 +164,7 @@ void main() {
   testWidgets('a scan failure is its own card, distinct from "nothing found"',
       (t) async {
     await _pump(t, _view(problem: 'Bluetooth is off.'));
+    expect(find.text('Nothing found yet'), findsNothing);
     expect(find.text('That did not work'), findsOneWidget);
     expect(find.text('Bluetooth is off.'), findsOneWidget);
   });

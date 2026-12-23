@@ -145,6 +145,18 @@ class _PairingScreenState extends State<PairingScreen> {
   BleBlocker? _blocker;
   bool _usedAccessoryPicker = false;
 
+  @override
+  void initState() {
+    super.initState();
+    // A tapped WHOOP of a known model: its sheet already showed the
+    // pairing-mode steps, so a second "Find my band" tap asks nothing new.
+    if (widget.remoteId != null && widget.entry != null && widget.modelKnown) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pair();
+      });
+    }
+  }
+
   Future<void> _pair() async {
     final app = context.read<AppState>();
     setState(() {
@@ -259,6 +271,7 @@ class PairingView extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.x4, S.x6, S.x4, S.x8),
           children: [
+            if (onPickDifferent != null) NavBar('', onBack: onPickDifferent),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Container(
@@ -345,6 +358,7 @@ class PairingView extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.x4, S.x8, S.x4, S.x8),
           children: [
+            if (onPickDifferent != null) NavBar('', onBack: onPickDifferent),
             const WhoopFirmwareWarning(),
             const SizedBox(height: S.x5),
             Icon(
