@@ -939,12 +939,26 @@ class LiveShellState extends State<LiveShell> {
               const SizedBox(width: S.x4),
               _round(p, LucideIcons.square, p.card2, p.on(C.red),
                   l?.activityLiveFinishSessionLabel ?? 'Finish session',
-                  finish),
+                  () => _confirmFinish(c)),
             ]),
           ),
         ]),
       ),
     );
+  }
+
+  /// One stray tap on the stop square must not end the session. It keeps
+  /// recording while the sheet is open.
+  Future<void> _confirmFinish(BuildContext c) async {
+    final l = AppLocalizations.of(c);
+    final ok = await confirmRemove(c,
+        title: l?.activityLiveFinishConfirmTitle ?? 'Finish session?',
+        body: l?.activityLiveFinishConfirmBody ??
+            'Recording stops and this session cannot be resumed.',
+        remove: l?.activitySummaryFinish ?? 'Finish',
+        keep: l?.activityLiveKeepGoing ?? 'Keep going',
+        icon: LucideIcons.square);
+    if (ok && mounted) await finish();
   }
 
   Widget _round(P p, IconData i, Color bg, Color fg, String label,
@@ -1740,6 +1754,13 @@ class _LiveStrengthState extends State<LiveStrength> {
     super.initState();
     _restore();
     _seedFromHistory();
+    // A rest still running when the screen was minimised picks up where the
+    // wall clock says it is.
+    final until = LiveDraft.current?.data['rest_until'];
+    if (until is num && logged.isNotEmpty) {
+      final ms = until.toInt() - DateTime.now().millisecondsSinceEpoch;
+      if (ms > 0) _startRest((ms / 1000).ceil());
+    }
   }
 
   @override
@@ -1862,9 +1883,18 @@ class _LiveStrengthState extends State<LiveStrength> {
       // A self-report belongs to the set it was given for.
       rpe = null;
     });
-    restLeft.value = restTarget;
+    _startRest(restTarget);
     if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
     _persist();
+  }
+
+  /// Where the running rest ends, on the draft so a minimise keeps it.
+  void _saveRest() => LiveDraft.current?.put('rest_until',
+      DateTime.now().millisecondsSinceEpoch + restLeft.value * 1000);
+
+  void _startRest(int seconds) {
+    restLeft.value = seconds;
+    _saveRest();
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
       if (!mounted) return;
@@ -1890,8 +1920,6 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   void goExercise(int i) {
     if (i < 0 || i >= plan.length) return;
-    _rest?.cancel();
-    restLeft.value = 0;
     setState(() => index = i);
     _persistPlan();
     _seedFromHistory();
@@ -1905,8 +1933,6 @@ class _LiveStrengthState extends State<LiveStrength> {
       recentKeys: _recentKeys,
     );
     if (!mounted || picked == null) return;
-    _rest?.cancel();
-    restLeft.value = 0;
     setState(() {
       if (!plan.contains(picked)) plan.add(picked);
       index = plan.indexOf(picked);
@@ -1928,8 +1954,6 @@ class _LiveStrengthState extends State<LiveStrength> {
       recentKeys: _recentKeys,
     );
     if (!mounted || picked == null || picked == plan[oldIndex]) return;
-    _rest?.cancel();
-    restLeft.value = 0;
     setState(() {
       final existing = plan.indexOf(picked);
       if (mayReplace) {
@@ -2000,7 +2024,10 @@ class _LiveStrengthState extends State<LiveStrength> {
                     soft: true,
                     // No `setState`: nothing on the shell changes shape while
                     // the countdown stays above zero, and the ring listens.
-                    onTap: () => restLeft.value += 30),
+                    onTap: () {
+                      restLeft.value += 30;
+                      _saveRest();
+                    }),
               ),
               const SizedBox(width: S.x3),
               Expanded(
@@ -2012,6 +2039,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                     onTap: () {
                       _rest?.cancel();
                       restLeft.value = 0;
+                      _saveRest();
                       setState(() {});
                     }),
               ),
@@ -2367,7 +2395,9 @@ class _LiveStrengthState extends State<LiveStrength> {
               if (logged.isNotEmpty)
                 Pressable(
                   onTap: () => _editLoggedSet(c, logged.last, u,
-                      setNumber: setsHere.length),
+                      setNumber: logged
+                          .where((s) => s.exerciseKey == logged.last.exerciseKey)
+                          .length),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                         horizontal: S.x2, vertical: S.x1),
@@ -3184,11 +3214,22 @@ class _LiveMatchState extends State<LiveMatch> {
           BigButton(l?.activityLiveEndSet ?? 'End set',
               color: widget.a.color,
               soft: true,
-              onTap: () => _score(() {
-                    sets.add((me, them));
-                    me = 0;
-                    them = 0;
-                  })),
+              // An empty board has no set in it.
+              onTap: me == 0 && them == 0
+                  ? null
+                  : () => _score(() {
+                        sets.add((me, them));
+                        me = 0;
+                        them = 0;
+                      })),
+          if (sets.isNotEmpty && me == 0 && them == 0) ...[
+            const SizedBox(height: S.x3),
+            BigButton(l?.activityLiveReopenSet ?? 'Reopen last set',
+                icon: LucideIcons.undo2,
+                color: widget.a.color,
+                soft: true,
+                onTap: () => _score(() => (me, them) = sets.removeLast())),
+          ],
           const SizedBox(height: S.x5),
           if (sets.isNotEmpty) ...[
             Align(
@@ -3292,8 +3333,9 @@ class IntervalEngine {
   final _roundHr = <int>[];
 
   /// Restore mid-session state from the blob [toDraft] wrote (a resume or a
-  /// relaunch after a kill).
-  void restore(Object? saved) {
+  /// relaunch after a kill). [elapsed] is the session clock now: the seconds
+  /// that passed with no screen to tick them are run here, without cues.
+  void restore(Object? saved, {int? elapsed}) {
     if (saved is! Map) return;
     round = (saved['round'] as num?)?.toInt() ?? round;
     work = saved['work'] != false;
@@ -3302,6 +3344,11 @@ class IntervalEngine {
       if (h is num) _roundHr.add(h.toInt());
     }
     done.addAll(roundsFromDraft(saved));
+    final at = (saved['at'] as num?)?.toInt();
+    if (at == null || elapsed == null) return;
+    for (var i = at; i < elapsed; i++) {
+      tick(null);
+    }
   }
 
   /// One second of the running clock. [hr] is this tick's reading, added to the
@@ -3334,7 +3381,8 @@ class IntervalEngine {
   /// Pips to draw: at least [rounds], more once the session has done more.
   int get pips => round > rounds ? round : rounds;
 
-  Map<String, Object?> toDraft() => {
+  Map<String, Object?> toDraft({int? elapsed}) => {
+        if (elapsed != null) 'at': elapsed,
         'round': round,
         'work': work,
         'left': left,
@@ -3365,20 +3413,35 @@ class IntervalEngine {
 void _onFlip(IntervalEngine engine, BuildContext context,
     Future<void> Function()? buzz, bool? buzzOn) {
   HapticFeedback.mediumImpact();
+  // The planned rounds are done; the timer keeps going.
+  final planDone = engine.work && engine.round == engine.rounds + 1;
   // The phone is in a pocket mid-interval: the band is the cue that reaches you.
   if (buzz != null && (buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
     unawaited(buzz().catchError((_) {}));
+    // A second buzz, far enough from the first to be felt as two.
+    if (planDone) {
+      unawaited(Future.delayed(const Duration(seconds: 1), buzz)
+          .catchError((_) {}));
+    }
   }
-  if (liveCueAllowed()) {
+  // No "rest over" clip on that flip: it would say carry on.
+  if (!planDone && liveCueAllowed()) {
     unawaited(VoiceCues.say(engine.work ? 'rest_over' : 'rest'));
   }
   final l = AppLocalizations.of(context);
   say(
       context,
-      engine.work
-          ? (l?.activityLiveWorkWord ?? 'Work')
-          : (l?.activityLiveRestWord ?? 'Rest'));
+      planDone
+          ? (l?.activityLiveAllRoundsDone ?? 'All rounds done')
+          : engine.work
+              ? (l?.activityLiveWorkWord ?? 'Work')
+              : (l?.activityLiveRestWord ?? 'Rest'));
 }
+
+String _roundLabel(AppLocalizations? l, IntervalEngine e) => e.round > e.rounds
+    ? (l?.activityLiveRoundLabel(e.round) ?? 'ROUND ${e.round}')
+    : (l?.activityLiveRoundOfLabel(e.round, e.rounds) ??
+        'ROUND ${e.round} OF ${e.rounds}');
 
 class LiveInterval extends StatefulWidget {
   final Activity a;
@@ -3416,10 +3479,8 @@ class LiveInterval extends StatefulWidget {
 }
 
 class _LiveIntervalState extends State<LiveInterval> {
-  // ponytail: the round position lives on the draft (written on every phase
-  // flip and on dispose), so a minimise resumes where it left off. The
-  // countdown does not run while the screen is gone; derive it from the
-  // draft's clock if that ever matters.
+  // The round position lives on the draft with the session clock it was
+  // written at, so a minimise is caught up on return. No cues while away.
   late final _engine = IntervalEngine(
       workSec: widget.workSec, restSec: widget.restSec, rounds: widget.rounds);
   Timer? _t;
@@ -3429,7 +3490,8 @@ class _LiveIntervalState extends State<LiveInterval> {
   @override
   void initState() {
     super.initState();
-    _engine.restore(LiveDraft.current?.data['interval']);
+    _engine.restore(LiveDraft.current?.data['interval'],
+        elapsed: LiveDraft.current?.elapsedSec);
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
       // PAUSE STOPS THE INTERVAL ENGINE. Without this the countdown kept
@@ -3456,7 +3518,8 @@ class _LiveIntervalState extends State<LiveInterval> {
     });
   }
 
-  void _persist() => LiveDraft.current?.put('interval', _engine.toDraft());
+  void _persist() => LiveDraft.current?.put('interval',
+      _engine.toDraft(elapsed: LiveDraft.current?.elapsedSec));
 
   @override
   void dispose() {
@@ -3493,7 +3556,7 @@ class _LiveIntervalState extends State<LiveInterval> {
         final pips = _engine.pips;
         return Column(children: [
           const SizedBox(height: S.x5),
-          Text(l?.activityLiveRoundLabel(round) ?? 'ROUND $round',
+          Text(_roundLabel(l, _engine),
               style: F.over.copyWith(color: p.ink3)),
           const SizedBox(height: S.x4),
           Text(clock(left), style: F.n48.copyWith(color: p.on(col))),
@@ -3593,7 +3656,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
   @override
   void initState() {
     super.initState();
-    _engine.restore(_host?.data['interval']);
+    _engine.restore(_host?.data['interval'], elapsed: _host?.elapsedSec);
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
       if (_host != null && !identical(LiveDraft.current, _host)) {
@@ -3609,7 +3672,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
       setState(() {});
       if (_engine.left % 5 == 0 ||
           _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
-        _host?.put('interval', _engine.toDraft());
+        _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
       }
     });
   }
@@ -3617,7 +3680,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
   @override
   void dispose() {
     _t?.cancel();
-    _host?.put('interval', _engine.toDraft());
+    _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
     super.dispose();
   }
 
@@ -3630,7 +3693,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
     return Surface(
       child: Column(children: [
         Row(children: [
-          Text(l?.activityLiveRoundLabel(_engine.round) ?? 'ROUND ${_engine.round}',
+          Text(_roundLabel(l, _engine),
               style: F.over.copyWith(color: p.ink3)),
           const Spacer(),
           Text(

@@ -2535,6 +2535,7 @@ Future<bool> confirmRemove(
   required String body,
   String remove = 'Remove',
   String keep = 'Keep it',
+  IconData icon = LucideIcons.trash2,
 }) async {
   final ok = await showModalBottomSheet<bool>(
     context: c,
@@ -2559,7 +2560,7 @@ Future<bool> confirmRemove(
             const SizedBox(height: S.x5),
             BigButton(
               uiText(s, remove),
-              icon: LucideIcons.trash2,
+              icon: icon,
               color: C.red,
               onTap: () => Navigator.of(s).pop(true),
             ),

@@ -1692,6 +1692,9 @@ void main() {
       await tester.tap(find.text('Log set'));
       await tester.pump();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
 
       expect(handed, isNotNull, reason: 'the app has to be told, or the '
@@ -1728,6 +1731,9 @@ void main() {
       expect(find.text('2 laps · Free'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
 
       // And the summary agrees. `lapSecs` used to hold the GAPS between taps,
@@ -1768,6 +1774,9 @@ void main() {
         await tester.pump();
       }
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
@@ -2043,6 +2052,9 @@ void main() {
           1.0));
       await tester.pump();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
 
       expect(handed!.rounds.length, 1);
@@ -2070,6 +2082,9 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
 
       expect(LiveDraft.current, isNotNull,
@@ -2121,6 +2136,9 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
       expect(handed!.private, isFalse);
     });
@@ -2145,6 +2163,9 @@ void main() {
           1.0));
       await tester.pump();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(handed!.poses, isEmpty);
@@ -2174,6 +2195,9 @@ void main() {
       await tester.tap(find.text('Log set'));
       await tester.pump();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
       expect(handed!.strength.sets.first.rpe, isNull);
     });
@@ -2215,6 +2239,9 @@ void main() {
       await tester.tap(find.text('Start'));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
     }
 

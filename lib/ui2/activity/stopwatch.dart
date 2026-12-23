@@ -113,7 +113,20 @@ class _StopwatchScreenState extends State<StopwatchScreen>
     final elapsed = _sw.elapsed;
     final splits = lapSplits(_laps);
     final idle = elapsed == Duration.zero && _laps.isEmpty;
-    return Scaffold(
+    // Nothing is saved, so leaving with a time on the clock asks first.
+    return PopScope(
+      canPop: idle && !_running,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final ok = await confirmRemove(c,
+            title: l?.stopwatchLeaveTitle ?? 'Leave the stopwatch?',
+            body: l?.stopwatchLeaveBody ?? 'The time and laps are not saved.',
+            remove: l?.stopwatchLeave ?? 'Leave',
+            keep: l?.stopwatchStay ?? 'Stay',
+            icon: LucideIcons.logOut);
+        if (ok && c.mounted) Navigator.of(c).pop();
+      },
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
@@ -247,6 +260,7 @@ class _StopwatchScreenState extends State<StopwatchScreen>
           ],
         ),
       ),
+    ),
     );
   }
 }

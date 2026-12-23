@@ -745,6 +745,9 @@ void main() {
       reason: 'the screen is past a minute',
     );
     await t.tap(find.bySemanticsLabel('Finish session'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Finish'));
     for (var i = 0; i < 12; i++) {
       await t.runAsync(() => settleMs(100));
       await t.pump(const Duration(milliseconds: 50));
