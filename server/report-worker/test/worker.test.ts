@@ -353,6 +353,23 @@ describe("cleanup cron", () => {
     expect(await stat(today())).toBe(7);
   });
 
+  it("expires many blobs with a single R2 delete, not one round per row", async () => {
+    const old = new Date(Date.now() - 31 * 864e5).toISOString();
+    const stmt = e.DB.prepare(`INSERT INTO reports (id,install_id,created_at,category,title,description,meta,blob_key,blob_bytes,has_db,delete_token_hash)
+      VALUES (?,'i',?,'sync','t','d','{}',?,10,0,'h')`);
+    const ids = Array.from({ length: 60 }, (_, i) => `OS-N${String(i).padStart(5, "0")}`);
+    await e.DB.batch(ids.map((id) => stmt.bind(id, old, `logs/${id}`)));
+    await Promise.all(ids.map((id) => e.BLOBS.put(`logs/${id}`, new Uint8Array(10))));
+    await setStat("bytes", 600);
+    let deletes = 0;
+    const BLOBS = { delete: (k: string | string[]) => { deletes++; return e.BLOBS.delete(k); } } as unknown as R2Bucket;
+    expect(await cleanup({ ...e, BLOBS })).toEqual({ blobs: 60, rows: 0 });
+    expect(deletes).toBe(1);
+    expect((await e.BLOBS.list()).objects).toHaveLength(0);
+    expect(await stat("bytes")).toBe(0);
+    expect(await sumBytes()).toBe(0);
+  });
+
   it("concurrent posts cannot both pass the byte ceiling", async () => {
     await setStat("bytes", LIMITS.hardCeilingBytes - 300);
     const rs = await Promise.all([post(meta({ installId: "423e4567-e89b-42d3-a456-426614174000" })), post(meta({ installId: "523e4567-e89b-42d3-a456-426614174000" }))]);
