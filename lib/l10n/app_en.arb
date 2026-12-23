@@ -9821,6 +9821,10 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "For a session the band missed",
+  "@workoutLogPastRowLine": {
+    "description": "Subtitle of the Log a past workout row under the History summary tiles, shown once any session exists"
+  },
   "workoutNoSessionsTitle": "No sessions recorded yet",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"
@@ -18542,7 +18546,7 @@
       }
     }
   },
-  "guideLogPastStep2": "Scroll to the bottom and tap **{log}**.",
+  "guideLogPastStep2": "Tap **{log}**.",
   "@guideLogPastStep2": {
     "description": "Step 2 caption. {log} is the Log a past workout button.",
     "placeholders": {
@@ -18584,7 +18588,7 @@
       }
     }
   },
-  "guideLogPastMissingBody": "It sits at the very bottom of **{history}**, below your sessions. Scroll all the way down.",
+  "guideLogPastMissingBody": "It is on **{history}**, below the totals and above your sessions. If you have no sessions yet, it is below the message that says so.",
   "@guideLogPastMissingBody": {
     "description": "Footer card body.",
     "placeholders": {

@@ -9355,6 +9355,7 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "สำหรับการออกกำลังกายที่สายรัดพลาดไป",
   "workoutNoSessionsTitle": "ยังไม่มีการออกกำลังกายที่บันทึก",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"
@@ -17276,12 +17277,12 @@
   "guideStartPauseBody": "แตะ **{pause}** เพื่อหยุดเวลา และแตะ **{resume}** เพื่อทำต่อ",
   "guideLogPastTitle": "บันทึกการออกกำลังกายที่ลืมบันทึกได้ที่ไหน",
   "guideLogPastStep1": "ที่แท็บ **{tab}** เปิด **{history}**",
-  "guideLogPastStep2": "เลื่อนลงไปล่างสุดแล้วแตะ **{log}**",
+  "guideLogPastStep2": "แตะ **{log}**",
   "guideLogPastStep3": "เลือกกิจกรรม กรอกเวลาใน **{when}** แล้วแตะ **{logIt}**",
   "guideLogPastScoreTitle": "จะได้คะแนนไหม",
   "guideLogPastScoreBody": "หากสายรัดบันทึกอัตราการเต้นหัวใจของคุณในช่วงเวลานั้นไว้ และโปรไฟล์ของคุณมีอายุและเพศ การออกกำลังกายจะได้คะแนนจากข้อมูลนั้น หากไม่มี จะบันทึกโดยไม่มีคะแนน",
   "guideLogPastMissingTitle": "ไม่เห็น \"{log}\" ใช่ไหม",
-  "guideLogPastMissingBody": "อยู่ล่างสุดของ **{history}** ต่อจากรายการของคุณ เลื่อนลงไปให้สุด",
+  "guideLogPastMissingBody": "อยู่ใน **{history}** ใต้ยอดรวมและเหนือรายการของคุณ หากยังไม่มีรายการ จะอยู่ใต้ข้อความที่แจ้งเรื่องนี้",
   "guideSearchOrPick": "ค้นหาหรือเลือก",
   "guideAddNapMissingTitle": "ไม่เห็น **{naps}**?",
   "guideAddNapMissingBody": "**{naps}** อยู่ใต้ข้อมูลคืนนั้น เลื่อนลงเพื่อหาปุ่มนี้",

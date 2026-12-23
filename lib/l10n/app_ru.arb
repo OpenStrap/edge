@@ -4502,6 +4502,7 @@
   "workoutLogPastTitle": "Браслет пропустил вашу тренировку?",
   "workoutLogPastBody": "Введите время вручную. Показатели рассчитаются по пульсу за этот отрезок, как для любой другой тренировки.",
   "workoutLogPastFix": "Записать прошедшую тренировку",
+  "workoutLogPastRowLine": "Для тренировки, которую пропустил браслет",
   "workoutNoSessionsTitle": "Тренировок пока нет",
   "workoutNoSessionsBody": "Тренировки появятся здесь после запуска.",
   "workoutStartWorkoutFix": "Начать тренировку",
@@ -8796,12 +8797,12 @@
   "guideStartPauseBody": "Нажмите **{pause}**, чтобы остановить время, и **{resume}**, чтобы продолжить.",
   "guideLogPastTitle": "Где записать тренировку, которую вы забыли начать",
   "guideLogPastStep1": "На вкладке **{tab}** откройте **{history}**.",
-  "guideLogPastStep2": "Прокрутите в самый низ и нажмите **{log}**.",
+  "guideLogPastStep2": "Нажмите **{log}**.",
   "guideLogPastStep3": "Выберите активность, заполните время в разделе **{when}** и нажмите **{logIt}**.",
   "guideLogPastScoreTitle": "Будет ли оценка?",
   "guideLogPastScoreBody": "Если браслет записывал ваш пульс в это время и в вашем профиле указаны возраст и пол, тренировка получит оценку по нему. Если нет, она сохранится без оценки.",
   "guideLogPastMissingTitle": "Не видите «{log}»?",
-  "guideLogPastMissingBody": "Она в самом низу раздела **{history}**, под вашими тренировками. Прокрутите до конца.",
+  "guideLogPastMissingBody": "Она в разделе **{history}**, под итогами и над вашими тренировками. Если тренировок пока нет, она под сообщением об этом.",
   "@guideAlarmStep1": {
     "placeholders": {
       "tab": {
