@@ -4771,5 +4771,7 @@
   "historyTypeAll": "सभी",
   "historySessionCount": "{count, plural, one{{count} सेशन} other{{count} सेशन}}",
   "historySessionCountType": "{count, plural, one{{count} सेशन} other{{count} सेशन}} · {type}",
-  "historyNothingInPeriod": "इस अवधि में कोई सेशन नहीं"
+  "historyNothingInPeriod": "इस अवधि में कोई सेशन नहीं",
+  "historyNoMatch": "इन फ़िल्टर से कोई सेशन मेल नहीं खाता",
+  "historyImportsPartial": "दूसरे ऐप्स के वर्कआउट सिर्फ़ पहली सिंक तक ही पीछे जाते हैं"
 }

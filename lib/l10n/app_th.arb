@@ -18372,5 +18372,7 @@
   "historyTypeAll": "ทั้งหมด",
   "historySessionCount": "{count, plural, other{{count} ครั้ง}}",
   "historySessionCountType": "{count, plural, other{{count} ครั้ง}} · {type}",
-  "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้"
+  "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้",
+  "historyNoMatch": "ไม่มีการออกกำลังกายที่ตรงกับตัวกรองนี้",
+  "historyImportsPartial": "การออกกำลังกายจากแอปอื่นย้อนหลังได้ถึงการซิงค์ครั้งแรกเท่านั้น"
 }

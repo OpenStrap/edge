@@ -947,17 +947,23 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   List<Widget> _history(BuildContext c, _WorkoutData d) {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
-    if (d.workouts.isEmpty) {
+    if (d.history.isEmpty) {
       // An empty month is not an empty history: keep 12 months reachable, and
-      // keep "No sessions recorded yet" for the user who has none at all.
-      final never = (d.workoutsTracked ?? 0) == 0;
+      // keep "No sessions recorded yet" for the user who has none at all (an
+      // unknown count is not none).
+      final never = d.workoutsTracked == 0;
+      final type = _type;
       return [
         ..._suggestionCards(c, d),
         _periodChips(c),
+        // A chosen type stays visible, so "All" can still clear it.
+        if (type != null) ...[
+          const SizedBox(height: S.x2),
+          _typeChips(c, [type]),
+        ],
         const SizedBox(height: S.x3),
         if (!never)
-          Text(loc?.historyNothingInPeriod ?? 'No sessions in this period',
-              style: F.cap.copyWith(color: p.ink2))
+          Text(_emptyLine(c), style: F.cap.copyWith(color: p.ink2))
         else
           StatusCard(
             loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet',
@@ -967,6 +973,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             onFix: () => _openPicker(c, d),
             icon: LucideIcons.dumbbell,
           ),
+        ..._yearNote(c),
         const SizedBox(height: S.x5),
         _logPastCard(c),
         const SizedBox(height: S.x5),
@@ -976,9 +983,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final importedThisWeek = d.weekImported;
     final now = DateTime.now();
     final from = historyPeriodStart(_period, now);
+    final tomorrow = DateTime(now.year, now.month, now.day + 1);
     final inPeriod = [
-      for (final w in d.workouts)
-        if (!w.start.isBefore(from)) w,
+      for (final w in d.history)
+        if (!w.start.isBefore(from) && w.start.isBefore(tomorrow)) w,
     ];
     // Type chips: the types in the period, most sessions first, plus the
     // chosen one when the period has none of it (the selection is kept).
@@ -1057,24 +1065,17 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       const SizedBox(height: S.x5),
       _periodChips(c),
       const SizedBox(height: S.x2),
-      SubTabs(
-          key: const ValueKey('history-type'),
-          [
-            loc?.historyTypeAll ?? 'All',
-            for (final a in types) a.displayName(c),
-          ],
-          type == null ? 0 : 1 + types.indexWhere((a) => a.name == type.name),
-          (i) => setState(() => _type = i == 0 ? null : types[i - 1]),
-          color: C.domMove),
+      _typeChips(c, types),
       const SizedBox(height: S.x3),
       Text(
           shown.isEmpty
-              ? (loc?.historyNothingInPeriod ?? 'No sessions in this period')
+              ? _emptyLine(c)
               : type == null
                   ? sessions
                   : (loc?.historySessionCountType(n, type.displayName(c)) ??
                       '$sessions · ${type.displayName(c)}'),
           style: F.cap.copyWith(color: p.ink2)),
+      ..._yearNote(c),
       for (final wk in groupHistoryByWeek(shown, (w) => w.start,
           windowStart: from, today: DateTime(now.year, now.month, now.day))) ...[
         const SizedBox(height: S.x4),
@@ -1122,6 +1123,40 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       _logPastCard(c),
     ];
   }
+
+  /// The type chips: All, then [types]; the chosen one is among them.
+  Widget _typeChips(BuildContext c, List<Activity> types) {
+    final type = _type;
+    return SubTabs(
+        key: const ValueKey('history-type'),
+        [
+          AppLocalizations.of(c)?.historyTypeAll ?? 'All',
+          for (final a in types) a.displayName(c),
+        ],
+        type == null ? 0 : 1 + types.indexWhere((a) => a.name == type.name),
+        (i) => setState(() => _type = i == 0 ? null : types[i - 1]),
+        color: C.domMove);
+  }
+
+  String _emptyLine(BuildContext c) {
+    final loc = AppLocalizations.of(c);
+    return _type != null
+        ? (loc?.historyNoMatch ?? 'No sessions match these filters')
+        : (loc?.historyNothingInPeriod ?? 'No sessions in this period');
+  }
+
+  /// 12 months: imports reach back only to the first sync (ingest reads 90
+  /// days back on Apple, 30 on Android), so say so rather than imply a gap.
+  List<Widget> _yearNote(BuildContext c) => [
+        if (_period.needsYear) ...[
+          const SizedBox(height: S.x2),
+          Text(
+              AppLocalizations.of(c)?.historyImportsPartial ??
+                  'Workouts from other apps only go back as far as they were '
+                      'first synced',
+              style: F.cap.copyWith(color: P.of(c).ink3, height: 1.5)),
+        ],
+      ];
 
   Widget _periodChips(BuildContext c) {
     final loc = AppLocalizations.of(c);
@@ -2588,6 +2623,9 @@ class _WorkoutData {
   /// bar above a floor rather than a total.
   final bool tonnagePartial;
   final List<_PastWorkout> workouts;
+
+  /// History's list: [workouts], or the year read when 12 months is chosen.
+  final List<_PastWorkout> history;
   final Set<int> weekDays; // 0 = Monday
   final int weekCount;
 
@@ -2635,6 +2673,7 @@ class _WorkoutData {
     this.zoneFailed7 = const [],
     this.tonnagePartial = false,
     this.workouts = const [],
+    this.history = const [],
     this.weekDays = const {},
     this.weekCount = 0,
     this.weekImported = 0,
@@ -2829,6 +2868,20 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
 
     past.sort((a, b) => b.start.compareTo(a.start));
 
+    // Everything but History's list (tiles, week strip, weekly load, tonnage,
+    // the Tracked fallback) sees only what the month read would return, on
+    // the month read's own bounds: the repo's now − 31 days for sessions, the
+    // import cutoff above for imports. The 12-month list must not move them.
+    final month = range == 'year'
+        ? [
+            for (final w in past)
+              if (!w.start.isBefore(w.importedFrom == null
+                  ? now.subtract(Motion.tick * 86400 * 31)
+                  : end.subtract(Motion.tick * 86400 * 31)))
+                w,
+          ]
+        : past;
+
     // TS-08 — mechanical load, on the same seven slots the TRIMP chart uses.
     // One indexed read per session in the window, in parallel, and only for the
     // window: `strength_set` has no per-week aggregate and this is a handful of
@@ -2839,7 +2892,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
     final tonnage7 = List<double?>.filled(7, null);
     var tonnagePartial = false;
     final tonnageJobs = <Future<void>>[];
-    for (final w in past) {
+    for (final w in month) {
       final slot = _daySlot(w.start, end);
       if (slot == null || w.id.isEmpty || w.importedFrom != null) continue;
       tonnageJobs.add(LocalDb.strengthSets(w.id).then((rows) {
@@ -2858,7 +2911,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
     }
 
     final weekStart = DateTime(end.year, end.month, end.day - (end.weekday - 1));
-    final thisWeek = [for (final w in past) if (!w.start.isBefore(weekStart)) w];
+    final thisWeek = [for (final w in month) if (!w.start.isBefore(weekStart)) w];
 
     int? tracked;
     try {
@@ -2921,7 +2974,8 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
       zonesRead: zonesRead,
       zoneFailed7: zoneFailed7,
       tonnagePartial: tonnagePartial,
-      workouts: past,
+      workouts: month,
+      history: past,
       // Imported days light a dot too. This strip says "you trained", not
       // "this band measured you", and a Sunday run left dark because the watch
       // recorded it instead of the band is wrong in a way the user can see.

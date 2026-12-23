@@ -4771,5 +4771,7 @@
   "historyTypeAll": "全部",
   "historySessionCount": "{count, plural, other{{count} 次训练}}",
   "historySessionCountType": "{count, plural, other{{count} 次训练}} · {type}",
-  "historyNothingInPeriod": "这段时间没有训练"
+  "historyNothingInPeriod": "这段时间没有训练",
+  "historyNoMatch": "没有符合这些筛选条件的训练",
+  "historyImportsPartial": "来自其他应用的训练只能追溯到首次同步时"
 }

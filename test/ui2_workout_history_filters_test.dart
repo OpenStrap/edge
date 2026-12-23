@@ -99,6 +99,53 @@ class _OldRepo extends _Repo {
   }
 }
 
+/// Month and year reads given row by row; [recordsThrow] makes the lifetime
+/// count unknown (getRecords fails).
+class _RowsRepo extends _Repo {
+  final List<Map<String, dynamic>> month, year;
+  final bool recordsThrow;
+  _RowsRepo(this.month, this.year, {this.recordsThrow = false});
+
+  @override
+  Future<Map<String, dynamic>> getRecords() async {
+    if (recordsThrow) throw StateError('records failed');
+    return {'workouts_tracked': 3};
+  }
+
+  @override
+  Future<Map<String, dynamic>> getWorkouts({String range = 'month'}) async {
+    ranges.add(range);
+    return {'workouts': range == 'year' ? year : month};
+  }
+}
+
+Map<String, dynamic> _row(
+  String id,
+  String type,
+  DateTime at, {
+  double? strain,
+}) => {
+  'id': id,
+  'type': type,
+  'start_ts': _ts(at),
+  'duration_min': 30,
+  'strain': ?strain,
+};
+
+/// The value printed above a summary tile's [label].
+String _tile(WidgetTester t, String label) => t
+    .widget<Text>(
+      find
+          .descendant(
+            of: find
+                .ancestor(of: find.text(label), matching: find.byType(Surface))
+                .first,
+            matching: find.byType(Text),
+          )
+          .first,
+    )
+    .data!;
+
 Future<void> _mount(
   WidgetTester t,
   _Repo repo, {
@@ -209,7 +256,7 @@ void main() {
     expect(_rows('Running'), 0);
 
     await _tapChip(t, _periodKey, 'Today');
-    expect(find.text(l.historyNothingInPeriod), findsOneWidget);
+    expect(find.text(l.historyNoMatch), findsOneWidget);
     expect(find.text(l.workoutNoSessionsTitle), findsNothing);
     expect(_rows('Walking'), 0);
     // Review Focus 2: the selected type is still offered, and still selected.
@@ -298,6 +345,102 @@ void main() {
     expect(find.text(l.workoutNoSessionsTitle), findsOneWidget);
     expect(find.text(l.historyNothingInPeriod), findsNothing);
     expect(find.text(l.workoutLogPastFix), findsOneWidget);
+  });
+
+  testWidgets('12 months does not change the tiles above History', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    final month = [
+      _row('run', 'running', _daysAgo(0, 0), strain: 8),
+      _row('walk', 'walking', _daysAgo(3, 8)),
+    ];
+    // As the real repo does: the year read is the month's rows plus older
+    // ones. The lifetime count fails, so Tracked falls back to a list length.
+    final repo = _RowsRepo(month, [
+      ...month,
+      _row('old', 'walking', _daysAgo(60, 8)),
+    ], recordsThrow: true);
+    await _mount(t, repo);
+    final tracked = _tile(t, l.workoutTrackedLabel);
+    final week = _tile(t, l.workoutThisWeek);
+    final load = _tile(t, l.workoutWeeklyLoadLabel);
+    expect(tracked, '2');
+    await _tapChip(t, _periodKey, '12 months');
+    expect(find.text('3 sessions'), findsOneWidget);
+    expect(_tile(t, l.workoutTrackedLabel), tracked);
+    expect(_tile(t, l.workoutThisWeek), week);
+    expect(_tile(t, l.workoutWeeklyLoadLabel), load);
+  });
+
+  testWidgets('12 months notes that imports only reach back to the first '
+      'sync', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    await _mount(t, _Repo());
+    expect(find.text(l.historyImportsPartial), findsNothing);
+    await _tapChip(t, _periodKey, '12 months');
+    expect(find.text(l.historyImportsPartial), findsOneWidget);
+    // The empty branch too; relies on 12 months, remembered, carrying over
+    // to this second mount.
+    await t.pumpWidget(const SizedBox());
+    await _mount(t, _RowsRepo(const [], const []));
+    expect(find.text(l.historyImportsPartial), findsOneWidget);
+  });
+
+  testWidgets('a session dated tomorrow is not in any period', (t) async {
+    await _mount(
+      t,
+      _RowsRepo([
+        _row('soon', 'cycling', _daysAgo(-1, 8)),
+        _row('run', 'running', _daysAgo(0, 0)),
+      ], const []),
+    );
+    expect(find.text('1 session'), findsOneWidget);
+    expect(_rows('Cycling'), 0);
+    await _tapChip(t, _periodKey, 'Today');
+    expect(find.text('1 session'), findsOneWidget);
+  });
+
+  testWidgets('a selected type stays offered when the whole read is empty', (
+    t,
+  ) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    await _mount(
+      t,
+      _RowsRepo([_row('walk', 'walking', _daysAgo(3, 8))], const []),
+    );
+    await _tapChip(t, _typeKey, 'Walking');
+    await _tapChip(t, _periodKey, '12 months');
+    expect(_selected(t, _typeKey), 'Walking');
+    expect(find.text(l.historyNoMatch), findsOneWidget);
+    await _tapChip(t, _typeKey, 'All');
+    expect(find.byKey(_typeKey), findsNothing);
+    expect(find.text(l.historyNothingInPeriod), findsOneWidget);
+    expect(find.text(l.historyNoMatch), findsNothing);
+  });
+
+  testWidgets('a type with nothing in the period says the filters match '
+      'nothing', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    await _mount(
+      t,
+      _RowsRepo([
+        _row('ride', 'cycling', _daysAgo(0, 0)),
+        _row('run', 'running', _daysAgo(3, 8)),
+      ], const []),
+    );
+    await _tapChip(t, _typeKey, 'Running');
+    await _tapChip(t, _periodKey, 'Today');
+    expect(find.text(l.historyNoMatch), findsOneWidget);
+    expect(find.text(l.historyNothingInPeriod), findsNothing);
+  });
+
+  testWidgets('an unknown lifetime count is not "no sessions recorded"', (
+    t,
+  ) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    await _mount(t, _RowsRepo(const [], const [], recordsThrow: true));
+    expect(find.text(l.workoutNoSessionsTitle), findsNothing);
+    expect(find.text(l.historyNothingInPeriod), findsOneWidget);
+    expect(find.byKey(_periodKey), findsOneWidget);
   });
 
   for (final scale in [1.0, 1.3]) {

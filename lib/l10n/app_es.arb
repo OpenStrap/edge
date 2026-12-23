@@ -4771,5 +4771,7 @@
   "historyTypeAll": "Todas",
   "historySessionCount": "{count, plural, one{1 sesión} other{{count} sesiones}}",
   "historySessionCountType": "{count, plural, one{1 sesión} other{{count} sesiones}} · {type}",
-  "historyNothingInPeriod": "No hay sesiones en este periodo"
+  "historyNothingInPeriod": "No hay sesiones en este periodo",
+  "historyNoMatch": "Ninguna sesión coincide con estos filtros",
+  "historyImportsPartial": "Los entrenamientos de otras apps solo llegan hasta su primera sincronización"
 }

@@ -20804,5 +20804,9 @@
   "historySessionCountType": "{count, plural, =1{1 session} other{{count} sessions}} · {type}",
   "@historySessionCountType": {"description": "Count line under the History chips for one activity type; {type} is the activity's display name.", "placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
   "historyNothingInPeriod": "No sessions in this period",
-  "@historyNothingInPeriod": {"description": "Shown on History when the chosen period and activity type have no sessions."}
+  "@historyNothingInPeriod": {"description": "Shown on History when the chosen period and activity type have no sessions."},
+  "historyNoMatch": "No sessions match these filters",
+  "@historyNoMatch": {"description": "Shown on History when an activity-type filter is on and nothing in the period matches."},
+  "historyImportsPartial": "Workouts from other apps only go back as far as they were first synced",
+  "@historyImportsPartial": {"description": "Muted note on History when 12 months is selected: imported workouts only reach back to the first sync with the health store."}
 }

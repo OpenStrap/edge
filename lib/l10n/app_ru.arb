@@ -10513,5 +10513,7 @@
   "historySessionCountType": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}} · {type}",
   "@historySessionCount": {"placeholders": {"count": {"type": "int"}}},
   "@historySessionCountType": {"placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
-  "historyNothingInPeriod": "За этот период тренировок нет"
+  "historyNothingInPeriod": "За этот период тренировок нет",
+  "historyNoMatch": "Нет тренировок по этим фильтрам",
+  "historyImportsPartial": "Тренировки из других приложений доступны только с момента первой синхронизации"
 }

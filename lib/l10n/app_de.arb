@@ -4771,5 +4771,7 @@
   "historyTypeAll": "Alle",
   "historySessionCount": "{count, plural, one{1 Einheit} other{{count} Einheiten}}",
   "historySessionCountType": "{count, plural, one{1 Einheit} other{{count} Einheiten}} · {type}",
-  "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum"
+  "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum",
+  "historyNoMatch": "Keine Einheiten passen zu diesen Filtern",
+  "historyImportsPartial": "Workouts aus anderen Apps reichen nur bis zur ersten Synchronisierung zurück"
 }
