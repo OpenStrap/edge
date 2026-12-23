@@ -8,7 +8,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const key = 'db.health_ok_ms.v${LocalDb.schemaVersion}';
+  const key = 'db.health_ok';
+  String stamp(Duration age, [int version = LocalDb.schemaVersion]) =>
+      '$version:${DateTime.now().subtract(age).millisecondsSinceEpoch}';
 
   setUpAll(() async {
     sqfliteFfiInit();
@@ -35,19 +37,23 @@ void main() {
 
   test('a passing check is not repeated on the next launch for 24 h', () async {
     expect(await launchReportsFailure(), isFalse);
-    expect(Prefs.getInt(key, 0), greaterThan(0));
+    expect(Prefs.getString(key, ''),
+        startsWith('${LocalDb.schemaVersion}:'));
 
     // Break the schema: only a launch that really checks will notice.
     await (await LocalDb.instance).execute('DROP TABLE lab_result');
     expect(await launchReportsFailure(), isFalse);
 
-    final stale = DateTime.now()
-        .subtract(const Duration(hours: 25))
-        .millisecondsSinceEpoch;
-    await Prefs.setIntAcked(key, stale);
+    // A pass recorded by an older schema does not count.
+    await Prefs.setStringAcked(
+        key, stamp(Duration.zero, LocalDb.schemaVersion - 1));
+    expect(await launchReportsFailure(), isTrue);
+
+    final stale = stamp(const Duration(hours: 25));
+    await Prefs.setStringAcked(key, stale);
     expect(await launchReportsFailure(), isTrue);
     // A failing run is not stamped, so the next launch checks again.
-    expect(Prefs.getInt(key, 0), stale);
+    expect(Prefs.getString(key, ''), stale);
     expect(await launchReportsFailure(), isTrue);
   });
 }
