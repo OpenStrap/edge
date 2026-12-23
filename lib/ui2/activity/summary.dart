@@ -1124,6 +1124,9 @@ String elevationText(double meters, UnitsController? u) =>
 /// "38.4 °C": the peak core temperature estimated from the session's heart
 /// rate, or null when the curve is too thin for one.
 String? coreTempText(ActivityResult r, UnitsController? u) {
+  // The method was fitted on people exercising. A sauna, a cold plunge or
+  // breathwork moves heart rate for other reasons, so there is no estimate.
+  if (r.activity.track == Track.stillness) return null;
   // The curve is padded out to the session's length, and a long run of empty
   // minutes makes the estimate absent, so cut the padding off both ends.
   final from = r.hr.indexWhere((v) => v != null);

@@ -127,6 +127,16 @@ void main() {
       expect(text([...padding, ...steady, ...padding]), text(steady));
     });
 
+    test('a sauna or a cold plunge gets no estimate', () {
+      final hr = List<double?>.filled(40, 120);
+      for (final type in ['Sauna', 'Cold plunge']) {
+        expect(
+            _stat(sessionStats(_session(type, hr: hr, km: null), null),
+                'Core temp (est.)'),
+            isNull);
+      }
+    });
+
     test('too little heart rate gives no row', () {
       expect(text(List.filled(5, 150)), isNull);
       expect(text(List.filled(40, null)), isNull);
