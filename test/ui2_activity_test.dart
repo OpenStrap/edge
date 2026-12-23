@@ -2025,6 +2025,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(BigButton, 'Choose exercise'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Abs'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Abs'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'raise');
