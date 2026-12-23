@@ -900,7 +900,7 @@ class WidgetService {
         why: tr(whyFromNote(m.note, unit: unit) ??
             (fallbackWhy.isNotEmpty
                 ? fallbackWhy
-                : 'Nothing recorded says why this is missing.')));
+                : "We don't know why this is missing.")));
   }
 
   /// The rings drawn as Home's baseline gauge, with the extra `_gauge`,

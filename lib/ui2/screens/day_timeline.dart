@@ -922,9 +922,8 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
               padding: const EdgeInsets.only(top: S.x2),
               child: Text(
                 l?.dayTimelineDeviceBounded(_deviceOldest ?? '') ??
-                    'Per-device detail is kept for recent days only. Before '
-                        '${_deviceOldest ?? ''} we know which device recorded, '
-                        'not what it said.',
+                    'Per-device heart rate is only available from '
+                        '${_deviceOldest ?? ''}.',
                 style: F.over.copyWith(color: P.of(c).ink3),
               ),
             ),
@@ -1216,8 +1215,7 @@ List<Widget> timelineBody(BuildContext c, TimelineData d,
       StatusCard(
         l?.dayTimelineNothingRecordedTitle ?? 'Nothing was recorded on this day',
         l?.dayTimelineNothingRecordedBody ??
-            'No sleep, no session, no log and no band event carrying a time. A day '
-                'with nothing on it is usually a day the band was off.',
+            'No sleep, workouts or logs for this day. The band may have been off.',
         icon: LucideIcons.circleSlash,
       )
     else ...[
@@ -1285,9 +1283,7 @@ List<Widget> timelineBody(BuildContext c, TimelineData d,
         Padding(
           padding: const EdgeInsets.only(top: S.x2, left: S.x1),
           child: Text(
-            l?.dayTimelineNoTimeNote ??
-                'These were recorded against the day and carry no time of day, so '
-                    'they are not placed on it.',
+            l?.dayTimelineNoTimeNote ?? 'No time was saved for these.',
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ),

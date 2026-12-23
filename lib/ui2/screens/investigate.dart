@@ -354,8 +354,8 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
           // not worth a row.
           if (d.importedFrom != null)
             (l?.investigateSourceLabel ?? 'Source',
-                l?.investigateSourceImported(uiText(c, d.importedFrom!)) ??
-                    'Imported · ${d.importedFrom}'),
+                l?.investigateSourceImported(uiText(c, _sourceName(d.importedFrom!))) ??
+                    'Imported · ${_sourceName(d.importedFrom!)}'),
           (l?.investigateAlgoVersionLabel ?? 'Algorithm version',
               d.algoVersion == null ? '—' : 'v${d.algoVersion}'),
         ]),
@@ -380,6 +380,13 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       ],
     );
   }
+
+  /// The importers' ids, as the products they name. Anything else passes.
+  static String _sourceName(String id) => switch (id) {
+        'whoop_export' => 'WHOOP export',
+        'cloud_v2' => 'OpenStrap cloud',
+        _ => id,
+      };
 
   // ── STEPS: which sensor counted which part of the day ──
   //
@@ -751,7 +758,19 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
     ];
     // No sleep window means nothing can be excluded, and the night's own
     // windows are exactly the ones that would survive a stillness gate.
-    if (t0 == null || t1 == null || t1 <= t0) return empty;
+    if (t0 == null || t1 == null || t1 <= t0) {
+      return [
+        const SizedBox(height: S.x3),
+        StatusCard(
+          l?.investigateNoRestingBreathingRate ??
+              'No resting breathing rate away from sleep',
+          l?.investigateNoRestingNoSleepWindow ??
+              'No sleep window was found for this day, so daytime readings '
+                  'cannot be told apart from night ones.',
+          icon: LucideIcons.wind,
+        ),
+      ];
+    }
 
     final awake = <double>[
       for (final e in line)
@@ -1090,7 +1109,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
     if (spec.suppress != null) {
       return [
         StatusCard(
-            l?.investigateNothingComputedForKey ?? 'Nothing computed for this key',
+            l?.metricDetailNotShownTitle ?? 'Not shown as a trend',
           uiText(c, spec.suppress!),
           icon: spec.icon,
         ),
@@ -1123,10 +1142,9 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
 
     return [
       MonoTable(l?.investigateSeries ?? 'Series', [
-        // DERIVED days, not calendar days. `metric_series` gets a row only on a
-        // day that derives, so "Days stored 40" under "one value per calendar
-        // day" read as 40 days of continuous coverage.
-        (l?.investigateDaysDerived ?? 'Days derived', '${s.length}'),
+        // Not calendar days: `metric_series` gets a row only on a day that
+        // derives, so this must not read as continuous coverage.
+        (l?.investigateDaysDerived ?? 'Days with a value', '${s.length}'),
         (l?.investigateLatest ?? 'Latest', n(s.last)),
         (l?.investigateMean ?? 'Mean', n(mean)),
         (l?.investigateMedian ?? 'Median', n(ana.percentileSorted(sorted, 50)!)),
@@ -1139,8 +1157,6 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
               ? (l?.investigateUnitless ?? 'unitless')
               : uiText(c, spec.unit),
         ),
-        (l?.investigateStorage ?? 'Storage',
-            l?.investigateOneValuePerDerivedDay ?? 'one value per derived day'),
       ]),
     ];
   }

@@ -47,7 +47,7 @@ String presentationText(AppLocalizations? l, String text) {
     return l.supplementRecoveryTooExtreme;
   }
   final needDays = RegExp(
-    r'^Wear (\d+) more days? to unlock$',
+    r'^Need (\d+) more days? of wear$',
   ).firstMatch(text);
   if (needDays != null) return l.supplementNeedDays(int.parse(needDays[1]!));
   final measurements = RegExp(r'^(\d+) of (\d+) measures$').firstMatch(text);

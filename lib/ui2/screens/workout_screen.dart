@@ -1667,7 +1667,7 @@ class _HistoryRow extends StatelessWidget {
       : [
           (timeLabel, hms(w.duration), null),
           if (w.calories == null)
-            (caloriesLabel, loc?.workoutNotCostedValue ?? 'Not costed', null)
+            (caloriesLabel, loc?.workoutNotCostedValue ?? 'Not calculated', null)
           else
             (caloriesLabel, grouped(w.calories!), 'kcal'),
           if (w.maxHr == null)

@@ -1743,7 +1743,7 @@ class StatusCard extends StatelessWidget {
                   ? why
                   : need != null
                       ? 'Not enough history yet to know what normal looks like for you.'
-                      : 'Nothing recorded says why this is missing.'),
+                      : "We don't know why this is missing."),
       fix: need ?? '',
       onFix: onFix,
     );

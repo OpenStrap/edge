@@ -588,7 +588,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Not scored" => l.homeReadinessNotScored,
     "Nothing from last night has reached the app yet." =>
       l.supplementNothingFromLastNightHas71866a,
-    "Nothing recorded says why this is missing." =>
+    "We don't know why this is missing." =>
       l.supplementNothingRecordedSaysWhyThis97026a,
     "Nothing stood out tonight." => l.supplementNothingStoodOutTonight468e67,
     "Off" => l.supplementOffe3de5a,
@@ -690,9 +690,9 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementThereIsNoRestingHeart36a9ca,
     "There is no scored night to read this from." =>
       l.supplementThereIsNoScoredNight5d353d,
-    "These recordings are not stamped with which strap made them, and this number has to be calibrated per strap, so it is withheld rather than guessed." =>
+    "Not available for these recordings, because we don't know which strap made them." =>
       l.supplementTheseRecordingsAreNotStamped66b52f,
-    "This number has to be calibrated per device, and there is no calibration for this one yet, so it is withheld rather than guessed." =>
+    "Not available for this device yet." =>
       l.supplementNoCalibrationForThisDevice,
     "This day came from an import that only covers the night, so there is nothing recorded for the waking day." =>
       l.supplementThisDayCameFromAn2dc4b2,
@@ -704,7 +704,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Time to move" => l.supplementTimeToMove7afe98,
     "Focus timer" => l.focusTimerTitle,
     "Time is up." => l.focusTimerDone,
-    "Today has not produced any activity to read yet — nothing has reached the app for it." =>
+    "No activity recorded today yet." =>
       l.supplementTodayHasNotProducedAnyf103a0,
     "Too few clean beat-to-beat intervals to work this out." =>
       l.supplementTooFewCleanBeatTo5c2edf,

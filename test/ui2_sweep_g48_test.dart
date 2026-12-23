@@ -96,7 +96,7 @@ void main() {
       ),
     ));
     await t.pumpAndSettle();
-    expect(find.text('Today has not produced a value yet.'), findsOneWidget);
-    expect(find.textContaining('wider ranges'), findsNothing);
+    expect(find.text('Nothing recorded today'), findsOneWidget);
+    expect(find.textContaining('ranges above'), findsNothing);
   });
 }

@@ -330,8 +330,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
             l?.napsNoReadingTitle ?? 'No nap reading for this day',
             whyFromNote(d.note, unit: 'days') ??
                 l?.napsNoReadingBody ??
-                    'Naps are worked out from the same 1 Hz recording the rest of '
-                        'the day is, and this day does not have enough of it.',
+                    'There is not enough band data on this day to look for naps.',
             icon: LucideIcons.circleHelp,
           )
         else if (d.naps.isEmpty)
@@ -419,13 +418,6 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: S.x2),
-          Text(
-            l?.napsRemovalKept ??
-                'A removal is kept as a window rather than an id, so it still '
-                    'applies after the detector’s edges move.',
-            style: F.cap.copyWith(color: p.ink3, height: 1.5),
           ),
         ],
       ];

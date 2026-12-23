@@ -997,16 +997,12 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                         nounInSentence(l, uiText(context, spec.title)),
                       ) ??
                       'No history for ${nounInSentence(l, uiText(context, spec.title))} yet'),
-            win == 1
-                // One tab offered: there is nothing "above" to point at.
-                ? (all.isEmpty || _offered(d) == 1
-                    ? (l?.metricDetailNoValueYet ??
-                        'Today has not produced a value yet.')
-                    : (l?.metricDetailNoValueYetWiderRanges ??
-                        'Today has not produced a value yet. The wider ranges '
-                            'above hold the days that did.'))
-                : (l?.metricDetailNoValueInWindow ??
-                    'No day in this window produced a value.'),
+            // The title and the fix line carry it. The one thing left to say
+            // is that other days are one tab away, when there are tabs.
+            win == 1 && all.isNotEmpty && _offered(d) > 1
+                ? (l?.metricDetailNoValueYetWiderRanges ??
+                    'Earlier days are under the other ranges above.')
+                : '',
             // Today opens first now, so this card is what someone with months
             // of history sees on a morning before the derive lands. Telling
             // them to wear the band is a promise that cannot change anything —

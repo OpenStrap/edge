@@ -950,8 +950,7 @@ Map<String, Widget> extraCases() => {
           sub: 'None detected · Sunday, 16 August'),
       'nap_unjudged': const StatusCard(
         'No nap reading for Sunday, 16 August',
-        'Naps come off the same 1 Hz recording the rest of the day does, and '
-            'this day does not have enough of it.',
+        'There is not enough band data on this day to look for naps.',
         icon: LucideIcons.sun,
       ),
       // A health watch in the log. Two accents across six detectors, not six:
@@ -1365,7 +1364,7 @@ Map<String, Widget> extraCases() => {
             PosterStatRow(
                 icon: statIcon('Calories'),
                 label: 'Calories',
-                value: 'Not costed',
+                value: 'Not calculated',
                 accent: P.of(c).on(C.domMove)),
             Divider(color: P.of(c).line, height: S.x5),
             PosterStatRow(

@@ -417,7 +417,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
         if (day.logged && day.kcal.isFloor) ...[
           const SizedBox(height: S.x4),
           StatusCard(
-            l?.nutritionFloorTitle ?? 'Today\'s energy is a floor, not a total',
+            l?.nutritionFloorTitle ?? 'Some of today\'s energy is missing',
             l?.nutritionFloorBody(day.kcal.unknown, day.entries.length) ??
                 '${day.kcal.unknown} of ${day.entries.length} occasions were '
                     'logged without an energy figure, so the number above is '
@@ -1095,7 +1095,7 @@ class _Mean extends StatelessWidget {
               (floors == 0
                   ? ''
                   : (l?.nutritionLeftOutAsFloor(floors) ??
-                      ' · $floors LEFT OUT AS A FLOOR')),
+                      ' · $floors LEFT OUT, NUMBERS MISSING')),
     );
   }
 }

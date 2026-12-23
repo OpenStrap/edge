@@ -437,9 +437,9 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     if (have.isEmpty) {
       return StatusCard(
         l?.circadianDetailNoStillTitle ?? 'No still moments to read yet',
-        d.hourlyNote?.isNotEmpty == true
-            ? d.hourlyNote!
-            : (l?.circadianDetailNoStillBody(d.hourlyDays) ??
+        // The note can be a machine token; never print one.
+        whyFromNote(d.hourlyNote) ??
+            (l?.circadianDetailNoStillBody(d.hourlyDays) ??
                 'This needs seconds when you were still, and the last '
                     '${d.hourlyDays} day${d.hourlyDays == 1 ? '' : 's'} had '
                     'too few to fill an hour.'),
