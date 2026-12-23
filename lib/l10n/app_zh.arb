@@ -4787,5 +4787,21 @@
   "coachExtraCalcium": "钙",
   "coachExtraNote": "备注",
   "coachExtraSupplement": "补充剂",
-  "stepCalLinkDropped": "练习期间腕带断开了连接，漏记了部分步数。请重新开始。"
+  "stepCalLinkDropped": "练习期间腕带断开了连接，漏记了部分步数。请重新开始。",
+  "activityLiveFinishConfirmTitle": "要结束本次训练吗？",
+  "activityLiveFinishConfirmBody": "记录将停止，且本次训练无法继续。",
+  "activityLiveKeepGoing": "继续训练",
+  "activityLiveReopenSet": "重新打开上一局",
+  "activityLiveRoundOfLabel": "第 {n} 轮，共 {total} 轮",
+  "@activityLiveRoundOfLabel": {"description": "Live interval screen: 'ROUND N OF M' header.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "activityLiveAllRoundsDone": "所有轮次已完成",
+  "stopwatchLeaveTitle": "要离开秒表吗？",
+  "stopwatchLeaveBody": "时间和计圈不会保存。",
+  "stopwatchLeave": "离开",
+  "stopwatchStay": "留下",
+  "activitySummaryShareImage": "分享图片",
+  "activitySummaryStravaSteps": "已保存。在 Strava 中点按“选择文件”并选取 {name}。",
+  "@activitySummaryStravaSteps": {"placeholders": {"name": {"type": "String"}}},
+  "activitySummaryOpenStrava": "打开 Strava",
+  "activitySummaryTypeChanged": "运动类型已更改"
 }

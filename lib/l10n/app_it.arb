@@ -4789,5 +4789,21 @@
   "coachExtraCalcium": "calcio",
   "coachExtraNote": "nota",
   "coachExtraSupplement": "integratore",
-  "stepCalLinkDropped": "La fascia si è disconnessa durante l’esercizio, quindi alcuni passi sono andati persi. Ricomincialo."
+  "stepCalLinkDropped": "La fascia si è disconnessa durante l’esercizio, quindi alcuni passi sono andati persi. Ricomincialo.",
+  "activityLiveFinishConfirmTitle": "Terminare la sessione?",
+  "activityLiveFinishConfirmBody": "La registrazione si ferma e questa sessione non potrà essere ripresa.",
+  "activityLiveKeepGoing": "Continua",
+  "activityLiveReopenSet": "Riapri l’ultimo set",
+  "activityLiveRoundOfLabel": "ROUND {n} DI {total}",
+  "@activityLiveRoundOfLabel": {"description": "Live interval screen: 'ROUND N OF M' header.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "activityLiveAllRoundsDone": "Tutti i round completati",
+  "stopwatchLeaveTitle": "Uscire dal cronometro?",
+  "stopwatchLeaveBody": "Tempo e giri non vengono salvati.",
+  "stopwatchLeave": "Esci",
+  "stopwatchStay": "Resta",
+  "activitySummaryShareImage": "Condividi immagine",
+  "activitySummaryStravaSteps": "Salvato. Su Strava, tocca Scegli file e seleziona {name}.",
+  "@activitySummaryStravaSteps": {"placeholders": {"name": {"type": "String"}}},
+  "activitySummaryOpenStrava": "Apri Strava",
+  "activitySummaryTypeChanged": "Tipo di attività modificato"
 }

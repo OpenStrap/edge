@@ -4787,5 +4787,21 @@
   "coachExtraCalcium": "calcium",
   "coachExtraNote": "note",
   "coachExtraSupplement": "complément",
-  "stepCalLinkDropped": "Le bracelet s’est déconnecté pendant cet exercice, des pas ont donc été manqués. Recommencez-le."
+  "stepCalLinkDropped": "Le bracelet s’est déconnecté pendant cet exercice, des pas ont donc été manqués. Recommencez-le.",
+  "activityLiveFinishConfirmTitle": "Terminer la séance ?",
+  "activityLiveFinishConfirmBody": "L’enregistrement s’arrête et cette séance ne pourra pas être reprise.",
+  "activityLiveKeepGoing": "Continuer",
+  "activityLiveReopenSet": "Rouvrir le dernier set",
+  "activityLiveRoundOfLabel": "ROUND {n} SUR {total}",
+  "@activityLiveRoundOfLabel": {"description": "Live interval screen: 'ROUND N OF M' header.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "activityLiveAllRoundsDone": "Tous les rounds sont terminés",
+  "stopwatchLeaveTitle": "Quitter le chronomètre ?",
+  "stopwatchLeaveBody": "Le temps et les tours ne sont pas enregistrés.",
+  "stopwatchLeave": "Quitter",
+  "stopwatchStay": "Rester",
+  "activitySummaryShareImage": "Partager l’image",
+  "activitySummaryStravaSteps": "Enregistré. Sur Strava, touchez Choisir un fichier et sélectionnez {name}.",
+  "@activitySummaryStravaSteps": {"placeholders": {"name": {"type": "String"}}},
+  "activitySummaryOpenStrava": "Ouvrir Strava",
+  "activitySummaryTypeChanged": "Type d’activité modifié"
 }

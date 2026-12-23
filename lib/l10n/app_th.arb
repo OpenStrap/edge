@@ -18391,5 +18391,21 @@
   "coachExtraCalcium": "แคลเซียม",
   "coachExtraNote": "บันทึก",
   "coachExtraSupplement": "อาหารเสริม",
-  "stepCalLinkDropped": "สายรัดหลุดการเชื่อมต่อระหว่างกิจกรรมนี้ จึงมีบางก้าวหายไป ลองเริ่มใหม่อีกครั้ง"
+  "stepCalLinkDropped": "สายรัดหลุดการเชื่อมต่อระหว่างกิจกรรมนี้ จึงมีบางก้าวหายไป ลองเริ่มใหม่อีกครั้ง",
+  "activityLiveFinishConfirmTitle": "จบเซสชันไหม",
+  "activityLiveFinishConfirmBody": "การบันทึกจะหยุดและทำเซสชันนี้ต่อไม่ได้",
+  "activityLiveKeepGoing": "ทำต่อ",
+  "activityLiveReopenSet": "เปิดเซตล่าสุดอีกครั้ง",
+  "activityLiveRoundOfLabel": "รอบที่ {n} จาก {total}",
+  "@activityLiveRoundOfLabel": {"description": "Live interval screen: 'ROUND N OF M' header.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "activityLiveAllRoundsDone": "ครบทุกรอบแล้ว",
+  "stopwatchLeaveTitle": "ออกจากนาฬิกาจับเวลาไหม",
+  "stopwatchLeaveBody": "เวลาและรอบจะไม่ถูกบันทึก",
+  "stopwatchLeave": "ออก",
+  "stopwatchStay": "อยู่ต่อ",
+  "activitySummaryShareImage": "แชร์รูปภาพ",
+  "activitySummaryStravaSteps": "บันทึกแล้ว ใน Strava แตะ Choose file แล้วเลือก {name}",
+  "@activitySummaryStravaSteps": {"placeholders": {"name": {"type": "String"}}},
+  "activitySummaryOpenStrava": "เปิด Strava",
+  "activitySummaryTypeChanged": "เปลี่ยนประเภทกิจกรรมแล้ว"
 }

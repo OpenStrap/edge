@@ -4787,5 +4787,21 @@
   "coachExtraCalcium": "calcio",
   "coachExtraNote": "nota",
   "coachExtraSupplement": "suplemento",
-  "stepCalLinkDropped": "La banda se desconectó durante la rutina, así que faltan pasos. Empiézala de nuevo."
+  "stepCalLinkDropped": "La banda se desconectó durante la rutina, así que faltan pasos. Empiézala de nuevo.",
+  "activityLiveFinishConfirmTitle": "¿Terminar la sesión?",
+  "activityLiveFinishConfirmBody": "La grabación se detiene y esta sesión no se puede reanudar.",
+  "activityLiveKeepGoing": "Continuar",
+  "activityLiveReopenSet": "Reabrir el último set",
+  "activityLiveRoundOfLabel": "RONDA {n} DE {total}",
+  "@activityLiveRoundOfLabel": {"description": "Live interval screen: 'ROUND N OF M' header.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "activityLiveAllRoundsDone": "Todas las rondas completadas",
+  "stopwatchLeaveTitle": "¿Salir del cronómetro?",
+  "stopwatchLeaveBody": "El tiempo y las vueltas no se guardan.",
+  "stopwatchLeave": "Salir",
+  "stopwatchStay": "Quedarse",
+  "activitySummaryShareImage": "Compartir imagen",
+  "activitySummaryStravaSteps": "Guardado. En Strava, toca Elegir archivo y selecciona {name}.",
+  "@activitySummaryStravaSteps": {"placeholders": {"name": {"type": "String"}}},
+  "activitySummaryOpenStrava": "Abrir Strava",
+  "activitySummaryTypeChanged": "Tipo de actividad cambiado"
 }

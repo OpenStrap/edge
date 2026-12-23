@@ -10544,5 +10544,21 @@
   "coachExtraCalcium": "кальций",
   "coachExtraNote": "заметка",
   "coachExtraSupplement": "добавка",
-  "stepCalLinkDropped": "Во время этого упражнения браслет отключился, и часть шагов пропущена. Начните заново."
+  "stepCalLinkDropped": "Во время этого упражнения браслет отключился, и часть шагов пропущена. Начните заново.",
+  "activityLiveFinishConfirmTitle": "Завершить тренировку?",
+  "activityLiveFinishConfirmBody": "Запись остановится, и эту тренировку нельзя будет продолжить.",
+  "activityLiveKeepGoing": "Продолжить",
+  "activityLiveReopenSet": "Вернуть последний сет",
+  "activityLiveRoundOfLabel": "РАУНД {n} ИЗ {total}",
+  "@activityLiveRoundOfLabel": {"description": "Live interval screen: 'ROUND N OF M' header.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "activityLiveAllRoundsDone": "Все раунды выполнены",
+  "stopwatchLeaveTitle": "Выйти из секундомера?",
+  "stopwatchLeaveBody": "Время и круги не сохраняются.",
+  "stopwatchLeave": "Выйти",
+  "stopwatchStay": "Остаться",
+  "activitySummaryShareImage": "Поделиться картинкой",
+  "activitySummaryStravaSteps": "Сохранено. В Strava нажмите «Выбрать файл» и выберите {name}.",
+  "@activitySummaryStravaSteps": {"placeholders": {"name": {"type": "String"}}},
+  "activitySummaryOpenStrava": "Открыть Strava",
+  "activitySummaryTypeChanged": "Тип активности изменён"
 }

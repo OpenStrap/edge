@@ -4787,5 +4787,21 @@
   "coachExtraCalcium": "Calcium",
   "coachExtraNote": "Notiz",
   "coachExtraSupplement": "Nahrungsergänzung",
-  "stepCalLinkDropped": "Während dieser Übung wurde die Verbindung zum Band getrennt, daher fehlen Schritte. Starte sie neu."
+  "stepCalLinkDropped": "Während dieser Übung wurde die Verbindung zum Band getrennt, daher fehlen Schritte. Starte sie neu.",
+  "activityLiveFinishConfirmTitle": "Einheit beenden?",
+  "activityLiveFinishConfirmBody": "Die Aufzeichnung stoppt und diese Einheit kann nicht fortgesetzt werden.",
+  "activityLiveKeepGoing": "Weitermachen",
+  "activityLiveReopenSet": "Letzten Satz wieder öffnen",
+  "activityLiveRoundOfLabel": "RUNDE {n} VON {total}",
+  "@activityLiveRoundOfLabel": {"description": "Live interval screen: 'ROUND N OF M' header.", "placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "activityLiveAllRoundsDone": "Alle Runden geschafft",
+  "stopwatchLeaveTitle": "Stoppuhr verlassen?",
+  "stopwatchLeaveBody": "Zeit und Runden werden nicht gespeichert.",
+  "stopwatchLeave": "Verlassen",
+  "stopwatchStay": "Bleiben",
+  "activitySummaryShareImage": "Bild teilen",
+  "activitySummaryStravaSteps": "Gespeichert. Tippe in Strava auf „Datei auswählen“ und wähle {name}.",
+  "@activitySummaryStravaSteps": {"placeholders": {"name": {"type": "String"}}},
+  "activitySummaryOpenStrava": "Strava öffnen",
+  "activitySummaryTypeChanged": "Aktivitätsart geändert"
 }
