@@ -2058,31 +2058,37 @@ class _Dial extends StatefulWidget {
 }
 
 class _DialState extends State<_Dial> {
-  /// The sweep of the last reading. Kept while a refresh waits, so the ring
-  /// does not empty and fill again when the same value comes back.
+  /// The sweep of the last reading that showed. Kept while a refresh waits, so
+  /// the ring does not empty and fill again when the same value comes back.
   double _to = 0;
 
+  /// Where a new tween starts: empty, or the value reduced motion landed on.
+  double _from = 0;
+
   /// The arc moves from what it drew to what is true: from empty the first
-  /// time the ring has a value (Home opening, or a placeholder resolving), and
-  /// from the old value, not from zero, when a sync changes it. A rebuild
+  /// time the ring shows a value (Home opening, or a placeholder resolving),
+  /// and from the old value, not from zero, when a sync changes it. A rebuild
   /// with the same value does not move; reduced motion lands at once.
   /// The sweep is animated, not `t`: `t` scales up from zero and stops at 1,
   /// so it can draw a ring in but not take one down to a lower value.
   @override
   Widget build(BuildContext c) {
     final r = widget.r;
+    // The placeholder outlasts the read. An arc that moved under it would be
+    // most of the way there by the time the ring shows.
+    final hidden = widget.waiting || PendingContent.covers(c);
     // Calibrating dashes count nights, not a reading: nothing to move from.
-    if (!widget.waiting) _to = r.calibrating ? 0 : r.frac ?? 0;
+    if (!hidden) _to = r.calibrating ? 0 : r.frac ?? 0;
+    // No tween here: a zero duration does not stop one that is running.
+    if (!Motion.enabled(c)) {
+      _from = _to;
+      return _paint(c, hidden ? 0 : _to);
+    }
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: _to),
-      duration: motion(c, Motion.reveal),
+      tween: Tween(begin: _from, end: _to),
+      duration: Motion.reveal,
       curve: Curves.easeOutCubic,
-      // Reduced motion can come on during a fill. A zero duration does not stop
-      // a fill that is running, so the value is drawn directly.
-      builder: (c, swept, _) => _paint(
-        c,
-        widget.waiting ? 0 : (Motion.enabled(c) ? swept : _to),
-      ),
+      builder: (c, swept, _) => _paint(c, hidden ? 0 : swept),
     );
   }
 

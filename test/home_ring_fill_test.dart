@@ -158,6 +158,28 @@ void main() {
     });
   }
 
+  testWidgets('the fill waits for the placeholder to go, so all of it shows',
+      (t) async {
+    final source = _Source();
+    addTearDown(source.dispose);
+    await _show(t, _day(), source: source);
+    await t.pump(const Duration(seconds: 1));
+
+    // The value lands. The placeholder covers the ring while it fades out.
+    source.publish(_day());
+    await t.pump();
+    expect(_swept(t), _at([0, 0, 0]));
+    await t.pump(Motion.loadingFade);
+    expect(_swept(t), _at([0, 0, 0]), reason: 'nothing filled out of sight');
+
+    await t.pump(Motion.reveal ~/ 2);
+    for (final (i, v) in _swept(t).indexed) {
+      expect(v, allOf(greaterThan(0), lessThan(_full[i])));
+    }
+    await t.pump(Motion.reveal ~/ 2);
+    expect(_swept(t), _at(_full));
+  });
+
   for (final to in const [9, 12]) {
     testWidgets('a refresh that reads strain 9 -> $to does not empty the '
         'rings and fill them again', (t) async {
@@ -175,7 +197,8 @@ void main() {
 
       source.publish(_day(strain: to));
       await t.pump();
-      expect(_swept(t), _at(_full));
+      await t.pump(Motion.loadingFade);
+      expect(_swept(t), _at(_full), reason: 'as the placeholder goes');
       await t.pump(Motion.reveal);
       expect(_swept(t), _at([_full[0], to / 21, _full[2]]));
     });
@@ -220,6 +243,10 @@ void main() {
     expect(_swept(t).first, lessThan(_full.first));
 
     await _show(t, _day(), reduced: true);
+    expect(_swept(t), _at(_full));
+
+    // Switched off again before the fill would have ended: it stays there.
+    await _show(t, _day());
     expect(_swept(t), _at(_full));
     await t.pump(const Duration(milliseconds: 200));
     expect(_swept(t), _at(_full));
