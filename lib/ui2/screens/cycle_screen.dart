@@ -838,9 +838,9 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                   Pressable(
                     semanticLabel:
                         l?.cycleRemoveLoggedDay(
-                          '${recent[i]['date']}',
+                          _short('${recent[i]['date']}', l),
                         ) ??
-                        'Remove ${recent[i]['date']}',
+                        'Remove ${_short('${recent[i]['date']}', l)}',
                     onTap: () => _deleteLog(recent[i]['date'] as String),
                     child: Icon(LucideIcons.x, size: 18, color: p.ink3),
                   ),

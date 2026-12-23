@@ -980,7 +980,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                         ),
                       ),
                       Pressable(
-                        semanticLabel: l?.wellnessWhichDays ?? 'WHICH DAYS',
+                        semanticLabel:
+                            '${h.label}, ${l?.wellnessWhichDays ?? 'WHICH DAYS'}',
                         onTap: () => _editHabitDays(c, h),
                         child: Padding(
                           padding: const EdgeInsets.only(right: S.x3),
@@ -993,17 +994,21 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                           ),
                         ),
                       ),
-                      Pressable(
-                        semanticLabel: l?.wellnessRemindMe ?? 'Remind me',
-                        onTap: () => _editHabitReminder(c, h),
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: S.x3),
-                          child: Icon(
-                            LucideIcons.bellRing,
-                            size: 18,
-                            color: _habitReminders.containsKey(h.key)
-                                ? p.on(C.domMind)
-                                : p.ink3,
+                      Semantics(
+                        toggled: _habitReminders.containsKey(h.key),
+                        child: Pressable(
+                          semanticLabel:
+                              '${h.label}, ${l?.wellnessRemindMe ?? 'Remind me'}',
+                          onTap: () => _editHabitReminder(c, h),
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: S.x3),
+                            child: Icon(
+                              LucideIcons.bellRing,
+                              size: 18,
+                              color: _habitReminders.containsKey(h.key)
+                                  ? p.on(C.domMind)
+                                  : p.ink3,
+                            ),
                           ),
                         ),
                       ),
@@ -1025,6 +1030,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                         ),
                       ),
                       _Check(
+                        name: h.label,
                         on: (data.todayFields[h.key]?.value ?? 0) >= 1,
                         // onTap stays non-null even mid-write. `_setField`
                         // already refuses a re-entrant tick (its leading
@@ -2181,7 +2187,8 @@ class MedRow extends StatelessWidget {
 }
 
 class _Check extends StatelessWidget {
-  const _Check({required this.on, required this.onTap});
+  const _Check({this.name, required this.on, required this.onTap});
+  final String? name;
   final bool on;
   final VoidCallback? onTap;
 
@@ -2204,9 +2211,10 @@ class _Check extends StatelessWidget {
     if (onTap == null) return box;
     final l = AppLocalizations.of(c);
     return Pressable(
-      semanticLabel: on
-          ? (l?.actionDone ?? 'Done')
-          : (l?.wellnessMarkDone ?? 'Mark done'),
+      semanticLabel: [
+        ?name,
+        on ? (l?.actionDone ?? 'Done') : (l?.wellnessMarkDone ?? 'Mark done'),
+      ].join(', '),
       onTap: onTap,
       child: box,
     );

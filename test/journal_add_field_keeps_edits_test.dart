@@ -65,6 +65,35 @@ void main() {
     expect(find.text('slept badly'), findsOneWidget);
   });
 
+  testWidgets('the chosen kind chip is announced as selected', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final handle = t.ensureSemantics();
+
+    final app = AppState.forTesting();
+    app.repo = _Repo();
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const Scaffold(body: JournalCompose(date: '2026-09-01')),
+      ),
+    ));
+    await t.pumpAndSettle();
+
+    final add = find.text('Track something else');
+    await t.ensureVisible(add.first);
+    await t.tap(add.first);
+    await t.pumpAndSettle();
+
+    expect(t.getSemantics(find.text('A 1–5 rating')),
+        containsSemantics(isSelected: true));
+    expect(t.getSemantics(find.text('An amount')),
+        containsSemantics(isSelected: false));
+    handle.dispose();
+  });
+
   testWidgets('typing a note arms the discard guard, deleting it disarms',
       (t) async {
     t.view.physicalSize = const Size(390 * 3, 2400 * 3);

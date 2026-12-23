@@ -2266,7 +2266,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
       onWearing: family != 'gen5'
           ? null
           : () async {
-              final w = await _pickWearing(c);
+              final w = await _pickWearing(c, _wornOn ?? Wearing.wrist);
               if (w != null && mounted) {
                 setState(() {
                   _wornOn = w;
@@ -3101,7 +3101,7 @@ String wornName(BuildContext c, int w) {
 }
 
 /// One tap saves; returns the saved code, or null if nothing was saved.
-Future<int?> _pickWearing(BuildContext c) async {
+Future<int?> _pickWearing(BuildContext c, int current) async {
   final p = P.of(c);
   final l = AppLocalizations.of(c);
   final chosen = await showModalBottomSheet<int>(
@@ -3137,10 +3137,17 @@ Future<int?> _pickWearing(BuildContext c) async {
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: S.x2),
-              child: Surface(
-                onTap: () => Navigator.of(sheet).pop(code),
-                child: SetRow(LucideIcons.personStanding, C.teal, title,
-                    sub: sub, chevron: false),
+              child: Semantics(
+                selected: code == current,
+                child: Surface(
+                  onTap: () => Navigator.of(sheet).pop(code),
+                  child: SetRow(LucideIcons.personStanding, C.teal, title,
+                      sub: sub,
+                      chevron: false,
+                      trailing: code == current
+                          ? Icon(LucideIcons.check, size: 18, color: p.on(C.teal))
+                          : null),
+                ),
               ),
             ),
         ])),

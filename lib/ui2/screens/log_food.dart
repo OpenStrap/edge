@@ -542,20 +542,22 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
               children: [
                 for (final m in kMeals) ...[
                   Expanded(
-                    child: Pressable(
-                      onTap: () => setState(() => _meal = m),
-                      semanticLabel: _mealLabel(c, m),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: S.x3),
-                        decoration: BoxDecoration(
-                          color: m == _meal ? p.fill(C.domFood) : p.card2,
-                          borderRadius: R.rSm,
-                        ),
-                        child: Center(
-                          child: Text(
-                            _mealLabel(c, m),
-                            style: F.cap.copyWith(
-                              color: m == _meal ? p.inkOnFill : p.ink2,
+                    child: Semantics(
+                      selected: m == _meal,
+                      child: Pressable(
+                        onTap: () => setState(() => _meal = m),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: S.x3),
+                          decoration: BoxDecoration(
+                            color: m == _meal ? p.fill(C.domFood) : p.card2,
+                            borderRadius: R.rSm,
+                          ),
+                          child: Center(
+                            child: Text(
+                              _mealLabel(c, m),
+                              style: F.cap.copyWith(
+                                color: m == _meal ? p.inkOnFill : p.ink2,
+                              ),
                             ),
                           ),
                         ),

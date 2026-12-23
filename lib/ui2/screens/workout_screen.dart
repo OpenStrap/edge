@@ -300,25 +300,35 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               final today = DateTime.now().weekday - 1;
               final done = d.weekDays.contains(i);
               return Expanded(
-                child: Column(children: [
-                  Text(days[i], style: F.over.copyWith(color: p.ink3)),
-                  const SizedBox(height: S.x2),
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: done
-                            ? p.wash(C.green, strength: 1.5)
-                            : (i == today ? p.fill(C.purple) : p.card2)),
-                    child: Icon(
-                        done
-                            ? LucideIcons.check
-                            : (i == today ? LucideIcons.play : null),
-                        size: 14,
-                        color: done ? p.on(C.green) : p.inkOnFill),
-                  ),
-                ]),
+                child: Semantics(
+                  // 2024-01-01 was a Monday.
+                  label: [
+                    DateFormat.EEEE(loc?.localeName)
+                        .format(DateTime(2024, 1, 1 + i)),
+                    if (done) loc?.workoutDayDoneLabel ?? 'workout done',
+                  ].join(', '),
+                  selected: i == today,
+                  excludeSemantics: true,
+                  child: Column(children: [
+                    Text(days[i], style: F.over.copyWith(color: p.ink3)),
+                    const SizedBox(height: S.x2),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: done
+                              ? p.wash(C.green, strength: 1.5)
+                              : (i == today ? p.fill(C.purple) : p.card2)),
+                      child: Icon(
+                          done
+                              ? LucideIcons.check
+                              : (i == today ? LucideIcons.play : null),
+                          size: 14,
+                          color: done ? p.on(C.green) : p.inkOnFill),
+                    ),
+                  ]),
+                ),
               );
             }),
           ),
@@ -1500,7 +1510,11 @@ class _HistoryRow extends StatelessWidget {
                     // list this session shows up in.
                     if (w.private) ...[
                       const SizedBox(width: S.x2),
-                      Icon(LucideIcons.lock, size: 13, color: p.ink3),
+                      Icon(LucideIcons.lock,
+                          size: 13,
+                          color: p.ink3,
+                          semanticLabel:
+                              loc?.activitySummaryPrivate ?? 'Private'),
                     ],
                   ]),
                   // "Apple Watch · Today, 07:12". The source is not decoration

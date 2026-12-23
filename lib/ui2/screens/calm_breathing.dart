@@ -705,46 +705,57 @@ class _Setup extends StatelessWidget {
         for (final b in patternsFor(yours, l))
           Padding(
             padding: const EdgeInsets.only(top: S.x3),
-            child: Surface(
-              onTap: () => onPattern(b),
-              color: b.key == pattern.key ? P.of(c).wash(C.domMind) : null,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                b.label,
-                                style: F.body.copyWith(
-                                  color: p.ink,
-                                  fontWeight: FontWeight.w600,
+            child: Semantics(
+              selected: b.key == pattern.key,
+              child: Surface(
+                onTap: () => onPattern(b),
+                color: b.key == pattern.key ? P.of(c).wash(C.domMind) : null,
+                child: Row(
+                  children: [
+                    Icon(
+                      b.key == pattern.key
+                          ? LucideIcons.circleCheck
+                          : LucideIcons.circle,
+                      size: 18,
+                      color: b.key == pattern.key ? p.on(C.domMind) : p.ink3,
+                    ),
+                    const SizedBox(width: S.x3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  b.label,
+                                  style: F.body.copyWith(
+                                    color: p.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (b.coherenceRated) ...[
-                              const SizedBox(width: S.x2),
-                              Pill(l?.calmBreathingScoredPill ?? 'Scored', C.domMind),
+                              if (b.coherenceRated) ...[
+                                const SizedBox(width: S.x2),
+                                Pill(l?.calmBreathingScoredPill ?? 'Scored', C.domMind),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: S.x1),
-                        Text(
-                          b.description,
-                          style: F.cap.copyWith(color: p.ink3, height: 1.4),
-                        ),
-                      ],
+                          ),
+                          const SizedBox(height: S.x1),
+                          Text(
+                            b.description,
+                            style: F.cap.copyWith(color: p.ink3, height: 1.4),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: S.x3),
-                  Text(
-                    '${displayFixed(b.rate, 1)}/min',
-                    style: F.n17.copyWith(color: p.on(C.domMind)),
-                  ),
-                ],
+                    const SizedBox(width: S.x3),
+                    Text(
+                      '${displayFixed(b.rate, 1)}/min',
+                      style: F.n17.copyWith(color: p.on(C.domMind)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -757,21 +768,24 @@ class _Setup extends StatelessWidget {
                 children: [
                   for (final m in _minuteOptions) ...[
                     Expanded(
-                      child: Pressable(
-                        onTap: () => onMinutes(m),
-                        semanticLabel:
-                            l?.calmBreathingMinutesSemantic(m) ?? '$m minutes',
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: S.x3),
-                          decoration: BoxDecoration(
-                            color: m == minutes ? p.fill(C.domMind) : p.card,
-                            borderRadius: R.rMd,
-                          ),
-                          child: Center(
-                            child: Text(
-                              l?.calmBreathingMinutesAbbrev(m) ?? '$m min',
-                              style: F.body.copyWith(
-                                color: m == minutes ? p.inkOnFill : p.ink2,
+                      child: Semantics(
+                        selected: m == minutes,
+                        child: Pressable(
+                          onTap: () => onMinutes(m),
+                          semanticLabel:
+                              l?.calmBreathingMinutesSemantic(m) ?? '$m minutes',
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: S.x3),
+                            decoration: BoxDecoration(
+                              color: m == minutes ? p.fill(C.domMind) : p.card,
+                              borderRadius: R.rMd,
+                            ),
+                            child: Center(
+                              child: Text(
+                                l?.calmBreathingMinutesAbbrev(m) ?? '$m min',
+                                style: F.body.copyWith(
+                                  color: m == minutes ? p.inkOnFill : p.ink2,
+                                ),
                               ),
                             ),
                           ),
@@ -810,55 +824,58 @@ class _Setup extends StatelessWidget {
     final l = AppLocalizations.of(c);
     final e = effect;
     final on = windows && connected;
-    return Surface(
-      onTap: connected ? () => onWindows(!windows) : null,
-      color: on ? p.wash(C.domMind) : null,
-      semanticLabel: l?.calmBreathingWindowRowSemantic ??
-          'Measure before and after, adds four minutes',
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            on ? LucideIcons.circleCheck : LucideIcons.circle,
-            size: 18,
-            color: on ? p.on(C.domMind) : p.ink3,
-          ),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l?.calmBreathingMeasureBeforeAfter ??
-                      'Measure before and after · adds 4 min',
-                  style: F.body.copyWith(
-                    color: connected ? p.ink : p.ink3,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: S.x1),
-                Text(
-                  !connected
-                      ? (l?.calmBreathingNeedsBandBeatTiming ??
-                          'Needs the band on — the comparison is made from '
-                              'beat timing.')
-                      : breathingEffectLine(e ?? _noSessionsYet),
-                  style: F.cap.copyWith(color: p.ink3, height: 1.4),
-                ),
-                // The caveat rides WITH the finding, never as a footnote
-                // somewhere else: sitting still for ten minutes is itself the
-                // plausible cause, and nothing here can separate the two.
-                if (connected && e != null && e.detected) ...[
-                  const SizedBox(height: S.x2),
-                  Text(
-                    kBreathingEffectCaveat,
-                    style: F.over.copyWith(color: p.ink3, height: 1.5),
-                  ),
-                ],
-              ],
+    return Semantics(
+      toggled: on,
+      child: Surface(
+        onTap: connected ? () => onWindows(!windows) : null,
+        color: on ? p.wash(C.domMind) : null,
+        semanticLabel: l?.calmBreathingWindowRowSemantic ??
+            'Measure before and after, adds four minutes',
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              on ? LucideIcons.circleCheck : LucideIcons.circle,
+              size: 18,
+              color: on ? p.on(C.domMind) : p.ink3,
             ),
-          ),
-        ],
+            const SizedBox(width: S.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l?.calmBreathingMeasureBeforeAfter ??
+                        'Measure before and after · adds 4 min',
+                    style: F.body.copyWith(
+                      color: connected ? p.ink : p.ink3,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: S.x1),
+                  Text(
+                    !connected
+                        ? (l?.calmBreathingNeedsBandBeatTiming ??
+                            'Needs the band on — the comparison is made from '
+                                'beat timing.')
+                        : breathingEffectLine(e ?? _noSessionsYet),
+                    style: F.cap.copyWith(color: p.ink3, height: 1.4),
+                  ),
+                  // The caveat rides WITH the finding, never as a footnote
+                  // somewhere else: sitting still for ten minutes is itself the
+                  // plausible cause, and nothing here can separate the two.
+                  if (connected && e != null && e.detected) ...[
+                    const SizedBox(height: S.x2),
+                    Text(
+                      kBreathingEffectCaveat,
+                      style: F.over.copyWith(color: p.ink3, height: 1.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

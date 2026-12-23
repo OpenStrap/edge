@@ -967,6 +967,7 @@ Future<void> pickLanguage(BuildContext c) async {
           children: [
             for (final code in options)
               ListTile(
+                selected: ctrl.code == code,
                 title: Text(languageLabel(sheet, code), style: F.body.copyWith(color: p.ink)),
                 trailing: ctrl.code == code
                     ? Icon(LucideIcons.check, size: 18, color: p.on(C.blue))
