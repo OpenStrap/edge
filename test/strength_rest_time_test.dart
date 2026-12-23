@@ -238,16 +238,16 @@ void main() {
   });
 
   for (final code in ['en', 'it', 'de', 'ru']) {
-    testWidgets('the row fits a small phone at 200% text ($code)',
+    testWidgets('the rest fits a small phone at 200% text ($code)',
         (tester) async {
       await _open(tester,
           textScale: 2, width: 320, locale: Locale(code));
       // The links under the weight already overflow at this size; this holds
-      // the rest row alone.
+      // the rest alone.
       tester.takeException();
       final value = find.text('01:30');
       expect(value, findsOneWidget);
-      final row = find.ancestor(of: value, matching: find.byType(Wrap)).first;
+      final row = find.ancestor(of: value, matching: find.byType(Row)).first;
       final screen = Offset.zero & const Size(320, 2400);
       for (final part in [
         find.byType(Text),

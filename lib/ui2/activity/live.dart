@@ -2332,6 +2332,8 @@ class _LiveStrengthState extends State<LiveStrength> {
             () => _stepReps(c, 1),
             onTapValue: () => _editReps(c)),
         const SizedBox(height: S.x5),
+        _restStepper(p, l),
+        const SizedBox(height: S.x5),
         Align(
             alignment: Alignment.centerLeft,
             child: Text(l?.activityLiveEffortRpeHeader ?? 'EFFORT (RPE)',
@@ -2364,48 +2366,41 @@ class _LiveStrengthState extends State<LiveStrength> {
             );
           }),
         ),
-        const SizedBox(height: S.x5),
-        _restRow(p, l),
       ];
   }
 
-  /// The rest that follows each set of this exercise. Kept for next time.
-  Widget _restRow(P p, AppLocalizations? l) {
+  /// The rest that follows each set of this exercise, kept for next time. Laid
+  /// out like [_stepper], but the value shrinks to fit rather than being cut:
+  /// five characters are wider than any load at large text.
+  Widget _restStepper(P p, AppLocalizations? l) {
     final label = l?.activityLiveRestWord ?? 'Rest';
     final sec = restSecFor(key);
     void step(int by) => setState(() => saveRestSec(key, restSecFor(key) + by));
-    // Wraps, so a long word at large text puts the controls on their own line.
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: S.x3,
-        runSpacing: S.x2,
-        children: [
-          Text(label, style: F.body.copyWith(color: p.ink)),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            counterButton(
-                p,
-                LucideIcons.minus,
-                sec > kMinRestSec ? p.ink : p.ink3,
-                l?.activityLiveDecrease(label) ?? '$label down',
-                () => step(-kRestStepSec),
-                size: 44),
-            const SizedBox(width: S.x3),
-            Text(clock(sec), style: F.n17.copyWith(color: p.ink)),
-            const SizedBox(width: S.x3),
-            counterButton(
-                p,
-                LucideIcons.plus,
-                sec < kMaxRestSec ? p.ink : p.ink3,
-                l?.activityLiveIncrease(label) ?? '$label up',
-                () => step(kRestStepSec),
-                size: 44),
-          ]),
-        ],
-      ),
-    );
+    return Column(children: [
+      Text(l?.activitySummaryRestHeader ?? 'REST',
+          style: F.over.copyWith(color: p.ink3)),
+      const SizedBox(height: S.x3),
+      Row(children: [
+        counterButton(
+            p,
+            LucideIcons.minus,
+            sec > kMinRestSec ? p.ink : p.ink3,
+            l?.activityLiveDecrease(label) ?? '$label down',
+            () => step(-kRestStepSec)),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(clock(sec), style: F.n48.copyWith(color: p.ink)),
+          ),
+        ),
+        counterButton(
+            p,
+            LucideIcons.plus,
+            sec < kMaxRestSec ? p.ink : p.ink3,
+            l?.activityLiveIncrease(label) ?? '$label up',
+            () => step(kRestStepSec)),
+      ]),
+    ]);
   }
 
   Widget _rest_(P p, BuildContext c) {
