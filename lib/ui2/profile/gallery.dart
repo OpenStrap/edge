@@ -962,7 +962,8 @@ Map<String, Widget> extraCases() => {
       // Both asks stacked, default (unloaded) Prefs state — the same state
       // an actual first run starts from, since an unset dismissed/last-shown
       // key reads as "eligible, never shown yet".
-      'community_nudge': const CommunityNudge(),
+      // IgnorePointer: dismissing writes the real nudge keys.
+      'community_nudge': const IgnorePointer(child: CommunityNudge()),
       // IgnorePointer: its buttons write real consent and the real dismissal key.
       'telemetry_notice': const IgnorePointer(child: TelemetryNotice(always: true)),
       'surface': Builder(
@@ -1419,11 +1420,14 @@ Map<String, Widget> extraCases() => {
       // "alcohol" is a file in the repo that a reviewer meets out of context,
       // and the whole design of this card is that nobody meets that vocabulary
       // without asking for it.
-      'rough_night_invite': const RoughNightCard(night: _roughFull),
-      'rough_night_asking':
-          const RoughNightCard(night: _roughBare, ask: 'on'),
-      'rough_night_declined':
-          const RoughNightCard(night: _roughTwoSign, ask: 'never'),
+      //
+      // IgnorePointer: live, it writes real consent and real journal rows.
+      'rough_night_invite':
+          const IgnorePointer(child: RoughNightCard(night: _roughFull)),
+      'rough_night_asking': const IgnorePointer(
+          child: RoughNightCard(night: _roughBare, ask: 'on')),
+      'rough_night_declined': const IgnorePointer(
+          child: RoughNightCard(night: _roughTwoSign, ask: 'never')),
     };
 
 /// The longest realistic night: every sign fired and every knowable known.
