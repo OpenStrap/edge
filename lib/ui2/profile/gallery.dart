@@ -60,6 +60,7 @@ import '../activity/setup.dart' show ActivitySetup;
 import '../activity/tiles.dart';
 import '../pairing/whoop_firmware_warning.dart';
 import '../activity/share.dart' show ShareSheet, shareOrigin;
+import '../activity/exercise_drawing.dart';
 import '../activity/exercise_icon.dart';
 import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
@@ -1322,6 +1323,17 @@ Map<String, Widget> extraCases() => {
                   painter: MovementPainter(m, P.of(c).on(C.purple))),
             // The lift with no pictogram.
             ExerciseIcon('', color: P.of(c).on(C.purple), size: 30),
+          ]),
+        ),
+      ),
+      // The two ends of a lift, one after the other; a lift with no drawing
+      // falls back to its pictogram.
+      'exercise_drawings': Builder(
+        builder: (c) => Surface(
+          child: Wrap(spacing: S.x4, runSpacing: S.x4, children: [
+            ExerciseDrawing('bench_press',
+                color: P.of(c).on(C.purple), size: 96),
+            ExerciseDrawing('', color: P.of(c).on(C.purple), size: 96),
           ]),
         ),
       ),

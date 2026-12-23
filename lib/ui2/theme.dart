@@ -401,6 +401,10 @@ class Motion {
   static const loadingMinimum = Duration(milliseconds: 200);
   static const heightSettle = Duration(milliseconds: 200);
 
+  /// How long each pose of an exercise drawing stays up before the next.
+  /// A timer interval, not an animation: reduced motion keeps the drawing still.
+  static const exercisePose = Duration(milliseconds: 700);
+
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion
   /// like the rest (the guide then shows the finished state at once).
