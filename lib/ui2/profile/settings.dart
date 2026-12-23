@@ -714,6 +714,7 @@ class HrAlertDialogState extends State<HrAlertDialog> {
   Widget build(BuildContext d) {
     final l = AppLocalizations.of(d);
     return AlertDialog(
+      scrollable: true,
       title: Text(l?.settingsHrAlertRowTitle ?? 'Heart rate alert'),
       content: TextField(
         controller: ctl,
@@ -770,6 +771,7 @@ Future<void> _toggleHealthShare(BuildContext c, AppState app) async {
     await showDialog<void>(
       context: c,
       builder: (d) => AlertDialog(
+        scrollable: true,
         title: Text(l?.settingsHealthShareOffTitle ?? 'Contribution off'),
         content: Text(
           last == null
@@ -801,6 +803,7 @@ Future<void> _toggleHealthShare(BuildContext c, AppState app) async {
   final ok = await showDialog<bool>(
     context: c,
     builder: (d) => AlertDialog(
+      scrollable: true,
       title: Text(
           l?.settingsHealthShareOnTitle ?? 'Contribute your health data?'),
       content: Text(
@@ -830,6 +833,7 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
   final ok = await showDialog<bool>(
     context: c,
     builder: (d) => AlertDialog(
+      scrollable: true,
       title: Text(l?.settingsResetTitle ?? 'Delete everything?'),
       // Enumerated, because the previous wording ("every measured day, session
       // and profile field") was false in about twenty places: it deleted the
@@ -2409,12 +2413,17 @@ class _EditProfileViewState extends State<EditProfileView> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
             child: NavBar(l?.settingsEditProfileNavTitle ?? 'Edit profile',
+                // "Speichern" does not fit the one-icon slot.
+                trailingWidth: 88,
                 trailing: Pressable(
                   semanticLabel: l?.actionSave ?? 'Save',
                   onTap: _save,
-                  child: Text(l?.actionSave ?? 'Save',
-                      style: F.body.copyWith(
-                          color: p.on(C.green), fontWeight: FontWeight.w600)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(l?.actionSave ?? 'Save',
+                        style: F.body.copyWith(
+                            color: p.on(C.green), fontWeight: FontWeight.w600)),
+                  ),
                 )),
           ),
           Expanded(

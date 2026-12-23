@@ -206,8 +206,12 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
         ),
     };
     final p = P.of(c);
+    // At large text the chip would squeeze the type name off the row, so the
+    // status goes under the name instead.
+    final big = bigText(c);
     return SetRow(_typeIcon(t), _typeColor(t), _typeLabel(l, t),
-        trailing: Container(
+        value: big ? label : '',
+        trailing: big ? null : Container(
           padding:
               const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.x1 / 2),
           decoration:

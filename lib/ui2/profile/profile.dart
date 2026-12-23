@@ -520,9 +520,10 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     }
   }
 
-  void _say(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  /// Shown in the sheet: a SnackBar would be drawn behind it.
+  String? _error;
+
+  void _say(String message) => setState(() => _error = message);
 
   /// The picked file itself is unusable: choosing another one helps.
   void _sayUnusable() => _say(
@@ -533,6 +534,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
   Future<void> _choose() async {
     // The pick this call owns, once the picker has answered.
     int? mine;
+    setState(() => _error = null);
     try {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.image,
@@ -582,11 +584,15 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     _picked = false;
     _changed = true;
     _image = null;
+    _error = null;
   });
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     final app = context.read<AppState>();
     final framing = (align: [_align.x, _align.y], zoom: _zoom);
     try {
@@ -881,6 +887,13 @@ class _PhotoSheetState extends State<_PhotoSheet> {
               ),
             ),
             const SizedBox(height: S.x5),
+            if (_error != null) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(_error!, style: F.cap.copyWith(color: p.on(C.red))),
+              ),
+              const SizedBox(height: S.x3),
+            ],
             BigButton(
               l?.actionSave ?? 'Save',
               icon: LucideIcons.check,

@@ -1238,11 +1238,15 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                               l?.alarmTypeRecurring ?? 'Recurring',
                               style: F.body.copyWith(color: p.ink),
                             ),
-                            Text(
-                              repeatSummary,
-                              style: F.cap.copyWith(
-                                color: p.on(C.domSleep),
-                                fontWeight: FontWeight.w600,
+                            const SizedBox(width: S.x2),
+                            Expanded(
+                              child: Text(
+                                repeatSummary,
+                                textAlign: TextAlign.end,
+                                style: F.cap.copyWith(
+                                  color: p.on(C.domSleep),
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -1350,10 +1354,13 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                               l?.alarmDateRowTitle ?? 'Date',
                               style: F.body.copyWith(color: p.ink),
                             ),
-                            const Spacer(),
-                            Text(
-                              onceLabel,
-                              style: F.body.copyWith(color: p.on(C.domSleep)),
+                            const SizedBox(width: S.x2),
+                            Expanded(
+                              child: Text(
+                                onceLabel,
+                                textAlign: TextAlign.end,
+                                style: F.body.copyWith(color: p.on(C.domSleep)),
+                              ),
                             ),
                             const SizedBox(width: S.x1),
                             Icon(LucideIcons.chevronRight,
