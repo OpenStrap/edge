@@ -684,7 +684,8 @@ class EcgCaptureBody extends StatelessWidget {
       case EcgCapturePhase.busy:
         return StatusCard(
           l?.ecgBusy ?? 'Finish the other live session first.',
-          s.reason ?? '',
+          // The reason is a machine code; the title says what to do.
+          '',
           icon: LucideIcons.hourglass,
         );
       case EcgCapturePhase.saving:
@@ -768,9 +769,9 @@ class EcgCaptureBody extends StatelessWidget {
             l?.ecgFailedDisconnected ?? 'The band disconnected.',
           'timeout' => l?.ecgFailedTimeout ?? 'No result within two minutes.',
           'cancelled' || 'paused' || null => '',
-          final r =>
-            l?.ecgFailedGeneric(r) ??
-                'The band did not accept the reading ($r).',
+          _ =>
+            l?.ecgFailedNotAccepted ??
+                'The band did not accept the reading. Try again.',
         };
         return ListView(
           children: [

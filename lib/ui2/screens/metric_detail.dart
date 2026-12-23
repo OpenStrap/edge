@@ -690,9 +690,12 @@ String _contributors(List<String> names) => names.join(' + ');
 /// readout with NO value but with coverage. Plural-safe without a plural rule:
 /// naming two devices and getting the verb agreement wrong is how this reads as
 /// machine output.
-String _wereRecording(List<String> names) => names.length == 1
-    ? '${names.first} was recording'
-    : '${names.length} devices were recording';
+String _wereRecording(AppLocalizations? l, List<String> names) =>
+    names.length == 1
+        ? l?.metricDetailWasRecording(names.first) ??
+            '${names.first} was recording'
+        : l?.metricDetailDevicesWereRecording(names.length) ??
+            '${names.length} devices were recording';
 
 bool _labelSources(MetricData d) {
   if (d.coverage.isEmpty) return false;
@@ -1119,8 +1122,9 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
   // a bare figure looked like a bug.
   /// The label of one winning device, or the placeholder while nothing has
   /// resolved yet.
-  String _labelOf(MetricData d, String? id) =>
+  String _labelOf(AppLocalizations? l, MetricData d, String? id) =>
       d.sources.firstWhereOrNull((o) => o.deviceId == id)?.label ??
+      l?.metricDetailDefaultSource ??
       'the default source';
 
   /// What is feeding this metric, in as many lines as the truth needs: ONE
@@ -1140,14 +1144,14 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
     if (!_split) {
       return [
         line(
-          _labelOf(d, _preferredId),
+          _labelOf(l, d, _preferredId),
           nounInSentence(l, uiText(context, spec.title)),
         ),
       ];
     }
     return [
       for (final e in _winners.entries)
-        line(_labelOf(d, e.value),
+        line(_labelOf(l, d, e.value),
             nounInSentence(l, signalDisplayName(c, e.key))),
     ];
   }
@@ -1677,8 +1681,8 @@ builder: (c, _, _) => Scrubber(
       final rec = _labelsFor(day, d.recording, d.sources);
       if (rec.isNotEmpty) {
         return l?.metricDetailSlotNoValueRecording(
-                pretty, _wereRecording(rec)) ??
-            '$pretty, no value · ${_wereRecording(rec)}';
+                pretty, _wereRecording(l, rec)) ??
+            '$pretty, no value · ${_wereRecording(l, rec)}';
       }
       // Empty is two different things (see `_labelsFor`): nothing recorded, or
       // something did and this install can no longer name it. Only the first
@@ -1781,7 +1785,8 @@ builder: (c, _, _) => Scrubber(
     final sorted = [...win]..sort();
     final lo = sorted.first, hi = sorted.last;
     final mid = sorted[sorted.length ~/ 2];
-    final band = pct?['label']?.toString();
+    final rawBand = pct?['label']?.toString();
+    final band = rawBand == null ? null : uiText(c, rawBand);
     final rank = (pct?['percentile_of_you'] as num?);
     final isToday = (daysBehind(latestTs) ?? 0) <= 0;
     final share = rank?.round();
@@ -1853,7 +1858,7 @@ builder: (c, _, _) => Scrubber(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(rows[i]['tag']?.toString() ?? '',
+                        Text(journalTagText(c, rows[i]['tag']?.toString() ?? ''),
                             style: F.body.copyWith(color: p.ink)),
                         Text(
                             l?.metricDetailDaysWithWithout(

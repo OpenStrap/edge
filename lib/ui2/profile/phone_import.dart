@@ -403,9 +403,13 @@ class _PhoneImportState extends State<PhoneImport> {
                                     (row['value'] as num).toDouble()) ??
                                 row['value']
                             : row['value']),
-                        unit: kind == kKindBodyTemp
-                            ? units?.tempUnit ?? '°C'
-                            : '${row['unit'] ?? ''}',
+                        // By kind: the stored unit is the plugin's enum name
+                        // (MILLIMETER_OF_MERCURY).
+                        unit: switch (kind) {
+                          kKindBodyTemp => units?.tempUnit ?? '°C',
+                          kKindGlucose => 'mg/dL',
+                          _ => l?.bpUnit ?? 'mmHg',
+                        },
                         sub: _sourceLine(c, row),
                       ),
                     ],

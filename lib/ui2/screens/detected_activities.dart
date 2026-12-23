@@ -5,7 +5,6 @@ import '../../l10n/app_localizations.dart';
 import '../../compute/manual_session.dart'
     show
         kMaxManualWorkoutSec,
-        ManualWindowErrorMessage,
         ManualWindowException,
         SessionSpan;
 import '../../compute/nap_edits.dart';
@@ -227,10 +226,10 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
         );
       }
     } on ActivityReviewException catch (e) {
-      error = e.message;
+      error = reviewMessage(e, l);
     } on ManualWindowException catch (e) {
       // toString() carries the class name; the card shows only the reason.
-      error = e.error.message;
+      error = windowMessage(e.error, l);
     } catch (_) {
       // Anything else (database, health export) has no copy fit for a person.
       error = l?.logWorkoutCouldNotSave ?? 'Could not save that — try again.';

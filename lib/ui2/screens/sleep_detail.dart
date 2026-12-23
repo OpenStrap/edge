@@ -2803,7 +2803,7 @@ builder: (c, _, _) => Scrubber(
         ],
         ChartFrame(
           title: loc?.sleepDetailThroughTheNight ?? 'Through the night',
-          unit: units.join(' · '),
+          unit: units.map((u) => uiText(c, u)).join(' · '),
           height: 44.0 * series.length + 20,
           xLabels: [
             clockOfTs(n['onset_ts'] as num?),

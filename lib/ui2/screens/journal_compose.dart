@@ -719,7 +719,10 @@ class FieldStepper extends StatelessWidget {
                 Text(
                   v == null
                       ? (l?.journalComposeNotLogged ?? 'Not logged')
-                      : spec.formatWithUnit(v),
+                      // A custom field keeps the unit the user typed.
+                      : spec.custom || spec.unit.isEmpty
+                          ? spec.formatWithUnit(v)
+                          : '${spec.format(v)} ${uiText(c, spec.unit)}',
                   style: F.over.copyWith(color: p.ink3),
                 ),
                 if (v != null && v > 0 && onTime != null)

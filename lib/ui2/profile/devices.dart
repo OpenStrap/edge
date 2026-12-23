@@ -270,7 +270,7 @@ class DeviceFilter extends StatelessWidget {
       // unexplained empty chart and never an unexplained dead option.
       if (shown?.reason case final r?) ...[
         const SizedBox(height: S.x2),
-        Text('${shown!.label} · $r', style: F.over.copyWith(color: p.ink3)),
+        Text('${shown!.label} · ${uiText(c, r)}', style: F.over.copyWith(color: p.ink3)),
       ] else if (disabled.isNotEmpty) ...[
         const SizedBox(height: S.x2),
         Text(
@@ -280,7 +280,9 @@ class DeviceFilter extends StatelessWidget {
             // interpolation renders the literal text "null" beside the label.
             for (final o in options)
               if (!o.selectable)
-                o.reason == null ? o.label : '${o.label} · ${o.reason}',
+                o.reason == null
+                    ? o.label
+                    : '${o.label} · ${uiText(c, o.reason!)}',
             ].join('   '),
             style: F.over.copyWith(color: p.ink3),
           ),

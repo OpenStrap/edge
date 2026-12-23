@@ -316,6 +316,31 @@ String localizedText(AppLocalizations? l, String text) {
       l.coachChatgptTermsAccept,
     "Cancel" => l.actionCancel,
 
+    "among your best" => l.percentileBandBest,
+    "better than usual" => l.percentileBandBetter,
+    "typical for you" => l.percentileBandTypical,
+    "among your worst" => l.percentileBandWorst,
+    "among your highest" => l.percentileBandHighest,
+    "higher than usual" => l.percentileBandHigher,
+    "lower than usual" => l.percentileBandLower,
+    "among your lowest" => l.percentileBandLowest,
+    "rel" => l.presentationRel,
+    "Resting HR" => l.homeRingRestingHr,
+    "Last caffeine, clock time" => l.wellnessFieldLastCaffeine,
+    "no data in this range" => l.metricDetailNoDataInRange,
+    "an import" => l.investigateAnImport,
+    "This suggestion is no longer available." => l.activityReviewUnavailable,
+    "This suggestion changed as more data arrived. Review its updated times and try again." =>
+      l.activityReviewChanged,
+    "The end time is in the future." => l.activityReviewEndInFuture,
+    "That overlaps sleep already in your history." =>
+      l.activityReviewOverlapsSleep,
+    "A nap must last between 5 minutes and 3 hours." =>
+      l.activityReviewNapLength,
+    "That overlaps sleep or a workout already in your history." =>
+      l.activityReviewNapOverlaps,
+    "That overlaps your main sleep, which already counts that time." =>
+      l.napsOverlapsSleep,
     "units" => l.presentationUnits,
     "mg" => l.presentationMg,
     "ml" => l.presentationMl,

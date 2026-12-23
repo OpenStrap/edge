@@ -355,7 +355,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
           // not worth a row.
           if (d.importedFrom != null)
             (l?.investigateSourceLabel ?? 'Source',
-                l?.investigateSourceImported(d.importedFrom!) ??
+                l?.investigateSourceImported(uiText(c, d.importedFrom!)) ??
                     'Imported · ${d.importedFrom}'),
           (l?.investigateAlgoVersionLabel ?? 'Algorithm version',
               d.algoVersion == null ? '—' : 'v${d.algoVersion}'),
@@ -637,7 +637,11 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       MonoTable(l?.investigateNightShape ?? 'Night shape', [
         (l?.investigateBinWidth ?? 'Bin width',
             widthMin == null ? '—' : '${widthMin.round()} min'),
-        (l?.investigateBinsRead ?? 'Bins read', '$drawn of ${bins.length}'),
+        (
+          l?.investigateBinsRead ?? 'Bins read',
+          l?.investigateBinsOfTotal(drawn, bins.length) ??
+              '$drawn of ${bins.length}',
+        ),
         (l?.investigateFirstThird ?? 'First third', ms(v['first_third_ms'])),
         (l?.investigateLastThird ?? 'Last third', ms(v['last_third_ms'])),
         // A ratio, printed as a ratio. No adjective, no direction word, no
@@ -1022,8 +1026,10 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       confidence: conf ?? 0.0,
     );
     String row(int exact, ana.StageInterval i) =>
+        l?.investigateStageShownAs(
+            exact, (i.loSec / 60).round(), (i.hiSec / 60).round()) ??
         '$exact min · shown as ${(i.loSec / 60).round()}–'
-        '${(i.hiSec / 60).round()} min';
+            '${(i.hiSec / 60).round()} min';
     return [
       const SizedBox(height: S.x3),
       MonoTable(l?.investigateStageMinutesAsCounted ?? 'Stage minutes, as counted', [

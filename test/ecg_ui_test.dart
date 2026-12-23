@@ -381,6 +381,8 @@ void main() {
         ),
       );
       expect(_allText(t), contains('Finish the other live session'));
+      // The reason is a machine code, not copy.
+      expect(_allText(t), isNot(contains('workout')));
     });
   });
 

@@ -42,6 +42,7 @@ import '../../data/local_repository.dart';
 import '../../health/health_export.dart';
 import '../../health/health_workout_import.dart' show rememberDeletedUuid;
 import '../../l10n/app_localizations.dart';
+import '../../l10n/display_text.dart';
 import '../../state/vitals_only.dart';
 import '../../state/app_state.dart';
 import '../activity/catalogue.dart';
@@ -434,17 +435,17 @@ class _LogWorkoutState extends State<LogWorkout> {
         // reload must not leave the save button permanently busy.
       } finally {
         if (mounted) {
-          setState(() { _saving = false; _failed = _reviewMessage(e, l); });
+          setState(() { _saving = false; _failed = reviewMessage(e, l); });
         }
       }
       if (mergeGone && mounted) {
         ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(_reviewMessage(e, l))));
+            ?.showSnackBar(SnackBar(content: Text(reviewMessage(e, l))));
         nav.pop(false);
       }
     } on ManualWindowException catch (e) {
       if (mounted) {
-        setState(() { _saving = false; _failed = e.error.message; });
+        setState(() { _saving = false; _failed = windowMessage(e.error, l); });
       }
     } catch (_) {
       if (mounted) {
@@ -521,7 +522,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                 if (bad != null)
                   StatusCard(
                       l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
-                      bad.message,
+                      windowMessage(bad, l),
                       icon: LucideIcons.triangleAlert)
                 else if (missesOne)
                   StatusCard(
@@ -566,9 +567,22 @@ class _LogWorkoutState extends State<LogWorkout> {
   }
 }
 
-/// The store's refusal in the user's language where it says why; its English
-/// text otherwise.
-String _reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
+/// Why a proposed window will not save, in the user's language.
+String windowMessage(ManualWindowError e, AppLocalizations? l) =>
+    switch (e) {
+      ManualWindowError.endNotAfterStart => l?.manualWindowEndNotAfterStart,
+      ManualWindowError.tooShort => l?.manualWindowTooShort,
+      ManualWindowError.tooLong => l?.manualWindowTooLong,
+      ManualWindowError.inFuture => l?.manualWindowInFuture,
+      ManualWindowError.overlapsExisting => l?.manualWindowOverlaps,
+      ManualWindowError.scoreNotRecomputable =>
+        l?.manualWindowNotRecomputable,
+    } ??
+    e.message;
+
+/// The store's refusal in the user's language: by its code where it has one,
+/// by its exact English text otherwise.
+String reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
     switch (e.code) {
       ActivityReviewError.mergeNotWorkouts => l?.activityMergeNotWorkouts,
       ActivityReviewError.mergeOverlapping => l?.activityMergeOverlapping,
@@ -581,7 +595,7 @@ String _reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
         l?.activityMergeSavedOtherType,
       null => null,
     } ??
-    e.message;
+    localizedText(l, e.message);
 
 /// The activity list, searchable. The picker proper (`ActivityPicker`) starts a
 /// LIVE session; this one only names a window that has already happened.

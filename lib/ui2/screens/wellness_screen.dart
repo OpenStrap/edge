@@ -1114,12 +1114,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       await context
           .read<AppState>()
           .setHabitReminder(h.key, picked.on ? picked.minuteOfDay : null);
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$e'.replaceFirst('Exception: ', ''))),
-        );
-      }
+    } catch (_) {
+      _saveFailed();
       return;
     }
     await _load();
@@ -2149,7 +2145,8 @@ class MedRow extends StatelessWidget {
                     style: F.body.copyWith(color: taken ? p.ink3 : p.ink),
                   ),
                   Text(
-                    '${slot.def.doseLabel} · ${slot.timeLabel} · '
+                    '${slot.def.doseValue == null && slot.def.doseUnit.isEmpty ? (l?.wellnessDoseAsDirected ?? 'As directed') : slot.def.doseLabel}'
+                    ' · ${slot.timeLabel} · '
                     '${_stateLabel(l, slot.state)}',
                     style: F.over.copyWith(color: p.ink3),
                   ),
@@ -2555,9 +2552,9 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
   /// alcohol, your resting HR ran 6 bpm higher" is the same finding the rho
   /// carried and a sentence a person can check against their own memory.
   String _headline(AppLocalizations? l, Map<String, dynamic> r) {
-    final field = (r['field_label'] ?? '').toString();
-    final outcome = (r['outcome_label'] ?? '').toString();
-    final unit = (r['unit'] ?? '').toString();
+    final field = localizedText(l, (r['field_label'] ?? '').toString());
+    final outcome = localizedText(l, (r['outcome_label'] ?? '').toString());
+    final unit = localizedText(l, (r['unit'] ?? '').toString());
     if (r['binary'] == true) {
       final delta = (r['delta'] as num?)?.toDouble() ?? 0;
       final direction = delta > 0
@@ -2657,7 +2654,9 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
     // Singular: the phrase is "per unit", "per mg", "per point".
     final one = u.isEmpty
         ? (l?.wellnessPointUnit ?? 'point')
-        : (u.endsWith('s') ? u.substring(0, u.length - 1) : u);
+        : u == 'units'
+            ? (l?.wellnessUnitSingular ?? 'unit')
+            : localizedText(l, u);
     return (1.0, one);
   }
 
