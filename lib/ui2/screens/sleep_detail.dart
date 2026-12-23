@@ -1713,6 +1713,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 : (l?.sleepDetailCycleCountAvg(cycles, hm(mean)) ??
                     '$cycles ${cycles == 1 ? 'cycle' : 'cycles'}, ${hm(mean)} '
                         'on average.'),
+            section: SleepSection.night,
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
           ),
