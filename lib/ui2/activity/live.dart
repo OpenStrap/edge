@@ -1027,6 +1027,7 @@ class _DurationSemState extends State<_DurationSem> {
 
   @override
   Widget build(BuildContext c) => Semantics(
+        container: true,
         label: widget.label,
         value: _exact ?? widget.minutes,
         onDidGainAccessibilityFocus: () =>
@@ -1035,6 +1036,15 @@ class _DurationSemState extends State<_DurationSem> {
         child: widget.child,
       );
 }
+
+/// The big clock is excluded from the tree (1 Hz), so it speaks through this.
+Widget _spokenDuration(AppLocalizations? l, int elapsed, Widget child) =>
+    _DurationSem(
+        elapsed: elapsed,
+        label: l?.activityLiveDurationHeader ?? 'DURATION',
+        minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
+            '${elapsed ~/ 60} min',
+        child: ExcludeSemantics(child: child));
 
 // ══════════════ SHARED PIECES ══════════════
 
@@ -1594,10 +1604,15 @@ class LiveMeasured extends StatelessWidget {
             pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);
         return Column(children: [
           const SizedBox(height: S.x6),
-          Text(l?.activityLiveDurationHeader ?? 'DURATION',
-              style: F.over.copyWith(color: p.ink3)),
-          const SizedBox(height: S.x3),
-          bigNum(p, clock(elapsed), ''),
+          _spokenDuration(
+              l,
+              elapsed,
+              Column(children: [
+                Text(l?.activityLiveDurationHeader ?? 'DURATION',
+                    style: F.over.copyWith(color: p.ink3)),
+                const SizedBox(height: S.x3),
+                bigNum(p, clock(elapsed), ''),
+              ])),
           // Only once fixes are actually arriving. The catalogue's `gps` flag
           // says a route is WORTH recording, not that one is being recorded —
           // it claimed "GPS ACTIVE" with location denied.
@@ -2642,13 +2657,17 @@ class _LiveStrengthState extends State<LiveStrength> {
           Expanded(
             child: onTapValue == null
                 ? bigNum(p, value, unit)
-                : Pressable(
-                    semanticLabel: label,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onTapValue();
-                    },
-                    child: bigNum(p, value, unit),
+                // liveRegion: +/- speaks the new number.
+                : Semantics(
+                    liveRegion: true,
+                    child: Pressable(
+                      semanticLabel: '$label $value $unit'.trim(),
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        onTapValue();
+                      },
+                      child: bigNum(p, value, unit),
+                    ),
                   ),
           ),
           counterButton(p, LucideIcons.plus, p.ink,
@@ -2857,7 +2876,10 @@ class _LiveSwimState extends State<LiveSwim> {
               alignment: WrapAlignment.center,
               children: [
                 for (final len in pools) ...[
-                  Pressable(
+                  Semantics(
+                    selected: poolLen == len,
+                    inMutuallyExclusiveGroup: true,
+                    child: Pressable(
                     semanticLabel:
                         l?.activityLiveMetrePoolLabel(len) ?? '$len metre pool',
                     // locked once a lap is in: it rescales every counted lap
@@ -2875,6 +2897,9 @@ class _LiveSwimState extends State<LiveSwim> {
                       decoration: BoxDecoration(
                           color:
                               poolLen == len ? p.wash(C.blue) : p.card2,
+                          border: poolLen == len
+                              ? Border.all(color: p.on(C.blue))
+                              : null,
                           borderRadius: R.rPill),
                       child: Text(
                         '$len ${uiText(context, 'm')}',
@@ -2883,7 +2908,7 @@ class _LiveSwimState extends State<LiveSwim> {
                                   ? p.on(C.blue)
                                   : p.ink2)),
                     ),
-                  ),
+                  )),
                 ],
               ]),
           const SizedBox(height: S.x5),
@@ -3047,7 +3072,7 @@ class _LiveFlowState extends State<LiveFlow>
         final f = widget.feed?.call() ?? LiveFeed.none;
         return Column(children: [
           const SizedBox(height: S.x4),
-          bigNum(p, clock(elapsed), ''),
+          _spokenDuration(l, elapsed, bigNum(p, clock(elapsed), '')),
           const SizedBox(height: S.x6),
           Container(
             height: 210,
@@ -3195,7 +3220,7 @@ class _LiveMatchState extends State<LiveMatch> {
         final f = widget.feed?.call() ?? LiveFeed.none;
         return Column(children: [
           const SizedBox(height: S.x4),
-          bigNum(p, clock(elapsed), ''),
+          _spokenDuration(l, elapsed, bigNum(p, clock(elapsed), '')),
           const SizedBox(height: S.x6),
           Row(children: [
             Expanded(

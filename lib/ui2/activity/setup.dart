@@ -619,7 +619,10 @@ class _ActivitySetupState extends State<ActivitySetup> {
         ]),
       );
 
-  Widget _preset(P p, String label, bool on, VoidCallback onTap) => Pressable(
+  Widget _preset(P p, String label, bool on, VoidCallback onTap) => Semantics(
+      selected: on,
+      inMutuallyExclusiveGroup: true,
+      child: Pressable(
         semanticLabel: label,
         onTap: onTap,
         child: Container(
@@ -631,7 +634,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
           child: Text(label,
               style: F.cap.copyWith(color: on ? p.inkOnFill : p.ink)),
         ),
-      );
+      ));
 
   Widget _stepper(P p, AppLocalizations? l, String label, String value,
           VoidCallback down, VoidCallback up) =>

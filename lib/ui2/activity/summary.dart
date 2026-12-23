@@ -496,7 +496,9 @@ Future<EditSetResult?> showEditSetDialog(
                   ),
                   const SizedBox(height: S.x3),
                 ],
-                Pressable(
+                Semantics(
+                  checked: isBodyweight,
+                  child: Pressable(
                   onTap: () {
                     setDialogState(() {
                       isBodyweight = !isBodyweight;
@@ -528,7 +530,7 @@ Future<EditSetResult?> showEditSetDialog(
                       ),
                     ],
                   ),
-                ),
+                )),
                 const SizedBox(height: S.x4),
                 TextField(
                   controller: repsCtrl,
@@ -573,7 +575,10 @@ Future<EditSetResult?> showEditSetDialog(
                     final on = selectedRpe == v;
                     const cols = [C.green, C.teal, C.blue, C.orange, C.red];
                     return Expanded(
-                      child: Pressable(
+                      child: Semantics(
+                        selected: on,
+                        inMutuallyExclusiveGroup: true,
+                        child: Pressable(
                         semanticLabel: 'RPE $v',
                         onTap: () => setDialogState(() {
                           selectedRpe = selectedRpe == v ? null : v;
@@ -593,7 +598,7 @@ Future<EditSetResult?> showEditSetDialog(
                             ),
                           ),
                         ),
-                      ),
+                      )),
                     );
                   }),
                 ),
@@ -2356,7 +2361,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             onTap: () => setState(() {
               _routeByEffort = effort;
             }),
-            child: Pill(t, on ? C.blue : C.n500),
+            child: Pill(t, on ? C.blue : C.n500,
+                icon: on ? LucideIcons.check : null),
           ),
         );
     final byEffort = _useEffort(r);
