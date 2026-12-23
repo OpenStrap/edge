@@ -218,9 +218,11 @@ void main() {
       expect(action, findsOneWidget);
       final readingLabels = sleep ? [RegExp('7h 17m'), RegExp('0 of 7 nights')] : [
         RegExp('73'), RegExp(r'^51$|51\s+bpm', multiLine: true), RegExp('1,234')];
+      // Card values are spoken once their placeholder has faded out.
+      await loadingFrames(t);
+      await loadingFrames(t);
       for (final label in readingLabels) {
-        expect(find.bySemanticsLabel(label), findsWidgets,
-            reason: '$label not in ${find.bySemanticsLabel(RegExp(r'\S')).evaluate().map((e) => e.renderObject?.debugSemantics?.label.replaceAll('\n', ' / ')).toSet()}');
+        expect(find.bySemanticsLabel(label), findsWidgets);
       }
       await t.pump();
       final actionElement = sleep ? t.element(action) : t.element(find.descendant(
