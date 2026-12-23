@@ -561,7 +561,7 @@ dependencies:
       # (#122), the low-hr rmssd second look (#114), and the vo2max standing
       # figure, fitness age and running-pace-only estimate (#124-#126), which
       # were pinned alone at 7541a54 until the sleep changes shipped with them.
-      ref: e3f21c32f4e1fd375e350cc62f3f24e6a0baa44d
+      ref: 4011a04b7d94e563f3143d8c5adf99896443f4e9
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
