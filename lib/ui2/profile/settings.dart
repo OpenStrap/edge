@@ -1968,8 +1968,8 @@ class NotificationSettingsView extends StatelessWidget {
                   settingsGroup(c, l?.settingsGroupQuietHours ?? 'Quiet hours', [
                     SetRow(LucideIcons.moon, C.indigo,
                         l?.settingsQuietHoursRowTitle ?? 'Quiet hours',
-                        sub: l?.settingsQuietHoursRowSub ??
-                            'Nothing buzzes inside this window',
+                        sub: l?.settingsQuietHoursRowSubHeld ??
+                            'Holds notifications in this window. Your alarm and medication times still go off',
                         toggle: prefs.quietEnabled,
                         chevron: false,
                         onTap: () => set(
@@ -2633,17 +2633,16 @@ class _AutomationSettingsState extends State<AutomationSettings> {
                         children: [
                           Text(
                             android
-                                ? (l?.settingsBuzzFromShortcutAndroidBody ??
-                                    'Send '
-                                        'wtf.openstrap.openstrap_edge.BUZZ_STRAP '
-                                        'with this token as the “token” string '
-                                        'extra. Without it any app on the phone '
-                                        'could buzz your band.')
-                                : (l?.settingsBuzzFromShortcutIosBody ??
-                                    'This direction works on iOS: a shortcut you '
-                                        'run yourself can reach the app. What it '
-                                        'cannot do is run itself when the band '
-                                        'syncs.'),
+                                ? (l?.settingsBuzzFromShortcutAndroidSteps ??
+                                    'Send the broadcast '
+                                        'wtf.openstrap.openstrap_edge.BUZZ_STRAP with '
+                                        'Package set to wtf.openstrap.openstrap_edge '
+                                        'and this token as the “token” string extra. '
+                                        'Without both, nothing happens.')
+                                : (l?.settingsBuzzFromShortcutIosSteps ??
+                                    'In the Shortcuts app, add the “Buzz Band” action. '
+                                        'It buzzes only while Edge is connected to the '
+                                        'band.'),
                             style: F.body.copyWith(color: p.ink2, height: 1.4),
                           ),
                           if (android) ...[

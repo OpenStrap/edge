@@ -377,6 +377,10 @@ class AlarmScreenView extends StatelessWidget {
     final anyEnabled = alarms.any((a) => a.enabled);
     final armedLabel = labelForArmedAlarm(at, alarms);
     final showSameDayNote = hasMultipleAlarmsSameDay(alarms, currentNow);
+    // Turned off, deleted or changed here, but the band was not told yet.
+    final stale = at != null &&
+        at.isAfter(currentNow) &&
+        !alarms.any((a) => a.enabled && a.matchesInstant(at));
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -438,7 +442,15 @@ class AlarmScreenView extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (_stateDetail(c, state) case final detail?) ...[
+                  if (stale) ...[
+                    const SizedBox(height: S.x3),
+                    StatusCard(
+                      l?.alarmStaleTitle ?? 'The band still has an old alarm',
+                      l?.alarmStaleBody ??
+                          'It is not in your list any more. It will still buzz unless the band gets your change before then.',
+                      icon: LucideIcons.triangleAlert,
+                    ),
+                  ] else if (_stateDetail(c, state) case final detail?) ...[
                     const SizedBox(height: S.x3),
                     StatusCard(
                       _stateHeadline(c, state),

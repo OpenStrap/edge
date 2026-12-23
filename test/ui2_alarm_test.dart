@@ -79,6 +79,38 @@ void main() {
     });
   });
 
+  group('a band alarm the list no longer has', () {
+    setUp(() => ClockFormatController.seed(ClockFormat.h24));
+    tearDown(ClockFormatController.debugReset);
+
+    Future<void> pump(WidgetTester t, {required bool enabled}) =>
+        t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                armedAt: DateTime(2026, 8, 22, 21),
+                state: AlarmArmState.confirmed,
+                now: DateTime(2026, 8, 22, 9),
+                alarms: [
+              AlarmItem(
+                  id: 'a',
+                  hour: 21,
+                  minute: 0,
+                  weekdaysMask: kAlarmWeekendsMask,
+                  enabled: enabled)
+            ])));
+
+    testWidgets('is called old once it is turned off', (t) async {
+      await pump(t, enabled: false);
+      expect(find.text('The band still has an old alarm'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
+    });
+
+    testWidgets('is not while it is on', (t) async {
+      await pump(t, enabled: true);
+      expect(find.text('The band still has an old alarm'), findsNothing);
+      expect(find.text('The band has this alarm'), findsOneWidget);
+    });
+  });
+
   group('the home door', () {
     // The time follows the user's clock format; pin the 24-hour one.
     setUp(() => ClockFormatController.seed(ClockFormat.h24));

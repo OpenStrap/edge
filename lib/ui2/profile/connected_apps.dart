@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -84,6 +86,18 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   void _say(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiText(context, msg))));
+  }
+
+  /// Up while the bridge is being reached, which can take 10 seconds.
+  void _sayHueSearching() {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        duration: const Duration(seconds: 30),
+        content: Text(AppLocalizations.of(context)?.hueSearching ??
+            'Looking for your Hue bridge.')));
+  }
+
+  void _hushHueSearching() {
+    if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
   }
 
   /// One wrapper for every action on this screen: a spinner-free busy guard
@@ -231,7 +245,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   Future<void> _tapHue() => _run(() async {
         var hue = _hue;
         if (hue == null) {
+          _sayHueSearching();
           final ips = await HueBridge.discover().catchError((_) => <String>[]);
+          _hushHueSearching();
           final ip = ips.isNotEmpty ? ips.first : await _askIp();
           if (ip == null) return;
           if (!mounted) return;
@@ -256,12 +272,14 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         }
         var rooms = const <HueRoom>[];
         String? roomsError;
+        if (mounted) _sayHueSearching();
         try {
           rooms = await hue.rooms();
         } catch (e) {
           // A bridge that cannot be reached can still be forgotten.
           roomsError = '$e';
         }
+        _hushHueSearching();
         if (!mounted) return;
         final pick = await showModalBottomSheet<String>(
           context: context,
@@ -311,6 +329,17 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         await hueClearAll();
         await setHueRoom(pick);
         if (!mounted) return;
+        // An alarm already on the band is not armed again, so give it its
+        // sunrise now.
+        final app = context.read<AppState?>();
+        final epoch = app?.alarmEpoch;
+        if (epoch != null) {
+          final at = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+          if (at.isAfter(DateTime.now()) &&
+              app!.alarms.any((a) => a.enabled && a.matchesInstant(at))) {
+            unawaited(hueSunriseFor(at));
+          }
+        }
         setState(() {
           _hue = hue;
           _hueRoomName = rooms.firstWhere((r) => r.id == pick).name;
