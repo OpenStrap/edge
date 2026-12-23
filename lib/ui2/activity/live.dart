@@ -366,7 +366,7 @@ class LiveDraft {
   /// a session ended elsewhere still builds its summary from what it held.
   static T readAs<T>(LiveDraft ended, T Function() f) {
     final before = current;
-    _current = before ?? ended;
+    _current = ended;
     try {
       return f();
     } finally {

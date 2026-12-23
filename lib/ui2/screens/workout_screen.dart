@@ -1661,7 +1661,15 @@ ActivityHost activityHost(AppState app,
   // still has them.
   var opened = app.activeWorkout;
   return ActivityHost(
-    feed: () => _feedOf(app, app.activeWorkout ?? opened),
+    feed: () {
+      // A session that began after this screen's draft is not this screen's.
+      final running = app.activeWorkout;
+      final d = LiveDraft.current;
+      final newer = running != null &&
+          d != null &&
+          d.startedAt.isBefore(running.startTime);
+      return _feedOf(app, newer ? opened : running ?? opened);
+    },
     onStart: (a) async {
       final ok = await _startSession(app, a);
       if (ok) opened = app.activeWorkout;

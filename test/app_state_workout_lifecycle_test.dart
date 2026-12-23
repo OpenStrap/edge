@@ -1075,11 +1075,15 @@ void main() {
       app.startWorkout(workoutId: 'w4-ext', type: a.typeKey);
       await sessionLanded('w4-ext');
       backdate(app, const Duration(minutes: 2));
+      final draft = LiveDraft.begin(a);
+      app.activeWorkout!.maxHrSeen = 150;
       final host = activityHost(app);
       await app.stopWorkout();
       // A session started since must not be stopped by it.
       app.startWorkout(workoutId: 'w4-next', type: 'walking');
       await sessionLanded('w4-next');
+      expect(LiveDraft.readAs(draft, () => host.feed!()).maxHr, 150,
+          reason: 'the old screen keeps its own tallies');
       final saved = await host.onFinish!(ActivityResult(a,
           start: DateTime.now(),
           duration: const Duration(minutes: 9),
