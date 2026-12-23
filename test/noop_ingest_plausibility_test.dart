@@ -56,6 +56,23 @@ void main() {
     expect(sub.rrMs, [800.0, 250.0, 2400.0]);
   });
 
+  test('gravity is carried across a short gap only', () async {
+    final engine = _CapturingEngine();
+    final ingest = NoopIngest(const Profile(), engine);
+    final base = DateTime(2026, 3, 10, 12).millisecondsSinceEpoch ~/ 1000;
+    await ingest.offer(base);
+    ingest.gravity(base, 0.1, 0.2, 0.97);
+    for (final t in [base + 5, base + 6]) {
+      await ingest.offer(t);
+      ingest.hr(t, 60);
+    }
+    await ingest.finish();
+
+    final sub = engine.subs.single;
+    expect(sub.az, [0.97, 0.97, 0]);
+    expect(sub.accelPresentAt(2), isFalse);
+  });
+
   test('a far-future timestamp is refused, not taken as the newest day',
       () async {
     final engine = _CapturingEngine();

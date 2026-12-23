@@ -196,6 +196,13 @@ void main() {
     expect(r.entries[1].date, '2026-05-06');
   });
 
+  test('one day-first date settles the order for the whole file', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name\n05/03/2026,Lunch,A\n25/03/2026,Lunch,B\n');
+    expect(r.entries[0].date, '2026-03-05');
+    expect(r.entries[1].date, '2026-03-25');
+  });
+
   test('a semicolon-separated file is refused, not mis-parsed', () {
     final r = parseFoodCsv('Date;Name;Calories\n2026-03-05;Oats;300\n');
     expect(r.ok, isFalse);
