@@ -310,6 +310,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           ),
         );
         if (pick == '__forget') {
+          if (!mounted) return;
           final l = AppLocalizations.of(context);
           if (!await confirmRemove(context,
               title: l?.hueForgetTitle ?? 'Forget this bridge?',

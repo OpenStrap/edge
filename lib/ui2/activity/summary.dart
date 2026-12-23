@@ -1855,7 +1855,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           .saveFile(fileName: name, bytes: Uint8List.fromList(utf8.encode(body)));
       if (saved == null) return; // cancelled
       if (!strava) {
-        say(AppLocalizations.of(c)?.dataExportSavedAs(name) ?? 'Saved $name.');
+        say((c.mounted ? AppLocalizations.of(c)?.dataExportSavedAs(name) : null) ??
+            'Saved $name.');
         return;
       }
       // Read first, then open: the browser covers the app, so a snackbar

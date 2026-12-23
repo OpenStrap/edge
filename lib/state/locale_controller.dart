@@ -4,6 +4,7 @@
 
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show BindingBase;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -30,7 +31,7 @@ class LocaleController extends ChangeNotifier {
     final override = _active?._code;
     if (override != null) return supported.contains(override) ? override : 'en';
     // No binding (plain unit tests, early isolates) still has the engine's list.
-    final dispatcher = WidgetsBinding.debugBindingType() == null
+    final dispatcher = BindingBase.debugBindingType() == null
         ? PlatformDispatcher.instance
         : WidgetsBinding.instance.platformDispatcher;
     for (final locale in dispatcher.locales) {

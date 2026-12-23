@@ -3397,7 +3397,7 @@ class IntervalEngine {
   int get pips => round > rounds ? round : rounds;
 
   Map<String, Object?> toDraft({int? elapsed}) => {
-        if (elapsed != null) 'at': elapsed,
+        'at': ?elapsed,
         'round': round,
         'work': work,
         'left': left,

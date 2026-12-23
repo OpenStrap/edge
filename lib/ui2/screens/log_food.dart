@@ -38,7 +38,6 @@ import '../../data/journal_fields.dart' show formatMinuteOfDay;
 import '../../data/nutrition_store.dart';
 import '../../data/off_lookup.dart';
 import '../../l10n/app_localizations.dart';
-import '../discard_dialog.dart';
 import '../profile/profile.dart' show SetRow;
 import '../ui2.dart';
 import 'journal_compose.dart' show OsTextField;

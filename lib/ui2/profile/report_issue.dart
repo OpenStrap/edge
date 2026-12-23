@@ -20,7 +20,6 @@ import '../../state/app_state.dart';
 import '../../support/issue_report.dart';
 import '../../sync/file_log.dart';
 import '../activity/share.dart' show shareOrigin;
-import '../discard_dialog.dart';
 import '../ui2.dart';
 import 'profile.dart';
 

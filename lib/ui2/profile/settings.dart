@@ -46,7 +46,6 @@ import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
 import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
-import '../discard_dialog.dart';
 import '../ui2.dart';
 import '../guides/help_entry.dart';
 import 'alarm.dart';

@@ -88,9 +88,9 @@ void main() {
     await t.pumpAndSettle();
 
     expect(t.getSemantics(find.text('A 1–5 rating')),
-        containsSemantics(isSelected: true));
+        isSemantics(isSelected: true));
     expect(t.getSemantics(find.text('An amount')),
-        containsSemantics(isSelected: false));
+        isSemantics(isSelected: false));
     handle.dispose();
   });
 

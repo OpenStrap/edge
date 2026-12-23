@@ -34,9 +34,8 @@ class _Scene { final String guideId, stepId;
   /// The state the user is in when the step shows (a sub-tab already tapped).
   final Future<void> Function(WidgetTester t, AppLocalizations l)? prepare;
   /// 'manual' = the user has set the sleep times themselves.
-  final String sleepSource;
   /// The screen reads the coach's settings (a CoachConfig provider above it).
-  final bool coach; const _Scene(this.guideId, this.stepId, this.screen, this.home, this.label, {this.printed = true, this.prepare, this.sleepSource = 'auto', this.coach = false}); }
+  final bool coach; const _Scene(this.guideId, this.stepId, this.screen, this.home, this.label, {this.printed = true, this.prepare, this.coach = false}); }
 Widget _tab(Widget w) => Scaffold(body: w); Future<void> _tapHistory(WidgetTester t, AppLocalizations l) async {
   // At 1.3x many translations put History outside the horizontal viewport. A tap at its offscreen centre does not select the tab.
   await t.ensureVisible(find.text(l.workoutTabHistory)); await t.pump(); await t.tap(find.text(l.workoutTabHistory)); await settleLiveGuide(t); }
@@ -90,7 +89,7 @@ void main() { setUpAll(() async { FlutterSecureStorage.setMockInitialValues({});
   for (final locale in AppLocalizations.supportedLocales) { group(locale.languageCode, () { for (final scene in _scenes) {
         testWidgets('${scene.guideId} / ${scene.stepId}: anchor and target resolve on the real ${scene.screen}', (t) async {
           final l = lookupAppLocalizations(locale); await pumpLiveGuideApp(t, home: scene.home(), locale: locale, textScale: 1.3,
-              repo: GuideFakeRepo(sleepSource: scene.sleepSource), coachConfig: scene.coach ? CoachConfig() : null,
+              repo: GuideFakeRepo(), coachConfig: scene.coach ? CoachConfig() : null,
               // The alarm's door only shows with a band paired.
               paired: scene.guideId == 'alarm-schedule' ? PairedDevice('guide', 'guide-band', generation: 'gen4') : null); await settleLiveGuide(t, frames: 30); await scene.prepare?.call(t, l);
           await settleLiveGuide(t, frames: 30); final step = _stepOf(scene); final screens = find.byType(scene.screen).evaluate().toList();
