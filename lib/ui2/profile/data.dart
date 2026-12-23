@@ -713,8 +713,7 @@ class _DataScreenState extends State<DataScreen> {
           padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
           child: Text(
               l?.storageBreakdownApproxNote ??
-                  "Estimated from the data each part holds. Indexes aren't "
-                      'included, so the parts add up to less than the file',
+                  'Sizes are estimates, so they don’t add up to the file size',
               style: F.cap.copyWith(color: p.ink3)),
         ),
     ]);
@@ -855,11 +854,7 @@ class _DataScreenState extends State<DataScreen> {
             C.blue,
             l?.dataExportFormatDb ?? 'Database (.db)',
             l?.dataExportFormatDbSub ??
-                'A copy of what you chose to export, except the cycle setting you declared, '
-                    'app lock, voice cues, the weather and calendar switches, some '
-                    'connected-service settings and coach chats: they stay out of the '
-                    'export, so set '
-                    'them again on a new phone. Any SQLite reader can open it, so keep it safe'),
+                'One file you can import back. Not locked: anyone who has it can read it'),
         formatRow(
             ExportFormat.csv,
             LucideIcons.fileSpreadsheet,
@@ -1024,7 +1019,7 @@ class _DataScreenState extends State<DataScreen> {
                   if (app.importRollupError != null) ...[
                     StatusCard(
                       l?.welcomeSummariesDidNotTitle ??
-                          'The days landed, the summaries did not',
+                          'Imported, but trends didn’t update',
                       l?.dataSummariesDidNotBodyShort(
                               '${app.importRollupError}') ??
                           'Every imported row is saved, but updating your trends failed (${app.importRollupError}). Trends and insights still show the data you had before.',

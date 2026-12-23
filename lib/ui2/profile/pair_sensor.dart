@@ -711,7 +711,7 @@ class PairSensorView extends StatelessWidget {
                   const SizedBox(height: S.x4),
                   StatusCard(
                     l?.pairSensorSearchWouldHideSheet ??
-                        'Searching would hide the system pairing sheet',
+                        'Have a WHOOP? Pair it first',
                     heldBack!,
                     fix: l?.pairSensorSearchAnyway ?? 'Search anyway',
                     icon: LucideIcons.triangleAlert,

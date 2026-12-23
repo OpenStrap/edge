@@ -1279,9 +1279,9 @@ class ImportReport extends StatelessWidget {
 
   Widget _rollupFailed(ImportOutcome o, AppLocalizations? l) => StatusCard(
     l?.welcomeSummariesDidNotTitle ??
-        'The days landed, the summaries did not',
+        'Imported, but trends didn’t update',
     l?.welcomeSummariesDidNotBody('${o.rollupError}') ??
-        'Every imported row is saved, but updating your trends failed (${o.rollupError}). To fix it, open Analytics and tap Re-analyze everything.',
+        'Your imported data is saved, but trends couldn’t be updated (${o.rollupError}). Open Analytics and tap Re-analyze everything.',
     icon: LucideIcons.triangleAlert,
   );
 
@@ -1326,23 +1326,20 @@ class ImportReport extends StatelessWidget {
     if (keys.contains('coach_api_key')) StatusCard(
       l?.coachApiKeyLabel ?? 'API key',
       l?.welcomeCoachKeyReentry ??
-          'Your coach API key stays in secure storage and was not backed up. '
-              'Enter it again in AI settings to use the coach on this phone.',
+          'The backup doesn’t include your coach API key. Enter it again in AI settings.',
       icon: LucideIcons.keyRound,
     ),
     if (keys.length > 1) const SizedBox(height: S.x3),
     if (keys.contains('coach_base_url')) StatusCard(
       l?.coachBaseUrlLabel ?? 'Base URL',
       l?.welcomeCoachServerReentry ??
-          'Your custom coach server address was not backed up, because an '
-              'address can hold a key. Enter it again in AI settings.',
+          'The backup doesn’t include your coach server address. Enter it again in AI settings.',
       icon: LucideIcons.keyRound,
     ),
     if (keys.contains('coach_chatgpt')) StatusCard(
       'ChatGPT',
       l?.welcomeCoachChatGptReentry ??
-          'Your ChatGPT sign-in stays in secure storage and was not backed up. '
-              'Sign in again in AI settings to use the coach on this phone.',
+          'The backup doesn’t include your ChatGPT sign-in. Sign in again in AI settings.',
       icon: LucideIcons.keyRound,
     ),
   ]);

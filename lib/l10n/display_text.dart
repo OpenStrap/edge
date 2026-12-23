@@ -560,7 +560,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementMoodEnergyStressAMinute54d5f9,
     "Morning briefing" => l.supplementMorningBriefing0da62b,
     "Morning cortisol" => l.supplementMorningCortisolc31c55,
-    "Motion coprocessor" => l.supplementMotionCoprocessord1ef3c,
+    "Step counter" => l.devicesKindStepCounter,
     "Movement minutes" => l.supplementMovementMinutes4670da,
     "Within one night: the standard deviation of the night's beat intervals after artifact correction (SDNN) as a percentage of their mean. The chart shows how that per-night figure moves across nights; it is not a night-to-night coefficient of variation." =>
       l.investigateMethodHrvStability,
@@ -846,7 +846,7 @@ String localizedText(AppLocalizations? l, String text) {
     "weight kg" => l.supplementWeightKge50726,
     "workout" => l.supplementWorkoutc87292,
     "worse than usual" => l.supplementWorseThanUsual06f439,
-    "wrist optical" => l.supplementWristOptical06ad7e,
+    "Wrist band" => l.devicesKindWristBand,
     _ => text,
   };
 }

@@ -123,23 +123,23 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
       case FlashFailure.data:
         return l?.flashFailData(f.failureOffset) ??
             'The strap rejected data at byte ${f.failureOffset}. '
-                'Nothing was committed.';
+            'Nothing was installed.';
       case FlashFailure.verify:
         return l?.flashFailVerify ??
-            'The strap did not verify the image. Nothing was committed.';
+            'The strap did not verify the image. Nothing was installed.';
       case FlashFailure.cancelled:
-        return l?.flashFailCancelled ?? 'Cancelled. Nothing was committed.';
+        return l?.flashFailCancelled ?? 'Cancelled. Nothing was installed.';
       case FlashFailure.commitRejected:
         return l?.flashFailCommitRejected ??
-            'The strap did not accept the commit.';
+            'The strap refused to install the image.';
       case FlashFailure.commitUnknown:
         return l?.flashCommitUnknown ?? _commitUnknownFallback;
     }
   }
 
   static const _commitUnknownFallback =
-      'The commit was sent but the strap did not answer. It may or may not '
-      'have been applied. Do not try again. Check the strap\'s firmware '
+      'The strap did not answer after the install command. The image may or '
+      'may not be installed. Do not try again. Check the strap\'s firmware '
       'version after it restarts.';
 
   @override
@@ -261,7 +261,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
         Semantics(
           liveRegion: true,
           container: true,
-          child: Text(l?.flashCommitting ?? 'Sending the commit…',
+          child: Text(l?.flashCommitting ?? 'Installing…',
               style: F.cap.copyWith(color: p.ink2)),
         ),
       if (done)

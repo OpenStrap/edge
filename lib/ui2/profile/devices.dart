@@ -128,7 +128,7 @@ enum SourceTier {
   phone(
     3,
     'Steps only',
-    'The phone’s own motion coprocessor. Steps and nothing else.',
+    'Counted by your phone. Steps only.',
     C.orange,
   );
 
@@ -1021,8 +1021,7 @@ class HealthSource {
     return (
       label,
       l?.devicesCalibrationSub ??
-      'Metrics that depend on the sensor use this band’s own constants, so two '
-          'different bands can land on different tiers for the same physiology.'
+      'Some numbers are tuned to this band model and may differ on another.'
     );
   }
   // Null is the honest majority case, not an error: every row banked before
@@ -1033,9 +1032,7 @@ class HealthSource {
   return (
     l?.devicesCalibrationNotStated ?? 'Not stated yet',
     l?.devicesCalibrationNotStatedSub ??
-    'This band has not said which generation it is, and imported or older '
-        'days never will. Metrics that depend on the sensor abstain rather '
-        'than borrow another band’s numbers.'
+    'The band model isn’t known yet, so some numbers stay blank.'
   );
 }
 
@@ -1136,7 +1133,7 @@ HealthSource _primaryBandSource(AppState app) {
   return HealthSource(
     name: name ?? 'Your band',
     nameIsFallback: name == null,
-    kind: [?bandLabelFor(device?.generation), 'wrist optical'].join(' · '),
+    kind: bandLabelFor(device?.generation) ?? 'Wrist band',
     tier: SourceTier.wristOptical,
     icon: LucideIcons.watch,
     connected: connected,
@@ -1203,7 +1200,7 @@ List<HealthSource> liveSources(AppState app,
         HealthSource(
           name: 'This phone',
           nameIsFallback: true,
-          kind: 'Motion coprocessor',
+          kind: 'Step counter',
           tier: SourceTier.phone,
           icon: LucideIcons.smartphone,
           // NOT the toggle. On iOS `requestAuthorization` reports success even
@@ -1828,17 +1825,11 @@ extension _PairSection on MyDevicesView {
               : phoneCounting
                   ? VitalsOnlyMode.instance.on
                       ? (al?.devicesPhoneCountingBodyVitals ??
-                          'The phone counts steps and nothing else. Heart '
-                              'rate, sleep and temperature all abstain until '
-                              'a band is paired.')
+                          'Your phone only counts steps. Pair a band for heart rate, sleep and temperature.')
                       : (al?.devicesPhoneCountingBody ??
-                          'The phone counts steps and nothing else. Heart '
-                              'rate, sleep, recovery and temperature all '
-                              'abstain until a band is paired.')
+                          'Your phone only counts steps. Pair a band for heart rate, sleep, recovery and temperature.')
                   : (al?.devicesNothingMeasuringBody ??
-                      'No band is paired and no phone steps are arriving, '
-                          'so every metric in the app will abstain rather '
-                          'than estimate.'),
+                      'Nothing is being measured. Pair a band, or turn on phone steps.'),
         ),
       if (onAddSensor != null)
         Surface(
@@ -2817,8 +2808,7 @@ class DeviceDetailView extends StatelessWidget {
                             l?.devicesSupport ?? 'Support',
                             value: l?.devicesExperimental ?? 'Experimental',
                             sub: l?.devicesSensorExperimentalSub ??
-                                'Decoded from the protocol, never checked '
-                                    'against the hardware — nobody here owns one.',
+                                'Not tested on a real device yet, so readings may be wrong.',
                             chevron: false),
                         Divider(color: p.line, height: 1),
                       ],
@@ -2828,7 +2818,7 @@ class DeviceDetailView extends StatelessWidget {
                             l?.devicesWhatItDoes ?? 'What it does',
                             sub: s.tier == null
                                 ? (l?.devicesWhatItDoesStored ??
-                                    'Everything it sends is saved under its name. Scores from it are experimental and off until it’s been checked against the hardware.')
+                                    'Its readings are saved. It doesn’t count towards your scores yet.')
                                 : (l?.devicesWhatItDoesBeats ??
                                     'Heartbeat timing is saved under its name, during workouts and a few minutes after. Scoring workouts from it is experimental and off for now.'),
                             chevron: false),
@@ -3018,9 +3008,7 @@ class DeviceDetailView extends StatelessWidget {
                             l?.devicesSupport ?? 'Support',
                             value: l?.devicesExperimental ?? 'Experimental',
                             sub: l?.devicesBandExperimentalSub ??
-                                'This band is decoded but nobody here has worn '
-                                    'one. Its numbers have not been checked against '
-                                    'the hardware, only against the protocol.',
+                                'Not tested on a real device yet, so readings may be wrong.',
                             chevron: false),
                       ],
                       if (onFind != null) ...[

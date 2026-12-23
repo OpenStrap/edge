@@ -667,7 +667,7 @@ void main() {
   // differently on the same physiology; if that is nowhere on screen the tier
   // stops meaning anything. The case that matters most is the THIRD one —
   // every pre-stamp row, every import and every raw replay carries no family,
-  // and the disclosure has to say "abstains", never quietly imply gen4.
+  // and the disclosure has to say the numbers stay blank, never quietly imply gen4.
   group('the device disclosure', () {
     HealthSource band(String? family) => HealthSource(
           name: 'Band',
@@ -686,7 +686,7 @@ void main() {
     test('an unknown family is a refusal, not gen4 by default', () {
       final d = calibrationDisclosure(band(null))!;
       expect(d.$1, isNot(contains('WHOOP 4')));
-      expect(d.$2, contains('abstain'));
+      expect(d.$2, contains('isn’t known yet'));
       // Same answer for a family this build does not know.
       expect(calibrationDisclosure(band('gen9'))!.$1, d.$1);
     });
