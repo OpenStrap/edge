@@ -464,6 +464,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ChartFrame(
+              section: _model.key,
               title: title,
               unit: unit,
               height: 88,
@@ -620,6 +621,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ChartFrame(
+                section: _model.key,
                 title: title,
                 unit: 'min',
                 height: 88,
@@ -762,6 +764,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ChartFrame(
+                    section: _model.key,
                     title: title,
                     unit: unit,
                     height: 88,

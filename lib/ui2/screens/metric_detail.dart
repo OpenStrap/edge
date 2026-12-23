@@ -1436,6 +1436,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                   (series.length - 1 - b - .5) / (series.length - 1),
           ];
                 return ChartFrame(
+                  section: model.key,
                   title: uiText(context, spec.title),
                   unit: spec.unit.isEmpty ? 'score' : spec.unit,
                   height: 150,

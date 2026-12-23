@@ -505,6 +505,7 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ChartFrame(
+          section: model.key,
           title: l?.circadianDetailForecastTitle ??
               'How today is likely to run',
           // There is no unit. Saying so is more honest than borrowing one, and

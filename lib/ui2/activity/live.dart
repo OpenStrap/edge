@@ -44,6 +44,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../charts.dart';
 import '../grammar.dart';
 import '../paint_activity.dart';
+import '../skeleton/shown.dart';
 import '../theme.dart';
 import 'catalogue.dart';
 import 'exercise_picker.dart';
@@ -1648,7 +1649,8 @@ class LiveMeasured extends StatelessWidget {
           ..._liveTiles(ctx, p, f, sp),
           if (f.route.length > 1) ...[
             const SizedBox(height: S.x5),
-            ChartFrame(
+            // The live GPS feed, not a load model.
+            Fast(child: ChartFrame(
               title: l?.activityLiveRouteSoFarTitle ?? 'Route so far',
               unit: _distanceUnit(ctx),
               height: showMap || (liveMapOn && f.gpsActive) ? 240 : 150,
@@ -1677,7 +1679,7 @@ class LiveMeasured extends StatelessWidget {
                           gaps: f.routeGaps)),
                 ),
               )),
-            ),
+            )),
             ..._splitList(ctx, p, sp),
           ],
           if (private) ...[

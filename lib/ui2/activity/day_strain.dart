@@ -359,6 +359,7 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
       Surface(
         child: Column(children: [
           ChartFrame(
+            section: model.key,
             title: l?.dayStrainChartTitle ?? 'Strain through the day',
             unit: '0–21',
             height: 170,

@@ -25,6 +25,7 @@ import '../../models/metric.dart';
 import '../../state/app_state.dart';
 import '../../stress/breath_phases.dart';
 import '../../stress/session_effect.dart';
+import '../skeleton/shown.dart';
 import '../ui2.dart';
 
 /// Session lengths offered, in minutes. Converted to whole pattern cycles so
@@ -1170,14 +1171,15 @@ class _Result extends StatelessWidget {
         if (absent != null)
           absent
         else
-          SignalCard(
+          // Scored by the session itself; no load model reads it.
+          Fast(child: SignalCard(
             LucideIcons.wind,
             C.domMind,
             l?.calmBreathingCardiacCoherence ?? 'Cardiac coherence',
             m!.value!.toStringAsFixed(0),
             sub: l?.calmBreathingHowStronglyFollowedPace ??
                 'How strongly your heart rate followed the pace',
-          ),
+          )),
       ],
     );
   }

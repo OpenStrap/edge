@@ -1148,6 +1148,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             l?.sleepDetailRecordedExplain(hm(watched), hm(inBed!)) ??
                 'Recorded ${hm(watched)} of your ${hm(inBed!)} in bed. '
                     'Percentages use the recorded time.',
+            section: SleepSection.night,
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
             ),
@@ -1718,7 +1719,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ],
         if (_shape(c, d) case final shape?) ...[
           const SizedBox(height: S.x2),
-          _values(Figure(shape, style: F.over.copyWith(color: p.ink3, height: 1.5)),
+          _values(Figure(shape, section: SleepSection.night, style: F.over.copyWith(color: p.ink3, height: 1.5)),
             ),
         ],
       ],
@@ -2810,6 +2811,7 @@ builder: (c, _, _) => Scrubber(
           const SizedBox(height: S.x5),
         ],
         ChartFrame(
+          section: SleepSection.signals,
           title: loc?.sleepDetailThroughTheNight ?? 'Through the night',
           unit: units.map((u) => uiText(c, u)).join(' · '),
           height: 44.0 * series.length + 20,

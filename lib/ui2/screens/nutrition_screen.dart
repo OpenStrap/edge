@@ -372,7 +372,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
             onFix: _logFood,
           )
         else
-          DayEnergyCard(day: day, burned: data.burned),
+          DayEnergyCard(day: day, burned: data.burned, section: _model.key),
         if (_proteinToday(c, day, data) case final protein?) ...[
           const SizedBox(height: S.x4),
           protein,
@@ -534,7 +534,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                       '${balance.balance.round()} ${uiText(c, 'kcal')}',
                       C.teal,
                     ),
-                  ]),
+                  ], section: _model.key),
                   const SizedBox(height: S.x3),
                   Text(
                     l?.nutritionEatenMeanNote(balance.days) ??
@@ -889,10 +889,13 @@ String _dayShort(String ymd, [AppLocalizations? l]) {
 /// a hedge — it is arithmetic: a total that summed past unknown values is a
 /// lower bound and nothing more.
 class DayEnergyCard extends StatelessWidget {
-  const DayEnergyCard({super.key, required this.day, this.burned});
+  const DayEnergyCard({super.key, required this.day, this.burned, this.section});
 
   final NutritionDay day;
   final Metric? burned;
+
+  /// The load model's section these figures came from.
+  final Object? section;
 
   @override
   Widget build(BuildContext c) {
@@ -968,7 +971,7 @@ class DayEnergyCard extends StatelessWidget {
                   '${(k.value! - burned!.value!).round()} ${uiText(c, 'kcal')}',
                   C.teal,
                 ),
-            ]),
+            ], section: section),
           ],
         ],
       ),

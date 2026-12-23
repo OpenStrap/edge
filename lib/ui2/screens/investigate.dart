@@ -679,6 +679,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
     final raised = d.rhythmPoints.where((e) => e.v >= 1).length;
     return Surface(
       child: ChartFrame(
+        section: model.key,
         title: l?.investigateIrregularRhythmScreen ?? 'Irregular-rhythm screen',
         unit: l?.investigateOneSquarePerDay ?? 'one square per day',
         height: 96,

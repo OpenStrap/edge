@@ -533,7 +533,7 @@ class _BeatsState extends DetailState<Beats, BeatsData> {
             if (d.cleanFraction > 0)
               (l?.beatsCleanBeats ?? 'Clean beats',
                   '${displayFixed(d.cleanFraction * 100, 1)}%', C.indigo),
-          ]),
+          ], section: model.key),
           const SizedBox(height: S.x4),
           _note(
             p,

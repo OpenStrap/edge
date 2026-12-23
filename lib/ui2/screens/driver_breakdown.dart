@@ -299,9 +299,12 @@ List<String> driverQualifiers(BuildContext c, DriverFacts f) {
 /// [initialOpen] exists so the gallery can photograph an expanded row. Nothing
 /// in the app passes it.
 class DriverBreakdown extends StatefulWidget {
-  const DriverBreakdown(this.facts, {super.key, this.initialOpen});
+  const DriverBreakdown(this.facts, {super.key, this.initialOpen, this.section});
 
   final List<DriverFacts> facts;
+
+  /// The load model's section [facts] came from.
+  final Object? section;
   final String? initialOpen;
 
   @override
@@ -336,6 +339,7 @@ class _DriverBreakdownState extends State<DriverBreakdown> {
       for (final f in items) {
         rows.add(_DriverTile(
           f,
+          section: widget.section,
           open: _open == f.key,
           onTap: !f.chartable
               ? null
@@ -371,9 +375,10 @@ class _DriverBreakdownState extends State<DriverBreakdown> {
 }
 
 class _DriverTile extends StatelessWidget {
-  const _DriverTile(this.f, {required this.open, this.onTap});
+  const _DriverTile(this.f, {required this.open, this.section, this.onTap});
 
   final DriverFacts f;
+  final Object? section;
   final bool open;
   final VoidCallback? onTap;
 
@@ -436,7 +441,7 @@ class _DriverTile extends StatelessWidget {
           child: head,
         ),
       if (open) ...[
-        _chart(c, p, f),
+        _chart(c, p, f, section),
         const SizedBox(height: S.x3),
       ],
     ]);
@@ -449,7 +454,7 @@ class _DriverTile extends StatelessWidget {
 /// a line leaving a shaded band is the same claim with its evidence attached,
 /// and the band is the pipeline's own `|z| ≤ 1` — not a second definition of
 /// normal invented for a chart.
-Widget _chart(BuildContext c, P p, DriverFacts f) {
+Widget _chart(BuildContext c, P p, DriverFacts f, Object? section) {
   final l = AppLocalizations.of(c);
   final win = _window(f.series);
   final band = f.band;
@@ -466,6 +471,7 @@ Widget _chart(BuildContext c, P p, DriverFacts f) {
   );
 
   return ChartFrame(
+    section: section,
     title: f.label(l),
     unit: f.spec.unit,
     height: 110,

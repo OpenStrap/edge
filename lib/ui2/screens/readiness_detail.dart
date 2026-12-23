@@ -477,6 +477,7 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
     int slot(double v) => (v * win.length).floor().clamp(0, win.length - 1);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ChartFrame(
+        section: model.key,
         title: l?.readinessDetailTitle ?? 'Recovery',
         unit: l?.readinessDetailUnit ?? '/100',
         height: 120,

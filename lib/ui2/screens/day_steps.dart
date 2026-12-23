@@ -365,6 +365,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
       child: Column(
         children: [
           ChartFrame(
+            section: model.key,
             title: l?.dayStepsChartTitle ?? 'When they were counted',
             unit: l?.dayStepsUnit ?? 'steps',
             height: 150,
@@ -421,6 +422,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
                       d.strap > 0 ? C.green : C.blue,
                     ),
                   ],
+            section: model.key,
           ),
         ],
       ),

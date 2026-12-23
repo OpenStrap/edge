@@ -851,7 +851,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                               'for you.'),
                   icon: LucideIcons.sparkles,
                 )
-              : DriverBreakdown(data.drivers),
+              : DriverBreakdown(data.drivers, section: _model.key),
         ),
         if (!VitalsOnlyMode.instance.on)
         Section(
