@@ -4407,6 +4407,76 @@
       }
     }
   },
+  "atypeTitle": "Tipo de atleta",
+  "atypeMeasured": "{count} de 3 medidos",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Aún sin tipo",
+  "atypeNoneBody": "Un tipo necesita las tres lecturas de abajo. {count} de 3 medidas.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Tus tres lecturas",
+  "atypeEngine": "Motor",
+  "atypeRebound": "Recuperación",
+  "atypeDurability": "Resistencia",
+  "atypeHigh": "Nivel alto, de {count} entrenamientos",
+  "@atypeHigh": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeLow": "Nivel bajo, de {count} entrenamientos",
+  "@atypeLow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeEngineHow": "VO2max. Alto es {average} o más, el promedio para tu edad y sexo.",
+  "@atypeEngineHow": {
+    "placeholders": {
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeReboundHow": "Bajada de la frecuencia cardíaca en el primer minuto tras el esfuerzo. Alto es 18 bpm o más.",
+  "atypeDurabilityHow": "Subida de la frecuencia cardíaca de la primera a la segunda mitad de un entrenamiento constante. Alto es una subida inferior al 5 %.",
+  "atypeNeedsProfile": "Necesita tu edad y sexo en tu perfil",
+  "atypeNeedsRuns": "Necesita 3 carreras con una estimación de VO2max",
+  "atypeNeedsRecovery": "Necesita 3 entrenamientos con una lectura de recuperación",
+  "atypeNeedsSteady": "Necesita 3 sesiones de carrera, caminata, bici o remo de 30 minutos o más, con una media superior a 100 bpm",
+  "atypeClosest": "Cambio más cercano: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "De tus últimos 90 días. Cambia a medida que entrenas.",
+  "atypeEstimates": "Los umbrales de Recuperación y Resistencia son estimaciones.",
+  "atypeDiesel": "Gran motor, recuperación rápida, mantiene el ritmo.",
+  "atypeRacer": "Gran motor y recuperación rápida; decae en esfuerzos largos.",
+  "atypeGrinder": "Gran motor, constante durante horas; tarda más en recuperarse.",
+  "atypePowerhouse": "Gran motor que se quema rápido.",
+  "atypeMetronome": "Muy constante y de recuperación rápida; el motor puede crecer.",
+  "atypeSparkplug": "Arranques rápidos y recuperación rápida; poco alcance.",
+  "atypeSteady": "Mantiene un esfuerzo parejo; el motor y la recuperación pueden crecer.",
+  "atypeStarter": "Primeros pasos en los tres, con el mayor margen de mejora.",
   "focusTimerTitle": "Temporizador de enfoque",
   "focusTimerDone": "Se acabó el tiempo.",
   "focusTimerMeta": "Envía una notificación hacia la hora de fin; Android puede retrasarla con el ahorro de batería. Tu pulsera solo vibra mientras la app sigue abierta y la pulsera está conectada.",

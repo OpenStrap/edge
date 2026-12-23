@@ -247,6 +247,9 @@ const _notComponents = {
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',
+  // Athlete type: a full screen that reads the stored sessions;
+  // athlete_type_test.dart pumps every state.
+  'AthleteTypeScreen',
   // The Sleep tab's bedtime/wake taps: they write the pending start and the
   // sleep window through AppState and the database.
   // sleep_live_tap_widget_test.dart pumps it against a test store.

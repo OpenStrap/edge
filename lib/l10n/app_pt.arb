@@ -4409,6 +4409,76 @@
       }
     }
   },
+  "atypeTitle": "Tipo de atleta",
+  "atypeMeasured": "{count} de 3 medidos",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Ainda sem tipo",
+  "atypeNoneBody": "Um tipo precisa das três leituras abaixo. {count} de 3 medidas.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Suas três leituras",
+  "atypeEngine": "Motor",
+  "atypeRebound": "Recuperação",
+  "atypeDurability": "Resistência",
+  "atypeHigh": "Nível alto, de {count} treinos",
+  "@atypeHigh": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeLow": "Nível baixo, de {count} treinos",
+  "@atypeLow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeEngineHow": "VO2max. Alto é {average} ou mais, a média para a sua idade e sexo.",
+  "@atypeEngineHow": {
+    "placeholders": {
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeReboundHow": "Queda da frequência cardíaca no primeiro minuto após o esforço. Alto é 18 bpm ou mais.",
+  "atypeDurabilityHow": "Aumento da frequência cardíaca da primeira para a segunda metade de um treino constante. Alto é um aumento abaixo de 5%.",
+  "atypeNeedsProfile": "Precisa da sua idade e sexo no perfil",
+  "atypeNeedsRuns": "Precisa de 3 corridas com uma estimativa de VO2max",
+  "atypeNeedsRecovery": "Precisa de 3 treinos com uma leitura de recuperação",
+  "atypeNeedsSteady": "Precisa de 3 corridas, caminhadas, pedaladas ou remadas de 30 minutos ou mais, com média acima de 100 bpm",
+  "atypeClosest": "Mudança mais próxima: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Dos seus últimos 90 dias. Muda conforme você treina.",
+  "atypeEstimates": "Os limiares de Recuperação e Resistência são estimativas.",
+  "atypeDiesel": "Motor grande, recuperação rápida, mantém o ritmo.",
+  "atypeRacer": "Motor grande e recuperação rápida; cai em esforços longos.",
+  "atypeGrinder": "Motor grande, constante por horas; demora mais para se recuperar.",
+  "atypePowerhouse": "Motor grande que queima rápido.",
+  "atypeMetronome": "Muito constante e de recuperação rápida; o motor pode crescer.",
+  "atypeSparkplug": "Arrancadas rápidas e recuperação rápida; curto alcance.",
+  "atypeSteady": "Mantém um esforço uniforme; motor e recuperação podem crescer.",
+  "atypeStarter": "Começo nos três, com o maior espaço para evoluir.",
   "activitySetupAddIntervalsLabel": "Adicionar intervalos",
   "activitySetupAddIntervalsDetail": "Fazer isto em rodadas cronometradas de esforço e descanso",
   "voiceCuesTitle": "Avisos de voz",

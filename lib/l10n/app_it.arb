@@ -4505,6 +4505,76 @@
       }
     }
   },
+  "atypeTitle": "Tipo di atleta",
+  "atypeMeasured": "{count} su 3 misurati",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Ancora nessun tipo",
+  "atypeNoneBody": "Un tipo richiede tutte e tre le misure qui sotto. {count} su 3 disponibili.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Le tue tre misure",
+  "atypeEngine": "Motore",
+  "atypeRebound": "Recupero",
+  "atypeDurability": "Resistenza",
+  "atypeHigh": "Livello alto, da {count} allenamenti",
+  "@atypeHigh": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeLow": "Livello basso, da {count} allenamenti",
+  "@atypeLow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeEngineHow": "VO2max. Alto da {average} in su, la media per la tua età e il tuo sesso.",
+  "@atypeEngineHow": {
+    "placeholders": {
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeReboundHow": "Calo della frequenza cardiaca nel primo minuto dopo lo sforzo. Alto da 18 bpm in su.",
+  "atypeDurabilityHow": "Aumento della frequenza cardiaca dalla prima alla seconda metà di un allenamento costante. Alto se l’aumento è sotto il 5%.",
+  "atypeNeedsProfile": "Servono età e sesso nel tuo profilo",
+  "atypeNeedsRuns": "Servono 3 corse con una stima del VO2max",
+  "atypeNeedsRecovery": "Servono 3 allenamenti con una misura del recupero",
+  "atypeNeedsSteady": "Servono 3 sessioni di corsa, camminata, bici o canottaggio di almeno 30 minuti, con una media sopra 100 bpm",
+  "atypeClosest": "Cambiamento più vicino: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Dai tuoi ultimi 90 giorni. Cambia man mano che ti alleni.",
+  "atypeEstimates": "Le soglie di Recupero e Resistenza sono stime.",
+  "atypeDiesel": "Grande motore, recupero rapido, tiene il ritmo.",
+  "atypeRacer": "Grande motore e recupero rapido; cala negli sforzi lunghi.",
+  "atypeGrinder": "Grande motore, costante per ore; recupera più lentamente.",
+  "atypePowerhouse": "Grande motore che brucia in fretta.",
+  "atypeMetronome": "Molto costante e rapido a recuperare; il motore può crescere.",
+  "atypeSparkplug": "Scatti rapidi e recupero rapido; poca autonomia.",
+  "atypeSteady": "Tiene uno sforzo regolare; motore e recupero possono crescere.",
+  "atypeStarter": "Agli inizi su tutti e tre, con il margine più ampio.",
   "focusTimerTitle": "Timer di concentrazione",
   "focusTimerDone": "Tempo scaduto.",
   "focusTimerMeta": "Invia una notifica verso l'ora di fine; Android potrebbe ritardarla con il risparmio energetico. La fascia vibra solo se l'app è ancora in esecuzione e la fascia è connessa.",

@@ -19,12 +19,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../compute/athlete_type.dart';
 import '../../compute/findings.dart';
 import '../../compute/vo2max_standing_read.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/lab_catalogue.dart';
-import '../../data/session_load.dart';
 import '../../data/local_repository.dart';
 import '../../import/journal_csv_import.dart' show isValidDayLabel;
 import '../../l10n/app_localizations.dart';
@@ -40,6 +40,7 @@ import '../ui2.dart';
 import 'detail_load.dart';
 import '../guides/help_entry.dart';
 import 'advanced.dart';
+import 'athlete_type.dart';
 import 'blood_pressure.dart' show CuffBpEntryCard;
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
 import 'compare_days.dart';
@@ -113,6 +114,10 @@ class HealthData {
   /// mL/kg/min; null until enough recent runs carry a VO2max estimate.
   final double? vo2max;
 
+  /// What the athlete type is read from; null when the sessions could not be
+  /// read, which leaves its card out rather than claiming nothing is measured.
+  final AthleteReadings? athlete;
+
   const HealthData({
     this.today = const {},
     this.insights = const {},
@@ -128,6 +133,7 @@ class HealthData {
     this.findings = const [],
     this.baselines,
     this.vo2max,
+    this.athlete,
   });
 
   /// The stored points for [key].
@@ -243,18 +249,12 @@ class HealthData {
     final naps = await _soft(() => repo.getDayNaps(napDay));
     final heart = await _soft(() => repo.getDayHeart(todayLabel()));
 
-    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    // A failed read leaves the row out; the rest of the screen is unaffected.
-    var sessions = const <Map<String, dynamic>>[];
+    // A failed read leaves the VO2max row and the athlete type out; the rest of
+    // the screen is unaffected.
+    AthleteReadings? athlete;
     try {
-      await LocalDb.clearPreGuardVo2maxEstimates();
-      sessions = [
-        for (final r in await LocalDb.sessionsInRange(
-            nowSec - kVo2maxStandingWindowSec, nowSec))
-          if (!sessionCarriedLoad(r)) r,
-      ];
+      athlete = await loadAthleteReadings();
     } catch (_) {}
-    final vo2max = readVo2maxStanding(sessions, nowSec: nowSec);
 
     return HealthData(
       today: today,
@@ -274,7 +274,8 @@ class HealthData {
       baselines: heart['baselines'] is Map
           ? (heart['baselines'] as Map).cast<String, dynamic>()
           : null,
-      vo2max: vo2max,
+      vo2max: athlete?.vo2max,
+      athlete: athlete,
     );
   }
 }
@@ -723,7 +724,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         // tab's own cards, each saying absent, under the mask.
         _ => detailRegion<HealthData>(c, _day.key,
             value: d,
-            shape: () => const HealthData(),
+            shape: () => const HealthData(athlete: AthleteReadings()),
             body: (d) => _tab == 0 ? _overview(c, d) : _trends(c, d)),
       },
       // The active wearable's heart rows, each with its class, source line and
@@ -785,6 +786,19 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     } finally {
       _sharingReport = false;
     }
+  }
+
+  Widget _athleteCard(BuildContext c, AthleteResult r) {
+    final l = AppLocalizations.of(c);
+    return ActionCard(
+      l?.atypeTitle ?? 'Athlete type',
+      r.type?.label ??
+          (l?.atypeMeasured(r.measured) ?? '${r.measured} of 3 measured'),
+      l?.wellnessOpen ?? 'Open',
+      LucideIcons.personStanding,
+      C.orange,
+      onTap: () => go(c, const AthleteTypeScreen()),
+    );
   }
 
   // ─────────────── OVERVIEW ───────────────
@@ -1042,6 +1056,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ],
           ]),
         ),
+      // A name read off three numbers, not a measurement: Vitals only drops it.
+      if (d.athlete case final a? when !vitalsOnly) ...[
+        const SizedBox(height: S.x3),
+        _athleteCard(c, athleteTypeOf(a, _liveProfile(c) ?? d.profile)),
+      ],
       for (final g in gaps) ...[const SizedBox(height: S.x3), g],
       // OBSERVATIONS — the illness watch, wrapped, plus a door to the other
       // three detectors.

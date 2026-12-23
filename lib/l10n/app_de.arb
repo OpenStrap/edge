@@ -4407,6 +4407,76 @@
       }
     }
   },
+  "atypeTitle": "Athletentyp",
+  "atypeMeasured": "{count} von 3 gemessen",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Noch kein Typ",
+  "atypeNoneBody": "Ein Typ braucht alle drei Werte unten. {count} von 3 gemessen.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Deine drei Werte",
+  "atypeEngine": "Motor",
+  "atypeRebound": "Erholung",
+  "atypeDurability": "Ausdauer",
+  "atypeHigh": "Hoch, aus {count} Trainings",
+  "@atypeHigh": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeLow": "Niedrig, aus {count} Trainings",
+  "@atypeLow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeEngineHow": "VO2max. Hoch heißt {average} oder mehr, der Durchschnitt für dein Alter und Geschlecht.",
+  "@atypeEngineHow": {
+    "placeholders": {
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeReboundHow": "Abfall der Herzfrequenz in der ersten Minute nach der Belastung. Hoch heißt 18 bpm oder mehr.",
+  "atypeDurabilityHow": "Anstieg der Herzfrequenz von der ersten zur zweiten Hälfte eines gleichmäßigen Trainings. Hoch heißt ein Anstieg unter 5 %.",
+  "atypeNeedsProfile": "Braucht Alter und Geschlecht in deinem Profil",
+  "atypeNeedsRuns": "Braucht 3 Läufe mit VO2max-Schätzung",
+  "atypeNeedsRecovery": "Braucht 3 Trainings mit einem Erholungswert",
+  "atypeNeedsSteady": "Braucht 3 Einheiten Laufen, Gehen, Radfahren oder Rudern ab 30 Minuten mit im Schnitt über 100 bpm",
+  "atypeClosest": "Nächste mögliche Änderung: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Aus deinen letzten 90 Tagen. Der Typ ändert sich mit deinem Training.",
+  "atypeEstimates": "Die Schwellen für Erholung und Ausdauer sind Schätzungen.",
+  "atypeDiesel": "Großer Motor, schnelle Erholung, hält das Tempo.",
+  "atypeRacer": "Großer Motor und schnelle Erholung; lässt bei langen Belastungen nach.",
+  "atypeGrinder": "Großer Motor, stundenlang gleichmäßig; erholt sich langsamer.",
+  "atypePowerhouse": "Großer Motor, der schnell verbrennt.",
+  "atypeMetronome": "Sehr gleichmäßig und schnell erholt; der Motor kann noch wachsen.",
+  "atypeSparkplug": "Kurze Antritte und schnelle Erholung; geringe Reichweite.",
+  "atypeSteady": "Hält eine gleichmäßige Belastung; Motor und Erholung können noch wachsen.",
+  "atypeStarter": "Bei allen dreien am Anfang, mit dem meisten Spielraum.",
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",
   "focusTimerMeta": "Sendet etwa zur Endzeit eine Benachrichtigung; Android kann sie im Energiesparmodus verzögern. Dein Band vibriert nur, solange die App noch läuft und das Band verbunden ist.",

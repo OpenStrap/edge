@@ -4407,6 +4407,76 @@
       }
     }
   },
+  "atypeTitle": "Type d’athlète",
+  "atypeMeasured": "{count} sur 3 mesurés",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Pas encore de type",
+  "atypeNoneBody": "Un type demande les trois mesures ci-dessous. {count} sur 3 disponibles.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Tes trois mesures",
+  "atypeEngine": "Moteur",
+  "atypeRebound": "Récupération",
+  "atypeDurability": "Endurance",
+  "atypeHigh": "Niveau élevé, sur {count} séances",
+  "@atypeHigh": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeLow": "Niveau bas, sur {count} séances",
+  "@atypeLow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeEngineHow": "VO2max. Élevé à partir de {average}, la moyenne pour ton âge et ton sexe.",
+  "@atypeEngineHow": {
+    "placeholders": {
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeReboundHow": "Baisse de la fréquence cardiaque dans la première minute après l’effort. Élevé à partir de 18 bpm.",
+  "atypeDurabilityHow": "Hausse de la fréquence cardiaque entre la première et la seconde moitié d’une séance régulière. Élevé si la hausse est inférieure à 5 %.",
+  "atypeNeedsProfile": "Il faut ton âge et ton sexe dans ton profil",
+  "atypeNeedsRuns": "Il faut 3 courses avec une estimation de VO2max",
+  "atypeNeedsRecovery": "Il faut 3 séances avec une mesure de récupération",
+  "atypeNeedsSteady": "Il faut 3 séances de course, marche, vélo ou rameur de 30 minutes ou plus, à plus de 100 bpm en moyenne",
+  "atypeClosest": "Changement le plus proche : {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Sur tes 90 derniers jours. Il change avec ton entraînement.",
+  "atypeEstimates": "Les seuils de Récupération et d’Endurance sont des estimations.",
+  "atypeDiesel": "Gros moteur, récupération rapide, tient l’allure.",
+  "atypeRacer": "Gros moteur et récupération rapide ; faiblit sur les efforts longs.",
+  "atypeGrinder": "Gros moteur, régulier pendant des heures ; récupère plus lentement.",
+  "atypePowerhouse": "Gros moteur qui brûle vite.",
+  "atypeMetronome": "Très régulier et récupère vite ; le moteur peut encore grandir.",
+  "atypeSparkplug": "Accélérations vives et récupération rapide ; courte portée.",
+  "atypeSteady": "Tient un effort régulier ; moteur et récupération peuvent encore grandir.",
+  "atypeStarter": "Des débuts sur les trois, la plus grande marge de progression.",
   "focusTimerTitle": "Minuteur de concentration",
   "focusTimerDone": "Le temps est écoulé.",
   "focusTimerMeta": "Envoie une notification vers l'heure de fin ; Android peut la retarder en économie de batterie. Votre bracelet ne vibre que si l'app tourne encore et que le bracelet est connecté.",

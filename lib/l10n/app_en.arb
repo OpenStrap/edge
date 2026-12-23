@@ -20007,6 +20007,148 @@
       }
     }
   },
+  "atypeTitle": "Athlete type",
+  "@atypeTitle": {
+    "description": "Athlete type: Health card and screen title."
+  },
+  "atypeMeasured": "{count} of 3 measured",
+  "@atypeMeasured": {
+    "description": "Health card line while some of the three axes are unknown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "No type yet",
+  "@atypeNoneTitle": {
+    "description": "Status card title when no type can be given."
+  },
+  "atypeNoneBody": "A type needs all three readings below. {count} of 3 measured.",
+  "@atypeNoneBody": {
+    "description": "Status card body when no type can be given.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Your three readings",
+  "@atypeReadings": {
+    "description": "Section title over the three axes."
+  },
+  "atypeEngine": "Engine",
+  "@atypeEngine": {
+    "description": "Axis name: aerobic capacity, as in the size of an engine."
+  },
+  "atypeRebound": "Rebound",
+  "@atypeRebound": {
+    "description": "Axis name: heart rate recovery after effort."
+  },
+  "atypeDurability": "Durability",
+  "@atypeDurability": {
+    "description": "Axis name: heart rate holding steady over a long effort."
+  },
+  "atypeHigh": "High, from {count} workouts",
+  "@atypeHigh": {
+    "description": "Level and the workouts it rests on. count is always 3 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeLow": "Low, from {count} workouts",
+  "@atypeLow": {
+    "description": "Level and the workouts it rests on. count is always 3 or more.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeEngineHow": "VO2max. High is {average} or more, the average for your age and sex.",
+  "@atypeEngineHow": {
+    "description": "What Engine measures and where high starts.",
+    "placeholders": {
+      "average": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeReboundHow": "Heart rate drop in the first minute after effort. High is 18 bpm or more.",
+  "@atypeReboundHow": {
+    "description": "What Rebound measures and where high starts."
+  },
+  "atypeDurabilityHow": "Heart rate rise from the first half of a steady workout to the second. High is a rise under 5%.",
+  "@atypeDurabilityHow": {
+    "description": "What Durability measures and where high starts."
+  },
+  "atypeNeedsProfile": "Needs your age and sex in your profile",
+  "@atypeNeedsProfile": {
+    "description": "Engine is unknown: age or sex missing."
+  },
+  "atypeNeedsRuns": "Needs 3 runs with a VO2max estimate",
+  "@atypeNeedsRuns": {
+    "description": "Engine is unknown: too few runs."
+  },
+  "atypeNeedsRecovery": "Needs 3 workouts with a recovery reading",
+  "@atypeNeedsRecovery": {
+    "description": "Rebound is unknown."
+  },
+  "atypeNeedsSteady": "Needs 3 runs, walks, rides or rows of 30 minutes or more, averaging over 100 bpm",
+  "@atypeNeedsSteady": {
+    "description": "Durability is unknown."
+  },
+  "atypeClosest": "Closest change: {axis}",
+  "@atypeClosest": {
+    "description": "The axis nearest its threshold; axis is one of the axis names.",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "From your last 90 days. It changes as you train.",
+  "@atypeWindow": {
+    "description": "Closing line."
+  },
+  "atypeEstimates": "Rebound and Durability thresholds are estimates.",
+  "@atypeEstimates": {
+    "description": "Closing line."
+  },
+  "atypeDiesel": "Big engine, quick recovery, holds pace.",
+  "@atypeDiesel": {
+    "description": "One-line description of the type Diesel."
+  },
+  "atypeRacer": "Big engine and quick recovery; fades on long efforts.",
+  "@atypeRacer": {
+    "description": "One-line description of the type Racer."
+  },
+  "atypeGrinder": "Big engine, steady for hours; slower to recover.",
+  "@atypeGrinder": {
+    "description": "One-line description of the type Grinder."
+  },
+  "atypePowerhouse": "Big engine that burns fast.",
+  "@atypePowerhouse": {
+    "description": "One-line description of the type Powerhouse."
+  },
+  "atypeMetronome": "Very steady and quick to recover; engine has room to grow.",
+  "@atypeMetronome": {
+    "description": "One-line description of the type Metronome."
+  },
+  "atypeSparkplug": "Quick bursts and quick recovery; short range.",
+  "@atypeSparkplug": {
+    "description": "One-line description of the type Sparkplug."
+  },
+  "atypeSteady": "Holds an even effort; engine and recovery have room to grow.",
+  "@atypeSteady": {
+    "description": "One-line description of the type Steady."
+  },
+  "atypeStarter": "Early days on all three, the most room to move.",
+  "@atypeStarter": {
+    "description": "One-line description of the type Starter."
+  },
   "focusTimerTitle": "Focus timer",
   "@focusTimerTitle": {
     "description": "Focus timer: focusTimerTitle"
