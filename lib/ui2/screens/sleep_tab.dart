@@ -52,7 +52,7 @@ class SleepTab extends StatelessWidget {
                 LucideIcons.alarmClock,
                 l?.settingsAlarmRowTitle ?? 'Alarm',
                 l?.settingsAlarmRowSub ??
-                    'Buzzes on your wrist, on the band’s own clock',
+                    'Buzzes on your wrist',
                 () => Navigator.of(c).push(MaterialPageRoute<void>(
                     builder: (_) => const AlarmScreen()))),
             const SizedBox(height: S.x3),

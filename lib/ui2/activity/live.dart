@@ -1133,15 +1133,13 @@ class LiveHeart extends StatelessWidget {
           ? StatusCard(
               l?.activityLiveNoHrYetTitle ?? 'No heart rate yet',
               l?.activityLiveNoHrYetBody ??
-                  'The band is connected but has not reported a beat, so it '
-                      'needs to be snug, a finger-width above the wrist bone.',
+                  'Wear the band snug, a finger-width above the wrist bone.',
               icon: LucideIcons.heartPulse,
             )
           : StatusCard(
               l?.activityLiveNoHrTitle ?? 'No heart rate',
               l?.activityLiveNoHrBody ??
-                  'The band is not connected, so nothing is arriving for '
-                      'this session.',
+                  'The band is not connected.',
               icon: LucideIcons.heartPulse,
             );
       // The latched note outlives a gap in the heart rate, in the same slot
@@ -1280,8 +1278,7 @@ Widget? _routeIssueCard(
     GpsPermissionStatus.serviceOff => StatusCard(
         l?.activityLiveNoRouteOffTitle ?? 'No route: location is off',
         l?.activityLiveNoRouteOffBody ??
-            'Location services are off on this phone, so no fixes are '
-                'arriving.',
+            'Turn on location to record your route.',
         fix: l?.activityLiveTurnOnLocation ?? 'Turn on location',
         onFix: onFix,
         icon: LucideIcons.mapPin,
@@ -1300,7 +1297,7 @@ Widget? _routeIssueCard(
     _ => StatusCard(
         l?.activityLiveNoRouteFailedTitle ?? 'No route: location failed',
         l?.activityLiveNoRouteFailedBody ??
-            'The phone returned an error when asked for a fix.',
+            'Your phone could not get your location.',
         fix: l?.activityLiveTryAgain ?? 'Try again',
         onFix: onFix,
         icon: LucideIcons.mapPin,
@@ -1404,14 +1401,6 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
               'Current split: $dist in ${clock(sp.currentSec)}',
           style: style),
   ];
-}
-
-/// "5.24 km" / "3.25 mi" for a distance already known to exist.
-String _distanceText(BuildContext c, double km) {
-  final u = unitsOf(c);
-  return u == null
-      ? '${displayFixed(km, 2)} km'
-      : '${displayFixed(u.distanceValue(km * 1000), 2)} ${u.distanceUnit}';
 }
 
 String _distanceUnit(BuildContext c) => unitsOf(c)?.distanceUnit ?? 'km';
@@ -1665,11 +1654,8 @@ class LiveMeasured extends StatelessWidget {
               height: showMap || (liveMapOn && f.gpsActive) ? 240 : 150,
               footnote: f.distanceKm == null
                   ? (l?.activityLiveRouteFootnoteNoDistance ??
-                      'Start pinned; distance appears once the fixes settle.')
-                  : (l?.activityLiveRouteFootnoteWithDistance(
-                          _distanceText(ctx, f.distanceKm!)) ??
-                      '${_distanceText(ctx, f.distanceKm!)} from the fixes '
-                          'recorded so far.'),
+                      'Distance appears once GPS settles.')
+                  : null,
               child: RepaintBoundary(child: ClipRRect(
                 borderRadius: R.rLg,
                 child: Container(

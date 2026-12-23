@@ -1167,7 +1167,7 @@ class MoreSettingsView extends StatelessWidget {
                   SetRow(LucideIcons.alarmClock, C.orange,
                       l?.settingsAlarmRowTitle ?? 'Alarm',
                       sub: l?.settingsAlarmRowSub ??
-                          'Buzzes on your wrist, on the band’s own clock',
+                          'Buzzes on your wrist',
                       onTap: onAlarm),
                   SetRow(LucideIcons.moon, C.purple,
                       l?.settingsBedtimeGuardRowTitle ?? 'Bedtime guard',

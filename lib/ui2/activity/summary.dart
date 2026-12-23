@@ -2705,9 +2705,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           p,
           extra: have < total
               ? (l?.activitySummaryPulseGapNote(have, total) ??
-                  'The band found a pulse in $have of $total minutes. The '
-                      'gaps are expected, so what is drawn is the part it '
-                      'could see.')
+                  'Pulse found in $have of $total minutes. Gaps are expected.')
               : null,
         ),
       ),
@@ -2772,7 +2770,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     if (pct == null || pct >= 90) return null;
     final l = AppLocalizations.of(context);
     return l?.activitySummaryPartialTrace(pct) ??
-        'Partial trace — the band handed over $pct% of these minutes.';
+        'Heart rate covers $pct% of this session.';
   }
 
   Widget _hrFrame(P p, {double height = 130, String? extra}) {

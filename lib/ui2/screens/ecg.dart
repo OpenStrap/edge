@@ -84,7 +84,7 @@ class EcgEntryCard extends StatelessWidget {
     final l = AppLocalizations.of(c);
     return ActionCard(
       l?.ecgHeartScreener ?? 'Heart Screener',
-      l?.ecgEntryMeta ?? 'WHOOP MG · band-reported',
+      l?.ecgEntryMeta ?? 'Record an ECG with your WHOOP MG',
       l?.ecgOpen ?? 'Open',
       LucideIcons.activity,
       C.domHealth,
@@ -198,7 +198,7 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
           ActionCard(
             l?.ecgTakeEcg ?? 'Take ECG',
             canTake
-                ? (l?.ecgEntryMeta ?? 'WHOOP MG · band-reported')
+                ? (l?.ecgEntryMeta ?? 'Record an ECG with your WHOOP MG')
                 : (l?.ecgNeedsMg ?? 'Take ECG needs a connected WHOOP MG.'),
             l?.ecgTakeEcg ?? 'Take ECG',
             LucideIcons.heartPulse,
@@ -717,8 +717,8 @@ class EcgCaptureBody extends StatelessWidget {
               const SizedBox(height: S.x3),
               body(
                 l?.ecgCleanupIncomplete ??
-                    'The band may still be generating. It will be stopped on '
-                        'the next connection.',
+                    'The band may still be recording. It will be stopped the '
+                        'next time it connects.',
               ),
             ],
             const SizedBox(height: S.x6),
@@ -785,8 +785,8 @@ class EcgCaptureBody extends StatelessWidget {
               const SizedBox(height: S.x3),
               body(
                 l?.ecgCleanupIncomplete ??
-                    'The band may still be generating. It will be stopped on '
-                        'the next connection.',
+                    'The band may still be recording. It will be stopped the '
+                        'next time it connects.',
               ),
             ],
             const SizedBox(height: S.x6),
@@ -1042,8 +1042,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
           const SizedBox(height: S.x4),
           Section(
             l?.ecgWaveformLabel ??
-                'Accepted waveform, microvolts as the band sent them. Gaps are '
-                    'missing seconds.',
+                'Waveform',
             packets.isEmpty
                 ? StatusCard(
                     l?.ecgWaveformEmpty ??
@@ -1123,9 +1122,9 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
                         const SizedBox(height: S.x2),
                         Text(
                           l?.ecgSampleNote(r.sampleCount, kEcgSampleRateHz) ??
-                              '${r.sampleCount} samples at $kEcgSampleRateHz Hz, '
-                                  'filtered, input-referred µV. No lead or '
-                                  'polarity is claimed.',
+                              '${r.sampleCount} samples at $kEcgSampleRateHz Hz. '
+                                  'Shaded gaps are missing seconds. The trace '
+                                  'may be upside down.',
                           style: F.cap.copyWith(color: p.ink3),
                         ),
                       ],

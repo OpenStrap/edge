@@ -433,8 +433,7 @@ class _ShareSheetState extends State<ShareSheet> {
                         r.activity.color,
                         l?.activityShareDrawMap ?? 'Draw the real map',
                         sub: l?.activityShareMapHint ??
-                            'Asks CARTO for the tiles covering '
-                                'this route. Off, the route draws on its own',
+                            'Sends the route area to CARTO to get the streets',
                         value: _mapConsent
                             ? (l?.stateOn ?? 'On')
                             : (l?.stateOff ?? 'Off'),
@@ -452,7 +451,7 @@ class _ShareSheetState extends State<ShareSheet> {
                     StatusCard(
                       l?.activityShareFetchingMapTitle ?? 'Fetching the map',
                       l?.activityShareFetchingMapBody ??
-                          'The card draws as soon as every tile is here.',
+                          'This takes a few seconds.',
                       icon: LucideIcons.map,
                     ),
                   ]
@@ -469,9 +468,8 @@ class _ShareSheetState extends State<ShareSheet> {
                     StatusCard(
                       l?.activityShareNoMapTitle ?? 'No map for this card',
                       l?.activityShareNoMapBody ??
-                          'The map tiles could not be fetched, so the route is '
-                              'drawn on its own. Everything else on the card is '
-                              'unchanged.',
+                          'The map did not load. You can still share the route '
+                              'without it.',
                       icon: LucideIcons.mapPinOff,
                       fix: l?.logWorkoutTryAgain ?? 'Try again',
                       onFix: () {
