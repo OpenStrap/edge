@@ -44,23 +44,25 @@ Future<double?> readCriticalSpeed(
     {bool Function()? wanted}) async {
   final efforts = <ana.BestEffort>[];
   var runs = 0;
+  bool stopped() => !(wanted?.call() ?? true);
   Future<bool> add(String id) async {
     final points = (await repo.getWorkoutRoute(id))?.points ?? const [];
-    if (points.length < 2) return false;
+    if (points.length < 2 || stopped()) return false;
     efforts.addAll(await compute(routeEfforts, points));
     runs++;
     return true;
   }
 
-  if (!await add(sessionId)) return null;
+  if (!await add(sessionId) || stopped()) return null;
   final end = start.millisecondsSinceEpoch ~/ 1000;
   // Newest first, so the cap keeps the most recent runs.
   for (final row in await LocalDb.sessionsInRange(end - _windowSec, end)) {
     if (runs >= _maxRuns) break;
-    if (!(wanted?.call() ?? true)) return null;
+    if (stopped()) return null;
     final id = row['id'] as String?;
     if (id == null || id == sessionId || row['status'] == 'live') continue;
     if (isRunType(row['type'] as String?)) await add(id);
   }
+  if (stopped()) return null;
   return ana.criticalSpeed(efforts).value?.speedMps;
 }

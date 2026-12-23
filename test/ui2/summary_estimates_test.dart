@@ -215,6 +215,19 @@ void main() {
       expect(await readCriticalSpeed(repo, 'd', _start), isNull);
     });
 
+    test('a read dropped during its last route gives nothing', () async {
+      await _putOthers();
+      final repo = _fourRuns();
+      final gate = repo.held['a'] = Completer<void>(); // the oldest, read last
+      var wanted = true;
+      final read =
+          readCriticalSpeed(repo, 'd', _start, wanted: () => wanted);
+      await until(() => repo.asked.contains('a'), what: 'the last route read');
+      wanted = false;
+      gate.complete();
+      expect(await read, isNull);
+    });
+
     test('rides, and runs from over 84 days before, are not read', () async {
       final repo = _fourRuns();
       await _putOthers(type: 'cycling');
