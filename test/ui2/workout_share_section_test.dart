@@ -53,8 +53,8 @@ void main() {
       expect(find.descendant(of: list, matching: find.text(label)),
           findsOneWidget, reason: '$label is not pinned above the tabs');
     }
-    expect(find.descendant(of: list, matching: find.text('Share')),
-        findsNWidgets(2)); // section header + row
+    expect(find.text('Share'), findsOneWidget); // section header
+    expect(find.text('Share image'), findsOneWidget);
   });
 
   testWidgets('no recorded route: no GPX row', (t) async {
@@ -67,8 +67,7 @@ void main() {
     await _pump(t, _run());
     expect(find.text('Upload to Strava'), findsNothing);
     expect(find.text('Export GPX'), findsNothing);
-    expect(find.descendant(of: find.byType(ListView), matching: find.text('Share')),
-        findsNWidgets(2));
+    expect(find.text('Share image'), findsOneWidget);
   });
 
   testWidgets('map off: a single start pin and no route line', (t) async {

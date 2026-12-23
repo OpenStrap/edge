@@ -1382,6 +1382,9 @@ class WorkoutQuickTile extends StatelessWidget {
   }
 }
 
+/// A summary is being read for [_HistoryRow._open]: repeat taps are ignored.
+bool _openingSession = false;
+
 /// One past session. Taps through to the same summary a live session lands
 /// on, built from the stores rather than from the six columns in this row —
 /// the heart-rate curve, the sets and the route are all read on open.
@@ -1410,8 +1413,15 @@ class _HistoryRow extends StatelessWidget {
       this.onChanged});
 
   Future<void> _open(BuildContext c) async {
+    if (_openingSession) return;
+    _openingSession = true;
     final nav = Navigator.of(c);
-    final r = await _detailOf(c.read<AppState>(), w);
+    final ActivityResult r;
+    try {
+      r = await _detailOf(c.read<AppState>(), w);
+    } finally {
+      _openingSession = false;
+    }
     await nav.push(MaterialPageRoute(
         builder: (_) => ActivitySummary(r, weightKg: weightKg)));
     onChanged?.call();
@@ -1707,6 +1717,9 @@ ActivityHost activityHost(AppState app,
     history: history,
     bandConnected: app.isConnected,
     bandPaired: app.isPaired,
+    connection: app,
+    connectedNow: () => app.isConnected,
+    runningType: () => app.activeWorkout?.type,
     buzz: app.buzzBand,
     ghostCandidates: ghostCandidatesFor,
     ghostRoute: ghostRouteOf,

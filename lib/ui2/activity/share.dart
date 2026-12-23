@@ -334,6 +334,16 @@ class _ShareSheetState extends State<ShareSheet> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x8),
                 children: [
+                  if (r.private) ...[
+                    StatusCard(
+                      l?.activityShareStatusPrivateTitle ??
+                          'This session is private',
+                      l?.activityShareStatusPrivateBody ??
+                          'Hidden from summaries and exports.',
+                      icon: LucideIcons.lock,
+                    ),
+                    const SizedBox(height: S.x4),
+                  ],
                   // One card. There is no style list any more, and no chip row
                   // deciding which of the session's own measurements to leave
                   // off it — the card prints everything the session has, and
@@ -469,28 +479,22 @@ class _ShareSheetState extends State<ShareSheet> {
                       },
                     ),
                   ],
-                  const SizedBox(height: S.x6),
-                  // One button, and it is the system share sheet — which is
-                  // where "story", "message" and "save" actually live. The
-                  // four destination tiles that used to sit here were four
-                  // integrations this app does not have.
-                  BigButton(
-                    l?.activityShareTitle ?? 'Share',
-                    icon: LucideIcons.share2,
-                    color: r.activity.color,
-                    onTap: (_hasRoute && _photo == null && _mapBusy) ? null : _share,
-                  ),
-                  if (r.private) ...[
-                    const SizedBox(height: S.x4),
-                    StatusCard(
-                      l?.activityShareStatusPrivateTitle ??
-                          'This session is private',
-                      l?.activityShareStatusPrivateBody ??
-                          'Hidden from summaries and exports.',
-                      icon: LucideIcons.lock,
-                    ),
-                  ],
                 ],
+              ),
+            ),
+            // Pinned: in the story format the card alone is taller than a
+            // phone, and the one action sat under everything else.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
+              // One button, and it is the system share sheet — which is
+              // where "story", "message" and "save" actually live. The
+              // four destination tiles that used to sit here were four
+              // integrations this app does not have.
+              child: BigButton(
+                l?.activityShareTitle ?? 'Share',
+                icon: LucideIcons.share2,
+                color: r.activity.color,
+                onTap: (_hasRoute && _photo == null && _mapBusy) ? null : _share,
               ),
             ),
           ],

@@ -232,15 +232,25 @@ class _ActivitySetupState extends State<ActivitySetup> {
   /// Back into the session that is already running. The refusal used to be a
   /// dead end: "finish that one first", with no way to reach the one screen
   /// that can finish it.
+  ///
+  /// A session started by the band gesture or restored after a crash has no
+  /// draft, so the running type is the fallback. A type with no screen here
+  /// goes back to the shell, whose live bar can finish it.
   void _resume() {
     final d = LiveDraft.current;
-    final a = d == null ? null : activityByName(d.activityKey);
-    if (a == null) return;
+    final a = activityByName(d?.activityKey ?? widget.host.runningType?.call());
+    if (a == null) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
+    }
     Navigator.of(context).pushReplacement(MaterialPageRoute(
       builder: (_) => liveFor(a,
-          private: d!.private, weightKg: d.weightKg, host: widget.host),
+          private: d?.private, weightKg: d?.weightKg, host: widget.host),
     ));
   }
+
+  bool get _running =>
+      LiveDraft.current != null || widget.host.runningType?.call() != null;
 
   @override
   Widget build(BuildContext c) {
@@ -354,19 +364,27 @@ class _ActivitySetupState extends State<ActivitySetup> {
                             l),
                       Divider(color: p.line, height: 1),
                     ],
-                    _row(
-                        p,
-                        LucideIcons.heartPulse,
-                        l?.activitySetupHeartRateLabel ?? 'Heart rate',
-                        widget.host.bandConnected
-                            ? (l?.activitySetupBandConnected ??
-                                'Band connected')
-                            : widget.host.bandPaired
-                                ? (l?.activitySetupNoBandConnected ??
-                                    'No band connected')
-                                : (l?.activitySetupNoLiveHr ??
-                                    'No live heart rate'),
-                        widget.host.bandConnected),
+                    ListenableBuilder(
+                      listenable:
+                          widget.host.connection ?? Listenable.merge(const []),
+                      builder: (_, _) {
+                        final on = widget.host.connectedNow?.call() ??
+                            widget.host.bandConnected;
+                        return _row(
+                            p,
+                            LucideIcons.heartPulse,
+                            l?.activitySetupHeartRateLabel ?? 'Heart rate',
+                            on
+                                ? (l?.activitySetupBandConnected ??
+                                    'Band connected')
+                                : widget.host.bandPaired
+                                    ? (l?.activitySetupNoBandConnected ??
+                                        'No band connected')
+                                    : (l?.activitySetupNoLiveHr ??
+                                        'No live heart rate'),
+                            on);
+                      },
+                    ),
                     Divider(color: p.line, height: 1),
                     _toggle(
                         p,
@@ -529,30 +547,34 @@ class _ActivitySetupState extends State<ActivitySetup> {
                     ),
                   ]),
                 ),
-                if (_refused) ...[
-                  const SizedBox(height: S.x4),
-                  StatusCard(
-                    l?.activitySetupSessionRunningTitle ??
-                        'A session is already running',
-                    l?.activitySetupSessionRunningBody ??
-                        'Only one can be live at a time.',
-                    fix: LiveDraft.current == null
-                        ? ''
-                        : (l?.activitySetupOpenRunningSession ??
-                            'Open the running session'),
-                    onFix: LiveDraft.current == null ? null : _resume,
-                    icon: LucideIcons.circleAlert,
-                  ),
-                ],
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
-              child: BigButton(l?.activitySetupStart ?? 'Start',
-                  icon: LucideIcons.play,
-                  color: a.color,
-                  onTap: _starting ? null : _start),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // Beside the button that was refused: at the end of the list
+                // it sat below the fold, and Start looked like it did nothing.
+                if (_refused) ...[
+                  StatusCard(
+                    l?.activitySetupSessionRunningTitle ??
+                        'A session is already running',
+                    l?.activitySetupSessionRunningBody ??
+                        'Only one can be live at a time.',
+                    fix: _running
+                        ? (l?.activitySetupOpenRunningSession ??
+                            'Open the running session')
+                        : '',
+                    onFix: _running ? _resume : null,
+                    icon: LucideIcons.circleAlert,
+                  ),
+                  const SizedBox(height: S.x3),
+                ],
+                BigButton(l?.activitySetupStart ?? 'Start',
+                    icon: LucideIcons.play,
+                    color: a.color,
+                    onTap: _starting ? null : _start),
+              ]),
             ),
           ],
         ),

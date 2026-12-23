@@ -1804,7 +1804,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         Navigator.of(pc).pop();
       }),
     ));
-    if (c.mounted && picked) Navigator.of(c).pop();
+    if (c.mounted && picked) {
+      ScaffoldMessenger.of(c).showSnackBar(SnackBar(
+          content: Text(AppLocalizations.of(c)?.activitySummaryTypeChanged ??
+              'Activity type changed')));
+      Navigator.of(c).pop();
+    }
   }
 
   /// Guards a double tap from posting the same session twice at once. A
@@ -1853,12 +1858,30 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         say('Saved $name.');
         return;
       }
-      // Say it first: once the browser opens the app is backgrounded.
-      say('Saved. On Strava, tap Choose file and pick $name.');
+      // Read first, then open: the browser covers the app, so a snackbar
+      // shown alongside it was never seen.
+      if (!c.mounted) return;
+      final l = AppLocalizations.of(c);
+      final go = await showDialog<bool>(
+          context: c,
+          builder: (d) => AlertDialog(
+                content: Text(l?.activitySummaryStravaSteps(name) ??
+                    'Saved. On Strava, tap Choose file and pick $name.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(d, false),
+                      child: Text(l?.actionCancel ?? 'Cancel')),
+                  TextButton(
+                      onPressed: () => Navigator.pop(d, true),
+                      child:
+                          Text(l?.activitySummaryOpenStrava ?? 'Open Strava')),
+                ],
+              ));
+      if (go != true) return;
       try {
         await launchUrl(Uri.parse('https://www.strava.com/upload/select'),
             mode: LaunchMode.externalApplication);
-      } catch (_) {} // the file is saved; the message above already says where to go
+      } catch (_) {} // the file is saved; the dialog already said where to go
     } catch (_) {
       say('Could not save the file. Try again.');
     } finally {
@@ -2178,8 +2201,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               l?.activitySummaryExportGpx ?? 'Export GPX',
               chevron: false, onTap: () => _saveFile(c, strava: false)),
         Builder(
-          builder: (rc) => SetRow(LucideIcons.share2, C.blue,
-              l?.activityShareTitle ?? 'Share',
+          builder: (rc) => SetRow(LucideIcons.image, C.blue,
+              l?.activitySummaryShareImage ?? 'Share image',
               chevron: false, onTap: () => _shareCard(rc)),
         ),
       ]),
@@ -3489,8 +3512,14 @@ class ConditionsNote extends StatefulWidget {
   State<ConditionsNote> createState() => _ConditionsNoteState();
 }
 
-class _ConditionsNoteState extends State<ConditionsNote> {
+class _ConditionsNoteState extends State<ConditionsNote>
+    with AutomaticKeepAliveClientMixin {
   Future<Conditions>? _f;
+
+  // The lookup reads the whole route and may ask the network: once, not each
+  // time the note scrolls back into view.
+  @override
+  bool get wantKeepAlive => true;
 
   // A draft summary has no session id yet, and is rebuilt with one once the
   // save lands: the lookup runs again for the saved workout, not just once.
@@ -3514,6 +3543,7 @@ class _ConditionsNoteState extends State<ConditionsNote> {
 
   @override
   Widget build(BuildContext c) {
+    super.build(c);
     return FutureBuilder<Conditions>(
       future: _f ??= _load(),
       builder: (c, snap) {

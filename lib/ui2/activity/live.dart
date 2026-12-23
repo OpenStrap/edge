@@ -226,6 +226,14 @@ class ActivityHost {
   /// answer; without one, there is no live heart rate to wait for.
   final bool bandPaired;
 
+  /// Changes when the band connects or drops, and the reading to take then.
+  /// [bandConnected] is only as old as this host.
+  final Listenable? connection;
+  final bool Function()? connectedNow;
+
+  /// The running session's stored type, draft or no draft; null when none.
+  final String? Function()? runningType;
+
   /// One buzz on the band, best effort (silent with no band connected).
   final Future<void> Function()? buzz;
 
@@ -244,6 +252,9 @@ class ActivityHost {
     this.history = const {},
     this.bandConnected = false,
     this.bandPaired = true,
+    this.connection,
+    this.connectedNow,
+    this.runningType,
     this.buzz,
     this.ghostCandidates,
     this.ghostRoute,
