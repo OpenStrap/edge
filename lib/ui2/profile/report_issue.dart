@@ -364,21 +364,14 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                       sub: _full
                           ? l.reportDatabaseCovered
                           : l.reportDatabaseWarning,
-                      trailing: Switch(
-                          value: _db || _full,
-                          onChanged: _busy || _full
-                              ? null
-                              : (v) => setState(() => _db = v)),
+                      toggle: _db || _full,
                       chevron: false,
                       onTap: _busy || _full
                           ? null
                           : () => setState(() => _db = !_db)),
                   SetRow(LucideIcons.database, C.red, l.reportFullDatabaseRow,
                       sub: l.reportFullDatabaseWarning,
-                      trailing: Switch(
-                          value: _full,
-                          onChanged:
-                              _busy ? null : (v) => setState(() => _full = v)),
+                      toggle: _full,
                       chevron: false,
                       onTap:
                           _busy ? null : () => setState(() => _full = !_full)),

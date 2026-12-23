@@ -240,7 +240,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                   if (_journalReasons != null) ...[
                     const SizedBox(height: S.x3),
                     Surface(
-                      child: Row(
+                      child: MergeSemantics(child: Row(
                         children: [
                           Expanded(
                             child: Column(
@@ -264,7 +264,7 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                             onChanged: _setJournalReasons,
                           ),
                         ],
-                      ),
+                      )),
                     ),
                   ],
                   if (_error != null) ...[

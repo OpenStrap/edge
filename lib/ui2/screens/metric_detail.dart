@@ -2327,7 +2327,7 @@ class MonoTable extends StatelessWidget {
         Text(title.toUpperCase(), style: F.over.copyWith(color: p.ink3)),
         const SizedBox(height: S.x3),
         for (final r in present)
-          Padding(
+          MergeSemantics(child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 5),
             child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2347,7 +2347,7 @@ class MonoTable extends StatelessWidget {
                             fontWeight: FontWeight.w600)),
                   ),
                 ]),
-          ),
+          )),
       ]),
     );
   }

@@ -131,8 +131,7 @@ class FindingRow extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final ink = _ink(p, f);
-    return Semantics(
-      label: '${uiText(c, f.title)}. ${uiText(c, f.detail)}',
+    return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -962,7 +962,6 @@ class SignalCard extends StatelessWidget {
     final waiting = section == null ? pending : Shown.waiting(c, section!);
     return Surface(
       onTap: waiting ? null : onTap,
-      semanticLabel: waiting ? label : '$label, $value ${uiText(c, unit)}'.trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1307,7 +1306,7 @@ class _TrendCardState extends State<TrendCard> {
       semanticLabel:
           '${w.label}, ${w.value} $displayUnit${band == null && w.delta.isNotEmpty ? ', ${w.delta}' : ''} ${w.window}${judgement.isEmpty ? '' : ', $judgement'}'
               .trim(),
-      child: Column(
+      child: ExcludeSemantics(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(w.label, style: F.cap.copyWith(color: p.ink2)),
@@ -1382,7 +1381,7 @@ class _TrendCardState extends State<TrendCard> {
           const SizedBox(height: S.x4),
           SizedBox(height: 64, child: plot),
         ],
-      ),
+      )),
     );
   }
 }
@@ -1413,7 +1412,6 @@ class InsightCard extends StatelessWidget {
       onTap: onTap,
       color: p.wash(color, strength: .65),
       elevation: 0,
-      semanticLabel: '$headline. $reason',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1561,7 +1559,6 @@ class ActionCard extends StatelessWidget {
     );
     return Surface(
       onTap: onTap,
-      semanticLabel: '$title. $meta. $cta',
       child: !wide
           ? head
           : Column(
@@ -1749,9 +1746,6 @@ class StatusCard extends StatelessWidget {
       elevation: 0,
       color: p.card2,
       onTap: onFix,
-      semanticLabel:
-          '${uiText(c, what)}. ${presentationText(AppLocalizations.of(c), why)}. ${presentationText(AppLocalizations.of(c), fix)}'
-              .trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2086,7 +2080,7 @@ class MetricRow extends StatelessWidget {
       // is not on screen — a row reading 'ON TRACK' told a screen reader
       // 'trending up'.
       semanticLabel:
-          '$name, $value $displayUnit ${status ?? uiText(c, _trendWord(trend))}'
+          '$name, $value $displayUnit ${status ?? (series.isEmpty ? '' : uiText(c, _trendWord(trend)))}'
               .replaceAll(RegExp(r'\s+'), ' ')
               .trim(),
       child: Padding(

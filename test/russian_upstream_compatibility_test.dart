@@ -65,7 +65,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('bpm'), findsNothing);
-      expect(find.bySemanticsLabel(RegExp('Пульс, 72 уд/мин')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Пульс\s+72\s+уд/мин')), findsOneWidget);
       expect(
         find.bySemanticsLabel(RegExp('Подробности пульса, 72 уд/мин')),
         findsOneWidget,

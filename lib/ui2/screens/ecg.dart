@@ -263,8 +263,8 @@ class EcgReadingRow extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel:
-          '$cat, ${hr == null ? '' : '$hr ${uiText(c, 'bpm')}, '}${ecgDisplayWhen(reading.startTs, l)}',
-      child: Padding(
+          '$cat, ${hr == null ? '' : '$hr ${uiText(c, 'bpm')}, '}${ecgDisplayWhen(reading.startTs, l)}, ${_wristLabel(l, reading.wrist)}',
+      child: ExcludeSemantics(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
         child: Row(
           children: [
@@ -289,7 +289,7 @@ class EcgReadingRow extends StatelessWidget {
             Icon(LucideIcons.chevronRight, size: 16, color: p.ink3),
           ],
         ),
-      ),
+      )),
     );
   }
 }

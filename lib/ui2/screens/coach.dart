@@ -1516,7 +1516,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final selected = !_chatgpt && _base.text.trim() == preset.baseUrl;
     return Padding(
       padding: const EdgeInsets.only(bottom: S.x2),
-      child: Surface(
+      child: Semantics(selected: selected, child: Surface(
         elevation: 0,
         color: selected
             ? p.wash(
@@ -1579,7 +1579,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
               ),
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -1593,7 +1593,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
             : '${uiText(c, 'Plan usage not allowed')} · ${session.email}';
     return Padding(
       padding: const EdgeInsets.only(bottom: S.x2),
-      child: Surface(
+      child: Semantics(selected: _chatgpt, child: Surface(
         elevation: 0,
         color: _chatgpt ? p.wash(kCoachAccent) : p.card2,
         onTap: _signingIn
@@ -1628,7 +1628,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
               Icon(LucideIcons.circleCheck, size: 16, color: p.on(kCoachAccent)),
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -1686,7 +1686,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     final ready = st == AppleAiStatus.available;
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+        MergeSemantics(child: Row(children: [
           Container(
             width: 36,
             height: 36,
@@ -1753,7 +1753,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                     }
                   },
           ),
-        ]),
+        ])),
         const SizedBox(height: S.x3),
         Text(
             st == null
@@ -1994,7 +1994,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                         child: Column(
                           children: [
                             for (final m in shown.take(8)) // keeps Save in reach; search narrows
-                              Pressable(
+                              Semantics(selected: m == _model, child: Pressable(
                                 onTap: () => setState(() {
                                   _model = m;
                                   _modelPicked = true;
@@ -2026,7 +2026,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                     ],
                                   ),
                                 ),
-                              ),
+                              )),
                           ],
                         ),
                       ),

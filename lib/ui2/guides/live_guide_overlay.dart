@@ -1099,7 +1099,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
       onPointerUp: _cardEnd, onPointerCancel: _cardEnd,
       // The card is hit-testable, so the page below is never in the hit path; the
       // no-op tap/long-press sink taps on blank card space. No double-tap: it delays buttons' taps.
-      child: GestureDetector(onTap: () {}, onLongPress: () {}, child: card),
+      child: GestureDetector(excludeFromSemantics: true, onTap: () {}, onLongPress: () {}, child: card),
     ),
   );
 

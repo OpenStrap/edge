@@ -15,6 +15,7 @@ import 'package:openstrap_edge/data/recent_slice.dart';
 import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:openstrap_edge/support/issue_report.dart';
 import 'package:openstrap_edge/support/report_crypto.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/profile/report_issue.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
@@ -272,11 +273,12 @@ void main() {
     await tester.pumpAndSettle();
     const slice = 'Include the last 2 weeks of health data';
     const full = 'Full health database (share locally only)';
-    Switch sw(int i) => tester.widget<Switch>(find.byType(Switch).at(i));
+    OnOffSwitch sw(int i) =>
+        tester.widget<OnOffSwitch>(find.byType(OnOffSwitch).at(i));
     expect(find.text(slice), findsOneWidget);
     expect(find.text(full), findsOneWidget);
-    expect(sw(0).value, isFalse);
-    expect(sw(1).value, isFalse);
+    expect(sw(0).on, isFalse);
+    expect(sw(1).on, isFalse);
     expect(find.text('Create ticket'), findsOneWidget);
     expect(find.text('Share locally'), findsOneWidget);
     for (final path in reportPaths()) {
@@ -291,7 +293,7 @@ void main() {
 
     await tester.tap(find.text(slice));
     await tester.pumpAndSettle();
-    expect(sw(0).value, isTrue);
+    expect(sw(0).on, isTrue);
     expect(find.text('database_14d.db.gz'), findsOneWidget);
     expect(find.text('database.db.gz'), findsNothing);
     expect(ticket().onTap, isNotNull);
@@ -300,11 +302,16 @@ void main() {
     // list shows the full file instead of the slice.
     await tester.tap(find.text(full));
     await tester.pumpAndSettle();
-    expect(sw(1).value, isTrue);
+    expect(sw(1).on, isTrue);
     expect(ticket().onTap, isNull);
     expect(find.text(noUpload), findsOneWidget);
-    expect(sw(0).value, isTrue);
-    expect(sw(0).onChanged, isNull);
+    expect(sw(0).on, isTrue);
+    expect(
+        tester
+            .widget<SetRow>(find.ancestor(
+                of: find.text(slice), matching: find.byType(SetRow)))
+            .onTap,
+        isNull);
     expect(find.text('database.db.gz'), findsOneWidget);
     expect(find.text('database_14d.db.gz'), findsNothing);
 
