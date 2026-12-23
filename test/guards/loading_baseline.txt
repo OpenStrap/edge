@@ -1,7 +1,6 @@
 legacy lib/ui2/activity/live.dart _IntervalOverlayState.build LinearProgressIndicator ca4954f3afb7
 legacy lib/ui2/activity/live.dart _LiveIntervalState.build LinearProgressIndicator 556a7e519838
 legacy lib/ui2/activity/strength_progress.dart _ProgressState.placeholder CircularProgressIndicator 2e38e77b22c3
-legacy lib/ui2/activity/summary.dart _ConditionsNoteState.build FutureBuilder b5e150eaaa82
 legacy lib/ui2/grammar.dart BigButton.build CircularProgressIndicator 97e579ec8c88
 legacy lib/ui2/grammar.dart _Bar.build LinearProgressIndicator d09a9f348003
 legacy lib/ui2/onboarding/pairing.dart PairingView.build CircularProgressIndicator 067129be1732
@@ -61,7 +60,6 @@ unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame d844fcdcd2f6
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame e3e4b58441c9
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame e584821b5c11
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame f9f06f6393ae
-unkeyed lib/ui2/screens/air_nights.dart _AirNightsScreenState._card InlineMetrics 3224d2cb22c9
 unkeyed lib/ui2/screens/beats.dart _BeatsState._dc ChartFrame 857eeaed48b2
 unkeyed lib/ui2/screens/beats.dart _BeatsState._dc InlineMetrics 68bf46829924
 unkeyed lib/ui2/screens/beats.dart _BeatsState._nightCurve ChartFrame c215e4ce61df

@@ -218,7 +218,7 @@ class _AirNightsScreenState extends State<AirNightsScreen> {
               C.domHealth),
           (l?.airNightsDifference ?? 'Difference',
               '$sign${one(d.abs())} $unit', C.domHealth),
-        ]),
+        ], section: _key),
         const SizedBox(height: S.x3),
         Text(
           l?.airNightsCounts('${s.badNights}', '${s.cleanNights}') ??
