@@ -18166,18 +18166,20 @@ class LocalDb {
         .any((s) => !on.contains(s))) {
       return true;
     }
-    // Two one-row probes instead of reading every second: any worn row from
-    // an on source, else any worn row at all.
-    final db = executor ?? await instance;
+    // Two existence probes instead of reading every second: any worn row from
+    // an on source, and any worn row at all. One statement, so a sync that
+    // commits mid-check cannot show the probes two different stores.
     const window = 'SELECT 1 FROM decoded_onehz '
         'WHERE rec_ts >= ? AND rec_ts <= ? AND hr > 0';
     final orOn = on.isEmpty
         ? ''
         : ' OR source IN (${List.filled(on.length, '?').join(', ')})';
-    final ours = await db.rawQuery(
-        '$window AND (${derivableSourceSql()}$orOn) LIMIT 1', [s, e, ...on]);
-    if (ours.isNotEmpty) return false;
-    return (await db.rawQuery('$window LIMIT 1', [s, e])).isNotEmpty;
+    final seen = (await (executor ?? await instance).rawQuery(
+            'SELECT EXISTS($window AND (${derivableSourceSql()}$orOn)) AS ours, '
+            'EXISTS($window) AS worn',
+            [s, e, ...on, s, e]))
+        .first;
+    return seen['ours'] == 0 && seen['worn'] == 1;
   }
 
   /// Rewrites `session_score_mask` to the finished sessions
