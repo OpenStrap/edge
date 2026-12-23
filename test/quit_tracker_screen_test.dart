@@ -139,7 +139,7 @@ void main() {
         findsNWidgets(3));
   });
 
-  testWidgets('only imported nights before: says so, not "no data"', (t) async {
+  testWidgets('only imported readings before: says so, not "no data"', (t) async {
     await _prefs({kQuitKind: 'smoking', kQuitDate: _quit});
     final d = _data(before: 14, now: 7);
     await _pump(t, (
@@ -147,8 +147,8 @@ void main() {
       imported: _nights('2026-05-31', 14, 0).keys.toSet(),
     ));
     expect(
-        find.text('Only imported nights in the 14 days before you quit, and '
-            'those are not compared\nNow 56 bpm'),
+        find.text('For this metric, only imported readings in the 14 days '
+            'before you quit, and those are not compared\nNow 56 bpm'),
         findsOneWidget);
     expect(find.textContaining('No data'), findsNothing);
   });

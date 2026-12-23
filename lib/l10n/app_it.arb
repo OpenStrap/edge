@@ -1777,7 +1777,7 @@
   "quitNoBefore": "Nessun dato dei 14 giorni prima di smettere",
   "quitFewBefore": "Troppo poche notti prima di smettere: {have} su {need} necessarie",
   "quitNeedsMore": "{n, plural, one{Serve ancora {n} notte} other{Servono ancora {n} notti}}",
-  "quitOnlyImported": "Solo notti importate nei 14 giorni prima di smettere, e quelle non vengono confrontate",
+  "quitOnlyImported": "Per questa metrica ci sono solo letture importate nei 14 giorni prima di smettere, e quelle non vengono confrontate",
   "quitNowNeedsMore": "{n, plural, one{Adesso: serve ancora {n} notte} other{Adesso: servono ancora {n} notti}}",
   "quitFootnote": "Le tue notti prima e dopo. Anche altre cose cambiano questi numeri.",
   "quitReset": "Interrompi il monitoraggio",

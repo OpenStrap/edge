@@ -8615,9 +8615,9 @@
       }
     }
   },
-  "quitOnlyImported": "Only imported nights in the 14 days before you quit, and those are not compared",
+  "quitOnlyImported": "For this metric, only imported readings in the 14 days before you quit, and those are not compared",
   "@quitOnlyImported": {
-    "description": "Quit tracker row: every night in the 14 days before the quit date was imported from another service"
+    "description": "Quit tracker row: every reading of this one metric in the 14 days before the quit date was imported from another service; other metrics may have their own"
   },
   "quitNowNeedsMore": "{n, plural, one{Now: needs {n} more night} other{Now: needs {n} more nights}}",
   "@quitNowNeedsMore": {

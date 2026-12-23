@@ -334,8 +334,8 @@ class _QuitTrackerState extends DetailState<QuitTracker, QuitNights> {
     return [
       if (r.beforeNights == 0 && r.importedBefore > 0)
         l?.quitOnlyImported ??
-            'Only imported nights in the 14 days before you quit, and those '
-                'are not compared'
+            'For this metric, only imported readings in the 14 days before '
+                'you quit, and those are not compared'
       else if (r.beforeNights == 0)
         l?.quitNoBefore ?? 'No data from the 14 days before you quit'
       else

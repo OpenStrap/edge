@@ -1737,7 +1737,7 @@
   "quitNoBefore": "Sin datos de los 14 días antes de dejarlo",
   "quitFewBefore": "Muy pocas noches de antes de dejarlo: {have} de {need} necesarias",
   "quitNeedsMore": "{n, plural, one{Falta {n} noche} other{Faltan {n} noches}}",
-  "quitOnlyImported": "Solo hay noches importadas en los 14 días antes de dejarlo, y esas no se comparan",
+  "quitOnlyImported": "Para esta métrica solo hay lecturas importadas en los 14 días antes de dejarlo, y esas no se comparan",
   "quitNowNeedsMore": "{n, plural, one{Ahora: falta {n} noche} other{Ahora: faltan {n} noches}}",
   "quitFootnote": "Tus propias noches de antes y después. Otras cosas también cambian estas cifras.",
   "quitReset": "Dejar de seguir",

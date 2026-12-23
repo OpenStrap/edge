@@ -1729,7 +1729,7 @@
   "quitNoBefore": "没有戒除前 14 天的数据",
   "quitFewBefore": "戒除前的夜晚太少：需要 {need} 晚，只有 {have} 晚",
   "quitNeedsMore": "{n, plural, other{还需要 {n} 晚}}",
-  "quitOnlyImported": "戒除前 14 天只有导入的夜晚，这些不参与对比",
+  "quitOnlyImported": "这项指标在戒除前 14 天只有导入的数据，这些不参与对比",
   "quitNowNeedsMore": "{n, plural, other{现在：还需要 {n} 晚}}",
   "quitFootnote": "你自己在戒除前后的夜晚。其他因素也会改变这些数字。",
   "quitReset": "停止记录",
