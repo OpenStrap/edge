@@ -20850,5 +20850,7 @@
   "coachExtraSupplement": "supplement",
   "@coachExtraSupplement": {
     "description": "Nutrient or kind word in a coach write confirmation"
-  }
+  },
+  "stepCalLinkDropped": "The band disconnected during that routine, so some steps were missed. Start it again.",
+  "@stepCalLinkDropped": {"description": "Step calibration: the band disconnected during a routine."}
 }

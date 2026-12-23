@@ -4772,5 +4772,6 @@
   "coachExtraIron": "ferro",
   "coachExtraCalcium": "cálcio",
   "coachExtraNote": "nota",
-  "coachExtraSupplement": "suplemento"
+  "coachExtraSupplement": "suplemento",
+  "stepCalLinkDropped": "A pulseira desconectou durante a rotina, então alguns passos se perderam. Comece de novo."
 }

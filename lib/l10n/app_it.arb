@@ -4788,5 +4788,6 @@
   "coachExtraIron": "ferro",
   "coachExtraCalcium": "calcio",
   "coachExtraNote": "nota",
-  "coachExtraSupplement": "integratore"
+  "coachExtraSupplement": "integratore",
+  "stepCalLinkDropped": "La fascia si è disconnessa durante l’esercizio, quindi alcuni passi sono andati persi. Ricomincialo."
 }

@@ -18390,5 +18390,6 @@
   "coachExtraIron": "ธาตุเหล็ก",
   "coachExtraCalcium": "แคลเซียม",
   "coachExtraNote": "บันทึก",
-  "coachExtraSupplement": "อาหารเสริม"
+  "coachExtraSupplement": "อาหารเสริม",
+  "stepCalLinkDropped": "สายรัดหลุดการเชื่อมต่อระหว่างกิจกรรมนี้ จึงมีบางก้าวหายไป ลองเริ่มใหม่อีกครั้ง"
 }

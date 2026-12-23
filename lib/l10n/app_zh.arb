@@ -4786,5 +4786,6 @@
   "coachExtraIron": "铁",
   "coachExtraCalcium": "钙",
   "coachExtraNote": "备注",
-  "coachExtraSupplement": "补充剂"
+  "coachExtraSupplement": "补充剂",
+  "stepCalLinkDropped": "练习期间腕带断开了连接，漏记了部分步数。请重新开始。"
 }

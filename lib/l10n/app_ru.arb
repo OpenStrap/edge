@@ -10543,5 +10543,6 @@
   "coachExtraIron": "железо",
   "coachExtraCalcium": "кальций",
   "coachExtraNote": "заметка",
-  "coachExtraSupplement": "добавка"
+  "coachExtraSupplement": "добавка",
+  "stepCalLinkDropped": "Во время этого упражнения браслет отключился, и часть шагов пропущена. Начните заново."
 }

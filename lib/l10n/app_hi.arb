@@ -4786,5 +4786,6 @@
   "coachExtraIron": "आयरन",
   "coachExtraCalcium": "कैल्शियम",
   "coachExtraNote": "नोट",
-  "coachExtraSupplement": "सप्लीमेंट"
+  "coachExtraSupplement": "सप्लीमेंट",
+  "stepCalLinkDropped": "उस रूटीन के दौरान बैंड डिस्कनेक्ट हो गया, इसलिए कुछ कदम छूट गए। इसे फिर से शुरू करें।"
 }

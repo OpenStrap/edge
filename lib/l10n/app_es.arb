@@ -4786,5 +4786,6 @@
   "coachExtraIron": "hierro",
   "coachExtraCalcium": "calcio",
   "coachExtraNote": "nota",
-  "coachExtraSupplement": "suplemento"
+  "coachExtraSupplement": "suplemento",
+  "stepCalLinkDropped": "La banda se desconectó durante la rutina, así que faltan pasos. Empiézala de nuevo."
 }

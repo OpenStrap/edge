@@ -4786,5 +4786,6 @@
   "coachExtraIron": "fer",
   "coachExtraCalcium": "calcium",
   "coachExtraNote": "note",
-  "coachExtraSupplement": "complément"
+  "coachExtraSupplement": "complément",
+  "stepCalLinkDropped": "Le bracelet s’est déconnecté pendant cet exercice, des pas ont donc été manqués. Recommencez-le."
 }

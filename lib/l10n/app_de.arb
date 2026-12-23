@@ -4786,5 +4786,6 @@
   "coachExtraIron": "Eisen",
   "coachExtraCalcium": "Calcium",
   "coachExtraNote": "Notiz",
-  "coachExtraSupplement": "Nahrungsergänzung"
+  "coachExtraSupplement": "Nahrungsergänzung",
+  "stepCalLinkDropped": "Während dieser Übung wurde die Verbindung zum Band getrennt, daher fehlen Schritte. Starte sie neu."
 }
