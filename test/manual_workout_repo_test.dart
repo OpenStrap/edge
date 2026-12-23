@@ -594,7 +594,8 @@ void main() {
   test('endWorkout ends a live workout', () async {
     final w = await repo.startWorkout('run');
     final id = w['workout_id'] as String;
-    await repo.endWorkout(id);
+    expect((await repo.endWorkout(id))['ended'], isTrue);
+    expect((await repo.endWorkout('nope'))['ended'], isFalse);
     final r = (await LocalDb.session(id))!;
     expect(r['status'], 'done');
     expect(r['end_ts'], isNotNull);

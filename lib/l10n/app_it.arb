@@ -4781,5 +4781,12 @@
   "strengthProgressMostVolume": "Volume massimo in una sessione",
   "strengthProgressMostReps": "Più ripetizioni a corpo libero",
   "strengthProgressVolume": "Volume",
-  "strengthProgressSpacing": "Uno spazio per sessione, a distanza uguale, indipendentemente dai giorni trascorsi tra l'una e l'altra."
+  "strengthProgressSpacing": "Uno spazio per sessione, a distanza uguale, indipendentemente dai giorni trascorsi tra l'una e l'altra.",
+  "coachExtraSugar": "zuccheri",
+  "coachExtraSatFat": "grassi saturi",
+  "coachExtraSodium": "sodio",
+  "coachExtraIron": "ferro",
+  "coachExtraCalcium": "calcio",
+  "coachExtraNote": "nota",
+  "coachExtraSupplement": "integratore"
 }

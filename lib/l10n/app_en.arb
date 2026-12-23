@@ -20822,5 +20822,33 @@
   "strengthProgressVolume": "Volume",
   "@strengthProgressVolume": {"description": "Chart title: reps x load per session."},
   "strengthProgressSpacing": "One slot per session, evenly spaced, however many days lie between them.",
-  "@strengthProgressSpacing": {"description": "Chart footnote: slots are sessions, not days."}
+  "@strengthProgressSpacing": {"description": "Chart footnote: slots are sessions, not days."},
+  "coachExtraSugar": "sugar",
+  "@coachExtraSugar": {
+    "description": "Nutrient or kind word in a coach write confirmation"
+  },
+  "coachExtraSatFat": "sat fat",
+  "@coachExtraSatFat": {
+    "description": "Nutrient or kind word in a coach write confirmation"
+  },
+  "coachExtraSodium": "sodium",
+  "@coachExtraSodium": {
+    "description": "Nutrient or kind word in a coach write confirmation"
+  },
+  "coachExtraIron": "iron",
+  "@coachExtraIron": {
+    "description": "Nutrient or kind word in a coach write confirmation"
+  },
+  "coachExtraCalcium": "calcium",
+  "@coachExtraCalcium": {
+    "description": "Nutrient or kind word in a coach write confirmation"
+  },
+  "coachExtraNote": "note",
+  "@coachExtraNote": {
+    "description": "Nutrient or kind word in a coach write confirmation"
+  },
+  "coachExtraSupplement": "supplement",
+  "@coachExtraSupplement": {
+    "description": "Nutrient or kind word in a coach write confirmation"
+  }
 }

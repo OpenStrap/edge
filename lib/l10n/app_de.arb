@@ -4779,5 +4779,12 @@
   "strengthProgressMostVolume": "Höchstes Volumen in einer Einheit",
   "strengthProgressMostReps": "Meiste Wiederholungen mit Körpergewicht",
   "strengthProgressVolume": "Volumen",
-  "strengthProgressSpacing": "Ein Platz pro Einheit in gleichem Abstand, egal wie viele Tage dazwischen liegen."
+  "strengthProgressSpacing": "Ein Platz pro Einheit in gleichem Abstand, egal wie viele Tage dazwischen liegen.",
+  "coachExtraSugar": "Zucker",
+  "coachExtraSatFat": "ges. Fett",
+  "coachExtraSodium": "Natrium",
+  "coachExtraIron": "Eisen",
+  "coachExtraCalcium": "Calcium",
+  "coachExtraNote": "Notiz",
+  "coachExtraSupplement": "Nahrungsergänzung"
 }

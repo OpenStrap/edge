@@ -71,6 +71,45 @@ void main() {
     expect(slots.single.state, DoseState.taken);
   });
 
+  test('several doses and no time: refused, nothing written', () async {
+    final db = await open();
+    final def = (await MedDb.defs(db)).single;
+    await MedDb.putDef(
+      db,
+      MedDef(
+        key: def.key,
+        label: def.label,
+        schedule: [
+          ...def.schedule,
+          MedSchedule(1200, const [1, 2, 3, 4, 5]),
+        ],
+        createdAt: def.createdAt,
+      ),
+    );
+    await expectLater(
+      CoachActions.markMedication(db, {
+        'name': 'Vitamin D',
+        'date': '2026-10-19',
+        'state': 'taken',
+      }),
+      throwsA(isA<CoachActionError>()),
+    );
+    expect(await MedDb.dosesForDay(db, '2026-10-19'), isEmpty);
+  });
+
+  test('a time added after the logged day does not make it ambiguous', () async {
+    final db = await open();
+    await CoachActions.addMedication(db, {'name': 'Vitamin D', 'time': '20:00'});
+    final def = (await MedDb.defs(db)).single;
+    expect(def.schedule.where((s) => s.since != null), isNotEmpty);
+    await CoachActions.markMedication(db, {
+      'name': 'Vitamin D',
+      'date': '2026-10-19',
+      'state': 'taken',
+    });
+    expect(await MedDb.dosesForDay(db, '2026-10-19'), isNotEmpty);
+  });
+
   test('adding a dose to a paused med makes it active again', () async {
     final db = await open();
     final def = (await MedDb.defs(db)).single;

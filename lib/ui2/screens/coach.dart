@@ -38,6 +38,7 @@ import '../../coach/coach_prompt.dart' show kCoachNotesMaxChars;
 import '../../state/prefs.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
+import '../activity/catalogue.dart' show activityByName;
 import 'ai_briefing.dart';
 import '../../integrations/oauth_loopback.dart';
 import '../../integrations/openrouter.dart';
@@ -101,6 +102,19 @@ String? coachSubtitle(BuildContext c) {
   } catch (_) {
     return null;
   }
+}
+
+/// The catalogue key for what the model called a workout ("run" is 'running').
+/// Route recording and the activity's own screen only match those keys.
+String coachWorkoutType(String type) {
+  const aliases = {
+    'run': 'running', 'jog': 'running', 'walk': 'walking', 'hike': 'hiking',
+    'ride': 'cycling', 'bike': 'cycling', 'cycle': 'cycling', //
+    'swim': 'swimming', 'ski': 'skiing', 'row': 'rowing',
+    'strength': 'weight_training', 'weights': 'weight_training',
+  };
+  final t = type.trim().toLowerCase();
+  return activityByName(aliases[t] ?? t)?.typeKey ?? type;
 }
 
 class CoachScreen extends StatefulWidget {
@@ -173,10 +187,24 @@ class _CoachScreenState extends State<CoachScreen> {
     final outcome = await _restore.refresh(about, cause, () async {
       if (repo == null) return null;
       unawaited(LocalDb.bumpUsageCounter('coach_open'));
+      final app = context.read<AppState>();
       final engine = CoachEngine(
         config: context.read<CoachConfig>(),
         api: repo,
         storageKey: storageKey,
+        startLiveWorkout: (type) {
+          final running = app.activeWorkout?.workoutId;
+          if (running != null) return (id: running, started: false);
+          app.startWorkout(type: coachWorkoutType(type));
+          return (id: app.activeWorkout!.workoutId!, started: true);
+        },
+        stopLiveWorkout: (id) async {
+          if (app.activeWorkout?.workoutId != id) return null;
+          await app.stopWorkout();
+          // No row: dropped as a mis-tap, or deleted while the stop ran.
+          final saved = await LocalDb.session(id) != null;
+          return {'workout_id': id, 'ended': true, if (!saved) 'saved': false};
+        },
       );
       try {
         await engine.restore();

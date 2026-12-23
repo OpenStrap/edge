@@ -18383,5 +18383,12 @@
   "strengthProgressMostVolume": "ปริมาณการฝึกสูงสุดในหนึ่งครั้งที่ฝึก",
   "strengthProgressMostReps": "จำนวนครั้งมากที่สุดด้วยน้ำหนักตัว",
   "strengthProgressVolume": "ปริมาณการฝึก",
-  "strengthProgressSpacing": "หนึ่งช่องต่อการฝึกหนึ่งครั้ง เว้นระยะเท่ากัน ไม่ว่าจะห่างกันกี่วัน"
+  "strengthProgressSpacing": "หนึ่งช่องต่อการฝึกหนึ่งครั้ง เว้นระยะเท่ากัน ไม่ว่าจะห่างกันกี่วัน",
+  "coachExtraSugar": "น้ำตาล",
+  "coachExtraSatFat": "ไขมันอิ่มตัว",
+  "coachExtraSodium": "โซเดียม",
+  "coachExtraIron": "ธาตุเหล็ก",
+  "coachExtraCalcium": "แคลเซียม",
+  "coachExtraNote": "บันทึก",
+  "coachExtraSupplement": "อาหารเสริม"
 }

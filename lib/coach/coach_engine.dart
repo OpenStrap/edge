@@ -270,7 +270,17 @@ class CoachEngine {
   /// turn, so it saves as a new chat instead.
   static final Map<String, String> _savedRevs = {};
 
+  /// The app's live session, which the repo seam alone cannot start or finish:
+  /// timer, sensors, GPS and tallies live there. `started` is false when one
+  /// was already running (`id` is that one).
+  final ({String id, bool started}) Function(String type)? startLiveWorkout;
+
+  /// Finishes the live session if [id] is it; null when it is not.
+  final Future<Map<String, dynamic>?> Function(String id)? stopLiveWorkout;
+
   CoachEngine({
+    this.startLiveWorkout,
+    this.stopLiveWorkout,
     required this.config,
     required this.api,
     this.storageKey = 'anon',
@@ -1294,7 +1304,15 @@ class CoachEngine {
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Start workout',
             summary: 'Start a ${args['type'] ?? 'workout'} session now.', args: args,
-          ), () async { final r = await api.startWorkout('${args['type'] ?? 'other'}'); return _enc(r); });
+          ), () async {
+            final start = startLiveWorkout;
+            if (start == null) return 'A workout cannot be started from here.';
+            final r = start('${args['type'] ?? 'other'}');
+            return r.started
+                ? _enc({'workout_id': r.id})
+                : 'A workout is already running (workout_id ${r.id}); '
+                    'nothing was started.';
+          });
         case 'end_workout':
           final workoutId = args['workout_id'];
           if (workoutId is! String || workoutId.trim().isEmpty) {
@@ -1304,6 +1322,8 @@ class CoachEngine {
             tool: name, title: 'End workout',
             summary: 'End the active workout.', args: args,
           ), () async {
+            final live = await stopLiveWorkout?.call(workoutId);
+            if (live != null) return _enc(live);
             final r = await api.endWorkout(workoutId);
             if (r['ended'] == false) {
               return 'No workout with id $workoutId; nothing was ended.';
@@ -1311,13 +1331,16 @@ class CoachEngine {
             return _enc(r);
           });
         case 'log_food':
+          // Resolved now: approving after midnight writes the day shown.
+          final food = {...args, 'date': CoachActions.day(args['date'])};
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log food',
-            summary: 'Add "${args['label']}" to ${args['meal']} on '
-                '${args['date'] ?? 'today'}'
+            summary: 'Add "${args['label']}"${writtenExtras(name, food)} '
+                'to ${args['meal']} on '
+                '${food['date']}'
                 '${args['kcal'] == null ? '' : ' (${args['kcal']} kcal)'}.',
-            args: args,
-          ), () async => CoachActions.logFood(await LocalDb.instance, args));
+            args: food,
+          ), () async => CoachActions.logFood(await LocalDb.instance, food));
         case 'log_journal_fields':
           // Resolved before the confirmation: approving after a rollover
           // boundary must write the day the user was shown.
@@ -1352,20 +1375,43 @@ class CoachEngine {
             args: args,
           ), () async => CoachActions.addCompletedWorkout(api, args));
         case 'add_medication':
+          // Re-adding a med keeps its stored dose, so show that one.
+          final old = await CoachActions.existingMed(
+              await LocalDb.instance, CoachActions.str(args['name']));
+          final med = {
+            ...args,
+            if (CoachActions.str(args['dose_value']).isEmpty &&
+                old?.doseValue != null)
+              'dose_value': old!.doseValue! % 1 == 0
+                  ? old.doseValue!.toInt()
+                  : old.doseValue,
+            if (CoachActions.str(args['dose_unit']).isEmpty &&
+                (old?.doseUnit ?? '').isNotEmpty)
+              'dose_unit': old!.doseUnit,
+          };
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Add a medication',
-            summary: 'Schedule ${args['name']} at ${args['time']}, '
+            summary: 'Schedule ${args['name']}${writtenExtras(name, med)} '
+                'at ${args['time']}, '
                 '${_daysSummary(args['weekdays'])}. '
                 'This app does not check interactions.',
-            args: args,
+            args: med,
           ), () async => CoachActions.addMedication(await LocalDb.instance, args));
         case 'mark_medication':
+          final dose =
+              await CoachActions.doseSlot(await LocalDb.instance, args);
+          final shown = {
+            ...args,
+            'date': dose.date,
+            'time': CoachActions.clock(dose.slot),
+          };
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Mark a dose',
-            summary: 'Record ${args['name']} on ${args['date'] ?? 'today'} as '
-                '${args['state']}.',
-            args: args,
-          ), () async => CoachActions.markMedication(await LocalDb.instance, args));
+            summary: 'Record ${args['name']}${writtenExtras(name, shown)} on '
+                '${dose.date} as ${args['state']}.',
+            args: shown,
+          ), () async =>
+              CoachActions.markMedication(await LocalDb.instance, shown));
         case 'add_calendar_event':
           // a Z/offset stamp parses to UTC; show the local time it is written at
           final start = DateTime.tryParse('${args['start'] ?? ''}')?.toLocal();
@@ -1440,6 +1486,41 @@ class CoachEngine {
       }
     }
     return (rest, intake);
+  }
+
+  /// The values a write stores that its confirmation sentence has no slot
+  /// for, as " (…)" to follow the name. Empty when there are none.
+  static String writtenExtras(
+    String tool,
+    Map<String, dynamic> args, {
+    String Function(String key)? label,
+  }) {
+    String v(String k) => CoachActions.str(args[k]);
+    final tr = label ?? (String k) => k;
+    // 'sat_fat_g' reads "sat fat 3 g".
+    String pair(String k) {
+      final unit = RegExp(r'_(g|mg)$').firstMatch(k);
+      final word = (unit == null ? k : k.substring(0, unit.start))
+          .replaceAll('_', ' ');
+      return '${tr(word)} ${v(k)}${unit == null ? '' : ' ${unit[1]}'}';
+    }
+
+    final parts = <String>[
+      if (tool == 'mark_medication') v('time'),
+      if (tool == 'add_medication') ...[
+        '${v('dose_value')} ${v('dose_unit')}'.trim(),
+        if (v('kind').isNotEmpty) tr(v('kind')),
+      ],
+      if (tool == 'log_food') ...[
+        if (v('quantity').isNotEmpty) '${v('quantity')} ${v('unit')}'.trim(),
+        for (final k in const [
+          'time', 'protein_g', 'carbs_g', 'fat_g', 'fibre_g', 'sugar_g',
+          'sat_fat_g', 'sodium_mg', 'iron_mg', 'calcium_mg', 'note', //
+        ])
+          if (v(k).isNotEmpty) pair(k),
+      ],
+    ]..removeWhere((p) => p.isEmpty);
+    return parts.isEmpty ? '' : ' (${parts.join(', ')})';
   }
 
   static String _daysSummary(Object? weekdays) {
@@ -1644,7 +1725,7 @@ class CoachEngine {
         {
           'name': {'type': 'string'},
           'date': {'type': 'string', 'description': 'YYYY-MM-DD, default today'},
-          'time': {'type': 'string', 'description': 'HH:MM of the scheduled slot, not when it was taken; default the first that day'},
+          'time': {'type': 'string', 'description': 'HH:MM of the scheduled slot, not when it was taken; required when there is more than one dose that day'},
           'state': {'type': 'string', 'enum': ['taken', 'skipped', 'not_taken']},
         }, ['name', 'state']),
     _fn('log_journal', 'Log a journal entry (asks the user to confirm).', {
@@ -1653,7 +1734,7 @@ class CoachEngine {
     }),
     _fn('log_period', 'Log a period start (asks the user to confirm).',
         {'date': {'type': 'string', 'description': 'YYYY-MM-DD, default today'}}),
-    _fn('start_workout', 'Start a live workout (asks the user to confirm).', {'type': {'type': 'string'}}),
+    _fn('start_workout', 'Start a live workout (asks the user to confirm).', {'type': {'type': 'string', 'description': 'running, walking, cycling, hiking, swimming, weight_training, yoga…'}}),
     _fn('end_workout', 'End the active workout (asks the user to confirm).', {'workout_id': {'type': 'string'}}, ['workout_id']),
     _fn('set_step_goal', 'Set the daily step goal (asks the user to confirm).', {'goal': {'type': 'integer'}}, ['goal']),
     _fn('get_weather',
