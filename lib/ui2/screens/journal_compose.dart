@@ -1462,6 +1462,12 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
                     ],
                   ),
                 ),
+              // What "Add to journal" will write, so none of it is unseen.
+              if (last != null && last.note.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
+                  child: Text(last.note, style: F.cap.copyWith(color: p.ink2)),
+                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
@@ -1520,7 +1526,7 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
                       'Add to journal',
                   icon: LucideIcons.check,
                   color: C.domMind,
-                  onTap: last == null
+                  onTap: last == null || (last.tags.isEmpty && last.note.isEmpty)
                       ? null
                       : () => Navigator.of(c)
                           .pop((tags: last.tags, note: last.note)),

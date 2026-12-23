@@ -287,6 +287,19 @@ void main() {
     expect(find.byType(LogFoodSheet), findsOneWidget);
   });
 
+  testWidgets('typed food hides the one-tap save that would drop it',
+      (t) async {
+    await _pump(t, const LogFoodSheet(meal: 'lunch'));
+    await t.tap(find.text('Add the numbers'));
+    await t.pumpAndSettle();
+    await t.enterText(_field('WHAT'), 'Toast');
+    await t.pump();
+    expect(find.text('I ate lunch'), findsNothing);
+    await t.enterText(_field('WHAT'), '');
+    await t.pump();
+    expect(find.text('I ate lunch'), findsOneWidget);
+  });
+
   testWidgets('closing the sheet asks before dropping typed food', (t) async {
     await _pump(t, const LogFoodSheet());
     await t.enterText(_field('WHAT'), 'Toast');

@@ -246,6 +246,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     final span = _end.difference(_start);
     setState(() {
       _wrote = null;
+      _failed = null;
       _start = DateTime(
           picked.year, picked.month, picked.day, _start.hour, _start.minute);
       _end = _start.add(span);
@@ -261,6 +262,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     if (picked == null || !mounted) return;
     setState(() {
       _wrote = null;
+      _failed = null;
       if (isStart) {
         final span = _end.difference(_start);
         _start = DateTime(_start.year, _start.month, _start.day, picked.hour,
@@ -297,7 +299,7 @@ class _LogWorkoutState extends State<LogWorkout> {
       builder: (_) => const _TypeSheet(),
     );
     if (picked != null) {
-      setState(() => (_activity = picked, _wrote = null));
+      setState(() => (_activity = picked, _wrote = null, _failed = null));
     }
   }
 
@@ -463,6 +465,9 @@ class _LogWorkoutState extends State<LogWorkout> {
     final missesOne = _mergeMissesOne;
     final mins = _end.difference(_start).inMinutes;
     final retime = widget.sessionId != null;
+    // Once saved, only "Done": a changed time would log a second workout.
+    final saved = _wrote != null;
+    final locked = _saving || saved;
     final title = widget.title ?? (l?.logWorkoutDefaultTitle ?? 'Log a past workout');
     return Scaffold(
       backgroundColor: p.bg,
@@ -484,24 +489,28 @@ class _LogWorkoutState extends State<LogWorkout> {
                     SetRow(_activity.icon, _activity.color,
                         l?.logWorkoutActivityLabel ?? 'Activity',
                         value: _activity.displayName(c),
-                        onTap: _saving ? null : _pickActivity,
+                        onTap: locked ? null : _pickActivity,
+                        chevron: !saved,
                       ),
                   SetRow(LucideIcons.calendar, C.blue,
                       l?.logWorkoutDateLabel ?? 'Date',
                       value: dayLabel(_start, now: widget.now, l: l),
-                      onTap: _saving ? null : _pickDate),
+                      chevron: !saved,
+                      onTap: locked ? null : _pickDate),
                   SetRow(LucideIcons.play, C.green,
                       l?.logWorkoutStartedLabel ?? 'Started',
                       value:
                           formatMinuteOfDay(_start.hour * 60 + _start.minute),
-                      onTap: _saving ? null : () => _pickTime(isStart: true)),
+                      chevron: !saved,
+                      onTap: locked ? null : () => _pickTime(isStart: true)),
                   SetRow(LucideIcons.square, C.orange,
                       l?.logWorkoutEndedLabel ?? 'Ended',
                       value: formatMinuteOfDay(_end.hour * 60 + _end.minute),
                       sub: _end.day != _start.day
                           ? (l?.logWorkoutNextMorningSub ?? 'the next morning')
                           : '',
-                      onTap: _saving ? null : () => _pickTime(isStart: false)),
+                      chevron: !saved,
+                      onTap: locked ? null : () => _pickTime(isStart: false)),
                   SetRow(LucideIcons.timer, C.purple,
                       l?.logWorkoutLengthLabel ?? 'Length',
                       value: mins > 0
@@ -523,7 +532,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                       icon: LucideIcons.triangleAlert)
                 else if (_failed != null)
                   StatusCard(
-                      l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
+                      l?.logWorkoutNotSavedTitle ?? 'Not saved',
                       _failed!,
                       icon: LucideIcons.triangleAlert)
                 else if (_wrote != null)

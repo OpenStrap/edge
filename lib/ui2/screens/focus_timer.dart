@@ -149,7 +149,8 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                    labelText: l?.focusTimerMinutesLabel ?? 'Minutes'),
+                    labelText: l?.focusTimerMinutesLabel ?? 'Minutes',
+                    helperText: '1–$_maxMinutes'),
               ),
             ],
             const SizedBox(height: S.x6),

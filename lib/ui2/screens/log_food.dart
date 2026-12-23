@@ -167,6 +167,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
       ];
   bool get _dirty => !listEquals(_fields, _clean);
 
+  bool get _typed => [_label, _kcal, _protein, _carbs, _fat, _fibre]
+      .any((t) => t.text.trim().isNotEmpty);
+
   /// A scanned entry reopens with its product attached, so changing the
   /// portion rescales the numbers the same way it did when it was logged.
   /// The portion is set BEFORE the product, so the listener does not
@@ -586,7 +589,13 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ],
               ),
             ),
-            if (_editing == null) ...[
+            // Gone once the form holds input: each of these writes without it
+            // and closes the sheet. One child either way, so the focused
+            // field below keeps its place in the list.
+            if (_editing == null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _typed ? const [] : [
             const SizedBox(height: S.x5),
             BigButton(
               l?.logFoodIAte(_mealLabel(c, _meal)) ??
@@ -670,7 +679,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ],
               ),
             ),
-            ],
+                ],
+              ),
             if (_detail) ...[
               if (_editing == null) ...[
               const SizedBox(height: S.x3),
@@ -762,7 +772,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
               BigButton(
                 l?.actionSave ?? 'Save',
                 color: C.domFood,
-                soft: true,
+                // Solid once it is the only save on the sheet.
+                soft: !_typed,
                 onTap: () {
                   final label = _label.text.trim();
                   // Both used to be a bare return under an enabled-looking

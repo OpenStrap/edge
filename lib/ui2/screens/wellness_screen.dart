@@ -1133,8 +1133,12 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     if (!ok || !mounted) return;
     final repo = context.read<AppState>().repo;
     if (repo == null) return;
-    await repo.deleteCustomJournalField(h.key);
-    await _load();
+    try {
+      await repo.deleteCustomJournalField(h.key);
+      await _load();
+    } on Object catch (_) {
+      _saveFailed();
+    }
   }
 
   Future<void> _addHabit(BuildContext c) async {
@@ -1192,6 +1196,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         );
         return;
       }
+    } on Object catch (_) {
+      _saveFailed();
+      return;
     }
     await _load();
   }
@@ -1385,16 +1392,20 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   /// not the same fact about a medication, and the user could not record the
   /// difference or correct it afterwards.
   Future<void> _skipDose(MedSlot s) async {
-    final db = await LocalDb.instance;
-    await MedDb.mark(
-      db,
-      medKey: s.def.key,
-      date: s.date,
-      slotMin: s.slotMin,
-      taken: false,
-      skipped: s.state != DoseState.skipped,
-    );
-    await _wrote();
+    try {
+      final db = await LocalDb.instance;
+      await MedDb.mark(
+        db,
+        medKey: s.def.key,
+        date: s.date,
+        slotMin: s.slotMin,
+        taken: false,
+        skipped: s.state != DoseState.skipped,
+      );
+      await _wrote();
+    } on Object catch (_) {
+      _saveFailed();
+    }
   }
 
   Future<void> _medActions(BuildContext c, MedSlot s) async {
@@ -1481,33 +1492,37 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     // Only THIS slot is rewritten. A medication with a morning and an evening
     // dose keeps the other one exactly as it was.
     final schedule = MedDb.retimedSchedule(s.def.schedule, s.slotMin, picked);
-    final db = await LocalDb.instance;
-    // One transaction: committed apart, a kill between the schedule write and
-    // the dose move left past doses at the old minute, read as missed.
-    await db.transaction((txn) async {
-      await MedDb.putDef(
-        txn,
-        MedDef(
-          key: s.def.key,
-          label: s.def.label,
-          doseValue: s.def.doseValue,
-          doseUnit: s.def.doseUnit,
-          kind: s.def.kind,
-          note: s.def.note,
-          active: s.def.active,
-          createdAt: s.def.createdAt,
-          schedule: schedule,
-        ),
-      );
-      // A day with doses at both minutes keeps the one already at the new one.
-      await MedDb.retimeSlot(
-        txn,
-        medKey: s.def.key,
-        fromMin: s.slotMin,
-        toMin: picked.minuteOfDay,
-      );
-    });
-    await _wrote(remind: picked.remind);
+    try {
+      final db = await LocalDb.instance;
+      // One transaction: committed apart, a kill between the schedule write and
+      // the dose move left past doses at the old minute, read as missed.
+      await db.transaction((txn) async {
+        await MedDb.putDef(
+          txn,
+          MedDef(
+            key: s.def.key,
+            label: s.def.label,
+            doseValue: s.def.doseValue,
+            doseUnit: s.def.doseUnit,
+            kind: s.def.kind,
+            note: s.def.note,
+            active: s.def.active,
+            createdAt: s.def.createdAt,
+            schedule: schedule,
+          ),
+        );
+        // A day with doses at both minutes keeps the one already at the new one.
+        await MedDb.retimeSlot(
+          txn,
+          medKey: s.def.key,
+          fromMin: s.slotMin,
+          toMin: picked.minuteOfDay,
+        );
+      });
+      await _wrote(remind: picked.remind);
+    } on Object catch (_) {
+      _saveFailed();
+    }
   }
 
   /// Remove the medication, keep the doses.
@@ -1527,8 +1542,12 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
               'The doses you already marked stay.',
     );
     if (!ok || !mounted) return;
-    await MedDb.deleteDef(await LocalDb.instance, d.key);
-    await _wrote();
+    try {
+      await MedDb.deleteDef(await LocalDb.instance, d.key);
+      await _wrote();
+    } on Object catch (_) {
+      _saveFailed();
+    }
   }
 
   Future<void> _addMed(BuildContext c) async {
@@ -1549,12 +1568,16 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     // A new medication's dose is left null — "as directed" is a real answer,
     // and demanding a number to get a reminder is how a checklist stops being
     // used. An existing one keeps its dose and gains this time.
-    await MedDb.addScheduledTime(
-      await LocalDb.instance,
-      name,
-      picked,
-    );
-    await _wrote(remind: picked.remind);
+    try {
+      await MedDb.addScheduledTime(
+        await LocalDb.instance,
+        name,
+        picked,
+      );
+      await _wrote(remind: picked.remind);
+    } on Object catch (_) {
+      _saveFailed();
+    }
   }
 
   Future<String?> _askName(BuildContext c, String title, String hint) {

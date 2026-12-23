@@ -36,6 +36,13 @@ void main() {
     expect(find.textContaining('could not be cleared'), findsNothing);
   });
 
+  testWidgets('a custom length states its range', (t) async {
+    await t.pumpWidget(_host(app));
+    await t.tap(find.text('Custom'));
+    await t.pump();
+    expect(find.text('1–240'), findsOneWidget);
+  });
+
   testWidgets('running without a band or a notification says both plainly',
       (t) async {
     await t.pumpWidget(_host(app));

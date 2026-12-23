@@ -735,7 +735,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         const Fast(child: WearableCells(kHealthWearableRows)),
       const SizedBox(height: S.x4),
       BigButton(uiText(c, 'Share a report for your doctor'),
-          icon: LucideIcons.fileText, color: C.blue, soft: true, onTap: () => _shareReport(c)),
+          icon: LucideIcons.fileText, color: C.blue, soft: true,
+          busy: _sharingReport, onTap: () => _shareReport(c)),
       const HelpEntry(topic: GuideTopic.health),
     ]));
   }
@@ -759,7 +760,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   /// phone; it goes wherever the user sends it.
   Future<void> _shareReport(BuildContext c) async {
     if (_sharingReport) return;
-    _sharingReport = true;
+    setState(() => _sharingReport = true);
     final origin = shareOrigin(c);
     final messenger = ScaffoldMessenger.of(c);
     const subject = 'Health summary';
@@ -784,6 +785,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       messenger.showSnackBar(SnackBar(content: Text(failed)));
     } finally {
       _sharingReport = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -1961,6 +1963,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     var valueText = '';
     var takenOnText = todayLabel();
     String? err;
+    // The marker and date whose replacement has been warned about.
+    String? replacing;
 
     // Checked in the dialog, so a bad entry keeps everything typed.
     // Strict, not DateTime.tryParse: that takes '20250101' and rolls
@@ -2034,7 +2038,20 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             TextButton(
                 onPressed: () {
                   final e = check();
-                  if (e == null) {
+                  final date = takenOnText.trim();
+                  final old = l.results.where((r) =>
+                      r['marker'] == marker.key && r['taken_on'] == date);
+                  final key = '${marker.key}|$date';
+                  if (e == null && old.isNotEmpty && replacing != key) {
+                    // The store replaces on (marker, date): ask first.
+                    replacing = key;
+                    final value = _num((old.first['value'] as num).toDouble());
+                    final unit = '${old.first['unit'] ?? ''}';
+                    setLocal(() => err = loc?.healthLabReplaceWarning(
+                            value, unit) ??
+                        'You already have $value $unit for that date. Save '
+                            'again to replace it.');
+                  } else if (e == null) {
                     Navigator.of(dc).pop(true);
                   } else {
                     setLocal(() => err = e);
