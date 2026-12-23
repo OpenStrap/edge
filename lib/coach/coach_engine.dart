@@ -68,7 +68,9 @@ class ChartSpec {
     return const [];
   }
 
-  static double? _asNum(dynamic v) {
+  /// The one rule for reading a model-written number, shared with the `render`
+  /// figures.
+  static double? asNum(dynamic v) {
     if (v == null) return null;
     // NaN/Infinity is not a value, and jsonEncode cannot save it.
     if (v is num) return v.isFinite ? v.toDouble() : null;
@@ -84,7 +86,7 @@ class ChartSpec {
       final u = double.tryParse(m.group(1)!);
       return u != null && u.isFinite ? u : null;
     }
-    if (v is Map) return _asNum(v['value'] ?? v['y'] ?? v['v']); // {value:62}/{y:62}
+    if (v is Map) return asNum(v['value'] ?? v['y'] ?? v['v']); // {value:62}/{y:62}
     return null;
   }
 
@@ -97,7 +99,7 @@ class ChartSpec {
     try {
       final rawSeries = _asList(j['series']);
       final series = rawSeries.whereType<Map>().map((s) {
-        final vals = _asList(s['values'] ?? s['data'] ?? s['y']).map(_asNum).toList();
+        final vals = _asList(s['values'] ?? s['data'] ?? s['y']).map(asNum).toList();
         return ChartSeries(name: (s['name'] ?? s['label'] ?? '').toString(), values: vals);
       }).where((s) => s.values.any((v) => v != null)).toList(); // drop all-null series
       if (series.isEmpty) return null;

@@ -16,6 +16,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../coach/coach_engine.dart' show ChartSpec;
 import '../../l10n/app_localizations.dart';
 import '../../state/clock_format.dart' show formatClockOf;
 import '../ui2.dart';
@@ -29,19 +30,7 @@ List<dynamic> _list(dynamic v) {
   return const [];
 }
 
-double? _num(dynamic v) {
-  if (v == null) return null;
-  if (v is num) return v.isFinite ? v.toDouble() : null;
-  if (v is String) {
-    final d = double.tryParse(v.trim());
-    if (d != null) return d.isFinite ? d : null;
-    // '62 ms' — units glued on. Take the first number.
-    final m = RegExp(r'-?\d+(\.\d+)?').firstMatch(v);
-    return m == null ? null : double.tryParse(m.group(0)!);
-  }
-  if (v is Map) return _num(v['value'] ?? v['y'] ?? v['v']);
-  return null;
-}
+double? _num(dynamic v) => ChartSpec.asNum(v);
 
 String _str(dynamic v) => v == null ? '' : v.toString();
 
@@ -272,10 +261,12 @@ class CoachFigure extends StatelessWidget {
     // from the longest one — they are on different clocks — so compacting the
     // nulls out of a lane with one missing reading would make the whole lane
     // silently disappear.
-    final lanes = [
+    // Filtered as whole series, so each lane keeps its own name.
+    final drawn = [
       for (final s in series)
-        if (s.values.any((v) => v != null && v.isFinite)) s.values,
+        if (s.values.any((v) => v != null && v.isFinite)) s,
     ];
+    final lanes = [for (final s in drawn) s.values];
     if (lanes.isEmpty) {
       return _frame(c, title, '', const SizedBox.shrink(), empty: const NoData());
     }
@@ -304,11 +295,11 @@ class CoachFigure extends StatelessWidget {
       height: 60.0 * lanes.length + 40,
       xLabels: _xLabels(spec['x_labels'] ?? spec['labels'] ?? spec['x']),
       legend: [
-        for (var i = 0; i < series.length && i < lanes.length; i++)
+        for (var i = 0; i < drawn.length; i++)
           (
-            series[i].name.isEmpty
+            drawn[i].name.isEmpty
                 ? (loc?.coachFiguresLaneN(i + 1) ?? 'Lane ${i + 1}')
-                : series[i].name,
+                : drawn[i].name,
             inks[i % inks.length],
           ),
       ],
@@ -375,18 +366,22 @@ class CoachFigure extends StatelessWidget {
   // No bpm ranges: a figure spec carries minutes, not the edges they were cut at.
   Widget _zones(BuildContext c, P p, String title) {
     final l = AppLocalizations.of(c);
-    var z = [
-      for (final v in _values(spec['zones'] ?? spec['values']))
-        if (v != null && v.isFinite && v >= 0) v,
-    ];
+    // Position is the zone number, so an unreadable zone stays in its place as
+    // NaN, which ZoneRows prints as a dash.
+    double zone(double? v) => v != null && v >= 0 ? v : double.nan;
+    var z = [for (final v in _values(spec['zones'] ?? spec['values'])) zone(v)];
     // {zones:[{name, values:[…]}]} — sum each zone across the window.
-    if (z.isEmpty) {
+    if (!z.any((v) => v.isFinite)) {
       z = [
         for (final s in _seriesOf(spec))
-          s.values.fold<double>(0, (a, v) => a + (v ?? 0)),
+          zone(s.values.nonNulls.isEmpty
+              ? null
+              : s.values.nonNulls.fold<double>(0, (a, v) => a + v)),
       ];
     }
-    final total = z.fold<double>(0, (a, v) => a + v);
+    z = [...z.take(5)];
+    final total =
+        z.where((v) => v.isFinite).fold<double>(0, (a, v) => a + v);
     if (z.length < 2 || total <= 0) {
       return _frame(
         c,
@@ -398,10 +393,13 @@ class CoachFigure extends StatelessWidget {
       );
     }
     return ZoneRows(
-      [...z.take(5)],
+      z,
       title: title.isEmpty ? (l?.coachFiguresFigure ?? 'Figure') : title,
-      footnote: l?.coachFiguresMinTotal(total.round()) ??
-          '${total.round()} min total',
+      // A total over a missing zone would be short, so it is not printed.
+      footnote: z.any((v) => !v.isFinite)
+          ? null
+          : l?.coachFiguresMinTotal(total.round()) ??
+              '${total.round()} min total',
     );
   }
 
@@ -410,7 +408,10 @@ class CoachFigure extends StatelessWidget {
     final l = AppLocalizations.of(c);
     final v = _num(spec['value']);
     final lo = _num(spec['min']) ?? 0, hi = _num(spec['max']) ?? 100;
-    if (v == null || hi <= lo) {
+    // A bound that was sent but cannot be read is not the 0–100 default.
+    final badBound = ['min', 'max']
+        .any((k) => spec[k] != null && _num(spec[k]) == null);
+    if (v == null || badBound || hi <= lo) {
       return StatusCard(
         title.isEmpty ? (l?.coachFiguresGauge ?? 'Gauge') : title,
         l?.coachFiguresGaugeNoValue ?? 'The coach sent a gauge with no value.',

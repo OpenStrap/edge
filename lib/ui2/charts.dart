@@ -1208,8 +1208,7 @@ class ZoneRows extends StatelessWidget {
                 Expanded(child: _bar(p, ink[i], top, minutes[i])),
                 const SizedBox(width: S.x2),
                 Text(
-                  l?.zoneRowsMinutes(_round(minutes[i])) ??
-                      '${_round(minutes[i])} min',
+                  _minutes(l, minutes[i]),
                   style: F.cap.copyWith(color: p.ink),
                 ),
               ]) : Column(
@@ -1235,8 +1234,7 @@ class ZoneRows extends StatelessWidget {
                       ),
                       const SizedBox(width: S.x2),
                       Text(
-                        l?.zoneRowsMinutes(_round(minutes[i])) ??
-                            '${_round(minutes[i])} min',
+                        _minutes(l, minutes[i]),
                         style: F.cap.copyWith(
                             color: p.ink, fontWeight: FontWeight.w600),
                       ),
@@ -1256,7 +1254,10 @@ class ZoneRows extends StatelessWidget {
     );
   }
 
-  static int _round(double v) => v.isFinite ? v.round() : 0;
+  /// NaN is a zone with no reading, not a zone with no time in it.
+  static String _minutes(AppLocalizations? l, double v) => !v.isFinite
+      ? '—'
+      : l?.zoneRowsMinutes(v.round()) ?? '${v.round()} min';
 
   /// A bar as long as this zone's share of the longest one.
   static Widget _bar(P p, Color ink, double top, double v) => ExcludeSemantics(

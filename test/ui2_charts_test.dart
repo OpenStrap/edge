@@ -643,8 +643,9 @@ void main() {
       expect(find.textContaining('115–133 bpm'), findsOneWidget);
       expect(find.textContaining('171+ bpm'), findsOneWidget);
       expect(find.text('22 min'), findsOneWidget);
-      // A non-finite minute count is drawn as nothing, not as a crash.
-      expect(find.text('0 min'), findsOneWidget);
+      // A non-finite minute count is a dash, not a crash and not "0 min".
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('0 min'), findsNothing);
       // One spoken row per zone: name, range and minutes together.
       expect(
           find.bySemanticsLabel(
