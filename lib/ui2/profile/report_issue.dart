@@ -421,14 +421,11 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                               : _save),
                 ],
                 const SizedBox(height: S.x5),
-                Opacity(
-                  opacity: _full ? 0.4 : 1,
-                  child: BigButton(
-                      _step != null && _ticketBusy ? _step! : l.reportSend,
-                      icon: LucideIcons.send,
-                      busy: _step != null && _ticketBusy,
-                      onTap: _busy || _full ? null : _send),
-                ),
+                BigButton(
+                    _step != null && _ticketBusy ? _step! : l.reportSend,
+                    icon: LucideIcons.send,
+                    busy: _step != null && _ticketBusy,
+                    onTap: _busy || _full ? null : _send),
                 if (_full) ...[
                   const SizedBox(height: S.x2),
                   Text(l.reportFullDatabaseNoUpload,

@@ -34,6 +34,7 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
+import '../profile/settings.dart' show EditProfile;
 import '../screens/detail_load.dart';
 import '../screens/journal_compose.dart' show OsTextField;
 import '../screens/metric_detail.dart' show detailScaffold;
@@ -468,7 +469,9 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
       // field, and nothing changed. It is offered now only when the age really
       // is missing, which is the only state in which it does anything.
       final why = whyFromNote(d.note, unit: 'days');
-      final noAge = (d.age ?? 0) <= 0;
+      // The repository's note also covers an implausible stored age.
+      final noAge =
+          (d.age ?? 0) <= 0 || (d.note?.contains('name=age') ?? false);
       return StatusCard(
         l?.activityZonesNoZonesTitle ?? 'No zones yet',
         why ??
@@ -479,6 +482,13 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
                 : (l?.activityZonesNoZonesDefaultBody ??
                     'Nothing recorded says why there are no zone edges yet.')),
         fix: noAge ? (l?.activityZonesAddAgeFix ?? 'Add your age in Profile') : '',
+        onFix: noAge
+            ? () async {
+                await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EditProfile()));
+                if (mounted) await load(LoadCause.background);
+              }
+            : null,
         icon: LucideIcons.activity,
       );
     }

@@ -1522,10 +1522,13 @@ class ActionCard extends StatelessWidget {
     // title, which is the right loser; above it, it takes its own line.
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
-      decoration: BoxDecoration(color: p.fill(color), borderRadius: R.rSm),
+      decoration: BoxDecoration(
+          color: onTap == null ? p.card2 : p.fill(color), borderRadius: R.rSm),
       child: Text(
         cta,
-        style: F.cap.copyWith(color: p.inkOnFill, fontWeight: FontWeight.w600),
+        style: F.cap.copyWith(
+            color: onTap == null ? p.ink3 : p.inkOnFill,
+            fontWeight: FontWeight.w600),
       ),
     );
     final head = Row(
@@ -2907,40 +2910,45 @@ class BigButton extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel: label,
-      child: Container(
-        // A minimum, never a fixed height — at accessibility text sizes the
-        // label is taller than 52 and a fixed box would clip it.
-        constraints: const BoxConstraints(minHeight: 52),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: soft ? p.wash(color) : p.fill(color),
-          borderRadius: R.rMd,
-          boxShadow: soft ? null : p.el(2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (busy) ...[
-              SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+      // A dead button must not look live. Busy keeps full strength: the
+      // spinner is the state.
+      child: Opacity(
+        opacity: onTap == null && !busy ? 0.4 : 1,
+        child: Container(
+          // A minimum, never a fixed height — at accessibility text sizes the
+          // label is taller than 52 and a fixed box would clip it.
+          constraints: const BoxConstraints(minHeight: 52),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: soft ? p.wash(color) : p.fill(color),
+            borderRadius: R.rMd,
+            boxShadow: soft ? null : p.el(2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy) ...[
+                SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+                ),
+                const SizedBox(width: S.x2),
+              ] else if (icon != null) ...[
+                Icon(icon, size: 18, color: ink),
+                const SizedBox(width: S.x2),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: F.head.copyWith(color: ink),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                ),
               ),
-              const SizedBox(width: S.x2),
-            ] else if (icon != null) ...[
-              Icon(icon, size: 18, color: ink),
-              const SizedBox(width: S.x2),
             ],
-            Flexible(
-              child: Text(
-                label,
-                style: F.head.copyWith(color: ink),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

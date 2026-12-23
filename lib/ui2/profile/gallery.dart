@@ -169,7 +169,11 @@ class _GalleryReadings extends ChangeNotifier implements SectionSource {
       key == 'activities' ? _activities : null;
 }
 
+// Gallery buttons are shown live; a null onTap draws the disabled look.
+void _noop() {}
+
 /// Everything, in the order the gallery lists it.
+
 Map<String, Widget> galleryCases() => {...componentCases(), ...extraCases()};
 
 /// The components. Listed separately from [extraCases], the primitives and
@@ -265,7 +269,7 @@ Map<String, Widget> componentCases() => {
         action: 'See the night',
       ),
       'action': const ActionCard('Charge the strap', '18% remaining',
-          'Remind me', LucideIcons.batteryLow, C.orange),
+          'Remind me', LucideIcons.batteryLow, C.orange, onTap: _noop),
       'reading_pending': const TickerMode(
         enabled: false,
         child: PendingContent(
@@ -371,9 +375,10 @@ Map<String, Widget> componentCases() => {
         Pill('Relative', C.purple),
       ]),
       'big_button': const Column(children: [
-        BigButton('Start workout', icon: LucideIcons.play, color: C.domMove),
+        BigButton('Start workout',
+            icon: LucideIcons.play, color: C.domMove, onTap: _noop),
         SizedBox(height: S.x3),
-        BigButton('Not now', color: C.domMove, soft: true),
+        BigButton('Not now', color: C.domMove, soft: true, onTap: _noop),
       ]),
       'sub_tabs': SubTabs(
           const ['Today', 'Sleep', 'Recovery', 'Strain'], 1, (_) {},
@@ -1603,7 +1608,8 @@ Map<String, Widget> _stateCases() => {
         Pill('Needs attention', C.orange),
         Pill('Not scored', C.red),
       ]),
-      'big_button_no_icon': const BigButton('Save the night', color: C.domHealth),
+      'big_button_no_icon': const BigButton('Save the night',
+          color: C.domHealth, onTap: _noop),
       'sub_tabs_five': SubTabs(
           const ['Today', '7 days', '30 days', '6 months', 'Year'], 0, (_) {},
           color: C.domHealth),

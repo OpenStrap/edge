@@ -885,8 +885,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
               l?.actionSave ?? 'Save',
               icon: LucideIcons.check,
               busy: _saving,
-              // Nothing changed is still a Save that closes: BigButton has
-              // no disabled look, so a dead one would read as broken.
+              // Nothing changed is still a Save that closes, not a dead one.
               onTap: _saving || _validating
                   ? null
                   : _changed
