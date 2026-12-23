@@ -889,7 +889,11 @@ class Section extends StatelessWidget {
                 ),
               ),
               if (action != null)
-                Flexible(
+                // Not flex: two flex halves capped the title at 50% even
+                // beside a short action.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: MediaQuery.sizeOf(c).width * .45),
                   child: Pressable(
                     onTap: onAction,
                     child: Padding(
@@ -1516,7 +1520,11 @@ class ActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final wide = bigText(c);
+    // A long button label on slightly enlarged text restacks too: beside it
+    // the title column gets so narrow that words split.
+    // ponytail: length heuristic; measure with TextPainter if it misfires
+    final wide = bigText(c) ||
+        (cta.length > 10 && MediaQuery.textScalerOf(c).scale(1) > 1.15);
     // The CTA is never Flexible: it is a button label, and a clipped one reads
     // as a different word. Below the restack point it wins the row against the
     // title, which is the right loser; above it, it takes its own line.
@@ -2940,7 +2948,6 @@ class BigButton extends StatelessWidget {
                   label,
                   style: F.head.copyWith(color: ink),
                   textAlign: TextAlign.center,
-                  maxLines: 2,
                 ),
               ),
             ],

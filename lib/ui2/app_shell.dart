@@ -309,13 +309,17 @@ class _Tab extends StatelessWidget {
               child: Icon(domain.icon, size: 20, color: ink),
             ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-              style: F.over.copyWith(
-                color: ink,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-              ),
+              // Shrinks rather than splitting one long word across two lines.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: F.over.copyWith(
+                    color: ink,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
               ),
             ],
           ),

@@ -485,8 +485,14 @@ class _SignalPriorityScreenState extends State<SignalPriorityScreen> {
                           style: F.body.copyWith(color: p.ink)),
                       trailing: ReorderableDragStartListener(
                         index: i,
-                        child: Icon(LucideIcons.gripVertical,
-                            color: p.ink3),
+                        // The whole 48 dp box starts the drag, not just the glyph.
+                        child: ColoredBox(
+                          color: Colors.transparent,
+                          child: SizedBox.square(
+                            dimension: 48,
+                            child: Icon(LucideIcons.gripVertical, color: p.ink3),
+                          ),
+                        ),
                       ),
                     ),
                 ],

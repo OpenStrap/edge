@@ -31,4 +31,11 @@ void main() {
         findsNothing);
     handle.dispose();
   });
+
+  testWidgets('a long button label is not cut at two lines', (t) async {
+    const label = 'Ich habe die Firmware-Version geprüft. Weitere Installation '
+        'erlauben.';
+    await _host(t, const SizedBox(width: 160, child: BigButton(label)));
+    expect(t.widget<Text>(find.text(label)).maxLines, isNull);
+  });
 }

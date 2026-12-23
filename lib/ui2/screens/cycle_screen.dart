@@ -466,12 +466,10 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             LucideIcons.circleDot,
             C.pink,
             l?.cycleWhatAppliesToYou ?? 'What applies to you',
-            _reproDisplayLabel(l, d.reproState),
-            sub: d.reproState == null
-                ? (l?.cycleReproOptionalHint ??
-                      'Optional. Until you say, the app leaves the phase off.')
-                : (l?.cycleReproPrivateHint ??
-                      'Only you and this phone. Never exported.'),
+            // The answer is a sentence, so it goes on the sub line, which wraps.
+            '',
+            sub: '${_reproDisplayLabel(l, d.reproState)}\n'
+                '${d.reproState == null ? (l?.cycleReproOptionalHint ?? 'Optional. Until you say, the app leaves the phase off.') : (l?.cycleReproPrivateHint ?? 'Only you and this phone. Never exported.')}',
             onTap: _pickRepro,
           ),
         ),

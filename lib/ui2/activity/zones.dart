@@ -206,6 +206,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
     final saved = await showModalBottomSheet<bool>(
       context: c,
       isScrollControlled: true,
+      useSafeArea: true,
       sheetAnimationStyle: sheetMotion(c),
       backgroundColor: P.of(c).card,
       shape: const RoundedRectangleBorder(

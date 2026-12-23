@@ -1786,7 +1786,8 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
         if (show) Positioned.fill(child: CustomMultiChildLayout(
           delegate: _GuideLayout(bounds, target != null ? cardTarget : routeMarked ? routeOutline : target ?? (hidden ? Rect.fromLTWH(bounds.center.dx, bounds.bottom + 10, 1, 1) : null),
             _legible, _cardFraction, _cardGeometry, true, _cardMotion, _elapsed, _scrolling, _cardOpacity, Motion.enabled(context),
-            _pillSide, marked || routeMarked, moving, labelAnchor, _legibleText),
+            _pillSide, marked || routeMarked, MediaQuery.textScalerOf(context).scale(48),
+            moving, labelAnchor, _legibleText),
           children: [
             LayoutId(id: 'card', child: ValueListenableBuilder<double>(valueListenable: _cardOpacity, builder: (_, value, child) => Opacity(opacity: value, child: child), child: _cardMover(GuideStepCard(model: model, onExit: widget.onExit,
               onBackToGuide: state is GuideOffPath && state.lastIndex != null ? widget.onBackToGuide : null), l))),
@@ -1980,6 +1981,9 @@ class _GuideLayout extends MultiChildLayoutDelegate {
   /// The pill shows (target on screen, reveal ended): only then does it have a side to keep.
   final bool pillVisible;
 
+  /// About two caption lines at the current text scale.
+  final double minCaption;
+
   /// The label sits top centre above the targets' union.
   final bool centerPill;
 
@@ -1988,7 +1992,7 @@ class _GuideLayout extends MultiChildLayoutDelegate {
 
   /// The text the label slides clear of (it may lie over a plain background).
   final List<Rect> avoidText;
-  _GuideLayout(this.bounds, this.target, this.avoid, this.fraction, this.geometry, this.seekGap, this.cardMotion, this.elapsed, this.scrolling, this.opacity, this.animate, this.pillSide, this.pillVisible, [this.centerPill = false, this.labelTarget, this.avoidText = const []]);
+  _GuideLayout(this.bounds, this.target, this.avoid, this.fraction, this.geometry, this.seekGap, this.cardMotion, this.elapsed, this.scrolling, this.opacity, this.animate, this.pillSide, this.pillVisible, this.minCaption, [this.centerPill = false, this.labelTarget, this.avoidText = const []]);
   @override
   void performLayout(Size size) {
     Rect? pill;
@@ -2055,7 +2059,9 @@ class _GuideLayout extends MultiChildLayoutDelegate {
     if (keep.isNotEmpty) {
       final union = keep.reduce((a, b) => a.expandToInclude(b));
       final room = math.max(union.top - bounds.top, bounds.bottom - union.bottom) - 2 * kGuideCardGap;
-      if (room > 80) maxHeight = math.min(maxHeight, room);
+      // 84 is the card's fixed part (padding, gap, action row): capped
+      // tighter than this the instruction is a sliver or gone.
+      if (room > 84 + minCaption) maxHeight = math.min(maxHeight, room);
     }
     final cardSize = layoutChild('card', BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight));
     final lower = bounds.top + kGuideCardGap;
@@ -2077,7 +2083,7 @@ class _GuideLayout extends MultiChildLayoutDelegate {
   @override
   bool shouldRelayout(_GuideLayout old) => bounds != old.bounds || target != old.target ||
       !listEquals(avoid, old.avoid) || fraction != old.fraction || scrolling != old.scrolling || elapsed != old.elapsed || animate != old.animate ||
-      pillVisible != old.pillVisible || centerPill != old.centerPill || labelTarget != old.labelTarget || !listEquals(avoidText, old.avoidText);
+      pillVisible != old.pillVisible || minCaption != old.minCaption || centerPill != old.centerPill || labelTarget != old.labelTarget || !listEquals(avoidText, old.avoidText);
 }
 
 /// What the overlay's input and paint layer reads at paint and hit-test time, so a

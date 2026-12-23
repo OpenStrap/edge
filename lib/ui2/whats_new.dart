@@ -84,6 +84,8 @@ Future<void> maybeShowWhatsNew(BuildContext context,
   await showModalBottomSheet<void>(
     context: context,
     sheetAnimationStyle: sheetMotion(context),
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: P.of(context).card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
