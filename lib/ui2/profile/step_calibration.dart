@@ -175,45 +175,17 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
       nowMs: DateTime.now().millisecondsSinceEpoch,
       linked: app.isConnected,
     );
-    // The household family's reference is the phone. Read it as the routine
-    // runs rather than only at the end, so a permission failure surfaces while
-    // the wearer is still standing there instead of after three minutes.
-    if (s.category.referenceIsPhone) unawaited(_readPhone(s));
     setState(() {});
   }
 
 
-  /// Sequence of phone reads started. Only the MOST RECENTLY STARTED read may
-  /// write a value: on Android a query can outlive the next tick, and without
-  /// this the older interval lands last and replaces the newer count.
-  int _phoneReadSeq = 0;
-
-  Future<void> _readPhone(CalibrationSession s) async {
-    final start = _routineStart;
-    if (start == null) return;
-    final seq = ++_phoneReadSeq;
-    try {
-      final steps = await _pedometer.stepsBetween(start, DateTime.now());
-      // A read that a later read has already superseded must not land.
-      if (seq != _phoneReadSeq) return;
-      // A null or -1 answer is the phone saying "I did not cover that interval",
-      // which is not a zero. Leaving the reference absent makes `finish()` refuse
-      // the run rather than fit a 0.0 gain from a phone on a table.
-      if (steps != null && steps >= 0) s.setPhoneSteps(steps);
-    } catch (_) {
-      // Absent reference, not a fabricated one. finish() reports it.
-    }
-  }
-
   /// The household routine's reference through its END, or false when it
-  /// cannot be had — in which case an earlier partial read must not stand in.
+  /// cannot be had — in which case nothing stands in.
   ///
   /// Android: the sensor's running total at end minus at start, each after a
   /// flush. Exact, where a range query prorates 5-minute bins. Elsewhere (iOS
   /// has no running total, and its interval query is exact) one final query.
   Future<bool> _finalPhoneRead(CalibrationSession s) async {
-    // A periodic read still in flight must not land on top of this one.
-    ++_phoneReadSeq;
     final start = _routineStart;
     if (start == null) return false;
     final app = context.read<AppState>();

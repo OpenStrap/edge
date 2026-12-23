@@ -89,7 +89,12 @@ class _JournalComposeState extends State<_JournalEditor> {
   }
 
   // rebuilds the PopScope so typing only in the note still arms the discard guard
-  void _noteChanged() => setState(() {});
+  void _noteChanged() {
+    // Against what the last build saw, so typing only rebuilds on a flip.
+    if ((_note.text != _loadedNote) != _builtNoteDirty) setState(() {});
+  }
+
+  bool _builtNoteDirty = false;
 
   @override
   void dispose() {
@@ -337,6 +342,7 @@ class _JournalComposeState extends State<_JournalEditor> {
   Widget _build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    _builtNoteDirty = _note.text != _loadedNote;
     return PopScope(
       canPop: !_dirty || _saving,
       onPopInvokedWithResult: (didPop, _) async {

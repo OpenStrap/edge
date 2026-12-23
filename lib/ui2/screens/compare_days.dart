@@ -176,14 +176,29 @@ class _CompareDaysState extends State<CompareDays> {
         _ => l?.healthRowHrv ?? 'HRV',
       };
 
+  // Every day with data, so built once and shared by both pickers: identical
+  // instances let Flutter skip them on the next build.
+  List<DropdownMenuItem<String>> _items = const [];
+  (List<String>, String?)? _itemsFor;
+
+  List<DropdownMenuItem<String>> _dayItems(
+      List<String> days, AppLocalizations? l) {
+    final key = (days, l?.localeName);
+    if (key != _itemsFor) {
+      _itemsFor = key;
+      _items = [
+        for (final d in days)
+          DropdownMenuItem(value: d, child: Text(prettyDay(d, l))),
+      ];
+    }
+    return _items;
+  }
+
   Widget _picker(List<String> days, String? value, ValueChanged<String> on, AppLocalizations? l) =>
       DropdownButton<String>(
         value: value,
         isExpanded: true,
-        items: [
-          for (final d in days)
-            DropdownMenuItem(value: d, child: Text(prettyDay(d, l))),
-        ],
+        items: _dayItems(days, l),
         onChanged: (v) {
           if (v != null) on(v);
         },

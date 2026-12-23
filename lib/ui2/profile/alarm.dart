@@ -966,14 +966,16 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
 
   void _onWheelTimeChanged(DateTime dt) {
     final now = widget.nowProvider();
+    _hour = dt.hour;
+    _minute = dt.minute;
+    final date = _datePickedExplicitly
+        ? _onceDate
+        : parseLocalDateLabel(nextOnceDateForTime(_hour, _minute, now))!;
+    // Only the date row and the error line are drawn from this.
+    if (date == _onceDate && _error == null) return;
     setState(() {
-      _hour = dt.hour;
-      _minute = dt.minute;
+      _onceDate = date;
       _error = null;
-      if (!_datePickedExplicitly) {
-        _onceDate =
-            parseLocalDateLabel(nextOnceDateForTime(_hour, _minute, now))!;
-      }
     });
   }
 

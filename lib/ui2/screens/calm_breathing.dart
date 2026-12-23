@@ -203,7 +203,7 @@ class _CalmBreathingState extends State<CalmBreathing>
   Timer? _slowTick;
   final _watch = Stopwatch();
 
-  Duration _elapsed = Duration.zero;
+  final _elapsed = ValueNotifier(Duration.zero);
   BreathPattern _pattern = kBreathPatterns.first;
   int _minutes = 5;
   BreathPhaseKind? _lastPhase;
@@ -310,6 +310,7 @@ class _CalmBreathingState extends State<CalmBreathing>
     _slowTick?.cancel();
     _quietTick?.cancel();
     _ticker?.dispose();
+    _elapsed.dispose();
     // No-op unless a window is open. Detached on purpose: dispose cannot await,
     // and the alternative is streams left running after the screen is gone.
     unawaited(_app?.closeBreathingWindow() ?? Future<void>.value());
@@ -424,7 +425,7 @@ class _CalmBreathingState extends State<CalmBreathing>
       _banded = app.breathingActive;
       _running = true;
       _finished = false;
-      _elapsed = Duration.zero;
+      _elapsed.value = Duration.zero;
       _lastPhase = null;
     });
     _ticker?.dispose();
@@ -452,7 +453,7 @@ class _CalmBreathingState extends State<CalmBreathing>
       // Best-effort haptic cue so the session works with the screen off.
       context.read<AppState>().buzzBreathPhase(at.phase.kind);
     }
-    setState(() => _elapsed = elapsed);
+    _elapsed.value = elapsed;
   }
 
   /// RESP-06 — start the three-block sweep. Refuses without a band, because
@@ -601,12 +602,16 @@ class _CalmBreathingState extends State<CalmBreathing>
                               )
                             : _Result(onDone: () => Navigator.of(c).pop()))
                       : _running
-                      ? _Running(
-                          pattern: _pattern,
-                          elapsed: _elapsed,
-                          target: _target,
-                          banded: _banded,
-                          block: _block,
+                      // Only this subtree follows the frame clock.
+                      ? ValueListenableBuilder(
+                          valueListenable: _elapsed,
+                          builder: (_, elapsed, _) => _Running(
+                            pattern: _pattern,
+                            elapsed: elapsed,
+                            target: _target,
+                            banded: _banded,
+                            block: _block,
+                          ),
                         )
                       : _Setup(
                           pattern: _pattern,
