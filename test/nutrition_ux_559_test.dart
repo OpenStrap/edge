@@ -286,4 +286,13 @@ void main() {
         findsOneWidget);
     expect(find.byType(LogFoodSheet), findsOneWidget);
   });
+
+  testWidgets('closing the sheet asks before dropping typed food', (t) async {
+    await _pump(t, const LogFoodSheet());
+    await t.enterText(_field('WHAT'), 'Toast');
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Discard this entry?'), findsOneWidget);
+  });
 }

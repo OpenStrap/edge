@@ -27,6 +27,7 @@ import '../../l10n/display_text.dart';
 // behind is left EMPTY for the user to type. None of it is a measurement —
 // see `FoodSource.barcode`.
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -37,6 +38,7 @@ import '../../data/journal_fields.dart' show formatMinuteOfDay;
 import '../../data/nutrition_store.dart';
 import '../../data/off_lookup.dart';
 import '../../l10n/app_localizations.dart';
+import '../discard_dialog.dart';
 import '../profile/profile.dart' show SetRow;
 import '../ui2.dart';
 import 'journal_compose.dart' show OsTextField;
@@ -63,6 +65,8 @@ class LogFoodSheet extends StatefulWidget {
   }) => showModalBottomSheet<bool>(
     context: c,
     isScrollControlled: true,
+    // Drag-to-close pops straight past the unsaved-input guard.
+    enableDrag: false,
     sheetAnimationStyle: sheetMotion(c),
     backgroundColor: P.of(c).card,
     shape: const RoundedRectangleBorder(
@@ -146,7 +150,22 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
       _loadScanned(e);
     }
     _portion.addListener(_rescale);
+    _clean = _fields;
+    for (final t in [_label, _kcal, _protein, _carbs, _fat, _fibre]) {
+      t.addListener(() => setState(() {}));
+    }
   }
+
+  /// The form as it opened. Portion is left out: it fills itself for a scanned
+  /// entry, and changing it rewrites the numbers, which are compared.
+  late final List<Object?> _clean;
+  List<Object?> get _fields => [
+        for (final t in [_label, _kcal, _protein, _carbs, _fat, _fibre])
+          t.text,
+        // Picking a meal or a time alone is nothing typed on a new entry.
+        if (_editing != null) ...[_date, _meal, _time],
+      ];
+  bool get _dirty => !listEquals(_fields, _clean);
 
   /// A scanned entry reopens with its product attached, so changing the
   /// portion rescales the numbers the same way it did when it was logged.
@@ -481,7 +500,18 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return Padding(
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_writing ||
+            !_dirty ||
+            await confirmDiscard(
+                c, l?.journalComposeDiscardTitle ?? 'Discard this entry?')) {
+          if (c.mounted) Navigator.of(c).pop();
+        }
+      },
+      child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
       child: SafeArea(
         child: ListView(
@@ -499,7 +529,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ),
                 Pressable(
                   semanticLabel: l?.logFoodClose ?? 'Close',
-                  onTap: () => Navigator.of(c).pop(),
+                  onTap: () => Navigator.maybePop(c),
                   child: Icon(LucideIcons.x, size: 20, color: p.ink3),
                 ),
               ],
@@ -802,6 +832,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
           ],
         ),
       ),
+    ),
     );
   }
 }

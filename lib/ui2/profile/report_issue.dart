@@ -20,6 +20,7 @@ import '../../state/app_state.dart';
 import '../../support/issue_report.dart';
 import '../../sync/file_log.dart';
 import '../activity/share.dart' show shareOrigin;
+import '../discard_dialog.dart';
 import '../ui2.dart';
 import 'profile.dart';
 
@@ -56,8 +57,18 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
   @override
   void initState() {
     super.initState();
+    for (final t in [_title, _body]) {
+      t.addListener(() => setState(() {}));
+    }
     _reload();
   }
+
+  /// Typed or attached and not yet sent. The contact line is not counted: it
+  /// stays filled after a send.
+  bool get _dirty =>
+      _title.text.trim().isNotEmpty ||
+      _body.text.trim().isNotEmpty ||
+      _shot != null;
 
   @override
   void dispose() {
@@ -288,7 +299,15 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     final err = _error;
     final sent = _sent;
     final date = MaterialLocalizations.of(c);
-    return Scaffold(
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (await confirmDiscard(c, l.reportDiscardTitle) && c.mounted) {
+          Navigator.of(c).pop();
+        }
+      },
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
@@ -440,6 +459,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
           ),
         ]),
       ),
+    ),
     );
   }
 }

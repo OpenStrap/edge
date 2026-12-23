@@ -15,7 +15,7 @@ import 'voice_cues_screen.dart';
 //     field that implies an account.
 
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, visibleForTesting;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, listEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'
     show Clipboard, ClipboardData, FilteringTextInputFormatter;
@@ -46,6 +46,7 @@ import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
 import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
+import '../discard_dialog.dart';
 import '../ui2.dart';
 import '../guides/help_entry.dart';
 import 'alarm.dart';
@@ -2231,9 +2232,19 @@ class _EditProfileViewState extends State<EditProfileView> {
 
   static String _s(Object? v) => v == null ? '' : '$v';
 
+  /// What the form was last filled from, to tell an edit apart on the way out.
+  late final List<String?> _clean;
+  List<String?> get _fields =>
+      [_name.text, _age.text, _height.text, _weight.text, _sex];
+  bool get _dirty => !listEquals(_fields, _clean);
+
   @override
   void initState() {
     super.initState();
+    _clean = _fields;
+    for (final t in [_name, _age, _height, _weight]) {
+      t.addListener(() => setState(() {}));
+    }
     if (widget.onImport == null) return;
     lastImportAt(HealthImport.profile).then((at) {
       if (mounted) setState(() => _lastImport = at);
@@ -2269,6 +2280,15 @@ class _EditProfileViewState extends State<EditProfileView> {
           _weight.text = _u.weightField(_shownWeightKg);
         }
         _sex = (fields['sex'] as String?)?.toLowerCase() ?? _sex;
+        // The import has already saved these; they are not unsaved edits.
+        for (final (i, k) in const [
+          (1, 'age'),
+          (2, 'height_cm'),
+          (3, 'weight_kg'),
+          (4, 'sex'),
+        ]) {
+          if (fields.containsKey(k)) _clean[i] = _fields[i];
+        }
       }
       setState(() {
         _importNote = note;
@@ -2371,7 +2391,19 @@ class _EditProfileViewState extends State<EditProfileView> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return Scaffold(
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        // A save pops while the form still reads as edited.
+        if (_saving ||
+            !_dirty ||
+            await confirmDiscard(
+                c, l?.discardChangesTitle ?? 'Discard changes?')) {
+          if (c.mounted) Navigator.of(c).pop();
+        }
+      },
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(children: [
@@ -2462,6 +2494,7 @@ class _EditProfileViewState extends State<EditProfileView> {
           ],
         ),
       ),
+    ),
     );
   }
 

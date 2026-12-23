@@ -333,6 +333,19 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('Back asks before dropping a typed report', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: const ReportIssueScreen()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'sleep is wrong');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard this report?'), findsOneWidget);
+  });
+
   testWidgets('tapping a sent report asks before deleting it', (tester) async {
     final exp = DateTime.now().add(const Duration(days: 7)).toUtc();
     SharedPreferences.setMockInitialValues({
