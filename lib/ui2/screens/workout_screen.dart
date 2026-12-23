@@ -1660,15 +1660,44 @@ ActivityHost activityHost(AppState app,
   // the sets lost — used to read a null id, return the draft untouched, throw
   // nothing, and be reported to the user as saved.
   String? sessionId;
+  // The session this host started or reopened. A stop from the lock screen or
+  // the band has already cleared `activeWorkout` when the live screen asks.
+  // Its tallies outlive the stop, so the summary of a session ended elsewhere
+  // still has them.
+  var opened = app.activeWorkout;
   return ActivityHost(
-    feed: () => _feedOf(app),
-    onStart: (a) => _startSession(app, a),
+    feed: () {
+      // A session that began after this screen's draft is not this screen's.
+      final running = app.activeWorkout;
+      final d = LiveDraft.current;
+      final newer = running != null &&
+          d != null &&
+          d.startedAt.isBefore(running.startTime);
+      return newer
+          ? _feedOf(app, opened, ownRoute: false)
+          : _feedOf(app, running ?? opened);
+    },
+    onStart: (a) async {
+      final ok = await _startSession(app, a);
+      if (ok) opened = app.activeWorkout;
+      return ok;
+    },
     onFinish: (draft) {
       // Kept on the draft too: a retry from a reopened draft has a new host.
-      sessionId ??= app.activeWorkout?.workoutId ??
-          LiveDraft.current?.data['session_id'] as String?;
-      if (sessionId != null) LiveDraft.current?.put('session_id', sessionId);
-      return _finishSession(app, draft, sessionId);
+      // This host's own session before whatever is running now: a session
+      // started since is not the one being finished.
+      final running = app.activeWorkout?.workoutId;
+      sessionId ??= LiveDraft.current?.data['session_id'] as String? ??
+          opened?.workoutId ??
+          running;
+      // Writing to an old draft would persist it over the newer session's.
+      final newer =
+          opened != null && running != null && running != opened!.workoutId;
+      if (sessionId != null && !newer) {
+        LiveDraft.current?.put('session_id', sessionId);
+      }
+      return _finishSession(app, draft, sessionId,
+          opened?.workoutId == sessionId ? opened : null);
     },
     onSets: (sets) => _bankSets(app, sets),
     history: history,
@@ -1729,9 +1758,9 @@ Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
 /// Six of these ten fields used to be left unset, which is why the zone
 /// pill, the zone bar, the live distance and the session average heart rate
 /// were all inert. They all have producers; none of them needed new science.
-LiveFeed _feedOf(AppState app) {
-  final w = app.activeWorkout;
-  final rf = routeFeedOf(app.routeTracker);
+LiveFeed _feedOf(AppState app, LiveWorkoutState? w, {bool ownRoute = true}) {
+  // The recorder and the step count belong to whichever session is running.
+  final rf = routeFeedOf(ownRoute ? app.routeTracker : null);
   return LiveFeed(
     // The freshness-checked getter, not `device.liveHr`: the raw field keeps
     // its last value forever after an unintentional drop, which suppressed
@@ -1742,7 +1771,7 @@ LiveFeed _feedOf(AppState app) {
     zone: app.liveZone,
     calories: w?.caloriesOrNull,
     strain: w?.strain,
-    steps: app.workoutStepsMeasured,
+    steps: ownRoute ? app.workoutStepsMeasured : null,
     zoneMinutes: w?.zoneMinutes() ?? const [],
     // The SET those minutes were binned with, not a second resolution of the
     // anchors: `zoneSet` is pinned at session start precisely so a mid-session
@@ -1759,7 +1788,7 @@ LiveFeed _feedOf(AppState app) {
     points: rf.points,
     routeGaps: rf.gaps,
     vertices: rf.vertices,
-    distanceKm: app.liveDistanceKm,
+    distanceKm: ownRoute ? app.liveDistanceKm : null,
     position: rf.position,
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,
@@ -1854,35 +1883,46 @@ Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
 ///
 /// [id] is passed rather than read here so a retry still has one — see
 /// [activityHost].
-Future<ActivityResult> _finishSession(
-    AppState app, ActivityResult draft, String? id) async {
-  // Idempotent: on a retry the session is already stopped and this is a no-op.
-  await app.stopWorkout();
+Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
+    String? id, LiveWorkoutState? session) async {
+  // Idempotent: on a retry the session is already stopped and this is a no-op,
+  // and a session started since is not this one's to stop.
+  final running = app.activeWorkout?.workoutId;
+  if (id == null || running == null || running == id) await app.stopWorkout();
   if (id == null) return draft;
   // Under a minute with nothing typed, the stop dropped the session: nothing
   // below has a row to write against, and the live screen shows a notice
   // instead of a summary.
   if (app.wasDropped(id)) return draft.copyWith(dropped: true);
+  // The row is the record. A failed read leaves the draft's figures; no row
+  // at all means the session was deleted, and nothing is written for it.
+  Map<String, dynamic>? row;
+  var read = false;
+  try {
+    row = await LocalDb.session(id);
+    read = true;
+  } catch (_) {}
+  if (read && row == null) return draft;
   // The row exists from here on, so the summary can carry its id — which is
   // what TS-09's rating is written against. A draft that never reached the
-  // database keeps a null id and is never offered the prompt.
-  draft = draft.copyWith(sessionId: id);
+  // database keeps a null id and is never offered the prompt. The clock is the
+  // stop's, not this screen's: the two differ when it was ended elsewhere.
+  draft = draft.copyWith(
+      sessionId: id,
+      duration: session?.elapsed,
+      steps: (row?['steps'] as num?)?.toInt());
 
-  // The row is the record. A pack weight corrected on it while the session was
-  // live is newer than the draft's and `stopWorkout` kept it, so the summary
-  // shows that one and its stepper starts from what is stored. A distance
-  // typed on the row is not on the draft at all. A failed read leaves the
-  // draft's.
+  // A pack weight corrected on the row while the session was live is newer
+  // than the draft's and `stopWorkout` kept it, so the summary shows that one
+  // and its stepper starts from what is stored. A distance typed on the row is
+  // not on the draft at all.
   final name = draft.activity.name;
   if (loadCarried.contains(name) || distanceEntered.contains(name)) {
-    try {
-      final row = await LocalDb.session(id);
-      draft = draft.copyWith(
-          loadKg: (row?['load_kg'] as num?)?.toDouble(),
-          bodyKg: (row?['body_kg'] as num?)?.toDouble());
-      final enteredM = (row?['entered_distance_m'] as num?)?.toDouble();
-      if (enteredM != null) draft = draft.copyWith(enteredKm: enteredM / 1000);
-    } catch (_) {}
+    draft = draft.copyWith(
+        loadKg: (row?['load_kg'] as num?)?.toDouble(),
+        bodyKg: (row?['body_kg'] as num?)?.toDouble());
+    final enteredM = (row?['entered_distance_m'] as num?)?.toDouble();
+    if (enteredM != null) draft = draft.copyWith(enteredKm: enteredM / 1000);
   }
 
   // The privacy toggle, finally landing somewhere. `putSession` is
