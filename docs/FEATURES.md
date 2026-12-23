@@ -39,6 +39,9 @@ Strength progress: every exercise you log sets for gets its own history, with th
 set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from
 **Activity** > **History**, or from an exercise on a finished session.
 
+Rest between sets: pick it for each exercise, from 15 seconds to 10 minutes. It is remembered for
+next time, and the countdown keeps going while the workout is minimised.
+
 Exercise drawings: about half of the exercises show the movement as a two-pose drawing, in the
 exercise picker and on the exercise's own page. The rest keep their pictogram.
 

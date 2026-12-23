@@ -249,6 +249,7 @@ const Map<String, String> kPrefTypes = {
   'workout.load_carried_last': 'string',
   'habit_reminders': 'string',
   'workout.routines': 'string',
+  'workout.rest_by_exercise': 'string',
   'workout.favorite_activities': 'string',
   'workout.show_map': 'bool',
   'workout.live_map': 'bool',

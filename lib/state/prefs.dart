@@ -195,6 +195,9 @@ class Prefs {
   /// Saved strength routines, a JSON list of exercise-key lists.
   static const String routines = 'workout.routines';
 
+  /// Rest between strength sets, a JSON map of exercise key to seconds.
+  static const String restByExercise = 'workout.rest_by_exercise';
+
   /// User-starred favorite activities, a JSON list of [Activity.typeKey]s in
   /// display order. Shown first in Activity quick tiles and the picker.
   static const String favoriteActivities = 'workout.favorite_activities';
