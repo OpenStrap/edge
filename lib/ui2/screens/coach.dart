@@ -472,7 +472,7 @@ class _CoachScreenState extends State<CoachScreen> {
               _MenuRow(
                 LucideIcons.fileText,
                 l?.coachBriefingMenuTitle ?? 'Briefing, and what was sent',
-                sub: l?.coachBriefingMenuSub ?? 'The numbers each briefing was written from',
+                sub: l?.coachBriefingNumbersSub ?? 'The numbers each briefing was written from',
                 onTap: () {
                   Navigator.of(sheet).pop();
                   go(
@@ -1930,7 +1930,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                 'Your questions and the rows the coach reads stay on '
                                     'your own machine, unless Ollama or LM Studio is '
                                     'running a cloud model there.')
-                            : (l?.coachCloudDataNote ??
+                            : (l?.coachCloudSentNote ??
                                 'Your questions, your notes and the rows the coach '
                                     'reads are sent to this endpoint.'),
                         style: F.cap.copyWith(color: p.ink3, height: 1.5),
@@ -1941,7 +1941,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                         const SizedBox(height: S.x2),
                         Text(
                           key: CoachSetup.localServeNoteKey,
-                          l?.coachLocalServeNote ??
+                          l?.coachLocalServeSteps ??
                               'Out of the box, Ollama and LM Studio only answer the '
                                   'computer they run on. To reach them from this phone, '
                                   'on a network you trust: in LM Studio, start the server '
