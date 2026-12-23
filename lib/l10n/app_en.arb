@@ -14970,6 +14970,23 @@
   "@supplementVO2maxEst25e886": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
+  "activityStatCoreTemp": "Core temp (est.)",
+  "@activityStatCoreTemp": {
+    "description": "Workout summary stat label: the highest core body temperature estimated from heart rate during the session."
+  },
+  "activityStatCriticalSpeed": "Critical speed",
+  "@activityStatCriticalSpeed": {
+    "description": "Workout summary stat label: the running speed estimated from the user's fastest recent efforts, shown as a pace."
+  },
+  "activityCriticalSpeedShare": "This run averaged {pct}% of your critical speed.",
+  "@activityCriticalSpeedShare": {
+    "description": "Line on a run's summary; pct is the run's average speed as a whole-number percentage of the user's critical speed.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "supplementViewData9a8de9": "View data",
   "@supplementViewData9a8de9": {
     "description": "Presentation-only text for existing interface, exports or notifications."

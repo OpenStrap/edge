@@ -14339,6 +14339,16 @@
   "@supplementVO2maxEst25e886": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
+  "activityStatCoreTemp": "อุณหภูมิแกนกลาง (ประมาณ)",
+  "activityStatCriticalSpeed": "ความเร็ววิกฤต",
+  "activityCriticalSpeedShare": "การวิ่งครั้งนี้มีความเร็วเฉลี่ย {pct}% ของความเร็ววิกฤตของคุณ",
+  "@activityCriticalSpeedShare": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "supplementViewData9a8de9": "ดูข้อมูล",
   "@supplementViewData9a8de9": {
     "description": "Presentation-only text for existing interface, exports or notifications."
