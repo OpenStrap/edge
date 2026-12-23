@@ -1203,9 +1203,8 @@ void main() {
       );
       expect(find.text('Today, predicted'), findsOneWidget);
       expect(find.textContaining('flattest stretch lands in'), findsOneWidget);
-      // No score, and the chart says why there is no axis to read one off.
-      expect(find.textContaining('No scale — the shape is the whole output'),
-          findsOneWidget);
+      // The unit slot says there is no scale; no second line about it.
+      expect(find.textContaining('No scale'), findsNothing);
       // The safety refusal is COPY, on the card, in both directions.
       expect(find.textContaining('not a fitness-to-drive check'), findsOneWidget);
       expect(find.textContaining('does not say you are impaired'),

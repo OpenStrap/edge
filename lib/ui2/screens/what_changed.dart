@@ -209,8 +209,7 @@ List<Widget> whatChangedBody(BuildContext c, WhatChangedData d) {
       StatusCard(
         l?.whatChangedNothingTitle ?? 'Nothing stood out',
         l?.whatChangedNothingBody ??
-            'Every metric with enough history sat inside the range your own days '
-                'have set. That is the normal answer, and it is a complete one.',
+            'Every metric with enough history was inside your usual range.',
         icon: LucideIcons.check,
       )
     else ...[

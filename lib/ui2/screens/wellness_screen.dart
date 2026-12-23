@@ -611,9 +611,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                     'On, but the band is not connected. It cannot buzz until it reconnects.')
                 : on
                 ? (l?.wellnessStayAwakeOnMeta ??
-                    'On. Learning your awake level for 10 minutes, then the band buzzes if your heart rate stays 8 bpm or more below it for 90 seconds.')
+                    'On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it.')
                 : (l?.wellnessStayAwakeMeta ??
-                    'Buzzes the band if your heart rate stays at least 8 bpm below your level from the first 10 minutes of readings for 90 seconds, and close to your resting rate when that is known. Heart rate only: it cannot tell if you are actually sleepy. Do not rely on it while driving. Start it while you are awake.'),
+                    'Start it while you are awake. The band buzzes if your heart rate drops and stays low. It cannot tell if you are actually sleepy, so do not rely on it while driving.'),
             on
                 ? (l?.wellnessStayAwakeStop ?? 'Stop')
                 : (l?.wellnessStayAwakeStart ?? 'Start'),
@@ -2512,8 +2512,7 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
         const SizedBox(height: S.x2),
         Text(
           l?.wellnessLinkNeverCause ??
-              'A link on your own days — never a cause. The days you do a '
-                  'thing are days you were already that kind of day.',
+              'A link, never a cause.',
           style: F.over.copyWith(color: P.of(c).ink3, height: 1.5),
         ),
       ],
@@ -2614,30 +2613,18 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
   String _detail(AppLocalizations? l, Map<String, dynamic> r) {
     final when = _alignment(l, r);
     if (r['binary'] == true) {
-      final d = (r['cohens_d'] as num?)?.toDouble();
       final n = '${r['n_without']}';
       final against = l?.wellnessAgainstDaysYouDidNot(n) ??
           'Against the $n days you did not';
-      return '$against'
-          '${d == null ? '' : ' · d ${displayFixed(d.abs(), 1)}'}. $when';
+      return '$against. $when';
     }
-    final lo = (r['rho_low'] as num?)?.toDouble();
-    final hi = (r['rho_high'] as num?)?.toDouble();
-    final rho = (r['rho'] as num?)?.toDouble();
-    final ci = (lo == null || hi == null)
-        ? ''
-        : ' (${l?.wellnessRangeTo(displayFixed(lo, 2), displayFixed(hi, 2)) ?? '${displayFixed(lo, 2)} to ${displayFixed(hi, 2)}'})';
-    final base = rho == null
-        ? ''
-        : (l?.wellnessRankCorrelation(displayFixed(rho, 2), ci) ??
-            'Rank correlation ${displayFixed(rho, 2)}$ci. ');
     // MT-06's own ceiling, said where the finding is: `at_min` is the LAST
     // occurrence, so timing cannot tell two coffees from five, and a late
     // stressful day produces both the late coffee and the bad night.
     if (r['field'] == 'caffeine_last_min') {
-      return '$base$when ${l?.wellnessCaffeineCaveat ?? 'This counts only your last caffeine of the day, so two cups and five look the same. A long, stressful day can bring both late coffee and a poor night.'}';
+      return '$when ${l?.wellnessCaffeineCaveat ?? 'This counts only your last caffeine of the day, so two cups and five look the same. A long, stressful day can bring both late coffee and a poor night.'}';
     }
-    return '$base$when'.trim();
+    return when;
   }
 
   /// How to say one step of this field. Minutes-past-midnight is unreadable per
@@ -2684,8 +2671,7 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
       return StatusCard(
         l?.wellnessNoDayStandsOutTitle ?? 'No day of the week stands out',
         l?.wellnessNoDayStandsOutBody ??
-            'No day stands apart from the other six once we account for '
-                'having checked all seven.',
+            'Your days of the week look alike.',
         icon: LucideIcons.calendarDays,
       );
     }
@@ -2715,8 +2701,7 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
                 '${_weekdayName(day)}s: recovery runs '
                     '${delta.abs().round()} $direction than your usual'),
         detail: l?.wellnessWeekdayDetail('$n') ??
-            'From $n of them. A weekday is not a cause — it is a container '
-                'for what you do on it. Nothing here is advice.',
+            'From $n of them. A pattern, not a cause.',
       ),
     );
   }
@@ -2773,11 +2758,14 @@ Future<({bool on, int minuteOfDay})?> pickHabitReminder(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  l?.wellnessRemindMe ?? 'Remind me',
-                  style: F.head.copyWith(color: p.ink),
-                ),
-                const SizedBox(height: S.x1),
+                // With a switch below, a heading would say "Remind me" twice.
+                if (!on) ...[
+                  Text(
+                    l?.wellnessRemindMe ?? 'Remind me',
+                    style: F.head.copyWith(color: p.ink),
+                  ),
+                  const SizedBox(height: S.x1),
+                ],
                 Text(
                   l?.wellnessRemindMeSub ??
                       'A notification, and a buzz on the band when it is connected.',
@@ -2794,7 +2782,7 @@ Future<({bool on, int minuteOfDay})?> pickHabitReminder(
                     SetRow(
                       LucideIcons.clock,
                       C.blue,
-                      l?.wellnessChangeTheTime ?? 'Change the time',
+                      l?.logFoodTimeLabel ?? 'Time',
                       value: formatMinuteOfDay(minute),
                       chevron: false,
                       onTap: () async {

@@ -70,7 +70,11 @@ class _ReadyCoach extends CoachConfig {
   bool get configured => true;
 }
 
-Future<_Repo> _pump(WidgetTester t, {CoachConfig? coach}) async {
+Future<_Repo> _pump(
+  WidgetTester t, {
+  CoachConfig? coach,
+  BriefingPeriod period = BriefingPeriod.morning,
+}) async {
   t.view.physicalSize = const Size(390 * 3, 2400 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -89,7 +93,7 @@ Future<_Repo> _pump(WidgetTester t, {CoachConfig? coach}) async {
       ],
       child: MaterialApp(
         theme: buildTheme(Brightness.light),
-        home: const AiBriefingScreen(period: BriefingPeriod.morning),
+        home: AiBriefingScreen(period: period),
       ),
     ),
   );
@@ -133,6 +137,23 @@ void main() {
       expect(find.text('Add your AI key to enable briefings.'), findsNothing);
     },
   );
+
+  testWidgets('a quiet night shows no "what was sent" section', (t) async {
+    BriefingStore.write(
+      Briefing(
+        day: todayLabel(),
+        period: BriefingPeriod.evening,
+        oneLiner: 'quiet note',
+        breakdownMd: '',
+        generatedAtMs: 0,
+        inputs: const {},
+        lang: appLanguageCode(),
+      ),
+    );
+    await _pump(t, period: BriefingPeriod.evening);
+    expect(find.text('quiet note'), findsOneWidget);
+    expect(find.byType(SentPayload), findsNothing);
+  });
 
   testWidgets('a refused write tells the user it was not saved', (t) async {
     await _pump(t);

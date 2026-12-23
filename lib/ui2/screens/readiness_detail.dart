@@ -360,10 +360,9 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
         if (d.breakdown.isNotEmpty) ...[
           Section(l?.readinessDetailWhatWentIntoIt ?? 'What went into it',
               _breakdown(c, p, d)),
-          // Only when the headline above is absent: the footer's "parallel
-          // view, not slices of the number above" caveat is true either way,
-          // but it sits BELOW four rows of real-looking numbers and is easy
-          // to skim past — exactly the gap this file's own header comment
+          // Only when the headline above is absent: the footer's "figures don't
+          // add up to your score" caveat sits BELOW four rows of real-looking
+          // numbers and is easy to skim past — exactly the gap this file's own header comment
           // warns about ("presenting the second as if it decomposed the
           // first would be a small lie that is very hard to catch"). When
           // there is no score to misread this against, say so up front too.
@@ -375,23 +374,17 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
               style: F.cap.copyWith(color: p.ink3, height: 1.5),
             ),
           ],
-          const SizedBox(height: S.x4),
-          Surface(
-            elevation: 0,
-            color: p.card2,
-            child: Row(children: [
-              Expanded(
-                child: Text(
-                  l?.readinessDetailInputsFooter(
-                          d.inputsUsed, d.breakdown.length) ??
-                      '${d.inputsUsed}/${d.breakdown.length} inputs. Each one is '
-                          'ranked against your own history — a parallel view of the '
-                          'same inputs, not slices of the number above.',
-                  style: F.cap.copyWith(color: p.ink3, height: 1.5),
-                ),
-              ),
-            ]),
-          ),
+          if (v != null) ...[
+            const SizedBox(height: S.x2),
+            Text(
+              l?.readinessDetailInputsFooter(
+                      d.inputsUsed, d.breakdown.length) ??
+                  '${d.inputsUsed} of ${d.breakdown.length} inputs, each '
+                      'compared with your own history. The figures don’t add '
+                      'up to your score.',
+              style: F.cap.copyWith(color: p.ink3, height: 1.5),
+            ),
+          ],
         ] else if (v != null && d.day == null)
           Section(
             l?.readinessDetailWhatWentIntoIt ?? 'What went into it',

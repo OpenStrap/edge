@@ -518,8 +518,6 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
           ],
           // No `series:`. A shape has no reading; handing the frame one would
           // have it speak numbers off a curve that deliberately has none.
-          footnote: l?.circadianDetailForecastFootnote ??
-              'No scale — the shape is the whole output.',
           child: CustomPaint(
             size: Size.infinite,
             // p.ink3, like every other mark on this screen that is not a

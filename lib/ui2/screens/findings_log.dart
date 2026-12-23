@@ -109,9 +109,7 @@ class FindingsLog extends StatelessWidget {
         // re-derived changes here with it — including out of existence.
           Text(
             l?.findingsLogDerivedNote ??
-                'Worked out from your own days each time this opens, not '
-                    'written down when it happened — so if a day is '
-                    're-analysed, what it says here changes with it.',
+                'Entries can change or disappear if a day is analysed again.',
             style: F.cap.copyWith(color: p.ink3, height: 1.5),
           ),
       ],

@@ -276,12 +276,12 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                       icon: LucideIcons.triangleAlert,
                     ),
                   ],
-                  if (b != null)
+                  // No request, nothing to disclose: the note already says it.
+                  if (b != null && b.calledModel)
                     SentPayload(
                       inputs: b.inputs,
                       endpoint: b.endpoint,
                       model: b.model,
-                      asked: b.calledModel,
                       durationsAsHm: b.sentDurationsAsHm,
                     ),
                 ],
@@ -308,11 +308,6 @@ class SentPayload extends StatelessWidget {
   final String? endpoint;
   final String? model;
 
-  /// Whether a model was called at all — [Briefing.calledModel]. False for a
-  /// nightly sweep that found nothing: there was no request, so the banner may
-  /// not describe one.
-  final bool asked;
-
   /// Whether durations went out as hours and minutes ([Briefing.sentDurationsAsHm]).
   /// A note from before that change was sent as raw minutes, and says so here.
   final bool durationsAsHm;
@@ -322,7 +317,6 @@ class SentPayload extends StatelessWidget {
     required this.inputs,
     required this.endpoint,
     this.model,
-    this.asked = true,
     this.durationsAsHm = true,
   });
 
@@ -381,12 +375,8 @@ class SentPayload extends StatelessWidget {
     final local = base != null && isLocal(base);
     final modelName = model ?? '';
     final keys = inputs.keys.toList()..sort();
-    // An empty payload is not "we sent an empty payload". The nightly sweep
-    // calls no model at all on a day with no finding, so the banner must not go
-    // on describing a request that never happened.
-    final none = !asked;
     return Section(
-      none || !local
+      !local
           ? (l?.aiBriefingSentSection ?? 'What was sent')
           : (l?.aiBriefingReadSection ?? 'What was read'),
       Column(
@@ -394,22 +384,18 @@ class SentPayload extends StatelessWidget {
         children: [
           Surface(
             elevation: 0,
-            color: p.wash(none || local ? C.green : C.orange),
+            color: p.wash(local ? C.green : C.orange),
             child: Row(
               children: [
                 Icon(
-                  none || local ? LucideIcons.house : LucideIcons.cloudUpload,
+                  local ? LucideIcons.house : LucideIcons.cloudUpload,
                   size: 17,
-                  color: p.on(none || local ? C.green : C.orange),
+                  color: p.on(local ? C.green : C.orange),
                 ),
                 const SizedBox(width: S.x3),
                 Expanded(
                   child: Text(
-                    none
-                        ? (l?.aiBriefingNoneBody ??
-                              'Nothing. There was no request — the note above was '
-                                  'written on this phone.')
-                        : unknown
+                    unknown
                         ? (l?.aiBriefingUnknownBody ??
                               'This note was saved before the app recorded where briefings go, so it can’t say where these numbers were sent.')
                         : local
@@ -427,16 +413,7 @@ class SentPayload extends StatelessWidget {
             ),
           ),
           const SizedBox(height: S.x3),
-          if (none)
-            StatusCard(
-              l?.aiBriefingNoneCardTitle ??
-                  'Nothing stood out, so nothing was asked',
-              l?.aiBriefingNoneCardBody ??
-                  'The sweep runs on this phone. It only calls a model when it has '
-                      'a finding to hand it, and today it had none.',
-              icon: LucideIcons.circleSlash,
-            )
-          else if (keys.isEmpty)
+          if (keys.isEmpty)
             StatusCard(
               l?.aiBriefingEmptyCardTitle ?? 'Nothing was available to send',
               l?.aiBriefingEmptyCardBody ??
