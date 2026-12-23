@@ -602,9 +602,15 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           } catch (_) {
             on = false;
           }
+          // Armed with no band hears nothing and cannot buzz: say so.
+          final unlinked =
+              on && !c.select<AppState, bool>((a) => a.isConnected);
           return ActionCard(
             l?.wellnessStayAwakeTitle ?? 'Stay awake',
-            on
+            unlinked
+                ? (l?.wellnessStayAwakeNoBand ??
+                    'On, but the band is not connected. It cannot buzz until it reconnects.')
+                : on
                 ? (l?.wellnessStayAwakeOnMeta ??
                     'On. Learning your awake level for 10 minutes, then the band buzzes if your heart rate stays 8 bpm or more below it for 90 seconds.')
                 : (l?.wellnessStayAwakeMeta ??
@@ -1240,6 +1246,15 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   Widget _medication(BuildContext c, _WellnessData data) {
     final l = AppLocalizations.of(c);
+    // Times with no dose row today: still listed, so they can be edited or
+    // removed on any day.
+    final others = [
+      for (final d in data.meds)
+        for (final sch in d.schedule)
+          if (!data.slots.any(
+              (s) => s.def.key == d.key && s.slotMin == sch.minuteOfDay))
+            _scheduleRow(c, d, sch),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1269,14 +1284,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             const SizedBox(height: S.x3),
             Surface(
               pad: const EdgeInsets.symmetric(vertical: S.x2),
-              child: Column(
-                children: [
-                  for (final d in data.meds)
-                    for (final sch in d.schedule) _scheduleRow(c, d, sch),
-                ],
-              ),
+              child: Column(children: others),
             ),
-          ] else
+          ] else ...[
             Surface(
               pad: const EdgeInsets.symmetric(horizontal: S.x4),
               child: Column(
@@ -1295,6 +1305,15 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                 ],
               ),
             ),
+            if (others.isNotEmpty)
+              Section(
+                l?.wellnessAlsoScheduled ?? 'Also scheduled',
+                Surface(
+                  pad: const EdgeInsets.symmetric(vertical: S.x2),
+                  child: Column(children: others),
+                ),
+              ),
+          ],
           Section(
             l?.wellnessAdherence ?? 'Adherence',
             // An empty denominator is not an adherence of nothing. Consistency
@@ -1336,11 +1355,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   /// One scheduled time that is not due today: what it is, and when it is due.
   ///
-  /// Tapping goes straight to the schedule and NOT to `_medActions` — a slot
-  /// that is not due cannot be taken or skipped, and offering either would
-  /// write a dose row for a day the medication was never scheduled on.
-  /// Changing when it is due is the only honest action here, and it is also
-  /// the one that brings the tracker back.
+  /// Its actions are days and remove only: a slot that is not due cannot be
+  /// taken or skipped, and offering either would write a dose row for a day
+  /// the medication was never scheduled on.
   Widget _scheduleRow(BuildContext c, MedDef d, MedSchedule sch) {
     final slot = MedSlot(
       def: d,
@@ -1355,7 +1372,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       d.label,
       // `timeLabel`, so the two halves of this tab print a time the same way.
       sub: '${_daysLabel(c, sch.days)} · ${slot.timeLabel}',
-      onTap: () => _editSchedule(c, slot),
+      onTap: () => _medActions(c, slot, due: false),
     );
   }
 
@@ -1408,7 +1425,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     }
   }
 
-  Future<void> _medActions(BuildContext c, MedSlot s) async {
+  Future<void> _medActions(BuildContext c, MedSlot s, {bool due = true}) async {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final skipped = s.state == DoseState.skipped;
@@ -1429,6 +1446,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                 style: F.head.copyWith(color: p.ink),
               ),
             ),
+            if (due)
             _SheetAction(
               LucideIcons.circleSlash,
               skipped
