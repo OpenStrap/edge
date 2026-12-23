@@ -227,7 +227,7 @@
     }
   },
   "dataDatabaseShared": "База данных передана. Это полная копия.",
-  "dataEncryptedBackupShared": "Зашифрованная резервная копия передана. Без пароля её не сможет открыть никто — включая это приложение и разработчиков.",
+  "dataEncryptedBackupShared": "Зашифрованная резервная копия передана. Сохраните пароль: без него файл не открыть.",
   "dataDaysReanalyzed": "{n, plural, one{Повторно проанализирован {n} день.} few{Повторно проанализировано {n} дня.} many{Повторно проанализировано {n} дней.} other{Повторно проанализировано {n} дня.}}",
   "@dataDaysReanalyzed": {
     "placeholders": {
@@ -277,8 +277,8 @@
   "devicesMySources": "Мои источники",
   "devicesNoBandPaired": "Браслет не подключён",
   "devicesNothingMeasuringYet": "Пока ничего не измеряется",
-  "devicesPhoneCountingBody": "Телефон считает только шаги. Пульс, сон, восстановление и температура недоступны, пока не подключён браслет.",
-  "devicesNothingMeasuringBody": "Браслет не подключён и шаги с телефона не поступают, поэтому приложение не будет оценивать показатели приблизительно.",
+  "devicesPhoneCountingBody": "Телефон считает только шаги. Подключите браслет для пульса, сна, восстановления и температуры.",
+  "devicesNothingMeasuringBody": "Ничего не измеряется. Подключите браслет или включите шаги с телефона.",
   "devicesPairABand": "Подключить браслет",
   "devicesLive": "СЕЙЧАС",
   "devicesQualityLadder": "КАЧЕСТВО ИСТОЧНИКОВ",
@@ -368,7 +368,7 @@
   },
   "devicesForgetBandBody": "Браслет перестанет синхронизироваться, пока вы снова его не сопряжёте. Всё, что уже сохранено на телефоне, останется.",
   "devicesSupport": "Поддержка",
-  "devicesSensorExperimentalSub": "Данные декодируются по протоколу, но не проверены на реальном устройстве — ни у кого из участников проекта его нет.",
+  "devicesSensorExperimentalSub": "Ещё не проверено на реальном устройстве, показания могут быть неверными.",
   "devicesWhatItDoes": "Возможности",
   "devicesLastData": "Последние данные",
   "devicesNothingBankedYet": "Пока нет сохранённых данных",
@@ -383,7 +383,7 @@
   "devicesHeartRate": "Пульс",
   "devicesRightNow": "Сейчас",
   "devicesCalibration": "Калибровка",
-  "devicesBandExperimentalSub": "Данные браслета декодируются, но никто из участников проекта его не носил. Показатели проверены только по протоколу, а не на реальном устройстве.",
+  "devicesBandExperimentalSub": "Ещё не проверено на реальном устройстве, показания могут быть неверными.",
   "devicesBuzzTheBand": "Вибрация браслета",
   "devicesFindItByFeel": "Найти по вибрации",
   "devicesInstallImage": "Установить образ",
@@ -419,9 +419,9 @@
       }
     }
   },
-  "flashCommitting": "Отправка подтверждения…",
+  "flashCommitting": "Установка…",
   "flashCommitted": "Браслет принял образ. Это не подтверждает, что он работает. Проверьте версию прошивки браслета после перезапуска.",
-  "flashCommitUnknown": "Подтверждение отправлено, но браслет не ответил. Оно могло быть применено, а могло и нет. Не повторяйте попытку. Проверьте версию прошивки браслета после перезапуска.",
+  "flashCommitUnknown": "Браслет не ответил после команды установки. Образ мог установиться, а мог и нет. Не повторяйте попытку. Проверьте версию прошивки браслета после перезапуска.",
   "flashBlockNoImage": "Сначала выберите файл образа.",
   "flashBlockTooLarge": "Этот файл слишком велик для образа.",
   "flashBlockNoLink": "Подключите WHOOP 5 и дождитесь окончания синхронизации.",
@@ -439,7 +439,7 @@
   },
   "flashFailTakeover": "Не удалось взять управление соединением.",
   "flashFailStart": "Браслет не принял начало обновления.",
-  "flashFailData": "Браслет отклонил данные на байте {offset}. Ничего не было применено.",
+  "flashFailData": "Браслет отклонил данные на байте {offset}. Ничего не установлено.",
   "@flashFailData": {
     "placeholders": {
       "offset": {
@@ -447,9 +447,9 @@
       }
     }
   },
-  "flashFailVerify": "Браслет не проверил образ. Ничего не было применено.",
-  "flashFailCancelled": "Отменено. Ничего не было применено.",
-  "flashFailCommitRejected": "Браслет не принял подтверждение.",
+  "flashFailVerify": "Браслет не подтвердил образ. Ничего не установлено.",
+  "flashFailCancelled": "Отменено. Ничего не установлено.",
+  "flashFailCommitRejected": "Браслет отказался устанавливать образ.",
   "flashPickUnreadable": "Не удалось прочитать этот файл.",
   "flashConfirmTitle": "Установить этот образ?",
   "flashConfirmBody": "Браслет получил файл и проверил его. Ничего не будет установлено, пока вы не нажмёте «Уверен», и это нельзя отменить.\n\n{name}\nsha256 {sha}",
@@ -470,7 +470,7 @@
   "pairSensorAddASensor": "Добавить датчик",
   "pairSensorWhatThisAdds": "Что это даёт",
   "pairSensorPairAnother": "Подключить ещё",
-  "pairSensorSearchWouldHideSheet": "Поиск закроет системное окно сопряжения",
+  "pairSensorSearchWouldHideSheet": "Есть WHOOP? Сначала подключите его",
   "pairSensorKeyTitle": "Уже настроено в другом приложении?",
   "pairSensorKeyBody": "Есть ключ этого устройства? Вставьте его, чтобы обойтись без сброса. Несколько ключей, по одному в строке, пробуются по очереди. Оставьте пустым для обычного сопряжения.",
   "pairSensorKeyHint": "32 шестнадцатеричных символа или base64 — один ключ на строку",
@@ -489,7 +489,7 @@
   "devicePickerNearby": "Рядом",
   "devicePickerScanning": "Поиск устройств поблизости…",
   "devicePickerBlurbBand": "Браслет, для которого создано это приложение. WHOOP 4 или 5.",
-  "devicePickerBlurbRing": "Читает данные напрямую с кольца — без аккаунта и подписки Oura.",
+  "devicePickerBlurbRing": "Кольцо Oura. Подписка Oura не нужна.",
   "devicePickerBlurbPolarPmd": "Polar Verity Sense или OH1. Оптически измеренные интервалы между ударами передаются во время тренировки, как у нагрудного датчика.",
   "devicePickerBlurbSensor": "Нагрудный датчик или датчик на руку для измерения интервалов между ударами во время тренировки.",
   "devicePickerBlurbCoros": "Спортивные часы. Читает заряд и текущий пульс; записанные тренировки остаются на часах.",
@@ -671,7 +671,7 @@
       }
     }
   },
-  "welcomeHeadline": "Данные с браслета — на вашем телефоне",
+  "welcomeHeadline": "Настройте браслет",
   "welcomeSubhead": "Все показатели рассчитываются на этом телефоне по исходному сигналу.",
   "welcomeSetUpMyBand": "Настроить браслет",
   "welcomeImporting": "Импорт…",
@@ -785,8 +785,8 @@
       }
     }
   },
-  "welcomeSummariesDidNotTitle": "Дни импортированы, сводные данные — нет",
-  "welcomeSummariesDidNotBody": "Все импортированные строки сохранены, но обновить тренды не удалось ({error}). Чтобы исправить, откройте «Аналитика» и запустите повторный анализ.",
+  "welcomeSummariesDidNotTitle": "Импорт выполнен, но тренды не обновились",
+  "welcomeSummariesDidNotBody": "Импортированные данные сохранены, но обновить тренды не удалось ({error}). Откройте «Аналитика» и нажмите «Пересчитать всё».",
   "@welcomeSummariesDidNotBody": {
     "placeholders": {
       "error": {
@@ -814,7 +814,7 @@
   "welcomeExportAgainInDateOrder": "Экспортировать заново по порядку дат",
   "scanBarcodeTitle": "Сканировать штрихкод",
   "scanBarcodeClose": "Закрыть",
-  "scanBarcodeInstructions": "Поместите штрихкод в рамку. Съёмка не записывается — считываются только цифры.",
+  "scanBarcodeInstructions": "Поместите штрихкод в рамку.",
   "scanBarcodeNoAccessTitle": "Нет доступа к камере",
   "scanBarcodeCameraFailedTitle": "Камера не запустилась",
   "scanBarcodeNoAccessBody": "Для сканирования нужна камера. Приложению пока не предоставлен доступ к ней.",
@@ -1132,7 +1132,7 @@
   "dayStepsYourPhone": "Ваш телефон",
   "dayStepsYourBand": "Ваш браслет",
   "dayStepsCounted": "Подсчитано",
-  "dayStepsHonestyMixed": "Подсчитано браслетом и телефоном. Браслет может занижать ходьбу и принимать работу руками за шаги; телефон считает шаги, только когда он при вас.",
+  "dayStepsHonestyMixed": "Телефон считает шаги, только когда он при вас.",
   "dayStepsHonestyStrap": "Подсчитано на запястье: шаги при ходьбе могут недосчитываться, а ритмичная работа руками — приниматься за ходьбу.",
   "dayStepsHonestyPhone": "Подсчитано телефоном: учтены только шаги, когда вы носили его с собой.",
   "roughNightSignRhr": "пульс в покое был выше",
@@ -1152,7 +1152,7 @@
   "roughNightWarmRoom": "Температура кожи была выше обычного. Тёплая комната тоже может это объяснять.",
   "roughNightDismiss": "Скрыть",
   "roughNightDefaultHeadline": "Ночь была тяжелее обычного",
-  "roughNightSummary": "{sentence}, в сравнении с вашими ночами. Это измерения за ночь, а не оценка вас.",
+  "roughNightSummary": "{sentence}, в сравнении с вашими ночами.",
   "@roughNightSummary": {
     "placeholders": {
       "sentence": {
@@ -2113,7 +2113,7 @@
   "coachNoDataTitle": "Пока нет данных для чтения",
   "coachNoModelsListed": "Сервис не предоставил список моделей. Введите название ниже.",
   "coachNotSetUp": "Не настроено",
-  "coachNotSetUpBody": "Выберите модель на своём компьютере или любого совместимого с OpenAI провайдера со своим ключом. Данные в любом случае не проходят через OpenStrap.",
+  "coachNotSetUpBody": "Выберите модель на своём компьютере или любого совместимого с OpenAI провайдера со своим ключом.",
   "coachNotSetUpTitle": "Тренер не настроен",
   "coachPastChats": "ПРОШЛЫЕ ЧАТЫ",
   "coachPickModelFirst": "Сначала выберите или укажите модель.",
@@ -2747,7 +2747,7 @@
   "cycleReproNoneWhy": "Без фазы и следующей предполагаемой даты. Биометрические данные по-прежнему отображаются.",
   "cycleReproNotSet": "Не задано",
   "cycleTrackingOffTitle": "Отслеживание цикла выключено",
-  "cycleTrackingOffBody": "Данные остаются на этом телефоне.",
+  "cycleTrackingOffBody": "Отмечайте начало менструации, чтобы считать день цикла.",
   "cycleTurnOnTracking": "Включить отслеживание цикла",
   "cycleNoPeriodTitle": "Менструация пока не записана",
   "cycleNoPeriodBody": "Подсчёт по записанным вами дням.",
@@ -2862,7 +2862,7 @@
   "cycleUnitMs": "мс",
   "cycleNotEnoughDescribeDayTitle": "Пока недостаточно циклов для описания дня",
   "cycleNotEnoughDescribeDayBody": "Каждая точка — центральное значение одного и того же дня как минимум двух ваших циклов. Пока ни для одной точки нет двух циклов.",
-  "cycleOwnPastCyclesDescribed": "Описание ваших прошлых циклов. Дни, до которых дошёл только один цикл, пустые. Это прошлое, а не прогноз.",
+  "cycleOwnPastCyclesDescribed": "Описание ваших прошлых циклов. Дни, до которых дошёл только один цикл, пустые.",
   "cycleDayOneLabel": "День 1",
   "cycleDayNLabel": "День {n}",
   "@cycleDayNLabel": {
@@ -2974,7 +2974,7 @@
   "cycleHideLengths": "Скрыть длительность циклов",
   "cycleDescriptiveOnly": "Только описание.",
   "cycleNotEnoughDerivedNights": "За этот цикл пока мало ночей с оценкой",
-  "cycleMdcNoteInsideSpread": " Все дни здесь в пределах вашего обычного разброса между ночами: наибольший разрыв — {s}, а {n} — наименьшее реальное изменение. Это форма, а не сдвиг.",
+  "cycleMdcNoteInsideSpread": " Все дни здесь в пределах вашего обычного разброса между ночами: наибольший разрыв — {s}, а {n} — наименьшее реальное изменение.",
   "@cycleMdcNoteInsideSpread": {
     "placeholders": {
       "s": {
@@ -3010,7 +3010,7 @@
       }
     }
   },
-  "healthReadFailedBody": "Не удалось загрузить сохранённые строки. Ничего не удалено — ошибка произошла при чтении.",
+  "healthReadFailedBody": "Ничего не удалено.",
   "healthTryAgain": "Повторить",
   "healthWhatVitals": "показатели",
   "healthWhatLabResults": "результаты анализов",
@@ -3103,7 +3103,7 @@
       }
     }
   },
-  "healthZeroDaysStored": "Сохранённых дней: 0.",
+  "healthZeroDaysStored": "Пока нет измерений.",
   "healthAsOf": " · на {date}",
   "@healthAsOf": {
     "placeholders": {
@@ -3180,7 +3180,7 @@
     }
   },
   "healthOneNightNotTrend": "Одной ночи недостаточно для динамики",
-  "healthMeasuresWithHistory": "Показатели с историей на этом устройстве",
+  "healthMeasuresWithHistory": "Показатели с историей",
   "healthEachOneOpens": "Каждый показатель открывает график, ваш диапазон и объяснение расчёта.",
   "healthCatHeartRhythm": "Сердце и ритм",
   "healthCatBreathing": "Дыхание",
@@ -3209,9 +3209,9 @@
   "healthBlurbWear": "Минуты с записью браслета",
   "healthNothingMeasuredHere": "Здесь пока ничего не измерено",
   "healthNotMeasuredYet": "Пока не измерено",
-  "healthNoDayProduced": "Ни за один день на устройстве показатель не получен.",
+  "healthNoDayProduced": "Пока нет измерений.",
   "healthNoLabResults": "Нет результатов анализов",
-  "healthNoLabResultsBody": "Записей нет. Всё добавленное хранится на этом устройстве; удалённые данные исчезают с него.",
+  "healthNoLabResultsBody": "Добавьте результат из анализа крови.",
   "healthLastPanel": "Последний анализ {date} · введено вручную",
   "@healthLastPanel": {
     "placeholders": {
@@ -3596,7 +3596,7 @@
   "homeRecoveryStallCall": "Вызвать экстренные службы",
   "homeRecoveryStallCallFailed": "Не удалось открыть набор номера. Позвоните в экстренные службы с другого телефона.",
   "homeLoadFailedTitle": "Не удалось прочитать сегодняшний день",
-  "homeLoadFailedBody": "Сохранённый день не загрузился. Ничего не удалено: это ошибка чтения, а не отсутствие данных.",
+  "homeLoadFailedBody": "Ничего не удалено.",
   "homeDayLoadFailedTitle": "Не удалось прочитать {day}",
   "@homeDayLoadFailedTitle": {
     "placeholders": {
@@ -3607,7 +3607,7 @@
     }
   },
   "wellnessLoadFailedTitle": "Не удалось прочитать",
-  "wellnessLoadFailedBody": "Не удалось прочитать сохранённые данные. Ничего не удалено — это сбой чтения, а не отсутствие данных.",
+  "wellnessLoadFailedBody": "Ничего не удалено.",
   "homeTryAgain": "Повторить",
   "homeNothingDerivedTitle": "Ночей с оценкой пока нет",
   "homeNothingDerivedBody": "Наденьте устройство на ночь и откройте приложение утром.",
@@ -3850,7 +3850,7 @@
   "wellnessNoDriversBody": "Нужно достаточно ночей, чтобы определить ваш обычный уровень.",
   "wellnessSleepNeedTonight": "Потребность во сне на эту ночь",
   "wellnessNoSleepNeedTitle": "Потребность во сне ещё не определена",
-  "wellnessNoSleepNeedBody": "В записях нет объяснения, почему отсутствует потребность на эту ночь.",
+  "wellnessNoSleepNeedBody": "Потребность во сне на эту ночь недоступна.",
   "wellnessTonightsNeed": "Потребность на эту ночь",
   "wellnessSleepDebt": "Недосып",
   "wellnessAddedForStrain": "Добавлено из-за нагрузки",
@@ -4180,7 +4180,7 @@
   "sleepDetailCorrectionFailedTitle": "Исправление не применено",
   "sleepDetailBedTimeHelp": "КОГДА ВЫ ЛЕГЛИ В ПОСТЕЛЬ",
   "sleepDetailWakeTimeHelp": "КОГДА ВЫ ВСТАЛИ",
-  "sleepDetailReanalyseFailed": "Ночь не пересчитана: шёл другой пересчёт или произошла ошибка. Время сохранено: откройте «Аналитика» и запустите повторный анализ.",
+  "sleepDetailReanalyseFailed": "Время сохранено, но эта ночь не обновилась. Откройте «Аналитика» и запустите повторный анализ.",
   "sleepDetailWindowUnrecorded": "Время сохранено, но браслет почти всё это время ничего не записывал (был снят или заряжался), поэтому оценивать нечего.",
   "sleepDetailWindowNoSleep": "Время сохранено, но в записях браслета за эти часы нет сна, который можно оценить.",
   "sleepDetailNightUnrecorded": "Пульс указывает на ночной сон, но большую часть ночи браслет записал слишком мало данных о движении, поэтому оценивать нечего.",
@@ -4429,8 +4429,8 @@
   "workoutMechanicalLoadTitle": "Механическая нагрузка",
   "workoutKgLiftedUnit": "кг поднято",
   "workoutTonnageFootnoteIntro": "Повторы × вес по подходам, в которых вы указали вес. ",
-  "workoutTonnageFootnotePartial": "Подходы без веса не учитываются: это нижняя граница, а не полная сумма. ",
-  "workoutTonnageFootnoteOutro": "Точно для введённых значений, но не позволяет сравнивать разные упражнения. Поэтому не участвует в оценке нагрузки и восстановления.",
+  "workoutTonnageFootnotePartial": "Подходы без веса не учитываются, поэтому реальный итог больше. ",
+  "workoutTonnageFootnoteOutro": "Не сравнивайте итоги разных упражнений. Не учитывается в нагрузке и восстановлении.",
   "workoutOverreachHeadline": "Нагрузка за 7 дней в {ratio} раза выше обычной за шесть недель, а пульс в покое был повышен в {nightsElevated} из {nightsConsidered} ночей.",
   "@workoutOverreachHeadline": {
     "placeholders": {
@@ -4451,9 +4451,9 @@
   "workoutFitnessLabel": "тренированность",
   "workoutDailyLoadTitle": "Нагрузка на сердце по дням",
   "workoutTrimpUnit": "баллы",
-  "workoutDailyLoadFootnoteIntro": "Очки нагрузки на сердце без верхнего предела: минуты в каждой зоне пульса, более высокие зоны весят больше. Нагрузка за день показывает тот же пульс по шкале 0–21. ",
+  "workoutDailyLoadFootnoteIntro": "Минуты в каждой зоне пульса, высокие зоны весят больше. Без верхнего предела, в отличие от нагрузки (0–21). ",
   "workoutDailyLoadAllDays": "Последние семь дней.",
-  "workoutDailyLoadPartialDays": "Значение получено за {days} из последних семи дней.",
+  "workoutDailyLoadPartialDays": "Данные за {days} из последних 7 дней.",
   "@workoutDailyLoadPartialDays": {
     "placeholders": {
       "days": {
@@ -4667,7 +4667,7 @@
   "workoutWeekdayAbbrSat": "Сб",
   "workoutWeekdayAbbrSun": "Вс",
   "activitySetupRouteLabel": "Маршрут",
-  "activitySetupRouteDetail": "Записывается при доступной геолокации и хранится на этом телефоне",
+  "activitySetupRouteDetail": "Записывается при доступной геолокации",
   "activitySetupHeartRateLabel": "Пульс",
   "activitySetupBandConnected": "Браслет подключён",
   "activitySetupNoBandConnected": "Браслет не подключён",
@@ -4678,7 +4678,7 @@
   "activitySetupRoundsLabel": "Раунды",
   "activitySetupPrivateDetail": "Скрыто из сводок и экспорта",
   "activitySetupCaloriesNeedWeight": "Для калорий нужен ваш вес.",
-  "activitySetupNoMetEstimate": "Предварительной оценки нет: у активности нет опубликованного уровня усилия. Калории будут по пульсу, когда известны профиль и ваш диапазон пульса.",
+  "activitySetupNoMetEstimate": "Предварительной оценки нет. Калории будут по пульсу, когда известны профиль и ваш диапазон пульса.",
   "activitySummaryCalorieNoMet": "Оценка по пульсу и весу. Для этой активности нет опубликованного уровня усилия, поэтому он не используется.",
   "activitySetupCalorieEstimate": "Около {est} ккал за {minutes} мин, по уровню усилия активности ({met}× от покоя) и вашему весу.",
   "@activitySetupCalorieEstimate": {
@@ -4758,8 +4758,8 @@
   "dayStrainTitle": "Нагрузка за день",
   "dayStrainNoTraceTitle": "Нет графика нагрузки за этот день",
   "dayStrainNoMinuteTraceTitle": "Нет поминутного графика за этот день",
-  "dayStrainNoReasonBody": "В записях нет объяснения, почему за этот день не получена нагрузка.",
-  "dayStrainScoredNoTraceBody": "Нагрузка за день — {strain}. Минуты бодрствования, по которым она рассчитана, за этот день не сохранены.",
+  "dayStrainNoReasonBody": "За этот день нет нагрузки.",
+  "dayStrainScoredNoTraceBody": "Нагрузка за день: {strain}. Поминутного графика нет.",
   "@dayStrainScoredNoTraceBody": {
     "placeholders": {
       "strain": {
@@ -4809,7 +4809,7 @@
   "dayStrainHowSet": "Как определяются зоны",
   "dayStrainInputsSection": "Из чего складывается",
   "dayStrainInputsBase": "Насколько усердно сердце работало во время бодрствования, по минутам в каждой зоне пульса, по шкале 0–21.",
-  "dayStrainInputsMaxHr": "Расчёт выполнен с предполагаемым максимальным пульсом {maxHr} уд/мин — оценкой по возрасту и браслету, а не измерением.",
+  "dayStrainInputsMaxHr": "Принят максимальный пульс {maxHr} уд/мин: это оценка по возрасту, а не измерение.",
   "@dayStrainInputsMaxHr": {
     "placeholders": {
       "maxHr": {
@@ -4817,7 +4817,7 @@
       }
     }
   },
-  "dayStrainInputsMeasuredCeilingNote": "Шкала зон использует измеренный максимум. Нагрузка — нет, поэтому уже показанные оценки нагрузки не меняются.",
+  "dayStrainInputsMeasuredCeilingNote": "Шкала зон использует измеренный максимум. Нагрузка использует оценку.",
   "dayStrainInputsRhrAnchor": "Вторая опорная точка — пульс в покое за предыдущую ночь. Пропущенная браслетом ночь влияет на весь день.",
   "activityZonesTitle": "Зоны пульса",
   "activityZonesYourZonesSection": "Ваши зоны",
@@ -4903,7 +4903,7 @@
   "activityZonesShapePyramidal": "Большинство минут — лёгкая нагрузка, меньше — средняя, ещё меньше — высокая: пирамида.",
   "activityZonesShapePolarised": "Большинство минут — лёгкая нагрузка, остальные — высокая. Средней почти нет.",
   "activityZonesShapeMiddleHeavy": "Большинство минут приходится на среднюю нагрузку.",
-  "activityZonesShapeSummary": "Лёгкая нагрузка: {easy} мин, средняя: {moderate}, высокая: {hard}, за {sessions} тренировок. Это описание, а не цель.",
+  "activityZonesShapeSummary": "Лёгкая нагрузка: {easy} мин, средняя: {moderate}, высокая: {hard}, за {sessions} тренировок.",
   "@activityZonesShapeSummary": {
     "placeholders": {
       "easy": {
@@ -4929,11 +4929,11 @@
   "activityShareRemovePhoto": "Удалить фото",
   "activityShareBasemapHeader": "КАРТА",
   "activityShareDrawMap": "Показать настоящую карту",
-  "activityShareMapHint": "Запрашивает участки карты маршрута у CARTO. При отключении показан только маршрут",
+  "activityShareMapHint": "Отправляет район маршрута в CARTO, чтобы получить улицы",
   "activityShareFetchingMapTitle": "Загрузка карты",
-  "activityShareFetchingMapBody": "Карточка появится после загрузки всех участков карты.",
+  "activityShareFetchingMapBody": "Это займёт несколько секунд.",
   "activityShareNoMapTitle": "Нет карты для этой карточки",
-  "activityShareNoMapBody": "Не удалось загрузить карту, поэтому показан только маршрут. Остальное содержимое карточки не изменилось.",
+  "activityShareNoMapBody": "Карта не загрузилась. Маршрутом можно поделиться и без неё.",
   "activityShareStatusPrivateTitle": "Это личная тренировка",
   "activityShareStatusPrivateBody": "Скрыта из сводок и экспорта.",
   "activityPosterFormatPost": "Публикация",
@@ -5136,7 +5136,7 @@
     }
   },
   "activitySummaryOneMinutePulse": "Только одна минута пульса",
-  "activitySummaryPulseGapNote": "Браслет определил пульс в {have} из {total} минут. Пробелы ожидаемы; показана только доступная часть.",
+  "activitySummaryPulseGapNote": "Пульс определён в {have} из {total} минут. Пробелы нормальны.",
   "@activitySummaryPulseGapNote": {
     "placeholders": {
       "have": {
@@ -5153,7 +5153,7 @@
   "activitySummaryNoHrTitle": "Нет пульса за эту тренировку",
   "activitySummaryNoHrBody": "Во время тренировки браслет ничего не передал.",
   "activitySummaryCheckBandConnection": "Проверить подключение браслета",
-  "activitySummaryPartialTrace": "Неполный график: браслет передал {pct}% этих минут.",
+  "activitySummaryPartialTrace": "Пульс записан для {pct}% этой тренировки.",
   "@activitySummaryPartialTrace": {
     "placeholders": {
       "pct": {
@@ -5402,17 +5402,17 @@
       }
     }
   },
-  "activityLiveNoHrBody": "Браслет не подключён. Данные тренировки не поступают.",
+  "activityLiveNoHrBody": "Браслет не подключён.",
   "activityLiveNoHrTitle": "Нет пульса",
-  "activityLiveNoHrYetBody": "Браслет подключён, но пульс ещё не передал. Наденьте его плотно, на ширину пальца выше косточки запястья.",
+  "activityLiveNoHrYetBody": "Носите браслет плотно, на палец выше косточки запястья.",
   "activityLiveWarmupTitle": "Пульс резко вырос",
   "activityLiveWarmupBody": "За несколько минут вы перешли от покоя в тяжёлую зону. Сбавьте темп и дайте пульсу успокоиться.",
   "activityLiveNoHrYetTitle": "Пульс пока не получен",
   "activityLiveNoneYet": "Пока нет",
-  "activityLiveNoRouteFailedBody": "Телефон вернул ошибку при запросе координат.",
+  "activityLiveNoRouteFailedBody": "Телефон не смог определить ваше местоположение.",
   "activityLiveNoRouteFailedTitle": "Нет маршрута: ошибка геолокации",
   "activityLiveNoRouteNotAllowedTitle": "Нет маршрута: геолокация запрещена",
-  "activityLiveNoRouteOffBody": "Геолокация телефона выключена. Координаты не поступают.",
+  "activityLiveNoRouteOffBody": "Включите геолокацию, чтобы записать маршрут.",
   "activityLiveNoRouteOffTitle": "Нет маршрута: геолокация выключена",
   "activityLiveOneLapFewer": "Убрать один круг",
   "activityLiveOpenSettings": "Открыть настройки",
@@ -5500,7 +5500,7 @@
       }
     }
   },
-  "activityLiveRouteFootnoteNoDistance": "Старт отмечен. Расстояние появится после уточнения координат.",
+  "activityLiveRouteFootnoteNoDistance": "Расстояние появится, когда GPS стабилизируется.",
   "activityLiveRouteFootnoteWithDistance": "{distance} по записанным координатам.",
   "@activityLiveRouteFootnoteWithDistance": {
     "placeholders": {
@@ -5658,7 +5658,7 @@
   "settingsNavTitle": "Настройки",
   "settingsGroupTheBand": "Браслет",
   "settingsAlarmRowTitle": "Будильник",
-  "settingsAlarmRowSub": "Вибрация на запястье по часам самого браслета",
+  "settingsAlarmRowSub": "Вибрирует на запястье",
   "settingsBedtimeGuardRowTitle": "Страж отхода ко сну",
   "settingsBedtimeGuardRowSub": "Вибрирует, если пульс 10 минут держится на 15–44 уд/мин выше пульса покоя в течение 3 часов после обычного времени сна. Не во время тренировок. Только пульс. Нужно, чтобы приложение работало, а браслет был подключён. Не более двух сигналов за ночь.",
   "settingsZoneAlertRowTitle": "Сигнал зоны пульса",
@@ -5674,7 +5674,7 @@
   },
   "settingsGroupThisPhone": "Этот телефон",
   "settingsStepsRowTitle": "Шаги",
-  "settingsStepsRowSub": "Счётчик шагов телефона для часов без данных браслета. Данные не покидают устройство",
+  "settingsStepsRowSub": "Счётчик шагов телефона для часов без данных браслета",
   "settingsGroupNotifications": "Уведомления",
   "settingsManageNotificationsRowTitle": "Управление уведомлениями",
   "settingsManageNotificationsRowSub": "Типы уведомлений, тихие часы и выключатели для каждого типа",
@@ -5710,7 +5710,7 @@
   "settingsCrashReportsRowTitle": "Отчёты о сбоях",
   "settingsCrashReportsRowSub": "Отчёты о сбоях и статистика использования, привязанные к случайному ID установки. Без данных о здоровье",
   "settingsBarcodeLookupRowTitle": "Поиск штрихкодов в интернете",
-  "settingsBarcodeLookupRowSub": "Отправляет штрихкод в openfoodfacts.org без сведений о вас",
+  "settingsBarcodeLookupRowSub": "Отправляет штрихкод в openfoodfacts.org",
   "settingsAppLockRowTitle": "Блокировка приложения",
   "settingsAppLockRowSub": "Запрашивать Face ID, отпечаток или код при открытии приложения",
   "settingsAppLockUnavailable": "Сначала настройте блокировку экрана на этом телефоне.",
@@ -5765,7 +5765,7 @@
   "settingsDailyCheckInRowTitle": "Ежедневная запись",
   "settingsDailyCheckInRowSub": "Вечером предлагает записать настроение, энергию и стресс. Не появляется, если за день уже есть оценка",
   "settingsWaterReminderRowTitle": "Напоминание о воде",
-  "settingsWaterReminderRowSub": "Вибрация браслета и уведомление в часы бодрствования напоминают записать напиток. Количество выпитого не измеряется",
+  "settingsWaterReminderRowSub": "Вибрация браслета и уведомление в часы бодрствования напоминают записать напиток",
   "settingsRemindMeEveryRowTitle": "Интервал напоминаний",
   "settingsGroupTheStrap": "Браслет",
   "settingsBuzzOnAppNotificationsRowTitle": "Вибрация при уведомлениях",
@@ -5911,7 +5911,7 @@
   "devicesTierWristOpticalLabel": "Оптический пульс на запястье",
   "devicesTierWristOpticalDetail": "Непрерывная запись пульса, сна и температуры. ВСР измеряется по пульсу на запястье, а не нагрудным датчиком.",
   "devicesTierPhoneLabel": "Только шаги",
-  "devicesTierPhoneDetail": "Датчик движения самого телефона. Только шаги.",
+  "devicesTierPhoneDetail": "Считает телефон. Только шаги.",
   "deviceActionNoneLabel": "Ничего не делать",
   "deviceActionNoneBlurb": "Двойное касание ничего не делает.",
   "deviceActionMediaPlayPauseLabel": "Музыка: воспроизведение / пауза",
@@ -5992,7 +5992,7 @@
   "devicesRequestNotSaved": "Не удалось сохранить запрос. Попробуйте снова.",
   "ecgTitle": "ЭКГ",
   "ecgHeartScreener": "Проверка ритма сердца",
-  "ecgEntryMeta": "WHOOP MG · результат браслета",
+  "ecgEntryMeta": "Запишите ЭКГ с помощью WHOOP MG",
   "ecgOpen": "Открыть",
   "ecgTakeEcg": "Снять ЭКГ",
   "ecgNeedsMg": "Для снятия ЭКГ нужен подключённый WHOOP MG.",
@@ -6034,7 +6034,7 @@
   "ecgBusy": "Сначала завершите другую активную сессию.",
   "ecgIncompatible": "Этот браслет не WHOOP MG.",
   "ecgDisconnected": "Сначала подключите WHOOP MG.",
-  "ecgCleanupIncomplete": "Браслет, возможно, продолжает измерение. Оно будет остановлено при следующем подключении.",
+  "ecgCleanupIncomplete": "Браслет, возможно, ещё записывает. Запись остановится при следующем подключении.",
   "ecgLivePreview": "Текущий сигнал",
   "ecgBandReported": "Результат, сообщённый браслетом",
   "ecgNotDiagnosis": "Категория определена браслетом. Это не диагноз.",
@@ -6085,8 +6085,8 @@
     }
   },
   "ecgWaveformEmpty": "Сигнал этого измерения не сохранён.",
-  "ecgWaveformLabel": "Принятый сигнал в микровольтах, переданных браслетом. Пробелы означают отсутствующие секунды.",
-  "ecgSampleNote": "{count} отсчётов с частотой {rate} Гц, после фильтрации, в мкВ на входе. Отведение и полярность не установлены.",
+  "ecgWaveformLabel": "Сигнал",
+  "ecgSampleNote": "{count} отсчётов с частотой {rate} Гц. Закрашенные пробелы означают пропущенные секунды. График может быть перевёрнут.",
   "@ecgSampleNote": {
     "placeholders": {
       "count": {
@@ -6912,7 +6912,7 @@
   "supplementWithinUserDispersion6ba4c5": "Разброс индивидуальных значений",
   "supplementWorking13b7bf": "Выполнение…",
   "supplementYouHaveNoWakeAlarmaf3d5a": "На эту ночь не установлен будильник пробуждения.",
-  "supplementYouHaveSetYourZones535d10": "Зоны заданы вручную: нет измеренной опорной точки резерва для графика распределения.",
+  "supplementYouHaveSetYourZones535d10": "Этот график работает только с зонами, которые рассчитываем мы. Очистите свои зоны, чтобы пользоваться им.",
   "supplementYouVeBeenStillForbb79a9": "Вы почти не двигались около двух часов.",
   "supplementYourAgeIsNotOn9fe209": "Возраст не указан, а он нужен для расчёта.",
   "supplementYourBandHasnTSynced0a4dfd": "Браслет давно не синхронизировался",
@@ -6992,7 +6992,7 @@
   "presentationNoSleepWasScoredForThisDayRestingHR": "За этот день сон не рассчитан: пульс в покое измеряется только во время сна, а не в часы бодрствования.",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "Индекс стресса Баевского → 0–100; напряжение вегетативной нервной системы в покое (PRV).",
   "presentationNoReadinessInputsPresentNeverImputed": "Нет входных данных для расчёта восстановления — «—» (значения не подставляются искусственно).",
-  "presentationMETValueYourWeightRefinedByHeartRateOr": "MET × ваш вес, с уточнением по пульсу; для занятий без значения MET — только по пульсу.",
+  "presentationMETValueYourWeightRefinedByHeartRateOr": "Калории — это оценка по виду активности, вашему весу и пульсу.",
   "presentationMood": "Настроение",
   "presentationSleepQuality": "Качество сна",
   "presentationHeightCm": "Рост (см)",
@@ -7156,9 +7156,9 @@
       }
     }
   },
-  "devicesCalibrationSub": "Показатели, зависящие от датчика, используют собственные константы этого браслета, поэтому два разных браслета могут дать разные уровни при одинаковой физиологии.",
+  "devicesCalibrationSub": "Некоторые показатели настроены под эту модель браслета и на другой могут отличаться.",
   "devicesCalibrationNotStated": "Пока не указано",
-  "devicesCalibrationNotStatedSub": "Браслет не сообщил своё поколение, а импортированные или старые дни не сообщат никогда. Показатели, зависящие от датчика, не рассчитываются, а не берут значения другого браслета.",
+  "devicesCalibrationNotStatedSub": "Модель браслета пока неизвестна, поэтому некоторые показатели пусты.",
   "devicesBatteryPackSub": "Браслет сообщает данные примерно раз в 10 минут",
   "welcomeArchiveSkipped": "{n, plural, one{{n} день сохранённой истории датчиков в формате, который эта версия не читает. Обновите приложение и снова импортируйте копию.} few{{n} дня сохранённой истории датчиков в формате, который эта версия не читает. Обновите приложение и снова импортируйте копию.} many{{n} дней сохранённой истории датчиков в формате, который эта версия не читает. Обновите приложение и снова импортируйте копию.} other{{n} дня сохранённой истории датчиков в формате, который эта версия не читает. Обновите приложение и снова импортируйте копию.}}",
   "welcomeArchiveRestored": "{n, plural, one{Необработанная история датчиков восстановлена или дополнена за {n} день} few{Необработанная история датчиков восстановлена или дополнена за {n} дня} many{Необработанная история датчиков восстановлена или дополнена за {n} дней} other{Необработанная история датчиков восстановлена или дополнена за {n} дня}}",
@@ -7209,9 +7209,9 @@
   "devicesOuraWriteRefused": "Не удалось отправить команду кольцу. Попробуйте синхронизировать ещё раз.",
   "devicePickerBlurbPebble": "Только Pebble 2 или Pebble 2 SE. Синхронизирует шаги и сон, а на Pebble 2 и пульс (у SE нет датчика пульса).",
   "devicePickerBlurbPolarLoop": "Polar Loop или Polar 360. Синхронизирует пульс, шаги и сон. Работает только с одним телефоном: после подключения здесь он пропадает из приложения Polar, пока не сбросите его до заводских настроек. Экспериментально.",
-  "devicePickerBlurbUltrahuman": "Читает данные напрямую с кольца — без аккаунта и обмена ключами.",
+  "devicePickerBlurbUltrahuman": "Кольцо Ultrahuman. Синхронизирует пульс, шаги, температуру кожи, ВСР и SpO2. Экспериментально.",
   "devicesWhatItDoesBeats": "Интервалы между ударами сохраняются под его именем во время тренировки и несколько минут после. Оценка тренировок по нему экспериментальна и пока выключена.",
-  "devicesWhatItDoesStored": "Всё, что он передаёт, сохраняется под его именем. Оценки по нему экспериментальны и выключены, пока он не проверен на устройстве.",
+  "devicesWhatItDoesStored": "Показания сохраняются. В ваши оценки они пока не входят.",
   "missingSignalActivityLevel": "нет записи активности",
   "missingSignalDeviceHrv": "нет собственной ВСР",
   "missingSignalDeviceResp": "нет собственной частоты дыхания",
@@ -8004,7 +8004,7 @@
   "journalComposeTryAgain": "Повторить",
   "journalComposeAddToJournal": "Добавить в дневник",
   "workoutLoadFailedTitle": "Не удалось прочитать активность",
-  "workoutLoadFailedBody": "Не удалось загрузить ваши тренировки. Ничего не удалено — это ошибка чтения, а не отсутствие данных.",
+  "workoutLoadFailedBody": "Ничего не удалено.",
   "liveHrNoReadingTitle": "Нет живых данных",
   "liveHrNotPairedWhy": "Браслет не подключён к приложению.",
   "liveHrNotPairedFix": "Подключите его в Профиле, чтобы видеть пульс в реальном времени.",
@@ -8019,7 +8019,7 @@
     }
   },
   "liveHrStreamingFix": "Браслет передаёт данные, пока он на запястье и приложение открыто.",
-  "liveHrTraceCaption": "Последние значения ({count}) — {min}–{max} уд/мин. Не сохраняются: это поток в реальном времени, а не запись вашего дня.",
+  "liveHrTraceCaption": "Последние значения ({count}): {min}–{max} уд/мин",
   "@liveHrTraceCaption": {
     "placeholders": {
       "count": {
@@ -8135,9 +8135,9 @@
     }
   },
   "settingsStepCalibration": "Калибровка шагов",
-  "settingsStepCalibrationSub": "Узнаёт, насколько браслет завышает или занижает ваши шаги, и исправляет это на телефоне. На браслет ничего не записывается, и ничего не покидает устройство",
+  "settingsStepCalibrationSub": "Узнаёт, насколько браслет завышает или занижает ваши шаги, и исправляет это",
   "stepCalTitle": "Калибровка шагов",
-  "stepCalIntro": "Браслет считает шаги по собственному датчику движения, и его погрешность зависит от вас. Эти упражнения её измеряют. Ничего не покидает ваш телефон.",
+  "stepCalIntro": "Браслет считает шаги по собственному датчику движения, и его погрешность зависит от вас. Эти упражнения её измеряют.",
   "stepCalSlowTitle": "Медленная ходьба",
   "stepCalSlowSub": "идите медленно, телефон в кармане",
   "stepCalSlowGuide": "Идите медленно и ровно, браслет плотно на руке. Сами отсчитайте 100 шагов.",
@@ -8289,7 +8289,7 @@
       }
     }
   },
-  "welcomeCoachKeyReentry": "API-ключ тренера остаётся в защищённом хранилище и не включён в резервную копию. Введите его снова в настройках ИИ, чтобы пользоваться тренером на этом телефоне.",
+  "welcomeCoachKeyReentry": "В резервной копии нет API-ключа тренера. Введите его снова в настройках ИИ.",
   "welcomeSettingsSkipped": "{n, plural, one{{n} настройку из резервной копии не удалось прочитать, она пропущена} few{{n} настройки из резервной копии не удалось прочитать, они пропущены} many{{n} настроек из резервной копии не удалось прочитать, они пропущены} other{{n} настройки из резервной копии не удалось прочитать, они пропущены}}",
   "@welcomeSettingsSkipped": {
     "description": "Import report: settings rows in the backup that could not be read",
@@ -8300,8 +8300,8 @@
     }
   },
   "welcomeSettingsSkippedBody": "Для них остаются значения этого телефона.",
-  "welcomeCoachChatGptReentry": "Данные входа в ChatGPT остаются в защищённом хранилище и не включены в резервную копию. Войдите снова в настройках ИИ, чтобы пользоваться тренером на этом телефоне.",
-  "welcomeCoachServerReentry": "Адрес вашего собственного сервера коуча не сохранён в резервной копии, потому что адрес может содержать ключ. Введите его снова в настройках ИИ.",
+  "welcomeCoachChatGptReentry": "В резервной копии нет входа в ChatGPT. Войдите снова в настройках ИИ.",
+  "welcomeCoachServerReentry": "В резервной копии нет адреса сервера тренера. Введите его снова в настройках ИИ.",
   "welcomeSettingsRestored": "Восстановлено настроек: {n}",
   "@welcomeSettingsRestored": {
     "description": "Import report: number of restored app preferences",
@@ -9461,7 +9461,7 @@
       }
     }
   },
-  "ghostEstimateNote": "Разрыв считается по точкам GPS и является оценкой. Несколько метров укладываются в погрешность GPS, поэтому показано «вровень».",
+  "ghostEstimateNote": "Отставание оценено по GPS.",
   "activitySetupBandBuzzLabel": "Вибрация на браслете",
   "activitySetupBandBuzzDetail": "При каждой смене работы и отдыха",
   "activityConditionsHot": "На улице жарко: ощущалось как {temp}. В жару пульс при той же нагрузке может быть выше, поэтому эта тренировка может выглядеть тяжелее, чем в прохладный день.",
@@ -9643,7 +9643,7 @@
   "storageCatOther": "Всё остальное",
   "storageCatFree": "Неиспользуемое место",
   "storageCatFreeSub": "«Сжать базу данных» вернёт его телефону",
-  "storageBreakdownApproxNote": "Оценка по данным каждой части. Индексы не учтены, а размеры приблизительные, поэтому сумма не совпадает с размером файла точно",
+  "storageBreakdownApproxNote": "Размеры приблизительные, поэтому в сумме не дают размер файла",
   "storageBreakdownFailed": "Не удалось измерить. Откройте страницу снова, чтобы повторить",
   "storageBreakdownIncomplete": "Некоторые части не удалось измерить, они не показаны. Откройте страницу снова, чтобы повторить",
   "rowOpensOutsideApp": "Открывается вне приложения",
@@ -9772,7 +9772,7 @@
   "workoutZonesDayFailed": "Данные по зонам за этот день не загрузились",
   "workoutZonesDayNone": "Нет минут в зонах за этот день",
   "workoutZoneMinutesTileLabel": "Мин в зонах, 7 дней",
-  "workoutTonnageFootnoteOutroNoScores": "Точно для введённых данных, но несравнимо между упражнениями.",
+  "workoutTonnageFootnoteOutroNoScores": "Не сравнивайте итоги разных упражнений.",
   "workoutLogPastBodyNoScores": "Укажите время сами, и тренировка будет измерена по пульсу, записанному за это время, как любая другая.",
   "logWorkoutMeasuredTitle": "Измерено по записи браслета",
   "logWorkoutMeasuredBody": "Калории считаются по вашему пульсу в эти часы. Ничего не оценивается по длительности.",
@@ -9904,7 +9904,7 @@
   "homeAnalyzingFinishing": "Обновляем ваши тренды",
   "coachStarterVitals": "Как мои пульс покоя и ВСР выглядят по сравнению с обычным?",
   "cycleComparisonNotCorrectionVitals": "Это сравнение, а не поправка. Ваши показатели от него не меняются, и это не указание для тренировок.",
-  "devicesPhoneCountingBodyVitals": "Телефон считает только шаги. Пульс, сон и температура недоступны, пока не подключён браслет.",
+  "devicesPhoneCountingBodyVitals": "Телефон считает только шаги. Подключите браслет для пульса, сна и температуры.",
   "advancedIntroVitals": "Исследовательские представления тех же данных. Здесь ничего не меняет ваши показатели.",
   "notifMorningBriefVitalsBody": "Нажмите, чтобы увидеть сон и ночные показатели по сравнению с обычным.",
   "notifJournalVitalsBody": "Минута заметок вечером поможет OpenStrap заметить закономерности в ваших показателях.",
@@ -9913,7 +9913,7 @@
   "workoutNoZonesNeedAgeBody": "Для зон пульса нужен ваш возраст, максимальный пульс, измеренный браслетом, или зоны, заданные вами. Укажите возраст в профиле или задайте свои зоны в разделе «Как определяются зоны», чтобы видеть здесь минуты в каждой зоне.",
   "wellnessHrvLatestNight": "Последняя ВСР",
   "workoutZonesUnreadableTitle": "Не удалось прочитать зоны пульса",
-  "workoutZonesUnreadableBody": "Данные ваших зон пульса не загрузились. Ничего не удалено: это сбой чтения, а не отсутствие данных.",
+  "workoutZonesUnreadableBody": "Ничего не удалено.",
   "coachLocalServeNote": "По умолчанию Ollama и LM Studio отвечают только компьютеру, на котором работают. Чтобы до них дотянулся этот телефон, только в сети, которой вы доверяете: в LM Studio запустите сервер и включите «Serve on Local Network»; для Ollama задайте OLLAMA_HOST=0.0.0.0 и перезапустите его.",
   "coachNotesTitle": "О вас",
   "coachNotesLabel": "Заметки для помощника",
@@ -10087,7 +10087,7 @@
     }
   },
   "guideCoachDataTitle": "Куда уходят мои данные?",
-  "guideCoachDataBody": "С моделью на вашем компьютере ваши вопросы и строки, которые читает тренер, идут по вашей сети Wi-Fi на этот компьютер. Если это облачная модель, которую отдаёт Ollama или LM Studio, они идут дальше её провайдеру. С ChatGPT или облачным провайдером они уходят прямо этому провайдеру, никогда не через OpenStrap. **{sent}** в меню тренера показывает данные, отправленные для текущего брифинга.",
+  "guideCoachDataBody": "С моделью на вашем компьютере ваши вопросы и строки, которые читает тренер, идут по вашей сети Wi-Fi на этот компьютер. Если это облачная модель, которую отдаёт Ollama или LM Studio, они идут дальше её провайдеру. С ChatGPT или облачным провайдером они уходят прямо этому провайдеру. **{sent}** в меню тренера показывает данные, отправленные для текущего брифинга.",
   "@guideCoachDataBody": {
     "description": "Footer card body. {sent} is the coach menu row that shows what was sent.",
     "placeholders": {
@@ -10316,7 +10316,7 @@
   "bpEntryMeta": "{reading} мм рт. ст. · {source}",
   "@bpEntryMeta": {"placeholders": {"reading": {"type": "String"}, "source": {"type": "String"}}},
   "bpOpen": "Открыть",
-  "bpAbout": "С вашего тонометра, через приложение «Здоровье» на телефоне. Браслет не измеряет давление. Измерения каждого приложения показаны отдельно и никогда не объединяются.",
+  "bpAbout": "С вашего тонометра, через приложение «Здоровье» на телефоне. Браслет не измеряет давление.",
   "bpEmpty": "Нет измерений за последние 90 дней.",
   "bpEmptyWhy": "Измерения тонометра появятся здесь, когда вы импортируете их в разделе «С телефона».",
   "bpBySource": "По источникам",
@@ -10347,7 +10347,7 @@
   "dataExportMetricsGroup": "Показатели",
   "dataExportFormatGroup": "Формат",
   "dataExportFormatDb": "База данных (.db)",
-  "dataExportFormatDbSub": "Копия того, что вы экспортируете, кроме указанной вами настройки цикла, блокировки приложения, голосовых подсказок, переключателей погоды и календаря и некоторых настроек подключённых сервисов: они не попадают в экспорт, поэтому на новом телефоне их нужно задать заново. Любая программа для SQLite откроет её, поэтому храните надёжно",
+  "dataExportFormatDbSub": "Один файл, который можно импортировать обратно. Не защищён: прочитать может любой, у кого он есть",
   "dataExportFormatCsv": "Таблица (CSV)",
   "dataExportFormatCsvSub": "Открывается в Excel или Таблицах. Обратно импортируются настройки, дневник, анализы, питание, дыхание и цикл. Собственные показатели анализов должны уже существовать на телефоне, куда идёт импорт",
   "dataExportFormatEncrypted": "Зашифровано",
@@ -10536,7 +10536,7 @@
   "strengthProgressMostVolume": "Наибольший объём за тренировку",
   "strengthProgressMostReps": "Больше всего повторов с собственным весом",
   "strengthProgressVolume": "Объём",
-  "strengthProgressSpacing": "Одно деление на тренировку с равными промежутками, сколько бы дней между ними ни прошло.",
+  "strengthProgressSpacing": "По одному на тренировку, а не на день.",
   "coachExtraSugar": "сахар",
   "coachExtraSatFat": "насыщ. жиры",
   "coachExtraSodium": "натрий",
@@ -10683,5 +10683,86 @@
   "connectedAppsHomeGroup": "Дом",
   "connectedAppsHueSub": "Рассвет перед будильником, приглушённый свет перед сном",
   "connectedAppsHueLinked": "Мост подключён. Выберите комнату.",
-  "connectedAppsHueFollows": "{room}: свет следует за будильником и подготовкой ко сну"
+  "connectedAppsHueFollows": "{room}: свет следует за будильником и подготовкой ко сну",
+  "workoutLbLiftedUnit": "фунты поднято",
+  "dayPartSmallHours": "глубокую ночь",
+  "dayPartEarlyMorning": "раннее утро",
+  "dayPartMidMorning": "позднее утро",
+  "dayPartEarlyAfternoon": "ранний день",
+  "dayPartLateAfternoon": "конец дня",
+  "dayPartEvening": "вечер",
+  "dayPartLateEvening": "поздний вечер",
+  "chronotypeEarly": "ранний тип",
+  "chronotypeModerateEarly": "умеренно ранний тип",
+  "chronotypeIntermediate": "промежуточный тип",
+  "chronotypeModerateEvening": "умеренно поздний тип",
+  "chronotypeEvening": "поздний тип",
+  "breathingEffectNone": "По две спокойные минуты до и после, чтобы было что сравнить. Вывод появится, когда и то и другое наберётся примерно в {needed} сеансах.",
+  "breathingEffectSoFar": "Пока измерено в {n, plural, one{{n} сеансе} other{{n} сеансах}}. Для сравнения нужно ещё примерно {left}.",
+  "breathingEffectNoChange": "За {n} сеансов заметных изменений нет. Вариабельность в покое после такая же, как до.",
+  "breathingEffectHigher": "После сеансов вариабельность в покое обычно выше в течение нескольких минут. По {n} сеансам.",
+  "breathingEffectLower": "После сеансов вариабельность в покое обычно ниже в течение нескольких минут. По {n} сеансам.",
+  "breathingEffectCaveat": "Вы знали, что выполняете упражнение, и к тому же десять минут сидели неподвижно. Одно это уже даёт эффект, и отделить одно от другого здесь нельзя. Речь о нескольких минутах до и после, а не о стойком изменении.",
+  "calmBreathingConnectFirst": "Сначала подключите браслет.",
+  "coachStatusThinking": "Думаю…",
+  "coachStatusReadingToday": "Читаю данные за сегодня…",
+  "coachStatusWeather": "Проверяю погоду…",
+  "coachStatusCalendar": "Читаю ваш календарь…",
+  "coachKeyClearedEndpoint": "Ключ API удалён, потому что изменился адрес сервера.",
+  "coachFiguresStageUnit": "фаза",
+  "supplementRecoveryNeedsNights": "Для оценки восстановления нужно ещё {n, plural, one{{n} ночь} few{{n} ночи} many{{n} ночей} other{{n} ночи}}.",
+  "supplementRecoveryNeedsSteadyNights": "Для оценки восстановления нужно больше ночей с устойчивыми измерениями.",
+  "supplementRecoveryTooExtreme": "Сегодняшнее восстановление слишком сильно расходится с вашей историей, чтобы ему доверять, поэтому оно не показано.",
+  "loadingPlain": "Загрузка",
+  "ecgFailedNotAccepted": "Браслет не принял измерение. Повторите попытку.",
+  "manualWindowEndNotAfterStart": "Время окончания должно быть позже времени начала.",
+  "manualWindowTooShort": "Тренировка должна длиться не меньше минуты.",
+  "manualWindowTooLong": "Это больше 24 часов. Проверьте дату.",
+  "manualWindowInFuture": "Этот промежуток ещё не наступил.",
+  "manualWindowOverlaps": "Пересекается с тренировкой, уже записанной в журнале.",
+  "manualWindowNotRecomputable": "Пульс этой тренировки больше не хранится, поэтому при изменении времени нагрузка и калории будут стёрты.",
+  "activityReviewUnavailable": "Это предложение больше недоступно.",
+  "activityReviewChanged": "Предложение изменилось после получения новых данных. Проверьте новое время и повторите.",
+  "activityReviewEndInFuture": "Время окончания ещё не наступило.",
+  "activityReviewOverlapsSleep": "Пересекается со сном, уже сохранённым в истории.",
+  "activityReviewNapLength": "Дневной сон должен длиться от 5 минут до 3 часов.",
+  "activityReviewNapOverlaps": "Пересекается со сном или тренировкой, уже сохранёнными в истории.",
+  "investigateStageShownAs": "{exact} мин · показано как {lo}–{hi} мин",
+  "investigateBinsOfTotal": "{drawn} из {total}",
+  "investigateAnImport": "импорт",
+  "percentileBandBest": "среди ваших лучших",
+  "percentileBandBetter": "лучше обычного",
+  "percentileBandTypical": "обычно для вас",
+  "percentileBandWorst": "среди ваших худших",
+  "percentileBandHighest": "среди ваших самых высоких",
+  "percentileBandHigher": "выше обычного",
+  "percentileBandLower": "ниже обычного",
+  "percentileBandLowest": "среди ваших самых низких",
+  "presentationRel": "отн.",
+  "metricDetailNoDataInRange": "нет данных за этот период",
+  "metricDetailWasRecording": "{name} вело запись",
+  "metricDetailDevicesWereRecording": "{n, plural, one{{n} устройство вело запись} few{{n} устройства вели запись} many{{n} устройств вели запись} other{{n} устройства вели запись}}",
+  "metricDetailDefaultSource": "источник по умолчанию",
+  "wellnessDoseAsDirected": "По назначению",
+  "wellnessFieldLastCaffeine": "Последний кофеин, время",
+  "wellnessUnitSingular": "единицу",
+  "activitySetupCalorieEstimateWeight": "Около {est} ккал за {minutes} мин при вашем весе",
+  "sleepDetailWindowEstimatedHr": "Время сна оценено по пульсу",
+  "sleepDetailWindowDetected": "Время сна определено автоматически",
+  "sleepDetailWindowBestGuess": "Это приблизительная оценка. Проверьте.",
+  "sleepDetailRecorded": "ЗАПИСАНО",
+  "sleepDetailRecordedExplain": "Записано {watched} из {inBed} в постели. Проценты считаются от записанного времени.",
+  "sleepDetailNoNightDataTitle": "Нет ночных данных",
+  "sleepDetailNoNightDataBody": "За эту ночь ничего не записано.",
+  "sleepDetailCycleCount": "{n, plural, one{{n} цикл.} few{{n} цикла.} many{{n} циклов.} other{{n} цикла.}}",
+  "sleepDetailCycleCountAvg": "{n, plural, one{{n} цикл, в среднем {avg}.} few{{n} цикла, в среднем {avg}.} many{{n} циклов, в среднем {avg}.} other{{n} цикла, в среднем {avg}.}}",
+  "sleepDetailNoLongWakeups": "Пробуждений длительностью 5 минут и более не было.",
+  "sleepDetailLongWakeups": "{n, plural, one{Не менее {n} пробуждения длительностью 5 минут и более.} few{Не менее {n} пробуждений длительностью 5 минут и более.} many{Не менее {n} пробуждений длительностью 5 минут и более.} other{Не менее {n} пробуждения длительностью 5 минут и более.}}",
+  "skinTempChangeNotTemperature": "Это отклонение от вашей нормы, а не температура. Показание за прошлую ночь — в разделе показателей.",
+  "metricDetailOwnHrvOnDevicePage": "Если ваше устройство сообщает собственную ВСР, она на странице устройства.",
+  "logFoodScanLookupSub": "Ищет упаковку на openfoodfacts.org",
+  "logFoodNoUsableNumbers": "В Open Food Facts есть этот товар, но нет пригодных данных о питательности. Введите их с упаковки.",
+  "logFoodPublicNumbersConsent": "Данные вводят пользователи, и некоторые неверны. Невозможные значения остаются пустыми, а остальные можно изменить перед сохранением.",
+  "devicesKindWristBand": "Браслет",
+  "devicesKindStepCounter": "Шагомер"
 }
