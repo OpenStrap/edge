@@ -29,16 +29,17 @@ typedef AirSplit = ({
 /// [days] is how many days had enough hourly readings to be judged at all.
 typedef AirNights = ({int days, int badDays, AirSplit rhr, AirSplit hrv});
 
-/// Mean PM2.5 per calendar day from an hourly reply in local time. A day with
-/// too few hours is left out, and so are [today] (not over yet) and later.
+/// Mean PM2.5 per local calendar day, the days nights are filed under, from an
+/// hourly reply in Unix seconds. A day with too few hours is left out, and so are [today] (not over yet) and later.
 Map<String, double> dailyPm25(Map reply, {required String today}) {
   final h = reply['hourly'] as Map?;
-  final times = (h?['time'] as List?)?.cast<String>() ?? const <String>[];
+  final times = (h?['time'] as List?)?.cast<int>() ?? const <int>[];
   final vals = h?['pm2_5'] as List? ?? const [];
   final byDay = <String, List<double>>{};
   for (var i = 0; i < times.length && i < vals.length; i++) {
     final v = vals[i];
-    final day = times[i].substring(0, 10);
+    final day =
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(times[i] * 1000));
     if (v is num && day.compareTo(today) < 0) {
       (byDay[day] ??= []).add(v.toDouble());
     }

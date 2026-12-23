@@ -53,7 +53,9 @@ Uri airUri(double lat, double lon, int pastDays) =>
 /// Open-Meteo keeps this many past days of hourly values.
 const kPastDaysMax = 92;
 
-/// Hourly PM2.5 for every past day the service keeps, in the place's own time.
+/// Hourly PM2.5 for every past day the service keeps. Unix times, because the
+/// service writes local times with today's UTC offset for the whole period, an
+/// hour out on every day before a clock change.
 Uri pm25Uri(double lat, double lon) =>
     Uri.https('air-quality-api.open-meteo.com', '/v1/air-quality', {
       'latitude': '$lat',
@@ -62,6 +64,7 @@ Uri pm25Uri(double lat, double lon) =>
       'past_days': '$kPastDaysMax',
       'forecast_days': '1',
       'timezone': 'auto',
+      'timeformat': 'unixtime',
     });
 
 /// The US AQI by the hour, for a workout that is already over. UTC hours, as
@@ -193,16 +196,28 @@ Future<({double lat, double lon})?> _roundedHere() async {
   return (lat: roundCoord(pos.latitude), lon: roundCoord(pos.longitude));
 }
 
-/// Hourly PM2.5 here for the past [kPastDaysMax] days. Throws when there is no
-/// location or no answer, so the screen can say so and offer a retry.
-Future<Map> pm25History() async {
-  final here = await _roundedHere();
+/// Hourly PM2.5 here for the past [kPastDaysMax] days, or null when the
+/// integration is off. Throws when there is no location or no answer, so the
+/// screen can say so and offer a retry.
+Future<Map?> pm25History(
+    {http.Client? client,
+    Future<({double lat, double lon})?> Function() where =
+        _roundedHere}) async {
+  if (!await weatherEnabled()) return null;
+  final here = await where();
+  // The location can take seconds; the switch may have gone off meanwhile.
+  if (!await weatherEnabled()) return null;
   if (here == null) throw StateError('no location permission');
-  final r = await http
-      .get(pm25Uri(here.lat, here.lon))
-      .timeout(const Duration(seconds: 20));
-  if (r.statusCode != 200) throw http.ClientException('air ${r.statusCode}');
-  return jsonDecode(r.body) as Map;
+  final c = client ?? http.Client();
+  try {
+    final r = await c
+        .get(pm25Uri(here.lat, here.lon))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw http.ClientException('air ${r.statusCode}');
+    return jsonDecode(r.body) as Map;
+  } finally {
+    if (client == null) c.close(); // also ends a request that timed out
+  }
 }
 
 /// The coach tool's reply: JSON, or a sentence saying why there is none.
@@ -211,6 +226,10 @@ Future<String> weatherForCoach({int pastDays = 7, http.Client? client}) async {
     return 'Weather is off. The user can turn it on in Profile > Connections.';
   }
   final here = await _roundedHere();
+  // The location can take seconds; the switch may have gone off meanwhile.
+  if (!await weatherEnabled()) {
+    return 'Weather is off. The user can turn it on in Profile > Connections.';
+  }
   if (here == null) {
     return 'No location permission, so no weather. Do not guess the weather.';
   }

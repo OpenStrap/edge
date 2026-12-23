@@ -15,21 +15,23 @@ import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../integrations/weather.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import 'metric_detail.dart' show detailScaffold;
 
-/// Null when the weather integration is off: then nothing is asked for.
+/// Null when the weather integration is off: [fetch] then asks for nothing.
 /// Throws when the air history or the stored nights cannot be read.
 Future<AirNights?> loadAirNights({
-  Future<Map> Function() fetch = pm25History,
+  Future<Map?> Function() fetch = pm25History,
   Future<Map<String, double>> Function(String key, String from) nights =
       _storedNights,
   Future<Set<String>> Function() imported = LocalDb.importedDates,
   DateTime? now,
 }) async {
-  if (!await weatherEnabled()) return null;
-  final pm25 = dailyPm25(await fetch(), today: todayLabel(now));
+  final reply = await fetch();
+  if (reply == null) return null;
+  final pm25 = dailyPm25(reply, today: todayLabel(now));
   // The service answered with no readings: not the same as no bad-air days.
   if (pm25.isEmpty) throw StateError('no air readings');
   final first = pm25.keys.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
@@ -160,8 +162,9 @@ class _AirNightsScreenState extends State<AirNightsScreen> {
       );
     }
     final note = F.cap.copyWith(color: P.of(c).ink3, height: 1.5);
-    final definition = l?.airNightsDefinition('$kBadAirPm25') ??
-        'A bad-air day averaged more than $kBadAirPm25 µg/m³ of fine '
+    final limit = displayFixed(kBadAirPm25, 1);
+    final definition = l?.airNightsDefinition(limit) ??
+        'A bad-air day averaged more than $limit µg/m³ of fine '
             'particles (PM2.5).';
     final days = l?.airNightsDays('${a.days}', '${a.badDays}') ??
         'Days with an air reading: ${a.days}. Bad-air days: ${a.badDays}.';
@@ -204,7 +207,7 @@ class _AirNightsScreenState extends State<AirNightsScreen> {
     }
     // Subtract what is shown, so the three figures always add up.
     final b = (bad * 10).round(), k = (clean * 10).round(), d = b - k;
-    String one(int tenths) => (tenths / 10).toStringAsFixed(1);
+    String one(int tenths) => displayFixed(tenths / 10, 1);
     final sign = d > 0 ? '+' : d < 0 ? '−' : '';
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
