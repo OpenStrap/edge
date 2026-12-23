@@ -1377,30 +1377,23 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
             color: spec.color,
           ),
           const SizedBox(height: S.x2),
-          Row(children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final s in _usingLines(c, l, spec, d))
-                    Text(s, style: F.over.copyWith(color: p.ink3)),
-                ],
+          // Stacked: beside the lines, a long device name squeezed them to a
+          // few letters each.
+          for (final s in _usingLines(c, l, spec, d))
+            Text(s, style: F.over.copyWith(color: p.ink3)),
+          // Only offered for a SELECTED, SELECTABLE device that is not
+          // already winning. A button whose effect is already true is a
+          // button that teaches the control does nothing.
+          if (_preferCandidate(d) case final o?)
+            Pressable(
+              onTap: _preferable == null ? null : () => _prefer(o),
+              semanticLabel: _preferLabel(l, o),
+              child: Text(
+                _preferLabel(l, o),
+                style: F.cap.copyWith(
+                    color: p.on(spec.color), fontWeight: FontWeight.w600),
               ),
             ),
-            // Only offered for a SELECTED, SELECTABLE device that is not
-            // already winning. A button whose effect is already true is a
-            // button that teaches the control does nothing.
-            if (_preferCandidate(d) case final o?)
-              Pressable(
-                onTap: _preferable == null ? null : () => _prefer(o),
-                semanticLabel: _preferLabel(l, o),
-                child: Text(
-                  _preferLabel(l, o),
-                  style: F.cap.copyWith(
-                      color: p.on(spec.color), fontWeight: FontWeight.w600),
-                ),
-              ),
-          ]),
           const SizedBox(height: S.x1),
           Text(
             l?.metricDetailHistoryKeepsSource ??
@@ -1831,7 +1824,10 @@ builder: (c, _, _) => Scrubber(
   }
 
   Widget _stat(P p, String v, String l) => Column(children: [
-        Text(v, style: F.n24.copyWith(color: p.ink)),
+        // Scales down rather than breaking "12,345" between digits.
+        FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(v, style: F.n24.copyWith(color: p.ink))),
         const SizedBox(height: 3),
         Text(l, style: F.over.copyWith(color: p.ink3)),
       ]);

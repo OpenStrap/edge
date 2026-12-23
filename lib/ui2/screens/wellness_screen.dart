@@ -1844,7 +1844,6 @@ Future<List<int>?> pickHabitDays(
                                 : picked.add(d);
                           }),
                           child: Container(
-                            alignment: Alignment.center,
                             padding: const EdgeInsets.symmetric(
                               horizontal: S.x4,
                               vertical: S.x2,
@@ -1983,7 +1982,6 @@ Future<MedSchedule?> pickMedSchedule(
                         picked.contains(d) ? picked.remove(d) : picked.add(d);
                       }),
                       child: Container(
-                        alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(
                           horizontal: S.x4,
                           vertical: S.x2,

@@ -143,4 +143,10 @@ void main() {
     final count = t.getRect(find.text('71 activities'));
     expect(count.top, label.bottom, reason: 'the label sits directly above the count, as release builds always laid it out');
   });
+
+  testWidgets('the count and subline may take a second line', (t) async {
+    await pump(t);
+    expect(t.widget<Text>(find.text('71 activities')).maxLines, 2);
+    expect(t.widget<Text>(find.text('Pick one and go')).maxLines, 2);
+  });
 }

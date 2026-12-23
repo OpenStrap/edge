@@ -2906,26 +2906,20 @@ builder: (c, _, _) => Scrubber(
 
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+        // A Wrap, so at large text the label drops a line instead of taking
+        // half the card and splitting "11:30 PM".
+        Wrap(
+            spacing: S.x2,
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
-              Flexible(
-                child: Text(bed != null ? clock(bed) : hm(need),
-                    style: F.n34.copyWith(color: p.ink),
-                ),
-              ),
-              const SizedBox(width: S.x2),
-              Flexible(
-                child: Text(
-                    bed != null
-                        ? (l?.sleepDetailLightsOut ?? 'lights out')
-                        : (l?.sleepDetailToAimFor ?? 'to aim for'),
-                    style: F.cap.copyWith(color: p.ink3),
-                ),
-              ),
-            ],
-          ),
+              Text(bed != null ? clock(bed) : hm(need),
+                  style: F.n34.copyWith(color: p.ink)),
+              Text(
+                  bed != null
+                      ? (l?.sleepDetailLightsOut ?? 'lights out')
+                      : (l?.sleepDetailToAimFor ?? 'to aim for'),
+                  style: F.cap.copyWith(color: p.ink3)),
+            ]),
         if (reason.isNotEmpty) ...[
           const SizedBox(height: S.x3),
           Text('$reason.', style: F.body.copyWith(color: p.ink2, height: 1.5),
