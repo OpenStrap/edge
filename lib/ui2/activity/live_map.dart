@@ -68,7 +68,7 @@ bool _hasArea(List<LatLng> pts) {
 /// The card picks the map or the painted route on this, so a path of NaN
 /// fixes falls back to the painter instead of an empty box.
 bool hasMappableRoute(List<RouteVertex> v) =>
-    v.where((x) => _finite(x.pos)).length > 1;
+    v.where((x) => _finite(x.pos)).skip(1).isNotEmpty;
 
 class LiveRouteMap extends StatefulWidget {
   const LiveRouteMap({super.key, required this.vertices, this.current});
@@ -91,7 +91,9 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
 
   List<RouteVertex>? _builtFrom;
   bool? _builtDark;
-  List<Polyline> _lines = const [];
+  // The layer itself, not just its lines: flutter_map drops its projected and
+  // simplified points whenever it gets a new PolylineLayer widget.
+  Widget _lines = const SizedBox.shrink();
   // Unrolled points, cached on the same identity as _lines: the 1 Hz parent
   // rebuild must not re-walk the whole route when no fix arrived.
   List<RouteVertex>? _ptsFrom;
@@ -228,7 +230,11 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
     if (!identical(_builtFrom, widget.vertices) || _builtDark != p.dark) {
       _builtFrom = widget.vertices;
       _builtDark = p.dark;
-      _lines = _build(widget.vertices, p, w);
+      // unrolled longitudes pass 180, which default culling would drop
+      _lines = PolylineLayer(
+        polylines: _build(widget.vertices, p, w),
+        cullingMargin: null,
+      );
     }
     _follow();
     final tiles = _tiles ??= NetworkTileProvider(
@@ -276,8 +282,7 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
           ),
           children: [
             layer,
-            // unrolled longitudes pass 180, which default culling would drop
-            PolylineLayer(polylines: _lines, cullingMargin: null),
+            _lines,
             if (cur != null && _finite(cur))
               MarkerLayer(
                 markers: [
