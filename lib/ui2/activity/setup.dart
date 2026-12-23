@@ -174,20 +174,20 @@ class _ActivitySetupState extends State<ActivitySetup> {
   /// The routine Start will open on. Null is a free session, the default.
   int? _picked;
 
-  Future<void> _editRoutine(int i) async {
-    final r = await showRoutineSheet(context, _routines[i]);
-    if (!mounted || r == null) return;
-    final next = [..._routines]..replaceRange(i, i + 1, [
-        if (r.keys.isNotEmpty) r,
-      ]);
-    final ok = await storeRoutines(next);
-    if (!mounted) return;
-    if (!ok) return routineNotSaved(context);
-    setState(() {
-      _routines = next;
-      if (r.keys.isEmpty) _picked = null;
-    });
-  }
+  Future<void> _editRoutine(int i) =>
+      showRoutineSheet(context, _routines[i], save: (r) async {
+        final next = [..._routines]..replaceRange(i, i + 1, [
+            if (r.keys.isNotEmpty) r,
+          ]);
+        if (!await storeRoutines(next)) return false;
+        if (mounted) {
+          setState(() {
+            _routines = next;
+            if (r.keys.isEmpty) _picked = null;
+          });
+        }
+        return true;
+      });
 
   /// Open the session in the app FIRST, then the screen. The screen used to
   /// be pushed on its own, so a "live" workout ran its own clock while the

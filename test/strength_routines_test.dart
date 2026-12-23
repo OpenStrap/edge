@@ -1,6 +1,8 @@
 // Saved strength routines: what is stored, and naming, choosing, editing and
 // deleting one from the setup screen.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -49,10 +51,11 @@ void _size(WidgetTester tester, double width) {
   addTearDown(tester.view.reset);
 }
 
-/// Holds what is there and refuses every write.
-class _RefusingStore extends SharedPreferencesStorePlatform {
-  _RefusingStore(this.data);
+/// Storage whose writes answer when, and as, the test says.
+class _HeldStore extends SharedPreferencesStorePlatform {
+  _HeldStore(this.data);
   final Map<String, Object> data;
+  final writes = <Completer<bool>>[];
   @override
   Future<bool> clear() async => false;
   @override
@@ -60,15 +63,23 @@ class _RefusingStore extends SharedPreferencesStorePlatform {
   @override
   Future<bool> remove(String key) async => false;
   @override
-  Future<bool> setValue(String valueType, String key, Object value) async =>
-      false;
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key != 'flutter.${Prefs.routines}') return true;
+    final answer = Completer<bool>();
+    writes.add(answer);
+    final ok = await answer.future;
+    if (ok) data[key] = value;
+    return ok;
+  }
 }
 
-void _refuseWrites(List<Routine> stored) {
+_HeldStore _holdWrites(List<Routine> stored) {
   final before = SharedPreferencesStorePlatform.instance;
-  SharedPreferencesStorePlatform.instance = _RefusingStore(
-      {'flutter.${Prefs.routines}': encodeRoutines(stored)});
+  final held =
+      _HeldStore({'flutter.${Prefs.routines}': encodeRoutines(stored)});
+  SharedPreferencesStorePlatform.instance = held;
   addTearDown(() => SharedPreferencesStorePlatform.instance = before);
+  return held;
 }
 
 Future<void> _summary(WidgetTester tester, List<LoggedSet> sets) async {
@@ -226,16 +237,47 @@ void main() {
     });
   });
 
-  testWidgets('a refused write says so and changes nothing', (tester) async {
-    await _setup(tester, [_push]);
-    _refuseWrites([_push]);
+  testWidgets('a refused write keeps the edit, to try again', (tester) async {
+    await _setup(tester, [_push, _unnamed]);
+    final store = _holdWrites([_push, _unnamed]);
+    await _tap(tester, 'Push');
+    await _tap(tester, 'Edit routine');
+    await tester.enterText(find.byType(TextField), 'Heavy push');
+    await _tap(tester, 'Save');
+    store.writes.single.complete(false);
+    await tester.pumpAndSettle();
+    expect(find.text('Failed to save changes'), findsOneWidget);
+    expect(find.text('Heavy push'), findsOneWidget);
+    expect([for (final r in loadRoutines()) r.name], ['Push', '']);
+
+    await _tap(tester, 'Save');
+    expect(find.text('Failed to save changes'), findsNothing);
+    store.writes.last.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete routine'), findsNothing);
+    expect(find.text('Start Heavy push'), findsOneWidget);
+    expect([for (final r in loadRoutines()) r.name], ['Heavy push', '']);
+  });
+
+  testWidgets('nothing else can be edited while a write is pending',
+      (tester) async {
+    await _setup(tester, [_push, _unnamed]);
+    final store = _holdWrites([_push, _unnamed]);
     await _tap(tester, 'Push');
     await _tap(tester, 'Edit routine');
     await _tap(tester, 'Delete routine');
     await _tap(tester, 'Delete');
-    expect(find.text('Failed to save changes'), findsOneWidget);
-    expect(find.text('Start Push'), findsOneWidget);
-    expect(loadRoutines().single.name, 'Push');
+    await _tap(tester, 'Save');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete routine'), findsOneWidget, reason: 'still open');
+    expect(store.writes, hasLength(1));
+
+    store.writes.single.complete(true);
+    await tester.pumpAndSettle();
+    expect(find.text('Delete routine'), findsNothing);
+    expect(find.text('Push'), findsNothing);
+    expect(loadRoutines().single.keys, [_row]);
   });
 
   testWidgets('dragging to the edge scrolls a long routine', (tester) async {
@@ -245,8 +287,11 @@ void main() {
     final keys = [for (var i = 0; i < 30; i++) 'exercise_$i'];
     Routine? saved;
     tester.view.physicalSize = const Size(390 * 3, 800 * 3);
-    showRoutineSheet(tester.element(find.byType(Scaffold)), Routine(keys))
-        .then((r) => saved = r);
+    showRoutineSheet(tester.element(find.byType(Scaffold)), Routine(keys),
+        save: (r) async {
+      saved = r;
+      return true;
+    });
     await tester.pumpAndSettle();
     final drag = await tester.startGesture(
         tester.getCenter(find.byType(ReorderableDragStartListener).first));
@@ -301,7 +346,7 @@ void main() {
       await _tap(tester, 'A rather long name for a routine');
       expect(tester.takeException(), isNull);
       final c = tester.element(find.byType(ActivitySetup));
-      showRoutineSheet(c, _push);
+      showRoutineSheet(c, _push, save: (_) async => true);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });

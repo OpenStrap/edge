@@ -1476,14 +1476,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// ones is not enough, and a set deleted since can change the session.
   List<String>? _routineSavedFor;
 
-  Future<void> _saveRoutine(List<String> keys) async {
-    final r = await showRoutineSheet(context, Routine(keys), isNew: true);
-    if (!mounted || r == null) return;
-    final ok = await storeRoutines([r, ...loadRoutines()]);
-    if (!mounted) return;
-    if (!ok) return routineNotSaved(context);
-    setState(() => _routineSavedFor = keys);
-  }
+  Future<void> _saveRoutine(List<String> keys) =>
+      showRoutineSheet(context, Routine(keys), isNew: true, save: (r) async {
+        if (!await storeRoutines([r, ...loadRoutines()])) return false;
+        if (mounted) setState(() => _routineSavedFor = keys);
+        return true;
+      });
 
   // ─────────────────── THE WEIGHT CARRIED ───────────────────
 
