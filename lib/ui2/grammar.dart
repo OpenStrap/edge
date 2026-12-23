@@ -2540,8 +2540,8 @@ Future<bool> confirmRemove(
   BuildContext c, {
   required String title,
   required String body,
-  String remove = 'Remove',
-  String keep = 'Keep it',
+  String? remove,
+  String? keep,
   IconData icon = LucideIcons.trash2,
 }) async {
   final ok = await showModalBottomSheet<bool>(
@@ -2566,14 +2566,18 @@ Future<bool> confirmRemove(
               ),
             const SizedBox(height: S.x5),
             BigButton(
-              uiText(s, remove),
+              remove != null
+                  ? uiText(s, remove)
+                  : AppLocalizations.of(s)?.voiceCuesRemove ?? 'Remove',
               icon: icon,
               color: C.red,
               onTap: () => Navigator.of(s).pop(true),
             ),
             const SizedBox(height: S.x3),
             BigButton(
-              uiText(s, keep),
+              keep != null
+                  ? uiText(s, keep)
+                  : AppLocalizations.of(s)?.confirmKeepIt ?? 'Keep it',
               soft: true,
               onTap: () => Navigator.of(s).pop(false),
             ),
@@ -3514,8 +3518,8 @@ class _XMarks extends CustomPainter implements GuideDecoration {
 /// still renders one, with its why and its fix. This is the smaller case: the
 /// number exists, the SERIES behind the picture does not.
 class NoData extends StatelessWidget {
-  final String message;
-  const NoData({super.key, this.message = 'No data yet'});
+  final String? message;
+  const NoData({super.key, this.message});
 
   @override
   Widget build(BuildContext c) {
@@ -3527,7 +3531,7 @@ class NoData extends StatelessWidget {
         const SizedBox(width: S.x2),
         Flexible(
           child: Text(
-            message,
+            message ?? AppLocalizations.of(c)?.chartNoDataYet ?? 'No data yet',
             style: F.cap.copyWith(color: p.ink3),
             textAlign: TextAlign.center,
           ),

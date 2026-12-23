@@ -144,7 +144,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                     onTap: () => Navigator.pop(s, 'push')),
                 ListTile(
                     leading: Icon(_intervals.autoPush ? LucideIcons.pause : LucideIcons.play),
-                    title: Text(uiText(s, _intervals.autoPush ? 'Stop sending automatically' : 'Send automatically')),
+                    title: Text(_intervals.autoPush
+                        ? AppLocalizations.of(s)?.connectedAppsStopAuto ?? 'Stop sending automatically'
+                        : AppLocalizations.of(s)?.connectedAppsSendAuto ?? 'Send automatically'),
                     onTap: () => Navigator.pop(s, 'auto')),
                 ListTile(
                     leading: const Icon(LucideIcons.unlink),
@@ -155,7 +157,11 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           );
           if (choice == 'push') {
             final n = await _intervals.pushRecent();
-            _say(n == 0 ? 'Nothing to send yet.' : 'Sent $n days to intervals.icu.');
+            if (!mounted) return;
+            final l = AppLocalizations.of(context);
+            _say(n == 0
+                ? l?.connectedAppsNothingToSend ?? 'Nothing to send yet.'
+                : l?.connectedAppsSentDays(n) ?? 'Sent $n days to intervals.icu.');
           } else if (choice == 'auto') {
             await _intervals.setAutoPush(!_intervals.autoPush);
           } else if (choice == 'out') {
@@ -185,7 +191,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           await _intervals.saveApiKey(creds.$1, creds.$2);
         }
         final n = await _intervals.pushRecent();
-        _say('intervals.icu connected. Sent $n days.');
+        if (!mounted) return;
+        _say(AppLocalizations.of(context)?.connectedAppsIntervalsConnected(n) ??
+            'intervals.icu connected. Sent $n days.');
       });
 
   Future<(String, String)?> _apiKeyDialog() {
@@ -224,7 +232,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   // ── weather / calendar ────────────────────────────────────────────────────
   Future<void> _tapWeather() => _run(() async {
         if (!_weather && await GpsSource.ensurePermission() != GpsPermissionStatus.granted) {
-          _say('Weather needs location access. Allow it in the phone settings.');
+          if (!mounted) return;
+          _say(AppLocalizations.of(context)?.connectedAppsWeatherNeedsLocation ??
+              'Weather needs location access. Allow it in the phone settings.');
           return;
         }
         await setWeatherEnabled(!_weather);
@@ -234,7 +244,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
 
   Future<void> _tapCalendar() => _run(() async {
         if (!await setCalendarEnabled(!_calendar)) {
-          _say('Calendar access was refused. Allow it in the phone settings.');
+          if (!mounted) return;
+          _say(AppLocalizations.of(context)?.connectedAppsCalendarRefused ??
+              'Calendar access was refused. Allow it in the phone settings.');
           return;
         }
         if (!mounted) return;
@@ -316,7 +328,8 @@ class _ConnectedAppsState extends State<ConnectedApps> {
             _hueRoomSet = false;
           });
           if (!cleared) {
-            _say('The bridge could not be reached, so a scheduled light change may still run once.');
+            _say(AppLocalizations.of(context)?.connectedAppsBridgeUnreachable ??
+                'The bridge could not be reached, so a scheduled light change may still run once.');
           }
           return;
         }
@@ -345,7 +358,8 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           _hueRoomName = rooms.firstWhere((r) => r.id == pick).name;
           _hueRoomSet = true;
         });
-        _say('Set. Lights rise before your next alarm and dim at wind-down.');
+        _say(AppLocalizations.of(context)?.connectedAppsHueSet ??
+            'Set. Lights rise before your next alarm and dim at wind-down.');
       });
 
   Future<String?> _askIp() {
@@ -372,7 +386,8 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     String t(String s) => uiText(c, s);
-    final on = t('On'), off = t('Off');
+    final l = AppLocalizations.of(c);
+    final on = l?.stateOn ?? 'On', off = l?.stateOff ?? 'Off';
     // Nullable: view-only hosts (tests, guide scenes) have no AppState.
     // Only what the row draws: AppState notifies about once a second.
     final health = c.select((AppState? a) => a == null
@@ -409,49 +424,49 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                         value: health.$2 ? on : off,
                         onTap: () => goto(c, const HealthStoreScreen())),
                   ]),
-                settingsGroup(c, t('AI'), [
+                settingsGroup(c, l?.connectedAppsAiGroup ?? 'AI', [
                   SetRow(LucideIcons.sparkles, C.purple, t('AI coach'),
-                      sub: coachSubtitle(c) ?? t('Not set up'),
+                      sub: coachSubtitle(c) ?? l?.coachNotSetUp ?? 'Not set up',
                       onTap: () => goto(c, const CoachSetup())),
                 ]),
-                settingsGroup(c, t('Training'), [
+                settingsGroup(c, l?.homeTraining ?? 'Training', [
                   SetRow(LucideIcons.chartLine, C.blue, 'intervals.icu',
                       sub: _intervals.authFailed
-                          ? t('Sign-in expired. Tap to reconnect.')
+                          ? l?.connectedAppsSignInExpired ?? 'Sign-in expired. Tap to reconnect.'
                           : _intervals.signedIn
-                          ? t(!_intervals.autoPush
-                              ? 'Connected. Automatic sending is off.'
+                          ? !_intervals.autoPush
+                              ? l?.connectedAppsAutoOff ?? 'Connected. Automatic sending is off.'
                               // Vitals only sends no score (pushRecent).
-                              : VitalsOnlyMode.instance.on
-                              ? 'Sends HRV, resting heart rate, sleep, SpO2, respiration and steps each day'
-                              : 'Sends recovery, HRV, resting heart rate, sleep, SpO2, respiration and steps each day')
+                              : t(VitalsOnlyMode.instance.on
+                                  ? 'Sends HRV, resting heart rate, sleep, SpO2, respiration and steps each day'
+                                  : 'Sends recovery, HRV, resting heart rate, sleep, SpO2, respiration and steps each day')
                           : t(VitalsOnlyMode.instance.on
                               ? 'Send sleep, vitals, SpO2, respiration and steps (last 7 days at once), upload workouts'
                               : 'Send recovery and sleep, upload workouts'),
                       value: _intervals.signedIn ? on : '',
                       onTap: _tapIntervals),
                 ]),
-                settingsGroup(c, t('Coach context'), [
-                  SetRow(LucideIcons.cloudSun, C.teal, t('Weather and air'),
-                      sub: t('Lets the coach check weather, air quality and pollen, and adds a heat note to outdoor workouts. $kWeatherAttribution'),
+                settingsGroup(c, l?.connectedAppsCoachContext ?? 'Coach context', [
+                  SetRow(LucideIcons.cloudSun, C.teal, l?.connectedAppsWeather ?? 'Weather and air',
+                      sub: '${l?.connectedAppsWeatherSub ?? 'Lets the coach check weather, air quality and pollen, and adds a heat note to outdoor workouts.'} $kWeatherAttribution',
                       value: _weather ? on : off,
                       chevron: false,
                       onTap: _tapWeather),
-                  SetRow(LucideIcons.calendar, C.indigo, t('Calendar'),
-                      sub: t('Lets the coach read your calendar and add events you approve'),
+                  SetRow(LucideIcons.calendar, C.indigo, l?.connectedAppsCalendar ?? 'Calendar',
+                      sub: l?.connectedAppsCalendarSub ?? 'Lets the coach read your calendar and add events you approve',
                       value: _calendar ? on : off,
                       chevron: false,
                       onTap: _tapCalendar),
                 ]),
-                settingsGroup(c, t('Home'), [
+                settingsGroup(c, l?.connectedAppsHomeGroup ?? 'Home', [
                   SetRow(LucideIcons.lightbulb, C.yellow, 'Philips Hue',
-                      sub: _hue == null
-                          ? t('Sunrise before your alarm, dim lights at wind-down')
+                      sub: _hue == null || (_hueRoomName == null && _hueRoomSet)
+                          ? l?.connectedAppsHueSub ??
+                              'Sunrise before your alarm, dim lights at wind-down'
                           : _hueRoomName == null
-                              ? t(_hueRoomSet
-                                  ? 'Sunrise before your alarm, dim lights at wind-down'
-                                  : 'Bridge linked. Pick a room.')
-                              : t('$_hueRoomName follows your alarm and wind-down'),
+                              ? l?.connectedAppsHueLinked ?? 'Bridge linked. Pick a room.'
+                              : l?.connectedAppsHueFollows(_hueRoomName!) ??
+                                  '$_hueRoomName follows your alarm and wind-down',
                       value: _hue != null && _hueRoomSet ? on : '',
                       onTap: _tapHue),
                 ]),

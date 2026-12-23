@@ -22,6 +22,7 @@ const _langNames = {
   'es': 'Español',
   'fr': 'Français',
   'it': 'Italiano',
+  'pt': 'Português',
   'hi': 'हिन्दी',
   'ru': 'Русский',
   'zh': '中文',

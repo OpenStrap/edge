@@ -568,6 +568,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Nothing stood out tonight." => l.supplementNothingStoodOutTonight468e67,
     "Off" => l.supplementOffe3de5a,
     "Paired sensor" => l.supplementPairedSensor0ff7bd,
+    "Unrecognised sensor" => l.devicesUnrecognisedSensor,
     "Plews 2013 (lnRMSSD) · Hopkins smallest-worthwhile-change gate" =>
       l.supplementPlews2013LnRMSSDHopkinsSmallestdd73bd,
     "Plotting…" => l.supplementPlotting351c45,

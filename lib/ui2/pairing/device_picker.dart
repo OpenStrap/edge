@@ -59,6 +59,7 @@ import 'add_device_flow.dart';
 import 'pair_band_view.dart';
 import 'category_filter_pills.dart';
 import 'pair_dispatch.dart';
+import 'pair_outcome_text.dart';
 import 'pair_text.dart'
     show PairFilter, pairFilterOf, pairL10n, slotPill;
 import 'whoop_firmware_warning.dart';
@@ -760,7 +761,7 @@ class DevicePickerView extends StatelessWidget {
                   const SizedBox(height: S.x4),
                   StatusCard(
                     l?.pairSensorThatDidNotWork ?? 'That did not work',
-                    problem!,
+                    pairErrorText(l, problem!),
                     icon: LucideIcons.circleAlert,
                   ),
                 ],

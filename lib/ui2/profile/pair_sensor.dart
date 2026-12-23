@@ -732,7 +732,7 @@ class PairSensorView extends StatelessWidget {
                   const SizedBox(height: S.x4),
                   StatusCard(
                     l?.pairSensorThatDidNotWork ?? 'That did not work',
-                    problem!,
+                    pairErrorText(l, problem!),
                     icon: LucideIcons.circleAlert,
                   ),
                 ],

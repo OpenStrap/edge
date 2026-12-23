@@ -2528,7 +2528,7 @@ class _EditProfileViewState extends State<EditProfileView> {
           ),
           const SizedBox(height: S.x4),
           BigButton(
-            importLabel(_lastImport),
+            importLabel(_lastImport, l),
             icon: LucideIcons.scale,
             color: C.purple,
             soft: true,
