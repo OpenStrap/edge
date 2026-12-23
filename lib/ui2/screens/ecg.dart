@@ -38,7 +38,7 @@ import 'home_screen.dart' show go, pad;
 /// AppState (goldens), like every other provider read in this folder.
 bool pairedIsMaverickOf(BuildContext c) {
   try {
-    return c.watch<AppState>().pairedIsMaverick;
+    return c.select<AppState, bool>((a) => a.pairedIsMaverick);
   } catch (_) {
     return false;
   }
@@ -180,8 +180,10 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final app = c.watch<AppState>();
-    final canTake = app.engine.isConnected && app.engine.isMaverick;
+    // Only the one bool: the history below is not lazy.
+    final canTake = c.select<AppState, bool>(
+        (a) => a.engine.isConnected && a.engine.isMaverick);
+    final app = c.read<AppState>();
     return Scaffold(
       backgroundColor: p.bg,
       appBar: AppBar(

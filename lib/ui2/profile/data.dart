@@ -912,7 +912,20 @@ class _DataScreenState extends State<DataScreen> {
         ? null : Shown.data<int>(c, _storage.disk.key);
     final policy = Shown.failed(c, _storage.policy.key)
         ? null : Shown.data<SubstrateArchivePolicy>(c, _storage.policy.key);
-    final app = c.watch<AppState>();
+    // Only what this page draws: AppState notifies about once a second with a
+    // band live. A field read below but missing here goes stale.
+    c.select((AppState a) => (
+          a.lastBackupAt,
+          a.backupFolder?.uri,
+          a.backupFolder?.name,
+          a.lastBackupError,
+          a.dbRebuild,
+          a.importRollupError,
+          a.backupCadence,
+          a.reanalyzeProgress,
+          a.reanalyzing,
+        ));
+    final app = c.read<AppState>();
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final last = app.lastBackupAt;

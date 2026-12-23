@@ -326,7 +326,15 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     String t(String s) => uiText(c, s);
     final on = t('On'), off = t('Off');
     // Nullable: view-only hosts (tests, guide scenes) have no AppState.
-    final app = c.watch<AppState?>();
+    // Only what the row draws: AppState notifies about once a second.
+    final health = c.select((AppState? a) => a == null
+        ? null
+        : (
+            a.healthStoreName,
+            a.healthSyncEnabled,
+            a.healthState,
+            a.healthPermissions,
+          ));
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -345,13 +353,12 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                 // grant a permission. The row OPENS the sub-screen (switch +
                 // per-type permissions) rather than toggling in place, so a
                 // revoked grant is visible and fixable here.
-                if (app != null)
+                if (health != null)
                   settingsGroup(c, AppLocalizations.of(c)?.healthTitle ?? 'Health', [
-                    SetRow(LucideIcons.heartPulse, C.red, app.healthStoreName,
-                        sub: healthStoreSub(c, app.healthSyncEnabled,
-                            app.healthState, app.healthStoreName,
-                            app.healthPermissions),
-                        value: app.healthSyncEnabled ? on : off,
+                    SetRow(LucideIcons.heartPulse, C.red, health.$1,
+                        sub: healthStoreSub(
+                            c, health.$2, health.$3, health.$1, health.$4),
+                        value: health.$2 ? on : off,
                         onTap: () => goto(c, const HealthStoreScreen())),
                   ]),
                 settingsGroup(c, t('AI'), [
