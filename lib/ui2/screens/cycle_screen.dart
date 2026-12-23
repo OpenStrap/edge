@@ -1010,19 +1010,9 @@ double _median(List<double> v) {
   return n.isOdd ? s[n ~/ 2] : (s[n ~/ 2 - 1] + s[n ~/ 2]) / 2;
 }
 
-/// Mean and SAMPLE standard deviation, or null when there is nothing to spread
-/// — fewer than two values, or every value identical. A z against a zero
-/// spread is an infinity dressed as a finding.
-({double mean, double sd})? _spread(List<double> v) {
-  if (v.length < 2) return null;
-  final m = v.reduce((a, b) => a + b) / v.length;
-  var ss = 0.0;
-  for (final x in v) {
-    ss += (x - m) * (x - m);
-  }
-  final sd = math.sqrt(ss / (v.length - 1));
-  return sd < 1e-9 ? null : (mean: m, sd: sd);
-}
+/// Plain mean, null under two values: one night is not a baseline.
+double? _mean(List<double> v) =>
+    v.length < 2 ? null : v.reduce((a, b) => a + b) / v.length;
 
 class _CycleHistory extends StatefulWidget {
   const _CycleHistory(this.data);
@@ -1265,7 +1255,7 @@ class _CycleHistoryState extends State<_CycleHistory> {
     );
   }
 
-  /// "HRV −1.2 vs your last 3 weeks, −0.3 vs your last three day-22s."
+  /// "HRV −6.0 ms vs your last 3 weeks, −1.5 ms vs your last 3 day-22s."
   String? _compareLine(AppLocalizations? l, String key, String label, int dp) {
     final starts = startDates(d);
     if (starts.isEmpty) return null;
@@ -1299,18 +1289,17 @@ class _CycleHistoryState extends State<_CycleHistory> {
           v,
     ];
     if (sameDay.length < 3) return null;
-    final a = _spread(trailing), b = _spread(sameDay);
+    final a = _mean(trailing), b = _mean(sameDay);
     if (a == null || b == null) return null;
-    final z1 = (value - a.mean) / a.sd, z2 = (value - b.mean) / b.sd;
-    return l?.cycleCompareLine(
-          label,
-          _signed(z1, dp),
-          _signed(z2, dp),
-          sameDay.length,
-          cycleDay,
-        ) ??
-        '$label ${_signed(z1, dp)} vs your last 3 weeks, '
-            '${_signed(z2, dp)} vs your last ${sameDay.length} day-${cycleDay}s.';
+    // Raw differences with their unit. A z-score here read as ms or bpm.
+    final unit = key == 'resting_hr'
+        ? (l?.cycleUnitBpm ?? 'bpm')
+        : (l?.cycleUnitMs ?? 'ms');
+    final d1 = '${_signed(value - a, dp)} $unit';
+    final d2 = '${_signed(value - b, dp)} $unit';
+    return l?.cycleCompareLine(label, d1, d2, sameDay.length, cycleDay) ??
+        '$label $d1 vs your last 3 weeks, '
+            '$d2 vs your last ${sameDay.length} day-${cycleDay}s.';
   }
 
   // ── WH-08 ────────────────────────────────────────────────────────────────
