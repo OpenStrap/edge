@@ -263,7 +263,7 @@
   "@pairingFailedTitle": {
     "description": "Pairing state title: failed."
   },
-  "pairingFailedBody": "The band was reachable but the session did not finish.",
+  "pairingFailedBody": "The band was found, but pairing stopped before it finished.",
   "@pairingFailedBody": {
     "description": "Pairing state body: failed."
   },
@@ -315,11 +315,11 @@
   "@pairingBondRefusedAdviceFix": {
     "description": "Advice card fix: bond refused."
   },
-  "pairingFailedAdviceTitle": "The band was found but the session did not finish",
+  "pairingFailedAdviceTitle": "Put the band in pairing mode",
   "@pairingFailedAdviceTitle": {
     "description": "Advice card title: failed."
   },
-  "pairingFailedAdviceBody": "Put the band in pairing mode (flashing blue), then tap Try again.",
+  "pairingFailedAdviceBody": "It should flash blue. Then tap Try again.",
   "@pairingFailedAdviceBody": {
     "description": "Advice card body: failed."
   },
@@ -347,7 +347,7 @@
   "@profileSetupSexPreferNotToSay": {
     "description": "Sex option: prefer not to say."
   },
-  "profileSetupOtherSexNote": "Calories use the mean of the two published sets. Training load and strain have only two published constants and no third, so they use the male pair.",
+  "profileSetupOtherSexNote": "Calories use an average of the male and female formulas. Training load and strain use the male formula.",
   "@profileSetupOtherSexNote": {
     "description": "Note shown when 'prefer not to say' is picked."
   },
@@ -546,7 +546,7 @@
   "@bandNotifUnsupportedBody": {
     "description": "Status card body: unsupported platform."
   },
-  "bandNotifRelayGroup": "Relay",
+  "bandNotifRelayGroup": "Buzzing",
   "@bandNotifRelayGroup": {
     "description": "Settings group header."
   },
@@ -558,7 +558,7 @@
   "@bandNotifBuzzSub": {
     "description": "Setting row sub."
   },
-  "bandNotifAppsArmed": "Apps armed",
+  "bandNotifAppsArmed": "Apps that buzz",
   "@bandNotifAppsArmed": {
     "description": "Setting row title: count of armed apps."
   },
@@ -578,7 +578,7 @@
   "@bandNotifEmptyTitle": {
     "description": "Status card: no apps yet."
   },
-  "bandNotifEmptyBody": "Apps appear here the first time each one notifies you while the relay is on. From its second notification, an app can buzz.",
+  "bandNotifEmptyBody": "Apps appear here the first time each one notifies you while this is on. From its second notification, an app can buzz.",
   "@bandNotifEmptyBody": {
     "description": "Status card body: no apps yet."
   },
@@ -1559,7 +1559,7 @@
       }
     }
   },
-  "phoneImportRhrLimit": "Not used yet. Once the band has 14 nights of its own, it is compared with them below. It never becomes a reading of its own.",
+  "phoneImportRhrLimit": "Only for comparison. After 14 nights on the band, it shows here whether the two agree.",
   "@phoneImportRhrLimit": {
     "description": "Promise-limit body."
   },
@@ -1680,7 +1680,7 @@
   "@phoneImportRhrNothingUsable": {
     "description": "Nothing usable came back."
   },
-  "phoneImportRhrSeeded": "{n, plural, one{1 day added to your usual range. No day was added to any chart.} other{{n} days added to your usual range. No day was added to any chart.}}",
+  "phoneImportRhrSeeded": "{n, plural, one{Read 1 day from your phone.} other{Read {n} days from your phone.}}",
   "@phoneImportRhrSeeded": {
     "description": "Result: N days seeded.",
     "placeholders": {
@@ -2039,7 +2039,7 @@
   "@findingsLogEmptyBody": {
     "description": "Body text of the empty-state card on the Observations screen listing the four quiet watches"
   },
-  "findingsLogDerivedNote": "Worked out from your own days each time this opens, not written down when it happened — so if a day is re-analysed, what it says here changes with it.",
+  "findingsLogDerivedNote": "Entries can change or disappear if a day is analysed again.",
   "@findingsLogDerivedNote": {
     "description": "Footnote on the Observations screen explaining findings are recomputed each time the screen opens"
   },
@@ -2108,7 +2108,7 @@
   "@whatChangedNothingTitle": {
     "description": "What Changed screen: status card title when the sweep ran but found nothing unusual."
   },
-  "whatChangedNothingBody": "Every metric with enough history sat inside the range your own days have set. That is the normal answer, and it is a complete one.",
+  "whatChangedNothingBody": "Every metric with enough history was inside your usual range.",
   "@whatChangedNothingBody": {
     "description": "What Changed screen: status card body explaining that every metric sat within its normal range."
   },
@@ -2331,7 +2331,7 @@
   "@napsNoReadingTitle": {
     "description": "Status card title when a day has no nap detection result."
   },
-  "napsNoReadingBody": "Naps are worked out from the same 1 Hz recording the rest of the day is, and this day does not have enough of it.",
+  "napsNoReadingBody": "There is not enough band data on this day to look for naps.",
   "@napsNoReadingBody": {
     "description": "Fallback status card body explaining naps require enough 1Hz recording."
   },
@@ -2447,7 +2447,7 @@
   "@readinessDetailWhatWentIntoIt": {
     "description": "Section header for the readiness input breakdown (scored or empty-state)."
   },
-  "readinessDetailInputsFooter": "{used}/{total} inputs. Each one is ranked against your own history — a parallel view of the same inputs, not slices of the number above.",
+  "readinessDetailInputsFooter": "{used} of {total} inputs, each compared with your own history. The figures don’t add up to your score.",
   "@readinessDetailInputsFooter": {
     "description": "Footnote below the breakdown stating how many inputs were used out of the total.",
     "placeholders": {
@@ -3983,7 +3983,7 @@
   "@dayTimelineTaggedTitle": {
     "description": "Fallback day-note title when a journal entry has tags but no written note."
   },
-  "dayTimelineDeviceBounded": "Per-device detail is kept for recent days only. Before {oldest} we know which device recorded, not what it said.",
+  "dayTimelineDeviceBounded": "Per-device heart rate is only available from {oldest}.",
   "@dayTimelineDeviceBounded": {
     "description": "Copy shown instead of a per-device curve when the day is outside decoded_onehz retention.",
     "placeholders": {
@@ -4024,7 +4024,7 @@
   "@dayTimelineNothingRecordedTitle": {
     "description": "Empty-state title when a day has no chart and no timeline entries at all."
   },
-  "dayTimelineNothingRecordedBody": "No sleep, no session, no log and no band event carrying a time. A day with nothing on it is usually a day the band was off.",
+  "dayTimelineNothingRecordedBody": "No sleep, workouts or logs for this day. The band may have been off.",
   "@dayTimelineNothingRecordedBody": {
     "description": "Empty-state body explaining a day with nothing recorded."
   },
@@ -4044,7 +4044,7 @@
   "@dayTimelineAlsoLoggedSection": {
     "description": "Section heading over the day's untimed notes."
   },
-  "dayTimelineNoTimeNote": "These were recorded against the day and carry no time of day, so they are not placed on it.",
+  "dayTimelineNoTimeNote": "No time was saved for these.",
   "@dayTimelineNoTimeNote": {
     "description": "Footnote explaining why untimed notes are not placed on the timeline."
   },
@@ -4263,7 +4263,7 @@
   "@nutritionEmptyTodayTitle": {
     "description": "Nutrition Today tab: title when nothing has been logged today"
   },
-  "nutritionEmptyTodayBody": "One tap is a complete log.",
+  "nutritionEmptyTodayBody": "Log what you ate. Calories and protein are optional.",
   "@nutritionEmptyTodayBody": {
     "description": "Nutrition Today tab: body text under the empty-today title"
   },
@@ -4279,7 +4279,7 @@
   "@nutritionAddAction": {
     "description": "Nutrition Today tab: 'Add' action link on the Occasions section header"
   },
-  "nutritionFloorTitle": "Today's energy is a floor, not a total",
+  "nutritionFloorTitle": "Some of today's energy is missing",
   "@nutritionFloorTitle": {
     "description": "Nutrition Today tab: title warning that today's energy total is a lower bound"
   },
@@ -4438,7 +4438,7 @@
   "@nutritionNoTargetsTitle": {
     "description": "Nutrition Goals tab: title shown when the user has set no targets"
   },
-  "nutritionNoTargetsBody": "A target here is one you type.",
+  "nutritionNoTargetsBody": "Set a daily energy or protein goal to compare with your seven-day average.",
   "@nutritionNoTargetsBody": {
     "description": "Nutrition Goals tab: body text under the no-targets title"
   },
@@ -4668,7 +4668,7 @@
       }
     }
   },
-  "nutritionLeftOutAsFloor": " · {n} LEFT OUT AS A FLOOR",
+  "nutritionLeftOutAsFloor": " · {n} LEFT OUT, NUMBERS MISSING",
   "@nutritionLeftOutAsFloor": {
     "description": "Nutrition Week tab: all-caps suffix appended to the mean subtext naming how many days were left out as floors (includes leading ' · ')",
     "placeholders": {
@@ -4874,7 +4874,7 @@
   "@coachNotSetUpTitle": {
     "description": "Coach screen: title shown when the coach has not been set up"
   },
-  "coachPastChats": "PAST CHATS",
+  "coachPastChats": "Past chats",
   "@coachPastChats": {
     "description": "Coach screen: all-caps section header above the list of past chat sessions"
   },
@@ -5474,7 +5474,7 @@
   "@investigateSeries": {
     "description": "Table title: generic stored-series summary stats"
   },
-  "investigateDaysDerived": "Days derived",
+  "investigateDaysDerived": "Days with a value",
   "@investigateDaysDerived": {
     "description": "Table row: number of derived days in the series"
   },
@@ -5871,7 +5871,7 @@
   "@metricDetailNoValueYet": {
     "description": "Empty-state body: today has not produced a value and the install has no data at all yet."
   },
-  "metricDetailNoValueYetWiderRanges": "Today has not produced a value yet. The wider ranges above hold the days that did.",
+  "metricDetailNoValueYetWiderRanges": "Earlier days are under the other ranges above.",
   "@metricDetailNoValueYetWiderRanges": {
     "description": "Empty-state body: today has not produced a value but wider ranges above have data."
   },
@@ -6428,7 +6428,7 @@
   "@cycleWhatYouUsuallyNotice": {
     "description": "Expandable row label/semantic label for the symptom-shape look-back."
   },
-  "cycleSymptomShapeSummary": "One number per week of the cycle, counted from the starts you logged. Only the {daysByWeek} logged days per week across {cycles} cycles count.",
+  "cycleSymptomShapeSummary": "Each row counts weeks 1 to 4+ of your cycle, from the starts you logged. Days you logged in each: {daysByWeek}. Cycles: {cycles}.",
   "@cycleSymptomShapeSummary": {
     "description": "Explanatory footer under the symptom-shape breakdown.",
     "placeholders": {
@@ -7724,11 +7724,11 @@
   "@homeInsightsRebuildingAlgoVersion": {
     "description": "Reason the cross-day rollup is being rebuilt: the algorithm version changed."
   },
-  "homeInsightsStaleOverWeek": "Your trends were last updated over a week ago. Sync your device to bring them up to date.",
+  "homeInsightsStaleOverWeek": "Your trends were last updated over a week ago.",
   "@homeInsightsStaleOverWeek": {
     "description": "Reason the cross-day rollup is being rebuilt: the last rollup is more than a week old."
   },
-  "homeInsightsStaleOnDay": "Your trends were last updated on {day}. Sync your device to bring them up to date.",
+  "homeInsightsStaleOnDay": "Your trends were last updated on {day}.",
   "@homeInsightsStaleOnDay": {
     "description": "Reason the cross-day rollup is being rebuilt: names the day the last rollup was built.",
     "placeholders": {
@@ -7993,7 +7993,7 @@
   "@homeSyncingTitle": {
     "description": "Title shown on a bare day while records are actively arriving from the band."
   },
-  "homeSyncingBody": "Pulling data now — this can take a few minutes on a full backlog.",
+  "homeSyncingBody": "This can take a few minutes if there is a lot to catch up on.",
   "@homeSyncingBody": {
     "description": "Body shown on a bare day while records are actively arriving from the band."
   },
@@ -8147,11 +8147,11 @@
   "@homeSteps": {
     "description": "Signal card title: Steps."
   },
-  "homeStepsNone": "None",
+  "homeStepsNone": "No count",
   "@homeStepsNone": {
     "description": "Steps card value when no step count was recorded at all."
   },
-  "homeStepsNotRecorded": "NOT RECORDED",
+  "homeStepsNotRecorded": "Not recorded",
   "@homeStepsNotRecorded": {
     "description": "Steps card subtitle when nothing counted steps at all."
   },
@@ -8276,7 +8276,7 @@
   "@homeNoPlanWhyStale": {
     "description": "Reason there is no plan: the cross-day rollup they come from is being rebuilt."
   },
-  "homeNoPlanWhyNone": "None are established yet.",
+  "homeNoPlanWhyNone": "No step, strain or sleep targets yet.",
   "@homeNoPlanWhyNone": {
     "description": "Reason there is no plan: no baselines are established yet."
   },
@@ -8345,11 +8345,11 @@
   "@wellnessStayAwakeTitle": {
     "description": "Wellness mind tab, Stay awake card (title)."
   },
-  "wellnessStayAwakeMeta": "Buzzes the band if your heart rate stays at least 8 bpm below your level from the first 10 minutes of readings for 90 seconds, and close to your resting rate when that is known. Heart rate only: it cannot tell if you are actually sleepy. Do not rely on it while driving. Start it while you are awake.",
+  "wellnessStayAwakeMeta": "Start it while you are awake. The band buzzes if your heart rate drops and stays low. It cannot tell if you are actually sleepy, so do not rely on it while driving.",
   "@wellnessStayAwakeMeta": {
     "description": "Wellness mind tab, Stay awake card (meta)."
   },
-  "wellnessStayAwakeOnMeta": "On. Learning your awake level for 10 minutes, then the band buzzes if your heart rate stays 8 bpm or more below it for 90 seconds.",
+  "wellnessStayAwakeOnMeta": "On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it.",
   "@wellnessStayAwakeOnMeta": {
     "description": "Wellness mind tab, Stay awake card (onmeta)."
   },
@@ -8520,7 +8520,7 @@
   "@wellnessWhatYouLogTitle": {
     "description": "Action card title linking to journal findings analysis"
   },
-  "wellnessWhatYouLogSubtitle": "Dose, habit difference, and the day of the week",
+  "wellnessWhatYouLogSubtitle": "What followed the days you did something, and which weekdays stand out",
   "@wellnessWhatYouLogSubtitle": {
     "description": "Action card subtitle describing what the journal findings screen covers"
   },
@@ -8782,7 +8782,7 @@
   "@wellnessHowMuchAndWhatFollowed": {
     "description": "Section title for numeric dose-response findings in journal findings"
   },
-  "wellnessLinkNeverCause": "A link on your own days — never a cause. The days you do a thing are days you were already that kind of day.",
+  "wellnessLinkNeverCause": "A link, never a cause.",
   "@wellnessLinkNeverCause": {
     "description": "Disclaimer text below journal findings emphasizing correlation not causation"
   },
@@ -8930,7 +8930,7 @@
   "@wellnessNoDayStandsOutTitle": {
     "description": "Status card title when no weekday stands out as significant"
   },
-  "wellnessNoDayStandsOutBody": "No day stands apart from the other six once we account for having checked all seven.",
+  "wellnessNoDayStandsOutBody": "Your days of the week look alike.",
   "@wellnessNoDayStandsOutBody": {
     "description": "Status card body explaining no weekday cleared the multiple-comparison bar"
   },
@@ -8949,7 +8949,7 @@
       }
     }
   },
-  "wellnessWeekdayDetail": "From {n} of them. A weekday is not a cause — it is a container for what you do on it. Nothing here is advice.",
+  "wellnessWeekdayDetail": "From {n} of them. A pattern, not a cause.",
   "@wellnessWeekdayDetail": {
     "description": "Finding detail giving the sample size and the correlation-not-causation caveat for the weekday effect",
     "placeholders": {
@@ -9878,7 +9878,7 @@
   "@workoutFetchNowLabel": {
     "description": "Semantic label on the manual refresh icon"
   },
-  "workoutImportDenied": "{storeName} did not grant workouts. Nothing was read.",
+  "workoutImportDenied": "Allow OpenStrap to read workouts in {storeName}, then tap refresh.",
   "@workoutImportDenied": {
     "description": "Import status note when the health store denies permission",
     "placeholders": {
@@ -9887,7 +9887,7 @@
       }
     }
   },
-  "workoutImportEmpty": "Nothing came back. {storeName} holds no workouts inside the window it will share.",
+  "workoutImportEmpty": "No workouts found in {storeName}. If you expected some, check that OpenStrap is allowed to read them.",
   "@workoutImportEmpty": {
     "description": "Import status note when the health store has nothing to sync",
     "placeholders": {
@@ -10010,7 +10010,7 @@
   "@workoutCaloriesStatLabel": {
     "description": "Session stat row label for calories"
   },
-  "workoutNotCostedValue": "Not costed",
+  "workoutNotCostedValue": "Not calculated",
   "@workoutNotCostedValue": {
     "description": "Session stat row value when calories were not estimated"
   },
@@ -11943,7 +11943,7 @@
   "@gesturesSectionBody": {
     "description": "Body text explaining when the double-tap gesture actually works"
   },
-  "gesturesItDoesTitle": "It does",
+  "gesturesItDoesTitle": "Action",
   "@gesturesItDoesTitle": {
     "description": "Heading for the group of selectable double-tap actions"
   },
@@ -12401,7 +12401,7 @@
   "@settingsNoticesLicencesRowTitle": {
     "description": "Settings row title opening open-source notices and licences"
   },
-  "settingsNoticesLicencesRowSub": "Who this app is not, and whose data it uses",
+  "settingsNoticesLicencesRowSub": "Trademarks, data sources, open-source licences",
   "@settingsNoticesLicencesRowSub": {
     "description": "Settings row subtitle for the notices-and-licences row"
   },
@@ -13033,7 +13033,7 @@
   "@profileGithubTitle": {
     "description": "Title of the Profile row linking to the project's GitHub repo."
   },
-  "profileGithubSub": "Please star and show your support — it helps the project grow",
+  "profileGithubSub": "Source code. A star helps.",
   "@profileGithubSub": {
     "description": "Subtitle of the Profile row linking to the project's GitHub repo."
   },
@@ -13041,7 +13041,7 @@
   "@profileRedditTitle": {
     "description": "Title of the Profile row linking to the project's subreddit."
   },
-  "profileRedditSub": "Join r/OpenStrap — post your achievements, questions, anything",
+  "profileRedditSub": "r/OpenStrap",
   "@profileRedditSub": {
     "description": "Subtitle of the Profile row linking to the project's subreddit."
   },
@@ -13049,7 +13049,7 @@
   "@profileDiscordTitle": {
     "description": "Title of the Profile row linking to the project's Discord server."
   },
-  "profileDiscordSub": "Hang out with other users and the people building this",
+  "profileDiscordSub": "Chat with users and builders",
   "@profileDiscordSub": {
     "description": "Subtitle of the Profile row linking to the project's Discord server."
   },
@@ -13057,7 +13057,7 @@
   "@profileSponsorTitle": {
     "description": "Title of the Profile row linking to GitHub Sponsors."
   },
-  "profileSponsorSub": "This is a free, open-source project — sponsoring keeps it going",
+  "profileSponsorSub": "Help fund the project",
   "@profileSponsorSub": {
     "description": "Subtitle of the Profile row linking to GitHub Sponsors."
   },
@@ -13775,7 +13775,7 @@
       }
     }
   },
-  "supplementNeedDays": "Wear {n} more days to unlock",
+  "supplementNeedDays": "{n, plural, one{Need {n} more day of wear} other{Need {n} more days of wear}}",
   "@supplementNeedDays": {
     "description": "Presentation-only text; interpolated values remain unchanged.",
     "placeholders": {
@@ -14653,7 +14653,7 @@
   "@supplementNothingFromLastNightHas71866a": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementNothingRecordedSaysWhyThis97026a": "Nothing recorded says why this is missing.",
+  "supplementNothingRecordedSaysWhyThis97026a": "We don't know why this is missing.",
   "@supplementNothingRecordedSaysWhyThis97026a": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -14885,8 +14885,8 @@
   "@supplementThereIsNoScoredNight5d353d": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementTheseRecordingsAreNotStamped66b52f": "These recordings are not stamped with which strap made them, and this number has to be calibrated per strap, so it is withheld rather than guessed.",
-  "supplementNoCalibrationForThisDevice": "This number has to be calibrated per device, and there is no calibration for this one yet, so it is withheld rather than guessed.",
+  "supplementTheseRecordingsAreNotStamped66b52f": "Not available for these recordings, because we don't know which strap made them.",
+  "supplementNoCalibrationForThisDevice": "Not available for this device yet.",
   "@supplementTheseRecordingsAreNotStamped66b52f": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -14902,7 +14902,7 @@
   "@supplementTimeToMove7afe98": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementTodayHasNotProducedAnyf103a0": "Today has not produced any activity to read yet — nothing has reached the app for it.",
+  "supplementTodayHasNotProducedAnyf103a0": "No activity recorded today yet.",
   "@supplementTodayHasNotProducedAnyf103a0": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -15778,7 +15778,7 @@
       }
     }
   },
-  "wearableBand": "On test data this is off by about {band} on average from the same number worked out second by second. Single days can be further off.",
+  "wearableBand": "Off by about {band} on average. Single days can be further off.",
   "@wearableBand": {
     "description": "Confidence line under a wearable value: the method's measured mean absolute error against 1 Hz data, from a synthetic validation run. An average, not a per-day bound.",
     "placeholders": {
@@ -15788,7 +15788,7 @@
       }
     }
   },
-  "wearableBandTruth": "On test nights this window's length is off by about {band} on average from the true time in bed. Single nights can be further off.",
+  "wearableBandTruth": "This window's length is off by about {band} on average from your time in bed. Single nights can be further off.",
   "@wearableBandTruth": {
     "description": "Confidence line under a wearable's sleep window: the method's measured mean absolute error of the window's length against the time in bed the synthetic validation nights were built with (a length, not where the edges fall). An average, not a per-night bound.",
     "placeholders": {
@@ -15798,7 +15798,7 @@
       }
     }
   },
-  "wearableBandPartial": "On test data this resting-HR-only score is off by about {band} on average from the same partial score worked out second by second. It is not compared with full recovery.",
+  "wearableBandPartial": "A partial score from resting heart rate only, off by about {band} on average. It is not compared with full recovery.",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {
@@ -17127,11 +17127,11 @@
   "stepCalNoPhoneAccess": "This routine needs your phone’s step counter, and access was not granted. That counter is the reference for household movement.",
   "stepCalPhoneNotReady": "Your phone’s step counter did not answer. Try again in a moment.",
   "stepCalNoPhone": "Your phone counted no steps while you did that. Keep it in your pocket next time — it is the reference for household movement.",
-  "stepCalBandQuiet": "The band saw almost no movement. It is worth checking the strap is worn snugly and streaming.",
+  "stepCalBandQuiet": "The band saw almost no movement. It is worth checking the strap is worn snugly and connected.",
   "stepCalTooShort": "That routine was too short to measure against. Walk the full count.",
   "stepCalMismatch": "The band counted far more than you did. Something other than walking was being picked up.",
-  "stepCalWrongSource": "That routine used the wrong reference.",
-  "stepCalBadData": "That routine produced unreadable sensor data.",
+  "stepCalWrongSource": "That routine could not be used. Try it again.",
+  "stepCalBadData": "The band’s readings from that routine could not be used. Try it again.",
   "stepCalRatioOutOfRange": "Your count and the band’s are too far apart to use. Repeat the routine and walk the full count.",
   "stepCalCadenceOutOfRange": "The band could not find a walking rhythm in that routine. Start walking right after you press start and keep a steady pace.",
   "stepCalRoutineTooShort": "That routine ended before the timer finished. Keep going until it completes.",
@@ -17479,7 +17479,7 @@
   "@pairAddDeviceSubtitle": {
     "description": "Lead of the Add a device screen."
   },
-  "pairBandFoundBody": "It does much more every day than during workouts only. Which do you want?",
+  "pairBandFoundBody": "As your band it records all day and night. For workouts only, it records far less.",
   "@pairBandFoundBody": {
     "description": "WHOOP sheet lead when no band is paired yet."
   },
@@ -17547,7 +17547,7 @@
   "@pairWearableLead": {
     "description": "Sheet lead for a ring or watch."
   },
-  "pairWearableNote": "Fills days without your WHOOP. Experimental, so switch it on in Devices.",
+  "pairWearableNote": "Experimental. Once paired, it fills days that have no band data.",
   "@pairWearableNote": {
     "description": "Note under a ring’s or watch’s table on the pairing sheet. “Devices” is the device list in Settings."
   },
@@ -17708,7 +17708,7 @@
   "@slotWorkoutsOnly": {
     "description": "Column and chip: the device is used only during workouts."
   },
-  "pairWearableCardNote": "Fills days without your WHOOP. Experimental, so switch it on below.",
+  "pairWearableCardNote": "Experimental. It fills days that have no band data.",
   "@pairWearableCardNote": {
     "description": "Note under a ring’s or watch’s table on its device page; the switch is below it."
   },
@@ -19037,7 +19037,7 @@
   "@settingsHealthRequestPermsTitle": {
     "description": "Row that re-opens the platform grant sheet"
   },
-  "settingsHealthRequestPermsSub": "Asks {store} for the types not yet decided — HealthKit only shows its sheet for those; to change an existing choice use Settings → Health → Data Access & Devices",
+  "settingsHealthRequestPermsSub": "Asks {store} only about types marked Not asked",
   "@settingsHealthRequestPermsSub": {
     "description": "Subtitle of the row that re-opens the platform grant sheet",
     "placeholders": {
@@ -19050,7 +19050,7 @@
   "@settingsHealthOpenSystemTitle": {
     "description": "Row that opens the OS settings app"
   },
-  "settingsHealthOpenSystemSub": "Existing choices for {store} change in iOS Settings under Health → Data Access & Devices → this app",
+  "settingsHealthOpenSystemSub": "To change a {store} choice: Settings → Health → Data Access & Devices",
   "@settingsHealthOpenSystemSub": {
     "description": "Subtitle of the row that opens the OS settings app",
     "placeholders": {
@@ -19180,15 +19180,15 @@
   "@settingsHrBroadcastRowSub": {
     "description": "Settings row subtitle explaining Heart Rate Broadcast"
   },
-  "settingsHrBroadcastNeedConnection": "Connect to your strap first",
+  "settingsHrBroadcastNeedConnection": "Connect to your band first",
   "@settingsHrBroadcastNeedConnection": {
     "description": "Snackbar shown when toggling HR broadcast while the strap is disconnected"
   },
-  "settingsHrBroadcastFailed": "Could not update strap — try again when connected",
+  "settingsHrBroadcastFailed": "Couldn't update the band. Try again when it's connected.",
   "@settingsHrBroadcastFailed": {
     "description": "Snackbar shown when sending the HR broadcast toggle to the strap fails"
   },
-  "settingsHrBroadcastNotSaved": "Strap updated, but the setting could not be saved",
+  "settingsHrBroadcastNotSaved": "Band updated, but the setting could not be saved",
   "@settingsHrBroadcastNotSaved": {
     "description": "Snackbar shown when the strap confirmed the HR broadcast change but saving the preference failed"
   },
@@ -19297,7 +19297,7 @@
   "@settingsLogDayRowTitle": {
     "description": "Settings row title: when the habits/journal day rolls over"
   },
-  "settingsLogDayRowSub": "Habits, journal entries and your daily check-in count as the previous day until this time. Strain, sleep and recovery still follow the calendar day. Water, caffeine and alcohol follow the calendar day",
+  "settingsLogDayRowSub": "Habits, journal entries and your daily check-in count as the previous day until this time. Strain, sleep, recovery, water, caffeine and alcohol still follow the calendar day.",
   "@settingsLogDayRowSub": {
     "description": "Settings row subtitle explaining the logging-day rollover"
   },
@@ -20015,7 +20015,7 @@
   "@focusTimerDone": {
     "description": "Focus timer: focusTimerDone"
   },
-  "focusTimerMeta": "Sends a notification at about the end time; Android may delay it in battery saving. Your band buzzes only while the app is still running and the band is connected.",
+  "focusTimerMeta": "You get a notification when time is up. Your band buzzes only if the app is still running and the band is connected.",
   "@focusTimerMeta": {
     "description": "Focus timer: focusTimerMeta"
   },
@@ -21120,5 +21120,38 @@
   "logFoodNoUsableNumbers": "Open Food Facts has the product but no usable nutrition numbers. Type them off the pack.",
   "logFoodPublicNumbersConsent": "Their numbers are typed in by the public and some are wrong. Ones that look impossible are left blank, and you can edit the rest before you save.",
   "devicesKindWristBand": "Wrist band",
-  "devicesKindStepCounter": "Step counter"
+  "devicesKindStepCounter": "Step counter",
+  "alarmRepeatRow": "Repeat",
+  "settingsAutomationSubAndroid": "React to a sync, or buzz the band",
+  "settingsAutomationSubIos": "Buzz the band from a shortcut",
+  "settingsDetectedWorkoutsSub": "Notifies you when a workout is detected. It is listed in Detected activities either way",
+  "settingsDetectedNapsSub": "Notifies you when a nap is detected. It is listed in Detected activities either way",
+  "stepCalDoneAroundHouse": "Saved. Your phone counted {count} steps where the band counted {band}. Around-the-house steps are now adjusted by {pct}%.",
+  "@stepCalDoneAroundHouse": {"placeholders": {"count": {"type": "int"}, "band": {"type": "int"}, "pct": {"type": "int"}}},
+  "investigateNoRestingNoSleepWindow": "No sleep window was found for this day, so daytime readings cannot be told apart from night ones.",
+  "homeNoBandBody": "Nothing is measured until a band or watch is paired.",
+  "deviceUseReadingsSub": "Your newest weighing becomes your profile weight, if it is within 10% of it.",
+  "focusTimerAndroidDelay": "Battery saving may delay the notification.",
+  "homeDbRebuiltKeptHere": "The original file is kept on this phone. Nothing was deleted.",
+  "homeDbRebuiltFood": "Food log",
+  "homeDbRebuiltDays": "Days of results",
+  "aiBriefingFailedRetry": "The briefing was not written. Check your connection and the model settings, then try again.",
+  "workoutImportFailedRetry": "Could not import from {storeName}. Try again.",
+  "@workoutImportFailedRetry": {"placeholders": {"storeName": {"type": "String"}}},
+  "beatsAnchorsThisNight": "Anchors this night",
+  "beatsNotScreenedThisDay": " This day was not screened: {note}",
+  "@beatsNotScreenedThisDay": {"placeholders": {"note": {"type": "String"}}},
+  "beatsNoIntervalsTitle": "No beat intervals for this night",
+  "beatsNoIntervalsBody": "Nothing stored for this night has beat-to-beat intervals to plot.",
+  "deviceUseBetaSubOther": "Experimental. Not checked on real hardware yet.",
+  "nutritionLabelEstBurned": "EST. BURNED",
+  "nutritionLabelEstBurnedSoFar": "EST. BURNED SO FAR",
+  "napsCountedThatDay": "{mins} of nap counted toward that day’s sleep need.",
+  "@napsCountedThatDay": {"placeholders": {"mins": {"type": "String"}}},
+  "phoneImportUsualFrom": "your usual, from {storeName}",
+  "@phoneImportUsualFrom": {"placeholders": {"storeName": {"type": "String"}}},
+  "activityMachineDistanceTap": "Tap to add what the treadmill showed",
+  "activitySummaryRouteOff": "Route line is off. Turn on Map on workouts in Settings.",
+  "activitySummaryNoTraceTitle": "No heart-rate trace for this session",
+  "activitySummaryNoTraceBody": "Only the totals are kept for it."
 }
