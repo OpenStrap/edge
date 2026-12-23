@@ -65,11 +65,13 @@ class _HelpScreenState extends State<HelpScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('en'));
     final p = P.of(context);
-    final groups = helpGroups(widget.guides ?? kGuideCatalogue, widget.band)
-        .where((group) => _showAll || widget.topic == null || group.topic == widget.topic).toList();
+    final all = helpGroups(widget.guides ?? kGuideCatalogue, widget.band);
+    // A tab with no guides of its own shows them all, not an empty card.
+    final showAll = _showAll || widget.topic == null || !all.any((g) => g.topic == widget.topic);
+    final groups = all.where((g) => showAll || g.topic == widget.topic).toList();
     return detailScaffold(context, l.profileHelpRow, [
       const SizedBox(height: S.x2),
-      if (widget.topic != null && !_showAll)
+      if (!showAll)
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
@@ -80,7 +82,7 @@ class _HelpScreenState extends State<HelpScreen> {
       if (groups.isEmpty)
         Surface(
           key: HelpScreen.emptyKey,
-          child: Text(widget.topic != null && !_showAll ? l.helpTopicEmpty : l.helpEmpty, style: F.body.copyWith(color: p.ink2)),
+          child: Text(l.helpEmpty, style: F.body.copyWith(color: p.ink2)),
         )
       else
         for (final group in groups) ...[
@@ -110,11 +112,7 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
             ),
         ],
-      HelpReportFooter(
-        onHelp: widget.topic != null && !_showAll
-            ? () => setState(() => _showAll = true)
-            : null,
-      ),
+      const HelpReportFooter(),
     ]);
   }
 

@@ -29,7 +29,7 @@ class R2Scene { final String guide, step; final Widget Function()? page; final b
   R2Scene('alarm-schedule', 'add-alarm', page: () => const AlarmScreenView(connected: true)), const R2Scene('add-nap', 'open-naps'),
   R2Scene('add-nap', 'log-nap', page: () => const NapsScreen()), const R2Scene('remove-detected', 'open-detected'),
   R2Scene('remove-detected', 'discard', page: () => const DetectedActivitiesScreen()), const R2Scene('fix-sleep-times', 'change-times'),
-  const R2Scene('fix-sleep-times', 'back-to-automatic', manual: true), const R2Scene('delete-workout', 'open-history'),
+  const R2Scene('delete-workout', 'open-history'),
   const R2Scene('delete-workout', 'delete-session', history: true), const R2Scene('start-workout', 'start-card'),
   R2Scene('start-workout', 'choose-activity', page: () => const ActivityPicker(weightKg: 70)),
   R2Scene('start-workout', 'start', page: () => ActivitySetup(quickStart.first, weightKg: 70)),

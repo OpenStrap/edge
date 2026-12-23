@@ -42,6 +42,12 @@ Guide get alarmScheduleGuide => Guide(
         ]),
       ],
       footers: [
+        // The Alarm row is not drawn without a paired band.
+        GuideFooter(
+          kind: GuideFooterKind.missingTarget,
+          title: GuideCopy.alarmFooter1Title,
+          body: GuideCopy.alarmFooter1Body,
+        ),
         GuideFooter(
           kind: GuideFooterKind.anotherWay,
           title: GuideCopy.alarmFooter0Title,

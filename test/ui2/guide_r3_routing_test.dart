@@ -75,6 +75,15 @@ LiveGuideOverlayState _overlay(WidgetTester t) => t.state(find.byType(LiveGuideO
       expect(t.getRect(liveGuideFocus).contains(t.getRect(r2Tab(2)).center), isTrue); await t.tapAt(t.getRect(r2Tab(2)).center);
       await settleLiveGuide(t, frames: 18); expect(app.runner.activeRun!.currentStep!.id, 'log-past'); } finally { app.runner.exit();
       await t.pumpWidget(const SizedBox()); app.dispose(); await t.pump(); } });
+  // WHY: Activity keeps its sub-tab; a guide started while History is parked must not open off the path.
+  testWidgets('start with History parked walks to Overview by itself', (t) async {
+    final app = await pumpLiveGuideApp(t); try { await t.tapAt(t.getRect(r2Tab(2)).center); await settleLiveGuide(t, frames: 18);
+      final tabs = find.byType(SubTabs); final items = t.widget<SubTabs>(tabs).items;
+      await t.tap(find.descendant(of: tabs, matching: find.widgetWithText(Pressable, items[2])).first); await settleLiveGuide(t, frames: 18);
+      expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityHistory);
+      await app.runner.start(r2Guide('start-workout'), band: null); await settleLiveGuide(t, frames: 30);
+      expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityOverview);
+      expect(app.runner.activeRun!.currentStep?.id, 'start-card'); } finally { app.runner.exit(); await t.pumpWidget(const SizedBox()); app.dispose(); await t.pump(); } });
   // WHY: owner review R2. The card counts every hop of the way back, so one press of "Back to the guide" must take all of them, also the sub-tab still selected from an
   // earlier visit (History stays selected on Activity while the user is elsewhere).
   // # catches: a walk that selects the tab and stops, leaving a second press to the user.

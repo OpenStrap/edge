@@ -159,7 +159,25 @@ class GuideRunner extends ChangeNotifier {
     ));
     nav.overlay!.insert(_entry!);
     notifyListeners();
+    unawaited(_openStartSubTab(run));
     return GuideStarted(run);
+  }
+
+  /// A tab keeps its sub-tab, so a start can land beside step 1 (Activity left on
+  /// History). Walk there instead of opening the guide on "You've left the path".
+  Future<void> _openStartSubTab(GuideRun run) async {
+    // One frame shows the tab, the next lets the overlay plan it.
+    await WidgetsBinding.instance.endOfFrame;
+    await WidgetsBinding.instance.endOfFrame;
+    final nav = navigatorKey.currentState;
+    final page = routes.page;
+    final node = run.variant.steps.first.node;
+    if (!identical(_run, run) || nav == null || !nav.mounted || page == null || node == null) return;
+    if (routes.routeTo(node).firstOrNull?.kind != GuideHopKind.subTab) return;
+    final l = AppLocalizations.of(nav.context);
+    if (l == null) return;
+    run.observe(page, l);
+    if (run.state case GuideOffPath(lastIndex: null)) await _walkHops(run, 0, l);
   }
 
   void _selectStart(GuideStart start) {

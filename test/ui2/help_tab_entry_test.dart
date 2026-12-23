@@ -91,6 +91,7 @@ void main() {
         await settleLiveGuide(t);
         expect(find.byType(HelpScreen), findsOneWidget);
         for (final entry in _ids.entries) {
+          if (topic == GuideTopic.health) break;
           for (final id in entry.value) {
             expect(
               find.byKey(HelpScreen.guideRowKey(id)),
@@ -98,16 +99,18 @@ void main() {
             );
           }
         }
-        if (topic == GuideTopic.health) {
-          expect(
-            find.text('There are no guides for this tab yet.'),
-            findsOneWidget,
-          );
+        // Health has no guides of its own: the full list shows at once.
+        if (topic != GuideTopic.health) {
+          await t.tap(find.widgetWithText(TextButton, 'All guides'));
+          await settleLiveGuide(t);
         }
-        await t.tap(find.widgetWithText(TextButton, 'All guides'));
-        await settleLiveGuide(t);
         t.view.physicalSize = const Size(390, 1800);
         await t.pump();
+        // Help does not link to itself.
+        expect(
+          find.widgetWithText(TextButton, 'Looking for something?'),
+          findsNothing,
+        );
         // All guide rows are built in the detail scaffold, including those below the viewport.
         for (final id in _ids.values.expand((ids) => ids)) {
           expect(find.byKey(HelpScreen.guideRowKey(id)), findsOneWidget);

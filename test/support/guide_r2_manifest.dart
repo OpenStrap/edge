@@ -60,7 +60,7 @@ Map<String, Object?> r2Manifest(WidgetTester t, R2Mounted mounted, R2Scene scene
     'remove-detected/open-detected' => r2Locale.activityReviewTitle, 'remove-detected/discard' => r2Locale.napsNotANapLabel,
     // The demo night is automatic, so the button reads "Set the times myself".
     'fix-sleep-times/change-times' => r2Locale.sleepDetailSetTimesMyself,
-    'fix-sleep-times/back-to-automatic' => r2Locale.sleepDetailBackToAutomatic, 'delete-workout/open-history' => r2Locale.workoutTabHistory,
+    'delete-workout/open-history' => r2Locale.workoutTabHistory,
     'delete-workout/delete-session' => r2Locale.workoutDeleteSessionLabel, 'start-workout/start-card' => r2Locale.workoutStartSessionLabel,
     'start-workout/choose-activity' => r2Locale.activityPickerSearchLabel, 'start-workout/start' => r2Locale.activitySetupStart,
     'start-workout/finish' => r2Locale.activityLiveFinishSessionLabel, 'log-past-workout/open-history' => r2Locale.workoutTabHistory,

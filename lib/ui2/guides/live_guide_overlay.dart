@@ -293,7 +293,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
   GuideHandMachine get handMachine => _hand;
 
   @override
-  Color get handColor => _hl.length > 1 || (_step?.multi != null) ? C.blue : kGuideMarkerColor;
+  Color get handColor => _hl.length > 1 || (_step?.multi != null && _route == null) ? C.blue : kGuideMarkerColor;
 
   @override
   List<GuideHandTarget> get handTargets => _cachedTargets;
@@ -322,7 +322,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
   }
 
   GuideHandMode _handMode() {
-    final multi = _accordionHop == null ? _step?.multi : null;
+    final multi = _accordionHop == null && _route == null ? _step?.multi : null;
     if (multi == null) return GuideHandMode.single;
     if (multi.opens != null) return identical(_openedPage, _page) && !_expanding ? GuideHandMode.list : GuideHandMode.opening;
     return _visit.length <= 1 ? GuideHandMode.single : multi.visit == GuideVisit.list ? GuideHandMode.list : GuideHandMode.row;
@@ -1739,7 +1739,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
       final union = moving ? targetUnion?.inflate(kGuideOutlineGap).intersect(screen) : null;
       final labelAnchor = moving ? labelUnion?.inflate(kGuideOutlineGap).intersect(screen) : null;
       final cardTarget = union ?? outline;
-      final tapLabel = _accordionHop != null ? l.guideExpandAccordion(_accordionHop!.title) : _step?.multi != null ? (_step!.multi!.label?.of(l) ?? l.guideTapOneOf) : l.guideTapMarker;
+      final tapLabel = _accordionHop != null ? l.guideExpandAccordion(_accordionHop!.title) : _step?.multi != null && _route == null ? (_step!.multi!.label?.of(l) ?? l.guideTapOneOf) : l.guideTapMarker;
       return Stack(children: [
         // CLAIM(lazy-skeleton-input): a published P6 plan needs input even before
         // its target exists, including newly built rows [guide_r2_review_test R4].

@@ -25,7 +25,7 @@ List<Guide> get _guides => [
 // Independent review inventory: a catalogue edit must update the capture path.
 const _steps = <String, List<String>>{ 'heart-rate-zones': ['open-strain', 'open-zones', 'set-own-zones'],
   'alarm-schedule': ['open-alarm', 'add-alarm'], 'add-nap': ['open-naps', 'log-nap'],
-  'remove-detected': ['open-detected', 'discard'], 'fix-sleep-times': ['change-times', 'back-to-automatic'],
+  'remove-detected': ['open-detected', 'discard'], 'fix-sleep-times': ['change-times'],
   'delete-workout': ['open-history', 'delete-session'], 'start-workout': ['start-card', 'choose-activity', 'start', 'finish'],
   'log-past-workout': ['open-history', 'log-past', 'log-it'], };
 // Only the hardware boundary is simulated: the real alarm screen and schedule persistence still execute. No radio or wearer device is used for review media.

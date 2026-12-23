@@ -72,7 +72,7 @@ void main() {
   });
 
   // why: pre-existing manual times must not hide the instructions for editing them.
-  testWidgets('manual sleep starts at change times and advances after its target tap', (t) async {
+  testWidgets('manual sleep starts at change times and finishes on its target tap', (t) async {
     final m = await pumpR2Scene(t, const R2Scene('fix-sleep-times', 'change-times'), repo: GuideFakeRepo(sleepSource: 'manual'));
     await settleLiveGuide(t, frames: 30);
     expect(m.run.currentStep?.id, 'change-times');
@@ -82,7 +82,7 @@ void main() {
     expect(find.byType(TimePickerDialog), findsOneWidget);
     m.app.navigator.pop();
     await settleLiveGuide(t, frames: 30);
-    expect(m.run.currentStep?.id, 'back-to-automatic');
+    expect(m.run.state, isA<GuideFinished>());
     await disposeR2(t, m);
   });
 }
