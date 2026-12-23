@@ -286,7 +286,7 @@ Widget _exerciseRow(
             Text(name,
                 style:
                     F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-            Text(sub, style: F.over.copyWith(color: p.ink3)),
+            Text(sub, style: F.cap.copyWith(color: p.ink3)),
           ]),
         ),
         Icon(LucideIcons.chevronRight, size: 18, color: p.ink3),

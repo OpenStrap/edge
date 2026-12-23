@@ -552,8 +552,8 @@ Future<EditSetResult?> showEditSetDialog(
                 Row(
                   children: [
                     Text(
-                      l?.activityLiveEffortRpeHeader ?? 'EFFORT (RPE)',
-                      style: F.over.copyWith(color: p.ink3),
+                      l?.activityLiveEffortRpeHeader ?? 'Effort (RPE)',
+                      style: F.cap.copyWith(color: p.ink3),
                     ),
                     const Spacer(),
                     if (selectedRpe != null)
@@ -1648,7 +1648,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                   'Tap to add what the treadmill showed')
                               : l?.activityMachineDistanceHint ??
                                   'Read off the treadmill, entered by you',
-                          style: F.over.copyWith(color: p.ink3)),
+                          style: F.cap.copyWith(color: p.ink3)),
                     ]),
               ),
               const SizedBox(width: S.x3),
@@ -1694,8 +1694,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     final l = AppLocalizations.of(context);
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(l?.activitySummaryRpeHeadline ?? 'HOW HARD DID THAT FEEL?',
-            style: F.over.copyWith(color: p.ink3)),
+        Text(l?.activitySummaryRpeHeadline ?? 'How hard did that feel?',
+            style: F.head.copyWith(color: p.ink)),
         const SizedBox(height: S.x4),
         for (var row = 0; row < 2; row++) ...[
           if (row > 0) const SizedBox(height: S.x2),

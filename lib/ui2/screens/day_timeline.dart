@@ -899,8 +899,8 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
     return detailScaffold(c, l?.dayTimelineTitle ?? 'Breakdown of your day',
         // Below two days there is no stepper, so this line names the day.
         sub: days.length < 2 && shownDay != null
-            ? dayNavLabel(shownDay, l).toUpperCase()
-            : l?.dayTimelineSub ?? 'MIDNIGHT TO MIDNIGHT', [
+            ? dayNavLabel(shownDay, l)
+            : '', [
       ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
       if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),

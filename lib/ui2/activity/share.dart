@@ -388,9 +388,6 @@ class _ShareSheetState extends State<ShareSheet> {
                     color: r.activity.color,
                   ),
                   const SizedBox(height: S.x6),
-                  Text(l?.activitySharePhotoHeader ?? 'YOUR PHOTO',
-                      style: F.over.copyWith(color: p.ink3)),
-                  const SizedBox(height: S.x3),
                   Surface(
                     pad: const EdgeInsets.symmetric(horizontal: S.x4),
                     child: Column(children: [
@@ -423,9 +420,6 @@ class _ShareSheetState extends State<ShareSheet> {
                   // them tells CARTO roughly where you were.
                   if (_hasRoute && _photo == null) ...[
                     const SizedBox(height: S.x6),
-                    Text(l?.activityShareBasemapHeader ?? 'BASEMAP',
-                        style: F.over.copyWith(color: p.ink3)),
-                    const SizedBox(height: S.x3),
                     Surface(
                       pad: const EdgeInsets.symmetric(horizontal: S.x4),
                       child: SetRow(

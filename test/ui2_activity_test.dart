@@ -1494,7 +1494,7 @@ void main() {
       await tester.pumpWidget(
           _frame(ActivitySummary(saved, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
 
       // Written, and just finished → asked.
       await tester.pumpWidget(_frame(
@@ -1502,7 +1502,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsOneWidget);
+      expect(find.text('How hard did that feel?'), findsOneWidget);
       // Ten choices, and NOT ONE of them is lit: the answer is the tap. The
       // set-level picker's default of 7 is the garbage-data mechanism this
       // field exists to avoid.
@@ -1513,7 +1513,7 @@ void main() {
       // Skipping counts, and the count is what retires the prompt.
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
       expect(Prefs.getInt('workout.rpe_skips', 0), 1);
 
       // iOS reaches 3.1x effective. Five choices across a row is the shape on
@@ -1535,7 +1535,7 @@ void main() {
           Brightness.dark,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
     });
 
     testWidgets('a session that never reached the database is not asked',
@@ -1553,7 +1553,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
     });
 
     testWidgets('a match shows heart rate, not a court map', (tester) async {
@@ -2525,7 +2525,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('SPLITS'), findsNothing);
+      expect(find.text('Splits'), findsNothing);
       expect(find.textContaining('avg bpm'), findsNothing);
       expect(find.textContaining('this split'), findsNothing);
       expect(find.text('Route so far'), findsNothing);
@@ -2572,7 +2572,7 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
       expect(find.text('Route so far'), findsOneWidget);
-      expect(find.text('SPLITS'), findsOneWidget);
+      expect(find.text('Splits'), findsOneWidget);
       // The value sits in the same tile as the label, and is the curve's mean,
       // not the current 150.
       Finder tile(String label, String value) => find.descendant(
@@ -3520,7 +3520,7 @@ void main() {
       expect(find.text('INCLUDE'), findsNothing);
       expect(find.text('Minimal'), findsNothing);
       expect(find.text('Muscle map'), findsNothing);
-      expect(find.text('YOUR PHOTO'), findsOneWidget);
+      expect(find.text('Add a photo'), findsOneWidget);
       // A lift has no distance, so no card of it can carry one.
       expect(find.text('DISTANCE'), findsNothing);
 

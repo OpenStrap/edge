@@ -33,7 +33,7 @@ void main() {
 
     // Before the fix this screen had neither a DURATION header nor an elapsed
     // clock; every other archetype shows one.
-    expect(find.text('DURATION'), findsOneWidget);
+    expect(find.text('Duration'), findsOneWidget);
     // A mm:ss (or h:mm:ss) readout is present. Don't assert the exact second:
     // elapsedSec is real wall-clock, so a slow build can tick it past 00:00.
     expect(

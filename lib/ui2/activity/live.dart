@@ -1041,7 +1041,7 @@ class _DurationSemState extends State<_DurationSem> {
 Widget _spokenDuration(AppLocalizations? l, int elapsed, Widget child) =>
     _DurationSem(
         elapsed: elapsed,
-        label: l?.activityLiveDurationHeader ?? 'DURATION',
+        label: l?.activityLiveDurationHeader ?? 'Duration',
         minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
             '${elapsed ~/ 60} min',
         child: ExcludeSemantics(child: child));
@@ -1383,7 +1383,7 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
       '${displayFixed(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters), 2)} $unit';
   return [
     const SizedBox(height: S.x4),
-    Text(l?.activityLiveSplitsTitle ?? 'SPLITS', style: style),
+    Text(l?.activityLiveSplitsTitle ?? 'Splits', style: style),
     const SizedBox(height: S.x2),
     for (var i = all.length - shown.length; i < all.length; i++)
       Text(
@@ -1596,7 +1596,7 @@ class LiveMeasured extends StatelessWidget {
               l,
               elapsed,
               Column(children: [
-                Text(l?.activityLiveDurationHeader ?? 'DURATION',
+                Text(l?.activityLiveDurationHeader ?? 'Duration',
                     style: F.over.copyWith(color: p.ink3)),
                 const SizedBox(height: S.x3),
                 bigNum(p, clock(elapsed), ''),
@@ -2069,12 +2069,12 @@ class _LiveStrengthState extends State<LiveStrength> {
     // once a minute instead, so the duration stays readable.
     final duration = LiveTick((_, elapsed) => _DurationSem(
           elapsed: elapsed,
-          label: l?.activityLiveDurationHeader ?? 'DURATION',
+          label: l?.activityLiveDurationHeader ?? 'Duration',
           minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
               '${elapsed ~/ 60} min',
           child: ExcludeSemantics(
             child: Column(children: [
-              Text(l?.activityLiveDurationHeader ?? 'DURATION',
+              Text(l?.activityLiveDurationHeader ?? 'Duration',
                   style: F.over.copyWith(color: p.ink3)),
               const SizedBox(height: S.x1),
               Text(clock(elapsed), style: F.n24.copyWith(color: p.ink)),
@@ -2342,7 +2342,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         const SizedBox(height: S.x5),
         Align(
             alignment: Alignment.centerLeft,
-            child: Text(l?.activityLiveEffortRpeHeader ?? 'EFFORT (RPE)',
+            child: Text(l?.activityLiveEffortRpeHeader ?? 'Effort (RPE)',
                 style: F.over.copyWith(color: p.ink3))),
         const SizedBox(height: S.x3),
         Row(

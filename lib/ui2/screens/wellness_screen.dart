@@ -977,7 +977,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                       ),
                       Pressable(
                         semanticLabel:
-                            '${h.label}, ${l?.wellnessWhichDays ?? 'WHICH DAYS'}',
+                            '${h.label}, ${l?.wellnessWhichDays ?? 'Which days'}',
                         onTap: () => _editHabitDays(c, h),
                         child: Padding(
                           padding: const EdgeInsets.only(right: S.x3),
@@ -1789,8 +1789,8 @@ Future<List<int>?> pickHabitDays(
                   children: [
                     Expanded(
                       child: Text(
-                        l?.wellnessWhichDays ?? 'WHICH DAYS',
-                        style: F.over.copyWith(color: p.ink3),
+                        l?.wellnessWhichDays ?? 'Which days',
+                        style: F.head.copyWith(color: p.ink),
                       ),
                     ),
                     // One tap to fill or clear the week, instead of seven. When
@@ -1957,7 +1957,7 @@ Future<MedSchedule?> pickMedSchedule(
               ),
               const SizedBox(height: S.x4),
               Text(
-                l?.wellnessWhichDays ?? 'WHICH DAYS',
+                l?.wellnessWhichDays ?? 'Which days',
                 style: F.over.copyWith(color: p.ink3),
               ),
               const SizedBox(height: S.x2),

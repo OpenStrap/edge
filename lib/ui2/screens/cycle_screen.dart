@@ -515,8 +515,8 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             runSpacing: S.x2,
             children: [
               Text(
-                l?.cycleDayInThisCycle ?? 'DAY IN THIS CYCLE',
-                style: F.over.copyWith(color: p.ink3),
+                l?.cycleDayInThisCycle ?? 'Day in this cycle',
+                style: F.cap.copyWith(color: p.ink3),
               ),
               if (d.phase != 'unknown')
                 // Wraps at large text rather than cutting a long phase name
@@ -579,10 +579,10 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                 Text(
                   ranged
                       ? (l?.cycleNextPeriodBetween ??
-                            'NEXT PERIOD, EXPECTED BETWEEN')
+                            'Next period, expected between')
                       : (l?.cycleNextPeriodAround ??
-                            'NEXT PERIOD, EXPECTED AROUND'),
-                  style: F.over.copyWith(color: p.ink3),
+                            'Next period, expected around'),
+                  style: F.cap.copyWith(color: p.ink3),
                 ),
                 const SizedBox(height: S.x1),
                 Text(
@@ -829,9 +829,9 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                   ),
                   Text(
                     recent[i]['kind'] == 'start'
-                        ? (l?.cycleLogKindStart ?? 'START')
-                        : (l?.cycleLogKindEnd ?? 'END'),
-                    style: F.over.copyWith(color: p.ink3),
+                        ? (l?.cycleLogKindStart ?? 'Start')
+                        : (l?.cycleLogKindEnd ?? 'End'),
+                    style: F.cap.copyWith(color: p.ink3),
                   ),
                   const SizedBox(width: S.x3),
                   Pressable(
@@ -1231,9 +1231,9 @@ class _CycleHistoryState extends State<_CycleHistory> {
         children: [
           if (night.isNotEmpty) ...[
             Text(
-              l?.cycleNightOfLabel(_short(night.last, l).toUpperCase()) ??
-                  'NIGHT OF ${_short(night.last, l).toUpperCase()}',
-              style: F.over.copyWith(color: p.ink3),
+              l?.cycleNightOfLabel(_short(night.last, l)) ??
+                  'Night of ${_short(night.last, l)}',
+              style: F.cap.copyWith(color: p.ink3),
             ),
             const SizedBox(height: S.x2),
           ],

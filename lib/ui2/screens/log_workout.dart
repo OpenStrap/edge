@@ -475,10 +475,7 @@ class _LogWorkoutState extends State<LogWorkout> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(title,
-                sub: retime
-                    ? (l?.logWorkoutWindowRescoredSub ?? 'THE WINDOW, RE-SCORED')
-                    : (l?.logWorkoutYourOwnTimesSub ?? 'YOUR OWN TIMES')),
+            child: NavBar(title),
           ),
           Expanded(
             child: ListView(

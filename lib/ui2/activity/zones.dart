@@ -425,8 +425,8 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l?.activityZonesHighestSeenLabel ?? 'HIGHEST WE HAVE SEEN',
-              style: F.over.copyWith(color: p.ink3)),
+          Text(l?.activityZonesHighestSeenLabel ?? 'Highest we have seen',
+              style: F.cap.copyWith(color: p.ink3)),
           const SizedBox(height: S.x2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,

@@ -980,10 +980,10 @@ class _Running extends StatelessWidget {
           Text(
             l?.calmBreathingPaceOfRate(
                     block! + 1, kPaceSweepRates.length, displayFixed(pattern.rate, 1)) ??
-                'PACE ${block! + 1} OF ${kPaceSweepRates.length} · '
-                '${pattern.rate.toStringAsFixed(1)} BREATHS A MINUTE',
+                'Pace ${block! + 1} of ${kPaceSweepRates.length} · '
+                '${pattern.rate.toStringAsFixed(1)} breaths a minute',
             textAlign: TextAlign.center,
-            style: F.over.copyWith(color: p.ink3),
+            style: F.cap.copyWith(color: p.ink3),
           ),
           const SizedBox(height: S.x5),
         ],
@@ -1036,10 +1036,10 @@ class _Quiet extends StatelessWidget {
       children: [
         Text(
           pre
-              ? (l?.calmBreathingBeforeLabel ?? 'BEFORE')
-              : (l?.calmBreathingAfterLabel ?? 'AFTER'),
+              ? (l?.calmBreathingBeforeLabel ?? 'Before')
+              : (l?.calmBreathingAfterLabel ?? 'After'),
           textAlign: TextAlign.center,
-          style: F.over.copyWith(color: p.ink3),
+          style: F.cap.copyWith(color: p.ink3),
         ),
         const SizedBox(height: S.x4),
         Text(
@@ -1176,7 +1176,7 @@ class _Result extends StatelessWidget {
             l?.calmBreathingCardiacCoherence ?? 'Cardiac coherence',
             m!.value!.toStringAsFixed(0),
             sub: l?.calmBreathingHowStronglyFollowedPace ??
-                'HOW STRONGLY YOUR HEART RATE FOLLOWED THE PACE',
+                'How strongly your heart rate followed the pace',
           ),
       ],
     );
@@ -1232,8 +1232,8 @@ class _SweepResult extends StatelessWidget {
             children: [
               Text(
                 l?.calmBreathingHowStronglyEachPace ??
-                    'HOW STRONGLY YOUR HEART RATE FOLLOWED EACH PACE',
-                style: F.over.copyWith(color: p.ink3),
+                    'How strongly your heart rate followed each pace',
+                style: F.cap.copyWith(color: p.ink3),
               ),
               const SizedBox(height: S.x3),
               for (var i = 0; i < kPaceSweepRates.length; i++)
