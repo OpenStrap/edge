@@ -316,7 +316,7 @@ void main() {
     test('the core lifts are named and searchable in the shipped languages',
         () {
       for (final e in exerciseLibrary.take(coreExerciseCount)) {
-        for (final code in ['de', 'es', 'fr', 'it', 'pt']) {
+        for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh']) {
           expect(e.localizedLabels[code], isNotEmpty,
               reason: '${e.key} has no $code name');
         }
@@ -335,6 +335,9 @@ void main() {
       expect(searchFold('Elevação Pélvica'), 'elevacao pelvica');
       // The same accents typed as separate combining marks.
       expect(searchFold('Eleva\u0063\u0327a\u0303o'), 'elevacao');
+      expect(bench.labelFor('zh'), '卧推');
+      // Russian ё is usually typed as е.
+      expect(bench.matches('жим лежа', 'ru'), isTrue);
     });
 
     test('the lifting catalogue excludes other workouts and mobility drills', () {

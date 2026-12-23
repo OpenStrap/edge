@@ -1524,11 +1524,10 @@ class _HistoryRow extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          // The store's own word for it when it is not ours: the
-                          // catalogue knows the ~40 types this app can start, and
-                          // "Workout" over a surf loses the one thing we were told.
+                          // An imported type the catalogue lacks is named after
+                          // the store's own word, so this covers both.
                           child: Text(
-                            w.importedTitle ?? a.displayName(c),
+                            a.displayName(c),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           style: F.body.copyWith(
@@ -2554,13 +2553,6 @@ class _PastWorkout {
   /// opens, and what is printed under its name all come off this field.
   final String? importedFrom;
 
-  /// The health store's own name for the activity, already prettified.
-  ///
-  /// Carried because `activityByName` only resolves the types this app's own
-  /// catalogue has, and printing "Workout" over a HealthKit `SURFING` throws
-  /// away the one thing the store did tell us.
-  final String? importedTitle;
-
   /// Metres, from the recording app. Only imported rows carry it — a band
   /// session's distance is read on open with its route.
   final double? distanceM;
@@ -2577,7 +2569,6 @@ class _PastWorkout {
       this.zoneMinutes = const [],
       this.private = false,
       this.importedFrom,
-      this.importedTitle,
       this.distanceM});
 
   String when(AppLocalizations? loc) {
@@ -2879,11 +2870,8 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
         final title = importedWorkoutTitle(r['kind']);
         past.add(_PastWorkout(
           (r['uuid'] as String?) ?? '',
-          // The icon and colour only, when the catalogue happens to know the
-          // type. The NAME always comes from the store — `activityByName`
-          // resolves the ~40 types this app can start, and the fallback would
-          // print "Workout" over a surf.
-          // Named after the store's type, not "Workout": scoring this row
+          // A type the catalogue knows gets its translated name. Any other is
+          // named after the store's type, not "Workout": scoring this row
           // saves `activity.typeKey`, and a generic fallback would replace
           // the import's sport with `workout`.
           activityByName(title) ??
@@ -2897,7 +2885,6 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
           calories: (r['energy_kcal'] as num?)?.round(),
           steps: (r['steps'] as num?)?.toInt(),
           importedFrom: src,
-          importedTitle: title,
           distanceM: (r['distance_m'] as num?)?.toDouble(),
         ));
       }
