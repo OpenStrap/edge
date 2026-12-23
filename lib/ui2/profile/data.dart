@@ -385,8 +385,8 @@ class _DataScreenState extends State<DataScreen> {
     final String done;
     if (format == ExportFormat.encrypted) {
       done = l?.dataEncryptedBackupShared ??
-          'Encrypted backup shared. Without that passphrase nobody can open it — '
-              'including this app, and including us.';
+          'Encrypted backup shared. Keep the passphrase: the file can\'t be '
+              'opened without it.';
     } else if (format == ExportFormat.db && scope == ExportScope.full) {
       done = l?.dataDatabaseShared ?? 'Database shared. It is the complete copy.';
     } else {

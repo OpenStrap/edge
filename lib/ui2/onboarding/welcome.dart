@@ -1196,14 +1196,8 @@ class WelcomeView extends StatelessWidget {
           children: [
             Icon(LucideIcons.activity, size: 40, color: p.on(C.green)),
             const SizedBox(height: S.x5),
-            Text(l?.welcomeHeadline ?? 'Your band, decoded here',
+            Text(l?.welcomeHeadline ?? 'Set up your band',
                 style: F.display.copyWith(color: p.ink)),
-            const SizedBox(height: S.x3),
-            Text(
-              l?.welcomeSubhead ??
-                  'Every number is computed on this phone from the raw signal.',
-              style: F.body.copyWith(color: p.ink2),
-            ),
             const SizedBox(height: S.x6),
             // With a report to read, the only way on is Continue below it, so
             // nobody leaves before seeing what was rejected.

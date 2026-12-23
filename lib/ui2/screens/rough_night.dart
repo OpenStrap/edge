@@ -512,8 +512,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
           const SizedBox(height: S.x3),
           Text(
             l?.roughNightSummary(_sentence(l, n.moved)) ??
-                '${_sentence(l, n.moved)}, against your own nights. '
-                    'This is a measurement of the night, not a verdict on you.',
+                '${_sentence(l, n.moved)}, compared with your own nights.',
             style: F.cap.copyWith(color: p.ink2, height: 1.5),
           ),
           // WHAT THE APP ALREADY KNOWS. Stated, never asked — a screen that

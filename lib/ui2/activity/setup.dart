@@ -18,7 +18,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../l10n/app_localizations.dart';
-import '../../l10n/decimal_text.dart';
 import '../../state/prefs.dart';
 import '../grammar.dart';
 import '../screens/home_screen.dart' show unitsOf;
@@ -324,8 +323,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
                           LucideIcons.mapPin,
                           l?.activitySetupRouteLabel ?? 'Route',
                           l?.activitySetupRouteDetail ??
-                              'Recorded if location is available, and kept '
-                                  'on this phone',
+                              'Recorded when location is available',
                           null),
                       Divider(color: p.line, height: 1),
                     ],
@@ -535,15 +533,13 @@ class _ActivitySetupState extends State<ActivitySetup> {
                       child: Text(
                           a.met == null
                               ? (l?.activitySetupNoMetEstimate ??
-                                  'No estimate up front: this activity has no published effort level. Calories come from heart rate once your profile and heart-rate range are known.')
+                                  'No estimate up front. Calories come from heart rate once your profile and heart-rate range are known.')
                               : est == null
                                   ? (l?.activitySetupCaloriesNeedWeight ??
                                       'Calories need your weight.')
-                                  : (l?.activitySetupCalorieEstimate(
-                                          est,
-                                          _estimateMin,
-                                          displayFixed(a.met!, 1)) ??
-                                      'About $est kcal per $_estimateMin min, from the activity\'s effort level (${displayFixed(a.met!, 1)}× resting) and your weight.'),
+                                  : (l?.activitySetupCalorieEstimateWeight(
+                                          est, _estimateMin) ??
+                                      'About $est kcal per $_estimateMin min for your weight'),
                           style: F.cap.copyWith(color: p.ink3, height: 1.5)),
                     ),
                   ]),

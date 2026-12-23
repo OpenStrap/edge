@@ -664,8 +664,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
     final summary = l?.activityZonesShapeSummary(
             d.distEasy, d.distModerate, d.distHard, d.distSessions) ??
         '${d.distEasy} min easy, ${d.distModerate} moderate, '
-            '${d.distHard} hard, over ${d.distSessions} recorded sessions. A '
-            'description, not a target.';
+            '${d.distHard} hard, over ${d.distSessions} recorded sessions.';
     return '$shape $summary';
   }
 }

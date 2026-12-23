@@ -428,24 +428,15 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
     );
   }
 
-  /// THE line. One sentence, once, about why these two counts are not the same
-  /// kind of number — and only about the sensors that actually counted today.
-  ///
-  /// It states each counter's own failure and no figure. Both halves are
-  /// measured (OXWALK_VALIDATION §1, §5): at the wrist the error runs both ways
-  /// — a real walk under-counts, and rhythmic arm work with still feet can
-  /// over-count — while a trunk-carried counter's error is one-sided, so the
-  /// phone's honest caveat is the steps it never saw rather than the ones it
-  /// invented.
-  String _honesty(BuildContext c, DayStepsData d) {
+  /// What the wearer can act on: the phone only counts while carried. A day
+  /// the band alone counted gets no line.
+  String? _honesty(BuildContext c, DayStepsData d) {
     final l = AppLocalizations.of(c);
     return d.mixed
         ? (l?.dayStepsHonestyMixed ??
-              'Counted by your wrist and your phone. A wrist can read a walk low and hand work as walking; a phone only counts steps while you carry it.')
+              'Your phone only counts steps while you carry it.')
         : d.strap > 0
-        ? (l?.dayStepsHonestyStrap ??
-              'Counted at your wrist, where a real walk tends to read low and '
-                  'rhythmic hand work can read as walking.')
+        ? null
         : _withNoCounterHint(
             c,
             d,

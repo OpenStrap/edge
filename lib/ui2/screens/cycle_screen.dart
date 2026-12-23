@@ -54,7 +54,6 @@ import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
-import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import '../onboarding/profile_setup.dart' show formatDay;
@@ -405,7 +404,8 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
     if (!d.enabled) {
       return StatusCard(
         l?.cycleTrackingOffTitle ?? 'Cycle tracking is off',
-        l?.cycleTrackingOffBody ?? 'It stays on this phone.',
+        l?.cycleTrackingOffBody ??
+            'Log period starts to count your cycle day.',
         fix: l?.cycleTurnOnTracking ?? 'Turn on cycle tracking',
         icon: LucideIcons.circleDot,
         onFix: () => _setEnabled(true),
@@ -468,8 +468,10 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             l?.cycleWhatAppliesToYou ?? 'What applies to you',
             // The answer is a sentence, so it goes on the sub line, which wraps.
             '',
-            sub: '${_reproDisplayLabel(l, d.reproState)}\n'
-                '${d.reproState == null ? (l?.cycleReproOptionalHint ?? 'Optional. Until you say, the app leaves the phase off.') : (l?.cycleReproPrivateHint ?? 'Only you and this phone. Never exported.')}',
+            sub: d.reproState == null
+                ? '${_reproDisplayLabel(l, d.reproState)}\n'
+                    '${l?.cycleReproOptionalHint ?? 'Optional. Until you say, the app leaves the phase off.'}'
+                : _reproDisplayLabel(l, d.reproState),
             onTap: _pickRepro,
           ),
         ),
@@ -1109,7 +1111,7 @@ class _CycleHistoryState extends State<_CycleHistory> {
           if (w != null) ...[w, const SizedBox(height: S.x3)],
         Text(
           l?.cycleOwnPastCyclesDescribed ??
-              'Your past cycles, described. Days only one cycle reached are left empty. It shows what happened, not what will.',
+              'Your past cycles, described. Days only one cycle reached are left empty.',
           style: F.over.copyWith(color: p.ink3, height: 1.5),
         ),
         const SizedBox(height: S.x4),
@@ -1236,18 +1238,10 @@ class _CycleHistoryState extends State<_CycleHistory> {
             ),
             const SizedBox(height: S.x2),
           ],
-          for (final line in lines) ...[
+          for (final (i, line) in lines.indexed) ...[
+            if (i > 0) const SizedBox(height: S.x2),
             Text(line, style: F.body.copyWith(color: p.ink, height: 1.4)),
-            const SizedBox(height: S.x2),
           ],
-          Text(
-            VitalsOnlyMode.instance.on
-                ? (l?.cycleComparisonNotCorrectionVitals ??
-                    'A comparison, not a correction. Your readings are not adjusted by this, and nothing here is a training instruction.')
-                : (l?.cycleComparisonNotCorrection ??
-                    'A comparison, not a correction. Your recovery score is not adjusted by this, and nothing here is a training instruction.'),
-            style: F.over.copyWith(color: p.ink3, height: 1.5),
-          ),
         ],
       ),
     );
@@ -1503,8 +1497,7 @@ Widget _currentCycleChart(BuildContext c, CycleData d) {
 /// The chart's whole visual claim is "this day differs from that one", and the
 /// only number that can back it is the minimal detectable change. So the swing
 /// across the drawn days is stated next to the MDC, in the metric's own units,
-/// and when the swing is the smaller of the two the sentence says the shape is
-/// not a shift. Returns '' when there is no MDC to state — an unqualified
+/// and when the swing is the smaller of the two the sentence says so. Returns '' when there is no MDC to state — an unqualified
 /// claim is worse than a quiet one, but so is a fabricated threshold.
 String _mdcNote(
   AppLocalizations? l,
@@ -1518,7 +1511,7 @@ String _mdcNote(
   final n = '${_dec(noise, 1)} $unit';
   return swing < noise
       ? (l?.cycleMdcNoteInsideSpread(s, n) ??
-            ' Every day here is within your normal night-to-night swing: the biggest gap is $s, and $n is the smallest real change. A shape, not a shift.')
+            ' Every day here is within your normal night-to-night swing: the biggest gap is $s, and $n is the smallest real change.')
       : (l?.cycleMdcNoteVaries(n, s) ??
             ' Your nights vary by $n on their own, so days closer together than '
                 'that are not separated. The biggest gap here is $s.');

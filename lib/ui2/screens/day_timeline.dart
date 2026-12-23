@@ -15,9 +15,8 @@ import '../../state/clock_format.dart' show use24HourClock;
 //
 // WHAT IT IS NOT. It is not an explanation. Two things next to each other on a
 // clock is adjacency, and adjacency is not cause — a timeline is the most
-// tempting place in the app to imply otherwise, so the page states the limit
-// in the same words the journal findings use and never orders items by
-// anything but time.
+// tempting place in the app to imply otherwise, so the page never orders
+// items by anything but time.
 //
 // A THING WITH NO CLOCK DOES NOT GET A PLACE ON ONE. A journal note is stored
 // per DAY with no time, and so is a meal logged without one. Placing those
@@ -1294,13 +1293,6 @@ List<Widget> timelineBody(BuildContext c, TimelineData d,
           ),
         ),
     ],
-    const SizedBox(height: S.x4),
-    Text(
-      l?.dayTimelinePatternsNote ??
-          'Patterns in your own logs, not causes. Two things next to each other '
-              'here happened near each other, which is all this page claims.',
-      style: F.over.copyWith(color: p.ink3, height: 1.5),
-    ),
   ];
 }
 

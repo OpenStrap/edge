@@ -245,9 +245,7 @@ class _BloodPressureScreenState extends State<BloodPressureScreen>
           Text(
             l?.bpAbout ??
                 'From your blood-pressure monitor, through the phone\'s '
-                    'health app. The band does not measure blood pressure. '
-                    'Each app\'s readings are shown on their own, never '
-                    'combined.',
+                    'health app. The band does not measure blood pressure.',
             style: F.cap.copyWith(color: p.ink3),
           ),
           if (_failed) ...[

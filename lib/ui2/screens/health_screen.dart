@@ -1160,7 +1160,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         final noun = nounInSentence(l, label);
         return StatusCard(
           l?.healthNoTrendYet(noun) ?? 'No $noun trend yet',
-          l?.healthZeroDaysStored ?? '0 days stored.',
+          l?.healthZeroDaysStored ?? 'No readings yet.',
           icon: LucideIcons.chartLine,
         );
       }
@@ -1539,7 +1539,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       Surface(
         child: Consistency(have, total,
             l?.healthMeasuresWithHistory ??
-                'Measures with stored history on this device',
+                'Measures with history',
             C.domHealth,
             unit: 'measures',
           ),
@@ -1624,8 +1624,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               // — never why. No `fix:` either; there is no button that makes a
               // derive happen for a night that has already been scored.
               '${none.map((r) => uiText(c, specOf(r.key).title)).join(' · ')}. '
-                '${l?.healthNoDayProduced ?? 'No day on this device has '
-                    'produced one yet.'}',
+                '${l?.healthNoDayProduced ?? 'No readings yet.'}',
               icon: LucideIcons.chartLine,
             ),
           ],
@@ -1678,8 +1677,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         StatusCard(
           loc?.healthNoLabResults ?? 'No lab results',
           loc?.healthNoLabResultsBody ??
-              'Nothing logged. Anything you add here stays on this device, '
-                  'and anything you remove is gone from it.',
+              'Add a result from a blood test report.',
           icon: LucideIcons.testTube,
         )
       else ...[

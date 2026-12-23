@@ -1383,7 +1383,7 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsStepsRowTitle ?? 'Steps',
                       sub: l?.settingsStepsRowSub ??
                           'This phone’s own step counter, for the hours the '
-                              'band doesn’t cover. Nothing leaves the device',
+                              'band doesn’t cover',
                       toggle: phoneSteps,
                       onTap: onTogglePhoneSteps),
                   // Step calibration. A per-wearer correction for the strap's
@@ -1397,8 +1397,8 @@ class MoreSettingsView extends StatelessWidget {
                       C.teal,
                       l?.settingsStepCalibration ?? 'Step calibration',
                       sub: l?.settingsStepCalibrationSub ??
-                          'Teaches the strap your own walking, so its step count '
-                              'fits you. Nothing leaves the device',
+                          'Learns how your strap over- or under-counts your own '
+                              'walking, and corrects for it',
                       onTap: () => goto(c, const StepCalibrationScreen())),
                   // A repair people go looking for after a flight or an import.
                   // The one-page layout reaches it through the Data group's
@@ -1472,8 +1472,7 @@ class MoreSettingsView extends StatelessWidget {
                       l?.settingsBarcodeLookupRowTitle ??
                           'Look barcodes up online',
                       sub: l?.settingsBarcodeLookupRowSub ??
-                          'Sends a scanned barcode to openfoodfacts.org. '
-                              'Nothing about you goes with it',
+                          'Sends a scanned barcode to openfoodfacts.org',
                       toggle: barcodeLookup,
                       onTap: onToggleBarcodeLookup),
                   SetRow(LucideIcons.lock, C.blue,
@@ -1939,7 +1938,7 @@ class NotificationSettingsView extends StatelessWidget {
                         sub: l?.settingsWaterReminderRowSub ??
                             'A buzz on the strap and a notification on your '
                                 'phone through your waking hours, to remind you to '
-                                'log a drink. Nothing is measured either way',
+                                'log a drink',
                         toggle: prefs.waterEnabled,
                         chevron: false,
                         onTap: () => set(
