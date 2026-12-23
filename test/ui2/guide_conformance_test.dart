@@ -33,7 +33,6 @@ class _Scene { final String guideId, stepId;
   final String Function(AppLocalizations l) label; final bool printed;
   /// The state the user is in when the step shows (a sub-tab already tapped).
   final Future<void> Function(WidgetTester t, AppLocalizations l)? prepare;
-  /// 'manual' = the user has set the sleep times themselves.
   /// The screen reads the coach's settings (a CoachConfig provider above it).
   final bool coach; const _Scene(this.guideId, this.stepId, this.screen, this.home, this.label, {this.printed = true, this.prepare, this.coach = false}); }
 Widget _tab(Widget w) => Scaffold(body: w); Future<void> _tapHistory(WidgetTester t, AppLocalizations l) async {
