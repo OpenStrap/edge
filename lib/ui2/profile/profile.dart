@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../screens/detail_load.dart';
@@ -1007,7 +1008,7 @@ String formatBytes(int b) {
     v /= 1024;
     i++;
   }
-  return '${v < 10 ? v.toStringAsFixed(1) : v.round()} ${units[i]}';
+  return '${v < 10 ? displayFixed(v, 1) : v.round()} ${units[i]}';
 }
 
 // ══════════════════ 1 · PROFILE HOME ══════════════════

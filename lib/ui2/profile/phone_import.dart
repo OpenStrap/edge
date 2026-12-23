@@ -39,6 +39,7 @@ import '../../health/health_import_state.dart';
 import '../../health/health_measurement_import.dart';
 import '../../health/health_rhr_seed.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../state/app_state.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../ui2.dart';
@@ -332,22 +333,22 @@ class _PhoneImportState extends State<PhoneImport> {
                       cmp.disagrees
                           ? (l?.phoneImportDisagreeBody(
                                   storeName,
-                                  cmp.deltaBpm.abs().toStringAsFixed(1),
+                                  displayFixed(cmp.deltaBpm.abs(), 1),
                                   cmp.deltaBpm > 0
                                       ? (l.phoneImportHigher)
                                       : (l.phoneImportLower),
                                   cmp.bandNights) ??
                               '$storeName puts your resting heart rate '
-                                  '${cmp.deltaBpm.abs().toStringAsFixed(1)} bpm '
+                                  '${displayFixed(cmp.deltaBpm.abs(), 1)} bpm '
                                   '${cmp.deltaBpm > 0 ? 'higher' : 'lower'} than '
                                   'this band over ${cmp.bandNights} nights. They '
                                   'measure different things, so it stays unused.')
                           : (l?.phoneImportAgreeBody(
                                   cmp.bandNights,
-                                  cmp.deltaBpm.abs().toStringAsFixed(1),
+                                  displayFixed(cmp.deltaBpm.abs(), 1),
                                   storeName) ??
                               'Over ${cmp.bandNights} nights the band lands within '
-                                  '${cmp.deltaBpm.abs().toStringAsFixed(1)} bpm of '
+                                  '${displayFixed(cmp.deltaBpm.abs(), 1)} bpm of '
                                   'what $storeName said. It still is not used for '
                                   'anything.'),
                       icon: cmp.disagrees
@@ -435,7 +436,7 @@ class _PhoneImportState extends State<PhoneImport> {
 String _formatValue(Object? v) {
   final d = (v as num?)?.toDouble();
   if (d == null) return '';
-  return d == d.roundToDouble() ? '${d.round()}' : d.toStringAsFixed(1);
+  return d == d.roundToDouble() ? '${d.round()}' : displayFixed(d, 1);
 }
 
 

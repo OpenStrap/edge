@@ -56,6 +56,7 @@ import '../../data/day_label.dart';
 import '../../data/journal_fields.dart' show formatMinuteOfDay;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
@@ -519,7 +520,7 @@ class _BeatsState extends DetailState<Beats, BeatsData> {
                   thousands(d.dcAnchors), C.indigo),
             if (d.cleanFraction > 0)
               (l?.beatsCleanBeats ?? 'Clean beats',
-                  '${(d.cleanFraction * 100).toStringAsFixed(1)}%', C.indigo),
+                  '${displayFixed(d.cleanFraction * 100, 1)}%', C.indigo),
           ]),
           const SizedBox(height: S.x4),
           _note(

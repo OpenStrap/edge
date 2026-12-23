@@ -20,6 +20,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
+import '../../l10n/display_text.dart';
 import '../../data/db.dart';
 import '../../data/day_label.dart';
 import '../../data/nutrition_store.dart';
@@ -507,12 +508,12 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 children: [
                   InlineMetrics([
                     (l?.nutritionLabelEaten ?? 'EATEN',
-                        '${balance.eaten.round()} kcal', C.domFood),
+                        '${balance.eaten.round()} ${uiText(c, 'kcal')}', C.domFood),
                     (l?.nutritionLabelBurned ?? 'BURNED',
-                        '${balance.burned.round()} kcal', C.purple),
+                        '${balance.burned.round()} ${uiText(c, 'kcal')}', C.purple),
                     (
                       l?.nutritionLabelBalance ?? 'BALANCE',
-                      '${balance.balance.round()} kcal',
+                      '${balance.balance.round()} ${uiText(c, 'kcal')}',
                       C.teal,
                     ),
                   ]),
@@ -596,7 +597,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
   static List<(String, String, String, Color)> _goalSpecs(BuildContext c) {
     final l = AppLocalizations.of(c);
     return [
-      ('kcal_target', l?.nutritionDailyEnergy ?? 'Daily energy', 'kcal', C.domFood),
+      ('kcal_target', l?.nutritionDailyEnergy ?? 'Daily energy', uiText(c, 'kcal'), C.domFood),
       ('protein_target', l?.nutritionDailyProtein ?? 'Daily protein', 'g', C.red),
     ];
   }
@@ -914,7 +915,7 @@ class DayEnergyCard extends StatelessWidget {
                 k.value == null
                     ? (l?.nutritionOccasionsUnit(day.entries.length) ??
                         'occasion${day.entries.length == 1 ? '' : 's'}')
-                    : 'kcal',
+                    : uiText(c, 'kcal'),
                 style: F.cap.copyWith(color: p.ink3),
               ),
               if (k.value != null)
@@ -930,7 +931,7 @@ class DayEnergyCard extends StatelessWidget {
             const SizedBox(height: S.x4),
             InlineMetrics([
               (l?.nutritionLabelBurned ?? 'BURNED',
-                  '${burned!.value!.round()} kcal', C.purple),
+                  '${burned!.value!.round()} ${uiText(c, 'kcal')}', C.purple),
               if (k.value != null)
                 (
                   // Eaten is a FLOOR when occasions were logged without an
@@ -940,7 +941,7 @@ class DayEnergyCard extends StatelessWidget {
                   k.isFloor
                       ? (l?.nutritionLabelBalanceAtLeast ?? 'BALANCE AT LEAST')
                       : (l?.nutritionLabelBalance ?? 'BALANCE'),
-                  '${(k.value! - burned!.value!).round()} kcal',
+                  '${(k.value! - burned!.value!).round()} ${uiText(c, 'kcal')}',
                   C.teal,
                 ),
             ]),
@@ -1022,7 +1023,7 @@ class MealRow extends StatelessWidget {
                         ? (l?.nutritionLoggedNoEnergy(entries.length) ??
                             '${entries.length} logged · energy not recorded')
                         : '${anyUnknown ? (l?.nutritionAtLeastPrefix ?? 'at least ') : ''}'
-                              '${total.round()} kcal',
+                              '${total.round()} ${uiText(c, 'kcal')}',
                     style: F.over.copyWith(color: p.ink3),
                   ),
                 ],

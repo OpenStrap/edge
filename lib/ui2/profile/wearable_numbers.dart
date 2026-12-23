@@ -23,11 +23,12 @@ import '../../data/day_label.dart' show todayLabel;
 import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
+import '../../state/clock_format.dart';
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
 import '../screens/detail_load.dart';
-import '../screens/home_screen.dart' show unitsOf;
+import '../screens/home_screen.dart' show thousands, unitsOf;
 import '../ui2.dart';
 import 'profile.dart';
 
@@ -259,7 +260,7 @@ String whyText(AppLocalizations l, String? reason, String device) =>
   bool device = false,
   UnitsController? units,
 }) {
-  String int0(num x) => x.round().toString();
+  String int0(num x) => thousands(x);
   String fixed1(num x) => displayFixed(x, 1);
   // An ABSOLUTE skin temperature in °C → the user's unit (°F with the +32
   // offset for imperial, plain °C otherwise). Not for the deviation/SD row.
@@ -289,10 +290,7 @@ String whyText(AppLocalizations l, String? reason, String device) =>
         ? (int0(v * 100), l.wearableUnitPct)
         : (int0(v), l.wearableUnitMin),
     // Hours after midnight, as a clock time.
-    'circadian' => () {
-      final m = (v * 60).round() % (24 * 60);
-      return ('${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}', '');
-    }(),
+    'circadian' => (formatClockMinute((v * 60).round()), ''),
     _ => (int0(v), ''),
   };
 }

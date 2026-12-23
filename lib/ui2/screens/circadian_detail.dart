@@ -25,6 +25,7 @@ import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
+import '../../l10n/decimal_text.dart';
 import '../../state/locale_controller.dart';
 import '../../models/metric.dart';
 import '../ui2.dart';
@@ -636,13 +637,13 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     final rows = <(String, String)>[
       if (n(np, 'IS') != null)
         (l?.circadianDetailStability ?? 'Day-to-day stability',
-            n(np, 'IS')!.toStringAsFixed(2)),
+            displayFixed(n(np, 'IS')!, 2)),
       if (n(np, 'IV') != null)
         (l?.circadianDetailFragmentation ?? 'Hour-to-hour fragmentation',
-            n(np, 'IV')!.toStringAsFixed(2)),
+            displayFixed(n(np, 'IV')!, 2)),
       if (n(np, 'RA') != null)
         (l?.circadianDetailAmplitude ?? 'Relative amplitude',
-            n(np, 'RA')!.toStringAsFixed(2)),
+            displayFixed(n(np, 'RA')!, 2)),
       if (n(np, 'm10_start_epoch') != null)
         (l?.circadianDetailM10Start ?? 'Highest-HR 10 hours start',
             _hourClock(n(np, 'm10_start_epoch'))),
@@ -654,10 +655,10 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
             _hourClock(n(cos, 'acrophase_hours'))),
       if (n(cos, 'amplitude') != null)
         (l?.circadianDetailPeakSwing ?? 'Peak-to-mean swing',
-            '${n(cos, 'amplitude')!.toStringAsFixed(1)} bpm'),
+            '${displayFixed(n(cos, 'amplitude')!, 1)} bpm'),
       if (n(cos, 'r2_adj') != null)
         (l?.circadianDetailFitCurve ?? 'Fit to a 24 h curve',
-            n(cos, 'r2_adj')!.toStringAsFixed(2)),
+            displayFixed(n(cos, 'r2_adj')!, 2)),
     ];
 
     if (rows.isEmpty) {

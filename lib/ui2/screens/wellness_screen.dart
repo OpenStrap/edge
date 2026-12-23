@@ -894,16 +894,14 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                           LucideIcons.flame,
                           C.purple,
                           l?.wellnessAddedForStrain ?? 'Added for strain',
-                          '${strainMin.round()}',
-                          unit: 'min',
+                          _hm(strainMin),
                         ),
                       if (napMin != null)
                         MetricRow(
                           LucideIcons.sun,
                           C.yellow,
                           l?.wellnessCreditedFromNaps ?? 'Credited from naps',
-                          '${napMin.round()}',
-                          unit: 'min',
+                          _hm(napMin),
                         ),
                       if (bedMin != null)
                         MetricRow(
