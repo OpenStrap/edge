@@ -8,7 +8,6 @@ import android.companion.BluetoothLeDeviceFilter
 import android.companion.CompanionDeviceManager
 import android.companion.CompanionDeviceService
 import android.content.Context
-import android.content.Intent
 import android.content.IntentSender
 import android.os.Build
 import android.util.Log
