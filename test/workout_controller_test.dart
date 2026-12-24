@@ -281,7 +281,7 @@ void main() {
         },
       ]);
       final d = LiveDraft.begin(activityByName('weight_training')!);
-      await fillDraftSets('wc-reopen');
+      await fillDraftSets(d, 'wc-reopen');
       final sets = loggedSetsFromDraft(d.data['sets']);
       expect((sets.single.exerciseKey, sets.single.loadKg), ('bench_press', 60.0));
       await r.c.stopWorkout();

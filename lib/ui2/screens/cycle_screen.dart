@@ -755,8 +755,9 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                   s.daysByWeek.join(' · '),
                   s.cycles,
                 ) ??
-                'Each row counts weeks 1 to 4+ of your cycle, from the starts '
-                    'you logged. Days you logged in each: '
+                'Each row counts how often it was logged in weeks 1 to 4+ of '
+                    'your cycle, from the starts you logged. Days you logged '
+                    'in each week: '
                     '${s.daysByWeek.join(' · ')}. Cycles: ${s.cycles}.',
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
@@ -1217,29 +1218,24 @@ class _CycleHistoryState extends State<_CycleHistory> {
         icon: LucideIcons.circleDot,
       );
     }
-    // Which night these two numbers are about. The newest DERIVED night, which
-    // is often not today — a line that silently means "three days ago" is the
-    // same fabrication as a fabricated number.
-    final night = [
-      for (final o in d.overlay)
-        if (o['resting_hr'] is num || o['hrv_rmssd'] is num)
-          ?(o['date'] as String?),
-    ];
+    // Which night each number is about: its newest DERIVED night, which is
+    // often not today, and not always the other line's. One heading when they
+    // share it.
     return Surface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (night.isNotEmpty) ...[
-            Text(
-              l?.cycleNightOfLabel(_short(night.last, l)) ??
-                  'Night of ${_short(night.last, l)}',
-              style: F.cap.copyWith(color: p.ink3),
-            ),
-            const SizedBox(height: S.x2),
-          ],
           for (final (i, line) in lines.indexed) ...[
             if (i > 0) const SizedBox(height: S.x2),
-            Text(line, style: F.body.copyWith(color: p.ink, height: 1.4)),
+            if (i == 0 || line.night != lines[i - 1].night) ...[
+              Text(
+                l?.cycleNightOfLabel(_short(line.night, l)) ??
+                    'Night of ${_short(line.night, l)}',
+                style: F.cap.copyWith(color: p.ink3),
+              ),
+              const SizedBox(height: S.x2),
+            ],
+            Text(line.text, style: F.body.copyWith(color: p.ink, height: 1.4)),
           ],
         ],
       ),
@@ -1247,7 +1243,8 @@ class _CycleHistoryState extends State<_CycleHistory> {
   }
 
   /// "HRV −6.0 ms vs your last 3 weeks, −1.5 ms vs your last 3 day-22s."
-  String? _compareLine(AppLocalizations? l, String key, String label, int dp) {
+  ({String night, String text})? _compareLine(
+      AppLocalizations? l, String key, String label, int dp) {
     final starts = startDates(d);
     if (starts.isEmpty) return null;
     // Newest row that carries this key. `overlay` is oldest first.
@@ -1288,9 +1285,12 @@ class _CycleHistoryState extends State<_CycleHistory> {
         : (l?.cycleUnitMs ?? 'ms');
     final d1 = '${_signed(value - a, dp)} $unit';
     final d2 = '${_signed(value - b, dp)} $unit';
-    return l?.cycleCompareLine(label, d1, d2, sameDay.length, cycleDay) ??
-        '$label $d1 vs your last 3 weeks, '
-            '$d2 vs your last ${sameDay.length} day-${cycleDay}s.';
+    return (
+      night: dayLabelOf(latest),
+      text: l?.cycleCompareLine(label, d1, d2, sameDay.length, cycleDay) ??
+          '$label $d1 vs your last 3 weeks, '
+              '$d2 vs your last ${sameDay.length} day-${cycleDay}s.',
+    );
   }
 
   // ── WH-08 ────────────────────────────────────────────────────────────────

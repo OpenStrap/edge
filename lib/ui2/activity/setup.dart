@@ -251,7 +251,15 @@ class _ActivitySetupState extends State<ActivitySetup> {
     if (prepare != null) {
       _resuming = true;
       try {
-        await prepare();
+        await prepare(draft);
+      } catch (_) {
+        // Not opened on an empty log: its next write would replace the sets.
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+              content: Text(AppLocalizations.of(context)?.activityLoadFailed ??
+                  'Could not load activities. Try again.')));
+        }
+        return;
       } finally {
         _resuming = false;
       }

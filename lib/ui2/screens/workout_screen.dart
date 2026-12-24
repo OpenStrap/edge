@@ -1874,7 +1874,7 @@ ActivityHost activityHost(AppState app,
     connection: app,
     connectedNow: () => app.isConnected,
     runningType: () => app.activeWorkout?.type,
-    prepareResume: () => fillDraftSets(app.activeWorkout?.workoutId),
+    prepareResume: (d) => fillDraftSets(d, app.activeWorkout?.workoutId),
     runningStart: () {
       // Asked when reopening: with no draft, the running session is the one
       // this host will finish, whatever ran when it was built.
@@ -2068,10 +2068,11 @@ Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
 
 /// A draft opened on a session that was already running (a restore, a band
 /// start) has no sets. Without the stored ones the live screen opens on an
-/// empty log, and its next write replaces them.
-Future<void> fillDraftSets(String? id) async {
-  final d = LiveDraft.current;
+/// empty log, and its next write replaces them. [d] is the draft of session
+/// [id]: one opened since is another session's and is left alone.
+Future<void> fillDraftSets(LiveDraft? d, String? id) async {
   if (d == null || id == null || d.data.containsKey('sets')) return;
+  if (!identical(LiveDraft.current, d)) return;
   final sets = _logFrom(await LocalDb.strengthSets(id)).sets;
   if (sets.isEmpty || !identical(LiveDraft.current, d)) return;
   d.put('sets', loggedSetsToDraft(sets));

@@ -2065,8 +2065,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                   if (e == null && old.isNotEmpty && replacing != key) {
                     // The store replaces on (marker, date): ask first.
                     replacing = key;
-                    final value = _num((old.first['value'] as num).toDouble());
-                    final unit = '${old.first['unit'] ?? ''}';
+                    final value = _valueOf(marker, old.first,
+                        (old.first['value'] as num).toDouble());
+                    final unit = _unitOf(marker, old.first);
                     setLocal(() => err = loc?.healthLabReplaceWarning(
                             value, unit) ??
                         'You already have $value $unit for that date. Save '

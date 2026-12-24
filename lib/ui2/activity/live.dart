@@ -239,8 +239,8 @@ class ActivityHost {
   final DateTime? Function()? runningStart;
 
   /// Awaited before the running session is reopened: puts what it already
-  /// stored on a draft that lacks it.
-  final Future<void> Function()? prepareResume;
+  /// stored on its draft when that lacks it.
+  final Future<void> Function(LiveDraft? draft)? prepareResume;
 
   /// One buzz on the band, best effort (silent with no band connected).
   final Future<void> Function()? buzz;

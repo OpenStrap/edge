@@ -6069,7 +6069,7 @@
   "@cycleWhatYouUsuallyNotice": {
     "description": "Expandable row label/semantic label for the symptom-shape look-back."
   },
-  "cycleSymptomShapeSummary": "แต่ละแถวนับสัปดาห์ที่ 1 ถึง 4+ ของรอบเดือน จากวันเริ่มที่คุณบันทึก จำนวนวันที่บันทึกในแต่ละสัปดาห์: {daysByWeek} จำนวนรอบ: {cycles}",
+  "cycleSymptomShapeSummary": "แต่ละแถวนับจำนวนครั้งที่บันทึกในสัปดาห์ที่ 1 ถึง 4+ ของรอบเดือน จากวันเริ่มที่คุณบันทึก จำนวนวันที่บันทึกในแต่ละสัปดาห์: {daysByWeek} จำนวนรอบ: {cycles}",
   "@cycleSymptomShapeSummary": {
     "description": "Explanatory footer under the symptom-shape breakdown.",
     "placeholders": {
@@ -18439,7 +18439,7 @@
   "alarmStaleTitle": "สายรัดยังมีนาฬิกาปลุกเก่าอยู่",
   "alarmStaleBody": "รายการนี้ไม่อยู่ในลิสต์ของคุณแล้ว แต่อาจยังสั่นได้หากสายรัดไม่ได้รับการเปลี่ยนแปลงก่อนถึงเวลา",
   "hueSearching": "กำลังค้นหา Hue bridge ของคุณ",
-  "settingsQuietHoursRowSubHeld": "ข้ามการแจ้งเตือนในช่วงเวลานี้ แต่นาฬิกาปลุกและเวลากินยายังแจ้งเตือนตามปกติ",
+  "settingsQuietHoursRowSubHeld": "ข้ามการแจ้งเตือนในช่วงเวลานี้ แต่นาฬิกาปลุกและการเตือนกินยาที่เปิดไว้ยังแจ้งเตือนตามปกติ",
   "settingsBuzzFromShortcutAndroidSteps": "ส่ง broadcast wtf.openstrap.openstrap_edge.BUZZ_STRAP โดยตั้ง Package เป็น wtf.openstrap.openstrap_edge และใส่โทเค็นนี้เป็น string extra ชื่อ “token” หากขาดอย่างใดอย่างหนึ่งจะไม่มีอะไรเกิดขึ้น",
   "settingsBuzzFromShortcutIosSteps": "ในแอปคำสั่งลัด เพิ่มการทำงาน “Buzz Band” สายรัดจะสั่นเมื่อ Edge เชื่อมต่ออยู่เท่านั้น",
   "coachBriefingNumbersSub": "ตัวเลขที่ใช้เขียนสรุปแต่ละฉบับ",
@@ -18451,7 +18451,7 @@
   "activityZonesManualHidesChart": "ขณะที่ตั้งโซนของคุณเอง กราฟความหนักย้อนหลัง 28 วันจะถูกซ่อน",
   "devicesForgetAnySensorBody": "จะไม่มีการเก็บข้อมูลจากอุปกรณ์นี้อีกจนกว่าคุณจะจับคู่ใหม่ ข้อมูลที่บันทึกไว้ในโทรศัพท์เครื่องนี้แล้วยังอยู่",
   "devicesForgetKeyedSensorBody": "จะไม่มีการเก็บข้อมูลจากอุปกรณ์นี้อีกจนกว่าคุณจะจับคู่ใหม่ คีย์จับคู่จะถูกลบออกจากโทรศัพท์เครื่องนี้ คุณจึงอาจต้องรีเซ็ตอุปกรณ์เป็นค่าจากโรงงานก่อน ข้อมูลที่บันทึกไว้ในโทรศัพท์เครื่องนี้แล้วยังอยู่",
-  "pairSensorExplainerWearableMain": "ขณะที่เป็นอุปกรณ์สวมใส่ที่ใช้งานอยู่ คะแนนของคุณจะมาจากอุปกรณ์นี้ ตัวเลขจากอุปกรณ์นี้ยังอยู่ในขั้นทดลอง",
+  "pairSensorExplainerWearableMain": "ขณะที่เป็นอุปกรณ์สวมใส่ที่ใช้งานอยู่ คะแนนของคุณในวันที่ไม่มีข้อมูลจากสายรัดจะมาจากอุปกรณ์นี้ ตัวเลขจากอุปกรณ์นี้ยังอยู่ในขั้นทดลอง",
   "pairSensorExplainerThermometer": "ค่าที่วัดได้จะบันทึกไว้ในชื่อของอุปกรณ์นี้",
   "pairSensorExplainerMeasurementSwitch": "ค่าที่วัดได้จะบันทึกไว้ในชื่อของอุปกรณ์นี้ การนำไปใช้ในโปรไฟล์ยังอยู่ในขั้นทดลอง เปิดได้จากหน้าของอุปกรณ์",
   "pairSensorExplainerWorkoutSwitch": "อัตราการเต้นหัวใจสำหรับการออกกำลังกาย ไม่ได้ใช้แทนสายรัดของคุณ จะบันทึกระหว่างออกกำลังกายเมื่อเปิด “ใช้ระหว่างออกกำลังกาย” ในหน้าของอุปกรณ์ (ทดลอง)",
@@ -18518,7 +18518,7 @@
   "connectedAppsWeatherNeedsLocation": "ข้อมูลสภาพอากาศต้องใช้ตำแหน่ง อนุญาตได้ในการตั้งค่าโทรศัพท์",
   "connectedAppsCalendarRefused": "การเข้าถึงปฏิทินถูกปฏิเสธ อนุญาตได้ในการตั้งค่าโทรศัพท์",
   "connectedAppsBridgeUnreachable": "ติดต่อบริดจ์ไม่ได้ การเปลี่ยนไฟที่ตั้งเวลาไว้จึงอาจยังทำงานอีกหนึ่งครั้ง",
-  "connectedAppsHueSet": "ตั้งค่าแล้ว ไฟจะค่อยๆ สว่างก่อนนาฬิกาปลุกครั้งถัดไป และหรี่ลงช่วงผ่อนคลายก่อนนอน",
+  "connectedAppsHueSet": "เลือกห้องแล้ว",
   "connectedAppsAiGroup": "AI",
   "connectedAppsSignInExpired": "การเข้าสู่ระบบหมดอายุ แตะเพื่อเชื่อมต่อใหม่",
   "connectedAppsAutoOff": "เชื่อมต่อแล้ว การส่งอัตโนมัติปิดอยู่",

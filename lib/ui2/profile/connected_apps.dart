@@ -377,7 +377,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           _hueRoomSet = true;
         });
         _say(AppLocalizations.of(context)?.connectedAppsHueSet ??
-            'Set. Lights rise before your next alarm and dim at wind-down.');
+            'Room selected.');
       });
 
   Future<String?> _askIp() {

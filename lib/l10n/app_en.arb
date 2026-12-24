@@ -6428,7 +6428,7 @@
   "@cycleWhatYouUsuallyNotice": {
     "description": "Expandable row label/semantic label for the symptom-shape look-back."
   },
-  "cycleSymptomShapeSummary": "Each row counts weeks 1 to 4+ of your cycle, from the starts you logged. Days you logged in each: {daysByWeek}. Cycles: {cycles}.",
+  "cycleSymptomShapeSummary": "Each row counts how often it was logged in weeks 1 to 4+ of your cycle, from the starts you logged. Days you logged in each week: {daysByWeek}. Cycles: {cycles}.",
   "@cycleSymptomShapeSummary": {
     "description": "Explanatory footer under the symptom-shape breakdown.",
     "placeholders": {
@@ -20908,7 +20908,7 @@
   "alarmStaleTitle": "The band still has an old alarm",
   "alarmStaleBody": "It is not in your list any more. It can still buzz unless the band gets your change before then.",
   "hueSearching": "Looking for your Hue bridge.",
-  "settingsQuietHoursRowSubHeld": "Skips notifications in this window. Your alarm and medication times still go off",
+  "settingsQuietHoursRowSubHeld": "Skips notifications in this window. Your alarm and any medication reminders you turned on still go off",
   "settingsBuzzFromShortcutAndroidSteps": "Send the broadcast wtf.openstrap.openstrap_edge.BUZZ_STRAP with Package set to wtf.openstrap.openstrap_edge and this token as the “token” string extra. Without both, nothing happens.",
   "settingsBuzzFromShortcutIosSteps": "In the Shortcuts app, add the “Buzz Band” action. It buzzes only while Edge is connected to the band.",
   "coachBriefingNumbersSub": "The numbers each briefing was written from",
@@ -20920,7 +20920,7 @@
   "activityZonesManualHidesChart": "While your own zones are set, the 28-day intensity chart is hidden.",
   "devicesForgetAnySensorBody": "Nothing more is collected from it until you pair it again. Everything already saved on this phone stays.",
   "devicesForgetKeyedSensorBody": "Nothing more is collected from it until you pair it again. Its pairing key is deleted from this phone, so you may have to factory reset it first. Everything already saved on this phone stays.",
-  "pairSensorExplainerWearableMain": "While it is your active wearable, your scores come from it. Its numbers are experimental.",
+  "pairSensorExplainerWearableMain": "While it is your active wearable, your scores come from it on days without band data. Its numbers are experimental.",
   "pairSensorExplainerThermometer": "Its readings are saved under its name.",
   "pairSensorExplainerMeasurementSwitch": "Its readings are saved under its name. Using them in your profile is experimental; turn it on from its page.",
   "pairSensorExplainerWorkoutSwitch": "Heart rate for workouts; it doesn’t replace your band. It records while a workout runs once “Use during workouts” is on, on its page (experimental).",
@@ -21009,7 +21009,7 @@
   "connectedAppsWeatherNeedsLocation": "Weather needs location access. Allow it in the phone settings.",
   "connectedAppsCalendarRefused": "Calendar access was refused. Allow it in the phone settings.",
   "connectedAppsBridgeUnreachable": "The bridge could not be reached, so a scheduled light change may still run once.",
-  "connectedAppsHueSet": "Set. Lights rise before your next alarm and dim at wind-down.",
+  "connectedAppsHueSet": "Room selected.",
   "connectedAppsAiGroup": "AI",
   "connectedAppsSignInExpired": "Sign-in expired. Tap to reconnect.",
   "connectedAppsAutoOff": "Connected. Automatic sending is off.",

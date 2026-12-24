@@ -1982,7 +1982,7 @@ class NotificationSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.moon, C.indigo,
                         l?.settingsQuietHoursRowTitle ?? 'Quiet hours',
                         sub: l?.settingsQuietHoursRowSubHeld ??
-                            'Skips notifications in this window. Your alarm and medication times still go off',
+                            'Skips notifications in this window. Your alarm and any medication reminders you turned on still go off',
                         toggle: prefs.quietEnabled,
                         chevron: false,
                         onTap: () => set(

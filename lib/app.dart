@@ -796,13 +796,20 @@ class _LiveSessionBar extends StatelessWidget {
     final draft = LiveDraft.currentOrOpen(a, app.activeWorkout?.startTime);
     final session = app.activeWorkout?.workoutId;
     final nav = Navigator.of(c);
+    final messenger = ScaffoldMessenger.maybeOf(c);
+    final failed = AppLocalizations.of(c)?.activityLoadFailed ??
+        'Could not load activities. Try again.';
     // The lifter's previous and best. Absent renders as "First time on this
     // lift", which would be a false claim on a resumed session.
     final Map<String, SetHistory> history;
     _opening = true;
     try {
       history = await loadSetHistory();
-      await fillDraftSets(session);
+      await fillDraftSets(draft, session);
+    } catch (_) {
+      // Not opened on an empty log: its next write would replace the sets.
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+      return;
     } finally {
       _opening = false;
     }
