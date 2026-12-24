@@ -383,6 +383,33 @@ void main() {
       expect(overlapping.start, DateTime(2026, 8, 8, 12));
     });
 
+    test("a night that woke after noon stops short of the next day's night", () {
+      // Sunday's sleep ran 03:00-12:30, Monday's starts Sun 23:30: Sunday's
+      // window runs to Monday noon.
+      final night = HealthSleepSession(
+        start: DateTime(2026, 8, 9, 3),
+        end: DateTime(2026, 8, 9, 12, 30),
+        stages: const [],
+      );
+      ({DateTime start, DateTime end}) window(DateTime? nextOnset) =>
+          sleepCleanupWindow(
+            dayStart: DateTime(2026, 8, 9),
+            night: night,
+            nextOnset: nextOnset,
+          )!;
+
+      final clamped = window(DateTime(2026, 8, 9, 23, 30));
+      expect(clamped.start, DateTime(2026, 8, 9, 3));
+      expect(clamped.end, DateTime(2026, 8, 9, 23, 29, 59));
+
+      expect(window(null).end, DateTime(2026, 8, 10, 12));
+      // An onset inside this night is not a separate night.
+      expect(
+        window(DateTime(2026, 8, 9, 12)).end,
+        DateTime(2026, 8, 10, 12),
+      );
+    });
+
     test(
       'Apple replace on a no-night day leaves the next night alone',
       () async {
@@ -739,13 +766,19 @@ void main() {
         writer: MethodChannelHealthConnectSleepSessionWriter(channel: channel),
       );
       final wake = DateTime(2026, 8, 4, 14);
+      final next = DateTime(2026, 8, 5, 23, 30);
 
       expect(
-        await exporter.replace(_overnightBundle(), previousWake: wake),
+        await exporter.replace(
+          _overnightBundle(),
+          previousWake: wake,
+          nextOnset: next,
+        ),
         isTrue,
       );
       final args = (calls.single.arguments as Map).cast<String, Object?>();
       expect(args['previousWake'], wake.millisecondsSinceEpoch);
+      expect(args['nextOnset'], next.millisecondsSinceEpoch);
     });
 
     test(
@@ -1282,6 +1315,7 @@ class _RecordingClearWriter implements HealthConnectSleepSessionWriter {
   Future<bool> replace(
     HealthSleepSession session, {
     DateTime? previousWake,
+    DateTime? nextOnset,
   }) async => true;
 
   @override

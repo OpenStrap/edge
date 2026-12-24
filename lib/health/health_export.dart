@@ -1379,6 +1379,10 @@ class HealthExporter {
                 previousWake: await _previousWake(
                   _localMidnight(priorityDay.key) ?? DateTime.now(),
                 ),
+                nextOnset: await _nextOnset(
+                  _localMidnight(priorityDay.key) ?? DateTime.now(),
+                  b,
+                ),
               ),
               exportBulk: (androidSleepAlreadyWritten) async {
                 bulkDone = await exportBulk(androidSleepAlreadyWritten);
@@ -1607,6 +1611,27 @@ class HealthExporter {
     }
   }
 
+  /// When the next day's night began, looked up only when this day's night
+  /// ([bundle]) woke after noon: no other cleanup window reaches it. Null when
+  /// unknown; best-effort like [_previousWake].
+  Future<DateTime?> _nextOnset(
+    DateTime dayStart,
+    Map<String, dynamic> bundle,
+  ) async {
+    try {
+      final wake = normalizeHealthSleepSession(bundle)?.end;
+      if (wake == null || wake.hour < 12) return null;
+      final next = DateTime(dayStart.year, dayStart.month, dayStart.day + 1);
+      final nb = _decode(
+        (await LocalDb.dayResult(dayLabelOf(next)))?['payload_json'],
+      );
+      return nb == null ? null : normalizeHealthSleepSession(nb)?.start;
+    } catch (e) {
+      debugPrint('[health] next onset lookup: $e');
+      return null;
+    }
+  }
+
   /// Write one day's metrics. DELETES our prior samples for the day window first
   /// (so a re-derive overwrites instead of duplicating). Best-effort; never throws.
   Future<bool> _exportDay(
@@ -1642,6 +1667,7 @@ class HealthExporter {
           b,
           dayStart: dayStart,
           previousWake: await previousWake(),
+          nextOnset: await _nextOnset(dayStart, b),
         )) {
           debugPrint('[health] write Android sleep session returned false');
           success = false;
@@ -1657,6 +1683,7 @@ class HealthExporter {
           bundle: b,
           dayStart: dayStart,
           previousWake: await previousWake(),
+          nextOnset: await _nextOnset(dayStart, b),
         )) {
           debugPrint('[health] write Apple sleep session returned false');
           success = false;
