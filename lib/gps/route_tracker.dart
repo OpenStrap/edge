@@ -140,6 +140,8 @@ class RouteTracker {
   int _seq = 0;
   RoutePoint? _last;
   int _rejectStreak = 0;
+  // Below this (m/s, derived from the anchor) a sub-floor fix counts as standing.
+  static const _standstillMps = 0.5;
   // Consecutive accepted fixes whose platform speed read exactly 0.0.
   int _zeroSpeedRun = 0;
   int _movingMs = 0;
@@ -269,12 +271,15 @@ class RouteTracker {
         // captured, coarsely, once it clears the floor — see [minMovementM].
         // It still agrees with the anchor, so it breaks a spike streak.
         _rejectStreak = 0;
-        // A sub-floor fix is standstill evidence: a zero-speed run must be
-        // made of consecutive fixes that all cleared the floor (real movement).
-        _zeroSpeedRun = 0;
-        _gateSpeed = s.speed ??
-            rmath.fallbackSpeedMps(
-                prev, RoutePoint(seq: _seq, tsMs: s.tsMs, lat: s.lat, lng: s.lng));
+        final derived = rmath.fallbackSpeedMps(
+            prev, RoutePoint(seq: _seq, tsMs: s.tsMs, lat: s.lat, lng: s.lng));
+        // A slow sub-floor fix is standstill evidence and ends a zero-speed
+        // run. A brisk one is just a walker between two accepted fixes: at one
+        // fix a second a step is shorter than the floor.
+        if (derived == null || derived < _standstillMps) _zeroSpeedRun = 0;
+        // Some Android devices report 0.0 while moving, so a zero is unknown
+        // here too. At a real stop the derived speed decays towards 0.
+        _gateSpeed = s.speed == null || s.speed == 0 ? derived : s.speed;
         _gateAt = clock.now();
         return;
       } else {

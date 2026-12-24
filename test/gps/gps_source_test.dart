@@ -19,6 +19,11 @@ Position _android(double altitude) => AndroidPosition(
     );
 
 void main() {
+  test('standstill fixes drop the distance filter, other sessions keep it', () {
+    expect(GpsSource.settings().distanceFilter, 5);
+    expect(GpsSource.settings(standstillFixes: true).distanceFilter, 0);
+  });
+
   test('a fix with no altitude stays unknown, not sea level', () {
     expect(GpsSource.toSample(_android(900)).alt, 900);
     expect(GpsSource.toSample(_android(0)).alt, isNull);

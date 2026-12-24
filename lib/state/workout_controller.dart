@@ -731,7 +731,8 @@ class WorkoutController {
     tracker.resumeFrom(stored);
     _routeTracker = tracker;
     try {
-      tracker.start(GpsSource.stream());
+      // Turning auto-pause on mid-workout takes effect from the next one.
+      tracker.start(GpsSource.stream(standstillFixes: _autoPause()));
     } catch (_) {
       _routeTracker = null;
       routeLocationIssue = GpsPermissionStatus.error;

@@ -73,13 +73,19 @@ class GpsSource {
 
   /// A stream of GPS fixes suited to activity tracking (~5 m between fixes,
   /// best navigation accuracy), mapped to [GpsSample].
-  static Stream<GpsSample> stream() {
-    return Geolocator.getPositionStream(locationSettings: _settings())
+  ///
+  /// [standstillFixes] drops the distance filter and asks for ~1 fix a second,
+  /// so a standing phone still reports. Auto-pause needs that: with the filter
+  /// a stop is silence, the same as a lost signal. Costs battery, so only then.
+  static Stream<GpsSample> stream({bool standstillFixes = false}) {
+    return Geolocator.getPositionStream(
+            locationSettings: settings(standstillFixes: standstillFixes))
         .map(toSample);
   }
 
-  static LocationSettings _settings() {
-    const distanceFilter = 5; // metres
+  @visibleForTesting
+  static LocationSettings settings({bool standstillFixes = false}) {
+    final distanceFilter = standstillFixes ? 0 : 5; // metres
     const accuracy = LocationAccuracy.bestForNavigation;
     if (Platform.isAndroid) {
       // No geolocator foregroundNotificationConfig: that would spawn a SECOND
@@ -90,6 +96,8 @@ class GpsSource {
       return AndroidSettings(
         accuracy: accuracy,
         distanceFilter: distanceFilter,
+        // Unset means 5 s in the plugin, the whole age auto-pause accepts.
+        intervalDuration: standstillFixes ? const Duration(seconds: 1) : null,
       );
     }
     if (Platform.isIOS) {
@@ -112,7 +120,7 @@ class GpsSource {
         showBackgroundLocationIndicator: true,
       );
     }
-    return const LocationSettings(
+    return LocationSettings(
       accuracy: accuracy,
       distanceFilter: distanceFilter,
     );
