@@ -1790,7 +1790,7 @@
   "@whatChangedNothingTitle": {
     "description": "What Changed screen: status card title when the sweep ran but found nothing unusual."
   },
-  "whatChangedNothingBody": "ทุกค่าที่มีประวัติเพียงพออยู่ในช่วงปกติของคุณ",
+  "whatChangedNothingBody": "ไม่มีค่าใดที่มีประวัติเพียงพอแสดงการเปลี่ยนแปลงที่ควรรายงาน",
   "@whatChangedNothingBody": {
     "description": "What Changed screen: status card body explaining that every metric sat within its normal range."
   },
@@ -14658,7 +14658,7 @@
   "presentationNoSleepWasScoredForThisDayRestingHR": "วันนี้ไม่มีการนอนที่คำนวณคะแนนแล้ว HR ขณะพักวัดจากช่วงนอนเท่านั้น ไม่ใช้ชั่วโมงที่ตื่น",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "ดัชนีความเครียด Baevsky → 0–100; ความตึงตัวของระบบประสาทอัตโนมัติขณะพัก (PRV)",
   "presentationNoReadinessInputsPresentNeverImputed": "ไม่มีข้อมูลสำหรับคำนวณการฟื้นตัว — “—” (ไม่เติมค่าแทน)",
-  "presentationMETValueYourWeightRefinedByHeartRateOr": "แคลอรีเป็นค่าประมาณจากกิจกรรมและน้ำหนักของคุณ รวมถึงอัตราการเต้นหัวใจเมื่อเซสชันบันทึกไว้",
+  "presentationMETValueYourWeightRefinedByHeartRateOr": "แคลอรีเป็นค่าประมาณจากน้ำหนักของคุณ ร่วมกับกิจกรรม อัตราการเต้นหัวใจ หรือทั้งสองอย่าง",
   "presentationMood": "อารมณ์",
   "presentationSleepQuality": "คุณภาพการนอน",
   "presentationHeightCm": "ส่วนสูง (ซม.)",
@@ -17591,7 +17591,7 @@
     }
   },
   "settingsHealthRequestPermsTitle": "ขอสิทธิ์",
-  "settingsHealthRequestPermsSub": "ขอ {store} เฉพาะประเภทที่ระบุว่า ยังไม่ได้ถาม",
+  "settingsHealthRequestPermsSub": "ขอ {store} สำหรับประเภทที่คุณยังไม่ได้ตัดสินใจ",
   "@settingsHealthRequestPermsSub": {
     "description": "Subtitle of the row that re-opens the platform grant sheet",
     "placeholders": {
@@ -18637,7 +18637,7 @@
   "napsCountedThatDay": "การงีบ {mins} ถูกนับรวมในความต้องการนอนของวันนั้น",
   "phoneImportUsualFrom": "ค่าปกติของคุณ จาก {storeName}",
   "activityMachineDistanceTap": "แตะเพื่อเพิ่มค่าที่ลู่วิ่งแสดง",
-  "activitySummaryRouteOff": "ปิดเส้นทางอยู่ เปิด “แผนที่ในการออกกำลังกาย” ในการตั้งค่า",
+  "activitySummaryRouteOff": "ปิดการแสดงเส้นทางอยู่ เปิด “แผนที่ในการออกกำลังกาย” ในการตั้งค่า",
   "activitySummaryNoTraceTitle": "ไม่มีกราฟอัตราการเต้นของหัวใจของครั้งนี้",
   "activitySummaryNoTraceBody": "เก็บไว้เฉพาะค่ารวมเท่านั้น",
   "activityLiveAddWeight": "เพิ่มน้ำหนัก",

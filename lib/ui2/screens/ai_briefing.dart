@@ -144,7 +144,8 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
       ).generate(widget.period, now: _at, wallNow: DateTime.now());
       if (mounted) setState(() => _b = b);
     } catch (e) {
-      debugPrint('[ai] briefing failed: $e');
+      // The type only: a provider can echo the request in its message.
+      debugPrint('[ai] briefing failed: ${e.runtimeType}');
       if (mounted) {
         final l = AppLocalizations.of(context);
         setState(

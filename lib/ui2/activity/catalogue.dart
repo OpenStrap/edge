@@ -303,7 +303,7 @@ const activityLibrary = <ActGroup>[
 /// said in four and drifted: one site kept quoting a "±15%" error bar that no
 /// estimator computes, long after the others dropped it.
 const kCalorieWhy =
-    'Calories are estimates based on the activity and your weight, plus heart rate when a session records it.';
+    'Calories are estimates based on your weight and on the activity, your heart rate, or both.';
 
 /// TS-03 — what every zone chart in the app has to admit about its own edges.
 ///

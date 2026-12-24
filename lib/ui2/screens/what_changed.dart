@@ -208,7 +208,7 @@ List<Widget> whatChangedBody(BuildContext c, WhatChangedData d) {
       StatusCard(
         l?.whatChangedNothingTitle ?? 'Nothing stood out',
         l?.whatChangedNothingBody ??
-            'Every metric with enough history was inside your usual range.',
+            'No metric with enough history showed a change worth reporting.',
         icon: LucideIcons.check,
       )
     else ...[

@@ -2074,7 +2074,11 @@ Future<void> fillDraftSets(LiveDraft? d, String? id) async {
   if (d == null || id == null || d.data.containsKey('sets')) return;
   if (!identical(LiveDraft.current, d)) return;
   final sets = _logFrom(await LocalDb.strengthSets(id)).sets;
-  if (sets.isEmpty || !identical(LiveDraft.current, d)) return;
+  if (sets.isEmpty ||
+      !identical(LiveDraft.current, d) ||
+      d.data.containsKey('sets')) {
+    return;
+  }
   d.put('sets', loggedSetsToDraft(sets));
 }
 

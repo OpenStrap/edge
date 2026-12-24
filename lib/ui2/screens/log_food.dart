@@ -150,13 +150,19 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     }
     _portion.addListener(_rescale);
     _clean = _fields;
-    for (final t in [_label, _kcal, _protein, _carbs, _fat, _fibre]) {
+    for (final t in [
+      _label, _kcal, _protein, _carbs, _fat, _fibre, _portion, //
+    ]) {
       t.addListener(() => setState(() {}));
     }
   }
 
-  /// The form as it opened. Portion is left out: it fills itself for a scanned
-  /// entry, and changing it rewrites the numbers, which are compared.
+  /// The portion as it filled itself; changing it is a change to keep, also
+  /// for a product without numbers to rescale.
+  String _cleanPortion = '';
+
+  /// The form as it opened. Portion is compared on its own: it fills itself
+  /// after that, for a scanned entry.
   late final List<Object?> _clean;
   List<Object?> get _fields => [
         for (final t in [_label, _kcal, _protein, _carbs, _fat, _fibre])
@@ -164,7 +170,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
         // Picking a meal or a time alone is nothing typed on a new entry.
         if (_editing != null) ...[_date, _meal, _time],
       ];
-  bool get _dirty => !listEquals(_fields, _clean);
+  bool get _dirty =>
+      !listEquals(_fields, _clean) || _portion.text != _cleanPortion;
 
   bool get _typed => [_label, _kcal, _protein, _carbs, _fat, _fibre]
       .any((t) => t.text.trim().isNotEmpty);
@@ -179,7 +186,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     final row = await NutritionDb.foodDef(await LocalDb.instance, key);
     if (row == null || row['source'] != 'barcode' || !mounted) return;
     setState(() {
-      _portion.text = _plain(e.quantity);
+      _portion.text = _cleanPortion = _plain(e.quantity);
       _scanned = OffProduct.fromDefRow(row);
     });
   }
@@ -395,7 +402,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   void _apply(OffProduct p) {
     _scanned = p;
     _label.text = _productLabel(p);
-    _portion.text = _plain(p.defaultPortionG);
+    _portion.text = _cleanPortion = _plain(p.defaultPortionG);
     _fillFrom(p, p.defaultPortionG);
   }
 

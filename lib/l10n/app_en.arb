@@ -2108,7 +2108,7 @@
   "@whatChangedNothingTitle": {
     "description": "What Changed screen: status card title when the sweep ran but found nothing unusual."
   },
-  "whatChangedNothingBody": "Every metric with enough history was inside your usual range.",
+  "whatChangedNothingBody": "No metric with enough history showed a change worth reporting.",
   "@whatChangedNothingBody": {
     "description": "What Changed screen: status card body explaining that every metric sat within its normal range."
   },
@@ -15289,7 +15289,7 @@
   "presentationNoSleepWasScoredForThisDayRestingHR": "no sleep was scored for this day — resting HR is only ever measured over a sleep window, never over waking hours.",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "Baevsky Stress Index → 0–100; resting autonomic tension (PRV).",
   "presentationNoReadinessInputsPresentNeverImputed": "no readiness inputs present — \"—\" (never imputed).",
-  "presentationMETValueYourWeightRefinedByHeartRateOr": "Calories are estimates based on the activity and your weight, plus heart rate when a session records it.",
+  "presentationMETValueYourWeightRefinedByHeartRateOr": "Calories are estimates based on your weight and on the activity, your heart rate, or both.",
   "presentationMood": "Mood",
   "presentationSleepQuality": "Sleep quality",
   "presentationHeightCm": "Height (cm)",
@@ -19037,7 +19037,7 @@
   "@settingsHealthRequestPermsTitle": {
     "description": "Row that re-opens the platform grant sheet"
   },
-  "settingsHealthRequestPermsSub": "Asks {store} only about types marked Not asked",
+  "settingsHealthRequestPermsSub": "Asks {store} about any type you have not decided on yet",
   "@settingsHealthRequestPermsSub": {
     "description": "Subtitle of the row that re-opens the platform grant sheet",
     "placeholders": {

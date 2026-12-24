@@ -163,7 +163,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                           l?.settingsHealthRequestPermsTitle ??
                               'Request permissions',
                           sub: l?.settingsHealthRequestPermsSub(store) ??
-                              'Asks $store only about types marked Not asked',
+                              'Asks $store about any type you have not decided on yet',
                           onTap: () async {
                         await app.requestHealth();
                         if (!c.mounted) return;

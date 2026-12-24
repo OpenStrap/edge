@@ -862,7 +862,7 @@
     }
   },
   "whatChangedNothingTitle": "Отклонений не обнаружено",
-  "whatChangedNothingBody": "Все показатели с достаточной историей были в вашем обычном диапазоне.",
+  "whatChangedNothingBody": "Ни один показатель с достаточной историей не показал заметных изменений.",
   "whatChangedMethodologyNote": "Сравнение с вашими недавними днями, в ваших единицах, с указанным периодом. Здесь нет причин и диагнозов.",
   "whatChangedDayLinkTitle": "Что было в этот день",
   "whatChangedDayLinkSub": "Сон, тренировки, питание и записи по времени",
@@ -6992,7 +6992,7 @@
   "presentationNoSleepWasScoredForThisDayRestingHR": "За этот день сон не рассчитан: пульс в покое измеряется только во время сна, а не в часы бодрствования.",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "Индекс стресса Баевского → 0–100; напряжение вегетативной нервной системы в покое (PRV).",
   "presentationNoReadinessInputsPresentNeverImputed": "Нет входных данных для расчёта восстановления — «—» (значения не подставляются искусственно).",
-  "presentationMETValueYourWeightRefinedByHeartRateOr": "Калории — это оценка по виду активности и вашему весу, а также по пульсу, если он записан во время тренировки.",
+  "presentationMETValueYourWeightRefinedByHeartRateOr": "Калории — это оценка по вашему весу и виду активности, пульсу или обоим сразу.",
   "presentationMood": "Настроение",
   "presentationSleepQuality": "Качество сна",
   "presentationHeightCm": "Рост (см)",
@@ -9509,7 +9509,7 @@
     }
   },
   "settingsHealthRequestPermsTitle": "Запросить разрешения",
-  "settingsHealthRequestPermsSub": "Запрашивает в {store} только типы с пометкой «Не запрошено»",
+  "settingsHealthRequestPermsSub": "Запрашивает в {store} типы, по которым вы ещё не приняли решение",
   "@settingsHealthRequestPermsSub": {
     "placeholders": {
       "store": {
@@ -10722,11 +10722,11 @@
   "@breathingEffectNone": {"placeholders": {"needed": {"type": "int"}}},
   "breathingEffectSoFar": "Пока измерено в {n, plural, one{{n} сеансе} other{{n} сеансах}}. Для сравнения нужно ещё примерно {left}.",
   "@breathingEffectSoFar": {"placeholders": {"n": {"type": "int"}, "left": {"type": "int"}}},
-  "breathingEffectNoChange": "За {n} сеансов заметных изменений нет. Вариабельность в покое после близка к прежней.",
+  "breathingEffectNoChange": "За {n, plural, one{{n} сеанс} few{{n} сеанса} many{{n} сеансов} other{{n} сеанса}} заметных изменений нет. Вариабельность в покое после близка к прежней.",
   "@breathingEffectNoChange": {"placeholders": {"n": {"type": "int"}}},
-  "breathingEffectHigher": "После сеансов вариабельность в покое обычно выше в течение нескольких минут. По {n} сеансам.",
+  "breathingEffectHigher": "После сеансов вариабельность в покое обычно выше в течение нескольких минут. По {n, plural, one{{n} сеансу} few{{n} сеансам} many{{n} сеансам} other{{n} сеанса}}.",
   "@breathingEffectHigher": {"placeholders": {"n": {"type": "int"}}},
-  "breathingEffectLower": "После сеансов вариабельность в покое обычно ниже в течение нескольких минут. По {n} сеансам.",
+  "breathingEffectLower": "После сеансов вариабельность в покое обычно ниже в течение нескольких минут. По {n, plural, one{{n} сеансу} few{{n} сеансам} many{{n} сеансам} other{{n} сеанса}}.",
   "@breathingEffectLower": {"placeholders": {"n": {"type": "int"}}},
   "breathingEffectCaveat": "Вы знали, что выполняете упражнение, и к тому же какое-то время сидели неподвижно. Одно это уже даёт эффект, и отделить одно от другого здесь нельзя. Речь о нескольких минутах до и после, а не о стойком изменении.",
   "calmBreathingConnectFirst": "Сначала подключите браслет.",

@@ -169,6 +169,10 @@ class GuideRunner extends ChangeNotifier {
     // One frame shows the tab, the next lets the overlay plan it.
     await WidgetsBinding.instance.endOfFrame;
     await WidgetsBinding.instance.endOfFrame;
+    // Started from Help: there is no page until Help has finished leaving.
+    while (routes.isTransitioning && identical(_run, run)) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
     final nav = navigatorKey.currentState;
     final page = routes.page;
     final node = run.variant.steps.first.node;

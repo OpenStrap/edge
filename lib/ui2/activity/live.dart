@@ -695,6 +695,7 @@ class LiveShellState extends State<LiveShell> {
 
   /// The draft this screen opened on; null without one (tests, previews).
   LiveDraft? _mine;
+  bool _endedElsewhere = false;
 
   @override
   void initState() {
@@ -711,7 +712,13 @@ class LiveShellState extends State<LiveShell> {
       // Ended somewhere else (lock screen, band double-tap): finish here too,
       // so what was typed is saved and the screen does not count on.
       if (_mine != null && !identical(d, _mine)) {
-        clock.value = _mine!.elapsedSec;
+        if (!_endedElsewhere) {
+          _endedElsewhere = true;
+          clock.value = _mine!.elapsedSec;
+        }
+        // A set being edited on top is kept or dropped by the user first:
+        // finishing would take its dialog down with it.
+        if (ModalRoute.of(context)?.isCurrent == false) return;
         finish();
         return;
       }
@@ -1799,10 +1806,13 @@ class _LiveStrengthState extends State<LiveStrength> {
     super.dispose();
   }
 
+  /// The draft this screen opened on.
+  LiveDraft? _draft;
+
   /// Plan and sets written before this screen was rebuilt — the session was
   /// minimised, or the process was killed and relaunched.
   void _restore() {
-    final draft = LiveDraft.current;
+    final draft = _draft = LiveDraft.current;
     if (draft == null) return;
     final savedPlan = draft.data['exercise_plan'];
     if (savedPlan is List) {
@@ -1830,6 +1840,9 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// change rather than at finish: `saveStrengthSets` replaces by sequence, so
   /// re-sending the whole log is the same rows every time.
   void _persist() {
+    // Ended elsewhere while a set was being edited: finish writes the log, and
+    // the draft and row now current are another session's.
+    if (_draft != null && !identical(LiveDraft.current, _draft)) return;
     LiveDraft.current?.put('sets', loggedSetsToDraft(logged));
     _persistPlan();
     widget.onSets?.call(List.of(logged));
