@@ -3614,7 +3614,11 @@ class LocalRepositoryImpl extends LocalRepository {
             window: (startTs, endTs));
       }
     }
-    if (wrote && suggestion == null) {
+    // A scored import that covers too little is removed again by the caller,
+    // so it retires nothing.
+    final kept = source != kScoredImportSessionSource ||
+        (!stats.isUnscored && _coversWindow(stats, endTs - startTs));
+    if (wrote && suggestion == null && kept) {
 
       // Retire the fragment(s) this window supersedes, so the athlete isn't
       // asked "did you work out?" about the session they just logged.
