@@ -14612,6 +14612,7 @@ class LocalDb {
       List<String> tempTables = const [],
       bool closeSource = false,
       required bool preserveError,
+      Future<void> Function()? first,
     }) async {
       Object? firstError;
       StackTrace? firstStack;
@@ -14624,6 +14625,7 @@ class LocalDb {
         }
       }
 
+      if (first != null) await attempt(first);
       for (final name in tempTables) {
         await attempt(() => db.execute('DROP TABLE IF EXISTS temp.$name'));
       }
@@ -14971,6 +14973,7 @@ class LocalDb {
       // a day already on the new one alone, so they just run again.
       await deleteComputeFreshness(kStressRescaleKey);
       await deleteComputeFreshness(kStrainRescaleKey);
+      await deleteComputeFreshness(kNapNextNightCleanupKey);
     }
 
     // Replaces an importer's snapshot with the day the backup measured: bundle
@@ -15001,7 +15004,14 @@ class LocalDb {
             [day]);
         if (rows.any((h) => h['algo_version'] is! int)) continue;
         // Only the row this build will serve, whole and as final as the
-        // snapshot. A newer build's row stays out, and so does an older import.
+        // snapshot. A newer build's headline-only row stays out, and so does an
+        // older import. A whole one refuses the day: a one-shot rescore there
+        // changes the series and leaves the stamp.
+        if (rows.any((h) =>
+            (h['algo_version'] as int) > _servedAlgoCeiling &&
+            h['partial'] != 1)) {
+          continue;
+        }
         final readable = [
           for (final h in rows)
             if ((h['algo_version'] as int) <= _servedAlgoCeiling) h,
@@ -15952,21 +15962,16 @@ class LocalDb {
       }
       failed = false;
     } finally {
-      if (failed || (counts['day_result'] ?? 0) > 0) {
-        // A rescale that ran meanwhile may have marked itself done. Before the
-        // cleanup, which can throw.
-        try {
-          await rearmDayUpgrades();
-        } catch (e) {
-          debugPrint('restore: re-arming the day upgrades failed: $e');
-        }
-      }
       await cleanupRestore(
         tempTables: bulkAvailable ? [
           '_restore_rr_carried', '_restore_rr_src_max',
           '_restore_protected_day_results', '_restore_finalized_days',
           '_restore_kept_days',
         ] : const [],
+        // A rescale that ran meanwhile may have marked itself done.
+        first: failed || (counts['day_result'] ?? 0) > 0
+            ? rearmDayUpgrades
+            : null,
         closeSource: true,
         preserveError: failed,
       );
