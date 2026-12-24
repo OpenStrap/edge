@@ -287,7 +287,7 @@ class DeriveCoordinator {
       // .db upload (itself gated on Wi-Fi + charging + >24h). Both best-effort.
       if (_telemetryConsent()) unawaited(TelemetryService.instance.flush());
       if (heavy && _healthShareConsent()) {
-        unawaited(HealthUploader.instance.maybeUpload(consented: true));
+        unawaited(HealthUploader.instance.maybeUpload(consented: _healthShareConsent));
       }
       // Awaited, so the scheduler's next job starts only once it is done:
       // the vacuum holds the derive latch, and a job whose run() found it
