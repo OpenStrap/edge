@@ -1048,10 +1048,11 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
       ),
     );
     if (picked == null || !mounted) return;
+    final day = DateTime(picked.year, picked.month, picked.day);
     setState(() {
-      _onceDate = DateTime(picked.year, picked.month, picked.day);
+      if (day != _onceDate) _dateChanged = true;
+      _onceDate = day;
       _datePickedExplicitly = true;
-      _dateChanged = true;
       _error = null;
     });
   }
