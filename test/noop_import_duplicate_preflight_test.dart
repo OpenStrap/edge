@@ -118,6 +118,7 @@ class _FailingEngine extends DerivationEngine {
     void Function(String day)? onDayKept,
     void Function(String day, Object error)? onDayFailed,
     int? resetGeneration,
+      bool incomplete = false,
   }) async {
     for (final d in dates) {
       onDayFailed?.call(d, StateError('derive exploded'));

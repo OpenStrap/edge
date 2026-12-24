@@ -7174,6 +7174,9 @@ class DerivationEngine {
   /// that lock and cleared in its `finally`, so no live pass sees it.
   bool _importPass = false;
 
+  /// The running import pass comes from a file that was only partly readable.
+  bool _importIncomplete = false;
+
   /// The per-day budget in force right now, for tests.
   @visibleForTesting
   Duration get debugPerDayTimeout => _perDayTimeout;
@@ -7283,6 +7286,9 @@ class DerivationEngine {
     void Function(String day)? onDayKept,
     void Function(String day, Object error)? onDayFailed,
     int? resetGeneration,
+    // Part of the file could not be read, so these days lack a channel. The
+    // row says so, and a readable copy may replace it later.
+    bool incomplete = false,
   }) async {
     if (sub.isEmpty || dates.isEmpty) return 0;
     // [resetGeneration] is [ResetGate.generation] when the import began. It
@@ -7347,7 +7353,8 @@ class DerivationEngine {
         // had; it just was not shared.
         final existing = await LocalDb.dayResult(day.date);
         if (LocalDb.isMeasuredDayRow(existing) &&
-            !importReachesFurther(existing, dataNowSec)) {
+            !importReachesFurther(existing, dataNowSec,
+                incomplete: incomplete)) {
           _log('import day ${day.date} kept (already measured on this device)');
           onDayKept?.call(day.date);
           continue;
@@ -7375,17 +7382,20 @@ class DerivationEngine {
         }
       }
       return done;
-    }));
+    }, incomplete: incomplete));
   }
 
   /// Run [body] with the import per-day budget ([_perDayTimeout]). Called
-  /// only under the run lock, so no live pass can observe the flag.
-  Future<T> _asImportPass<T>(Future<T> Function() body) async {
+  /// only under the run lock, so no live pass can observe the flags.
+  Future<T> _asImportPass<T>(Future<T> Function() body,
+      {bool incomplete = false}) async {
     _importPass = true;
+    _importIncomplete = incomplete;
     try {
       return await body();
     } finally {
       _importPass = false;
+      _importIncomplete = false;
     }
   }
 
@@ -8538,6 +8548,8 @@ class DerivationEngine {
         // reaching further into the day may replace it
         // ([importReachesFurther]). Only deriveImportedDays force-finalizes.
         if (forceFinalize && suppliedSubstrate) 'import_snapshot': true,
+        if (forceFinalize && suppliedSubstrate && _importIncomplete)
+          'import_incomplete': true,
       }),
       windowJson: jsonEncode(
         ((day.sleepJson['window'] as Map?) ?? const {}).cast<String, dynamic>(),
@@ -8941,7 +8953,8 @@ class DerivationEngine {
       // live re-derive never inherits it.
       if (e.key == 'data_edge_sec' ||
           e.key == 'wear_edge_sec' ||
-          e.key == 'import_snapshot') {
+          e.key == 'import_snapshot' ||
+          e.key == 'import_incomplete') {
         continue;
       }
       if (!carrySleep && kSleepOwnedDetailKeys.contains(e.key)) continue;
@@ -9735,13 +9748,21 @@ class DerivationEngine {
   /// morning only; a later, longer export of the same range must be able to
   /// finish it. The same file again, or an older shorter one, reaches no
   /// further and keeps the row. A band-derived row never carries the marker.
+  ///
+  /// A row from a damaged file (`import_incomplete`) also yields to a readable
+  /// one reaching at least as far, but not to another [incomplete] one.
   @visibleForTesting
-  static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec) {
+  static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec,
+      {bool incomplete = false}) {
     if (row == null) return false;
     final p = _decodeBundle(row['payload_json']);
     if (p == null || p['import_snapshot'] != true) return false;
     final prevEdge = (p['data_edge_sec'] as num?)?.toInt();
-    return prevEdge != null && edgeSec > prevEdge;
+    if (prevEdge == null) return false;
+    return edgeSec > prevEdge ||
+        (!incomplete &&
+            p['import_incomplete'] == true &&
+            edgeSec >= prevEdge);
   }
 
   /// One `day_result` row as a cross-day input record, with the per-day
