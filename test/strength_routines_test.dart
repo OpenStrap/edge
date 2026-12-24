@@ -336,6 +336,21 @@ void main() {
     expect(find.text('Save as routine'), findsOneWidget);
   });
 
+  testWidgets('another session does not inherit the saved mark',
+      (tester) async {
+    await _prefs([]);
+    await _summary(tester, [_set(_bench), _set(_row)]);
+    await _tap(tester, 'Save as routine');
+    // Stored without the row, so only the mark says this session was saved.
+    await tester.tap(find.byIcon(LucideIcons.x).last);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'Save');
+    expect(find.text('Saved as a routine'), findsOneWidget);
+    // Same place in the tree: the summary's state is kept.
+    await _summary(tester, [_set(_bench), _set(_row)]);
+    expect(find.text('Save as routine'), findsOneWidget);
+  });
+
   for (final code in ['en', 'it', 'de', 'ru']) {
     testWidgets('fits a small phone at 200% text ($code)', (tester) async {
       await _setup(tester, [

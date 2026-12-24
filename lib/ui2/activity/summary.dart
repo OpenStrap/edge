@@ -1378,6 +1378,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       _stored = null;
       _rpeDismissed = false;
       _routeByEffort = false;
+      _routineSavedFor = null;
     }
   }
   Activity get a => r.activity;
@@ -1476,12 +1477,17 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// ones is not enough, and a set deleted since can change the session.
   List<String>? _routineSavedFor;
 
-  Future<void> _saveRoutine(List<String> keys) =>
-      showRoutineSheet(context, Routine(keys), isNew: true, save: (r) async {
-        if (!await storeRoutines([r, ...loadRoutines()])) return false;
-        if (mounted) setState(() => _routineSavedFor = keys);
-        return true;
-      });
+  Future<void> _saveRoutine(List<String> keys) {
+    final session = widget.result;
+    return showRoutineSheet(context, Routine(keys), isNew: true,
+        save: (r) async {
+      if (!await storeRoutines([r, ...loadRoutines()])) return false;
+      if (mounted && identical(session, widget.result)) {
+        setState(() => _routineSavedFor = keys);
+      }
+      return true;
+    });
+  }
 
   // ─────────────────── THE WEIGHT CARRIED ───────────────────
 
