@@ -8443,12 +8443,13 @@ class DerivationEngine {
     var importIncomplete = _importIncomplete;
     if (!secondHalfOk) {
       final existing = await LocalDb.dayResult(day.date);
-      if (_isRealDayResult(existing)) {
-        final prev = _decodeBundle(existing!['payload_json']);
+      final prev =
+          existing == null ? null : _decodeBundle(existing['payload_json']);
+      // The repair of a damaged import did not finish, so the same file must
+      // be able to try again.
+      if (prev?['import_incomplete'] == true) importIncomplete = true;
+      if (existing != null && _isRealDayResult(existing)) {
         if (prev != null) {
-          // The repair of a damaged import did not finish, so the same file
-          // must be able to try again.
-          if (prev['import_incomplete'] == true) importIncomplete = true;
           final sleepMoved = sleepWindowChanged(prev, bundle);
           final recovered =
               carryForwardDetail(prev, bundle, carrySleep: !sleepMoved);
