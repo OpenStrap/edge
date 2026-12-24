@@ -14459,6 +14459,15 @@ class LocalDb {
           ))
             '${r['day_id']}',
         };
+    // `imp` is the file being restored, ATTACHed to this connection for the
+    // bulk INSERT ... SELECT copies. It is attached ONLY while one of those
+    // runs (see [mergeBulkTable]), never while `src` reads the same file: a
+    // transaction on this connection also locks every attached database, and
+    // with the backup in rollback-journal mode a BEGIN EXCLUSIVE here (a
+    // derive's `updateBaseline`, a `bumpUsageCounter`) locks `src` out of it.
+    // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
+    // `bulkAvailable` says the file can be attached at all.
+    var bulkAvailable = false;
     // Read off the backup, so both go before the tables that replace them: the
     // series ahead of `metric_series`, the day rows ahead of `day_result`. A
     // restore cut short anywhere between leaves no measured day here yet, and
@@ -14466,17 +14475,38 @@ class LocalDb {
     // The backup's own snapshots of those days stay out too ([backupMeasured]).
     // Read once: it walks every bundle in the file.
     Set<String>? backupMeasured;
+    // Local snapshots that stay because the backup's day is from a newer
+    // build. Their series stay with them.
+    final keptSnapshots = <String>{};
     Future<void> dropReplacedSnapshots({required bool series}) async {
       var measured = backupMeasured;
       if (measured == null) {
         try {
           measured = await measuredDays(src);
+          if (importedOnly.isNotEmpty) {
+            keptSnapshots.addAll({
+              for (final r in await src.query(
+                'day_result',
+                columns: ['day_id'],
+                where: 'algo_version > $_servedAlgoCeiling',
+                distinct: true,
+              ))
+                '${r['day_id']}',
+            }.intersection(importedOnly).difference(measured));
+          }
         } on DatabaseException {
           // No such table or column in this file, or a damaged page: the
           // table's own read below decides what that means.
           measured = const {};
         }
         backupMeasured = measured;
+        if (bulkAvailable) {
+          for (final day in keptSnapshots) {
+            await db.execute(
+                'INSERT INTO temp._restore_finalized_days (day_id) VALUES (?)',
+                [day]);
+          }
+        }
       }
       final days = importedOnly.intersection(measured);
       if (days.isEmpty) return;
@@ -14635,15 +14665,6 @@ class LocalDb {
     }
     var archiveSkipped = 0;
     int? archiveEdgeSec;
-    // `imp` is the file being restored, ATTACHed to this connection for the
-    // bulk INSERT ... SELECT copies. It is attached ONLY while one of those
-    // runs (see [mergeBulkTable]), never while `src` reads the same file: a
-    // transaction on this connection also locks every attached database, and
-    // with the backup in rollback-journal mode a BEGIN EXCLUSIVE here (a
-    // derive's `updateBaseline`, a `bumpUsageCounter`) locks `src` out of it.
-    // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
-    // `bulkAvailable` says the file can be attached at all.
-    var bulkAvailable = false;
     var impAttached = false;
     var failed = true;
     Future<void> attachImp() async {
@@ -15686,7 +15707,8 @@ class LocalDb {
                 if ((t == 'metric_series' ||
                         t == 'metric_series_version' ||
                         t == 'metric_method') &&
-                    finalizedDays.contains('${row['date']}')) {
+                    (finalizedDays.contains('${row['date']}') ||
+                        keptSnapshots.contains('${row['date']}'))) {
                   continue;
                 }
                 if (t == 'live_coverage') {
@@ -15853,7 +15875,10 @@ class LocalDb {
       await db.update('activity_review_meta', {'legacy_migrated': 0});
       await ActivityStore(db).migrateLegacy();
     }
-    if ((counts['sleep_nap'] ?? 0) > 0 || (counts['activity_suggestions'] ?? 0) > 0) {
+    if ((counts['sleep_nap'] ?? 0) > 0 ||
+        (counts['activity_suggestions'] ?? 0) > 0 ||
+        // A replaced night can give a nap beside it its time back.
+        importedOnly.any((backupMeasured ?? const {}).contains)) {
       // Imported day bundles may be older than a decision we kept locally.
       // Recompose accepted naps after the merge, in bounded transactions.
       String cursor = '';

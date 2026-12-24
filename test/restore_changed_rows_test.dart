@@ -255,6 +255,12 @@ void main() {
         'day_id': newer,
         'algo_version': kAlgoVersion + 1,
       });
+      await db.insert('metric_series', {
+        ...(await db.query('metric_series',
+                where: "date = ? AND key = 'rhr'", whereArgs: [same]))
+            .single,
+        'date': newer,
+      });
       final backup = await _snapshot('changed_rows.db');
       await clear();
       for (final day in [same, older, newer]) {
@@ -273,6 +279,12 @@ void main() {
               as String) as Map)['who'],
           'import',
           reason: 'the readable day stays');
+      expect(
+          (await db.query('metric_series',
+                  where: "date = ? AND key = 'rhr'", whereArgs: [newer]))
+              .single['value'],
+          70.0,
+          reason: 'and so do its numbers');
       for (final day in [same, older]) {
         final row = (await LocalDb.dayResult(day))!;
         expect((jsonDecode(row['payload_json'] as String) as Map)['who'],
