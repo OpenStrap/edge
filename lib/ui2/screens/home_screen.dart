@@ -115,9 +115,8 @@ const pad = EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x16 + S.x8);
 /// This was a raw `PageRouteBuilder` with its own fade+slide, which silently
 /// killed the iOS edge-swipe-back on all ~20 screens it pushes — a
 /// PageRouteBuilder has no interactive back-gesture machinery. The app's own
-/// transition is registered in the theme instead (see page_transitions.dart),
-/// so a plain route gets the fade-through on Android and the Cupertino slide
-/// WITH swipe-back on iOS. [themedRoute] also keeps the pushed screen
+/// transitions are registered in the theme instead (see buildTheme), so a plain
+/// route keeps the platform's own one, WITH swipe-back on iOS. [themedRoute] also keeps the pushed screen
 /// re-colouring on an appearance change and names the route for Crashlytics.
 void go(BuildContext c, Widget w) => Navigator.of(c)
     .push(themedRoute((_) => w, name: w.runtimeType.toString()));

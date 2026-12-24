@@ -46,7 +46,7 @@ struct OpenStrapWidgetAttributes: ActivityAttributes {
 // (which already accounts for an OS-overriding choice). The clay surface + ink
 // flip; the accents stay constant in both modes.
 //
-// ui2 tokens, not the retired lib/theme/tokens.dart ones. The clay surface is
+// ui2 tokens. The clay surface is
 // `P.card` over a `P.card2` sunk well; live HR carries the Heart domain accent
 // (`C.red`, as on the phone's Heart-rate card) and strain the Movement one
 // (`C.purple`). Accent TEXT uses the `P.on()`-solved variant, accent FILL the

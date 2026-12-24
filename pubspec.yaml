@@ -637,8 +637,8 @@ dependencies:
   latlong2: ^0.9.1
   geolocator: ^13.0.2
 
-  # Type: Manrope + Barlow Condensed are BUNDLED under assets/fonts/ (declared
-  # in flutter.fonts below), not pulled at runtime — see the note there.
+  # Type: Manrope is BUNDLED under assets/fonts/ (declared in flutter.fonts
+  # below), not pulled at runtime — see the note there.
 
   # Declarative motion (flutter_animate) and the five-pack icon mix that
   # backed lib/ui/kit/os_icons.dart went with lib/ui. lib/ui2 has one icon
@@ -795,19 +795,13 @@ flutter:
     # Exercise drawings, CC BY-SA 4.0 (NOTICE.md). Written by
     # tool/update_exercise_drawings.dart.
     - assets/exercise_drawings/
-  # Both families are bundled, not fetched. google_fonts resolves a missing
+  # The family is bundled, not fetched. google_fonts resolves a missing
   # family over HTTP to fonts.gstatic.com on first launch — before the user
-  # has seen the consent screen, and contrary to PRIVACY.md. It also lets the
-  # hero readiness numerals flicker or fall back on a cold offline launch.
+  # has seen the consent screen, and contrary to PRIVACY.md. It also lets
+  # text flicker or fall back on a cold offline launch.
   # SIL Open Font License (OFL.txt alongside the .ttf files, from
   # https://github.com/google/fonts).
   fonts:
-    - family: Barlow Condensed
-      fonts:
-        - asset: assets/fonts/BarlowCondensed/BarlowCondensed-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/BarlowCondensed/BarlowCondensed-ExtraBold.ttf
-          weight: 800
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope/Manrope-400.ttf
