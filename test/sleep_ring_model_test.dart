@@ -3,9 +3,9 @@
 //
 // SLEPT   today has a scored night. The ring is that night's stages as
 //         contiguous arcs grouped Deep, REM, Light, then Awake; the total
-//         sweep of all stages is asleep / target, up to one full lap: past
-//         the target the arcs fill exactly one lap and only the percentage
-//         goes above 100. Stage totals absent => ONE solid arc, never an
+//         earned sweep of all stages is asleep / target, including excess.
+//         The painter maps that reading onto one lap and an overflow plus.
+//         Stage totals absent => ONE solid arc, never an
 //         invented split. Sub-line percentage is asleep / target.
 //
 // TARGET: the learned need when there is one, otherwise the owner's explicit
@@ -153,23 +153,22 @@ void main() {
       expect(m.arcs.single.kind, SleepArcKind.solid);
     });
 
-    test('a solid arc also stops at one lap: 600 min against 480 is 125%', () {
+    test('a solid arc retains the earned ratio: 600 min against 480 is 125%', () {
       final m = _slept(duration: 600, stages: null);
-      expect(m.arcs.single.fraction, closeTo(1.0, 1e-9));
+      expect(m.arcs.single.fraction, closeTo(600 / 480, 1e-9));
       expect(m.pct, 125);
     });
   });
 
   group('past the need', () {
-    // 9h 34m against a 6h 56m need: 138%. A second lap drawn on the first
-    // hid Deep and REM, so the ring stops at one lap and the percent carries
-    // the excess.
+    // 9h34m against6h56m earns138%. Keep the raw ratio and every stage;
+    // the renderer owns the single visible lap and its overflow plus.
     const stages = SleepStageMin(deep: 100, rem: 140, light: 334, awake: 30);
     SleepRingModel past() => _slept(duration: 574, stages: stages, need: 416);
 
-    test('one full lap, the real percent kept', () {
+    test('the earned ratio and real percent are kept', () {
       final m = past();
-      expect(m.sweep, closeTo(1.0, 1e-9));
+      expect(m.sweep, closeTo(574 / 416, 1e-9));
       expect(m.pct, 138);
       expect(m.asleepMin, 574);
       expect(m.targetMin, 416);
@@ -187,25 +186,25 @@ void main() {
         ],
       );
       for (final (i, min) in const [100, 140, 334, 30].indexed) {
-        expect(m.arcs[i].fraction, closeTo(min / 604, 1e-9));
+        expect(m.arcs[i].fraction, closeTo(574 / 416 * min / 604, 1e-9));
       }
     });
   });
 
   group('vs average (Vitals only)', () {
-    test('above average: one full lap, the real percent kept', () {
+    test('above average: the earned ratio and real percent are kept', () {
       final m = sleepRingVsAverage(durationMin: 515, averageMin: 460);
-      expect(m.sweep, closeTo(1.0, 1e-9));
+      expect(m.sweep, closeTo(515 / 460, 1e-9));
       expect(m.pct, 112);
       expect(m.asleepMin, 515);
       expect(m.targetMin, 460);
     });
 
-    test('above average with stages: capped, proportions unchanged', () {
+    test('above average with stages: earned ratio and actual proportions', () {
       const stages = SleepStageMin(deep: 90, rem: 120, light: 300, awake: 30);
       final m = sleepRingVsAverage(
           durationMin: 540, stages: stages, averageMin: 480);
-      expect(m.sweep, closeTo(1.0, 1e-9));
+      expect(m.sweep, closeTo(540 / 480, 1e-9));
       // Every stage, in drawing order, each keeping its own kind: a Light
       // arc relabelled Deep would draw in Deep's colour.
       expect([for (final a in m.arcs) a.kind], [
@@ -216,7 +215,7 @@ void main() {
       ]);
       final fracs = [for (final a in m.arcs) a.fraction];
       for (final (i, min) in const [90, 120, 300, 30].indexed) {
-        expect(fracs[i], closeTo(min / 540, 1e-9));
+        expect(fracs[i], closeTo(540 / 480 * min / 540, 1e-9));
       }
     });
 
@@ -227,27 +226,34 @@ void main() {
     });
   });
 
-  // A float fold of the stage arcs can pass one lap by an ulp, which draws a
-  // second lap. 512/108/119 with 182 awake did exactly that.
-  test('the stage arcs never sum past the sweep', () {
-    final m = sleepRingModel(
-      durationMin: 739,
-      needMin: 480,
-      stages: const SleepStageMin(deep: 512, rem: 108, light: 119, awake: 182),
-    );
-    expect(m.arcs.fold(0.0, (a, e) => a + e.fraction), lessThanOrEqualTo(1.0));
-    expect(m.sweep, lessThanOrEqualTo(1.0));
-    expect(m.arcs.every((a) => a.fraction >= 0), isTrue);
+  // Floating-point folds may not invent progress beyond the earned ratio,
+  // either below or above one. The same asymmetric stage fixtures found the
+  // original extra-ulp bug and the trim-into-an-empty-stage bug.
+  test('the stage arcs never sum past the earned sweep', () {
+    for (final need in [480, 960]) {
+      final m = sleepRingModel(
+        durationMin: 739,
+        needMin: need,
+        stages: const SleepStageMin(deep: 512, rem: 108, light: 119, awake: 182),
+      );
+      final earned = 739 / need;
+      expect(m.arcs.fold(0.0, (a, e) => a + e.fraction), lessThanOrEqualTo(earned));
+      expect(m.sweep, closeTo(earned, 1e-9));
+      expect(m.arcs.every((a) => a.fraction >= 0), isTrue);
+    }
   });
 
-  // The trim has to land on an arc with length: with Light and Awake at zero,
-  // taking the excess off the last (empty) arc changed nothing.
   test('the trim lands on the last arc that has length', () {
-    final m = sleepRingModel(
-      durationMin: 728,
-      needMin: 480,
-      stages: const SleepStageMin(deep: 24, rem: 704, light: 0, awake: 0),
-    );
-    expect(m.arcs.fold(0.0, (a, e) => a + e.fraction), lessThanOrEqualTo(1.0));
+    for (final need in [480, 960]) {
+      final m = sleepRingModel(
+        durationMin: 728,
+        needMin: need,
+        stages: const SleepStageMin(deep: 24, rem: 704, light: 0, awake: 0),
+      );
+      final earned = 728 / need;
+      expect(m.arcs.fold(0.0, (a, e) => a + e.fraction), lessThanOrEqualTo(earned));
+      expect(m.sweep, closeTo(earned, 1e-9));
+      expect(m.arcs.map((a) => a.fraction).skip(2), everyElement(0));
+    }
   });
 }

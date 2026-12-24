@@ -218,6 +218,16 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
     readiness: const Metric(value: 0, confidence: 1),
   );
 
+  /// The accepted reading, never [shape]: the ring holds it through a refresh.
+  RingReading _ringReading(ReadinessData? d) {
+    final v = d?.readiness.value;
+    return RingReading(
+      color: readinessBand(v).color,
+      frac: v == null ? null : d!.readiness.normalized(100),
+      muted: d?.provisional ?? false,
+    );
+  }
+
   @override
   Widget detail(BuildContext c, ReadinessData? value) {
     final p = P.of(c);
@@ -309,18 +319,20 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
             ]);
           }),
         ] else
-          Surface(
+          OwnLoading(child: Surface(
             child: Column(children: [
               SizedBox(
                 width: 150,
                 height: 150,
                 child: Stack(alignment: Alignment.center, children: [
-                  CustomPaint(
-                    size: const Size(150, 150),
-                    painter: Ring(d.readiness.normalized(100),
-                        d.provisional ? p.ink3 : p.on(band.color),
-                        p.track,
-                        stroke: 14, t: animate(c, 1)),
+                  RingDial(
+                    _ringReading(value),
+                    section: model.key,
+                    // Before anything is known the band is that of an empty score,
+                    // which would read as a poor one.
+                    placeholder: C.green,
+                    stroke: 14,
+                    size: 150,
                   ),
                   // The ring is a fixed 150 pt; at large text the score and
                   // its band label were 260 pt taller than its inside and ran
@@ -330,23 +342,34 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                     padding: const EdgeInsets.all(22),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Figure('${v.round()}',
-                            style: F.n48.copyWith(
-                                color: d.provisional ? p.ink3 : p.ink)),
-                        Text(band.label,
-                            style: F.cap.copyWith(color: p.ink3)),
-                      ]),
+                      child: Slow(
+                        section: model.key,
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Figure('${v.round()}',
+                              style: F.n48.copyWith(
+                                  color: d.provisional ? p.ink3 : p.ink)),
+                          Text(band.label,
+                              style: F.cap.copyWith(color: p.ink3)),
+                        ]),
+                      ),
                     ),
                   ),
                 ]),
               ),
-              if (recoveryStateLine(d.head, l) case final note?) ...[
-                const SizedBox(height: S.x2),
-                Text(note, style: F.cap.copyWith(color: p.ink3)),
-              ],
+              // Mounted without a line too: a region that came with the line
+              // would show it at once, while the score is still under ink.
+              Slow(
+                section: model.key,
+                child: switch (recoveryStateLine(d.head, l)) {
+                  null => const SizedBox.shrink(),
+                  final note => Padding(
+                      padding: const EdgeInsets.only(top: S.x2),
+                      child: Text(note, style: F.cap.copyWith(color: p.ink3)),
+                    ),
+                },
+              ),
             ]),
-          ),
+          )),
 
         if (d.breakdown.isNotEmpty) ...[
           Section(l?.readinessDetailWhatWentIntoIt ?? 'What went into it',

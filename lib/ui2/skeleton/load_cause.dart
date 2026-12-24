@@ -4,9 +4,11 @@ enum LoadCause {
   initial, day, range, filter, retry, pullToRefresh, sync,
   background, lifecycle, timer, dependencies;
 
-  /// The wearer asked for this read, so it may show placeholders.
+  /// The wearer asked for this read, so it may show placeholders. A Sync
+  /// only brings new data in, so it reads like a background read and leaves
+  /// the values on screen.
   bool get requested => switch (this) {
-    day || range || filter || retry || pullToRefresh || sync => true,
+    day || range || filter || retry || pullToRefresh => true,
     _ => false,
   };
 }

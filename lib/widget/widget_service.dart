@@ -6,6 +6,7 @@
 // The App Group id MUST match the one set in Xcode (Runner + widget targets) and
 // in the Swift suite name. See guides/IOS_INSTALLATION.md.
 
+import 'dart:math' show min;
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:flutter/services.dart';
@@ -410,7 +411,7 @@ class WidgetService {
                   sub: l?.homeSleepPctOfAverageCompact(
                           avgModel.pct, _hm(avgModel.targetMin, l)) ??
                       '${avgModel.pct}% of ${_hm(avgModel.targetMin)} avg',
-                  frac: avgModel.sweep);
+                  frac: min(1.0, avgModel.sweep));
       final rings = [
         // Vitals only: no recovery or strain ring at all. The slots go empty
         // (state 2, no words) and the main widget draws the vitals face.
@@ -951,14 +952,15 @@ class WidgetService {
   /// drawing order. The colours are `Hypnogram.cols` for each theme, solved
   /// here once so the widget never re-derives a stage colour. A ring with no
   /// stage split is one solid arc in the light-sleep shade's place: '' here,
-  /// and the widget draws its plain sleep arc.
+  /// and the widget draws its plain sleep arc. One lap at most: the widgets have
+  /// no sign for a night past the average, only the percent under the ring.
   static String _sleepArcs(SleepRingModel m) {
     if (m.arcs.every((a) => a.kind == SleepArcKind.solid)) return '';
     final light = Hypnogram.cols(const P(false)),
         dark = Hypnogram.cols(const P(true));
     String argb(Color c) => c.toARGB32().toString();
     return [
-      for (final a in m.arcs)
+      for (final a in m.oneLap)
         if (a.kind != SleepArcKind.solid)
           () {
             final s = switch (a.kind) {
