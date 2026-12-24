@@ -114,6 +114,9 @@ Future<void> _advance( WidgetTester t, LiveGuideApp app, Guide guide, GuideStep 
   if (guide.id == 'alarm-schedule' && step.id == 'add-alarm') { expect(find.byType(BottomSheet), findsOneWidget);
     await path.frames('add-alarm: editor sheet'); await path.tap(const Offset(4, 8), 'add-alarm: dismiss editor barrier');
     await path.frames('add-alarm: return to Done'); }
+  if (guide.id == 'start-workout' && step.id == 'finish') { expect(find.byType(BottomSheet), findsOneWidget);
+    await path.frames('finish: confirm sheet'); await path.tap(const Offset(4, 8), 'finish: dismiss confirm barrier');
+    await path.frames('finish: return to Done'); }
   if (guide.id == 'heart-rate-zones' && step.id == 'set-own-zones') { expect(find.byType(BottomSheet), findsOneWidget);
     await path.frames('set-own-zones: edit sheet'); await path.tap(const Offset(4, 8), 'set-own-zones: dismiss editor barrier');
     await path.frames('set-own-zones: return to Done'); } if (guide.id == 'start-workout' && step.id == 'choose-activity') {

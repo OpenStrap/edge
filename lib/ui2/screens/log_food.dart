@@ -111,6 +111,10 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   final _portion = TextEditingController();
   String _lastPortion = '';
 
+  /// The grams the scan's numbers were last filled for. A figure that no
+  /// longer matches the product at that portion was typed.
+  double? _filledG;
+
   List<FoodEntry> _recent = const [];
   String _lastQ = '';
   Timer? _debounce;
@@ -187,6 +191,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     if (row == null || row['source'] != 'barcode' || !mounted) return;
     setState(() {
       _portion.text = _cleanPortion = _plain(e.quantity);
+      _filledG = e.quantity;
       _scanned = OffProduct.fromDefRow(row);
     });
   }
@@ -415,7 +420,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     final p = _scanned;
     final g = Typed.of(_portion.text).value;
     if (p == null || g == null) return;
-    _fillFrom(p, g, keepUnlisted: true);
+    _fillFrom(p, g, keepTyped: true);
   }
 
   /// What to say about the last lookup, or null when there is nothing to say
@@ -480,19 +485,21 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     return l?.logFoodPortionNoteServing(serving) ?? '$base The pack’s own serving is $serving.';
   }
 
-  /// [keepUnlisted]: a figure the product does not have stays as typed, a new
-  /// portion has nothing to replace it with. A new scan clears it instead.
-  void _fillFrom(OffProduct p, double grams, {bool keepUnlisted = false}) {
+  /// [keepTyped]: a new portion leaves a corrected figure, or one the product
+  /// does not have, as it was typed. A new scan replaces them all.
+  void _fillFrom(OffProduct p, double grams, {bool keepTyped = false}) {
     final v = p.forPortion(grams);
-    for (final (ctl, n) in [
-      (_kcal, v.kcal),
-      (_protein, v.proteinG),
-      (_carbs, v.carbsG),
-      (_fat, v.fatG),
-      (_fibre, v.fibreG),
+    final was = p.forPortion(_filledG ?? 0);
+    for (final (ctl, n, old) in [
+      (_kcal, v.kcal, was.kcal),
+      (_protein, v.proteinG, was.proteinG),
+      (_carbs, v.carbsG, was.carbsG),
+      (_fat, v.fatG, was.fatG),
+      (_fibre, v.fibreG, was.fibreG),
     ]) {
-      if (n != null || !keepUnlisted) ctl.text = _plain(n);
+      if (!keepTyped || ctl.text == _plain(old)) ctl.text = _plain(n);
     }
+    _filledG = grams;
   }
 
   /// The number fields that were typed into and cannot be read.

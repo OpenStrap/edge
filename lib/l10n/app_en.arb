@@ -8345,11 +8345,11 @@
   "@wellnessStayAwakeTitle": {
     "description": "Wellness mind tab, Stay awake card (title)."
   },
-  "wellnessStayAwakeMeta": "Start it while you are awake. The band buzzes if your heart rate drops toward its resting rate and stays there. It cannot tell if you are actually sleepy, so do not rely on it while driving.",
+  "wellnessStayAwakeMeta": "Start it while you are awake. The band buzzes if your heart rate drops and stays low, close to your resting rate when that is known. It cannot tell if you are actually sleepy, so do not rely on it while driving.",
   "@wellnessStayAwakeMeta": {
     "description": "Wellness mind tab, Stay awake card (meta)."
   },
-  "wellnessStayAwakeOnMeta": "On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it, near your resting rate.",
+  "wellnessStayAwakeOnMeta": "On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it, close to your resting rate when that is known.",
   "@wellnessStayAwakeOnMeta": {
     "description": "Wellness mind tab, Stay awake card (onmeta)."
   },

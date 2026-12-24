@@ -1847,7 +1847,11 @@ ActivityHost activityHost(AppState app,
     },
     onStart: (a) async {
       final ok = await _startSession(app, a);
-      if (ok) opened = app.activeWorkout;
+      if (ok) {
+        opened = app.activeWorkout;
+        // The last session's id: a finish of this one must not write there.
+        sessionId = null;
+      }
       return ok;
     },
     onFinish: (draft) {
@@ -1855,7 +1859,8 @@ ActivityHost activityHost(AppState app,
       // This host's own session before whatever is running now: a session
       // started since is not the one being finished.
       final running = app.activeWorkout?.workoutId;
-      sessionId ??= LiveDraft.current?.data['session_id'] as String? ??
+      sessionId = LiveDraft.current?.data['session_id'] as String? ??
+          sessionId ??
           opened?.workoutId ??
           running;
       // Writing to an old draft would persist it over the newer session's.

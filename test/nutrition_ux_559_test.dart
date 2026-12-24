@@ -180,7 +180,7 @@ void main() {
   testWidgets('a cursor move in Portion keeps hand-typed numbers', (t) async {
     await t.runAsync(() => NutritionDb.putFoodDef(
         db,
-        const OffProduct(barcode: '123', label: 'Bar', kcal: 160)
+        const OffProduct(barcode: '123', label: 'Bar', kcal: 160, fatG: 12)
             .toDefRow()));
     await _pump(
         t,
@@ -194,6 +194,7 @@ void main() {
           quantity: 100,
           kcal: 200,
           proteinG: 8,
+          fatG: 12,
           source: FoodSource.barcode,
         )));
     TextEditingController ctl(String label) =>
@@ -206,7 +207,9 @@ void main() {
 
     await t.enterText(_field('Portion (g)'), '50');
     await t.pump();
-    expect(ctl('Energy (kcal)').text, '80');
+    expect(ctl('Fat (g)').text, '6', reason: 'the scan filled this one');
+    expect(ctl('Energy (kcal)').text, '200', reason: 'corrected by hand');
+    expect(ctl('Protein (g)').text, '8', reason: 'not on the product');
   });
 
   testWidgets('an entry is edited from the Today tab, not just deleted',

@@ -668,7 +668,11 @@ class DevicePickerView extends StatelessWidget {
           ];
     final noMatch = searched.isEmpty &&
         (found.isNotEmpty ||
-            (q.isNotEmpty && this.categories.isEmpty && !scanning));
+            (q.isNotEmpty &&
+                this.categories.isEmpty &&
+                !scanning &&
+                notice == null &&
+                problem == null));
     // The pills read the whole list; the filter narrows what is drawn.
     final kinds = [
       for (final f in searched) ?_foundKind(f),

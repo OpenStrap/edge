@@ -1104,6 +1104,36 @@ void main() {
       expect(app.activeWorkout?.workoutId, 'w4-next');
       await finish(app);
     });
+
+    test('one host used for two sessions finishes the second as itself',
+        () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      final a = activityByName('walking')!;
+      final host = activityHost(app);
+      Future<(String, String?)> run() async {
+        expect(await host.onStart!(a), isTrue);
+        final id = app.activeWorkout!.workoutId!;
+        await sessionLanded(id);
+        backdate(app, const Duration(minutes: 2));
+        final draft = LiveDraft.begin(a);
+        final saved = await LiveDraft.readAs(
+            draft,
+            () => host.onFinish!(ActivityResult(a,
+                start: DateTime.now(), duration: const Duration(minutes: 2))));
+        LiveDraft.clear();
+        return (id, saved.sessionId);
+      }
+
+      final (first, firstSaved) = await run();
+      expect(firstSaved, first);
+      final (second, secondSaved) = await run();
+      expect(second, isNot(first));
+      expect(secondSaved, second);
+      expect(app.activeWorkout, isNull);
+      await finish(app);
+    });
   });
 }
 

@@ -216,16 +216,19 @@ class _PairingScreenState extends State<PairingScreen> {
   }
 
   @override
-  Widget build(BuildContext c) => PairingView(
-        phase: _phase,
-        detail: _detail,
-        blocker: _blocker,
-        onPair: _pair,
-        onSkip: widget.onSkip,
-        resetEntry: widget.modelKnown && !_usedAccessoryPicker ? widget.entry : null,
-        onPickDifferent: !_committing && Navigator.of(c).canPop()
-            ? () => Navigator.of(c).maybePop()
-            : null,
+  Widget build(BuildContext c) => PopScope(
+        canPop: !_committing,
+        child: PairingView(
+          phase: _phase,
+          detail: _detail,
+          blocker: _blocker,
+          onPair: _pair,
+          onSkip: widget.onSkip,
+          resetEntry: widget.modelKnown && !_usedAccessoryPicker ? widget.entry : null,
+          onPickDifferent: !_committing && Navigator.of(c).canPop()
+              ? () => Navigator.of(c).maybePop()
+              : null,
+        ),
       );
 }
 
