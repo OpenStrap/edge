@@ -1330,8 +1330,14 @@ class BleEngine {
   /// CLEANUP: 124 STOP, 139 OFF, 125 OFF — every member attempted, in order,
   /// whatever an earlier one answered. The caller clears its durable guard
   /// only when all three succeeded.
-  Future<List<EcgCommandOutcome>> ecgCleanup(EcgLease lease) =>
-      _runEcgList(lease, _ecgCleanupMembers);
+  Future<List<EcgCommandOutcome>> ecgCleanup(EcgLease lease) {
+    _ecgCleanups++;
+    return _runEcgList(lease, _ecgCleanupMembers);
+  }
+
+  // A PREPARE/START/RESTART list still running when a cleanup begins must
+  // write nothing more, or generation START lands after the STOP.
+  int _ecgCleanups = 0;
 
   /// The cleanup triplet under the READY recovery lease — callable only from
   /// inside [onReadyEcgRecovery]. Empty (nothing written) otherwise.
@@ -1350,8 +1356,11 @@ class BleEngine {
     List<_EcgMember> members,
   ) async {
     final out = <EcgCommandOutcome>[];
+    final cleanups = _ecgCleanups;
     for (final (label, opcode, build) in members) {
-      if (!ecgLeaseValid(lease)) {
+      final superseded = !identical(members, _ecgCleanupMembers) &&
+          cleanups != _ecgCleanups;
+      if (superseded || !ecgLeaseValid(lease)) {
         out.add(EcgCommandOutcome(label, opcode,
             written: false, succeeded: false));
         continue;
@@ -2192,9 +2201,10 @@ class BleEngine {
   // handler can hold the queue while the next request goes out. A record
   // that arrived while no task of ours was open belongs to another client's
   // transfer whatever claim happens before the drainer reaches it.
-  final List<({Frame frame, int taskGen, bool owned})> _offloadFrames = [];
+  final List<({Frame frame, int taskGen, bool owned, int crc})> _offloadFrames =
+      [];
   // The drainer's current batch and how far it got (see _drainOffloadFrames).
-  List<({Frame frame, int taskGen, bool owned})>? _drainBatch;
+  List<({Frame frame, int taskGen, bool owned, int crc})>? _drainBatch;
   int _drainBatchNext = 0;
   bool _drainingOffloadFrames = false;
 
@@ -5824,7 +5834,14 @@ class BleEngine {
       return; // stale or closing session
     }
     final owned = _arrivesOwned(session);
-    _offloadFrames.add((frame: frame, taskGen: _historyTaskGen, owned: owned));
+    // `crc` is read NOW: the drainer can reach a HISTORY_START after later
+    // frames of its burst have already failed CRC.
+    _offloadFrames.add((
+      frame: frame,
+      taskGen: _historyTaskGen,
+      owned: owned,
+      crc: _crcFailuresData,
+    ));
     if (owned) {
       if (frame.packetType == PacketType.metadata &&
           parseMetadata(frame.inner)?.sub == SyncMeta.historyComplete) {
@@ -5927,7 +5944,12 @@ class BleEngine {
           if (frame.packetType == PacketType.metadata) {
             // Published while awaited so a task start can wait out a handler
             // parked mid-commit — see _awaitHistoryLifecycleQuiescence.
-            final handling = _handleSyncMarker(frame, session, ours: ours);
+            final handling = _handleSyncMarker(
+              frame,
+              session,
+              ours: ours,
+              crcAtArrival: entry.crc,
+            );
             _historyMarkerInFlight = handling;
             try {
               await handling;
@@ -7589,6 +7611,7 @@ class BleEngine {
     Frame frame,
     _Session session, {
     required bool ours,
+    required int crcAtArrival,
   }) async {
     if (_sessionIsStale(session)) return;
     // The task this marker belongs to. Re-checked after every await below: a
@@ -7677,7 +7700,7 @@ class BleEngine {
       // live traffic from here.
       _historyAwaitingFirstStart = false;
       _burstDroppedAtStart = _recordGate.dropped;
-      _burstCrcAtStart = _crcFailuresData;
+      _burstCrcAtStart = crcAtArrival;
       _burstDroppedBelowFloorAtStart = _recordGate.droppedBelowFloor;
       _burstSerial++;
       d?.rearm();
@@ -7763,7 +7786,7 @@ class BleEngine {
       // through the same bounded path (15 failures -> stuck, data kept). The
       // baseline moves only at HISTORY_START, so a bare END re-offer stays
       // refused until the band re-sends the burst.
-      final crcLoss = !gateEnforced && _crcFailuresData > _burstCrcAtStart;
+      final crcLoss = !gateEnforced && crcAtArrival > _burstCrcAtStart;
       if (crcLoss) {
         d.consecutiveValidationFailures++;
       } else if (!gateEnforced) {

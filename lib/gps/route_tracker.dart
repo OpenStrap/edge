@@ -92,9 +92,16 @@ class RouteTracker {
     this.maxSpeedMps = rmath.kMaxPlausibleSpeedMps,
     this.rejectStreakLimit = 3,
     this.zoneNow,
+    this.notBeforeMs,
     this.stallAfter = const Duration(seconds: 15),
     this.pathEmitEvery = const Duration(seconds: 1),
   });
+
+  /// Epoch ms of the Start press. The platform can replay a cached fix first;
+  /// one stamped before this must not become the first anchor. At most
+  /// [rejectStreakLimit] - 1 are dropped, so a skewed GPS/phone clock cannot
+  /// blank the whole route.
+  final int? notBeforeMs;
 
   /// Minimum spacing between [path] emissions (the ~1/s throttle — see the fix
   /// handler). Injectable so tests that feed many fixes inside one wall-clock
@@ -230,6 +237,9 @@ class RouteTracker {
     if (_stopped) return;
     if (s.accuracy != null && s.accuracy! > maxAccuracyM) return;
     if (s.lat.isNaN || s.lng.isNaN) return;
+    if (_last == null && notBeforeMs != null && s.tsMs < notBeforeMs!) {
+      if (++_rejectStreak < rejectStreakLimit) return;
+    }
     if (error.value != null) error.value = null; // fixes flowing again
     _lastFixAt = clock.now();
     if (stalled.value) stalled.value = false;
@@ -238,6 +248,7 @@ class RouteTracker {
     if (s.speed != 0) _zeroSpeedRun = 0;
     var gapBefore = false;
     final prev = _last;
+    if (prev == null) _rejectStreak = 0;
     if (prev != null) {
       final jump = haversineMeters(prev.lat, prev.lng, s.lat, s.lng);
       final dtMs = s.tsMs - prev.tsMs;

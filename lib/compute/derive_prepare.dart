@@ -454,6 +454,8 @@ PreparedDerivationPayload prepareDerivationPayload(
   bool skipUnusedDays = false,
   ana.CardioRowCache? rowCache,
   bool recordTargetOnly = false,
+  // False for a caller that reads only the night, not the day's samples.
+  bool keepDaySlices = true,
 }) {
   if (sub.isEmpty || sub.lastTs == null) {
     return const PreparedDerivationPayload(dataNowSec: 0, days: []);
@@ -470,8 +472,12 @@ PreparedDerivationPayload prepareDerivationPayload(
     vendorNights: vendorNights,
   )) {
     if (targetDay != null && day.date != targetDay) continue;
-    final daySub = sub.slice(day.startSec, day.endSec);
-    final napSub = sub.slice(day.startSec, day.endSec + napBoundaryBufferSec);
+    final daySub = keepDaySlices
+        ? sub.slice(day.startSec, day.endSec)
+        : Substrate.empty;
+    final napSub = keepDaySlices
+        ? sub.slice(day.startSec, day.endSec + napBoundaryBufferSec)
+        : Substrate.empty;
     final sleepSub = day.hasSleep
         ? sub.sliceIdx(day.sleepLoIdx, day.sleepHiIdx)
         : Substrate.empty;
@@ -568,6 +574,7 @@ SleepSessionCandidate prepareSleepSessionCandidate(
   final payload = prepareDerivationPayload(sub,
       rowCache: rowCache,
       recordTargetOnly: recordTargetOnly,
+      keepDaySlices: false,
       targetDay: targetDay,
       override: override,
       skipUnusedDays: skipUnusedDays,

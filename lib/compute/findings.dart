@@ -196,12 +196,14 @@ List<Finding> findingsHistory(
   // to travel with the values: the series is compacted (a day with no
   // nocturnal RHR is skipped, which is most days for some people), so the
   // detection's index is an index into the COMPACTED list, not into the days.
-  final rhr = <double>[];
-  final rhrDates = <String>[];
+  // One series per method family (`recent[].method`, written only when the
+  // window spans two): a wearable switch is not a trend shift.
+  final series = <Object?, (List<double>, List<String>)>{};
   for (final r in rows) {
     if (r['rhr'] is num) {
-      rhr.add((r['rhr'] as num).toDouble());
-      rhrDates.add(r['date'] as String);
+      final s = series[r['method']] ??= (<double>[], <String>[]);
+      s.$1.add((r['rhr'] as num).toDouble());
+      s.$2.add(r['date'] as String);
     }
   }
   // dates go in so a calendar gap resets the regime instead of carrying
@@ -210,7 +212,8 @@ List<Finding> findingsHistory(
   // rhr also restarts the 10-point baseline. Less evidence, never a false
   // shift; a series with rhr every other day stays silent.
   final shifts = <String, bool>{};
-  if (rhr.length >= 10) {
+  for (final (rhr, rhrDates) in series.values) {
+    if (rhr.length < 10) continue;
     for (final d in ana.cusumChangePoints(rhr, h: 5.0, dates: rhrDates)) {
       if (d.index >= 0 && d.index < rhrDates.length) {
         shifts[rhrDates[d.index]] = d.direction > 0;
@@ -472,8 +475,16 @@ List<ExceptionNotice> planExceptionNotices(
     final rhrSeries = <double>[];
     final rhrDates = <String>[];
     if (recent is List) {
+      // Only the newest night's method family (see [findingsHistory]).
+      Object? method;
       for (final r in recent) {
-        if (r is Map && r['rhr'] is num && r['date'] is String) {
+        if (r is Map && r['rhr'] is num) method = r['method'];
+      }
+      for (final r in recent) {
+        if (r is Map &&
+            r['method'] == method &&
+            r['rhr'] is num &&
+            r['date'] is String) {
           rhrSeries.add((r['rhr'] as num).toDouble());
           rhrDates.add(r['date'] as String);
         }

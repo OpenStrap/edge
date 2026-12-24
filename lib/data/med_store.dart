@@ -424,6 +424,51 @@ class MedDb {
     );
   }
 
+  /// [schedule] with the time at [fromMin] replaced by [to]. Landing on
+  /// another of the med's times makes one entry, not two: it is due on either
+  /// one's days, so neither loses its past doses.
+  static List<MedSchedule> retimedSchedule(
+    List<MedSchedule> schedule,
+    int fromMin,
+    MedSchedule to,
+  ) {
+    final old = schedule.where((e) => e.minuteOfDay == fromMin).firstOrNull;
+    final clash = schedule
+        .where(
+          (e) => e.minuteOfDay != fromMin && e.minuteOfDay == to.minuteOfDay,
+        )
+        .toList();
+    final all = [to, ...clash];
+    // Empty means every day, so it absorbs any other set.
+    final days = all.any((e) => e.days.isEmpty)
+        ? <int>[]
+        : ({for (final e in all) ...e.days}.toList()..sort());
+    // The earliest start (null means "since creation") only when that time
+    // already covered every merged day. Otherwise the latest: a day the older
+    // time was never due on must not turn into misses. Logged doses show
+    // whatever the start is.
+    // ponytail: one start for the whole entry, so unlogged days of the older
+    // time can drop out of adherence; a start per weekday would keep them.
+    int at(int? since) => since ?? -1;
+    final merged = [
+      (days: to.days, since: old?.since),
+      for (final e in clash) (days: e.days, since: e.since),
+    ]..sort((a, b) => at(a.since).compareTo(at(b.since)));
+    final first = merged.first;
+    final coversAll = first.days.isEmpty ||
+        (days.isNotEmpty && days.every(first.days.contains));
+    final since = coversAll ? first.since : merged.last.since;
+    return [
+      ...schedule.where(
+        (e) => e.minuteOfDay != fromMin && e.minuteOfDay != to.minuteOfDay,
+      ),
+      // Either one's reminder keeps the merged time reminding: a missed dose
+      // is worse than one extra nudge.
+      MedSchedule(to.minuteOfDay, days,
+          remind: all.any((e) => e.remind), since: since),
+    ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
+  }
+
   /// Moves a slot's recorded doses with the slot when its time changes.
   ///
   /// [slotsForDay] resolves every day, past ones included, against the def's
@@ -433,6 +478,10 @@ class MedDb {
   /// turned 7/7 adherence into 0/7. A day that already has a row at [toMin]
   /// keeps it (OR IGNORE) — that one was recorded against the new time.
   ///
+  /// [schedule] is the one before the change. On a weekday the time at [toMin]
+  /// was already due, that dose is its own: the moved one stays where it was
+  /// logged, or the later dose would read as taken and not remind.
+  ///
   /// Run it in the SAME transaction as the [putDef] that moves the schedule.
   /// Committed apart, a kill between the two leaves the new minute stored and
   /// every dose still at the old one, and nothing ever retries the move.
@@ -441,11 +490,18 @@ class MedDb {
     required String medKey,
     required int fromMin,
     required int toMin,
+    List<MedSchedule> schedule = const [],
   }) async {
     if (fromMin == toMin) return;
+    final there = schedule.where((e) => e.minuteOfDay == toMin);
+    if (there.any((e) => e.days.isEmpty)) return; // due every day
+    final due = {for (final e in there) ...e.days};
     await db.rawUpdate(
       'UPDATE OR IGNORE med_dose SET slot_min = ? '
-      'WHERE med_key = ? AND slot_min = ?',
+      'WHERE med_key = ? AND slot_min = ? '
+      // %w counts from Sunday = 0, a schedule from Monday = 1.
+      "AND (CAST(strftime('%w', date) AS INTEGER) + 6) % 7 + 1 "
+      'NOT IN (${due.join(', ')})',
       [toMin, medKey, fromMin],
     );
   }

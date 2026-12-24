@@ -18,6 +18,7 @@ export const LIMITS = {
   blobTtlDays: 30,
   dbTtlDays: 14,
   rowTtlDays: 90,
+  expirePerRun: 1000, // blobs per cron run; also the most keys one R2 delete accepts
 };
 const CATEGORIES = ["sync", "sleep", "recovery", "workout", "pairing", "other"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -285,19 +286,21 @@ export async function cleanup(env: Env, now = new Date()): Promise<{ blobs: numb
   const cut = (days: number) => new Date(now.getTime() - days * DAY).toISOString();
   const { results } = await env.DB.prepare(
     `SELECT id, blob_key FROM reports WHERE blob_key IS NOT NULL AND
-       ((has_db = 1 AND created_at < ?) OR (has_db = 0 AND created_at < ?))`)
-    .bind(cut(LIMITS.dbTtlDays), cut(LIMITS.blobTtlDays)).all<{ id: string; blob_key: string }>();
-  for (const r of results) {
-    await env.BLOBS.delete(r.blob_key);
-    await env.DB.batch([
-      env.DB.prepare("UPDATE stats SET v = v - (SELECT blob_bytes FROM reports WHERE id = ?) WHERE k = 'bytes'").bind(r.id),
-      env.DB.prepare("UPDATE reports SET blob_key=NULL, blob_bytes=0 WHERE id = ?").bind(r.id),
-    ]);
-  }
-  // Rows past retention should already be blob-free; subtract any stragglers so the counter cannot drift.
-  const [, rows] = await env.DB.batch([
-    env.DB.prepare("UPDATE stats SET v = v - COALESCE((SELECT SUM(blob_bytes) FROM reports WHERE created_at < ?), 0) WHERE k = 'bytes'").bind(cut(LIMITS.rowTtlDays)),
-    env.DB.prepare("DELETE FROM reports WHERE created_at < ?").bind(cut(LIMITS.rowTtlDays)),
+       ((has_db = 1 AND created_at < ?) OR (has_db = 0 AND created_at < ?))
+     ORDER BY created_at LIMIT ?`)
+    .bind(cut(LIMITS.dbTtlDays), cut(LIMITS.blobTtlDays), LIMITS.expirePerRun).all<{ id: string; blob_key: string }>();
+  // One R2 delete and one D1 batch however many expired: the free plan allows 50 D1 queries per invocation.
+  if (results.length) await env.BLOBS.delete(results.map((r) => r.blob_key));
+  const ids = JSON.stringify(results.map((r) => r.id));
+  const expired = "id IN (SELECT value FROM json_each(?))";
+  // Rows past retention should already be blob-free; subtract any stray bytes so the counter cannot drift.
+  // A row whose blob is still waiting for a later run keeps only its bookkeeping until then.
+  const [, , , rows] = await env.DB.batch([
+    env.DB.prepare(`UPDATE stats SET v = v - COALESCE((SELECT SUM(blob_bytes) FROM reports WHERE ${expired}), 0) WHERE k = 'bytes'`).bind(ids),
+    env.DB.prepare(`UPDATE reports SET blob_key=NULL, blob_bytes=0 WHERE ${expired}`).bind(ids),
+    env.DB.prepare("UPDATE stats SET v = v - COALESCE((SELECT SUM(blob_bytes) FROM reports WHERE created_at < ? AND blob_key IS NULL), 0) WHERE k = 'bytes'").bind(cut(LIMITS.rowTtlDays)),
+    env.DB.prepare("DELETE FROM reports WHERE created_at < ? AND blob_key IS NULL").bind(cut(LIMITS.rowTtlDays)),
+    env.DB.prepare("UPDATE reports SET install_id='', title='', description='', meta='{}' WHERE created_at < ? AND title != ''").bind(cut(LIMITS.rowTtlDays)),
     env.DB.prepare("DELETE FROM stats WHERE k LIKE 'day:%' AND k < ?").bind("day:" + cut(2).slice(0, 10)),
   ]);
   return { blobs: results.length, rows: rows.meta.changes ?? 0 };

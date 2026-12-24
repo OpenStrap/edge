@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' show sha1;
@@ -1845,10 +1846,13 @@ class LocalDb {
     final bytes = Uint8List(length <= maxBytes ? length : 0);
     row['state'] = bytes;
     if (length > maxBytes) return row;
-    for (var off = 0; off < length; off += 128 * 1024) {
+    // substr() loads the whole blob on every call, so take few slices; 1 MB
+    // stays under Android's 2 MB CursorWindow.
+    const chunk = 1024 * 1024;
+    for (var off = 0; off < length; off += chunk) {
       final parts = await db.rawQuery(
         'SELECT substr(state, ?, ?) AS part FROM day_checkpoint WHERE $where',
-        [off + 1, 128 * 1024, day, algorithm]);
+        [off + 1, chunk, day, algorithm]);
       if (parts.isEmpty) return null;
       final part = parts.single['part'] as Uint8List;
       if (part.length > length - off) return null;
@@ -4612,7 +4616,9 @@ class LocalDb {
       columns: ['value'],
       where: "device_id = ? AND date = ? AND key = 'steps' AND value > 0",
       whereArgs: [deviceId, date],
-      orderBy: 'ts_ms DESC',
+      // A day total only grows, and a time-zone change leaves two rows whose
+      // timestamps do not say which is newer: the larger one is.
+      orderBy: 'value DESC',
       limit: 1,
     );
     final v = rows.isEmpty ? null : rows.first['value'];
@@ -10743,7 +10749,8 @@ class LocalDb {
       'samples',
       where: 'device_id = ?',
       whereArgs: [kPrimaryDeviceId],
-      orderBy: 'ts DESC',
+      // ts_ms is ts * 1000 and is in the key, so this is a seek, not a sort.
+      orderBy: 'ts_ms DESC',
       limit: 1,
     );
     final plain = rows.isEmpty ? null : Sample.fromDbMap(rows.first);
@@ -10790,8 +10797,11 @@ class LocalDb {
       // row (e.g. via _queueDecodedOneHz's `raw.recTs ?? decoded.tsEpoch`,
       // which only substitutes on null, not on an explicit 0) would otherwise
       // make MIN(rec_ts) return 0 and render "Data from Jan 1" (1970 epoch).
-      'SELECT MIN(rec_ts) AS lo, MAX(rec_ts) AS hi FROM decoded_onehz '
-      'WHERE rec_ts > 0 AND ${derivableSourceSql()}',
+      // Two subqueries: SQLite seeks a lone MIN or MAX, but scans for both.
+      'SELECT (SELECT MIN(rec_ts) FROM decoded_onehz '
+      'WHERE rec_ts > 0 AND ${derivableSourceSql()}) AS lo, '
+      '(SELECT MAX(rec_ts) FROM decoded_onehz '
+      'WHERE rec_ts > 0 AND ${derivableSourceSql()}) AS hi',
     );
     if (rows.isEmpty) return (null, null);
     final lo = (rows.first['lo'] as num?)?.toInt();
@@ -10831,9 +10841,10 @@ class LocalDb {
       if (end == null) break;
       final rows = await db.rawQuery(
         'SELECT MAX(rec_ts) AS mx FROM decoded_onehz '
-        'WHERE rec_ts > 0 AND ${derivableSourceSql()} '
-        'AND rec_ts >= ? AND rec_ts < ?',
-        [localDayStartSec(day) ?? 0, end],
+        // One lower bound, never below 1: with a second `rec_ts > 0` an empty
+        // day seeks on that one and walks every older row.
+        'WHERE rec_ts >= ? AND rec_ts < ? AND ${derivableSourceSql()}',
+        [math.max(1, localDayStartSec(day) ?? 0), end],
       );
       final mx = rows.isEmpty ? null : (rows.first['mx'] as num?)?.toInt();
       if (mx != null) out[day] = mx;
@@ -10903,7 +10914,10 @@ class LocalDb {
       '(device_id > ? OR (device_id = ? AND ts_ms > ?)))))) '
       '$order',
       [
-        fromRecTs, toRecTs, afterRecTs, afterRecTs, afterCounter, afterCounter,
+        // The cursor second is the seek bound: the OR chain alone is only a
+        // filter, so every page would re-read all the pages before it.
+        math.max(fromRecTs, afterRecTs),
+        toRecTs, afterRecTs, afterRecTs, afterCounter, afterCounter,
         afterDeviceId, afterDeviceId, afterTsMs, limit,
       ],
     );
@@ -11042,6 +11056,23 @@ class LocalDb {
     return out;
   }
 
+  /// Just who has [signal] rows overlapping [from]..[to], for a caller that
+  /// never reads the intervals themselves.
+  static Future<Set<String>> coveringDeviceIds(
+    InputSignal signal,
+    int from,
+    int to,
+  ) async {
+    final rows = await (await instance).query(
+      'device_coverage',
+      distinct: true,
+      columns: ['device_id'],
+      where: 'signal = ? AND end_ts > ? AND start_ts < ?',
+      whereArgs: [signal.name, from, to], // rides idx_coverage_window
+    );
+    return {for (final r in rows) r['device_id'] as String};
+  }
+
   /// [signal]'s coverage intervals overlapping [from, to), every device.
   static Future<List<CoverageInterval>> coverageIntervals(
     InputSignal signal,
@@ -11148,6 +11179,9 @@ class LocalDb {
     // legacy quantity on a day just re-stamped) has to go with it, or the new
     // version stamp makes it look current.
     Set<String> dropSeries = const {},
+    // Corrected values for series rows this write does not own: the value
+    // changes, the stamps saying who wrote it stay. Skipped on a partial row.
+    Map<String, double?> patchSeries = const {},
     // WHO produced these scalars — 'band' for a day this app derived from 1 Hz
     // records, a vendor tag for an importer. NULL is the default and means
     // UNKNOWN; it is never filled in with a guess, because the whole point of
@@ -11182,48 +11216,52 @@ class LocalDb {
     // merging and patching plain [{t,v}] lists in memory. Lossless or no-op:
     // SeriesCodec leaves anything it cannot encode exactly as it found it.
     await db.transaction((txn) async {
-      var reviewedPayload = payloadJson;
       var reviewedSeries = series;
-      if (source == 'band') {
-        final previous = await txn.query('day_result', where: 'day_id = ? AND algo_version <= ?',
-          whereArgs: [dayId, kAlgoVersion], orderBy: 'algo_version DESC', limit: 1);
-        if (previous.isNotEmpty) {
-          // a corrupt stored row must not block replacing it
-          Map<String, dynamic>? old;
-          try {
-            old = Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map);
-          } catch (_) {}
-          if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
-        }
-        final bundle = Map<String, dynamic>.from(jsonDecode(payloadJson) as Map);
-        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
-            nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
-        reviewedPayload = jsonEncode(bundle);
-        reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
+      // The served row this write replaces and the incoming bundle, each
+      // decoded once: this runs on the caller's isolate for every derived day.
+      Map<String, dynamic>? old;
+      final previous = await txn.query('day_result',
+          columns: ['payload_json'],
+          where: 'day_id = ? AND algo_version <= ?',
+          whereArgs: [dayId, kAlgoVersion],
+          orderBy: 'algo_version DESC',
+          limit: 1);
+      if (previous.isNotEmpty) {
+        // a corrupt stored row must not block replacing it
+        try {
+          old = Map<String, dynamic>.from(jsonDecode(previous.single['payload_json'] as String) as Map);
+        } catch (_) {}
       }
-      // Any source that stores a night window, an import included, can take or
-      // hand back a neighbouring day's auto-logged nap credit.
       Object? incoming;
       try {
         incoming = jsonDecode(payloadJson);
       } catch (_) {}
-      if (incoming is Map) {
-        final replaced = await txn.query('day_result',
-            columns: ['payload_json'],
-            where: 'day_id = ? AND algo_version <= ?',
-            whereArgs: [dayId, kAlgoVersion],
-            orderBy: 'algo_version DESC',
-            limit: 1);
-        Object? before;
-        if (replaced.isNotEmpty) {
-          try {
-            before = jsonDecode(replaced.single['payload_json'] as String);
-          } catch (_) {}
-        }
-        await ActivityStore.queueNapsCoveredBy(txn, dayId, incoming,
-            previous: before is Map ? before : null);
+      Map<String, dynamic>? bundle;
+      if (source == 'band') {
+        if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+        // Shallow copy: composing replaces top-level keys only, so [incoming]
+        // keeps the night window as it arrived.
+        bundle = Map<String, dynamic>.from(incoming as Map);
+        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
+            nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
+        reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
       }
-      final encodedPayload = SeriesCodec.encodePayloadJson(reviewedPayload);
+      // Any source that stores a night window, an import included, can take or
+      // hand back a neighbouring day's auto-logged nap credit.
+      if (incoming is Map) {
+        await ActivityStore.queueNapsCoveredBy(txn, dayId, incoming,
+            previous: old);
+      }
+      // A bundle that cannot be encoded is stored as it came, never lost.
+      final toStore = bundle ?? incoming;
+      String? encodedPayload;
+      if (toStore is Map) {
+        try {
+          encodedPayload = jsonEncode(
+              SeriesCodec.encodePayload(toStore.cast<String, dynamic>()));
+        } catch (_) {}
+      }
+      encodedPayload ??= bundle != null ? jsonEncode(bundle) : payloadJson;
       await txn.insert('day_result', {
         'day_id': dayId,
         'algo_version': algoVersion,
@@ -11266,7 +11304,7 @@ class LocalDb {
               where: 'date = ? AND key = ?', whereArgs: [dayId, key]);
         }
         final seriesBatch = txn.batch();
-        for (final e in reviewedSeries.entries) {
+        for (final e in [...reviewedSeries.entries, ...patchSeries.entries]) {
           seriesBatch.insert('metric_series', {
             'date': dayId,
             'key': e.key,
@@ -12665,6 +12703,10 @@ class LocalDb {
     /// The `$rowidKey` cursor column is read off the raw page here and
     /// stripped before the rows are written.
     ///
+    /// [bounded]: for the big raw tables, whose filtered column is indexed.
+    /// Looks the range's rowid bounds up first so the walk does not cover the
+    /// whole table once per exported day.
+    ///
     /// PAGING COLUMN: rowid, not the filtered column, so one helper serves
     /// every table regardless of what it is filtered on. That means a filtered
     /// page walks the rowid chain and tests the predicate per row rather than
@@ -12680,10 +12722,21 @@ class LocalDb {
       String table, {
       String? where,
       List<Object?> whereArgs = const [],
+      bool bounded = false,
     }) async {
       var lastRowid = 0;
+      var clause = where == null ? '' : 'AND ($where) ';
+      if (bounded) {
+        final b = (await src.rawQuery(
+          'SELECT MIN(rowid) AS lo, MAX(rowid) AS hi FROM $table WHERE $where',
+          whereArgs,
+        ))
+            .first;
+        if (b['lo'] == null) return;
+        lastRowid = (b['lo'] as int) - 1;
+        clause = 'AND rowid <= ${b['hi']} $clause';
+      }
       while (true) {
-        final clause = where == null ? '' : 'AND ($where) ';
         final page = await src.rawQuery(
           'SELECT rowid AS $rowidKey, * FROM $table '
           'WHERE rowid > ? $clause'
@@ -12718,7 +12771,13 @@ class LocalDb {
       String table, {
       String? where,
       List<Object?> whereArgs = const [],
-    }) => copyPaged(table, where: where, whereArgs: whereArgs);
+      bool bounded = false,
+    }) => copyPaged(
+          table,
+          where: where,
+          whereArgs: whereArgs,
+          bounded: bounded,
+        );
 
     Future<void> copyRawRange(int startSec, int endSec) async {
       // Both decoded tables are copied on their own ranges. R-R is NOT pulled
@@ -12728,6 +12787,7 @@ class LocalDb {
         'decoded_onehz',
         where: 'rec_ts >= ? AND rec_ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       // By hour, on decoded_rr's rec_ts index: a rowid walk filtered on
       // rec_ts would scan the whole table once per exported day, and an hour
@@ -12755,16 +12815,19 @@ class LocalDb {
         'samples',
         where: 'ts >= ? AND ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       await copyRows(
         'events',
         where: 'ts >= ? AND ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       await copyRows(
         'band_events',
         where: 'ts >= ? AND ts < ?',
         whereArgs: [startSec, endSec],
+        bounded: true,
       );
       await copyRows(
         'band_battery',
@@ -13381,10 +13444,9 @@ class LocalDb {
     if (row == null) return false;
     if (((row['skipped'] as num?) ?? 0).toInt() == 1) return false;
     try {
-      final p = SeriesCodec.decodePayloadJson(
-        (row['payload_json'] as String?) ?? '{}',
-      );
-      if (p != null) {
+      // Only top-level flags are read; SeriesCodec only rewrites curves.
+      final p = jsonDecode((row['payload_json'] as String?) ?? '{}');
+      if (p is Map) {
         if (p['skipped'] == true) return false;
         // A prior import (any importer) is replaceable — all of them are
         // snapshots, none of them is measured on-device data.
@@ -13627,6 +13689,12 @@ class LocalDb {
   /// Set when settings failed to restore after a merge failure. Committed
   /// pages make the phone look established, so a retry treats this as fresh.
   static const _kSettingsPending = 'backup_settings_pending';
+
+  /// A restore landed its rows but still owes the settings: its retry is only
+  /// honoured while no onboarding choice is on record.
+  static Future<bool> settingsRestorePending() async =>
+      await getCursor(_kSettingsPending) != null &&
+      await getCursor(_kSettingsImported) == null;
 
   /// [pending] skips the table probe (a failed merge committed rows) but keeps
   /// the onboarding signals, so a user who finished setup since is not fresh.
@@ -14823,15 +14891,11 @@ class LocalDb {
     }
 
     try {
-      if (!debugRowByRowMerge) {
-        try {
-          await attachImp();
-          bulkAvailable = true;
-        } on DatabaseException {
-          // A damaged-file salvage can still try the per-row reader. A public
-          // restore must propagate its failure instead of claiming success.
-          if (!tolerant) rethrow;
-        }
+      // Never for a damaged-file salvage: the bulk copy reads the whole source
+      // table before its first insert, so one bad page lost all of it.
+      if (!debugRowByRowMerge && !tolerant) {
+        await attachImp();
+        bulkAvailable = true;
       }
       await db.transaction((txn) async {
         finalizedDays.addAll({
@@ -14935,11 +14999,24 @@ class LocalDb {
           final projection = isArchive
               ? SubstrateArchive.metaColumns.join(', ')
               : '*';
-          Future<List<Map<String, Object?>>> nextPage() => src.rawQuery(
-            'SELECT rowid AS $rowidKey, $projection FROM $t '
-            'WHERE rowid > ? ORDER BY rowid ASC LIMIT ?',
-            [lastRowid, pageSize],
-          );
+          // A salvage shrinks the page on a read error, to get every row up to
+          // the damaged one. ponytail: rows past it stay in the quarantined
+          // file; a backwards walk would reach the tail if that ever matters.
+          var limit = pageSize;
+          Future<List<Map<String, Object?>>> nextPage() async {
+            for (;;) {
+              try {
+                return await src.rawQuery(
+                  'SELECT rowid AS $rowidKey, $projection FROM $t '
+                  'WHERE rowid > ? ORDER BY rowid ASC LIMIT ?',
+                  [lastRowid, limit],
+                );
+              } on DatabaseException {
+                if (!tolerant || limit == 1) rethrow;
+                limit ~/= 2;
+              }
+            }
+          }
 
           List<Map<String, Object?>> firstPage;
           try {
@@ -15599,11 +15676,12 @@ class LocalDb {
             });
             onPageCommitted();
             addChanged(t, pageChanged);
+            counts[t] = copied;
             // Advance past the last row this page actually delivered. Read the
             // cursor BEFORE dropping the page, and stop on a short page rather
             // than issuing one more query to discover the end.
             lastRowid = (page.last[rowidKey] as num).toInt();
-            if (page.length < pageSize) break;
+            if (page.length < limit) break;
             page = await nextPage();
           }
           counts[t] = copied;
@@ -15613,7 +15691,7 @@ class LocalDb {
           // the worst available outcome there, whereas a rebuild has no better
           // file to fall back to.
           if (!tolerant) rethrow;
-          counts[t] = 0;
+          counts[t] ??= 0; // pages already committed still count
         }
       }
       failed = false;
@@ -15848,9 +15926,7 @@ class LocalDb {
 
   static Future<bool> _dbstatAvailable(Database db) async {
     try {
-      await db.rawQuery(
-        "SELECT SUM(pgsize) AS bytes FROM dbstat WHERE name = 'decoded_onehz'",
-      );
+      await db.rawQuery('SELECT 1 FROM dbstat LIMIT 1');
       return true;
     } catch (_) {
       return false;
@@ -18197,16 +18273,20 @@ class LocalDb {
         .any((s) => !on.contains(s))) {
       return true;
     }
-    final sources = [
-      for (final x in await (executor ?? await instance).rawQuery(
-          'SELECT DISTINCT source FROM decoded_onehz '
-          'WHERE rec_ts >= ? AND rec_ts <= ? AND hr > 0',
-          [s, e]))
-        x['source'],
-    ];
-    return sources.isNotEmpty &&
-        sources.every((x) =>
-            x != null && !kDerivableSources.contains(x) && !on.contains(x));
+    // Two existence probes instead of reading every second: any worn row from
+    // an on source, and any worn row at all. One statement, so a sync that
+    // commits mid-check cannot show the probes two different stores.
+    const window = 'SELECT 1 FROM decoded_onehz '
+        'WHERE rec_ts >= ? AND rec_ts <= ? AND hr > 0';
+    final orOn = on.isEmpty
+        ? ''
+        : ' OR source IN (${List.filled(on.length, '?').join(', ')})';
+    final seen = (await (executor ?? await instance).rawQuery(
+            'SELECT EXISTS($window AND (${derivableSourceSql()}$orOn)) AS ours, '
+            'EXISTS($window) AS worn',
+            [s, e, ...on, s, e]))
+        .first;
+    return seen['ours'] == 0 && seen['worn'] == 1;
   }
 
   /// Rewrites `session_score_mask` to the finished sessions

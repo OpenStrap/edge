@@ -2681,10 +2681,14 @@ List<Map<String, dynamic>> composeOneHzFrames(
   final accelSpans = ownership[InputSignal.accel1Hz] ?? const <OwnedSpan>[];
   final ppgSpans = ownership[InputSignal.ppgRedIr] ?? const <OwnedSpan>[];
   final skinTempSpans = ownership[InputSignal.skinTempRaw] ?? const <OwnedSpan>[];
-  if (accelSpans.isEmpty && ppgSpans.isEmpty && skinTempSpans.isEmpty) {
-    // No secondary ownership resolved for any spliced signal (the single-
-    // device/import case oneHzSpans itself already covers) — skip the
-    // grouping allocation entirely and fall back to the plain row filter.
+  // Ownership resolves a span per signal even on a single-device install, so
+  // empty spans alone never catch that case: with one device in the page every
+  // splice below returns its base row.
+  final device = decodedRows.isEmpty ? null : decodedRows.first['device_id'];
+  if ((accelSpans.isEmpty && ppgSpans.isEmpty && skinTempSpans.isEmpty) ||
+      decodedRows.every((r) => r['device_id'] == device)) {
+    // Nothing to splice — skip the grouping allocation entirely and fall back
+    // to the plain row filter.
     if (oneHzSpans.isEmpty) return decodedRows;
     return [
       for (final r in decodedRows)
@@ -6255,7 +6259,12 @@ class DerivationEngine {
               (isFinalPage || splitIdx == 0) ? combined : combined.sublist(0, splitIdx);
           carry = (isFinalPage || splitIdx == 0)
               ? const <Map<String, dynamic>>[]
-              : combined.sublist(splitIdx);
+              // Plain maps: a sqflite row holds its whole result set, which
+              // would be copied into the next worker message with it.
+              : [
+                  for (final r in combined.sublist(splitIdx))
+                    Map<String, dynamic>.of(r),
+                ];
           if (toSend.isNotEmpty) {
             // decoded_rr carries the same rec_ts as its decoded_onehz parent,
             // so [rrFrom, lastSentRecTs] is a range read on decoded_rr's
@@ -7400,13 +7409,19 @@ class DerivationEngine {
   /// and notification passes below write one artifact each (last write wins,
   /// and the artifact is version/day stamped), so they are safe to interleave.
   Future<void> finalizeImport(Profile profile) async {
-    await _refreshBaselines();
     // A false here is a failed rollup or a newer review revision racing it; the
     // imported rows have landed either way and queued review jobs retry on
     // their own, so the import must not report failure.
-    if (!await _runCrossDay(profile)) _log('import: crossday rollup deferred');
+    if (!await rebuildRollup(profile)) _log('import: crossday rollup deferred');
     await _runNotifications();
     await LocalDb.refreshComputeFreshness();
+  }
+
+  /// Baselines and the cross-day rollup from the stored days. False when the
+  /// rollup did not land.
+  Future<bool> rebuildRollup(Profile profile) async {
+    if (!await _refreshBaselines()) return false;
+    return _runCrossDay(profile);
   }
 
   /// Durable review jobs outlive a busy derive or a terminated process.
@@ -9267,6 +9282,10 @@ class DerivationEngine {
   }
 
   Future<bool> _runCrossDay(Profile profile) async {
+    // Read first: a "delete everything" during the build must not get its
+    // rollup written back into the emptied database.
+    final resetGen = ResetGate.generation;
+    if (ResetGate.active) return false;
     try {
       final reviewRevision = await LocalDb.activityReviewRevision();
       // The zone the inputs are read in, taken BEFORE they are read: a change
@@ -9348,6 +9367,7 @@ class DerivationEngine {
       // later build the same day replaces both. null when the need abstained,
       // so a past day reads "—", never a stale value. No backfill: an earlier
       // day's need was never stored anywhere.
+      if (ResetGate.changedSince(resetGen)) return false;
       if (!await LocalDb.putReviewedBaseline('crossday', bundleJson, reviewRevision,
           series: (date: builtForDay, key: 'sleep_need_min', value: needMin))) {
         _log('crossday: newer activity review; leaving its refresh queued');
@@ -9478,6 +9498,7 @@ class DerivationEngine {
   }
 
   Future<List<Map<String, dynamic>>> _refreshCrossDayInputArtifact() async {
+    final resetGen = ResetGate.generation;
     // The DB read itself must stay on the main isolate (sqflite), but
     // decoding up to _crossDayWindow (90) full day payloads + re-encoding
     // them was previously ALL synchronous main-isolate work with zero
@@ -9572,7 +9593,9 @@ class DerivationEngine {
         })
       );
     }, _crossDayTimeout, label: 'crossday-input');
-    await LocalDb.putReviewedBaseline('crossday_input', json, reviewRevision);
+    if (!ResetGate.changedSince(resetGen)) {
+      await LocalDb.putReviewedBaseline('crossday_input', json, reviewRevision);
+    }
     return days;
   }
 
@@ -9933,13 +9956,20 @@ class DerivationEngine {
   /// today into the window (the blank-readiness root cause). The read path
   /// ([_BaselineHistoryCache.load]) no longer trusts this artifact for history,
   /// but it still backs the cheap `signature` rescan gate, so keep it fresh.
-  Future<void> _refreshBaselines() async {
+  /// False when a "delete everything" ran over it and nothing was written.
+  Future<bool> _refreshBaselines() async {
+    final resetGen = ResetGate.generation;
+    if (ResetGate.active) return false;
     final history = await _BaselineHistoryCache.load();
     final artifact = history.toArtifactJson();
     final rolling = ((artifact['rolling'] as Map?) ?? const {})
         .cast<String, dynamic>();
+    // Averages of history a reset has since deleted must not outlive it.
+    if (ResetGate.changedSince(resetGen)) return false;
     await LocalDb.putBaseline('rolling_artifact', jsonEncode(artifact));
+    if (ResetGate.changedSince(resetGen)) return false;
     await LocalDb.putBaseline('rolling', jsonEncode(rolling));
+    return true;
   }
 
   // ── raw pruning (raw-first invariant) ──────────────────────────────────────
@@ -11510,7 +11540,10 @@ class DerivationEngine {
     // sample — so a day worn 4 h out of 24 reported coverage 1.0. Only
     // `.minutes` is read here today; passing it keeps the result honest if
     // coverage is ever surfaced.
-    return ana.enmoSeries(samples, expectedMinutes: 1440).minutes;
+    //
+    // gRef only feeds `enmo`, which nothing reads off these rows, so skip the
+    // two day-length calibration sorts. Remove this before reading `.enmo`.
+    return ana.enmoSeries(samples, gRef: 1.0, expectedMinutes: 1440).minutes;
   }
 
   /// See `workoutSex` in profile.dart — the one definition, shared with the
@@ -11808,7 +11841,8 @@ class DerivationEngine {
   static List<Map<String, num>> dayRespCurve(Substrate s,
       {int sleepOnsetSec = 0,
       int sleepOffsetSec = 0,
-      int tonightSleepOnsetSec = 0}) {
+      int tonightSleepOnsetSec = 0,
+      List<bool>? still}) {
     // RESP-05 — the gate is per-FAMILY, and an unknown strap gets no cut rather
     // than gen4's (device.dart contract). Refusing the whole curve is the
     // correct output for every pre-schema-41 day and every import: we cannot
@@ -11818,7 +11852,7 @@ class DerivationEngine {
     if (cut == null) return const [];
     // Running count of still seconds, over substrate index. Prefix-summed so a
     // window's stillness is two array reads instead of a rescan.
-    final still = _stillSeconds(s, cut);
+    still ??= _stillSeconds(s, cut);
     final quietPrefix = List<int>.filled(s.length + 1, 0);
     for (var i = 0; i < s.length; i++) {
       quietPrefix[i + 1] = quietPrefix[i] + (still[i] ? 1 : 0);
@@ -12046,7 +12080,7 @@ class DerivationEngine {
   /// timeline of RMSSD over still minutes, labelled as variability, is the
   /// whole allowed surface.
   static Map<String, dynamic> _daytimeHrv(Substrate s, int onsetSec, int offsetSec,
-      {int tonightSleepOnsetSec = 0}) {
+      {int tonightSleepOnsetSec = 0, List<bool>? still}) {
     const binSec = 300;
     final cut = ana.calibrationFor(_quietEnmoCutG, s.deviceFamily);
     if (cut == null) {
@@ -12060,11 +12094,22 @@ class DerivationEngine {
     // The seconds we can call still. Built once over the day substrate; a
     // second with no gravity vector never lands here, so it can only break a
     // pair, never join one.
-    final still = _stillSeconds(s, cut);
-    final quiet = <int>{
-      for (var i = 0; i < s.length; i++)
-        if (still[i]) s.tsSec[i],
-    };
+    still ??= _stillSeconds(s, cut);
+    // Cursor over the sorted `tsSec`: is any record at second [t] still?
+    var j = 0;
+    bool quietAt(int t) {
+      while (j < s.length && s.tsSec[j] < t) {
+        j++;
+      }
+      while (j > 0 && s.tsSec[j - 1] >= t) {
+        j--; // a beat slightly out of order
+      }
+      for (var m = j; m < s.length && s.tsSec[m] == t; m++) {
+        if (still![m]) return true;
+      }
+      return false;
+    }
+
     final bins = <int, List<double>>{};
     double? prev;
     var prevTs = 0.0;
@@ -12075,7 +12120,7 @@ class DerivationEngine {
         prev = null;
         continue; // skip the sleep window (and tonight's, begun before midnight)
       }
-      if (!quiet.contains(tSec)) {
+      if (!quietAt(tSec)) {
         prev = null; // moving, or no accel to say otherwise — break the pair
         continue;
       }
@@ -12854,13 +12899,17 @@ class DerivationEngine {
       quietHrrHistory: inp.quietHrrHistory,
     );
 
+    // One stillness pass for the two daytime series that gate on it.
+    final cut = ana.calibrationFor(_quietEnmoCutG, daySub.deviceFamily);
+    final still = cut == null ? null : _stillSeconds(daySub, cut);
     bundlePatch['daytime_hrv'] = _daytimeHrv(daySub, onset, offset,
-        tonightSleepOnsetSec: inp.tonightSleepOnsetSec);
+        tonightSleepOnsetSec: inp.tonightSleepOnsetSec, still: still);
     seriesPatch['hrv_day'] = dayHrvCurve(daySub);
     seriesPatch['resp_day'] = dayRespCurve(daySub,
         sleepOnsetSec: onset,
         sleepOffsetSec: offset,
-        tonightSleepOnsetSec: inp.tonightSleepOnsetSec);
+        tonightSleepOnsetSec: inp.tonightSleepOnsetSec,
+        still: still);
     seriesPatch['skin_temp_day'] = _daySkinTempCurve(daySub);
     bundlePatch['restlessness'] = _restlessness(sleepSub);
     // napSub extends a few hours past this day's calendar end so a nap/
@@ -12900,8 +12949,6 @@ class DerivationEngine {
       onset,
       offset,
     );
-    // Overrides wake's activity_curve (same value, computed once here).
-    bundlePatch['activity_curve'] = _activityCurve(daySub);
     // `detected_workouts` is NOT written. It was a permanently-empty stub kept
     // for a WorkoutDetector pass that was going to be re-homed here; analytics
     // has since deleted `workout_detect.dart`, so there is no pass to re-home

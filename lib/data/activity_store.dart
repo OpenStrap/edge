@@ -202,8 +202,7 @@ class ActivityStore {
         // A decided interval wins over every re-detection, including a merger
         // that now covers both a decided and a still-pending fragment.
         final decided = matches.where((m) => m['status'] != 'pending').toList();
-        final saved = await _overlapsSleep(tx, start, end);
-        if (decided.isNotEmpty || saved) {
+        if (decided.isNotEmpty || await _overlapsSleep(tx, start, end)) {
           for (final m in matches) {
             await tx.update(
               'activity_suggestions',
@@ -515,7 +514,7 @@ class ActivityStore {
     // wake date. Walk calendar dates rather than adding a fixed 24 hours.
     final next = dayLabelOf(DateTime(end.year, end.month, end.day + 1));
     final nights = await tx.rawQuery(
-      '''SELECT d.* FROM day_result d
+      '''SELECT d.payload_json FROM day_result d
       WHERE d.day_id BETWEEN ? AND ? AND d.algo_version =
         (SELECT MAX(r.algo_version) FROM day_result r WHERE r.day_id = d.day_id AND r.algo_version <= ?)''',
       [day, next, kAlgoVersion],

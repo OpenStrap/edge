@@ -763,6 +763,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _settingsRestorePending = false;
+
+  /// An onboarding import landed but its report is still up. Stored without
+  /// moving the route, so a restart before Continue does not start over as new.
+  ///
+  /// Held back while a restore still owes its settings: the choice on record
+  /// would make the retry skip them.
+  Future<void> noteImportLanded() async {
+    if (_onboardChoice != null || _settingsRestorePending) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kOnboard, 'imported');
+  }
+
   // ── data imports (NOOP raw CSV / Edge backup / WHOOP export) ────────────────
   // Reachable from onboarding (welcome.dart) AND from Settings › Your data
   // (ui2/profile/data.dart) — both go through `runImport`, so there is one
@@ -837,6 +850,10 @@ class AppState extends ChangeNotifier {
   /// The days are in the database and the summaries built from them are not, so
   /// reporting only the row count would claim a success the user does not have.
   String? importRollupError;
+
+  /// The import also failed at something a re-analysis does not redo (adopting
+  /// settings, the step refit, the alarms), so one must not clear the notice.
+  bool _importSetupFailed = false;
   /// Set when a restore committed some pages and then stopped.
   String? lastImportPartial;
 
@@ -887,6 +904,7 @@ class AppState extends ChangeNotifier {
     lastImportPrefsRestored = 0;
     lastImportPrefsRefused = 0;
     importRollupError = null;
+    _importSetupFailed = false;
     lastImportArchiveSkipped = 0;
     lastImportArchiveRestored = 0;
     lastImportRowsRestored = 0;
@@ -933,10 +951,18 @@ class AppState extends ChangeNotifier {
     // Rows are committed from here on. A later failure must not discard the
     // day count, so it is surfaced through importRollupError instead.
     try {
+      _settingsRestorePending = await LocalDb.settingsRestorePending();
+    } catch (e) {
+      // Unknown counts as owed: the retry stays open, the setup below runs.
+      _settingsRestorePending = true;
+      _log('[import] could not read the pending settings marker: $e');
+    }
+    try {
       await _adoptRestoredSettings(counts);
       await LocalDb.refitAllLiveStepGains();
     } catch (e) {
       importRollupError = '$e';
+      _importSetupFailed = true;
     } finally {
       invalidateLiveStepCalibration();
       // Table rows can arrive without settings, including from older backups.
@@ -946,6 +972,7 @@ class AppState extends ChangeNotifier {
         if (isConnected) await _syncArmNextAlarmOccurrence();
       } catch (e) {
         importRollupError ??= '$e';
+        _importSetupFailed = true;
       }
     }
     // An import can MERGE calibration rows (`live_step_calibration`) in from the
@@ -972,11 +999,16 @@ class AppState extends ChangeNotifier {
       await refreshActivityReviews();
       await _derive.finalizeImport(_profile);
       await LocalDb.refreshComputeFreshness();
+    } catch (e) {
+      importRollupError ??= '$e';
+    }
+    try {
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) _lastRecTs = recTsHw;
       _bandUntimedArchive = await LocalDb.hasGateDroppedArchive();
     } catch (e) {
       importRollupError ??= '$e';
+      _importSetupFailed = true; // a re-analysis does not redo these reads
     }
     bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
     notifyListeners();
@@ -1045,7 +1077,13 @@ class AppState extends ChangeNotifier {
 
   /// Check current permission state WITHOUT prompting (startup-safe).
   Future<void> checkHealth() async {
-    healthState = await _healthExport.check();
+    final s = await _healthExport.check();
+    // `check` cannot see the grant, and closing the permission dialog is
+    // itself a resume: it must not overwrite the answer just given.
+    if (healthState != HealthLinkState.needsPermission ||
+        s != HealthLinkState.ready) {
+      healthState = s;
+    }
     notifyListeners();
   }
 
@@ -1109,6 +1147,11 @@ class AppState extends ChangeNotifier {
   /// Android: open the Health Connect app/settings so the user can enable our
   /// per-app access manually. Re-checks state when they come back.
   Future<void> openHealthConnect() async {
+    // The user is going to change the grant; trust the next `check` again.
+    if (healthState == HealthLinkState.needsPermission) {
+      healthState = HealthLinkState.ready;
+      notifyListeners();
+    }
     await _healthExport.openSettings();
   }
 
@@ -1918,6 +1961,7 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_kProfile);
     await prefs.remove(_kOnboard);
     _onboardChoice = null;
+    _settingsRestorePending = false;
     user = null;
     // user is null now, so this keeps nothing: every profile_photo_* file
     // goes, including strays a restored backup's missing photo left behind.
@@ -3827,6 +3871,19 @@ class AppState extends ChangeNotifier {
         },
       );
       await LocalDb.refreshComputeFreshness();
+      // A clean pass can return before the rollup (a restore with no decoded
+      // data), so the post-import notice goes only once the rollup lands.
+      if (importRollupError != null && runError == null && failedDays == 0) {
+        final resetGen = ResetGate.generation;
+        if (!await _derive.rebuildRollup(_profile)) {
+          // After a "delete everything" there is nothing left to rebuild.
+          if (!ResetGate.changedSince(resetGen)) {
+            runError = 'trends were not rebuilt';
+          }
+        } else if (!_importSetupFailed) {
+          importRollupError = null;
+        }
+      }
       bumpInsights();
       return (
         days: n,
@@ -4309,6 +4366,8 @@ class AppState extends ChangeNotifier {
     // policies already trust).
     _lastRecTs = await LocalDb.getRecordFrontier() ?? lastSynced?.tsEpoch;
     _bandUntimedArchive = await LocalDb.hasGateDroppedArchive();
+    // Survives a relaunch: any import can land before the restore is retried.
+    _settingsRestorePending = await LocalDb.settingsRestorePending();
     await LocalDb.refreshComputeFreshness();
     final alarmPrefs = await SharedPreferences.getInstance();
     _savedAlarm = persistedAlarmEpoch(alarmPrefs, paired?.remoteId);
@@ -4794,12 +4853,28 @@ class AppState extends ChangeNotifier {
   static const Duration _schemaHealthCheckInterval = Duration(hours: 24);
   DateTime? _lastSchemaHealthCheckAt;
 
+  /// When a check last passed. Persisted, or every cold start (iOS background
+  /// relaunches included) reads the whole database again. Stored as
+  /// `schemaVersion:epochMs` so an upgrade's migration is checked at once.
+  static const _schemaHealthOkKey = 'db.health_ok';
+
+  @visibleForTesting
+  Future<void> debugCheckSchemaHealth() => _checkSchemaHealth();
+
   Future<void> _checkSchemaHealth({bool force = false}) async {
     final last = _lastSchemaHealthCheckAt;
-    if (!force &&
-        last != null &&
-        DateTime.now().difference(last) < _schemaHealthCheckInterval) {
-      return;
+    if (!force) {
+      if (last != null &&
+          DateTime.now().difference(last) < _schemaHealthCheckInterval) {
+        return;
+      }
+      final ok = Prefs.getString(_schemaHealthOkKey, '').split(':');
+      final age = DateTime.now().millisecondsSinceEpoch -
+          (ok.first == '${LocalDb.schemaVersion}'
+              ? int.tryParse(ok.last) ?? 0
+              : 0);
+      // A negative age is a clock that was set back: check again.
+      if (age >= 0 && age < _schemaHealthCheckInterval.inMilliseconds) return;
     }
     _lastSchemaHealthCheckAt = DateTime.now();
     try {
@@ -4809,6 +4884,10 @@ class AppState extends ChangeNotifier {
       final health = await LocalDb.schemaHealth();
       if (health['ok'] != true) {
         _log('[db] schemaHealth FAILED: $health');
+      } else {
+        // Only a pass is stamped: a failure or a killed run checks again.
+        await Prefs.setStringAcked(_schemaHealthOkKey,
+            '${LocalDb.schemaVersion}:${DateTime.now().millisecondsSinceEpoch}');
       }
     } catch (e) {
       _log('[db] schemaHealth check skipped: $e');

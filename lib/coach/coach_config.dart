@@ -526,18 +526,8 @@ class CoachConfig extends ChangeNotifier {
       _keyUnreadable = false;
       _keyUndetermined = false;
     }
-    if (useApple != null) {
-      // Stored first, and in memory only once that landed: a failed write
-      // must not leave this run on Apple while the saved choice says off.
-      if (!await prefs.setBool(_kUseApple, useApple)) {
-        throw StateError('Couldn’t save the AI provider choice.');
-      }
-      _useApple = useApple;
-    }
-    if (useChatGpt != null) {
-      _useChatGpt = useChatGpt;
-      await prefs.setBool(_kUseChatGpt, useChatGpt);
-    }
+    // Right behind the key: a later write that fails must not leave the new
+    // key bound to the old endpoint.
     if (baseUrl != null) {
       final previousOrigin = coachEndpointOrigin(_baseUrl);
       _baseUrl = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
@@ -549,6 +539,18 @@ class CoachConfig extends ChangeNotifier {
     if (api != null) {
       _api = api;
       await prefs.setString(_kApi, api.name);
+    }
+    if (useApple != null) {
+      // Stored first, and in memory only once that landed: a failed write
+      // must not leave this run on Apple while the saved choice says off.
+      if (!await prefs.setBool(_kUseApple, useApple)) {
+        throw StateError('Couldn’t save the AI provider choice.');
+      }
+      _useApple = useApple;
+    }
+    if (useChatGpt != null) {
+      _useChatGpt = useChatGpt;
+      await prefs.setBool(_kUseChatGpt, useChatGpt);
     }
     if (model != null) {
       _model = model.trim();

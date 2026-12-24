@@ -361,6 +361,7 @@ Future<List<SweepSeries>> collectSweepSeries(
   DateTime? wallNow,
   bool scores = true,
   Set<String>? only,
+  Future<Map<String, dynamic>> Function(String)? chart,
 }) async {
   final today = todayLabel(now);
   final inProgress =
@@ -369,11 +370,11 @@ Future<List<SweepSeries>> collectSweepSeries(
   for (final e in kSweepMetrics.entries) {
     if (!scores && isScoreKey(e.key)) continue;
     if (only != null && !only.contains(e.key)) continue;
-    final chart = await repo.getChart(e.key);
-    final points = chart['points'];
+    final data = await (chart ?? repo.getChart)(e.key);
+    final points = data['points'];
     if (points is! List) continue;
     var cutoff = 0;
-    final breaks = chart['algo_breaks'];
+    final breaks = data['algo_breaks'];
     if (breaks is List) {
       for (final b in breaks) {
         final t = b is Map ? _num(b['t'])?.toInt() : null;
