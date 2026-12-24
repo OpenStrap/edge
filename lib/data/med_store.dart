@@ -462,7 +462,10 @@ class MedDb {
       ...schedule.where(
         (e) => e.minuteOfDay != fromMin && e.minuteOfDay != to.minuteOfDay,
       ),
-      MedSchedule(to.minuteOfDay, days, remind: to.remind, since: since),
+      // Either one's reminder keeps the merged time reminding: a missed dose
+      // is worse than one extra nudge.
+      MedSchedule(to.minuteOfDay, days,
+          remind: all.any((e) => e.remind), since: since),
     ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
   }
 

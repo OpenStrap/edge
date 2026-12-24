@@ -9957,11 +9957,15 @@ class DerivationEngine {
   /// ([_BaselineHistoryCache.load]) no longer trusts this artifact for history,
   /// but it still backs the cheap `signature` rescan gate, so keep it fresh.
   Future<void> _refreshBaselines() async {
+    final resetGen = ResetGate.generation;
     final history = await _BaselineHistoryCache.load();
     final artifact = history.toArtifactJson();
     final rolling = ((artifact['rolling'] as Map?) ?? const {})
         .cast<String, dynamic>();
+    // Averages of history a reset has since deleted must not outlive it.
+    if (ResetGate.changedSince(resetGen)) return;
     await LocalDb.putBaseline('rolling_artifact', jsonEncode(artifact));
+    if (ResetGate.changedSince(resetGen)) return;
     await LocalDb.putBaseline('rolling', jsonEncode(rolling));
   }
 

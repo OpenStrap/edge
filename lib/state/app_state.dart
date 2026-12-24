@@ -763,6 +763,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// An onboarding import landed but its report is still up. Stored without
+  /// moving the route, so a restart before Continue does not start over as new.
+  Future<void> noteImportLanded() async {
+    if (_onboardChoice != null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kOnboard, 'imported');
+  }
+
   // ── data imports (NOOP raw CSV / Edge backup / WHOOP export) ────────────────
   // Reachable from onboarding (welcome.dart) AND from Settings › Your data
   // (ui2/profile/data.dart) — both go through `runImport`, so there is one
@@ -975,15 +983,19 @@ class AppState extends ChangeNotifier {
       );
     }
     // Imported rows include derived day_result/metric_series → refresh rollups.
+    var rolledUp = false;
     try {
       await refreshActivityReviews();
       await _derive.finalizeImport(_profile);
+      rolledUp = true;
       await LocalDb.refreshComputeFreshness();
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) _lastRecTs = recTsHw;
       _bandUntimedArchive = await LocalDb.hasGateDroppedArchive();
     } catch (e) {
       importRollupError ??= '$e';
+      // Past the rollup, what failed is a read a re-analysis does not redo.
+      if (rolledUp) _importSetupFailed = true;
     }
     bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
     notifyListeners();
@@ -3847,12 +3859,12 @@ class AppState extends ChangeNotifier {
       await LocalDb.refreshComputeFreshness();
       // A clean pass can return before the rollup (a restore with no decoded
       // data), so the post-import notice goes only once the rollup lands.
-      if (importRollupError != null &&
-          !_importSetupFailed &&
-          runError == null &&
-          failedDays == 0 &&
-          await _derive.rebuildRollup(_profile)) {
-        importRollupError = null;
+      if (importRollupError != null && runError == null && failedDays == 0) {
+        if (!await _derive.rebuildRollup(_profile)) {
+          runError = 'trends were not rebuilt';
+        } else if (!_importSetupFailed) {
+          importRollupError = null;
+        }
       }
       bumpInsights();
       return (
