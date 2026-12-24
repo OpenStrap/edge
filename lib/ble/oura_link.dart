@@ -209,7 +209,7 @@ List<int>? parseOuraKey(String raw) {
 /// The most candidate keys one pairing run will try.
 ///
 /// A cap rather than "as many as you paste", because every candidate costs its
-/// own connect + handshake against the ring (see [pairOuraRingWithKeys] for why
+/// own connect + handshake against the ring (see [pairOuraRingWithTypedKey] for why
 /// they cannot share a link): twenty pasted lines would be a pairing screen
 /// that sits there for minutes. Five covers the case this exists for — a user
 /// who pulled several keys out of a previous setup and does not know which ring
@@ -1477,71 +1477,6 @@ String _existingKeyRefusal(int? result) => switch (result) {
 Future<String?> pairOuraRing(BluetoothDevice device) =>
     _pairOuraRing(device, existingKeys: null);
 
-/// Pair [device] with the 16-byte key the ring ALREADY holds — no factory
-/// reset, nothing written to the ring. Null on success, or a sentence the user
-/// can act on.
-///
-/// THE OTHER HALF OF "THERE IS NO STATE IN WHICH BOTH WORK". [pairOuraRing]
-/// installs a key of ours, which the ring only accepts while factory reset, and
-/// that reset is what removes it from the Oura app. A ring that is in use keeps
-/// the key its app installed, and a user who has that key (it is stored in the
-/// app's own database on their own phone) can hand it to this app instead:
-/// the ring then answers both, one connection at a time.
-///
-/// READ-ONLY ON THE RING. Only the authentication round trip goes out — the
-/// key-install command is never sent on this path — so a wrong key costs a
-/// refusal and nothing else. The key is still stored before the device row and
-/// dropped if pairing fails, exactly as on the install path.
-///
-/// Each key is the vendor app's key, which is a credential for the user's own
-/// ring: it is kept in the keychain like ours and never leaves the phone.
-///
-/// Takes up to [kOuraMaxCandidateKeys] candidates: tries each in the order
-/// given and keeps the first the ring accepts.
-///
-/// WHY SEVERAL. A user who extracted keys from a previous setup often has a
-/// handful and no way to tell which belongs to which ring — the key is not
-/// labelled with a serial anywhere. Trying them one at a time by hand means
-/// re-running the whole pairing flow per guess.
-///
-/// ONE KEY PER CONNECTION, and this is the part not to "optimise". Each
-/// candidate gets its own connect and its own handshake: a ring that has just
-/// refused an authentication does not hand out a second nonce on the same link,
-/// so a loop that re-challenged over one connection would report every
-/// candidate after the first as wrong whatever it was. NOT verified here on
-/// hardware (R6).
-///
-/// STILL READ-ONLY ON THE RING. The key-install command is never sent on this
-/// path, whatever the candidate count — so a wrong key costs a refusal and
-/// nothing else, five times over.
-///
-/// NOTHING IS STORED UNTIL ONE WINS. The install path writes its key to the
-/// keychain BEFORE sending it, because a crash in between would leave the ring
-/// holding a key the phone lost; that cannot happen here, since nothing is
-/// written to the ring, so the winner's key is stored only once the ring has
-/// accepted it. Five candidates therefore leave at most one secret behind, not
-/// five.
-Future<String?> pairOuraRingWithKeys(
-  BluetoothDevice device,
-  List<List<int>> keys,
-) {
-  final draft = <List<int>>[];
-  final seen = <String>{};
-  for (final k in keys) {
-    if (k.length != 16) {
-      return Future.value(
-          'That is not a ring key: it must be exactly 16 bytes.');
-    }
-    if (seen.add(_hex(k)) && draft.length < kOuraMaxCandidateKeys) {
-      draft.add(List<int>.unmodifiable(k));
-    }
-  }
-  if (draft.isEmpty) {
-    return Future.value('No key to try.');
-  }
-  return _pairOuraRing(device, existingKeys: draft);
-}
-
 /// What one candidate key's handshake came to.
 ///
 /// THE DISTINCTION IS THE WHOLE POINT, and it is a §4.1 one. A ring that
@@ -1690,8 +1625,53 @@ Future<OuraPairAttempt> ouraPairHandshake(
   }
 }
 
-/// [pairOuraRingWithKeys] for a key as the user typed or pasted it — the shape
-/// a pairing screen's text field hands over. See [parseOuraKey].
+/// Pair [device] with the 16-byte key the ring ALREADY holds — no factory
+/// reset, nothing written to the ring. Null on success, or a sentence the user
+/// can act on.
+///
+/// THE OTHER HALF OF "THERE IS NO STATE IN WHICH BOTH WORK". [pairOuraRing]
+/// installs a key of ours, which the ring only accepts while factory reset, and
+/// that reset is what removes it from the Oura app. A ring that is in use keeps
+/// the key its app installed, and a user who has that key (it is stored in the
+/// app's own database on their own phone) can hand it to this app instead:
+/// the ring then answers both, one connection at a time.
+///
+/// READ-ONLY ON THE RING. Only the authentication round trip goes out — the
+/// key-install command is never sent on this path — so a wrong key costs a
+/// refusal and nothing else. The key is still stored before the device row and
+/// dropped if pairing fails, exactly as on the install path.
+///
+/// Each key is the vendor app's key, which is a credential for the user's own
+/// ring: it is kept in the keychain like ours and never leaves the phone.
+///
+/// Takes up to [kOuraMaxCandidateKeys] candidates: tries each in the order
+/// given and keeps the first the ring accepts.
+///
+/// WHY SEVERAL. A user who extracted keys from a previous setup often has a
+/// handful and no way to tell which belongs to which ring — the key is not
+/// labelled with a serial anywhere. Trying them one at a time by hand means
+/// re-running the whole pairing flow per guess.
+///
+/// ONE KEY PER CONNECTION, and this is the part not to "optimise". Each
+/// candidate gets its own connect and its own handshake: a ring that has just
+/// refused an authentication does not hand out a second nonce on the same link,
+/// so a loop that re-challenged over one connection would report every
+/// candidate after the first as wrong whatever it was. NOT verified here on
+/// hardware (R6).
+///
+/// STILL READ-ONLY ON THE RING. The key-install command is never sent on this
+/// path, whatever the candidate count — so a wrong key costs a refusal and
+/// nothing else, five times over.
+///
+/// NOTHING IS STORED UNTIL ONE WINS. The install path writes its key to the
+/// keychain BEFORE sending it, because a crash in between would leave the ring
+/// holding a key the phone lost; that cannot happen here, since nothing is
+/// written to the ring, so the winner's key is stored only once the ring has
+/// accepted it. Five candidates therefore leave at most one secret behind, not
+/// five.
+///
+/// [raw] is the pairing screen's text field as typed or pasted. See
+/// [parseOuraKeys].
 Future<String?> pairOuraRingWithTypedKey(BluetoothDevice device, String raw) {
   final draft = parseOuraKeys(raw);
   if (draft.isEmpty) {
@@ -1838,7 +1818,7 @@ Future<String?> _pairOuraRing(
           // Per candidate, so the teardown below cannot close the NEXT
           // candidate's link.
           GattBandLink? link;
-          // ONE CONNECTION PER CANDIDATE — see pairOuraRingWithKeys. The
+          // ONE CONNECTION PER CANDIDATE — see pairOuraRingWithTypedKey. The
           // teardown is inside the loop, not an outer `finally`: the next
           // candidate's connect must not start while this link is still
           // closing, which is the same ordering the slot comment below cares
