@@ -243,7 +243,7 @@ void main() {
       // Any write now fails, so a write would show its error.
       await t.runAsync(() async =>
           (await LocalDb.instance).execute('DROP TABLE sessions'));
-      await t.tap(find.text('Read off the treadmill, entered by you'));
+      await t.tap(find.text('Tap to add what the treadmill showed'));
       await settle(t);
       await t.tap(find.text('Save'));
       await settle(t);

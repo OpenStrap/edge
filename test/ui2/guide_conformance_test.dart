@@ -33,10 +33,8 @@ class _Scene { final String guideId, stepId;
   final String Function(AppLocalizations l) label; final bool printed;
   /// The state the user is in when the step shows (a sub-tab already tapped).
   final Future<void> Function(WidgetTester t, AppLocalizations l)? prepare;
-  /// 'manual' = the user has set the sleep times themselves.
-  final String sleepSource;
   /// The screen reads the coach's settings (a CoachConfig provider above it).
-  final bool coach; const _Scene(this.guideId, this.stepId, this.screen, this.home, this.label, {this.printed = true, this.prepare, this.sleepSource = 'auto', this.coach = false}); }
+  final bool coach; const _Scene(this.guideId, this.stepId, this.screen, this.home, this.label, {this.printed = true, this.prepare, this.coach = false}); }
 Widget _tab(Widget w) => Scaffold(body: w); Future<void> _tapHistory(WidgetTester t, AppLocalizations l) async {
   // At 1.3x many translations put History outside the horizontal viewport. A tap at its offscreen centre does not select the tab.
   await t.ensureVisible(find.text(l.workoutTabHistory)); await t.pump(); await t.tap(find.text(l.workoutTabHistory)); await settleLiveGuide(t); }
@@ -51,7 +49,6 @@ final List<_Scene> _scenes = [
   _Scene('remove-detected', 'open-detected', HomeScreen, () => _tab(const HomeScreen()), (l) => l.activityReviewTitle),
   _Scene('remove-detected', 'discard', DetectedActivitiesScreen, () => const DetectedActivitiesScreen(), (l) => l.napsNotANapLabel),
   _Scene('fix-sleep-times', 'change-times', SleepTab, () => _tab(const SleepTab()), (l) => l.sleepDetailSetTimesMyself),
-  _Scene('fix-sleep-times', 'back-to-automatic', SleepTab, () => _tab(const SleepTab()), (l) => l.sleepDetailBackToAutomatic, sleepSource: 'manual'),
   _Scene('delete-workout', 'open-history', WorkoutScreen, () => _tab(const WorkoutScreen()), (l) => l.workoutTabHistory),
   _Scene('delete-workout', 'delete-session', WorkoutScreen, () => _tab(const WorkoutScreen()), (l) => l.workoutDeleteSessionLabel, printed: false, prepare: _tapHistory),
   _Scene('start-workout', 'start-card', WorkoutScreen, () => _tab(const WorkoutScreen()), (l) => l.workoutStartSessionLabel),
@@ -87,11 +84,11 @@ void main() { setUpAll(() async { FlutterSecureStorage.setMockInitialValues({});
     final shipped = { for (final e in kGuideCatalogue) for (final v in e.guide.variants) for (final s in v.steps) '${e.guide.id}/${s.id}',
     }; final covered = [for (final s in _scenes) '${s.guideId}/${s.stepId}'];
     expect(covered.toSet(), hasLength(covered.length), reason: 'no scene twice'); expect(covered.toSet(), shipped);
-    expect(shipped, hasLength(31), reason: 'guide #1 has 3 steps, #2 2, #3 2, #4 2, #5 2, #6 2, #7 4, #8 3, #9 11'); });
+    expect(shipped, hasLength(30), reason: 'guide #1 has 3 steps, #2 2, #3 2, #4 2, #5 1, #6 2, #7 4, #8 3, #9 11'); });
   for (final locale in AppLocalizations.supportedLocales) { group(locale.languageCode, () { for (final scene in _scenes) {
         testWidgets('${scene.guideId} / ${scene.stepId}: anchor and target resolve on the real ${scene.screen}', (t) async {
           final l = lookupAppLocalizations(locale); await pumpLiveGuideApp(t, home: scene.home(), locale: locale, textScale: 1.3,
-              repo: GuideFakeRepo(sleepSource: scene.sleepSource), coachConfig: scene.coach ? CoachConfig() : null,
+              repo: GuideFakeRepo(), coachConfig: scene.coach ? CoachConfig() : null,
               // The alarm's door only shows with a band paired.
               paired: scene.guideId == 'alarm-schedule' ? PairedDevice('guide', 'guide-band', generation: 'gen4') : null); await settleLiveGuide(t, frames: 30); await scene.prepare?.call(t, l);
           await settleLiveGuide(t, frames: 30); final step = _stepOf(scene); final screens = find.byType(scene.screen).evaluate().toList();

@@ -34,6 +34,7 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
+import '../profile/settings.dart' show EditProfile;
 import '../screens/detail_load.dart';
 import '../screens/journal_compose.dart' show OsTextField;
 import '../screens/metric_detail.dart' show detailScaffold;
@@ -205,6 +206,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
     final saved = await showModalBottomSheet<bool>(
       context: c,
       isScrollControlled: true,
+      useSafeArea: true,
       sheetAnimationStyle: sheetMotion(c),
       backgroundColor: P.of(c).card,
       shape: const RoundedRectangleBorder(
@@ -235,6 +237,13 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
                       'compute for you.',
               style: F.cap.copyWith(color: P.of(s).ink3, height: 1.4),
             ),
+            const SizedBox(height: S.x1),
+            Text(
+              l?.activityZonesManualHidesChart ??
+                  'While your own zones are set, the 28-day intensity chart '
+                      'is hidden.',
+              style: F.cap.copyWith(color: P.of(s).ink3, height: 1.4),
+            ),
             const SizedBox(height: S.x4),
             for (var i = 0; i < 5; i++) ...[
               OsTextField(
@@ -242,7 +251,10 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
                 label:
                     l?.supplementZoneStartsAt(i + 1, localizedText(l, names[i])) ??
                     'Z${i + 1} · ${names[i]} starts at',
-                hint: l?.activityZonesBpmUnit ?? 'bpm',
+                // the edge in force now, so one change needs no recall
+                hint: d.zones.length == 5
+                    ? '${d.zones[i].lo} ${l?.activityZonesBpmUnit ?? 'bpm'}'
+                    : l?.activityZonesBpmUnit ?? 'bpm',
                 keyboard: TextInputType.number,
               ),
               const SizedBox(height: S.x3),
@@ -334,12 +346,8 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
         const SizedBox(height: S.x2),
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
-          // NOT `homeLoadFailedBody`: this screen reads zone anchors, not a
-          // stored day, so "the stored day failed to load" would name the wrong
-          // thing. The generic body says what actually failed.
           l?.wellnessLoadFailedBody ??
-              'Reading your stored data failed. Nothing was deleted — this is a '
-                  'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
@@ -385,7 +393,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
       return StatusCard(
         l?.activityZonesNoCeilingTitle ?? 'No measured ceiling yet',
         why != null
-            ? '$why$tail'
+            ? '${localizedText(l, why)}$tail'
             : (l?.activityZonesNoCeilingDefaultBody ??
                     'We only count a high reading the band held for 15 seconds while '
                         'you were moving. A one-second spike is not a heart '
@@ -417,8 +425,8 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l?.activityZonesHighestSeenLabel ?? 'HIGHEST WE HAVE SEEN',
-              style: F.over.copyWith(color: p.ink3)),
+          Text(l?.activityZonesHighestSeenLabel ?? 'Highest we have seen',
+              style: F.cap.copyWith(color: p.ink3)),
           const SizedBox(height: S.x2),
           Row(
             crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -458,7 +466,9 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
       // field, and nothing changed. It is offered now only when the age really
       // is missing, which is the only state in which it does anything.
       final why = whyFromNote(d.note, unit: 'days');
-      final noAge = (d.age ?? 0) <= 0;
+      // The repository's note also covers an implausible stored age.
+      final noAge =
+          (d.age ?? 0) <= 0 || (d.note?.contains('name=age') ?? false);
       return StatusCard(
         l?.activityZonesNoZonesTitle ?? 'No zones yet',
         why ??
@@ -469,6 +479,13 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
                 : (l?.activityZonesNoZonesDefaultBody ??
                     'Nothing recorded says why there are no zone edges yet.')),
         fix: noAge ? (l?.activityZonesAddAgeFix ?? 'Add your age in Profile') : '',
+        onFix: noAge
+            ? () async {
+                await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EditProfile()));
+                if (mounted) await load(LoadCause.background);
+              }
+            : null,
         icon: LucideIcons.activity,
       );
     }
@@ -643,8 +660,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
     final summary = l?.activityZonesShapeSummary(
             d.distEasy, d.distModerate, d.distHard, d.distSessions) ??
         '${d.distEasy} min easy, ${d.distModerate} moderate, '
-            '${d.distHard} hard, over ${d.distSessions} recorded sessions. A '
-            'description, not a target.';
+            '${d.distHard} hard, over ${d.distSessions} recorded sessions.';
     return '$shape $summary';
   }
 }

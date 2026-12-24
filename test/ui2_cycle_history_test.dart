@@ -239,5 +239,30 @@ void _screen() {
         expect(words.contains(verdict), isFalse, reason: 'said "$verdict"');
       }
     });
+
+    testWidgets('day comparison prints differences with units, not z-scores', (
+      t,
+    ) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(children: [CycleTab(data: _threeCycles())]),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+      final line = find.text(
+        'Resting heart rate \u22120.9 bpm vs your last 3 weeks, '
+        '+2.0 bpm vs your last 3 day-8s.',
+      );
+      await t.dragUntilVisible(
+        line,
+        find.byType(ListView).last,
+        const Offset(0, -200),
+      );
+      expect(line, findsOneWidget);
+    });
   });
 }

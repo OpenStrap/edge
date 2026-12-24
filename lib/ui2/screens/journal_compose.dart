@@ -89,7 +89,12 @@ class _JournalComposeState extends State<_JournalEditor> {
   }
 
   // rebuilds the PopScope so typing only in the note still arms the discard guard
-  void _noteChanged() => setState(() {});
+  void _noteChanged() {
+    // Against what the last build saw, so typing only rebuilds on a flip.
+    if ((_note.text != _loadedNote) != _builtNoteDirty) setState(() {});
+  }
+
+  bool _builtNoteDirty = false;
 
   @override
   void dispose() {
@@ -337,12 +342,14 @@ class _JournalComposeState extends State<_JournalEditor> {
   Widget _build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
+    _builtNoteDirty = _note.text != _loadedNote;
     return PopScope(
       canPop: !_dirty || _saving,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         final discard = await showDialog<bool>(
           context: c,
+          animationStyle: sheetMotion(c),
           builder: (dc) => AlertDialog(
             title: Text(l?.journalComposeDiscardTitle ?? 'Discard this entry?'),
             actions: [
@@ -406,7 +413,9 @@ class _JournalComposeState extends State<_JournalEditor> {
                           onChanged: (v) => _set('mood', v?.toDouble()),
                         ),
                         Section(
-                          l?.journalComposeTodaySection ?? 'Today',
+                          _date == dayLabelOf(_now)
+                              ? (l?.journalComposeTodaySection ?? 'Today')
+                              : displayDay(_date, l),
                           Surface(
                             pad: const EdgeInsets.symmetric(horizontal: S.x4),
                             child: Column(
@@ -425,6 +434,7 @@ class _JournalComposeState extends State<_JournalEditor> {
                                   // fills, which is its own kind of dishonest.
                                   if (s.key == 'weight_kg')
                                     _WeightRow(
+                                      today: _date == dayLabelOf(_now),
                                       kg: _values[s.key]?.value,
                                       onChanged: (v) => _set(s.key, v),
                                     )
@@ -498,18 +508,21 @@ class _JournalComposeState extends State<_JournalEditor> {
                             runSpacing: S.x2,
                             children: [
                               for (final t in kJournalPresetTags)
-                                Pressable(
-                                  onTap: () => setState(
-                                    () => _tags.contains(t)
-                                        ? _tags.remove(t)
-                                        : _tags.add(t),
-                                  ),
-                                  child: Pill(
-                                    journalTagText(c, t),
-                                    _tags.contains(t) ? C.domMind : C.n400,
-                                    icon: _tags.contains(t)
-                                        ? LucideIcons.check
-                                        : null,
+                                Semantics(
+                                  selected: _tags.contains(t),
+                                  child: Pressable(
+                                    onTap: () => setState(
+                                      () => _tags.contains(t)
+                                          ? _tags.remove(t)
+                                          : _tags.add(t),
+                                    ),
+                                    child: Pill(
+                                      journalTagText(c, t),
+                                      _tags.contains(t) ? C.domMind : C.n400,
+                                      icon: _tags.contains(t)
+                                          ? LucideIcons.check
+                                          : null,
+                                    ),
                                   ),
                                 ),
                             ],
@@ -710,7 +723,10 @@ class FieldStepper extends StatelessWidget {
                 Text(
                   v == null
                       ? (l?.journalComposeNotLogged ?? 'Not logged')
-                      : spec.formatWithUnit(v),
+                      // A custom field keeps the unit the user typed.
+                      : spec.custom || spec.unit.isEmpty
+                          ? spec.formatWithUnit(v)
+                          : '${spec.format(v)} ${uiText(c, spec.unit)}',
                   style: F.over.copyWith(color: p.ink3),
                 ),
                 if (v != null && v > 0 && onTime != null)
@@ -824,7 +840,7 @@ class OsTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), style: F.over.copyWith(color: p.ink3)),
+        Text(label, style: F.cap.copyWith(color: p.ink3)),
         const SizedBox(height: S.x2),
         _guided(Container(
           padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
@@ -896,7 +912,14 @@ const int kWeightTrendDays = 180;
 
 /// One journal row, typed rather than stepped, plus the way into the trend.
 class _WeightRow extends StatelessWidget {
-  const _WeightRow({required this.kg, required this.onChanged});
+  const _WeightRow({
+    required this.today,
+    required this.kg,
+    required this.onChanged,
+  });
+
+  /// False when the journal is open for another day.
+  final bool today;
 
   /// Today's entry in kilograms, or null when nothing was entered. Null is not
   /// zero and it is not a missed target — it is a day she did not weigh.
@@ -936,7 +959,7 @@ class _WeightRow extends StatelessWidget {
               Pressable(
                 semanticLabel: l?.journalComposeEnterWeight ?? 'Enter weight',
                 onTap: () async {
-                  final next = await _askWeight(c, u, v);
+                  final next = await _askWeight(c, u, v, today);
                   if (next != null) onChanged(next.value);
                 },
                 child: Container(
@@ -977,6 +1000,7 @@ class _WeightRow extends StatelessWidget {
     BuildContext c,
     UnitsController? u,
     double? kg,
+    bool today,
   ) {
     final imperial = u?.isImperial ?? false;
     final ctrl = TextEditingController(text: u?.weightField(kg) ?? '');
@@ -986,7 +1010,9 @@ class _WeightRow extends StatelessWidget {
       builder: (dc) => AlertDialog(
         backgroundColor: P.of(dc).card,
         title: Text(
-          l?.journalComposeWeightToday ?? 'Weight today',
+          today
+              ? (l?.journalComposeWeightToday ?? 'Weight today')
+              : (l?.journalComposeWeightLabel ?? 'Weight'),
           style: F.head.copyWith(color: P.of(dc).ink),
         ),
         content: Column(
@@ -1000,12 +1026,6 @@ class _WeightRow extends StatelessWidget {
                   : uiText(dc, u.weightLabel),
               hint: imperial ? '154' : '70.0',
               keyboard: const TextInputType.numberWithOptions(decimal: true),
-            ),
-            const SizedBox(height: S.x3),
-            Text(
-              l?.journalComposeWeightScaleNote ??
-                  'What you or your scale read. The band does not measure this.',
-              style: F.over.copyWith(color: P.of(dc).ink3, height: 1.4),
             ),
           ],
         ),
@@ -1173,7 +1193,7 @@ class _WeightTrendState extends State<_WeightTrend> {
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => _load(LoadCause.retry),
@@ -1262,15 +1282,6 @@ class _WeightTrendState extends State<_WeightTrend> {
                   ),
                 ),
         ),
-      ),
-      const SizedBox(height: S.x4),
-      Text(
-        l?.journalComposeWeightTrendExplainer(trend.length) ??
-            'From you or your scale; the band doesn’t measure weight. The line '
-            'is a 7-day average, because water and food alone move a scale '
-            '1–2 kg. ${trend.length} '
-            '${trend.length == 1 ? 'day' : 'days'} entered.',
-        style: F.over.copyWith(color: p.ink3, height: 1.5),
       ),
     ]);
   }
@@ -1369,6 +1380,32 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
     });
   }
 
+  /// What "Add to journal" will write, so none of it is unseen. Scrolls with
+  /// the turns: a long note must not push the input and the button off.
+  Widget _proposal(BuildContext c, JournalAiTurn last) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (last.tags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: S.x2),
+              child: Wrap(
+                spacing: S.x2,
+                runSpacing: S.x2,
+                children: [
+                  for (final t in last.tags)
+                    Pill(journalTagText(c, t), C.domMind),
+                ],
+              ),
+            ),
+          if (last.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: S.x2),
+              child: Text(last.note,
+                  style: F.cap.copyWith(color: P.of(c).ink2)),
+            ),
+        ],
+      );
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -1416,8 +1453,9 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
                         controller: _scroll,
                         padding: const EdgeInsets.symmetric(
                             horizontal: S.x4, vertical: S.x2),
-                        itemCount: _turns.length,
+                        itemCount: _turns.length + (last == null ? 0 : 1),
                         itemBuilder: (_, i) {
+                          if (i == _turns.length) return _proposal(c, last!);
                           final t = _turns[i];
                           return Align(
                             alignment: t.fromUser
@@ -1444,18 +1482,6 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
                         },
                       ),
               ),
-              if (last != null && last.tags.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
-                  child: Wrap(
-                    spacing: S.x2,
-                    runSpacing: S.x2,
-                    children: [
-                      for (final t in last.tags)
-                        Pill(journalTagText(c, t), C.domMind),
-                    ],
-                  ),
-                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
@@ -1514,7 +1540,7 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
                       'Add to journal',
                   icon: LucideIcons.check,
                   color: C.domMind,
-                  onTap: last == null
+                  onTap: last == null || (last.tags.isEmpty && last.note.isEmpty)
                       ? null
                       : () => Navigator.of(c)
                           .pop((tags: last.tags, note: last.note)),

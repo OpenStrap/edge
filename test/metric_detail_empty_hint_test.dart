@@ -71,7 +71,7 @@ void main() {
       ),
     ));
     await t.pumpAndSettle();
-    expect(find.textContaining('beat-to-beat intervals'), findsOneWidget);
+    expect(find.textContaining('reports its own HRV'), findsOneWidget);
     expect(find.text(_overnight), findsNothing);
   });
 }

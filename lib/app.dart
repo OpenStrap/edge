@@ -785,15 +785,40 @@ class _LiveSessionBar extends StatelessWidget {
   static Activity? _activityFor(AppState app) => activityByName(
       LiveDraft.current?.activityKey ?? app.activeWorkout?.type);
 
+  /// A second tap while the history loads would open a second live screen on
+  /// the same session, and both write its sets.
+  static bool _opening = false;
+
   Future<void> _resume(BuildContext c) async {
     final app = c.read<AppState>();
-    final draft = LiveDraft.current;
     final a = _activityFor(app);
-    if (a == null) return;
+    if (a == null || _opening) return;
+    final draft = LiveDraft.currentOrOpen(a, app.activeWorkout?.startTime);
+    final session = app.activeWorkout?.workoutId;
     final nav = Navigator.of(c);
+    final messenger = ScaffoldMessenger.maybeOf(c);
+    final failed = AppLocalizations.of(c)?.activityLoadFailed ??
+        'Could not load activities. Try again.';
     // The lifter's previous and best. Absent renders as "First time on this
     // lift", which would be a false claim on a resumed session.
-    final history = await loadSetHistory();
+    final Map<String, SetHistory> history;
+    _opening = true;
+    try {
+      history = await loadSetHistory();
+      await fillDraftSets(draft, session);
+    } catch (_) {
+      // Not opened on an empty log: its next write would replace the sets.
+      messenger?.showSnackBar(SnackBar(content: Text(failed)));
+      return;
+    } finally {
+      _opening = false;
+    }
+    // Ended, or replaced by another, while the history loaded: a screen for
+    // this one must not attach to that.
+    if (app.activeWorkout?.workoutId != session ||
+        !identical(LiveDraft.current, draft)) {
+      return;
+    }
     await nav.push(MaterialPageRoute<void>(
       builder: (_) => liveFor(a,
           private: draft?.private,

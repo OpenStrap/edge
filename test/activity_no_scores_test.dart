@@ -120,10 +120,9 @@ void main() {
       expect(names, isNot(contains('Strain')));
     });
 
-    testWidgets('Log a past workout says measured, not scored', (t) async {
+    testWidgets('Log a past workout explains no method', (t) async {
       await _logWorkout(t);
-      expect(find.text('Measured from what the band recorded'), findsOneWidget);
-      expect(find.text('Scored from what the band recorded'), findsNothing);
+      expect(find.textContaining('from what the band recorded'), findsNothing);
       expect(find.textContaining('Strain'), findsNothing);
     });
   });
@@ -141,9 +140,9 @@ void main() {
       expect(names, contains('Strain'));
     });
 
-    testWidgets('Log a past workout keeps its wording', (t) async {
+    testWidgets('Log a past workout has no idle explainer', (t) async {
       await _logWorkout(t);
-      expect(find.text('Scored from what the band recorded'), findsOneWidget);
+      expect(find.textContaining('from what the band recorded'), findsNothing);
     });
   });
 }

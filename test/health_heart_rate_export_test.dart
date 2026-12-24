@@ -67,7 +67,7 @@ void main() {
         androidWriter: MethodChannelHealthConnectHeartRateWriter(
           channel: channel,
         ),
-        writeGeneric: (_, _) async => throw StateError('not Apple'),
+        writeApple: (_) async => throw StateError('not Apple'),
         clearGeneric: (_, _) async => throw StateError('not Apple'),
       );
 
@@ -125,48 +125,53 @@ void main() {
           androidWriter: MethodChannelHealthConnectHeartRateWriter(
             channel: channel,
           ),
-          writeGeneric: (_, _) async => true,
+          writeApple: (_) async => true,
           clearGeneric: (_, _) async => true,
         ),
         isFalse,
       );
     });
 
-    test(
-      'Apple writes each valid minute and aggregates false results',
-      () async {
-        final writes = <(HealthHeartRateSample, DateTime)>[];
+    test('Apple saves all valid minutes in one call', () async {
+      const channel = MethodChannel('openstrap/healthkit_heart_rate');
+      final calls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return false;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+      });
 
-        final wrote = await exportContinuousHeartRateDay(
-          rows: [
-            _row(start.add(const Duration(minutes: 2)), 90.5),
-            _row(start.add(const Duration(minutes: 1)), 80.9),
-            _row(start.add(const Duration(minutes: 3)), 0),
-          ],
-          start: start,
-          end: end,
-          useAndroidBatch: false,
-          androidWriter: _UnusedHeartRateWriter(),
-          writeGeneric: (sample, sampleEnd) async {
-            writes.add((sample, sampleEnd));
-            return sample.beatsPerMinute != 80;
-          },
-          clearGeneric: (_, _) async => true,
-        );
+      final wrote = await exportContinuousHeartRateDay(
+        rows: [
+          _row(start.add(const Duration(minutes: 2)), 90.5),
+          _row(start.add(const Duration(minutes: 1)), 80.9),
+          _row(start.add(const Duration(minutes: 3)), 0),
+        ],
+        start: start,
+        end: end,
+        useAndroidBatch: false,
+        androidWriter: _UnusedHeartRateWriter(),
+        writeApple: saveHealthKitHeartRate,
+        clearGeneric: (_, _) async => true,
+      );
 
-        expect(wrote, isFalse);
-        expect(writes, [
-          (
-            HealthHeartRateSample(DateTime(2026, 8, 5, 0, 1), 80),
-            DateTime(2026, 8, 5, 0, 2),
-          ),
-          (
-            HealthHeartRateSample(DateTime(2026, 8, 5, 0, 2), 90),
-            DateTime(2026, 8, 5, 0, 3),
-          ),
-        ]);
-      },
-    );
+      expect(wrote, isFalse);
+      expect(calls.single.method, 'saveHeartRateSamples');
+      expect((calls.single.arguments as Map)['samples'], [
+        {
+          'time': DateTime(2026, 8, 5, 0, 1).millisecondsSinceEpoch,
+          'beatsPerMinute': 80,
+        },
+        {
+          'time': DateTime(2026, 8, 5, 0, 2).millisecondsSinceEpoch,
+          'beatsPerMinute': 90,
+        },
+      ]);
+    });
 
     test(
       'a day with pruned 1 Hz rows only clears the minutes it can rewrite',
@@ -178,7 +183,7 @@ void main() {
           end: end,
           useAndroidBatch: false,
           androidWriter: _UnusedHeartRateWriter(),
-          writeGeneric: (_, _) async => true,
+          writeApple: (_) async => true,
           clearGeneric: (from, to) async {
             clears.add((from, to));
             return true;
@@ -197,7 +202,7 @@ void main() {
         end: end,
         useAndroidBatch: false,
         androidWriter: _UnusedHeartRateWriter(),
-        writeGeneric: (_, _) async {
+        writeApple: (_) async {
           writes++;
           return true;
         },
@@ -222,7 +227,7 @@ void main() {
           end: end,
           useAndroidBatch: true,
           androidWriter: androidWriter,
-          writeGeneric: (_, _) async {
+          writeApple: (_) async {
             genericCalls++;
             return true;
           },

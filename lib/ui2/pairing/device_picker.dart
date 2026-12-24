@@ -59,6 +59,7 @@ import 'add_device_flow.dart';
 import 'pair_band_view.dart';
 import 'category_filter_pills.dart';
 import 'pair_dispatch.dart';
+import 'pair_outcome_text.dart';
 import 'pair_text.dart'
     show PairFilter, pairFilterOf, pairL10n, slotPill;
 import 'whoop_firmware_warning.dart';
@@ -68,7 +69,8 @@ import '../profile/devices.dart'
         kPairableSensors,
         refuseIfSensorCapReached,
         sensorCapReached,
-        sensorIcon;
+        sensorIcon,
+        showReasonSheet;
 import '../profile/pair_sensor.dart' show PairSensorScreen;
 import '../profile/profile.dart' show SetRow;
 
@@ -218,7 +220,20 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   /// A device found by the live scan was tapped. [AddDeviceFlow] decides what
   /// it is (a band or a sensor), asks the user where that matters, and calls
   /// back here to do the pairing.
-  Future<void> _pickNearby(BandCandidate cand) => _runTap(cand);
+  Future<void> _pickNearby(BandCandidate cand) async {
+    // A ring or a watch beside the main device is refused before its sheet,
+    // not after "Pair". A WHOOP's sheet still offers replace or workouts.
+    final e = _foundEntry(cand);
+    final held = e == null || e.isFramed || _locked || _flow.running
+        ? null
+        : heldByMainDevice(context.read<AppState>().sensors, e,
+            bandPaired: hasMainBand, bandName: mainBandName);
+    if (held == null) return _runTap(cand);
+    await showReasonSheet(
+        context,
+        AppLocalizations.of(context)?.pairOneMainDevice(held) ??
+            '$held is your device now. Forget it before pairing another one.');
+  }
 
   Future<void> _replaceBand() => _runTap(null);
 
@@ -227,6 +242,7 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     // unpair of the old band is still running starts nothing.
     if (_locked || _flow.running) return;
     final l = AppLocalizations.of(context);
+    final bandBefore = mainBandRemoteId;
     setState(() {
       _problem = null;
       _locked = true;
@@ -257,8 +273,16 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
       case AddDeviceOutcome.bandFlowHeldBack:
         // The same restart guidance a held-back scan shows.
         setState(() => _heldBack = result.message);
-      case AddDeviceOutcome.cancelled:
       case AddDeviceOutcome.openedBandFlow:
+        // The pairing screen closes itself on success; say so here.
+        final band = mainBandRemoteId;
+        if (band != null && band != bandBefore) {
+          setState(() {
+            _found = const [];
+            _notice = l?.pairSensorPaired ?? 'Paired';
+          });
+        }
+      case AddDeviceOutcome.cancelled:
         break;
     }
   }
@@ -286,9 +310,12 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   /// A category tile, tapped deliberately: the same confirmation a nearby row
   /// gets (a workout sensor and no band asks first), then the entry's own
   /// screen, whose connect-time band refusals go through the same flow.
-  Future<void> _browseEntry(BandEntry entry,
-      {bool modelKnown = false, bool confirmed = false}) async {
-    if (_locked || _flow.running) return;
+  /// True when a wearable or sensor was paired on that screen.
+  Future<bool> _browseEntry(BandEntry entry,
+      {bool modelKnown = false,
+      bool confirmed = false,
+      bool returnOnPair = false}) async {
+    if (_locked || _flow.running) return false;
     setState(() {
       _problem = null;
       _notice = null;
@@ -296,14 +323,17 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     });
     final l = AppLocalizations.of(context);
     try {
-      if (!confirmed && !await _flow.confirmBrowse(context, entry)) return;
-      if (!mounted) return;
-      await _openEntry(entry, modelKnown: modelKnown);
+      if (!confirmed && !await _flow.confirmBrowse(context, entry)) return false;
+      if (!mounted) return false;
+      return await _openEntry(entry,
+              modelKnown: modelKnown, returnOnPair: returnOnPair) ==
+          BandFlowResult.pairedWearable;
     } catch (e) {
       if (mounted) {
         setState(() => _problem = l?.pairSensorCouldNotPair(e.toString()) ??
             'Could not pair that device: $e');
       }
+      return false;
     } finally {
       if (mounted) setState(() => _locked = false);
     }
@@ -318,11 +348,14 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   /// First run, strap only: a paired strap is not a source, so the route would
   /// stay on pairing with nothing saying it was saved. Moving on is the answer.
   Future<void> _strapOnly() async {
-    await _browseEntry(kBleHrs, confirmed: true);
+    // First run: the sensor screen closes itself once the strap is saved.
+    final paired = await _browseEntry(kBleHrs,
+        confirmed: true, returnOnPair: widget.onSkip != null);
     if (!mounted) return;
-    // A row, not a count: re-pairing upserts the same row, and a strap saved
-    // before this fix is already there.
-    if (context.read<AppState>().sensors.any((r) => r['adapter_id'] == kBleHrs.id)) {
+    // The result first: the list is stale when its refresh failed. A row
+    // otherwise, for a strap that was already there.
+    if (paired ||
+        context.read<AppState>().sensors.any((r) => r['adapter_id'] == kBleHrs.id)) {
       widget.onSkip?.call();
     }
   }
@@ -407,9 +440,12 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     final blocker = heldByMainDevice(context.read<AppState>().sensors, entry,
         bandPaired: hasMainBand, bandName: mainBandName);
     if (blocker != null) {
-      setState(() => _problem = AppLocalizations.of(context)
-              ?.pairOneMainDevice(blocker) ??
-          '$blocker is your device now. Forget it before pairing another one.');
+      // A sheet, not the card above the list: the tapped row can be far
+      // below it.
+      await showReasonSheet(
+          context,
+          AppLocalizations.of(context)?.pairOneMainDevice(blocker) ??
+              '$blocker is your device now. Forget it before pairing another one.');
       return BandFlowResult.closed;
     }
     if (entry.isFramed) {
@@ -630,7 +666,13 @@ class DevicePickerView extends StatelessWidget {
                       hit(deviceCategoryBlurb(null, e))))
                 f,
           ];
-    final noMatch = found.isNotEmpty && searched.isEmpty;
+    final noMatch = searched.isEmpty &&
+        (found.isNotEmpty ||
+            (q.isNotEmpty &&
+                this.categories.isEmpty &&
+                !scanning &&
+                notice == null &&
+                problem == null));
     // The pills read the whole list; the filter narrows what is drawn.
     final kinds = [
       for (final f in searched) ?_foundKind(f),
@@ -690,7 +732,7 @@ class DevicePickerView extends StatelessWidget {
                 if (heldBack != null)
                   StatusCard(
                     l?.pairSensorSearchWouldHideSheet ??
-                        'Searching would hide the system pairing sheet',
+                        'Have a WHOOP? Pair it first',
                     heldBack!,
                     fix: l?.pairSensorSearchAnyway ?? 'Search anyway',
                     icon: LucideIcons.triangleAlert,
@@ -704,8 +746,11 @@ class DevicePickerView extends StatelessWidget {
                     icon: LucideIcons.searchX,
                   )
                 // Right after a pair the list is cleared on purpose; the
-                // notice says what happened, so no "Nothing found yet".
-                else if (notice == null || shownFound.isNotEmpty || scanning)
+                // notice says what happened, so no "Nothing found yet". A
+                // scan that failed has its own card below.
+                else if (shownFound.isNotEmpty ||
+                    scanning ||
+                    (notice == null && problem == null))
                   _NearbySection(
                     found: shownFound,
                     scanning: scanning,
@@ -724,7 +769,7 @@ class DevicePickerView extends StatelessWidget {
                   const SizedBox(height: S.x4),
                   StatusCard(
                     l?.pairSensorThatDidNotWork ?? 'That did not work',
-                    problem!,
+                    pairErrorText(l, problem!),
                     icon: LucideIcons.circleAlert,
                   ),
                 ],
@@ -946,7 +991,7 @@ String deviceCategoryBlurb(AppLocalizations? l, BandEntry e) {
       'gen4' || 'gen5' => l?.devicePickerBlurbBand ??
           'The strap this app is built around. WHOOP 4 or 5.',
       'oura' => l?.devicePickerBlurbRing ??
-          'Reads the ring directly — no Oura account or subscription.',
+          'An Oura ring. No Oura subscription needed.',
       'polar_pmd' => l?.devicePickerBlurbPolarPmd ??
           'A Polar Verity Sense or OH1. Beat timing measured optically, '
               'streamed during a workout, same as a chest strap.',
@@ -954,7 +999,7 @@ String deviceCategoryBlurb(AppLocalizations? l, BandEntry e) {
           'A sports watch. Reads battery and live heart rate — recorded '
               'activities stay on the watch.',
       'ultrahuman' => l?.devicePickerBlurbUltrahuman ??
-          'Reads the ring directly — no account, no key exchange.',
+          'An Ultrahuman ring. Syncs heart rate, steps, skin temperature, HRV and SpO2. Experimental.',
       'miband234' => l?.devicePickerBlurbMiband234 ??
           'Mi Band 2 or 3: heart rate, steps and sleep. Unpair it from Mi '
               'Fit or Zepp first, or reset it. Tap the band if it buzzes. Mi '

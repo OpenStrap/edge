@@ -44,13 +44,10 @@ void main() {
     expect(out.files.single.problem, isFalse);
   });
 
-  test('the onboarding gate moves on after a rows-only restore', () async {
+  test('the onboarding gate holds on a rows-only restore', () async {
     final app = _Spy(4);
     final out = await runImport(app, [backup]);
-    expect(await settleOnboardImport(app, out), isFalse);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getKeys(), isNotEmpty,
-        reason: 'the onboarding choice was recorded');
+    expect(await settleOnboardImport(app, out), isTrue);
   });
 
   test('a restore that changed nothing does not claim it was all here',

@@ -48,7 +48,7 @@ class SlotTable extends StatelessWidget {
           width: bigText(c) ? 72 : 84,
           alignment: Alignment.center,
           color: focus == s ? p.wash(slotColor(s), strength: .55) : null,
-          child: Opacity(opacity: dim == s ? .28 : 1, child: child),
+          child: Opacity(opacity: dim == s ? .6 : 1, child: child),
         );
     Widget line(Widget label, Widget a, Widget b,
             {Key? key, bool top = true, double v = S.x3}) =>
@@ -79,10 +79,15 @@ class SlotTable extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(slotIcon(s), size: 16, color: p.on(slotColor(s))),
             const SizedBox(height: 3),
-            Text(slotLabel(l, s),
-                key: ValueKey('slot-head-${s.name}'),
-                textAlign: TextAlign.center,
-                style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+            // The column is fixed width: shrink a long word, never split it.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(slotLabel(l, s).replaceFirst(' ', '\n'),
+                  key: ValueKey('slot-head-${s.name}'),
+                  textAlign: TextAlign.center,
+                  style:
+                      F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w700)),
+            ),
           ]),
         );
     Widget row(SlotRow r) {

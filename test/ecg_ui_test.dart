@@ -121,7 +121,28 @@ class _Saved extends EcgController {
   Future<void> begin(EcgWrist wrist) async {}
 }
 
+/// A reading that fails as soon as it is begun.
+class _Failed extends _Saved {
+  @override
+  EcgCaptureState get state =>
+      const EcgCaptureState(phase: EcgCapturePhase.failed);
+
+  @override
+  Future<void> begin(EcgWrist wrist) async => notifyListeners();
+}
+
 void main() {
+  testWidgets('a finished reading stops asking for frames', (t) async {
+    await _pump(
+      t,
+      EcgCaptureScreen(wrist: EcgWrist.right, controller: _Failed()),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Reading failed'), findsOneWidget);
+    expect(t.binding.hasScheduledFrame, isFalse);
+  });
+
   testWidgets('View reading hands the id back instead of pushing a detail', (
     t,
   ) async {
@@ -327,7 +348,7 @@ void main() {
       final text = _allText(t);
       expect(text, contains('Reading failed'));
       expect(text, contains('The band disconnected.'));
-      expect(text, contains('stopped on the next connection'));
+      expect(text, contains('stopped the next time it connects'));
       await _pump(
         t,
         _body(
@@ -360,6 +381,8 @@ void main() {
         ),
       );
       expect(_allText(t), contains('Finish the other live session'));
+      // The reason is a machine code, not copy.
+      expect(_allText(t), isNot(contains('workout')));
     });
   });
 

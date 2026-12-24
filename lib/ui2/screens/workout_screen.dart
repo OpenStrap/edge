@@ -66,7 +66,7 @@ import '../streak/streak_sheet.dart';
 import '../streak/streak_tile.dart';
 import '../streak/streak_unlock.dart';
 import 'detail_load.dart';
-import 'home_screen.dart' show unitsOf;
+import 'home_screen.dart' show staleInsightsCard, staleReasonOf, unitsOf;
 import 'log_workout.dart';
 import 'metric_detail.dart' show MetricDetail, detailLinkRow;
 import 'nutrition_screen.dart';
@@ -218,9 +218,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                       loc?.workoutLoadFailedTitle ??
                           'Activity could not be read',
                       loc?.workoutLoadFailedBody ??
-                          'Your sessions failed to load. Nothing was deleted '
-                              '— this is a read that went wrong, not missing '
-                              'data.',
+                          'Nothing was deleted.',
                       icon: LucideIcons.triangleAlert,
                       fix: loc?.homeTryAgain ?? 'Try again',
                       onFix: () => _load(LoadCause.retry),
@@ -345,25 +343,35 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               final today = DateTime.now().weekday - 1;
               final done = d.weekDays.contains(i);
               return Expanded(
-                child: Column(children: [
-                  Text(days[i], style: F.over.copyWith(color: p.ink3)),
-                  const SizedBox(height: S.x2),
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: done
-                            ? p.wash(C.green, strength: 1.5)
-                            : (i == today ? p.fill(C.purple) : p.card2)),
-                    child: Icon(
-                        done
-                            ? LucideIcons.check
-                            : (i == today ? LucideIcons.play : null),
-                        size: 14,
-                        color: done ? p.on(C.green) : p.inkOnFill),
-                  ),
-                ]),
+                child: Semantics(
+                  // 2024-01-01 was a Monday.
+                  label: [
+                    DateFormat.EEEE(loc?.localeName)
+                        .format(DateTime(2024, 1, 1 + i)),
+                    if (done) loc?.workoutDayDoneLabel ?? 'workout done',
+                  ].join(', '),
+                  selected: i == today,
+                  excludeSemantics: true,
+                  child: Column(children: [
+                    Text(days[i], style: F.over.copyWith(color: p.ink3)),
+                    const SizedBox(height: S.x2),
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: done
+                              ? p.wash(C.green, strength: 1.5)
+                              : (i == today ? p.fill(C.purple) : p.card2)),
+                      child: Icon(
+                          done
+                              ? LucideIcons.check
+                              : (i == today ? LucideIcons.play : null),
+                          size: 14,
+                          color: done ? p.on(C.green) : p.inkOnFill),
+                    ),
+                  ]),
+                ),
               );
             }),
           ),
@@ -426,12 +434,24 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   /// nullable so a bodyweight set is not a zero-kilo set, which means a week of
   /// pull-ups contributes nothing here and must not be read as an easy week.
   /// No records, no bests, no comparison with last week.
-  Widget _tonnageCard(BuildContext c, P p, _WorkoutData d) {
+  Widget _tonnageCard(BuildContext c, P p, _WorkoutData data) {
     final loc = AppLocalizations.of(c);
-    final end = d.trimpEnd ?? DateTime.now();
+    final end = data.trimpEnd ?? DateTime.now();
+    // Stored in kg; drawn and read out in the unit the sets were logged in.
+    final u = unitsOf(c);
+    final d = (
+      trimpEnd: data.trimpEnd,
+      tonnagePartial: data.tonnagePartial,
+      tonnage7: <double?>[
+        for (final v in data.tonnage7)
+          v == null ? null : u?.weightValue(v) ?? v,
+      ],
+    );
     final axis = AxisSpec.of([for (final v in d.tonnage7) ?v], floor: 0);
     final title = loc?.workoutMechanicalLoadTitle ?? 'Mechanical load';
-    final unit = loc?.workoutKgLiftedUnit ?? 'kg lifted';
+    final unit = u?.isImperial == true
+        ? (loc?.workoutLbLiftedUnit ?? 'lb lifted')
+        : (loc?.workoutKgLiftedUnit ?? 'kg lifted');
     return Surface(
       child: SlotScrub(
         series: d.tonnage7,
@@ -444,6 +464,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ChartFrame(
+              section: _model.key,
               title: title,
               unit: unit,
               height: 88,
@@ -456,16 +477,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                       'Reps × load over the sets you logged with a weight. ') +
                   (d.tonnagePartial
                       ? (loc?.workoutTonnageFootnotePartial ??
-                          'Sets logged without one are not in it, so '
-                              'this is a floor rather than a total. ')
+                          'Sets logged without a weight are not counted, so the real '
+                              'total is higher. ')
                       : '') +
                   (VitalsOnlyMode.instance.on
                       ? (loc?.workoutTonnageFootnoteOutroNoScores ??
-                          'Exact for what you typed and worthless across '
-                              'exercises.')
+                          "Don't compare totals between different exercises.")
                       : (loc?.workoutTonnageFootnoteOutro ??
-                          'Exact for what you typed and worthless across exercises — '
-                              'kept out of strain and recovery for that reason.')),
+                          "Don't compare totals between different exercises. "
+                              'Not counted in Strain or Recovery.')),
               series: d.tonnage7,
               child: scrub(CustomPaint(
                 size: Size.infinite,
@@ -536,8 +556,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           loc?.workoutZonesUnreadableTitle ??
               'Heart-rate zones could not be read',
           loc?.workoutZonesUnreadableBody ??
-              'Your heart-rate zone data failed to load. Nothing was deleted; this '
-                  'is a read that went wrong, not missing data.',
+              'Nothing was deleted.',
           icon: LucideIcons.triangleAlert,
           fix: loc?.homeTryAgain ?? 'Try again',
           onFix: () => _load(LoadCause.retry),
@@ -602,6 +621,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ChartFrame(
+                section: _model.key,
                 title: title,
                 unit: 'min',
                 height: 88,
@@ -617,8 +637,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                     (recorded.length == 7
                         ? (loc?.workoutDailyLoadAllDays ?? 'Last seven days.')
                         : (loc?.workoutDailyLoadPartialDays(recorded.length) ??
-                            '${recorded.length} of the last seven days '
-                                'produced a figure.')),
+                            'Data for ${recorded.length} of the last 7 days.')),
                 series: totals,
                 child: scrub(CustomPaint(
                   size: Size.infinite,
@@ -682,6 +701,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   Widget _loadCard(BuildContext c, P p, _WorkoutData d) {
     final loc = AppLocalizations.of(c);
     if (d.load == null) {
+      // Trends withheld for a rebuild is not the same as too little history.
+      final stale = staleInsightsCard(d.stale, null, loc);
+      if (stale != null) return stale;
       return StatusCard(
         loc?.workoutNoLoadTitle ?? 'No training load yet',
         d.loadNote ??
@@ -702,21 +724,27 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               Text(ld.ctl.round().toString(),
                   style: F.n34.copyWith(color: p.ink)),
               const SizedBox(width: S.x2),
-              Flexible(
+              Expanded(
                 child: Text(loc?.workoutFitnessLabel ?? 'fitness',
                     style: F.cap.copyWith(color: p.ink3)),
               ),
-              const Spacer(),
-              if (ld.estimated) ...[
-                Pill(loc?.wearableEstimated ?? 'Estimated', C.purple),
-                const SizedBox(width: S.x2),
-              ],
-              if (ld.tsb != null)
-                Flexible(
-                  child: Pill(
-                      _form(c, ld.tsb!), ld.tsb! >= 0 ? C.green : C.orange),
-                ),
             ]),
+        // Their own line: sharing the headline's row, the form word (the
+        // card's verdict) got a third of what was left and ellipsized.
+        if (ld.estimated || ld.tsb != null) ...[
+          const SizedBox(height: S.x2),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+              if (ld.estimated)
+                Pill(loc?.wearableEstimated ?? 'Estimated', C.purple,
+                    wrap: true),
+              if (ld.tsb != null)
+                Pill(_form(c, ld.tsb!), ld.tsb! >= 0 ? C.green : C.orange,
+                    wrap: true),
+            ]),
+          ),
+        ],
         if (d.trimp7.any((v) => v != null)) ...[
           const SizedBox(height: S.x4),
           Builder(builder: (_) {
@@ -736,6 +764,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   ChartFrame(
+                    section: _model.key,
                     title: title,
                     unit: unit,
                     height: 88,
@@ -748,13 +777,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                             c, DateTime(end.year, end.month, end.day - i)),
                     ],
                     footnote: (loc?.workoutDailyLoadFootnoteIntro ??
-                            'Heart points with no cap: minutes in each heart-rate zone, harder zones counting more. Strain reads the same heart rate on a 0–21 scale. ') +
+                            'Minutes in each heart-rate zone, with harder zones counting more. No upper limit, unlike Strain (0–21). ') +
                         (days == 7
                             ? (loc?.workoutDailyLoadAllDays ??
                                 'Last seven days.')
                             : (loc?.workoutDailyLoadPartialDays(days) ??
-                                '$days of the last '
-                                    'seven days produced a figure.')),
+                                'Data for $days of the last 7 days.')),
                     series: d.trimp7,
                     child: scrub(CustomPaint(
                       size: Size.infinite,
@@ -824,10 +852,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           child: Row(children: [
             Icon(LucideIcons.search, size: 17, color: p.ink3),
             const SizedBox(width: S.x2),
-            Text(
-                loc?.workoutSearchActivitiesCount(allActivities.length) ??
-                    'Search ${allActivities.length} activities',
-                style: F.body.copyWith(color: p.ink3)),
+            Expanded(
+              child: Text(
+                  loc?.workoutSearchActivitiesCount(allActivities.length) ??
+                      'Search ${allActivities.length} activities',
+                  style: F.body.copyWith(color: p.ink3)),
+            ),
           ]),
         ),
       ),
@@ -907,11 +937,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         ),
       if (d.weightKg != null) ...[
         const SizedBox(height: S.x5),
-        StatusCard(
-          loc?.workoutCalorieEstimatesTitle ?? 'Calorie figures are estimates',
-          uiText(c, kCalorieWhy),
-          icon: LucideIcons.flame,
-        ),
+        Text(uiText(c, kCalorieWhy),
+            style: F.cap.copyWith(color: p.ink3)),
       ],
     ];
   }
@@ -996,11 +1023,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
     if (d.workouts.isEmpty) {
+      // The list is one month; the tracked count is all time.
+      final older = (d.workoutsTracked ?? 0) > 0;
       return [
         ..._suggestionCards(c, d),
         StatusCard(
-          loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet',
-          loc?.workoutNoSessionsBody ?? 'Sessions appear here once you start one.',
+          older
+              ? (loc?.workoutNoRecentSessionsTitle ??
+                  'No sessions in the last 31 days')
+              : (loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet'),
+          older
+              ? (loc?.workoutNoRecentSessionsBody ??
+                  'This list shows the last 31 days. Older sessions are still saved.')
+              : (loc?.workoutNoSessionsBody ??
+                  'Sessions appear here once you start one.'),
           fix: loc?.workoutStartWorkoutFix ?? 'Start a workout',
           onFix: () => _openPicker(c, d),
           icon: LucideIcons.dumbbell,
@@ -1015,13 +1051,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final importedThisWeek = d.weekImported;
     return [
       ..._suggestionCards(c, d),
-      Row(children: [
+      _sumTiles(c, [
         Expanded(child: _sum(p, '${d.workoutsTracked ?? d.workouts.length}',
             loc?.workoutTrackedLabel ?? 'Tracked')),
-        const SizedBox(width: S.x3),
         Expanded(child: _sum(p, '${d.weekCount}',
             loc?.workoutThisWeek ?? 'This week')),
-        const SizedBox(width: S.x3),
         // Vitals only: the For you headline's figure, in place of summed
         // strain.
         if (VitalsOnlyMode.instance.on)
@@ -1064,6 +1098,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       ..._morningAfter(c, p, d),
       ..._strengthProgressLink(c, d),
       const SizedBox(height: S.x5),
+      Text(loc?.workoutLast31Days ?? 'Last 31 days',
+          style: F.cap.copyWith(color: p.ink3)),
+      const SizedBox(height: S.x3),
       for (final w in d.workouts) ...[
         _HistoryRow(w,
             weightKg: d.weightKg,
@@ -1093,7 +1130,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                       LogWorkout(
                         sessionId: w.id,
                         start: w.start,
-                        end: w.start.add(w.duration),
+                        // The stored end, not start + duration: duration
+                        // leaves pauses out, so that would cut the window short.
+                        end: (w.end?.isAfter(w.start) ?? false)
+                            ? w.end
+                            : w.start.add(w.duration),
                         activity: w.activity,
                         title: loc?.workoutFixTimes ?? 'Fix the times',
                       ),
@@ -1208,6 +1249,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   String? _importNote;
   bool _importFailed = false;
 
+  /// Bumped as a tapped import starts and ends: an automatic one that
+  /// overlaps it stays quiet.
+  int _importRun = 0;
+
   @override
   void initState() {
     super.initState();
@@ -1223,11 +1268,29 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   }
 
   Future<void> _setAutoImport(bool v) async {
+    // An import the user starts from here on owns the note.
+    final run = _importRun;
     setState(() => _autoImport = v);
     await AutoWorkoutImport.setEnabled(v);
-    // Silent by design: the tick only arms the hourly sweep. The refresh
-    // icon beside it is what asks for access.
-    if (v) unawaited(AutoWorkoutImport.maybeRun());
+    if (!v) {
+      if (mounted && run == _importRun) setState(() => _importNote = null);
+      return;
+    }
+    // Never prompts: the tick only arms the hourly sweep. The refresh icon
+    // beside it is what asks for access, so say so when it is still needed.
+    final res = await AutoWorkoutImport.maybeRun();
+    if (!mounted || !_autoImport || _importing || run != _importRun) return;
+    final failed = res == AutoImportOutcome.failed;
+    if (!failed && res != AutoImportOutcome.skipped) return;
+    final loc = AppLocalizations.of(context);
+    setState(() {
+      _importNote = failed
+          ? (loc?.workoutImportFailedRetry(storeName) ??
+              'Could not import from $storeName. Try again.')
+          : (loc?.workoutAutoImportNeedsAccess(storeName) ??
+              'Tap the refresh arrow once to allow access to $storeName.');
+      _importFailed = failed;
+    });
   }
 
   /// Read the store, then reload the tab so the new rows are in the list the
@@ -1240,6 +1303,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   /// after the fact, which a "since last time" cursor would miss forever.
   Future<void> _importWorkouts({bool silent = false}) async {
     if (_importing) return;
+    _importRun++;
     setState(() {
       _importing = true;
       // The auto path shares this body but must not speak over it: no note
@@ -1256,7 +1320,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         final loc = AppLocalizations.of(context);
         setState(() {
           _importNote = loc?.workoutImportDenied(storeName) ??
-              '$storeName did not grant workouts. Nothing was read.';
+              'Allow OpenStrap to read workouts in $storeName, then tap '
+                  'refresh.';
           _importFailed = true;
         });
         return;
@@ -1267,8 +1332,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         final loc = AppLocalizations.of(context);
         setState(() {
           _importNote = loc?.workoutImportEmpty(storeName) ??
-              'Nothing came back. $storeName holds no workouts '
-                  'inside the window it will share.';
+              'No workouts found in $storeName. If you expected some, check '
+                  'that OpenStrap is allowed to read them.';
           _importFailed = false;
         });
         return;
@@ -1298,13 +1363,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         _importFailed = false;
       });
     } catch (e) {
+      debugPrint('workout import: $e');
       if (!mounted) return;
       final loc = AppLocalizations.of(context);
       setState(() {
-        _importNote = loc?.workoutImportFailed(e.toString()) ?? 'Failed: $e';
+        _importNote = loc?.workoutImportFailedRetry(storeName) ??
+            'Could not import from $storeName. Try again.';
         _importFailed = true;
       });
     } finally {
+      _importRun++;
       if (mounted) {
         setState(() => _importing = false);
         reload();
@@ -1379,10 +1447,32 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     );
   }
 
+  /// Three across; stacked at large text, where a third of a phone splits a
+  /// one-word label down the middle. Each child is an [Expanded].
+  Widget _sumTiles(BuildContext c, List<Expanded> tiles) =>
+      MediaQuery.textScalerOf(c).scale(1) >= 1.3
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, t) in tiles.indexed) ...[
+                  if (i > 0) const SizedBox(height: S.x3),
+                  t.child,
+                ],
+              ])
+          : Row(children: [
+              for (final (i, t) in tiles.indexed) ...[
+                if (i > 0) const SizedBox(width: S.x3),
+                t,
+              ],
+            ]);
+
   Widget _sum(P p, String v, String l) => Surface(
-        pad: const EdgeInsets.symmetric(vertical: S.x4),
+        pad: const EdgeInsets.symmetric(vertical: S.x4, horizontal: S.x1),
         child: Column(children: [
-          Text(v, style: F.n24.copyWith(color: p.ink), maxLines: 1),
+          FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(v,
+                  style: F.n24.copyWith(color: p.ink), maxLines: 1)),
           const SizedBox(height: S.x1),
           Text(l,
               style: F.over.copyWith(color: p.ink3),
@@ -1424,6 +1514,9 @@ class WorkoutQuickTile extends StatelessWidget {
   }
 }
 
+/// A summary is being read for [_HistoryRow._open]: repeat taps are ignored.
+bool _openingSession = false;
+
 /// One past session. Taps through to the same summary a live session lands
 /// on, built from the stores rather than from the six columns in this row —
 /// the heart-rate curve, the sets and the route are all read on open.
@@ -1452,8 +1545,15 @@ class _HistoryRow extends StatelessWidget {
       this.onChanged});
 
   Future<void> _open(BuildContext c) async {
+    if (_openingSession) return;
+    _openingSession = true;
     final nav = Navigator.of(c);
-    final r = await _detailOf(c.read<AppState>(), w);
+    final ActivityResult r;
+    try {
+      r = await _detailOf(c.read<AppState>(), w);
+    } finally {
+      _openingSession = false;
+    }
     await nav.push(MaterialPageRoute(
         builder: (_) => ActivitySummary(r, weightKg: weightKg)));
     onChanged?.call();
@@ -1465,6 +1565,9 @@ class _HistoryRow extends StatelessWidget {
     final loc = AppLocalizations.of(c);
     final a = w.activity;
     final stats = _stats(c);
+    final scoreLabel = VitalsOnlyMode.instance.on
+        ? (loc?.logWorkoutUseBandHr ?? 'Use band heart rate')
+        : (loc?.logWorkoutScoreWithBand ?? 'Score with band heart rate');
     return Surface(
       // An imported row does not open the summary: that screen shows a
       // session THIS band measured and has nowhere to say whose workout it is.
@@ -1488,11 +1591,10 @@ class _HistoryRow extends StatelessWidget {
                     Row(
                       children: [
                         Flexible(
-                          // The store's own word for it when it is not ours: the
-                          // catalogue knows the ~40 types this app can start, and
-                          // "Workout" over a surf loses the one thing we were told.
+                          // An imported type the catalogue lacks is named after
+                          // the store's own word, so this covers both.
                           child: Text(
-                            w.importedTitle ?? a.displayName(c),
+                            a.displayName(c),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           style: F.body.copyWith(
@@ -1502,7 +1604,11 @@ class _HistoryRow extends StatelessWidget {
                     // list this session shows up in.
                     if (w.private) ...[
                       const SizedBox(width: S.x2),
-                      Icon(LucideIcons.lock, size: 13, color: p.ink3),
+                      Icon(LucideIcons.lock,
+                          size: 13,
+                          color: p.ink3,
+                          semanticLabel:
+                              loc?.activitySummaryPrivate ?? 'Private'),
                     ],
                   ]),
                   // "Apple Watch · Today, 07:12". The source is not decoration
@@ -1553,7 +1659,7 @@ class _HistoryRow extends StatelessWidget {
         for (var i = 0; i < stats.length; i++) ...[
           if (i > 0) Divider(color: p.line, height: S.x5),
           PosterStatRow(
-            icon: statIcon(stats[i].$1),
+            icon: stats[i].$4,
             label: stats[i].$1,
             value: stats[i].$2,
             unit: stats[i].$3,
@@ -1563,17 +1669,26 @@ class _HistoryRow extends StatelessWidget {
         // The way to correct a window the detector clipped, or one a session
         // started late. Nested inside the card's own tap: the inner Pressable
         // wins, so the row still opens the summary everywhere else.
-        if (onRetime != null) ...[
+        // An imported row's one action is named the same way.
+        if (onRetime != null || onScore != null) ...[
           Divider(color: p.line, height: S.x5),
           Pressable(
-            onTap: onRetime,
-            semanticLabel: loc?.workoutFixTimesOnSessionLabel ??
-                'Fix the times on this session',
+            onTap: onRetime ?? onScore,
+            semanticLabel: onScore != null
+                ? scoreLabel
+                : (loc?.workoutFixTimesOnSessionLabel ??
+                    'Fix the times on this session'),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(LucideIcons.clock, size: 14, color: p.on(C.blue)),
+              Icon(
+                  onScore != null ? LucideIcons.heartPulse : LucideIcons.clock,
+                  size: 14,
+                  color: p.on(C.blue)),
               const SizedBox(width: S.x2),
               Flexible(
-                child: Text(loc?.workoutFixTimes ?? 'Fix the times',
+                child: Text(
+                    onScore != null
+                        ? scoreLabel
+                        : (loc?.workoutFixTimes ?? 'Fix the times'),
                     textAlign: TextAlign.center,
                     style: F.cap.copyWith(
                         color: p.on(C.blue), fontWeight: FontWeight.w600)),
@@ -1591,7 +1706,7 @@ class _HistoryRow extends StatelessWidget {
   /// quietly loses its calorie line reads as a lighter session rather than an
   /// uncosted one. The unit is null in that case — 'Not costed kcal' is not a
   /// sentence.
-  List<(String, String, String?)> _stats(BuildContext c) {
+  List<(String, String, String?, IconData)> _stats(BuildContext c) {
     final loc = AppLocalizations.of(c);
     final units = c.watch<UnitsController>();
     final timeLabel = loc?.workoutTimeStatLabel ?? 'Time';
@@ -1605,25 +1720,33 @@ class _HistoryRow extends StatelessWidget {
           // shown under the source's name a line above — never added to ours,
           // because two devices' calorie models summed is a number neither of
           // them would stand behind.
-          (timeLabel, hms(w.duration), null),
+          (timeLabel, hms(w.duration), null, statIcon('Time')),
           if (w.distanceM != null && w.distanceM! > 0)
             (loc?.workoutDistanceStatLabel ?? 'Distance',
                 displayFixed(units.distanceValue(w.distanceM!), 2),
-                units.distanceUnit),
+                units.distanceUnit,
+                statIcon('Distance')),
           if (w.calories != null)
-            (caloriesLabel, grouped(w.calories!), 'kcal'),
+            (caloriesLabel, grouped(w.calories!), 'kcal', statIcon('Calories')),
         ]
       : [
-          (timeLabel, hms(w.duration), null),
+          (timeLabel, hms(w.duration), null, statIcon('Time')),
           if (w.calories == null)
-            (caloriesLabel, loc?.workoutNotCostedValue ?? 'Not costed', null)
+            (
+              caloriesLabel,
+              loc?.workoutNotCostedValue ?? 'Not calculated',
+              null,
+              statIcon('Calories'),
+            )
           else
-            (caloriesLabel, grouped(w.calories!), 'kcal'),
+            (caloriesLabel, grouped(w.calories!), 'kcal', statIcon('Calories')),
           if (w.maxHr == null)
             (loc?.workoutMaxHrStatLabel ?? 'Max HR',
-                loc?.workoutNoReadingValue ?? 'No reading', null)
+                loc?.workoutNoReadingValue ?? 'No reading', null,
+                statIcon('Max HR'))
           else
-            (loc?.workoutMaxHrStatLabel ?? 'Max HR', '${w.maxHr}', 'bpm'),
+            (loc?.workoutMaxHrStatLabel ?? 'Max HR', '${w.maxHr}', 'bpm',
+                statIcon('Max HR')),
         ];
   }
 }
@@ -1706,20 +1829,70 @@ ActivityHost activityHost(AppState app,
   // the sets lost — used to read a null id, return the draft untouched, throw
   // nothing, and be reported to the user as saved.
   String? sessionId;
+  // The session this host started or reopened. A stop from the lock screen or
+  // the band has already cleared `activeWorkout` when the live screen asks.
+  // Its tallies outlive the stop, so the summary of a session ended elsewhere
+  // still has them.
+  var opened = app.activeWorkout;
   return ActivityHost(
-    feed: () => _feedOf(app),
-    onStart: (a) => _startSession(app, a),
+    feed: () {
+      // A session that began after this screen's draft is not this screen's.
+      final running = app.activeWorkout;
+      final d = LiveDraft.current;
+      final newer = running != null &&
+          d != null &&
+          d.startedAt.isBefore(running.startTime);
+      return newer
+          ? _feedOf(app, opened, ownRoute: false)
+          : _feedOf(app, running ?? opened);
+    },
+    onStart: (a) async {
+      final ok = await _startSession(app, a);
+      if (ok) {
+        opened = app.activeWorkout;
+        // The last session's id: a finish of this one must not write there.
+        sessionId = null;
+      }
+      return ok;
+    },
     onFinish: (draft) {
       // Kept on the draft too: a retry from a reopened draft has a new host.
-      sessionId ??= app.activeWorkout?.workoutId ??
-          LiveDraft.current?.data['session_id'] as String?;
-      if (sessionId != null) LiveDraft.current?.put('session_id', sessionId);
-      return _finishSession(app, draft, sessionId);
+      // This host's own session before whatever is running now: a session
+      // started since is not the one being finished.
+      final running = app.activeWorkout?.workoutId;
+      sessionId = LiveDraft.current?.data['session_id'] as String? ??
+          sessionId ??
+          opened?.workoutId ??
+          running;
+      // Writing to an old draft would persist it over the newer session's.
+      final newer =
+          opened != null && running != null && running != opened!.workoutId;
+      if (sessionId != null && !newer) {
+        LiveDraft.current?.put('session_id', sessionId);
+      }
+      return _finishSession(app, draft, sessionId,
+          opened?.workoutId == sessionId ? opened : null);
     },
     onSets: (sets) => _bankSets(app, sets),
     history: history,
     bandConnected: app.isConnected,
     bandPaired: app.isPaired,
+    connection: app,
+    connectedNow: () => app.isConnected,
+    runningType: () => app.activeWorkout?.type,
+    prepareResume: (d) => fillDraftSets(d, app.activeWorkout?.workoutId),
+    runningStart: () {
+      // Asked when reopening: with no draft, or one begun in the running
+      // session, that session is the one this host will finish, whatever ran
+      // when it was built.
+      final running = app.activeWorkout, d = LiveDraft.current;
+      if (d == null ||
+          (running != null && !d.startedAt.isBefore(running.startTime))) {
+        opened = running;
+        sessionId = null;
+      }
+      return running?.startTime;
+    },
     buzz: app.buzzBand,
     ghostCandidates: ghostCandidatesFor,
     ghostRoute: ghostRouteOf,
@@ -1775,9 +1948,9 @@ Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
 /// Six of these ten fields used to be left unset, which is why the zone
 /// pill, the zone bar, the live distance and the session average heart rate
 /// were all inert. They all have producers; none of them needed new science.
-LiveFeed _feedOf(AppState app) {
-  final w = app.activeWorkout;
-  final rf = routeFeedOf(app.routeTracker);
+LiveFeed _feedOf(AppState app, LiveWorkoutState? w, {bool ownRoute = true}) {
+  // The recorder and the step count belong to whichever session is running.
+  final rf = routeFeedOf(ownRoute ? app.routeTracker : null);
   return LiveFeed(
     // The freshness-checked getter, not `device.liveHr`: the raw field keeps
     // its last value forever after an unintentional drop, which suppressed
@@ -1788,7 +1961,7 @@ LiveFeed _feedOf(AppState app) {
     zone: app.liveZone,
     calories: w?.caloriesOrNull,
     strain: w?.strain,
-    steps: app.workoutStepsMeasured,
+    steps: ownRoute ? app.workoutStepsMeasured : null,
     zoneMinutes: w?.zoneMinutes() ?? const [],
     // The SET those minutes were binned with, not a second resolution of the
     // anchors: `zoneSet` is pinned at session start precisely so a mid-session
@@ -1805,7 +1978,7 @@ LiveFeed _feedOf(AppState app) {
     points: rf.points,
     routeGaps: rf.gaps,
     vertices: rf.vertices,
-    distanceKm: app.liveDistanceKm,
+    distanceKm: ownRoute ? app.liveDistanceKm : null,
     position: rf.position,
     gpsActive: app.routeTracking,
     bandConnected: app.isConnected,
@@ -1827,8 +2000,11 @@ LiveFeed _feedOf(AppState app) {
 }
 
 /// The route half of the live feed, straight from the recorder.
-// ponytail: normalised again each call, O(fixes); cache on the fix count if a
-// long ride shows it.
+// Read about once a second by several live widgets, so the per-fix lists are
+// cached on the fix count (fixes are only ever appended).
+final _routeCache =
+    Expando<({int n, List<Offset> route, List<bool> gaps})>();
+
 @visibleForTesting
 ({
   List<Offset> route,
@@ -1836,15 +2012,23 @@ LiveFeed _feedOf(AppState app) {
   List<bool> gaps,
   List<RouteVertex> vertices,
   LatLng? position,
-}) routeFeedOf(RouteTracker? t) => (
-      route: _normalise(t?.points ?? const []),
-      points: t?.points ?? const [],
-      gaps: t?.gaps ?? const [],
-      vertices: t?.path.value ?? const [],
-      // No fix while the stream is stalled: `current` keeps the last accepted
-      // fix, and a frozen runner against a moving ghost is a false gap.
-      position: t?.stalled.value == true ? null : t?.current.value,
-    );
+}) routeFeedOf(RouteTracker? t) {
+  final points = t?.points ?? const <RoutePoint>[];
+  var half = t == null ? null : _routeCache[t];
+  if (t != null && half?.n != points.length) {
+    half = _routeCache[t] =
+        (n: points.length, route: _normalise(points), gaps: t.gaps);
+  }
+  return (
+    route: half?.route ?? const [],
+    points: points,
+    gaps: half?.gaps ?? const [],
+    vertices: t?.path.value ?? const [],
+    // No fix while the stream is stalled: `current` keeps the last accepted
+    // fix, and a frozen runner against a moving ghost is a false gap.
+    position: t?.stalled.value == true ? null : t?.current.value,
+  );
+}
 
 /// The per-minute curve, padded out to the session's OWN length.
 ///
@@ -1894,41 +2078,68 @@ Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
   }
 }
 
+/// A draft opened on a session that was already running (a restore, a band
+/// start) has no sets. Without the stored ones the live screen opens on an
+/// empty log, and its next write replaces them. [d] is the draft of session
+/// [id]: one opened since is another session's and is left alone.
+Future<void> fillDraftSets(LiveDraft? d, String? id) async {
+  if (d == null || id == null || d.data.containsKey('sets')) return;
+  if (!identical(LiveDraft.current, d)) return;
+  final sets = _logFrom(await LocalDb.strengthSets(id)).sets;
+  if (sets.isEmpty ||
+      !identical(LiveDraft.current, d) ||
+      d.data.containsKey('sets')) {
+    return;
+  }
+  d.put('sets', loggedSetsToDraft(sets));
+}
+
 /// Close it: finalize the session, persist the sets the user typed and the
 /// privacy flag against its id, then hand back the result with the recorded
 /// route folded in.
 ///
 /// [id] is passed rather than read here so a retry still has one — see
 /// [activityHost].
-Future<ActivityResult> _finishSession(
-    AppState app, ActivityResult draft, String? id) async {
-  // Idempotent: on a retry the session is already stopped and this is a no-op.
-  await app.stopWorkout();
+Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
+    String? id, LiveWorkoutState? session) async {
+  // Idempotent: on a retry the session is already stopped and this is a no-op,
+  // and a session started since is not this one's to stop.
+  final running = app.activeWorkout?.workoutId;
+  if (id == null || running == null || running == id) await app.stopWorkout();
   if (id == null) return draft;
   // Under a minute with nothing typed, the stop dropped the session: nothing
   // below has a row to write against, and the live screen shows a notice
   // instead of a summary.
   if (app.wasDropped(id)) return draft.copyWith(dropped: true);
+  // The row is the record. A failed read leaves the draft's figures; no row
+  // at all means the session was deleted, and nothing is written for it.
+  Map<String, dynamic>? row;
+  var read = false;
+  try {
+    row = await LocalDb.session(id);
+    read = true;
+  } catch (_) {}
+  if (read && row == null) return draft;
   // The row exists from here on, so the summary can carry its id — which is
   // what TS-09's rating is written against. A draft that never reached the
-  // database keeps a null id and is never offered the prompt.
-  draft = draft.copyWith(sessionId: id);
+  // database keeps a null id and is never offered the prompt. The clock is the
+  // stop's, not this screen's: the two differ when it was ended elsewhere.
+  draft = draft.copyWith(
+      sessionId: id,
+      duration: session?.elapsed,
+      steps: (row?['steps'] as num?)?.toInt());
 
-  // The row is the record. A pack weight corrected on it while the session was
-  // live is newer than the draft's and `stopWorkout` kept it, so the summary
-  // shows that one and its stepper starts from what is stored. A distance
-  // typed on the row is not on the draft at all. A failed read leaves the
-  // draft's.
+  // A pack weight corrected on the row while the session was live is newer
+  // than the draft's and `stopWorkout` kept it, so the summary shows that one
+  // and its stepper starts from what is stored. A distance typed on the row is
+  // not on the draft at all.
   final name = draft.activity.name;
   if (loadCarried.contains(name) || distanceEntered.contains(name)) {
-    try {
-      final row = await LocalDb.session(id);
-      draft = draft.copyWith(
-          loadKg: (row?['load_kg'] as num?)?.toDouble(),
-          bodyKg: (row?['body_kg'] as num?)?.toDouble());
-      final enteredM = (row?['entered_distance_m'] as num?)?.toDouble();
-      if (enteredM != null) draft = draft.copyWith(enteredKm: enteredM / 1000);
-    } catch (_) {}
+    draft = draft.copyWith(
+        loadKg: (row?['load_kg'] as num?)?.toDouble(),
+        bodyKg: (row?['body_kg'] as num?)?.toDouble());
+    final enteredM = (row?['entered_distance_m'] as num?)?.toDouble();
+    if (enteredM != null) draft = draft.copyWith(enteredKm: enteredM / 1000);
   }
 
   // The privacy toggle, finally landing somewhere. `putSession` is
@@ -2416,6 +2627,10 @@ class _PastWorkout {
   final Activity activity;
   final DateTime start;
   final Duration duration;
+
+  /// `sessions.end_ts` for a session of ours. [duration] is active time, so
+  /// `start + duration` falls short of this by every pause.
+  final DateTime? end;
   final double? strain;
   final int? calories, avgHr, maxHr;
 
@@ -2447,19 +2662,13 @@ class _PastWorkout {
   /// opens, and what is printed under its name all come off this field.
   final String? importedFrom;
 
-  /// The health store's own name for the activity, already prettified.
-  ///
-  /// Carried because `activityByName` only resolves the types this app's own
-  /// catalogue has, and printing "Workout" over a HealthKit `SURFING` throws
-  /// away the one thing the store did tell us.
-  final String? importedTitle;
-
   /// Metres, from the recording app. Only imported rows carry it — a band
   /// session's distance is read on open with its route.
   final double? distanceM;
 
   const _PastWorkout(this.id, this.activity, this.start, this.duration,
-      {this.strain,
+      {this.end,
+      this.strain,
       this.calories,
       this.avgHr,
       this.maxHr,
@@ -2469,7 +2678,6 @@ class _PastWorkout {
       this.zoneMinutes = const [],
       this.private = false,
       this.importedFrom,
-      this.importedTitle,
       this.distanceM});
 
   String when(AppLocalizations? loc) {
@@ -2514,6 +2722,9 @@ class _WorkoutData {
   final double? weightKg;
   final _Load? load;
   final String? loadNote;
+
+  /// Why the cross-day rollup was withheld, if it was.
+  final Map<String, dynamic>? stale;
 
   /// Daily TRIMP, one slot per calendar day for the seven ending [trimpEnd].
   /// Null is a day that derived nothing — a hole the painter draws as a hole,
@@ -2596,6 +2807,7 @@ class _WorkoutData {
     this.weightKg,
     this.load,
     this.loadNote,
+    this.stale,
     this.trimp7 = const [],
     this.trimpEnd,
     this.tonnage7 = const [],
@@ -2721,6 +2933,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
           final a = activityByName(r['type'] as String?) ??
               Activity(importedWorkoutTitle(r['type']), LucideIcons.activity,
                   C.purple, Track.duration, 5.0);
+          final endTs = (r['end_ts'] as num?)?.toInt();
           past.add(_PastWorkout(
             (r['id'] as String?) ?? '',
             a,
@@ -2728,6 +2941,9 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
             // duration_min is minutes; Motion.tick × 60 × n keeps the one
             // Duration literal in theme.dart.
             Motion.tick * 60 * ((r['duration_min'] as num?)?.toInt() ?? 0),
+            end: endTs == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(endTs * 1000),
             strain: (r['strain'] as num?)?.toDouble(),
             calories: (r['calories'] as num?)?.round(),
             // The session's mean over its own HR stream, computed by the repo
@@ -2763,11 +2979,8 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
         final title = importedWorkoutTitle(r['kind']);
         past.add(_PastWorkout(
           (r['uuid'] as String?) ?? '',
-          // The icon and colour only, when the catalogue happens to know the
-          // type. The NAME always comes from the store — `activityByName`
-          // resolves the ~40 types this app can start, and the fallback would
-          // print "Workout" over a surf.
-          // Named after the store's type, not "Workout": scoring this row
+          // A type the catalogue knows gets its translated name. Any other is
+          // named after the store's type, not "Workout": scoring this row
           // saves `activity.typeKey`, and a generic fallback would replace
           // the import's sport with `workout`.
           activityByName(title) ??
@@ -2781,7 +2994,6 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
           calories: (r['energy_kcal'] as num?)?.round(),
           steps: (r['steps'] as num?)?.toInt(),
           importedFrom: src,
-          importedTitle: title,
           distanceM: (r['distance_m'] as num?)?.toDouble(),
         ));
       }
@@ -2883,6 +3095,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       weightKg: weight,
       load: load,
       loadNote: note,
+      stale: staleReasonOf(insights),
       trimp7: trimp,
       trimpEnd: end,
       tonnage7: tonnage7,

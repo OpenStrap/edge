@@ -868,7 +868,7 @@ class Section extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(S.x1, S.x5, S.x1, S.x2),
-          child: Row(
+          child: LayoutBuilder(builder: (c, box) => Row(
             // spaceBetween owns the gap, so the action sits on the right edge
             // however short the title is. Previously the title was Expanded
             // and the action Flexible — both default to flex: 1, so they split
@@ -889,7 +889,11 @@ class Section extends StatelessWidget {
                 ),
               ),
               if (action != null)
-                Flexible(
+                // Not flex: two flex halves capped the title at 50% even
+                // beside a short action.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: box.maxWidth * .45),
                   child: Pressable(
                     onTap: onAction,
                     child: Padding(
@@ -907,7 +911,7 @@ class Section extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
+          )),
         ),
         child,
       ],
@@ -962,7 +966,6 @@ class SignalCard extends StatelessWidget {
     final waiting = section == null ? pending : Shown.waiting(c, section!);
     return Surface(
       onTap: waiting ? null : onTap,
-      semanticLabel: waiting ? label : '$label, $value ${uiText(c, unit)}'.trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -974,7 +977,9 @@ class SignalCard extends StatelessWidget {
                 child: Text(
                   label,
                   style: F.cap.copyWith(color: p.ink2),
-                  maxLines: 1,
+                  // Two: a half-width tile cannot hold "Frecuencia
+                  // respiratoria" on one.
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1315,7 +1320,7 @@ class _TrendCardState extends State<TrendCard> {
       semanticLabel:
           '${w.label}, ${w.value} $displayUnit${band == null && w.delta.isNotEmpty ? ', ${w.delta}' : ''} ${w.window}${judgement.isEmpty ? '' : ', $judgement'}'
               .trim(),
-      child: Column(
+      child: ExcludeSemantics(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(w.label, style: F.cap.copyWith(color: p.ink2)),
@@ -1390,7 +1395,7 @@ class _TrendCardState extends State<TrendCard> {
           const SizedBox(height: S.x4),
           SizedBox(height: 64, child: plot),
         ],
-      ),
+      )),
     );
   }
 }
@@ -1421,7 +1426,6 @@ class InsightCard extends StatelessWidget {
       onTap: onTap,
       color: p.wash(color, strength: .65),
       elevation: 0,
-      semanticLabel: '$headline. $reason',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1524,16 +1528,23 @@ class ActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final wide = bigText(c);
+    // A long button label on slightly enlarged text restacks too: beside it
+    // the title column gets so narrow that words split.
+    // ponytail: length heuristic; measure with TextPainter if it misfires
+    final wide = bigText(c) ||
+        (cta.length > 10 && MediaQuery.textScalerOf(c).scale(1) > 1.15);
     // The CTA is never Flexible: it is a button label, and a clipped one reads
     // as a different word. Below the restack point it wins the row against the
     // title, which is the right loser; above it, it takes its own line.
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
-      decoration: BoxDecoration(color: p.fill(color), borderRadius: R.rSm),
+      decoration: BoxDecoration(
+          color: onTap == null ? p.card2 : p.fill(color), borderRadius: R.rSm),
       child: Text(
         cta,
-        style: F.cap.copyWith(color: p.inkOnFill, fontWeight: FontWeight.w600),
+        style: F.cap.copyWith(
+            color: onTap == null ? p.ink3 : p.inkOnFill,
+            fontWeight: FontWeight.w600),
       ),
     );
     final head = Row(
@@ -1566,7 +1577,6 @@ class ActionCard extends StatelessWidget {
     );
     return Surface(
       onTap: onTap,
-      semanticLabel: '$title. $meta. $cta',
       child: !wide
           ? head
           : Column(
@@ -1718,7 +1728,8 @@ class StatusCard extends StatelessWidget {
   /// honestly sit: the pipeline saw the day and keeps the first sentence, so a
   /// gap is ADDED to it, while a [why] written into a widget by someone who
   /// never saw the day is replaced by the thing that was measured. Null gap
-  /// leaves every existing card byte-identical.
+  /// leaves every existing card byte-identical. A need_baseline card leaves
+  /// the gap out: what it is missing is more nights, not that stretch.
   static StatusCard? forMetric(
     String what,
     Metric? m, {
@@ -1736,12 +1747,12 @@ class StatusCard extends StatelessWidget {
       what,
       told != null
           ? (gap == null ? told : '$told $gap')
-          : gap ??
+          : (need == null ? gap : null) ??
               (why.isNotEmpty
                   ? why
                   : need != null
                       ? 'Not enough history yet to know what normal looks like for you.'
-                      : 'Nothing recorded says why this is missing.'),
+                      : "We don't know why this is missing."),
       fix: need ?? '',
       onFix: onFix,
     );
@@ -1754,9 +1765,6 @@ class StatusCard extends StatelessWidget {
       elevation: 0,
       color: p.card2,
       onTap: onFix,
-      semanticLabel:
-          '${uiText(c, what)}. ${presentationText(AppLocalizations.of(c), why)}. ${presentationText(AppLocalizations.of(c), fix)}'
-              .trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2091,7 +2099,7 @@ class MetricRow extends StatelessWidget {
       // is not on screen — a row reading 'ON TRACK' told a screen reader
       // 'trending up'.
       semanticLabel:
-          '$name, $value $displayUnit ${status ?? uiText(c, _trendWord(trend))}'
+          '$name, $value $displayUnit ${status ?? (series.isEmpty ? '' : uiText(c, _trendWord(trend)))}'
               .replaceAll(RegExp(r'\s+'), ' ')
               .trim(),
       child: Padding(
@@ -2542,8 +2550,9 @@ Future<bool> confirmRemove(
   BuildContext c, {
   required String title,
   required String body,
-  String remove = 'Remove',
-  String keep = 'Keep it',
+  String? remove,
+  String? keep,
+  IconData icon = LucideIcons.trash2,
 }) async {
   final ok = await showModalBottomSheet<bool>(
     context: c,
@@ -2567,14 +2576,18 @@ Future<bool> confirmRemove(
               ),
             const SizedBox(height: S.x5),
             BigButton(
-              uiText(s, remove),
-              icon: LucideIcons.trash2,
+              remove != null
+                  ? uiText(s, remove)
+                  : AppLocalizations.of(s)?.voiceCuesRemove ?? 'Remove',
+              icon: icon,
               color: C.red,
               onTap: () => Navigator.of(s).pop(true),
             ),
             const SizedBox(height: S.x3),
             BigButton(
-              uiText(s, keep),
+              keep != null
+                  ? uiText(s, keep)
+                  : AppLocalizations.of(s)?.confirmKeepIt ?? 'Keep it',
               soft: true,
               onTap: () => Navigator.of(s).pop(false),
             ),
@@ -2915,40 +2928,44 @@ class BigButton extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel: label,
-      child: Container(
-        // A minimum, never a fixed height — at accessibility text sizes the
-        // label is taller than 52 and a fixed box would clip it.
-        constraints: const BoxConstraints(minHeight: 52),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: soft ? p.wash(color) : p.fill(color),
-          borderRadius: R.rMd,
-          boxShadow: soft ? null : p.el(2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (busy) ...[
-              SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+      // A dead button must not look live. Busy keeps full strength: the
+      // spinner is the state.
+      child: Opacity(
+        opacity: onTap == null && !busy ? 0.4 : 1,
+        child: Container(
+          // A minimum, never a fixed height — at accessibility text sizes the
+          // label is taller than 52 and a fixed box would clip it.
+          constraints: const BoxConstraints(minHeight: 52),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: soft ? p.wash(color) : p.fill(color),
+            borderRadius: R.rMd,
+            boxShadow: soft ? null : p.el(2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy) ...[
+                SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+                ),
+                const SizedBox(width: S.x2),
+              ] else if (icon != null) ...[
+                Icon(icon, size: 18, color: ink),
+                const SizedBox(width: S.x2),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: F.head.copyWith(color: ink),
+                  textAlign: TextAlign.center,
+                ),
               ),
-              const SizedBox(width: S.x2),
-            ] else if (icon != null) ...[
-              Icon(icon, size: 18, color: ink),
-              const SizedBox(width: S.x2),
             ],
-            Flexible(
-              child: Text(
-                label,
-                style: F.head.copyWith(color: ink),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -3071,7 +3088,9 @@ class ChartFrame extends StatelessWidget {
       textScaler: sc,
       maxLines: 1,
     )..layout();
-    return tp.size;
+    final size = tp.size;
+    tp.dispose();
+    return size;
   }
 
   /// The chart in a sentence: what it ends on, what it spanned, and which way
@@ -3509,8 +3528,8 @@ class _XMarks extends CustomPainter implements GuideDecoration {
 /// still renders one, with its why and its fix. This is the smaller case: the
 /// number exists, the SERIES behind the picture does not.
 class NoData extends StatelessWidget {
-  final String message;
-  const NoData({super.key, this.message = 'No data yet'});
+  final String? message;
+  const NoData({super.key, this.message});
 
   @override
   Widget build(BuildContext c) {
@@ -3522,7 +3541,7 @@ class NoData extends StatelessWidget {
         const SizedBox(width: S.x2),
         Flexible(
           child: Text(
-            message,
+            message ?? AppLocalizations.of(c)?.chartNoDataYet ?? 'No data yet',
             style: F.cap.copyWith(color: p.ink3),
             textAlign: TextAlign.center,
           ),
@@ -3572,7 +3591,8 @@ class NavBar extends StatelessWidget {
                 Text(
                   title,
                   style: F.head.copyWith(color: p.ink),
-                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (sub.isNotEmpty)

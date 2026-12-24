@@ -65,14 +65,21 @@ class _HelpScreenState extends State<HelpScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('en'));
     final p = P.of(context);
-    final groups = helpGroups(widget.guides ?? kGuideCatalogue, widget.band)
-        .where((group) => _showAll || widget.topic == null || group.topic == widget.topic).toList();
+    final all = helpGroups(widget.guides ?? kGuideCatalogue, widget.band);
+    // A tab with no guides of its own shows them all, not an empty card.
+    final showAll = _showAll || widget.topic == null || !all.any((g) => g.topic == widget.topic);
+    final groups = all.where((g) => showAll || g.topic == widget.topic).toList();
     return detailScaffold(context, l.profileHelpRow, [
       const SizedBox(height: S.x2),
-      if (widget.topic != null && !_showAll)
+      if (!showAll)
         Align(
           alignment: Alignment.centerRight,
           child: TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: p.ink3,
+              minimumSize: const Size(0, 48),
+              textStyle: F.cap,
+            ),
             onPressed: () => setState(() => _showAll = true),
             child: Text(l.helpAllGuides),
           ),
@@ -80,7 +87,7 @@ class _HelpScreenState extends State<HelpScreen> {
       if (groups.isEmpty)
         Surface(
           key: HelpScreen.emptyKey,
-          child: Text(widget.topic != null && !_showAll ? l.helpTopicEmpty : l.helpEmpty, style: F.body.copyWith(color: p.ink2)),
+          child: Text(l.helpEmpty, style: F.body.copyWith(color: p.ink2)),
         )
       else
         for (final group in groups) ...[
@@ -110,11 +117,7 @@ class _HelpScreenState extends State<HelpScreen> {
               ),
             ),
         ],
-      HelpReportFooter(
-        onHelp: widget.topic != null && !_showAll
-            ? () => setState(() => _showAll = true)
-            : null,
-      ),
+      const HelpReportFooter(),
     ]);
   }
 
@@ -132,7 +135,7 @@ class _HelpScreenState extends State<HelpScreen> {
     final l = AppLocalizations.of(context)!;
     var selected = widget.band;
     if (selected == null && guide.variantFor(null) is GuideNoVariant) {
-      selected = await showDialog<BandGeneration>(context: context, builder: (c) => SimpleDialog(
+      selected = await showDialog<BandGeneration>(context: context, animationStyle: sheetMotion(context), builder: (c) => SimpleDialog(
         key: HelpScreen.bandPickerKey, title: Text(l.guidePickBand), children: [
           for (final generation in BandGeneration.values)
             if (guide.devices.contains(generation)) SimpleDialogOption(
@@ -150,7 +153,7 @@ class _HelpScreenState extends State<HelpScreen> {
     }
     if (result is GuideStartNoVariant) {
       final bands = result.reason.available.map((g) => g == BandGeneration.whoop4 ? 'WHOOP 4' : 'WHOOP 5').join(', ');
-      showDialog<void>(context: context, builder: (_) => AlertDialog(
+      showDialog<void>(context: context, animationStyle: sheetMotion(context), builder: (_) => AlertDialog(
         key: HelpScreen.noVariantKey, content: Text(l.guideNoVariantBody(bands)),
       ));
     }

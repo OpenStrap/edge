@@ -4,6 +4,7 @@
 // that will not decode costs the table, never the screen.
 
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart'
@@ -91,6 +92,21 @@ void main() {
     final d = await InvestigateData.load(repo, 'stress', want: '2020-03-03');
     expect(d.day, '2020-03-03');
     expect(d.stress, isEmpty);
+  });
+
+  test('a repo that cannot cross an isolate still loads the block', () async {
+    await _put('2020-03-06', {
+      'stress': {'si': 12.5, 'level': 'low', 'score': 0.0},
+    });
+    // The real repo's callbacks capture AppState; a port is as unsendable.
+    final port = ReceivePort();
+    addTearDown(port.close);
+    final held = LocalRepositoryImpl(getProfileMap: () {
+      port.hashCode;
+      return const {'age': 30};
+    });
+    final d = await InvestigateData.load(held, 'stress', want: '2020-03-06');
+    expect(d.stress['si'], 12.5);
   });
 
   test('the day getters share one bundle decode', () async {

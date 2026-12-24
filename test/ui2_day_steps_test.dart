@@ -97,8 +97,23 @@ void main() {
     expect(find.textContaining('WHOOP 4 · Walking'), findsOneWidget);
     expect(find.textContaining('9:00 AM – 10:00 AM'), findsOneWidget);
     expect(find.text('Your phone'), findsWidgets);
-    // ONE accuracy line, and it names both failure directions.
-    expect(find.textContaining('A wrist can read a walk low'), findsOneWidget);
+    // ONE line, and only what the wearer can act on.
+    expect(find.textContaining('only counts steps while you carry it'),
+        findsOneWidget);
+  });
+
+  testWidgets('a day only the band counted carries no footnote', (t) async {
+    await _pump(
+      t,
+      DayStepsData(
+        spans: [_span(0, 60, 3240, band: true)],
+        total: 3240,
+        strap: 3240,
+        bandLabel: 'WHOOP 4',
+      ),
+    );
+    expect(find.textContaining('carry it'), findsNothing);
+    expect(find.textContaining('rhythmic'), findsNothing);
   });
 
   testWidgets('a phone-only day is never told about wrists', (t) async {

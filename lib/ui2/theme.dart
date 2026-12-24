@@ -405,6 +405,12 @@ class Motion {
   /// A timer interval, not an animation: reduced motion keeps the drawing still.
   static const exercisePose = Duration(milliseconds: 700);
 
+  /// Waits, not animations: how long a snackbar stays up over a slow call, and
+  /// the gap that makes two band buzzes read as two.
+  static const searchToast = Duration(seconds: 30);
+  static const syncToast = Duration(minutes: 2);
+  static const secondBuzz = Duration(seconds: 1);
+
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion
   /// like the rest (the guide then shows the finished state at once).

@@ -25,7 +25,7 @@ List<Guide> get _guides => [
 // Independent review inventory: a catalogue edit must update the capture path.
 const _steps = <String, List<String>>{ 'heart-rate-zones': ['open-strain', 'open-zones', 'set-own-zones'],
   'alarm-schedule': ['open-alarm', 'add-alarm'], 'add-nap': ['open-naps', 'log-nap'],
-  'remove-detected': ['open-detected', 'discard'], 'fix-sleep-times': ['change-times', 'back-to-automatic'],
+  'remove-detected': ['open-detected', 'discard'], 'fix-sleep-times': ['change-times'],
   'delete-workout': ['open-history', 'delete-session'], 'start-workout': ['start-card', 'choose-activity', 'start', 'finish'],
   'log-past-workout': ['open-history', 'log-past', 'log-it'], };
 // Only the hardware boundary is simulated: the real alarm screen and schedule persistence still execute. No radio or wearer device is used for review media.
@@ -114,6 +114,9 @@ Future<void> _advance( WidgetTester t, LiveGuideApp app, Guide guide, GuideStep 
   if (guide.id == 'alarm-schedule' && step.id == 'add-alarm') { expect(find.byType(BottomSheet), findsOneWidget);
     await path.frames('add-alarm: editor sheet'); await path.tap(const Offset(4, 8), 'add-alarm: dismiss editor barrier');
     await path.frames('add-alarm: return to Done'); }
+  if (guide.id == 'start-workout' && step.id == 'finish') { expect(find.byType(BottomSheet), findsOneWidget);
+    await path.frames('finish: confirm sheet'); await path.tap(const Offset(4, 8), 'finish: dismiss confirm barrier');
+    await path.frames('finish: return to Done'); }
   if (guide.id == 'heart-rate-zones' && step.id == 'set-own-zones') { expect(find.byType(BottomSheet), findsOneWidget);
     await path.frames('set-own-zones: edit sheet'); await path.tap(const Offset(4, 8), 'set-own-zones: dismiss editor barrier');
     await path.frames('set-own-zones: return to Done'); } if (guide.id == 'start-workout' && step.id == 'choose-activity') {

@@ -70,6 +70,11 @@ class WhatChangedData {
     final days = await repo.availableDays();
     final today = await repo.getToday();
     final scores = !VitalsOnlyMode.instance.on;
+    // The sweep and the grid both read sleep, recovery and strain; each history
+    // is read once per load. Nothing is kept between loads.
+    final charts = <String, Future<Map<String, dynamic>>>{};
+    Future<Map<String, dynamic>> chart(String k) =>
+        charts[k] ??= repo.getChart(k);
     final day = pickDay(
         days, want, (today['status'] as Map?)?['today_day']?.toString());
     if (day == null) {
@@ -82,7 +87,8 @@ class WhatChangedData {
     // in the past is swept against what was known then, not against everything
     // that has happened since.
     final at = DateTime.tryParse(day) ?? DateTime.now();
-    final series = await collectSweepSeries(repo, at, scores: scores);
+    final series = await collectSweepSeries(repo, at,
+        scores: scores, chart: chart);
     var longest = 0;
     for (final s in series) {
       if (s.history.length > longest) longest = s.history.length;
@@ -91,7 +97,7 @@ class WhatChangedData {
       day: day,
       days: days,
       findings: sweepFindings(series),
-      grid: await loadGridRows(repo, asOf: at, scores: scores),
+      grid: await loadGridRows(repo, asOf: at, scores: scores, chart: chart),
       longestHistory: longest,
       hadToday: series.isNotEmpty,
     );
@@ -153,15 +159,13 @@ class _WhatChangedScreenState extends DetailState<WhatChangedScreen, WhatChanged
   Widget detail(BuildContext c, WhatChangedData? value) {
     final l = AppLocalizations.of(c);
     return detailScaffold(
-        c, l?.whatChangedTitle ?? 'What changed',
-        sub: l?.whatChangedSub ?? 'AGAINST YOUR OWN HISTORY', [
+        c, l?.whatChangedTitle ?? 'What changed', [
       ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
       if (Shown.failed(c, model.key))
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
           l?.wellnessLoadFailedBody ??
-              'Reading your stored data failed. Nothing was deleted, this is '
-                  'a read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
@@ -204,8 +208,7 @@ List<Widget> whatChangedBody(BuildContext c, WhatChangedData d) {
       StatusCard(
         l?.whatChangedNothingTitle ?? 'Nothing stood out',
         l?.whatChangedNothingBody ??
-            'Every metric with enough history sat inside the range your own days '
-                'have set. That is the normal answer, and it is a complete one.',
+            'No metric with enough history showed a change worth reporting.',
         icon: LucideIcons.check,
       )
     else ...[

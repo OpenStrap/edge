@@ -109,7 +109,8 @@ class ReadinessData {
     );
   }
 
-  static Future<ReadinessData> load(LocalRepository repo) async {
+  static Future<ReadinessData> load(LocalRepository repo,
+      [AppLocalizations? l]) async {
     final today = await repo.getToday();
     final cd = await repo.getInsights();
     final chart = await repo.getChart('recovery');
@@ -124,7 +125,7 @@ class ReadinessData {
     final readiness = head['recovery_state'] == 'provisional'
         ? metricOf(daily is Map ? daily['readiness_provisional'] : null)
         : overnightMetric(
-            today, daily is Map ? daily['readiness'] : null);
+            today, daily is Map ? daily['readiness'] : null, l);
 
     return ReadinessData(
       head: head,
@@ -182,7 +183,7 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
   @override
   Future<ReadinessData> read(LocalRepository repo) =>
       requestedDay == todayLabel()
-          ? ReadinessData.load(repo)
+          ? ReadinessData.load(repo, AppLocalizations.of(context))
           : ReadinessData.loadForDay(repo, requestedDay!);
 
   // Opened with no day: every read is today's, so a retry after midnight reads
@@ -208,7 +209,14 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
     super.showDay(next);
   }
 
-  int? _pick;
+  /// A notifier, so a scrub rebuilds only the history chart and its panel.
+  final _pick = ValueNotifier<int?>(null);
+
+  @override
+  void dispose() {
+    _pick.dispose();
+    super.dispose();
+  }
 
   // A dated score with no inputs, so the ring card and its sections mount.
   // The figure is a placeholder under the mask, never a score.
@@ -228,8 +236,7 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
           l?.wellnessLoadFailedBody ??
-              'Reading your stored data failed. Nothing was deleted — this is '
-                  'a read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
@@ -261,9 +268,11 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
           // (every input already cleared its floor), so the first function
           // alone fell straight to the generic fallback for it.
           Builder(builder: (c) {
-            final diagReason = readinessInputShortfallNote(d.absentDiag) ??
+            final diagReason = readinessInputShortfallNote(d.absentDiag,
+                    metricName: 'recovery') ??
                 readinessUnstableBaselineNote(
-                    d.absentDiag?['note']?.toString());
+                    d.absentDiag?['note']?.toString(),
+                    metricName: 'recovery');
             // StatusCard.forMetric prefers a prose note already ON the
             // metric (`told`, via whyFromNote) over `why:` — deliberately,
             // for screen-authored text like the held-over "nothing synced
@@ -351,10 +360,9 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
         if (d.breakdown.isNotEmpty) ...[
           Section(l?.readinessDetailWhatWentIntoIt ?? 'What went into it',
               _breakdown(c, p, d)),
-          // Only when the headline above is absent: the footer's "parallel
-          // view, not slices of the number above" caveat is true either way,
-          // but it sits BELOW four rows of real-looking numbers and is easy
-          // to skim past — exactly the gap this file's own header comment
+          // Only when the headline above is absent: the footer's "figures don't
+          // add up to your score" caveat sits BELOW four rows of real-looking
+          // numbers and is easy to skim past — exactly the gap this file's own header comment
           // warns about ("presenting the second as if it decomposed the
           // first would be a small lie that is very hard to catch"). When
           // there is no score to misread this against, say so up front too.
@@ -366,23 +374,17 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
               style: F.cap.copyWith(color: p.ink3, height: 1.5),
             ),
           ],
-          const SizedBox(height: S.x4),
-          Surface(
-            elevation: 0,
-            color: p.card2,
-            child: Row(children: [
-              Expanded(
-                child: Text(
-                  l?.readinessDetailInputsFooter(
-                          d.inputsUsed, d.breakdown.length) ??
-                      '${d.inputsUsed}/${d.breakdown.length} inputs. Each one is '
-                          'ranked against your own history — a parallel view of the '
-                          'same inputs, not slices of the number above.',
-                  style: F.cap.copyWith(color: p.ink3, height: 1.5),
-                ),
-              ),
-            ]),
-          ),
+          if (v != null) ...[
+            const SizedBox(height: S.x2),
+            Text(
+              l?.readinessDetailInputsFooter(
+                      d.inputsUsed, d.breakdown.length) ??
+                  '${d.inputsUsed} of ${d.breakdown.length} inputs, each '
+                      'compared with your own history. The figures don’t add '
+                      'up to your score.',
+              style: F.cap.copyWith(color: p.ink3, height: 1.5),
+            ),
+          ],
         ] else if (v != null && d.day == null)
           Section(
             l?.readinessDetailWhatWentIntoIt ?? 'What went into it',
@@ -451,7 +453,8 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
     final scored = [for (final v in win) ?v];
     // "Steady" is the usual band; abstains under two weeks of scored days.
     final band = usualRangeFor('readiness', scored, null);
-    final pick = _pick == null || _pick! >= win.length ? null : _pick;
+    int? picked() =>
+        (_pick.value ?? win.length) < win.length ? _pick.value : null;
     // The day the series was built for, never the day it is drawn.
     final n = d.anchor ?? DateTime.now();
     final behindToday = calendarDaysBetween(n, DateTime.now());
@@ -465,10 +468,16 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
       return '${dayOf(i)} · ${v.round()} · ${readinessBand(v, l).label}';
     }
 
+    String dayName(int k) => dayNavLabel(
+        dayLabelOf(DateTime(n.year, n.month, n.day - (win.length - 1 - k))), l);
+    // Built once per screen build, not on every scrubbed day.
+    final span = [for (var k = 0; k < win.length; k++) dayName(k)];
+
     // A bar owns its whole column, so the finger picks the column it is in.
     int slot(double v) => (v * win.length).floor().clamp(0, win.length - 1);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ChartFrame(
+        section: model.key,
         title: l?.readinessDetailTitle ?? 'Recovery',
         unit: l?.readinessDetailUnit ?? '/100',
         height: 120,
@@ -507,12 +516,22 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                     axis: axis,
                     colorOf: (v) => p.on(readinessBand(v, l).color)),
               )
-            : Scrubber(
+            : ValueListenableBuilder<int?>(
+                valueListenable: _pick,
+                builder: (c, _, _) {
+                  final pick = picked();
+                  return Scrubber(
                 value: pick == null ? null : (pick + .5) / win.length,
                 step: 1 / win.length,
                 label: l?.readinessDetailTitle ?? 'Recovery',
                 describe: (v) => says(slot(v)),
-                onChanged: (v) => setState(() => _pick = slot(v)),
+                onChanged: (v) {
+                  _pick.value = slot(v);
+                  // Past midnight: the axis labels move with the panel.
+                  if (calendarDaysBetween(n, DateTime.now()) != behindToday) {
+                    setState(() {});
+                  }
+                },
                 child: CustomPaint(
                   size: Size.infinite,
                   painter: Bars(win, p.on(C.green),
@@ -521,6 +540,8 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                       axis: axis,
                       colorOf: (v) => p.on(readinessBand(v, l).color)),
                 ),
+              );
+                },
               ),
       ),
       // Always there: the newest scored day at rest, the touched one while a
@@ -528,7 +549,10 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
       // the same reading in print.
       if (win.length >= 2) ...[
         const SizedBox(height: S.x3),
-        Builder(builder: (c) {
+        ValueListenableBuilder<int?>(
+            valueListenable: _pick,
+            builder: (c, _, _) {
+          final pick = picked();
           var latest = win.length - 1;
           while (latest > 0 && win[latest] == null) {
             latest--;
@@ -536,15 +560,9 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
           final i = pick ?? latest;
           final v = win[i];
           final band = v == null ? null : readinessBand(v, l);
-          String dayName(int k) {
-            final day =
-                dayLabelOf(DateTime(n.year, n.month, n.day - (win.length - 1 - k)));
-            return dayNavLabel(day, l);
-          }
-
           return ChartPanel(
             time: pick == null && v == null ? null : dayName(i),
-            timeSpan: [for (var k = 0; k < win.length; k++) dayName(k)],
+            timeSpan: span,
             scrubbed: pick != null,
             color: p.on(C.green),
             cells: [

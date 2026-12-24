@@ -45,7 +45,15 @@ enum OpenStrapShared {
   /// fourth private copy of the cut-offs, so it called 65 "moderate" while the
   /// phone said "Steady" and the widget drew orange.
   static var readinessBand: String { defaults()?.string(forKey: "readiness_band") ?? "" }
-  static var strain: Double { defaults()?.object(forKey: "strain") as? Double ?? -1 }
+  /// Strain is a per-day total, so it gets none of the 26 h grace: a snapshot
+  /// written before local midnight holds yesterday's.
+  static var strainIsToday: Bool {
+    let at = defaults()?.object(forKey: "updated_at") as? Int ?? 0
+    return at <= 0 || Calendar.current.isDateInToday(Date(timeIntervalSince1970: Double(at)))
+  }
+  static var strain: Double {
+    strainIsToday ? defaults()?.object(forKey: "strain") as? Double ?? -1 : -1
+  }
   /// Settings › Vitals only on the phone: it publishes no score, and the
   /// Recovery and Strain questions say so rather than "not scored yet".
   static var vitalsOnly: Bool { defaults()?.object(forKey: "vitals_only") as? Bool ?? false }
@@ -139,7 +147,7 @@ enum OpenStrapShared {
     ]
     let band = d?.string(forKey: "readiness_band") ?? ""
     out["readiness_band"] = fresh && !band.isEmpty ? band : NSNull()
-    if fresh, let s = d?.object(forKey: "strain") as? Double, s >= 0 {
+    if fresh, strainIsToday, let s = d?.object(forKey: "strain") as? Double, s >= 0 {
       // Decimal so JSON says 8.4, not 8.4000000000000004.
       out["strain"] = NSDecimalNumber(string: String(format: "%.1f", s))
     } else {
@@ -196,6 +204,10 @@ struct StrainIntent: AppIntent {
   func perform() async throws -> some IntentResult & ProvidesDialog {
     if OpenStrapShared.vitalsOnly {
       return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.scoresHidden))
+    }
+    // Yesterday's ring state says nothing about today either.
+    guard OpenStrapShared.strainIsToday else {
+      return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.noData))
     }
     guard OpenStrapShared.hasData, OpenStrapShared.strain >= 0 else {
       return .result(dialog: IntentDialog(stringLiteral: OpenStrapShared.notReady(

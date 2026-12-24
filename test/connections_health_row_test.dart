@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/health/health_export.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/theme/theme_controller.dart';
@@ -56,6 +57,20 @@ void main() {
     await t.tap(find.text('Health Connect'));
     await t.pumpAndSettle();
     expect(find.byType(HealthStoreScreen), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('tapping the row text does not turn writing off', (t) async {
+    final app = AppState.forTesting()
+      ..healthSyncEnabled = true
+      ..healthState = HealthLinkState.ready;
+    addTearDown(app.dispose);
+    await pump(t, app: app);
+    await t.tap(find.text('Health Connect'));
+    await t.pumpAndSettle();
+
+    await t.tap(find.text('Write to Health Connect'));
+    await t.pumpAndSettle();
+    expect(app.healthSyncEnabled, isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('a host without app state draws Connections without the row',

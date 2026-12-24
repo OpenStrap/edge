@@ -53,8 +53,8 @@ void main() {
       expect(find.descendant(of: list, matching: find.text(label)),
           findsOneWidget, reason: '$label is not pinned above the tabs');
     }
-    expect(find.descendant(of: list, matching: find.text('Share')),
-        findsNWidgets(2)); // section header + row
+    expect(find.text('Share'), findsOneWidget); // section header
+    expect(find.text('Share image'), findsOneWidget);
   });
 
   testWidgets('no recorded route: no GPX row', (t) async {
@@ -67,14 +67,14 @@ void main() {
     await _pump(t, _run());
     expect(find.text('Upload to Strava'), findsNothing);
     expect(find.text('Export GPX'), findsNothing);
-    expect(find.descendant(of: find.byType(ListView), matching: find.text('Share')),
-        findsNWidgets(2));
+    expect(find.text('Share image'), findsOneWidget);
   });
 
   testWidgets('map off: a single start pin and no route line', (t) async {
     await _pump(t, _run(id: 's1'));
     expect(find.byKey(const ValueKey('route-start-pin')), findsOneWidget);
     expect(_routeMap, findsNothing);
+    expect(find.textContaining('Route line is off'), findsOneWidget);
   });
 
   testWidgets('map on: the route is drawn as before', (t) async {
@@ -83,5 +83,16 @@ void main() {
     await _pump(t, _run(id: 's1'));
     expect(find.byKey(const ValueKey('route-start-pin')), findsNothing);
     expect(_routeMap, findsOneWidget);
+  });
+
+  testWidgets('totals without a trace are not blamed on the band', (t) async {
+    await _pump(
+        t,
+        ActivityResult(_first(Arch.match),
+            start: DateTime(2026, 5, 20, 7, 15),
+            duration: const Duration(minutes: 40),
+            avgHr: 142));
+    expect(find.text('No heart-rate trace for this session'), findsOneWidget);
+    expect(find.text('Check band connection'), findsNothing);
   });
 }

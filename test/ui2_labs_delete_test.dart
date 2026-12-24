@@ -19,6 +19,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -48,7 +49,7 @@ Future<void> _untilGone(WidgetTester t, Finder f, {int n = 60}) async {
 
 /// The row-wide control whose label STARTS with [label] — a Pressable wrapping
 /// a row merges its children's text into its own semantics node, so the whole
-/// row reads as "Remove Ferritin from 2026-03-04, Ferritin, Typical 30–400 …".
+/// row reads as "Remove Ferritin from Mar 4, 2026, Ferritin, Typical 30–400 …".
 /// The action is asserted to come first, which is the part that matters when
 /// the control destroys something.
 Finder _control(String label) =>
@@ -125,11 +126,11 @@ void main() {
       expect(find.text('Ferritin'), findsOneWidget);
       expect(find.text('42\u2009ng/mL'), findsOneWidget);
       expect(
-        _control('Remove Ferritin from 2026-03-04'),
+        _control('Remove Ferritin from Mar 4, 2026'),
         findsOneWidget,
         reason: 'a control at ${scale}x text, not only at 1x',
       );
-      expect(_control('Remove HbA1c from 2026-03-04'),
+      expect(_control('Remove HbA1c from Mar 4, 2026'),
           findsOneWidget);
       expect(t.takeException(), isNull,
           reason: 'nothing overflowed at ${scale}x');
@@ -139,13 +140,13 @@ void main() {
   testWidgets('the confirm names the reading, and Keep it keeps it', (t) async {
     final labs = await _seed(t, _ferritinAndHba1c);
     await _pumpLabs(t, labs);
-    await t.tap(_control('Remove Ferritin from 2026-03-04'));
+    await t.tap(_control('Remove Ferritin from Mar 4, 2026'));
     await t.pumpAndSettle();
 
     // The marker, the number, the unit and the date — all four, because this
     // sheet is the last thing between a column of blood results and the wrong
     // one going.
-    expect(find.text('Remove Ferritin from 2026-03-04?'), findsOneWidget);
+    expect(find.text('Remove Ferritin from Mar 4, 2026?'), findsOneWidget);
     expect(find.textContaining('42 ng/mL'), findsOneWidget);
     expect(find.textContaining('no undo'), findsOneWidget);
 
@@ -169,7 +170,7 @@ void main() {
     expect(find.text('5.4\u2009mmol/L'), findsOneWidget);
     expect(find.text('5\u2009mmol/L'), findsNothing);
 
-    await t.tap(_control('Remove Fasting glucose from 2026-03-04'));
+    await t.tap(_control('Remove Fasting glucose from Mar 4, 2026'));
     await t.pumpAndSettle();
     expect(find.textContaining('5.4 mmol/L'), findsOneWidget);
   });
@@ -201,7 +202,7 @@ void main() {
     await _pumpLabs(t, labs);
     final before = t.state(find.byType(HealthScreen));
 
-    await t.tap(_control('Remove Ferritin from 2026-03-04'));
+    await t.tap(_control('Remove Ferritin from Mar 4, 2026'));
     await t.pumpAndSettle();
     await t.tap(find.text('Remove'));
     await _until(t, find.textContaining('No Ferritin results left'));
@@ -223,17 +224,17 @@ void main() {
     ]);
     await _pumpLabs(t, labs);
 
-    await t.tap(_control('Remove Ferritin from 2026-03-04'));
+    await t.tap(_control('Remove Ferritin from Mar 4, 2026'));
     await t.pumpAndSettle();
     // Warned BEFORE the tap, so "I deleted it and it is still there" never
     // happens: only the newest draw of a marker is on screen, so the one
     // underneath surfaces in its place.
-    expect(find.textContaining('2025-11-02 draw stays'), findsOneWidget);
+    expect(find.textContaining('Nov 2, 2025 draw stays'), findsOneWidget);
     await t.tap(find.text('Remove'));
     await _until(t, find.text('61\u2009ng/mL'));
 
     expect(find.text('Ferritin'), findsOneWidget);
-    expect(find.textContaining('Showing your 2025-11-02 draw now'),
+    expect(find.textContaining('Showing your Nov 2, 2025 draw now'),
         findsOneWidget);
   });
 
@@ -243,13 +244,23 @@ void main() {
       ['ferritin', '2026-03-04', 42, 'ng/mL'],
     ]);
     await _pumpLabs(t, labs);
-    await t.tap(_control('Remove Ferritin from 2026-03-04'));
+    await t.tap(_control('Remove Ferritin from Mar 4, 2026'));
     await t.pumpAndSettle();
     await t.tap(find.text('Remove'));
     await _until(t, find.text('No lab results'));
 
     expect(find.text('—'), findsNothing);
     expect(find.text('Add a result'), findsOneWidget);
+  });
+
+  testWidgets('out of range is an arrow, not only a colour', (t) async {
+    final labs = await _seed(t, const [
+      // HbA1c has one range for everyone; ferritin's needs a sex.
+      ['hba1c', '2026-03-04', 9.0, '%'],
+    ]);
+    await _pumpLabs(t, labs);
+    expect(find.byIcon(LucideIcons.arrowUp), findsOneWidget);
+    expect(find.byIcon(LucideIcons.arrowDown), findsNothing);
   });
 
   group('adding a result', () {

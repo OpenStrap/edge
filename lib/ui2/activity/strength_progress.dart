@@ -286,7 +286,7 @@ Widget _exerciseRow(
             Text(name,
                 style:
                     F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-            Text(sub, style: F.over.copyWith(color: p.ink3)),
+            Text(sub, style: F.cap.copyWith(color: p.ink3)),
           ]),
         ),
         Icon(LucideIcons.chevronRight, size: 18, color: p.ink3),
@@ -336,8 +336,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
   double display(double kg) => u?.weightValue(kg) ?? kg;
 
   final spacing = l?.strengthProgressSpacing ??
-      'One slot per session, evenly spaced, however many days lie between '
-          'them.';
+      'One per session, not per day.';
   final volumeNote = l?.workoutTonnageFootnoteIntro ??
       'Reps × load over the sets you logged with a weight. ';
   // Said under the records, not on the chart: one session draws no chart, and
@@ -395,7 +394,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
     if (partial) ...[
       const SizedBox(height: S.x2),
       Text(
-        '$volumeNote${l?.workoutTonnageFootnotePartial ?? 'Sets logged without one are not in it, so this is a floor rather than a total. '}'
+        '$volumeNote${l?.workoutTonnageFootnotePartial ?? 'Sets logged without a weight are not counted, so the real total may be higher. '}'
             .trimRight(),
         style: F.cap.copyWith(color: p.ink3),
       ),

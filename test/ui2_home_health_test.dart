@@ -393,6 +393,27 @@ void main() {
     expect(find.textContaining('Provisional'), findsNothing);
   });
 
+  testWidgets("a past day on Vitals does not wear the latest night's skin temp",
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_frame(
+      const HealthScreen(
+        data: HealthData(daysWithData: 30, today: {
+          'skin_temp': {'value': 0.4},
+        }),
+        vitals: VitalsData(
+            day: '2020-01-01', days: ['2020-01-05', '2020-01-01']),
+        tab: 3,
+      ),
+      Brightness.light,
+      1,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Skin temperature'), findsNothing);
+  });
+
   testWidgets("a PE-1 breakdown's HRV row says it was the device's readings",
       (tester) async {
     Future<void> show(bool device) async {
@@ -548,14 +569,17 @@ void main() {
       await tester.pumpAndSettle();
       // Folded: the chips are the thing, the history is behind a tap.
       expect(find.text('What you usually notice'), findsOneWidget);
-      expect(find.textContaining('per week of the cycle'), findsNothing);
+      expect(find.textContaining('weeks 1 to 4+'), findsNothing);
 
       await tester.tap(find.text('What you usually notice'));
       await tester.pumpAndSettle();
       // cramps on 5 of the 7 logged days; the denominator sentence names the
       // days she logged, never the calendar.
       expect(find.text('cramps'), findsWidgets);
-      expect(find.textContaining('logged days per week'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'logged in each week: \d+ · \d+ · \d+ · \d+\.')),
+        findsOneWidget,
+      );
 
       // One logged start is not two cycles — nothing to count over, so the
       // control is not offered at all.

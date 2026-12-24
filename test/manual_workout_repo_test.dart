@@ -594,7 +594,8 @@ void main() {
   test('endWorkout ends a live workout', () async {
     final w = await repo.startWorkout('run');
     final id = w['workout_id'] as String;
-    await repo.endWorkout(id);
+    expect((await repo.endWorkout(id))['ended'], isTrue);
+    expect((await repo.endWorkout('nope'))['ended'], isFalse);
     final r = (await LocalDb.session(id))!;
     expect(r['status'], 'done');
     expect(r['end_ts'], isNotNull);
@@ -883,6 +884,74 @@ void main() {
     final row = await LocalDb.session('w-cut');
     expect(row!['strain'], 12.0);
     expect(row['trace_json'], isNotNull);
+  });
+
+  test('a prune-cut session keeps its score on open and on an identical re-log',
+      () async {
+    final start = sessionStart - 22 * 86400;
+    // only the cooldown survives of a 60 min session
+    await _seedHr(start + 1800, 1800, 120);
+    final id = manualSessionId(start);
+    await LocalDb.putSession({
+      'id': id,
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 12.0,
+      'calories': 600.0,
+      'max_hr': 182,
+      'avg_hr': 150,
+      'trace_json': '{"trace_seconds":3600}',
+      'trace_samples': 3600,
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession(id));
+
+    await repo.getWorkout(id);
+    expect((await LocalDb.session(id))!['max_hr'], 182,
+        reason: 'the on-read rescore must not score the surviving tail');
+    await expectLater(
+      repo.logManualWorkout(startTs: start, endTs: start + 3600, type: 'run'),
+      throwsA(isA<ManualWindowException>().having((e) => e.error, 'error',
+          ManualWindowError.scoreNotRecomputable)),
+    );
+    final row = await LocalDb.session(id);
+    expect(row!['max_hr'], 182);
+    expect(row['avg_hr'], 150);
+    expect(row['strain'], 12.0);
+    expect(row['trace_json'], '{"trace_seconds":3600}');
+  });
+
+  test('a dense tail that out-counts a gappy trace is still a pruned head',
+      () async {
+    final start = sessionStart - 23 * 86400;
+    await _seedHr(start + 1800, 1800, 120); // 180 rows survive
+    await LocalDb.putSession({
+      'id': 'w-gappy',
+      'start_ts': start,
+      'end_ts': start + 3600,
+      'type': 'run',
+      'status': 'done',
+      'duration_min': 60,
+      'source': 'manual',
+      'strain': 12.0,
+      'max_hr': 182,
+      'avg_hr': 150,
+      // fewer banked seconds than survive, but starting at the session start
+      'trace_json': '{"trace_seconds":100,"hr":[{"t":$start,"v":150}]}',
+      'created_at': start * 1000,
+    });
+    addTearDown(() => LocalDb.deleteSession('w-gappy'));
+
+    await repo.getWorkout('w-gappy');
+    expect((await LocalDb.session('w-gappy'))!['max_hr'], 182);
+    await expectLater(
+      repo.setWorkoutWindow('w-gappy', startTs: start, endTs: start + 3600),
+      throwsA(isA<ManualWindowException>()),
+    );
   });
 
   test('retiming a session with an intact substrate rescores it', () async {

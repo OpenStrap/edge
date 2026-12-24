@@ -47,7 +47,7 @@ import '../onboarding/welcome.dart'
         PassphraseCancelled,
         askBackupPassphrase,
         runImport;
-import '../screens/home_screen.dart' show dbRebuiltCard;
+import '../screens/home_screen.dart' show dbRebuiltCard, shareRebuiltDb;
 import '../ui2.dart';
 import 'phone_import.dart';
 import 'profile.dart';
@@ -119,6 +119,8 @@ class _DataScreenState extends State<DataScreen> {
   /// a green check — a thrown FileSystemException from the export included.
   bool _noteFailed = false;
   ImportOutcome? _outcome;
+  // Which picker made [_outcome], so "Try another file" reopens the same one.
+  bool _outcomeIsFood = false;
 
   final _storage = _StorageLoad();
   Locale? _locale;
@@ -171,6 +173,9 @@ class _DataScreenState extends State<DataScreen> {
         _note = s;
         _noteFailed = failed;
       });
+      if (s.isEmpty) return;
+      unawaited(SemanticsService.sendAnnouncement(
+          View.of(context), s, Directionality.of(context)));
     }
   }
 
@@ -382,8 +387,8 @@ class _DataScreenState extends State<DataScreen> {
     final String done;
     if (format == ExportFormat.encrypted) {
       done = l?.dataEncryptedBackupShared ??
-          'Encrypted backup shared. Without that passphrase nobody can open it — '
-              'including this app, and including us.';
+          'Encrypted backup shared. Keep the passphrase: the file can\'t be '
+              'opened without it.';
     } else if (format == ExportFormat.db && scope == ExportScope.full) {
       done = l?.dataDatabaseShared ?? 'Database shared. It is the complete copy.';
     } else {
@@ -530,11 +535,16 @@ class _DataScreenState extends State<DataScreen> {
     if (paths.isEmpty) return ('', false);
     final ImportOutcome outcome;
     try {
+      // Set before the first step: it is what holds back navigation.
+      if (mounted) {
+        setState(() => _progress = l?.welcomeImporting ?? 'Importing…');
+      }
       outcome = await runImport(app, paths,
           // Back out mid-decrypt and the next prompt has no screen to open on;
           // treat that as a cancel rather than a dialog thrown at a dead context.
-          askPassphrase: () =>
-              mounted ? askBackupPassphrase(context) : Future.value(null),
+          askPassphrase: (wrong) => mounted
+              ? askBackupPassphrase(context, wrong: wrong)
+              : Future.value(null),
           l: l,
           // Which file, which step: a 400 MB restore is minutes, and a bare
           // spinner for minutes reads as a hang.
@@ -545,7 +555,10 @@ class _DataScreenState extends State<DataScreen> {
       if (mounted) setState(() => _progress = null);
     }
     if (!mounted) return ('', false);
-    setState(() => _outcome = outcome);
+    setState(() {
+      _outcome = outcome;
+      _outcomeIsFood = false;
+    });
     // The report sits above the rows; a screen reader is told it is there
     // rather than left on the row that was tapped.
     unawaited(SemanticsService.sendAnnouncement(
@@ -611,7 +624,10 @@ class _DataScreenState extends State<DataScreen> {
       entriesAdded: error == null ? r!.added : 0,
       rejectedRows: error == null ? r!.skippedRows : const [],
     );
-    setState(() => _outcome = outcome);
+    setState(() {
+      _outcome = outcome;
+      _outcomeIsFood = true;
+    });
     unawaited(SemanticsService.sendAnnouncement(
         View.of(context),
         outcome.error != null || outcome.nothingLanded
@@ -705,8 +721,7 @@ class _DataScreenState extends State<DataScreen> {
           padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
           child: Text(
               l?.storageBreakdownApproxNote ??
-                  "Estimated from the data each part holds. Indexes aren't "
-                      'included, so the parts add up to less than the file',
+                  'Sizes are estimates, so they don’t add up to the file size',
               style: F.cap.copyWith(color: p.ink3)),
         ),
     ]);
@@ -745,7 +760,7 @@ class _DataScreenState extends State<DataScreen> {
             ? LucideIcons.check
             : (radio ? LucideIcons.circle : LucideIcons.square),
         size: 17,
-        color: on ? p.on(C.blue) : p.line);
+        color: on ? p.on(C.blue) : p.ink3);
 
     // SetRow's label is title + sub only; the tick is a picture. Merged so a
     // screen reader hears "Full database, checked" as one control.
@@ -847,11 +862,7 @@ class _DataScreenState extends State<DataScreen> {
             C.blue,
             l?.dataExportFormatDb ?? 'Database (.db)',
             l?.dataExportFormatDbSub ??
-                'A copy of what you chose to export, except the cycle setting you declared, '
-                    'app lock, voice cues, the weather and calendar switches, some '
-                    'connected-service settings and coach chats: they stay out of the '
-                    'export, so set '
-                    'them again on a new phone. Any SQLite reader can open it, so keep it safe'),
+                'One file you can import back. Not locked: anyone who has it can read it'),
         formatRow(
             ExportFormat.csv,
             LucideIcons.fileSpreadsheet,
@@ -876,7 +887,7 @@ class _DataScreenState extends State<DataScreen> {
               l?.dataExportDates ?? 'Date range',
               value: _range == null
                   ? (l?.dataExportAllData ?? 'All data')
-                  : '${dayLabelOf(_range!.start)} – ${dayLabelOf(_range!.end)}',
+                  : '${displayDate(c, _range!.start)} – ${displayDate(c, _range!.end)}',
               onTap: _busy ? null : _pickRange),
           if (_range != null)
             SetRow(LucideIcons.calendar, C.n500,
@@ -912,7 +923,20 @@ class _DataScreenState extends State<DataScreen> {
         ? null : Shown.data<int>(c, _storage.disk.key);
     final policy = Shown.failed(c, _storage.policy.key)
         ? null : Shown.data<SubstrateArchivePolicy>(c, _storage.policy.key);
-    final app = c.watch<AppState>();
+    // Only what this page draws: AppState notifies about once a second with a
+    // band live. A field read below but missing here goes stale.
+    c.select((AppState a) => (
+          a.lastBackupAt,
+          a.backupFolder?.uri,
+          a.backupFolder?.name,
+          a.lastBackupError,
+          a.dbRebuild,
+          a.importRollupError,
+          a.backupCadence,
+          a.reanalyzeProgress,
+          a.reanalyzing,
+        ));
+    final app = c.read<AppState>();
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final last = app.lastBackupAt;
@@ -924,225 +948,257 @@ class _DataScreenState extends State<DataScreen> {
             ? (l?.dataBackupFolder ?? 'Backup folder')
             : folder.name;
     final o = _outcome;
-    final rebuilt = dbRebuiltCard(app.dbRebuild);
+    final rebuild = app.dbRebuild;
+    final rebuilt = dbRebuiltCard(rebuild, l,
+        rebuild == null ? null : () => unawaited(shareRebuiltDb(c, rebuild)),
+        true);
     final sec = widget.section;
     bool show(DataSection s) => sec == null || sec == s;
-    return Scaffold(
-      backgroundColor: p.bg,
-      body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(switch (sec) {
-              null => l?.dataNavTitle ?? 'Your data',
-              DataSection.export => l?.dataExportGroup ?? 'Export',
-              DataSection.backup => l?.dataBackupTitle ?? 'Backup',
-              DataSection.import => l?.dataImportTitle ?? 'Import',
-              DataSection.storage => l?.dataStorageGroup ?? 'Storage',
-            }),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
-              children: [
-                // Home shows this too, on the launch it happened. It belongs
-                // here as well because this is the screen someone opens when
-                // they notice their food log is empty, and it is the only
-                // screen where the card is ALSO an instruction: "Import a
-                // file" three rows down reads the quarantined file back.
-                // (It is named `openstrap.db.unopenable-<ms>`, not `.db` —
-                // `runImport` matches that shape explicitly, because routing
-                // on the suffix alone sent a SQLite file into the vendor-CSV
-                // importer.)
-                if (rebuilt != null &&
-                    (show(DataSection.import) || show(DataSection.storage))) ...[
-                  rebuilt,
-                  const SizedBox(height: S.x5),
-                ],
-                if (_busy) ...[
-                  Center(child: CircularProgressIndicator(color: p.on(C.blue))),
-                  if (_progress != null) ...[
-                    const SizedBox(height: S.x3),
-                    Center(
-                        child: Text(_progress!,
-                            style: F.cap.copyWith(color: p.ink2))),
-                  ],
-                  const SizedBox(height: S.x5),
-                ],
-                if (_note != null && _note!.isNotEmpty) ...[
-                  StatusCard(
-                      _noteFailed
-                          ? (l?.dataThatDidNotWork ?? 'That did not work')
-                          : (l?.actionDone ?? 'Done'),
-                      _note!,
-                      icon: _noteFailed
-                          ? LucideIcons.triangleAlert
-                          : LucideIcons.check),
-                  const SizedBox(height: S.x5),
-                ],
-                if (app.importRollupError != null) ...[
-                  StatusCard(
-                    l?.welcomeSummariesDidNotTitle ??
-                        'The days landed, the summaries did not',
-                    l?.dataSummariesDidNotBodyShort(
-                            '${app.importRollupError}') ??
-                        'Every imported row is saved, but updating your trends failed (${app.importRollupError}). Trends and insights still show the data you had before.',
-                    fix: l?.dataReanalyzeEverything ?? 'Re-analyze everything',
-                    icon: LucideIcons.triangleAlert,
-                    onFix: _busy ? null : () => _run(() => _reanalyze(app)),
-                  ),
-                  const SizedBox(height: S.x5),
-                ],
-                // The onboarding report, not a second copy of it. This
-                // screen used to render its own paraphrase, which had already
-                // drifted: it lost the rollup error entirely and stated the
-                // loss counts in one run-on sentence.
-                if (o != null) ...[
-                  ImportReport(o),
-                  const SizedBox(height: S.x5),
-                ],
-                if (show(DataSection.export)) ...[
-                  ..._exportSection(c, l),
-                  const SizedBox(height: S.x5),
-                ],
-                if (show(DataSection.backup)) ...[
-                settingsGroup(c, l?.dataAutoBackupGroup ?? 'Automatic backup', [
-                  SetRow(LucideIcons.calendarClock, C.purple,
-                      l?.dataHowOften ?? 'How often',
-                      // Unencrypted, and it says so. The encrypted format is
-                      // new and its restore path has not yet run green against
-                      // a file written by an older build — defaulting the
-                      // automatic copy to a format that might not open is
-                      // worse than the plaintext it replaced.
-                      sub: app.backupCadence == BackupCadence.off
-                          ? (l?.dataHowOftenOffSub(folder == null ? kBackupDirName : folderLabel) ??
-                              'Off. Tap to keep copies in ${folder == null ? kBackupDirName : folderLabel}')
-                          : l?.dataHowOftenSub(folder == null ? kBackupDirName : folderLabel, kBackupsKept) ??
-                          'Writes a compressed, unencrypted copy to '
-                              '${folder == null ? kBackupDirName : folderLabel}, keeping the last $kBackupsKept',
-                      value: switch (app.backupCadence) {
-                        BackupCadence.off => l?.stateOff,
-                        BackupCadence.daily => l?.settingsBackupDaily,
-                        BackupCadence.weekly => l?.settingsBackupWeekly,
-                      } ??
-                          app.backupCadence.label,
-                      onTap: _busy
-                          ? null
-                          : () => _run(() async {
-                              await app.setBackupCadence(_nextCadence(app.backupCadence));
-                              return ('', false);
-                            })),
-                  if (defaultTargetPlatform == TargetPlatform.android)
-                    SetRow(LucideIcons.folder, C.purple,
-                        l?.dataBackupFolder ?? 'Backup folder',
-                        sub: '$folderLabel\n${l?.dataBackupFolderSub ?? 'Choose where new backups are saved. Existing backups stay where they are'}',
-                        onTap: _busy ? null : () => _run(() => _chooseBackupFolder(app))),
-                  if (defaultTargetPlatform == TargetPlatform.android && folder != null)
-                    SetRow(LucideIcons.folderClosed, C.n500,
-                        l?.dataBackupFolderUseDefault ?? 'Use default folder',
-                        onTap: _busy ? null : () => _run(() => _useDefaultBackupFolder(app))),
-                  SetRow(LucideIcons.clock, C.n500,
-                      l?.dataLastBackup ?? 'Last backup',
-                      value: last == null
-                          ? (l?.dataNever ?? 'Never')
-                          : _stamp(c, last),
-                      chevron: false),
-                  if (backupError != null)
-                    SetRow(LucideIcons.triangleAlert, C.orange,
-                        l?.dataBackupFailed(backupError) ?? 'Backup failed: $backupError',
-                        sub: defaultTargetPlatform == TargetPlatform.android
-                            ? (l?.dataBackupFolderRetry ?? 'Retry with Back up now, or choose another folder')
-                            : '',
-                        chevron: false),
-                  SetRow(LucideIcons.hardDriveDownload, C.teal,
-                      l?.dataBackUpNow ?? 'Back up now',
-                      onTap: _busy ? null : () => _run(() => _backupNow(app))),
-                ]),
-                const SizedBox(height: S.x5),
-                ],
-                if (show(DataSection.import)) ...[
-                settingsGroup(c, l?.dataBringDataInGroup ?? 'Bring data in', [
-                  SetRow(LucideIcons.upload, C.orange,
-                      l?.dataImportFile ?? 'Import a file',
-                      sub: l?.dataImportFileSub ??
-                          'An OpenStrap backup, a journal CSV, a raw sensor export or a vendor CSV. Days the band already measured are never overwritten',
-                      onTap: _busy ? null : () => _run(() => _import(app))),
-                  // Another tracker's food log (MyNetDiary, MyFitnessPal…)
-                  // as a CSV; those apps have no open API to read live.
-                  SetRow(LucideIcons.utensilsCrossed, C.domFood,
-                      l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
-                      sub: l?.settingsImportFoodCsvRowSub ??
-                          'From MyNetDiary, MyFitnessPal and the like',
-                      onTap: _busy ? null : () => _run(() => _importFoodCsv(app))),
-                  // Progressive disclosure: two health-store reads, each with
-                  // its own consent and its own ceiling, behind one row rather
-                  // than two more rows on this screen.
-                  SetRow(LucideIcons.smartphone, C.blue,
-                      l?.dataFromYourPhone ?? 'From your phone',
-                      sub: l?.dataFromYourPhoneSub ??
-                          'Resting heart rate, blood pressure, glucose and '
-                              'body temperature',
-                      onTap: _busy ? null : () => goto(c, const PhoneImport())),
-                ]),
-                const SizedBox(height: S.x5),
-                ],
-                if (show(DataSection.storage)) ...[
-                if (sec == DataSection.storage) ...[
-                  _breakdownGroup(c, l, disk),
-                  const SizedBox(height: S.x5),
-                ],
-                settingsGroup(c, l?.dataStorageGroup ?? 'Storage', [
-                  SetRow(LucideIcons.archive, C.teal,
-                      l?.dataKeepHistory ?? 'Keep raw readings',
-                      sub: l?.dataKeepHistorySub ??
-                          "A compressed copy of each day's second-by-second "
-                              'readings, kept after the app clears them. A day '
-                              "older than this keeps its scores but can't be "
-                              're-scored when scoring improves',
-                      valueSection: _storage.policy.key,
-                      value: policy == null
-                          ? Figure.absent
-                          : _windowLabel(l, policy.keepDays),
-                      onTap: _busy ? null : () => _run(() => _stepArchiveWindow(app))),
-                  SetRow(LucideIcons.minimize2, C.blue,
-                      l?.dataCompact ?? 'Compact database',
-                      sub: l?.dataCompactSub ??
-                          'Clears what the settings above no longer keep, then '
-                              'gives the unused space back to the phone. Needs '
-                              "free space of about twice the database's size",
-                      valueSection: _storage.disk.key,
-                      value: disk == null
-                          ? Figure.absent
-                          : (l?.dataSizeMb((disk / (1 << 20)).round()) ??
-                              '${(disk / (1 << 20)).round()} MB'),
-                      onTap: _busy ? null : () => _run(() => _compact(app))),
-                ]),
-                // Re-analyze lives on the Analytics page now; this whole-screen
-                // view (no section) still carries it.
-                if (sec == null) ...[
-                const SizedBox(height: S.x5),
-                settingsGroup(c, l?.dataRebuildGroup ?? 'Rebuild', [
-                  // The engine puts days on hold after a ≥3 h timezone jump
-                  // "until Re-analyze data runs" — and nothing in the app ran
-                  // it. A flight abroad quietly stopped days updating with no
-                  // control anywhere to release them.
-                  SetRow(LucideIcons.refreshCcw, C.blue,
-                      l?.dataReanalyzeEverything ?? 'Re-analyze everything',
-                      sub: l?.dataReanalyzeEverythingSub ??
-                          'Scores every day again from what is stored. Needed '
-                              'after a long-haul flight, and after an import that '
-                              'landed days out of order',
-                      value: app.reanalyzeProgress,
-                      onTap: _busy || app.reanalyzing
-                          ? null
-                          : () => _run(() => _reanalyze(app))),
-                ]),
-                ],
-                ],
-              ],
+    // Leaving would drop an import's report and unlock a second job over the
+    // same database. A step is showing only while one of those two runs.
+    return PopScope(
+      canPop: _progress == null,
+      child: Scaffold(
+        backgroundColor: p.bg,
+        body: SafeArea(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: S.x4),
+              child: NavBar(switch (sec) {
+                null => l?.dataNavTitle ?? 'Your data',
+                DataSection.export => l?.dataExportGroup ?? 'Export',
+                DataSection.backup => l?.dataBackupTitle ?? 'Backup',
+                DataSection.import => l?.dataImportTitle ?? 'Import',
+                DataSection.storage => l?.dataStorageGroup ?? 'Storage',
+              }),
             ),
-          ),
-        ]),
+            // Pinned: the buttons that start these sit far down the list.
+            if (_busy || (_note?.isNotEmpty ?? false))
+              // Capped so a long error scrolls instead of overflowing.
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(c).height * 0.4),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x3),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_busy) ...[
+                          Center(
+                              child: CircularProgressIndicator(
+                                  color: p.on(C.blue))),
+                          if (_progress != null) ...[
+                            const SizedBox(height: S.x3),
+                            Center(
+                                child: Text(_progress!,
+                                    style: F.cap.copyWith(color: p.ink2))),
+                          ],
+                        ],
+                        if (_note != null && _note!.isNotEmpty)
+                          StatusCard(
+                              _noteFailed
+                                  ? (l?.dataThatDidNotWork ??
+                                      'That did not work')
+                                  : (l?.actionDone ?? 'Done'),
+                              _note!,
+                              icon: _noteFailed
+                                  ? LucideIcons.triangleAlert
+                                  : LucideIcons.check),
+                      ]),
+                ),
+              ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
+                children: [
+                  // Home shows this too, on the launch it happened. It belongs
+                  // here as well because this is the screen someone opens when
+                  // they notice their food log is empty, and it is the only
+                  // screen where the card is ALSO an instruction: "Import a
+                  // file" three rows down reads the quarantined file back.
+                  // (It is named `openstrap.db.unopenable-<ms>`, not `.db` —
+                  // `runImport` matches that shape explicitly, because routing
+                  // on the suffix alone sent a SQLite file into the vendor-CSV
+                  // importer.)
+                  if (rebuilt != null &&
+                      (show(DataSection.import) || show(DataSection.storage))) ...[
+                    rebuilt,
+                    const SizedBox(height: S.x5),
+                  ],
+                  if (app.importRollupError != null) ...[
+                    StatusCard(
+                      l?.welcomeSummariesDidNotTitle ??
+                          'Imported, but trends didn’t update',
+                      l?.dataSummariesDidNotBodyShort(
+                              '${app.importRollupError}') ??
+                          'Every imported row is saved, but updating your trends failed (${app.importRollupError}). Trends and insights still show the data you had before.',
+                      fix: l?.dataReanalyzeEverything ?? 'Re-analyze everything',
+                      icon: LucideIcons.triangleAlert,
+                      onFix: _busy ? null : () => _run(() => _reanalyze(app)),
+                    ),
+                    const SizedBox(height: S.x5),
+                  ],
+                  // The onboarding report, not a second copy of it. This
+                  // screen used to render its own paraphrase, which had already
+                  // drifted: it lost the rollup error entirely and stated the
+                  // loss counts in one run-on sentence.
+                  if (o != null) ...[
+                    ImportReport(o,
+                        onRetry: _busy
+                            ? null
+                            : () => _run(() => _outcomeIsFood
+                                ? _importFoodCsv(app)
+                                : _import(app)),
+                        showRollup: app.importRollupError == null),
+                    const SizedBox(height: S.x5),
+                  ],
+                  if (show(DataSection.export)) ...[
+                    ..._exportSection(c, l),
+                    const SizedBox(height: S.x5),
+                  ],
+                  if (show(DataSection.backup)) ...[
+                  settingsGroup(c, l?.dataAutoBackupGroup ?? 'Automatic backup', [
+                    SetRow(LucideIcons.calendarClock, C.purple,
+                        l?.dataHowOften ?? 'How often',
+                        chevron: false,
+                        // Unencrypted, and it says so. The encrypted format is
+                        // new and its restore path has not yet run green against
+                        // a file written by an older build — defaulting the
+                        // automatic copy to a format that might not open is
+                        // worse than the plaintext it replaced.
+                        sub: app.backupCadence == BackupCadence.off
+                            ? (l?.dataHowOftenOffSub(folder == null ? kBackupDirName : folderLabel) ??
+                                'Off. Tap to keep copies in ${folder == null ? kBackupDirName : folderLabel}')
+                            : l?.dataHowOftenSub(folder == null ? kBackupDirName : folderLabel, kBackupsKept) ??
+                            'Writes a compressed, unencrypted copy to '
+                                '${folder == null ? kBackupDirName : folderLabel}, keeping the last $kBackupsKept',
+                        value: switch (app.backupCadence) {
+                          BackupCadence.off => l?.stateOff,
+                          BackupCadence.daily => l?.settingsBackupDaily,
+                          BackupCadence.weekly => l?.settingsBackupWeekly,
+                        } ??
+                            app.backupCadence.label,
+                        onTap: _busy
+                            ? null
+                            : () => _run(() async {
+                                await app.setBackupCadence(_nextCadence(app.backupCadence));
+                                return ('', false);
+                              })),
+                    if (defaultTargetPlatform == TargetPlatform.android)
+                      SetRow(LucideIcons.folder, C.purple,
+                          l?.dataBackupFolder ?? 'Backup folder',
+                          sub: '$folderLabel\n${l?.dataBackupFolderSub ?? 'Choose where new backups are saved. Existing backups stay where they are'}',
+                          onTap: _busy ? null : () => _run(() => _chooseBackupFolder(app))),
+                    if (defaultTargetPlatform == TargetPlatform.android && folder != null)
+                      SetRow(LucideIcons.folderClosed, C.n500,
+                          l?.dataBackupFolderUseDefault ?? 'Use default folder',
+                          onTap: _busy ? null : () => _run(() => _useDefaultBackupFolder(app))),
+                    SetRow(LucideIcons.clock, C.n500,
+                        l?.dataLastBackup ?? 'Last backup',
+                        value: last == null
+                            ? (l?.dataNever ?? 'Never')
+                            : _stamp(c, last),
+                        chevron: false),
+                    if (backupError != null)
+                      SetRow(LucideIcons.triangleAlert, C.orange,
+                          l?.dataBackupFailed(backupError) ?? 'Backup failed: $backupError',
+                          sub: defaultTargetPlatform == TargetPlatform.android
+                              ? (l?.dataBackupFolderRetry ?? 'Retry with Back up now, or choose another folder')
+                              : '',
+                          chevron: false),
+                    SetRow(LucideIcons.hardDriveDownload, C.teal,
+                        l?.dataBackUpNow ?? 'Back up now',
+                        chevron: false,
+                        onTap: _busy ? null : () => _run(() => _backupNow(app))),
+                  ]),
+                  const SizedBox(height: S.x5),
+                  ],
+                  if (show(DataSection.import)) ...[
+                  settingsGroup(c, l?.dataBringDataInGroup ?? 'Bring data in', [
+                    SetRow(LucideIcons.upload, C.orange,
+                        l?.dataImportFile ?? 'Import a file',
+                        sub: l?.dataImportFileSub ??
+                            'An OpenStrap backup, a journal CSV, a raw sensor export or a vendor CSV. Days the band already measured are never overwritten',
+                        onTap: _busy ? null : () => _run(() => _import(app))),
+                    // Another tracker's food log (MyNetDiary, MyFitnessPal…)
+                    // as a CSV; those apps have no open API to read live.
+                    SetRow(LucideIcons.utensilsCrossed, C.domFood,
+                        l?.settingsImportFoodCsvRowTitle ?? 'Import a food log (CSV)',
+                        sub: l?.settingsImportFoodCsvRowSub ??
+                            'From MyNetDiary, MyFitnessPal and the like',
+                        onTap: _busy ? null : () => _run(() => _importFoodCsv(app))),
+                    // Progressive disclosure: two health-store reads, each with
+                    // its own consent and its own ceiling, behind one row rather
+                    // than two more rows on this screen.
+                    SetRow(LucideIcons.smartphone, C.blue,
+                        l?.dataFromYourPhone ?? 'From your phone',
+                        sub: l?.dataFromYourPhoneSub ??
+                            'Resting heart rate, blood pressure, glucose and '
+                                'body temperature',
+                        onTap: _busy ? null : () => goto(c, const PhoneImport())),
+                  ]),
+                  const SizedBox(height: S.x5),
+                  ],
+                  if (show(DataSection.storage)) ...[
+                  if (sec == DataSection.storage) ...[
+                    _breakdownGroup(c, l, disk),
+                    const SizedBox(height: S.x5),
+                  ],
+                  settingsGroup(c, l?.dataStorageGroup ?? 'Storage', [
+                    SetRow(LucideIcons.archive, C.teal,
+                        l?.dataKeepHistory ?? 'Keep raw readings',
+                        chevron: false,
+                        sub: l?.dataKeepHistorySub ??
+                            "A compressed copy of each day's second-by-second "
+                                'readings, kept after the app clears them. A day '
+                                "older than this keeps its scores but can't be "
+                                're-scored when scoring improves',
+                        valueSection: _storage.policy.key,
+                        value: policy == null
+                            ? Figure.absent
+                            : _windowLabel(l, policy.keepDays),
+                        onTap: _busy ? null : () => _run(() => _stepArchiveWindow(app))),
+                    SetRow(LucideIcons.minimize2, C.blue,
+                        l?.dataCompact ?? 'Compact database',
+                        chevron: false,
+                        sub: l?.dataCompactSub ??
+                            'Clears what the settings above no longer keep, then '
+                                'gives the unused space back to the phone. Needs '
+                                "free space of about twice the database's size",
+                        valueSection: _storage.disk.key,
+                        value: disk == null
+                            ? Figure.absent
+                            : (l?.dataSizeMb((disk / (1 << 20)).round()) ??
+                                '${(disk / (1 << 20)).round()} MB'),
+                        onTap: _busy ? null : () => _run(() => _compact(app))),
+                  ]),
+                  // Re-analyze lives on the Analytics page now; this whole-screen
+                  // view (no section) still carries it.
+                  if (sec == null) ...[
+                  const SizedBox(height: S.x5),
+                  settingsGroup(c, l?.dataRebuildGroup ?? 'Rebuild', [
+                    // The engine puts days on hold after a ≥3 h timezone jump
+                    // "until Re-analyze data runs" — and nothing in the app ran
+                    // it. A flight abroad quietly stopped days updating with no
+                    // control anywhere to release them.
+                    SetRow(LucideIcons.refreshCcw, C.blue,
+                        l?.dataReanalyzeEverything ?? 'Re-analyze everything',
+                        sub: l?.dataReanalyzeEverythingSub ??
+                            'Scores every day again from what is stored. Needed '
+                                'after a long-haul flight, and after an import that '
+                                'landed days out of order',
+                        value: app.reanalyzeProgress,
+                        onTap: _busy || app.reanalyzing
+                            ? null
+                            : () => _run(() => _reanalyze(app))),
+                  ]),
+                  ],
+                  ],
+                ],
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }

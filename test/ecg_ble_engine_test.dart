@@ -248,6 +248,19 @@ void main() {
       },
     );
 
+    test('a cleanup during START stops generation START being written', () async {
+      final l = _Link();
+      l.replyTo = (seq, op) => op == 20 ? null : _ack(seq, op);
+      final lease = l.engine.ecgAcquire()!;
+      final start = l.engine.ecgStart(lease);
+      await pumpEventQueue();
+      await l.engine.ecgCleanup(lease);
+      l.engine.debugAbsorbDecoded(_ack(l.commands.first.seq, 20));
+      final out = await start;
+      expect(l.opcodes, [20, 124, 139, 125]);
+      expect(out.last.written, isFalse);
+    });
+
     test('CLEANUP: 124 01 01, 139 01 00, 125 01 00', () async {
       final l = _Link()..answerAll();
       final out = await l.engine.ecgCleanup(l.engine.ecgAcquire()!);

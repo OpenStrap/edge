@@ -13,6 +13,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/compute/manual_session.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -33,6 +34,13 @@ class _RefusingRepo extends LocalRepository {
   Future<Map<String, dynamic>> setWorkoutWindow(String id,
           {required int startTs, required int endTs}) async =>
       throw error;
+}
+
+class _UnscoredRepo extends LocalRepository {
+  @override
+  Future<Map<String, dynamic>> setWorkoutWindow(String id,
+          {required int startTs, required int endTs}) async =>
+      {'workout_id': id, 'unscored': true};
 }
 
 class _SuggestionRepo extends LocalRepository {
@@ -273,11 +281,42 @@ void main() {
         await t.tap(find.text('Save the new times'));
         await t.pumpAndSettle();
         expect(find.text(body), findsOneWidget);
-        expect(find.text('That window will not save'), findsOneWidget);
+        expect(find.text('Not saved'), findsOneWidget);
         expect(find.text('Times updated'), findsNothing,
             reason: 'nothing was saved');
       });
     }
+
+    testWidgets('once saved, the times are read-only', (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final app = AppState.forTesting();
+      addTearDown(app.dispose);
+      app.repo = _UnscoredRepo();
+      t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: LogWorkout(
+            sessionId: 'manual:123',
+            now: _now,
+            start: _start,
+            end: _end,
+            spans: const [],
+            activity: activityByName('running'),
+          ),
+        ),
+      ));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save the new times'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Started'));
+      await t.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsNothing);
+      expect(find.text('Done'), findsOneWidget);
+    });
 
     testWidgets('picking an end time before the start rolls to the next day', (
       t,

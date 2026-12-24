@@ -79,6 +79,40 @@ void main() {
     });
   });
 
+  group('a band alarm the list no longer has', () {
+    setUp(() => ClockFormatController.seed(ClockFormat.h24));
+    tearDown(ClockFormatController.debugReset);
+
+    Future<void> pump(WidgetTester t, {required bool enabled}) =>
+        t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                armedAt: DateTime(2026, 8, 22, 21),
+                state: AlarmArmState.confirmed,
+                now: DateTime(2026, 8, 22, 9),
+                alarms: [
+              AlarmItem(
+                  id: 'a',
+                  hour: 21,
+                  minute: 0,
+                  weekdaysMask: kAlarmWeekendsMask,
+                  enabled: enabled)
+            ])));
+
+    testWidgets('is called old once it is turned off', (t) async {
+      await pump(t, enabled: false);
+      expect(find.text('The band still has an old alarm'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
+    });
+
+    testWidgets('is not while it is on', (t) async {
+      await pump(t, enabled: true);
+      expect(find.text('The band still has an old alarm'), findsNothing);
+      // Confirmed is said once, by the pill; no card repeats it.
+      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
+    });
+  });
+
   group('the home door', () {
     // The time follows the user's clock format; pin the 24-hour one.
     setUp(() => ClockFormatController.seed(ClockFormat.h24));
@@ -229,6 +263,30 @@ void main() {
       // a second queued message would still be showing here.
       await step(6000);
       expect(find.text('Buzz sent to the band'), findsNothing);
+    });
+
+    testWidgets('turning every alarm off asks first', (t) async {
+      var offs = 0;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              armedAt: DateTime(2026, 8, 23, 6, 30),
+              state: AlarmArmState.confirmed,
+              connected: true,
+              now: DateTime(2026, 8, 22, 9),
+              onDisableAll: () async => offs++)));
+      final button = find.text('Turn off all alarms');
+      await t.ensureVisible(button);
+      await t.pumpAndSettle();
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep them'));
+      await t.pumpAndSettle();
+      expect(offs, 0);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Turn off all'));
+      await t.pumpAndSettle();
+      expect(offs, 1);
     });
 
     testWidgets('the fall-back-asleep row shows only with an alarm on',

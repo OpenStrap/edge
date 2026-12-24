@@ -276,41 +276,38 @@ class EcgLivePreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = P.of(context);
-    return Semantics(
-      label: label,
-      child: Surface(
-        pad: const EdgeInsets.all(S.x3),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(label, style: F.cap.copyWith(color: p.ink3)),
-                ),
-                Text(unit, style: F.cap.copyWith(color: p.ink3)),
-              ],
-            ),
-            const SizedBox(height: S.x2),
-            SizedBox(
-              height: 96,
-              child: RepaintBoundary(
-                child: _SchedulerRepaint(
-                  scheduler: scheduler,
-                  builder: (_) => CustomPaint(
-                    painter: EcgLivePainter(
-                      buffer: buffer,
-                      version: buffer.version,
-                      color: C.domHealth,
-                      grid: p.line,
-                    ),
-                    size: Size.infinite,
+    return Surface(
+      pad: const EdgeInsets.all(S.x3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(label, style: F.cap.copyWith(color: p.ink3)),
+              ),
+              Text(unit, style: F.cap.copyWith(color: p.ink3)),
+            ],
+          ),
+          const SizedBox(height: S.x2),
+          SizedBox(
+            height: 96,
+            child: RepaintBoundary(
+              child: _SchedulerRepaint(
+                scheduler: scheduler,
+                builder: (_) => CustomPaint(
+                  painter: EcgLivePainter(
+                    buffer: buffer,
+                    version: buffer.version,
+                    color: C.domHealth,
+                    grid: p.line,
                   ),
+                  size: Size.infinite,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -101,7 +101,7 @@ void main() { group('on a step: content and order', () { testWidgets('badge, cap
   group('done', () { testWidgets('"Done", the guide\'s footers in order ("Another way in" first), and Exit', (t) async {
       // why: spec "Last step done: the card becomes the Done card with Another way in when the guide has one". Footers keep the guide's order.
       await _pumpCard(t, GuideCardDone([_alt(), _note()])); final card = find.byKey(GuideStepCard.doneKey); expect(card, findsOneWidget);
-      expect(find.descendant(of: card, matching: find.text(_l.guideDoneTitle)), findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text(_l.guideEndTitle)), findsOneWidget);
       expect(find.descendant(of: find.byKey(GuideStepCard.footerKey(0)), matching: find.text('Another way in')), findsOneWidget);
       expect(find.descendant(of: find.byKey(GuideStepCard.footerKey(1)), matching: find.text('What deleting does')), findsOneWidget);
       expect(find.byKey(GuideStepCard.footerKey(2)), findsNothing);
@@ -122,7 +122,7 @@ void main() { group('on a step: content and order', () { testWidgets('badge, cap
     testWidgets('the off-path and Done titles are live regions too', (t) async {
       // why: the state change IS the news; silence would leave a blind user on a card they do not know has changed.
       await _pumpCard(t, const GuideCardOffPath()); expect(find.semantics.byLabel(_l.guideOffPathTitle).evaluate().single.flagsCollection.isLiveRegion, isTrue);
-      await _pumpCard(t, const GuideCardDone([])); expect(find.semantics.byLabel(_l.guideDoneTitle).evaluate().single.flagsCollection.isLiveRegion, isTrue); }); });
+      await _pumpCard(t, const GuideCardDone([])); expect(find.semantics.byLabel(_l.guideEndTitle).evaluate().single.flagsCollection.isLiveRegion, isTrue); }); });
   group('placeGuideCard', () {
     // Screen 390 x 780; top chrome 60, tab bar 60: bounds 390 x 660 from y=60. Card 358 x 150. By hand (kGuideCardGap = 12):
     //   bottom: x = 195 - 179 = 16, y = 720 - 12 - 150 = 558  -> 558..708   top   : x = 16,             y = 60 + 12 = 72          -> 72..222

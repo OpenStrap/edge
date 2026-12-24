@@ -27,7 +27,7 @@ void main() {
 
   test('the supplement catalogue reads in hindi', () {
     expect(hi.supplementNeedNights(3), '3 और रातें चाहिए');
-    expect(hi.supplementNeedDays(2), 'अनलॉक करने के लिए 2 दिन और पहनें');
+    expect(hi.supplementNeedDays(2), '2 दिन और पहनना ज़रूरी है');
     expect(hi.supplementDidYouNapccbced, isNot(en.supplementDidYouNapccbced));
   });
 

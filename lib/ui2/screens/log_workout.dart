@@ -42,13 +42,14 @@ import '../../data/local_repository.dart';
 import '../../health/health_export.dart';
 import '../../health/health_workout_import.dart' show rememberDeletedUuid;
 import '../../l10n/app_localizations.dart';
-import '../../l10n/date_text.dart';
+import '../../l10n/display_text.dart';
 import '../../state/vitals_only.dart';
 import '../../state/app_state.dart';
 import '../activity/catalogue.dart';
 import '../profile/profile.dart' show SetRow, settingsGroup;
 import '../ui2.dart';
-import 'home_screen.dart' show monthShortName, repoOf, weekdayShortName;
+import '../onboarding/profile_setup.dart' show formatDay;
+import 'home_screen.dart' show repoOf;
 
 /// One detected bout, as this screen needs it. Built straight off a
 /// `workout_suggestions` row.
@@ -112,9 +113,7 @@ String dayLabel(DateTime at, {DateTime? now, AppLocalizations? l}) {
   final diff = calendarDaysBetween(d, n);
   if (diff == 0) return l?.logWorkoutToday ?? 'Today';
   if (diff == 1) return l?.logWorkoutYesterday ?? 'Yesterday';
-  return l?.localeName.startsWith('ru') == true
-      ? localizedDate(d, l!.localeName, pattern: 'EEE d MMM')
-      : '${weekdayShortName(d.weekday, l)} ${d.day} ${monthShortName(d.month, l)}';
+  return formatDay(d, l, d.year != n.year);
 }
 
 
@@ -246,6 +245,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     final span = _end.difference(_start);
     setState(() {
       _wrote = null;
+      _failed = null;
       _start = DateTime(
           picked.year, picked.month, picked.day, _start.hour, _start.minute);
       _end = _start.add(span);
@@ -261,6 +261,7 @@ class _LogWorkoutState extends State<LogWorkout> {
     if (picked == null || !mounted) return;
     setState(() {
       _wrote = null;
+      _failed = null;
       if (isStart) {
         final span = _end.difference(_start);
         _start = DateTime(_start.year, _start.month, _start.day, picked.hour,
@@ -291,13 +292,14 @@ class _LogWorkoutState extends State<LogWorkout> {
     final picked = await showModalBottomSheet<Activity>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       sheetAnimationStyle: sheetMotion(context),
       backgroundColor: P.of(context).card,
       shape: const RoundedRectangleBorder(borderRadius: R.rXl),
       builder: (_) => const _TypeSheet(),
     );
     if (picked != null) {
-      setState(() => (_activity = picked, _wrote = null));
+      setState(() => (_activity = picked, _wrote = null, _failed = null));
     }
   }
 
@@ -433,17 +435,17 @@ class _LogWorkoutState extends State<LogWorkout> {
         // reload must not leave the save button permanently busy.
       } finally {
         if (mounted) {
-          setState(() { _saving = false; _failed = _reviewMessage(e, l); });
+          setState(() { _saving = false; _failed = reviewMessage(e, l); });
         }
       }
       if (mergeGone && mounted) {
         ScaffoldMessenger.maybeOf(context)
-            ?.showSnackBar(SnackBar(content: Text(_reviewMessage(e, l))));
+            ?.showSnackBar(SnackBar(content: Text(reviewMessage(e, l))));
         nav.pop(false);
       }
     } on ManualWindowException catch (e) {
       if (mounted) {
-        setState(() { _saving = false; _failed = e.error.message; });
+        setState(() { _saving = false; _failed = windowMessage(e.error, l); });
       }
     } catch (_) {
       if (mounted) {
@@ -463,6 +465,9 @@ class _LogWorkoutState extends State<LogWorkout> {
     final missesOne = _mergeMissesOne;
     final mins = _end.difference(_start).inMinutes;
     final retime = widget.sessionId != null;
+    // Once saved, only "Done": a changed time would log a second workout.
+    final saved = _wrote != null;
+    final locked = _saving || saved;
     final title = widget.title ?? (l?.logWorkoutDefaultTitle ?? 'Log a past workout');
     return Scaffold(
       backgroundColor: p.bg,
@@ -470,10 +475,7 @@ class _LogWorkoutState extends State<LogWorkout> {
         child: Column(children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: S.x4),
-            child: NavBar(title,
-                sub: retime
-                    ? (l?.logWorkoutWindowRescoredSub ?? 'THE WINDOW, RE-SCORED')
-                    : (l?.logWorkoutYourOwnTimesSub ?? 'YOUR OWN TIMES')),
+            child: NavBar(title),
           ),
           Expanded(
             child: ListView(
@@ -484,24 +486,28 @@ class _LogWorkoutState extends State<LogWorkout> {
                     SetRow(_activity.icon, _activity.color,
                         l?.logWorkoutActivityLabel ?? 'Activity',
                         value: _activity.displayName(c),
-                        onTap: _saving ? null : _pickActivity,
+                        onTap: locked ? null : _pickActivity,
+                        chevron: !saved,
                       ),
                   SetRow(LucideIcons.calendar, C.blue,
                       l?.logWorkoutDateLabel ?? 'Date',
                       value: dayLabel(_start, now: widget.now, l: l),
-                      onTap: _saving ? null : _pickDate),
+                      chevron: !saved,
+                      onTap: locked ? null : _pickDate),
                   SetRow(LucideIcons.play, C.green,
                       l?.logWorkoutStartedLabel ?? 'Started',
                       value:
                           formatMinuteOfDay(_start.hour * 60 + _start.minute),
-                      onTap: _saving ? null : () => _pickTime(isStart: true)),
+                      chevron: !saved,
+                      onTap: locked ? null : () => _pickTime(isStart: true)),
                   SetRow(LucideIcons.square, C.orange,
                       l?.logWorkoutEndedLabel ?? 'Ended',
                       value: formatMinuteOfDay(_end.hour * 60 + _end.minute),
                       sub: _end.day != _start.day
                           ? (l?.logWorkoutNextMorningSub ?? 'the next morning')
                           : '',
-                      onTap: _saving ? null : () => _pickTime(isStart: false)),
+                      chevron: !saved,
+                      onTap: locked ? null : () => _pickTime(isStart: false)),
                   SetRow(LucideIcons.timer, C.purple,
                       l?.logWorkoutLengthLabel ?? 'Length',
                       value: mins > 0
@@ -513,7 +519,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                 if (bad != null)
                   StatusCard(
                       l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
-                      bad.message,
+                      windowMessage(bad, l),
                       icon: LucideIcons.triangleAlert)
                 else if (missesOne)
                   StatusCard(
@@ -523,7 +529,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                       icon: LucideIcons.triangleAlert)
                 else if (_failed != null)
                   StatusCard(
-                      l?.logWorkoutWindowInvalidTitle ?? 'That window will not save',
+                      l?.logWorkoutNotSavedTitle ?? 'Not saved',
                       _failed!,
                       icon: LucideIcons.triangleAlert)
                 else if (_wrote != null)
@@ -531,23 +537,7 @@ class _LogWorkoutState extends State<LogWorkout> {
                       retime
                           ? (l?.logWorkoutTimesUpdatedTitle ?? 'Times updated')
                           : (l?.logWorkoutLoggedTitle ?? 'Workout logged'),
-                      _wrote!, icon: LucideIcons.circleCheck)
-                else
-                  VitalsOnlyMode.instance.on
-                      ? StatusCard(
-                          l?.logWorkoutMeasuredTitle ??
-                              'Measured from what the band recorded',
-                          l?.logWorkoutMeasuredBody ??
-                              'Calories come from your heart rate within these times. Nothing is guessed from duration.',
-                          icon: LucideIcons.heartPulse,
-                        )
-                      : StatusCard(
-                          l?.logWorkoutScoredTitle ??
-                              'Scored from what the band recorded',
-                          l?.logWorkoutScoredBody ??
-                              'Strain and calories come from your heart rate within these times, the same way the day is scored. Nothing is guessed from duration.',
-                          icon: LucideIcons.heartPulse,
-                        ),
+                      _wrote!, icon: LucideIcons.circleCheck),
                 const SizedBox(height: S.x4),
                 BigButton(
                   _saving
@@ -574,9 +564,22 @@ class _LogWorkoutState extends State<LogWorkout> {
   }
 }
 
-/// The store's refusal in the user's language where it says why; its English
-/// text otherwise.
-String _reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
+/// Why a proposed window will not save, in the user's language.
+String windowMessage(ManualWindowError e, AppLocalizations? l) =>
+    switch (e) {
+      ManualWindowError.endNotAfterStart => l?.manualWindowEndNotAfterStart,
+      ManualWindowError.tooShort => l?.manualWindowTooShort,
+      ManualWindowError.tooLong => l?.manualWindowTooLong,
+      ManualWindowError.inFuture => l?.manualWindowInFuture,
+      ManualWindowError.overlapsExisting => l?.manualWindowOverlaps,
+      ManualWindowError.scoreNotRecomputable =>
+        l?.manualWindowNotRecomputable,
+    } ??
+    e.message;
+
+/// The store's refusal in the user's language: by its code where it has one,
+/// by its exact English text otherwise.
+String reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
     switch (e.code) {
       ActivityReviewError.mergeNotWorkouts => l?.activityMergeNotWorkouts,
       ActivityReviewError.mergeOverlapping => l?.activityMergeOverlapping,
@@ -589,7 +592,7 @@ String _reviewMessage(ActivityReviewException e, AppLocalizations? l) =>
         l?.activityMergeSavedOtherType,
       null => null,
     } ??
-    e.message;
+    localizedText(l, e.message);
 
 /// The activity list, searchable. The picker proper (`ActivityPicker`) starts a
 /// LIVE session; this one only names a window that has already happened.

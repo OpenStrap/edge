@@ -5,7 +5,6 @@ import '../../l10n/app_localizations.dart';
 import '../../compute/manual_session.dart'
     show
         kMaxManualWorkoutSec,
-        ManualWindowErrorMessage,
         ManualWindowException,
         SessionSpan;
 import '../../compute/nap_edits.dart';
@@ -145,8 +144,6 @@ class _DetectedLoad extends ChangeNotifier implements SectionSource {
 class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     with RevisionReload {
   final _model = _DetectedLoad();
-  // An action's refusal; a failed read is the model's own.
-  String? _error;
   bool _busy = false;
   // Saved sessions, so the merge link is not offered over one. Best-effort:
   // empty until read, and the store re-checks on save anyway.
@@ -183,7 +180,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     } catch (_) {/* keep the last read; the save re-checks */}
     final items = _model.items;
     if (!mounted || items == null) return;
-    setState(() => _error = null);
+    setState(() {}); // _saved may have changed
     if (!_focused && items.any((s) => s.id == widget.focusId)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final target = _focusKey.currentContext;
@@ -205,6 +202,16 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     final repo = repoOf(context);
     if (repo == null) return;
     final l = AppLocalizations.of(context);
+    if (discard) {
+      // A discard wins over every re-detection and nothing restores it.
+      final ok = await confirmRemove(context,
+          title: s.kind == ActivityKind.nap
+              ? (l?.activityDiscardNapTitle ?? 'Not a nap?')
+              : (l?.activityDiscardWorkoutTitle ?? 'Not a workout?'),
+          body: l?.activityDiscardBody ?? 'It will not be suggested again.',
+          remove: l?.activityDiscardConfirm ?? 'Discard');
+      if (!ok || !mounted || _busy) return;
+    }
     setState(() => _busy = true);
     String? error;
     try {
@@ -219,10 +226,10 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
         );
       }
     } on ActivityReviewException catch (e) {
-      error = e.message;
+      error = reviewMessage(e, l);
     } on ManualWindowException catch (e) {
       // toString() carries the class name; the card shows only the reason.
-      error = e.error.message;
+      error = windowMessage(e.error, l);
     } catch (_) {
       // Anything else (database, health export) has no copy fit for a person.
       error = l?.logWorkoutCouldNotSave ?? 'Could not save that — try again.';
@@ -231,7 +238,13 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     setState(() => _busy = false);
     bumpInsights(context);
     await _load(LoadCause.background);
-    if (mounted && error != null) setState(() => _error = error);
+    // A snackbar, not the card at the top of the list: the tapped row can be
+    // scrolled far below it.
+    if (mounted && error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   Future<void> _edit(ActivitySuggestion s) async {
@@ -321,9 +334,9 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     final l = AppLocalizations.of(c);
     final items = Shown.data<List<ActivitySuggestion>>(c, _DetectedLoad.key);
     final joined = items == null ? null : _joined(items);
-    final error = _error ?? (Shown.failed(c, _DetectedLoad.key)
+    final error = Shown.failed(c, _DetectedLoad.key)
         ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
-        : null);
+        : null;
     return Scaffold(
       backgroundColor: P.of(c).bg,
       body: SafeArea(

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/ui2/grammar.dart';
 import 'package:openstrap_edge/ui2/screens/focus_timer.dart';
 import 'package:openstrap_edge/ui2/theme.dart';
 import 'package:provider/provider.dart';
@@ -34,6 +35,18 @@ void main() {
     expect(find.textContaining('at about the end time'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     expect(find.textContaining('could not be cleared'), findsNothing);
+  });
+
+  testWidgets('Custom has its own row under the presets', (t) async {
+    await t.pumpWidget(_host(app));
+    expect(find.byType(ChoiceTiles<int>), findsNWidgets(2));
+  });
+
+  testWidgets('a custom length states its range', (t) async {
+    await t.pumpWidget(_host(app));
+    await t.tap(find.text('Custom'));
+    await t.pump();
+    expect(find.text('1–240'), findsOneWidget);
   });
 
   testWidgets('running without a band or a notification says both plainly',
@@ -86,18 +99,18 @@ void main() {
   test('focusTimerMeta is set in every locale and drops the unconditional buzz',
       () {
     final en = File('lib/l10n/app_en.arb').readAsStringSync();
-    expect(en.contains('Your band buzzes only while the app is still running'),
+    expect(en.contains('Your band buzzes only if the app is still running'),
         isTrue);
     expect(en.contains('Buzzes your band and sends'), isFalse);
     // Each locale's wording of "only while the app is still running", so an
     // outdated unconditional-buzz copy fails here instead of passing on length.
     const appRunning = {
-      'de': 'solange die App noch läuft',
-      'es': 'mientras la app sigue abierta',
-      'fr': "si l'app tourne encore",
+      'de': 'wenn die App noch läuft',
+      'es': 'si la app sigue abierta',
+      'fr': 'si l’app tourne encore',
       'hi': 'जब ऐप चल रहा हो',
-      'it': "solo se l'app è ancora in esecuzione",
-      'pt': 'enquanto o app ainda estiver em execução',
+      'it': 'solo se l’app è ancora in esecuzione',
+      'pt': 'se o app ainda estiver em execução',
       'ru': 'только если приложение ещё работает',
       'th': 'เฉพาะเมื่อแอปยังทำงานอยู่',
       'zh': '只有应用仍在运行',

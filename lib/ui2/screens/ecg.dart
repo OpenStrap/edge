@@ -10,6 +10,7 @@ import '../../l10n/date_text.dart';
 import '../../l10n/display_text.dart';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -37,7 +38,7 @@ import 'home_screen.dart' show go, pad;
 /// AppState (goldens), like every other provider read in this folder.
 bool pairedIsMaverickOf(BuildContext c) {
   try {
-    return c.watch<AppState>().pairedIsMaverick;
+    return c.select<AppState, bool>((a) => a.pairedIsMaverick);
   } catch (_) {
     return false;
   }
@@ -83,7 +84,7 @@ class EcgEntryCard extends StatelessWidget {
     final l = AppLocalizations.of(c);
     return ActionCard(
       l?.ecgHeartScreener ?? 'Heart Screener',
-      l?.ecgEntryMeta ?? 'WHOOP MG · band-reported',
+      l?.ecgEntryMeta ?? 'Record an ECG with your WHOOP MG',
       l?.ecgOpen ?? 'Open',
       LucideIcons.activity,
       C.domHealth,
@@ -104,6 +105,7 @@ class EcgHomeScreen extends StatefulWidget {
 class _EcgHomeScreenState extends State<EcgHomeScreen> {
   List<EcgReading> _readings = const [];
   bool _loaded = false;
+  bool _failed = false;
 
   @override
   void initState() {
@@ -119,9 +121,10 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
       setState(() {
         _readings = list;
         _loaded = true;
+        _failed = false;
       });
     } catch (_) {
-      if (mounted) setState(() => _loaded = true);
+      if (mounted) setState(() => _failed = true);
     }
   }
 
@@ -179,8 +182,10 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final app = c.watch<AppState>();
-    final canTake = app.engine.isConnected && app.engine.isMaverick;
+    // Only the one bool: the history below is not lazy.
+    final canTake = c.select<AppState, bool>(
+        (a) => a.engine.isConnected && a.engine.isMaverick);
+    final app = c.read<AppState>();
     return Scaffold(
       backgroundColor: p.bg,
       appBar: AppBar(
@@ -193,7 +198,7 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
           ActionCard(
             l?.ecgTakeEcg ?? 'Take ECG',
             canTake
-                ? (l?.ecgEntryMeta ?? 'WHOOP MG · band-reported')
+                ? (l?.ecgEntryMeta ?? 'Record an ECG with your WHOOP MG')
                 : (l?.ecgNeedsMg ?? 'Take ECG needs a connected WHOOP MG.'),
             l?.ecgTakeEcg ?? 'Take ECG',
             LucideIcons.heartPulse,
@@ -201,7 +206,16 @@ class _EcgHomeScreenState extends State<EcgHomeScreen> {
             onTap: canTake ? () => _take(c, app) : null,
           ),
           const SizedBox(height: S.x4),
-          if (_loaded && _readings.isEmpty)
+          if (_failed)
+            StatusCard(
+              l?.wellnessLoadFailedTitle ?? 'This could not be read',
+              l?.wellnessLoadFailedBody ??
+                  'Nothing was deleted.',
+              fix: l?.homeTryAgain ?? 'Try again',
+              icon: LucideIcons.databaseZap,
+              onFix: _load,
+            )
+          else if (_loaded && _readings.isEmpty)
             StatusCard(
               l?.ecgHistoryEmpty ?? 'No readings yet.',
               l?.ecgHistoryEmptyWhy ??
@@ -248,8 +262,8 @@ class EcgReadingRow extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel:
-          '$cat, ${hr == null ? '' : '$hr ${uiText(c, 'bpm')}, '}${ecgDisplayWhen(reading.startTs, l)}',
-      child: Padding(
+          '$cat, ${hr == null ? '' : '$hr ${uiText(c, 'bpm')}, '}${ecgDisplayWhen(reading.startTs, l)}, ${_wristLabel(l, reading.wrist)}',
+      child: ExcludeSemantics(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
         child: Row(
           children: [
@@ -274,7 +288,7 @@ class EcgReadingRow extends StatelessWidget {
             Icon(LucideIcons.chevronRight, size: 16, color: p.ink3),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -348,7 +362,8 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
   EcgController? _c;
   Ticker? _ticker;
   Timer? _slowTick;
-  double _phase = 0;
+  // A listenable: only the illustration follows the per-frame pulse.
+  final _phase = ValueNotifier<double>(0);
   Duration _lastPreview = Duration.zero;
 
   @override
@@ -383,10 +398,21 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
       _lastPreview = elapsed;
       _c?.preview.tick();
     }
-    if (mounted) setState(() => _phase = t);
+    _phase.value = t;
   }
 
   void _onController() {
+    // Nothing animates once the reading is over, so neither does the ticker.
+    final ticker = _ticker;
+    final live = EcgCaptureBody.isCapturingPhase(_c!.state.phase);
+    if (ticker != null && live != ticker.isActive) {
+      if (live) {
+        _lastPreview = Duration.zero;
+        ticker.start();
+      } else {
+        ticker.stop();
+      }
+    }
     if (mounted) setState(() {});
   }
 
@@ -395,6 +421,7 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
     _ticker?.dispose();
     _slowTick?.cancel();
     _c?.removeListener(_onController);
+    _phase.dispose();
     // Leaving the screen by any route stops the reading (fire-and-forget:
     // the controller's own cleanup path is idempotent).
     final c = _c;
@@ -443,7 +470,8 @@ class _EcgCaptureScreenState extends State<EcgCaptureScreen>
                       : EcgCaptureBody(
                           state: s,
                           wrist: widget.wrist,
-                          phase: _phase,
+                          phase: _phase.value,
+                          pulse: _phase,
                           live: ctl.live,
                           scheduler: ctl.preview,
                           onRetry: ctl.retry,
@@ -470,6 +498,9 @@ class EcgCaptureBody extends StatelessWidget {
   final EcgCaptureState state;
   final EcgWrist wrist;
   final double phase;
+
+  /// The running pulse; [phase] is the frozen value when there is none.
+  final ValueListenable<double>? pulse;
   final EcgWaveformBuffer live;
   final EcgPreviewScheduler scheduler;
   final VoidCallback onRetry;
@@ -482,6 +513,7 @@ class EcgCaptureBody extends StatelessWidget {
     required this.state,
     required this.wrist,
     required this.phase,
+    this.pulse,
     required this.live,
     required this.scheduler,
     required this.onRetry,
@@ -489,6 +521,17 @@ class EcgCaptureBody extends StatelessWidget {
     required this.onDone,
     required this.onView,
   });
+
+  static bool isCapturingPhase(EcgCapturePhase phase) => switch (phase) {
+    EcgCapturePhase.recovering ||
+    EcgCapturePhase.preparing ||
+    EcgCapturePhase.starting ||
+    EcgCapturePhase.waiting ||
+    EcgCapturePhase.active ||
+    EcgCapturePhase.contactLost ||
+    EcgCapturePhase.restarting => true,
+    _ => false,
+  };
 
   @override
   Widget build(BuildContext c) {
@@ -519,16 +562,7 @@ class EcgCaptureBody extends StatelessWidget {
           ),
         );
 
-    final capturing = switch (s.phase) {
-      EcgCapturePhase.recovering ||
-      EcgCapturePhase.preparing ||
-      EcgCapturePhase.starting ||
-      EcgCapturePhase.waiting ||
-      EcgCapturePhase.active ||
-      EcgCapturePhase.contactLost ||
-      EcgCapturePhase.restarting => true,
-      _ => false,
-    };
+    final capturing = isCapturingPhase(s.phase);
     final armed = switch (s.phase) {
       EcgCapturePhase.starting ||
       EcgCapturePhase.waiting ||
@@ -559,14 +593,17 @@ class EcgCaptureBody extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: S.x8),
         children: [
           const SizedBox(height: S.x2),
-          EcgTouchIllustration(
-            wrist: wrist,
-            t: phase,
-            contact: measuring,
-            semanticLabel:
-                l?.ecgIllustration ??
-                'Illustration: the band on your wrist, and the thumb and index '
-                    'finger of your other hand touching its two metal sides.',
+          ValueListenableBuilder<double>(
+            valueListenable: pulse ?? AlwaysStoppedAnimation(phase),
+            builder: (_, t, _) => EcgTouchIllustration(
+              wrist: wrist,
+              t: t,
+              contact: measuring,
+              semanticLabel:
+                  l?.ecgIllustration ??
+                  'Illustration: the band on your wrist, and the thumb and index '
+                      'finger of your other hand touching its two metal sides.',
+            ),
           ),
           const SizedBox(height: S.x4),
           body(
@@ -575,11 +612,14 @@ class EcgCaptureBody extends StatelessWidget {
                     'and index finger. Keep still.',
           ),
           const SizedBox(height: S.x4),
-          Text(
-            status,
-            key: const ValueKey('ecg-status'),
-            style: F.head.copyWith(
-              color: s.phase == EcgCapturePhase.contactLost ? p.on(C.orange) : p.ink,
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              status,
+              key: const ValueKey('ecg-status'),
+              style: F.head.copyWith(
+                color: s.phase == EcgCapturePhase.contactLost ? p.on(C.orange) : p.ink,
+              ),
             ),
           ),
           if (measuring) ...[
@@ -643,7 +683,8 @@ class EcgCaptureBody extends StatelessWidget {
       case EcgCapturePhase.busy:
         return StatusCard(
           l?.ecgBusy ?? 'Finish the other live session first.',
-          s.reason ?? '',
+          // The reason is a machine code; the title says what to do.
+          '',
           icon: LucideIcons.hourglass,
         );
       case EcgCapturePhase.saving:
@@ -676,8 +717,8 @@ class EcgCaptureBody extends StatelessWidget {
               const SizedBox(height: S.x3),
               body(
                 l?.ecgCleanupIncomplete ??
-                    'The band may still be generating. It will be stopped on '
-                        'the next connection.',
+                    'The band may still be recording. It will be stopped the '
+                        'next time it connects.',
               ),
             ],
             const SizedBox(height: S.x6),
@@ -727,9 +768,9 @@ class EcgCaptureBody extends StatelessWidget {
             l?.ecgFailedDisconnected ?? 'The band disconnected.',
           'timeout' => l?.ecgFailedTimeout ?? 'No result within two minutes.',
           'cancelled' || 'paused' || null => '',
-          final r =>
-            l?.ecgFailedGeneric(r) ??
-                'The band did not accept the reading ($r).',
+          _ =>
+            l?.ecgFailedNotAccepted ??
+                'The band did not accept the reading. Try again.',
         };
         return ListView(
           children: [
@@ -744,8 +785,8 @@ class EcgCaptureBody extends StatelessWidget {
               const SizedBox(height: S.x3),
               body(
                 l?.ecgCleanupIncomplete ??
-                    'The band may still be generating. It will be stopped on '
-                        'the next connection.',
+                    'The band may still be recording. It will be stopped the '
+                        'next time it connects.',
               ),
             ],
             const SizedBox(height: S.x6),
@@ -813,6 +854,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
       final host = Uri.tryParse(cfg.apiBase)?.host ?? cfg.apiBase;
       final ok = await showDialog<bool>(
         context: c,
+        animationStyle: sheetMotion(c),
         builder: (dc) => AlertDialog(
           title: Text(
             l?.ecgAnalyzeCloudTitle ?? 'Send this reading to your model?',
@@ -915,6 +957,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
     final l = AppLocalizations.of(c);
     final ok = await showDialog<bool>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (dc) => AlertDialog(
         title: Text(l?.ecgDelete ?? 'Delete reading'),
         actions: [
@@ -1001,8 +1044,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
           const SizedBox(height: S.x4),
           Section(
             l?.ecgWaveformLabel ??
-                'Accepted waveform, microvolts as the band sent them. Gaps are '
-                    'missing seconds.',
+                'Waveform',
             packets.isEmpty
                 ? StatusCard(
                     l?.ecgWaveformEmpty ??
@@ -1082,9 +1124,9 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
                         const SizedBox(height: S.x2),
                         Text(
                           l?.ecgSampleNote(r.sampleCount, kEcgSampleRateHz) ??
-                              '${r.sampleCount} samples at $kEcgSampleRateHz Hz, '
-                                  'filtered, input-referred µV. No lead or '
-                                  'polarity is claimed.',
+                              '${r.sampleCount} samples at $kEcgSampleRateHz Hz. '
+                                  'Shaded gaps are missing seconds. The trace '
+                                  'may be upside down.',
                           style: F.cap.copyWith(color: p.ink3),
                         ),
                       ],

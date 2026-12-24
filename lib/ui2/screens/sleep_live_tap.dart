@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/clock_format.dart';
 import '../../state/live_sleep_policy.dart';
 import '../ui2.dart';
 
@@ -25,6 +26,8 @@ class SleepLiveTap extends StatefulWidget {
 
 class _SleepLiveTapState extends State<SleepLiveTap> {
   String? _note;
+  /// [_note] talks about the pending start, so it goes when the start does.
+  bool _noteNeedsStart = false;
   bool _busy = false;
 
   @override
@@ -37,6 +40,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
   Future<void> _start(AppState app, AppLocalizations? l) async {
     final ok = await app.startSleepLive();
     if (!mounted) return;
+    _noteNeedsStart = false;
     setState(() => _note = ok
         ? null
         : l?.sleepLiveStartFailed ??
@@ -44,7 +48,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
   }
 
   Future<void> _wake(AppState app, AppLocalizations? l) async {
-    setState(() => (_busy = true, _note = null));
+    setState(() => (_busy = true, _note = null, _noteNeedsStart = false));
     String? note;
     try {
       final r = await app.endSleepLive();
@@ -53,16 +57,18 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
         case LiveSleepVerdict.ok:
           note = r.reanalysisFailed
               ? l?.sleepDetailReanalyseFailed ??
-                  'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.'
+                  'Your change is saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.'
               : r.scored
                   ? l?.sleepLiveSavedScored ?? 'Saved. This night is already scored.'
                   : l?.sleepLiveSaved ??
                       'Saved. If your band has this night stored, it scores after the next sync.';
           widget.onSaved();
         case LiveSleepVerdict.tooShort:
+          _noteNeedsStart = true;
           note = l?.sleepLiveTooShort ??
               'That was under 10 minutes, so nothing was saved. Cancel it, or keep going.';
         case LiveSleepVerdict.tooLong:
+          _noteNeedsStart = true;
           note = l?.sleepLiveTooLong ??
               'That was longer than a night. Set the times you were actually in bed.';
           widget.onTooLong(r);
@@ -74,6 +80,18 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     }
   }
 
+  /// Cancel sits beside "I'm awake" and is tapped half asleep; the stored
+  /// start cannot be brought back.
+  Future<void> _cancel(AppState app, AppLocalizations? l) async {
+    final ok = await confirmRemove(context,
+        title: l?.sleepLiveDiscardTitle ?? 'Discard this bedtime?',
+        body: l?.sleepLiveDiscardBody ?? 'Tonight’s start time will not be kept.',
+        remove: l?.sleepLiveDiscardConfirm ?? 'Discard');
+    if (!ok || !mounted) return;
+    app.cancelSleepLive();
+    setState(() => _note = null);
+  }
+
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
@@ -82,8 +100,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     final p = P.of(c);
     final since = start == null
         ? null
-        : MaterialLocalizations.of(c).formatTimeOfDay(TimeOfDay.fromDateTime(
-            DateTime.fromMillisecondsSinceEpoch(start * 1000)));
+        : formatClockOf(DateTime.fromMillisecondsSinceEpoch(start * 1000));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (start == null)
         TextButton.icon(
@@ -101,12 +118,15 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
             label: Text(l?.sleepLiveEnd ?? 'I’m awake'),
           ),
           TextButton(
-            onPressed: _busy ? null : app.cancelSleepLive,
+            onPressed: _busy ? null : () => _cancel(app, l),
             child: Text(l?.sleepLiveCancel ?? 'Cancel'),
           ),
         ]),
       ],
-      if (_note != null)
+      if (_busy)
+        Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
+            style: F.cap.copyWith(color: p.ink3)),
+      if (_note != null && !(_noteNeedsStart && start == null))
         Semantics(
           container: true,
           liveRegion: true,

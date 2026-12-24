@@ -20,6 +20,16 @@ enum _Ask { discord, donate }
 class CommunityNudge extends StatefulWidget {
   const CommunityNudge({super.key});
 
+  // Decided once per launch: Home's ListView drops and rebuilds this card on
+  // scroll, and a rebuild would find the cooldown it just started.
+  static List<_Ask>? _session;
+
+  /// Fires when an ask is taken down, by this card or by one it replaced.
+  static final _hides = ValueNotifier(0);
+
+  /// "Reset all data" starts the asks over with everything else.
+  static void resetSession() => _session = null;
+
   @override
   State<CommunityNudge> createState() => _CommunityNudgeState();
 }
@@ -55,7 +65,15 @@ class _CommunityNudgeState extends State<CommunityNudge> {
   @override
   void initState() {
     super.initState();
-    _asks = [for (final a in _Ask.values) if (_eligible(a)) a];
+    CommunityNudge._hides.addListener(_onHide);
+    final dev = Prefs.getBool(Prefs.devMode, false);
+    List<_Ask> due() => [for (final a in _Ask.values) if (_eligible(a)) a];
+    // Developer mode shows every ask, so its list is never the session's.
+    // A dismissal can also arrive from a restored backup.
+    _asks = dev
+        ? due()
+        : ((CommunityNudge._session ??= due())
+          ..removeWhere((a) => Prefs.getBool(_dismissedKey(a), false)));
     // Mark each shown ask as seen NOW, not only on snooze/silence — otherwise
     // the cooldown never actually starts and leaving Home without tapping
     // anything shows the same ask again on the very next rebuild.
@@ -64,7 +82,6 @@ class _CommunityNudgeState extends State<CommunityNudge> {
     }
   }
 
-  // Home lives in the shell's IndexedStack, so initState runs once a session.
   // In dev mode, re-read eligibility each time Home comes back into view so a
   // dismissed ask returns and can be tested again. Off dev mode a dismissal or
   // snooze stays down until the next launch, as before.
@@ -91,14 +108,23 @@ class _CommunityNudgeState extends State<CommunityNudge> {
   }
 
   void _hide(_Ask a) {
-    // The card's CTA awaits open3rdPartyLink before calling this — if the
-    // widget tree was torn down while that was in flight, setState here
-    // would throw after dispose.
-    if (!mounted) return;
+    // The card's CTA awaits open3rdPartyLink before calling this, so this
+    // state can be gone by now: the session's list and the listener reach
+    // whichever card is up instead.
+    CommunityNudge._session?.remove(a);
     // Always take the card down on tap. Dev mode still ignores the saved
     // dismissal/cooldown (see _eligible), so it comes back the next time
     // Home is shown (see didChangeDependencies).
-    setState(() => _asks.remove(a));
+    _asks.remove(a);
+    CommunityNudge._hides.value++;
+  }
+
+  void _onHide() => setState(() {});
+
+  @override
+  void dispose() {
+    CommunityNudge._hides.removeListener(_onHide);
+    super.dispose();
   }
 
   @override

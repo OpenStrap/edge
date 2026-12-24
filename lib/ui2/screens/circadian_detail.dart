@@ -25,6 +25,7 @@ import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
+import '../../l10n/decimal_text.dart';
 import '../../state/locale_controller.dart';
 import '../../models/metric.dart';
 import '../ui2.dart';
@@ -114,7 +115,10 @@ class CircadianData {
   /// motion gate catches a slow climb.
   static double _median(List<double> xs) => ana.median(xs)!;
 
-  static Future<CircadianData> load(LocalRepository repo) async {
+  /// [nights] false is the default view, which draws none of the per-day
+  /// reads, so none of those bundles are decoded for it.
+  static Future<CircadianData> load(LocalRepository repo,
+      {bool nights = true}) async {
     final cd = await repo.getInsights();
     final chrono = cd['chronotype'];
     final sjl = cd['social_jetlag'];
@@ -132,7 +136,8 @@ class CircadianData {
     // a fortnight of no records closed up, and every column left of it moved.
     // An actogram is a picture of when things happen; the x spacing IS the
     // measurement.
-    final days = await repo.availableDays(); // newest first
+    final days =
+        nights ? await repo.availableDays() : const <String>[]; // newest first
     final have = days.toSet();
     final cols = <List<double>?>[];
     final labels = <String>[];
@@ -140,6 +145,11 @@ class CircadianData {
     // walks past it. MIND-11 needs exactly this and nothing else, so it costs no
     // read of its own — the loop below is already decoding every one of them.
     Map<String, dynamic>? latestNight;
+    // The rolling week, TODAY EXCLUDED — today's daytime bins are a handful of
+    // five-minute windows and this row is only honest as a weekly median.
+    final today = dayLabelOf(DateTime.now());
+    final week = days.where((d) => d != today).take(7).toList();
+    final heart = <String, Map<String, dynamic>>{};
     if (days.isNotEmpty) {
       final a = DateTime.parse(days.first);
       for (var back = _nights - 1; back >= 0; back--) {
@@ -149,23 +159,20 @@ class CircadianData {
           cols.add(null);
           continue;
         }
-        final n = await repo.getDaySleepV2(day);
+        // A week night's heart block comes off the same bundle decode.
+        final n = await repo.sharingDayReads(() async {
+          if (week.contains(day)) heart[day] = await repo.getDayHeart(day);
+          return repo.getDaySleepV2(day);
+        });
         cols.add(_column(n['onset_ts'] as num?, n['wake_ts'] as num?));
         if (n['wake_ts'] is num) latestNight = n;
       }
     }
 
-    // The rolling week, TODAY EXCLUDED — today's daytime bins are a handful of
-    // five-minute windows and this row is only honest as a weekly median.
-    final today = dayLabelOf(DateTime.now());
-    // ponytail: 7 more bundle decodes on a screen that already does 42. If
-    // this screen ever feels slow the fix is one repo method that reads
-    // `daytime_hrv` without the payload, not a smaller week.
-    final week = days.where((d) => d != today).take(7).toList();
     final byHour = List.generate(24, (_) => <double>[]);
     String? hourlyNote;
     for (final day in week) {
-      final dh = (await repo.getDayHeart(day))['daytime_hrv'];
+      final dh = (heart[day] ?? await repo.getDayHeart(day))['daytime_hrv'];
       if (dh is! Map) continue;
       hourlyNote ??= dh['note']?.toString();
       final tl = dh['timeline'];
@@ -294,7 +301,7 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
   List<Object> get filters => [widget.advanced];
   @override
   Future<CircadianData> read(LocalRepository repo) =>
-      CircadianData.load(repo);
+      CircadianData.load(repo, nights: widget.advanced);
 
   bool _showStrength = false;
   bool _showNights = false;
@@ -323,8 +330,7 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         StatusCard(
           l?.wellnessLoadFailedTitle ?? 'This could not be read',
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted — this is a '
-                  'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
@@ -431,9 +437,9 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     if (have.isEmpty) {
       return StatusCard(
         l?.circadianDetailNoStillTitle ?? 'No still moments to read yet',
-        d.hourlyNote?.isNotEmpty == true
-            ? d.hourlyNote!
-            : (l?.circadianDetailNoStillBody(d.hourlyDays) ??
+        // The note can be a machine token; never print one.
+        whyFromNote(d.hourlyNote) ??
+            (l?.circadianDetailNoStillBody(d.hourlyDays) ??
                 'This needs seconds when you were still, and the last '
                     '${d.hourlyDays} day${d.hourlyDays == 1 ? '' : 's'} had '
                     'too few to fill an hour.'),
@@ -499,6 +505,7 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ChartFrame(
+          section: model.key,
           title: l?.circadianDetailForecastTitle ??
               'How today is likely to run',
           // There is no unit. Saying so is more honest than borrowing one, and
@@ -512,8 +519,6 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
           ],
           // No `series:`. A shape has no reading; handing the frame one would
           // have it speak numbers off a curve that deliberately has none.
-          footnote: l?.circadianDetailForecastFootnote ??
-              'No scale — the shape is the whole output.',
           child: CustomPaint(
             size: Size.infinite,
             // p.ink3, like every other mark on this screen that is not a
@@ -525,11 +530,11 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         const SizedBox(height: S.x3),
         Text(
           l?.circadianDetailTroughText(
-                v.troughLabel,
+                _partLabel(v.troughLabel, l),
                 _hourClock(v.troughStartHour),
                 _hourClock(v.troughEndHour),
               ) ??
-              'The flattest stretch lands in ${v.troughLabel}, around '
+              'The flattest stretch lands in ${_partLabel(v.troughLabel, l)}, around '
                   '${_hourClock(v.troughStartHour)}–${_hourClock(v.troughEndHour)}.',
           style: F.body.copyWith(color: p.ink, height: 1.5),
         ),
@@ -556,7 +561,8 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     final showNights = _showNights && worst != null;
     final rows = <(String, String)>[
       if (d.chronotypeLabel.isNotEmpty)
-        (l?.circadianDetailChronotype ?? 'Natural bedtime', d.chronotypeLabel),
+        (l?.circadianDetailChronotype ?? 'Natural bedtime',
+            _chronoLabel(d.chronotypeLabel, l)),
       if (d.midFreeH != null)
         (l?.circadianDetailMidSleepFree ?? 'Mid-sleep, free days',
             _hourClock(d.midFreeH)),
@@ -629,13 +635,13 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     final rows = <(String, String)>[
       if (n(np, 'IS') != null)
         (l?.circadianDetailStability ?? 'Day-to-day stability',
-            n(np, 'IS')!.toStringAsFixed(2)),
+            displayFixed(n(np, 'IS')!, 2)),
       if (n(np, 'IV') != null)
         (l?.circadianDetailFragmentation ?? 'Hour-to-hour fragmentation',
-            n(np, 'IV')!.toStringAsFixed(2)),
+            displayFixed(n(np, 'IV')!, 2)),
       if (n(np, 'RA') != null)
         (l?.circadianDetailAmplitude ?? 'Relative amplitude',
-            n(np, 'RA')!.toStringAsFixed(2)),
+            displayFixed(n(np, 'RA')!, 2)),
       if (n(np, 'm10_start_epoch') != null)
         (l?.circadianDetailM10Start ?? 'Highest-HR 10 hours start',
             _hourClock(n(np, 'm10_start_epoch'))),
@@ -647,10 +653,10 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
             _hourClock(n(cos, 'acrophase_hours'))),
       if (n(cos, 'amplitude') != null)
         (l?.circadianDetailPeakSwing ?? 'Peak-to-mean swing',
-            '${n(cos, 'amplitude')!.toStringAsFixed(1)} bpm'),
+            '${displayFixed(n(cos, 'amplitude')!, 1)} bpm'),
       if (n(cos, 'r2_adj') != null)
         (l?.circadianDetailFitCurve ?? 'Fit to a 24 h curve',
-            n(cos, 'r2_adj')!.toStringAsFixed(2)),
+            displayFixed(n(cos, 'r2_adj')!, 2)),
     ];
 
     if (rows.isEmpty) {
@@ -712,3 +718,24 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         ]),
       );
 }
+
+// Analytics returns these as fixed English; unknown ones pass through.
+String _partLabel(String s, AppLocalizations? l) => switch (s) {
+      'the small hours' => l?.dayPartSmallHours ?? s,
+      'early morning' => l?.dayPartEarlyMorning ?? s,
+      'mid-morning' => l?.dayPartMidMorning ?? s,
+      'early afternoon' => l?.dayPartEarlyAfternoon ?? s,
+      'late afternoon' => l?.dayPartLateAfternoon ?? s,
+      'evening' => l?.dayPartEvening ?? s,
+      'late evening' => l?.dayPartLateEvening ?? s,
+      _ => s,
+    };
+
+String _chronoLabel(String s, AppLocalizations? l) => switch (s) {
+      'early type' => l?.chronotypeEarly ?? s,
+      'moderate early type' => l?.chronotypeModerateEarly ?? s,
+      'intermediate type' => l?.chronotypeIntermediate ?? s,
+      'moderate evening type' => l?.chronotypeModerateEvening ?? s,
+      'evening type' => l?.chronotypeEvening ?? s,
+      _ => s,
+    };

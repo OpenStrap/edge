@@ -28,6 +28,7 @@ import '../../data/session_load.dart';
 import '../../data/local_repository.dart';
 import '../../import/journal_csv_import.dart' show isValidDayLabel;
 import '../../l10n/app_localizations.dart';
+import '../../l10n/date_text.dart';
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../state/app_state.dart';
@@ -678,8 +679,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     return StatusCard(
       l?.healthCouldNotRead(what) ?? 'Could not read your $what',
       l?.healthReadFailedBody ??
-          'The stored rows failed to load. Nothing was deleted — this is a '
-              'read that went wrong.',
+          'Nothing was deleted.',
       fix: l?.healthTryAgain ?? 'Try again',
       icon: LucideIcons.databaseZap,
       onFix: retry,
@@ -735,7 +735,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         const Fast(child: WearableCells(kHealthWearableRows)),
       const SizedBox(height: S.x4),
       BigButton(uiText(c, 'Share a report for your doctor'),
-          icon: LucideIcons.fileText, color: C.blue, soft: true, onTap: () => _shareReport(c)),
+          icon: LucideIcons.fileText, color: C.blue, soft: true,
+          busy: _sharingReport, onTap: () => _shareReport(c)),
       const HelpEntry(topic: GuideTopic.health),
     ]));
   }
@@ -759,7 +760,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   /// phone; it goes wherever the user sends it.
   Future<void> _shareReport(BuildContext c) async {
     if (_sharingReport) return;
-    _sharingReport = true;
+    setState(() => _sharingReport = true);
     final origin = shareOrigin(c);
     final messenger = ScaffoldMessenger.of(c);
     const subject = 'Health summary';
@@ -784,6 +785,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       messenger.showSnackBar(SnackBar(content: Text(failed)));
     } finally {
       _sharingReport = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -856,7 +858,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final hrvMetric = d.hrv;
     row(hrvMetric, LucideIcons.activity, C.green, l?.healthRowHrv ?? 'HRV',
-        ofNight(l?.healthSubRmssdAsleep ?? 'HRV, asleep'),
+        ofNight(l?.healthSubAsleep ?? 'Asleep'),
         hrvMetric.value == null ? '' : '${hrvMetric.value!.round()}', 'ms',
         d.spark('hrv', 24), 'hrv',
         rising: Rising.good,
@@ -1157,7 +1159,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         final noun = nounInSentence(l, label);
         return StatusCard(
           l?.healthNoTrendYet(noun) ?? 'No $noun trend yet',
-          l?.healthZeroDaysStored ?? '0 days stored.',
+          l?.healthZeroDaysStored ?? 'No readings yet.',
           icon: LucideIcons.chartLine,
         );
       }
@@ -1311,8 +1313,16 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final wearAsOf = v.wear['as_of'] as num?;
     final wearAsOfText =
         wearAsOf == null ? '' : asOfText(wearAsOf, v.day ?? todayLabel(), l);
+    // It is that one night's reading: a past day picked in the switcher must
+    // not wear it.
+    final tempHere = isToday ||
+        v.day == null ||
+        v.day == tempNight ||
+        v.day == v.days.firstOrNull;
     final temp = skinTempText(
-        (d?.today['skin_temp'] as Map?)?.cast<String, dynamic>(),
+        !tempHere
+            ? null
+            : (d?.today['skin_temp'] as Map?)?.cast<String, dynamic>(),
         night: tempNight,
         units: unitsOf(c),
         l: l);
@@ -1528,7 +1538,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       Surface(
         child: Consistency(have, total,
             l?.healthMeasuresWithHistory ??
-                'Measures with stored history on this device',
+                'Measures with history',
             C.domHealth,
             unit: 'measures',
           ),
@@ -1613,8 +1623,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               // — never why. No `fix:` either; there is no button that makes a
               // derive happen for a night that has already been scored.
               '${none.map((r) => uiText(c, specOf(r.key).title)).join(' · ')}. '
-                '${l?.healthNoDayProduced ?? 'No day on this device has '
-                    'produced one yet.'}',
+                '${l?.healthNoDayProduced ?? 'No readings yet.'}',
               icon: LucideIcons.chartLine,
             ),
           ],
@@ -1667,8 +1676,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         StatusCard(
           loc?.healthNoLabResults ?? 'No lab results',
           loc?.healthNoLabResultsBody ??
-              'Nothing logged. Anything you add here stays on this device, '
-                  'and anything you remove is gone from it.',
+              'Add a result from a blood test report.',
           icon: LucideIcons.testTube,
         )
       else ...[
@@ -1685,8 +1693,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         ),
         const SizedBox(height: S.x3),
         Text(
-            loc?.healthLastPanel(lastDraw?.toString() ?? '') ??
-                'Last panel ${lastDraw ?? ''} · logged by hand',
+            loc?.healthLastPanel(displayDay(lastDraw?.toString(), loc)) ??
+                'Last panel ${displayDay(lastDraw?.toString(), loc)} · logged by hand',
             style: F.over.copyWith(color: p.ink3)),
       ],
       if (mine.isNotEmpty) _myMarkers(p, mine, counts),
@@ -1739,6 +1747,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final judge = m != null && m.judgesUnit(r['unit']) ? m : null;
     final range = judge?.rangeFor(sex);
     final inRange = v == null ? null : judge?.inRange(v, sex: sex);
+    final drawn = displayDay(r['taken_on'].toString(), l);
 
     // The whole row is the control, with the bin as its affordance — the same
     // shape a logged meal takes, and it costs no width, which at 3x text is
@@ -1748,23 +1757,39 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       semanticLabel:
           l?.healthRemoveMarkerFrom(
             _markerName(m, r['marker'].toString()),
-            r['taken_on'].toString(),
+            drawn,
           ) ??
-          'Remove ${m?.label ?? r['marker']} from ${r['taken_on']}',
+          'Remove ${m?.label ?? r['marker']} from $drawn',
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              // No interval means NO OPINION — a grey dot, never a green one.
-              color: inRange == null
-                  ? p.ink3
-                  : (inRange ? p.on(C.green) : p.on(C.orange)),
-                shape: BoxShape.circle,
-              ),
+          // Out of range changes SHAPE, not only hue: an arrow says which side.
+          SizedBox(
+            width: 12,
+            child: Center(
+              child: inRange == false
+                  ? Icon(
+                      v! > range!.high
+                          ? LucideIcons.arrowUp
+                          : LucideIcons.arrowDown,
+                      size: 12,
+                      color: p.on(C.orange),
+                      semanticLabel: v > range.high
+                          ? l?.healthDirectionAbove ?? 'above'
+                          : l?.healthDirectionBelow ?? 'below',
+                    )
+                  : Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        // No interval means NO OPINION — a grey dot, never a
+                        // green one.
+                        color: inRange == null ? p.ink3 : p.on(C.green),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
             ),
+          ),
             const SizedBox(width: S.x3),
             Expanded(
               child: Column(
@@ -1776,12 +1801,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                   ),
               Text(
                   range == null
-                      ? (l?.healthNoReferenceInterval(r['taken_on'].toString()) ??
-                          'No reference interval · ${r['taken_on']}')
-                      : (l?.healthTypicalRange(_num(range.low), _num(range.high),
-                              r['taken_on'].toString()) ??
+                      ? (l?.healthNoReferenceInterval(drawn) ??
+                          'No reference interval · $drawn')
+                      : (l?.healthTypicalRange(
+                              _num(range.low), _num(range.high), drawn) ??
                           'Typical ${_num(range.low)}–${_num(range.high)} · '
-                              '${r['taken_on']}'),
+                              '$drawn'),
                   style: F.over.copyWith(color: p.ink3)),
             ]),
           ),
@@ -1832,18 +1857,21 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       (o) => o['marker'] == marker && o['taken_on'] != takenOn,
       orElse: () => const <String, dynamic>{},
     )['taken_on'];
+    final drawn = displayDay(takenOn, loc);
+    final olderDrawn =
+        older == null ? '' : displayDay(older.toString(), loc);
 
     final ok = await confirmRemove(
       context,
-      title: loc?.healthRemoveLabelFrom(label, takenOn) ??
-          'Remove $label from $takenOn?',
+      title: loc?.healthRemoveLabelFrom(label, drawn) ??
+          'Remove $label from $drawn?',
       body: (loc?.healthRemoveLabBody(_valueOf(m, r, v), unit) ??
               'The ${_valueOf(m, r, v)} $unit you logged for that draw. '
                   'It leaves this device and there is no undo.') +
           (older == null
               ? ''
-              : (loc?.healthRemoveLabOlderNote(older) ??
-                  ' Your $older draw stays, and shows here instead.')),
+              : (loc?.healthRemoveLabOlderNote(olderDrawn) ??
+                  ' Your $olderDrawn draw stays, and shows here instead.')),
     );
     if (!ok || !mounted) return;
     await LocalDb.deleteLabResult(marker, takenOn);
@@ -1851,10 +1879,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(older == null
-          ? (loc?.healthRemovedNoneLeft(label, takenOn) ??
-              'Removed $label from $takenOn. No $label results left.')
-          : (loc?.healthRemovedShowingOlder(label, takenOn, older) ??
-              'Removed $label from $takenOn. Showing your $older draw now.')),
+          ? (loc?.healthRemovedNoneLeft(label, drawn) ??
+              'Removed $label from $drawn. No $label results left.')
+          : (loc?.healthRemovedShowingOlder(label, drawn, olderDrawn) ??
+              'Removed $label from $drawn. Showing your $olderDrawn draw now.')),
     ));
   }
 
@@ -1953,6 +1981,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     var valueText = '';
     var takenOnText = todayLabel();
     String? err;
+    // The marker and date whose replacement has been warned about.
+    String? replacing;
 
     // Checked in the dialog, so a bad entry keeps everything typed.
     // Strict, not DateTime.tryParse: that takes '20250101' and rolls
@@ -1973,6 +2003,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final ok = await showDialog<bool>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (dc) => StatefulBuilder(
         builder: (dc, setLocal) => AlertDialog(
           title: Text(loc?.healthAddAResult ?? 'Add a result'),
@@ -1986,6 +2017,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                   label: loc?.healthMarkerLabel ?? 'Marker',
                   child: DropdownButton<LabMarker>(
                     isExpanded: true,
+                    // a long name wraps at large text instead of being cut
+                    itemHeight: null,
                     value: marker,
                     items: [
                       for (final m in l.markers)
@@ -2026,7 +2059,21 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             TextButton(
                 onPressed: () {
                   final e = check();
-                  if (e == null) {
+                  final date = takenOnText.trim();
+                  final old = l.results.where((r) =>
+                      r['marker'] == marker.key && r['taken_on'] == date);
+                  final key = '${marker.key}|$date';
+                  if (e == null && old.isNotEmpty && replacing != key) {
+                    // The store replaces on (marker, date): ask first.
+                    replacing = key;
+                    final value = _valueOf(marker, old.first,
+                        (old.first['value'] as num).toDouble());
+                    final unit = _unitOf(marker, old.first);
+                    setLocal(() => err = loc?.healthLabReplaceWarning(
+                            value, unit) ??
+                        'You already have $value $unit for that date. Save '
+                            'again to replace it.');
+                  } else if (e == null) {
                     Navigator.of(dc).pop(true);
                   } else {
                     setLocal(() => err = e);

@@ -201,7 +201,10 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(_harness(const StatusCard('Title', 'Body',
           progress: StatusProgress(0.5, 'Days processed: 1 of 2'))));
-      final node = tester.getSemantics(find.byType(StatusCard));
+      // The card is not one merged node: the line's one reader is the bar.
+      final line = find.bySemanticsLabel(RegExp('Days processed'));
+      expect(line, findsOneWidget);
+      final node = tester.getSemantics(line);
       expect('Days processed: 1 of 2'.allMatches(node.label).length, 1,
           reason: node.label);
       expect(node.value, '50%');

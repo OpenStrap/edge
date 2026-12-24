@@ -33,6 +33,8 @@ class _FakeStore extends VoiceStore {
   Completer<void>? gate;
   bool fail = false;
   @override
+  Future<void> init() async {}
+  @override
   bool get enabled => on;
   @override
   String? get activeId => active;
@@ -311,6 +313,8 @@ void main() {
     await t.tap(find.bySemanticsLabel('Play sample'));
     await t.pumpAndSettle();
     expect(find.bySemanticsLabel('Play sample'), findsOneWidget);
+    expect(find.text('Could not play the sample. Check your connection.'),
+        findsOneWidget);
   });
 
   testWidgets('an unexpected install error shows the failure message', (t) async {

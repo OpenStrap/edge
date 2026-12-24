@@ -113,7 +113,20 @@ class _StopwatchScreenState extends State<StopwatchScreen>
     final elapsed = _sw.elapsed;
     final splits = lapSplits(_laps);
     final idle = elapsed == Duration.zero && _laps.isEmpty;
-    return Scaffold(
+    // Nothing is saved, so leaving with a time on the clock asks first.
+    return PopScope(
+      canPop: idle && !_running,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final ok = await confirmRemove(c,
+            title: l?.stopwatchLeaveTitle ?? 'Leave the stopwatch?',
+            body: l?.stopwatchLeaveBody ?? 'The time and laps are not saved.',
+            remove: l?.stopwatchLeave ?? 'Leave',
+            keep: l?.stopwatchStay ?? 'Stay',
+            icon: LucideIcons.logOut);
+        if (ok && c.mounted) Navigator.of(c).pop();
+      },
+      child: Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
         child: Column(
@@ -140,14 +153,17 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              ValueListenableBuilder<int>(
-                                valueListenable: _tick,
-                                builder: (_, _, _) => Text(
-                                  formatStopwatch(_sw.elapsed),
-                                  style: F.n48.copyWith(
-                                    color: p.ink,
-                                    fontFeatures: _tabular,
-                                    height: 1,
+                              // Repaints every frame; keep it off the rest.
+                              RepaintBoundary(
+                                child: ValueListenableBuilder<int>(
+                                  valueListenable: _tick,
+                                  builder: (_, _, _) => Text(
+                                    formatStopwatch(_sw.elapsed),
+                                    style: F.n48.copyWith(
+                                      color: p.ink,
+                                      fontFeatures: _tabular,
+                                      height: 1,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -211,7 +227,11 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                 ),
               ),
             ),
-            Padding(
+            // Two buttons share the width, so very large text is capped here
+            // rather than wrapping a word letter by letter off the screen.
+            MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.5,
+              child: Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x3, S.x4, S.x4),
               child: Row(
                 children: [
@@ -241,9 +261,11 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                 ],
               ),
             ),
+            ),
           ],
         ),
       ),
+    ),
     );
   }
 }

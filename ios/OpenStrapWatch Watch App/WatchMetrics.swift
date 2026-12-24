@@ -119,7 +119,13 @@ struct WatchMetrics {
   // a percentage and is not called Recovery — one number, one name, one unit.
 
   var readinessText: String { readiness >= 0 ? "\(readiness)" : "" }
-  var strainText: String { strain >= 0 ? String(format: "%.1f", strain) : "" }
+  /// Strain is a per-day total: -1 once the day it was pushed on is over.
+  private var todayStrain: Double {
+    guard updatedAt > 0 else { return strain }
+    let at = Date(timeIntervalSince1970: Double(updatedAt))
+    return Calendar.current.isDateInToday(at) ? strain : -1
+  }
+  var strainText: String { todayStrain >= 0 ? String(format: "%.1f", todayStrain) : "" }
   var hrvText: String { hrv >= 0 ? "\(hrv)" : "" }
   var rhrText: String { rhr >= 0 ? "\(rhr)" : "" }
   /// "45m" / "7h 05m" — the phone's `hm()` (lib/ui2/screens/home_screen.dart).
@@ -133,7 +139,7 @@ struct WatchMetrics {
   var readinessFraction: Double { readiness >= 0 ? Double(readiness) / 100.0 : -1 }
   /// Strain ring fraction 0–1. 0–21 is the headline scale `strainScore` maps
   /// TRIMP onto (analytics/lib/src/onehz/clinical/load_trimp.dart:104-122).
-  var strainFraction: Double { strain >= 0 ? min(strain / 21.0, 1) : -1 }
+  var strainFraction: Double { todayStrain >= 0 ? min(todayStrain / 21.0, 1) : -1 }
   /// Sleep-vs-need fraction 0–1.
   var sleepFraction: Double {
     guard sleepMin >= 0, needMin > 0 else { return -1 }

@@ -27,6 +27,7 @@ import '../../l10n/display_text.dart';
 // behind is left EMPTY for the user to type. None of it is a measurement —
 // see `FoodSource.barcode`.
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -63,6 +64,8 @@ class LogFoodSheet extends StatefulWidget {
   }) => showModalBottomSheet<bool>(
     context: c,
     isScrollControlled: true,
+    // Drag-to-close pops straight past the unsaved-input guard.
+    enableDrag: false,
     sheetAnimationStyle: sheetMotion(c),
     backgroundColor: P.of(c).card,
     shape: const RoundedRectangleBorder(
@@ -106,6 +109,12 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// 100 g and somebody who ate one 33 g packet should not have to do the
   /// arithmetic themselves.
   final _portion = TextEditingController();
+  String _lastPortion = '';
+
+  /// The grams the scan's numbers were last filled for. A figure that no
+  /// longer matches the product at that portion was typed, and stays typed.
+  double? _filledG;
+  final _typedIn = <TextEditingController>{};
 
   List<FoodEntry> _recent = const [];
   String _lastQ = '';
@@ -145,7 +154,32 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
       _loadScanned(e);
     }
     _portion.addListener(_rescale);
+    _clean = _fields;
+    for (final t in [
+      _label, _kcal, _protein, _carbs, _fat, _fibre, _portion, //
+    ]) {
+      t.addListener(() => setState(() {}));
+    }
   }
+
+  /// The portion as it filled itself; changing it is a change to keep, also
+  /// for a product without numbers to rescale.
+  String _cleanPortion = '';
+
+  /// The form as it opened. Portion is compared on its own: it fills itself
+  /// after that, for a scanned entry.
+  late final List<Object?> _clean;
+  List<Object?> get _fields => [
+        for (final t in [_label, _kcal, _protein, _carbs, _fat, _fibre])
+          t.text,
+        // Picking a meal or a time alone is nothing typed on a new entry.
+        if (_editing != null) ...[_date, _meal, _time],
+      ];
+  bool get _dirty =>
+      !listEquals(_fields, _clean) || _portion.text != _cleanPortion;
+
+  bool get _typed => [_label, _kcal, _protein, _carbs, _fat, _fibre]
+      .any((t) => t.text.trim().isNotEmpty);
 
   /// A scanned entry reopens with its product attached, so changing the
   /// portion rescales the numbers the same way it did when it was logged.
@@ -157,7 +191,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     final row = await NutritionDb.foodDef(await LocalDb.instance, key);
     if (row == null || row['source'] != 'barcode' || !mounted) return;
     setState(() {
-      _portion.text = _plain(e.quantity);
+      _portion.text = _cleanPortion = _plain(e.quantity);
+      _filledG = e.quantity;
       _scanned = OffProduct.fromDefRow(row);
     });
   }
@@ -373,7 +408,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   void _apply(OffProduct p) {
     _scanned = p;
     _label.text = _productLabel(p);
-    _portion.text = _plain(p.defaultPortionG);
+    _portion.text = _cleanPortion = _plain(p.defaultPortionG);
     _fillFrom(p, p.defaultPortionG);
   }
 
@@ -381,10 +416,12 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// a scan is what put them there — a typed number is the user's and is never
   /// overwritten.
   void _rescale() {
+    if (_portion.text == _lastPortion) return; // cursor move, not a text change
+    _lastPortion = _portion.text;
     final p = _scanned;
     final g = Typed.of(_portion.text).value;
     if (p == null || g == null) return;
-    _fillFrom(p, g);
+    _fillFrom(p, g, keepTyped: true);
   }
 
   /// What to say about the last lookup, or null when there is nothing to say
@@ -403,9 +440,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     return switch (o) {
       OffOutcome.ok => StatusCard(
           l?.logFoodNoNumbersTitle ?? 'No numbers for this one',
-          l?.logFoodNoNumbersBody ??
-              'Open Food Facts has the product but nothing usable on its '
-                  'nutrition — or what it had did not survive a sanity check.',
+          l?.logFoodNoUsableNumbers ??
+              'Open Food Facts has the product but no usable nutrition numbers. '
+                  'Type them off the pack.',
           icon: LucideIcons.scanBarcode,
         ),
       OffOutcome.notFound => StatusCard(
@@ -449,13 +486,26 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     return l?.logFoodPortionNoteServing(serving) ?? '$base The pack’s own serving is $serving.';
   }
 
-  void _fillFrom(OffProduct p, double grams) {
+  /// [keepTyped]: a new portion leaves a corrected figure, or one the product
+  /// does not have, as it was typed. A new scan replaces them all.
+  void _fillFrom(OffProduct p, double grams, {bool keepTyped = false}) {
     final v = p.forPortion(grams);
-    _kcal.text = _plain(v.kcal);
-    _protein.text = _plain(v.proteinG);
-    _carbs.text = _plain(v.carbsG);
-    _fat.text = _plain(v.fatG);
-    _fibre.text = _plain(v.fibreG);
+    final was = p.forPortion(_filledG ?? 0);
+    for (final (ctl, n, old) in [
+      (_kcal, v.kcal, was.kcal),
+      (_protein, v.proteinG, was.proteinG),
+      (_carbs, v.carbsG, was.carbsG),
+      (_fat, v.fatG, was.fatG),
+      (_fibre, v.fibreG, was.fibreG),
+    ]) {
+      if (!keepTyped) {
+        _typedIn.remove(ctl);
+      } else if (ctl.text != _plain(old)) {
+        _typedIn.add(ctl);
+      }
+      if (!_typedIn.contains(ctl)) ctl.text = _plain(n);
+    }
+    _filledG = grams;
   }
 
   /// The number fields that were typed into and cannot be read.
@@ -478,7 +528,18 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    return Padding(
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (_writing ||
+            !_dirty ||
+            await confirmDiscard(
+                c, l?.journalComposeDiscardTitle ?? 'Discard this entry?')) {
+          if (c.mounted) Navigator.of(c).pop();
+        }
+      },
+      child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
       child: SafeArea(
         child: ListView(
@@ -496,38 +557,38 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ),
                 Pressable(
                   semanticLabel: l?.logFoodClose ?? 'Close',
-                  onTap: () => Navigator.of(c).pop(),
+                  onTap: () => Navigator.maybePop(c),
                   child: Icon(LucideIcons.x, size: 20, color: p.ink3),
                 ),
               ],
             ),
             const SizedBox(height: S.x4),
-            Row(
+            // wraps: four equal quarters broke words in longer languages
+            Wrap(
+              spacing: S.x2,
+              runSpacing: S.x2,
               children: [
-                for (final m in kMeals) ...[
-                  Expanded(
+                for (final m in kMeals)
+                  Semantics(
+                    selected: m == _meal,
                     child: Pressable(
                       onTap: () => setState(() => _meal = m),
-                      semanticLabel: _mealLabel(c, m),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: S.x3),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: S.x4, vertical: S.x3),
                         decoration: BoxDecoration(
                           color: m == _meal ? p.fill(C.domFood) : p.card2,
                           borderRadius: R.rSm,
                         ),
-                        child: Center(
-                          child: Text(
-                            _mealLabel(c, m),
-                            style: F.cap.copyWith(
-                              color: m == _meal ? p.inkOnFill : p.ink2,
-                            ),
+                        child: Text(
+                          _mealLabel(c, m),
+                          style: F.cap.copyWith(
+                            color: m == _meal ? p.inkOnFill : p.ink2,
                           ),
                         ),
                       ),
                     ),
                   ),
-                  if (m != kMeals.last) const SizedBox(width: S.x2),
-                ],
               ],
             ),
             const SizedBox(height: S.x3),
@@ -553,7 +614,13 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ],
               ),
             ),
-            if (_editing == null) ...[
+            // Gone once the form holds input: each of these writes without it
+            // and closes the sheet. One child either way, so the focused
+            // field below keeps its place in the list.
+            if (_editing == null)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: _typed ? const [] : [
             const SizedBox(height: S.x5),
             BigButton(
               l?.logFoodIAte(_mealLabel(c, _meal)) ??
@@ -606,7 +673,10 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                               carbsG: r.carbsG,
                               fatG: r.fatG,
                               fibreG: r.fibreG,
-                              source: FoodSource.repeat,
+                              // Scanned numbers stay scanned numbers when logged again.
+                              source: r.source == FoodSource.barcode
+                                  ? FoodSource.barcode
+                                  : FoodSource.repeat,
                               confirmed: r.confirmed,
                             ),
                           ),
@@ -637,7 +707,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ],
               ),
             ),
-            ],
+                ],
+              ),
             if (_detail) ...[
               if (_editing == null) ...[
               const SizedBox(height: S.x3),
@@ -650,9 +721,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   C.domFood,
                   l?.logFoodScanBarcode ?? 'Scan a barcode',
                   sub: offLookupAllowed
-                      ? (l?.logFoodScanSubOn ??
-                          'Asks openfoodfacts.org about the barcode, and fills '
-                              'in what it can stand behind')
+                      ? (l?.logFoodScanLookupSub ??
+                          'Looks the pack up on openfoodfacts.org')
                       : (l?.logFoodScanSubOff ?? 'Looks the pack up online. Asks first'),
                   chevron: false,
                   onTap: _looking ? null : _scan,
@@ -729,7 +799,8 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
               BigButton(
                 l?.actionSave ?? 'Save',
                 color: C.domFood,
-                soft: true,
+                // Solid once it is the only save on the sheet.
+                soft: !_typed,
                 onTap: () {
                   final label = _label.text.trim();
                   // Both used to be a bare return under an enabled-looking
@@ -799,6 +870,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
           ],
         ),
       ),
+    ),
     );
   }
 }
@@ -859,11 +931,10 @@ Future<bool?> _askLookupConsent(BuildContext c) => showModalBottomSheet<bool>(
                 ),
                 const SizedBox(height: S.x3),
                 Text(
-                  l?.logFoodConsentBody2 ??
-                      'Their numbers are typed in by the public and a fair few of '
-                          'them are wrong, so anything that fails a sanity check is '
-                          'left blank rather than filled in. Everything it does fill '
-                          'in is yours to edit before you save.',
+                  l?.logFoodPublicNumbersConsent ??
+                      'Their numbers are typed in by the public and some are '
+                          'wrong. Ones that look impossible are left blank, and '
+                          'you can edit the rest before you save.',
                   style: F.body.copyWith(color: p.ink2, height: 1.5),
                 ),
                 const SizedBox(height: S.x3),
@@ -968,13 +1039,12 @@ class FoodRow extends StatelessWidget {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final stacked = bigText(c);
-    final badge = Pill(
-              entry.source == FoodSource.barcode
-                  ? (l?.logFoodPillOpenFoodFacts ?? 'Open Food Facts')
-                  : (l?.logFoodPillYours ?? 'Yours'),
-      C.n400,
-      wrap: stacked,
-    );
+    // Only the exception is badged (it is also the Open Food Facts credit):
+    // no pill means the user's own entry.
+    final badge = entry.source == FoodSource.barcode
+        ? Pill(l?.logFoodPillOpenFoodFacts ?? 'Open Food Facts', C.n400,
+            wrap: stacked)
+        : null;
     return Pressable(
       onTap: onTap,
       semanticLabel: '${entry.label}. ${_detail(c, entry)}',
@@ -1002,7 +1072,7 @@ class FoodRow extends StatelessWidget {
                     _detail(c, entry),
                     style: F.over.copyWith(color: p.ink3),
                   ),
-                  if (stacked) ...[const SizedBox(height: S.x1), badge],
+                  if (stacked && badge != null) ...[const SizedBox(height: S.x1), badge],
                 ],
               ),
             ),
@@ -1010,7 +1080,7 @@ class FoodRow extends StatelessWidget {
             // and a crowd-sourced record is not one. A barcode row says so by
             // name, which is also the ODbL credit at the point of display;
             // everything else here is the user's own.
-            if (!stacked) ...[const SizedBox(width: S.x2), badge],
+            if (!stacked && badge != null) ...[const SizedBox(width: S.x2), badge],
             if (trailing != null) ...[
               const SizedBox(width: S.x2),
               Icon(trailing, size: 20, color: p.on(C.domFood)),
@@ -1025,8 +1095,7 @@ class FoodRow extends StatelessWidget {
     // No photo pipeline exists, so `FoodSource.photo` is never written and the
     // branch that read it could never run.
     if (e.isBareOccasion) {
-      return AppLocalizations.of(c)?.logFoodBareOccasion ??
-          'LOGGED · ENERGY NOT RECORDED';
+      return AppLocalizations.of(c)?.logFoodNoEnergy ?? 'No energy recorded';
     }
     final parts = <String>['${e.kcal!.round()} ${uiText(c, 'kcal')}'];
     if (e.proteinG != null) {

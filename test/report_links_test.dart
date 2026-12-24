@@ -292,7 +292,7 @@ void main() {
       expect(find.byKey(HelpScreen.guideRowKey('four')), findsOneWidget);
       expect(find.byKey(HelpScreen.guideRowKey('sleep-four')), findsNothing);
       expect(pushes.count, 1);
-      await t.tap(find.text('Looking for something?'));
+      await t.tap(find.text('All guides'));
       await t.pumpAndSettle();
       expect(pushes.count, 1);
       expect(find.byKey(HelpScreen.guideRowKey('sleep-four')), findsOneWidget);

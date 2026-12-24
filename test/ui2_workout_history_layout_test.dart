@@ -3,6 +3,7 @@ import 'package:openstrap_edge/data/db.dart'; import 'package:openstrap_edge/dat
 import 'package:openstrap_edge/l10n/app_localizations.dart'; import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart'; import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/grammar.dart'; import 'package:openstrap_edge/ui2/screens/workout_screen.dart';
+import 'package:openstrap_edge/ui2/screens/log_workout.dart';
 import 'package:openstrap_edge/ui2/theme.dart'; import 'package:path/path.dart' as p; import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart'; import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class _HistoryRepo extends LocalRepository { @override Future<Map<String, dynamic>> getProfile() async => {'weight_kg': 70.0}; @override
@@ -10,7 +11,9 @@ class _HistoryRepo extends LocalRepository { @override Future<Map<String, dynami
   Future<Map<String, dynamic>> getRecords() async => {'workouts_tracked': 1}; @override Future<Map<String, dynamic>> getChart(String metric,
           {int? from, int? to, Set<String> signals = const {}}) async => {'points': []}; @override
   Future<Map<String, dynamic>> getWorkouts({String range = 'month'}) async => { 'workouts': [ { 'id': 'layout-session', 'type': 'running',
-            'start_ts': DateTime(2026, 11, 10, 7).millisecondsSinceEpoch ~/ 1000, 'duration_min': 42, 'strain': 8.1, 'calories': 410, 'max_hr': 171, }, ], }; }
+            'start_ts': DateTime(2026, 11, 10, 7).millisecondsSinceEpoch ~/ 1000,
+            // 15 minutes paused: the end is later than start + duration.
+            'end_ts': DateTime(2026, 11, 10, 7, 57).millisecondsSinceEpoch ~/ 1000, 'duration_min': 42, 'strain': 8.1, 'calories': 410, 'max_hr': 171, }, ], }; }
 void main() { setUpAll(() async { sqfliteFfiInit();
     // Layout is under test. Keep SQLite replies on the widget test's event loop so rendering needs no real-time waits for another isolate.
     databaseFactory = databaseFactoryFfiNoIsolate; await LocalDb.close(); LocalDb.dbName = 'ui2_workout_history_layout_test.db';
@@ -38,4 +41,8 @@ void main() { setUpAll(() async { sqfliteFfiInit();
       expect(paragraph.didExceedMaxLines, isFalse, reason: 'the action stays readable in full');
       final delete = find.byWidgetPredicate((w) => w is Pressable && w.semanticLabel == l.workoutDeleteSessionLabel);
       await t.ensureVisible(delete); await t.pumpAndSettle(); expect(delete.hitTestable(), findsOneWidget);
-      expect(t.takeException(), isNull); await t.pumpWidget(const SizedBox()); }); } }
+      expect(t.takeException(), isNull);
+      // "Fix the times" opens on the stored end, pauses included.
+      await t.ensureVisible(retime); await t.pumpAndSettle(); await t.tap(retime); await t.pumpAndSettle();
+      expect(t.widget<LogWorkout>(find.byType(LogWorkout)).end, DateTime(2026, 11, 10, 7, 57));
+      await t.pumpWidget(const SizedBox()); }); } }

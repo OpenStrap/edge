@@ -12,6 +12,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
+import 'package:openstrap_edge/data/off_lookup.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart'
@@ -62,8 +63,8 @@ Future<void> _pump(WidgetTester t, Widget body, {AppState? app}) async {
   await _settle(t);
 }
 
-Finder _field(String upperLabel) => find.descendant(
-      of: find.widgetWithText(OsTextField, upperLabel),
+Finder _field(String label) => find.descendant(
+      of: find.widgetWithText(OsTextField, label),
       matching: find.byType(TextField),
     );
 
@@ -138,13 +139,19 @@ void main() {
     });
     await _pump(t, const LogFoodSheet());
     expect(find.text('Food 0'), findsNothing, reason: 'only five by default');
-    await t.enterText(_field('SEARCH YOUR FOODS'), 'Food 0');
+    await t.enterText(_field('Search your foods'), 'Food 0');
     await _settle(t);
     expect(find.widgetWithText(FoodRow, 'Food 0'), findsOneWidget);
     expect(find.text('Oat porridge'), findsNothing);
-    await t.enterText(_field('SEARCH YOUR FOODS'), 'zzz');
+    await t.enterText(_field('Search your foods'), 'zzz');
     await _settle(t);
     expect(find.text('Nothing you have logged matches that.'), findsOneWidget);
+  });
+
+  testWidgets('the meal chips wrap rather than share one row', (t) async {
+    await _pump(t, const LogFoodSheet());
+    expect(find.ancestor(of: find.text('Dinner'), matching: find.byType(Wrap)),
+        findsOneWidget);
   });
 
   testWidgets('a meal can be logged at a chosen time', (t) async {
@@ -170,6 +177,49 @@ void main() {
     expect(dayLabelOf(at), todayLabel());
   });
 
+  testWidgets('a cursor move in Portion keeps hand-typed numbers', (t) async {
+    await t.runAsync(() => NutritionDb.putFoodDef(
+        db,
+        const OffProduct(barcode: '123', label: 'Bar', kcal: 160, fatG: 12)
+            .toDefRow()));
+    await _pump(
+        t,
+        LogFoodSheet(
+            entry: FoodEntry(
+          id: 'b1',
+          date: todayLabel(),
+          meal: 'lunch',
+          label: 'Bar',
+          foodKey: '123',
+          quantity: 100,
+          kcal: 200,
+          proteinG: 8,
+          fatG: 12,
+          source: FoodSource.barcode,
+        )));
+    TextEditingController ctl(String label) =>
+        t.widget<TextField>(_field(label)).controller!;
+
+    ctl('Portion (g)').selection = const TextSelection.collapsed(offset: 0);
+    await t.pump();
+    expect(ctl('Energy (kcal)').text, '200');
+    expect(ctl('Protein (g)').text, '8');
+
+    await t.enterText(_field('Portion (g)'), '50');
+    await t.pump();
+    expect(ctl('Fat (g)').text, '6', reason: 'the scan filled this one');
+    expect(ctl('Energy (kcal)').text, '200', reason: 'corrected by hand');
+    expect(ctl('Protein (g)').text, '8', reason: 'not on the product');
+
+    // 125 g of the bar is 200 kcal: the correction still is one after it.
+    await t.enterText(_field('Portion (g)'), '125');
+    await t.pump();
+    await t.enterText(_field('Portion (g)'), '200');
+    await t.pump();
+    expect(ctl('Fat (g)').text, '24');
+    expect(ctl('Energy (kcal)').text, '200');
+  });
+
   testWidgets('an entry is edited from the Today tab, not just deleted',
       (t) async {
     final n = DateTime.now();
@@ -184,7 +234,7 @@ void main() {
     await t.tap(find.text('Chocolate bar'));
     await t.pumpAndSettle();
     expect(find.text('Edit this entry'), findsOneWidget);
-    await t.enterText(_field('ENERGY (KCAL)'), '480');
+    await t.enterText(_field('Energy (kcal)'), '480');
     await t.tap(find.descendant(
         of: find.byType(LogFoodSheet), matching: find.text('Dinner')));
     await t.pump();
@@ -252,5 +302,29 @@ void main() {
     expect(find.text('Not removed — the meal is still there. Try again.'),
         findsOneWidget);
     expect(find.byType(LogFoodSheet), findsOneWidget);
+  });
+
+  testWidgets('typed food hides the one-tap save that would drop it',
+      (t) async {
+    await _pump(t, const LogFoodSheet(meal: 'lunch'));
+    await t.tap(find.text('Add the numbers'));
+    await t.pumpAndSettle();
+    await t.enterText(_field('What'), 'Toast');
+    await t.pump();
+    expect(find.text('I ate lunch'), findsNothing);
+    await t.enterText(_field('What'), '');
+    await t.pump();
+    expect(find.text('I ate lunch'), findsOneWidget);
+  });
+
+  testWidgets('closing the sheet asks before dropping typed food', (t) async {
+    await _pump(t, const LogFoodSheet());
+    await t.tap(find.text('Add the numbers'));
+    await t.pumpAndSettle();
+    await t.enterText(_field('What'), 'Toast');
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Discard this entry?'), findsOneWidget);
   });
 }

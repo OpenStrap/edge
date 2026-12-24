@@ -198,7 +198,7 @@ void main() {
       expect(find.text('Every day: From the ring’s own sleep stages'), findsOneWidget);
       expect(find.text('Every day: Estimated for the first 14 nights'), findsOneWidget);
       expect(find.text('Every day: Provisional estimate; needs a few nights'), findsOneWidget);
-      expect(find.text('Fills days without your WHOOP. Experimental, so switch it on in Devices.'), findsOneWidget);
+      expect(find.text('Experimental. While it is your active wearable, it fills days that have no band data.'), findsOneWidget);
       expect(find.text('Pair Oura Ring'), findsOneWidget);
       expect(find.text('Pair it as my band'), findsNothing);
     });
@@ -239,7 +239,7 @@ void main() {
       await open(t, kWhoopGen5, hasMain: false);
       expect(find.text('This is a WHOOP band'), findsOneWidget);
       expect(find.text('WHOOP 5'), findsOneWidget, reason: 'the device line');
-      expect(find.text('It does much more every day than during workouts only. Which do you want?'), findsOneWidget);
+      expect(find.text('As your band it records all day and night. For workouts only, it records far less.'), findsOneWidget);
       expect(find.text('Pair it as my band'), findsOneWidget);
       expect(find.text('Use it for workouts only'), findsOneWidget);
       expect(find.text('Go back'), findsOneWidget);

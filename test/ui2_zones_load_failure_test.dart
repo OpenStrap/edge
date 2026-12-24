@@ -74,7 +74,7 @@ void main() {
 
     expect(find.textContaining('could not be read'), findsOneWidget);
     // Zones is not a day: the body must not claim a stored DAY failed.
-    expect(find.textContaining('Reading your stored data failed'), findsOneWidget);
+    expect(find.textContaining('Nothing was deleted'), findsOneWidget);
     expect(find.textContaining('stored day'), findsNothing);
     expect(find.text('Try again'), findsOneWidget);
     expect(find.text('No zones yet'), findsNothing);

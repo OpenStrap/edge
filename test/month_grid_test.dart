@@ -153,7 +153,7 @@ void main() {
         (t) async {
       await host(t, [gridRow('sleep', pts(List<double>.filled(5, 400)))]);
       expect(find.textContaining(': no usual range yet'), findsOneWidget);
-      expect(find.text('Your usual range appears after 14 days. 5 so far.'),
+      expect(find.text('Your usual range appears after 15 days. 5 so far.'),
           findsOneWidget);
     });
 

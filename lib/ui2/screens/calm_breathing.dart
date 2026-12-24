@@ -25,6 +25,7 @@ import '../../models/metric.dart';
 import '../../state/app_state.dart';
 import '../../stress/breath_phases.dart';
 import '../../stress/session_effect.dart';
+import '../skeleton/shown.dart';
 import '../ui2.dart';
 
 /// Session lengths offered, in minutes. Converted to whole pattern cycles so
@@ -203,7 +204,7 @@ class _CalmBreathingState extends State<CalmBreathing>
   Timer? _slowTick;
   final _watch = Stopwatch();
 
-  Duration _elapsed = Duration.zero;
+  final _elapsed = ValueNotifier(Duration.zero);
   BreathPattern _pattern = kBreathPatterns.first;
   int _minutes = 5;
   BreathPhaseKind? _lastPhase;
@@ -310,6 +311,7 @@ class _CalmBreathingState extends State<CalmBreathing>
     _slowTick?.cancel();
     _quietTick?.cancel();
     _ticker?.dispose();
+    _elapsed.dispose();
     // No-op unless a window is open. Detached on purpose: dispose cannot await,
     // and the alternative is streams left running after the screen is gone.
     unawaited(_app?.closeBreathingWindow() ?? Future<void>.value());
@@ -424,7 +426,7 @@ class _CalmBreathingState extends State<CalmBreathing>
       _banded = app.breathingActive;
       _running = true;
       _finished = false;
-      _elapsed = Duration.zero;
+      _elapsed.value = Duration.zero;
       _lastPhase = null;
     });
     _ticker?.dispose();
@@ -452,7 +454,7 @@ class _CalmBreathingState extends State<CalmBreathing>
       // Best-effort haptic cue so the session works with the screen off.
       context.read<AppState>().buzzBreathPhase(at.phase.kind);
     }
-    setState(() => _elapsed = elapsed);
+    _elapsed.value = elapsed;
   }
 
   /// RESP-06 — start the three-block sweep. Refuses without a band, because
@@ -601,12 +603,16 @@ class _CalmBreathingState extends State<CalmBreathing>
                               )
                             : _Result(onDone: () => Navigator.of(c).pop()))
                       : _running
-                      ? _Running(
-                          pattern: _pattern,
-                          elapsed: _elapsed,
-                          target: _target,
-                          banded: _banded,
-                          block: _block,
+                      // Only this subtree follows the frame clock.
+                      ? ValueListenableBuilder(
+                          valueListenable: _elapsed,
+                          builder: (_, elapsed, _) => _Running(
+                            pattern: _pattern,
+                            elapsed: elapsed,
+                            target: _target,
+                            banded: _banded,
+                            block: _block,
+                          ),
                         )
                       : _Setup(
                           pattern: _pattern,
@@ -700,46 +706,57 @@ class _Setup extends StatelessWidget {
         for (final b in patternsFor(yours, l))
           Padding(
             padding: const EdgeInsets.only(top: S.x3),
-            child: Surface(
-              onTap: () => onPattern(b),
-              color: b.key == pattern.key ? P.of(c).wash(C.domMind) : null,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                b.label,
-                                style: F.body.copyWith(
-                                  color: p.ink,
-                                  fontWeight: FontWeight.w600,
+            child: Semantics(
+              selected: b.key == pattern.key,
+              child: Surface(
+                onTap: () => onPattern(b),
+                color: b.key == pattern.key ? P.of(c).wash(C.domMind) : null,
+                child: Row(
+                  children: [
+                    Icon(
+                      b.key == pattern.key
+                          ? LucideIcons.circleCheck
+                          : LucideIcons.circle,
+                      size: 18,
+                      color: b.key == pattern.key ? p.on(C.domMind) : p.ink3,
+                    ),
+                    const SizedBox(width: S.x3),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  b.label,
+                                  style: F.body.copyWith(
+                                    color: p.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (b.coherenceRated) ...[
-                              const SizedBox(width: S.x2),
-                              Pill(l?.calmBreathingScoredPill ?? 'Scored', C.domMind),
+                              if (b.coherenceRated) ...[
+                                const SizedBox(width: S.x2),
+                                Pill(l?.calmBreathingScoredPill ?? 'Scored', C.domMind),
+                              ],
                             ],
-                          ],
-                        ),
-                        const SizedBox(height: S.x1),
-                        Text(
-                          b.description,
-                          style: F.cap.copyWith(color: p.ink3, height: 1.4),
-                        ),
-                      ],
+                          ),
+                          const SizedBox(height: S.x1),
+                          Text(
+                            b.description,
+                            style: F.cap.copyWith(color: p.ink3, height: 1.4),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: S.x3),
-                  Text(
-                    '${displayFixed(b.rate, 1)}/min',
-                    style: F.n17.copyWith(color: p.on(C.domMind)),
-                  ),
-                ],
+                    const SizedBox(width: S.x3),
+                    Text(
+                      '${displayFixed(b.rate, 1)}/min',
+                      style: F.n17.copyWith(color: p.on(C.domMind)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -752,21 +769,24 @@ class _Setup extends StatelessWidget {
                 children: [
                   for (final m in _minuteOptions) ...[
                     Expanded(
-                      child: Pressable(
-                        onTap: () => onMinutes(m),
-                        semanticLabel:
-                            l?.calmBreathingMinutesSemantic(m) ?? '$m minutes',
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: S.x3),
-                          decoration: BoxDecoration(
-                            color: m == minutes ? p.fill(C.domMind) : p.card,
-                            borderRadius: R.rMd,
-                          ),
-                          child: Center(
-                            child: Text(
-                              l?.calmBreathingMinutesAbbrev(m) ?? '$m min',
-                              style: F.body.copyWith(
-                                color: m == minutes ? p.inkOnFill : p.ink2,
+                      child: Semantics(
+                        selected: m == minutes,
+                        child: Pressable(
+                          onTap: () => onMinutes(m),
+                          semanticLabel:
+                              l?.calmBreathingMinutesSemantic(m) ?? '$m minutes',
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: S.x3),
+                            decoration: BoxDecoration(
+                              color: m == minutes ? p.fill(C.domMind) : p.card,
+                              borderRadius: R.rMd,
+                            ),
+                            child: Center(
+                              child: Text(
+                                l?.calmBreathingMinutesAbbrev(m) ?? '$m min',
+                                style: F.body.copyWith(
+                                  color: m == minutes ? p.inkOnFill : p.ink2,
+                                ),
                               ),
                             ),
                           ),
@@ -805,55 +825,58 @@ class _Setup extends StatelessWidget {
     final l = AppLocalizations.of(c);
     final e = effect;
     final on = windows && connected;
-    return Surface(
-      onTap: connected ? () => onWindows(!windows) : null,
-      color: on ? p.wash(C.domMind) : null,
-      semanticLabel: l?.calmBreathingWindowRowSemantic ??
-          'Measure before and after, adds four minutes',
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            on ? LucideIcons.circleCheck : LucideIcons.circle,
-            size: 18,
-            color: on ? p.on(C.domMind) : p.ink3,
-          ),
-          const SizedBox(width: S.x3),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l?.calmBreathingMeasureBeforeAfter ??
-                      'Measure before and after · adds 4 min',
-                  style: F.body.copyWith(
-                    color: connected ? p.ink : p.ink3,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: S.x1),
-                Text(
-                  !connected
-                      ? (l?.calmBreathingNeedsBandBeatTiming ??
-                          'Needs the band on — the comparison is made from '
-                              'beat timing.')
-                      : breathingEffectLine(e ?? _noSessionsYet),
-                  style: F.cap.copyWith(color: p.ink3, height: 1.4),
-                ),
-                // The caveat rides WITH the finding, never as a footnote
-                // somewhere else: sitting still for ten minutes is itself the
-                // plausible cause, and nothing here can separate the two.
-                if (connected && e != null && e.detected) ...[
-                  const SizedBox(height: S.x2),
-                  Text(
-                    kBreathingEffectCaveat,
-                    style: F.over.copyWith(color: p.ink3, height: 1.5),
-                  ),
-                ],
-              ],
+    return Semantics(
+      toggled: on,
+      child: Surface(
+        onTap: connected ? () => onWindows(!windows) : null,
+        color: on ? p.wash(C.domMind) : null,
+        semanticLabel: l?.calmBreathingWindowRowSemantic ??
+            'Measure before and after, adds four minutes',
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              on ? LucideIcons.circleCheck : LucideIcons.circle,
+              size: 18,
+              color: on ? p.on(C.domMind) : p.ink3,
             ),
-          ),
-        ],
+            const SizedBox(width: S.x3),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l?.calmBreathingMeasureBeforeAfter ??
+                        'Measure before and after · adds 4 min',
+                    style: F.body.copyWith(
+                      color: connected ? p.ink : p.ink3,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: S.x1),
+                  Text(
+                    !connected
+                        ? (l?.calmBreathingNeedsBandBeatTiming ??
+                            'Needs the band on — the comparison is made from '
+                                'beat timing.')
+                        : breathingEffectLine(e ?? _noSessionsYet, l),
+                    style: F.cap.copyWith(color: p.ink3, height: 1.4),
+                  ),
+                  // The caveat rides WITH the finding, never as a footnote
+                  // somewhere else: sitting still for ten minutes is itself the
+                  // plausible cause, and nothing here can separate the two.
+                  if (connected && e != null && e.detected) ...[
+                    const SizedBox(height: S.x2),
+                    Text(
+                      l?.breathingEffectCaveat ?? kBreathingEffectCaveat,
+                      style: F.over.copyWith(color: p.ink3, height: 1.5),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -958,10 +981,10 @@ class _Running extends StatelessWidget {
           Text(
             l?.calmBreathingPaceOfRate(
                     block! + 1, kPaceSweepRates.length, displayFixed(pattern.rate, 1)) ??
-                'PACE ${block! + 1} OF ${kPaceSweepRates.length} · '
-                '${pattern.rate.toStringAsFixed(1)} BREATHS A MINUTE',
+                'Pace ${block! + 1} of ${kPaceSweepRates.length} · '
+                '${pattern.rate.toStringAsFixed(1)} breaths a minute',
             textAlign: TextAlign.center,
-            style: F.over.copyWith(color: p.ink3),
+            style: F.cap.copyWith(color: p.ink3),
           ),
           const SizedBox(height: S.x5),
         ],
@@ -1014,10 +1037,10 @@ class _Quiet extends StatelessWidget {
       children: [
         Text(
           pre
-              ? (l?.calmBreathingBeforeLabel ?? 'BEFORE')
-              : (l?.calmBreathingAfterLabel ?? 'AFTER'),
+              ? (l?.calmBreathingBeforeLabel ?? 'Before')
+              : (l?.calmBreathingAfterLabel ?? 'After'),
           textAlign: TextAlign.center,
-          style: F.over.copyWith(color: p.ink3),
+          style: F.cap.copyWith(color: p.ink3),
         ),
         const SizedBox(height: S.x4),
         Text(
@@ -1077,7 +1100,10 @@ class BreathCircle extends StatelessWidget {
               painter: BreathRing(t, p.on(C.domMind)),
             ),
           ),
-          Text(label, style: F.head.copyWith(color: p.ink)),
+          Semantics(
+            liveRegion: true,
+            child: Text(label, style: F.head.copyWith(color: p.ink)),
+          ),
         ],
       ),
     );
@@ -1129,10 +1155,12 @@ class _Result extends StatelessWidget {
           ? (l?.calmBreathingPatternNotScored(app.breathingPattern.label) ??
               '${app.breathingPattern.label} is not scored. Resonance is the '
                   'one paced at the rate the score is built for.')
-          : app.breathingError ??
-                (l?.calmBreathingTooFewBeatTimings ??
+          : app.breathingError == null
+                ? (l?.calmBreathingTooFewBeatTimings ??
                     'Too few clean beat timings across the session to score '
-                        'it.'),
+                        'it.')
+                // the controller's only error is the connect one
+                : l?.calmBreathingConnectFirst ?? app.breathingError!,
     );
     return ListView(
       children: [
@@ -1143,14 +1171,15 @@ class _Result extends StatelessWidget {
         if (absent != null)
           absent
         else
-          SignalCard(
+          // Scored by the session itself; no load model reads it.
+          Fast(child: SignalCard(
             LucideIcons.wind,
             C.domMind,
             l?.calmBreathingCardiacCoherence ?? 'Cardiac coherence',
             m!.value!.toStringAsFixed(0),
             sub: l?.calmBreathingHowStronglyFollowedPace ??
-                'HOW STRONGLY YOUR HEART RATE FOLLOWED THE PACE',
-          ),
+                'How strongly your heart rate followed the pace',
+          )),
       ],
     );
   }
@@ -1205,8 +1234,8 @@ class _SweepResult extends StatelessWidget {
             children: [
               Text(
                 l?.calmBreathingHowStronglyEachPace ??
-                    'HOW STRONGLY YOUR HEART RATE FOLLOWED EACH PACE',
-                style: F.over.copyWith(color: p.ink3),
+                    'How strongly your heart rate followed each pace',
+                style: F.cap.copyWith(color: p.ink3),
               ),
               const SizedBox(height: S.x3),
               for (var i = 0; i < kPaceSweepRates.length; i++)

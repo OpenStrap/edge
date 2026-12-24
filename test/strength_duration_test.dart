@@ -33,7 +33,7 @@ void main() {
 
     // Before the fix this screen had neither a DURATION header nor an elapsed
     // clock; every other archetype shows one.
-    expect(find.text('DURATION'), findsOneWidget);
+    expect(find.text('Duration'), findsOneWidget);
     // A mm:ss (or h:mm:ss) readout is present. Don't assert the exact second:
     // elapsedSec is real wall-clock, so a slow build can tick it past 00:00.
     expect(
@@ -61,5 +61,31 @@ void main() {
     await t.pump();
     expect(find.semantics.byValue('0 min'), findsOneWidget);
     sem.dispose();
+  });
+
+  testWidgets('a weight step leaves bodyweight mode', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.ensureLoaded();
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+
+    final a = activityByName('weight_training')!;
+    LiveDraft.begin(a);
+    LiveDraft.current!.put('exercise_plan', ['bench_press']);
+    addTearDown(LiveDraft.clear);
+
+    await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light), home: LiveStrength(a)));
+    await t.pump();
+
+    await t.tap(find.text('Log as bodyweight'));
+    await t.pump();
+    expect(find.text('Add weight'), findsOneWidget);
+
+    await t.tap(find.byWidgetPredicate(
+        (w) => w is Pressable && w.semanticLabel == 'WEIGHT up'));
+    await t.pump();
+    expect(find.text('Log as bodyweight'), findsOneWidget);
   });
 }

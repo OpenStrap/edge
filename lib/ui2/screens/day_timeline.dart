@@ -15,9 +15,8 @@ import '../../state/clock_format.dart' show use24HourClock;
 //
 // WHAT IT IS NOT. It is not an explanation. Two things next to each other on a
 // clock is adjacency, and adjacency is not cause — a timeline is the most
-// tempting place in the app to imply otherwise, so the page states the limit
-// in the same words the journal findings use and never orders items by
-// anything but time.
+// tempting place in the app to imply otherwise, so the page never orders
+// items by anything but time.
 //
 // A THING WITH NO CLOCK DOES NOT GET A PLACE ON ONE. A journal note is stored
 // per DAY with no time, and so is a meal logged without one. Placing those
@@ -46,6 +45,7 @@ import '../../data/med_store.dart';
 import '../../data/nutrition_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/units_controller.dart';
 import '../activity/catalogue.dart' show activityByName;
 import '../profile/devices.dart'
     show DeviceFilter, DeviceOption, signalCandidates;
@@ -53,7 +53,8 @@ import '../profile/wearable_numbers.dart' show deviceScoreLabel, observationTitl
 import '../ui2.dart';
 import 'detail_load.dart';
 import 'home_screen.dart' show clockOfTs, prettyDay, repoOf;
-import 'metric_detail.dart' show dayNavRow, detailScaffold, pickDay;
+import 'metric_detail.dart'
+    show dayNavLabel, dayNavRow, detailScaffold, pickDay;
 
 /// One thing that happened, at a time it is known to have happened at.
 @immutable
@@ -666,11 +667,12 @@ class TimelineData {
     LocalRepository repo, {
     String? want,
     AppLocalizations? l,
+    UnitsController? units,
   }) =>
-      repo.sharingDayReads(() => _read(repo, want, l));
+      repo.sharingDayReads(() => _read(repo, want, l, units));
 
-  static Future<TimelineData> _read(
-      LocalRepository repo, String? want, AppLocalizations? l) async {
+  static Future<TimelineData> _read(LocalRepository repo, String? want,
+      AppLocalizations? l, UnitsController? units) async {
     final days = await repo.availableDays();
     final today = await repo.getToday();
     final day = pickDay(
@@ -751,7 +753,7 @@ class TimelineData {
                 l, (r['vendor_key'] as String?) ?? (r['key'] as String?) ?? ''),
             r['value'] == null
                 ? '${r['attribution']}'
-                : '${observationValue(r['value'] as num)}${(r['unit'] as String?)?.isNotEmpty == true ? ' ${r['unit']}' : ''} · ${r['attribution']}',
+                : '${observationText(r['value'] as num, r['unit'] as String?, units)} · ${r['attribution']}',
             LucideIcons.tag,
           ),
           if (bmiOf(
@@ -785,6 +787,18 @@ String measurementTitle(AppLocalizations? l, String name) => switch ((l, name)) 
 /// A stored observation's value: whole, or to one decimal.
 String observationValue(num v) =>
     v == v.roundToDouble() ? '${v.round()}' : displayFixed(v, 1);
+
+/// [observationValue] with its unit, in the user's units. A scale's kg and a
+/// thermometer's °C are absolute readings; null [units] keeps them as stored.
+String observationText(num v, String? unit, UnitsController? units) {
+  if (units != null && units.isImperial) {
+    if (unit == 'kg') return units.weight(v);
+    if (unit == '°C') {
+      return '${observationValue(units.tempValue(v.toDouble()))} ${units.tempUnit}';
+    }
+  }
+  return '${observationValue(v)}${unit?.isNotEmpty == true ? ' $unit' : ''}';
+}
 
 class DayTimelineScreen extends StatefulWidget {
   const DayTimelineScreen({super.key, this.day, this.data});
@@ -827,8 +841,14 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
   }
 
   @override
-  Future<TimelineData> read(LocalRepository repo) =>
-      TimelineData.load(repo, want: requestedDay, l: AppLocalizations.of(context));
+  Future<TimelineData> read(LocalRepository repo) {
+    UnitsController? units;
+    try {
+      units = context.read<UnitsController>();
+    } catch (_) {}
+    return TimelineData.load(repo,
+        want: requestedDay, l: AppLocalizations.of(context), units: units);
+  }
 
   Future<void> _selectDevice(String? id) async {
     final token = ++_deviceToken;
@@ -874,8 +894,13 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
         ? _anyHrCandidates(c, c.read<AppState>())
         : const <DeviceOption>[];
     final l = AppLocalizations.of(c);
+    final days = model.last?.days ?? const <String>[];
+    final shownDay = requestedDay ?? model.last?.day;
     return detailScaffold(c, l?.dayTimelineTitle ?? 'Breakdown of your day',
-        sub: l?.dayTimelineSub ?? 'MIDNIGHT TO MIDNIGHT', [
+        // Below two days there is no stepper, so this line names the day.
+        sub: days.length < 2 && shownDay != null
+            ? dayNavLabel(shownDay, l)
+            : '', [
       ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
       if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),
@@ -885,8 +910,7 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
               : (l?.homeDayLoadFailedTitle(prettyDay(requestedDay, l)) ??
                   '${prettyDay(requestedDay, l)} could not be read'),
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted — this is a '
-                  'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
@@ -904,9 +928,8 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
               padding: const EdgeInsets.only(top: S.x2),
               child: Text(
                 l?.dayTimelineDeviceBounded(_deviceOldest ?? '') ??
-                    'Per-device detail is kept for recent days only. Before '
-                        '${_deviceOldest ?? ''} we know which device recorded, '
-                        'not what it said.',
+                    'Heart rate from this device is only available from '
+                        '${_deviceOldest ?? ''}.',
                 style: F.over.copyWith(color: P.of(c).ink3),
               ),
             ),
@@ -1198,8 +1221,7 @@ List<Widget> timelineBody(BuildContext c, TimelineData d,
       StatusCard(
         l?.dayTimelineNothingRecordedTitle ?? 'Nothing was recorded on this day',
         l?.dayTimelineNothingRecordedBody ??
-            'No sleep, no session, no log and no band event carrying a time. A day '
-                'with nothing on it is usually a day the band was off.',
+            'No sleep, workouts or logs for this day. The band may have been off.',
         icon: LucideIcons.circleSlash,
       )
     else ...[
@@ -1267,9 +1289,7 @@ List<Widget> timelineBody(BuildContext c, TimelineData d,
         Padding(
           padding: const EdgeInsets.only(top: S.x2, left: S.x1),
           child: Text(
-            l?.dayTimelineNoTimeNote ??
-                'These were recorded against the day and carry no time of day, so '
-                    'they are not placed on it.',
+            l?.dayTimelineNoTimeNote ?? 'These are not placed on the timeline.',
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ),
@@ -1303,6 +1323,10 @@ class _MomentRowState extends State<MomentRow> {
   @override
   Widget build(BuildContext c) {
     final m = widget.m, p = P.of(c);
+    // Past this the clock column leaves the title no room: time goes on top.
+    final stacked = MediaQuery.textScalerOf(c).scale(1) > 1.6;
+    final clockWidth =
+        MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84);
     final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: S.x3),
       child: Row(
@@ -1311,10 +1335,12 @@ class _MomentRowState extends State<MomentRow> {
           // Scaled with the text, not fixed: the column exists so the times
           // line up, and a hard 62 px is a clipped clock at 3.1x on exactly
           // the phones whose owners chose 3.1x.
-          SizedBox(
-            width: MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84),
-            child: Text(clockOfTs(m.at), style: F.n17.copyWith(color: p.ink3)),
-          ),
+          if (!stacked)
+            SizedBox(
+              width: clockWidth,
+              child:
+                  Text(clockOfTs(m.at), style: F.n17.copyWith(color: p.ink3)),
+            ),
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Icon(m.icon,
@@ -1325,6 +1351,8 @@ class _MomentRowState extends State<MomentRow> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (stacked)
+                  Text(clockOfTs(m.at), style: F.n17.copyWith(color: p.ink3)),
                 Text(
                   m.title,
                   style: F.body
@@ -1369,7 +1397,7 @@ class _MomentRowState extends State<MomentRow> {
         if (_open)
           Padding(
             padding: EdgeInsets.only(
-                left: MediaQuery.textScalerOf(c).scale(use24HourClock ? 58 : 84),
+                left: stacked ? 0 : clockWidth,
                 bottom: S.x3),
             child: Wrap(
               spacing: S.x4,

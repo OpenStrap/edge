@@ -30,11 +30,13 @@ import 'dart:math' show sqrt;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import 'package:provider/provider.dart';
 
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'day_timeline.dart';
 import 'detail_load.dart';
@@ -62,6 +64,12 @@ Map<String, dynamic> _payloadFacts(String payload) {
     'source': b is Map ? b['source']?.toString() : null,
   };
 }
+
+/// Top-level on purpose: a closure built inside [InvestigateData.load] shares
+/// its context with the ones that capture `repo`, and Isolate.run would then try
+/// to send the repo (and the app state behind it), which cannot cross.
+Future<Map<String, dynamic>> _payloadFactsOffUi(String payload) =>
+    Isolate.run(() => _payloadFacts(payload));
 
 class InvestigateData {
   final String? day;
@@ -140,20 +148,26 @@ class InvestigateData {
   });
 
   static Future<InvestigateData> load(LocalRepository repo, String key,
-      {String? want}) async {
-    final today = await repo.getToday();
+      {String? want, ana.Metric<ana.CvhrDistribution>? cvhrDist}) async {
     final days = await repo.availableDays();
-    final day = pickDay(
-        days, want, (today['status'] as Map?)?['today_day']?.toString());
+    // Not `getToday()`: that decodes today's whole bundle for this one label.
+    final day = pickDay(days, want, todayLabel());
     if (day == null) return InvestigateData(days: days);
 
     final spec = specOf(key);
-    // One bundle decode shared by the four getters, not four.
-    final (hrv, heart, wear, lungs) = await repo.sharingDayReads(() async => (
+    // One bundle decode shared by every getter for this day, not one each.
+    final (hrv, heart, wear, lungs, night, timeline) =
+        await repo.sharingDayReads(() async => (
           await repo.getDayHrv(day),
           await repo.getDayHeart(day),
           await repo.getDayWear(day),
           await repo.getDayLungs(day),
+          key == 'sleep'
+              ? await repo.getDaySleepV2(day)
+              : const <String, dynamic>{},
+          key == 'resp_rate'
+              ? await repo.getDayTimeline(day)
+              : const <String, dynamic>{},
         ));
     final row = await LocalDb.dayResult(day);
     final win = lungs['sleep_window'];
@@ -182,7 +196,7 @@ class InvestigateData {
       // An optional side table: a payload that will not decode is an absent
       // table, not a screen that fails to load.
       try {
-        final f = await Isolate.run(() => _payloadFacts(payload));
+        final f = await _payloadFactsOffUi(payload);
         if (isStress) stress = (f['stress'] as Map).cast<String, dynamic>();
         if (!isStress) steps = (f['steps'] as Map).cast<String, dynamic>();
         if (f['imported'] == true) {
@@ -201,10 +215,12 @@ class InvestigateData {
       hrv: hrv,
       heart: heart,
       cvhr: lungs['cvhr'],
-      cvhrDist: key == 'resp_rate' ? await _cvhrHistory(repo, days) : null,
-      night: key == 'sleep' ? await repo.getDaySleepV2(day) : const {},
+      cvhrDist: key == 'resp_rate'
+          ? cvhrDist ?? await _cvhrHistory(repo, days)
+          : null,
+      night: night,
       steps: steps,
-      timeline: key == 'resp_rate' ? await repo.getDayTimeline(day) : const {},
+      timeline: timeline,
       dcPoints: dc,
       rhythmPoints: rhythm,
       coveragePct: (wear['coverage_pct'] as num?)?.toInt(),
@@ -278,9 +294,26 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
   List<Object> get filters => [widget.metricKey];
   @override
   String? resolvedDay(InvestigateData data) => data.day;
+
+  /// The across-nights figure and the data revision it was read at.
+  (int, ana.Metric<ana.CvhrDistribution>)? _dist;
+
   @override
-  Future<InvestigateData> read(LocalRepository repo) =>
-      InvestigateData.load(repo, widget.metricKey, want: requestedDay);
+  Future<InvestigateData> read(LocalRepository repo) async {
+    final revision = context.read<AppState?>()?.insightsRevision.value;
+    // It does not depend on the viewed day, so a day step keeps it while the
+    // stored nights are the same. Any other reload reads it again.
+    final kept = model.section(model.key)?.cause == LoadCause.day &&
+            _dist?.$1 == revision
+        ? _dist?.$2
+        : null;
+    final data = await InvestigateData.load(repo, widget.metricKey,
+        want: requestedDay, cvhrDist: kept);
+    if (data.cvhrDist case final dist? when revision != null) {
+      _dist = (revision, dist);
+    }
+    return data;
+  }
 
   // A dated day with no figures: every panel and the provenance table mount.
   @override
@@ -307,8 +340,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
               : (l?.homeDayLoadFailedTitle(prettyDay(requestedDay, l)) ??
                   '${prettyDay(requestedDay, l)} could not be read'),
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted — this is a '
-                  'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
@@ -335,8 +367,8 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
           // not worth a row.
           if (d.importedFrom != null)
             (l?.investigateSourceLabel ?? 'Source',
-                l?.investigateSourceImported(d.importedFrom!) ??
-                    'Imported · ${d.importedFrom}'),
+                l?.investigateSourceImported(uiText(c, _sourceName(d.importedFrom!))) ??
+                    'Imported · ${_sourceName(d.importedFrom!)}'),
           (l?.investigateAlgoVersionLabel ?? 'Algorithm version',
               d.algoVersion == null ? '—' : 'v${d.algoVersion}'),
         ]),
@@ -361,6 +393,13 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       ],
     );
   }
+
+  /// The importers' ids, as the products they name. Anything else passes.
+  static String _sourceName(String id) => switch (id) {
+        'whoop_export' => 'WHOOP export',
+        'cloud_v2' => 'OpenStrap cloud',
+        _ => id,
+      };
 
   // ── STEPS: which sensor counted which part of the day ──
   //
@@ -484,7 +523,8 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
                 : (l?.investigateNo ?? 'no'))),
       ]),
       const SizedBox(height: S.x3),
-      if (freq['total'] == null)
+      // No envelope = never computed, so there is no reason to report.
+      if (d.hrv['hrv_freq'] != null && freq['total'] == null)
         StatusCard(
           l?.investigateNoFrequencySpectrum ??
               'No frequency-domain spectrum for this night',
@@ -616,7 +656,11 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       MonoTable(l?.investigateNightShape ?? 'Night shape', [
         (l?.investigateBinWidth ?? 'Bin width',
             widthMin == null ? '—' : '${widthMin.round()} min'),
-        (l?.investigateBinsRead ?? 'Bins read', '$drawn of ${bins.length}'),
+        (
+          l?.investigateBinsRead ?? 'Bins read',
+          l?.investigateBinsOfTotal(drawn, bins.length) ??
+              '$drawn of ${bins.length}',
+        ),
         (l?.investigateFirstThird ?? 'First third', ms(v['first_third_ms'])),
         (l?.investigateLastThird ?? 'Last third', ms(v['last_third_ms'])),
         // A ratio, printed as a ratio. No adjective, no direction word, no
@@ -648,6 +692,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
     final raised = d.rhythmPoints.where((e) => e.v >= 1).length;
     return Surface(
       child: ChartFrame(
+        section: model.key,
         title: l?.investigateIrregularRhythmScreen ?? 'Irregular-rhythm screen',
         unit: l?.investigateOneSquarePerDay ?? 'one square per day',
         height: 96,
@@ -655,7 +700,13 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
           l?.investigate12WeeksAgo ?? '12 weeks ago',
           l?.investigateThisWeek ?? 'This week',
         ],
-        legend: [(l?.investigateScreenRan ?? 'Screen ran', p.on(C.purple))],
+        // The two swatches are [HeatMap]'s own fills for 0 and 1.
+        legend: [
+          (l?.investigateScreenRan ?? 'Screen ran',
+              p.on(C.purple).withValues(alpha: .3)),
+          (l?.investigateFlagRaised ?? 'raised',
+              p.on(C.purple).withValues(alpha: .92)),
+        ],
         footnote: l?.investigateRhythmStripFootnote(ran, raised) ??
             'Ran on $ran day${ran == 1 ? '' : 's'}, raised its flag on '
             '$raised. An outlined square is a day it did not run. A clear '
@@ -721,7 +772,19 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
     ];
     // No sleep window means nothing can be excluded, and the night's own
     // windows are exactly the ones that would survive a stillness gate.
-    if (t0 == null || t1 == null || t1 <= t0) return empty;
+    if (t0 == null || t1 == null || t1 <= t0) {
+      return [
+        const SizedBox(height: S.x3),
+        StatusCard(
+          l?.investigateNoRestingBreathingRate ??
+              'No resting breathing rate away from sleep',
+          l?.investigateNoRestingNoSleepWindow ??
+              'No sleep window was found for this day, so daytime readings '
+                  'cannot be told apart from night ones.',
+          icon: LucideIcons.wind,
+        ),
+      ];
+    }
 
     final awake = <double>[
       for (final e in line)
@@ -995,8 +1058,10 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       confidence: conf ?? 0.0,
     );
     String row(int exact, ana.StageInterval i) =>
+        l?.investigateStageShownAs(
+            exact, (i.loSec / 60).round(), (i.hiSec / 60).round()) ??
         '$exact min · shown as ${(i.loSec / 60).round()}–'
-        '${(i.hiSec / 60).round()} min';
+            '${(i.hiSec / 60).round()} min';
     return [
       const SizedBox(height: S.x3),
       MonoTable(l?.investigateStageMinutesAsCounted ?? 'Stage minutes, as counted', [
@@ -1058,7 +1123,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
     if (spec.suppress != null) {
       return [
         StatusCard(
-            l?.investigateNothingComputedForKey ?? 'Nothing computed for this key',
+            l?.metricDetailNotShownTitle ?? 'Not shown as a trend',
           uiText(c, spec.suppress!),
           icon: spec.icon,
         ),
@@ -1091,10 +1156,9 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
 
     return [
       MonoTable(l?.investigateSeries ?? 'Series', [
-        // DERIVED days, not calendar days. `metric_series` gets a row only on a
-        // day that derives, so "Days stored 40" under "one value per calendar
-        // day" read as 40 days of continuous coverage.
-        (l?.investigateDaysDerived ?? 'Days derived', '${s.length}'),
+        // Not calendar days: `metric_series` gets a row only on a day that
+        // derives, so this must not read as continuous coverage.
+        (l?.investigateDaysDerived ?? 'Days with a value', '${s.length}'),
         (l?.investigateLatest ?? 'Latest', n(s.last)),
         (l?.investigateMean ?? 'Mean', n(mean)),
         (l?.investigateMedian ?? 'Median', n(ana.percentileSorted(sorted, 50)!)),
@@ -1107,8 +1171,6 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
               ? (l?.investigateUnitless ?? 'unitless')
               : uiText(c, spec.unit),
         ),
-        (l?.investigateStorage ?? 'Storage',
-            l?.investigateOneValuePerDerivedDay ?? 'one value per derived day'),
       ]),
     ];
   }

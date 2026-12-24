@@ -145,6 +145,21 @@ class _PairingScreenState extends State<PairingScreen> {
   BleBlocker? _blocker;
   bool _usedAccessoryPicker = false;
 
+  /// Handed to the app: leaving no longer stops it, so Back is not offered.
+  bool _committing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // A tapped WHOOP of a known model: its sheet already showed the
+    // pairing-mode steps, so a second "Find my band" tap asks nothing new.
+    if (widget.remoteId != null && widget.entry != null && widget.modelKnown) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pair();
+      });
+    }
+  }
+
   Future<void> _pair() async {
     final app = context.read<AppState>();
     setState(() {
@@ -157,6 +172,7 @@ class _PairingScreenState extends State<PairingScreen> {
       if (!mounted) return;
       _usedAccessoryPicker = accessorySetup;
       if (accessorySetup) {
+        setState(() => _committing = true);
         if (widget.replacing) {
           await app.replaceViaAccessorySetup();
         } else {
@@ -170,6 +186,7 @@ class _PairingScreenState extends State<PairingScreen> {
           if (mounted) setState(() => _phase = PairPhase.notFound);
           return;
         }
+        setState(() => _committing = true);
         if (widget.replacing) {
           await app.replaceWith(found);
         } else {
@@ -193,20 +210,25 @@ class _PairingScreenState extends State<PairingScreen> {
         _phase = classifyPairError(e, bondRefusals: app.device.bondRefusals);
         _detail = '$e';
       });
+    } finally {
+      if (mounted) setState(() => _committing = false);
     }
   }
 
   @override
-  Widget build(BuildContext c) => PairingView(
-        phase: _phase,
-        detail: _detail,
-        blocker: _blocker,
-        onPair: _pair,
-        onSkip: widget.onSkip,
-        resetEntry: widget.modelKnown && !_usedAccessoryPicker ? widget.entry : null,
-        onPickDifferent: Navigator.of(c).canPop()
-            ? () => Navigator.of(c).maybePop()
-            : null,
+  Widget build(BuildContext c) => PopScope(
+        canPop: !_committing,
+        child: PairingView(
+          phase: _phase,
+          detail: _detail,
+          blocker: _blocker,
+          onPair: _pair,
+          onSkip: widget.onSkip,
+          resetEntry: widget.modelKnown && !_usedAccessoryPicker ? widget.entry : null,
+          onPickDifferent: !_committing && Navigator.of(c).canPop()
+              ? () => Navigator.of(c).maybePop()
+              : null,
+        ),
       );
 }
 
@@ -259,6 +281,7 @@ class PairingView extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.x4, S.x6, S.x4, S.x8),
           children: [
+            if (onPickDifferent != null) NavBar('', onBack: onPickDifferent),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Container(
@@ -272,7 +295,10 @@ class PairingView extends StatelessWidget {
               ),
             ),
             const SizedBox(height: S.x4),
-            Text(resetTitle(l, entry), style: F.t1.copyWith(color: p.ink)),
+            Semantics(
+                liveRegion: true,
+                child: Text(resetTitle(l, entry),
+                    style: F.t1.copyWith(color: p.ink))),
             const SizedBox(height: S.x2),
             Text(l.pairResetBody(label), style: F.body.copyWith(color: p.ink2)),
             const SizedBox(height: S.x4),
@@ -345,6 +371,7 @@ class PairingView extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(S.x4, S.x8, S.x4, S.x8),
           children: [
+            if (onPickDifferent != null) NavBar('', onBack: onPickDifferent),
             const WhoopFirmwareWarning(),
             const SizedBox(height: S.x5),
             Icon(
@@ -430,7 +457,7 @@ class PairingView extends StatelessWidget {
       PairPhase.cancelled => l?.pairingCancelledBody ??
           'The system picker was dismissed before a band was chosen.',
       PairPhase.failed => l?.pairingFailedBody ??
-          'The band was reachable but the session did not finish.',
+          'Pairing stopped before it finished.',
       PairPhase.paired => l?.pairingPairedBody ?? 'Setting up the first sync.',
     };
   }
@@ -486,9 +513,9 @@ class PairingView extends StatelessWidget {
           const SizedBox(height: S.x6),
           StatusCard(
             l?.pairingFailedAdviceTitle ??
-                'The band was found but the session did not finish',
+                'Put the band in pairing mode',
             l?.pairingFailedAdviceBody ??
-                'Put the band in pairing mode (flashing blue), then tap Try again.',
+                'It should flash blue. Then tap Try again.',
             icon: LucideIcons.triangleAlert,
           ),
           if (detail.isNotEmpty) ...[

@@ -24,7 +24,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'profile.dart' show SetRow, settingsGroup;
-import 'settings.dart' show healthSyncSub, toggleHealthSync;
+import 'settings.dart' show healthStoreSub, toggleHealthSync;
 
 /// The route behind the "Apple Health" / "Health Connect" row in Settings → Data.
 class HealthStoreScreen extends StatefulWidget {
@@ -53,6 +53,21 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back from the HealthKit grant sheet or OS Settings: re-read the status.
     if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  // x-apple-health:// opens the Health app (declared in Info.plist's
+  // LSApplicationQueriesSchemes). Launch directly and fall back to this app's
+  // own Settings page only if the launch actually fails; canLaunchUrl alone is
+  // not reliable for it.
+  Future<void> _openHealthApp() async {
+    try {
+      if (await launchUrl(Uri.parse('x-apple-health://'),
+          mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+    await launchUrl(Uri.parse('app-settings:'),
+        mode: LaunchMode.externalApplication);
   }
 
   void _refresh() {
@@ -87,24 +102,30 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                   SetRow(LucideIcons.heartPulse, C.red,
                       l?.settingsWriteToHealthStoreRowTitle(store) ??
                           'Write to $store',
-                      sub: healthSyncSub(
-                          c, app.healthSyncEnabled, app.healthState, store),
+                      sub: healthStoreSub(c, app.healthSyncEnabled,
+                          app.healthState, store, app.healthPermissions),
                       trailing: Switch(
                           value: app.healthSyncEnabled,
                           onChanged: (_) => unawaited(toggleHealthSync(app))),
                       chevron: false,
-                      // the sub says "tap to open/get/update it" while on, so the
-                      // row does that; the Switch stays the only off control
-                      onTap: () => unawaited(app.healthSyncEnabled
-                          ? switch (app.healthState) {
+                      // the sub says "tap to open/get/update it" in those
+                      // states, so the row does that; the Switch is the only
+                      // off control
+                      onTap: !app.healthSyncEnabled
+                          ? () => unawaited(toggleHealthSync(app))
+                          : switch (app.healthState) {
                               HealthLinkState.notInstalled ||
                               HealthLinkState.needsUpdate =>
-                                app.installHealthConnect(),
-                              HealthLinkState.needsPermission =>
-                                app.openHealthConnect(),
-                              _ => toggleHealthSync(app),
-                            }
-                          : toggleHealthSync(app))),
+                                () => unawaited(app.installHealthConnect()),
+                              HealthLinkState.needsPermission => () =>
+                                  unawaited(app.openHealthConnect()),
+                              // The sub says "tap to review" after a denial.
+                              _ when app.healthIsApple &&
+                                      app.healthPermissions.values
+                                          .contains(HealthWriteAuth.denied) =>
+                                () => unawaited(_openHealthApp()),
+                              _ => null,
+                            }),
                 ]),
                 if (app.healthSyncEnabled) ...[
                   if (app.healthIsApple)
@@ -130,11 +151,19 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                       // never re-prompted, so this row is a request, not
                       // "manage"; existing choices change in the system
                       // settings (path in the sub-line and the row below).
+                      // and once every type is answered it can do nothing
+                      if (app.healthPermTypes.any((t) =>
+                          switch (app.healthPermissions[t.key]) {
+                            HealthWriteAuth.authorized ||
+                            HealthWriteAuth.denied =>
+                              false,
+                            _ => true,
+                          }))
                       SetRow(LucideIcons.sliders, C.blue,
                           l?.settingsHealthRequestPermsTitle ??
                               'Request permissions',
                           sub: l?.settingsHealthRequestPermsSub(store) ??
-                              'Asks $store for the types not yet decided — to change an existing choice use Settings → Health → Data Access & Devices',
+                              'Asks $store about any type you have not decided on yet',
                           onTap: () async {
                         await app.requestHealth();
                         if (!c.mounted) return;
@@ -143,21 +172,8 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
                       SetRow(LucideIcons.settings, C.blue,
                           l?.settingsHealthOpenSystemTitle ?? 'Open Health app',
                           sub: l?.settingsHealthOpenSystemSub(store) ??
-                              'Existing choices change in iOS Settings under Health → Data Access & Devices → this app',
-                          onTap: () async {
-                        // x-apple-health:// opens the Health app (declared in
-                        // Info.plist's LSApplicationQueriesSchemes). Launch
-                        // directly and fall back to this app's own Settings
-                        // page only if the launch actually fails —
-                        // canLaunchUrl alone is not reliable for it.
-                        try {
-                          await launchUrl(Uri.parse('x-apple-health://'),
-                              mode: LaunchMode.externalApplication);
-                        } catch (_) {
-                          await launchUrl(Uri.parse('app-settings:'),
-                              mode: LaunchMode.externalApplication);
-                        }
-                      }),
+                              'To change a $store choice: Settings → Health → Data Access & Devices',
+                          onTap: _openHealthApp),
                     ]),
                 ],
               ],
@@ -174,12 +190,13 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
   Widget _permRow(
       BuildContext c, AppLocalizations? l, HealthPermType t, HealthWriteAuth? s) {
     final a = s ?? HealthWriteAuth.unknown;
+    // Allowed is the normal state: plain text. Badges are for the exceptions.
+    if (a == HealthWriteAuth.authorized) {
+      return SetRow(_typeIcon(t), _typeColor(t), _typeLabel(l, t),
+          value: l?.healthPermAuthorized ?? 'Allowed', chevron: false);
+    }
     final (color, icon, label) = switch (a) {
-      HealthWriteAuth.authorized => (
-          C.green,
-          LucideIcons.check,
-          l?.healthPermAuthorized ?? 'Allowed'
-        ),
+      HealthWriteAuth.authorized => throw StateError('returned above'),
       HealthWriteAuth.denied => (
           C.red,
           LucideIcons.x,
@@ -197,8 +214,12 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
         ),
     };
     final p = P.of(c);
+    // At large text the chip would squeeze the type name off the row, so the
+    // status goes under the name instead.
+    final big = bigText(c);
     return SetRow(_typeIcon(t), _typeColor(t), _typeLabel(l, t),
-        trailing: Container(
+        value: big ? label : '',
+        trailing: big ? null : Container(
           padding:
               const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.x1 / 2),
           decoration:

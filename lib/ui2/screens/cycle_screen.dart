@@ -54,7 +54,6 @@ import '../../data/day_label.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
-import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import '../onboarding/profile_setup.dart' show formatDay;
@@ -385,8 +384,7 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             ? 'Could not read your cycle data'
             : l.healthCouldNotRead(l.cycleWhatCycleData),
         l?.healthReadFailedBody ??
-            'The stored rows failed to load. Nothing was deleted — this is a '
-                'read that went wrong.',
+            'Nothing was deleted.',
         fix: l?.healthTryAgain ?? 'Try again',
         icon: LucideIcons.databaseZap,
         onFix: () => _load(LoadCause.retry),
@@ -405,7 +403,8 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
     if (!d.enabled) {
       return StatusCard(
         l?.cycleTrackingOffTitle ?? 'Cycle tracking is off',
-        l?.cycleTrackingOffBody ?? 'It stays on this phone.',
+        l?.cycleTrackingOffBody ??
+            'Log period starts to count your cycle day.',
         fix: l?.cycleTurnOnTracking ?? 'Turn on cycle tracking',
         icon: LucideIcons.circleDot,
         onFix: () => _setEnabled(true),
@@ -466,12 +465,12 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             LucideIcons.circleDot,
             C.pink,
             l?.cycleWhatAppliesToYou ?? 'What applies to you',
-            _reproDisplayLabel(l, d.reproState),
+            // The answer is a sentence, so it goes on the sub line, which wraps.
+            '',
             sub: d.reproState == null
-                ? (l?.cycleReproOptionalHint ??
-                      'Optional. Until you say, the app leaves the phase off.')
-                : (l?.cycleReproPrivateHint ??
-                      'Only you and this phone. Never exported.'),
+                ? '${_reproDisplayLabel(l, d.reproState)}\n'
+                    '${l?.cycleReproOptionalHint ?? 'Optional. Until you say, the app leaves the phase off.'}'
+                : _reproDisplayLabel(l, d.reproState),
             onTap: _pickRepro,
           ),
         ),
@@ -516,8 +515,8 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             runSpacing: S.x2,
             children: [
               Text(
-                l?.cycleDayInThisCycle ?? 'DAY IN THIS CYCLE',
-                style: F.over.copyWith(color: p.ink3),
+                l?.cycleDayInThisCycle ?? 'Day in this cycle',
+                style: F.cap.copyWith(color: p.ink3),
               ),
               if (d.phase != 'unknown')
                 // Wraps at large text rather than cutting a long phase name
@@ -580,10 +579,10 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                 Text(
                   ranged
                       ? (l?.cycleNextPeriodBetween ??
-                            'NEXT PERIOD, EXPECTED BETWEEN')
+                            'Next period, expected between')
                       : (l?.cycleNextPeriodAround ??
-                            'NEXT PERIOD, EXPECTED AROUND'),
-                  style: F.over.copyWith(color: p.ink3),
+                            'Next period, expected around'),
+                  style: F.cap.copyWith(color: p.ink3),
                 ),
                 const SizedBox(height: S.x1),
                 Text(
@@ -753,12 +752,13 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
             ),
           Text(
             l?.cycleSymptomShapeSummary(
-                  s.daysByWeek.join(', '),
+                  s.daysByWeek.join(' · '),
                   s.cycles,
                 ) ??
-                'One number per week of the cycle, counted from the starts you '
-                    'logged. Only the ${s.daysByWeek.join(', ')} logged days per '
-                    'week across ${s.cycles} cycles count.',
+                'Each row counts how often it was logged in weeks 1 to 4+ of '
+                    'your cycle, from the starts you logged. Days you logged '
+                    'in each week: '
+                    '${s.daysByWeek.join(' · ')}. Cycles: ${s.cycles}.',
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ],
@@ -830,17 +830,17 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
                   ),
                   Text(
                     recent[i]['kind'] == 'start'
-                        ? (l?.cycleLogKindStart ?? 'START')
-                        : (l?.cycleLogKindEnd ?? 'END'),
-                    style: F.over.copyWith(color: p.ink3),
+                        ? (l?.cycleLogKindStart ?? 'Start')
+                        : (l?.cycleLogKindEnd ?? 'End'),
+                    style: F.cap.copyWith(color: p.ink3),
                   ),
                   const SizedBox(width: S.x3),
                   Pressable(
                     semanticLabel:
                         l?.cycleRemoveLoggedDay(
-                          '${recent[i]['date']}',
+                          _short('${recent[i]['date']}', l),
                         ) ??
-                        'Remove ${recent[i]['date']}',
+                        'Remove ${_short('${recent[i]['date']}', l)}',
                     onTap: () => _deleteLog(recent[i]['date'] as String),
                     child: Icon(LucideIcons.x, size: 18, color: p.ink3),
                   ),
@@ -1010,19 +1010,9 @@ double _median(List<double> v) {
   return n.isOdd ? s[n ~/ 2] : (s[n ~/ 2 - 1] + s[n ~/ 2]) / 2;
 }
 
-/// Mean and SAMPLE standard deviation, or null when there is nothing to spread
-/// — fewer than two values, or every value identical. A z against a zero
-/// spread is an infinity dressed as a finding.
-({double mean, double sd})? _spread(List<double> v) {
-  if (v.length < 2) return null;
-  final m = v.reduce((a, b) => a + b) / v.length;
-  var ss = 0.0;
-  for (final x in v) {
-    ss += (x - m) * (x - m);
-  }
-  final sd = math.sqrt(ss / (v.length - 1));
-  return sd < 1e-9 ? null : (mean: m, sd: sd);
-}
+/// Plain mean, null under two values: one night is not a baseline.
+double? _mean(List<double> v) =>
+    v.length < 2 ? null : v.reduce((a, b) => a + b) / v.length;
 
 class _CycleHistory extends StatefulWidget {
   const _CycleHistory(this.data);
@@ -1121,7 +1111,7 @@ class _CycleHistoryState extends State<_CycleHistory> {
           if (w != null) ...[w, const SizedBox(height: S.x3)],
         Text(
           l?.cycleOwnPastCyclesDescribed ??
-              'Your past cycles, described. Days only one cycle reached are left empty. It shows what happened, not what will.',
+              'Your past cycles, described. Days only one cycle reached are left empty.',
           style: F.over.copyWith(color: p.ink3, height: 1.5),
         ),
         const SizedBox(height: S.x4),
@@ -1228,45 +1218,33 @@ class _CycleHistoryState extends State<_CycleHistory> {
         icon: LucideIcons.circleDot,
       );
     }
-    // Which night these two numbers are about. The newest DERIVED night, which
-    // is often not today — a line that silently means "three days ago" is the
-    // same fabrication as a fabricated number.
-    final night = [
-      for (final o in d.overlay)
-        if (o['resting_hr'] is num || o['hrv_rmssd'] is num)
-          ?(o['date'] as String?),
-    ];
+    // Which night each number is about: its newest DERIVED night, which is
+    // often not today, and not always the other line's. One heading when they
+    // share it.
     return Surface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (night.isNotEmpty) ...[
-            Text(
-              l?.cycleNightOfLabel(_short(night.last, l).toUpperCase()) ??
-                  'NIGHT OF ${_short(night.last, l).toUpperCase()}',
-              style: F.over.copyWith(color: p.ink3),
-            ),
-            const SizedBox(height: S.x2),
+          for (final (i, line) in lines.indexed) ...[
+            if (i > 0) const SizedBox(height: S.x2),
+            if (i == 0 || line.night != lines[i - 1].night) ...[
+              Text(
+                l?.cycleNightOfLabel(_short(line.night, l)) ??
+                    'Night of ${_short(line.night, l)}',
+                style: F.cap.copyWith(color: p.ink3),
+              ),
+              const SizedBox(height: S.x2),
+            ],
+            Text(line.text, style: F.body.copyWith(color: p.ink, height: 1.4)),
           ],
-          for (final line in lines) ...[
-            Text(line, style: F.body.copyWith(color: p.ink, height: 1.4)),
-            const SizedBox(height: S.x2),
-          ],
-          Text(
-            VitalsOnlyMode.instance.on
-                ? (l?.cycleComparisonNotCorrectionVitals ??
-                    'A comparison, not a correction. Your readings are not adjusted by this, and nothing here is a training instruction.')
-                : (l?.cycleComparisonNotCorrection ??
-                    'A comparison, not a correction. Your recovery score is not adjusted by this, and nothing here is a training instruction.'),
-            style: F.over.copyWith(color: p.ink3, height: 1.5),
-          ),
         ],
       ),
     );
   }
 
-  /// "HRV −1.2 vs your last 3 weeks, −0.3 vs your last three day-22s."
-  String? _compareLine(AppLocalizations? l, String key, String label, int dp) {
+  /// "HRV −6.0 ms vs your last 3 weeks, −1.5 ms vs your last 3 day-22s."
+  ({String night, String text})? _compareLine(
+      AppLocalizations? l, String key, String label, int dp) {
     final starts = startDates(d);
     if (starts.isEmpty) return null;
     // Newest row that carries this key. `overlay` is oldest first.
@@ -1299,18 +1277,20 @@ class _CycleHistoryState extends State<_CycleHistory> {
           v,
     ];
     if (sameDay.length < 3) return null;
-    final a = _spread(trailing), b = _spread(sameDay);
+    final a = _mean(trailing), b = _mean(sameDay);
     if (a == null || b == null) return null;
-    final z1 = (value - a.mean) / a.sd, z2 = (value - b.mean) / b.sd;
-    return l?.cycleCompareLine(
-          label,
-          _signed(z1, dp),
-          _signed(z2, dp),
-          sameDay.length,
-          cycleDay,
-        ) ??
-        '$label ${_signed(z1, dp)} vs your last 3 weeks, '
-            '${_signed(z2, dp)} vs your last ${sameDay.length} day-${cycleDay}s.';
+    // Raw differences with their unit. A z-score here read as ms or bpm.
+    final unit = key == 'resting_hr'
+        ? (l?.cycleUnitBpm ?? 'bpm')
+        : (l?.cycleUnitMs ?? 'ms');
+    final d1 = '${_signed(value - a, dp)} $unit';
+    final d2 = '${_signed(value - b, dp)} $unit';
+    return (
+      night: dayLabelOf(latest),
+      text: l?.cycleCompareLine(label, d1, d2, sameDay.length, cycleDay) ??
+          '$label $d1 vs your last 3 weeks, '
+              '$d2 vs your last ${sameDay.length} day-${cycleDay}s.',
+    );
   }
 
   // ── WH-08 ────────────────────────────────────────────────────────────────
@@ -1516,8 +1496,7 @@ Widget _currentCycleChart(BuildContext c, CycleData d) {
 /// The chart's whole visual claim is "this day differs from that one", and the
 /// only number that can back it is the minimal detectable change. So the swing
 /// across the drawn days is stated next to the MDC, in the metric's own units,
-/// and when the swing is the smaller of the two the sentence says the shape is
-/// not a shift. Returns '' when there is no MDC to state — an unqualified
+/// and when the swing is the smaller of the two the sentence says so. Returns '' when there is no MDC to state — an unqualified
 /// claim is worse than a quiet one, but so is a fabricated threshold.
 String _mdcNote(
   AppLocalizations? l,
@@ -1531,7 +1510,7 @@ String _mdcNote(
   final n = '${_dec(noise, 1)} $unit';
   return swing < noise
       ? (l?.cycleMdcNoteInsideSpread(s, n) ??
-            ' Every day here is within your normal night-to-night swing: the biggest gap is $s, and $n is the smallest real change. A shape, not a shift.')
+            ' Every day here is within your normal night-to-night swing: the biggest gap is $s, and $n is the smallest real change.')
       : (l?.cycleMdcNoteVaries(n, s) ??
             ' Your nights vary by $n on their own, so days closer together than '
                 'that are not separated. The biggest gap here is $s.');
