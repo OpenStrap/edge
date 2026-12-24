@@ -42,11 +42,12 @@ import 'skeleton/guide_plot.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/decimal_text.dart';
 import '../state/locale_controller.dart';
-import 'spiral_ring.dart';
+import 'ring_bar.dart';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show PointMode;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'theme.dart';
@@ -682,12 +683,15 @@ class ZoneStackBars extends CustomPainter implements GuidePlot {
 }
 
 /// The score dial. One value, one arc.
-class Ring extends CustomPainter implements GuideRing {
+class Ring extends CustomPainter
+    implements GuideRing, GuideRingStroke, PlaceholderMark {
   @override
   Color get guideLineColor => color;
   final double v;
   final Color color, track;
-  final double stroke, t;
+  @override
+  final double stroke;
+  final double t;
 
   /// SOLID draws the arc in one flat colour. The fade is deliberately kept for
   /// the states that are not a finished measurement: a ring that is still
@@ -696,25 +700,62 @@ class Ring extends CustomPainter implements GuideRing {
   /// calibrating" and "this is missing" into one look.
   final bool solid;
 
-  /// The surface the ring sits on: the 1.5 px separator between laps.
+  /// The surface the ring sits on: the border that keeps 99% apart from 100%.
   final Color? background;
+
+  /// The arc in sections, end to end from 12 o'clock and [v] long in all, when it
+  /// is not one colour ([strainSections]). Null draws all of it in [color].
+  final List<RingArc>? sections;
 
   /// The day's target, drawn on top of the arc. Null draws none.
   final RingTarget? target;
+
+  /// The part that just changed. Null when nothing did.
+  final RingTrace? trace;
+
+  /// Of the track and the arc together, as one picture. The target is not part
+  /// of the reading and stays at full strength.
+  final double opacity;
+
+  /// Past 100%: the colour of the plus, and how far that look has opened.
+  final Color? ink;
+  final double plus;
 
   Ring(this.v, this.color, this.track,
       {this.stroke = 10,
       this.t = 1,
       this.solid = false,
       this.background,
-      this.target});
+      this.sections,
+      this.target,
+      this.trace,
+      this.opacity = 1,
+      this.ink,
+      this.plus = 1});
 
   @override
   void paint(Canvas cv, Size s) {
-    paintSpiral(cv, s, stroke: stroke, track: track, colors: [color],
-        fractions: [v], t: t, solid: solid, background: background);
+    final progress = t.clamp(0.0, 1.0);
+    final arcs = shortTail(sections ?? [RingArc(color, v)], progress);
+    _fadedAsOne(cv, s, stroke, opacity, () {
+      paintRingBar(cv, s, stroke: stroke, track: track,
+          colors: [for (final a in arcs) a.color],
+          fractions: [for (final a in arcs) a.fraction], t: t, solid: solid, background: background,
+          ink: ink, plus: plus);
+      trace?._paint(cv, s, stroke,
+          [for (final a in arcs) RingArc(a.color, a.fraction * progress)],
+          pull: v * progress > kFullLap ? _pull(s, stroke, plus) : 0);
+    });
+    paintMark(cv, s);
+  }
+
+  /// The target is a plan, not part of the reading: a layer of its own, over the
+  /// arc and over the placeholder that stands in for it.
+  @override
+  void paintMark(Canvas cv, Size s) {
     final g = target;
-    if (g != null) _paintTarget(cv, s, g);
+    if (g == null) return;
+    _fadedAsOne(cv, s, stroke, g.opacity, () => _paintTarget(cv, s, g));
   }
 
   void _paintTarget(Canvas cv, Size s, RingTarget g) {
@@ -728,9 +769,9 @@ class Ring extends CustomPainter implements GuideRing {
     final low = g.low, high = g.high;
     if (low != null && high != null && low.isFinite && high.isFinite) {
       final fill = v.isFinite && v > 0 ? v * t.clamp(0.0, 1.0) : 0.0;
-      final gap = fill <= 0 ? 0.0 : .8 * stroke / (2 * pi * r);
+      final gap = fill <= 0 ? 0.0 : 1.1 * stroke / (2 * pi * r);
       final from = max(low, fill + gap);
-      final to = min(high, 1.0 - gap);
+      final to = min(low + (high - low) * g.zoneDrawn, 1.0 - gap);
       if (to > from) {
         cv.drawArc(
           Rect.fromCircle(center: c, radius: r),
@@ -740,19 +781,23 @@ class Ring extends CustomPainter implements GuideRing {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = .4 * stroke
+            ..strokeCap = StrokeCap.round
             ..color = g.zone,
         );
       }
     }
-    // The tick, across the stroke, with the card on both sides of it. Body
-    // ink on the strain arc is 2.5–3.2:1; the card against it is 5.6:1 or more.
+    // The tick, across the stroke, with the card on both sides of it: body ink
+    // alone does not stand out from every section of the arc, the card does.
+    if (g.tickGrown <= 0) return;
     final d = Offset(cos(angle(g.at)), sin(angle(g.at)));
-    final a = c + d * (r - stroke / 2), b = c + d * (r + stroke / 2);
+    final half = stroke / 2 * g.tickGrown;
+    final a = c + d * (r - half), b = c + d * (r + half);
     cv.drawLine(
       a,
       b,
       Paint()
-        ..strokeWidth = .6 * stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
         ..color = background ?? track,
     );
     cv.drawLine(
@@ -760,6 +805,7 @@ class Ring extends CustomPainter implements GuideRing {
       b,
       Paint()
         ..strokeWidth = .3 * stroke
+        ..strokeCap = StrokeCap.round
         ..color = g.tick,
     );
   }
@@ -773,7 +819,83 @@ class Ring extends CustomPainter implements GuideRing {
       o.track != track ||
       o.stroke != stroke ||
       o.background != background ||
-      o.target != target;
+      o.target != target ||
+      !listEquals(o.sections, sections) ||
+      o.trace != trace ||
+      o.opacity != opacity ||
+      o.ink != ink ||
+      o.plus != plus;
+}
+
+/// Paints [ring] and fades the result once, so caps over bands and the arc over
+/// the track never show through each other.
+void _fadedAsOne(
+    Canvas cv, Size s, double stroke, double opacity, VoidCallback ring) {
+  if (opacity >= 1) return ring();
+  // Round ends reach a little past the ring, so the layer does too.
+  cv.saveLayer((Offset.zero & s).inflate(stroke), Paint()..color = C.white.withValues(alpha: opacity));
+  ring();
+  cv.restore();
+}
+
+double _pull(Size s, double stroke, double plus) =>
+    ringPull(stroke, s.shortestSide / 2 - stroke / 2) * plus;
+
+/// The part of a ring between where its arc was, [from], and where it is drawn
+/// now. A part the arc gained is a lighter shade of the hue under it; a part it
+/// lost stays behind as a ghost in its own hue. [strength] fades either away.
+class RingTrace {
+  final double from, strength;
+
+  /// What the ring drew before, when the arc is getting shorter: its colours are
+  /// the ones under the part that is going.
+  final List<RingArc>? was;
+
+  const RingTrace(this.from, this.strength, {this.was});
+
+  /// [pull] is how far the ends of a bar past 100% stand back from the plus: the
+  /// trace lies on that bar, so it keeps the gap clear.
+  void _paint(Canvas cv, Size s, double stroke, List<RingArc> now,
+      {double pull = 0}) {
+    final tip = now.fold<double>(0, (a, e) => a + e.fraction);
+    final grew = tip > from;
+    final lo = min(tip, from).clamp(0.0, 1.0), hi = max(tip, from).clamp(0.0, 1.0);
+    if (hi <= lo || strength <= 0) return;
+    // The ghost lies over the bare track: at full strength it would read as part
+    // of the reading.
+    final alpha = grew ? strength : strength * .5;
+    final under = grew ? now : was ?? now;
+    final colors = <Color>[], fractions = <double>[];
+    var at = 0.0;
+    for (final (i, arc) in under.indexed) {
+      final end = i == under.length - 1 ? max(hi, at) : at + arc.fraction;
+      final a = max(at, lo), b = min(end, hi);
+      if (b > a) {
+        colors.add((grew ? Color.lerp(arc.color, C.white, .45)! : arc.color)
+            .withValues(alpha: alpha));
+        fractions.add(b - a);
+      }
+      at = end;
+    }
+    final c = s.center(Offset.zero);
+    cv.save();
+    cv.translate(c.dx, c.dy);
+    cv.rotate(2 * pi * (pull + lo * (1 - 2 * pull)));
+    cv.translate(-c.dx, -c.dy);
+    paintRingBar(cv, s, stroke: stroke, track: null, colors: colors,
+        fractions: fractions, t: 1 - 2 * pull);
+    cv.restore();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RingTrace &&
+      other.from == from &&
+      other.strength == strength &&
+      listEquals(other.was, was);
+
+  @override
+  int get hashCode => Object.hash(from, strength, was?.length);
 }
 
 /// A target on a [Ring], as fractions of one lap: a tick at [at], and a zone
@@ -788,11 +910,24 @@ class RingTarget {
   final double? low, high;
   final Color tick, zone;
 
+  /// How much of the zone is drawn, from its low end, and how far the tick has
+  /// grown from the middle of the stroke. Both 1 once the target has appeared.
+  final double zoneDrawn, tickGrown;
+
+  /// Of the whole target, the card behind the tick included.
+  final double opacity;
+
   /// The tick in body ink, the zone in muted ink: both clear AA on every card
   /// (test/ui2_contrast_test.dart).
-  RingTarget.of(P p, this.at, {this.low, this.high})
+  RingTarget.of(P p, this.at,
+      {this.low,
+      this.high,
+      Color? zone,
+      this.zoneDrawn = 1,
+      this.tickGrown = 1,
+      this.opacity = 1})
     : tick = p.ink,
-      zone = p.ink3;
+      zone = zone ?? p.ink3;
 
   @override
   bool operator ==(Object other) =>
@@ -801,10 +936,51 @@ class RingTarget {
       other.low == low &&
       other.high == high &&
       other.tick == tick &&
-      other.zone == zone;
+      other.zone == zone &&
+      other.zoneDrawn == zoneDrawn &&
+      other.tickGrown == tickGrown &&
+      other.opacity == opacity;
 
   @override
-  int get hashCode => Object.hash(at, low, high, tick, zone);
+  int get hashCode =>
+      Object.hash(at, low, high, tick, zone, zoneDrawn, tickGrown, opacity);
+}
+
+/// Strain purple under, inside and past the day's target range: lightest to
+/// deepest in both themes, on the sleep lanes' solver. Each clears 4.5:1 on every
+/// surface, and neighbours are at least 1.4:1 apart so the joins can be seen; on
+/// a light card the first step is wider, or the blend between them would vanish.
+({Color under, Color zone, Color over}) strainShades(P p) =>
+    _strainShades[p.dark] ??= (
+      under: Hypnogram._shade(p, C.purple, p.dark ? 9.4 : 4.6),
+      zone: Hypnogram._shade(p, C.purple, p.dark ? 6.6 : 7.1),
+      over: Hypnogram._shade(p, C.purple, p.dark ? 4.6 : 10.1),
+    );
+final _strainShades = <bool, ({Color under, Color zone, Color over})>{};
+
+/// The strain arc, [fraction] of a lap long, split at a target from [low] to
+/// [high]. Inside the range the part under it moves 60% of the way to the zone's
+/// shade, easing over 1.2 strain across each edge, so the two sit close together
+/// until the arc leaves the range and the deeper part should stand out.
+///
+/// [tint] fades the split in from [plain], the arc's colour on a day with no
+/// target, when the target arrives after the reading.
+List<RingArc> strainSections(P p, double fraction, double low, double high,
+    {required Color plain, double tint = 1}) {
+  double past(double edge) {
+    final x = ((fraction - edge) * 21 / 1.2 + .5).clamp(0.0, 1.0);
+    return x * x * (3 - 2 * x);
+  }
+
+  final shades = strainShades(p);
+  Color shade(Color c) => tint >= 1 ? c : Color.lerp(plain, c, tint)!;
+  final under = Color.lerp(
+      shades.under, shades.zone, .6 * past(low) * (1 - past(high)))!;
+  return [
+    RingArc(shade(under), min(fraction, low)),
+    RingArc(shade(shades.zone), max(0, min(fraction, high) - low)),
+    RingArc(shade(shades.over), max(0, fraction - high)),
+  ];
 }
 
 /// One coloured arc of a [StageRing]: [fraction] of the FULL circle.
@@ -821,7 +997,34 @@ class RingArc {
   int get hashCode => Object.hash(color, fraction);
 }
 
-/// The sleep dial once a night is scored, with one shared spiral geometry.
+/// The shortest last arc drawn in its own colour, in laps: half a point of
+/// strain, about 8.6 degrees. A shorter one is a sliver on the cap before it.
+const double kShortTail = .5 / 21;
+
+/// [arcs] with a last arc too short to stand alone in the colour before it. Its
+/// own colour comes in between one and one and a half times [kShortTail], so an
+/// arc that grows past the limit never steps. Only the last arc: one between two
+/// others is a real, bounded stretch however short. [t] is the draw-in progress.
+List<RingArc> shortTail(List<RingArc> arcs, [double t = 1]) {
+  final last = arcs.lastIndexWhere((a) => a.fraction > 0);
+  final before = last <= 0
+      ? -1
+      : arcs.lastIndexWhere((a) => a.fraction > 0, last - 1);
+  if (before < 0) return arcs;
+  final own = ((arcs[last].fraction * t.clamp(0.0, 1.0) - kShortTail) /
+          (kShortTail * .5))
+      .clamp(0.0, 1.0);
+  if (own == 1) return arcs;
+  final k = own * own * (3 - 2 * own);
+  return [
+    for (final (i, a) in arcs.indexed)
+      i == last
+          ? RingArc(Color.lerp(arcs[before].color, a.color, k)!, a.fraction)
+          : a,
+  ];
+}
+
+/// The sleep dial once a night is scored: [Ring]'s bar, split into stages.
 class StageRing extends CustomPainter implements GuideRing {
   @override
   Color get guideLineColor => arcs.isEmpty ? track : arcs.first.color;
@@ -831,18 +1034,51 @@ class StageRing extends CustomPainter implements GuideRing {
 
   final Color? background;
 
+  /// As on [Ring].
+  final RingTrace? trace;
+  final double opacity;
+  final Color? ink;
+  final double plus;
+
   StageRing(this.arcs, this.track,
-      {this.stroke = 10, this.t = 1, this.background});
+      {this.stroke = 10,
+      this.t = 1,
+      this.background,
+      this.trace,
+      this.opacity = 1,
+      this.ink,
+      this.plus = 1});
 
   @override
-  void paint(Canvas cv, Size s) {
-    paintSpiral(cv, s,
+  void paint(Canvas cv, Size s) => _fadedAsOne(cv, s, stroke, opacity, () {
+        final progress = t.clamp(0.0, 1.0);
+        final total =
+            arcs.fold<double>(0, (s, a) => s + a.fraction) * progress;
+        // The last stage is short by the length it is drawn at.
+        final drawn = shortTail(arcs, progress / max(1.0, total));
+        _paintStages(cv, s, drawn);
+        // Past 100% every stage is at its share of the night, and so is the part
+        // the night gained. A change that starts past it has nothing to show: the
+        // lap was full and still is.
+        final over = total > kFullLap, share = progress / (over ? total : 1);
+        final g = trace;
+        if (g == null || over && g.from > 1) return;
+        RingTrace(over ? g.from / total : g.from, g.strength, was: g.was)
+            ._paint(cv, s, stroke,
+                [for (final a in drawn) RingArc(a.color, a.fraction * share)],
+                pull: over ? _pull(s, stroke, plus) : 0);
+      });
+
+  void _paintStages(Canvas cv, Size s, List<RingArc> arcs) {
+    paintRingBar(cv, s,
         stroke: stroke,
         track: track,
         colors: arcs.map((a) => a.color).toList(),
         fractions: arcs.map((a) => a.fraction).toList(),
         t: t,
-        background: background);
+        background: background,
+        ink: ink,
+        plus: plus);
   }
 
   @override
@@ -851,6 +1087,10 @@ class StageRing extends CustomPainter implements GuideRing {
       o.background != background ||
       o.stroke != stroke ||
       o.t != t ||
+      o.trace != trace ||
+      o.opacity != opacity ||
+      o.ink != ink ||
+      o.plus != plus ||
       o.arcs.length != arcs.length ||
       !_sameArcs(o.arcs);
 
