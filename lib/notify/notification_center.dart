@@ -357,17 +357,21 @@ class NotificationCenter {
       bool isMed(int id) =>
           id >= NotificationService.idMedsBase &&
           id < NotificationService.idMedsBase + NotificationService.maxMedSlots;
+      // An entry the OS holds nothing for (the app stopped before arming it)
+      // must not keep its id from a later dose.
+      final held = all.keys.any(isMed) ? await svc.heldIds() : null;
       final armed = {
         for (final e in all.entries)
-          if (isMed(e.key)) e.key: e.value,
+          if (isMed(e.key) && (held == null || held.contains(e.key)))
+            e.key: e.value,
       };
       final plan = medBandPlan(prefs, medDefs ?? const [], medDosesToday, armed,
           now: DateTime.now());
       await svc.cancelBand(
           NotificationService.idMedsBase, NotificationService.maxMedSlots,
           keep: plan.keep);
-      // Written before arming: an entry with nothing behind it only holds an
-      // id for the day, a missing one would lose the dose.
+      // Written before arming: an entry with nothing behind it is let go next
+      // pass, a missing one would lose the dose.
       await _writeArmed({
         for (final e in all.entries)
           if (!isMed(e.key)) e.key: e.value,
