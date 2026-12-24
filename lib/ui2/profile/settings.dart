@@ -48,6 +48,7 @@ import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
 import '../ui2.dart';
 import '../guides/help_entry.dart';
+import '../nudges.dart';
 import 'alarm.dart';
 import 'band_notifications.dart';
 import 'data.dart';
@@ -888,6 +889,7 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
     }
     return;
   }
+  CommunityNudge.resetSession();
   // resetAllData swaps the gate to Welcome, which is UNDER this screen —
   // without this the user stays on Settings, reading a profile that has been
   // deleted.

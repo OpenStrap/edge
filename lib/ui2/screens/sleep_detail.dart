@@ -149,7 +149,7 @@ Widget _noOvernightLines(BuildContext c) {
   final l = AppLocalizations.of(c);
   return StatusCard(
     l?.sleepDetailNoNightDataTitle ?? 'No overnight data',
-    l?.sleepDetailNoNightDataBody ?? 'No heart rate or breathing was recorded overnight.',
+    l?.sleepDetailNoNightDataBody ?? 'Not enough heart rate or breathing was recorded overnight to draw.',
     icon: LucideIcons.activity,
   );
 }

@@ -24,7 +24,7 @@ class CommunityNudge extends StatefulWidget {
   // scroll, and a rebuild would find the cooldown it just started.
   static List<_Ask>? _session;
 
-  @visibleForTesting
+  /// "Reset all data" starts the asks over with everything else.
   static void resetSession() => _session = null;
 
   @override

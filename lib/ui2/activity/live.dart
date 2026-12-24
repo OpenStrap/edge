@@ -3459,8 +3459,16 @@ void _onFlip(IntervalEngine engine, BuildContext context,
     unawaited(buzz().catchError((_) {}));
     // A second buzz, far enough from the first to be felt as two.
     if (planDone) {
-      unawaited(Future.delayed(Motion.secondBuzz, buzz)
-          .catchError((_) {}));
+      final d = LiveDraft.current;
+      unawaited(Future.delayed(Motion.secondBuzz, () async {
+        // Paused, finishing or finished since: nothing left to signal.
+        if (!identical(LiveDraft.current, d) ||
+            d?.pausedAt != null ||
+            LiveShellState._finishers > 0) {
+          return;
+        }
+        await buzz();
+      }).catchError((_) {}));
     }
   }
   // No "rest over" clip on that flip: it would say carry on.

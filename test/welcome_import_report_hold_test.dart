@@ -35,6 +35,29 @@ Future<AppState> _fresh() async {
 }
 
 void main() {
+  testWidgets('a failed retry sits above the reports of what landed',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 6000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        home: WelcomeView(
+            onNew: () {},
+            onImport: () {},
+            onContinue: () {},
+            outcome: const ImportOutcome(
+                source: 'Journal CSV', rejectedRows: ['line 2: bad date']),
+            landed: const [
+          ImportOutcome(source: 'Backup', days: 3),
+          ImportOutcome(source: 'Vendor CSV export', days: 30),
+        ])));
+    expect(find.byType(ImportReport), findsNWidgets(3));
+    expect(find.textContaining('line 2: bad date'), findsOneWidget);
+    expect(find.text('3 days imported'), findsOneWidget);
+    expect(find.text('30 days imported'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+  });
+
   testWidgets('a lossy onboarding import stays on its report until Continue',
       (tester) async {
     final app = await _fresh();

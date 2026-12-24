@@ -1863,7 +1863,12 @@ ActivityHost activityHost(AppState app,
     connection: app,
     connectedNow: () => app.isConnected,
     runningType: () => app.activeWorkout?.type,
-    runningStart: () => app.activeWorkout?.startTime,
+    runningStart: () {
+      // Asked when reopening: with no draft, the running session is the one
+      // this host will finish, whatever ran when it was built.
+      if (LiveDraft.current == null) opened = app.activeWorkout;
+      return app.activeWorkout?.startTime;
+    },
     buzz: app.buzzBand,
     ghostCandidates: ghostCandidatesFor,
     ghostRoute: ghostRouteOf,

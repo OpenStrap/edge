@@ -330,12 +330,15 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _busy = false;
   String? _progress;
+
+  /// The last attempt, when it landed nothing.
   ImportOutcome? _outcome;
 
-  /// Something landed. Onboarding is finished only once the user moves on,
-  /// because finishing it swaps this screen for pairing in the same frame and
-  /// the report is never drawn.
-  bool _holding = false;
+  /// Every import that landed, newest first. Onboarding is finished only once
+  /// the user moves on, because finishing it swaps this screen for pairing in
+  /// the same frame and the report is never drawn. Kept across retries: each one's data is in, so
+  /// Continue confirms all of them.
+  final List<ImportOutcome> _landed = [];
 
   Future<void> _import() async {
     final app = context.read<AppState>();
@@ -359,10 +362,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         .toList();
     if (paths.isEmpty) return; // cancelled — not a failure, say nothing
 
-    // A retry after a partial import keeps what is held: that history has
-    // already landed, so cancelling or failing the retry must not take the
-    // report and Continue away or put "new" on record.
-    final held = _outcome;
+    final last = _outcome;
     setState(() {
       _busy = true;
       _outcome = null;
@@ -379,25 +379,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       if (!mounted) return;
       final hold = await settleOnboardImport(app, outcome);
       if (!mounted) return;
-      if (_holding && !hold) {
-        _retryLandedNothing(
-            held,
-            outcome.error ??
-                outcome.readError ??
-                outcome.files.where((f) => f.problem).firstOrNull?.summary);
-        return;
-      }
       setState(() {
-        _outcome = outcome;
-        _holding = _holding || hold;
+        if (hold) {
+          _landed.insert(0, outcome);
+        } else {
+          _outcome = outcome;
+        }
       });
     } on PassphraseCancelled {
       // Closing the prompt is a decision, not a failure. Say nothing.
-      if (mounted) setState(() => _outcome = held);
+      if (mounted) setState(() => _outcome = last);
     } catch (e) {
-      if (mounted && _holding) {
-        _retryLandedNothing(held, '$e');
-      } else if (mounted) {
+      if (mounted) {
         setState(() =>
             _outcome = ImportOutcome(
                 source: l?.importSourceImport ?? 'Import',
@@ -413,16 +406,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  /// Continue confirms the import that landed, so its report stays up and the
-  /// failed retry is said beside it.
-  void _retryLandedNothing(ImportOutcome? held, String? why) {
-    setState(() => _outcome = held);
-    final title = AppLocalizations.of(context)?.welcomeNothingWasImported ??
-        'Nothing was imported';
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(why == null ? title : '$title. $why')));
-  }
-
   @override
   Widget build(BuildContext c) {
     final app = context.read<AppState>();
@@ -430,11 +413,12 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       busy: _busy,
       progress: _progress,
       outcome: _outcome,
+      landed: _landed,
       // History already landed, so "Set up my band" from here is the same
       // step as Continue, and the choice on record stays 'imported'.
-      onNew: _holding ? app.completeImportOnboard : app.chooseNewUser,
+      onNew: _landed.isNotEmpty ? app.completeImportOnboard : app.chooseNewUser,
       onImport: _import,
-      onContinue: _holding ? app.completeImportOnboard : null,
+      onContinue: _landed.isNotEmpty ? app.completeImportOnboard : null,
     );
   }
 }
@@ -1195,6 +1179,9 @@ class WelcomeView extends StatelessWidget {
   /// alone.
   final String? progress;
   final ImportOutcome? outcome;
+
+  /// Earlier attempts that did land, shown under [outcome].
+  final List<ImportOutcome> landed;
   final VoidCallback onNew;
   final VoidCallback onImport;
 
@@ -1209,6 +1196,7 @@ class WelcomeView extends StatelessWidget {
     this.busy = false,
     this.progress,
     this.outcome,
+    this.landed = const [],
     this.onContinue,
   });
 
@@ -1216,7 +1204,7 @@ class WelcomeView extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final o = outcome;
+    final reports = [if (outcome != null) outcome!, ...landed];
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -1275,16 +1263,16 @@ class WelcomeView extends StatelessWidget {
                             style: F.cap.copyWith(color: p.ink2)))),
               ],
             ],
-            if (o != null) ...[
+            for (final o in reports) ...[
               const SizedBox(height: S.x6),
               ImportReport(o, onRetry: busy ? null : onImport),
-              if (onContinue != null) ...[
-                const SizedBox(height: S.x4),
-                BigButton(l?.actionContinue ?? 'Continue',
-                    icon: LucideIcons.arrowRight,
-                    color: C.green,
-                    onTap: busy ? null : onContinue),
-              ],
+            ],
+            if (reports.isNotEmpty && onContinue != null) ...[
+              const SizedBox(height: S.x4),
+              BigButton(l?.actionContinue ?? 'Continue',
+                  icon: LucideIcons.arrowRight,
+                  color: C.green,
+                  onTap: busy ? null : onContinue),
             ],
           ],
         ),

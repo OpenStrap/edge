@@ -15141,7 +15141,7 @@
       }
     }
   },
-  "wearableBand": "ในการทดสอบคลาดเคลื่อนเฉลี่ยประมาณ {band} แต่ละวันอาจต่างมากกว่านี้",
+  "wearableBand": "ในการทดสอบ ต่างจากค่าเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} แต่ละวันอาจต่างมากกว่านี้",
   "@wearableBand": {
     "description": "Confidence line under a wearable value: the method's measured mean absolute error against 1 Hz data, from a synthetic validation run. An average, not a per-day bound.",
     "placeholders": {
@@ -15161,7 +15161,7 @@
       }
     }
   },
-  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว ในการทดสอบคลาดเคลื่อนเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนนการฟื้นตัวเต็มรูปแบบ",
+  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว ในการทดสอบ ต่างจากคะแนนบางส่วนเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนนการฟื้นตัวเต็มรูปแบบ",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {
@@ -18459,7 +18459,7 @@
   "voiceCuesSampleFailed": "เล่นตัวอย่างเสียงไม่ได้ ตรวจสอบการเชื่อมต่อของคุณ",
   "reportMyReportsCopySub": "แตะเพื่อคัดลอก ID จะถูกลบในวันที่ {date}",
   "guideEndTitle": "จบคำแนะนำ",
-  "guideStartStep4Short": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) คุณจะไปที่สรุป การออกกำลังกายที่สั้นกว่าหนึ่งนาทีจะไม่ถูกบันทึก",
+  "guideStartStep4Short": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) แล้วคุณจะเห็นสรุป การออกกำลังกายที่สั้นกว่าหนึ่งนาทีจะถูกทิ้ง เว้นแต่คุณบันทึกเซตไว้",
   "guideAlarmNoRowTitle": "ไม่เห็น \"{row}\" ใช่ไหม",
   "guideAlarmNoRowBody": "**{row}** จะแสดงเมื่อจับคู่สายรัดแล้ว จับคู่สายรัดของคุณ แล้วเริ่มคำแนะนำนี้อีกครั้ง",
   "guideFixTimesNoButtonTitle": "ไม่เห็น \"{change}\" หรือ \"{set}\" ใช่ไหม",
@@ -18600,7 +18600,7 @@
   "sleepDetailRecorded": "ที่บันทึกได้",
   "sleepDetailRecordedExplain": "บันทึกได้ {watched} จาก {inBed} ที่อยู่บนเตียง เปอร์เซ็นต์คิดจากเวลาที่บันทึกได้",
   "sleepDetailNoNightDataTitle": "ไม่มีข้อมูลช่วงกลางคืน",
-  "sleepDetailNoNightDataBody": "ไม่มีการบันทึกอัตราการเต้นหัวใจหรือการหายใจในช่วงกลางคืน",
+  "sleepDetailNoNightDataBody": "บันทึกอัตราการเต้นหัวใจหรือการหายใจช่วงกลางคืนได้ไม่พอที่จะวาดกราฟ",
   "sleepDetailCycleCount": "{n, plural, other{{n} รอบ}}",
   "sleepDetailCycleCountAvg": "{n, plural, other{{n} รอบ เฉลี่ย {avg}}}",
   "sleepDetailNoLongWakeups": "ไม่มีการตื่นนานตั้งแต่ 5 นาทีขึ้นไป",
