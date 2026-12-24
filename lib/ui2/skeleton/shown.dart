@@ -91,15 +91,24 @@ abstract interface class SectionSource implements Listenable {
   SectionState<Object?>? section(Object key);
 }
 
+/// A source that runs Syncs. One can last long before it has anything to read,
+/// and bring new values for any section in several steps.
+abstract interface class SyncingSource implements SectionSource {
+  bool get syncing;
+}
+
 /// What the display decided for one section, for this frame.
 @immutable
 class _Decision {
   const _Decision({required this.about, required this.data,
       required this.hasData, required this.placeholder, required this.dash,
-      required this.failed, required this.rows});
+      required this.failed, required this.rows, this.syncing = false});
   final About about;
   final Object? data;
   final bool hasData, placeholder, dash, failed;
+
+  /// A Sync may still replace the value that is on screen.
+  final bool syncing;
 
   final int? rows;
 
@@ -110,10 +119,11 @@ class _Decision {
   bool operator ==(Object other) => other is _Decision &&
       other.about == about && identical(other.data, data) &&
       other.hasData == hasData && other.placeholder == placeholder &&
-      other.dash == dash && other.failed == failed && other.rows == rows;
+      other.dash == dash && other.failed == failed && other.rows == rows &&
+      other.syncing == syncing;
   @override
   int get hashCode => Object.hash(
-      about, data, hasData, placeholder, dash, failed, rows);
+      about, data, hasData, placeholder, dash, failed, rows, syncing);
 }
 
 /// Hands a screen's load model to the display layer and rebuilds [builder]
@@ -163,6 +173,8 @@ class _ShownScopeState extends State<ShownScope> {
     if (s == null) return null;
     final kept = _accepted[key];
     final same = kept != null && kept.about == s.about;
+    final syncing =
+        switch (widget.source) { final SyncingSource w => w.syncing, _ => false };
     switch (s) {
       case SectionValue<Object?>():
         if (!identical(kept, s)) {
@@ -174,7 +186,8 @@ class _ShownScopeState extends State<ShownScope> {
           }
         }
         return _Decision(about: s.about, data: s.data, hasData: true,
-            placeholder: false, dash: false, failed: false, rows: null);
+            placeholder: false, dash: false, failed: false, rows: null,
+            syncing: syncing);
       case SectionUnread<Object?>(:final rows):
         final mask = LoadingPolicy.mask(cause: s.cause, shown: same,
             quiet: LoadingPolicy.quietAfterFirstLoad && _everAccepted);
@@ -182,11 +195,13 @@ class _ShownScopeState extends State<ShownScope> {
         return _Decision(about: s.about, data: same ? kept.data : null,
             hasData: same, placeholder: mask, dash: !mask && !same,
             failed: false,
+            // The last read of a Sync can answer after the Sync has ended.
+            syncing: same && (syncing || s.cause == LoadCause.sync),
             rows: rows ?? (memory == null ? null : LoadMemory.local.rows(memory)));
       case SectionFailed<Object?>():
         return _Decision(about: s.about, data: same ? kept.data : null,
             hasData: same, placeholder: false, dash: false, failed: true,
-            rows: null);
+            rows: null, syncing: same && syncing);
     }
   }
 
@@ -225,6 +240,10 @@ abstract final class Shown {
       'model publishes, or wrap a value not read by that model in Fast. '
       'Built by: ${(c as Element).debugGetCreatorChain(24)}';
 
+  /// The display decides this section: its text changes with a fade, and motion
+  /// beside it keeps that time. False outside a [ShownScope].
+  static bool decides(BuildContext c, Object key) => _of(c, key) != null;
+
   /// The section's value to draw: this read's, or the last accepted one about
   /// the same thing. Null when there is none.
   static T? data<T>(BuildContext c, Object key) => _of(c, key)?.data as T?;
@@ -240,6 +259,10 @@ abstract final class Shown {
   /// Nothing current is drawn for the section: actions that need it stay off.
   static bool waiting(BuildContext c, Object key) =>
       _of(c, key)?.waiting ?? false;
+
+  /// A Sync may still replace the value the section shows. Only a ring says so.
+  static bool syncing(BuildContext c, Object key) =>
+      _of(c, key)?.syncing ?? false;
 
   /// The read that would have filled the section failed.
   static bool failed(BuildContext c, Object key) =>
@@ -282,6 +305,9 @@ class Slow extends StatelessWidget {
     // A Slow inside a keyed Slow belongs to it: the outer one already masks.
     if (section == null &&
         c.dependOnInheritedWidgetOfExactType<_SlowScope>() != null) {
+      // The outer section's boundary draws this region; a motion here would be dropped.
+      assert(!LoadMotionRegion.of(child).ownsMask,
+          'A ring loading motion needs its own section.');
       return child;
     }
     assert(section != null || !Shown._scoped(c), Shown._unkeyed(c));

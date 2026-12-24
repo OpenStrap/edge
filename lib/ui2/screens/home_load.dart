@@ -29,7 +29,7 @@ enum HomeSection { core, plan, wearable }
 /// and greeting share the first stage ([HomeSection.core]).
 ///
 /// Owner: this model owns Home's request state (day, days, token, sections).
-class HomeLoad extends ChangeNotifier implements SectionSource {
+class HomeLoad extends ChangeNotifier implements SyncingSource {
   HomeLoad({required this.repo, required this.l10n, required this.now,
       required this.settings, HomeData? handed}) {
     if (handed == null) {
@@ -96,15 +96,20 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
   // Explicit Syncs the wearer started that have not ended yet.
   int _syncs = 0;
 
+  @override
+  bool get syncing => _syncs > 0;
+
   final _awaitingSync = <Object>{};
 
   Future<void> whileSyncing(Future<void> Function() sync) async {
     _syncs++;
     _awaitingSync.addAll([..._keys, HomeSection.wearable]);
     try {
+      notifyListeners();
       await sync();
     } finally {
       _syncs--;
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -117,7 +122,8 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     }
     return switch (_sections[key]) {
       SectionUnread(cause: final c, about: final a)
-          when c.requested && a == about && !cause.requested => c,
+          when (c.requested || c == LoadCause.sync) &&
+              a == about && !cause.requested => c,
       _ => cause,
     };
   }
