@@ -168,7 +168,7 @@ void main() {
     expect(cells['calories']!['method'], 'device');
     expect(cells['calories']!.containsKey('band'), isFalse);
     expect((v('calories') - _truth.stepsOn(_truth.day) / 20).abs(),
-        lessThanOrEqualTo(96), reason: 'one per 20 steps, per quarter hour');
+        lessThanOrEqualTo(1), reason: '0.05 kcal a step');
     expect(cells['readiness']!['reason'], Why.needsRhrBaseline.name,
         reason: 'three nights of baseline is still calibrating');
 

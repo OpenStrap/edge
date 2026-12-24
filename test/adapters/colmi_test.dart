@@ -44,9 +44,9 @@ List<List<int>> _ring(List<int> w, {bool splitBig = true, bool badCrc = false}) 
       if (day != 0) return [colmiFrame(cmd, [0xff])];
       final d = [_bcd(_now.year % 100), _bcd(_now.month), _bcd(_now.day)];
       return [
-        colmiFrame(cmd, [0xf0]),
-        colmiFrame(cmd, [...d, 28, 0, 2, 5, 0, 0x2c, 0x01, 0, 0]), // 300
-        colmiFrame(cmd, [...d, 29, 1, 2, 5, 0, 0xc8, 0x00, 0, 0]), // 200
+        colmiFrame(cmd, [0xf0, 2, 1]), // calories in tens
+        colmiFrame(cmd, [...d, 28, 0, 2, 0xb6, 0x18, 0x2c, 0x01, 0, 0]), // 300
+        colmiFrame(cmd, [...d, 29, 1, 2, 0xc8, 0, 0xc8, 0x00, 0, 0]), // 200
       ];
     case kColmiCmdHrHistory:
       final isToday = w[1] != 0 &&
@@ -246,7 +246,8 @@ void main() {
   test("calories: the ring's daily total, vendor-keyed", () {
     final o = _row(events, 'calories', _at(0, 0));
     expect(o.vendorKey, 'calories');
-    expect(o.value, 10, reason: '5 + 5 over the two slots');
+    expect(o.value, closeTo(65.26, 1e-9),
+        reason: '63260 + 2000 small calories over the two slots');
     expect(o.unit, 'kcal');
   });
 
