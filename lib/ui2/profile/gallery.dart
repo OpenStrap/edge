@@ -76,6 +76,9 @@ import '../ui2.dart';
 import 'devices.dart';
 import 'profile.dart';
 import 'wearable_numbers.dart';
+import '../../compute/athlete_type.dart' show AthleteType;
+import '../athlete/athlete_emblem.dart';
+import '../athlete/athlete_share.dart' show AthleteCard;
 import '../streak/streak_gallery_award.dart';
 import '../streak/streak_gallery_screens.dart';
 
@@ -819,6 +822,18 @@ Map<String, Widget> extraCases() => {
       // StreakSheetBody (and StreakUnlockSheet, once it joins).
       ...awardGalleryCases(),
       ...streakScreensGalleryCases(),
+      // The athlete type emblem at its three drawn sizes, and its share card.
+      'athlete emblem': Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          for (final s in const [72.0, 40.0, 24.0])
+            AthleteEmblem(AthleteType.raider, size: s, turns: s == 72),
+        ],
+      ),
+      'athlete card, post': const AthleteCard(AthleteType.gladiator,
+          format: PosterFormat.post, core: C.orange),
+      'athlete card, story': const AthleteCard(AthleteType.adventurer,
+          format: PosterFormat.story, core: C.purple),
       // The edge treatment that tells a horizontal row it continues. Swept
       // rather than photographed because the state worth seeing is the one a
       // still cannot hold: it is ABSENT when the content fits, present when it

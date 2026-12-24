@@ -4441,6 +4441,7 @@
     }
   },
   "atypeWindow": "Calculado con tus datos de los últimos 90 días. Se adapta a tu entrenamiento.",
+  "atypeShareSub": "Tipo de atleta, con 90 días de datos",
   "atypeChangedTitle": "Tu tipo de atleta ha cambiado",
   "atypeChangedBody": "De {old} a {type}. {line}",
   "@atypeChangedBody": {

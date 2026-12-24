@@ -9,9 +9,15 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/athlete_type_text.dart';
 import '../../notify/athlete_type_watch.dart' show loadAthleteReadings;
+import '../athlete/athlete_emblem.dart';
+import '../athlete/athlete_share.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
+import 'home_screen.dart' show go;
 import 'metric_detail.dart' show detailScaffold;
+
+/// The emblem's width on this screen, from the design hand-off.
+const double kAthleteDetailEmblem = 72;
 
 class AthleteTypeScreen extends StatefulWidget {
   const AthleteTypeScreen({super.key, this.data});
@@ -53,7 +59,15 @@ class _AthleteTypeScreenState
         )
       else
         detailBody(c, (r) => _body(c, r)),
-    ]);
+    ], trailing: switch (value?.type) {
+      final t? when !Shown.failed(c, model.key) => Pressable(
+          semanticLabel: l?.activityShareTitle ?? 'Share',
+          onTap: () => go(c, AthleteShareScreen(t)),
+          child:
+              Icon(LucideIcons.share2, size: 19, color: P.of(c).ink2),
+        ),
+      _ => null,
+    });
   }
 }
 
@@ -70,6 +84,13 @@ List<Widget> _body(BuildContext c, AthleteResult r) {
         icon: LucideIcons.hourglass,
       )
     else ...[
+      Padding(
+        padding: const EdgeInsets.only(top: S.x2, bottom: S.x3),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: AthleteEmblem(type, size: kAthleteDetailEmblem, turns: true),
+        ),
+      ),
       Text(type.label, style: F.t1.copyWith(color: p.ink)),
       const SizedBox(height: S.x1),
       Text(athleteTypeLine(l, type), style: F.body.copyWith(color: p.ink2)),
