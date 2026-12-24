@@ -40,4 +40,24 @@ void main() {
     // No draft: the running type is enough to offer the way back.
     expect(find.text('Open the running session').hitTestable(), findsOneWidget);
   });
+
+  test('a session with no draft opens on its own start', () {
+    addTearDown(LiveDraft.clear);
+    LiveDraft.clear();
+    final a = activityByName('running')!;
+    expect(LiveDraft.currentOrOpen(a, null), isNull);
+    final start = DateTime.now().subtract(const Duration(minutes: 10));
+    final d = LiveDraft.currentOrOpen(a, start)!;
+    expect(d.elapsedSec, greaterThanOrEqualTo(600));
+    expect(LiveDraft.currentOrOpen(a, DateTime.now()), same(d));
+  });
+
+  test('an ended draft read back is not saved again', () {
+    addTearDown(LiveDraft.clear);
+    final d = LiveDraft.begin(activityByName('running')!);
+    LiveDraft.clear();
+    LiveDraft.readAs(d, () => LiveDraft.current!.put('session_id', 's'));
+    LiveDraft.debugForget();
+    expect(LiveDraft.current, isNull);
+  });
 }

@@ -203,6 +203,13 @@ void main() {
     expect(r.entries[1].date, '2026-03-25');
   });
 
+  test('a row that is no date does not settle the order', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name\n03/04/2026,Lunch,A\n31/02/2026,Lunch,B\n');
+    expect(r.entries.single.date, '2026-03-04');
+    expect(r.skipped, 1);
+  });
+
   test('a semicolon-separated file is refused, not mis-parsed', () {
     final r = parseFoodCsv('Date;Name;Calories\n2026-03-05;Oats;300\n');
     expect(r.ok, isFalse);

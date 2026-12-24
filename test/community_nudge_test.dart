@@ -100,4 +100,21 @@ void main() {
     expect(find.text(_discord), findsNothing);
     expect(Prefs.getBool('nudge.discord.dismissed', false), isTrue);
   });
+
+  testWidgets('a dismissed card does not come back after dev mode is off',
+      (t) async {
+    SharedPreferences.setMockInitialValues({
+      Prefs.devMode: true,
+      'nudge.discord.dismissed': true,
+      'nudge.discord.last_shown_ms': 1,
+    });
+    await Prefs.reload();
+    await _pump(t, 0);
+    expect(find.text(_discord), findsOneWidget);
+
+    await t.pumpWidget(const SizedBox.shrink());
+    Prefs.setBool(Prefs.devMode, false);
+    await _pump(t, 0);
+    expect(find.text(_discord), findsNothing);
+  });
 }

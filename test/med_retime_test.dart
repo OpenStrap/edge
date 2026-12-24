@@ -83,6 +83,20 @@ void main() {
     );
     expect(out.single.minuteOfDay, 480);
     expect(out.single.days, [1, 2, 3, 4, 5, 6, 7]);
+    // 08:00 was never due on a weekend, so weekends before 500 are not misses.
+    expect(out.single.since, 500);
+  });
+
+  test('the older time keeps its start when it was already due every day', () {
+    final out = MedDb.retimedSchedule(
+      const [
+        MedSchedule(480, []),
+        MedSchedule(600, [6, 7], since: 500),
+      ],
+      600,
+      const MedSchedule(480, [6, 7]),
+    );
+    expect(out.single.days, isEmpty);
     expect(out.single.since, isNull);
   });
 

@@ -294,6 +294,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
   List<Object> get filters => [widget.metricKey];
   @override
   String? resolvedDay(InvestigateData data) => data.day;
+
   /// The across-nights figure and the data revision it was read at.
   (int, ana.Metric<ana.CvhrDistribution>)? _dist;
 
