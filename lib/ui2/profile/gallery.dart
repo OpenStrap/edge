@@ -1090,10 +1090,9 @@ Map<String, Widget> extraCases() => {
           ),
         );
       }),
-      // Past 100% a ring is an eased spiral, one lap inside the last with a
-      // thin separator; StageRing draws the same spiral split into stages.
-      // Home's sleep ring stops at one lap, so this shows the painter only.
-      'chart_ring_spiral': Builder(builder: (c) {
+      // Past 100% a ring stays on one lap, opens at 12 o'clock and shows a plus;
+      // StageRing draws the same lap split into stages at their share.
+      'chart_ring_stages_over': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
           child: ChartFrame(

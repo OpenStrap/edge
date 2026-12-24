@@ -386,7 +386,7 @@ internal object StrapWidgets {
      * StageRing (lib/ui2/charts.dart) on one lap: the track, then each stage's
      * share of the sweep from 12 o'clock with round caps, each stage's end
      * laid over the next one's start as Home draws it. Against your average
-     * the arcs arrive already scaled to one lap (sleepRingVsAverage), every
+     * the arcs arrive already scaled to one lap (SleepRingModel.oneLap), every
      * stage in proportion; the clamp below is a guard, not the cap (the
      * number under it still says 112%).
      */

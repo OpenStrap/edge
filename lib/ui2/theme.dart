@@ -411,6 +411,21 @@ class Motion {
   /// Also Home's rings filling in to their value (`_Dial`, home_screen.dart).
   static const reveal = Duration(milliseconds: 800);
 
+  /// How long after one stage of the sleep ring the next one leaves its tip.
+  static const ringStagger = Duration(milliseconds: 110);
+
+  /// How long the plus of a ring takes to open once its arc passes 100%.
+  static const ringPlus = Duration(milliseconds: 150);
+
+  /// A ring's target appearing for the first time: its zone draws from its low
+  /// end to its high end, and its tick grows in a little later.
+  static const ringZone = Duration(milliseconds: 350);
+  static const ringTickDelay = Duration(milliseconds: 120);
+  static const ringTick = Duration(milliseconds: 300);
+
+  /// How long the lighter part of a ring that just changed takes to settle.
+  static const ringTrace = Duration(milliseconds: 600);
+
   /// Minimum interval between live-guide plans during page animations.
   /// Reduced motion removes the throttle as well as the reveal animation.
   static const guidePulse = Duration(milliseconds: 1600);

@@ -485,7 +485,7 @@ enum SW {
   /// Home's `StageRing` on one lap: the track, then each stage's share of the
   /// sweep from 12 o'clock with round caps, each stage's end laid over the
   /// next one's start. Against your average the arcs arrive already scaled
-  /// to one lap (sleepRingVsAverage), every stage in proportion; the clamp in
+  /// to one lap (SleepRingModel.oneLap), every stage in proportion; the clamp in
   /// `spans` is a guard, not the cap (the text keeps the real percentage).
   struct StageDial: View {
     let arcs: [StageArc]

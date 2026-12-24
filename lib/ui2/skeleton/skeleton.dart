@@ -95,12 +95,23 @@ class SkeletonShape {
   /// contiguous: a plan with N units uses 0..N-1.
   final int section;
 
+  /// The width of a [SkeletonKind.ring] that declares one ([GuideRingStroke]);
+  /// null sizes it from [rect].
+  final double? stroke;
+
   const SkeletonShape({
     required this.kind,
     required this.rect,
     required this.section,
     this.color,
+    this.stroke,
   });
+}
+
+/// Placeholder ink at [pulse]: only its brightness moves.
+Color pulsedPlaceholder(Color color, double pulse) {
+  final hsv = HSVColor.fromColor(color);
+  return hsv.withValue((hsv.value * pulse).clamp(0.0, 1.0)).toColor();
 }
 
 /// How strongly the r2 dim look veils a component (the scaffold colour at this
@@ -815,10 +826,7 @@ const kPlaceholderStrength = .14;
 /// veil dims it. An icon is a hole in every fill. [fade] (0..1) scales the dim
 /// layers' alpha (the dim fades in; placeholders never fade).
 void paintSkeletonShapes(Canvas canvas, Iterable<SkeletonShape> shapes, P palette, {double fade = 1, double pulse = 1}) {
-  Color pulsed(Color color) {
-    final hsv = HSVColor.fromColor(color);
-    return hsv.withValue((hsv.value * pulse).clamp(0.0, 1.0)).toColor();
-  }
+  Color pulsed(Color color) => pulsedPlaceholder(color, pulse);
   final headings = [for (final s in shapes) if (s.kind == SkeletonKind.heading) s.rect];
   final icons = [for (final s in shapes) if (s.kind == SkeletonKind.icon) s.rect];
   Color veilOf(Color c) => c.withValues(alpha: c.a * fade.clamp(0.0, 1.0));
@@ -843,7 +851,7 @@ void paintSkeletonShapes(Canvas canvas, Iterable<SkeletonShape> shapes, P palett
         break;
       case SkeletonKind.ring:
         final side = math.min(s.rect.width, s.rect.height);
-        final stroke = (side * .09).clamp(3.0, 10.0);
+        final stroke = s.stroke ?? (side * .09).clamp(3.0, 10.0);
         if (side > stroke) {
           canvas.drawCircle(s.rect.center, (side - stroke) / 2,
             Paint()..color = pulsed(s.color ?? palette.ink3)..style = PaintingStyle.stroke..strokeWidth = stroke);

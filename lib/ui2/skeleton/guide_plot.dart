@@ -18,6 +18,20 @@ abstract interface class GuidePlot {
 /// (no arc, no value), not a wave.
 abstract interface class GuideRing implements GuidePlot {}
 
+/// A [GuideRing] whose empty placeholder track is drawn at its own [stroke]
+/// instead of a width taken from its size, so a dial that turns its placeholder
+/// into its track ([RingLoadMotion]) does not change width when it takes over.
+abstract interface class GuideRingStroke {
+  double get stroke;
+}
+
+/// A plot that also carries a mark which is not part of its reading, such as a
+/// day's target. A loading placeholder replaces the reading and draws the mark
+/// over it; a guide's placeholder draws neither.
+abstract interface class PlaceholderMark {
+  void paintMark(Canvas canvas, Size size);
+}
+
 /// A painter that draws no data: a frame, an illustration, a symbol, the guide's own
 /// paint. A placeholder leaves it exactly as it is.
 abstract interface class GuideDecoration {}

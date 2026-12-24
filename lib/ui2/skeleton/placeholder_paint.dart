@@ -351,8 +351,17 @@ class _PlaceholderContext extends PaintingContext {
           rect: offset & child.size,
           section: 0,
           color: mutedGuideColor(plot.guideLineColor),
+          stroke: plot is GuideRingStroke
+              ? (plot as GuideRingStroke).stroke
+              : null,
         ),
       ], offset & child.size);
+      if (t.maskValues && plot is PlaceholderMark) {
+        canvas.save();
+        canvas.translate(offset.dx, offset.dy);
+        (plot as PlaceholderMark).paintMark(canvas, child.size);
+        canvas.restore();
+      }
       return;
     }
     if (child is RenderCustomPaint && t.framePaint.contains(child)) {
