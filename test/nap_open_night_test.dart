@@ -87,6 +87,13 @@ void main() {
       expect(asked(_at(4, 15), [first]), [first.$1]);
     });
 
+    test('a bout after midnight still holds the evening one', () {
+      final evening = (_at(22, 50), _at(23, 30));
+      final next = (_at(24, 41), _at(25, 20));
+      expect(asked(_at(25, 30), [evening, next]), isEmpty);
+      expect(asked(_at(26, 55), [evening, next]), [evening.$1]);
+    });
+
     test('an afternoon nap is asked about straight away', () {
       final full = (_at(0, 30), _at(7, 30));
       final nap = (_at(14, 0), _at(14, 50));
@@ -154,7 +161,15 @@ void main() {
       await storeNight(_at(0, 30), _at(7, 30));
       expect(await pending(), isEmpty);
       await storeNight(_at(0, 30), _at(3, 15));
-      expect((await propose(_at(3, 42), _at(4, 59))).id, nap.id);
+      final again = await propose(_at(3, 42), _at(4, 50));
+      expect(again.id, nap.id);
+      // A screen still showing the old one cannot save its times.
+      await expectLater(
+          store.confirm(nap, startTs: nap.startTs, endTs: nap.endTs),
+          throwsA(isA<ActivityReviewException>()));
+      expect(
+          await store.confirm(again, startTs: again.startTs, endTs: again.endTs),
+          isTrue);
     });
 
     test('a nap the user turned down stays turned down', () async {

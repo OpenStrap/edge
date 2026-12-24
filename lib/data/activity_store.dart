@@ -237,7 +237,9 @@ class ActivityStore {
             'detection_end': end,
             'details_json': details,
             'status': 'pending',
-            'revision': 0,
+            // Not 0: a proposal removed and made again keeps its id, and a
+            // screen still holding the old one must not match it.
+            'revision': now,
             'created_at': now,
             'updated_at': now,
           };

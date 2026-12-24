@@ -12469,17 +12469,16 @@ class DerivationEngine {
   // be asked about shortly before the night absorbs it; storing that night
   // retires the question (ActivityStore.queueNapsCoveredBy).
   static (int, int)? _openNightFrom(
-    List<Map<String, dynamic>> bouts, {
+    Iterable<(int, int)> bouts, {
     required int? nightEndSec,
     required int dataEdgeSec,
   }) {
     int? from, end = nightEndSec;
-    for (final b in bouts) {
-      final s = b['start'] as int;
+    for (final (s, e) in bouts) {
       if (nightEndSec != null && s < nightEndSec) continue;
       if (end != null && s - end > ana.napNightContinuationSec) break;
       from ??= s;
-      end = b['end'] as int;
+      end = e;
     }
     if (from == null || dataEdgeSec - end! >= ana.napNightContinuationSec) {
       return null;
@@ -12635,7 +12634,9 @@ class DerivationEngine {
       final capped = dropOversizedNaps(detected);
       final openFrom = dataEdgeSec == null
           ? null
-          : _openNightFrom(detected,
+          // Every bout, not only this day's: one after midnight still chains.
+          : _openNightFrom(
+              [for (final b in m.value!) (t0 + b.startSec, t0 + b.endSec)],
               nightEndSec: excludeEndSec > onsetSec ? excludeEndSec : null,
               dataEdgeSec: dataEdgeSec);
       candidates?.addAll(capped.where((n) =>
