@@ -8440,11 +8440,15 @@ class DerivationEngine {
     // _markDaySkipped: never let a thinner result overwrite a richer one.
     var effectiveFinalized = finalized;
     var effectivePartial = !secondHalfOk;
+    var importIncomplete = _importIncomplete;
     if (!secondHalfOk) {
       final existing = await LocalDb.dayResult(day.date);
       if (_isRealDayResult(existing)) {
         final prev = _decodeBundle(existing!['payload_json']);
         if (prev != null) {
+          // The repair of a damaged import did not finish, so the same file
+          // must be able to try again.
+          if (prev['import_incomplete'] == true) importIncomplete = true;
           final sleepMoved = sleepWindowChanged(prev, bundle);
           final recovered =
               carryForwardDetail(prev, bundle, carrySleep: !sleepMoved);
@@ -8546,7 +8550,7 @@ class DerivationEngine {
         // reaching further into the day may replace it
         // ([importReachesFurther]). Only deriveImportedDays force-finalizes.
         if (forceFinalize && suppliedSubstrate) 'import_snapshot': true,
-        if (forceFinalize && suppliedSubstrate && _importIncomplete)
+        if (forceFinalize && suppliedSubstrate && importIncomplete)
           'import_incomplete': true,
       }),
       windowJson: jsonEncode(
