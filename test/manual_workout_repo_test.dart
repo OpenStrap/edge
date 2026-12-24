@@ -386,7 +386,7 @@ void main() {
   });
 
   test('a save says whether the heart rate covers the window', () async {
-    final start = sessionStart - 40 * 86400;
+    final start = sessionStart - 80 * 86400;
     await _seedHr(start + 3000, 600, 140);
     final thin = await repo.logManualWorkout(
         startTs: start, endTs: start + 3600, type: 'run');
