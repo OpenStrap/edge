@@ -249,6 +249,55 @@ Future<void> ensureHealthSleepExportEpoch({
   await setCursor(kHealthSleepExportEpochCursor, epoch);
 }
 
+/// Set once the export cursor was cleared so days behind it get their basal
+/// rate rewritten: Health Connect held each hour's kcal as a kcal/day rate,
+/// about 1/24 of the real one (see [healthBasalEnergySamples]).
+const kHealthBasalRateRewriteCursor = 'health_basal_rate_rewritten';
+
+/// Health Connect only: Apple's basal samples were always right.
+Future<void> ensureHealthBasalRateRewrite({
+  required Future<String?> Function(String name) getCursor,
+  required Future<void> Function(String name, String value) setCursor,
+  required bool isApplePlatform,
+}) async {
+  if (isApplePlatform) return;
+  if (await getCursor(kHealthBasalRateRewriteCursor) == '1') return;
+  await setCursor('health_export_through', '');
+  await setCursor('health_export_retry_state', '');
+  await setCursor(kHealthBasalRateRewriteCursor, '1');
+}
+
+/// The day's [basal] kcal as the store wants it. HealthKit's type is
+/// cumulative energy, so it goes out per hourly bucket. The plugin maps the
+/// same type to Health Connect's BasalMetabolicRateRecord, an instantaneous
+/// kcal/day RATE that ignores the end time, so there it is one record scaled
+/// to 24 h from the hours [bounds] spans.
+@visibleForTesting
+List<({DateTime start, DateTime end, double value})> healthBasalEnergySamples(
+  List<DateTime> bounds,
+  double basal, {
+  required bool isApplePlatform,
+}) {
+  final count = bounds.length - 1;
+  if (count < 1) return const [];
+  if (isApplePlatform) {
+    return [
+      for (var i = 0; i < count; i++)
+        (start: bounds[i], end: bounds[i + 1], value: basal / count),
+    ];
+  }
+  final elapsed = bounds.last.difference(bounds.first);
+  return [
+    (
+      start: bounds.first,
+      end: bounds.first,
+      value: basal *
+          Duration.microsecondsPerDay /
+          elapsed.inMicroseconds,
+    ),
+  ];
+}
+
 /// Hourly buckets spanning [dayStart, dayEnd), shared by the active/basal
 /// energy writers. Each bucket is a real elapsed clock-hour (not 1/24th of the
 /// day's span — that would give 57.5min/62.5min "hours" on DST-transition
@@ -1255,6 +1304,11 @@ class HealthExporter {
         // Apple-HealthKit concern only.
         isApplePlatform: _apple,
       );
+      await ensureHealthBasalRateRewrite(
+        getCursor: LocalDb.getCursor,
+        setCursor: (name, value) => LocalDb.setCursor(name, value),
+        isApplePlatform: _apple,
+      );
       if (_apple) {
         await ensureHealthRmssdBackfill(
           getCursor: LocalDb.getCursor,
@@ -1922,31 +1976,33 @@ class HealthExporter {
       }
     }
 
-    // Basal energy = total daily energy (TDEE) − active, chunked hourly.
+    // Basal energy = total daily energy (TDEE) − active.
     final calTotal = sc('calories_total');
     final rawCal = sc('calories');
     if (calTotal != null &&
         rawCal != null &&
         calTotal > rawCal &&
-        bucketCount > 0 &&
         !uncleared.contains(HealthDataType.BASAL_ENERGY_BURNED)) {
       final basal = (calTotal - rawCal).toDouble();
-      final basalPerHour = basal / bucketCount;
-      for (int i = 0; i < bucketCount; i++) {
+      for (final s in healthBasalEnergySamples(
+        bucketBounds,
+        basal,
+        isApplePlatform: _apple,
+      )) {
         try {
           final wrote = await _health.writeHealthData(
-            value: basalPerHour,
+            value: s.value,
             type: HealthDataType.BASAL_ENERGY_BURNED,
-            startTime: bucketBounds[i],
-            endTime: bucketBounds[i + 1],
+            startTime: s.start,
+            endTime: s.end,
             unit: HealthDataUnit.KILOCALORIE,
           );
           if (!wrote) {
-            debugPrint('[health] write basal energy bucket $i returned false');
+            debugPrint('[health] write basal energy ${s.start} returned false');
             success = false;
           }
         } catch (e) {
-          debugPrint('[health] write basal energy bucket $i: $e');
+          debugPrint('[health] write basal energy ${s.start}: $e');
           success = false;
         }
       }
