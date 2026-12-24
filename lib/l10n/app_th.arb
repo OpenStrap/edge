@@ -8077,7 +8077,7 @@
   "@wellnessWhatYouLogTitle": {
     "description": "Action card title linking to journal findings analysis"
   },
-  "wellnessWhatYouLogSubtitle": "สิ่งที่ตามมาหลังวันที่คุณทำบางอย่าง และวันไหนในสัปดาห์ที่โดดเด่น",
+  "wellnessWhatYouLogSubtitle": "วันที่คุณทำบางอย่างต่างจากวันอื่นอย่างไร และวันไหนในสัปดาห์ที่โดดเด่น",
   "@wellnessWhatYouLogSubtitle": {
     "description": "Action card subtitle describing what the journal findings screen covers"
   },
@@ -10290,7 +10290,7 @@
   "@activitySummaryCaloriesNeedWeight": {
     "description": "Calorie basis note when the user has no weight on file"
   },
-  "activitySummaryNoCalorieNoStrain": "ไม่มีค่าแคลอรีสำหรับครั้งนี้ การประมาณพลังงานจากอัตราการเต้นหัวใจต้องใช้ค่าสูงสุดและค่าขณะพัก แต่ยังขาดค่าใดค่าหนึ่ง",
+  "activitySummaryNoCalorieNoStrain": "ไม่มีค่าแคลอรีสำหรับครั้งนี้ ต้องมีค่าอัตราการเต้นหัวใจของครั้งนี้และโปรไฟล์ที่ครบถ้วน รวมถึงอัตราสูงสุดและขณะพัก",
   "@activitySummaryNoCalorieNoStrain": {
     "description": "Calorie basis note when there is no calorie figure and no strain figure either"
   },
@@ -18459,7 +18459,7 @@
   "voiceCuesSampleFailed": "เล่นตัวอย่างเสียงไม่ได้ ตรวจสอบการเชื่อมต่อของคุณ",
   "reportMyReportsCopySub": "แตะเพื่อคัดลอก ID จะถูกลบในวันที่ {date}",
   "guideEndTitle": "จบคำแนะนำ",
-  "guideStartStep4Short": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) แล้วยืนยัน คุณจะเห็นสรุป การออกกำลังกายที่สั้นกว่าหนึ่งนาทีจะถูกทิ้ง เว้นแต่คุณบันทึกเซตไว้",
+  "guideStartStep4Short": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) แล้วยืนยัน การออกกำลังกายที่สั้นกว่าหนึ่งนาทีจะถูกทิ้ง เว้นแต่คุณบันทึกเซตไว้ ส่วนครั้งอื่นคุณจะเห็นสรุป",
   "guideAlarmNoRowTitle": "ไม่เห็น \"{row}\" ใช่ไหม",
   "guideAlarmNoRowBody": "**{row}** จะแสดงเมื่อจับคู่สายรัดแล้ว จับคู่สายรัดของคุณ แล้วเริ่มคำแนะนำนี้อีกครั้ง",
   "guideFixTimesNoButtonTitle": "ไม่เห็น \"{change}\" หรือ \"{set}\" ใช่ไหม",
@@ -18619,6 +18619,7 @@
   "stepCalDoneAroundHouse": "บันทึกแล้ว โทรศัพท์นับได้ {count} ก้าว สายรัดนับได้ {band} ก้าว ก้าวในบ้านจะถูกปรับ {pct}%",
   "investigateNoRestingNoSleepWindow": "ไม่พบช่วงการนอนของวันนี้ จึงแยกค่าช่วงกลางวันกับกลางคืนไม่ได้",
   "homeNoBandBody": "การวัดอัตราการเต้นหัวใจตลอดวันและการนอนต้องใช้สายรัดหรือนาฬิกา",
+  "devicesSyncBusy": "ยังมีการซิงค์ทำงานอยู่ ลองอีกครั้งเมื่อเสร็จแล้ว",
   "deviceUseReadingsSub": "น้ำหนักที่ชั่งล่าสุดซึ่งต่างจากน้ำหนักในโปรไฟล์ไม่เกิน 10% จะแทนที่ค่าเดิม หากยังไม่มีน้ำหนักในโปรไฟล์ จะใช้ค่าที่ชั่งได้ทุกครั้ง",
   "focusTimerAndroidDelay": "โหมดประหยัดแบตเตอรี่อาจทำให้การแจ้งเตือนล่าช้า",
   "homeDbRebuiltKeptHere": "เก็บไฟล์เดิมไว้ในโทรศัพท์เครื่องนี้ ไม่มีการลบข้อมูล",

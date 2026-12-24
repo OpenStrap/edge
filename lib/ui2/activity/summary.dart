@@ -2258,9 +2258,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     // Vitals only has no Strain row for the second message to point at.
     return r.strain == null || VitalsOnlyMode.instance.on
         ? l?.activitySummaryNoCalorieNoStrain ??
-            'No calorie figure for this session. An energy estimate from '
-                'heart rate needs your maximum and resting heart rates, and '
-                'one of them is not set.'
+            'No calorie figure for this session. It needs heart-rate readings '
+                'from the session and a complete profile, with your maximum '
+                'and resting heart rates.'
         : l?.activitySummaryNoCalorieWithStrain ??
             'No calories for this session: set your maximum and resting heart rates to get them. Strain above is the measured effort, on 0–21.';
   }

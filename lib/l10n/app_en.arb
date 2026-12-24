@@ -8520,7 +8520,7 @@
   "@wellnessWhatYouLogTitle": {
     "description": "Action card title linking to journal findings analysis"
   },
-  "wellnessWhatYouLogSubtitle": "What followed the days you did something, and which weekdays stand out",
+  "wellnessWhatYouLogSubtitle": "How the days you did something compare, and which weekdays stand out",
   "@wellnessWhatYouLogSubtitle": {
     "description": "Action card subtitle describing what the journal findings screen covers"
   },
@@ -10798,7 +10798,7 @@
   "@activitySummaryCaloriesNeedWeight": {
     "description": "Calorie basis note when the user has no weight on file"
   },
-  "activitySummaryNoCalorieNoStrain": "No calorie figure for this session. An energy estimate from heart rate needs your maximum and resting heart rates, and one of them is not set.",
+  "activitySummaryNoCalorieNoStrain": "No calorie figure for this session. It needs heart-rate readings from the session and a complete profile, with your maximum and resting heart rates.",
   "@activitySummaryNoCalorieNoStrain": {
     "description": "Calorie basis note when there is no calorie figure and no strain figure either"
   },
@@ -20929,7 +20929,7 @@
   "reportMyReportsCopySub": "Tap to copy the ID. It’s deleted on {date}",
   "@reportMyReportsCopySub": {"placeholders": {"date": {"type": "String"}}},
   "guideEndTitle": "End of the guide",
-  "guideStartStep4Short": "To stop, tap the red square (**{finish}**) and confirm. You land on the summary. A session under a minute is dropped unless you logged a set.",
+  "guideStartStep4Short": "To stop, tap the red square (**{finish}**) and confirm. A session under a minute is dropped unless you logged a set. Any other opens its summary.",
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Don't see \"{row}\"?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},
@@ -21127,6 +21127,7 @@
   "@stepCalDoneAroundHouse": {"placeholders": {"count": {"type": "int"}, "band": {"type": "int"}, "pct": {"type": "int"}}},
   "investigateNoRestingNoSleepWindow": "No sleep window was found for this day, so daytime readings cannot be told apart from night ones.",
   "homeNoBandBody": "All-day heart rate and sleep need a band or a watch.",
+  "devicesSyncBusy": "A sync is still running. Try again when it finishes.",
   "deviceUseReadingsSub": "The newest weighing within 10% of your profile weight replaces it. With no profile weight yet, any weighing is used.",
   "focusTimerAndroidDelay": "Battery saving may delay the notification.",
   "homeDbRebuiltKeptHere": "The original file is kept on this phone. Nothing was deleted.",

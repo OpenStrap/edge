@@ -89,6 +89,8 @@ void main() {
     final first = tap();
     await tap();
     expect(calls, 1);
+    await t.pump();
+    expect(_text(t), startsWith('A sync is still running'));
     gate.complete(true);
     await first;
     await t.pumpAndSettle();

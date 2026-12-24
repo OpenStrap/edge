@@ -200,7 +200,8 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
         bandTotal: app.liveStrapRawSteps,
         nowMs: end.millisecondsSinceEpoch,
       ),
-    );
+      // The screen cannot be left while this read is out.
+    ).timeout(const Duration(seconds: 30), onTimeout: () => null);
     if (steps == null) return false;
     s.setPhoneSteps(steps);
     return true;

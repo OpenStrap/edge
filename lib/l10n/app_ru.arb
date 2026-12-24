@@ -3868,7 +3868,7 @@
   "wellnessDaysYouDidIt": "Дни выполнения",
   "wellnessAddAHabit": "Добавить привычку",
   "wellnessWhatYouLogTitle": "Ваши записи в сравнении с показателями",
-  "wellnessWhatYouLogSubtitle": "Что было после дней, когда вы что-то делали, и какие дни недели выделяются",
+  "wellnessWhatYouLogSubtitle": "Чем отличаются дни, когда вы что-то делали, и какие дни недели выделяются",
   "wellnessRemoveHabitConfirmTitle": "Удалить {label}?",
   "@wellnessRemoveHabitConfirmTitle": {
     "placeholders": {
@@ -4968,7 +4968,7 @@
   "activitySummaryPrivate": "Личная",
   "activitySummaryStepsBasis": "Шаги получены от датчика движения браслета, который считает их только при движении на ногах.",
   "activitySummaryCaloriesNeedWeight": "Для калорий нужен ваш вес.",
-  "activitySummaryNoCalorieNoStrain": "Нет оценки калорий. Для оценки энергии по пульсу нужны максимальный пульс и пульс в покое; один из них не задан.",
+  "activitySummaryNoCalorieNoStrain": "Нет оценки калорий. Для неё нужны показания пульса за тренировку и заполненный профиль с максимальным пульсом и пульсом в покое.",
   "activitySummaryNoCalorieWithStrain": "Калорий за эту тренировку нет: укажите максимальный пульс и пульс в покое. Нагрузка выше — измеренное усилие по шкале 0–21.",
   "activitySummaryCalorieNoHr": "Оценка по уровню усилия активности ({met}× от покоя) и вашему весу. Пульс за эту тренировку не получен.",
   "@activitySummaryCalorieNoHr": {
@@ -10613,7 +10613,7 @@
   "reportMyReportsCopySub": "Нажмите, чтобы скопировать ID. Будет удалён {date}",
   "@reportMyReportsCopySub": {"placeholders": {"date": {"type": "String"}}},
   "guideEndTitle": "Конец инструкции",
-  "guideStartStep4Short": "Чтобы остановить, нажмите красный квадрат (**{finish}**) и подтвердите. Откроются итоги. Тренировка короче минуты удаляется, если вы не записали ни одного подхода.",
+  "guideStartStep4Short": "Чтобы остановить, нажмите красный квадрат (**{finish}**) и подтвердите. Тренировка короче минуты удаляется, если вы не записали ни одного подхода. Для остальных откроются итоги.",
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Не видите «{row}»?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},
@@ -10808,6 +10808,7 @@
   "@stepCalDoneAroundHouse": {"placeholders": {"count": {"type": "int"}, "band": {"type": "int"}, "pct": {"type": "int"}}},
   "investigateNoRestingNoSleepWindow": "Период сна за этот день не найден, поэтому дневные измерения нельзя отделить от ночных.",
   "homeNoBandBody": "Для пульса в течение всего дня и сна нужен браслет или часы.",
+  "devicesSyncBusy": "Синхронизация ещё идёт. Повторите, когда она закончится.",
   "deviceUseReadingsSub": "Вес в профиле заменяется самым новым взвешиванием, которое отличается от него не более чем на 10%. Если веса в профиле ещё нет, берётся любое взвешивание.",
   "focusTimerAndroidDelay": "Режим экономии заряда может задержать уведомление.",
   "homeDbRebuiltKeptHere": "Исходный файл сохранён на этом телефоне. Ничего не удалено.",

@@ -1084,7 +1084,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
         ActionCard(
           l?.wellnessWhatYouLogTitle ?? 'What you log, against your numbers',
           l?.wellnessWhatYouLogSubtitle ??
-              'What followed the days you did something, and which weekdays stand out',
+              'How the days you did something compare, and which weekdays stand out',
           l?.wellnessOpen ?? 'Open',
           LucideIcons.scatterChart,
           C.domMind,

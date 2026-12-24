@@ -2344,8 +2344,8 @@ String forgetSensorBody(AppLocalizations? l, String? adapterId) =>
 /// One manual sync tap: "syncing" snackbar, await [sync], then "synced" or
 /// the [fail] sentence. [fail] runs AFTER the await so it can read post-sync
 /// link state, and [AppLocalizations] is captured before it, as the
-/// per-family handlers did. [target] is the device: a second tap on the same
-/// one is dropped, another device's still runs.
+/// per-family handlers did. [target] is the link: a second tap on the same
+/// one is told to wait, another link's still runs.
 @visibleForTesting
 Future<void> syncWith(
   BuildContext c, {
@@ -2354,10 +2354,18 @@ Future<void> syncWith(
   required String Function(AppLocalizations?) fail,
   Object? target,
 }) async {
-  // The first run reports its own result.
-  if (!_manualSyncs.add(target)) return;
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
+  if (!_manualSyncs.add(target)) {
+    // Two devices can share a link, so this tap may be for one that is not
+    // syncing. The first run reports its own result.
+    messenger
+      ?..removeCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(l?.devicesSyncBusy ??
+              'A sync is still running. Try again when it finishes.')));
+    return;
+  }
   // Stays up for as long as the sync does; closed below on every exit, unless
   // another screen has replaced it by then.
   messenger

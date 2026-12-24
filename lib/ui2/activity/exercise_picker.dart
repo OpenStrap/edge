@@ -279,7 +279,10 @@ class _ExercisePickerState extends State<_ExercisePicker> {
   }
 
   Widget _filter(P p, String value, String label) {
-    final selected = filter == value;
+    // A search looks past the short list, so it is All that is showing.
+    final shown =
+        filter == _common && query.trim().isNotEmpty ? _all : filter;
+    final selected = shown == value;
     return Padding(
       padding: const EdgeInsets.only(right: S.x2),
       child: Semantics(
