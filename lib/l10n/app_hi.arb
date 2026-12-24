@@ -924,7 +924,7 @@
   "nutritionEveryDayNoFigure": "हर पूरे दिन में किसी भोजन में {label} का आँकड़ा नहीं था",
   "nutritionNoDayRecorded": "किसी भी पूरे दिन ने {label} दर्ज नहीं किया",
   "nutritionMeanOfCompleteDaysCaps": "{n} पूरे दिनों का औसत",
-  "nutritionLeftOutAsFloor": " · {n} बाहर रखे गए, आँकड़े नहीं हैं",
+  "nutritionLeftOutAsFloor": " · {n} बाहर रखे गए, आँकड़े अधूरे हैं",
   "nutritionWaterLabel": "पानी",
   "nutritionTapToChange": "बदलने के लिए − या + टैप करें",
   "nutritionNoneYet": "अभी तक कुछ नहीं",

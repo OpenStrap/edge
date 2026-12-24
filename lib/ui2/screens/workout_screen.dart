@@ -1881,10 +1881,16 @@ ActivityHost activityHost(AppState app,
     runningType: () => app.activeWorkout?.type,
     prepareResume: (d) => fillDraftSets(d, app.activeWorkout?.workoutId),
     runningStart: () {
-      // Asked when reopening: with no draft, the running session is the one
-      // this host will finish, whatever ran when it was built.
-      if (LiveDraft.current == null) opened = app.activeWorkout;
-      return app.activeWorkout?.startTime;
+      // Asked when reopening: with no draft, or one begun in the running
+      // session, that session is the one this host will finish, whatever ran
+      // when it was built.
+      final running = app.activeWorkout, d = LiveDraft.current;
+      if (d == null ||
+          (running != null && !d.startedAt.isBefore(running.startTime))) {
+        opened = running;
+        sessionId = null;
+      }
+      return running?.startTime;
     },
     buzz: app.buzzBand,
     ghostCandidates: ghostCandidatesFor,

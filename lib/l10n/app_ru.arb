@@ -2031,7 +2031,7 @@
       }
     }
   },
-  "nutritionLeftOutAsFloor": " · {n} ИСКЛЮЧЕНО, НЕТ ДАННЫХ",
+  "nutritionLeftOutAsFloor": " · {n} ИСКЛЮЧЕНО, ДАННЫЕ НЕПОЛНЫЕ",
   "@nutritionLeftOutAsFloor": {
     "placeholders": {
       "n": {

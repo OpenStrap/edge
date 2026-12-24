@@ -1728,7 +1728,8 @@ class StatusCard extends StatelessWidget {
   /// honestly sit: the pipeline saw the day and keeps the first sentence, so a
   /// gap is ADDED to it, while a [why] written into a widget by someone who
   /// never saw the day is replaced by the thing that was measured. Null gap
-  /// leaves every existing card byte-identical.
+  /// leaves every existing card byte-identical. A need_baseline card leaves
+  /// the gap out: what it is missing is more nights, not that stretch.
   static StatusCard? forMetric(
     String what,
     Metric? m, {

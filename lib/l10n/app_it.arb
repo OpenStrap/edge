@@ -963,7 +963,7 @@
   "nutritionEveryDayNoFigure": "OGNI GIORNO COMPLETO AVEVA UN PASTO SENZA VALORE DI {label}",
   "nutritionNoDayRecorded": "NESSUN GIORNO COMPLETO HA REGISTRATO {label}",
   "nutritionMeanOfCompleteDaysCaps": "{n, plural, one{MEDIA DI {n} GIORNO COMPLETO} other{MEDIA DI {n} GIORNI COMPLETI}}",
-  "nutritionLeftOutAsFloor": " · {n} ESCLUSI, MANCANO I VALORI",
+  "nutritionLeftOutAsFloor": " · {n} ESCLUSI, VALORI INCOMPLETI",
   "nutritionWaterLabel": "Acqua",
   "nutritionTapToChange": "Tocca − o + per modificare",
   "nutritionNoneYet": "Ancora nulla",

@@ -524,7 +524,16 @@ class _PhotoSheetState extends State<_PhotoSheet> {
   /// Shown in the sheet: a SnackBar would be drawn behind it.
   String? _error;
 
-  void _say(String message) => setState(() => _error = message);
+  final _errorKey = GlobalKey();
+
+  void _say(String message) {
+    setState(() => _error = message);
+    // The sheet may be scrolled up to the photo, with the message below it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _errorKey.currentContext;
+      if (at != null) Scrollable.ensureVisible(at, alignment: .5);
+    });
+  }
 
   /// The picked file itself is unusable: choosing another one helps.
   void _sayUnusable() => _say(
@@ -890,6 +899,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
             const SizedBox(height: S.x5),
             if (_error != null) ...[
               Semantics(
+                key: _errorKey,
                 liveRegion: true,
                 child: Text(_error!, style: F.cap.copyWith(color: p.on(C.red))),
               ),
