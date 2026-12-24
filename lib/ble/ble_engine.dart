@@ -9318,23 +9318,34 @@ class BleEngine {
       return false;
     }
     final seq = _seq.nextLive();
-    final pending = _awaiter.register(
-      seq,
-      Cmd.setGenericHrProfile,
-      timeout: timeout,
-    );
     final frame = buildCommand(
       seq,
       Cmd.setGenericHrProfile,
       [enabled ? 0x01 : 0x00],
       session.band,
     );
-    if (!await _write(frame, owner: session, allowDangerous: true)) {
-      pending.cancel();
+    // Registered as the write leaves the queue, so time spent queued behind
+    // other writes does not count against the reply.
+    PendingCommand? pending;
+    final wrote = await _write(
+      frame,
+      owner: session,
+      allowDangerous: true,
+      beforeTransport: () {
+        pending = _awaiter.register(
+          seq,
+          Cmd.setGenericHrProfile,
+          timeout: timeout,
+        );
+        return true;
+      },
+    );
+    if (!wrote) {
+      pending?.cancel();
       _log('SET_GENERIC_HR_PROFILE($enabled) write failed.');
       return false;
     }
-    final resp = await pending.response;
+    final resp = await pending!.response;
     if (resp == null || resp.status != CommandAwaiter.statusSuccess) {
       _log('SET_GENERIC_HR_PROFILE($enabled) not confirmed '
           '(status=${resp?.status ?? 'timeout'}).');

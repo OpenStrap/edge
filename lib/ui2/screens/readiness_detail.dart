@@ -114,6 +114,12 @@ class ReadinessData {
     final cd = await repo.getInsights();
     final chart = await repo.getChart('recovery');
 
+    // The same 90 days History counts, so the dated night is one it shows.
+    final scored = [
+      for (final p in pointsOf(chart))
+        if ((daysBehind(p.t) ?? -1) case >= 0 && < 90) p,
+    ];
+
     final daily = today['daily'];
     final gb = cd['readiness_glassbox'];
     final v = envValue(gb) ?? const <String, dynamic>{};
@@ -144,12 +150,9 @@ class ReadinessData {
       insightsStale: staleReasonOf(cd),
       // The held-over night is the last one with SLEEP, which need not have a
       // score. Date the sentence from the history below it, so the two agree.
-      // No date when the score predates the 90 days History counts.
-      heldOverNight: heldOverNightOf(today) == null ||
-              denseDays(pointsOf(chart), 90).every((v) => v == null)
+      heldOverNight: heldOverNightOf(today) == null || scored.isEmpty
           ? null
-          : dayLabelOf(DateTime.fromMillisecondsSinceEpoch(
-              pointsOf(chart).last.t * 1000)),
+          : dayLabelOf(DateTime.fromMillisecondsSinceEpoch(scored.last.t * 1000)),
       series: denseDays(pointsOf(chart), 90),
       anchor: DateTime.now(),
       // Only read when there is nothing to explain away — a scored day has no
