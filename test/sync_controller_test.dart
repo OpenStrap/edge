@@ -885,6 +885,19 @@ void main() {
       await until(() => r.trace.contains('sched.heavy'));
     }));
 
+    test('steps a killed session left behind are recovered before the reset',
+        _rigCase((r, timers) async {
+      await r.openAndSettle();
+      r.engine.link = false;
+      r.trace.clear();
+      r.c.onLinkDropped();
+      await until(() => r.trace.contains('reconcile'));
+      expect(r.trace.indexOf('recover'), isNonNegative);
+      expect(r.trace.indexOf('recover'),
+          lessThan(r.trace.indexOf('resetPedometer')));
+      await until(() => r.trace.contains('sched.heavy'));
+    }));
+
     test('a loop parked in backoff leaves a session that connected meanwhile alone',
         _rigCase((r, timers) async {
       await r.openAndSettle();
