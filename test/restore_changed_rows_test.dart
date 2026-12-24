@@ -152,6 +152,59 @@ void main() {
     });
   }
 
+  test('a restore over an imported day that stops partway is finished by the '
+      'next one', () async {
+    const day = '2026-10-14';
+    final db = await LocalDb.instance;
+    Future<void> put(String who, double rhr) => LocalDb.putDayResult(
+          dayId: day,
+          algoVersion: who == 'import' ? kAlgoVersion : kAlgoVersion - 1,
+          payloadJson: jsonEncode(
+              {'who': who, 'imported': ?(who == 'import' ? true : null)}),
+          windowJson: '{}',
+          finalized: true,
+          source: who == 'import' ? 'whoop' : 'band',
+          series: {'rhr': rhr},
+        );
+    Future<void> clear() async {
+      for (final t in [
+        'day_result', 'metric_series', 'metric_series_version',
+        'metric_method',
+      ]) {
+        await db.delete(t);
+      }
+    }
+
+    await clear();
+    await put('mine', 50);
+    final backup = await _snapshot('changed_rows.db');
+    // Stopped before each page in turn, until one restore gets through.
+    for (var stopAt = 1;; stopAt++) {
+      await clear();
+      await put('import', 70);
+      var page = 0;
+      LocalDb.debugBeforePageCommit = (_) async {
+        if (++page == stopAt) throw StateError('stopped');
+      };
+      var stopped = false;
+      try {
+        await LocalDb.importFromDbFile(backup);
+      } catch (_) {
+        stopped = true;
+      } finally {
+        LocalDb.debugBeforePageCommit = null;
+      }
+      if (!stopped) break;
+      await LocalDb.importFromDbFile(backup);
+      final row = (await LocalDb.dayResult(day))!;
+      expect((jsonDecode(row['payload_json'] as String) as Map)['who'], 'mine',
+          reason: 'stopped at page $stopAt');
+      final series = await db.query('metric_series',
+          where: "date = ? AND key = 'rhr'", whereArgs: [day]);
+      expect(series.single['value'], 50.0, reason: 'stopped at page $stopAt');
+    }
+  });
+
   // An importer finalizes its days too, but its snapshot is always
   // replaceable: the days the band measured win, whatever version they are at.
   for (final rowByRow in [false, true]) {

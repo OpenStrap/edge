@@ -14023,10 +14023,12 @@ class LocalDb {
       'raw_archive',
       'band_events',
       'band_battery',
-      'day_result',
+      // Before `day_result`: a finalized day is left alone by the next restore,
+      // so it lands last, once its series are whole.
       'metric_series',
       'metric_series_version',
       'metric_method',
+      'day_result',
       // Every day's step windows. Append-only with an AUTOINCREMENT id, so the
       // merge drops the id and skips windows already here (see below).
       'live_coverage',
@@ -14454,17 +14456,30 @@ class LocalDb {
           ))
             '${r['day_id']}',
         };
-    // Between `day_result` and `metric_series`, which follows it in
-    // [_restoreTables] and brings the measured day's own scalars.
-    Future<void> dropReplacedSnapshots() async {
-      final fromBackup = importedOnly.intersection(importedDays ?? const {});
-      if (fromBackup.isEmpty) return;
+    // Read off the backup, so both go before the tables that replace them: the
+    // series ahead of `metric_series`, the day rows ahead of `day_result`. A
+    // restore cut short anywhere between leaves no measured day here yet, and
+    // the next one does it all again.
+    Future<void> dropReplacedSnapshots({required bool series}) async {
+      if (importedOnly.isEmpty) return;
+      final Set<String> days;
+      try {
+        days = importedOnly.intersection(await measuredDays(src));
+      } on DatabaseException {
+        // No such table or column in this file, or a damaged page: the
+        // table's own read below decides what that means.
+        return;
+      }
+      if (days.isEmpty) return;
       await db.transaction((txn) async {
         final batch = txn.batch();
-        for (final day in fromBackup.intersection(await measuredDays(txn))) {
-          batch.delete('day_result',
-              where: 'day_id = ? AND payload_json LIKE $_importedPayloadLike',
-              whereArgs: [day]);
+        for (final day in days) {
+          if (!series) {
+            batch.delete('day_result',
+                where: 'day_id = ? AND payload_json LIKE $_importedPayloadLike',
+                whereArgs: [day]);
+            continue;
+          }
           for (final t in const [
             'metric_series', 'metric_series_version', 'metric_method',
           ]) {
@@ -15068,7 +15083,9 @@ class LocalDb {
           // first, so a still-stuck attach fails THIS table's turn instead of
           // its `src` reads running exposed to the lock.
           await detachImp();
-          if (t == 'metric_series') await dropReplacedSnapshots();
+          if (t == 'metric_series' || t == 'day_result') {
+            await dropReplacedSnapshots(series: t == 'metric_series');
+          }
           if (await mergeBulkTable(t)) continue;
           // The bulk copy can decline after it attached, and its own detach
           // may have failed: retry before the per-row reader touches `src`.
