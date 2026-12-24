@@ -679,16 +679,15 @@ class RecordGate {
 /// regression is caught even across the reconnect that a reboot itself
 /// usually causes — the two events are correlated, not sequential.
 class CounterRegressionDetector {
-  int? _seed;
+  final int? _seed;
   // The record kinds the seed (counter_hw, the 1 Hz run's cursor) may belong
   // to. Other kinds count on their own runs and must not be compared to it.
-  Set<int> _seedKinds;
+  final Set<int> _seedKinds;
   // Last counter per record type: v26 PPG and the 1 Hz records interleave in
   // one burst with their own runs, so one shared "last" flags every record.
   final Map<int, int> _last = {};
 
-  /// Regressions observed since construction (never reset by [reset] — reset
-  /// only clears the last-seen counter for reseeding at a fresh connect).
+  /// Regressions observed since construction.
   int regressions = 0;
 
   CounterRegressionDetector({int? seedCounter, Set<int> seedKinds = const {0}})
@@ -709,14 +708,6 @@ class CounterRegressionDetector {
     if (prev >= wrapGuard && counter < 1000000) return false;
     regressions++;
     return true;
-  }
-
-  /// Re-seed for a fresh connection (does not clear the lifetime [regressions]
-  /// count — that's diagnostics across the engine's lifetime).
-  void reseed(int? seedCounter, {Set<int> seedKinds = const {0}}) {
-    _seed = seedCounter;
-    _seedKinds = seedKinds;
-    _last.clear();
   }
 }
 
@@ -1149,9 +1140,6 @@ class SyncActivityWindow {
 
   /// True while the last batch is still within [windowMs].
   bool isActive(int nowMs) => _lastMs > 0 && nowMs - _lastMs < windowMs;
-
-  /// When the current window closes, or null if nothing has arrived.
-  int? expiresAtMs() => _lastMs > 0 ? _lastMs + windowMs : null;
 }
 
 /// Pure debounce/coalesce logic for the "new data stored → derive" trigger.
@@ -1941,8 +1929,8 @@ class BootstrapClockGate {
   /// out. Below it the bootstrap makes no BLE write at all.
   static const int toleranceSeconds = 2;
 
-  /// [driftSec] is `wall - strapRtc` ([ClockRef.driftSec]); the sign does not
-  /// matter, only the magnitude.
+  /// [absDeltaMs] is phone time minus strap time in milliseconds; only the
+  /// magnitude matters.
   ///
   /// A null drift means no correlation exists at this point — hello carried no
   /// timestamp AND the GET_CLOCK fallback went unanswered, or the reading was
@@ -1950,14 +1938,11 @@ class BootstrapClockGate {
   /// correlated). That must WRITE: an unset RTC left uncorrected stamps every
   /// record and every alarm against a clock that was never set, which is the
   /// one outcome worse than a redundant write.
-  static bool needsCorrection(int? driftSec) =>
-      driftSec == null || driftSec.abs() >= toleranceSeconds;
-
-  /// The same gate at millisecond resolution, for the gen5 path where hello
-  /// carries subseconds (32768 units/s) and the comparison is against a newly
-  /// sampled phone time. "Below two WHOLE seconds of absolute drift, no
+  ///
+  /// Millisecond resolution because gen5 hello carries subseconds (32768
+  /// units/s) and the comparison is against a newly sampled phone time. "Below two WHOLE seconds of absolute drift, no
   /// write" — a delta of 1.999 s has whole-second component 1 and passes;
-  /// exactly 2.000 s writes. Null keeps the write-on-no-reading rule above.
+  /// exactly 2.000 s writes.
   static bool needsCorrectionMs(int? absDeltaMs) =>
       absDeltaMs == null || absDeltaMs.abs() >= toleranceSeconds * 1000;
 }

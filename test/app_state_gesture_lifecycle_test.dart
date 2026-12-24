@@ -57,7 +57,6 @@ void main() {
       final rig = newRig();
       expect(rig.app.gestureSettings.doubleTap, DeviceAction.none);
       expect(rig.app.gestureSettings.supported, {DeviceAction.none});
-      expect(rig.app.gestureSettings.hasActiveMapping, isFalse);
     });
 
     test('AppState attaches no listener of its own to the settings, before or '

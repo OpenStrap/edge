@@ -589,17 +589,11 @@ enum _HpsTerminalKind {
 class _HpsTerminal {
   final _HpsTerminalKind kind;
   final String? reason;
-  final int successfulBursts;
-  final int records;
-  final int batches;
   final String? gapSummary;
 
   const _HpsTerminal({
     required this.kind,
     this.reason,
-    required this.successfulBursts,
-    required this.records,
-    required this.batches,
     this.gapSummary,
   });
 }
@@ -9964,9 +9958,6 @@ class BleEngine {
     _lastHpsTerminal = _HpsTerminal(
       kind: kind,
       reason: reason,
-      successfulBursts: _successfulBursts,
-      records: d?.records ?? 0,
-      batches: d?.batches ?? 0,
       gapSummary: d?.currentBurstBreakdown,
     );
   }

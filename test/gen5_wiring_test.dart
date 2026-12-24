@@ -976,22 +976,17 @@ void _bootstrap() {
   group('T11 — the ≥2 s SET_CLOCK gate', () {
     test('BootstrapClockGate: below two whole seconds, no correction', () {
       expect(BootstrapClockGate.toleranceSeconds, 2);
-      expect(BootstrapClockGate.needsCorrection(0), isFalse);
-      expect(BootstrapClockGate.needsCorrection(1), isFalse);
-      expect(BootstrapClockGate.needsCorrection(-1), isFalse);
-      expect(BootstrapClockGate.needsCorrection(2), isTrue,
+      // Hello carries subseconds: "below two WHOLE seconds" — 1.999 s passes,
+      // 2.000 s writes.
+      expect(BootstrapClockGate.needsCorrectionMs(1999), isFalse);
+      expect(BootstrapClockGate.needsCorrectionMs(2000), isTrue,
           reason: 'the threshold is inclusive: "at 2 or more, send one"');
-      expect(BootstrapClockGate.needsCorrection(-2), isTrue,
+      expect(BootstrapClockGate.needsCorrectionMs(-1999), isFalse);
+      expect(BootstrapClockGate.needsCorrectionMs(-2000), isTrue,
           reason: 'the doc compares the ABSOLUTE delta');
-      expect(BootstrapClockGate.needsCorrection(null), isTrue,
+      expect(BootstrapClockGate.needsCorrectionMs(null), isTrue,
           reason: 'no correlation at all — an unset band RTC must never be '
               'left uncorrected');
-      // The ms form the gen5 bootstrap compares with (hello carries
-      // subseconds): "below two WHOLE seconds" — 1.999 s passes, 2.000 s
-      // writes.
-      expect(BootstrapClockGate.needsCorrectionMs(1999), isFalse);
-      expect(BootstrapClockGate.needsCorrectionMs(2000), isTrue);
-      expect(BootstrapClockGate.needsCorrectionMs(null), isTrue);
     });
 
     test('a band whose clock agrees is not written to at all', () {

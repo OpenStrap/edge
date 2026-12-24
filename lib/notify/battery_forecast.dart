@@ -68,7 +68,6 @@ class ForecastNote {
 class BatteryForecast {
   const BatteryForecast({
     required this.samplesUsed,
-    required this.spanUsed,
     this.drainPctPerHour,
     this.currentPct,
     this.predictedPctAtWake,
@@ -80,7 +79,6 @@ class BatteryForecast {
   const BatteryForecast.abstain(
     String reason, {
     this.samplesUsed = 0,
-    this.spanUsed = Duration.zero,
   })  : drainPctPerHour = null,
         currentPct = null,
         predictedPctAtWake = null,
@@ -89,9 +87,6 @@ class BatteryForecast {
 
   /// Points in the discharge run the estimate was built from.
   final int samplesUsed;
-
-  /// Wall-clock covered by that run.
-  final Duration spanUsed;
 
   /// Percentage points lost per hour. Always > 0 when present.
   final double? drainPctPerHour;
@@ -209,7 +204,6 @@ class BatteryForecaster {
       return BatteryForecast.abstain(
         ForecastNote.needSpan(span, minSpan),
         samplesUsed: run.length,
-        spanUsed: span,
       );
     }
 
@@ -218,14 +212,12 @@ class BatteryForecaster {
       return BatteryForecast.abstain(
         ForecastNote.notDraining,
         samplesUsed: run.length,
-        spanUsed: span,
       );
     }
     if (rate > maxPlausibleDrainPctPerHour) {
       return BatteryForecast.abstain(
         ForecastNote.rateImplausible,
         samplesUsed: run.length,
-        spanUsed: span,
       );
     }
 
@@ -241,7 +233,6 @@ class BatteryForecaster {
 
     return BatteryForecast(
       samplesUsed: run.length,
-      spanUsed: span,
       drainPctPerHour: rate,
       currentPct: currentPct,
       predictedPctAtWake: predicted,
