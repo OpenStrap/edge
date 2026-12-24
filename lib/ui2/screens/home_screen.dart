@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart'
-    show DiagnosticPropertiesBuilder, DoubleProperty, ValueListenable;
+    show
+        DiagnosticPropertiesBuilder,
+        DoubleProperty,
+        ValueListenable;
 import '../skeleton/load_memory.dart';
 import '../skeleton/reading_actions.dart';
 import 'home_load.dart';
@@ -1524,7 +1527,7 @@ String strainMetTitle(AppLocalizations? l, Map<String, dynamic> target) {
 
 /// The day's strain target as fractions of the 0–21 ring, or null when there
 /// is none to draw (no plan). The zone needs both of its ends.
-({double at, double? low, double? high})? _strainAim(Map<String, dynamic>? t) {
+RingPlan? _strainAim(Map<String, dynamic>? t) {
   final at = t?['value'];
   if (at is! num || !at.isFinite) return null;
   double? lap(Object? v) =>
@@ -1670,7 +1673,7 @@ class _RingState {
 
   /// The strain ring's target as fractions of the lap ([_strainAim]). Null for
   /// every other ring, and on a day with no plan.
-  final ({double at, double? low, double? high})? aim;
+  final RingPlan? aim;
 
   const _RingState(
     this.kind,
@@ -1703,7 +1706,7 @@ class _RingState {
   final bool reading;
 
   /// Where today sits against the usual range (see [usualZ]): set only for a
-  /// measured no-scores gauge, which [_Dial] then draws as [BaselineGauge].
+  /// measured no-scores gauge, which is then drawn as [BaselineGauge].
   final double? z;
 
   /// The gauge turns red on both sides (HRV), or only above (resting HR).
@@ -1715,14 +1718,6 @@ class _RingState {
   /// A number the ring is actually reporting. Calibration is progress, not a
   /// reading, so it is not one.
   bool get measured => why == null && !calibrating;
-
-  Color arc(P p) => calibrating || provisional ? p.ink3 : p.on(color);
-  Color ink(P p) => measured && !provisional ? p.on(color) : p.ink3;
-
-  RingTarget? target(P p) => switch (aim) {
-        final a? => RingTarget.of(p, a.at, low: a.low, high: a.high),
-        null => null,
-      };
 
   String get spoken => [
         label,
@@ -1755,7 +1750,7 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
             value: '${v.round()}',
             sub: l?.homeRecoveryFinishingUp ?? 'Finishing up',
             // Recovery is a bounded 0-100 score: out of range is bad data,
-            // not overflow, so it never spirals.
+            // not overflow, so it never carries the plus.
             frac: (v / 100).clamp(0.0, 1.0),
             provisional: true,
         );
@@ -1987,7 +1982,7 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
 _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
     Metric m, String word, AppLocalizations? l,
     {String unit = 'nights', String fallbackWhy = '',
-    ({double at, double? low, double? high})? aim,
+    RingPlan? aim,
 }) {
   final counts = baselineCountsFromNote(m.note);
   if (counts != null) {
@@ -2018,153 +2013,58 @@ _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
   );
 }
 
-/// The scored night split by stage, in the hypnogram's own colours — or null
-/// when the night is one solid arc (stage totals absent) or not a night.
-List<RingArc>? _stageArcs(_RingState r, P p) {
-  final arcs = r.arcs;
-  if (arcs == null || arcs.every((a) => a.kind == SleepArcKind.solid)) {
-    return null;
-  }
-  final cols = Hypnogram.cols(p);
-  return [
-    for (final a in arcs)
-      RingArc(
-          // A provisional night is a figure that can still move, so its stage
-          // arcs wear the same muted ink as the solid provisional arc and as
-          // the recovery ring in the same state. The FRACTIONS are the night's
-          // own and stay put: only the colour says "not settled yet".
-          r.provisional
-              ? p.ink3
-              : cols[switch (a.kind) {
-                  SleepArcKind.deep => SleepStage.deep,
-                  SleepArcKind.rem => SleepStage.rem,
-                  SleepArcKind.light => SleepStage.light,
-                  _ => SleepStage.awake,
-                }]!,
-          a.fraction,
+/// [r] as the shared dial draws it. The blank ring of a read wears the ring's own
+/// hue, never a band's: nothing about the day is known yet.
+Widget _dial(BuildContext c, _RingState r,
+        {required String? day,
+        required double stroke,
+        required Widget Function(Color ink) centre}) =>
+    RingDial(
+      RingReading(
+        day: day,
+        color: r.color,
+        frac: r.frac,
+        muted: r.provisional,
+        solid: r.measured,
+        arcs: r.arcs,
+        plan: r.aim,
+        instead: _notARing(r),
       ),
-  ];
-}
-
-/// The dial itself. An empty [frac] draws the track and nothing else — which is
-/// exactly what [Ring] already does with a zero sweep.
-class _Dial extends StatefulWidget {
-  final _RingState r;
-  final double stroke;
-
-  /// The day [r] was read for.
-  final String? day;
-
-  /// The section is being read again and [r] is the blank ring.
-  final bool waiting;
-
-  const _Dial(this.r,
-      {super.key, required this.stroke, this.day, this.waiting = false});
-
-  @override
-  State<_Dial> createState() => _DialState();
-}
-
-class _DialState extends State<_Dial> {
-  /// The sweep of the last reading that showed. Kept while a refresh waits, so
-  /// the ring does not empty and fill again when the same value comes back.
-  double _to = 0;
-
-  /// Where a new tween starts: empty, or the value reduced motion landed on.
-  double _from = 0;
-
-  /// What [_to] is a reading of: its day, and whether there is one at all.
-  (String?, bool) _of = (null, false);
-
-  /// The arc moves from what it drew to what is true: from empty the first
-  /// time the ring shows a day's value (Home opening, a placeholder resolving,
-  /// a step to another day), and from the old value, not from zero, when a
-  /// sync changes it. A value that goes away takes its arc with it at once. A
-  /// rebuild with the same value does not move; reduced motion lands at once.
-  /// The sweep is animated, not `t`: `t` scales up from zero and stops at 1,
-  /// so it can draw a ring in but not take one down to a lower value.
-  @override
-  Widget build(BuildContext c) {
-    final r = widget.r;
-    // The placeholder outlasts the read. An arc that moved under it would be
-    // most of the way there by the time the ring shows.
-    final hidden = widget.waiting || PendingContent.covers(c);
-    if (!hidden) {
-      // Calibrating dashes count nights, not a reading.
-      final read = r.calibrating ? null : r.frac;
-      final of = (widget.day, read != null);
-      // Another day, or no reading on one side: nothing to move from.
-      if (of != _of) _from = 0;
-      _of = of;
-      _to = read ?? 0;
-    }
-    // No tween here: a zero duration does not stop one that is running.
-    if (!Motion.enabled(c)) {
-      _from = _to;
-      return _paint(c, hidden ? 0 : _to);
-    }
-    return TweenAnimationBuilder<double>(
-      key: ValueKey(_of),
-      tween: Tween(begin: _from, end: _to),
-      duration: Motion.reveal,
-      curve: Curves.easeOutCubic,
-      builder: (c, swept, _) => _paint(c, hidden ? 0 : swept),
+      key: ValueKey(r.kind),
+      section: r.kind,
+      memoryId: 'home-ring-${r.kind.name}',
+      placeholder: _ringOf(r.kind, const HomeData(), null).color,
+      stroke: stroke,
+      centre: centre,
     );
-  }
 
-  Widget _paint(BuildContext c, double swept) {
-    final p = P.of(c);
-    final r = widget.r, stroke = widget.stroke;
-    final stages = r.z == null && !r.calibrating ? _stageArcs(r, p) : null;
-    // The stage arcs keep their split while the night's sweep moves. At rest
-    // [swept] is exactly the sweep, so they are the night's own fractions.
-    final to = r.frac ?? 0, k = to > 0 ? swept / to : 1.0;
-    return CustomPaint(
-        size: Size.infinite,
-        // Calibrating draws as discrete dashes filling in night by night;
-        // a finished (or absent-but-not-calibrating) ring draws the
-        // continuous arc, solid only once it is an actual measurement.
-        painter: r.z != null
-            ? BaselineGauge(r.z!,
-                twoSided: r.twoSided,
-                // The sleep ring's own shading, at its main (Light) arc's
-                // lightness, so the three rings read as one set.
-                // A reading still settling is drawn grey, as the provisional
-                // sleep ring's arcs are.
-                good: r.provisional
-                    ? p.ink3
-                    : Hypnogram.shadeAs(p, C.green, SleepStage.light),
-                mid: r.provisional
-                    ? p.ink3
-                    : Hypnogram.shadeAs(p, C.orange, SleepStage.light),
-                bad: r.provisional
-                    ? p.ink3
-                    : Hypnogram.shadeAs(p, C.red, SleepStage.light),
-                dot: p.card,
-                stroke: stroke,
-                range: r.range,
-                labelStyle: F.over.copyWith(color: p.ink3),
-                )
-            : r.calibrating
-            // One dash per night the baseline needs, not a fixed count —
-            // "6 of 14" draws as 14 divisions with 6 filled.
-            ? DashedRing(r.frac ?? 0, r.arc(p), p.track,
-                stroke: stroke, segments: r.need ?? 24,
-                )
-            : stages != null
-            ? StageRing(
-                [for (final a in stages) RingArc(a.color, a.fraction * k)],
-                p.track,
-                stroke: stroke, background: p.card,
-                )
-            : Ring(swept, r.arc(p), p.track,
-                stroke: stroke,
-                solid: r.measured,
-                background: p.card,
-                target: r.target(p),
-                ),
-      );
+/// The dials with no sweep to move, or null for a ring.
+CustomPainter Function(P p, Color track, double stroke)? _notARing(
+    _RingState r) {
+  if (r.calibrating) {
+    // One dash per night the baseline needs, not a fixed count: "6 of 14" draws
+    // as 14 divisions with 6 filled.
+    return (p, track, stroke) => DashedRing(r.frac ?? 0, p.ink3, track,
+        stroke: stroke, segments: r.need ?? 24);
   }
+  final z = r.z;
+  if (z == null) return null;
+  return (p, track, stroke) {
+    // The sleep ring's own shading, at its main (Light) arc's lightness, so the
+    // three rings read as one set. A reading still settling is drawn grey, as the
+    // provisional sleep ring's arcs are.
+    Color shade(Color hue) =>
+        r.provisional ? p.ink3 : Hypnogram.shadeAs(p, hue, SleepStage.light);
+    return BaselineGauge(z,
+        twoSided: r.twoSided,
+        good: shade(C.green),
+        mid: shade(C.orange),
+        bad: shade(C.red),
+        dot: p.card,
+        stroke: stroke,
+        range: r.range,
+        labelStyle: F.over.copyWith(color: p.ink3));
+  };
 }
 
 /// The default: three across, the number under the ring rather than inside it.
@@ -2185,15 +2085,10 @@ class _RingColumn extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 96),
             child: AspectRatio(
               aspectRatio: 1,
-              child: Stack(alignment: Alignment.center, children: [
-                Positioned.fill(child: Slow(section: r.kind,
-                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
-                    key: ValueKey(r.kind), stroke: 7, day: day,
-                    waiting: Shown.waiting(c, r.kind)),
-                )),
-                Icon(r.icon, size: 20, color: r.ink(P.of(c))),
-              ]),
+              child: _dial(c, r,
+                  day: day,
+                  stroke: 7,
+                  centre: (ink) => Icon(r.icon, size: 20, color: ink)),
             ),
           ),
           const SizedBox(height: S.x3),
@@ -2220,15 +2115,10 @@ class _RingRow extends StatelessWidget {
             SizedBox(
               width: 56,
               height: 56,
-              child: Stack(alignment: Alignment.center, children: [
-                Positioned.fill(child: Slow(section: r.kind,
-                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
-                    key: ValueKey(r.kind), stroke: 5, day: day,
-                    waiting: Shown.waiting(c, r.kind)),
-                )),
-                Icon(r.icon, size: 15, color: r.ink(P.of(c))),
-              ]),
+              child: _dial(c, r,
+                  day: day,
+                  stroke: 5,
+                  centre: (ink) => Icon(r.icon, size: 15, color: ink)),
             ),
             const SizedBox(width: S.x3),
             Expanded(child: _RingText(r, align: TextAlign.start)),
@@ -2988,6 +2878,11 @@ DateTime Function() debugHomeWallClock = DateTime.now;
 
 class _HomeScreenState extends State<HomeScreen>
     with RevisionReload {
+  /// The Steps card sits left or right by which other cards have a reading, and
+  /// can cross the grid as a read lands. Its ring and figures keep their loading
+  /// state only if the card is the same one on both sides.
+  final _stepsCard = GlobalKey();
+
   // Home's reads. Event handlers call it; the display reads its sections.
   late final _model = HomeLoad(
     repo: () => repoOf(context),
@@ -3375,8 +3270,11 @@ class _HomeScreenState extends State<HomeScreen>
     // them apart: whether this install has ever scored a night. "No band
     // recordings processed yet" said to someone with three months of history is
     // the first-run answer to a gap, and it is wrong.
+    // The core stage can land before any ring has been read. Until they all have,
+    // an empty day is a day still being read, not one with nothing on it.
+    final reading = mask || d.pendingRings.isNotEmpty;
     final bare =
-        !mask && d.failedRings.isEmpty && d.readiness.isEmpty &&
+        !reading && d.failedRings.isEmpty && d.readiness.isEmpty &&
         d.sleepMin.isEmpty &&
         d.strain.isEmpty &&
         d.rhr.isEmpty &&
@@ -3534,7 +3432,7 @@ class _HomeScreenState extends State<HomeScreen>
         // diagnostic used to go nowhere but a Firebase breadcrumb. It belongs
         // one tap away, on the Readiness screen: a wall of per-input
         // diagnostics on Home makes the app read as broken.
-        if (mask || d.failedRings.isNotEmpty || RingTrio.has(d, noScores: VitalsOnlyMode.instance.on))
+        if (reading || d.failedRings.isNotEmpty || RingTrio.has(d, noScores: VitalsOnlyMode.instance.on))
           RingTrio(
             key: const ValueKey('home-rings'),
             d: d,
@@ -3876,6 +3774,7 @@ class _HomeScreenState extends State<HomeScreen>
     // rather than the whole card being replaced by a paragraph about wrist
     // motion: the answer to "how many steps" is short either way.
     cards.add(SignalCard(
+      key: _stepsCard,
       LucideIcons.footprints,
       C.green,
       l?.homeSteps ?? 'Steps',
@@ -3901,21 +3800,22 @@ class _HomeScreenState extends State<HomeScreen>
         section: HomeRingKind.strain, onTap: d.failedRings.contains(HomeRingKind.strain)
             ? null
             : () => go(c, detail('steps')),
-      trailing: d.failedRings.contains(HomeRingKind.strain) ||
-                activity.steps.value == null ||
-                activity.stepGoal <= 0
-          ? null
-          : SizedBox(
-              width: 20,
-              height: 20,
-              child: CustomPaint(
-                painter: Ring(
-                    activity.steps.value! / activity.stepGoal, C.green,
-                    P.of(c).track,
-                    stroke: 3, solid: true,
-                  ),
-              ),
-            ),
+      // Read with the strain section, as the count beside it is.
+      trailing: RingDial(
+        RingReading(
+          color: C.green,
+          frac: d.failedRings.contains(HomeRingKind.strain) ||
+                  activity.steps.value == null ||
+                  activity.stepGoal <= 0
+              ? null
+              : activity.steps.value! / activity.stepGoal,
+        ),
+        section: HomeRingKind.strain,
+        placeholder: C.green,
+        stroke: 3,
+        size: 20,
+        keepsTrack: false,
+      ),
     ),
     );
     add(

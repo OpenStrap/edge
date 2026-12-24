@@ -92,7 +92,6 @@ unkeyed lib/ui2/screens/nutrition_screen.dart DayEnergyCard.build InlineMetrics 
 unkeyed lib/ui2/screens/nutrition_screen.dart _NutritionScreenState._weekChart ChartFrame 1964cd522246
 unkeyed lib/ui2/screens/nutrition_screen.dart _NutritionScreenState._weekTab InlineMetrics a69350cda028
 unkeyed lib/ui2/screens/readiness_detail.dart _ReadinessDetailState._history ChartFrame 693d5fc7f303
-unkeyed lib/ui2/screens/readiness_detail.dart _ReadinessDetailState.detail Figure f4caff3e360a
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure 7fc6d1cca050
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure abdd2b104db0
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure d37e2cca8794

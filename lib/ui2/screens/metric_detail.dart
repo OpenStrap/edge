@@ -925,6 +925,16 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
     winners: const {},
   );
 
+  /// Today's count against the goal, from the accepted reading and never
+  /// [shape]: the ring holds it through a refresh.
+  RingReading _goalRing(MetricData? d, Color color) {
+    final steps = d == null ? null : denseDays(d.series, 1).lastOrNull;
+    return RingReading(
+      color: color,
+      frac: steps == null || d!.stepGoal <= 0 ? null : steps / d.stepGoal,
+    );
+  }
+
   @override
   Widget detail(BuildContext c, _MetricReading? value) {
     final l = AppLocalizations.of(c);
@@ -1027,8 +1037,10 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         // cannot: never offer the editor with a made-up default.
         if (widget.metricKey == 'steps' && win == 1) ...[
           const SizedBox(height: S.x5),
-          _StepGoalGauge(
-              steps: null, goal: d.stepGoal, color: spec.color, onSaved: _load),
+          OwnLoading(child: _StepGoalGauge(
+              section: model.key,
+              ring: _goalRing(value?.data, spec.color),
+              steps: null, goal: d.stepGoal, color: spec.color, onSaved: _load)),
         ],
         const SizedBox(height: S.x5),
         investigateRow(c, () => go(c, Investigate(widget.metricKey))),
@@ -1039,11 +1051,13 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         // this stays win == 1 only, same gate as the Breakdown link below.
         if (widget.metricKey == 'steps' && win == 1) ...[
           const SizedBox(height: S.x5),
-          _StepGoalGauge(
+          OwnLoading(child: _StepGoalGauge(
+              section: model.key,
+              ring: _goalRing(value?.data, spec.color),
               steps: vals.last,
               goal: d.stepGoal,
               color: spec.color,
-              onSaved: _load),
+              onSaved: _load)),
         ],
         // On Today the window holds one value, and its lowest, typical and
         // highest would all be that same number. The normal range is a
@@ -1898,8 +1912,14 @@ class _StepGoalGauge extends StatefulWidget {
   final Color color;
   final Future<void> Function() onSaved;
 
+  /// The load section this card belongs to, and what its ring shows.
+  final Object section;
+  final RingReading ring;
+
   const _StepGoalGauge(
-      {required this.steps,
+      {required this.section,
+      required this.ring,
+      required this.steps,
       required this.goal,
       required this.color,
       required this.onSaved});
@@ -1994,22 +2014,28 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
           width: 56,
           height: 56,
           child: Stack(alignment: Alignment.center, children: [
-            CustomPaint(
-              size: Size.infinite,
-              painter:
-                  Ring(frac ?? 0, widget.color, p.track, stroke: 7, solid: true),
+            RingDial(
+              widget.ring,
+              section: widget.section,
+              placeholder: widget.color,
+              stroke: 7,
+              size: 56,
             ),
             // No steps recorded yet is absent, not zero — the track alone
             // says that; a percentage here would fabricate a reading.
-            if (frac != null)
-              Text('${(frac * 100).clamp(0, 999).round()}%',
-                  style: F.over.copyWith(color: p.ink)),
+            Slow(
+              section: widget.section,
+              child: frac == null
+                  ? const SizedBox.shrink()
+                  : Figure('${(frac * 100).clamp(0, 999).round()}%',
+                      style: F.over.copyWith(color: p.ink)),
+            ),
               ],
             ),
           ),
           const SizedBox(width: S.x3),
           Expanded(
-            child: _editing
+            child: Slow(section: widget.section, child: _editing
                 ? Row(
                     children: [
                       Expanded(
@@ -2043,7 +2069,7 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
                             Icon(LucideIcons.pencil, size: 12, color: p.ink3),
                           ],
                         ),
-                        Text(
+                        Figure(
                           AppLocalizations.of(
                                 context,
                               )?.metricDetailStepsGoalValue(
@@ -2056,7 +2082,7 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
                       ],
                     ),
                   ),
-          ),
+          )),
         ],
       ),
     );
