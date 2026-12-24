@@ -158,4 +158,29 @@ void main() {
     expect((await MedDb.defs(db)).single.schedule.single.minuteOfDay, 510);
     expect(await MedDb.adherenceWindow(db, now: now), (taken: 1, of: 7));
   });
+
+  test('a dose stays put on days the new time was already due', () async {
+    final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    addTearDown(db.close);
+    await createMedTables(db);
+    // Monday 5 and Tuesday 6 October 2026.
+    for (final date in ['2026-10-05', '2026-10-06']) {
+      await MedDb.mark(db,
+          medKey: 'm', date: date, slotMin: 480, taken: true);
+    }
+    Future<List<int>> slots() async => [
+          for (final r in await db.query('med_dose', orderBy: 'date'))
+            r['slot_min'] as int,
+        ];
+    Future<void> move(List<int> days) => MedDb.retimeSlot(db,
+        medKey: 'm',
+        fromMin: 480,
+        toMin: 1200,
+        schedule: [const MedSchedule(480, []), MedSchedule(1200, days)]);
+
+    await move(const []);
+    expect(await slots(), [480, 480], reason: '20:00 was due every day');
+    await move(const [2]);
+    expect(await slots(), [1200, 480], reason: '20:00 was due on Tuesday');
+  });
 }

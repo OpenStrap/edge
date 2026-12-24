@@ -804,7 +804,7 @@
   "dayTimelineNoTimeBody": "已记录的内容如下。",
   "dayTimelineWhatHappenedSection": "发生了什么",
   "dayTimelineAlsoLoggedSection": "当天还记录了",
-  "dayTimelineNoTimeNote": "这些内容没有保存时间。",
+  "dayTimelineNoTimeNote": "这些内容不显示时间。",
   "dayTimelinePatternsNote": "这是你自己记录中的规律，不是因果关系。这里相邻出现的两件事只是时间上接近，本页面仅说明这一点。",
   "journalComposeNotReady": "尚未就绪 —— 请先打开应用。",
   "journalComposeSaveFailed": "保存失败 —— 请检查存储空间后重试。",

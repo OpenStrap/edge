@@ -804,7 +804,7 @@
   "dayTimelineNoTimeBody": "जो दर्ज किया गया वह नीचे है।",
   "dayTimelineWhatHappenedSection": "क्या हुआ",
   "dayTimelineAlsoLoggedSection": "इस दिन यह भी दर्ज हुआ",
-  "dayTimelineNoTimeNote": "इनका कोई समय सेव नहीं हुआ।",
+  "dayTimelineNoTimeNote": "ये बिना समय के दिखाए गए हैं।",
   "dayTimelinePatternsNote": "यह आपके अपने रिकॉर्ड में पैटर्न है, कारण नहीं। यहाँ पास-पास दिखने वाली दो चीज़ों का मतलब सिर्फ़ इतना है कि वे समय में करीब हुईं — यह पेज बस इतना ही बताता है।",
   "journalComposeNotReady": "अभी तैयार नहीं है — पहले ऐप खोलें।",
   "journalComposeSaveFailed": "सेव नहीं हो सका — स्टोरेज जाँचें और फिर से कोशिश करें।",

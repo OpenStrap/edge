@@ -1527,12 +1527,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
             schedule: schedule,
           ),
         );
-        // A day with doses at both minutes keeps the one already at the new one.
+        // A day the new time was already due on keeps its own dose.
         await MedDb.retimeSlot(
           txn,
           medKey: s.def.key,
           fromMin: s.slotMin,
           toMin: picked.minuteOfDay,
+          schedule: s.def.schedule,
         );
       });
       await _wrote(remind: picked.remind);

@@ -4044,7 +4044,7 @@
   "@dayTimelineAlsoLoggedSection": {
     "description": "Section heading over the day's untimed notes."
   },
-  "dayTimelineNoTimeNote": "No time was saved for these.",
+  "dayTimelineNoTimeNote": "Shown without a time.",
   "@dayTimelineNoTimeNote": {
     "description": "Footnote explaining why untimed notes are not placed on the timeline."
   },

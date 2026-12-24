@@ -806,7 +806,7 @@
   "dayTimelineNoTimeBody": "Lo registrado está abajo.",
   "dayTimelineWhatHappenedSection": "Lo que pasó",
   "dayTimelineAlsoLoggedSection": "También registrado este día",
-  "dayTimelineNoTimeNote": "No se guardó la hora de estos registros.",
+  "dayTimelineNoTimeNote": "Se muestran sin hora.",
   "dayTimelinePatternsNote": "Patrones en tus propios registros, no causas. Que dos cosas aparezcan cerca aquí solo significa que ocurrieron cerca en el tiempo.",
   "journalComposeNotReady": "Aún no está listo — abre la app primero.",
   "journalComposeSaveFailed": "No se pudo guardar — comprueba el almacenamiento e inténtalo de nuevo.",

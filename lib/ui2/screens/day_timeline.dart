@@ -1289,7 +1289,7 @@ List<Widget> timelineBody(BuildContext c, TimelineData d,
         Padding(
           padding: const EdgeInsets.only(top: S.x2, left: S.x1),
           child: Text(
-            l?.dayTimelineNoTimeNote ?? 'No time was saved for these.',
+            l?.dayTimelineNoTimeNote ?? 'Shown without a time.',
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
         ),

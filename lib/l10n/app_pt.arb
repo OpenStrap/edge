@@ -806,7 +806,7 @@
   "dayTimelineNoTimeBody": "O que foi registrado para ele está abaixo.",
   "dayTimelineWhatHappenedSection": "O que aconteceu",
   "dayTimelineAlsoLoggedSection": "Também registrado neste dia",
-  "dayTimelineNoTimeNote": "Nenhum horário foi salvo para estes itens.",
+  "dayTimelineNoTimeNote": "Mostrados sem horário.",
   "dayTimelinePatternsNote": "Padrões nos seus próprios registros, não causas. Duas coisas lado a lado aqui aconteceram perto uma da outra, e é só isso que esta página afirma.",
   "journalComposeNotReady": "Ainda não está pronto; abra o app primeiro.",
   "journalComposeSaveFailed": "Não foi possível salvar; verifique o armazenamento e tente de novo.",

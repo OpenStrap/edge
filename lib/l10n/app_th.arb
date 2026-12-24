@@ -3712,7 +3712,7 @@
   "@dayTimelineAlsoLoggedSection": {
     "description": "Section heading over the day's untimed notes."
   },
-  "dayTimelineNoTimeNote": "รายการเหล่านี้ไม่ได้บันทึกเวลาไว้",
+  "dayTimelineNoTimeNote": "แสดงโดยไม่ระบุเวลา",
   "@dayTimelineNoTimeNote": {
     "description": "Footnote explaining why untimed notes are not placed on the timeline."
   },

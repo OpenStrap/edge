@@ -804,7 +804,7 @@
   "dayTimelineNoTimeBody": "Ce qui a été noté figure ci-dessous.",
   "dayTimelineWhatHappenedSection": "Ce qui s'est passé",
   "dayTimelineAlsoLoggedSection": "Aussi noté ce jour-là",
-  "dayTimelineNoTimeNote": "Aucune heure n’a été enregistrée pour ces éléments.",
+  "dayTimelineNoTimeNote": "Affichés sans heure.",
   "dayTimelinePatternsNote": "Des motifs dans vos propres données, pas des causes. Deux éléments proches ici se sont simplement produits près l'un de l'autre dans le temps, c'est tout ce que cette page affirme.",
   "journalComposeNotReady": "Pas encore prêt — ouvrez d'abord l'application.",
   "journalComposeSaveFailed": "Impossible d'enregistrer — vérifiez le stockage et réessayez.",

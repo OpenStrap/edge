@@ -846,7 +846,7 @@
   "dayTimelineNoTimeBody": "Die Einträge für diesen Tag stehen unten.",
   "dayTimelineWhatHappenedSection": "Was passiert ist",
   "dayTimelineAlsoLoggedSection": "Ebenfalls an diesem Tag erfasst",
-  "dayTimelineNoTimeNote": "Für diese Einträge wurde keine Uhrzeit gespeichert.",
+  "dayTimelineNoTimeNote": "Ohne Uhrzeit angezeigt.",
   "dayTimelinePatternsNote": "Muster in deinen eigenen Daten, keine Ursachen. Stehen hier zwei Dinge nebeneinander, sind sie zeitlich nah beieinander passiert – mehr behauptet diese Seite nicht.",
   "journalComposeNotReady": "Noch nicht bereit – öffne zuerst die App.",
   "journalComposeSaveFailed": "Konnte nicht gespeichert werden – prüfe den Speicherplatz und versuch es erneut.",

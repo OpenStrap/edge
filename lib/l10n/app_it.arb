@@ -843,7 +843,7 @@
   "dayTimelineNoTimeBody": "Ciò che è stato registrato per questo giorno è qui sotto.",
   "dayTimelineWhatHappenedSection": "Cosa è successo",
   "dayTimelineAlsoLoggedSection": "Registrato anche in questo giorno",
-  "dayTimelineNoTimeNote": "Per questi elementi non è stato salvato un orario.",
+  "dayTimelineNoTimeNote": "Mostrati senza orario.",
   "dayTimelinePatternsNote": "Schemi nelle tue registrazioni, non cause. Due cose vicine qui sono avvenute vicine nel tempo, ed è tutto ciò che questa pagina afferma.",
   "journalComposeNotReady": "Non ancora pronto: apri prima l'app.",
   "journalComposeSaveFailed": "Impossibile salvare: controlla lo spazio di archiviazione e riprova.",

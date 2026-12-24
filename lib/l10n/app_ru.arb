@@ -1712,7 +1712,7 @@
   "dayTimelineNoTimeBody": "Записи за этот день показаны ниже.",
   "dayTimelineWhatHappenedSection": "Что произошло",
   "dayTimelineAlsoLoggedSection": "Другие записи этого дня",
-  "dayTimelineNoTimeNote": "Для этих записей время не сохранено.",
+  "dayTimelineNoTimeNote": "Показаны без времени.",
   "dayTimelinePatternsNote": "Это совпадения в ваших записях, а не причины. Соседние события лишь произошли примерно в одно время — большего эта страница не утверждает.",
   "journalComposeNotReady": "Ещё не готово — сначала откройте приложение.",
   "journalComposeSaveFailed": "Не удалось сохранить. Проверьте свободное место и повторите.",
