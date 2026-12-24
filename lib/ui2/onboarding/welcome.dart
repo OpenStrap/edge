@@ -209,6 +209,7 @@ Future<String?> askBackupPassphrase(BuildContext c,
         {bool creating = false, bool wrong = false}) =>
     showDialog<String>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (_) => _PassphraseDialog(creating: creating, wrong: wrong),
     );
 

@@ -234,6 +234,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     final ctrl = TextEditingController();
     final out = await showDialog<int>(
       context: context,
+      animationStyle: sheetMotion(context),
       builder: (c) => AlertDialog(
         title: Text(l?.stepCalHowManyCounted ?? 'How many steps did you count?'),
         content: TextField(

@@ -324,6 +324,7 @@ class _CoachScreenState extends State<CoachScreen> {
     final l = AppLocalizations.of(context);
     final ok = await showDialog<bool>(
       context: context,
+      animationStyle: sheetMotion(context),
       builder: (d) => AlertDialog(
         backgroundColor: p.card,
         scrollable: true,
@@ -524,6 +525,7 @@ class _CoachScreenState extends State<CoachScreen> {
                             .title;
                         final ok = await showDialog<bool>(
                           context: sheet,
+                          animationStyle: sheetMotion(sheet),
                           builder: (d) => AlertDialog(
                             backgroundColor: p.card,
                             title: Text(

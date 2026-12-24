@@ -217,6 +217,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     final id = TextEditingController(), key = TextEditingController();
     return showDialog<(String, String)>(
       context: context,
+      animationStyle: sheetMotion(context),
       builder: (d) => AlertDialog(
         scrollable: true,
         title: Text(uiText(d, 'Connect intervals.icu')),
@@ -282,6 +283,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           if (!mounted) return;
           showDialog<void>(
             context: context,
+            animationStyle: sheetMotion(context),
             barrierDismissible: false,
             builder: (d) => PopScope(
               canPop: false,
@@ -384,6 +386,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     final ip = TextEditingController();
     return showDialog<String>(
       context: context,
+      animationStyle: sheetMotion(context),
       builder: (d) => AlertDialog(
         title: Text(uiText(d, 'No bridge found')),
         content: TextField(
@@ -485,8 +488,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                               'Sunrise before your alarm, dim lights at wind-down'
                           : _hueRoomName == null
                               ? l?.connectedAppsHueLinked ?? 'Bridge linked. Pick a room.'
-                              : l?.connectedAppsHueFollows(_hueRoomName!) ??
-                                  '$_hueRoomName follows your alarm and wind-down',
+                              : _hueRoomName!,
                       value: _hue != null && _hueRoomSet ? on : '',
                       onTap: _tapHue),
                 ]),

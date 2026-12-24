@@ -2546,6 +2546,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     String? errorText;
     final picked = await showDialog<T>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (dc) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           void submit() {
@@ -3579,14 +3580,20 @@ class _LiveIntervalState extends State<LiveInterval> {
   Timer? _t;
   // Bumped per engine tick: only the body follows it, not the whole screen.
   final _ticked = ValueNotifier<int>(0);
+  // The session these rounds belong to. It can end elsewhere while a dialog
+  // holds the screen open, and the rounds end with it.
+  final _host = LiveDraft.current;
 
   @override
   void initState() {
     super.initState();
-    _engine.restore(LiveDraft.current?.data['interval'],
-        elapsed: LiveDraft.current?.elapsedSec);
+    _engine.restore(_host?.data['interval'], elapsed: _host?.elapsedSec);
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
+      if (_host != null && !identical(LiveDraft.current, _host)) {
+        _t?.cancel();
+        return;
+      }
       // PAUSE STOPS THE INTERVAL ENGINE. Without this the countdown kept
       // running while the session was paused: it buzzed and announced
       // "Work"/"Rest" at a phone in your pocket, advanced the round pips, and
@@ -3611,8 +3618,8 @@ class _LiveIntervalState extends State<LiveInterval> {
     });
   }
 
-  void _persist() => LiveDraft.current?.put('interval',
-      _engine.toDraft(elapsed: LiveDraft.current?.elapsedSec));
+  void _persist() =>
+      _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
 
   @override
   void dispose() {

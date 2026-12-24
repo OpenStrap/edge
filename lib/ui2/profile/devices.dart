@@ -2519,6 +2519,7 @@ Future<void> _confirmForgetSensor(BuildContext c, HealthSource s) async {
   final messenger = ScaffoldMessenger.maybeOf(c);
   final ok = await showDialog<bool>(
     context: c,
+    animationStyle: sheetMotion(c),
     builder: (d) => AlertDialog(
       title: Text(
         l?.devicesForgetSensor(s.displayName(c)) ?? 'Forget ${s.name}?',
@@ -2566,6 +2567,7 @@ Future<void> _renameBand(BuildContext c, AppState app, String current) async {
   final l = AppLocalizations.of(c);
   final name = await showDialog<String>(
     context: c,
+    animationStyle: sheetMotion(c),
     builder: (_) => RenameBandDialog(current: current),
   );
   if (name == null) return;
@@ -2662,6 +2664,7 @@ Future<void> _confirmForget(BuildContext c, AppState app, String name) async {
   final l = AppLocalizations.of(c);
   final ok = await showDialog<bool>(
     context: c,
+    animationStyle: sheetMotion(c),
     builder: (d) => AlertDialog(
       title: Text(l?.devicesForgetBand(name) ?? 'Forget $name?'),
       content: Text(

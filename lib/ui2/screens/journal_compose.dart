@@ -349,6 +349,7 @@ class _JournalComposeState extends State<_JournalEditor> {
         if (didPop) return;
         final discard = await showDialog<bool>(
           context: c,
+          animationStyle: sheetMotion(c),
           builder: (dc) => AlertDialog(
             title: Text(l?.journalComposeDiscardTitle ?? 'Discard this entry?'),
             actions: [

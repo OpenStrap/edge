@@ -135,7 +135,7 @@ class _HelpScreenState extends State<HelpScreen> {
     final l = AppLocalizations.of(context)!;
     var selected = widget.band;
     if (selected == null && guide.variantFor(null) is GuideNoVariant) {
-      selected = await showDialog<BandGeneration>(context: context, builder: (c) => SimpleDialog(
+      selected = await showDialog<BandGeneration>(context: context, animationStyle: sheetMotion(context), builder: (c) => SimpleDialog(
         key: HelpScreen.bandPickerKey, title: Text(l.guidePickBand), children: [
           for (final generation in BandGeneration.values)
             if (guide.devices.contains(generation)) SimpleDialogOption(
@@ -153,7 +153,7 @@ class _HelpScreenState extends State<HelpScreen> {
     }
     if (result is GuideStartNoVariant) {
       final bands = result.reason.available.map((g) => g == BandGeneration.whoop4 ? 'WHOOP 4' : 'WHOOP 5').join(', ');
-      showDialog<void>(context: context, builder: (_) => AlertDialog(
+      showDialog<void>(context: context, animationStyle: sheetMotion(context), builder: (_) => AlertDialog(
         key: HelpScreen.noVariantKey, content: Text(l.guideNoVariantBody(bands)),
       ));
     }

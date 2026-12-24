@@ -1601,6 +1601,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final ctrl = TextEditingController();
     return showDialog<String>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (d) {
         final l = AppLocalizations.of(d);
         return AlertDialog(

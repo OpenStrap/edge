@@ -2331,7 +2331,7 @@
   "@napsNoReadingTitle": {
     "description": "Status card title when a day has no nap detection result."
   },
-  "napsNoReadingBody": "There is not enough band data on this day to look for naps.",
+  "napsNoReadingBody": "This day has not been checked for naps.",
   "@napsNoReadingBody": {
     "description": "Fallback status card body explaining naps require enough 1Hz recording."
   },
@@ -21021,8 +21021,6 @@
   "connectedAppsHomeGroup": "Home",
   "connectedAppsHueSub": "Sunrise before your alarm, dim lights at wind-down",
   "connectedAppsHueLinked": "Bridge linked. Pick a room.",
-  "connectedAppsHueFollows": "{room} follows your alarm and wind-down",
-  "@connectedAppsHueFollows": {"placeholders": {"room": {"type": "String"}}},
   "workoutLbLiftedUnit": "lb lifted",
   "@workoutLbLiftedUnit": {"description": "Unit label on the tonnage chart, imperial"},
   "dayPartSmallHours": "the small hours",

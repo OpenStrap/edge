@@ -330,7 +330,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
             l?.napsNoReadingTitle ?? 'No nap reading for this day',
             whyFromNote(d.note, unit: 'days') ??
                 l?.napsNoReadingBody ??
-                    'There is not enough band data on this day to look for naps.',
+                    'This day has not been checked for naps.',
             icon: LucideIcons.circleHelp,
           )
         else if (d.naps.isEmpty)

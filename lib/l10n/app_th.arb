@@ -2013,7 +2013,7 @@
   "@napsNoReadingTitle": {
     "description": "Status card title when a day has no nap detection result."
   },
-  "napsNoReadingBody": "วันนี้มีข้อมูลจากสายรัดไม่พอสำหรับตรวจหาการงีบ",
+  "napsNoReadingBody": "ยังไม่ได้ตรวจหาการงีบของวันนี้",
   "@napsNoReadingBody": {
     "description": "Fallback status card body explaining naps require enough 1Hz recording."
   },
@@ -18530,7 +18530,6 @@
   "connectedAppsHomeGroup": "บ้าน",
   "connectedAppsHueSub": "แสงอาทิตย์ขึ้นก่อนนาฬิกาปลุก หรี่ไฟช่วงผ่อนคลายก่อนนอน",
   "connectedAppsHueLinked": "เชื่อมต่อบริดจ์แล้ว เลือกห้อง",
-  "connectedAppsHueFollows": "{room} ทำงานตามนาฬิกาปลุกและช่วงผ่อนคลายก่อนนอน",
   "workoutLbLiftedUnit": "ปอนด์ที่ยก",
   "dayPartSmallHours": "ช่วงดึกหลังเที่ยงคืน",
   "dayPartEarlyMorning": "ช่วงเช้าตรู่",

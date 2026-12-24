@@ -670,6 +670,7 @@ Future<void> _editHrAlert(BuildContext c, AppState app) async {
   // null = dismissed, -1 = turn off, else the bpm.
   final res = await showDialog<int>(
     context: c,
+    animationStyle: sheetMotion(c),
     builder: (_) => HrAlertDialog(
         current: app.hrAlertTarget, canTurnOff: app.hrAlertEnabled),
   );
@@ -769,6 +770,7 @@ Future<void> _toggleHealthShare(BuildContext c, AppState app) async {
             '${formatClockMinute(t.hour * 60 + t.minute)}';
     await showDialog<void>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (d) => AlertDialog(
         scrollable: true,
         title: Text(l?.settingsHealthShareOffTitle ?? 'Contribution off'),
@@ -801,6 +803,7 @@ Future<void> _toggleHealthShare(BuildContext c, AppState app) async {
   final l = AppLocalizations.of(c);
   final ok = await showDialog<bool>(
     context: c,
+    animationStyle: sheetMotion(c),
     builder: (d) => AlertDialog(
       scrollable: true,
       title: Text(
@@ -831,6 +834,7 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
   final l = AppLocalizations.of(c);
   final ok = await showDialog<bool>(
     context: c,
+    animationStyle: sheetMotion(c),
     builder: (d) => AlertDialog(
       scrollable: true,
       title: Text(l?.settingsResetTitle ?? 'Delete everything?'),
@@ -871,6 +875,7 @@ Future<void> _confirmReset(BuildContext c, AppState app) async {
   final nav = Navigator.of(c, rootNavigator: true);
   showDialog<void>(
     context: c,
+    animationStyle: sheetMotion(c),
     barrierDismissible: false,
     builder: (_) => PopScope(
         canPop: false,

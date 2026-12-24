@@ -2003,6 +2003,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final ok = await showDialog<bool>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (dc) => StatefulBuilder(
         builder: (dc, setLocal) => AlertDialog(
           title: Text(loc?.healthAddAResult ?? 'Add a result'),

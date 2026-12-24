@@ -854,6 +854,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
       final host = Uri.tryParse(cfg.apiBase)?.host ?? cfg.apiBase;
       final ok = await showDialog<bool>(
         context: c,
+        animationStyle: sheetMotion(c),
         builder: (dc) => AlertDialog(
           title: Text(
             l?.ecgAnalyzeCloudTitle ?? 'Send this reading to your model?',
@@ -956,6 +957,7 @@ class _EcgDetailScreenState extends State<EcgDetailScreen> {
     final l = AppLocalizations.of(c);
     final ok = await showDialog<bool>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (dc) => AlertDialog(
         title: Text(l?.ecgDelete ?? 'Delete reading'),
         actions: [

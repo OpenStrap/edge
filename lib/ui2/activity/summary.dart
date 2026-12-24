@@ -407,6 +407,7 @@ Future<EditSetResult?> showEditSetDialog(
 
   final result = await showDialog<EditSetResult>(
     context: context,
+    animationStyle: sheetMotion(context),
     builder: (dc) => StatefulBuilder(
       builder: (ctx, setDialogState) {
         void submit() {
@@ -614,6 +615,7 @@ Future<EditSetResult?> showEditSetDialog(
                   onTap: () async {
                     final confirm = await showDialog<bool>(
                       context: ctx,
+                      animationStyle: sheetMotion(ctx),
                       builder: (confCtx) => AlertDialog(
                         backgroundColor: p.card,
                         title: Text(
@@ -1555,6 +1557,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     String? error;
     final meters = await showDialog<double>(
       context: context,
+      animationStyle: sheetMotion(context),
       builder: (c) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(l?.workoutDistanceStatLabel ?? 'Distance'),
@@ -1865,6 +1868,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       final l = AppLocalizations.of(c);
       final go = await showDialog<bool>(
           context: c,
+          animationStyle: sheetMotion(c),
           builder: (d) => AlertDialog(
                 content: Text(l?.activitySummaryStravaSteps(name) ??
                     'Saved. On Strava, tap Choose file and pick $name.'),

@@ -893,6 +893,7 @@ class PairSensorView extends StatelessWidget {
     final name = s.label ?? entryLabel;
     final ok = await showDialog<bool>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (d) => AlertDialog(
         title: Text(l?.devicesForgetSensor(name) ?? 'Forget $name?'),
         content: Text(
