@@ -14958,6 +14958,14 @@ class LocalDb {
       }
     }
 
+    Future<void> rearmDayUpgrades() async {
+      await putComputeFreshness(kReencodeCursorKey, jsonEncode({}));
+      // Restored days may still be on an old score scale. Both rescales leave
+      // a day already on the new one alone, so they just run again.
+      await deleteComputeFreshness(kStressRescaleKey);
+      await deleteComputeFreshness(kStrainRescaleKey);
+    }
+
     // Replaces an importer's snapshot with the day the backup measured: bundle
     // and series in one transaction, so a restore cut short has either whole.
     Future<void> takeOverSnapshots() async {
@@ -14974,35 +14982,26 @@ class LocalDb {
       final dayCols = await srcCols('day_result');
       if (dayCols.isEmpty) return;
       String flag(String c) => dayCols.contains(c) ? c : '0 AS $c';
-      final heads = <String, List<Map<String, Object?>>>{};
-      for (final h in await src.rawQuery(
-          'SELECT day_id, algo_version, ${flag('skipped')}, ${flag('partial')}, '
-          'payload_json LIKE $_importedPayloadLike AS snap FROM day_result')) {
-        final day = '${h['day_id']}';
-        if (keptSnapshots.contains(day)) (heads[day] ??= []).add(h);
-      }
-      final stamps = <String, Object?>{
-        if ((await srcCols('metric_series_version')).isNotEmpty)
-          for (final r in await src.query('metric_series_version'))
-            '${r['date']}': r['algo_version'],
-      };
       final cols = {
         for (final t in ['day_result', ...series])
           if ((await srcCols(t)).isNotEmpty) t: await destCols(t),
       };
-      for (final MapEntry(key: day, value: rows) in heads.entries) {
-        // The series carry no version of their own, so they must be known to
-        // belong to the row this build will serve, and that row be whole.
+      for (final day in keptSnapshots) {
+        final rows = await src.rawQuery(
+            'SELECT algo_version, ${flag('finalized')}, ${flag('skipped')}, '
+            '${flag('partial')}, payload_json LIKE $_importedPayloadLike AS snap '
+            'FROM day_result WHERE day_id = ?',
+            [day]);
+        if (rows.isEmpty) continue;
+        // Only a row this build will serve, whole and as final as the snapshot.
         if (rows.any((h) => h['snap'] == 1 || h['algo_version'] is! int)) continue;
         final served = rows.reduce((a, b) =>
             (a['algo_version'] as int) > (b['algo_version'] as int) ? a : b);
         final version = served['algo_version'] as int;
         if (version > _servedAlgoCeiling ||
+            served['finalized'] != 1 ||
             served['partial'] == 1 ||
             served['skipped'] == 1) {
-          continue;
-        }
-        if (stamps.containsKey(day) ? stamps[day] != version : rows.length > 1) {
           continue;
         }
         final incoming = {
@@ -15017,14 +15016,23 @@ class LocalDb {
                 },
             ],
         };
+        // The series carry no version of their own, so they must be known to be
+        // that row's. A strain rescale moves a band day's row past its stamp.
+        final stamp = incoming['metric_series_version']?.firstOrNull;
+        if (stamp?['algo_version'] != version &&
+            (rows.length > 1 || (stamp != null && stamp['source'] != 'band'))) {
+          continue;
+        }
         final changed = <String, int>{};
         await db.transaction((txn) async {
           await beforePageCommit(txn);
           // This device has its own row, maybe derived in the meantime.
+          // An older empty marker is not one.
           final own = await txn.query('day_result',
               columns: ['day_id'],
-              where: 'day_id = ? AND payload_json NOT LIKE $_importedPayloadLike',
-              whereArgs: [day],
+              where: 'day_id = ? AND payload_json NOT LIKE $_importedPayloadLike '
+                  'AND (skipped = 0 OR finalized = 1 OR algo_version >= ?)',
+              whereArgs: [day, version],
               limit: 1);
           if (own.isNotEmpty) return;
           Map? bundle(List<Map<String, Object?>> from) {
@@ -15175,6 +15183,9 @@ class LocalDb {
           // first, so a still-stuck attach fails THIS table's turn instead of
           // its `src` reads running exposed to the lock.
           await detachImp();
+          // Ahead of the days as well as after: a restore cut short in between
+          // must not leave old-scale days nothing will visit.
+          if (t == 'day_result') await rearmDayUpgrades();
           if (await mergeBulkTable(t)) continue;
           // The bulk copy can decline after it attached, and its own detach
           // may have failed: retry before the per-row reader touches `src`.
@@ -15965,11 +15976,7 @@ class LocalDb {
     // growth this walk exists to remove would come straight back with the
     // import. Rewind it.
     if ((counts['day_result'] ?? 0) > 0) {
-      await putComputeFreshness(kReencodeCursorKey, jsonEncode({}));
-      // Restored days may still be on an old score scale. Both rescales leave
-      // a day already on the new one alone, so they just run again.
-      await deleteComputeFreshness(kStressRescaleKey);
-      await deleteComputeFreshness(kStrainRescaleKey);
+      await rearmDayUpgrades();
     }
     // Same for the raw-free nap cleanup: imported old days, or legacy nap
     // edits recomposed into kept days, may carry the next-night nap double
