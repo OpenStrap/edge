@@ -8,6 +8,7 @@ import '../compute/vo2max_standing_read.dart' show kVo2maxStandingWindowSec;
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../l10n/athlete_type_text.dart';
+import '../state/prefs.dart' show Prefs;
 import '../state/vitals_only.dart';
 import 'notification_center.dart';
 import 'notification_event.dart';
@@ -74,7 +75,9 @@ Future<bool> checkAthleteTypeChange(
         route: kRouteAthleteType,
       ),
       allowPermissionPrompt: allowPermissionPrompt,
-      stillWanted: () => !VitalsOnlyMode.instance.on,
+      // Asked again just before it shows, and it cannot await: the stored
+      // value, off the store read above.
+      stillWanted: () => !(prefs.getBool(Prefs.vitalsOnly) ?? false),
     );
     // Only a note that was really shown counts as told: one held back by quiet
     // hours is tried again after the next derive.

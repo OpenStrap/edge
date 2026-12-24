@@ -141,6 +141,20 @@ void main() {
     expect(await stored(kAthleteTypeSidesKey), isNull);
   });
 
+  test('Vitals only turned on while the check runs withdraws the note',
+      () async {
+    await start({kAthleteTypeSidesKey: 'HHH', kAthleteTypeToldKey: 'HHH'});
+    final fired = await checkAthleteTypeChange(_man20, load: () async {
+      await (await SharedPreferences.getInstance())
+          .setBool(Prefs.vitalsOnly, true);
+      return const AthleteReadings(
+          vo2max: 60, hrrBpm: 25, hrrCount: 3, driftPct: 9, driftCount: 3);
+    });
+    expect(fired, isFalse);
+    expect(shown, isEmpty);
+    expect(await stored(kAthleteTypeToldKey), 'HHH');
+  });
+
   test('a failed read is logged, not told', () async {
     await start({kAthleteTypeSidesKey: 'HHH', kAthleteTypeToldKey: 'HHH'});
     final log = <String>[];
