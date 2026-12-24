@@ -34,10 +34,8 @@ struct WatchMetrics {
   var sleepMin: Int       // minutes asleep, -1 = none
   var needMin: Int        // sleep need (min); -1 = none — never fabricate 8h
   var hrv: Int            // RMSSD ms, -1 = none
-  var hrvBaseline: Int    // baseline RMSSD ms, -1 = none
   var rhr: Int            // bpm, -1 = none
   var coachLine: String
-  var battPct: Int        // strap battery %, -1 = unknown
   var updatedAt: Int      // epoch sec
   var themeDark: Bool     // mirror the app's Ember-on-Paper (false) / Char (true)
   /// The recovery ring exactly as Dart resolved it for the widgets
@@ -61,7 +59,7 @@ struct WatchMetrics {
 
   static let empty = WatchMetrics(
     hasData: false, readiness: -1, tier: -1, band: "", strain: -1, sleepMin: -1,
-    needMin: -1, hrv: -1, hrvBaseline: -1, rhr: -1, coachLine: "", battPct: -1,
+    needMin: -1, hrv: -1, rhr: -1, coachLine: "",
     updatedAt: 0, themeDark: true, recoveryState: 2, recoveryValue: "",
     recoverySub: "", recoveryWhy: "", recoveryFrac: -1, overnightWhy: "")
 
@@ -76,10 +74,8 @@ struct WatchMetrics {
       sleepMin: d.object(forKey: "sleep_min") as? Int ?? -1,
       needMin: d.object(forKey: "sleep_need_min") as? Int ?? -1,
       hrv: d.object(forKey: "hrv") as? Int ?? -1,
-      hrvBaseline: d.object(forKey: "hrv_baseline") as? Int ?? -1,
       rhr: d.object(forKey: "rhr") as? Int ?? -1,
       coachLine: d.string(forKey: "coach_line") ?? "",
-      battPct: d.object(forKey: "batt_pct") as? Int ?? -1,
       updatedAt: d.object(forKey: "updated_at") as? Int ?? 0,
       themeDark: d.object(forKey: "theme_dark") as? Bool ?? true,
       recoveryState: d.object(forKey: "ring_recovery_state") as? Int ?? 2,
@@ -118,7 +114,6 @@ struct WatchMetrics {
   // "" = no measurement. The score the phone calls READINESS out of 100 is not
   // a percentage and is not called Recovery — one number, one name, one unit.
 
-  var readinessText: String { readiness >= 0 ? "\(readiness)" : "" }
   /// Strain is a per-day total: -1 once the day it was pushed on is over.
   private var todayStrain: Double {
     guard updatedAt > 0 else { return strain }

@@ -17,11 +17,11 @@ import WatchConnectivity
 final class WatchBridge: NSObject, WCSessionDelegate {
   static let shared = WatchBridge()
 
-  // The keys mirrored from WidgetService.push()/pushBattery(). Kept in lockstep
+  // The keys mirrored from WidgetService.push(). Kept in lockstep
   // with lib/widget/widget_service.dart and OpenStrapWidget.swift.
   private static let intKeys = [
-    "readiness", "readiness_tier", "hrv", "hrv_baseline", "sleep_min",
-    "sleep_need_min", "rhr", "updated_at", "batt_pct", "batt_at",
+    "readiness", "readiness_tier", "hrv", "sleep_min",
+    "sleep_need_min", "rhr", "updated_at",
     "ring_recovery_state",
   ]
   // The resolved recovery ring and the held-over reason carry what the bare
@@ -31,10 +31,10 @@ final class WatchBridge: NSObject, WCSessionDelegate {
   // both widgets say why.
   private static let doubleKeys = ["strain", "ring_recovery_frac", "ring_sleep_tile_frac"]
   private static let stringKeys = [
-    "readiness_band", "coach_line", "batt_name", "overnight_why",
+    "readiness_band", "coach_line", "overnight_why",
     "ring_recovery_value", "ring_recovery_sub", "ring_recovery_why",
   ]
-  private static let boolKeys = ["has_data", "batt_charging", "theme_dark", "vitals_only"]
+  private static let boolKeys = ["has_data", "theme_dark", "vitals_only"]
 
   private var appGroupId: String {
     Bundle.main.object(forInfoDictionaryKey: "OpenStrapAppGroupIdentifier") as? String
