@@ -1263,8 +1263,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       final on = await AutoWorkoutImport.isEnabled();
       if (!mounted) return;
       setState(() => _autoImport = on);
-      if (on) unawaited(AutoWorkoutImport.maybeRun());
+      if (on) await _autoImportNow();
     }();
+  }
+
+  /// The hourly import, and the signal that makes this tab and the others read
+  /// the rows it stored.
+  Future<AutoImportOutcome> _autoImportNow() async {
+    final res = await AutoWorkoutImport.maybeRun();
+    if (res == AutoImportOutcome.ran && mounted) {
+      appOf(context)?.bumpInsights();
+    }
+    return res;
   }
 
   Future<void> _setAutoImport(bool v) async {
@@ -1278,7 +1288,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     }
     // Never prompts: the tick only arms the hourly sweep. The refresh icon
     // beside it is what asks for access, so say so when it is still needed.
-    final res = await AutoWorkoutImport.maybeRun();
+    final res = await _autoImportNow();
     if (!mounted || !_autoImport || _importing || run != _importRun) return;
     final failed = res == AutoImportOutcome.failed;
     if (!failed && res != AutoImportOutcome.skipped) return;

@@ -3455,11 +3455,14 @@ class AppState extends ChangeNotifier {
       await _ensureRemindersScheduled();
       await _maybeNotifyStepGoal();
       await _maybeNotifyInactivity();
-      // Opt-in auto-import of Health workouts (off by default; self-gates on
-      // permission + a 1 h throttle — see AutoWorkoutImport). Foreground
+      // Auto-import of Health workouts (on by default; self-gates on
+      // permission + a 1 h throttle, see AutoWorkoutImport). Foreground
       // cadence is the trigger: workouts are not live data, and this never
       // prompts.
-      unawaited(AutoWorkoutImport.maybeRun());
+      unawaited(AutoWorkoutImport.maybeRun().then((r) {
+        // The tabs are kept alive, so new rows need the re-read signal.
+        if (r == AutoImportOutcome.ran && !_disposed) bumpInsights();
+      }));
       await _maybeGenerateBriefing();
       unawaited(_checkSchemaHealth()); // throttled internally to 24h
       // Staleness-escalation meta-layer: the SAME check the headless path
