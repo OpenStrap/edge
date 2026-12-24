@@ -353,6 +353,39 @@ double? percentileHr(List<SmartWakeSample> samples, double p) {
   return valid[idx];
 }
 
+/// [percentileHr] from [counts] (rows per heart rate, lowest first).
+double? percentileHrFromCounts(List<({double hr, int n})> counts, double p) {
+  final valid = [
+    for (final c in counts)
+      if (c.hr > 30.0 && c.hr < 200.0) c,
+  ];
+  final total = valid.fold(0, (a, c) => a + c.n);
+  if (total < 30) return null;
+  final idx = (total * p).floor().clamp(0, total - 1);
+  var seen = 0;
+  for (final c in valid) {
+    seen += c.n;
+    if (seen > idx) return c.hr;
+  }
+  return null;
+}
+
+/// True when [recent] and the night's HR floor alone already make
+/// [likelyLightSleep] answer false: under 30 samples in the trailing three
+/// minutes, or no HR arousal over [baselineHr]. Lets the caller skip reading
+/// the whole baseline window. A null [baselineHr] rules nothing out by HR.
+bool smartWakeRuledOut({
+  required List<SmartWakeSample> recent,
+  required double? baselineHr,
+  required double arousalBpm,
+  required DateTime now,
+}) {
+  final hrWindow = trailingSamples(recent, 180, now: now);
+  if (hrWindow.length < 30) return true;
+  return baselineHr != null &&
+      _mean([for (final s in hrWindow) s.hr]) < baselineHr + arousalBpm;
+}
+
 /// The median of the valid HR readings in [samples], or null unless at least
 /// 30 valid ones (30 < hr < 200; the off-skin sentinel 0 is not one) are
 /// there. The same floor [percentileHr] holds, so rows that function refused

@@ -3846,6 +3846,26 @@ class LocalDb {
     );
   }
 
+  /// How many of the [onehzHrAccelBetween] rows hold each heart rate, lowest
+  /// first: the same rows, a few dozen groups instead of one map a second.
+  static Future<List<({double hr, int n})>> onehzHrCountsBetween(
+    int sinceEpochSec,
+    int untilEpochSec,
+  ) async {
+    final db = await instance;
+    final rows = await db.rawQuery(
+      'SELECT hr, COUNT(*) AS n FROM decoded_onehz '
+      'WHERE rec_ts >= ? AND rec_ts <= ? '
+      'AND hr IS NOT NULL AND ax IS NOT NULL AND ay IS NOT NULL AND az IS NOT NULL '
+      'GROUP BY hr ORDER BY hr',
+      [sinceEpochSec, untilEpochSec],
+    );
+    return [
+      for (final r in rows)
+        (hr: (r['hr'] as num).toDouble(), n: (r['n'] as num).toInt()),
+    ];
+  }
+
   /// sleep_nap — the user's edits to a day's naps.
   ///
   /// Separate from `sleep_override` on purpose: that table means "the main
@@ -16573,6 +16593,19 @@ class LocalDb {
       limit: 1,
     );
     return rows.isEmpty ? null : rows.first;
+  }
+
+  /// When [key]'s row was last written, without its payload. Null: no row.
+  static Future<int?> baselineUpdatedAt(String key) async {
+    final db = await instance;
+    final rows = await db.query(
+      'baselines',
+      columns: ['updated_at'],
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first['updated_at'] as int?;
   }
 
   static Future<int> activityReviewRevision() async {

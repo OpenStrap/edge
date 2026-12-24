@@ -641,6 +641,8 @@ class AppState extends ChangeNotifier {
     _hrPriority =
         (await LocalDb.signalPriorities())[InputSignal.hr1Hz.name] ?? const [];
     await refreshWearableSource();
+    // The scale watcher ends itself while no scale is paired; one may be now.
+    if (initialized && !_background && _sensors.isNotEmpty) startScaleWatcher();
     notifyListeners();
   }
 
@@ -4694,6 +4696,12 @@ class AppState extends ChangeNotifier {
   Future<int> eveningSlotMin() async => (await AiPrefs.load())
       .resolvedEveningMin(bedtimeMinOfDay: (await _readCrossdaySummary()).bedtimeMin);
 
+  /// The last [_readCrossdaySummary] and the `updated_at` it was parsed from.
+  (
+    int,
+    ({double? bedtimeMin, double? wakeMin, List<Map<String, dynamic>> recent})
+  )? _crossdaySummary;
+
   /// Everything the reminder scheduler needs from the crossday rollup, in ONE
   /// read: the Sleep Coach's recommended bedtime and typical wake (local
   /// minutes past midnight, or null when not yet learned) and the per-day
@@ -4701,11 +4709,18 @@ class AppState extends ChangeNotifier {
   /// place because three schedules hang off it — check-in, wind-down, nightly
   /// sweep, weekly lookback — and a second copy of this parse is a second
   /// thing to get wrong.
+  ///
+  /// Parsed once per write of the rollup: the bedtime guard asks on every 30 s
+  /// keep-alive tick until a bedtime is learned, and every stored burst asks
+  /// again, while the bundle only changes when a derive lands.
   Future<
       ({double? bedtimeMin,
       double? wakeMin,
       List<Map<String, dynamic>> recent})> _readCrossdaySummary() async {
     try {
+      final stamp = await LocalDb.baselineUpdatedAt('crossday');
+      final memo = _crossdaySummary;
+      if (stamp != null && memo != null && memo.$1 == stamp) return memo.$2;
       final cd = await LocalDb.baseline('crossday');
       final m = cd?['payload_json'];
       if (m is! String) {
@@ -4732,7 +4747,10 @@ class AppState extends ChangeNotifier {
           for (final r in rawRecent)
             if (r is Map) r.cast<String, dynamic>(),
       ];
-      return (bedtimeMin: bedtime, wakeMin: wake, recent: recent);
+      final summary = (bedtimeMin: bedtime, wakeMin: wake, recent: recent);
+      final readAt = cd?['updated_at'];
+      if (readAt is int) _crossdaySummary = (readAt, summary);
+      return summary;
     } catch (_) {
       // No rollup → no learned bedtime/wake and an empty week: every consumer
       // has its own honest silence for that.
@@ -7470,6 +7488,26 @@ class AppState extends ChangeNotifier {
       // rows and percentileHr returns null — the median fallback handles that.
       final baselineWindowStart = now.subtract(const Duration(hours: 3));
       final baselineWindowEnd = now.subtract(const Duration(minutes: 3));
+      final recentSamples = [
+        for (final r in recentRows) SmartWakeSample.fromRow(r),
+      ];
+      // Most ticks end here: too little recent data, or no HR rise over the
+      // night's floor. The floor comes from a count per HR value, so those
+      // ticks do not pull three hours of 1 Hz rows across every 30 s.
+      if (smartWakeRuledOut(
+        recent: recentSamples,
+        baselineHr: percentileHrFromCounts(
+          await LocalDb.onehzHrCountsBetween(
+            baselineWindowStart.millisecondsSinceEpoch ~/ 1000,
+            baselineWindowEnd.millisecondsSinceEpoch ~/ 1000,
+          ),
+          0.10,
+        ),
+        arousalBpm: profile.hrArousalBpm,
+        now: now,
+      )) {
+        return;
+      }
       final baselineRows = await LocalDb.onehzHrAccelBetween(
         baselineWindowStart.millisecondsSinceEpoch ~/ 1000,
         baselineWindowEnd.millisecondsSinceEpoch ~/ 1000,
@@ -7489,9 +7527,6 @@ class AppState extends ChangeNotifier {
       // before this feature). Deliberately NO stored hr_min_night read here:
       // nothing writes that column (PR #628 dropped it), so reading it would
       // always yield null — a dead fallback that only pretends to exist.
-      final recentSamples = [
-        for (final r in recentRows) SmartWakeSample.fromRow(r),
-      ];
       if (baselineHr == null) {
         // The shipped fallback is the median of the 90 minutes before the
         // recent window, not of the whole 3 h the percentile just refused.
