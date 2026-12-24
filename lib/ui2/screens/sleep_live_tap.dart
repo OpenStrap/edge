@@ -57,7 +57,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
         case LiveSleepVerdict.ok:
           note = r.reanalysisFailed
               ? l?.sleepDetailReanalyseFailed ??
-                  'Your times are saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.'
+                  'Your change is saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.'
               : r.scored
                   ? l?.sleepLiveSavedScored ?? 'Saved. This night is already scored.'
                   : l?.sleepLiveSaved ??

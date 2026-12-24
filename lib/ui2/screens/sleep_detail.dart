@@ -1581,7 +1581,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                     'If your band has this night stored, it scores after the next sync.'
                 : null) ??
             l?.sleepDetailReanalyseFailed ??
-            'Your times are saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.';
+            'Your change is saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.';
       });
     }
     return failed == null;

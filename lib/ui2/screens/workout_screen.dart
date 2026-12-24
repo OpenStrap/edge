@@ -1274,12 +1274,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     // beside it is what asks for access, so say so when it is still needed.
     final res = await AutoWorkoutImport.maybeRun();
     if (!mounted || !_autoImport || _importing) return;
-    if (res != AutoImportOutcome.skipped) return;
+    final failed = res == AutoImportOutcome.failed;
+    if (!failed && res != AutoImportOutcome.skipped) return;
     final loc = AppLocalizations.of(context);
     setState(() {
-      _importNote = loc?.workoutAutoImportNeedsAccess(storeName) ??
-          'Tap the refresh arrow once to allow access to $storeName.';
-      _importFailed = false;
+      _importNote = failed
+          ? (loc?.workoutImportFailedRetry(storeName) ??
+              'Could not import from $storeName. Try again.')
+          : (loc?.workoutAutoImportNeedsAccess(storeName) ??
+              'Tap the refresh arrow once to allow access to $storeName.');
+      _importFailed = failed;
     });
   }
 

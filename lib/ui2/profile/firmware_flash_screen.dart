@@ -131,7 +131,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
         return l?.flashFailCancelled ?? 'Cancelled. Nothing was installed.';
       case FlashFailure.commitRejected:
         return l?.flashFailCommitRejected ??
-            'The strap refused to install the image.';
+            'The image was not installed. The strap refused it or never got the command.';
       case FlashFailure.commitUnknown:
         return l?.flashCommitUnknown ?? _commitUnknownFallback;
     }

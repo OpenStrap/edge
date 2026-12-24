@@ -928,7 +928,7 @@ class _DayTimelineScreenState extends DetailState<DayTimelineScreen, TimelineDat
               padding: const EdgeInsets.only(top: S.x2),
               child: Text(
                 l?.dayTimelineDeviceBounded(_deviceOldest ?? '') ??
-                    'Per-device heart rate is only available from '
+                    'Heart rate from this device is only available from '
                         '${_deviceOldest ?? ''}.',
                 style: F.over.copyWith(color: P.of(c).ink3),
               ),

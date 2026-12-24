@@ -93,4 +93,29 @@ void main() {
     await first;
     await t.pumpAndSettle();
   });
+
+  testWidgets('the end of a sync leaves another screen\'s message up',
+      (t) async {
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox();
+      })),
+    ));
+    final gate = Completer<bool>();
+    final run = syncWith(ctx,
+        start: (_) => 'go', sync: () => gate.future, fail: (_) => 'failed');
+    await t.pump();
+    final m = ScaffoldMessenger.of(ctx)..removeCurrentSnackBar();
+    m.showSnackBar(const SnackBar(
+        content: Text('other'), duration: Duration(minutes: 1)));
+    await t.pump();
+    gate.complete(true);
+    await run;
+    await t.pump(const Duration(seconds: 1));
+    expect(_text(t), 'other');
+    m.clearSnackBars();
+    await t.pumpAndSettle();
+  });
 }

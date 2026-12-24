@@ -332,7 +332,7 @@ void main() {
       nowFn: () => DateTime(2026, 10, 1, 12),
     );
     expect(health.reads, 1);
-    expect(out, AutoImportOutcome.skipped);
+    expect(out, AutoImportOutcome.failed);
   });
 
   group('a workout deleted in the health app leaves the history', () {

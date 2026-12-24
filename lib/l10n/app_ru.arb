@@ -449,7 +449,7 @@
   },
   "flashFailVerify": "Браслет не подтвердил образ. Ничего не установлено.",
   "flashFailCancelled": "Отменено. Ничего не установлено.",
-  "flashFailCommitRejected": "Браслет отказался устанавливать образ.",
+  "flashFailCommitRejected": "Образ не установлен. Браслет отклонил его или не получил команду.",
   "flashPickUnreadable": "Не удалось прочитать этот файл.",
   "flashConfirmTitle": "Установить этот образ?",
   "flashConfirmBody": "Браслет получил файл и проверил его. Ничего не будет установлено, пока вы не нажмёте «Уверен», и это нельзя отменить.\n\n{name}\nsha256 {sha}",
@@ -1691,7 +1691,7 @@
     }
   },
   "dayTimelineTaggedTitle": "Отметки",
-  "dayTimelineDeviceBounded": "Пульс по устройствам доступен только с {oldest}.",
+  "dayTimelineDeviceBounded": "Пульс с этого устройства доступен только с {oldest}.",
   "@dayTimelineDeviceBounded": {
     "placeholders": {
       "oldest": {
@@ -4180,7 +4180,7 @@
   "sleepDetailCorrectionFailedTitle": "Исправление не применено",
   "sleepDetailBedTimeHelp": "КОГДА ВЫ ЛЕГЛИ В ПОСТЕЛЬ",
   "sleepDetailWakeTimeHelp": "КОГДА ВЫ ВСТАЛИ",
-  "sleepDetailReanalyseFailed": "Время сохранено, но эта ночь не обновилась. Откройте «Аналитика» и запустите повторный анализ.",
+  "sleepDetailReanalyseFailed": "Изменение сохранено, но эта ночь не обновилась. Откройте «Аналитика» и запустите повторный анализ.",
   "sleepDetailWindowUnrecorded": "Время сохранено, но браслет почти всё это время ничего не записывал (был снят или заряжался), поэтому оценивать нечего.",
   "sleepDetailWindowNoSleep": "Время сохранено, но в записях браслета за эти часы нет сна, который можно оценить.",
   "sleepDetailNightUnrecorded": "Пульс указывает на ночной сон, но большую часть ночи браслет записал слишком мало данных о движении, поэтому оценивать нечего.",
@@ -4429,7 +4429,7 @@
   "workoutMechanicalLoadTitle": "Механическая нагрузка",
   "workoutKgLiftedUnit": "кг поднято",
   "workoutTonnageFootnoteIntro": "Повторы × вес по подходам, в которых вы указали вес. ",
-  "workoutTonnageFootnotePartial": "Подходы без веса не учитываются, поэтому реальный итог больше. ",
+  "workoutTonnageFootnotePartial": "Подходы без веса не учитываются, поэтому реальный итог может быть больше. ",
   "workoutTonnageFootnoteOutro": "Не сравнивайте итоги разных упражнений. Не учитывается в нагрузке и восстановлении.",
   "workoutOverreachHeadline": "Нагрузка за 7 дней в {ratio} раза выше обычной за шесть недель, а пульс в покое был повышен в {nightsElevated} из {nightsConsidered} ночей.",
   "@workoutOverreachHeadline": {
@@ -8496,7 +8496,7 @@
   "capReasonLiveSessions": "Во время сеансов в реальном времени",
   "slotEveryDay": "Каждый день",
   "slotWorkoutsOnly": "Только тренировки",
-  "pairWearableCardNote": "Экспериментально. Заполняет дни без данных браслета.",
+  "pairWearableCardNote": "Экспериментально. Пока это ваше активное устройство, оно заполняет дни без данных браслета.",
   "pairWhatItSends": "Что передаёт",
   "capReasonUnconfirmed": "Если устройство это передаёт, не подтверждено",
   "capReasonPebble2Only": "Только Pebble 2. У 2 SE нет датчика пульса.",
@@ -10566,7 +10566,7 @@
   "homeWearableLoadFailedTitle": "Не удалось прочитать показания устройства",
   "welcomePassphraseWrong": "Неверная парольная фраза, или файл был изменён.",
   "alarmTurnOffAllTitle": "Выключить все будильники?",
-  "alarmTurnOffAllBody": "Ни один не сработает, пока вы не включите его снова.",
+  "alarmTurnOffAllBody": "Ни один не сработает, пока вы не включите его снова. Неподключённый браслет может завибрировать, пока не получит изменение.",
   "alarmTurnOffAllConfirm": "Выключить все",
   "alarmTurnOffAllKeep": "Оставить",
   "intervalsDisconnectTitle": "Отключить intervals.icu?",
@@ -10613,7 +10613,7 @@
   "reportMyReportsCopySub": "Нажмите, чтобы скопировать ID. Будет удалён {date}",
   "@reportMyReportsCopySub": {"placeholders": {"date": {"type": "String"}}},
   "guideEndTitle": "Конец инструкции",
-  "guideStartStep4Short": "Чтобы остановить, нажмите красный квадрат (**{finish}**), и откроются итоги. Тренировка короче минуты удаляется, если вы не записали ни одного подхода.",
+  "guideStartStep4Short": "Чтобы остановить, нажмите красный квадрат (**{finish}**) и подтвердите. Откроются итоги. Тренировка короче минуты удаляется, если вы не записали ни одного подхода.",
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Не видите «{row}»?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},

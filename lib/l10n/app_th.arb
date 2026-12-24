@@ -1019,7 +1019,7 @@
   "flashFailData": "สายรัดปฏิเสธข้อมูลที่ไบต์ {offset} ไม่มีการติดตั้งใด ๆ",
   "flashFailVerify": "สายรัดตรวจสอบอิมเมจไม่ผ่าน ไม่มีการติดตั้งใด ๆ",
   "flashFailCancelled": "ยกเลิกแล้ว ไม่มีการติดตั้งใด ๆ",
-  "flashFailCommitRejected": "สายรัดปฏิเสธการติดตั้งอิมเมจ",
+  "flashFailCommitRejected": "ไม่ได้ติดตั้งอิมเมจ สายรัดปฏิเสธหรือไม่ได้รับคำสั่ง",
   "flashPickUnreadable": "ไม่สามารถอ่านไฟล์นั้นได้",
   "flashConfirmTitle": "ติดตั้งอิมเมจนี้หรือไม่?",
   "flashConfirmBody": "สายรัดได้รับไฟล์และตรวจสอบแล้ว จะไม่มีการติดตั้งใด ๆ จนกว่าคุณจะกดยืนยัน และไม่สามารถย้อนกลับได้\n\n{name}\nsha256 {sha}",
@@ -3651,7 +3651,7 @@
   "@dayTimelineTaggedTitle": {
     "description": "Fallback day-note title when a journal entry has tags but no written note."
   },
-  "dayTimelineDeviceBounded": "อัตราการเต้นของหัวใจแยกอุปกรณ์มีตั้งแต่ {oldest} เท่านั้น",
+  "dayTimelineDeviceBounded": "อัตราการเต้นของหัวใจจากอุปกรณ์นี้มีตั้งแต่ {oldest} เท่านั้น",
   "@dayTimelineDeviceBounded": {
     "description": "Copy shown instead of a per-device curve when the day is outside decoded_onehz retention.",
     "placeholders": {
@@ -8700,7 +8700,7 @@
   "@sleepDetailWakeTimeHelp": {
     "description": "Help text on the time picker for when the user got up."
   },
-  "sleepDetailReanalyseFailed": "บันทึกเวลาแล้ว แต่คืนนี้ยังไม่อัปเดต เปิด “การวิเคราะห์” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
+  "sleepDetailReanalyseFailed": "บันทึกการเปลี่ยนแปลงแล้ว แต่คืนนี้ยังไม่อัปเดต เปิด “การวิเคราะห์” แล้วแตะ “วิเคราะห์ทั้งหมดอีกครั้ง”",
   "sleepDetailWindowUnrecorded": "บันทึกเวลาแล้ว แต่สายรัดไม่ได้บันทึกเกือบตลอดช่วงนั้น เพราะถอดจากข้อมือหรือกำลังชาร์จ จึงไม่มีข้อมูลรายคืนให้คำนวณคะแนน",
   "sleepDetailWindowNoSleep": "บันทึกเวลาแล้ว แต่ข้อมูลสายรัดในช่วงนั้นไม่แสดงการนอนให้คำนวณคะแนน",
   "sleepDetailNightUnrecorded": "อัตราการเต้นหัวใจบ่งชี้การนอนหนึ่งคืน แต่สายรัดบันทึกการเคลื่อนไหวได้น้อยเกินไปเกือบตลอดช่วง จึงไม่มีข้อมูลรายคืนให้คำนวณคะแนน",
@@ -9199,7 +9199,7 @@
   "@workoutTonnageFootnoteIntro": {
     "description": "First sentence of the tonnage chart footnote"
   },
-  "workoutTonnageFootnotePartial": "เซตที่ไม่ได้ใส่น้ำหนักจะไม่ถูกนับ ยอดรวมจริงจึงสูงกว่านี้ ",
+  "workoutTonnageFootnotePartial": "เซตที่ไม่ได้ใส่น้ำหนักจะไม่ถูกนับ ยอดรวมจริงจึงอาจสูงกว่านี้ ",
   "@workoutTonnageFootnotePartial": {
     "description": "Conditional clause inserted into the tonnage footnote when some sets had no weight"
   },
@@ -17027,7 +17027,7 @@
   "@slotWorkoutsOnly": {
     "description": "Column and chip: the device is used only during workouts."
   },
-  "pairWearableCardNote": "ยังเป็นฟีเจอร์ทดลอง จะเติมวันที่ไม่มีข้อมูลจากสายรัด",
+  "pairWearableCardNote": "ยังเป็นฟีเจอร์ทดลอง ขณะที่เป็นอุปกรณ์สวมใส่ที่ใช้งานอยู่ จะเติมวันที่ไม่มีข้อมูลจากสายรัด",
   "@pairWearableCardNote": {
     "description": "Note under a ring’s or watch’s table on its device page; the switch is below it."
   },
@@ -18413,7 +18413,7 @@
   "homeWearableLoadFailedTitle": "อ่านค่าจากอุปกรณ์ไม่ได้",
   "welcomePassphraseWrong": "รหัสลับไม่ถูกต้อง หรือไฟล์ถูกแก้ไข",
   "alarmTurnOffAllTitle": "ปิดนาฬิกาปลุกทั้งหมด?",
-  "alarmTurnOffAllBody": "จะไม่มีรายการใดปลุกจนกว่าคุณจะเปิดอีกครั้ง",
+  "alarmTurnOffAllBody": "จะไม่มีรายการใดปลุกจนกว่าคุณจะเปิดอีกครั้ง สายรัดที่ไม่ได้เชื่อมต่ออาจยังสั่นได้จนกว่าจะได้รับการเปลี่ยนแปลง",
   "alarmTurnOffAllConfirm": "ปิดทั้งหมด",
   "alarmTurnOffAllKeep": "คงไว้",
   "intervalsDisconnectTitle": "ยกเลิกการเชื่อมต่อ intervals.icu?",
@@ -18459,7 +18459,7 @@
   "voiceCuesSampleFailed": "เล่นตัวอย่างเสียงไม่ได้ ตรวจสอบการเชื่อมต่อของคุณ",
   "reportMyReportsCopySub": "แตะเพื่อคัดลอก ID จะถูกลบในวันที่ {date}",
   "guideEndTitle": "จบคำแนะนำ",
-  "guideStartStep4Short": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) แล้วคุณจะเห็นสรุป การออกกำลังกายที่สั้นกว่าหนึ่งนาทีจะถูกทิ้ง เว้นแต่คุณบันทึกเซตไว้",
+  "guideStartStep4Short": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) แล้วยืนยัน คุณจะเห็นสรุป การออกกำลังกายที่สั้นกว่าหนึ่งนาทีจะถูกทิ้ง เว้นแต่คุณบันทึกเซตไว้",
   "guideAlarmNoRowTitle": "ไม่เห็น \"{row}\" ใช่ไหม",
   "guideAlarmNoRowBody": "**{row}** จะแสดงเมื่อจับคู่สายรัดแล้ว จับคู่สายรัดของคุณ แล้วเริ่มคำแนะนำนี้อีกครั้ง",
   "guideFixTimesNoButtonTitle": "ไม่เห็น \"{change}\" หรือ \"{set}\" ใช่ไหม",

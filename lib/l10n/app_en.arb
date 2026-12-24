@@ -1296,7 +1296,7 @@
   "@flashFailCancelled": {
     "description": "Install-an-image screen (WHOOP 5): FailCancelled"
   },
-  "flashFailCommitRejected": "The strap refused to install the image.",
+  "flashFailCommitRejected": "The image was not installed. The strap refused it or never got the command.",
   "@flashFailCommitRejected": {
     "description": "Install-an-image screen (WHOOP 5): FailCommitRejected"
   },
@@ -3983,7 +3983,7 @@
   "@dayTimelineTaggedTitle": {
     "description": "Fallback day-note title when a journal entry has tags but no written note."
   },
-  "dayTimelineDeviceBounded": "Per-device heart rate is only available from {oldest}.",
+  "dayTimelineDeviceBounded": "Heart rate from this device is only available from {oldest}.",
   "@dayTimelineDeviceBounded": {
     "description": "Copy shown instead of a per-device curve when the day is outside decoded_onehz retention.",
     "placeholders": {
@@ -9160,7 +9160,7 @@
   "@sleepDetailWakeTimeHelp": {
     "description": "Help text on the time picker for when the user got up."
   },
-  "sleepDetailReanalyseFailed": "Your times are saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.",
+  "sleepDetailReanalyseFailed": "Your change is saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.",
   "sleepDetailWindowUnrecorded": "Your times are saved, but the band wasn’t recording for most of those hours (off your wrist or charging), so there’s no night to score.",
   "sleepDetailWindowNoSleep": "Your times are saved, but the band’s recordings for those hours show no sleep to score.",
   "sleepDetailNightUnrecorded": "Your heart rate shows a night’s sleep, but the band recorded too little movement data for most of it, so there’s no night to score.",
@@ -9662,7 +9662,7 @@
   "@workoutTonnageFootnoteIntro": {
     "description": "First sentence of the tonnage chart footnote"
   },
-  "workoutTonnageFootnotePartial": "Sets logged without a weight are not counted, so the real total is higher. ",
+  "workoutTonnageFootnotePartial": "Sets logged without a weight are not counted, so the real total may be higher. ",
   "@workoutTonnageFootnotePartial": {
     "description": "Conditional clause inserted into the tonnage footnote when some sets had no weight"
   },
@@ -17708,7 +17708,7 @@
   "@slotWorkoutsOnly": {
     "description": "Column and chip: the device is used only during workouts."
   },
-  "pairWearableCardNote": "Experimental. It fills days that have no band data.",
+  "pairWearableCardNote": "Experimental. While it is your active wearable, it fills days that have no band data.",
   "@pairWearableCardNote": {
     "description": "Note under a ring’s or watch’s table on its device page; the switch is below it."
   },
@@ -20882,7 +20882,7 @@
   "homeWearableLoadFailedTitle": "Device readings could not be read",
   "welcomePassphraseWrong": "Wrong passphrase, or the file has been changed.",
   "alarmTurnOffAllTitle": "Turn off all alarms?",
-  "alarmTurnOffAllBody": "None of them will go off until you switch them back on.",
+  "alarmTurnOffAllBody": "None of them will go off until you switch them back on. A band that is not connected can still buzz until it gets the change.",
   "alarmTurnOffAllConfirm": "Turn off all",
   "alarmTurnOffAllKeep": "Keep them",
   "intervalsDisconnectTitle": "Disconnect intervals.icu?",
@@ -20929,7 +20929,7 @@
   "reportMyReportsCopySub": "Tap to copy the ID. It’s deleted on {date}",
   "@reportMyReportsCopySub": {"placeholders": {"date": {"type": "String"}}},
   "guideEndTitle": "End of the guide",
-  "guideStartStep4Short": "To stop, tap the red square (**{finish}**) and you land on the summary. A session under a minute is dropped unless you logged a set.",
+  "guideStartStep4Short": "To stop, tap the red square (**{finish}**) and confirm. You land on the summary. A session under a minute is dropped unless you logged a set.",
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Don't see \"{row}\"?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},

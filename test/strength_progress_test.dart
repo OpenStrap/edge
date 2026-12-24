@@ -230,7 +230,7 @@ void main() {
             loader: _rows([_row(1, 5, 100), _row(8, 12, 0), _row(8, 5, 90)])));
     expect(find.text('12 reps · 90 kg × 5'), findsOneWidget);
     expect(find.textContaining('0 kg × 12'), findsNothing);
-    expect(find.textContaining('the real total is higher'), findsOneWidget);
+    expect(find.textContaining('the real total may be higher'), findsOneWidget);
   });
 
   testWidgets('a session with no load at all makes the volume a floor too',
@@ -240,7 +240,7 @@ void main() {
         ExerciseProgressScreen('bench_press',
             loader: _rows(
                 [_row(1, 5, 100), _row(8, 12, null), _row(9, 5, 90)])));
-    expect(find.textContaining('the real total is higher'), findsOneWidget);
+    expect(find.textContaining('the real total may be higher'), findsOneWidget);
   });
 
   testWidgets('one session says its volume is a floor, with no chart to say it',
@@ -250,7 +250,7 @@ void main() {
         ExerciseProgressScreen('bench_press',
             loader: _rows([_row(8, 5, 90), _row(8, 12, null)])));
     expect(find.text('450 kg'), findsWidgets);
-    expect(find.textContaining('the real total is higher'), findsOneWidget);
+    expect(find.textContaining('the real total may be higher'), findsOneWidget);
   });
 
   testWidgets('a long history only builds the sessions on screen', (t) async {

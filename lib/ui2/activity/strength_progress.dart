@@ -394,7 +394,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
     if (partial) ...[
       const SizedBox(height: S.x2),
       Text(
-        '$volumeNote${l?.workoutTonnageFootnotePartial ?? 'Sets logged without a weight are not counted, so the real total is higher. '}'
+        '$volumeNote${l?.workoutTonnageFootnotePartial ?? 'Sets logged without a weight are not counted, so the real total may be higher. '}'
             .trimRight(),
         style: F.cap.copyWith(color: p.ink3),
       ),

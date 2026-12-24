@@ -332,8 +332,12 @@ class _ShareSheetState extends State<ShareSheet> {
               child: NavBar(l?.activityShareTitle ?? 'Share'),
             ),
             Expanded(
-              child: ListView(
+              // Not a ListView: Share is pinned, so the card has to be painted
+              // even while it is scrolled out of view.
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x8),
+                child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (r.private) ...[
                     StatusCard(
@@ -473,7 +477,7 @@ class _ShareSheetState extends State<ShareSheet> {
                     ),
                   ],
                 ],
-              ),
+              )),
             ),
             // Pinned: in the story format the card alone is taller than a
             // phone, and the one action sat under everything else.

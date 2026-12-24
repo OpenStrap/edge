@@ -3650,7 +3650,9 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(height: S.x3),
           Slow(section: HomeSection.core, child: firstWeekCard(c,
               days: _days.length,
-              nightSeen: !d.sleepMin.isEmpty || _days.length > 1,
+              nightSeen: !d.sleepMin.isEmpty ||
+                  d.heldOverNight != null ||
+                  _days.length > 1,
               strainScored: false,
               usualNights: baselineNights(d.baselines?['resting_hr']),
               recoveryNightsLeft: recoveryNightsLeft,
@@ -3773,7 +3775,9 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(height: S.x3),
           Slow(section: HomeSection.core, child: firstWeekCard(c,
               days: _days.length,
-              nightSeen: !d.sleepMin.isEmpty || _days.length > 1,
+              nightSeen: !d.sleepMin.isEmpty ||
+                  d.heldOverNight != null ||
+                  _days.length > 1,
               strainScored: !d.strain.isEmpty,
               recoveryNightsLeft: recoveryNightsLeft,
                 ),

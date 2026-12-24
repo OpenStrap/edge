@@ -36,6 +36,8 @@
 // derives from it yet, because no one on this project has held one
 // (ASSUMPTIONS R6).
 
+import 'dart:async' show unawaited;
+
 import '../../l10n/display_text.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
 import 'package:flutter/material.dart';
@@ -2352,19 +2354,21 @@ Future<void> syncWith(
   _manualSync = true;
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
-  // Stays up for as long as the sync does; hidden below on every exit.
-  // Nothing queued ahead, so the hide below takes this one down.
+  // Stays up for as long as the sync does; closed below on every exit, unless
+  // another screen has replaced it by then.
   messenger
     ?..clearSnackBars()
-    ..removeCurrentSnackBar()
-    ..showSnackBar(
-        SnackBar(content: Text(start(l)), duration: Motion.syncToast));
+    ..removeCurrentSnackBar();
+  var toast = messenger?.showSnackBar(
+      SnackBar(content: Text(start(l)), duration: Motion.syncToast));
+  final closed = toast?.closed;
+  if (closed != null) unawaited(closed.whenComplete(() => toast = null));
   final bool ok;
   try {
     ok = await sync();
   } finally {
     _manualSync = false;
-    messenger?.hideCurrentSnackBar();
+    toast?.close();
   }
   if (!c.mounted) return;
   messenger?.showSnackBar(

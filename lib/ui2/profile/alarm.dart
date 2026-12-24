@@ -584,7 +584,7 @@ class AlarmScreenView extends StatelessWidget {
                           title: l?.alarmTurnOffAllTitle ??
                               'Turn off all alarms?',
                           body: l?.alarmTurnOffAllBody ??
-                              'None of them will go off until you switch them back on.',
+                              'None of them will go off until you switch them back on. A band that is not connected can still buzz until it gets the change.',
                           remove: l?.alarmTurnOffAllConfirm ?? 'Turn off all',
                           keep: l?.alarmTurnOffAllKeep ?? 'Keep them',
                           icon: LucideIcons.bellOff);
