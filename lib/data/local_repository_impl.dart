@@ -783,7 +783,9 @@ class LocalRepositoryImpl extends LocalRepository {
       'anomaly': cd?['anomaly'],
       // Today's strain target, in the shape CoachData reads. Absent until
       // `strainTarget` has a recovery value, which the surfaces already handle.
-      'coach': coachToday(cd),
+      // Only from a rollup built today: the multi-day families may outlive
+      // their day, but an earlier day's readiness must not set this target.
+      'coach': cd?['built_for_day'] == todayDay ? coachToday(cd) : null,
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
