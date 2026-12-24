@@ -3838,8 +3838,14 @@ class AppState extends ChangeNotifier {
         },
       );
       await LocalDb.refreshComputeFreshness();
-      // Trends are rebuilt, so a failed post-import rebuild no longer stands.
-      if (runError == null && failedDays == 0) importRollupError = null;
+      // A clean pass can return before the rollup (a restore with no decoded
+      // data), so the post-import notice goes only once the rollup lands.
+      if (importRollupError != null &&
+          runError == null &&
+          failedDays == 0 &&
+          await _derive.rebuildRollup(_profile)) {
+        importRollupError = null;
+      }
       bumpInsights();
       return (
         days: n,

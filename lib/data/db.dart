@@ -11179,6 +11179,9 @@ class LocalDb {
     // legacy quantity on a day just re-stamped) has to go with it, or the new
     // version stamp makes it look current.
     Set<String> dropSeries = const {},
+    // Corrected values for series rows this write does not own: the value
+    // changes, the stamps saying who wrote it stay. Skipped on a partial row.
+    Map<String, double?> patchSeries = const {},
     // WHO produced these scalars — 'band' for a day this app derived from 1 Hz
     // records, a vendor tag for an importer. NULL is the default and means
     // UNKNOWN; it is never filled in with a guess, because the whole point of
@@ -11301,7 +11304,7 @@ class LocalDb {
               where: 'date = ? AND key = ?', whereArgs: [dayId, key]);
         }
         final seriesBatch = txn.batch();
-        for (final e in reviewedSeries.entries) {
+        for (final e in [...reviewedSeries.entries, ...patchSeries.entries]) {
           seriesBatch.insert('metric_series', {
             'date': dayId,
             'key': e.key,

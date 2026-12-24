@@ -143,8 +143,10 @@ FoodCsvParse parseFoodCsv(String csv) {
     final m = _dayMonthYear.firstMatch(row[iDate].trim());
     if (m == null || m.group(0)!.contains('.')) continue;
     final a = int.parse(m.group(1)!), b = int.parse(m.group(2)!);
-    if (a > 12 && a <= 31 && b <= 12) dayFirst = true;
-    if (b > 12 && b <= 31 && a <= 12) monthFirst = true;
+    // A row that is no date either way ("31/02") is skipped, so it proves nothing.
+    if (_normDate(row[iDate], dayFirst: false) == null) continue;
+    if (a > 12) dayFirst = true;
+    if (b > 12) monthFirst = true;
   }
 
   final out = <FoodEntry>[];
