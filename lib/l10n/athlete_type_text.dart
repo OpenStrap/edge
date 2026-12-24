@@ -6,24 +6,22 @@ import 'app_localizations.dart';
 
 String athleteTypeLine(AppLocalizations? l, AthleteType t) => switch (t) {
       AthleteType.gladiator =>
-        l?.atypeGladiator ?? 'Big engine, quick recovery, low heart rate drift.',
+        l?.atypeGladiator ??
+          'High power, fast regen, strong endurance.',
       AthleteType.raider => l?.atypeRaider ??
-          'Big engine and quick recovery; heart rate climbs during steady '
-              'workouts.',
+          'High power and fast regen; endurance has room to grow.',
       AthleteType.knight => l?.atypeKnight ??
-          'Big engine, low heart rate drift; slower to recover.',
+          'High power and strong endurance; regen has room to grow.',
       AthleteType.berserker => l?.atypeBerserker ??
-          'Big engine; slower to recover, and heart rate climbs during steady '
-              'workouts.',
+          'High power; regen and endurance have room to grow.',
       AthleteType.ranger => l?.atypeRanger ??
-          'Low heart rate drift and quick recovery; engine has room to grow.',
+          'Fast regen and strong endurance; power has room to grow.',
       AthleteType.ninja => l?.atypeNinja ??
-          'Quick recovery; heart rate climbs during steady workouts, and '
-              'engine has room to grow.',
+          'Fast regen; power and endurance have room to grow.',
       AthleteType.guardian => l?.atypeGuardian ??
-          'Low heart rate drift; engine and recovery have room to grow.',
+          'Strong endurance; power and regen have room to grow.',
       AthleteType.adventurer => l?.atypeAdventurer ??
-          'Early days on all three, the most room to move.',
+          'Power, regen and endurance all have room to grow.',
     };
 
 /// The English body of the change notification.

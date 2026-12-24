@@ -135,9 +135,9 @@ List<Widget> _body(BuildContext c, AthleteResult r) {
 }
 
 String _axisName(AppLocalizations? l, AthleteAxis a) => switch (a) {
-      AthleteAxis.engine => l?.atypeEngine ?? 'Engine',
-      AthleteAxis.rebound => l?.atypeRebound ?? 'Rebound',
-      AthleteAxis.durability => l?.atypeDurability ?? 'Durability',
+      AthleteAxis.engine => l?.atypeEngine ?? 'Power',
+      AthleteAxis.rebound => l?.atypeRebound ?? 'Regen',
+      AthleteAxis.durability => l?.atypeDurability ?? 'Endurance',
     };
 
 Widget _row(AppLocalizations? l, AthleteAxis a, AthleteResult r) {

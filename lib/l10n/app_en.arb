@@ -20037,17 +20037,17 @@
   "@atypeReadings": {
     "description": "Section title over the three axes."
   },
-  "atypeEngine": "Engine",
+  "atypeEngine": "Power",
   "@atypeEngine": {
-    "description": "Axis name: aerobic capacity, as in the size of an engine."
+    "description": "Axis name, a game stat: aerobic power (VO2max)."
   },
-  "atypeRebound": "Rebound",
+  "atypeRebound": "Regen",
   "@atypeRebound": {
-    "description": "Axis name: heart rate recovery after effort."
+    "description": "Axis name, a game stat: how fast heart rate falls after effort. Not the app's daily Recovery score: do not use that word."
   },
-  "atypeDurability": "Durability",
+  "atypeDurability": "Endurance",
   "@atypeDurability": {
-    "description": "Axis name: heart rate holding steady over a long effort."
+    "description": "Axis name, a game stat: heart rate holding steady over a long effort."
   },
   "atypeHigh": "High",
   "@atypeHigh": {
@@ -20093,35 +20093,35 @@
       }
     }
   },
-  "atypeGladiator": "Big engine, quick recovery, low heart rate drift.",
+  "atypeGladiator": "High power, fast regen, strong endurance.",
   "@atypeGladiator": {
     "description": "One-line description of the type Gladiator."
   },
-  "atypeRaider": "Big engine and quick recovery; heart rate climbs during steady workouts.",
+  "atypeRaider": "High power and fast regen; endurance has room to grow.",
   "@atypeRaider": {
     "description": "One-line description of the type Raider."
   },
-  "atypeKnight": "Big engine, low heart rate drift; slower to recover.",
+  "atypeKnight": "High power and strong endurance; regen has room to grow.",
   "@atypeKnight": {
     "description": "One-line description of the type Knight."
   },
-  "atypeBerserker": "Big engine; slower to recover, and heart rate climbs during steady workouts.",
+  "atypeBerserker": "High power; regen and endurance have room to grow.",
   "@atypeBerserker": {
     "description": "One-line description of the type Berserker."
   },
-  "atypeRanger": "Low heart rate drift and quick recovery; engine has room to grow.",
+  "atypeRanger": "Fast regen and strong endurance; power has room to grow.",
   "@atypeRanger": {
     "description": "One-line description of the type Ranger."
   },
-  "atypeNinja": "Quick recovery; heart rate climbs during steady workouts, and engine has room to grow.",
+  "atypeNinja": "Fast regen; power and endurance have room to grow.",
   "@atypeNinja": {
     "description": "One-line description of the type Ninja."
   },
-  "atypeGuardian": "Low heart rate drift; engine and recovery have room to grow.",
+  "atypeGuardian": "Strong endurance; power and regen have room to grow.",
   "@atypeGuardian": {
     "description": "One-line description of the type Guardian."
   },
-  "atypeAdventurer": "Early days on all three, the most room to move.",
+  "atypeAdventurer": "Power, regen and endurance all have room to grow.",
   "@atypeAdventurer": {
     "description": "One-line description of the type Adventurer."
   },

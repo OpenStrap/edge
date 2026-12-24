@@ -62,9 +62,9 @@ Future<Map<PosterFormat, EmblemArt>> loadAthleteCardArt(AthleteType t) async {
 }
 
 String _axis(AppLocalizations? l, AthleteAxis a) => switch (a) {
-      AthleteAxis.engine => l?.atypeEngine ?? 'Engine',
-      AthleteAxis.rebound => l?.atypeRebound ?? 'Rebound',
-      AthleteAxis.durability => l?.atypeDurability ?? 'Durability',
+      AthleteAxis.engine => l?.atypeEngine ?? 'Power',
+      AthleteAxis.rebound => l?.atypeRebound ?? 'Regen',
+      AthleteAxis.durability => l?.atypeDurability ?? 'Endurance',
     };
 
 /// One line that shrinks rather than wraps or is cut. [base] is an F token

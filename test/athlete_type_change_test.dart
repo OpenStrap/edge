@@ -77,8 +77,8 @@ void main() {
     expect(shown.single.title, 'Your athlete type changed');
     expect(
         shown.single.body,
-        'Gladiator to Raider. Big engine and quick recovery; heart rate climbs '
-        'during steady workouts.');
+        'Gladiator to Raider. High power and fast regen; endurance has room '
+        'to grow.');
     expect(shown.single.route, kRouteAthleteType);
     expect(await stored(kAthleteTypeSidesKey), 'HHL');
   });

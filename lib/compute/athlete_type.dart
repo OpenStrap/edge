@@ -64,6 +64,8 @@ const kSteadyActivities = {
   'Rowing',
 };
 
+/// The screens call these Power, Regen and Endurance. The code keeps its first
+/// names for them, here and in the string keys.
 enum AthleteAxis { engine, rebound, durability }
 
 /// The names are proper names, the same in every language.

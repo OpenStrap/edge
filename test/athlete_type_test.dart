@@ -271,12 +271,15 @@ void main() {
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: 18.5), _man20)));
       expect(find.text('Gladiator'), findsOneWidget);
       expect(
-          find.text('Big engine, quick recovery, low heart rate drift.'),
+          find.text('High power, fast regen, strong endurance.'),
           findsOneWidget);
+      for (final axis in ['Power', 'Regen', 'Endurance']) {
+        expect(find.text(axis), findsOneWidget);
+      }
       expect(find.text('High'), findsNWidgets(3));
       expect(find.text('Low'), findsNothing);
       expect(find.text('18.5'), findsNothing);
-      expect(find.text('Closest change: Rebound'), findsOneWidget);
+      expect(find.text('Closest change: Regen'), findsOneWidget);
       expect(
           find.text('Calculated from your last 90 days of data. '
               'Adapts as you train.'),

@@ -24,6 +24,9 @@ void main() {
         expect(t.takeException(), isNull, reason: type.label);
         expect(t.getSize(find.byType(AthleteCard)), f.size);
         expect(find.text(type.label), findsOneWidget);
+        for (final axis in ['Power', 'Regen', 'Endurance']) {
+          expect(find.text(axis), findsOneWidget);
+        }
         final highs =
             [type.engine, type.rebound, type.durability].where((h) => h).length;
         expect(find.text('High'), findsNWidgets(highs));
