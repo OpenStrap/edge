@@ -230,6 +230,19 @@ void main() {
     });
   });
 
+  group('a registered reminder still to come today', () {
+    final now = DateTime(2026, 8, 20, 19, 45);
+    int sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+
+    test('is tonight\'s old slot, not one shown or tomorrow\'s', () {
+      bool later(DateTime t) => NotificationCenter.dueLaterToday(sec(t), now);
+      expect(later(DateTime(2026, 8, 20, 20, 30)), isTrue);
+      expect(later(DateTime(2026, 8, 20, 19, 30)), isFalse);
+      expect(later(DateTime(2026, 8, 21, 19, 30)), isFalse);
+      expect(NotificationCenter.dueLaterToday(null, now), isFalse);
+    });
+  });
+
   group('a dose that came due is kept until it is answered', () {
     const on = NotificationPrefs(medsEnabled: true);
     const base = NotificationService.idMedsBase;
