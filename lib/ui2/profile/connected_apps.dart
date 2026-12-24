@@ -49,6 +49,11 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   void dispose() {
     _intervals.removeListener(_refresh);
     _intervals.cancelSignIn();
+    // After this frame: the messenger outlives the screen and cannot rebuild
+    // while the tree is being torn down.
+    if (_hueToast != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _hushHueSearching());
+    }
     super.dispose();
   }
 
@@ -88,20 +93,28 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(uiText(context, msg))));
   }
 
+  /// The search toast, while it is up.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _hueToast;
+
   /// Up while the bridge is being reached, which can take 10 seconds.
   void _sayHueSearching() {
-    // Nothing queued ahead, so the hide afterwards takes this one down.
+    // Nothing queued ahead, so it is the current one until it closes.
     final messenger = ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..removeCurrentSnackBar();
-    messenger.showSnackBar(SnackBar(
+    final toast = _hueToast = messenger.showSnackBar(SnackBar(
         duration: Motion.searchToast,
         content: Text(AppLocalizations.of(context)?.hueSearching ??
             'Looking for your Hue bridge.')));
+    toast.closed.whenComplete(() {
+      if (identical(_hueToast, toast)) _hueToast = null;
+    });
   }
 
   void _hushHueSearching() {
-    if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    final toast = _hueToast;
+    _hueToast = null;
+    toast?.close();
   }
 
   /// One wrapper for every action on this screen: a spinner-free busy guard

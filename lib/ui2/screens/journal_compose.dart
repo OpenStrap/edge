@@ -1379,6 +1379,32 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
     });
   }
 
+  /// What "Add to journal" will write, so none of it is unseen. Scrolls with
+  /// the turns: a long note must not push the input and the button off.
+  Widget _proposal(BuildContext c, JournalAiTurn last) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (last.tags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: S.x2),
+              child: Wrap(
+                spacing: S.x2,
+                runSpacing: S.x2,
+                children: [
+                  for (final t in last.tags)
+                    Pill(journalTagText(c, t), C.domMind),
+                ],
+              ),
+            ),
+          if (last.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: S.x2),
+              child: Text(last.note,
+                  style: F.cap.copyWith(color: P.of(c).ink2)),
+            ),
+        ],
+      );
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -1426,8 +1452,9 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
                         controller: _scroll,
                         padding: const EdgeInsets.symmetric(
                             horizontal: S.x4, vertical: S.x2),
-                        itemCount: _turns.length,
+                        itemCount: _turns.length + (last == null ? 0 : 1),
                         itemBuilder: (_, i) {
+                          if (i == _turns.length) return _proposal(c, last!);
                           final t = _turns[i];
                           return Align(
                             alignment: t.fromUser
@@ -1454,33 +1481,6 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
                         },
                       ),
               ),
-              if (last != null && last.tags.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
-                  child: Wrap(
-                    spacing: S.x2,
-                    runSpacing: S.x2,
-                    children: [
-                      for (final t in last.tags)
-                        Pill(journalTagText(c, t), C.domMind),
-                    ],
-                  ),
-                ),
-              // What "Add to journal" will write, so none of it is unseen.
-              if (last != null && last.note.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
-                  // Capped and scrolled: a long note must not push the input
-                  // and the button off the sheet.
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                        maxHeight: MediaQuery.of(c).size.height * 0.2),
-                    child: SingleChildScrollView(
-                      child: Text(last.note,
-                          style: F.cap.copyWith(color: p.ink2)),
-                    ),
-                  ),
-                ),
               if (_error != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),

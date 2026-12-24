@@ -140,7 +140,11 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
         }
         setState(() => _progress[p.id] = f);
       });
-      if (first) await _store.setEnabled(true);
+      // Still the only one: a second first download must not undo a switch
+      // turned off since.
+      if (first && _store.installedIds.length == 1) {
+        await _store.setEnabled(true);
+      }
     } catch (_) {
       // VoiceInstallException, or anything the store did not translate.
       if (mounted) _errors.add(p.id);

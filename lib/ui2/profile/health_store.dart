@@ -61,12 +61,13 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
   // not reliable for it.
   Future<void> _openHealthApp() async {
     try {
-      await launchUrl(Uri.parse('x-apple-health://'),
-          mode: LaunchMode.externalApplication);
-    } catch (_) {
-      await launchUrl(Uri.parse('app-settings:'),
-          mode: LaunchMode.externalApplication);
-    }
+      if (await launchUrl(Uri.parse('x-apple-health://'),
+          mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+    await launchUrl(Uri.parse('app-settings:'),
+        mode: LaunchMode.externalApplication);
   }
 
   void _refresh() {

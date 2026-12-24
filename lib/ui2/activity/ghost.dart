@@ -902,7 +902,8 @@ class _GhostSummaryState extends _GhostRead<GhostSummary, GhostComparison?> {
           retry();
         })
       : GhostSummaryCard(comparison,
-          hapticKey: identity,
+          // Not [identity]: a units change is the same race.
+          hapticKey: '${widget.sessionId}|${widget.ghostId}',
           held: comparison == null && Shown.placeholder(c, model.key)));
 }
 

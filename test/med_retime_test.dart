@@ -87,6 +87,19 @@ void main() {
     expect(out.single.since, 500);
   });
 
+  test('a reminding time keeps reminding when another lands on it', () {
+    final out = MedDb.retimedSchedule(
+      const [
+        MedSchedule(480, [1], remind: false),
+        MedSchedule(1200, [2]),
+      ],
+      480,
+      const MedSchedule(1200, [1], remind: false),
+    );
+    expect(out.single.days, [1, 2]);
+    expect(out.single.remind, isTrue);
+  });
+
   test('the older time keeps its start when it was already due every day', () {
     final out = MedDb.retimedSchedule(
       const [

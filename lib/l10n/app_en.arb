@@ -15778,7 +15778,7 @@
       }
     }
   },
-  "wearableBand": "In tests, off by about {band} on average from the same number worked out second by second. Single days can be further off.",
+  "wearableBand": "On simulated days, off by about {band} on average from the same number worked out second by second. Single days can be further off.",
   "@wearableBand": {
     "description": "Confidence line under a wearable value: the method's measured mean absolute error against 1 Hz data, from a synthetic validation run. An average, not a per-day bound.",
     "placeholders": {
@@ -15788,7 +15788,7 @@
       }
     }
   },
-  "wearableBandTruth": "On test nights this window's length is off by about {band} on average from the time in bed. Single nights can be further off.",
+  "wearableBandTruth": "On simulated nights this window's length is off by about {band} on average from the time in bed. Single nights can be further off.",
   "@wearableBandTruth": {
     "description": "Confidence line under a wearable's sleep window: the method's measured mean absolute error of the window's length against the time in bed the synthetic validation nights were built with (a length, not where the edges fall). An average, not a per-night bound.",
     "placeholders": {
@@ -15798,7 +15798,7 @@
       }
     }
   },
-  "wearableBandPartial": "A partial score from resting heart rate only. In tests, off by about {band} on average from the same partial score worked out second by second. It is not compared with full recovery.",
+  "wearableBandPartial": "A partial score from resting heart rate only. On simulated days, off by about {band} on average from the same partial score worked out second by second. It is not compared with full recovery.",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {
@@ -20908,7 +20908,7 @@
   "alarmStaleTitle": "The band still has an old alarm",
   "alarmStaleBody": "It is not in your list any more. It can still buzz unless the band gets your change before then.",
   "hueSearching": "Looking for your Hue bridge.",
-  "settingsQuietHoursRowSubHeld": "Holds notifications in this window. Your alarm and medication times still go off",
+  "settingsQuietHoursRowSubHeld": "Skips notifications in this window. Your alarm and medication times still go off",
   "settingsBuzzFromShortcutAndroidSteps": "Send the broadcast wtf.openstrap.openstrap_edge.BUZZ_STRAP with Package set to wtf.openstrap.openstrap_edge and this token as the “token” string extra. Without both, nothing happens.",
   "settingsBuzzFromShortcutIosSteps": "In the Shortcuts app, add the “Buzz Band” action. It buzzes only while Edge is connected to the band.",
   "coachBriefingNumbersSub": "The numbers each briefing was written from",

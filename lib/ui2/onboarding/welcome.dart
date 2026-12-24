@@ -430,7 +430,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 /// vendor export writes sessions and no days, and the gate used to sit there
 /// as though the import had not happened.
 Future<bool> settleOnboardImport(AppState app, ImportOutcome outcome) async {
-  return !outcome.nothingLanded;
+  if (outcome.nothingLanded) return false;
+  await app.noteImportLanded();
+  return true;
 }
 
 /// Route [paths] to the importer that understands them and normalise the

@@ -785,6 +785,10 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
   /// 30-day window is not slot 12 of a year.
   /// A notifier, so a scrub rebuilds only the chart and its panel.
   final _pick = ValueNotifier<int?>(null);
+
+  /// The day the drawn window ends on. Taken with the window, so a scrub after
+  /// midnight still names the day each slot was filled for.
+  DateTime _asOf = DateTime.now();
   List<String> _span = const [];
   String _spanKey = '';
 
@@ -985,7 +989,7 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         // derived. The painter breaks the line at a null rather than joining
         // over it, and the axis labels can be dated because the slots ARE the
         // dates.
-        final series = denseDays(all, win);
+        final series = denseDays(all, win, asOf: _asOf = DateTime.now());
         final vals = [for (final v in series) ?v];
         return [
         if (vals.isEmpty) ...[
@@ -1591,7 +1595,7 @@ builder: (c, _, _) => Scrubber(
         if (win >= 30 && spec.chartKey != 'wear' && wear.isNotEmpty)
           Builder(builder: (c) {
             final hrs = [
-              for (final v in denseDays(wear, win)) v == null ? null : v / 60,
+              for (final v in denseDays(wear, win, asOf: _asOf)) v == null ? null : v / 60,
             ];
             final have = [for (final v in hrs) ?v];
             if (have.isEmpty) return const SizedBox.shrink();
@@ -1635,7 +1639,7 @@ builder: (c, _, _) => Scrubber(
   /// with, walked through [DateTime]'s own calendar so the two days a year that
   /// are 23 or 25 hours long land on the right date.
   String _dayOfSlot(int i, int len) {
-    final n = DateTime.now();
+    final n = _asOf;
     return dayLabelOf(DateTime(n.year, n.month, n.day - (len - 1 - i)));
   }
 
@@ -1733,7 +1737,7 @@ builder: (c, _, _) => Scrubber(
     final multi = _labelSources(d);
     final who = multi ? _contributors(_labelsFor(day, d.coverage, d.sources)) : '';
     // Same labels for the whole scrub; only len, locale or the day can change them.
-    final spanKey = '$len|${l?.localeName}|${dayLabelOf(DateTime.now())}';
+    final spanKey = '$len|${l?.localeName}|${dayLabelOf(_asOf)}';
     if (spanKey != _spanKey) {
       _spanKey = spanKey;
       _span = [for (var k = 0; k < len; k++) dayNavLabel(_dayOfSlot(k, len), l)];

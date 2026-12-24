@@ -69,6 +69,10 @@ void main() {
         rollupError: 'boom');
     final hold = await settleOnboardImport(app, o);
     expect(hold, isTrue);
+    // On record already, so a restart before Continue does not start over.
+    expect(
+        (await SharedPreferences.getInstance()).getString('onboarding_choice'),
+        'imported');
     await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
         value: app, child: MaterialApp(home: _Gate(o, holding: hold))));
     await tester.pump();

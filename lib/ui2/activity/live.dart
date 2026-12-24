@@ -2475,7 +2475,11 @@ class _LiveStrengthState extends State<LiveStrength> {
         logged.remove(targetSet);
       } else {
         final idx = logged.indexOf(targetSet);
-        final isLatest = idx >= 0 && idx == logged.length - 1;
+        // Rest keeps running across an exercise change: a set of the last
+        // exercise must not become this one's next load.
+        final isLatest = idx >= 0 &&
+            idx == logged.length - 1 &&
+            targetSet.exerciseKey == key;
         if (idx >= 0) {
           logged[idx] = targetSet.copyWith(
             loadKg: res.loadKg,

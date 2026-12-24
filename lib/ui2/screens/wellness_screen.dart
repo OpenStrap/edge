@@ -2548,7 +2548,11 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
   /// alcohol, your resting HR ran 6 bpm higher" is the same finding the rho
   /// carried and a sentence a person can check against their own memory.
   String _headline(AppLocalizations? l, Map<String, dynamic> r) {
-    final field = localizedText(l, (r['field_label'] ?? '').toString());
+    // A custom field's name is the user's own, never translated.
+    final label = (r['field_label'] ?? '').toString();
+    final field = '${r['field']}'.startsWith('custom_')
+        ? label
+        : localizedText(l, label);
     final outcome = localizedText(l, (r['outcome_label'] ?? '').toString());
     final unit = localizedText(l, (r['unit'] ?? '').toString());
     if (r['binary'] == true) {

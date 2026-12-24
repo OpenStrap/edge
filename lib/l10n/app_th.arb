@@ -15141,7 +15141,7 @@
       }
     }
   },
-  "wearableBand": "ในการทดสอบ ต่างจากค่าเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} แต่ละวันอาจต่างมากกว่านี้",
+  "wearableBand": "ในวันจำลอง ต่างจากค่าเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} แต่ละวันอาจต่างมากกว่านี้",
   "@wearableBand": {
     "description": "Confidence line under a wearable value: the method's measured mean absolute error against 1 Hz data, from a synthetic validation run. An average, not a per-day bound.",
     "placeholders": {
@@ -15151,7 +15151,7 @@
       }
     }
   },
-  "wearableBandTruth": "ในคืนทดสอบ ความยาวช่วงนี้ต่างจากเวลาบนเตียงเฉลี่ยประมาณ {band} แต่ละคืนอาจต่างมากกว่านี้",
+  "wearableBandTruth": "ในคืนจำลอง ความยาวช่วงนี้ต่างจากเวลาบนเตียงเฉลี่ยประมาณ {band} แต่ละคืนอาจต่างมากกว่านี้",
   "@wearableBandTruth": {
     "description": "Confidence line under a wearable's sleep window: the method's measured mean absolute error of the window's length against the time in bed the synthetic validation nights were built with (a length, not where the edges fall). An average, not a per-night bound.",
     "placeholders": {
@@ -15161,7 +15161,7 @@
       }
     }
   },
-  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว ในการทดสอบ ต่างจากคะแนนบางส่วนเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนนการฟื้นตัวเต็มรูปแบบ",
+  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว ในวันจำลอง ต่างจากคะแนนบางส่วนเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนนการฟื้นตัวเต็มรูปแบบ",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {
@@ -18439,7 +18439,7 @@
   "alarmStaleTitle": "สายรัดยังมีนาฬิกาปลุกเก่าอยู่",
   "alarmStaleBody": "รายการนี้ไม่อยู่ในลิสต์ของคุณแล้ว แต่อาจยังสั่นได้หากสายรัดไม่ได้รับการเปลี่ยนแปลงก่อนถึงเวลา",
   "hueSearching": "กำลังค้นหา Hue bridge ของคุณ",
-  "settingsQuietHoursRowSubHeld": "พักการแจ้งเตือนในช่วงเวลานี้ แต่นาฬิกาปลุกและเวลากินยายังแจ้งเตือนตามปกติ",
+  "settingsQuietHoursRowSubHeld": "ข้ามการแจ้งเตือนในช่วงเวลานี้ แต่นาฬิกาปลุกและเวลากินยายังแจ้งเตือนตามปกติ",
   "settingsBuzzFromShortcutAndroidSteps": "ส่ง broadcast wtf.openstrap.openstrap_edge.BUZZ_STRAP โดยตั้ง Package เป็น wtf.openstrap.openstrap_edge และใส่โทเค็นนี้เป็น string extra ชื่อ “token” หากขาดอย่างใดอย่างหนึ่งจะไม่มีอะไรเกิดขึ้น",
   "settingsBuzzFromShortcutIosSteps": "ในแอปคำสั่งลัด เพิ่มการทำงาน “Buzz Band” สายรัดจะสั่นเมื่อ Edge เชื่อมต่ออยู่เท่านั้น",
   "coachBriefingNumbersSub": "ตัวเลขที่ใช้เขียนสรุปแต่ละฉบับ",
