@@ -20,6 +20,9 @@ class _Ring extends ReplayBandLink {
 
   List<int>? held;
 
+  /// When set, the ring goes quiet after the key install.
+  bool silentAfterInstall = false;
+
   /// When set, every key install is answered with this status instead.
   int? installStatus;
   static const List<int> nonce = [
@@ -47,6 +50,8 @@ class _Ring extends ReplayBandLink {
       final ok = held == null;
       if (ok) held = v.sublist(2);
       feed(kOuraNotifyChar, [0x25, 0x01, ok ? 0x00 : 0x01], atSec: 0);
+    } else if (silentAfterInstall) {
+      return;
     } else if (v.length == 3 && v[0] == 0x2f && v[2] == 0x2b) {
       feed(kOuraNotifyChar, [0x2f, 0x10, 0x2c, ...nonce], atSec: 0);
     } else if (v.length == 19 && v[0] == 0x2f && v[2] == 0x2d) {
@@ -159,6 +164,65 @@ void main() {
           install: false, replyWindow: _window, onKeyInstalled: () => taken++);
       expect(taken, 1,
           reason: 'a re-pair keeps the new key only if the ring took it');
+    });
+  });
+
+  group('a pairing that failed after the ring took the key', () {
+    final sent = List<int>.generate(16, (i) => 0x10 + i);
+    final fresh = List<int>.filled(16, 7);
+
+    test('is finished by the retry with that key, and none is sent', () async {
+      final ring = _Ring(null)..silentAfterInstall = true;
+      var taken = false;
+      final first = await ouraPairHandshake(ring, sent,
+          install: true,
+          replyWindow: const Duration(milliseconds: 50),
+          onKeyInstalled: () => taken = true);
+      expect(first.ok, isFalse);
+      expect(taken, isTrue);
+
+      final retry = _Ring(ring.held);
+      final step = ouraInstallSteps(pending: sent, fresh: fresh).first;
+      final second = await ouraPairHandshake(retry, step.key,
+          install: step.install, replyWindow: _window);
+      expect(second.ok, isTrue);
+      expect(retry.sentKeyInstall, isFalse);
+    });
+
+    test('a ring reset since is told apart, so the fresh key can follow',
+        () async {
+      final steps = ouraInstallSteps(pending: sent, fresh: fresh);
+      final ring = _Ring(null);
+      final proof = await ouraPairHandshake(ring, steps.first.key,
+          install: steps.first.install, replyWindow: _window);
+      expect(proof.ok, isFalse);
+      expect(proof.ringHasNoKey, isTrue);
+      final next = _Ring(null); // a new connection to the same ring
+      final install = await ouraPairHandshake(next, steps.last.key,
+          install: steps.last.install, replyWindow: _window);
+      expect(install.ok, isTrue);
+      expect(next.held, fresh);
+    });
+
+    test('with nothing pending only the fresh key is tried', () {
+      final step = ouraInstallSteps(pending: null, fresh: fresh).single;
+      expect(step.key, fresh);
+      expect(step.install, isTrue);
+    });
+
+    test('only an answered refusal counts as one', () async {
+      var refused = 0;
+      await ouraPairHandshake(_Ring(List.of(_appKey)), sent,
+          install: true,
+          replyWindow: _window,
+          onInstallRefused: () => refused++);
+      expect(refused, 1);
+      // A link nobody answers on.
+      await ouraPairHandshake(ReplayBandLink(), sent,
+          install: true,
+          replyWindow: const Duration(milliseconds: 50),
+          onInstallRefused: () => refused++);
+      expect(refused, 1, reason: 'a silent ring may hold the key');
     });
   });
 

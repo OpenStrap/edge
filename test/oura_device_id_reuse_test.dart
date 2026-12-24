@@ -34,6 +34,19 @@ void main() {
     });
   });
 
+  // Taking a new key means the ring was factory reset, so its counter is not
+  // the one the stored bookmark was read from.
+  test('a new key or a different ring drops the ring clock, a proof does not',
+      () {
+    bool resets({bool reused = true, bool same = true, bool install = false}) =>
+        ouraPairingResetsClock(
+            reused: reused, sameRing: same, install: install);
+    expect(resets(install: true), isTrue);
+    expect(resets(same: false), isTrue);
+    expect(resets(), isFalse);
+    expect(resets(reused: false, same: false, install: true), isFalse);
+  });
+
   _failedPairKeyTests();
 }
 
