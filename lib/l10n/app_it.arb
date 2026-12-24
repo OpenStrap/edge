@@ -3684,7 +3684,7 @@
   "healthWearNotUpdatedSince": "non aggiornato dalle {time}",
   "dayStrainWornAsOf": "Indossata alle {time}",
   "bandStatusFirmwareLockedTitle": "Probabilmente il firmware della fascia sta trattenendo i dati",
-  "bandStatusFirmwareLockedReason": "Questa fascia usa il firmware WHOOP 50.43, che può connettersi e rispondere all'app ma non inviare registrazioni né frequenza cardiaca in tempo reale finché non riceve un token di abbonamento firmato da WHOOP. È un possibile motivo per cui non arrivano dati. OpenStrap non può emettere quel token. Tutto ciò che è già salvato qui è al sicuro.",
+  "bandStatusFirmwareLockedReason": "Questa fascia usa il firmware WHOOP 50.43/50.44, che può connettersi e rispondere all'app ma non inviare registrazioni né frequenza cardiaca in tempo reale finché non riceve un token di abbonamento firmato da WHOOP. È un possibile motivo per cui non arrivano dati. OpenStrap non può emettere quel token. Tutto ciò che è già salvato qui è al sicuro.",
   "bandStatusFirmwareLockedFix": "Se è il firmware, nulla nell'app può cambiarlo, e questo avviso scompare quando la fascia torna a inviare registrazioni",
   "settingsSleepHmmRowTitle": "Fasi del sonno sperimentali (HMM)",
   "@settingsSleepHmmRowTitle": {
@@ -4818,5 +4818,6 @@
   "streakTierPhoenix": "Fenice",
   "streakDaysUnit": "{n, plural, one{giorno} other{giorni}}",
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
-  "streakTopTier": "Livello massimo"
+  "streakTopTier": "Livello massimo",
+  "whyHrvTooNoisy": "I tempi tra i battiti erano troppo disturbati per misurare l’HRV di questa notte."
 }

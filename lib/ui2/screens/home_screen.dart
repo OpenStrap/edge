@@ -2705,7 +2705,8 @@ class HomeData {
         settledRhr.value == null && provisionalRhr.value != null;
     final rhrProvisional = rhrFromProvisional && greyWhileSettling;
     final settledHrv = overnightMetric(
-        today, rmssd == null ? null : {'value': rmssd, 'unit': 'ms'}, l,
+        // With no value, today['hrv'] carries only the reason it was refused.
+        today, rmssd == null ? today['hrv'] : {'value': rmssd, 'unit': 'ms'}, l,
       );
     final hrvProv = today['hrv_provisional'];
     final provisionalRmssd = vitalsOn && hrvProv is Map && hrvProv['provisional'] == true
@@ -3408,9 +3409,10 @@ class _HomeScreenState extends State<HomeScreen>
               ],
                       ),
               const SizedBox(height: 2),
-              Text(prettyDay(_day ?? (mask ? todayLabel(widget.now) : d.dayId), l,
-                        ), style: F.cap.copyWith(color: p.ink3),
-                      ),
+              // A past day is already dated by the switcher.
+              if (isToday)
+                Text(prettyDay(_day ?? (mask ? todayLabel(widget.now) : d.dayId), l),
+                    style: F.cap.copyWith(color: p.ink3)),
               // How far the band's data reaches, always — the question "am I
               // looking at today, or at last night?" used to be answerable
               // only by opening Profile > Devices.

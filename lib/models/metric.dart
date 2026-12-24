@@ -249,6 +249,9 @@ String? whyFromNote(String? note, {String unit = 'nights'}) {
   if (s.isEmpty) return null;
   final need = needMessageFromNote(s, unit: unit);
   if (need != null) return need;
+  if (s.startsWith('rmssd_refused:')) {
+    return 'Beat timing was too noisy to measure HRV for this night.';
+  }
   if (s.startsWith('need_input:')) {
     final why = _inputWhy[_noteInput.firstMatch(s)?.group(1)];
     if (why == null) return null;

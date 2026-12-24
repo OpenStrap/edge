@@ -3619,7 +3619,7 @@
   "healthWearNotUpdatedSince": "sin actualizar desde {time}",
   "dayStrainWornAsOf": "Llevada, a las {time}",
   "bandStatusFirmwareLockedTitle": "Probablemente el firmware de la banda está reteniendo sus datos",
-  "bandStatusFirmwareLockedReason": "Esta banda usa el firmware 50.43 de WHOOP, que puede conectarse y responder a la app sin enviar registros ni frecuencia cardíaca en vivo hasta que haya en ella un token de membresía firmado por WHOOP. Es una posible razón de que no lleguen datos. OpenStrap no puede emitir ese token. Todo lo que ya está guardado aquí está a salvo.",
+  "bandStatusFirmwareLockedReason": "Esta banda usa el firmware 50.43/50.44 de WHOOP, que puede conectarse y responder a la app sin enviar registros ni frecuencia cardíaca en vivo hasta que haya en ella un token de membresía firmado por WHOOP. Es una posible razón de que no lleguen datos. OpenStrap no puede emitir ese token. Todo lo que ya está guardado aquí está a salvo.",
   "bandStatusFirmwareLockedFix": "Si es el firmware, la app no puede cambiarlo y el aviso desaparece cuando la banda vuelva a enviar registros",
   "settingsSleepHmmRowTitle": "Clasificación del sueño experimental (HMM)",
   "@settingsSleepHmmRowTitle": {
@@ -4816,5 +4816,6 @@
   "streakTierPhoenix": "Fénix",
   "streakDaysUnit": "{n, plural, one{día} other{días}}",
   "streakDaysCount": "{n, plural, one{{n} día} other{{n} días}}",
-  "streakTopTier": "Nivel máximo"
+  "streakTopTier": "Nivel máximo",
+  "whyHrvTooNoisy": "La señal entre latidos tenía demasiado ruido para medir la VFC de esta noche."
 }
