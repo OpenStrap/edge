@@ -149,7 +149,10 @@ class HealthData {
   Metric get hrv {
     final b = today['hrv'];
     final rmssd = b is Map ? b['rmssd'] as num? : null;
-    if (b is! Map) return Metric.empty;
+    // A held-over night's refusal is not today's reason, as on Home.
+    if (b is! Map || (rmssd == null && heldOverNightOf(today) != null)) {
+      return Metric.empty;
+    }
     return Metric.parse(
         {...b.cast<String, dynamic>(), 'value': rmssd, 'unit': 'ms'});
   }

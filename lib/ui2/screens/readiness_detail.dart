@@ -144,7 +144,9 @@ class ReadinessData {
       insightsStale: staleReasonOf(cd),
       // The held-over night is the last one with SLEEP, which need not have a
       // score. Date the sentence from the history below it, so the two agree.
-      heldOverNight: heldOverNightOf(today) == null || pointsOf(chart).isEmpty
+      // No date when the score predates the 90 days History counts.
+      heldOverNight: heldOverNightOf(today) == null ||
+              denseDays(pointsOf(chart), 90).every((v) => v == null)
           ? null
           : dayLabelOf(DateTime.fromMillisecondsSinceEpoch(
               pointsOf(chart).last.t * 1000)),

@@ -1613,7 +1613,9 @@ class BleEngine {
     try {
       final adapter = await FlutterBluePlus.adapterState.first
           .timeout(const Duration(seconds: 5));
-      if (adapter != BluetoothAdapterState.on) {
+      // `unknown` falls through and arms, as in connect (edge#1367).
+      if (adapter != BluetoothAdapterState.on &&
+          adapter != BluetoothAdapterState.unknown) {
         _log('OS autoConnect: adapter is ${adapter.name} — waiting for it to '
             'come back (event-driven, max ${wait.inMinutes} min) instead of '
             'arming a connect that cannot succeed.');
