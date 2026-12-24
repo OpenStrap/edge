@@ -1955,6 +1955,7 @@ class AppState extends ChangeNotifier {
     await prefs.remove(_kProfile);
     await prefs.remove(_kOnboard);
     _onboardChoice = null;
+    _settingsRestorePending = false;
     user = null;
     // user is null now, so this keeps nothing: every profile_photo_* file
     // goes, including strays a restored backup's missing photo left behind.
@@ -4359,6 +4360,8 @@ class AppState extends ChangeNotifier {
     // policies already trust).
     _lastRecTs = await LocalDb.getRecordFrontier() ?? lastSynced?.tsEpoch;
     _bandUntimedArchive = await LocalDb.hasGateDroppedArchive();
+    // Survives a relaunch: any import can land before the restore is retried.
+    _settingsRestorePending = await LocalDb.settingsRestorePending();
     await LocalDb.refreshComputeFreshness();
     final alarmPrefs = await SharedPreferences.getInstance();
     _savedAlarm = persistedAlarmEpoch(alarmPrefs, paired?.remoteId);
