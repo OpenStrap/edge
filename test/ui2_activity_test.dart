@@ -2847,11 +2847,15 @@ void main() {
             Brightness.light,
             1.0));
         await show(verts);
+        FlutterMap map() => t.widget(find.byType(FlutterMap));
         final first = layer();
+        final firstMap = map();
         await show(verts);
         expect(layer(), same(first));
+        expect(map(), same(firstMap));
         await show([...verts]);
         expect(layer(), isNot(same(first)));
+        expect(map(), isNot(same(firstMap)));
       });
 
       testWidgets('a theme flip keeps the map building', (t) async {
