@@ -415,7 +415,7 @@ class HealthWorkoutImporter {
     try {
       ownApp = (await PackageInfo.fromPlatform()).packageName;
     } catch (_) {}
-    final unread = <String>{};
+    final unread = <String, Set<String>>{};
     rows = workoutsFrom(points,
         ownApp: ownApp,
         parts: _isApple ? null : await _parts(points, ownApp, unread));
@@ -440,15 +440,8 @@ class HealthWorkoutImporter {
       for (final r in rows)
         if (!tombstones.contains(r.uuid)) r,
     ];
-    // Totals that could not be read this time must not blank stored ones.
-    final stored = <Object?>{
-      if (unread.isNotEmpty)
-        for (final r in await LocalDb.importedWorkouts(limit: -1)) r['uuid'],
-    };
-    await LocalDb.putImportedWorkouts([
-      for (final r in alive)
-        if (!unread.contains(r.uuid) || !stored.contains(r.uuid)) r.toRow(),
-    ]);
+    await LocalDb.putImportedWorkouts([for (final r in alive) r.toRow()],
+        unread: unread);
     // A workout deleted in the health app simply stops coming back, so the
     // upsert above never removes it. Anything stored in this window that the
     // read no longer returns goes. Only reached on a read that returned
@@ -489,26 +482,36 @@ class HealthWorkoutImporter {
 
   /// The distance, calorie and step records around each foreign workout. Read
   /// per workout: a month of steps from every app is far more rows. A workout
-  /// whose read fails goes into [unread] and is imported without totals.
+  /// whose read fails is still imported, and [unread] gets the totals no app had
+  /// a record for: the plugin answers a failed read with an empty list too.
   Future<Iterable<HealthDataPoint>> _parts(List<HealthDataPoint> workouts,
-      String? ownApp, Set<String> unread) async {
+      String? ownApp, Map<String, Set<String>> unread) async {
     // By uuid: two overlapping workouts return the same record twice.
     final out = <String, HealthDataPoint>{};
+    final wanted = {
+      for (final r in workoutsFrom(workouts, ownApp: ownApp)) r.uuid,
+    };
     for (final w in workouts) {
-      if (w.type != HealthDataType.WORKOUT || _isOwn(w, ownApp)) continue;
+      if (!wanted.remove(w.uuid)) continue;
+      var got = const <HealthDataPoint>[];
       try {
-        final got = await _health.getHealthDataFromTypes(
+        got = await _health.getHealthDataFromTypes(
           types: [for (final t in _readTypes) if (!types.contains(t)) t],
           startTime: w.dateFrom.subtract(_kPartSlack),
           endTime: w.dateTo.add(_kPartSlack),
         );
-        for (final p in got) {
-          out[p.uuid] = p;
-        }
       } catch (e) {
         debugPrint('[imported_workout] totals: $e');
-        unread.add(w.uuid);
       }
+      for (final p in got) {
+        out[p.uuid] = p;
+      }
+      final read = {for (final p in got) p.type};
+      unread[w.uuid] = {
+        if (!read.contains(HealthDataType.TOTAL_CALORIES_BURNED)) 'energy_kcal',
+        if (!read.contains(HealthDataType.DISTANCE_DELTA)) 'distance_m',
+        if (!read.contains(HealthDataType.STEPS)) 'steps',
+      };
     }
     return out.values;
   }

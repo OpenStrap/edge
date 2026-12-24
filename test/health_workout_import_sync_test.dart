@@ -59,8 +59,10 @@ class _FakeHealth extends Health {
 }
 
 /// The workouts read fine, the distance, calories and steps around them don't.
+/// The plugin either throws or, more often, answers with nothing.
 class _NoTotalsHealth extends _FakeHealth {
-  _NoTotalsHealth(super.points);
+  _NoTotalsHealth(super.points, {required this.throws});
+  final bool throws;
 
   @override
   Future<List<HealthDataPoint>> getHealthDataFromTypes({
@@ -70,7 +72,8 @@ class _NoTotalsHealth extends _FakeHealth {
     List<RecordingMethod> recordingMethodsToFilter = const [],
   }) async {
     if (!types.contains(HealthDataType.WORKOUT)) {
-      throw PlatformException(code: 'unavailable');
+      if (throws) throw PlatformException(code: 'unavailable');
+      return const [];
     }
     return points;
   }
@@ -163,15 +166,17 @@ void main() {
         'source': 'Strava',
       },
     ]);
-    final r = await HealthWorkoutImporter(
-      health: _NoTotalsHealth([_w('w1'), _w('w2')]),
-      isApple: false,
-    ).sync(now: DateTime(2026, 8, 2));
-    expect(r.workouts, 2);
-    expect({
-      for (final w in await LocalDb.importedWorkouts())
-        w['uuid']: w['distance_m'],
-    }, {'w1': 5000.0, 'w2': null});
+    for (final throws in [true, false]) {
+      final r = await HealthWorkoutImporter(
+        health: _NoTotalsHealth([_w('w1'), _w('w2')], throws: throws),
+        isApple: false,
+      ).sync(now: DateTime(2026, 8, 2));
+      expect(r.workouts, 2);
+      expect({
+        for (final w in await LocalDb.importedWorkouts())
+          w['uuid']: w['distance_m'],
+      }, {'w1': 5000.0, 'w2': null}, reason: 'throws: $throws');
+    }
   });
 
   test('a fully-tombstoned read reports zero, not the pre-filter count',

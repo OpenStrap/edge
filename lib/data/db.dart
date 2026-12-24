@@ -4707,17 +4707,26 @@ class LocalDb {
   }
 
   /// Upsert imported workouts. Idempotent on the health store's uuid.
+  /// [unread] names the columns of a workout this read got nothing for: a value
+  /// stored earlier stays.
   static Future<int> putImportedWorkouts(
-    List<Map<String, Object?>> rows,
-  ) async {
+    List<Map<String, Object?>> rows, {
+    Map<String, Set<String>> unread = const {},
+  }) async {
     if (rows.isEmpty) return 0;
     final db = await instance;
     await db.transaction((txn) async {
       final batch = txn.batch();
       for (final r in rows) {
+        final keep = unread['${r['uuid']}'] ?? const {};
+        final old = keep.isEmpty
+            ? null
+            : (await txn.query('imported_workout',
+                    where: 'uuid = ?', whereArgs: [r['uuid']]))
+                .firstOrNull;
         batch.insert(
           'imported_workout',
-          r,
+          {...r, if (old != null) for (final c in keep) c: old[c]},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
