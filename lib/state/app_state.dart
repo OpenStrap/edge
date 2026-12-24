@@ -5624,9 +5624,21 @@ class AppState extends ChangeNotifier {
         _orphanRecovery = null;
       });
 
-  /// The last disconnect's banking. Recovery waits for it: a quick reconnect
+  /// Every disconnect's banking so far. Recovery waits for it: a quick reconnect
   /// could otherwise bank the checkpoint of a session still being banked.
   Future<void>? _liveFinalize;
+
+  /// [banking], and [earlier] over as well, however that one ended.
+  static Future<void> _bankedWith(
+      Future<void>? earlier, Future<void> banking) async {
+    try {
+      await banking;
+    } finally {
+      try {
+        await earlier;
+      } catch (_) {}
+    }
+  }
 
   Future<void> _recoverOrphanedLiveSessionOnce() async {
     final resetGeneration = ResetGate.generation;
@@ -6154,7 +6166,8 @@ class AppState extends ChangeNotifier {
       // Live stream ended → bank this bout's step window into `live_coverage`
       // and reset the counter. (No cadence calibration is involved: it was
       // removed with the 1 Hz step estimator at v55/v56.)
-      unawaited(_liveFinalize = _finalizeLivePedometer());
+      unawaited(_liveFinalize =
+          _bankedWith(_liveFinalize, _finalizeLivePedometer()));
       // A new connection is a new live-HR session: without this the trace
       // buffer spliced readings from before the drop (or from a previously
       // paired band) onto the next session's chart as one continuous line.
