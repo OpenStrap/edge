@@ -425,10 +425,12 @@ class ActivityStore {
   /// midnight is not the date the night is stored under. [previous] is the
   /// bundle this one replaces.
   ///
-  /// Also retires the pending nap suggestions the night overlaps. They were made
+  /// Also removes the pending nap suggestions the night overlaps. They were made
   /// from a sync while the night was still open; now that it holds them the
   /// detector no longer finds them, so [reconcile] never reaches them, and
-  /// [confirm] could only refuse them (#1431).
+  /// [confirm] could only refuse them (#1431). Removed rather than superseded:
+  /// nobody decided them, and a night later corrected off a nap must be able to
+  /// bring it back.
   static Future<void> queueNapsCoveredBy(
     DatabaseExecutor tx,
     String dayId,
@@ -437,8 +439,11 @@ class ActivityStore {
   }) async {
     final night = _storedWindow(bundle);
     if (night != null) {
-      await supersede(tx, ActivityKind.nap, night.onsetMs ~/ 1000,
-          night.offsetMs ~/ 1000);
+      await tx.delete(
+        'activity_suggestions',
+        where: "kind = 'nap' AND status = 'pending' AND start_ts < ? AND end_ts > ?",
+        whereArgs: [night.offsetMs ~/ 1000, night.onsetMs ~/ 1000],
+      );
     }
     final windows = [?night, ?_storedWindow(previous)];
     if (windows.isEmpty) return;

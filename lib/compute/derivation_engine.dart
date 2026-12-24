@@ -8192,6 +8192,8 @@ class DerivationEngine {
         dayStartSec: _localDayLabelToSec(day.date),
         dayEndSec: day.endSec,
         dataNowSec: dataNowSec,
+        // An import never gets more data, so nothing is worth waiting for.
+        napDataEdgeSec: forceFinalize ? null : dataNowSec,
         tonightSleepOnsetSec: day.tonightSleepOnsetSec,
         tonightSleepOffsetSec: day.tonightSleepOffsetSec,
         rejectedSleepSpans: await _rejectedSleepSpans(day.date),
@@ -12931,7 +12933,7 @@ class DerivationEngine {
       tonightSleepOnsetSec: inp.tonightSleepOnsetSec,
       tonightSleepOffsetSec: inp.tonightSleepOffsetSec,
       rejectedSleep: inp.rejectedSleepSpans,
-      dataEdgeSec: inp.dataNowSec,
+      dataEdgeSec: inp.napDataEdgeSec,
     );
     bundlePatch['sleep_periods'] = _sleepPeriods(
       onset,
@@ -13753,6 +13755,9 @@ class _DayBlocksInput {
   final int dayEndSec;
   final int dataNowSec;
 
+  /// [dataNowSec] while more data can still arrive, else null. See `_attachNaps`.
+  final int? napDataEdgeSec;
+
   /// See `PreparedDerivationDay.tonightSleepOnsetSec`. 0 = none.
   final int tonightSleepOnsetSec;
   final int tonightSleepOffsetSec;
@@ -13793,6 +13798,7 @@ class _DayBlocksInput {
     required this.dayStartSec,
     required this.dayEndSec,
     required this.dataNowSec,
+    this.napDataEdgeSec,
     this.tonightSleepOnsetSec = 0,
     this.tonightSleepOffsetSec = 0,
   });

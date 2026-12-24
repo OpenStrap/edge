@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
 import 'package:openstrap_edge/data/activity_store.dart';
 import 'package:openstrap_edge/data/day_label.dart';
@@ -145,8 +146,31 @@ void main() {
       final after = await propose(_at(14, 0), _at(14, 50));
       await storeNight(_at(0, 30), _at(7, 30));
       expect(await pending(), unorderedEquals([before.id, after.id]));
-      expect((await store.get(inside.id))!.status,
-          ActivityReviewStatus.superseded);
+      expect(await store.get(inside.id), isNull);
+    });
+
+    test('a night corrected off a nap lets it be proposed again', () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      await storeNight(_at(0, 30), _at(7, 30));
+      expect(await pending(), isEmpty);
+      await storeNight(_at(0, 30), _at(3, 15));
+      expect((await propose(_at(3, 42), _at(4, 59))).id, nap.id);
+    });
+
+    test('a nap the user turned down stays turned down', () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      await store.discard(nap);
+      await storeNight(_at(0, 30), _at(7, 30));
+      expect((await store.get(nap.id))!.status, ActivityReviewStatus.discarded);
+    });
+
+    test('an import does not wait for data that never comes', () async {
+      // No night, and the file ends 40 minutes after the nap.
+      final nap = (_at(4, 0), _at(4, 50));
+      await DerivationEngine().deriveImportedDays(
+          _record(_at(5, 30), [nap]), const Profile(), {dayLabelOf(_midnight)});
+      expect([for (final s in await store.pending(nowTs: _at(15, 0))) s.kind],
+          [ActivityKind.nap]);
     });
 
     test('retires one filed under the day before', () async {
