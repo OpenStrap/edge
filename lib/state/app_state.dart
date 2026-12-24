@@ -4052,14 +4052,23 @@ class AppState extends ChangeNotifier {
   /// substrate required (the band usually hasn't synced yet), and clears the
   /// pending start only once the row is stored, and only if it is still the
   /// start this tap used. A mis-tap or an implausibly long stretch writes
-  /// nothing and keeps the start for the UI to resolve. Null when no start is
+  /// nothing and keeps the start for the UI to resolve. So does a stretch on a
+  /// day whose night it does not overlap, unless [replace]: the day holds one
+  /// window, and a nap or a second half would wipe it. Null when no start is
   /// pending.
-  Future<LiveSleepResult?> endSleepLive([DateTime? now]) async {
+  Future<LiveSleepResult?> endSleepLive(
+      [DateTime? now, bool replace = false]) async {
     final start = sleepLiveStart;
     if (start == null) return null;
     final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
     final r = LiveSleepPolicy.resolve(start, nowSec);
     if (r.verdict != LiveSleepVerdict.ok) return r;
+    if (!replace) {
+      final saved = await _savedNight(r.dayId);
+      if (saved != null && (r.onsetSec >= saved.$2 || r.wakeSec <= saved.$1)) {
+        return r.withDayHasNight(saved.$1, saved.$2);
+      }
+    }
     final rederived = await setSleepOverride(
       r.dayId,
       DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000),
@@ -4074,6 +4083,22 @@ class AppState extends ChangeNotifier {
       if (n?['has_sleep'] == true) return r.withScored();
     } catch (_) {}
     return r;
+  }
+
+  /// The (onset, wake) seconds of the main sleep [day] already has, or null.
+  Future<(int, int)?> _savedNight(String day) async {
+    final row = await LocalDb.getSleepOverride(day);
+    if (row?['source'] == 'rejected') return null;
+    final sleep = row == null ? await repo?.getDaySleep(day) : null;
+    final onset = ((row?['onset_ts'] ?? sleep?['onset_ts']) as num?)?.toInt();
+    final wake = ((row?['offset_ts'] ?? sleep?['wake_ts']) as num?)?.toInt();
+    if (onset == null || wake == null) return null;
+    // Before today is derived the repo answers with the previous night.
+    if (row == null &&
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(wake * 1000)) != day) {
+      return null;
+    }
+    return (onset, wake);
   }
 
   /// Confirm the HR-led fallback's proposal for [date] (Approach 2): accept the

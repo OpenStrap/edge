@@ -51,7 +51,13 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     setState(() => (_busy = true, _note = null, _noteNeedsStart = false));
     String? note;
     try {
-      final r = await app.endSleepLive();
+      var r = await app.endSleepLive();
+      if (r?.verdict == LiveSleepVerdict.dayHasNight) {
+        if (!mounted || !await _confirmReplace(l, r!)) return;
+        // The wake time is the tap, not the moment the question was answered.
+        r = await app.endSleepLive(
+            DateTime.fromMillisecondsSinceEpoch(r.wakeSec * 1000), true);
+      }
       if (r == null) return;
       switch (r.verdict) {
         case LiveSleepVerdict.ok:
@@ -72,12 +78,29 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
           note = l?.sleepLiveTooLong ??
               'That was longer than a night. Set the times you were actually in bed.';
           widget.onTooLong(r);
+        case LiveSleepVerdict.dayHasNight:
+          break; // answered above
       }
     } catch (_) {
       note = l?.sleepLiveEndFailed ?? 'Couldn’t save this night. Try again.';
     } finally {
       if (mounted) setState(() => (_busy = false, _note = note));
     }
+  }
+
+  /// The day's window would be overwritten, and a typed one can't be brought
+  /// back. Declining keeps the pending start.
+  Future<bool> _confirmReplace(AppLocalizations? l, LiveSleepResult r) {
+    String clock(int sec) =>
+        formatClockOf(DateTime.fromMillisecondsSinceEpoch(sec * 1000));
+    final saved = '${clock(r.savedOnsetSec!)} – ${clock(r.savedWakeSec!)}';
+    final tapped = '${clock(r.onsetSec)} – ${clock(r.wakeSec)}';
+    return confirmRemove(context,
+        title: l?.sleepLiveReplaceTitle ?? 'Replace this day’s sleep?',
+        body: l?.sleepLiveReplaceBody(saved, tapped) ??
+            'This day already has sleep at $saved. Saving $tapped replaces it. To add a nap, use Naps.',
+        remove: l?.sleepLiveReplaceConfirm ?? 'Replace',
+        icon: LucideIcons.moon);
   }
 
   /// Cancel sits beside "I'm awake" and is tapped half asleep; the stored
