@@ -447,7 +447,7 @@ class PairingView extends StatelessWidget {
       PairPhase.cancelled => l?.pairingCancelledBody ??
           'The system picker was dismissed before a band was chosen.',
       PairPhase.failed => l?.pairingFailedBody ??
-          'The band was found, but pairing stopped before it finished.',
+          'Pairing stopped before it finished.',
       PairPhase.paired => l?.pairingPairedBody ?? 'Setting up the first sync.',
     };
   }

@@ -258,6 +258,8 @@ void main() {
         backdateRig(r, const Duration(seconds: 30));
         await r.c.stopWorkout();
         expect((await sessionRow('wc-draft-set'))?['status'], 'done');
+        final sets = await LocalDb.strengthSets('wc-draft-set');
+        expect(sets.single['load_kg'], 60.0);
         expect(r.c.droppedSessionId, isNull);
       },
     );

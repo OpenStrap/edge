@@ -525,7 +525,13 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                 step: 1 / win.length,
                 label: l?.readinessDetailTitle ?? 'Recovery',
                 describe: (v) => says(slot(v)),
-                onChanged: (v) => _pick.value = slot(v),
+                onChanged: (v) {
+                  _pick.value = slot(v);
+                  // Past midnight: the axis labels move with the panel.
+                  if (calendarDaysBetween(n, DateTime.now()) != behindToday) {
+                    setState(() {});
+                  }
+                },
                 child: CustomPaint(
                   size: Size.infinite,
                   painter: Bars(win, p.on(C.green),

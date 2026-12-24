@@ -1807,25 +1807,9 @@ class _LiveStrengthState extends State<LiveStrength> {
         }
       }
     }
-    final saved = draft.data['sets'];
-    if (saved is List) {
-      for (final e in saved) {
-        if (e is! Map) continue;
-        final k = e['k'];
-        if (k is! String) continue;
-        logged.add(LoggedSet(
-          k,
-          (e['reps'] as num?)?.toInt() ?? 0,
-          loadKg: (e['kg'] as num?)?.toDouble(),
-          rpe: (e['rpe'] as num?)?.toInt(),
-          restSec: (e['rest'] as num?)?.toInt(),
-          holdSec: (e['hold'] as num?)?.toInt(),
-          note: (e['note'] as String?) ?? '',
-          at: DateTime.fromMillisecondsSinceEpoch(
-              (e['at'] as num?)?.toInt() ?? 0),
-        ));
-        if (!plan.contains(k)) plan.add(k);
-      }
+    for (final e in loggedSetsFromDraft(draft.data['sets'])) {
+      logged.add(e);
+      if (!plan.contains(e.exerciseKey)) plan.add(e.exerciseKey);
     }
     if (plan.isEmpty) return;
     final savedIndex = (draft.data['exercise_index'] as num?)?.toInt();
@@ -3351,6 +3335,24 @@ bool intervalOverlayAvailable(Activity a) => switch (archOf(a)) {
       _ => false, // strength, laps, match, interval
     };
 
+/// The strength log as the live screen wrote it to [LiveDraft.data].
+List<LoggedSet> loggedSetsFromDraft(Object? saved) => [
+      if (saved is List)
+        for (final e in saved)
+          if (e is Map && e['k'] is String)
+            LoggedSet(
+              e['k'] as String,
+              (e['reps'] as num?)?.toInt() ?? 0,
+              loadKg: (e['kg'] as num?)?.toDouble(),
+              rpe: (e['rpe'] as num?)?.toInt(),
+              restSec: (e['rest'] as num?)?.toInt(),
+              holdSec: (e['hold'] as num?)?.toInt(),
+              note: (e['note'] as String?) ?? '',
+              at: DateTime.fromMillisecondsSinceEpoch(
+                  (e['at'] as num?)?.toInt() ?? 0),
+            ),
+    ];
+
 /// The work/rest state machine behind interval sessions, shared by the
 /// full-screen [LiveInterval] and the [IntervalOverlay] that rides on a
 /// measured/route session. ONE engine so a run's intervals and a dedicated
@@ -3375,10 +3377,15 @@ class IntervalEngine {
   /// carries a real mean rather than the reading on screen when it ended.
   final _roundHr = <int>[];
 
+  /// The session second this engine has run up to. Trails the session clock
+  /// when ticks were delayed, and a restore makes up the difference.
+  int? _at;
+
   /// Restore mid-session state from the blob [toDraft] wrote (a resume or a
   /// relaunch after a kill). [elapsed] is the session clock now: the seconds
   /// that passed with no screen to tick them are run here, without cues.
   void restore(Object? saved, {int? elapsed}) {
+    _at = elapsed;
     if (saved is! Map) return;
     round = (saved['round'] as num?)?.toInt() ?? round;
     work = saved['work'] != false;
@@ -3389,6 +3396,7 @@ class IntervalEngine {
     done.addAll(roundsFromDraft(saved));
     final at = (saved['at'] as num?)?.toInt();
     if (at == null || elapsed == null) return;
+    _at = at;
     for (var i = at; i < elapsed; i++) {
       tick(null);
     }
@@ -3399,6 +3407,8 @@ class IntervalEngine {
   /// caller then buzzes, gives haptic feedback and announces the new phase.
   /// Callers MUST NOT tick while the session is paused.
   bool tick(int? hr) {
+    final at = _at;
+    if (at != null) _at = at + 1;
     if (hr != null && hr > 0) _roundHr.add(hr);
     // Flip on the tick that reaches zero: a 45 s phase is 45 ticks, not 45 plus
     // a second parked on 00:00.
@@ -3424,8 +3434,9 @@ class IntervalEngine {
   /// Pips to draw: at least [rounds], more once the session has done more.
   int get pips => round > rounds ? round : rounds;
 
+  /// [elapsed] stamps an engine that was never restored.
   Map<String, Object?> toDraft({int? elapsed}) => {
-        'at': ?elapsed,
+        'at': ?(_at ?? elapsed),
         'round': round,
         'work': work,
         'left': left,

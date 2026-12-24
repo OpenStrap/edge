@@ -409,9 +409,16 @@ class VoiceStore extends ChangeNotifier {
         return true;
       });
 
+  /// How often the switch was set, counted when asked for: an install that
+  /// ends later must not undo a choice made while it ran.
+  int get enabledChoices => _enabledChoices;
+  int _enabledChoices = 0;
+
   /// Persists first; the in-memory switch follows only if the write held, so
   /// the screen never shows a state the next launch would not restore.
-  Future<void> setEnabled(bool on) => _prefs.run(() async {
+  Future<void> setEnabled(bool on) {
+    _enabledChoices++;
+    return _prefs.run(() async {
         try {
           final ok = await (await SharedPreferences.getInstance()).setBool(_kEnabled, on);
           if (ok) _enabled = on;
@@ -420,6 +427,7 @@ class VoiceStore extends ChangeNotifier {
         }
         notifyListeners();
       });
+  }
 
   Future<bool> _saveActive(String? id) async {
     try {

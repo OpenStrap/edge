@@ -402,7 +402,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Energy" => l.logFoodEnergyLabel,
     "Sleep quality" => l.presentationSleepQuality,
     "Mood" => l.presentationMood,
-    "Calories are estimates based on the activity, your weight and heart rate." =>
+    "Calories are estimates based on the activity and your weight, plus heart rate when a session records it." =>
       l.presentationMETValueYourWeightRefinedByHeartRateOr,
     "no readiness inputs present — \"—\" (never imputed)." =>
       l.presentationNoReadinessInputsPresentNeverImputed,

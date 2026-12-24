@@ -36,6 +36,18 @@ void main() {
     expect(b.done.length, 1);
   });
 
+  test('a checkpoint is stamped with what the engine ran, not the clock', () {
+    final a = IntervalEngine(workSec: 45, restSec: 30, rounds: 8)
+      ..restore(null, elapsed: 0);
+    for (var i = 0; i < 30; i++) {
+      a.tick(null);
+    }
+    // The clock says 90: the ticks were delayed.
+    final b = IntervalEngine(workSec: 45, restSec: 30, rounds: 8)
+      ..restore(a.toDraft(elapsed: 90), elapsed: 90);
+    expect((b.round, b.work, b.left), (2, true, 30));
+  });
+
   testWidgets('finish asks first, and keep going keeps the session', (t) async {
     var finished = 0;
     await _pump(

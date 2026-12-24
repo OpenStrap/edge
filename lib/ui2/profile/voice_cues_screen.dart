@@ -132,6 +132,7 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       // The first voice turns cues on: downloading one asks for them. A later
       // voice or an update leaves a switched-off switch alone.
       final first = _store.installedPacks.isEmpty;
+      final choices = _store.enabledChoices;
       await _store.install(p, onProgress: (f) {
         final prev = _progress[p.id];
         if (!mounted ||
@@ -140,9 +141,11 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
         }
         setState(() => _progress[p.id] = f);
       });
-      // Still the only one: a second first download must not undo a switch
-      // turned off since.
-      if (first && _store.installedIds.length == 1) {
+      // Still the only one, and the switch untouched since: neither a second
+      // first download nor this one undoes a switch turned off meanwhile.
+      if (first &&
+          _store.installedIds.length == 1 &&
+          _store.enabledChoices == choices) {
         await _store.setEnabled(true);
       }
     } catch (_) {

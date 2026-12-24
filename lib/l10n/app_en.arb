@@ -263,7 +263,7 @@
   "@pairingFailedTitle": {
     "description": "Pairing state title: failed."
   },
-  "pairingFailedBody": "The band was found, but pairing stopped before it finished.",
+  "pairingFailedBody": "Pairing stopped before it finished.",
   "@pairingFailedBody": {
     "description": "Pairing state body: failed."
   },
@@ -15289,7 +15289,7 @@
   "presentationNoSleepWasScoredForThisDayRestingHR": "no sleep was scored for this day — resting HR is only ever measured over a sleep window, never over waking hours.",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "Baevsky Stress Index → 0–100; resting autonomic tension (PRV).",
   "presentationNoReadinessInputsPresentNeverImputed": "no readiness inputs present — \"—\" (never imputed).",
-  "presentationMETValueYourWeightRefinedByHeartRateOr": "Calories are estimates based on the activity, your weight and heart rate.",
+  "presentationMETValueYourWeightRefinedByHeartRateOr": "Calories are estimates based on the activity and your weight, plus heart rate when a session records it.",
   "presentationMood": "Mood",
   "presentationSleepQuality": "Sleep quality",
   "presentationHeightCm": "Height (cm)",

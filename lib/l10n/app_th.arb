@@ -144,7 +144,7 @@
   "@pairingFailedTitle": {
     "description": "Pairing state title: failed."
   },
-  "pairingFailedBody": "พบสายรัดแล้ว แต่การจับคู่หยุดก่อนเสร็จ",
+  "pairingFailedBody": "การจับคู่หยุดก่อนเสร็จ",
   "@pairingFailedBody": {
     "description": "Pairing state body: failed."
   },
@@ -14658,7 +14658,7 @@
   "presentationNoSleepWasScoredForThisDayRestingHR": "วันนี้ไม่มีการนอนที่คำนวณคะแนนแล้ว HR ขณะพักวัดจากช่วงนอนเท่านั้น ไม่ใช้ชั่วโมงที่ตื่น",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "ดัชนีความเครียด Baevsky → 0–100; ความตึงตัวของระบบประสาทอัตโนมัติขณะพัก (PRV)",
   "presentationNoReadinessInputsPresentNeverImputed": "ไม่มีข้อมูลสำหรับคำนวณการฟื้นตัว — “—” (ไม่เติมค่าแทน)",
-  "presentationMETValueYourWeightRefinedByHeartRateOr": "แคลอรีเป็นค่าประมาณจากกิจกรรม น้ำหนัก และอัตราการเต้นหัวใจของคุณ",
+  "presentationMETValueYourWeightRefinedByHeartRateOr": "แคลอรีเป็นค่าประมาณจากกิจกรรมและน้ำหนักของคุณ รวมถึงอัตราการเต้นหัวใจเมื่อเซสชันบันทึกไว้",
   "presentationMood": "อารมณ์",
   "presentationSleepQuality": "คุณภาพการนอน",
   "presentationHeightCm": "ส่วนสูง (ซม.)",
