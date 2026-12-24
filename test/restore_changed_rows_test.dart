@@ -260,6 +260,11 @@ void main() {
       await db.insert('day_result', {...before, 'algo_version': kAlgoVersion});
       await db.insert('day_result',
           {...before, 'algo_version': kAlgoVersion + 1, 'partial': 1});
+      await db.insert('day_result', {
+        ...before,
+        'algo_version': kAlgoVersion - 2,
+        'payload_json': jsonEncode({'who': 'theirs', 'imported': true}),
+      });
       // Measured once, then imported over: the series could be either's.
       await put(mixed, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
       await db.insert('day_result', {

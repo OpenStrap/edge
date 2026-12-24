@@ -14958,6 +14958,13 @@ class LocalDb {
       }
     }
 
+    // An import writes day_result rows with a raw batch.insert, deliberately
+    // bypassing putDayResult (and therefore the curve-encode seam), so the rows
+    // arrive in whatever shape the source device stored — legacy, if it was on
+    // an older build. The re-encode walk is forward-only and latches `done`, so
+    // once it has finished those rows would never be looked at again and the
+    // growth this walk exists to remove would come straight back with the
+    // import. Rewind it.
     Future<void> rearmDayUpgrades() async {
       await putComputeFreshness(kReencodeCursorKey, jsonEncode({}));
       // Restored days may still be on an old score scale. Both rescales leave
@@ -14992,9 +14999,9 @@ class LocalDb {
             '${flag('skipped')}, ${flag('partial')}, payload_json LIKE $_importedPayloadLike AS snap '
             'FROM day_result WHERE day_id = ?',
             [day]);
-        if (rows.any((h) => h['snap'] == 1 || h['algo_version'] is! int)) continue;
+        if (rows.any((h) => h['algo_version'] is! int)) continue;
         // Only the row this build will serve, whole and as final as the
-        // snapshot. A newer build's row stays out.
+        // snapshot. A newer build's row stays out, and so does an older import.
         final readable = [
           for (final h in rows)
             if ((h['algo_version'] as int) <= _servedAlgoCeiling) h,
@@ -15003,7 +15010,8 @@ class LocalDb {
         final served = readable.reduce((a, b) =>
             (a['algo_version'] as int) > (b['algo_version'] as int) ? a : b);
         final version = served['algo_version'] as int;
-        if (served['finalized'] != 1 ||
+        if (served['snap'] == 1 ||
+            served['finalized'] != 1 ||
             served['partial'] == 1 ||
             served['skipped'] == 1) {
           continue;
@@ -15020,8 +15028,12 @@ class LocalDb {
                 },
             ],
         };
-        incoming['day_result']!.removeWhere(
-            (r) => (r['algo_version'] as int) > _servedAlgoCeiling);
+        final carried = {
+          for (final h in readable)
+            if (h['snap'] != 1) h['algo_version'],
+        };
+        incoming['day_result']!
+            .removeWhere((r) => !carried.contains(r['algo_version']));
         // The series carry no version of their own, so they must be known to be
         // that row's. A rescale writes a later row over an older stamp; a row
         // the stamp's own version was written after is not one.
@@ -15940,8 +15952,9 @@ class LocalDb {
       }
       failed = false;
     } finally {
-      if (failed) {
-        // A rescale that ran meanwhile may have marked itself done.
+      if (failed || (counts['day_result'] ?? 0) > 0) {
+        // A rescale that ran meanwhile may have marked itself done. Before the
+        // cleanup, which can throw.
         try {
           await rearmDayUpgrades();
         } catch (e) {
@@ -15991,19 +16004,9 @@ class LocalDb {
         await prefs.setStringList(kPendingWornOnPref, wornOn);
       }
     }
-    // An import writes day_result rows with a raw batch.insert, deliberately
-    // bypassing putDayResult (and therefore the curve-encode seam), so the rows
-    // arrive in whatever shape the source device stored — legacy, if it was on
-    // an older build. The re-encode walk is forward-only and latches `done`, so
-    // once it has finished those rows would never be looked at again and the
-    // growth this walk exists to remove would come straight back with the
-    // import. Rewind it.
-    if ((counts['day_result'] ?? 0) > 0) {
-      await rearmDayUpgrades();
-    }
-    // Same for the raw-free nap cleanup: imported old days, or legacy nap
+    // The raw-free nap cleanup runs again: imported old days, or legacy nap
     // edits recomposed into kept days, may carry the next-night nap double
-    // count it removes, so it runs again.
+    // count it removes.
     if ((counts['day_result'] ?? 0) > 0 || (counts['sleep_nap'] ?? 0) > 0) {
       await deleteComputeFreshness(kNapNextNightCleanupKey);
     }
