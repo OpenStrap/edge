@@ -9,6 +9,7 @@
 // by the profile goldens.
 
 import 'package:clock/clock.dart';
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -480,6 +481,41 @@ void main() {
       expect(saved, isNotNull);
       expect(saved!.label, 'Renamed');
       expect(saved!.enabled, isFalse);
+      expect(find.text('Alarm sent to the band'), findsNothing);
+    });
+
+    testWidgets('a new time on a disabled alarm switches it on', (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'spent',
+                  hour: 7,
+                  minute: 0,
+                  weekdaysMask: kAlarmOneTime,
+                  onceDate: '2026-12-14',
+                  enabled: false,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('07:00'));
+      await t.pumpAndSettle();
+      t
+          .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+          .onDateTimeChanged(DateTime(2000, 1, 15, 6, 30));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved!.enabled, isTrue);
+      expect(saved!.minute, 30);
+      expect(saved!.onceDate, '2026-12-15');
+      expect(find.text('Alarm sent to the band'), findsOneWidget);
     });
 
     testWidgets('failed swipe-to-delete keeps row intact without crashing',
