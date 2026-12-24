@@ -4755,13 +4755,23 @@ class LocalDb {
 
   /// Replace an imported workout with the band session scored over its window
   /// (#325). Its route, if the store had one, moves to [sessionId] instead of
-  /// being dropped; the row itself goes, so the workout is listed once.
+  /// being dropped; the row itself goes, so the workout is listed once. The
+  /// distance and steps the band did not measure go onto the session; the
+  /// source app's calories do not, since the session has its own.
   static Future<void> supersedeImportedWorkout(
     String uuid,
     String sessionId,
   ) async {
     final db = await instance;
     await db.transaction((txn) async {
+      await txn.rawUpdate(
+          'UPDATE sessions SET '
+          'entered_distance_m = COALESCE(entered_distance_m, '
+          '(SELECT distance_m FROM imported_workout WHERE uuid = ?)), '
+          'steps = COALESCE(steps, '
+          '(SELECT steps FROM imported_workout WHERE uuid = ?)) '
+          'WHERE id = ?',
+          [uuid, uuid, sessionId]);
       // A session that already has its own route keeps it whole: moving only
       // the non-colliding points would splice two routes into one.
       await txn.rawUpdate(

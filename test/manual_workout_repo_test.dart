@@ -385,6 +385,15 @@ void main() {
     expect(row['body_kg'], 82);
   });
 
+  test('a save says whether the heart rate covers the window', () async {
+    final start = sessionStart - 40 * 86400;
+    await _seedHr(start + 3000, 600, 140);
+    final thin = await repo.logManualWorkout(
+        startTs: start, endTs: start + 3600, type: 'run');
+    expect(thin['unscored'], isFalse);
+    expect(thin['covers_window'], isFalse);
+  });
+
   test('retiming keeps the distance typed off the treadmill', () async {
     final start = sessionStart - 14 * 86400;
     await LocalDb.putSession({

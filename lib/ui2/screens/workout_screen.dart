@@ -1731,6 +1731,11 @@ class _HistoryRow extends StatelessWidget {
         ]
       : [
           (timeLabel, hms(w.duration), null, statIcon('Time')),
+          if (w.distanceM != null && w.distanceM! > 0)
+            (loc?.workoutDistanceStatLabel ?? 'Distance',
+                displayFixed(units.distanceValue(w.distanceM!), 2),
+                units.distanceUnit,
+                statIcon('Distance')),
           if (w.calories == null)
             (
               caloriesLabel,
@@ -2967,6 +2972,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
             hrr60: (r['hrr60'] as num?)?.round(),
             vo2max: (r['vo2max_estimate'] as num?)?.toDouble(),
             steps: (r['steps'] as num?)?.toInt(),
+            distanceM: (r['imported_distance_m'] as num?)?.toDouble(),
             zoneMinutes: _decodeZoneMinutes(r['zone_min']),
             private: r['private'] == true,
           ));

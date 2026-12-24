@@ -2663,6 +2663,9 @@ class LocalRepositoryImpl extends LocalRepository {
       'calories': (r['calories'] as num?)?.round(),
       'duration_min': (r['duration_min'] as num?)?.toInt(),
       'steps': (r['steps'] as num?)?.toInt(),
+      // The recording app's distance, carried over when the import was scored.
+      if (r['source'] == kScoredImportSessionSource)
+        'imported_distance_m': (r['entered_distance_m'] as num?)?.toDouble(),
       'max_hr': (r['max_hr'] as num?)?.toInt(),
       // Mean HR over the whole session window, banked at score time so it
       // outlives the `rawRetentionDays` raw retention.
@@ -3491,6 +3494,9 @@ class LocalRepositoryImpl extends LocalRepository {
     return n == null ? null : n - 1;
   }
 
+  static bool _coversWindow(ManualSessionStats stats, int windowSec) =>
+      windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
+
   static List<int> _cadencesOf(List<Map<String, dynamic>> rows) => [
         for (final r in rows) kHrCadenceSec[r['source']] ?? 1,
       ];
@@ -3629,6 +3635,7 @@ class LocalRepositoryImpl extends LocalRepository {
     return {
       'workout_id': row['id'],
       'unscored': stats.isUnscored,
+      'covers_window': _coversWindow(stats, endTs - startTs),
       'hr_samples': stats.hrSampleCount,
     };
   }
@@ -3743,8 +3750,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // stand for (one each at 1 Hz, a minute each for a wearable's minute
       // HR) against the window; 90% absorbs the usual handful of drops.
       final windowSec = endTs - startTs;
-      final complete =
-          windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
+      final complete = _coversWindow(stats, windowSec);
 
       final merged = reconcileSessionScore(
         substrateIsComplete: complete,

@@ -368,7 +368,11 @@ class _LogWorkoutState extends State<LogWorkout> {
           if (!mounted) return;
           setState(() {
             _saving = false;
-            _failed = _hrGone(l);
+            _failed = r['unscored'] == true
+                ? _hrGone(l)
+                : (l?.logWorkoutImportedHrPartial ??
+                    'The band has heart rate for only part of this workout, '
+                        'so the imported one was kept.');
           });
           return;
         }
@@ -706,12 +710,13 @@ AppState? appOf(BuildContext c) {
 ///
 /// Only a SCORED session supersedes the import. The heart-rate check runs
 /// before the form opens, so a retimed window (or samples pruned meanwhile)
-/// can still save unscored; that copy carries less than the import, so it is
-/// removed and the import kept. False when that happened.
+/// can still save unscored, or scored from a few minutes of a long workout;
+/// that copy carries less than the import, so it is removed and the import
+/// kept. False when that happened.
 Future<bool> replaceImportWithScored(
     LocalRepository repo, String uuid, Map<String, dynamic> saved) async {
   final id = saved['workout_id'] as String;
-  if (saved['unscored'] == true) {
+  if (saved['unscored'] == true || saved['covers_window'] == false) {
     await repo.deleteWorkout(id);
     return false;
   }
