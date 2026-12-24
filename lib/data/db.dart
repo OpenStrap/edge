@@ -11531,6 +11531,9 @@ class LocalDb {
   static const String kStressRescaleKey = 'stress_rescale_v125';
   static const String kStrainRescaleKey = 'strain_rescale_v63';
 
+  /// The readiness one (compute/readiness_calibration_backfill.dart).
+  static const String kReadinessCalibrationKey = 'readiness_calibration_v125';
+
   /// One-shot that queues every day holding an auto-logged nap for a recompose.
   static const String kNapReviewQueueKey = 'nap_review_queue_v1';
 
@@ -14979,10 +14982,11 @@ class LocalDb {
     // import. Rewind it.
     Future<void> rearmDayUpgrades() async {
       await putComputeFreshness(kReencodeCursorKey, jsonEncode({}));
-      // Restored days may still be on an old score scale. Both rescales leave
-      // a day already on the new one alone, so they just run again.
+      // Restored days may still be on an old score scale. The rescales leave a
+      // day already on the new one alone, so they just run again.
       await deleteComputeFreshness(kStressRescaleKey);
       await deleteComputeFreshness(kStrainRescaleKey);
+      await deleteComputeFreshness(kReadinessCalibrationKey);
       await deleteComputeFreshness(kNapNextNightCleanupKey);
     }
 

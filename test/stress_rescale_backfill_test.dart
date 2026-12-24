@@ -189,11 +189,15 @@ void main() {
     await LocalDb.putComputeFreshness(kStressRescaleKey, '{"done":true}');
     await LocalDb.putComputeFreshness(
         LocalDb.kStrainRescaleKey, '{"done":true}');
+    await LocalDb.putComputeFreshness(
+        LocalDb.kReadinessCalibrationKey, '{"done":true}');
 
     await LocalDb.importFromDbFile(path);
 
     expect(await LocalDb.computeFreshness(kStressRescaleKey), isNull);
     expect(await LocalDb.computeFreshness(LocalDb.kStrainRescaleKey), isNull);
+    expect(await LocalDb.computeFreshness(LocalDb.kReadinessCalibrationKey),
+        isNull);
     expect((await backfillStressScale()).didWork, isTrue);
     expect(await seriesValue('2026-05-01'), closeTo(raw, 1e-9));
   });
