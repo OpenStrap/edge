@@ -10890,7 +10890,9 @@
   "streakTopTier": "Высший уровень",
   "sleepLiveReplaceTitle": "Заменить сон за этот день?",
   "sleepLiveReplaceBody": "За этот день уже есть сон: {saved}. Если сохранить {tapped}, он будет заменён. Чтобы добавить дневной сон, откройте «Дневной сон».",
+  "@sleepLiveReplaceBody": {"placeholders": {"saved": {"type": "String"}, "tapped": {"type": "String"}}},
   "sleepLiveReplaceConfirm": "Заменить",
   "dayStepsWearableTotalBody": "Шаги ({count}) {when} — это дневной итог вашего устройства без времени, поэтому их нельзя разместить по часам.",
+  "@dayStepsWearableTotalBody": {"placeholders": {"count": {"type": "String"}, "when": {"type": "String"}}},
   "logWorkoutImportedHrPartial": "У браслета есть пульс только за часть этой тренировки, поэтому оставлена импортированная."
 }
