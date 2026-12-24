@@ -21,6 +21,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -768,7 +769,6 @@ class LiveShellState extends State<LiveShell> {
 
   bool _saving = false;
   bool _finishing = false;
-  bool get finishing => _finishing;
 
   Future<void> finish() async {
     // Stopping twice would stop the app's session twice and save the strength
@@ -1381,6 +1381,32 @@ double _unitMeters(BuildContext c) {
   return u == null ? 1000 : 1000 / u.distanceValue(1000);
 }
 
+(RoutePoint, RoutePoint, int, double, List<(int, int)>)? _splitsKey;
+LiveSplitView _splits = LiveSplitView.empty;
+
+/// [liveSplits] walks the whole route, so it runs per fix, not per tick:
+/// walking, standing and pausing leave most seconds without a new fix. Fixes
+/// are only ever appended, so the ends and the count identify the list.
+LiveSplitView _splitsOf(
+    List<RoutePoint> pts, double unitMeters, List<(int, int)> pausedMs) {
+  if (pts.length < 2) return LiveSplitView.empty;
+  // A pause reaching past the last fix changes nothing by reaching further,
+  // so the open one's moving end is cut there.
+  final cut = pts.last.tsMs + 1;
+  final spans = [for (final (a, b) in pausedMs) (a, math.min(b, cut))];
+  final k = _splitsKey;
+  if (k == null ||
+      !identical(k.$1, pts.first) ||
+      !identical(k.$2, pts.last) ||
+      k.$3 != pts.length ||
+      k.$4 != unitMeters ||
+      !listEquals(k.$5, spans)) {
+    _splitsKey = (pts.first, pts.last, pts.length, unitMeters, spans);
+    _splits = liveSplits(pts, unitMeters: unitMeters, pausedMs: pausedMs);
+  }
+  return _splits;
+}
+
 /// Avg HR since the start and the pace of the split in progress. Each tile is
 /// left out when there is nothing real to show, never a placeholder.
 List<Widget> _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
@@ -1621,11 +1647,8 @@ class LiveMeasured extends StatelessWidget {
         final plan = _intervalPlan;
         // Only with a real path to draw it on; otherwise the painted route.
         final showMap = liveMapOn && hasMappableRoute(f.vertices);
-        // ponytail: recomputed each second, O(fixes). Cache on the fix count
-        // if a multi-hour ride shows it in a profile.
-        final sp = liveSplits(f.points,
-            unitMeters: _unitMeters(ctx),
-            pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);
+        final sp = _splitsOf(f.points, _unitMeters(ctx),
+            LiveDraft.current?.pauseSpansMs ?? const []);
         return Column(children: [
           const SizedBox(height: S.x6),
           _spokenTime(

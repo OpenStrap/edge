@@ -3299,7 +3299,15 @@ class _BaselineHistoryCache {
   /// dates the frozen movement floor reads whole. Days after [date] are left
   /// out, so today's values moving through the day do not unsettle the days
   /// before it.
-  String inputsBefore(String date) {
+  ///
+  /// Kept per day: the series never change for this cache's lifetime, and
+  /// every derived day is fingerprinted twice.
+  String inputsBefore(String date) =>
+      _inputsBefore[date] ??= _hashInputsBefore(date);
+
+  final Map<String, String> _inputsBefore = {};
+
+  String _hashInputsBefore(String date) {
     final b = StringBuffer();
     for (final key in _series.keys.toList()..sort()) {
       final series = _series[key]!;
@@ -6975,7 +6983,8 @@ class DerivationEngine {
               jsonEncode(history.quietWindowEntries()));
           await LocalDb.setCursor('baseline_sig', sig);
         } else {
-          await _storeQuietEntries();
+          await LocalDb.setCursor(_baselineQuietCursor,
+              jsonEncode(post.quietWindowEntries()));
           await LocalDb.setCursor('baseline_sig', await _baselineSignature());
         }
       }
@@ -9555,16 +9564,12 @@ class DerivationEngine {
     final prevRecords = <String, Map<String, dynamic>>{};
     try {
       final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
-      final decoded = raw is String && raw.isNotEmpty ? jsonDecode(raw) : null;
-      if (crossDayArtifactUsableToday(decoded, today) &&
-          (decoded as Map)['review_revision'] == reviewRevision &&
-          decoded['zone'] == zone &&
-          decoded['row_sigs'] is Map) {
-        prevSigs = (decoded['row_sigs'] as Map).cast<String, dynamic>();
-        for (final rec in decoded['days'] as List) {
-          if (rec is Map && rec['date'] is String) {
-            prevRecords[rec['date'] as String] = rec.cast<String, dynamic>();
-          }
+      if (raw is String && raw.isNotEmpty) {
+        final prev = await _decodePrevCrossDayInput(
+            raw, today: today, reviewRevision: reviewRevision, zone: zone);
+        if (prev != null) {
+          prevSigs = prev.$1;
+          prevRecords.addAll(prev.$2);
         }
       }
     } catch (_) {
@@ -9627,6 +9632,34 @@ class DerivationEngine {
     }
     return days;
   }
+
+  /// The stored `crossday_input`'s row signatures and records by date, or null
+  /// when this build cannot reuse it. Decoded off this isolate: it holds up to
+  /// 90 days and is read on every pass that derived anything.
+  static Future<(Map<String, dynamic>, Map<String, Map<String, dynamic>>)?>
+      _decodePrevCrossDayInput(
+    String raw, {
+    required String today,
+    required int reviewRevision,
+    required String zone,
+  }) =>
+          _runIsolateCancellable(() {
+            final decoded = jsonDecode(raw);
+            if (!crossDayArtifactUsableToday(decoded, today) ||
+                (decoded as Map)['review_revision'] != reviewRevision ||
+                decoded['zone'] != zone ||
+                decoded['row_sigs'] is! Map) {
+              return null;
+            }
+            return (
+              (decoded['row_sigs'] as Map).cast<String, dynamic>(),
+              <String, Map<String, dynamic>>{
+                for (final rec in decoded['days'] as List)
+                  if (rec is Map && rec['date'] is String)
+                    rec['date'] as String: rec.cast<String, dynamic>(),
+              },
+            );
+          }, _crossDayTimeout, label: 'crossday-input-prev');
 
   // ── notifications generator ─────────────────────────────────────────────────
 

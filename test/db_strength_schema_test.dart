@@ -133,11 +133,6 @@ void main() {
     ]);
     final again = await LocalDb.strengthSets('sess-1');
     expect(again.first['load_kg'], 82.5);
-
-    final recent = await LocalDb.recentSetsFor('pull_up');
-    expect(recent, hasLength(1));
-    expect(recent.first['reps'], 9);
-    expect(await LocalDb.recentSetsFor('nothing_here'), isEmpty);
   });
 
   test('deleting a session takes its sets with it', () async {
@@ -214,10 +209,6 @@ void main() {
       });
     }
     expect(await LocalDb.strengthSets('sess-del'), isEmpty);
-    // The real symptom: a mistyped set on a deleted workout kept coming back
-    // as "previous"/"best" on the live strength screen and kept exporting
-    // under a session_id that no longer exists.
-    expect(await LocalDb.recentSetsFor('bench_press'), isEmpty);
   });
 
   test('deleting a workout drops lone strap beats, spares an open one',

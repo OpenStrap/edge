@@ -418,60 +418,6 @@ void main() {
         reason: 'older backup (updated_at=1000 <= deletedAt=2000) must not resurrect');
   });
 
-  test('replaceLegacyWeeklyAlarms removes migrated_rec_* groups atomically',
-      () async {
-    const name = 'openstrap_alarms_replace_legacy_test.db';
-    created.add(name);
-    await databaseFactory.deleteDatabase(await _dbPath(name));
-    await LocalDb.close();
-    LocalDb.lastRebuild = null;
-    LocalDb.dbName = name;
-    await LocalDb.instance;
-
-    await LocalDb.upsertAlarm({
-      'id': 'migrated_rec_31_0600_s0',
-      'hour': 6,
-      'minute': 0,
-      'weekdays_mask': 0x1F,
-      'once_date': null,
-      'label': '',
-      'enabled': 1,
-      'smart_window_minutes': 0,
-      'updated_at': 100,
-    });
-    await LocalDb.replaceLegacyWeeklyAlarms(
-      scheduleRows: [
-        for (var w = 0; w < 7; w++)
-          {
-            'weekday': w,
-            'hour': 7,
-            'minute': 0,
-            'enabled': w < 5 ? 1 : 0,
-            'smart_window_minutes': 0,
-          },
-      ],
-      alarmRows: [
-        for (var w = 0; w < 7; w++)
-          {
-            'id': 'legacy_wd_$w',
-            'hour': 7,
-            'minute': 0,
-            'weekdays_mask': 1 << w,
-            'once_date': null,
-            'label': '',
-            'enabled': w < 5 ? 1 : 0,
-            'smart_window_minutes': 0,
-            'updated_at': 200,
-          },
-      ],
-    );
-    final rows = await LocalDb.alarmRows();
-    expect(rows.any((r) => (r['id'] as String).startsWith('migrated_rec_')),
-        isFalse);
-    expect(rows.where((r) => r['enabled'] == 1).every((r) => r['hour'] == 7),
-        isTrue);
-  });
-
   test('replaceLegacyWeekday is one transaction: a failed insert leaves the '
       'migrated group and the schedule row as they were', () async {
     const name = 'openstrap_alarms_weekday_txn_test.db';

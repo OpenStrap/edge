@@ -128,8 +128,8 @@ class RouteTracker {
   final ValueNotifier<bool> stalled = ValueNotifier<bool>(false);
 
   /// Non-null after the GPS stream errored (location service died mid-run).
-  /// The live map surfaces this instead of showing "Waiting for GPS…" forever.
-  final ValueNotifier<String?> error = ValueNotifier<String?>(null);
+  /// Cleared by the next fix.
+  final ValueNotifier<Object?> error = ValueNotifier<Object?>(null);
 
   StreamSubscription<GpsSample>? _sub;
   Timer? _watchdog;
@@ -221,7 +221,7 @@ class RouteTracker {
         // `_stopped` guard: an event already in flight when stop()/dispose()
         // cancelled the subscription must not write to a disposed notifier.
         if (_stopped) return;
-        error.value = e.toString();
+        error.value = e;
       },
       cancelOnError: false,
     );
@@ -233,6 +233,21 @@ class RouteTracker {
       final quiet = clock.now().difference(_lastFixAt) >= stallAfter;
       if (quiet != stalled.value) stalled.value = quiet;
     });
+  }
+
+  /// Listen again after [error]: the route so far stays, only the
+  /// subscription is replaced.
+  Future<void> restart(Stream<GpsSample> Function() source) async {
+    final old = _sub;
+    if (old == null || _stopped) return;
+    error.value = null;
+    try {
+      await old.cancel();
+    } catch (_) {}
+    if (_stopped) return; // stopped during the cancel
+    _sub = null;
+    _watchdog?.cancel();
+    start(source());
   }
 
   void _onSample(GpsSample s) {

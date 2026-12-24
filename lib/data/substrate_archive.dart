@@ -586,12 +586,12 @@ abstract final class SubstrateArchive {
   ) async {
     final rr = await ex.delete(
       'decoded_rr',
-      where: 'device_id = ? AND rec_ts >= ? AND rec_ts < ?',
+      where: '+device_id = ? AND rec_ts >= ? AND rec_ts < ?',
       whereArgs: [deviceId, lo, hi],
     );
     final onehz = await ex.delete(
       'decoded_onehz',
-      where: 'device_id = ? AND rec_ts >= ? AND rec_ts < ?',
+      where: '+device_id = ? AND rec_ts >= ? AND rec_ts < ?',
       whereArgs: [deviceId, lo, hi],
     );
     return rr + onehz;
@@ -620,9 +620,11 @@ abstract final class SubstrateArchive {
       'ORDER BY ts_ms, beat_index LIMIT ?';
 
   /// One device's `ts_ms` span within a `rec_ts` range, off the rec_ts index.
+  /// The `+` keeps it there: with no ANALYZE stats the planner rates a primary
+  /// key prefix above a range, and walks every live row the device has.
   static String _spanSql(String t) =>
       'SELECT MIN(ts_ms) AS lo, MAX(ts_ms) AS hi FROM $t '
-      'WHERE device_id = ? AND rec_ts >= ? AND rec_ts < ?';
+      'WHERE +device_id = ? AND rec_ts >= ? AND rec_ts < ?';
 
   /// One device's live rows in `[lo, hi)`, every column (`SELECT *`), as
   /// typed pages: each page is converted as it arrives (see

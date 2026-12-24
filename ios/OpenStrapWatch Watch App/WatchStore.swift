@@ -18,7 +18,6 @@ final class WatchStore: NSObject, ObservableObject, WCSessionDelegate {
   static let shared = WatchStore()
 
   @Published private(set) var metrics: WatchMetrics = .load()
-  @Published private(set) var reachable: Bool = false
 
   func activate() {
     guard WCSession.isSupported() else { return }
@@ -51,20 +50,14 @@ final class WatchStore: NSObject, ObservableObject, WCSessionDelegate {
     activationDidCompleteWith activationState: WCSessionActivationState,
     error: Error?
   ) {
-    DispatchQueue.main.async { self.reachable = session.isReachable }
     if activationState == .activated { requestRefresh() }
   }
 
   func sessionReachabilityDidChange(_ session: WCSession) {
-    DispatchQueue.main.async { self.reachable = session.isReachable }
     if session.isReachable { requestRefresh() }
   }
 
   func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
     ingest(applicationContext)
-  }
-
-  func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-    ingest(userInfo)
   }
 }

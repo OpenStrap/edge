@@ -116,20 +116,6 @@ void main() {
   });
 
   group('phase presentation', () {
-    test('holds are still, so the animation stops asking you to breathe', () {
-      expect(BreathPhaseKind.holdIn.isHold, isTrue);
-      expect(BreathPhaseKind.holdOut.isHold, isTrue);
-      expect(BreathPhaseKind.inhale.isHold, isFalse);
-      expect(
-        BreathPhaseKind.holdIn.targetScale,
-        BreathPhaseKind.inhale.targetScale,
-      );
-      expect(
-        BreathPhaseKind.holdOut.targetScale,
-        BreathPhaseKind.exhale.targetScale,
-      );
-    });
-
     test('both holds read as "Hold" without saying which', () {
       expect(BreathPhaseKind.holdIn.label, 'Hold');
       expect(BreathPhaseKind.holdOut.label, 'Hold');

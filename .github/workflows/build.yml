@@ -257,7 +257,6 @@ jobs:
       - name: Write .env
         run: |
           echo "COMPANION_URL=${{ secrets.COMPANION_URL }}" > .env
-          echo "BACKEND_URL=${{ secrets.BACKEND_URL }}" >> .env
           # Health-data contribution: this flag makes the feature EXIST in
           # the binary (matches the ios job). It does not enable anything —
           # the pref defaults off and the upload additionally requires the
@@ -411,7 +410,6 @@ jobs:
       - name: Write .env
         run: |
           echo "COMPANION_URL=${{ secrets.COMPANION_URL }}" > .env
-          echo "BACKEND_URL=${{ secrets.BACKEND_URL }}" >> .env
           # Health-data contribution: this flag makes the feature EXIST in
           # the binary (matches the android job). It does not enable
           # anything — the pref defaults off and the upload additionally

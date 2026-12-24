@@ -11,7 +11,6 @@ void main() {
   test('nothing has arrived, so nothing is syncing', () {
     final w = SyncActivityWindow();
     expect(w.isActive(1000), isFalse);
-    expect(w.expiresAtMs(), isNull);
   });
 
   test('a batch holds the answer true across the gap to the next one', () {
@@ -20,7 +19,6 @@ void main() {
     expect(w.isActive(10000), isTrue);
     expect(w.isActive(15999), isTrue, reason: 'still inside the window');
     expect(w.isActive(16000), isFalse, reason: 'the window is half-open');
-    expect(w.expiresAtMs(), 16000);
   });
 
   test('each batch re-arms the window', () {

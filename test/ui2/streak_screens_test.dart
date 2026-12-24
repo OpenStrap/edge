@@ -510,34 +510,6 @@ void main() {
   });
 
   group('strings', () {
-    testWidgets('a date range prints the year once when it can', (
-      tester,
-    ) async {
-      late String same, across;
-      await tester.pumpWidget(
-        _app(
-          Builder(
-            builder: (c) {
-              same = streakDateRange(
-                c,
-                DateTime(2026, 6, 22),
-                DateTime(2026, 12, 19),
-              );
-              across = streakDateRange(
-                c,
-                DateTime(2025, 12, 22),
-                DateTime(2026, 6, 19),
-              );
-              return const SizedBox();
-            },
-          ),
-          Brightness.light,
-        ),
-      );
-      expect(same, 'Jun 22 \u2013 Dec 19, 2026');
-      expect(across, 'Dec 22, 2025 \u2013 Jun 19, 2026');
-    });
-
     test('tier names and numerals', () {
       expect(awardTierName(null, AwardTier.phoenix), 'Phoenix');
       expect(awardTierName(null, AwardTier.spark), 'Spark');

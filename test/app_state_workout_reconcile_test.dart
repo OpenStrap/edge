@@ -10,6 +10,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/live/live_activity.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
@@ -73,6 +74,8 @@ void main() {
         expect(spies.liveActivityMethods, isEmpty,
             reason: 'a resumed session does not restart the Live Activity '
                 '(today\'s behaviour)');
+        expect(LiveActivity.isActive, isTrue,
+            reason: 'the one still on the lock screen gets updates again');
         ticks.stop();
         await finish(app);
       });
@@ -191,6 +194,8 @@ void main() {
             reason: 'no tally snapshot: it never ticked, so it ends at its start');
         expect(app.logLines.any((l) => l.startsWith(
             '[workout] finalized a stale live-session row from a previous run (id=w4-stale)')), isTrue);
+        await until(() => spies.liveActivityMethods.contains('end'),
+            what: 'the left-over Live Activity to be ended');
         ticks.stop();
         await finish(app);
       });

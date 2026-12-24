@@ -23,6 +23,7 @@ import '../../data/db.dart';
 import '../../l10n/display_text.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import '../../coach/coach_actions.dart' show coachWorkoutType;
 import '../../coach/coach_apple.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -38,7 +39,6 @@ import '../../coach/coach_prompt.dart' show kCoachNotesMaxChars;
 import '../../state/prefs.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
-import '../activity/catalogue.dart' show activityByName;
 import 'ai_briefing.dart';
 import '../../integrations/oauth_loopback.dart';
 import '../../integrations/openrouter.dart';
@@ -102,19 +102,6 @@ String? coachSubtitle(BuildContext c) {
   } catch (_) {
     return null;
   }
-}
-
-/// The catalogue key for what the model called a workout ("run" is 'running').
-/// Route recording and the activity's own screen only match those keys.
-String coachWorkoutType(String type) {
-  const aliases = {
-    'run': 'running', 'jog': 'running', 'walk': 'walking', 'hike': 'hiking',
-    'ride': 'cycling', 'bike': 'cycling', 'cycle': 'cycling', //
-    'swim': 'swimming', 'ski': 'skiing', 'row': 'rowing',
-    'strength': 'weight_training', 'weights': 'weight_training',
-  };
-  final t = type.trim().toLowerCase();
-  return activityByName(aliases[t] ?? t)?.typeKey ?? type;
 }
 
 class CoachScreen extends StatefulWidget {
@@ -309,7 +296,11 @@ class _CoachScreenState extends State<CoachScreen> {
       }
       // A confirmed write can change what the reminders should say — a dose
       // marked or added, a day rated — and they are armed ahead of time.
-      if (wrote) await app.refreshAiReminders();
+      // The screens under this one re-read too, or they keep the old day.
+      if (wrote) {
+        app.bumpInsights();
+        await app.refreshAiReminders();
+      }
       _scrollDown();
     }
   }

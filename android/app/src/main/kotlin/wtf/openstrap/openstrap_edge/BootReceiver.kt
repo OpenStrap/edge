@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.os.Build
 
 /**
  * Receives BOOT_COMPLETED (and Qualcomm QUICKBOOT_POWERON) and restarts the

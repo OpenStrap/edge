@@ -215,4 +215,53 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 120));
     expect(scans, after);
   });
+
+  test('no paired scale ends the loop; start() after pairing hears it',
+      () async {
+    var reads = 0;
+    final paired = <String, String>{};
+    final heard = Completer<void>();
+    final w = ScalePresenceWatcher(
+      pairedScales: () async {
+        reads++;
+        return paired;
+      },
+      hear: (ids, window) async {
+        if (!heard.isCompleted) heard.complete();
+        return null;
+      },
+      sync: (_, _) async {},
+      window: _ms,
+      gap: _ms,
+    );
+    w.start();
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(reads, 1);
+    paired['aa:bb'] = 'miscale_bc';
+    w.start();
+    await heard.future.timeout(const Duration(seconds: 2));
+    await w.stop();
+  });
+
+  test('a start() during the read that finds no scale is not lost', () async {
+    final firstRead = Completer<Map<String, String>>();
+    var reads = 0;
+    final heard = Completer<void>();
+    final w = ScalePresenceWatcher(
+      pairedScales: () =>
+          reads++ == 0 ? firstRead.future : Future.value({'aa:bb': 'miscale_bc'}),
+      hear: (ids, window) async {
+        if (!heard.isCompleted) heard.complete();
+        return null;
+      },
+      sync: (_, _) async {},
+      window: _ms,
+      gap: _ms,
+    );
+    w.start();
+    w.start(); // paired while the first read was still out
+    firstRead.complete({});
+    await heard.future.timeout(const Duration(seconds: 2));
+    await w.stop();
+  });
 }

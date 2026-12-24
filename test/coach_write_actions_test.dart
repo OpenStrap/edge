@@ -7,12 +7,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:openstrap_edge/ui2/screens/coach.dart' show coachWorkoutType;
+import 'package:openstrap_edge/coach/coach_actions.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_engine.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 
-class _Repo extends LocalRepository {}
+class _Repo extends LocalRepository {
+  String? loggedType;
+
+  @override
+  Future<Map<String, dynamic>> logManualWorkout({
+    required int startTs,
+    required int endTs,
+    required String type,
+    String source = 'manual',
+  }) async {
+    loggedType = type;
+    return {'workout_id': 'm1'};
+  }
+}
 
 class _ToolCallClient extends http.BaseClient {
   _ToolCallClient(this.tool, this.args);
@@ -56,6 +69,17 @@ void main() {
     expect(coachWorkoutType('run'), 'running');
     expect(coachWorkoutType('Ride'), 'cycling');
     expect(coachWorkoutType('something else'), 'something else');
+  });
+
+  test('a finished workout is stored under its catalogue key', () async {
+    final repo = _Repo();
+    await CoachActions.addCompletedWorkout(repo, {
+      'date': '2026-01-05',
+      'start_time': '07:00',
+      'duration_min': 40,
+      'type': 'run',
+    });
+    expect(repo.loggedType, 'running');
   });
 
   Future<({String summary, String out})> run(

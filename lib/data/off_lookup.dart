@@ -174,6 +174,9 @@ class OffProduct {
     double? carbsG,
     double? fatG,
     double? fibreG,
+    double? sugarG,
+    double? satFatG,
+    double? sodiumMg,
   }) forPortion(double grams) {
     final f = grams / 100;
     double? s(double? v) => v == null ? null : v * f;
@@ -183,6 +186,9 @@ class OffProduct {
       carbsG: s(carbsG),
       fatG: s(fatG),
       fibreG: s(fibreG),
+      sugarG: s(sugarG),
+      satFatG: s(satFatG),
+      sodiumMg: s(sodiumMg),
     );
   }
 

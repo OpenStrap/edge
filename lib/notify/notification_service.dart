@@ -18,7 +18,6 @@
 //     scheduled-reminder ids live in disjoint low bands (< 3000).
 //   • One init, one permission prompt.
 //   • Local + scheduled only — NO FCM/APNs (this app is cloud-free by design).
-//     `kServerIdBase` stays reserved-but-unused for any future push layer.
 //
 // Tap routing: a tapped notification's payload (a deep-link route) is pushed onto
 // [taps]; AppState listens and navigates.
@@ -202,9 +201,6 @@ class NotificationService {
   // deliberately cut at the cap to stay under the iOS limit.
   static const int maxWaterSlots = 40;
 
-  /// Reserved for a future server/push layer (unused — app is cloud-free).
-  static const int kServerIdBase = 2000;
-
   /// The OS scheduler's allow-list.
   ///
   /// [NotificationPrefs.shouldFireOs] gates what may be PRESENTED; a
@@ -376,7 +372,7 @@ class NotificationService {
   /// whole process with nothing to reset it, so a user who denied the prompt
   /// (fired at pairing time), went to OS Settings, enabled notifications and
   /// came back got ZERO notifications and ZERO scheduled reminders until a full
-  /// app restart — every presentEvent/scheduleDaily/scheduleWeekly/scheduleOnce
+  /// app restart — every presentEvent/scheduleDaily/scheduleOnce
   /// early-returned on the stale `false`. Only a GRANT is cached now; a denial
   /// is re-read from the live OS state (non-prompting, cheap) on the next call.
   /// [invalidatePermissionCache] additionally drops a cached grant so a
@@ -661,37 +657,7 @@ class NotificationService {
     } catch (_) {}
   }
 
-  Future<void> scheduleWeekly({
-    required int id,
-    required NotifCategory category,
-    required String title,
-    required String body,
-    required int weekday, // DateTime.monday..sunday
-    required int hour,
-    required int minute,
-    String? route,
-  }) async {
-    try {
-      if (!_maySchedule(id)) return;
-      if (!await ensurePermission(allowPrompt: false)) return;
-      await ensureTimezone();
-      final loc = await _osLocalizations();
-      await _plugin.zonedSchedule(
-        id,
-        osTextIn(loc, title),
-        osTextIn(loc, body),
-        _nextInstanceOf(hour, minute, weekday: weekday),
-        _details(category),
-        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-        uiLocalNotificationDateInterpretation:
-            UILocalNotificationDateInterpretation.absoluteTime,
-        matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
-        payload: route,
-      );
-    } catch (_) {}
-  }
-
-  /// One-shot absolute-time schedule (unlike [scheduleDaily]/[scheduleWeekly],
+  /// One-shot absolute-time schedule (unlike [scheduleDaily],
   /// no `matchDateTimeComponents` — this fires exactly once at [at] and is not
   /// re-armed by the plugin). Calling again with the same [id] before it fires
   /// replaces the pending instance (same "cancel, then reschedule" convention

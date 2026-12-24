@@ -641,6 +641,8 @@ class AppState extends ChangeNotifier {
     _hrPriority =
         (await LocalDb.signalPriorities())[InputSignal.hr1Hz.name] ?? const [];
     await refreshWearableSource();
+    // The scale watcher ends itself while no scale is paired; one may be now.
+    if (initialized && !_background && _sensors.isNotEmpty) startScaleWatcher();
     notifyListeners();
   }
 
@@ -658,7 +660,6 @@ class AppState extends ChangeNotifier {
   // it). Persisted so a relaunch mid-onboarding doesn't re-prompt.
   static const String _kOnboard = 'onboarding_choice';
   String? _onboardChoice;
-  String? get onboardChoice => _onboardChoice;
 
   Future<void> _loadProfile({bool loadOnboardChoice = true}) async {
     final prefs = await SharedPreferences.getInstance();
@@ -698,27 +699,6 @@ class AppState extends ChangeNotifier {
   // Resolved by CompanionClient as: this override → build-time COMPANION_URL →
   // empty. Loaded into CompanionClient.overrideUrl in _initCompanion.
 
-  /// The effective companion base URL (override or build-time), '' if unconfigured.
-  String get companionUrl => CompanionClient.effectiveBase;
-
-  /// True when a companion URL is configured (override or build-time).
-  bool get companionConfigured =>
-      CompanionClient.effectiveBase.trim().isNotEmpty;
-
-  /// Set (or clear, with '') the runtime companion-URL override.
-  Future<void> setCompanionUrl(String url) async {
-    final v = url.trim();
-    final prefs = await SharedPreferences.getInstance();
-    if (v.isEmpty) {
-      await prefs.remove(_kCompanionUrl);
-      CompanionClient.overrideUrl = null;
-    } else {
-      await prefs.setString(_kCompanionUrl, v);
-      CompanionClient.overrideUrl = v;
-    }
-    notifyListeners();
-  }
-
   /// New-user path: record the choice and advance (welcome → pairing → profile).
   Future<void> chooseNewUser() async {
     final prefs = await SharedPreferences.getInstance();
@@ -738,17 +718,6 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_kOnboard);
     _onboardChoice = null;
-    notifyListeners();
-  }
-
-  /// Existing-user path: after a successful cloud import, persist the cloud
-  /// profile + mark onboarding done so the gate advances to pairing → shell.
-  /// [cloudProfile] is the mapped local-profile field set from CloudImporter.
-  Future<void> completeCloudOnboard(Map<String, dynamic> cloudProfile) async {
-    await updateProfile(cloudProfile); // persists + notifies
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_kOnboard, 'existing');
-    _onboardChoice = 'existing';
     notifyListeners();
   }
 
@@ -1491,7 +1460,7 @@ class AppState extends ChangeNotifier {
   // uploading its whole database with no way to stop it. Nothing here may be
   // enabled except by an explicit tap (health-data sharing). Anonymous
   // diagnostics are the one exception: ON by default, announced once on Home,
-  // off in Settings. `consentChosen` records only that the user has answered
+  // off in Settings. `consent_chosen` records only that the user has answered
   // at least once.
   static const String _kDeviceId = 'install_device_id';
   static const String _kTelemetryConsent = 'consent_telemetry';
@@ -1504,10 +1473,6 @@ class AppState extends ChangeNotifier {
   bool telemetryConsent = false;
   bool healthShareConsent = false;
 
-  /// Whether the user has been through the enrollment consent screen. Until then
-  /// the toggles default ON there; an install that never saw the screen keeps the
-  /// safe OFF default (we do NOT silently enable for someone who never chose).
-  bool consentChosen = false;
   int termsVersion = 1; // current Terms version (refreshed from /app/status)
 
   /// One-time wiring of the companion layer: install id, consent flags, the band
@@ -1526,7 +1491,6 @@ class AppState extends ChangeNotifier {
       // one-time notice (TelemetryNotice). Health-data sharing stays default OFF.
       telemetryConsent = prefs.getBool(_kTelemetryConsent) ?? true;
       healthShareConsent = prefs.getBool(_kHealthShareConsent) ?? false;
-      consentChosen = prefs.getBool(_kConsentChosen) ?? false;
       CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
 
       final t = TelemetryService.instance;
@@ -1606,7 +1570,6 @@ class AppState extends ChangeNotifier {
   /// server, and flips the transmission gate.
   Future<void> setTelemetryConsent(bool on) async {
     telemetryConsent = on;
-    consentChosen = true;
     // Apply before persisting: an opt-out must stop collection now, even if the
     // preference write below fails.
     TelemetryService.instance.applyConsent(on);
@@ -1627,7 +1590,6 @@ class AppState extends ChangeNotifier {
   /// Toggle full-.db health-data contribution. Persists + records server consent.
   Future<void> setHealthShareConsent(bool on) async {
     healthShareConsent = on;
-    consentChosen = true;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kHealthShareConsent, on);
     await prefs.setBool(_kConsentChosen, true);
@@ -2079,7 +2041,6 @@ class AppState extends ChangeNotifier {
       // 1 · nothing further leaves this phone, starting now.
       telemetryConsent = false;
       healthShareConsent = false;
-      consentChosen = false;
       sleepHmmStagesEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
@@ -2200,8 +2161,7 @@ class AppState extends ChangeNotifier {
       // process would otherwise arm the deleted schedule on the new band.
       _cancelAlarmRetry();
       _schedule = fillDefaultAlarmSchedule(const []);
-      _alarms = const [];
-      _onceAlarms = const []; // before the settings signal: its locale reload runs a reminder pass
+      _alarms = const []; // before the settings signal: its locale reload runs a reminder pass
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
@@ -3453,11 +3413,14 @@ class AppState extends ChangeNotifier {
       await _ensureRemindersScheduled();
       await _maybeNotifyStepGoal();
       await _maybeNotifyInactivity();
-      // Opt-in auto-import of Health workouts (off by default; self-gates on
-      // permission + a 1 h throttle — see AutoWorkoutImport). Foreground
+      // Auto-import of Health workouts (on by default; self-gates on
+      // permission + a 1 h throttle, see AutoWorkoutImport). Foreground
       // cadence is the trigger: workouts are not live data, and this never
       // prompts.
-      unawaited(AutoWorkoutImport.maybeRun());
+      unawaited(AutoWorkoutImport.maybeRun().then((r) {
+        // The tabs are kept alive, so new rows need the re-read signal.
+        if (r == AutoImportOutcome.ran && !_disposed) bumpInsights();
+      }));
       await _maybeGenerateBriefing();
       unawaited(_checkSchemaHealth()); // throttled internally to 24h
       // Staleness-escalation meta-layer: the SAME check the headless path
@@ -4694,6 +4657,12 @@ class AppState extends ChangeNotifier {
   Future<int> eveningSlotMin() async => (await AiPrefs.load())
       .resolvedEveningMin(bedtimeMinOfDay: (await _readCrossdaySummary()).bedtimeMin);
 
+  /// The last [_readCrossdaySummary] and the `updated_at` it was parsed from.
+  (
+    int,
+    ({double? bedtimeMin, double? wakeMin, List<Map<String, dynamic>> recent})
+  )? _crossdaySummary;
+
   /// Everything the reminder scheduler needs from the crossday rollup, in ONE
   /// read: the Sleep Coach's recommended bedtime and typical wake (local
   /// minutes past midnight, or null when not yet learned) and the per-day
@@ -4701,11 +4670,18 @@ class AppState extends ChangeNotifier {
   /// place because three schedules hang off it — check-in, wind-down, nightly
   /// sweep, weekly lookback — and a second copy of this parse is a second
   /// thing to get wrong.
+  ///
+  /// Parsed once per write of the rollup: the bedtime guard asks on every 30 s
+  /// keep-alive tick until a bedtime is learned, and every stored burst asks
+  /// again, while the bundle only changes when a derive lands.
   Future<
       ({double? bedtimeMin,
       double? wakeMin,
       List<Map<String, dynamic>> recent})> _readCrossdaySummary() async {
     try {
+      final stamp = await LocalDb.baselineUpdatedAt('crossday');
+      final memo = _crossdaySummary;
+      if (stamp != null && memo != null && memo.$1 == stamp) return memo.$2;
       final cd = await LocalDb.baseline('crossday');
       final m = cd?['payload_json'];
       if (m is! String) {
@@ -4732,7 +4708,10 @@ class AppState extends ChangeNotifier {
           for (final r in rawRecent)
             if (r is Map) r.cast<String, dynamic>(),
       ];
-      return (bedtimeMin: bedtime, wakeMin: wake, recent: recent);
+      final summary = (bedtimeMin: bedtime, wakeMin: wake, recent: recent);
+      final readAt = cd?['updated_at'];
+      if (readAt is int) _crossdaySummary = (readAt, summary);
+      return summary;
     } catch (_) {
       // No rollup → no learned bedtime/wake and an empty week: every consumer
       // has its own honest silence for that.
@@ -5021,8 +5000,9 @@ class AppState extends ChangeNotifier {
     // A 0x2B envelope also carries gen5 Maverick's rev-21 100 Hz IMU record
     // (byte[1] != 10) — realtimeRr already yields no beats from it, but it
     // should not occupy the breathing R-R buffer at all (edge#286).
-    final isRrBearing = pt == 0x28 || (pt == 0x2B && proto.isR10Record(hex));
-    if ((breathingActive || breathingWindowOpen) && isRrBearing) {
+    // Checked last: isR10Record parses the whole frame's hex.
+    if ((breathingActive || breathingWindowOpen) &&
+        (pt == 0x28 || (pt == 0x2B && proto.isR10Record(hex)))) {
       _breathingController.tapFrame(hex);
     }
     // LIVE STEP COUNTER. Gen4: dedicated 0x33 IMU (~10 frames/s × 10 samples)
@@ -5051,7 +5031,11 @@ class AppState extends ChangeNotifier {
     try {
       // Gen5 Maverick live IMU is 0x2B; gen4 stays on frameAccel (0x33 / R10).
       // protocol's gen5 path abstains unless the record is the IMU buffer.
-      return proto.frameAccelForBand(hex);
+      // A 0x33 frame can only be gen4's, so it skips the gen5 attempt, which
+      // would parse the same hex a second time.
+      return hex.startsWith('33')
+          ? proto.frameAccel(hex)
+          : proto.frameAccelForBand(hex);
     } catch (_) {
       return null;
     }
@@ -6619,7 +6603,7 @@ class AppState extends ChangeNotifier {
   Future<void>? _disableInFlight;
 
   // ── unified band alarms (repeating + one-time) ─────────────────────────────
-  // Legacy `_schedule` and `_onceAlarms` are kept loaded for backward-compat
+  // Legacy `_schedule` is kept loaded for backward-compat
   // callers/tests; `_alarms` (SQLite `alarms` table) is the canonical source
   // that drives the Alarm screen, BLE arming, Smart Wake, and reminders.
   List<AlarmScheduleEntry> _schedule = fillDefaultAlarmSchedule(const []);
@@ -6627,15 +6611,6 @@ class AppState extends ChangeNotifier {
 
   List<AlarmItem> _alarms = const [];
   List<AlarmItem> get alarms => _alarms;
-
-  /// One-time alarms still ahead (unix seconds, ascending), kept beside the
-  /// weekly schedule; see [kOnceAlarmsKey].
-  List<int> _onceAlarms = const [];
-  List<DateTime> get onceAlarms => [
-        for (final e in _onceAlarms)
-          if (e * 1000 > DateTime.now().millisecondsSinceEpoch)
-            DateTime.fromMillisecondsSinceEpoch(e * 1000),
-      ];
 
   Future<void> _loadAlarmSchedule({
     bool rethrowOnError = false,
@@ -6661,7 +6636,6 @@ class AppState extends ChangeNotifier {
       _alarms = loaded;
       _schedule = fillDefaultAlarmSchedule(
           [for (final r in rows) AlarmScheduleEntry.fromRow(r)]);
-      _onceAlarms = parseOnceAlarms(prefs.getString(kOnceAlarmsKey), now);
     } catch (e) {
       _log('[alarm] schedule load failed: $e');
       if (rethrowOnError) rethrow;
@@ -6817,93 +6791,6 @@ class AppState extends ChangeNotifier {
         return _armNextAlarmOccurrence();
       });
 
-  /// Add a one-time alarm for [at] and arm the band with whichever alarm is
-  /// now next. Saved either way; false when the band does not hold the result
-  /// yet (offline, or the arm write failed), exactly like [setScheduleDay].
-  /// Throws for a time that is not in the future: an alarm for a moment that
-  /// has passed can never fire and must not look set. (The alarm screen checks
-  /// this first, in the user's language.)
-  Future<bool> addOnceAlarm(DateTime at) => _onceSerial((resetGen) async {
-        if (_resetOrDisposed(resetGen)) return false;
-        if (!at.isAfter(DateTime.now())) {
-          throw Exception('Pick a time that is still ahead');
-        }
-        if (_resetOrDisposed(resetGen)) return false;
-        final prefs = await SharedPreferences.getInstance();
-        final epoch = at.millisecondsSinceEpoch ~/ 1000;
-        final next = withOnceAlarm(_onceAlarms, epoch);
-        if (!await saveOnceAlarms(prefs, next)) {
-          throw Exception('Could not save the alarm');
-        }
-        if (_resetOrDisposed(resetGen)) return false;
-        try {
-          await LocalDb.upsertAlarm(
-            AlarmItem(
-              id: 'migrated_once_$epoch',
-              hour: at.hour,
-              minute: at.minute,
-              weekdaysMask: kAlarmOneTime,
-              onceDate: dayLabelOf(at),
-              enabled: true,
-              updatedAtMs: DateTime.now().millisecondsSinceEpoch,
-            ).toRow(),
-            resetGeneration: resetGen,
-          );
-        } on StateError {
-          if (ResetGate.changedSince(resetGen)) return false;
-          rethrow;
-        }
-        if (_resetOrDisposed(resetGen)) return false;
-        await LocalDb.setCursor('alarms_migrated_v1', '1');
-        await prefs.remove('alarm_schedule_cleared');
-        _onceAlarms = next;
-        await _loadAlarmSchedule(rethrowOnError: true);
-        if (_resetOrDisposed(resetGen)) return false;
-        notifyListeners();
-        unawaited(_ensureRemindersScheduled());
-        if (!isConnected) {
-          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
-          return false;
-        }
-        return _armNextAlarmOccurrence();
-      });
-
-  /// Remove a one-time alarm and re-arm, so the band does not keep an alarm
-  /// the user took away.
-  Future<bool> removeOnceAlarm(DateTime at) => _onceSerial((resetGen) async {
-        if (_resetOrDisposed(resetGen)) return false;
-        final epoch = at.millisecondsSinceEpoch ~/ 1000;
-        final prefs = await SharedPreferences.getInstance();
-        final next = [
-          for (final e in _onceAlarms)
-            if (e != epoch) e,
-        ];
-        if (!await saveOnceAlarms(prefs, next)) {
-          throw Exception('Could not save the change');
-        }
-        if (_resetOrDisposed(resetGen)) return false;
-        try {
-          await LocalDb.deleteAlarm(
-            'migrated_once_$epoch',
-            resetGeneration: resetGen,
-          );
-        } on StateError {
-          if (ResetGate.changedSince(resetGen)) return false;
-          rethrow;
-        }
-        if (_resetOrDisposed(resetGen)) return false;
-        _onceAlarms = next;
-        await _loadAlarmSchedule(rethrowOnError: true);
-        if (_resetOrDisposed(resetGen)) return false;
-        notifyListeners();
-        unawaited(_ensureRemindersScheduled());
-        if (!isConnected) {
-          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
-          return false;
-        }
-        return _armNextAlarmOccurrence();
-      });
-
   /// One-time 49→50 seed: a legacy single-alarm value with nothing yet in
   /// `alarm_schedule` becomes that weekday's slot. Safe to call on every
   /// launch — it is a no-op the moment ANY row exists, and after Cancel-all
@@ -7019,64 +6906,6 @@ class AppState extends ChangeNotifier {
         // The 7pm "no alarm set for tonight" check keys off the schedule: a night
         // just switched off must not still be warned about, and one just switched
         // on must be.
-        unawaited(_ensureRemindersScheduled());
-        if (!isConnected) {
-          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
-          return false;
-        }
-        return _armNextAlarmOccurrence();
-      });
-
-  /// Apply one wake [hour]:[minute] to every weekday, writing all seven rows in
-  /// one pass and re-arming the band ONCE at the end. A naive loop over
-  /// [setScheduleDay] would re-arm per day — seven SET_ALARM writes to the
-  /// strap for a single user action. Each day's enabled state and smart-wake
-  /// window are left untouched (a weekdays-only schedule stays weekdays-only).
-  /// Mirrors [setScheduleDay]'s return: true when the band holds the result,
-  /// false when offline or the re-arm write failed.
-  Future<bool> setWakeTimeAllDays(
-          {required int hour, required int minute}) =>
-      _onceSerial((resetGen) async {
-        if (_resetOrDisposed(resetGen)) return false;
-        final nowMs = DateTime.now().millisecondsSinceEpoch;
-        final updated = applyWakeTimeToAllDays(_schedule, hour, minute);
-        try {
-          await LocalDb.replaceLegacyWeeklyAlarms(
-            scheduleRows: [
-              for (final e in updated)
-                {
-                  'weekday': e.weekday,
-                  'hour': e.hour,
-                  'minute': e.minute,
-                  'enabled': e.enabled ? 1 : 0,
-                  'smart_window_minutes': e.smartWindowMinutes,
-                },
-            ],
-            alarmRows: [
-              for (final e in updated)
-                AlarmItem(
-                  id: 'legacy_wd_${e.weekday}',
-                  hour: e.hour,
-                  minute: e.minute,
-                  weekdaysMask: 1 << e.weekday,
-                  enabled: e.enabled,
-                  smartWindowMinutes: e.smartWindowMinutes,
-                  updatedAtMs: nowMs,
-                ).toRow(),
-            ],
-            resetGeneration: resetGen,
-          );
-        } on StateError {
-          if (ResetGate.changedSince(resetGen)) return false;
-          rethrow;
-        }
-        if (_resetOrDisposed(resetGen)) return false;
-        // The user chose a slot: the schedule is no longer "cancelled".
-        await (await SharedPreferences.getInstance())
-            .remove('alarm_schedule_cleared');
-        await _loadAlarmSchedule(rethrowOnError: true, resetGeneration: resetGen);
-        if (_resetOrDisposed(resetGen)) return false;
-        notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) {
           if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
@@ -7465,6 +7294,26 @@ class AppState extends ChangeNotifier {
       // rows and percentileHr returns null — the median fallback handles that.
       final baselineWindowStart = now.subtract(const Duration(hours: 3));
       final baselineWindowEnd = now.subtract(const Duration(minutes: 3));
+      final recentSamples = [
+        for (final r in recentRows) SmartWakeSample.fromRow(r),
+      ];
+      // Most ticks end here: too little recent data, or no HR rise over the
+      // night's floor. The floor comes from a count per HR value, so those
+      // ticks do not pull three hours of 1 Hz rows across every 30 s.
+      if (smartWakeRuledOut(
+        recent: recentSamples,
+        baselineHr: percentileHrFromCounts(
+          await LocalDb.onehzHrCountsBetween(
+            baselineWindowStart.millisecondsSinceEpoch ~/ 1000,
+            baselineWindowEnd.millisecondsSinceEpoch ~/ 1000,
+          ),
+          0.10,
+        ),
+        arousalBpm: profile.hrArousalBpm,
+        now: now,
+      )) {
+        return;
+      }
       final baselineRows = await LocalDb.onehzHrAccelBetween(
         baselineWindowStart.millisecondsSinceEpoch ~/ 1000,
         baselineWindowEnd.millisecondsSinceEpoch ~/ 1000,
@@ -7484,9 +7333,6 @@ class AppState extends ChangeNotifier {
       // before this feature). Deliberately NO stored hr_min_night read here:
       // nothing writes that column (PR #628 dropped it), so reading it would
       // always yield null — a dead fallback that only pretends to exist.
-      final recentSamples = [
-        for (final r in recentRows) SmartWakeSample.fromRow(r),
-      ];
       if (baselineHr == null) {
         // The shipped fallback is the median of the 90 minutes before the
         // recent window, not of the whole 3 h the percentile just refused.
@@ -8025,11 +7871,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> testBuzzPattern(int pattern) async {
-    if (!isConnected) throw Exception('Connect to your strap first');
-    await engine.buzzPattern(pattern);
-  }
-
   /// Pulse the strap so it can be heard/felt during a find-my-strap hunt.
   /// Unlike [testAlarmBuzz] this NEVER throws — the hunt screen fires it on a
   /// timer and a momentary disconnect must not surface as an error dialog.
@@ -8094,21 +7935,15 @@ class AppState extends ChangeNotifier {
     _alarms = const [];
     // A removal that did not persist would bring the one-time alarms back on
     // the next launch; say so instead of reporting a cancel that did not hold.
-    // The list is kept in memory so the same cancel can be tried again.
     if (!await prefs.remove(kOnceAlarmsKey)) {
       notifyListeners();
       throw Exception("Couldn't clear the one-time alarms, try again");
     }
-    _onceAlarms = const [];
     notifyListeners();
     // Nothing is scheduled now, so the 7pm "no alarm set for tonight" check
     // armed earlier today must go too.
     unawaited(_ensureRemindersScheduled());
   }
-
-  /// Retained name for the UI's "clear alarm" affordance — delegates to
-  /// [disableAlarm] (the DISABLE_ALARM opcode).
-  Future<void> clearAlarm() => disableAlarm();
 
   /// Strap alarm-lifecycle events (56 set / 57 fired / 58 buzz / 59 disabled). This is
   /// the authoritative confirmation the SET write actually took. The edge DOES see
@@ -8632,6 +8467,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> retryRouteTracking() => _workoutController.retryRouteTracking();
 
+  Future<void> retryRouteAfterSettings() =>
+      _workoutController.retryRouteAfterSettings();
+
   Future<void> maybeFinishFromLiveActivity() =>
       _workoutController.maybeFinishFromLiveActivity();
 
@@ -8732,6 +8570,8 @@ class AppState extends ChangeNotifier {
           (now + spec.step).clamp(0, spec.max).toDouble(),
         );
       });
+      // An open Nutrition screen shows the glass.
+      if (!_disposed) bumpInsights();
       _log('[gesture] water logged (+${spec.step.round()} ${spec.unit})');
       await HapticFeedback.mediumImpact();
     } catch (e) {
@@ -8771,6 +8611,7 @@ class AppState extends ChangeNotifier {
       await r.postJournal(date, tags, note);
       BriefingStore.markJournalDone(date);
       unawaited(refreshAiReminders());
+      if (!_disposed) bumpInsights();
       _log('[gesture] moment marked at $hhmm');
       await HapticFeedback.mediumImpact();
     } catch (e) {

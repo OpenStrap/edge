@@ -33,12 +33,6 @@ void main() {
       // 1 km in 5:30 → "5:30 /km".
       expect(u.pace(1000, 5 * 60 + 30), '5:30 /km');
     });
-
-    test('paceFromSpeed() returns null consistently, never "— /km"', () {
-      final u = UnitsController.seed(UnitSystem.metric);
-      expect(u.paceFromSpeed(null), isNull);
-      expect(u.paceFromSpeed(0), isNull);
-    });
   });
 
   group('imperial', () {

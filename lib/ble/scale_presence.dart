@@ -58,12 +58,15 @@ class ScalePresenceWatcher {
   Future<void>? _loop;
   Completer<void>? _nap;
 
-  /// Start watching; a second call while running does nothing.
+  /// Start watching; a second call while running never adds a second loop.
+  /// The loop ends by itself when no scale is paired, so this is called again
+  /// whenever the paired devices change.
   void start() {
     if (_loop != null) {
-      // Still draining after a stop(): restart once it has ended, otherwise
-      // the watcher would stay dead for the rest of the process.
-      if (_stop) _restartPending = true;
+      // Still draining after a stop(), or about to end on a read that found no
+      // scale: restart once it has ended, otherwise the watcher would stay
+      // dead. A loop that carries on drops this at its next read.
+      _restartPending = true;
       return;
     }
     _stop = false;
@@ -89,26 +92,27 @@ class ScalePresenceWatcher {
   Future<void> _run() async {
     while (!_stop) {
       var wait = gap;
+      _restartPending = false; // this read sees whatever that start() was for
       try {
         final scales = await _paired(); // remote id (lower case) -> adapter id
-        if (scales.isNotEmpty) {
-          final hit = await _hear(scales.keys.toList(), window);
-          if (hit != null && !_stop) {
-            final adapterId = scales[hit.toLowerCase()]!;
-            await _sync(adapterId, hit.toLowerCase()).timeout(
-              syncTimeout,
-              onTimeout: () {
-                // The timeout only stops the wait; end the session too, so a
-                // queued sync cannot connect after the watcher gave up on it.
-                unawaited(
-                  _abort(adapterId).catchError(
-                    (Object e) => debugPrint('[scale-watch] abort failed: $e'),
-                  ),
-                );
-              },
-            );
-            wait = cooldown;
-          }
+        // Nothing to hear: end instead of waking every [gap] to ask again.
+        if (scales.isEmpty) return;
+        final hit = await _hear(scales.keys.toList(), window);
+        if (hit != null && !_stop) {
+          final adapterId = scales[hit.toLowerCase()]!;
+          await _sync(adapterId, hit.toLowerCase()).timeout(
+            syncTimeout,
+            onTimeout: () {
+              // The timeout only stops the wait; end the session too, so a
+              // queued sync cannot connect after the watcher gave up on it.
+              unawaited(
+                _abort(adapterId).catchError(
+                  (Object e) => debugPrint('[scale-watch] abort failed: $e'),
+                ),
+              );
+            },
+          );
+          wait = cooldown;
         }
       } catch (e) {
         // A missing scan permission or radio off: back off, never spin.

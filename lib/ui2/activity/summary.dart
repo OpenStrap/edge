@@ -213,16 +213,6 @@ class StrengthLog {
   /// not a total, and the screen says so.
   bool get hasUnloadedSets => sets.any((s) => s.loadKg == null);
 
-  Map<String, double> get volumeByExercise {
-    final out = <String, double>{};
-    for (final s in sets) {
-      final v = s.volume;
-      if (v == null) continue;
-      out[s.exerciseKey] = (out[s.exerciseKey] ?? 0) + v;
-    }
-    return out;
-  }
-
   /// Heaviest set by load, ties broken by reps. Null when nothing was loaded.
   LoggedSet? get topSet {
     LoggedSet? best;
@@ -717,6 +707,8 @@ class IntervalRound {
 /// One distance split. Named `KmSplit` because Flutter's animation library
 /// already owns `Split`, and a screen importing both should not have to.
 class KmSplit {
+  /// Length in the unit it was cut at: km, or miles in
+  /// [ActivityResult.splitsMi].
   final double km;
   final int sec;
   final int? avgHr;
@@ -833,6 +825,9 @@ class ActivityResult {
   final double? gainM, lossM;
   final List<KmSplit> splits;
 
+  /// The same route cut at each mile, for a reader on miles.
+  final List<KmSplit> splitsMi;
+
   // strength
   final StrengthLog strength;
 
@@ -886,6 +881,7 @@ class ActivityResult {
     this.gainM,
     this.lossM,
     this.splits = const [],
+    this.splitsMi = const [],
     this.strength = StrengthLog.empty,
     this.lapSecs = const [],
     this.poolLengthM,
@@ -927,6 +923,7 @@ class ActivityResult {
     double? gainM,
     double? lossM,
     List<KmSplit>? splits,
+    List<KmSplit>? splitsMi,
     StrengthLog? strength,
   }) =>
       ActivityResult(
@@ -965,6 +962,7 @@ class ActivityResult {
         gainM: gainM ?? this.gainM,
         lossM: lossM ?? this.lossM,
         splits: splits ?? this.splits,
+        splitsMi: splitsMi ?? this.splitsMi,
         strength: strength ?? this.strength,
         lapSecs: lapSecs,
         poolLengthM: poolLengthM,
@@ -3124,24 +3122,24 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         // run read 2:24 and became the fastest-split reference every real
         // kilometre was drawn against. `KmSplit.km` was on the record the
         // whole time and read by nothing.
+        // Cut in the reader's unit. A result carrying only kilometre splits
+        // shows those, and the note under the table says so.
+        final imperial = _u?.isImperial ?? false;
+        final inMiles = imperial && r.splitsMi.isNotEmpty;
+        final splits = inMiles ? r.splitsMi : r.splits;
         final paces = <double?>[
-          for (final s in r.splits) s.km <= 0 ? null : s.sec / s.km,
+          for (final s in splits) s.km <= 0 ? null : s.sec / s.km,
         ];
         final measured = [for (final v in paces) ?v];
         final fastest = measured.isEmpty
             ? null
             : measured.reduce((x, y) => x < y ? x : y);
-        // SPLITS STAY PER-KILOMETRE in either unit system, and the header says
-        // so. The route tracker cuts them at each kilometre (`route.splitsKm`);
-        // showing them as miles would mean re-cutting the route, which is a
-        // compute change, not a formatting one. Relabelling them 'MI' without
-        // re-cutting would simply be a wrong number.
         return [
           Surface(
             pad: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
             child: Column(children: [
               Row(children: [
-                _colHead(p, l?.activitySummaryKm ?? 'KM',
+                _colHead(p, inMiles ? _distanceUnit.toUpperCase() : l?.activitySummaryKm ?? 'KM',
                     26 * k),
                 _colHead(p, l?.activitySummaryPace ?? 'PACE',
                     46 * k),
@@ -3150,7 +3148,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                     44 * k, right: true),
               ]),
               const SizedBox(height: S.x2),
-              for (var i = 0; i < r.splits.length; i++)
+              for (var i = 0; i < splits.length; i++)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: S.x1),
                   child: Row(children: [
@@ -3159,9 +3157,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                         // A partial split is not kilometre N — it is the
                         // 0.4 km that was left, and it says so.
                         child: Text(
-                            r.splits[i].km >= .95
+                            splits[i].km >= .95
                                 ? '${i + 1}'
-                                : displayFixed(r.splits[i].km, 1),
+                                : displayFixed(splits[i].km, 1),
                             style: F.cap.copyWith(color: p.ink3))),
                     SizedBox(
                         width: 46 * k,
@@ -3177,14 +3175,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                             : PaceBar(fastest / paces[i]!, C.green)),
                     SizedBox(
                         width: 44 * k,
-                        child: Text(r.splits[i].avgHr?.toString() ?? '',
+                        child: Text(splits[i].avgHr?.toString() ?? '',
                             textAlign: TextAlign.right,
                             style: F.cap.copyWith(color: p.ink2))),
                   ]),
                 ),
-              // The rows stay per kilometre; a miles user reads min/mi
-              // everywhere else.
-              if (_u?.isImperial ?? false)
+              if (imperial && !inMiles)
                 Padding(
                   padding: const EdgeInsets.only(top: S.x2),
                   child: Text(

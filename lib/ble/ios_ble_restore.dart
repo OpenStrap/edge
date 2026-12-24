@@ -109,21 +109,6 @@ class IosBleRestore {
     } catch (_) {}
   }
 
-  /// Arm restoration for a SET of bands in one round trip. Native accepts either a
-  /// String (one band, today's [arm]) or a list.
-  ///
-  /// NOT called in M4: Dart's arm policy stays primary-only (see §7.3's ceiling —
-  /// only the primary gets background restore on iOS). This exists so the native
-  /// side has a Dart-side counterpart to test against, and so the day a second
-  /// framed band is background-restorable the change is one call site, not a
-  /// channel redesign.
-  static Future<void> armAll(List<String> remoteIds) async {
-    if (!Platform.isIOS || remoteIds.isEmpty) return;
-    try {
-      await _ch.invokeMethod('arm', remoteIds);
-    } catch (_) {}
-  }
-
   /// Forget ONE band's restoration without touching the others. [disarm] with no
   /// argument still means "forget everything", which is what unpair wants.
   static Future<void> disarmOne(String remoteId) async {

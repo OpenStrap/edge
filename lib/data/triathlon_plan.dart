@@ -87,16 +87,6 @@ bool triathlonSegmentRecordsRoute(TriSegmentKind kind, TriEnvironment? env) {
   return type != null && typeRecordsRoute(type);
 }
 
-/// Preset keys. Generic distance names only — no event-brand marks, see
-/// TRADEMARKS.md. `custom` keeps the race segment order with user distances;
-/// `training` is a free ordered list (brick, aquathlon, single discipline).
-const List<String> kTriathlonRacePresets = [
-  'sprint',
-  'olympic',
-  'half_distance',
-  'full_distance',
-];
-
 /// Planned distances in METRES for (swim, bike, run). These are the commonly
 /// published nominal distances for each format, stored as an editable default:
 /// the user's own race may differ, which is exactly why the plan is frozen per

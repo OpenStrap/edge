@@ -32,19 +32,6 @@ extension BreathPhaseKindLabel on BreathPhaseKind {
     BreathPhaseKind.work => 'Work',
     BreathPhaseKind.rest => 'Rest',
   };
-
-  /// Whether the visual should be expanding, contracting, or still. Holds are
-  /// still on purpose: an animation that keeps moving during a hold tells you
-  /// to keep breathing.
-  double get targetScale => switch (this) {
-    BreathPhaseKind.inhale || BreathPhaseKind.work => 1.0,
-    BreathPhaseKind.exhale || BreathPhaseKind.rest => 0.0,
-    BreathPhaseKind.holdIn => 1.0,
-    BreathPhaseKind.holdOut => 0.0,
-  };
-
-  bool get isHold =>
-      this == BreathPhaseKind.holdIn || this == BreathPhaseKind.holdOut;
 }
 
 @immutable

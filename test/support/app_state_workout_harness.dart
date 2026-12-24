@@ -176,6 +176,10 @@ class PlatformSpies {
   MockStreamHandlerEventSink? _geoSink;
   bool get geoListening => _geoSink != null;
 
+  /// The position stream reports a platform error, e.g.
+  /// `LOCATION_SERVICES_DISABLED`.
+  void emitGeoError(String code) => _geoSink?.error(code: code);
+
   /// Deliver one GPS fix to whoever listens to the position stream.
   void emitFix(double lat, double lng,
       {double accuracy = 5, double? speed = 2.5, int? tsMs}) {

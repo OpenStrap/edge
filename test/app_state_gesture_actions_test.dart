@@ -63,10 +63,13 @@ void main() {
         'caffeine_mg': JournalMetricValue(95),
         'water_ml': JournalMetricValue(500),
       };
+      final before = rig.app.insightsRevision.value;
       await tap(rig);
       await until(() => repo.metricPosts.isNotEmpty, what: 'water write');
       await until(() => haptics.calls.isNotEmpty, what: 'haptic');
       expect(repo.metricPosts.single.date, todayLabel());
+      expect(rig.app.insightsRevision.value, greaterThan(before),
+          reason: 'open screens re-read the day');
       expect(repo.metricPosts.single.fields['water_ml']!.value,
           500 + water.step);
       expect(repo.metricPosts.single.fields['caffeine_mg']!.value, 95,

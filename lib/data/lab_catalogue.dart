@@ -31,19 +31,6 @@ enum LabCategory {
   organ,
 }
 
-extension LabCategoryLabel on LabCategory {
-  String get label => switch (this) {
-    LabCategory.blood => 'Blood count',
-    LabCategory.iron => 'Iron',
-    LabCategory.metabolic => 'Metabolic',
-    LabCategory.lipids => 'Lipids',
-    LabCategory.hormones => 'Hormones',
-    LabCategory.vitamins => 'Vitamins & minerals',
-    LabCategory.inflammation => 'Inflammation',
-    LabCategory.organ => 'Liver & kidney',
-  };
-}
-
 /// Which reference interval applies. Several markers genuinely differ by sex,
 /// and collapsing them to one range would mark a large share of normal results
 /// as out of range — which is exactly the kind of false alarm that makes a
@@ -373,16 +360,6 @@ const kLabMarkers = <LabMarker>[
 final Map<String, LabMarker> kLabMarkersByKey = {
   for (final m in kLabMarkers) m.key: m,
 };
-
-/// Markers grouped for the picker, in [LabCategory] declaration order.
-Map<LabCategory, List<LabMarker>> labMarkersByCategory() {
-  final out = <LabCategory, List<LabMarker>>{};
-  for (final c in LabCategory.values) {
-    final markers = kLabMarkers.where((m) => m.category == c).toList();
-    if (markers.isNotEmpty) out[c] = markers;
-  }
-  return out;
-}
 
 /// Resolve a stored key, preferring the shipped catalogue so a future built-in
 /// always wins over a same-named custom (otherwise one key would mean two

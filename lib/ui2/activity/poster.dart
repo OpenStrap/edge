@@ -984,15 +984,6 @@ void drawPin(Canvas canvas, Offset o, Color col) {
   );
 }
 
-/// `May 20, 2026 • 7:15 AM` (or `07:15`), in the reader's own clock terms.
-String posterDate(DateTime t) {
-  const m = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '${m[t.month - 1]} ${t.day}, ${t.year} • ${formatClockOf(t)}';
-}
-
 /// Hero, unit, caption — distance when the session has one, time when it does
 /// not. Shared with `ShareCard`'s own hero so the two styles cannot disagree
 /// about the same session.

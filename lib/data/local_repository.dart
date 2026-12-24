@@ -20,7 +20,7 @@ import 'journal_fields.dart';
 /// The single source of truth for "no step goal configured yet" (8k/day is
 /// the commonly-cited optimal benefit/cost ratio for step count). Both the
 /// data layer (local_repository_impl.dart's `getProfile()`/`_stepGoal()`,
-/// which is where `TodayData.stepGoal` actually gets its default BEFORE any
+/// which is where today's step goal actually gets its default BEFORE any
 /// UI-level fallback ever sees a null) and the UI (the steps detail screen's
 /// `_StepGoalGauge`, in ui2/screens/metric_detail.dart, seeded from this same
 /// constant) must agree — they used to independently default to two different values

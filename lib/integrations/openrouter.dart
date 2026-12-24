@@ -9,8 +9,6 @@ import 'package:http/http.dart' as http;
 
 import 'oauth_loopback.dart';
 
-const kOpenRouterBaseUrl = 'https://openrouter.ai/api/v1';
-
 Uri openRouterAuthorizeUri(String redirectUri, String state, String challenge) =>
     Uri.parse('https://openrouter.ai/auth').replace(queryParameters: {
       'callback_url': redirectUri,

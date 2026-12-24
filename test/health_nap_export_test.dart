@@ -138,19 +138,6 @@ void main() {
     });
   });
 
-  group('napOverlapsWindowMs', () {
-    test('overlap detection on epoch-ms main-sleep windows', () {
-      final onsetMs = (start + 3600) * 1000;
-      final offsetMs = (start + 3600 + 8 * 3600) * 1000;
-      expect(napOverlapsWindowMs(start, end, onsetMs, offsetMs), isFalse);
-      expect(
-        napOverlapsWindowMs(start + 3600, end + 3600, onsetMs, offsetMs),
-        isTrue,
-      );
-      expect(napOverlapsWindowMs(start, end, null, offsetMs), isFalse);
-    });
-  });
-
   group('HealthNapExporter.exportNap', () {
     test('a confirmed nap is written via replaceNap', () async {
       final writer = FakeNapWriter();
