@@ -10250,6 +10250,43 @@
   "@activityRoutineStart": {
     "description": "Row on the strength setup screen that starts a saved routine"
   },
+  "activityRoutineHeader": "ROUTINE",
+  "@activityRoutineHeader": {
+    "description": "Header over the saved-routine choice on the strength setup screen"
+  },
+  "activityRoutineNone": "None",
+  "@activityRoutineNone": {
+    "description": "Choice on the strength setup screen: start without a saved routine"
+  },
+  "activityRoutineEdit": "Edit routine",
+  "@activityRoutineEdit": {
+    "description": "Link to, and title of, the sheet that edits a saved strength routine"
+  },
+  "activityRoutineExercisesHeader": "EXERCISES",
+  "@activityRoutineExercisesHeader": {
+    "description": "Header over the exercise list in the routine sheet"
+  },
+  "activityRoutineStartNamed": "Start {name}",
+  "@activityRoutineStartNamed": {
+    "description": "Start button on the strength setup screen when a named routine is chosen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityRoutineDelete": "Delete routine",
+  "@activityRoutineDelete": {
+    "description": "Button in the routine sheet that deletes the routine"
+  },
+  "activityRoutineDeleteTitle": "Delete this routine?",
+  "@activityRoutineDeleteTitle": {
+    "description": "Title of the confirmation before deleting a strength routine"
+  },
+  "activityRoutineDeleteBody": "The workouts you did with it stay.",
+  "@activityRoutineDeleteBody": {
+    "description": "Body of the confirmation: past workouts are not deleted"
+  },
   "activityPickerTitle": "Choose activity",
   "@activityPickerTitle": {
     "description": "Nav bar title on the activity picker screen"

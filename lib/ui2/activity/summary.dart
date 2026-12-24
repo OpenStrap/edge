@@ -26,11 +26,13 @@ import 'package:intl/intl.dart';
 import '../../l10n/date_text.dart';
 import '../../l10n/decimal_text.dart';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
+import 'routine_sheet.dart';
 import 'routines.dart';
 import 'dart:async' show TimeoutException;
 import 'dart:convert' show utf8;
@@ -1376,6 +1378,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       _stored = null;
       _rpeDismissed = false;
       _routeByEffort = false;
+      _routineSavedFor = null;
     }
   }
   Activity get a => r.activity;
@@ -1467,6 +1470,23 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     // being ignored, not because it was once inconvenient.
     Prefs.setInt(_kRpeSkips, 0);
     setState(() => _rated = r.copyWith(rpe: v.toDouble()));
+  }
+
+  /// The session's exercises when it was saved as a routine from here. The
+  /// routine itself may have been edited on the way, so matching the stored
+  /// ones is not enough, and a set deleted since can change the session.
+  List<String>? _routineSavedFor;
+
+  Future<void> _saveRoutine(List<String> keys) {
+    final session = widget.result;
+    return showRoutineSheet(context, Routine(keys), isNew: true,
+        save: (r) async {
+      if (!await storeRoutines([r, ...loadRoutines()])) return false;
+      if (mounted && identical(session, widget.result)) {
+        setState(() => _routineSavedFor = keys);
+      }
+      return true;
+    });
   }
 
   // ─────────────────── THE WEIGHT CARRIED ───────────────────
@@ -2886,18 +2906,14 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               padding: const EdgeInsets.only(top: S.x4),
               child: Builder(builder: (_) {
                 final keys = r.strength.exercises;
-                final saved = hasRoutine(
-                    decodeRoutines(Prefs.getString(Prefs.routines, '')), keys);
+                final saved =
+                    listEquals(_routineSavedFor, keys) ||
+                        hasRoutine(loadRoutines(), keys);
                 return Surface(
                   child: Pressable(
                     onTap: saved
                         ? null
-                        : () => setState(() => Prefs.setString(
-                            Prefs.routines,
-                            encodeRoutines(withRoutine(
-                                decodeRoutines(
-                                    Prefs.getString(Prefs.routines, '')),
-                                keys)))),
+                        : () => _saveRoutine(keys),
                     child: Row(children: [
                       Icon(saved ? LucideIcons.check : LucideIcons.bookmarkPlus,
                           size: 17, color: p.ink2),
