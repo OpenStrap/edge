@@ -39,9 +39,8 @@ import '../data/db.dart';
 import 'derivation_engine.dart' show kAlgoVersion, rawRetentionDays, stripLegacyGen4Temp;
 import 'quiet_level.dart';
 
-/// `compute_freshness` key marking the rescale as already applied. Bumped with
-/// the algo version so a future rescale is a new one-shot rather than a no-op.
-const String kStrainRescaleKey = 'strain_rescale_v63';
+/// `compute_freshness` key marking the rescale as already applied.
+const String kStrainRescaleKey = LocalDb.kStrainRescaleKey;
 
 /// First algo version scored on the new strain scale. A row at or above it is
 /// already on that scale; the marker is local-only, so after a restore it is

@@ -8,6 +8,7 @@
 // in place, at the version each row already has.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -172,6 +173,29 @@ void main() {
   test('an empty store is not marked done', () async {
     expect((await backfillStressScale()).didWork, isFalse);
     expect(await LocalDb.computeFreshness(kStressRescaleKey), isNull);
+  });
+
+  test('a restore re-arms the rescales, so its old days are rescaled too',
+      () async {
+    await seedStressDay('2026-05-01', si: 12, score: 0);
+    final tmp = Directory.systemTemp.createTempSync('stress-rescale-import-');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    final path = p.join(tmp.path, 'backup.db');
+    final db = await LocalDb.instance;
+    await db.execute('VACUUM INTO ?', [path]);
+    for (final t in ['day_result', 'metric_series', 'metric_series_version']) {
+      await db.delete(t);
+    }
+    await LocalDb.putComputeFreshness(kStressRescaleKey, '{"done":true}');
+    await LocalDb.putComputeFreshness(
+        LocalDb.kStrainRescaleKey, '{"done":true}');
+
+    await LocalDb.importFromDbFile(path);
+
+    expect(await LocalDb.computeFreshness(kStressRescaleKey), isNull);
+    expect(await LocalDb.computeFreshness(LocalDb.kStrainRescaleKey), isNull);
+    expect((await backfillStressScale()).didWork, isTrue);
+    expect(await seriesValue('2026-05-01'), closeTo(raw, 1e-9));
   });
 
   test('it is a one-shot: a second pass rewrites nothing', () async {

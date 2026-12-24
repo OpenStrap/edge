@@ -4168,6 +4168,8 @@ class DerivationEngine {
     final head = [
       'v${debugFingerprintAlgoVersion ?? kAlgoVersion}',
       if (await _hmmStagesOn()) 'hmm',
+      // Holds the day unfinalized, so the day has one more derive to run.
+      if (await LocalDb.archiveRedriveUnfinished()) 'replaying',
       dataNowSec,
       // The edges a day is aged against (band and wearable; see
       // [_agingEdgeFor]), from the pass's own memo.
@@ -4353,9 +4355,17 @@ class DerivationEngine {
         // night) and has to be re-derived back to automatic.
         ...editedDays,
       };
+      // While the archive replay is still filling old days, a day behind the
+      // raw window waits for the end of it: derived half filled, its night
+      // would then be kept over the whole one.
+      final replayHoldSec = await LocalDb.archiveRedriveUnfinished()
+          ? _localDayStartOf(dataNowSec - rawRetentionDays * 86400)
+          : null;
       final todoDays = [
         for (final day in scope.targetDays)
-          if (!finalized.contains(day) || overrideDays.contains(day)) day,
+          if ((!finalized.contains(day) || overrideDays.contains(day)) &&
+              !windowTruncatedByPrune(day, replayHoldSec))
+            day,
       ];
       if (todoDays.isEmpty) {
         _log('derive: all days finalized — nothing to do');
@@ -8402,7 +8412,9 @@ class DerivationEngine {
     // result lock in as finalized purely by age, or its missing naps/
     // workouts/HRR/wear/curves would never get a chance to be filled in by a
     // later retry.
-    final ageFinalized = (day.endSec + _finalizationSec) < dataNowSec;
+    // Nor while the archive replay may still add to the day.
+    final ageFinalized = (day.endSec + _finalizationSec) < dataNowSec &&
+        !await LocalDb.archiveRedriveUnfinished();
     // A result with NOTHING in it is never finalized — not even by
     // forceFinalize. Locking an all-absent row is what made the destructive
     // re-analyze permanent; leaving it unlocked means a later pass (or a
@@ -9185,7 +9197,8 @@ class DerivationEngine {
         // forever. A timeout or a one-off error does not — that day gets
         // another chance while it still has raw.
         finalized: !_transientSkipReasons.contains(reason) &&
-            (dayEndSec + _finalizationSec) < dataNowSec,
+            (dayEndSec + _finalizationSec) < dataNowSec &&
+            !await LocalDb.archiveRedriveUnfinished(),
         skipped: true,
       );
     } catch (_) {
@@ -10075,6 +10088,9 @@ class DerivationEngine {
   ///     why a workout's average HR is written into the bundle (it was once
   ///     re-derived lazily and vanished the moment its substrate aged out).
   Future<void> _pruneOldDecoded(List<String> rawDayIds, int dataNowSec) async {
+    // Replayed seconds sit behind the window by nature: cutting now would drop
+    // the days [run] holds back until the replay is done.
+    if (await LocalDb.archiveRedriveUnfinished()) return;
     final cutoffSec = rawPruneCutoffSec(
       dataNowSec: dataNowSec,
       rawDayIds: rawDayIds,

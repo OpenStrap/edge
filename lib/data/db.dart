@@ -525,7 +525,8 @@ class LocalDb {
   static final _transientOpenError = RegExp(
     r'database is locked|database table is locked|sqlite_busy|sqlite_locked'
     r'|disk is full|sqlite_full|disk i/o error|sqlite_ioerr'
-    r'|unable to open database file|sqlite_cantopen',
+    // sqflite replaces the can't-open text with its own `open_failed <path>`.
+    r'|unable to open database file|sqlite_cantopen|open_failed',
   );
 
   static Future<void> close() => _withReaderInvalidated(() async {
@@ -1417,6 +1418,10 @@ class LocalDb {
           // heavy pass the v42 rung refuses to do here: it is 1,035 short
           // frames on the largest real export, not the 492 MB of v20 hex
           // sitting beside them.
+          //
+          // The replay writes `beat_ts_ms`, which otherwise only arrives in
+          // the on-open repair, after this ladder.
+          await _ensureBeatTimeColumn(db);
           await redriveArchivedRecords(db, reasons: _ladderRedriveReasons);
         }
         if (oldV < 45) {
@@ -10028,6 +10033,12 @@ class LocalDb {
     // Deleted days we can no longer read back: replaying could refill one,
     // so the replay waits rather than guess.
     if (excluded == null) return 0;
+    // On record before the first page commits, so a pass killed partway
+    // already reads as unfinished ([archiveRedriveUnfinished]).
+    if (state.isEmpty) {
+      await putComputeFreshness(
+          kArchiveRedriveKey, jsonEncode({'recovered': 0}));
+    }
     final r = await _redrive(
       await instance,
       reasons: redrivableArchiveReasons,
@@ -10049,6 +10060,23 @@ class LocalDb {
       }),
     );
     return r.recovered;
+  }
+
+  /// Whether [redriveArchiveOnce] has started and not reached the end: any
+  /// old day may be half filled, so none may be locked, or pruned, yet.
+  ///
+  /// ponytail: a replay that has not moved for 30 days counts as over, or one
+  /// that fails every time would keep the raw prune off for good.
+  static Future<bool> archiveRedriveUnfinished() async {
+    final row = await computeFreshness(kArchiveRedriveKey);
+    if (row == null) return false;
+    final at = (row['updated_at'] as num?)?.toInt() ?? 0;
+    if (DateTime.now().millisecondsSinceEpoch - at >
+        const Duration(days: 30).inMilliseconds) {
+      return false;
+    }
+    final v = jsonDecode(row['payload_json'] as String);
+    return v is! Map || v['done'] != true;
   }
 
   /// Drop an unfinished [redriveArchiveOnce]'s resume point before a VACUUM.
@@ -11475,6 +11503,14 @@ class LocalDb {
   /// v2: the v1 pass skipped every day the readiness backfill had restamped
   /// at v112+, so installs that already ran it run it once more.
   static const String kNapNextNightCleanupKey = 'nap_next_night_cleanup_v2';
+
+  /// `compute_freshness` keys marking the stress and strain rescales
+  /// (compute/stress_backfill.dart, compute/strain_backfill.dart) as applied.
+  /// Cleared by an import. Each is bumped with a later recalibration, so that
+  /// one is a new one-shot rather than a no-op.
+  static const String kStressRescaleKey = 'stress_rescale_v125';
+  static const String kStrainRescaleKey = 'strain_rescale_v63';
+
   /// One-shot that queues every day holding an auto-logged nap for a recompose.
   static const String kNapReviewQueueKey = 'nap_review_queue_v1';
 
@@ -12358,6 +12394,13 @@ class LocalDb {
   /// column is computed from it by trigger, so the column and the old scan
   /// cannot disagree about a row.
   static const String _importedPayloadLike = "'%\"imported\":true%'";
+
+  /// A day this device finalized ITSELF, which a restore must not overwrite.
+  /// Importers finalize too, but an imported snapshot is always replaceable
+  /// ([isMeasuredDayRow]). The LIKE, not the `imported` column: a restore can
+  /// run before that column is backfilled.
+  static const String _ownFinalizedSql =
+      'finalized = 1 AND payload_json NOT LIKE $_importedPayloadLike';
 
   /// Covering index for [finalizedDayIds]. Created only once every existing
   /// row's `imported` is filled, so its presence is also the "backfill done"
@@ -14382,6 +14425,40 @@ class LocalDb {
     // get the same protection, or trends and the rolling baselines would be
     // rebuilt from the other export's numbers while day detail serves ours.
     final finalizedDays = <String>{};
+    // Days this device holds ONLY as an importer's snapshot. Where the backup
+    // brings the measured day, the snapshot goes: at the current algo version
+    // it would outrank an older measured row, and its scalars would sit under
+    // the measured day's stamp.
+    final importedOnly = <String>{};
+    Future<Set<String>> measuredDays(DatabaseExecutor ex) async => {
+          for (final r in await ex.query(
+            'day_result',
+            columns: ['day_id'],
+            where: 'skipped = 0 AND payload_json NOT LIKE $_importedPayloadLike',
+            distinct: true,
+          ))
+            '${r['day_id']}',
+        };
+    // Between `day_result` and `metric_series`, which follows it in
+    // [_restoreTables] and brings the measured day's own scalars.
+    Future<void> dropReplacedSnapshots() async {
+      final fromBackup = importedOnly.intersection(importedDays ?? const {});
+      if (fromBackup.isEmpty) return;
+      await db.transaction((txn) async {
+        final batch = txn.batch();
+        for (final day in fromBackup.intersection(await measuredDays(txn))) {
+          batch.delete('day_result',
+              where: 'day_id = ? AND payload_json LIKE $_importedPayloadLike',
+              whereArgs: [day]);
+          for (final t in const [
+            'metric_series', 'metric_series_version', 'metric_method',
+          ]) {
+            batch.delete(t, where: 'date = ?', whereArgs: [day]);
+          }
+        }
+        await batch.commit(noResult: true);
+      });
+    }
     // A LOCAL race wins over an OLDER snapshot, but a NEWER backup must be
     // able to advance it (e.g. the final boundaries recorded on another
     // phone). `discarded` is an explicit local decision and always wins.
@@ -14802,7 +14879,7 @@ class LocalDb {
               await txn.execute(
                   'CREATE TEMP TABLE _restore_protected_day_results AS '
                   'SELECT day_id, algo_version FROM main.day_result '
-                  'WHERE finalized = 1');
+                  'WHERE $_ownFinalizedSql');
             }
             if (t == 'day_result') {
               final days = await txn.rawQuery(
@@ -14902,15 +14979,27 @@ class LocalDb {
           for (final r in await txn.query(
             'day_result',
             columns: ['day_id'],
-            where: 'finalized = 1',
+            where: _ownFinalizedSql,
             distinct: true,
           ))
             '${r['day_id']}',
         });
+        importedOnly.addAll({
+          for (final r in await txn.query(
+            'day_result',
+            columns: ['day_id'],
+            where: 'payload_json LIKE $_importedPayloadLike',
+            distinct: true,
+          ))
+            '${r['day_id']}',
+        });
+        if (importedOnly.isNotEmpty) {
+          importedOnly.removeAll(await measuredDays(txn));
+        }
         if (bulkAvailable) {
           await txn.execute('DROP TABLE IF EXISTS temp._restore_finalized_days');
           await txn.execute('CREATE TEMP TABLE _restore_finalized_days AS '
-              'SELECT day_id FROM main.day_result WHERE finalized = 1');
+              'SELECT day_id FROM main.day_result WHERE $_ownFinalizedSql');
         }
       });
       // The attach above only proved the file attaches; `src` reads next.
@@ -14964,6 +15053,7 @@ class LocalDb {
           // first, so a still-stuck attach fails THIS table's turn instead of
           // its `src` reads running exposed to the lock.
           await detachImp();
+          if (t == 'metric_series') await dropReplacedSnapshots();
           if (await mergeBulkTable(t)) continue;
           // The bulk copy can decline after it attached, and its own detach
           // may have failed: retry before the per-row reader touches `src`.
@@ -15053,7 +15143,7 @@ class LocalDb {
             final fin = await db.query(
               'day_result',
               columns: ['day_id', 'algo_version'],
-              where: 'finalized = 1',
+              where: _ownFinalizedSql,
             );
             protectedKeys = {
               for (final r in fin) '${r['day_id']}|${r['algo_version']}',
@@ -15746,6 +15836,10 @@ class LocalDb {
     // import. Rewind it.
     if ((counts['day_result'] ?? 0) > 0) {
       await putComputeFreshness(kReencodeCursorKey, jsonEncode({}));
+      // Restored days may still be on an old score scale. Both rescales leave
+      // a day already on the new one alone, so they just run again.
+      await deleteComputeFreshness(kStressRescaleKey);
+      await deleteComputeFreshness(kStrainRescaleKey);
     }
     // Same for the raw-free nap cleanup: imported old days, or legacy nap
     // edits recomposed into kept days, may carry the next-night nap double

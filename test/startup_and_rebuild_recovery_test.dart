@@ -286,6 +286,9 @@ void main() {
         Exception('database or disk is full (code 13 SQLITE_FULL)'),
         Exception('disk I/O error (code 10 SQLITE_IOERR)'),
         Exception('unable to open database file (code 14 SQLITE_CANTOPEN)'),
+        // What sqflite really sends for that one, on both platforms.
+        Exception('DatabaseException(open_failed '
+            '/data/user/0/x/databases/openstrap.db)'),
         const FileSystemException('rename failed'),
       ]) {
         expect(LocalDb.isTransientOpenError(e), isTrue, reason: '$e');

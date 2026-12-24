@@ -2,11 +2,13 @@
 // went through INSERT OR REPLACE (or INSERT OR IGNORE) and was counted, so
 // restoring the same backup twice reported thousands of entries "added" the
 // second time, when nothing on the phone had moved.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/db.dart';
 
 const _dbName = 'openstrap_restore_changed_rows_test.db';
@@ -146,6 +148,67 @@ void main() {
         expect(_changed(await LocalDb.importFromDbFile(backup)), 0);
       } finally {
         LocalDb.debugRowByRowMerge = false;
+      }
+    });
+  }
+
+  // An importer finalizes its days too, but its snapshot is always
+  // replaceable: the days the band measured win, whatever version they are at.
+  for (final rowByRow in [false, true]) {
+    final how = rowByRow ? 'per-row' : 'bulk';
+    test('$how: a measured day in the backup replaces an imported local one',
+        () async {
+      const same = '2026-10-12', older = '2026-10-13';
+      final db = await LocalDb.instance;
+      Future<void> clear() async {
+        for (final t in [
+          'day_result', 'metric_series', 'metric_series_version',
+          'metric_method',
+        ]) {
+          await db.delete(t);
+        }
+      }
+
+      Future<void> put(String day, int version, String who, String source,
+              Map<String, double?> series) =>
+          LocalDb.putDayResult(
+            dayId: day,
+            algoVersion: version,
+            payloadJson: jsonEncode(
+                {'who': who, 'imported': ?(who == 'import' ? true : null)}),
+            windowJson: '{}',
+            finalized: true,
+            source: source,
+            series: series,
+          );
+
+      await clear();
+      await put(same, kAlgoVersion, 'mine', 'band', {'rhr': 50});
+      await put(older, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
+      final backup = await _snapshot('changed_rows.db');
+      await clear();
+      for (final day in [same, older]) {
+        await put(day, kAlgoVersion, 'import', 'whoop',
+            {'rhr': 70, 'readiness': 90});
+      }
+
+      LocalDb.debugRowByRowMerge = rowByRow;
+      try {
+        await LocalDb.importFromDbFile(backup);
+      } finally {
+        LocalDb.debugRowByRowMerge = false;
+      }
+      for (final day in [same, older]) {
+        final row = (await LocalDb.dayResult(day))!;
+        expect((jsonDecode(row['payload_json'] as String) as Map)['who'],
+            'mine', reason: day);
+        final series = await db
+            .query('metric_series', where: 'date = ?', whereArgs: [day]);
+        expect({for (final r in series) r['key']: r['value']},
+            containsPair('rhr', 50.0), reason: day);
+        expect([for (final r in series) r['key']],
+            isNot(contains('readiness')),
+            reason: 'the import\'s score must not outlive it');
       }
     });
   }
