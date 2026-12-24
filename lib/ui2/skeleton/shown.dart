@@ -266,15 +266,16 @@ class _SlowScope extends InheritedWidget {
 /// below a [ShownScope], the display decides; a Slow without one inside
 /// another Slow is part of it, and anywhere else below a [ShownScope] asserts.
 /// Outside any [ShownScope] it is the legacy [PendingContent] driven by
-/// [pending].
+/// [pending], [refreshing] and [query].
 class Slow extends StatelessWidget {
   const Slow({super.key, required this.child, this.section,
       this.memoryId, this.label, this.knownShape = true,
-      this.pending = false});
+      this.pending = false, this.refreshing = false, this.query});
   final Widget child;
   final Object? section;
   final String? memoryId, label;
-  final bool pending, knownShape;
+  final bool pending, refreshing, knownShape;
+  final Object? query;
 
   @override
   Widget build(BuildContext c) {
@@ -286,8 +287,8 @@ class Slow extends StatelessWidget {
     assert(section != null || !Shown._scoped(c), Shown._unkeyed(c));
     final d = Shown._of(c, section);
     if (d == null) {
-      return PendingContent(pending: pending,
-          memoryId: memoryId, knownShape: knownShape,
+      return PendingContent(pending: pending, refreshing: refreshing,
+          query: query, memoryId: memoryId, knownShape: knownShape,
           pendingLabel: label, child: child);
     }
     return _SlowScope(
