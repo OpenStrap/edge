@@ -20015,7 +20015,7 @@
   "@focusTimerDone": {
     "description": "Focus timer: focusTimerDone"
   },
-  "focusTimerMeta": "You get a notification when time is up. Your band buzzes only if the app is still running and the band is connected.",
+  "focusTimerMeta": "You get a notification at about the end time. Your band buzzes only if the app is still running and the band is connected.",
   "@focusTimerMeta": {
     "description": "Focus timer: focusTimerMeta"
   },

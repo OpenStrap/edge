@@ -443,6 +443,7 @@ class _CoachScreenState extends State<CoachScreen> {
     readSessions(LoadCause.initial);
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: sheetMotion(context),
       backgroundColor: p.card,
       showDragHandle: true,
       isScrollControlled: true,

@@ -153,6 +153,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         if (_intervals.signedIn) {
           final choice = await showModalBottomSheet<String>(
             context: context,
+            sheetAnimationStyle: sheetMotion(context),
             builder: (s) => SafeArea(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 ListTile(
@@ -314,6 +315,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         if (!mounted) return;
         final pick = await showModalBottomSheet<String>(
           context: context,
+          sheetAnimationStyle: sheetMotion(context),
           builder: (s) => SafeArea(
             child: ListView(shrinkWrap: true, children: [
               ListTile(title: Text(uiText(s, 'Which lights follow your sleep?'), style: F.over)),

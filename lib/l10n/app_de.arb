@@ -4409,7 +4409,7 @@
   },
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",
-  "focusTimerMeta": "Du bekommst eine Benachrichtigung, wenn die Zeit um ist. Dein Band vibriert nur, wenn die App noch läuft und das Band verbunden ist.",
+  "focusTimerMeta": "Du bekommst ungefähr zum Ende der Zeit eine Benachrichtigung. Dein Band vibriert nur, wenn die App noch läuft und das Band verbunden ist.",
   "focusTimerStart": "Start",
   "focusTimerStop": "Stopp",
   "focusTimerDismiss": "Fertig",

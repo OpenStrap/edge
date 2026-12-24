@@ -210,6 +210,14 @@ void main() {
     expect(ctl('Fat (g)').text, '6', reason: 'the scan filled this one');
     expect(ctl('Energy (kcal)').text, '200', reason: 'corrected by hand');
     expect(ctl('Protein (g)').text, '8', reason: 'not on the product');
+
+    // 125 g of the bar is 200 kcal: the correction still is one after it.
+    await t.enterText(_field('Portion (g)'), '125');
+    await t.pump();
+    await t.enterText(_field('Portion (g)'), '200');
+    await t.pump();
+    expect(ctl('Fat (g)').text, '24');
+    expect(ctl('Energy (kcal)').text, '200');
   });
 
   testWidgets('an entry is edited from the Today tab, not just deleted',

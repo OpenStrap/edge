@@ -4409,7 +4409,7 @@
   },
   "focusTimerTitle": "Temporizador de enfoque",
   "focusTimerDone": "Se acabó el tiempo.",
-  "focusTimerMeta": "Recibirás una notificación cuando se acabe el tiempo. Tu banda solo vibra si la app sigue abierta y la banda está conectada.",
+  "focusTimerMeta": "Recibirás una notificación más o menos cuando se acabe el tiempo. Tu banda solo vibra si la app sigue abierta y la banda está conectada.",
   "focusTimerStart": "Iniciar",
   "focusTimerStop": "Detener",
   "focusTimerDismiss": "Listo",

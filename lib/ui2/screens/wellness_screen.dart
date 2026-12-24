@@ -311,7 +311,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   Widget _focusCard(BuildContext c, AppLocalizations? l) => ActionCard(
         l?.focusTimerTitle ?? 'Focus timer',
         l?.focusTimerMeta ??
-            'You get a notification when time is up. Your band buzzes only if the app is still running and the band is connected.',
+            'You get a notification at about the end time. Your band buzzes only if the app is still running and the band is connected.',
         l?.focusTimerStart ?? 'Start',
         LucideIcons.timer,
         C.teal,
@@ -1429,6 +1429,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final skipped = s.state == DoseState.skipped;
     await showModalBottomSheet<void>(
       context: c,
+      sheetAnimationStyle: sheetMotion(c),
       backgroundColor: p.card,
       showDragHandle: true,
       isScrollControlled: true,
@@ -1775,6 +1776,7 @@ Future<List<int>?> pickHabitDays(
   final l = AppLocalizations.of(c);
   return showModalBottomSheet<List<int>>(
     context: c,
+    sheetAnimationStyle: sheetMotion(c),
     backgroundColor: p.card,
     showDragHandle: true,
     isScrollControlled: true,
@@ -1909,6 +1911,7 @@ Future<MedSchedule?> pickMedSchedule(
   final l = AppLocalizations.of(c);
   return showModalBottomSheet<MedSchedule>(
     context: c,
+    sheetAnimationStyle: sheetMotion(c),
     backgroundColor: p.card,
     showDragHandle: true,
     isScrollControlled: true,

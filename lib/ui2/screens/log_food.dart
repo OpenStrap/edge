@@ -112,8 +112,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   String _lastPortion = '';
 
   /// The grams the scan's numbers were last filled for. A figure that no
-  /// longer matches the product at that portion was typed.
+  /// longer matches the product at that portion was typed, and stays typed.
   double? _filledG;
+  final _typedIn = <TextEditingController>{};
 
   List<FoodEntry> _recent = const [];
   String _lastQ = '';
@@ -497,7 +498,12 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
       (_fat, v.fatG, was.fatG),
       (_fibre, v.fibreG, was.fibreG),
     ]) {
-      if (!keepTyped || ctl.text == _plain(old)) ctl.text = _plain(n);
+      if (!keepTyped) {
+        _typedIn.remove(ctl);
+      } else if (ctl.text != _plain(old)) {
+        _typedIn.add(ctl);
+      }
+      if (!_typedIn.contains(ctl)) ctl.text = _plain(n);
     }
     _filledG = grams;
   }

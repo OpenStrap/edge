@@ -4409,7 +4409,7 @@
   },
   "focusTimerTitle": "Minuteur de concentration",
   "focusTimerDone": "Le temps est écoulé.",
-  "focusTimerMeta": "Vous recevez une notification à la fin du temps. Votre bracelet ne vibre que si l’app tourne encore et que le bracelet est connecté.",
+  "focusTimerMeta": "Vous recevez une notification à peu près à la fin du temps. Votre bracelet ne vibre que si l’app tourne encore et que le bracelet est connecté.",
   "focusTimerStart": "Démarrer",
   "focusTimerStop": "Arrêter",
   "focusTimerDismiss": "Terminé",

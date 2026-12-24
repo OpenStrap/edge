@@ -32,7 +32,7 @@ void main() {
   testWidgets('idle: meta says about the end time, no failure notices',
       (t) async {
     await t.pumpWidget(_host(app));
-    expect(find.textContaining('when time is up'), findsOneWidget);
+    expect(find.textContaining('at about the end time'), findsOneWidget);
     expect(find.text('Start'), findsOneWidget);
     expect(find.textContaining('could not be cleared'), findsNothing);
   });

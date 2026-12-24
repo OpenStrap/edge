@@ -1593,6 +1593,7 @@ Future<void> showRestartRequiredSheet(BuildContext c) async {
   final p = P.of(c);
   await showModalBottomSheet<void>(
     context: c,
+    sheetAnimationStyle: sheetMotion(c),
     backgroundColor: p.card,
     showDragHandle: true,
     builder: (sheet) => SafeArea(
@@ -1615,6 +1616,7 @@ Future<void> showReasonSheet(BuildContext c, String reason) async {
   final p = P.of(c);
   await showModalBottomSheet<void>(
     context: c,
+    sheetAnimationStyle: sheetMotion(c),
     backgroundColor: p.card,
     showDragHandle: true,
     builder: (sheet) => SafeArea(
@@ -3127,6 +3129,7 @@ Future<int?> _pickWearing(BuildContext c, int current) async {
   final l = AppLocalizations.of(c);
   final chosen = await showModalBottomSheet<int>(
     context: c,
+    sheetAnimationStyle: sheetMotion(c),
     backgroundColor: p.card,
     showDragHandle: true,
     builder: (sheet) => SafeArea(

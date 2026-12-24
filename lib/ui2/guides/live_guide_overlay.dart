@@ -741,6 +741,8 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
       SchedulerBinding.instance.addPostFrameCallback((_) { if (mounted) setState(() {}); });
     } else {
       setState(() {});
+      // Its own layer: without this it keeps the old place for one frame.
+      if (_staticSections.isNotEmpty) _staticTick.value++;
     }
   }
 

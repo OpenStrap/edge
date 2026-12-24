@@ -968,6 +968,7 @@ Future<void> pickLanguage(BuildContext c) async {
   final options = <String?>[null, ...AppLocalizations.supportedLocales.map((l) => l.languageCode)];
   await showModalBottomSheet<void>(
     context: c,
+    sheetAnimationStyle: sheetMotion(c),
     backgroundColor: p.card,
     showDragHandle: true,
     // The default sheet is capped at 9/16 of the screen; with seven languages

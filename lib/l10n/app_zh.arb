@@ -4409,7 +4409,7 @@
   },
   "focusTimerTitle": "专注计时",
   "focusTimerDone": "时间到了。",
-  "focusTimerMeta": "时间到时你会收到通知。只有应用仍在运行且腕带已连接时，腕带才会震动。",
+  "focusTimerMeta": "大约在时间到时你会收到通知。只有应用仍在运行且腕带已连接时，腕带才会震动。",
   "focusTimerStart": "开始",
   "focusTimerStop": "停止",
   "focusTimerDismiss": "完成",

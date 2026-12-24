@@ -4557,7 +4557,7 @@
   "welcomeCorruptTablesPlain": "Parte deste backup está danificada e não pôde ser lida ({tables}).",
   "focusTimerTitle": "Temporizador de foco",
   "focusTimerDone": "O tempo acabou.",
-  "focusTimerMeta": "Você recebe uma notificação quando o tempo acaba. A pulseira só vibra se o app ainda estiver em execução e a pulseira estiver conectada.",
+  "focusTimerMeta": "Você recebe uma notificação mais ou menos quando o tempo acaba. A pulseira só vibra se o app ainda estiver em execução e a pulseira estiver conectada.",
   "focusTimerStart": "Iniciar",
   "focusTimerStop": "Parar",
   "focusTimerDismiss": "Pronto",
