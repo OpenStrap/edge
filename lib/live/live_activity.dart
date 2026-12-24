@@ -42,6 +42,11 @@ class LiveActivity {
     } catch (_) {/* not iOS / not supported */}
   }
 
+  /// A workout picked up after a relaunch: the activity on the lock screen
+  /// outlived the process that started it, so updates go to it again. With none
+  /// left there (or on Android) an update does nothing.
+  static void resume() => _active = true;
+
   /// Push a new content state. Caller should throttle (~every 3–5s).
   ///
   /// [strain] and [calories] are NULLABLE and must be passed through as null

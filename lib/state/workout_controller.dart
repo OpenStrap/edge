@@ -938,6 +938,7 @@ class WorkoutController {
           _armSensors();
           _setWorkoutActive(true);
           ScreenWake.enable();
+          LiveActivity.resume();
           _nudgeLive(); // a resumed workout owns its streams too
         } else {
           // A stale live row has no end_ts (it was never stopped). We don't
@@ -999,7 +1000,12 @@ class WorkoutController {
           _log('[workout] finalized a stale live-session row from a previous run (id=${row['id']}).');
         }
       }
-      if (resumed) _notify();
+      if (resumed) {
+        _notify();
+      } else if (activeWorkout == null) {
+        // Only stale rows: their lock-screen activity still counts up.
+        LiveActivity.end();
+      }
     } catch (e) {
       _log('[workout] reconcile orphaned live session failed: $e');
     }
