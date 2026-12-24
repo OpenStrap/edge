@@ -493,7 +493,9 @@ class WidgetService {
       // excluded: write-time metadata, and any genuinely new data moves at
       // least one value in the list.
       final fpValues = <Object>[
-        statusDay,
+        // The calendar day too: native readers drop strain unless `updated_at`
+        // is today, so a new day must push even when nothing else moved.
+        '$statusDay/${todayLabel()}',
         hasData,
         readinessInt,
         tier,
@@ -898,7 +900,7 @@ class WidgetService {
         why: tr(whyFromNote(m.note, unit: unit) ??
             (fallbackWhy.isNotEmpty
                 ? fallbackWhy
-                : 'Nothing recorded says why this is missing.')));
+                : "We don't know why this is missing.")));
   }
 
   /// The rings drawn as Home's baseline gauge, with the extra `_gauge`,

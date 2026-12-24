@@ -1045,7 +1045,13 @@ class AppState extends ChangeNotifier {
 
   /// Check current permission state WITHOUT prompting (startup-safe).
   Future<void> checkHealth() async {
-    healthState = await _healthExport.check();
+    final s = await _healthExport.check();
+    // `check` cannot see the grant, and closing the permission dialog is
+    // itself a resume: it must not overwrite the answer just given.
+    if (healthState != HealthLinkState.needsPermission ||
+        s != HealthLinkState.ready) {
+      healthState = s;
+    }
     notifyListeners();
   }
 
@@ -1109,6 +1115,11 @@ class AppState extends ChangeNotifier {
   /// Android: open the Health Connect app/settings so the user can enable our
   /// per-app access manually. Re-checks state when they come back.
   Future<void> openHealthConnect() async {
+    // The user is going to change the grant; trust the next `check` again.
+    if (healthState == HealthLinkState.needsPermission) {
+      healthState = HealthLinkState.ready;
+      notifyListeners();
+    }
     await _healthExport.openSettings();
   }
 
@@ -3827,6 +3838,8 @@ class AppState extends ChangeNotifier {
         },
       );
       await LocalDb.refreshComputeFreshness();
+      // Trends are rebuilt, so a failed post-import rebuild no longer stands.
+      if (runError == null && failedDays == 0) importRollupError = null;
       bumpInsights();
       return (
         days: n,
@@ -4794,12 +4807,28 @@ class AppState extends ChangeNotifier {
   static const Duration _schemaHealthCheckInterval = Duration(hours: 24);
   DateTime? _lastSchemaHealthCheckAt;
 
+  /// When a check last passed. Persisted, or every cold start (iOS background
+  /// relaunches included) reads the whole database again. Stored as
+  /// `schemaVersion:epochMs` so an upgrade's migration is checked at once.
+  static const _schemaHealthOkKey = 'db.health_ok';
+
+  @visibleForTesting
+  Future<void> debugCheckSchemaHealth() => _checkSchemaHealth();
+
   Future<void> _checkSchemaHealth({bool force = false}) async {
     final last = _lastSchemaHealthCheckAt;
-    if (!force &&
-        last != null &&
-        DateTime.now().difference(last) < _schemaHealthCheckInterval) {
-      return;
+    if (!force) {
+      if (last != null &&
+          DateTime.now().difference(last) < _schemaHealthCheckInterval) {
+        return;
+      }
+      final ok = Prefs.getString(_schemaHealthOkKey, '').split(':');
+      final age = DateTime.now().millisecondsSinceEpoch -
+          (ok.first == '${LocalDb.schemaVersion}'
+              ? int.tryParse(ok.last) ?? 0
+              : 0);
+      // A negative age is a clock that was set back: check again.
+      if (age >= 0 && age < _schemaHealthCheckInterval.inMilliseconds) return;
     }
     _lastSchemaHealthCheckAt = DateTime.now();
     try {
@@ -4809,6 +4838,10 @@ class AppState extends ChangeNotifier {
       final health = await LocalDb.schemaHealth();
       if (health['ok'] != true) {
         _log('[db] schemaHealth FAILED: $health');
+      } else {
+        // Only a pass is stamped: a failure or a killed run checks again.
+        await Prefs.setStringAcked(_schemaHealthOkKey,
+            '${LocalDb.schemaVersion}:${DateTime.now().millisecondsSinceEpoch}');
       }
     } catch (e) {
       _log('[db] schemaHealth check skipped: $e');

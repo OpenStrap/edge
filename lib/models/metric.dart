@@ -161,13 +161,13 @@ int? needMoreNightsFromNote(String? note) {
 
 /// A natural-language "need more data" message from a need_baseline note.
 /// [unit] picks the wording: 'nights' (sleep/recovery/HRV-baseline metrics) →
-/// "Need N more nights"; 'days' (activity/fitness) → "Wear N more days to
-/// unlock". Returns null when [note] isn't a need_baseline note.
+/// "Need N more nights"; 'days' (activity/fitness) → "Need N more days of
+/// wear". Returns null when [note] isn't a need_baseline note.
 String? needMessageFromNote(String? note, {String unit = 'nights'}) {
   final n = needMoreNightsFromNote(note);
   if (n == null) return null;
   if (unit == 'days') {
-    return 'Wear $n more day${n == 1 ? '' : 's'} to unlock';
+    return 'Need $n more day${n == 1 ? '' : 's'} of wear';
   }
   return 'Need $n more night${n == 1 ? '' : 's'}';
 }
@@ -209,9 +209,7 @@ const _inputWhy = {
   'imported_day':
       'This day came from an import that only covers the night, so there is '
           'nothing recorded for the waking day.',
-  'today_activity':
-      'Today has not produced any activity to read yet — nothing has reached '
-          'the app for it.',
+  'today_activity': 'No activity recorded today yet.',
   'tst_min': 'That night has no total sleep time behind it.',
   'wake_time': 'That night has no wake time behind it.',
   'efficiency': 'That night has no sleep efficiency behind it.',
@@ -228,8 +226,8 @@ const _inputWhy = {
   'resting_hr_days':
       'Not enough nights of resting heart rate behind the reserve yet.',
   'manual_zones':
-      'You have set your zones manually, so there is no measured reserve '
-          'anchor to plot a distribution against.',
+      'This chart only works with the zones we calculate. Clear your own '
+          'zones to use it.',
   'sessions':
       'Too few recorded sessions to describe a pattern rather than noise.',
 };
@@ -260,13 +258,10 @@ String? whyFromNote(String? note, {String unit = 'nights'}) {
     // this number has no calibration for yet (a wearable with no motion
     // channel, say), and "not stamped" would be false there.
     if (!s.endsWith('id=none') && s.contains('id=')) {
-      return 'This number has to be calibrated per device, and there is no '
-          'calibration for this one yet, so it is withheld rather than '
-          'guessed.';
+      return 'Not available for this device yet.';
     }
-    return 'These recordings are not stamped with which strap made them, and '
-        'this number has to be calibrated per strap, so it is withheld rather '
-        'than guessed.';
+    return "Not available for these recordings, because we don't know which "
+        'strap made them.';
   }
   // The pipeline's own "we could not attribute this" marker. It exists so an
   // absence never has to borrow a plausible reason, so it renders as no reason.

@@ -134,6 +134,8 @@ class DeviceAlerts {
   }
 
   bool _lowArmed = true; // may we raise a low-battery alert?
+  int? _lowDroppedSec; // when the gate last refused the low alert
+  static const int _lowRetrySec = 60; // then leave it alone this long
   bool? _wasCharging; // previous charging state (null = not seen yet)
   bool? _onChargerForLow; // last fresh charging state, for the low-battery gate
   bool _cancelledForOff = false; // already cleared the card for this off-state
@@ -160,9 +162,15 @@ class DeviceAlerts {
   /// smaller time scale.
   Future<void> _queue = Future<void>.value();
 
-  DeviceAlerts({DeviceAlertSink? sink, DeviceAlertStore? store})
+  final DateTime Function() _now;
+
+  DeviceAlerts(
+      {DeviceAlertSink? sink,
+      DeviceAlertStore? store,
+      @visibleForTesting DateTime Function()? now})
       : _notes = sink ?? const _NotificationCenterSink(),
-        _store = store ?? const _PrefsDeviceAlertStore();
+        _store = store ?? const _PrefsDeviceAlertStore(),
+        _now = now ?? DateTime.now;
 
   /// Completes when all queued alert work has settled. Tests only.
   @visibleForTesting
@@ -209,6 +217,7 @@ class DeviceAlerts {
   /// [onDeviceState] so the mutation can't interleave an in-flight decision.
   void refreshThreshold() {
     _queue = _queue.then((_) async {
+      _lowDroppedSec = null; // settings changed: ask the gate again now
       final pct = await _store.readInt(NotificationPrefs.batteryPctPrefKey);
       if (pct != null) {
         _lowPct = pct
@@ -227,6 +236,7 @@ class DeviceAlerts {
     _queue = _queue.then((_) async {
       _wasCharging = null;
       _onChargerForLow = null;
+      _lowDroppedSec = null;
     }).catchError((_) {});
   }
 
@@ -236,7 +246,7 @@ class DeviceAlerts {
   /// (see DeviceState.chargingTs) — the signal that separates a live plug-in
   /// from a replayed one.
   void onDeviceState({double? batteryPct, bool? charging, int? chargingTs}) {
-    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final nowSec = _now().millisecondsSinceEpoch ~/ 1000;
     _queue = _queue.then((_) async {
       _restored ??= _restore();
       await _restored;
@@ -345,7 +355,10 @@ class DeviceAlerts {
     final fireLow = batteryPct != null &&
         onCharger != true &&
         batteryPct < _lowPct &&
-        lowArmed;
+        lowArmed &&
+        // abs: a wall clock set backwards must not stall the retry.
+        (_lowDroppedSec == null ||
+            (nowSec - _lowDroppedSec!).abs() >= _lowRetrySec);
     if (fireLow) lowArmed = false;
     final armedBefore = _lowArmed;
     _lowArmed = lowArmed;
@@ -418,7 +431,9 @@ class DeviceAlerts {
         // present this alert later. Spending the once-per-drain latch on it
         // means the user is never told the band is flat for the rest of this
         // drain (re-arming needs 25% or a charger), so put the latch back and
-        // let the next state update try again.
+        // try again on a later state update, spaced out: these arrive about
+        // once a second and each attempt costs two disk writes.
+        _lowDroppedSec = nowSec;
         lowArmed = true;
         _lowArmed = true;
         await _io(() => _store.writeInt(_kLowArmed, 1));

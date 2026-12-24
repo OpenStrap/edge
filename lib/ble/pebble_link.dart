@@ -31,6 +31,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
 import '../compute/inputs/canonical.dart' show pairedRowOf;
+import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/models.dart' show ArchiveRecord;
 import 'adapters/_registry.dart';
@@ -244,11 +245,14 @@ class PebbleLink {
     final prior = <DateTime, int>{};
     if (hw > 0) {
       final t = DateTime.fromMillisecondsSinceEpoch(hw * 1000);
-      final day = DateTime(t.year, t.month, t.day);
-      final stored = await LocalDb.deviceObservationValues(deviceId, 'steps',
-          fromMs: day.millisecondsSinceEpoch);
-      stored.forEach((ts, v) =>
-          prior[DateTime.fromMillisecondsSinceEpoch(ts)] = v.toInt());
+      // By date label, not by row timestamp: the stored row sits at the
+      // midnight of whatever time zone wrote it. Two days, because a zone
+      // change can put the mark a date behind the newest total.
+      for (var i = 0; i < 2; i++) {
+        final day = DateTime(t.year, t.month, t.day + i);
+        final n = await LocalDb.deviceDaySteps(deviceId, dayLabelOf(day));
+        if (n != null) prior[day] = n;
+      }
     }
     return BandHost(
       resetGeneration: resetGeneration,

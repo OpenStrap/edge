@@ -57,7 +57,7 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
+import '../ui2/activity/catalogue.dart' show Activity, activityByName, loadCarried;
 import '../ui2/activity/live.dart' show LiveDraft;
 import 'auto_pause_policy.dart';
 import 'recovery_stall.dart';
@@ -715,6 +715,7 @@ class WorkoutController {
         );
       },
       zoneNow: () => _zoneFor(activeWorkout?.currentHr ?? 0),
+      notBeforeMs: activeWorkout?.startTime.millisecondsSinceEpoch,
     );
     tracker.resumeFrom(stored);
     _routeTracker = tracker;
@@ -955,6 +956,8 @@ class WorkoutController {
               'load_kg': carried.loadKg,
             if (carried != null && row['body_kg'] == null)
               'body_kg': carried.bodyKg,
+            'private':
+                _privateFlag(row['type'] as String?, startTs * 1000, row),
             'status': 'done',
             'end_ts': finalEndTs,
             'end_ts_fabricated': hadRealEnd ? (row['end_ts_fabricated'] ?? 0) : 1,
@@ -1103,6 +1106,25 @@ class WorkoutController {
     return sets is List && sets.isNotEmpty;
   }
 
+  /// The live draft, when it is the one setup opened for the session of [a]
+  /// that started at [startMs].
+  LiveDraft? _draftFor(Activity a, int startMs) {
+    final d = LiveDraft.current;
+    if (d == null || d.activityKey != a.typeKey) return null;
+    final lag = d.startedAt.millisecondsSinceEpoch - startMs;
+    return lag < 0 || lag > 60000 ? null : d;
+  }
+
+  /// The private flag a finished row is written with: the row's own, else
+  /// setup's toggle on the draft, else the activity's default. In the one
+  /// writer so no way of ending a session can drop it, or export it first.
+  int _privateFlag(String? type, int startMs, Map<String, dynamic>? row) {
+    if (row?['private'] == 1) return 1;
+    final a = activityByName(type);
+    if (a == null) return 0;
+    return (_draftFor(a, startMs)?.private ?? a.private) ? 1 : 0;
+  }
+
   /// The pack weight and body weight the setup screen put on the live draft,
   /// when that draft is for the session of [type] that started at [startMs];
   /// null otherwise (not a weight-carrying activity, no draft, or a draft for
@@ -1113,10 +1135,9 @@ class WorkoutController {
   ({double? loadKg, double? bodyKg})? _carriedFromDraft(
       String? type, int startMs) {
     final a = activityByName(type);
-    final d = LiveDraft.current;
-    if (a == null || d == null || !loadCarried.contains(a.name)) return null;
-    final lag = d.startedAt.millisecondsSinceEpoch - startMs;
-    if (d.activityKey != a.typeKey || lag < 0 || lag > 60000) return null;
+    if (a == null || !loadCarried.contains(a.name)) return null;
+    final d = _draftFor(a, startMs);
+    if (d == null) return null;
     final kg = (d.data['load_kg'] as num?)?.toDouble();
     return (loadKg: kg != null && kg > 0 ? kg : null, bodyKg: d.weightKg);
   }
@@ -1267,6 +1288,8 @@ class WorkoutController {
       'device_family': bandFamily,
       'load_kg': loadKg,
       'body_kg': bodyKg,
+      'private':
+          _privateFlag(w.type, w.startTime.millisecondsSinceEpoch, existing),
       // entered_distance_m is left out on purpose: putSession keeps the stored
       // one atomically, so a distance saved mid-stop is not overwritten.
       'created_at': w.startTime.millisecondsSinceEpoch,

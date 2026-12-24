@@ -158,15 +158,17 @@ class BreathingController {
     Duration? target,
   }) async {
     if (breathingActive) return;
+    // Cleared before the band check: a refused start is still a new session,
+    // and must not show (or bank in a sweep) the last one's score.
+    breathingPattern = pattern ?? breathingPattern;
+    breathingResult = null;
     if (!_isConnected()) {
       breathingError = 'Connect your band first.';
       _notify();
       return;
     }
-    breathingPattern = pattern ?? breathingPattern;
     _breathingTarget = target;
     breathingActive = true;
-    breathingResult = null;
     breathingError = null;
     if (breathingWindowOpen) {
       _preWindowFrames = List<String>.from(_breathingFrames);

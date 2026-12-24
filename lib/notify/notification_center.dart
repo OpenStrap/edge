@@ -276,10 +276,8 @@ class NotificationCenter {
     // under iOS's 64 pending requests. Left standing, it would sit on top of
     // water and medication slots this pass is about to re-arm, possibly more
     // of them than before, and the total could pass the limit in between.
-    await Future.wait([
-      for (var i = 0; i < NotificationService.maxHabitSlots; i++)
-        svc.cancel(NotificationService.idHabitsBase + i),
-    ]);
+    await svc.cancelBand(
+        NotificationService.idHabitsBase, NotificationService.maxHabitSlots);
     await svc.cancel(NotificationService.idWeeklyRecap);
     // The night-check is decided fresh on every call (armedTonight is always a
     // real answer, unlike checkInDoneToday) — cancel unconditionally, then
@@ -325,10 +323,8 @@ class NotificationCenter {
     // are still real. Collapsing both into `const []` chose preserve for both,
     // so the deleted-medication case never got its cancel.
     if (!prefs.medsEnabled || medDefs != null) {
-      await Future.wait([
-        for (var i = 0; i < NotificationService.maxMedSlots; i++)
-          svc.cancel(NotificationService.idMedsBase + i),
-      ]);
+      await svc.cancelBand(
+          NotificationService.idMedsBase, NotificationService.maxMedSlots);
     }
     // idStillness is NOT a standing schedule and must not be cancelled with
     // them. It is a one-shot armed by live movement
@@ -344,10 +340,8 @@ class NotificationCenter {
     if (!prefs.movementEnabled) {
       await svc.cancel(NotificationService.idStillness);
     }
-    await Future.wait([
-      for (var i = 0; i < NotificationService.maxWaterSlots; i++)
-        svc.cancel(NotificationService.idWaterBase + i),
-    ]);
+    await svc.cancelBand(
+        NotificationService.idWaterBase, NotificationService.maxWaterSlots);
     final water = waterSlotMinutes(prefs);
     final wantWeekly = prefs.remindersEnabled && weeklyFinding != null;
     final now = DateTime.now();
@@ -503,10 +497,8 @@ class NotificationCenter {
     var chosen = const <({String key, String label, DateTime at})>[];
     await _synchronized(() async {
       final svc = NotificationService.instance;
-      await Future.wait([
-        for (var i = 0; i < NotificationService.maxHabitSlots; i++)
-          svc.cancel(NotificationService.idHabitsBase + i),
-      ]);
+      await svc.cancelBand(
+          NotificationService.idHabitsBase, NotificationService.maxHabitSlots);
       final budget = await svc.habitSlotBudget();
       chosen = candidates.length > budget
           ? candidates.sublist(0, budget)

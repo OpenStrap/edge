@@ -203,9 +203,8 @@ List<Map<String, Object?>> routeRowsFrom(Object? payload) {
 /// every delete path, which all start from that row. That is precise location
 /// history kept for a workout the app says it did not import.
 @visibleForTesting
-List<MapEntry<String, List<Map<String, Object?>>>> routesToStore(
-    List<Object?> payload, Set<String> keep) {
-  final out = <MapEntry<String, List<Map<String, Object?>>>>[];
+Iterable<MapEntry<String, List<Map<String, Object?>>>> routesToStore(
+    List<Object?> payload, Set<String> keep) sync* {
   for (final entry in payload) {
     if (entry is! Map) continue;
     final uuid = entry['uuid'];
@@ -213,9 +212,8 @@ List<MapEntry<String, List<Map<String, Object?>>>> routesToStore(
     if (!keep.contains(uuid)) continue;
     final rows = routeRowsFrom(entry);
     if (rows.isEmpty) continue;
-    out.add(MapEntry(uuid, rows));
+    yield MapEntry(uuid, rows);
   }
-  return out;
 }
 
 /// Settled workouts the Swift side checked and found no route for (an entry

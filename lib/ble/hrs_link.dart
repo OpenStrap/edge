@@ -757,10 +757,8 @@ class HrsLink {
       return 'Could not check whether your main band is paired yet, so the '
           'search is on hold. Try again in a moment.';
     }
-    return 'Your main band is not paired yet. Searching for a sensor now starts '
-        'Bluetooth in a way that hides the system pairing sheet until you '
-        'restart the app — so pair your main band first, or expect to restart '
-        'the app before you can.';
+    return 'If you search now, you will have to restart the app before you can '
+        'pair a WHOOP. No WHOOP? Search anyway.';
   }
 
   // ── pairing: the device row ───────────────────────────────────────────────

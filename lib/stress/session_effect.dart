@@ -29,6 +29,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import '../l10n/app_localizations.dart';
 
 /// How long each quiet window runs.
 ///
@@ -109,25 +110,30 @@ BreathingEffect breathingEffect(Iterable<Map<String, dynamic>> rows) {
 
 /// The one sentence. "No detectable change" is shippable copy on purpose — a
 /// feature that can only say yes is not measuring anything.
-String breathingEffectLine(BreathingEffect e) {
+String breathingEffectLine(BreathingEffect e, [AppLocalizations? l]) {
   if (e.p == null) {
     final left = kBreathingEffectPairs - e.pairs;
     return e.pairs == 0
-        ? 'Two quiet minutes either side, so there is a before and an after to '
+        ? l?.breathingEffectNone(kBreathingEffectPairs) ??
+              'Two quiet minutes either side, so there is a before and an after to '
               'compare. Nothing is said until about $kBreathingEffectPairs '
               'sessions have both.'
-        : 'Measured on ${e.pairs} '
+        : l?.breathingEffectSoFar(e.pairs, left) ??
+              'Measured on ${e.pairs} '
               '${e.pairs == 1 ? 'session' : 'sessions'} so far. About $left '
               'more before there is enough to compare.';
   }
   if (!e.detected) {
-    return 'No detectable change across ${e.pairs} sessions. Your resting '
+    return l?.breathingEffectNoChange(e.pairs) ??
+        'No detectable change across ${e.pairs} sessions. Your resting '
         'variability afterwards looks like it did before.';
   }
   return e.direction > 0
-      ? 'After your sessions, your resting variability is usually higher for a '
+      ? l?.breathingEffectHigher(e.pairs) ??
+            'After your sessions, your resting variability is usually higher for a '
             'few minutes. Across ${e.pairs} sessions.'
-      : 'After your sessions, your resting variability is usually lower for a '
+      : l?.breathingEffectLower(e.pairs) ??
+            'After your sessions, your resting variability is usually lower for a '
             'few minutes. Across ${e.pairs} sessions.';
 }
 
