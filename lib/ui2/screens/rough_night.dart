@@ -125,7 +125,7 @@ class RoughNight {
     this.illnessFlagged = false,
     this.shifts = const [],
     this.drink = RoughNightDrink.none,
-    this.answersSeen = 0,
+    this.revision,
   });
 
   final String day;
@@ -156,9 +156,9 @@ class RoughNight {
 
   final RoughNightDrink drink;
 
-  /// How many yeses had been stored when [drink] was read from the journal. A
-  /// later one is not in it yet. See [_Answers.saidYes].
-  final int answersSeen;
+  /// [_Answers.revision] when this read began. A card holding an older one reads
+  /// the drink again. Null on a fixture, which stands as it is.
+  final int? revision;
 
   bool get rough => signs >= 2;
 
@@ -321,6 +321,7 @@ Future<RoughNight?> loadRoughNight(
   DateTime? now,
 }) async {
   final l = c == null ? null : AppLocalizations.of(c);
+  final revision = _answers.revision;
   // MEASURED ONLY. This is a detection, not a chart: the night is called
   // rough by comparing it against the spread of the days behind it, and a
   // day another vendor's algorithm derived is not the same measurement.
@@ -409,22 +410,12 @@ Future<RoughNight?> loadRoughNight(
   // A DRINK. Settled by the same rule Home holds this night back on. Anything
   // that could not be read leaves the question unasked.
   var settled = false;
-  bool? logged;
-  final answersSeen = _answers.stored;
   try {
     settled = day != todayLabel(now) ||
         ((await repo.getToday())['status'] as Map?)?['overnight_state'] ==
             'ready';
-    final evening = ana.journalTagDayForNight(day, 'alcohol') ?? day;
-    final tagged = (await repo.getJournal(range: '30d')).any(
-      (e) =>
-          e['date'] == evening &&
-          ((e['tags'] as List?)?.contains('alcohol') ?? false),
-    );
-    logged = tagged ||
-        ((await repo.getJournalMetrics(evening))['alcohol_units']?.value ?? 0) >
-            0;
-  } catch (_) {/* unknown stays null, and null never asks */}
+  } catch (_) {/* not known to be settled is not settled */}
+  final logged = await _drinkLogged(repo, day);
 
   return RoughNight(
     day: day,
@@ -435,7 +426,7 @@ Future<RoughNight?> loadRoughNight(
       tempRose: counted.tempRose,
       logged: logged,
     ),
-    answersSeen: answersSeen,
+    revision: revision,
     // The descriptor is [ana.roughNight]'s, reached through the struct it
     // takes. Every other field is inert: `roughNight` reads `signsPresent` and
     // nothing else, and the hypothesis band is fixed to 'none' because no
@@ -462,57 +453,70 @@ Future<RoughNight?> loadRoughNight(
   );
 }
 
-/// The answers given on the card, and the one save that can be running.
+/// Whether the journal holds a drink on the evening before the night of [day],
+/// as the tag or as units. Null when it could not be read.
+Future<bool?> _drinkLogged(LocalRepository repo, String day) async {
+  try {
+    final evening = ana.journalTagDayForNight(day, 'alcohol') ?? day;
+    final tagged = (await repo.getJournal(range: '30d')).any(
+      (e) =>
+          e['date'] == evening &&
+          ((e['tags'] as List?)?.contains('alcohol') ?? false),
+    );
+    return tagged ||
+        ((await repo.getJournalMetrics(evening))['alcohol_units']?.value ?? 0) >
+            0;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// The one save a rough-night card can be running, for the whole app: the Sleep
+/// tab and a pushed Sleep detail can both hold a card for the same night.
 ///
-/// One for the whole app: the Sleep tab and a pushed Sleep detail can both hold
-/// a card for the same night, and they must not save over each other or
-/// disagree. The stored answer stays where it was, a yes in the journal and a no
-/// in the prefs; this holds only what those two cannot say yet.
+/// It keeps no answers. A yes is the journal's and a no is the prefs', and every
+/// card reads them there again when [revision] moves.
 class _Answers extends ChangeNotifier {
   bool _busy = false;
   bool get busy => _busy;
+
+  /// Moves whenever something was written.
+  int revision = 0;
 
   /// The night whose last save failed, and whether part of it was written.
   ({String day, bool partial})? _failed;
   ({String day, bool partial})? failedFor(String day) =>
       _failed?.day == day ? _failed : null;
 
-  /// The night a "No" has not been stored for. The prefs cache takes a value
-  /// before the phone does and keeps it when refused, so it cannot be believed
-  /// for this night.
-  String? _unstoredNo;
-
-  /// Yeses stored so far, and the night of the last one.
-  int stored = 0;
-  String? _yesDay;
+  /// The night a "No" is being stored for. The prefs cache shows a value before
+  /// the phone has taken it, so until then it is not an answer.
+  String? _storingNo;
 
   bool saidNo(String day) =>
-      _unstoredNo != day && Prefs.getString(kRoughNightNoDrink, '') == day;
-
-  /// A yes [n]'s own read of the journal was too early to see. A later read
-  /// speaks for itself, so a tag taken off again is off.
-  bool saidYes(RoughNight n) =>
-      n.drink == RoughNightDrink.ask &&
-      n.day == _yesDay &&
-      n.answersSeen < stored;
+      _storingNo != day && Prefs.getString(kRoughNightNoDrink, '') == day;
 
   Future<bool> sayNo(String day) => _save(day, (_) async {
-        _unstoredNo = day;
-        if (!await Prefs.setStringAcked(kRoughNightNoDrink, day)) {
-          throw StateError('the answer was not stored');
+        _storingNo = day;
+        try {
+          if (await Prefs.setStringAcked(kRoughNightNoDrink, day)) return;
+          // The cache keeps a refused value. What the phone holds decides.
+          await Prefs.reload();
+          if (Prefs.getString(kRoughNightNoDrink, '') != day) {
+            throw StateError('the answer was not stored');
+          }
+        } finally {
+          _storingNo = null;
         }
-        _unstoredNo = null;
-      });
-
-  Future<bool> sayYes(String day, LocalRepository? repo) =>
-      _save(day, (wrote) async {
-        await _writeTags(repo, day, const {'alcohol'}, wrote);
-        stored++;
-        _yesDay = day;
       });
 
   Future<bool> tag(String day, LocalRepository? repo, Set<String> picked) =>
       _save(day, (wrote) => _writeTags(repo, day, {...picked}, wrote));
+
+  /// The journal may have been edited somewhere else.
+  void changed() {
+    revision++;
+    notifyListeners();
+  }
 
   /// Whether [write] ran and finished. False without running it while another
   /// save is on its way.
@@ -527,9 +531,11 @@ class _Answers extends ChangeNotifier {
     var partial = false;
     try {
       await write(() => partial = true);
+      revision++;
       return true;
     } catch (_) {
       _failed = (day: day, partial: partial);
+      if (partial) revision++;
       return false;
     } finally {
       _busy = false;
@@ -576,11 +582,7 @@ class _Answers extends ChangeNotifier {
   }
 }
 
-var _answers = _Answers();
-
-/// Forget every answer held in memory, as a restart does.
-@visibleForTesting
-void resetRoughNightAnswers() => _answers = _Answers();
+final _answers = _Answers();
 
 /// The card, and the tap that reveals the question.
 ///
@@ -614,6 +616,67 @@ class _RoughNightCardState extends State<RoughNightCard> {
   final _picked = <String>{};
   late String _ask = widget.ask ?? Prefs.getString(kRoughNightAsk, 'unset');
 
+  /// The drink as this card last read it from the journal, once it has had to.
+  RoughNightDrink? _reread;
+  bool _reading = false;
+  int _token = 0;
+  int _seen = _answers.revision;
+
+  /// A night that does not fit the question has no drink to read.
+  RoughNightDrink get _drink => widget.night.drink == RoughNightDrink.none
+      ? RoughNightDrink.none
+      : _reread ?? widget.night.drink;
+
+  bool get _locked => _answers.busy || _reading;
+
+  @override
+  void initState() {
+    super.initState();
+    _answers.addListener(_onAnswers);
+    if (_stale) _read();
+  }
+
+  @override
+  void dispose() {
+    _answers.removeListener(_onAnswers);
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(RoughNightCard old) {
+    super.didUpdateWidget(old);
+    if (identical(widget.night, old.night)) return;
+    // The new night brings its own reading, so one still running is dropped.
+    _token++;
+    _reading = false;
+    if (widget.night.day != old.night.day || !_stale) _reread = null;
+    if (_stale) _read();
+  }
+
+  /// Something was written after this night's own read began.
+  bool get _stale =>
+      widget.night.revision != null &&
+      widget.night.revision != _answers.revision;
+
+  void _onAnswers() {
+    if (_seen != _answers.revision) _read();
+    setState(() {});
+  }
+
+  Future<void> _read() async {
+    _seen = _answers.revision;
+    final repo = context.read<AppState?>()?.repo;
+    if (repo == null || widget.night.drink == RoughNightDrink.none) return;
+    final token = ++_token;
+    _reading = true;
+    final logged = await _drinkLogged(repo, widget.night.day);
+    if (!mounted || token != _token) return;
+    setState(() {
+      _reading = false;
+      _reread = roughNightDrink(settled: true, tempRose: false, logged: logged);
+    });
+  }
+
   void _setAsk(String v) {
     Prefs.setString(kRoughNightAsk, v);
     setState(() => _ask = v);
@@ -625,27 +688,20 @@ class _RoughNightCardState extends State<RoughNightCard> {
   }
 
   /// Both journal saves end here: the reminders read what was logged.
-  Future<void> _log(
-    Future<bool> Function(LocalRepository? repo) save, [
-    VoidCallback? done,
-  ]) async {
+  Future<void> _log(Set<String> picked, [VoidCallback? done]) async {
     final app = context.read<AppState>();
-    if (!await save(app.repo)) return;
+    if (!await _answers.tag(widget.night.day, app.repo, picked)) return;
     if (mounted) unawaited(app.refreshAiReminders());
     done?.call();
   }
 
   @override
-  Widget build(BuildContext c) =>
-      ListenableBuilder(listenable: _answers, builder: (c, _) => _card(c));
-
-  Widget _card(BuildContext c) {
+  Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final n = widget.night;
-    final drank = n.drink == RoughNightDrink.yes || _answers.saidYes(n);
-    final asking = !drank &&
-        n.drink == RoughNightDrink.ask &&
+    final drank = _drink == RoughNightDrink.yes;
+    final asking = _drink == RoughNightDrink.ask &&
         _ask != 'never' &&
         !_answers.saidNo(n.day);
 
@@ -758,7 +814,6 @@ class _RoughNightCardState extends State<RoughNightCard> {
 
   List<Widget> _drinkQuestion(BuildContext c, P p) {
     final l = AppLocalizations.of(c);
-    final day = widget.night.day;
     return [
       Text(
         l?.roughNightDrinkAsk ?? 'Had a drink last night?',
@@ -773,9 +828,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
               l?.roughNightDrinkYes ?? 'Yes',
               color: C.indigo,
               soft: true,
-              onTap: _answers.busy
-                  ? null
-                  : () => _log((repo) => _answers.sayYes(day, repo)),
+              onTap: _locked ? null : () => _log(const {'alcohol'}),
             ),
           ),
           const SizedBox(width: S.x3),
@@ -784,7 +837,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
               l?.roughNightDrinkNo ?? 'No',
               color: C.indigo,
               soft: true,
-              onTap: _answers.busy ? null : () => _answers.sayNo(day),
+              onTap: _locked ? null : () => _answers.sayNo(widget.night.day),
             ),
           ),
         ],
@@ -864,10 +917,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
       color: C.domMind,
       onTap: _answers.busy || _picked.isEmpty
           ? null
-          : () => _log(
-                (repo) => _answers.tag(n.day, repo, _picked),
-                _dismiss,
-              ),
+          : () => _log(_picked, _dismiss),
     ),
     const SizedBox(height: S.x3),
     // The amounts live in the editor that already asks for them, and the
@@ -881,7 +931,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
           builder: (_) =>
               JournalCompose(date: ana.shiftDayLabel(n.day, -1) ?? n.day),
         ),
-      ),
+      ).then((_) => _answers.changed()),
       child: Text(
         l?.roughNightAddHowMuch ?? 'Add how much',
         style: F.cap.copyWith(color: p.on(C.domMind)),

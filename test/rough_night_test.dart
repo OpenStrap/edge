@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -90,6 +91,10 @@ Map<String, Map<String, double>> _series([
 /// A journal that keeps what it is given.
 class _Repo extends LocalRepository {
   final journal = <String, (List<String>, String)>{};
+  @override
+  Future<Map<String, JournalMetricValue>> getJournalMetrics(
+    String date,
+  ) async => {};
   bool failWrites = false;
   Completer<void>? gate;
   int writes = 0;
@@ -421,7 +426,7 @@ void main() {
   });
 
   group('the drink question on the card', () {
-    RoughNight night(RoughNightDrink drink, {int answersSeen = 0}) =>
+    RoughNight night(RoughNightDrink drink, {int? revision}) =>
         RoughNight(
       day: '2026-09-10',
       signs: 2,
@@ -433,7 +438,7 @@ void main() {
         (key: 'rmssd', value: 38, usual: 62),
       ],
       drink: drink,
-      answersSeen: answersSeen,
+      revision: revision,
     );
     const question = 'Had a drink last night?';
     const heading = 'How it affected your night';
@@ -443,7 +448,6 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       await Prefs.reload();
-      resetRoughNightAnswers();
       repo = _Repo();
     });
 
@@ -543,6 +547,7 @@ void main() {
         store,
         key: kRoughNightNoDrink,
         throws: false,
+        lands: false,
       );
       addTearDown(() => SharedPreferencesStorePlatform.instance = store);
       await pump(t, night(RoughNightDrink.ask));
@@ -562,21 +567,54 @@ void main() {
       expect(find.text(invite), findsOneWidget);
     });
 
-    testWidgets('a yes gives way when the night no longer fits the question',
+    testWidgets('the card follows the journal, not its own memory of a yes',
         (t) async {
       final key = GlobalKey();
       await pump(t, night(RoughNightDrink.ask), key: key);
       await t.tap(find.text('Yes'));
       await t.pumpAndSettle();
-      // A read that started before the tag was written changes nothing.
-      await pump(t, night(RoughNightDrink.ask), key: key);
+      // A load that began before the tag was written: read again, still a yes.
+      await pump(t, night(RoughNightDrink.ask, revision: -1), key: key);
       expect(find.text(heading), findsOneWidget);
-      await pump(t, night(RoughNightDrink.none), key: key);
-      expect(find.text(heading), findsNothing);
-      expect(find.text(invite), findsOneWidget);
-      // A read made after the yes that still says ask: the tag was taken off.
-      await pump(t, night(RoughNightDrink.ask, answersSeen: 1), key: key);
+      // The tag was taken off, and an equally old load must not hide that.
+      repo.journal.clear();
+      await pump(t, night(RoughNightDrink.ask, revision: -1), key: key);
       expect(find.text(question), findsOneWidget);
+      // The night stopped fitting the question at all.
+      await pump(t, night(RoughNightDrink.none), key: key);
+      expect(find.text(question), findsNothing);
+      expect(find.text(invite), findsOneWidget);
+    });
+
+    testWidgets('a drink picked from the tags answers the other card',
+        (t) async {
+      t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final app = AppState.forTesting()..repo = repo;
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(children: [
+                RoughNightCard(night: night(RoughNightDrink.none), ask: 'on'),
+                RoughNightCard(night: night(RoughNightDrink.ask)),
+              ]),
+            ),
+          ),
+        ),
+      ));
+      await t.pump();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('alcohol'));
+      await t.pump();
+      await t.tap(find.text('Log it for that night'));
+      await t.pumpAndSettle();
+      expect(repo.journal['2026-09-09']!.$1, ['alcohol']);
+      expect(find.text(question), findsNothing);
+      expect(find.text(heading), findsOneWidget);
     });
 
     testWidgets('two cards for one night share one save and one answer',
