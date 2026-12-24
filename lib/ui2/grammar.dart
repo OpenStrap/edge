@@ -1130,6 +1130,14 @@ class _Bar extends StatelessWidget {
   }
 }
 
+/// The one progress bar, for screens outside this file. A function, not a
+/// widget, so the bar stays one class and the loading baseline keeps its row.
+Widget progressBar({
+  required double? frac,
+  required Color color,
+  double height = 8,
+}) => _Bar(frac: frac, color: color, height: height);
+
 // ══════════════════ C · TREND ══════════════════
 /// Something changing. Value → context → direction.
 ///
@@ -2394,8 +2402,9 @@ class Observation extends StatelessWidget {
   }
 }
 
-/// Consistency, never a streak. "18 of 24 days" cannot reset to zero, so a
-/// missed day costs a day rather than costing everything.
+/// Consistency: "18 of 24 days". It cannot reset to zero, so a missed day costs
+/// a day rather than costing everything. The activity streak is a separate
+/// widget; see ui2/README.md.
 class Consistency extends StatelessWidget {
   final int have, of;
   final String label;

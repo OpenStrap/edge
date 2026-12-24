@@ -790,6 +790,8 @@ flutter:
     # Lucide glyph can't stand in for GitHub/Discord/Reddit's own logos.
     # Official simple-icons SVGs, single fill path, tinted at paint time.
     - assets/icons/
+    # One blurred motion texture for the streak share card, turned to each tier's colour.
+    - assets/streak/
     # Exercise drawings, CC BY-SA 4.0 (NOTICE.md). Written by
     # tool/update_exercise_drawings.dart.
     - assets/exercise_drawings/

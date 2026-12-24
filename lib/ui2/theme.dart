@@ -457,6 +457,203 @@ class Motion {
   /// The ECG live-preview repaint cadence: incoming packets only mark the
   /// ring dirty, and the screen's clock repaints at most this often.
   static const ecgPreviewTick = Duration(milliseconds: 100);
+
+  /// Streak tier art (lib/ui2/streak/award). The idle loop is two pose cycles;
+  /// every layered motion has a period that divides it. Mirrors the ms
+  /// constants in award_core.dart (a test keeps the two in step).
+  static const awardIdle = Duration(milliseconds: 6480);
+
+  /// The shared unlock choreography, shield to buttons.
+  static const awardUnlock = Duration(milliseconds: 3685);
+
+  /// Thunder's unlock starts 1340 ms into the shared timeline (strike at 600 ms).
+  static const awardThunderUnlock = Duration(milliseconds: 2670);
+
+  /// The ember breath of the next locked tier.
+  static const awardLockBreath = Duration(milliseconds: 3240);
+
+  /// Idle loops repaint at 30 fps.
+  static const awardFrame = Duration(milliseconds: 33);
+
+  /// Tap-to-skip and the buttons' settle on the unlock sheet.
+  static const awardButtons = Duration(milliseconds: 200);
+}
+
+/// Pigments of the streak tier art. This is drawn art, not text ink: it is not
+/// in [C.all] and is not swept by the contrast test (graphics threshold 3:1;
+/// the light variants use deeper stops so they hold on the pale face). Named by
+/// tier and role; the hex is in the trailing comment. Dark and light pairs
+/// share a name with a `Dk` / `Lt` suffix.
+abstract final class Award {
+  static const Color white = Color(0xFFFFFFFF); // #FFFFFF
+  static const Color black = Color(0xFF000000); // #000000
+
+  // shield material (all tiers)
+  static const Color shieldOnDk = Color(0xFFF87E28); // #F87E28 edge
+  static const Color shieldOnLt = Color(0xFFA5521D); // #A5521D
+  static const Color shieldHiDk = Color(0xFFFFB070); // #FFB070 lit end of the edge
+  static const Color shieldHiLt = Color(0xFFE8A36B); // #E8A36B
+  static const Color shieldHiTopDk = Color(0xFFFFFFFF); // #FFFFFF lit end at level 4
+  static const Color shieldHiTopLt = Color(0xFFFFF1E0); // #FFF1E0
+  static const Color shieldWash = Color(0xFFF97316); // #F97316 face wash
+  static const Color ghostDk = Color(0xFF4A5668); // #4A5668 ghost hairline
+  static const Color ghostLt = Color(0xFFB6BDC9); // #B6BDC9
+
+  // unlit greys (the art before it is lit), body top / middle / bottom
+  static const List<Color> unlitDk = [
+    Color(0xFF6B7686), // #6B7686
+    Color(0xFF556070), // #556070
+    Color(0xFF424C5A), // #424C5A
+  ];
+  static const List<Color> unlitLt = [
+    Color(0xFFC9CFD9), // #C9CFD9
+    Color(0xFFB6BDC9), // #B6BDC9
+    Color(0xFFA4ACBA), // #A4ACBA
+  ];
+
+  // locked tiers: darker slate on white, ember tones, ember glow, lit-edge copy
+  static const List<Color> lockSlateLt = [
+    Color(0xFFAEB6C4), // #AEB6C4
+    Color(0xFF98A2B3), // #98A2B3
+    Color(0xFF818B9C), // #818B9C
+  ];
+  static const List<Color> lockEmberDk = [
+    Color(0xFFC9783A), // #C9783A
+    Color(0xFF9B5326), // #9B5326
+    Color(0xFF6E3B1F), // #6E3B1F
+  ];
+  static const List<Color> lockEmberLt = [
+    Color(0xFFE39A5C), // #E39A5C
+    Color(0xFFCF7A38), // #CF7A38
+    Color(0xFFB35F25), // #B35F25
+  ];
+  static const Color lockGlow = Color(0xFFFF8A1F); // #FF8A1F ember
+  static const Color lockRimWarm = Color(0xFFFFC890); // #FFC890 rim copy at full warmth
+
+  // Spark
+  static const Color sparkCoreDk = Color(0xFFFFFBE6); // #FFFBE6 body top (dark)
+  static const Color sparkTopLt = Color(0xFFFFE066); // #FFE066
+  static const Color sparkMid = Color(0xFFFFD23F); // #FFD23F body, spill, glare
+  static const Color sparkMidLt = Color(0xFFFFB020); // #FFB020
+  static const Color sparkEndDk = Color(0xFFD9701A); // #D9701A
+  static const Color sparkEndLt = Color(0xFFC2570F); // #C2570F
+  static const Color sparkGlare = Color(0xFFFFF3B0); // #FFF3B0 inner glare
+  static const Color sparkShadow = Color(0xFF2A0A00); // #2A0A00 contact shadow
+  static const Color sparkRim = Color(0xFFFFF6D6); // #FFF6D6 lit edge
+  static const Color sparkContour = Color(0xFF8A3004); // #8A3004 shadow edge
+  static const Color sparkContourFade = Color(0xFF782804); // #782804 (rgb 120,40,4)
+
+  // Fire
+  static const List<Color> fireBody = [
+    Color(0xFFFFD23F), // #FFD23F tip
+    Color(0xFFFF8A1F), // #FF8A1F
+    Color(0xFFE0391B), // #E0391B ember base
+  ];
+  static const List<Color> fireInner = [
+    Color(0xFFFFF6B8), // #FFF6B8
+    Color(0xFFFFD84A), // #FFD84A
+    Color(0xFFFFA320), // #FFA320
+  ];
+  static const Color fireGlow = Color(0xFFFF9A2E); // #FF9A2E back bloom, burst teardrop
+  static const Color fireCore = Color(0xFFFFE9A8); // #FFE9A8 core glow, ring
+  static const Color fireEdgeShade = Color(0xFFC8280F); // #C8280F (rgb 200,40,15)
+  static const Color fireRim = Color(0xFFFFF6D6); // #FFF6D6
+  static const Color fireSpeckA = Color(0xFFFFD66B); // #FFD66B
+  static const Color fireSpeckB = Color(0xFFFFF1C2); // #FFF1C2
+  static const Color fireBurstSpark = Color(0xFFFFC53D); // #FFC53D
+  static const Color fireFlash = Color(0xFFFFFBE6); // #FFFBE6
+
+  // Thunder
+  static const List<Color> thunderBodyDk = [
+    Color(0xFFFFE066), // #FFE066
+    Color(0xFFFFB030), // #FFB030
+    Color(0xFFFF7A1F), // #FF7A1F
+  ];
+  static const List<Color> thunderHotDk = [
+    Color(0xFFFFFFFF), // #FFFFFF white-hot
+    Color(0xFFFFF3B0), // #FFF3B0
+    Color(0xFFFFC53D), // #FFC53D
+  ];
+  static const List<Color> thunderBodyLt = [
+    Color(0xFFF2B900), // #F2B900
+    Color(0xFFEE8A12), // #EE8A12
+    Color(0xFFD4501A), // #D4501A
+  ];
+  static const List<Color> thunderHotLt = [
+    Color(0xFFFFF3B0), // #FFF3B0
+    Color(0xFFFFE066), // #FFE066
+    Color(0xFFF2A900), // #F2A900
+  ];
+  static const Color thunderHalo1 = Color(0xFFFF8A1F); // #FF8A1F wide halo
+  static const Color thunderHalo2 = Color(0xFFFFB030); // #FFB030 inner halo, back glow
+  static const Color thunderSpill = Color(0xFFFFB347); // #FFB347 light on the face
+  static const Color thunderVeil = Color(0xFF05070D); // #05070D anticipation veil
+  static const Color thunderCore = Color(0xFFFFFBE0); // #FFFBE0
+  static const Color thunderPulse = Color(0xFFFFA24A); // #FFA24A charge segment
+  static const Color thunderEdge = Color(0xFFFFF6D6); // #FFF6D6 lit edge
+  static const Color thunderContourDk = Color(0xFF9A3A08); // #9A3A08
+  static const Color thunderContourLt = Color(0xFF8A3004); // #8A3004
+
+  // Comet
+  static const List<Color> cometOuterDk = [
+    Color(0xFFFFB22E), // #FFB22E
+    Color(0xFFFF7A1F), // #FF7A1F
+    Color(0xFFD8401A), // #D8401A
+  ];
+  static const List<Color> cometOuterLt = [
+    Color(0xFFEE8F14), // #EE8F14
+    Color(0xFFE0570F), // #E0570F
+    Color(0xFFC0380F), // #C0380F
+  ];
+  static const List<Color> cometInnerDk = [
+    Color(0xFFFFE9A8), // #FFE9A8
+    Color(0xFFFFC53D), // #FFC53D
+    Color(0xFFFF9A2E), // #FF9A2E
+  ];
+  static const List<Color> cometInnerLt = [
+    Color(0xFFFFC93D), // #FFC93D
+    Color(0xFFFFA020), // #FFA020
+    Color(0xFFFF7A1F), // #FF7A1F
+  ];
+  static const List<Color> cometCoreDk = [
+    Color(0xFFFFFFFF), // #FFFFFF
+    Color(0xFFFFF3B0), // #FFF3B0
+    Color(0xFFFFD23F), // #FFD23F
+  ];
+  static const List<Color> cometCoreLt = [
+    Color(0xFFFFF3B0), // #FFF3B0
+    Color(0xFFFFE066), // #FFE066
+    Color(0xFFFFC53D), // #FFC53D
+  ];
+  static const Color cometShadow = Color(0xFF4A1604); // #4A1604
+  static const Color cometSpill = Color(0xFFFFD23F); // #FFD23F
+  static const Color cometComa = Color(0xFFFFB22E); // #FFB22E
+  static const Color cometRim = Color(0xFFFFF6D6); // #FFF6D6
+
+  // Phoenix
+  static const List<Color> phoenixBodyDk = [
+    Color(0xFFFFD32A), // #FFD32A
+    Color(0xFFFFA322), // #FFA322
+    Color(0xFFFF6517), // #FF6517
+  ];
+  static const List<Color> phoenixBodyLt = [
+    Color(0xFFF2A900), // #F2A900
+    Color(0xFFEE7A12), // #EE7A12
+    Color(0xFFD4460F), // #D4460F
+  ];
+  static const Color phoenixShade = Color(0xFF5A1604); // #5A1604 form shadow
+  static const Color phoenixCast = Color(0xFF3A1204); // #3A1204 cast shadow
+  static const Color phoenixGlow = Color(0xFFFFB347); // #FFB347 back glow, spill
+  static const Color phoenixGemTop = Color(0xFFFFF3B0); // #FFF3B0
+  static const Color phoenixGemEnd = Color(0xFFFFC53D); // #FFC53D
+  static const Color phoenixRim = Color(0xFFFFF6D6); // #FFF6D6
+
+  // Unlock sheet: the number before and after the roll, and the strip's head
+  static const Color numDimDk = Color(0xFF3B4656); // #3B4656 n-1, dark
+  static const Color numDimLt = Color(0xFFC9CFD9); // #C9CFD9 n-1, light
+  static const Color numGoldDk = Color(0xFFFFD66B); // #FFD66B n, dark (light: P.on(C.orange))
+  static const Color stripHead = Color(0xFFFFEC96); // #FFEC96 glowing head, centre
+  static const Color stripHeadEnd = Color(0xFFFFA028); // #FFA028 glowing head, edge
 }
 
 /// Collapse [d] to zero when the user has asked for reduced motion. Every
