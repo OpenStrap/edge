@@ -2,17 +2,11 @@
 // Parsed defensively; any missing field collapses to null so a partial/blank config never crashes.
 
 class UpdateInfo {
-  final String? latestVersion; // "0.3.0" (display only)
   final int latestBuild;       // monotonic build number; compared to ours
-  final String? apkUrl;        // signed-APK download URL
-  final String? notes;         // what's new
   final int minBuild;          // clients below this MUST update
 
   const UpdateInfo({
-    this.latestVersion,
     required this.latestBuild,
-    this.apkUrl,
-    this.notes,
     this.minBuild = 0,
   });
 
@@ -21,10 +15,7 @@ class UpdateInfo {
     final build = (j['latest_build'] as num?)?.toInt();
     if (build == null) return null; // no version published → no update info
     return UpdateInfo(
-      latestVersion: j['latest_version'] as String?,
       latestBuild: build,
-      apkUrl: j['apk_url'] as String?,
-      notes: j['notes'] as String?,
       minBuild: (j['min_build'] as num?)?.toInt() ?? 0,
     );
   }

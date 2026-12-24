@@ -52,7 +52,7 @@ makes any of this testable without a band on your wrist.
 ```
 lib/ai/        BYOK AI assistant: briefings, journal AI, nightly sweep
 lib/ble/       Bluetooth link + history-sync state machine
-lib/cloud/     optional companion/backend + cloud import clients
+lib/cloud/     optional companion client
 lib/coach/     read-only SQL coach over allow-listed views
 lib/compute/   runs the analytics pipeline, writes results
 lib/data/      local storage + the repository seam the UI reads from
