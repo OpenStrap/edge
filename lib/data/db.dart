@@ -13693,7 +13693,8 @@ class LocalDb {
   /// A restore landed its rows but still owes the settings: its retry is only
   /// honoured while no onboarding choice is on record.
   static Future<bool> settingsRestorePending() async =>
-      await getCursor(_kSettingsPending) != null;
+      await getCursor(_kSettingsPending) != null &&
+      await getCursor(_kSettingsImported) == null;
 
   /// [pending] skips the table probe (a failed merge committed rows) but keeps
   /// the onboarding signals, so a user who finished setup since is not fresh.

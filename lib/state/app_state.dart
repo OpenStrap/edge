@@ -952,6 +952,12 @@ class AppState extends ChangeNotifier {
     // day count, so it is surfaced through importRollupError instead.
     try {
       _settingsRestorePending = await LocalDb.settingsRestorePending();
+    } catch (e) {
+      // Unknown counts as owed: the retry stays open, the setup below runs.
+      _settingsRestorePending = true;
+      _log('[import] could not read the pending settings marker: $e');
+    }
+    try {
       await _adoptRestoredSettings(counts);
       await LocalDb.refitAllLiveStepGains();
     } catch (e) {
