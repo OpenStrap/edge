@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
-import 'package:openstrap_edge/ui2/screens/workout_screen.dart' show routeEffortAlong;
+import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
+    show routeClimb, routeEffortAlong;
 
 RoutePoint _p(int i, int tsMs) =>
     RoutePoint(seq: i, tsMs: tsMs, lat: 0, lng: i * 1e-4);
@@ -90,5 +91,35 @@ void main() {
     ];
     // point 3 is 150 s after the reading it would carry, over the 2 minute limit.
     expect(routeEffortAlong(p, hr), isNull);
+  });
+
+  test('one fix without altitude does not hide or distort the climb', () {
+    RoutePoint at(int i, double? alt) =>
+        RoutePoint(seq: i, tsMs: t0 + i * 1000, lat: 0, lng: i * 1e-4, alt: alt);
+    final c = routeClimb(
+        [at(0, null), at(1, 900), at(2, 910), at(3, null), at(4, 905)])!;
+    expect(c.alt, [900, 910, 905]);
+    expect(c.up, 10);
+    expect(c.down, 5);
+    expect(routeClimb([at(0, 900), at(1, null)]), isNull);
+  });
+
+  test('a steady hill adds up and jitter on the flat does not', () {
+    List<RoutePoint> route(List<double> alts) => [
+          for (var i = 0; i < alts.length; i++)
+            RoutePoint(
+                seq: i, tsMs: t0 + i * 1000, lat: 0, lng: i * 1e-4, alt: alts[i]),
+        ];
+    final hill = [for (var i = 0; i <= 500; i++) 100 + i * 0.4];
+    final up = routeClimb(route(hill))!;
+    expect(up.up, closeTo(200, 3));
+    expect(up.down, 0);
+    final back = routeClimb(route(hill.reversed.toList()))!;
+    expect(back.up, 0);
+    expect(back.down, closeTo(200, 3));
+    final flat =
+        routeClimb(route([for (var i = 0; i < 200; i++) i.isEven ? 100 : 102]))!;
+    expect(flat.up, 0);
+    expect(flat.down, 0);
   });
 }

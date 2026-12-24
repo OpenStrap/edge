@@ -182,6 +182,16 @@ void main() {
     }
   });
 
+  test('resetAllData turns phone steps off, then stops the counter', () {
+    final body = src.substring(src.indexOf('Future<String?> resetAllData() async'));
+    final scope = body.substring(0, body.indexOf('} finally {'));
+    final off = scope.indexOf('phoneStepsEnabled = false;');
+    final stop = scope.indexOf('await _phonePedometer.stop();');
+    expect(off, greaterThanOrEqualTo(0));
+    expect(stop, greaterThan(off),
+        reason: 'a sync that still sees the flag on arms the counter again');
+  });
+
   test('resetAllData drops the sensor pairing keys', () {
     final body = src.substring(src.indexOf('Future<String?> resetAllData() async'));
     final scope = body.substring(0, body.indexOf('} finally {'));

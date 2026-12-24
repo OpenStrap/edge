@@ -241,6 +241,23 @@
             </intent-filter>
         </receiver>
 
+        <!-- flutter_local_notifications: its library manifest declares neither
+             receiver, and Android drops the alarm broadcast behind every
+             scheduled reminder without them. -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false" />
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
         <!-- Tasker integration: receive Broadcast intents from Tasker (or any app)
              to buzz the WHOOP strap. Exported with no manifest permission (a
              signature permission would block Tasker itself) — TaskerReceiver

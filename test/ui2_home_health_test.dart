@@ -554,6 +554,53 @@ void main() {
     },
   );
 
+  testWidgets('a finding on a small unit is said per ordinary amount, never 0.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Map<String, dynamic> row(
+            String field, String label, String unit, double slope) =>
+        {
+          'field': field,
+          'field_label': label,
+          'field_unit': unit,
+          'binary': false,
+          'outcome_label': 'HRV',
+          'unit': 'ms',
+          'rho': slope.sign * .5,
+          'slope_per_unit': slope,
+          'n': 20,
+        };
+    await tester.pumpWidget(
+      _frame(
+        JournalFindings(
+          rows: [
+            row('caffeine_mg', 'Caffeine', 'mg', -0.02),
+            row('water_ml', 'Water', 'ml', 0.004),
+            row('screens_min', 'Screens before bed', 'min', -0.1),
+            row('custom_magnesium', 'Magnesium', 'mg', -0.02),
+          ],
+          weekday: const {},
+        ),
+        Brightness.light,
+        1,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('HRV ran 2.0 ms lower per 100 mg'),
+        findsOneWidget);
+    expect(find.textContaining('HRV ran 2.0 ms higher per 500 ml'),
+        findsOneWidget);
+    expect(find.textContaining('HRV ran 3.0 ms lower per 30 min'),
+        findsOneWidget);
+    expect(
+        find.textContaining(
+            'you logged Magnesium, more of it went with lower HRV'),
+        findsOneWidget);
+    expect(find.textContaining('0.0 ms'), findsNothing);
+  });
+
   // ── WH-06 ────────────────────────────────────────────────────────────────
   testWidgets(
     'the symptom look-back counts against the days she LOGGED, is folded away '

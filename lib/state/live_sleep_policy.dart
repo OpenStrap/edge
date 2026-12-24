@@ -13,11 +13,19 @@ enum LiveSleepVerdict {
   /// Longer than [LiveSleepPolicy.maxSeconds]: most likely the start was never
   /// closed. Nothing is written; the UI hands over to the two time pickers.
   tooLong,
+
+  /// The day already has a night this stretch does not touch (a nap, a false
+  /// start, the second half of a split night). A day holds one window, so
+  /// saving would replace it. Nothing is written; the UI asks first.
+  dayHasNight,
 }
 
 class LiveSleepResult {
   const LiveSleepResult(this.verdict, this.onsetSec, this.wakeSec, this.dayId,
-      {this.reanalysisFailed = false, this.scored = false});
+      {this.reanalysisFailed = false,
+      this.scored = false,
+      this.savedOnsetSec,
+      this.savedWakeSec});
   final LiveSleepVerdict verdict;
   final int onsetSec;
   final int wakeSec;
@@ -32,6 +40,15 @@ class LiveSleepResult {
   /// The re-derive already produced a scored night, so "scores after the next
   /// sync" would be wrong.
   final bool scored;
+
+  /// The window already on [dayId], set only with
+  /// [LiveSleepVerdict.dayHasNight].
+  final int? savedOnsetSec;
+  final int? savedWakeSec;
+
+  LiveSleepResult withDayHasNight(int onset, int wake) => LiveSleepResult(
+      LiveSleepVerdict.dayHasNight, onsetSec, wakeSec, dayId,
+      savedOnsetSec: onset, savedWakeSec: wake);
 
   LiveSleepResult withReanalysisFailed() =>
       LiveSleepResult(verdict, onsetSec, wakeSec, dayId,

@@ -9,6 +9,7 @@
 // by the profile goldens.
 
 import 'package:clock/clock.dart';
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -480,7 +481,82 @@ void main() {
       expect(saved, isNotNull);
       expect(saved!.label, 'Renamed');
       expect(saved!.enabled, isFalse);
+      expect(find.text('Alarm sent to the band'), findsNothing);
     });
+
+    testWidgets('a new time on a disabled alarm switches it on', (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'spent',
+                  hour: 7,
+                  minute: 0,
+                  weekdaysMask: kAlarmOneTime,
+                  onceDate: '2026-12-14',
+                  enabled: false,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('07:00'));
+      await t.pumpAndSettle();
+      t
+          .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+          .onDateTimeChanged(DateTime(2000, 1, 15, 6, 30));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved!.enabled, isTrue);
+      expect(saved!.minute, 30);
+      expect(saved!.onceDate, '2026-12-15');
+      expect(find.text('Alarm sent to the band'), findsOneWidget);
+    });
+
+    // A spent alarm shows its next day, not the stored one.
+    for (final (stored, shown) in [
+      ('2026-12-16', '2026-12-16'),
+      ('2026-12-10', '2026-12-15'),
+    ]) {
+      testWidgets('confirming the shown date leaves an off alarm off ($stored)',
+          (t) async {
+        AlarmItem? saved;
+        await t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                connected: true,
+                now: DateTime(2026, 12, 14, 9),
+                alarms: [
+                  AlarmItem(
+                    id: 'off',
+                    hour: 7,
+                    minute: 0,
+                    weekdaysMask: kAlarmOneTime,
+                    onceDate: stored,
+                    enabled: false,
+                  ),
+                ],
+                onSaveAlarm: (a) async => saved = a)));
+
+        await t.tap(find.text('07:00'));
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('Date'));
+        await t.tap(find.text('Date'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('OK'));
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('Save'));
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+
+        expect(saved!.onceDate, shown);
+        expect(saved!.enabled, isFalse);
+      });
+    }
 
     testWidgets('failed swipe-to-delete keeps row intact without crashing',
         (t) async {

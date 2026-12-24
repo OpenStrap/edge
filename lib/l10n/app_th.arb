@@ -18681,5 +18681,10 @@
   "streakTierPhoenix": "ฟีนิกซ์",
   "streakDaysUnit": "{n, plural, other{วัน}}",
   "streakDaysCount": "{n, plural, other{{n} วัน}}",
-  "streakTopTier": "ระดับสูงสุด"
+  "streakTopTier": "ระดับสูงสุด",
+  "sleepLiveReplaceTitle": "แทนที่การนอนของวันนี้ไหม?",
+  "sleepLiveReplaceBody": "วันนี้มีการนอนบันทึกไว้แล้ว: {saved} การบันทึก {tapped} จะแทนที่ข้อมูลเดิม หากต้องการเพิ่มการงีบ ให้ใช้ “การงีบ”",
+  "sleepLiveReplaceConfirm": "แทนที่",
+  "dayStepsWearableTotalBody": "ก้าว {count} ก้าว{when} เป็นยอดรวมรายวันจากอุปกรณ์สวมใส่ของคุณ ซึ่งไม่มีข้อมูลเวลา จึงวางบนเส้นเวลาไม่ได้",
+  "logWorkoutImportedHrPartial": "สายรัดมีข้อมูลอัตราการเต้นของหัวใจเพียงบางส่วนของการออกกำลังกายนี้ จึงเก็บรายการที่นำเข้าไว้"
 }

@@ -2107,6 +2107,14 @@ class AppState extends ChangeNotifier {
       // holds the derive latch from before the gate went up, so no pass that
       // read the substrate before the wipe can write its days back after it.
       await LocalDb.wipeAll();
+      // The Android step counter keeps its own store and listener outside the
+      // database, so turning the flag off alone left deleted steps to come
+      // back. Off first: a sync starting now would arm the counter again.
+      phoneStepsEnabled = false;
+      _phoneStepsToken++;
+      _phoneStepsSync = null;
+      _phoneStepsSyncDays = 0;
+      await _phonePedometer.stop();
       SensorFirmware.clear();
       // The rows are gone; the cached fit is not. Without this a walk banked
       // after a data reset would still be corrected by the pre-reset gain.
@@ -2241,7 +2249,6 @@ class AppState extends ChangeNotifier {
       // still on and health export still syncing, which is not "a fresh install".
       healthSyncEnabled = false;
       healthState = HealthLinkState.unknown;
-      phoneStepsEnabled = false;
       phoneStepsToday = 0;
       _phoneStepsDay = null;
       // The data edge, for the same reason. It only ever moves FORWARD, so a
@@ -4045,14 +4052,24 @@ class AppState extends ChangeNotifier {
   /// substrate required (the band usually hasn't synced yet), and clears the
   /// pending start only once the row is stored, and only if it is still the
   /// start this tap used. A mis-tap or an implausibly long stretch writes
-  /// nothing and keeps the start for the UI to resolve. Null when no start is
+  /// nothing and keeps the start for the UI to resolve. So does a stretch on a
+  /// day whose night it does not overlap, unless that night is [replacing], the
+  /// (onset, wake) the user agreed to lose: the day holds one window, and a nap
+  /// or a second half would wipe it. Null when no start is
   /// pending.
-  Future<LiveSleepResult?> endSleepLive([DateTime? now]) async {
+  Future<LiveSleepResult?> endSleepLive(
+      [DateTime? now, (int, int)? replacing]) async {
     final start = sleepLiveStart;
     if (start == null) return null;
     final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
     final r = LiveSleepPolicy.resolve(start, nowSec);
     if (r.verdict != LiveSleepVerdict.ok) return r;
+    final saved = await _savedNight(r.dayId);
+    if (saved != null &&
+        saved != replacing &&
+        (r.onsetSec >= saved.$2 || r.wakeSec <= saved.$1)) {
+      return r.withDayHasNight(saved.$1, saved.$2);
+    }
     final rederived = await setSleepOverride(
       r.dayId,
       DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000),
@@ -4067,6 +4084,22 @@ class AppState extends ChangeNotifier {
       if (n?['has_sleep'] == true) return r.withScored();
     } catch (_) {}
     return r;
+  }
+
+  /// The (onset, wake) seconds of the main sleep [day] already has, or null.
+  Future<(int, int)?> _savedNight(String day) async {
+    final row = await LocalDb.getSleepOverride(day);
+    if (row?['source'] == 'rejected') return null;
+    final sleep = row == null ? await repo?.getDaySleep(day) : null;
+    final onset = ((row?['onset_ts'] ?? sleep?['onset_ts']) as num?)?.toInt();
+    final wake = ((row?['offset_ts'] ?? sleep?['wake_ts']) as num?)?.toInt();
+    if (onset == null || wake == null) return null;
+    // Before today is derived the repo answers with the previous night.
+    if (row == null &&
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(wake * 1000)) != day) {
+      return null;
+    }
+    return (onset, wake);
   }
 
   /// Confirm the HR-led fallback's proposal for [date] (Approach 2): accept the
@@ -5592,8 +5625,29 @@ class AppState extends ChangeNotifier {
         _orphanRecovery = null;
       });
 
+  /// Every disconnect's banking so far. Recovery waits for it: a quick reconnect
+  /// could otherwise bank the checkpoint of a session still being banked.
+  Future<void>? _liveFinalize;
+
+  /// [banking], and [earlier] over as well, however that one ended.
+  static Future<void> _bankedWith(
+      Future<void>? earlier, Future<void> banking) async {
+    try {
+      await banking;
+    } finally {
+      try {
+        await earlier;
+      } catch (_) {}
+    }
+  }
+
   Future<void> _recoverOrphanedLiveSessionOnce() async {
     final resetGeneration = ResetGate.generation;
+    try {
+      await _liveFinalize;
+    } catch (_) {
+      // Banking failed: the checkpoint is what is left of it.
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_kLiveSessionCheckpoint);
@@ -6113,7 +6167,8 @@ class AppState extends ChangeNotifier {
       // Live stream ended → bank this bout's step window into `live_coverage`
       // and reset the counter. (No cadence calibration is involved: it was
       // removed with the 1 Hz step estimator at v55/v56.)
-      unawaited(_finalizeLivePedometer());
+      unawaited(_liveFinalize =
+          _bankedWith(_liveFinalize, _finalizeLivePedometer()));
       // A new connection is a new live-HR session: without this the trace
       // buffer spliced readings from before the drop (or from a previously
       // paired band) onto the next session's chart as one continuous line.

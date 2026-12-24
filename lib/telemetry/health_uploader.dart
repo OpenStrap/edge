@@ -89,9 +89,13 @@ class HealthUploader {
   /// false, gate the actual network call on the same flag directly — no
   /// build without the flag should ever attempt this upload regardless of
   /// how `consented` ended up true (e.g. a stale local pref).
-  Future<bool> maybeUpload({required bool consented}) async {
+  ///
+  /// [consented] is read live, at entry and again right before the send: the
+  /// copy and gzip take a while on a large database, and turning the switch
+  /// off meanwhile must stop the upload.
+  Future<bool> maybeUpload({required bool Function() consented}) async {
     if (!kHealthDataContributionEnabled) return false;
-    if (!consented || !CompanionClient.configured || _running) return false;
+    if (!consented() || !CompanionClient.configured || _running) return false;
     if (deviceId == null) return false;
     _running = true;
     try {
@@ -117,6 +121,7 @@ class HealthUploader {
         try {
           appVersion = (await PackageInfo.fromPlatform()).version;
         } catch (_) {}
+        if (!consented()) return false; // withdrawn while preparing the file
         final ok = await CompanionClient.uploadHealthDb(
           deviceId: deviceId!,
           gzBytes: gz,

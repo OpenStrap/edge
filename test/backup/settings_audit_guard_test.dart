@@ -94,6 +94,8 @@ const _mustStay = {
   'coach_chatgpt_host_id', 'coach_chatgpt_welcomed', 'coach_base_url', 'companion_url',
   'backup.folder', 'backup.last_run_ms', 'backup.last_error', 'health_upload_last_ts',
   'db.health_ok',
+  // OS notification ids armed on this phone.
+  'med_slot_armed',
   'alarm_schedule_cleared', 'alarm_epoch', 'alarm_once', 'alarm_epoch_confirmed', 'alarm_set_at_ms',
   'alarm_remote_id',
   'alarm_pending_until', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',

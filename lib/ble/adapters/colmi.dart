@@ -363,7 +363,8 @@ class ColmiAdapter extends BandAdapter {
         for (final MapEntry(:key, :value) in steps.entries)
           _obs(key, value, unit: 'steps', key: 'steps'),
         for (final MapEntry(:key, :value) in calories.entries)
-          _obs(key, value, unit: 'kcal', vendorKey: 'calories'),
+          // The ring counts small calories.
+          _obs(key, value / 1000, unit: 'kcal', vendorKey: 'calories'),
         for (final MapEntry(:key, :value)
             in overNights(hrv, from: at(kColmiHistoryDays - 1, 0)).entries)
           _obs(key, _mean(value), unit: 'ms', vendorKey: 'hrv_avg'),

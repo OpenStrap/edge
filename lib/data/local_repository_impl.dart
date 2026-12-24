@@ -256,6 +256,11 @@ class LocalRepositoryImpl extends LocalRepository {
     final r = await LocalDb.baseline('crossday', executor: db);
     final cd = _decode(r?['payload_json']);
     if (cd == null) return null;
+    // The readiness inputs are ONE night's, the build day's. The multi-day
+    // families may outlive that day; these would be shown as today's.
+    if (cd['built_for_day'] != _todayLocalLabel()) {
+      cd.remove('readiness_glassbox');
+    }
     // A wearable's estimated TRIMP anywhere in the crossday input (a ring's,
     // say) moves the load and the strain target built on it: the load's EWMA
     // runs over the input's whole span (90 day rows), not 42 days. Labelled
@@ -783,7 +788,9 @@ class LocalRepositoryImpl extends LocalRepository {
       'anomaly': cd?['anomaly'],
       // Today's strain target, in the shape CoachData reads. Absent until
       // `strainTarget` has a recovery value, which the surfaces already handle.
-      'coach': coachToday(cd),
+      // Only from a rollup built today: the multi-day families may outlive
+      // their day, but an earlier day's readiness must not set this target.
+      'coach': cd?['built_for_day'] == todayDay ? coachToday(cd) : null,
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
@@ -1720,7 +1727,10 @@ class LocalRepositoryImpl extends LocalRepository {
     // had no rows either. A counter day with no stored spans is still a counter
     // day — it publishes the counter's figure with no times behind it.
     final storedSpans = st?['spans'];
-    final counter = st?['source'] == 'strap_counter'
+    //
+    // A wearable's own daily total wins by the same rule and never has spans.
+    final source = st?['source'] as String?;
+    final counter = source == 'strap_counter' || source == 'wearable'
         ? (storedSpans is List ? storedSpans : const [])
         : null;
     // Only for naming: a span that sits inside a session gets that session's
@@ -1737,7 +1747,7 @@ class LocalRepositoryImpl extends LocalRepository {
         'strap': dayTotal ?? 0,
         'phone': 0,
         'day_total': dayTotal,
-        'day_source': 'strap_counter',
+        'day_source': source,
         'note': st?['note'] as String?,
         'spans': [
           for (final s in counter)
@@ -2070,6 +2080,19 @@ class LocalRepositoryImpl extends LocalRepository {
       });
     }
 
+    // Tonight's sleep is the next day's main sleep, by the derive's own rule.
+    // The all-day breathing line runs on into it.
+    final nextWindow = await LocalDb.withReadExecutor((db) =>
+        LocalDb.sleepWindowJsonFor(
+            dayLabelOf(DateTime.fromMillisecondsSinceEpoch(dayEnd * 1000)),
+            executor: db));
+    final tonight = DerivationEngine.tonightSleep(
+      DerivationEngine.storedWindowSpan(nextWindow),
+      dayStartSec: dayStart,
+      dayEndSec: dayEnd,
+      sleepOffsetSec: offMs == null ? 0 : (offMs / 1000).round(),
+    );
+
     // Workouts + device events for that calendar day.
     final sess = await LocalDb.withReadExecutor(
         (db) => LocalDb.sessionsInRange(dayStart, dayEnd - 1, executor: db));
@@ -2160,6 +2183,7 @@ class LocalRepositoryImpl extends LocalRepository {
         if (nHr > 0) 'avg_hr': {'v': (avgHr / nHr).round()},
       },
       'sleep': sleep,
+      'tonight_onset_ts': ?tonight?.startSec,
       'naps': naps,
       'sessions': [for (final r in sess) _workoutOf(r)],
       'events': events,
@@ -2437,6 +2461,11 @@ class LocalRepositoryImpl extends LocalRepository {
       // search refuses to run across one instead of reporting the day of a
       // version bump as a finding about the user.
       'algo_breaks': _algoBreaks(versions),
+      // Days another vendor's algorithm scored. Drawn like any other, but
+      // nothing may compute a band day against them.
+      'imported_dates': (await LocalDb.withReadExecutor(
+              (db) => LocalDb.importedDates(executor: db)))
+          .toList(),
       'coverage_devices': coverageDevices,
       // WHAT WAS RECORDING, for the middle row of §6.2's readout. Queried ONLY
       // when the day sets above already name two or more devices — a
@@ -2634,6 +2663,9 @@ class LocalRepositoryImpl extends LocalRepository {
       'calories': (r['calories'] as num?)?.round(),
       'duration_min': (r['duration_min'] as num?)?.toInt(),
       'steps': (r['steps'] as num?)?.toInt(),
+      // The recording app's distance, carried over when the import was scored.
+      if (r['source'] == kScoredImportSessionSource)
+        'imported_distance_m': (r['entered_distance_m'] as num?)?.toDouble(),
       'max_hr': (r['max_hr'] as num?)?.toInt(),
       // Mean HR over the whole session window, banked at score time so it
       // outlives the `rawRetentionDays` raw retention.
@@ -3462,6 +3494,9 @@ class LocalRepositoryImpl extends LocalRepository {
     return n == null ? null : n - 1;
   }
 
+  static bool _coversWindow(ManualSessionStats stats, int windowSec) =>
+      windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
+
   static List<int> _cadencesOf(List<Map<String, dynamic>> rows) => [
         for (final r in rows) kHrCadenceSec[r['source']] ?? 1,
       ];
@@ -3554,12 +3589,16 @@ class LocalRepositoryImpl extends LocalRepository {
     // trace all band on the SAME ceiling this write did — `putSession` is
     // INSERT-OR-REPLACE, so omitting it would blank an edit's existing stamp.
     row['device_family'] = deviceFamily;
+    // A scored import that covers too little is removed again by the caller,
+    // so it retires nothing.
+    final kept = source != kScoredImportSessionSource ||
+        (!stats.isUnscored && _coversWindow(stats, endTs - startTs));
     var wrote = true;
     if (suggestion != null) {
       wrote = await ActivityStore(await LocalDb.instance).confirm(suggestion,
         startTs: startTs, endTs: endTs, session: row, mergeWith: mergeWith);
     } else {
-      await LocalDb.putSession(row);
+      await LocalDb.putSession(row, retireSuggestions: kept);
     }
 
     if (wrote) {
@@ -3579,7 +3618,7 @@ class LocalRepositoryImpl extends LocalRepository {
             window: (startTs, endTs));
       }
     }
-    if (wrote && suggestion == null) {
+    if (wrote && suggestion == null && kept) {
 
       // Retire the fragment(s) this window supersedes, so the athlete isn't
       // asked "did you work out?" about the session they just logged.
@@ -3600,6 +3639,7 @@ class LocalRepositoryImpl extends LocalRepository {
     return {
       'workout_id': row['id'],
       'unscored': stats.isUnscored,
+      'covers_window': _coversWindow(stats, endTs - startTs),
       'hr_samples': stats.hrSampleCount,
     };
   }
@@ -3714,8 +3754,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // stand for (one each at 1 Hz, a minute each for a wearable's minute
       // HR) against the window; 90% absorbs the usual handful of drops.
       final windowSec = endTs - startTs;
-      final complete =
-          windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
+      final complete = _coversWindow(stats, windowSec);
 
       final merged = reconcileSessionScore(
         substrateIsComplete: complete,

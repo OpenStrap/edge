@@ -841,11 +841,11 @@ class WidgetService {
     } catch (_) {}
   }
 
-  /// True once (and clears) if the BREATHING Live Activity's stop button was
-  /// tapped. A separate flag (`end_breathing_session`) from the workout's
+  /// Non-null once (and clears) if the BREATHING Live Activity's stop button
+  /// was tapped; `at` is when, null if the tap carried no time. A separate flag (`end_breathing_session`) from the workout's
   /// `end_session` — EndBreathingIntent in OpenStrapBreathingLiveActivity.swift
   /// sets it; two independent Live Activities must never share one flag.
-  static Future<bool> consumeEndBreathingFlag() async {
+  static Future<({DateTime? at})?> consumeEndBreathingFlag() async {
     try {
       await init();
       final v = await HomeWidget.getWidgetData<bool>(
@@ -853,11 +853,19 @@ class WidgetService {
         defaultValue: false,
       );
       if (v == true) {
+        final ms = await HomeWidget.getWidgetData<int>(
+          'end_breathing_session_at_ms',
+          defaultValue: 0,
+        );
         await HomeWidget.saveWidgetData<bool>('end_breathing_session', false);
-        return true;
+        return (
+          at: ms == null || ms <= 0
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(ms),
+        );
       }
     } catch (_) {}
-    return false;
+    return null;
   }
 
   /// Why the overnight block on offer is not today's, or null when it is.

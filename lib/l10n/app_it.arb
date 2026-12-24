@@ -5079,5 +5079,10 @@
   "streakTierPhoenix": "Fenice",
   "streakDaysUnit": "{n, plural, one{giorno} other{giorni}}",
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
-  "streakTopTier": "Livello massimo"
+  "streakTopTier": "Livello massimo",
+  "sleepLiveReplaceTitle": "Sostituire il sonno di questo giorno?",
+  "sleepLiveReplaceBody": "Questo giorno ha già un sonno registrato: {saved}. Salvando {tapped} lo sostituisci. Per aggiungere un pisolino, usa Pisolini.",
+  "sleepLiveReplaceConfirm": "Sostituisci",
+  "dayStepsWearableTotalBody": "I {count} passi {when} sono il totale giornaliero del tuo dispositivo, che non ha orari, quindi non si possono collocare nel tempo.",
+  "logWorkoutImportedHrPartial": "La fascia ha la frequenza cardiaca solo per una parte di questo allenamento, quindi è stato mantenuto quello importato."
 }

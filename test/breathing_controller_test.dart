@@ -138,6 +138,71 @@ void main() {
     });
   });
 
+  group('the Live Activity stop is picked up while the app is not resumed', () {
+    // Whole milliseconds: the flag carries the tap time as an epoch int.
+    final start = DateTime.fromMillisecondsSinceEpoch(1790000000000);
+
+    Future<BreathingController> run(TimerProbe probe,
+        {required Duration tapAt, required Duration readAt}) async {
+      var clock = start;
+      final controller = BreathingController(
+        isConnected: () => true,
+        repo: () => null,
+        reconcileLiveStreams: () async {},
+        nudgeLive: () {},
+        buzzPattern: (_) async {},
+        notify: () {},
+        now: () => clock,
+      );
+      await controller.startBreathingSession(
+          target: const Duration(minutes: 5));
+      clock = start.add(readAt);
+      spies.widgetFlags['end_breathing_session_at_ms'] =
+          start.add(tapAt).millisecondsSinceEpoch;
+      spies.widgetFlags['end_breathing_session'] = true;
+      probe.active(kTick).single.fire();
+      await until(() => spies.widgetFlags['end_breathing_session'] == false);
+      await settleMs(100);
+      return controller;
+    }
+
+    test('and banks the time it was tapped, not the time it was read',
+        () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        final c = await run(probe,
+            tapAt: const Duration(seconds: 90), readAt: const Duration(hours: 1));
+        expect(c.breathingActive, isFalse);
+        expect(probe.active(kTick), isEmpty);
+        final row = (await LocalDb.breathingSessions()).single;
+        expect(row['seconds'], 90);
+        expect(row['ended_at'],
+            start.add(const Duration(seconds: 90)).millisecondsSinceEpoch);
+      });
+    });
+
+    test('and a tap inside the first minute banks nothing', () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        final c = await run(probe,
+            tapAt: const Duration(seconds: 20), readAt: const Duration(hours: 1));
+        expect(c.breathingActive, isFalse);
+        expect(await LocalDb.breathingSessions(), isEmpty);
+      });
+    });
+
+    test('and a tap left over from an earlier session ends nothing', () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        final c = await run(probe,
+            tapAt: const Duration(seconds: -5),
+            readAt: const Duration(seconds: 1));
+        expect(c.breathingActive, isTrue);
+        await c.stopBreathingSession();
+      });
+    });
+  });
+
   test('recompute stops pushing once no RR frame arrived for over a minute',
       () async {
     final repo = BreathRepo();

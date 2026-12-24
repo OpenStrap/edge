@@ -28,6 +28,8 @@
 // entry, and is exactly why "Adjust the times" sits beside "Log it" rather
 // than three screens away.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -303,6 +305,20 @@ class _LogWorkoutState extends State<LogWorkout> {
     }
   }
 
+  /// Leaves this screen and no other. Backing out while a save runs keeps the
+  /// State mounted through the exit transition, so a plain pop would take the
+  /// route underneath.
+  void _close(NavigatorState nav, bool result) {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      nav.pop(result);
+    } else {
+      nav.removeRoute(route, result);
+    }
+  }
+
   Future<void> _save() async {
     final repo = repoOf(context);
     if (repo == null || _saving || _invalid != null || _mergeMissesOne) {
@@ -320,7 +336,7 @@ class _LogWorkoutState extends State<LogWorkout> {
       if (_suggestion case final suggestion?) {
         await repo.confirmActivity(suggestion, startTs: _startSec, endTs: _endSec, workoutType: _activity.typeKey, mergeWith: _mergeWith);
         app?.insightsRevision.value++;
-        if (mounted) nav.pop(true);
+        _close(nav, true);
         return;
       }
       if (widget.importedUuid != null) {
@@ -352,15 +368,21 @@ class _LogWorkoutState extends State<LogWorkout> {
           if (!mounted) return;
           setState(() {
             _saving = false;
-            _failed = _hrGone(l);
+            _failed = r['unscored'] == true
+                ? _hrGone(l)
+                : (l?.logWorkoutImportedHrPartial ??
+                    'The band has heart rate for only part of this workout, '
+                        'so the imported one was kept.');
           });
           return;
         }
       } else {
         // Both branches: a new session and a RETIMED one both change what the
         // health store should hold for that window (#130).
-        await HealthExporter.exportWorkoutId(
-            (r['workout_id'] ?? widget.sessionId) as String?);
+        // Not awaited: it can queue behind a whole day export, and it reads
+        // the row itself once its turn comes.
+        unawaited(HealthExporter.exportWorkoutId(
+            (r['workout_id'] ?? widget.sessionId) as String?));
       }
       // Say what was actually banked. A window with no 1 Hz substrate left
       // behind it — anything past the `rawRetentionDays` retention, or a
@@ -383,7 +405,7 @@ class _LogWorkoutState extends State<LogWorkout> {
         });
         return;
       }
-      nav.pop(true);
+      _close(nav, true);
     } on ActivityReviewException catch (e) {
       var mergeGone = false;
       try {
@@ -441,7 +463,7 @@ class _LogWorkoutState extends State<LogWorkout> {
       if (mergeGone && mounted) {
         ScaffoldMessenger.maybeOf(context)
             ?.showSnackBar(SnackBar(content: Text(reviewMessage(e, l))));
-        nav.pop(false);
+        _close(nav, false);
       }
     } on ManualWindowException catch (e) {
       if (mounted) {
@@ -688,12 +710,13 @@ AppState? appOf(BuildContext c) {
 ///
 /// Only a SCORED session supersedes the import. The heart-rate check runs
 /// before the form opens, so a retimed window (or samples pruned meanwhile)
-/// can still save unscored; that copy carries less than the import, so it is
-/// removed and the import kept. False when that happened.
+/// can still save unscored, or scored from a few minutes of a long workout;
+/// that copy carries less than the import, so it is removed and the import
+/// kept. False when that happened.
 Future<bool> replaceImportWithScored(
     LocalRepository repo, String uuid, Map<String, dynamic> saved) async {
   final id = saved['workout_id'] as String;
-  if (saved['unscored'] == true) {
+  if (saved['unscored'] == true || saved['covers_window'] == false) {
     await repo.deleteWorkout(id);
     return false;
   }

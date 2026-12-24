@@ -1731,6 +1731,11 @@ class _HistoryRow extends StatelessWidget {
         ]
       : [
           (timeLabel, hms(w.duration), null, statIcon('Time')),
+          if (w.distanceM != null && w.distanceM! > 0)
+            (loc?.workoutDistanceStatLabel ?? 'Distance',
+                displayFixed(units.distanceValue(w.distanceM!), 2),
+                units.distanceUnit,
+                statIcon('Distance')),
           if (w.calories == null)
             (
               caloriesLabel,
@@ -2199,24 +2204,7 @@ Future<Map<String, SetHistory>> loadSetHistory() async {
 /// and `getWorkoutRoute`; none of it had ever reached the summary screen.
 ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
   final pts = route.points;
-  final alt = [for (final p in pts) p.alt];
-  final haveAlt = alt.every((a) => a != null) && alt.length > 1;
-  double? gain, loss;
-  if (haveAlt) {
-    var up = 0.0, down = 0.0;
-    for (var i = 1; i < alt.length; i++) {
-      final d = alt[i]! - alt[i - 1]!;
-      // A one-metre deadband: GPS altitude jitters by about that standing
-      // still, and summing the jitter over an hour invents a mountain.
-      if (d > 1) {
-        up += d;
-      } else if (d < -1) {
-        down -= d;
-      }
-    }
-    gain = up;
-    loss = down;
-  }
+  final climb = routeClimb(pts);
   final speeds = [for (final p in pts) p.speed];
   final haveSpeed = speeds.every((s) => s != null && s >= 0);
   return r.copyWith(
@@ -2225,14 +2213,45 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
     routePace: haveSpeed ? _spread([for (final s in speeds) s!]) : null,
     routeEffort: routeEffortAlong(pts, route.hr),
     distanceKm: route.distanceMeters / 1000,
-    elevationM: haveAlt ? [for (final a in alt) a!] : const [],
-    gainM: gain,
-    lossM: loss,
+    elevationM: climb?.alt ?? const [],
+    gainM: climb?.up,
+    lossM: climb?.down,
     splits: [
       for (final s in route.splitsKm)
         KmSplit(s.meters / 1000, s.durationSec, avgHr: s.avgHr?.round()),
     ],
   );
+}
+
+/// How far the altitude must move from the last counted height before it is
+/// climb or descent.
+// ponytail: a judgement, not measured. Tune on real routes: lower counts
+// drift as climb, higher loses small rollers.
+const double _kClimbStepM = 3;
+
+/// The route's altitudes with the metres climbed and descended, or null with
+/// fewer than two. A fix that carried no altitude is skipped: one of them must
+/// not hide the climb of the whole route.
+@visibleForTesting
+({List<double> alt, double up, double down})? routeClimb(
+    List<RoutePoint> pts) {
+  final alt = [for (final p in pts) ?p.alt];
+  if (alt.length < 2) return null;
+  var up = 0.0, down = 0.0;
+  // Measured from the last counted height, not the last fix: fixes land a few
+  // metres apart, so a steady hill rises well under a metre between two.
+  var ref = alt.first;
+  for (final a in alt.skip(1)) {
+    final d = a - ref;
+    if (d.abs() < _kClimbStepM) continue;
+    if (d > 0) {
+      up += d;
+    } else {
+      down -= d;
+    }
+    ref = a;
+  }
+  return (alt: alt, up: up, down: down);
 }
 
 /// Latitude/longitude → the 0…1 box `RouteMap` draws in, origin top-left.
@@ -2953,6 +2972,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
             hrr60: (r['hrr60'] as num?)?.round(),
             vo2max: (r['vo2max_estimate'] as num?)?.toDouble(),
             steps: (r['steps'] as num?)?.toInt(),
+            distanceM: (r['imported_distance_m'] as num?)?.toDouble(),
             zoneMinutes: _decodeZoneMinutes(r['zone_min']),
             private: r['private'] == true,
           ));

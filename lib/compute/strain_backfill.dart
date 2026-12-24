@@ -39,9 +39,8 @@ import '../data/db.dart';
 import 'derivation_engine.dart' show kAlgoVersion, rawRetentionDays, stripLegacyGen4Temp;
 import 'quiet_level.dart';
 
-/// `compute_freshness` key marking the rescale as already applied. Bumped with
-/// the algo version so a future rescale is a new one-shot rather than a no-op.
-const String kStrainRescaleKey = 'strain_rescale_v63';
+/// `compute_freshness` key marking the rescale as already applied.
+const String kStrainRescaleKey = LocalDb.kStrainRescaleKey;
 
 /// First algo version scored on the new strain scale. A row at or above it is
 /// already on that scale; the marker is local-only, so after a restore it is
@@ -110,6 +109,7 @@ Future<StrainBackfillResult> backfillStrainScale({
   bool force = false,
 }) async {
   const none = StrainBackfillResult(seriesDays: 0, bundleDays: 0, skipped: 0);
+  final restores = LocalDb.dayRestores;
   if (!force && await LocalDb.computeFreshness(kStrainRescaleKey) != null) {
     return none;
   }
@@ -247,16 +247,15 @@ Future<StrainBackfillResult> backfillStrainScale({
     if (!partial) seriesDays++;
   }
 
-  await _markDone();
+  await LocalDb.putComputeFreshness(
+      kStrainRescaleKey, jsonEncode({'done': true}),
+      ifRestores: restores);
   return StrainBackfillResult(
     seriesDays: seriesDays,
     bundleDays: bundleDays,
     skipped: skipped,
   );
 }
-
-Future<void> _markDone() =>
-    LocalDb.putComputeFreshness(kStrainRescaleKey, jsonEncode({'done': true}));
 
 Future<Map<String, double>> _byDate(String key) async {
   final out = <String, double>{};

@@ -20,6 +20,8 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/compute/manual_session.dart';
 import 'package:openstrap_edge/data/models.dart';
+import 'package:openstrap_edge/health/health_export.dart'
+    show kScoredImportSessionSource;
 import 'package:openstrap_edge/integrations/tcx.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
 
@@ -385,6 +387,15 @@ void main() {
     expect(row['body_kg'], 82);
   });
 
+  test('a save says whether the heart rate covers the window', () async {
+    final start = sessionStart - 80 * 86400;
+    await _seedHr(start + 3000, 600, 140);
+    final thin = await repo.logManualWorkout(
+        startTs: start, endTs: start + 3600, type: 'run');
+    expect(thin['unscored'], isFalse);
+    expect(thin['covers_window'], isFalse);
+  });
+
   test('retiming keeps the distance typed off the treadmill', () async {
     final start = sessionStart - 14 * 86400;
     await LocalDb.putSession({
@@ -444,6 +455,31 @@ void main() {
           reason: 'an unrelated suggestion must survive');
     },
   );
+
+  test('a scored import that covers too little retires no suggestion',
+      () async {
+    final start = sessionStart - 6 * 86400;
+    await (await LocalDb.instance)
+        .update('activity_review_meta', {'activated_at': start - 1});
+    await _seedHr(start + 3000, 600, 140);
+    await LocalDb.putWorkoutSuggestion({
+      'id': 'sug-thin-import',
+      'date': '2026-01-01',
+      'start_ts': start + 900,
+      'end_ts': start + 2400,
+      'duration_min': 25,
+      'sport': 'cardio',
+      'created_at': start * 1000,
+    });
+    final thin = await repo.logManualWorkout(
+        startTs: start,
+        endTs: start + 3600,
+        type: 'run',
+        source: kScoredImportSessionSource);
+    expect(thin['covers_window'], isFalse);
+    expect([for (final s in await LocalDb.activeWorkoutSuggestions()) s['id']],
+        contains('sug-thin-import'));
+  });
 
   group('GPS routes follow the session window', () {
     // A run tracked for 90 min, one fix every 30 s heading due east.

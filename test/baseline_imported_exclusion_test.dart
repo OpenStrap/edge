@@ -17,6 +17,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -120,6 +121,16 @@ void main() {
     await _measured('2026-04-04', 51, source: null); // pre-v43 band day
 
     expect(await LocalDb.importedDates(), {'2026-04-02', '2026-04-03'});
+  });
+
+  test('a chart keeps the imported days in its points and names them', () async {
+    await _measured('2026-04-01', 50);
+    await _imported('2026-04-02', 70);
+
+    final chart =
+        await LocalRepositoryImpl(getProfileMap: () => const {}).getChart('rhr');
+    expect([for (final pt in chart['points'] as List) (pt as Map)['v']], [50, 70]);
+    expect(chart['imported_dates'], ['2026-04-02']);
   });
 
   test('trailingSeriesValues excludes imported days by default', () async {

@@ -34,9 +34,8 @@ import '../data/db.dart';
 import '../data/series_codec.dart';
 import 'onehz_pipeline.dart' show stressScoreFromSi;
 
-/// `compute_freshness` key marking the rescale as applied. Bumped with the algo
-/// version so a later recalibration is a new one-shot rather than a no-op.
-const String kStressRescaleKey = 'stress_rescale_v125';
+/// `compute_freshness` key marking the rescale as applied.
+const String kStressRescaleKey = LocalDb.kStressRescaleKey;
 
 class StressBackfillResult {
   /// Days whose `metric_series` stress score was rewritten (trend / v_daily).
@@ -62,6 +61,7 @@ class StressBackfillResult {
 /// later are still rescaled. Set [force] to re-run.
 Future<StressBackfillResult> backfillStressScale({bool force = false}) async {
   const none = StressBackfillResult(seriesDays: 0, bundleDays: 0, skipped: 0);
+  final restores = LocalDb.dayRestores;
   if (!force && await LocalDb.computeFreshness(kStressRescaleKey) != null) {
     return none;
   }
@@ -158,7 +158,8 @@ Future<StressBackfillResult> backfillStressScale({bool force = false}) async {
   }
 
   await LocalDb.putComputeFreshness(
-      kStressRescaleKey, jsonEncode({'done': true}));
+      kStressRescaleKey, jsonEncode({'done': true}),
+      ifRestores: restores);
   return StressBackfillResult(
     seriesDays: seriesDays,
     bundleDays: bundleDays,

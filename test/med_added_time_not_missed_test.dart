@@ -71,6 +71,63 @@ void main() {
     expect(MedDb.scheduleWith(d2, const MedSchedule(1080, [])).single.since, 500);
   });
 
+  // Mon 25 to Sun 31 May 2026, due and taken Monday and Thursday only.
+  ({int taken, int of}) week(List<MedSchedule> schedule, Set<int> takenOn) {
+    final def = MedDef(
+      key: 'm',
+      label: 'M',
+      createdAt: DateTime(2026, 5, 1, 9).millisecondsSinceEpoch,
+      schedule: schedule,
+    );
+    var taken = 0, of = 0;
+    for (var d = 25; d <= 31; d++) {
+      final a = adherence(slotsForDay([def], '2026-05-$d', {
+        if (takenOn.contains(d))
+          'm': {
+            480: {'taken_ts': 1},
+          },
+      }, now: DateTime(2026, 5, 31, 13)));
+      taken += a.taken;
+      of += a.of;
+    }
+    return (taken: taken, of: of);
+  }
+
+  test('adding weekdays does not turn past off-days into misses', () {
+    const old = [MedSchedule(480, [1, 4])];
+    const every = MedSchedule(480, [1, 2, 3, 4, 5, 6, 7]);
+    const taken = {25, 28};
+    expect(week(old, taken), (taken: 2, of: 2));
+    expect(week(MedDb.retimedSchedule(old, 480, every), taken),
+        (taken: 2, of: 2));
+    const def = MedDef(key: 'm', label: 'M', createdAt: 0, schedule: old);
+    expect(week(MedDb.scheduleWith(def, every), taken), (taken: 2, of: 2));
+  });
+
+  test('dropping weekdays keeps the doses already recorded', () {
+    final out = MedDb.retimedSchedule(
+        const [MedSchedule(480, [])], 480, const MedSchedule(480, [1]));
+    expect(out.single.since, isNull);
+    expect(week(out, {25, 26, 27, 28, 29, 30, 31}), (taken: 7, of: 7));
+    // An undone dose on a day that is no longer due is not a miss.
+    final def = MedDef(key: 'm', label: 'M', createdAt: 0, schedule: out);
+    expect(
+        slotsForDay([def], '2026-05-26', const {
+          'm': {
+            480: {'taken_ts': null, 'skipped': 0},
+          },
+        }, now: DateTime(2026, 5, 31, 13)),
+        isEmpty);
+  });
+
+  test('every day spelled out as 1..7 keeps the original start', () {
+    const every = MedSchedule(480, [1, 2, 3, 4, 5, 6, 7]);
+    const old = [MedSchedule(480, [])];
+    expect(MedDb.retimedSchedule(old, 480, every).single.since, isNull);
+    const def = MedDef(key: 'm', label: 'M', createdAt: 0, schedule: old);
+    expect(MedDb.scheduleWith(def, every).single.since, isNull);
+  });
+
   test('a time added today earlier than now stays listed, not missed', () {
     final def = MedDef(
       key: 'm',

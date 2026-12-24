@@ -99,6 +99,24 @@ void main() {
     });
   }
 
+  test('one missed reading does not split a night at 5-min HR', () {
+    const segments = [(8 * 60, 74), (8 * 60, 54), (8 * 60, 74)];
+    final full = _record(300, segments);
+    // 3 h and 6 h into the night: a 10-minute step at each.
+    final missed = {
+      for (final h in [3, 6]) _at(300, segments, 1) + h * 3600,
+    };
+    final keep = [
+      for (var i = 0; i < full.ts.length; i++)
+        if (!missed.contains(full.ts[i])) i,
+    ];
+    expect(keep.length, full.ts.length - 2);
+    final w = hrLedWindow(
+        [for (final i in keep) full.ts[i]], [for (final i in keep) full.hr[i]],
+        300)!;
+    expect((w.offsetSec - w.onsetSec) ~/ 60, inInclusiveRange(460, 500));
+  });
+
   test('a Pebble sampling HR every 10 minutes still has a night', () {
     // Minute records, HR in every tenth: 8 h awake, 8 h asleep, 8 h awake.
     final full = _record(60, const [(480, 75), (480, 52), (480, 75)]);

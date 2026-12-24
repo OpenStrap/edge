@@ -10,6 +10,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import 'package:openstrap_edge/ble/hrs_link.dart';
+import 'package:openstrap_edge/compute/inputs/canonical.dart'
+    show wearableEnabledCursor;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/workout_controller.dart';
@@ -656,6 +659,35 @@ void main() {
   });
 
   group('the 1 Hz tick', () {
+    test('a sensor that is not connected is tried again every 30 s, until the '
+        'stop', () async {
+      await LocalDb.setCursor(wearableEnabledCursor('ble_hrs'), '1');
+      var tries = 0;
+      // No sensor row: each attempt reads it and gives up.
+      HrsLink.instance.afterRowReadForTest = () async => tries++;
+      addTearDown(() => HrsLink.instance.afterRowReadForTest = null);
+      final r = _Rig();
+      await started(r, 'wc-rearm');
+      await until(() => tries == 1, what: 'the arm at the start');
+      await settleMs(50);
+      r.c.debugTickWorkout();
+      await settleMs(50);
+      expect(tries, 1, reason: 'the last attempt is under 30 s old');
+      r.c.debugAgeSensorArm(const Duration(seconds: 31));
+      r.c.debugTickWorkout();
+      await until(() => tries == 2, what: 'the second attempt');
+      await settleMs(50);
+      backdateRig(r, const Duration(minutes: 5));
+      r.c.debugAgeSensorArm(const Duration(seconds: 31));
+      final stop = r.c.stopWorkout();
+      r.c.debugTickWorkout();
+      await stop;
+      r.c.debugTickWorkout();
+      await settleMs(50);
+      expect(tries, 2, reason: 'a stopped workout connects nothing');
+      r.c.dispose();
+    });
+
     test('a paused session holds its clock: no tally, no notify, no Live '
         'Activity push', () async {
       final probe = TimerProbe();

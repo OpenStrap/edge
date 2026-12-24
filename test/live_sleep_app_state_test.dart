@@ -9,9 +9,24 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/live_sleep_policy.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+
+/// Answers every day with the one detected night it holds.
+class _NightRepo extends LocalRepository {
+  _NightRepo(this.onset, this.wake);
+  final DateTime onset, wake;
+  @override
+  Future<Map<String, dynamic>> getDaySleep(String date) async => {
+        'has_sleep': true,
+        'onset_ts': onset.millisecondsSinceEpoch ~/ 1000,
+        'wake_ts': wake.millisecondsSinceEpoch ~/ 1000,
+      };
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -129,6 +144,63 @@ void main() {
     await app.startSleepLive(wake);
     await app.dropCommittedSleepLive();
     expect(app.sleepLiveStart, wake.millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('a nap after a detected night asks and writes nothing', () async {
+    final app = AppState.forTesting()..repo = _NightRepo(bed, wake);
+    addTearDown(app.dispose);
+    await app.startSleepLive(DateTime(2026, 12, 5, 14));
+    final r = await app.endSleepLive(DateTime(2026, 12, 5, 14, 40));
+    expect(r?.verdict, LiveSleepVerdict.dayHasNight);
+    expect(r?.savedOnsetSec, bed.millisecondsSinceEpoch ~/ 1000);
+    expect(r?.savedWakeSec, wake.millisecondsSinceEpoch ~/ 1000);
+    expect(await LocalDb.sleepOverrideDays(), isEmpty);
+    expect(app.sleepLiveStart, isNotNull);
+  });
+
+  test('the previous night served for an underived day does not ask', () async {
+    final app = AppState.forTesting()
+      ..repo = _NightRepo(DateTime(2026, 12, 3, 23), DateTime(2026, 12, 4, 7));
+    addTearDown(app.dispose);
+    await app.startSleepLive(bed);
+    expect((await app.endSleepLive(wake))?.verdict, LiveSleepVerdict.ok);
+    expect(await LocalDb.sleepOverrideDays(), contains('2026-12-05'));
+  });
+
+  test('the second half of a split night replaces the first only when told to',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    final up = DateTime(2026, 12, 5, 3), back = DateTime(2026, 12, 5, 3, 30);
+    await app.setSleepOverride('2026-12-05', bed, up, requireSubstrate: false);
+    await app.startSleepLive(back);
+    expect((await app.endSleepLive(wake))?.verdict,
+        LiveSleepVerdict.dayHasNight);
+    var row = await LocalDb.getSleepOverride('2026-12-05');
+    expect(row?['offset_ts'], up.millisecondsSinceEpoch ~/ 1000);
+
+    int sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+    // Agreed to another night than the one now saved: asks again.
+    expect((await app.endSleepLive(wake, (sec(bed), sec(up) - 60)))?.verdict,
+        LiveSleepVerdict.dayHasNight);
+    expect((await app.endSleepLive(wake, (sec(bed), sec(up))))?.verdict,
+        LiveSleepVerdict.ok);
+    row = await LocalDb.getSleepOverride('2026-12-05');
+    expect(row?['onset_ts'], back.millisecondsSinceEpoch ~/ 1000);
+    expect(app.sleepLiveStart, isNull);
+  });
+
+  test('a stretch overlapping the saved night corrects it without asking',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.setSleepOverride('2026-12-05', bed, wake,
+        requireSubstrate: false);
+    final later = bed.add(const Duration(minutes: 30));
+    await app.startSleepLive(later);
+    expect((await app.endSleepLive(wake))?.verdict, LiveSleepVerdict.ok);
+    final row = await LocalDb.getSleepOverride('2026-12-05');
+    expect(row?['onset_ts'], later.millisecondsSinceEpoch ~/ 1000);
   });
 
   test('exactly 10 minutes is saved', () async {

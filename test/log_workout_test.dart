@@ -11,6 +11,8 @@
 // null without one, which is exactly the golden case — a screen that cannot
 // reach the repository must still render its own absence rather than throw.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +43,15 @@ class _UnscoredRepo extends LocalRepository {
   Future<Map<String, dynamic>> setWorkoutWindow(String id,
           {required int startTs, required int endTs}) async =>
       {'workout_id': id, 'unscored': true};
+}
+
+/// A save that finishes when the test says so.
+class _SlowRepo extends LocalRepository {
+  final saved = Completer<Map<String, dynamic>>();
+  @override
+  Future<Map<String, dynamic>> setWorkoutWindow(String id,
+          {required int startTs, required int endTs}) =>
+      saved.future;
 }
 
 class _SuggestionRepo extends LocalRepository {
@@ -284,6 +295,57 @@ void main() {
         expect(find.text('Not saved'), findsOneWidget);
         expect(find.text('Times updated'), findsNothing,
             reason: 'nothing was saved');
+      });
+    }
+
+    for (final (name, settled) in [
+      ('while the screen is still sliding away', false),
+      ('after the screen is gone', true),
+    ]) {
+      testWidgets('a save that lands $name leaves the screen below', (t) async {
+        SharedPreferences.setMockInitialValues({});
+        final app = AppState.forTesting();
+        addTearDown(app.dispose);
+        final repo = _SlowRepo();
+        app.repo = repo;
+        t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+        t.view.devicePixelRatio = 3;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: Builder(
+              builder: (c) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(
+                    builder: (_) => LogWorkout(
+                      sessionId: 'manual:123',
+                      now: _now,
+                      start: _start,
+                      end: _end,
+                      spans: const [],
+                      activity: activityByName('running'),
+                    ),
+                  )),
+                  child: const Text('root'),
+                ),
+              ),
+            ),
+          ),
+        ));
+        await t.tap(find.text('root'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Save the new times'));
+        await t.pump();
+        t.state<NavigatorState>(find.byType(Navigator)).pop();
+        await t.pump();
+        if (settled) await t.pump(const Duration(seconds: 1));
+        repo.saved.complete({'workout_id': 'manual:123', 'unscored': false});
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        expect(find.byType(LogWorkout), findsNothing);
+        expect(find.text('root'), findsOneWidget);
       });
     }
 

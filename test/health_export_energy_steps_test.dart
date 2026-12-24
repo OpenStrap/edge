@@ -103,4 +103,49 @@ void main() {
           isEmpty);
     }
   });
+
+  test('basal is hourly energy on Apple, one kcal/day rate on Health Connect',
+      () {
+    // UTC so a DST change on the host can't alter the day's length.
+    final start = DateTime.utc(2026, 8, 5);
+    final day = [for (var h = 0; h <= 24; h++) start.add(Duration(hours: h))];
+    final apple = healthBasalEnergySamples(day, 1680, isApplePlatform: true);
+    expect(apple, hasLength(24));
+    expect(apple.first.value, 70);
+    expect(apple.last.end, day.last);
+
+    final hc = healthBasalEnergySamples(day, 1680, isApplePlatform: false);
+    expect(hc.single.value, 1680);
+    expect(hc.single.start, start);
+    // Today, part of the way in: 10.5 h of basal is still a daily rate.
+    final partial = [
+      ...day.take(11),
+      start.add(const Duration(hours: 10, minutes: 30)),
+    ];
+    expect(
+      healthBasalEnergySamples(partial, 735, isApplePlatform: false)
+          .single
+          .value,
+      closeTo(1680, 1e-6),
+    );
+    expect(healthBasalEnergySamples([start], 5, isApplePlatform: false),
+        isEmpty);
+  });
+
+  test('Health Connect days behind the cursor are replayed once for basal',
+      () async {
+    final stored = <String, String>{'health_export_through': '2026-08-01'};
+    Future<void> run({required bool apple}) => ensureHealthBasalRateRewrite(
+          getCursor: (name) async => stored[name],
+          setCursor: (name, value) async => stored[name] = value,
+          isApplePlatform: apple,
+        );
+    await run(apple: true);
+    expect(stored, {'health_export_through': '2026-08-01'});
+    await run(apple: false);
+    expect(stored['health_export_through'], '');
+    stored['health_export_through'] = '2026-08-03';
+    await run(apple: false);
+    expect(stored['health_export_through'], '2026-08-03', reason: 'one-shot');
+  });
 }

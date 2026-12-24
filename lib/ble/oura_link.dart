@@ -125,6 +125,11 @@ enum OuraSyncCategory {
 String _cursorItem(String deviceId) => 'oura_cursor_ds:$deviceId';
 String _anchorItem(String deviceId) => 'oura_anchor:$deviceId';
 
+/// Where the key last sent to the ring at [remoteId] waits until that ring is
+/// paired. The ring may have taken it even when the pairing failed after that,
+/// and it takes no second one without a factory reset.
+String _pendingKeyId(String remoteId) => 'pending-$remoteId';
+
 /// THE ORDER IS THE WHOLE MESSAGE. A ring only accepts a new key while it is
 /// factory reset, so the reset comes FIRST and pairing second — reversed, the
 /// user resets a ring this app has just keyed and loses both.
@@ -334,6 +339,8 @@ class OuraLink {
       await instance.stop();
     }
     await _dropKey(id);
+    final row = await pairedRingRow();
+    if (row?['id'] == id) await _dropKey(_pendingKeyId('${row?['remote_id']}'));
     await LocalDb.deleteDevice(id);
     return true;
   }
@@ -1378,6 +1385,30 @@ OuraFailedPairKey ouraFailedPairKey({
   return hadPriorKey ? OuraFailedPairKey.restore : OuraFailedPairKey.drop;
 }
 
+/// The keys the install path tries, in order, one connection each. [pending]
+/// is the key an earlier attempt sent to this ring without finishing: it is
+/// proved first, and only a ring that turns it down is sent [fresh].
+@visibleForTesting
+List<({List<int> key, bool install})> ouraInstallSteps({
+  required List<int>? pending,
+  required List<int> fresh,
+}) =>
+    [
+      if (pending != null) (key: pending, install: false),
+      (key: fresh, install: true),
+    ];
+
+/// Whether a pairing drops the reused id's ring-clock bookmark and anchor. A
+/// different ring counts from its own origin, and so does the same ring once
+/// it took a new key: it only takes one after a factory reset.
+@visibleForTesting
+bool ouraPairingResetsClock({
+  required bool reused,
+  required bool sameRing,
+  required bool install,
+}) =>
+    reused && (install || !sameRing);
+
 /// What to tell a user whose OWN key the ring refused, by result code. Not
 /// [_kResetFirst]: that sentence tells them to reset the ring, which is exactly
 /// what pairing with an existing key exists to avoid.
@@ -1527,20 +1558,28 @@ class OuraPairAttempt {
   /// The ring let us in.
   const OuraPairAttempt.accepted()
       : refusal = null,
-        keyRejected = false;
+        keyRejected = false,
+        ringHasNoKey = false;
 
   /// The ring answered, and the answer was no. A verdict on this key.
-  const OuraPairAttempt.rejected(String this.refusal) : keyRejected = true;
+  const OuraPairAttempt.rejected(String this.refusal)
+      : keyRejected = true,
+        ringHasNoKey = false;
 
   /// The attempt did not get far enough to be a verdict on this key alone, or
   /// got an answer that holds for every key, so a multi-key trial stops here.
-  const OuraPairAttempt.failed(String this.refusal) : keyRejected = false;
+  const OuraPairAttempt.failed(String this.refusal, {this.ringHasNoKey = false})
+      : keyRejected = false;
 
   /// The sentence to show the user, or null when the ring let us in.
   final String? refusal;
 
   /// True only when the ring itself turned this key down.
   final bool keyRejected;
+
+  /// True when the ring answered that it is factory reset, so it holds no key
+  /// to match and will take a new one.
+  final bool ringHasNoKey;
 
   bool get ok => refusal == null;
 }
@@ -1561,6 +1600,7 @@ Future<OuraPairAttempt> ouraPairHandshake(
   required bool install,
   Duration replyWindow = const Duration(seconds: 10),
   void Function()? onKeyInstalled,
+  void Function()? onInstallRefused,
 }) async {
   // ONE subscription feeding an inbox, rather than a `firstWhere` per reply:
   // `BandLink.notify` is single-subscription, so the second `firstWhere`
@@ -1585,6 +1625,8 @@ Future<OuraPairAttempt> ouraPairHandshake(
       }
       final installed = await waitFor((f) => ouraSetAuthKeyResult(f) != null);
       final status = installed == null ? null : ouraSetAuthKeyResult(installed);
+      // Only an answer counts: a silent ring may have taken the key.
+      if (status != null && status != 0) onInstallRefused?.call();
       // NOT A RESET CASE. The ring's factory production tests were never
       // completed, so it refuses every key, and a reset does not change that.
       if (status == kOuraSetAuthKeyProductionTestsMissing) {
@@ -1637,7 +1679,8 @@ Future<OuraPairAttempt> ouraPairHandshake(
     if (!install) {
       return result == kOuraAuthWrongKey
           ? OuraPairAttempt.rejected(_existingKeyRefusal(result))
-          : OuraPairAttempt.failed(_existingKeyRefusal(result));
+          : OuraPairAttempt.failed(_existingKeyRefusal(result),
+              ringHasNoKey: result == kOuraAuthFactoryReset);
     }
     if (result == kOuraAuthFactoryReset) {
       return const OuraPairAttempt.rejected(
@@ -1695,16 +1738,14 @@ Future<String?> _pairOuraRing(
 }) async {
   final rnd = Random.secure();
   final install = existingKeys == null;
-  final keys = existingKeys ??
-      [List<int>.unmodifiable(List<int>.generate(16, (_) => rnd.nextInt(256)))];
   // Which of the two pairings this is, said out loud at the top. They have
   // opposite preconditions on the ring and opposite remedies when they fail,
   // and every failure below reads the same either way.
-  debugPrint(install
+  debugPrint(existingKeys == null
       ? '[oura pair] INSTALL path: minting a fresh 16-byte key. Needs a '
           'factory-reset ring.'
-      : '[oura pair] EXISTING-KEY path: trying ${keys.length} key(s) supplied '
-          'by the user, one connection each. No key is written to the ring.');
+      : '[oura pair] EXISTING-KEY path: trying ${existingKeys.length} key(s) '
+          'supplied by the user, one connection each. No key is written to the ring.');
   // REUSE THE RING ROW'S ID, and mint only when there is no row to reuse. A
   // device_id is the storage key for `decoded_onehz`, `raw_archive` and every
   // `sync_cursor` item (`oura_cursor_ds:`, `oura_anchor:`, `counter_hw:`,
@@ -1737,17 +1778,26 @@ Future<String?> _pairOuraRing(
   // that failed must stop here, before the write below overwrites a key this
   // run could not see.
   List<int>? priorKey;
-  if (reusedId != null) {
-    try {
-      priorKey = await _keys.readOrThrow(reusedId);
-    } catch (e) {
-      debugPrint('[oura pair] the keychain was unavailable: $e');
-      return 'The phone’s keychain is locked. Unlock the phone and try again.';
-    }
+  final pendingId = _pendingKeyId(device.remoteId.str);
+  List<int>? pendingKey;
+  try {
+    if (reusedId != null) priorKey = await _keys.readOrThrow(reusedId);
+    if (install) pendingKey = await _keys.readOrThrow(pendingId);
+  } catch (e) {
+    debugPrint('[oura pair] the keychain was unavailable: $e');
+    return 'The phone’s keychain is locked. Unlock the phone and try again.';
   }
+  final steps = existingKeys == null
+      ? ouraInstallSteps(
+          pending: pendingKey,
+          fresh: List<int>.unmodifiable(
+              List<int>.generate(16, (_) => rnd.nextInt(256))),
+        )
+      : [for (final k in existingKeys) (key: k, install: false)];
   // Set once the ring acknowledged the new key. From then on the ring holds
   // it and not the old one, so the old key is worth nothing to restore.
   var keyInstalled = false;
+  var installRefused = false;
   // Set true only on the one path that writes the `device` row. Every OTHER
   // exit — a refused command, a silent ring, a caught exception, even the
   // early `missingCharacteristics` return before the key is written at all —
@@ -1783,10 +1833,10 @@ Future<String?> _pairOuraRing(
       onTimeout: () => 'Another sensor is using this phone’s Bluetooth right '
           'now. Try pairing again in a moment.',
       () async {
-        for (var i = 0; i < keys.length; i++) {
-          final key = keys[i];
-          if (keys.length > 1) {
-            debugPrint('[oura pair] candidate ${i + 1} of ${keys.length}');
+        for (var i = 0; i < steps.length; i++) {
+          final (:key, install: installing) = steps[i];
+          if (steps.length > 1) {
+            debugPrint('[oura pair] candidate ${i + 1} of ${steps.length}');
           }
           // Per candidate, so the teardown below cannot close the NEXT
           // candidate's link.
@@ -1835,32 +1885,45 @@ Future<String?> _pairOuraRing(
             // key the phone lost, and storing each candidate before trying it
             // would put up to five secrets in the keychain to prove one. The
             // winner is stored below instead.
-            if (install) {
+            //
+            // The pending copy outlives a failure: once the ring took this key
+            // the next attempt has to prove it, not send another.
+            if (installing) {
+              await _keys.write(pendingId, key);
               await _keys.write(deviceId, key);
             }
             final attempt = await ouraPairHandshake(
               localLink,
               key,
-              install: install,
+              install: installing,
               onKeyInstalled: () => keyInstalled = true,
+              onInstallRefused: () => installRefused = true,
             );
+            if (installRefused) await _keys.drop(pendingId);
             if (!attempt.ok) {
+              // The pending key's ring was reset since, or never took it: it
+              // is ready for the fresh one, or says so when that is sent.
+              if (install &&
+                  !installing &&
+                  (attempt.keyRejected || attempt.ringHasNoKey)) {
+                continue;
+              }
               // A ring that stopped answering is not a verdict on this key, so
               // it ends the trial and is reported as itself. Burying it under
               // the remaining candidates would turn a flat battery into "none
               // of your keys is right".
               if (!attempt.keyRejected) return attempt.refusal;
-              if (i + 1 < keys.length) continue;
-              return _exhausted(keys.length, attempt.refusal!,
+              if (i + 1 < steps.length) continue;
+              return _exhausted(install ? 1 : steps.length, attempt.refusal!,
                   skipped: skipped, overflow: overflow);
             }
 
-            if (!install) {
+            if (!installing) {
               // The winner, and only now — see the note above.
               await _keys.write(deviceId, key);
             }
-            if (keys.length > 1) {
-              debugPrint('[oura pair] candidate ${i + 1} of ${keys.length} was '
+            if (steps.length > 1) {
+              debugPrint('[oura pair] candidate ${i + 1} of ${steps.length} was '
                   'accepted; it is the one stored');
             }
             // The `device` row LAST, because it is what makes the ring
@@ -1871,8 +1934,12 @@ Future<String?> _pairOuraRing(
             // A reused id on what may be a different ring drops the old ring's
             // decisecond bookmark and anchor first: another ring's counter is
             // not this one's, and a stale origin would stamp its seconds wrong.
-            // Same reset the stranded path runs; costs one full re-read.
-            if (reusedId != null && !sameRing) {
+            // The same ring after a factory reset is no different. Same reset
+            // the stranded path runs; costs one full re-read.
+            if (ouraPairingResetsClock(
+                reused: reusedId != null,
+                sameRing: sameRing,
+                install: install)) {
               await LocalDb.deleteCursor(_anchorItem(deviceId));
               await LocalDb.deleteCursor(_cursorItem(deviceId));
             }
@@ -1893,6 +1960,7 @@ Future<String?> _pairOuraRing(
             );
             await adoptPairedWearable(deviceId, kOura.id);
             paired = true;
+            await _keys.drop(pendingId);
             return null;
           } finally {
             link?.close();
@@ -1901,7 +1969,7 @@ Future<String?> _pairOuraRing(
             } catch (_) {/* already gone */}
           }
         }
-        // Unreachable: the loop returns on every path, and `keys` is non-empty
+        // Unreachable: the loop returns on every path, and `steps` is non-empty
         // by construction in both callers.
         return 'No key to try.';
       },
@@ -1929,7 +1997,14 @@ Future<String?> _pairOuraRing(
         case OuraFailedPairKey.drop:
           await OuraLink._dropKey(deviceId);
         case OuraFailedPairKey.keep:
-          break;
+          // The next sync uses the new key, so the old ring clock goes here
+          // too: the ring was factory reset to take it.
+          try {
+            await LocalDb.deleteCursor(_anchorItem(deviceId));
+            await LocalDb.deleteCursor(_cursorItem(deviceId));
+          } catch (e) {
+            debugPrint('[oura pair] could not reset the ring clock: $e');
+          }
         case OuraFailedPairKey.restore:
           try {
             await _keys.write(deviceId, priorKey!);

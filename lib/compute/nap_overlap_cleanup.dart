@@ -49,6 +49,7 @@ List<Map<String, dynamic>>? napsWithoutNextNight(
 /// stamp. A day derived at v106+ has no detected nap inside the next night,
 /// so the check is a no-op there.
 Future<int> cleanNextNightNapsOnce() async {
+  final restores = LocalDb.dayRestores;
   if (await LocalDb.computeFreshness(kNapNextNightCleanupKey) != null) return 0;
   final versions = await LocalDb.dayResultVersions();
   final days = versions.keys.toList()..sort();
@@ -120,7 +121,8 @@ Future<int> cleanNextNightNapsOnce() async {
     cleaned++;
   }
   await LocalDb.putComputeFreshness(
-      kNapNextNightCleanupKey, jsonEncode({'cleaned': cleaned}));
+      kNapNextNightCleanupKey, jsonEncode({'cleaned': cleaned}),
+      ifRestores: restores);
   return cleaned;
 }
 

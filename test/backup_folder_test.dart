@@ -421,7 +421,12 @@ void main() {
           final saving = saveBackupFolder(folder);
           // Let the save enter the queue before reset closes it to new work.
           await Future<void>.value();
-          final resetting = app.resetAllData();
+          // The reset sweeps the system temp too; keep it off the real one,
+          // where this test's own folder lives.
+          final resetting = IOOverrides.runZoned(
+            app.resetAllData,
+            getSystemTempDirectory: () => temp,
+          );
           await saving;
           final cleanupError = await resetting;
 

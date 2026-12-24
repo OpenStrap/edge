@@ -35,7 +35,8 @@ import 'derivation_engine.dart' show kAlgoVersion, rawRetentionDays, stripLegacy
 /// so devices that finished the v112 pass also repair days the strain rescale
 /// restamped at v124 with an uncalibrated readiness: those rows are below the
 /// new version, so the rescore lands in a v125 row and no row is rewritten.
-const String kReadinessCalibrationKey = 'readiness_calibration_v125';
+/// Cleared by an import, which can bring days on the old scale.
+const String kReadinessCalibrationKey = LocalDb.kReadinessCalibrationKey;
 
 /// The disclosed weight of each readiness input, read off the analytics
 /// constructors so this can never drift from what a derive uses.
@@ -197,6 +198,7 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
       zHistoryLoader,
   bool force = false,
 }) async {
+  final restores = LocalDb.dayRestores;
   // Absent = first run. {done} = finished. {pending: {day: passes}} = an
   // earlier pass left those substrate days to their derive, each with the
   // number of passes it has waited; only those are looked at again, never
@@ -250,13 +252,10 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
     if (payload == null || stored == null) continue;
     final score = rescoreStoredReadiness(payload, stored,
         lookup(day, payload['device_family'] as String?));
-    // The metric FIRST, the bundle second: the bundle's version is what marks
-    // the day done, so a crash between the two leaves the day below v112 and
-    // the next pass redoes both (same inputs, same values). The other order
-    // left a v112 bundle beside the old trend value, never revisited.
-    await LocalDb.putMetricSeriesValue(day, 'readiness', score);
     final legacyTemp =
         stripLegacyGen4Temp(payload, row['algo_version'] as num?);
+    // The trend value goes in with the bundle, in one transaction: neither a
+    // crash nor a backup taken in between can hold one without the other.
     // `series: {}` + no `source`: the stored payload is rewritten as-is apart
     // from readiness, and the day's metric_series_version / metric_method rows
     // (its family stamp) are left untouched.
@@ -271,21 +270,16 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
       readiness: score,
       dropSeries:
           legacyTemp ? {'skin_temp_adc', 'skin_temp_z'} : const {},
+      patchSeries: {'readiness': score},
     );
     rescored++;
     if (raw) forced++;
   }
-  if (pending.isEmpty) {
-    await _markDone();
-  } else {
-    await LocalDb.putComputeFreshness(kReadinessCalibrationKey,
-        jsonEncode({'pending': pending}));
-  }
+  await LocalDb.putComputeFreshness(kReadinessCalibrationKey,
+      jsonEncode(pending.isEmpty ? {'done': true} : {'pending': pending}),
+      ifRestores: restores);
   return (seeded: seeded, rescored: rescored, forced: forced);
 }
-
-Future<void> _markDone() => LocalDb.putComputeFreshness(
-    kReadinessCalibrationKey, jsonEncode({'done': true}));
 
 Map<String, dynamic>? _decode(Object? json) {
   if (json is! String) return null;

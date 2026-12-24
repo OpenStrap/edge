@@ -230,6 +230,68 @@ void main() {
     });
   });
 
+  group('a registered reminder still to come today', () {
+    final now = DateTime(2026, 8, 20, 19, 45);
+    int sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+
+    test('is tonight\'s old slot, not one shown or tomorrow\'s', () {
+      bool later(DateTime t) => NotificationCenter.dueLaterToday(sec(t), now);
+      expect(later(DateTime(2026, 8, 20, 20, 30)), isTrue);
+      expect(later(DateTime(2026, 8, 20, 19, 30)), isFalse);
+      expect(later(DateTime(2026, 8, 21, 19, 30)), isFalse);
+      expect(NotificationCenter.dueLaterToday(null, now), isFalse);
+    });
+  });
+
+  group('a dose that came due is kept until it is answered', () {
+    const on = NotificationPrefs(medsEnabled: true);
+    const base = NotificationService.idMedsBase;
+    final defs = [
+      _def('d3', const [MedSchedule(8 * 60, []), MedSchedule(20 * 60, [])]),
+    ];
+    int at(int h) => DateTime(2026, 8, 20, h).millisecondsSinceEpoch ~/ 1000;
+    final now = DateTime(2026, 8, 20, 8, 6);
+    final armed = {base: at(8), base + 1: at(20)};
+
+    test('08:00 stays at 08:06 and the next dose takes another id', () {
+      final p = NotificationCenter.medBandPlan(on, defs, const {}, armed,
+          now: now);
+      expect(p.keep, {base});
+      expect(p.arm.keys.first, base + 1);
+      expect(p.arm.values.first.slotMin, 20 * 60);
+      expect(p.arm.keys, isNot(contains(base)));
+    });
+
+    test('taken, skipped, deleted or switched off lets it go', () {
+      for (final d in [
+        _doses('d3', 8 * 60, taken: true),
+        _doses('d3', 8 * 60, skipped: true),
+      ]) {
+        expect(
+            NotificationCenter.medBandPlan(on, defs, d, armed, now: now).keep,
+            isEmpty);
+      }
+      expect(
+          NotificationCenter.medBandPlan(on, const [], const {}, armed,
+                  now: now)
+              .keep,
+          isEmpty);
+      final off = NotificationCenter.medBandPlan(
+          const NotificationPrefs(medsEnabled: false), defs, const {}, armed,
+          now: now);
+      expect(off.keep, isEmpty);
+      expect(off.arm, isEmpty);
+    });
+
+    test('yesterday\'s does not stay into the next day', () {
+      expect(
+          NotificationCenter.medBandPlan(on, defs, const {}, armed,
+                  now: DateTime(2026, 8, 21, 0, 5))
+              .keep,
+          isEmpty);
+    });
+  });
+
   group('medication prompts come off the schedule the user typed', () {
     // A Thursday, mid-morning: the 08:00 dose is behind us, the 20:00 one is not.
     final now = DateTime(2026, 8, 20, 10, 0);

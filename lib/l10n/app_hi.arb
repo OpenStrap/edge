@@ -5077,5 +5077,10 @@
   "streakTierPhoenix": "फ़ीनिक्स",
   "streakDaysUnit": "{n, plural, other{दिन}}",
   "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}",
-  "streakTopTier": "सर्वोच्च स्तर"
+  "streakTopTier": "सर्वोच्च स्तर",
+  "sleepLiveReplaceTitle": "इस दिन की नींद बदलें?",
+  "sleepLiveReplaceBody": "इस दिन की नींद पहले से दर्ज है: {saved}. {tapped} सहेजने पर वह बदल जाएगी। झपकी जोड़ने के लिए “झपकियाँ” खोलें।",
+  "sleepLiveReplaceConfirm": "बदलें",
+  "dayStepsWearableTotalBody": "{when} गिने गए {count} कदम आपके वियरेबल का अपना दिन का कुल हैं। इसमें समय नहीं होता, इसलिए इन्हें घड़ी पर नहीं दिखाया जा सकता।",
+  "logWorkoutImportedHrPartial": "बैंड के पास इस वर्कआउट के केवल एक हिस्से की हृदय गति है, इसलिए इम्पोर्ट किया गया वर्कआउट रखा गया।"
 }

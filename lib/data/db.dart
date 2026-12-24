@@ -525,7 +525,8 @@ class LocalDb {
   static final _transientOpenError = RegExp(
     r'database is locked|database table is locked|sqlite_busy|sqlite_locked'
     r'|disk is full|sqlite_full|disk i/o error|sqlite_ioerr'
-    r'|unable to open database file|sqlite_cantopen',
+    // sqflite replaces the can't-open text with its own `open_failed <path>`.
+    r'|unable to open database file|sqlite_cantopen|open_failed',
   );
 
   static Future<void> close() => _withReaderInvalidated(() async {
@@ -1417,6 +1418,10 @@ class LocalDb {
           // heavy pass the v42 rung refuses to do here: it is 1,035 short
           // frames on the largest real export, not the 492 MB of v20 hex
           // sitting beside them.
+          //
+          // The replay writes `beat_ts_ms`, which otherwise only arrives in
+          // the on-open repair, after this ladder.
+          await _ensureBeatTimeColumn(db);
           await redriveArchivedRecords(db, reasons: _ladderRedriveReasons);
         }
         if (oldV < 45) {
@@ -4702,17 +4707,27 @@ class LocalDb {
   }
 
   /// Upsert imported workouts. Idempotent on the health store's uuid.
+  /// [unread] names the columns of a workout this read got nothing for: they
+  /// stay as stored, or empty. A sum of records an overlapping workout's read
+  /// happened to return is not this one's total.
   static Future<int> putImportedWorkouts(
-    List<Map<String, Object?>> rows,
-  ) async {
+    List<Map<String, Object?>> rows, {
+    Map<String, Set<String>> unread = const {},
+  }) async {
     if (rows.isEmpty) return 0;
     final db = await instance;
     await db.transaction((txn) async {
       final batch = txn.batch();
       for (final r in rows) {
+        final keep = unread['${r['uuid']}'] ?? const {};
+        final old = keep.isEmpty
+            ? null
+            : (await txn.query('imported_workout',
+                    where: 'uuid = ?', whereArgs: [r['uuid']]))
+                .firstOrNull;
         batch.insert(
           'imported_workout',
-          r,
+          {...r, for (final c in keep) c: old?[c]},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
@@ -4750,13 +4765,23 @@ class LocalDb {
 
   /// Replace an imported workout with the band session scored over its window
   /// (#325). Its route, if the store had one, moves to [sessionId] instead of
-  /// being dropped; the row itself goes, so the workout is listed once.
+  /// being dropped; the row itself goes, so the workout is listed once. The
+  /// distance and steps the band did not measure go onto the session; the
+  /// source app's calories do not, since the session has its own.
   static Future<void> supersedeImportedWorkout(
     String uuid,
     String sessionId,
   ) async {
     final db = await instance;
     await db.transaction((txn) async {
+      await txn.rawUpdate(
+          'UPDATE sessions SET '
+          'entered_distance_m = COALESCE(entered_distance_m, '
+          '(SELECT distance_m FROM imported_workout WHERE uuid = ?)), '
+          'steps = COALESCE(steps, '
+          '(SELECT steps FROM imported_workout WHERE uuid = ?)) '
+          'WHERE id = ?',
+          [uuid, uuid, sessionId]);
       // A session that already has its own route keeps it whole: moving only
       // the non-colliding points would splice two routes into one.
       await txn.rawUpdate(
@@ -10028,6 +10053,12 @@ class LocalDb {
     // Deleted days we can no longer read back: replaying could refill one,
     // so the replay waits rather than guess.
     if (excluded == null) return 0;
+    // On record before the first page commits, so a pass killed partway
+    // already reads as unfinished ([archiveRedriveUnfinished]).
+    if (state.isEmpty) {
+      await putComputeFreshness(
+          kArchiveRedriveKey, jsonEncode({'recovered': 0}));
+    }
     final r = await _redrive(
       await instance,
       reasons: redrivableArchiveReasons,
@@ -10049,6 +10080,23 @@ class LocalDb {
       }),
     );
     return r.recovered;
+  }
+
+  /// Whether [redriveArchiveOnce] has started and not reached the end: any
+  /// old day may be half filled, so none may be locked, or pruned, yet.
+  ///
+  /// ponytail: a replay that has not moved for 30 days counts as over, or one
+  /// that fails every time would keep the raw prune off for good.
+  static Future<bool> archiveRedriveUnfinished() async {
+    final row = await computeFreshness(kArchiveRedriveKey);
+    if (row == null) return false;
+    final at = (row['updated_at'] as num?)?.toInt() ?? 0;
+    if (DateTime.now().millisecondsSinceEpoch - at >
+        const Duration(days: 30).inMilliseconds) {
+      return false;
+    }
+    final v = jsonDecode(row['payload_json'] as String);
+    return v is! Map || v['done'] != true;
   }
 
   /// Drop an unfinished [redriveArchiveOnce]'s resume point before a VACUUM.
@@ -11475,6 +11523,17 @@ class LocalDb {
   /// v2: the v1 pass skipped every day the readiness backfill had restamped
   /// at v112+, so installs that already ran it run it once more.
   static const String kNapNextNightCleanupKey = 'nap_next_night_cleanup_v2';
+
+  /// `compute_freshness` keys marking the stress and strain rescales
+  /// (compute/stress_backfill.dart, compute/strain_backfill.dart) as applied.
+  /// Cleared by an import. Each is bumped with a later recalibration, so that
+  /// one is a new one-shot rather than a no-op.
+  static const String kStressRescaleKey = 'stress_rescale_v125';
+  static const String kStrainRescaleKey = 'strain_rescale_v63';
+
+  /// The readiness one (compute/readiness_calibration_backfill.dart).
+  static const String kReadinessCalibrationKey = 'readiness_calibration_v125';
+
   /// One-shot that queues every day holding an auto-logged nap for a recompose.
   static const String kNapReviewQueueKey = 'nap_review_queue_v1';
 
@@ -11866,8 +11925,9 @@ class LocalDb {
   }
 
   /// One day's stored `window_json` (see [sleepWindowRows]), or null.
-  static Future<String?> sleepWindowJsonFor(String dayId) async {
-    final db = await instance;
+  static Future<String?> sleepWindowJsonFor(String dayId,
+      {DatabaseExecutor? executor}) async {
+    final db = executor ?? await instance;
     final rows = await db.rawQuery(
       'SELECT r.window_json AS window_json '
       'FROM day_result r '
@@ -12358,6 +12418,13 @@ class LocalDb {
   /// column is computed from it by trigger, so the column and the old scan
   /// cannot disagree about a row.
   static const String _importedPayloadLike = "'%\"imported\":true%'";
+
+  /// A day this device finalized ITSELF, which a restore must not overwrite.
+  /// Importers finalize too, but an imported snapshot is always replaceable
+  /// ([isMeasuredDayRow]). The LIKE, not the `imported` column: a restore can
+  /// run before that column is backfilled.
+  static const String _ownFinalizedSql =
+      'finalized = 1 AND payload_json NOT LIKE $_importedPayloadLike';
 
   /// Covering index for [finalizedDayIds]. Created only once every existing
   /// row's `imported` is filled, so its presence is also the "backfill done"
@@ -13557,9 +13624,13 @@ class LocalDb {
   /// scan behind it is over `day_result.payload_json` (whole day bundles), so
   /// a caller reading several series takes it ONCE and filters in Dart.
   /// (Once the `imported` column is backfilled the scan is an indexed read.)
-  static Future<Set<String>> importedDates() async {
-    final db = await instance;
-    final flagged = await _ensureDayResultImportedFlag(db);
+  ///
+  /// [executor] is for screen reads: it never runs that backfill.
+  static Future<Set<String>> importedDates({DatabaseExecutor? executor}) async {
+    final db = executor ?? await instance;
+    final flagged = executor == null
+        ? await _ensureDayResultImportedFlag(await instance)
+        : await _dayResultImportedFlagReady(executor);
     return {
       for (final r in await db.rawQuery(_importedDatesSql(flagged)))
         r['date'] as String,
@@ -13965,10 +14036,12 @@ class LocalDb {
       'raw_archive',
       'band_events',
       'band_battery',
-      'day_result',
+      // Before `day_result`: a finalized day is left alone by the next restore,
+      // so it lands last, once its series are whole.
       'metric_series',
       'metric_series_version',
       'metric_method',
+      'day_result',
       // Every day's step windows. Append-only with an AUTOINCREMENT id, so the
       // merge drops the id and skips windows already here (see below).
       'live_coverage',
@@ -14382,6 +14455,46 @@ class LocalDb {
     // get the same protection, or trends and the rolling baselines would be
     // rebuilt from the other export's numbers while day detail serves ours.
     final finalizedDays = <String>{};
+    // Days this device holds an importer's snapshot of. The merge leaves their
+    // bundle and series alone; [takeOverSnapshots] swaps in the days the backup
+    // measured, whole, once everything else is in.
+    final keptSnapshots = <String>{};
+    // `imp` is the file being restored, ATTACHed to this connection for the
+    // bulk INSERT ... SELECT copies. It is attached ONLY while one of those
+    // runs (see [mergeBulkTable]), never while `src` reads the same file: a
+    // transaction on this connection also locks every attached database, and
+    // with the backup in rollback-journal mode a BEGIN EXCLUSIVE here (a
+    // derive's `updateBaseline`, a `bumpUsageCounter`) locks `src` out of it.
+    // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
+    // `bulkAvailable` says the file can be attached at all.
+    var bulkAvailable = false;
+    // An import writes day_result rows with a raw batch.insert, deliberately
+    // bypassing putDayResult (and therefore the curve-encode seam), so the rows
+    // arrive in whatever shape the source device stored — legacy, if it was on
+    // an older build. The re-encode walk is forward-only and latches `done`, so
+    // once it has finished those rows would never be looked at again and the
+    // growth this walk exists to remove would come straight back with the
+    // import. Rewind it.
+    //
+    // Restored days may still be on an old score scale too. The rescales leave
+    // a day already on the new one alone, so they just run again. Called with
+    // every write of days, in its transaction; a pass running beside the
+    // restore sees [dayRestores] move and does not mark itself done.
+    Future<void> rearmDayUpgrades(DatabaseExecutor x) {
+      _dayRestores++;
+      return x.delete(
+        'compute_freshness',
+        where: 'key IN (?, ?, ?, ?, ?)',
+        whereArgs: const [
+          kReencodeCursorKey,
+          kStressRescaleKey,
+          kStrainRescaleKey,
+          kReadinessCalibrationKey,
+          kNapNextNightCleanupKey,
+        ],
+      );
+    }
+
     // A LOCAL race wins over an OLDER snapshot, but a NEWER backup must be
     // able to advance it (e.g. the final boundaries recorded on another
     // phone). `discarded` is an explicit local decision and always wins.
@@ -14519,15 +14632,6 @@ class LocalDb {
     }
     var archiveSkipped = 0;
     int? archiveEdgeSec;
-    // `imp` is the file being restored, ATTACHed to this connection for the
-    // bulk INSERT ... SELECT copies. It is attached ONLY while one of those
-    // runs (see [mergeBulkTable]), never while `src` reads the same file: a
-    // transaction on this connection also locks every attached database, and
-    // with the backup in rollback-journal mode a BEGIN EXCLUSIVE here (a
-    // derive's `updateBaseline`, a `bumpUsageCounter`) locks `src` out of it.
-    // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
-    // `bulkAvailable` says the file can be attached at all.
-    var bulkAvailable = false;
     var impAttached = false;
     var failed = true;
     Future<void> attachImp() async {
@@ -14687,12 +14791,16 @@ class LocalDb {
         filters.add('NOT EXISTS (SELECT 1 FROM temp._restore_protected_day_results p '
             'WHERE CAST(p.day_id AS TEXT) = CAST(${sourceColumn('day_id')} AS TEXT) AND '
             'CAST(p.algo_version AS TEXT) = CAST(${sourceColumn('algo_version')} AS TEXT))');
+        filters.add('${sourceColumn('day_id')} NOT IN '
+            '(SELECT day_id FROM temp._restore_kept_days)');
       }
       if (t == 'metric_series' ||
           t == 'metric_series_version' ||
           t == 'metric_method') {
         filters.add('NOT EXISTS (SELECT 1 FROM temp._restore_finalized_days p '
             'WHERE CAST(p.day_id AS TEXT) = CAST(${sourceColumn('date')} AS TEXT))');
+        filters.add('${sourceColumn('date')} NOT IN '
+            '(SELECT day_id FROM temp._restore_kept_days)');
       }
       final unbounded = filters.isEmpty ? '1' : filters.join(' AND ');
       final where = ['s.rowid > ?', 's.rowid <= ?', ...filters].join(' AND ');
@@ -14802,9 +14910,10 @@ class LocalDb {
               await txn.execute(
                   'CREATE TEMP TABLE _restore_protected_day_results AS '
                   'SELECT day_id, algo_version FROM main.day_result '
-                  'WHERE finalized = 1');
+                  'WHERE $_ownFinalizedSql');
             }
             if (t == 'day_result') {
+              await rearmDayUpgrades(txn);
               final days = await txn.rawQuery(
                 'SELECT DISTINCT ${sourceColumn('day_id')} AS day_id '
                 'FROM imp.${quoteSql(t)} s WHERE $where',
@@ -14890,6 +14999,164 @@ class LocalDb {
       }
     }
 
+    // Replaces an importer's snapshot with the day the backup measured: bundle
+    // and series in one transaction, so a restore cut short has either whole.
+    Future<void> takeOverSnapshots() async {
+      const series = ['metric_series', 'metric_series_version', 'metric_method'];
+      final merged = (only ?? tables).toSet().difference(skip);
+      if (keptSnapshots.isEmpty || !merged.containsAll(['day_result', ...series])) {
+        return;
+      }
+      await detachImp();
+      Future<Set<String>> srcCols(String t) async => {
+            for (final c in await src.rawQuery('PRAGMA table_info($t)'))
+              '${c['name']}',
+          };
+      final dayCols = await srcCols('day_result');
+      if (dayCols.isEmpty) return;
+      String flag(String c) => dayCols.contains(c) ? c : '0 AS $c';
+      final cols = {
+        for (final t in ['day_result', ...series])
+          if ((await srcCols(t)).isNotEmpty) t: await destCols(t),
+      };
+      for (final day in keptSnapshots) {
+        final rows = await src.rawQuery(
+            'SELECT algo_version, ${flag('computed_at')}, ${flag('finalized')}, '
+            '${flag('skipped')}, ${flag('partial')}, payload_json LIKE $_importedPayloadLike AS snap '
+            'FROM day_result WHERE day_id = ?',
+            [day]);
+        if (rows.any((h) => h['algo_version'] is! int)) continue;
+        // Only the row this build will serve, whole and as final as the
+        // snapshot. A newer build's headline-only row stays out, and so does an
+        // older import. A whole one refuses the day: a one-shot rescore there
+        // changes the series and leaves the stamp.
+        if (rows.any((h) =>
+            (h['algo_version'] as int) > _servedAlgoCeiling &&
+            h['partial'] != 1)) {
+          continue;
+        }
+        final readable = [
+          for (final h in rows)
+            if ((h['algo_version'] as int) <= _servedAlgoCeiling) h,
+        ];
+        if (readable.isEmpty) continue;
+        final served = readable.reduce((a, b) =>
+            (a['algo_version'] as int) > (b['algo_version'] as int) ? a : b);
+        final version = served['algo_version'] as int;
+        if (served['snap'] == 1 ||
+            served['finalized'] != 1 ||
+            served['partial'] == 1 ||
+            served['skipped'] == 1) {
+          continue;
+        }
+        final incoming = {
+          for (final MapEntry(key: t, value: dest) in cols.entries)
+            t: [
+              for (final row in await src.query(t,
+                  where: '${t == 'day_result' ? 'day_id' : 'date'} = ?',
+                  whereArgs: [day]))
+                {
+                  for (final e in row.entries)
+                    if (dest.contains(e.key)) e.key: e.value,
+                },
+            ],
+        };
+        final carried = {
+          for (final h in readable)
+            if (h['snap'] != 1) h['algo_version'],
+        };
+        incoming['day_result']!
+            .removeWhere((r) => !carried.contains(r['algo_version']));
+        // The series carry no version of their own, so they must be known to be
+        // that row's. A rescale writes a later row over an older stamp; a row
+        // the stamp's own version was written after is not one.
+        final stamp = incoming['metric_series_version']?.firstOrNull;
+        final stamped = stamp?['algo_version'];
+        if (stamp == null
+            ? rows.length > 1
+            : (stamp['source'] ?? 'band') != 'band' ||
+                stamped is! int ||
+                stamped > version ||
+                rows.any((h) =>
+                    h['algo_version'] == stamped &&
+                    (h['computed_at'] as num? ?? 0) >
+                        (served['computed_at'] as num? ?? 0))) {
+          continue;
+        }
+        final changed = <String, int>{};
+        await db.transaction((txn) async {
+          await beforePageCommit(txn);
+          // This device has its own row, maybe derived in the meantime.
+          // An older empty marker is not one.
+          final own = await txn.query('day_result',
+              columns: ['day_id'],
+              where: 'day_id = ? AND payload_json NOT LIKE $_importedPayloadLike '
+                  'AND (skipped = 0 OR finalized = 1 OR algo_version >= ?)',
+              whereArgs: [day, version],
+              limit: 1);
+          if (own.isNotEmpty) return;
+          Map? bundle(List<Map<String, Object?>> from) {
+            if (from.isEmpty) return null;
+            try {
+              return jsonDecode('${from.first['payload_json']}') as Map;
+            } catch (_) {
+              return null; // unreadable: no night window to compare
+            }
+          }
+
+          final previous = bundle(await txn.query('day_result',
+              columns: ['payload_json'],
+              where: 'day_id = ? AND algo_version <= ?',
+              whereArgs: [day, _servedAlgoCeiling],
+              orderBy: 'algo_version DESC',
+              limit: 1));
+          for (final MapEntry(key: t, value: add) in incoming.entries) {
+            changed[t] = await _countChangingRows(
+                txn, t, await _primaryKeyColumns(txn, t), add, (_) => false);
+          }
+          await txn.delete('day_result',
+              where: 'day_id = ? AND payload_json LIKE $_importedPayloadLike',
+              whereArgs: [day]);
+          for (final t in series) {
+            await txn.delete(t, where: 'date = ?', whereArgs: [day]);
+          }
+          final batch = txn.batch();
+          for (final MapEntry(key: t, value: add) in incoming.entries) {
+            for (final row in add) {
+              batch.insert(t, row, conflictAlgorithm: ConflictAlgorithm.replace);
+            }
+          }
+          await batch.commit(noResult: true);
+          await rearmDayUpgrades(txn);
+          await ActivityStore.queueNapsCoveredBy(
+              txn,
+              day,
+              bundle([
+                    for (final row in incoming['day_result']!)
+                      if (row['algo_version'] == version) row,
+                  ]) ??
+                  const {},
+              previous: previous);
+          // Naps decided here go into the new bundle too.
+          if ((await txn.query('sleep_nap',
+                  columns: ['day_id'],
+                  where: 'day_id = ?',
+                  whereArgs: [day],
+                  limit: 1))
+              .isNotEmpty) {
+            await ActivityStore.markDayChanged(txn, day);
+          }
+        });
+        onPageCommitted();
+        if (changed.isEmpty) continue;
+        importedDays?.add(day);
+        changed.forEach((t, n) {
+          addChanged(t, n);
+          counts[t] = (counts[t] ?? 0) + incoming[t]!.length;
+        });
+      }
+    }
+
     try {
       // Never for a damaged-file salvage: the bulk copy reads the whole source
       // table before its first insert, so one bad page lost all of it.
@@ -14902,7 +15169,16 @@ class LocalDb {
           for (final r in await txn.query(
             'day_result',
             columns: ['day_id'],
-            where: 'finalized = 1',
+            where: _ownFinalizedSql,
+            distinct: true,
+          ))
+            '${r['day_id']}',
+        });
+        keptSnapshots.addAll({
+          for (final r in await txn.query(
+            'day_result',
+            columns: ['day_id'],
+            where: 'payload_json LIKE $_importedPayloadLike',
             distinct: true,
           ))
             '${r['day_id']}',
@@ -14910,7 +15186,11 @@ class LocalDb {
         if (bulkAvailable) {
           await txn.execute('DROP TABLE IF EXISTS temp._restore_finalized_days');
           await txn.execute('CREATE TEMP TABLE _restore_finalized_days AS '
-              'SELECT day_id FROM main.day_result WHERE finalized = 1');
+              'SELECT day_id FROM main.day_result WHERE $_ownFinalizedSql');
+          await txn.execute('DROP TABLE IF EXISTS temp._restore_kept_days');
+          await txn.execute('CREATE TEMP TABLE _restore_kept_days AS '
+              'SELECT DISTINCT day_id FROM main.day_result '
+              'WHERE payload_json LIKE $_importedPayloadLike');
         }
       });
       // The attach above only proved the file attaches; `src` reads next.
@@ -15053,7 +15333,7 @@ class LocalDb {
             final fin = await db.query(
               'day_result',
               columns: ['day_id', 'algo_version'],
-              where: 'finalized = 1',
+              where: _ownFinalizedSql,
             );
             protectedKeys = {
               for (final r in fin) '${r['day_id']}|${r['algo_version']}',
@@ -15204,6 +15484,7 @@ class LocalDb {
               // Rotate atomically with the first committed page. A killed
               // process must not leave old scratch valid after partial restore.
               await beforePageCommit(txn);
+              if (t == 'day_result') await rearmDayUpgrades(txn);
               if (t == SubstrateArchive.table) {
                 final r = await SubstrateArchive.restoreRows(
                   txn,
@@ -15541,12 +15822,14 @@ class LocalDb {
                   )) {
                     continue; // locally finalized — never overwritten by import
                   }
+                  if (keptSnapshots.contains('${row['day_id']}')) continue;
                   importedDays?.add('${row['day_id']}');
                 }
                 if ((t == 'metric_series' ||
                         t == 'metric_series_version' ||
                         t == 'metric_method') &&
-                    finalizedDays.contains('${row['date']}')) {
+                    (finalizedDays.contains('${row['date']}') ||
+                        keptSnapshots.contains('${row['date']}'))) {
                   continue;
                 }
                 if (t == 'live_coverage') {
@@ -15694,12 +15977,18 @@ class LocalDb {
           counts[t] ??= 0; // pages already committed still count
         }
       }
+      try {
+        await takeOverSnapshots();
+      } catch (_) {
+        if (!tolerant) rethrow;
+      }
       failed = false;
     } finally {
       await cleanupRestore(
         tempTables: bulkAvailable ? [
           '_restore_rr_carried', '_restore_rr_src_max',
           '_restore_protected_day_results', '_restore_finalized_days',
+          '_restore_kept_days',
         ] : const [],
         closeSource: true,
         preserveError: failed,
@@ -15713,7 +16002,8 @@ class LocalDb {
       await db.update('activity_review_meta', {'legacy_migrated': 0});
       await ActivityStore(db).migrateLegacy();
     }
-    if ((counts['sleep_nap'] ?? 0) > 0 || (counts['activity_suggestions'] ?? 0) > 0) {
+    if ((counts['sleep_nap'] ?? 0) > 0 ||
+        (counts['activity_suggestions'] ?? 0) > 0) {
       // Imported day bundles may be older than a decision we kept locally.
       // Recompose accepted naps after the merge, in bounded transactions.
       String cursor = '';
@@ -15737,19 +16027,9 @@ class LocalDb {
         await prefs.setStringList(kPendingWornOnPref, wornOn);
       }
     }
-    // An import writes day_result rows with a raw batch.insert, deliberately
-    // bypassing putDayResult (and therefore the curve-encode seam), so the rows
-    // arrive in whatever shape the source device stored — legacy, if it was on
-    // an older build. The re-encode walk is forward-only and latches `done`, so
-    // once it has finished those rows would never be looked at again and the
-    // growth this walk exists to remove would come straight back with the
-    // import. Rewind it.
-    if ((counts['day_result'] ?? 0) > 0) {
-      await putComputeFreshness(kReencodeCursorKey, jsonEncode({}));
-    }
-    // Same for the raw-free nap cleanup: imported old days, or legacy nap
+    // The raw-free nap cleanup runs again: imported old days, or legacy nap
     // edits recomposed into kept days, may carry the next-night nap double
-    // count it removes, so it runs again.
+    // count it removes.
     if ((counts['day_result'] ?? 0) > 0 || (counts['sleep_nap'] ?? 0) > 0) {
       await deleteComputeFreshness(kNapNextNightCleanupKey);
     }
@@ -16459,6 +16739,7 @@ class LocalDb {
 
     String? cursorDay;
     int? cursorVersion;
+    final restores = dayRestores;
     final prev = await computeFreshness(kReencodeCursorKey);
     final prevJson = prev?['payload_json'];
     if (prevJson is String && prevJson.isNotEmpty) {
@@ -16507,7 +16788,8 @@ class LocalDb {
       limit: limit,
     );
     if (rows.isEmpty) {
-      await putComputeFreshness(kReencodeCursorKey, jsonEncode({'done': true}));
+      await putComputeFreshness(kReencodeCursorKey, jsonEncode({'done': true}),
+          ifRestores: restores);
       return 0;
     }
 
@@ -16634,6 +16916,7 @@ class LocalDb {
     await putComputeFreshness(
       kReencodeCursorKey,
       jsonEncode({...mark, 'rewritten_last': rewritten}),
+      ifRestores: restores,
     );
     return rewritten;
   }
@@ -16679,11 +16962,26 @@ class LocalDb {
     return at;
   }
 
+  /// Counts the restore writes that brought days in. A one-shot pass over
+  /// stored days notes it before reading them and hands it back as `ifRestores`
+  /// with its marker: days that arrived meanwhile were not walked, so the
+  /// marker is not written and the next pass runs again.
+  static int get dayRestores => _dayRestores;
+  static int _dayRestores = 0;
+
   static Future<void> putComputeFreshness(
     String key,
     String payloadJson, {
     DatabaseExecutor? txn,
+    int? ifRestores,
   }) async {
+    if (ifRestores != null) {
+      // One transaction, so no restored page lands between check and write.
+      return (await instance).transaction((txn) async {
+        if (ifRestores != dayRestores) return;
+        await putComputeFreshness(key, payloadJson, txn: txn);
+      });
+    }
     final db = txn ?? await instance;
     await db.insert('compute_freshness', {
       'key': key,
@@ -17861,7 +18159,8 @@ class LocalDb {
   // ── sessions (workouts) I/O ────────────────────────────────────────────────
 
   /// Upsert a workout session row (INSERT OR REPLACE — idempotent on id).
-  static Future<void> putSession(Map<String, dynamic> row) async {
+  static Future<void> putSession(Map<String, dynamic> row,
+      {bool retireSuggestions = true}) async {
     final db = await instance;
     await db.transaction((tx) async {
       // The distance a person typed (v65) is not the writer's to know: a row
@@ -17878,7 +18177,7 @@ class LocalDb {
       }
       await tx.insert('sessions', row, conflictAlgorithm: ConflictAlgorithm.replace);
       final start = row['start_ts'] as int?;
-      if (start != null) {
+      if (start != null && retireSuggestions) {
         await ActivityStore.supersede(tx, ActivityKind.workout, start,
           (row['end_ts'] as int?) ?? DateTime.now().millisecondsSinceEpoch ~/ 1000);
       }

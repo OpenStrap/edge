@@ -244,6 +244,17 @@ void main() {
     expect(find.textContaining('No steps counted'), findsNothing);
   });
 
+  testWidgets('a day a wearable counted says the times are missing, not the '
+      'steps', (t) async {
+    await _pump(
+      t,
+      const DayStepsData(dayTotal: 8000, daySource: 'wearable'),
+    );
+    expect(find.textContaining('No times behind'), findsOneWidget);
+    expect(find.textContaining('8,000'), findsOneWidget);
+    expect(find.textContaining('No steps counted'), findsNothing);
+  });
+
   testWidgets('every stretch survives 3.1x text', (t) async {
     // The pump itself is the assertion: a `RenderFlex` overflow fails it. A
     // clock range is a long row name, and the row shipped its steps unit off
