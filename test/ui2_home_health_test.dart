@@ -577,7 +577,7 @@ void main() {
       // days she logged, never the calendar.
       expect(find.text('cramps'), findsWidgets);
       expect(
-        find.textContaining(RegExp(r'logged in each: \d+ · \d+ · \d+ · \d+\.')),
+        find.textContaining(RegExp(r'logged in each week: \d+ · \d+ · \d+ · \d+\.')),
         findsOneWidget,
       );
 
