@@ -478,6 +478,10 @@ class MedDb {
   /// turned 7/7 adherence into 0/7. A day that already has a row at [toMin]
   /// keeps it (OR IGNORE) — that one was recorded against the new time.
   ///
+  /// [schedule] is the one before the change. On a weekday the time at [toMin]
+  /// was already due, that dose is its own: the moved one stays where it was
+  /// logged, or the later dose would read as taken and not remind.
+  ///
   /// Run it in the SAME transaction as the [putDef] that moves the schedule.
   /// Committed apart, a kill between the two leaves the new minute stored and
   /// every dose still at the old one, and nothing ever retries the move.
@@ -486,11 +490,18 @@ class MedDb {
     required String medKey,
     required int fromMin,
     required int toMin,
+    List<MedSchedule> schedule = const [],
   }) async {
     if (fromMin == toMin) return;
+    final there = schedule.where((e) => e.minuteOfDay == toMin);
+    if (there.any((e) => e.days.isEmpty)) return; // due every day
+    final due = {for (final e in there) ...e.days};
     await db.rawUpdate(
       'UPDATE OR IGNORE med_dose SET slot_min = ? '
-      'WHERE med_key = ? AND slot_min = ?',
+      'WHERE med_key = ? AND slot_min = ? '
+      // %w counts from Sunday = 0, a schedule from Monday = 1.
+      "AND (CAST(strftime('%w', date) AS INTEGER) + 6) % 7 + 1 "
+      'NOT IN (${due.join(', ')})',
       [toMin, medKey, fromMin],
     );
   }
