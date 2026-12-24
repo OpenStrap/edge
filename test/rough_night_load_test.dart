@@ -13,17 +13,20 @@ class _Repo extends LocalRepository {
   final journal = <String, List<String>>{};
   double? units;
   String overnight = 'ready';
+  bool failReads = false;
 
   @override
   Future<Map<String, dynamic>> getToday() async => {
     'status': {'overnight_state': overnight},
   };
   @override
-  Future<List<Map<String, dynamic>>> getJournal({String range = '30d'}) async =>
-      [
-        for (final e in journal.entries)
-          {'date': e.key, 'tags': e.value, 'note': ''},
-      ];
+  Future<List<Map<String, dynamic>>> getJournal({String range = '30d'}) async {
+    if (failReads) throw StateError('disk');
+    return [
+      for (final e in journal.entries)
+        {'date': e.key, 'tags': e.value, 'note': ''},
+    ];
+  }
   @override
   Future<Map<String, JournalMetricValue>> getJournalMetrics(
     String date,
@@ -70,6 +73,14 @@ void main() {
   test('asks once today has settled, and not before', () async {
     final repo = _Repo();
     expect(await read(repo), RoughNightDrink.ask);
+    repo.overnight = 'building';
+    expect(await read(repo), RoughNightDrink.none);
+  });
+
+  test('an unreadable journal is kept apart from a night that does not fit',
+      () async {
+    final repo = _Repo()..failReads = true;
+    expect(await read(repo), RoughNightDrink.unread);
     repo.overnight = 'building';
     expect(await read(repo), RoughNightDrink.none);
   });

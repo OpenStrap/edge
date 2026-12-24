@@ -233,7 +233,8 @@ void main() {
         RoughNightDrink.none,
       );
       // The journal could not be read, so the answer may already be in it.
-      expect(of(rose: false, logged: null), RoughNightDrink.none);
+      expect(of(rose: false, logged: null), RoughNightDrink.unread);
+      expect(of(rose: true, logged: null), RoughNightDrink.none);
     });
 
     test('a logged drink is not asked about again', () {
@@ -426,9 +427,13 @@ void main() {
   });
 
   group('the drink question on the card', () {
-    RoughNight night(RoughNightDrink drink, {int? revision}) =>
+    RoughNight night(
+      RoughNightDrink drink, {
+      int? revision,
+      String day = '2026-09-10',
+    }) =>
         RoughNight(
-      day: '2026-09-10',
+      day: day,
       signs: 2,
       descriptor: 'x',
       moved: const ['your resting heart rate ran higher', 'your HRV ran lower'],
@@ -456,6 +461,7 @@ void main() {
       RoughNight n, {
       String? ask,
       Key? key,
+      VoidCallback? onDismiss,
     }) async {
       final app = AppState.forTesting()..repo = repo;
       await t.pumpWidget(MaterialApp(
@@ -469,6 +475,7 @@ void main() {
                 key: key ?? UniqueKey(),
                 night: n,
                 ask: ask,
+                onDismiss: onDismiss,
               ),
             ),
           ),
@@ -584,6 +591,45 @@ void main() {
       await pump(t, night(RoughNightDrink.none), key: key);
       expect(find.text(question), findsNothing);
       expect(find.text(invite), findsOneWidget);
+    });
+
+    testWidgets('a journal that could not be read is read again', (t) async {
+      repo.journal['2026-09-09'] = (['alcohol'], '');
+      await pump(t, night(RoughNightDrink.unread), ask: 'on');
+      expect(find.text(question), findsNothing);
+      expect(find.text(heading), findsNothing);
+      // Anything written from a card moves every card to read again.
+      await t.tap(find.text('caffeine'));
+      await t.pump();
+      await t.ensureVisible(find.text('Log it for that night'));
+      await t.tap(find.text('Log it for that night'));
+      await t.pumpAndSettle();
+      expect(find.text(heading), findsOneWidget);
+    });
+
+    testWidgets('a save only dismisses the night it was for', (t) async {
+      final gate = repo.gate = Completer<void>();
+      final key = GlobalKey();
+      var dismissed = 0;
+      Future<void> show(String day) => pump(
+            t,
+            night(RoughNightDrink.none, day: day),
+            ask: 'on',
+            key: key,
+            onDismiss: () => dismissed++,
+          );
+      await show('2026-09-10');
+      await t.tap(find.text('caffeine'));
+      await t.pump();
+      await t.ensureVisible(find.text('Log it for that night'));
+      await t.tap(find.text('Log it for that night'));
+      await t.pump();
+      await show('2026-09-11');
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(repo.writes, 1);
+      expect(dismissed, 0);
+      expect(Prefs.getString(kRoughNightDismissed, ''), '2026-09-10');
     });
 
     testWidgets('a drink picked from the tags answers the other card',

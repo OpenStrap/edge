@@ -86,10 +86,12 @@ const String kRoughNightDismissed = 'rough_night.dismissed';
 const String kRoughNightNoDrink = 'rough_night.no_drink';
 
 /// What the card does about a drink on this night.
-/// [none] says nothing, [ask] asks, [yes] shows what moved.
-enum RoughNightDrink { none, ask, yes }
+/// [none] is a night the question does not fit. [unread] is one it fits whose
+/// journal could not be read: the same plain card, but worth reading again.
+/// [ask] asks, [yes] shows what moved.
+enum RoughNightDrink { none, unread, ask, yes }
 
-/// Which of the three a night gets. [tempRose] is null when the skin
+/// Which of the four a night gets. [tempRose] is null when the skin
 /// temperature could not be judged, [logged] is null when the journal could not
 /// be read.
 RoughNightDrink roughNightDrink({
@@ -97,9 +99,8 @@ RoughNightDrink roughNightDrink({
   required bool? tempRose,
   required bool? logged,
 }) {
-  if (!settled || tempRose != false || logged == null) {
-    return RoughNightDrink.none;
-  }
+  if (!settled || tempRose != false) return RoughNightDrink.none;
+  if (logged == null) return RoughNightDrink.unread;
   return logged ? RoughNightDrink.yes : RoughNightDrink.ask;
 }
 
@@ -682,17 +683,21 @@ class _RoughNightCardState extends State<RoughNightCard> {
     setState(() => _ask = v);
   }
 
-  void _dismiss() {
-    Prefs.setString(kRoughNightDismissed, widget.night.day);
-    widget.onDismiss?.call();
+  /// The host drops whatever night it is showing, so it is only told while that
+  /// is still [day].
+  void _dismiss(String day) {
+    Prefs.setString(kRoughNightDismissed, day);
+    if (mounted && widget.night.day == day) widget.onDismiss?.call();
   }
 
   /// Both journal saves end here: the reminders read what was logged.
-  Future<void> _log(Set<String> picked, [VoidCallback? done]) async {
+  /// [done] is given the night that was saved, which may have left the screen.
+  Future<void> _log(Set<String> picked, [void Function(String day)? done]) async {
     final app = context.read<AppState>();
-    if (!await _answers.tag(widget.night.day, app.repo, picked)) return;
+    final day = widget.night.day;
+    if (!await _answers.tag(day, app.repo, picked)) return;
     if (mounted) unawaited(app.refreshAiReminders());
-    done?.call();
+    done?.call(day);
   }
 
   @override
@@ -727,7 +732,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
               const SizedBox(width: S.x2),
               Pressable(
                 semanticLabel: l?.roughNightDismiss ?? 'Dismiss',
-                onTap: _dismiss,
+                onTap: () => _dismiss(n.day),
                 child: Icon(LucideIcons.x, size: 16, color: p.ink3),
               ),
             ],
