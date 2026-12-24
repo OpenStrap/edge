@@ -5632,21 +5632,24 @@ class LocalDb {
   }) async {
     if (hiSec <= loSec) return const [];
     final db = await instance;
+    // `+device_id` keeps these on the ts index; the planner otherwise walks the
+    // device's whole history off the primary key. That walk ran in `hex` order,
+    // so `hex` settles two toggles on one second the way it always has.
     // One row before the window establishes the state we open in.
     final prior = await db.query(
       'band_events',
       columns: ['ts', 'event_id'],
-      where: 'device_id = ? AND ts < ? AND event_id IN (?, ?)',
+      where: '+device_id = ? AND ts < ? AND event_id IN (?, ?)',
       whereArgs: [deviceId, loSec, onId, offId],
-      orderBy: 'ts DESC',
+      orderBy: 'ts DESC, hex ASC',
       limit: 1,
     );
     final rows = await db.query(
       'band_events',
       columns: ['ts', 'event_id'],
-      where: 'device_id = ? AND ts >= ? AND ts < ? AND event_id IN (?, ?)',
+      where: '+device_id = ? AND ts >= ? AND ts < ? AND event_id IN (?, ?)',
       whereArgs: [deviceId, loSec, hiSec, onId, offId],
-      orderBy: 'ts ASC',
+      orderBy: 'ts ASC, hex ASC',
     );
 
     final spans = <List<int>>[];
@@ -10312,7 +10315,7 @@ class LocalDb {
             final end = i + 400 < keys.length ? i + 400 : keys.length;
             final slice = keys.sublist(i, end);
             for (final e in await db.rawQuery(
-              'SELECT rec_ts FROM decoded_onehz WHERE device_id = ? AND '
+              'SELECT rec_ts FROM decoded_onehz WHERE +device_id = ? AND '
               'rec_ts IN (${List.filled(slice.length, '?').join(',')})',
               [entry.key, ...slice],
             )) {
@@ -11467,7 +11470,8 @@ class LocalDb {
       'AND skin_temp_cand > 0 AND ambient_raw > 0 '
       // The primary band's own rows only: the same sensor the night's
       // skin_temp_z comes from, never a second band or a wearable's mix.
-      'AND $kPrimaryBandSourceSql AND device_id = ? GROUP BY m ORDER BY m',
+      // `+` keeps the read on the rec_ts index, not every row the band has.
+      'AND $kPrimaryBandSourceSql AND +device_id = ? GROUP BY m ORDER BY m',
       [fromSec, toSec, kPrimaryDeviceId],
     );
     return [
@@ -18531,18 +18535,15 @@ class LocalDb {
   /// ([sessionSensorSources]), not the active wearable (rule R6). The stored
   /// row is untouched, so turning the flag back on serves it again. A window
   /// with no worn rows left (pruned, or hand-entered) keeps its score.
-  ///
-  /// ponytail: one window scan per session; batch it into one join if a long
-  /// session list gets slow.
   static Future<List<Map<String, dynamic>>> withoutFlagOffScores(
       List<Map<String, dynamic>> rows, {DatabaseExecutor? executor}) async {
-    final out = <Map<String, dynamic>>[];
-    for (final r in rows) {
-      out.add(await _flagOffOnly(r, executor: executor)
-          ? {...r, for (final c in _sensorScoreColumns) c: null}
-          : r);
-    }
-    return out;
+    final off = await _flagOffOnly(rows, executor: executor);
+    return [
+      for (var i = 0; i < rows.length; i++)
+        off[i]
+            ? {...rows[i], for (final c in _sensorScoreColumns) c: null}
+            : rows[i],
+    ];
   }
 
   /// Stamp sources that count as on: flagged workout sensors plus the active wearable.
@@ -18551,14 +18552,25 @@ class LocalDb {
   static Set<String> get sessionStampSourcesOn =>
       {...sessionSensorSources, ?sessionWearableSource};
 
-  /// Whether finished session [r]'s window has worn seconds and every one of
-  /// them came from a device whose flag is now off (see
-  /// [withoutFlagOffScores]).
-  static Future<bool> _flagOffOnly(Map<String, dynamic> r,
+  /// For each of [rows], whether that finished session's window has worn
+  /// seconds and every one of them came from a device whose flag is now off
+  /// (see [withoutFlagOffScores]).
+  ///
+  /// The stamps are read once for the list, and a window that ended before the
+  /// oldest kept second is not probed: retention holds days, a workout list
+  /// spans years.
+  static Future<List<bool>> _flagOffOnly(List<Map<String, dynamic>> rows,
       {DatabaseExecutor? executor}) async {
-    final s = (r['start_ts'] as num?)?.toInt();
-    final e = (r['end_ts'] as num?)?.toInt();
-    if (s == null || e == null || r['status'] != 'done') return false;
+    final out = List<bool>.filled(rows.length, false);
+    final finished = [
+      for (var i = 0; i < rows.length; i++)
+        if (rows[i]['start_ts'] is num &&
+            rows[i]['end_ts'] is num &&
+            rows[i]['status'] == 'done')
+          i,
+    ];
+    if (finished.isEmpty) return out;
+    final db = executor ?? await instance;
     // Scored by a workout sensor whose flag is now off: its score is that
     // sensor's whatever else the window holds (a band's partial minutes, the
     // wearable's) and once its raw is pruned.
@@ -18568,10 +18580,16 @@ class LocalDb {
     // existed has no stamp, so its stored score still serves with the wearable
     // off; backfill from sessions.device_family if that matters.
     final on = sessionStampSourcesOn;
-    if ((await sessionSensorsOf(r['id'], executor: executor))
-        .any((s) => !on.contains(s))) {
-      return true;
-    }
+    final one = finished.length == 1;
+    final stampedOff = {
+      for (final r in await db.query('session_sensor',
+          columns: ['session_id', 'source'],
+          where: one ? 'session_id = ?' : null,
+          whereArgs: one ? [rows[finished.single]['id']] : null))
+        if (!on.contains(r['source'])) r['session_id'],
+    };
+    final oldest = Sqflite.firstIntValue(await db.rawQuery(
+        'SELECT MIN(rec_ts) FROM decoded_onehz WHERE rec_ts > 0'));
     // Two existence probes instead of reading every second: any worn row from
     // an on source, and any worn row at all. One statement, so a sync that
     // commits mid-check cannot show the probes two different stores.
@@ -18580,12 +18598,22 @@ class LocalDb {
     final orOn = on.isEmpty
         ? ''
         : ' OR source IN (${List.filled(on.length, '?').join(', ')})';
-    final seen = (await (executor ?? await instance).rawQuery(
-            'SELECT EXISTS($window AND (${derivableSourceSql()}$orOn)) AS ours, '
-            'EXISTS($window) AS worn',
-            [s, e, ...on, s, e]))
-        .first;
-    return seen['ours'] == 0 && seen['worn'] == 1;
+    for (final i in finished) {
+      if (stampedOff.contains(rows[i]['id'])) {
+        out[i] = true;
+        continue;
+      }
+      final s = (rows[i]['start_ts'] as num).toInt();
+      final e = (rows[i]['end_ts'] as num).toInt();
+      if (s > 0 && (oldest == null || e < oldest)) continue;
+      final seen = (await db.rawQuery(
+              'SELECT EXISTS($window AND (${derivableSourceSql()}$orOn)) AS ours, '
+              'EXISTS($window) AS worn',
+              [s, e, ...on, s, e]))
+          .first;
+      out[i] = seen['ours'] == 0 && seen['worn'] == 1;
+    }
+    return out;
   }
 
   /// Rewrites `session_score_mask` to the finished sessions
@@ -18593,16 +18621,15 @@ class LocalDb {
   /// SQL and the CSV export) blanks the same scores. Run before reading it:
   /// the mask follows the flags and the substrate, neither of which a view
   /// can see.
-  ///
-  /// ponytail: rescans every finished session per call; keep it incremental
-  /// if a long history makes coach queries slow.
   static Future<void> refreshSessionScoreMask() async {
     final db = await instance;
+    final rows = await db.query('sessions',
+        columns: ['id', 'start_ts', 'end_ts', 'status'],
+        where: "status = 'done'");
+    final off = await _flagOffOnly(rows);
     final ids = [
-      for (final r in await db.query('sessions',
-          columns: ['id', 'start_ts', 'end_ts', 'status'],
-          where: "status = 'done'"))
-        if (await _flagOffOnly(r)) r['id'],
+      for (var i = 0; i < rows.length; i++)
+        if (off[i]) rows[i]['id'],
     ];
     await db.transaction((txn) async {
       await txn.delete('session_score_mask');

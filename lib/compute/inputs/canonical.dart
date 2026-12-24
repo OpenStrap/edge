@@ -560,8 +560,13 @@ Future<Substrate> withStrapSessions(Substrate sub, int from, int to) async {
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
     'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
-    'AND d.rec_ts >= ? AND d.rec_ts <= ? ORDER BY d.rec_ts',
-    [from, to],
+    'AND d.rec_ts >= ? AND d.rec_ts <= ? '
+    // Implied by the two lines above; without it every session ever saved
+    // walks every strap row held.
+    'AND +s.start_ts <= ? '
+    'AND COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec >= ? '
+    'ORDER BY d.rec_ts',
+    [from, to, to, from],
   );
   return constructWearable(() => _overlayStrapSessions(sub, beats, all),
       unchanged: sub);
@@ -804,7 +809,9 @@ Future<Map<String, int>> _strapSessionRecTsMaxByDay() async {
     'SELECT MIN(d.rec_ts) AS lo, MAX(d.rec_ts) AS hi FROM sessions s '
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
-    'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
+    // `+` keeps each session on a rec_ts range; on the source the planner
+    // walks every strap row held once per session.
+    'WHERE d.hr > 0 AND +d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
     'GROUP BY s.id',
   )) {
     // A session over midnight is both days'.

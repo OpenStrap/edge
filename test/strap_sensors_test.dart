@@ -337,6 +337,40 @@ void main() {
     expect((await viewed())['strain'], 9.5);
   });
 
+  test('a list judges each session on its own window and stamp', () async {
+    LocalDb.sessionSensorSources = {kBleHrs.id};
+    await _bank(kBleHrs, [
+      for (var t = _t0; t <= _t0 + 600; t++) _s(t, hr: 150),
+    ]);
+    // Seen rows, rows long pruned, rows long pruned but stamped, still live.
+    for (final (id, start, status) in [
+      ('kept', _t0, 'done'),
+      ('pruned', _t0 - 90 * 86400, 'done'),
+      ('pruned-stamped', _t0 - 80 * 86400, 'done'),
+      ('live', _t0 + 60, 'live'),
+    ]) {
+      await LocalDb.putSession({
+        'id': id,
+        'start_ts': start,
+        'end_ts': start + 600,
+        'type': 'run',
+        'status': status,
+        'strain': 9.5,
+        'created_at': start + 600,
+      });
+    }
+    await LocalDb.stampSessionSensor('pruned-stamped', kBleHrs.id);
+    LocalDb.sessionSensorSources = const {};
+    final rows = await LocalDb.sessionsInRange(_t0 - 100 * 86400, _t0 + 600);
+    expect({for (final r in rows) r['id']: r['strain']},
+        {'kept': null, 'pruned': 9.5, 'pruned-stamped': null, 'live': 9.5});
+    await LocalDb.refreshSessionScoreMask();
+    final masked =
+        await (await LocalDb.instance).query('session_score_mask');
+    expect({for (final r in masked) r['session_id']},
+        {'kept', 'pruned-stamped'});
+  });
+
   test("a strap's stamped session stays empty with its flag off, beside a "
       "wearable's minutes and after its raw is pruned", () async {
     LocalDb.sessionSensorSources = {kBleHrs.id};
