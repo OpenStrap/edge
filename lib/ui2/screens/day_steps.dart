@@ -123,6 +123,10 @@ class DayStepsData {
 
   bool get mixed => strap > 0 && phone > 0;
 
+  /// The day's count is one device's own whole-day total, not the ladder's.
+  bool get wholeDayCount =>
+      daySource == 'strap_counter' || daySource == 'wearable';
+
   static Future<DayStepsData> load(
     LocalRepository repo, {
     String bandLabel = _defaultBand,
@@ -329,7 +333,8 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
     // day derived before the counter's hourly spans were stored kept only the
     // total. Saying "no steps" over the tile's 6,000 would be false, so the
     // absence this card names is the one that is real — the times.
-    final chip = d.daySource == 'strap_counter' && (d.dayTotal ?? 0) > 0;
+    // A wearable's daily total never has times at all.
+    final chip = d.wholeDayCount && (d.dayTotal ?? 0) > 0;
     // The day this card is about, named. It used to say "today" on a screen
     // that could only ever be today; now it can be any day on disk.
     final when = dayNavLabel(d.day) == 'Today'
@@ -339,7 +344,12 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
       chip
           ? (l?.dayStepsNoTimesTitle(when) ?? 'No times behind the count $when')
           : (l?.dayStepsNoStepsTitle(when) ?? 'No steps counted $when'),
-      chip
+      chip && d.daySource == 'wearable'
+          ? (l?.dayStepsWearableTotalBody(thousands(d.dayTotal), when) ??
+                'The ${thousands(d.dayTotal)} steps $when are your '
+                    'wearable’s own daily total, which has no times, so they '
+                    'can’t go on a clock.')
+          : chip
           ? (l?.dayStepsStrapCounterBody(thousands(d.dayTotal), when) ??
                 'The ${thousands(d.dayTotal)} steps $when came from the '
                     'strap’s own counter, which didn’t keep times for this day, '
@@ -456,7 +466,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
     // The band can be unpaired or swapped after the day was loaded, so the
     // live answer wins whenever the app state is reachable.
     if (!bandStillHasNoCounter(d.bandHasNoCounter, liveBandHasNoCounter(c)) ||
-        d.daySource == 'strap_counter') {
+        d.wholeDayCount) {
       return text;
     }
     final hint = AppLocalizations.of(c)?.dayStepsWhoop4NoCounter ??

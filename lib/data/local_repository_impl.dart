@@ -1727,7 +1727,10 @@ class LocalRepositoryImpl extends LocalRepository {
     // had no rows either. A counter day with no stored spans is still a counter
     // day — it publishes the counter's figure with no times behind it.
     final storedSpans = st?['spans'];
-    final counter = st?['source'] == 'strap_counter'
+    //
+    // A wearable's own daily total wins by the same rule and never has spans.
+    final source = st?['source'] as String?;
+    final counter = source == 'strap_counter' || source == 'wearable'
         ? (storedSpans is List ? storedSpans : const [])
         : null;
     // Only for naming: a span that sits inside a session gets that session's
@@ -1744,7 +1747,7 @@ class LocalRepositoryImpl extends LocalRepository {
         'strap': dayTotal ?? 0,
         'phone': 0,
         'day_total': dayTotal,
-        'day_source': 'strap_counter',
+        'day_source': source,
         'note': st?['note'] as String?,
         'spans': [
           for (final s in counter)
