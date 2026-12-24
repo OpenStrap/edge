@@ -7420,7 +7420,7 @@ class DerivationEngine {
   /// Baselines and the cross-day rollup from the stored days. False when the
   /// rollup did not land.
   Future<bool> rebuildRollup(Profile profile) async {
-    await _refreshBaselines();
+    if (!await _refreshBaselines()) return false;
     return _runCrossDay(profile);
   }
 
@@ -9956,17 +9956,20 @@ class DerivationEngine {
   /// today into the window (the blank-readiness root cause). The read path
   /// ([_BaselineHistoryCache.load]) no longer trusts this artifact for history,
   /// but it still backs the cheap `signature` rescan gate, so keep it fresh.
-  Future<void> _refreshBaselines() async {
+  /// False when a "delete everything" ran over it and nothing was written.
+  Future<bool> _refreshBaselines() async {
     final resetGen = ResetGate.generation;
+    if (ResetGate.active) return false;
     final history = await _BaselineHistoryCache.load();
     final artifact = history.toArtifactJson();
     final rolling = ((artifact['rolling'] as Map?) ?? const {})
         .cast<String, dynamic>();
     // Averages of history a reset has since deleted must not outlive it.
-    if (ResetGate.changedSince(resetGen)) return;
+    if (ResetGate.changedSince(resetGen)) return false;
     await LocalDb.putBaseline('rolling_artifact', jsonEncode(artifact));
-    if (ResetGate.changedSince(resetGen)) return;
+    if (ResetGate.changedSince(resetGen)) return false;
     await LocalDb.putBaseline('rolling', jsonEncode(rolling));
+    return true;
   }
 
   // ── raw pruning (raw-first invariant) ──────────────────────────────────────
