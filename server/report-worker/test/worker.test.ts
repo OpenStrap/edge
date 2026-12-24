@@ -370,6 +370,19 @@ describe("cleanup cron", () => {
     expect(await sumBytes()).toBe(0);
   });
 
+  it("keeps a 90 day old row until its blob has been deleted", async () => {
+    const n = LIMITS.expirePerRun + 1;
+    await e.DB.prepare(`WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < ?)
+      INSERT INTO reports (id,install_id,created_at,category,title,description,meta,blob_key,blob_bytes,has_db,delete_token_hash)
+      SELECT 'OS-B' || i,'i',?,'sync','t','d','{}','logs/' || i,10,0,'h' FROM c`)
+      .bind(n, new Date(Date.now() - 91 * 864e5).toISOString()).run();
+    await setStat("bytes", n * 10);
+    expect(await cleanup(e)).toEqual({ blobs: n - 1, rows: n - 1 });
+    expect(await stat("bytes")).toBe(10);
+    expect(await cleanup(e)).toEqual({ blobs: 1, rows: 1 });
+    expect(await stat("bytes")).toBe(0);
+  });
+
   it("concurrent posts cannot both pass the byte ceiling", async () => {
     await setStat("bytes", LIMITS.hardCeilingBytes - 300);
     const rs = await Promise.all([post(meta({ installId: "423e4567-e89b-42d3-a456-426614174000" })), post(meta({ installId: "523e4567-e89b-42d3-a456-426614174000" }))]);

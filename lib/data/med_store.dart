@@ -443,11 +443,19 @@ class MedDb {
     final days = all.any((e) => e.days.isEmpty)
         ? <int>[]
         : ({for (final e in all) ...e.days}.toList()..sort());
-    // Earliest start wins; null means "since creation".
-    final starts = [old?.since, for (final e in clash) e.since];
-    final since = starts.contains(null)
-        ? null
-        : starts.cast<int>().reduce((a, b) => a < b ? a : b);
+    // The earliest start (null means "since creation") only when that time
+    // already covered every merged day. Otherwise the latest: a day the older
+    // time was never due on must not turn into misses. Logged doses show
+    // whatever the start is.
+    int at(int? since) => since ?? -1;
+    final merged = [
+      (days: to.days, since: old?.since),
+      for (final e in clash) (days: e.days, since: e.since),
+    ]..sort((a, b) => at(a.since).compareTo(at(b.since)));
+    final first = merged.first;
+    final coversAll = first.days.isEmpty ||
+        (days.isNotEmpty && days.every(first.days.contains));
+    final since = coversAll ? first.since : merged.last.since;
     return [
       ...schedule.where(
         (e) => e.minuteOfDay != fromMin && e.minuteOfDay != to.minuteOfDay,

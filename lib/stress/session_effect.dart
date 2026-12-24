@@ -142,7 +142,7 @@ String breathingEffectLine(BreathingEffect e, [AppLocalizations? l]) {
 /// itself the plausible mechanism, and nothing here can separate it from the
 /// pacing.
 const kBreathingEffectCaveat =
-    'You knew you were doing it, and you also sat still for ten minutes — that '
+    'You knew you were doing it, and you also sat still for a while — that '
     'on its own would do something, and this cannot tell the two apart. It is '
     'a few minutes either side, not a lasting change.';
 
