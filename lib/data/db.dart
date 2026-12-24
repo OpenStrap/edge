@@ -14478,19 +14478,23 @@ class LocalDb {
     //
     // Restored days may still be on an old score scale too. The rescales leave
     // a day already on the new one alone, so they just run again. Called with
-    // every write of days, in its transaction: a pass running beside the
-    // restore can mark itself done between two of them.
-    Future<void> rearmDayUpgrades(DatabaseExecutor x) => x.delete(
-          'compute_freshness',
-          where: 'key IN (?, ?, ?, ?, ?)',
-          whereArgs: const [
-            kReencodeCursorKey,
-            kStressRescaleKey,
-            kStrainRescaleKey,
-            kReadinessCalibrationKey,
-            kNapNextNightCleanupKey,
-          ],
-        );
+    // every write of days, in its transaction; a pass running beside the
+    // restore sees [dayRestores] move and does not mark itself done.
+    Future<void> rearmDayUpgrades(DatabaseExecutor x) {
+      _dayRestores++;
+      return x.delete(
+        'compute_freshness',
+        where: 'key IN (?, ?, ?, ?, ?)',
+        whereArgs: const [
+          kReencodeCursorKey,
+          kStressRescaleKey,
+          kStrainRescaleKey,
+          kReadinessCalibrationKey,
+          kNapNextNightCleanupKey,
+        ],
+      );
+    }
+
     // A LOCAL race wins over an OLDER snapshot, but a NEWER backup must be
     // able to advance it (e.g. the final boundaries recorded on another
     // phone). `discarded` is an explicit local decision and always wins.
@@ -16023,8 +16027,6 @@ class LocalDb {
         await prefs.setStringList(kPendingWornOnPref, wornOn);
       }
     }
-    // Once more for a pass that was under way during the last write.
-    if ((counts['day_result'] ?? 0) > 0) await rearmDayUpgrades(db);
     // The raw-free nap cleanup runs again: imported old days, or legacy nap
     // edits recomposed into kept days, may carry the next-night nap double
     // count it removes.
@@ -16737,6 +16739,7 @@ class LocalDb {
 
     String? cursorDay;
     int? cursorVersion;
+    final restores = dayRestores;
     final prev = await computeFreshness(kReencodeCursorKey);
     final prevJson = prev?['payload_json'];
     if (prevJson is String && prevJson.isNotEmpty) {
@@ -16785,7 +16788,8 @@ class LocalDb {
       limit: limit,
     );
     if (rows.isEmpty) {
-      await putComputeFreshness(kReencodeCursorKey, jsonEncode({'done': true}));
+      await putComputeFreshness(kReencodeCursorKey, jsonEncode({'done': true}),
+          ifRestores: restores);
       return 0;
     }
 
@@ -16912,6 +16916,7 @@ class LocalDb {
     await putComputeFreshness(
       kReencodeCursorKey,
       jsonEncode({...mark, 'rewritten_last': rewritten}),
+      ifRestores: restores,
     );
     return rewritten;
   }
@@ -16957,11 +16962,26 @@ class LocalDb {
     return at;
   }
 
+  /// Counts the restore writes that brought days in. A one-shot pass over
+  /// stored days notes it before reading them and hands it back as `ifRestores`
+  /// with its marker: days that arrived meanwhile were not walked, so the
+  /// marker is not written and the next pass runs again.
+  static int get dayRestores => _dayRestores;
+  static int _dayRestores = 0;
+
   static Future<void> putComputeFreshness(
     String key,
     String payloadJson, {
     DatabaseExecutor? txn,
+    int? ifRestores,
   }) async {
+    if (ifRestores != null) {
+      // One transaction, so no restored page lands between check and write.
+      return (await instance).transaction((txn) async {
+        if (ifRestores != dayRestores) return;
+        await putComputeFreshness(key, payloadJson, txn: txn);
+      });
+    }
     final db = txn ?? await instance;
     await db.insert('compute_freshness', {
       'key': key,

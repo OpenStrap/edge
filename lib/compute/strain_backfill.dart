@@ -109,6 +109,7 @@ Future<StrainBackfillResult> backfillStrainScale({
   bool force = false,
 }) async {
   const none = StrainBackfillResult(seriesDays: 0, bundleDays: 0, skipped: 0);
+  final restores = LocalDb.dayRestores;
   if (!force && await LocalDb.computeFreshness(kStrainRescaleKey) != null) {
     return none;
   }
@@ -246,16 +247,15 @@ Future<StrainBackfillResult> backfillStrainScale({
     if (!partial) seriesDays++;
   }
 
-  await _markDone();
+  await LocalDb.putComputeFreshness(
+      kStrainRescaleKey, jsonEncode({'done': true}),
+      ifRestores: restores);
   return StrainBackfillResult(
     seriesDays: seriesDays,
     bundleDays: bundleDays,
     skipped: skipped,
   );
 }
-
-Future<void> _markDone() =>
-    LocalDb.putComputeFreshness(kStrainRescaleKey, jsonEncode({'done': true}));
 
 Future<Map<String, double>> _byDate(String key) async {
   final out = <String, double>{};

@@ -198,6 +198,7 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
       zHistoryLoader,
   bool force = false,
 }) async {
+  final restores = LocalDb.dayRestores;
   // Absent = first run. {done} = finished. {pending: {day: passes}} = an
   // earlier pass left those substrate days to their derive, each with the
   // number of passes it has waited; only those are looked at again, never
@@ -274,17 +275,11 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
     rescored++;
     if (raw) forced++;
   }
-  if (pending.isEmpty) {
-    await _markDone();
-  } else {
-    await LocalDb.putComputeFreshness(kReadinessCalibrationKey,
-        jsonEncode({'pending': pending}));
-  }
+  await LocalDb.putComputeFreshness(kReadinessCalibrationKey,
+      jsonEncode(pending.isEmpty ? {'done': true} : {'pending': pending}),
+      ifRestores: restores);
   return (seeded: seeded, rescored: rescored, forced: forced);
 }
-
-Future<void> _markDone() => LocalDb.putComputeFreshness(
-    kReadinessCalibrationKey, jsonEncode({'done': true}));
 
 Map<String, dynamic>? _decode(Object? json) {
   if (json is! String) return null;

@@ -192,7 +192,11 @@ void main() {
     await LocalDb.putComputeFreshness(
         LocalDb.kReadinessCalibrationKey, '{"done":true}');
 
+    final before = LocalDb.dayRestores;
     await LocalDb.importFromDbFile(path);
+    // A pass that read the days before the restore finishes after it.
+    await LocalDb.putComputeFreshness(kStressRescaleKey, '{"done":true}',
+        ifRestores: before);
 
     expect(await LocalDb.computeFreshness(kStressRescaleKey), isNull);
     expect(await LocalDb.computeFreshness(LocalDb.kStrainRescaleKey), isNull);

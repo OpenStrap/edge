@@ -61,6 +61,7 @@ class StressBackfillResult {
 /// later are still rescaled. Set [force] to re-run.
 Future<StressBackfillResult> backfillStressScale({bool force = false}) async {
   const none = StressBackfillResult(seriesDays: 0, bundleDays: 0, skipped: 0);
+  final restores = LocalDb.dayRestores;
   if (!force && await LocalDb.computeFreshness(kStressRescaleKey) != null) {
     return none;
   }
@@ -157,7 +158,8 @@ Future<StressBackfillResult> backfillStressScale({bool force = false}) async {
   }
 
   await LocalDb.putComputeFreshness(
-      kStressRescaleKey, jsonEncode({'done': true}));
+      kStressRescaleKey, jsonEncode({'done': true}),
+      ifRestores: restores);
   return StressBackfillResult(
     seriesDays: seriesDays,
     bundleDays: bundleDays,
