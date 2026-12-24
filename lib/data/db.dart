@@ -14442,21 +14442,10 @@ class LocalDb {
     // get the same protection, or trends and the rolling baselines would be
     // rebuilt from the other export's numbers while day detail serves ours.
     final finalizedDays = <String>{};
-    // Days this device holds ONLY as an importer's snapshot. Where the backup
-    // brings a whole measured day this build can read, that day takes over and
-    // the snapshot goes: at the current algo version it would outrank an older
-    // measured row, and its scalars would sit under the measured day's stamp.
-    // Any other day keeps its snapshot, bundle and series alike.
-    final importedOnly = <String>{};
-    Future<Set<String>> measuredDays(DatabaseExecutor ex) async => {
-          for (final r in await ex.query(
-            'day_result',
-            columns: ['day_id'],
-            where: 'skipped = 0 AND payload_json NOT LIKE $_importedPayloadLike',
-            distinct: true,
-          ))
-            '${r['day_id']}',
-        };
+    // Days this device holds an importer's snapshot of. The merge leaves their
+    // bundle and series alone; [takeOverSnapshots] swaps in the days the backup
+    // measured, whole, once everything else is in.
+    final keptSnapshots = <String>{};
     // `imp` is the file being restored, ATTACHed to this connection for the
     // bulk INSERT ... SELECT copies. It is attached ONLY while one of those
     // runs (see [mergeBulkTable]), never while `src` reads the same file: a
@@ -14466,91 +14455,6 @@ class LocalDb {
     // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
     // `bulkAvailable` says the file can be attached at all.
     var bulkAvailable = false;
-    // The backup's days that may take over. Not partial ones, which have no
-    // series, nor days where it also holds a snapshot or a newer build's row:
-    // the series there may belong to that one.
-    var takeoverDays = const <String>{};
-    final keptSnapshots = <String>{};
-    var snapshotsSettled = false;
-    Future<void> settleSnapshots() async {
-      if (snapshotsSettled) return;
-      snapshotsSettled = true;
-      if (importedOnly.isNotEmpty) {
-        try {
-          final hasPartial = (await src.rawQuery(
-                  'PRAGMA table_info(day_result)'))
-              .any((c) => c['name'] == 'partial');
-          final barred = {
-            for (final r in await src.query(
-              'day_result',
-              columns: ['day_id'],
-              where: 'algo_version > $_servedAlgoCeiling '
-                  'OR payload_json LIKE $_importedPayloadLike'
-                  '${hasPartial ? ' OR (partial = 1 AND NOT EXISTS '
-                      '(SELECT 1 FROM day_result n '
-                      'WHERE n.day_id = day_result.day_id '
-                      'AND n.algo_version > day_result.algo_version))' : ''}',
-              distinct: true,
-            ))
-              '${r['day_id']}',
-          };
-          takeoverDays = importedOnly
-              .intersection(await measuredDays(src))
-              .difference(barred);
-        } on DatabaseException {
-          // No such table or column in this file, or a damaged page: nothing
-          // takes over, and the table's own read below reports it.
-        }
-        // A day derived here since the restore began is this device's own.
-        takeoverDays = takeoverDays.difference(await measuredDays(db));
-        keptSnapshots.addAll(importedOnly.difference(takeoverDays));
-      }
-      if (!bulkAvailable) return;
-      await db.transaction((txn) async {
-        await txn.execute('DROP TABLE IF EXISTS temp._restore_kept_days');
-        await txn.execute(
-            'CREATE TEMP TABLE _restore_kept_days (day_id TEXT PRIMARY KEY)');
-        final batch = txn.batch();
-        for (final day in keptSnapshots) {
-          batch.execute(
-              'INSERT INTO temp._restore_kept_days (day_id) VALUES (?)', [day]);
-        }
-        await batch.commit(noResult: true);
-      });
-    }
-
-    // Both go before the tables that replace them: the series ahead of
-    // `metric_series`, the day rows ahead of `day_result`. A restore cut short
-    // anywhere between leaves no measured day here yet, and the next one does
-    // it all again.
-    Future<void> dropReplacedSnapshots({required bool series}) async {
-      await settleSnapshots();
-      if (takeoverDays.isEmpty) return;
-      await db.transaction((txn) async {
-        final batch = txn.batch();
-        for (final day in takeoverDays) {
-          if (!series) {
-            batch.delete('day_result',
-                where: 'day_id = ? AND payload_json LIKE $_importedPayloadLike',
-                whereArgs: [day]);
-            continue;
-          }
-          for (final t in const [
-            'metric_series', 'metric_series_version', 'metric_method',
-          ]) {
-            batch.delete(t, where: 'date = ?', whereArgs: [day]);
-          }
-        }
-        await batch.commit(noResult: true);
-        if (series) return;
-        // A replaced night can give a nap beside it its time back. Queued here
-        // too: a restore stopped after this has no takeover left to see.
-        for (final r in await txn
-            .query('sleep_nap', columns: ['day_id'], distinct: true)) {
-          await ActivityStore.markDayChanged(txn, r['day_id'] as String);
-        }
-      });
-    }
     // A LOCAL race wins over an OLDER snapshot, but a NEWER backup must be
     // able to advance it (e.g. the final boundaries recorded on another
     // phone). `discarded` is an explicit local decision and always wins.
@@ -15054,6 +14958,136 @@ class LocalDb {
       }
     }
 
+    // Replaces an importer's snapshot with the day the backup measured: bundle
+    // and series in one transaction, so a restore cut short has either whole.
+    Future<void> takeOverSnapshots() async {
+      const series = ['metric_series', 'metric_series_version', 'metric_method'];
+      final merged = (only ?? tables).toSet().difference(skip);
+      if (keptSnapshots.isEmpty || !merged.containsAll(['day_result', ...series])) {
+        return;
+      }
+      await detachImp();
+      Future<Set<String>> srcCols(String t) async => {
+            for (final c in await src.rawQuery('PRAGMA table_info($t)'))
+              '${c['name']}',
+          };
+      final dayCols = await srcCols('day_result');
+      if (dayCols.isEmpty) return;
+      String flag(String c) => dayCols.contains(c) ? c : '0 AS $c';
+      final heads = <String, List<Map<String, Object?>>>{};
+      for (final h in await src.rawQuery(
+          'SELECT day_id, algo_version, ${flag('skipped')}, ${flag('partial')}, '
+          'payload_json LIKE $_importedPayloadLike AS snap FROM day_result')) {
+        final day = '${h['day_id']}';
+        if (keptSnapshots.contains(day)) (heads[day] ??= []).add(h);
+      }
+      final stamps = <String, Object?>{
+        if ((await srcCols('metric_series_version')).isNotEmpty)
+          for (final r in await src.query('metric_series_version'))
+            '${r['date']}': r['algo_version'],
+      };
+      final cols = {
+        for (final t in ['day_result', ...series])
+          if ((await srcCols(t)).isNotEmpty) t: await destCols(t),
+      };
+      for (final MapEntry(key: day, value: rows) in heads.entries) {
+        // The series carry no version of their own, so they must be known to
+        // belong to the row this build will serve, and that row be whole.
+        if (rows.any((h) => h['snap'] == 1 || h['algo_version'] is! int)) continue;
+        final served = rows.reduce((a, b) =>
+            (a['algo_version'] as int) > (b['algo_version'] as int) ? a : b);
+        final version = served['algo_version'] as int;
+        if (version > _servedAlgoCeiling ||
+            served['partial'] == 1 ||
+            served['skipped'] == 1) {
+          continue;
+        }
+        if (stamps.containsKey(day) ? stamps[day] != version : rows.length > 1) {
+          continue;
+        }
+        final incoming = {
+          for (final MapEntry(key: t, value: dest) in cols.entries)
+            t: [
+              for (final row in await src.query(t,
+                  where: '${t == 'day_result' ? 'day_id' : 'date'} = ?',
+                  whereArgs: [day]))
+                {
+                  for (final e in row.entries)
+                    if (dest.contains(e.key)) e.key: e.value,
+                },
+            ],
+        };
+        final changed = <String, int>{};
+        await db.transaction((txn) async {
+          await beforePageCommit(txn);
+          // This device has its own row, maybe derived in the meantime.
+          final own = await txn.query('day_result',
+              columns: ['day_id'],
+              where: 'day_id = ? AND payload_json NOT LIKE $_importedPayloadLike',
+              whereArgs: [day],
+              limit: 1);
+          if (own.isNotEmpty) return;
+          Map? bundle(List<Map<String, Object?>> from) {
+            if (from.isEmpty) return null;
+            try {
+              return jsonDecode('${from.first['payload_json']}') as Map;
+            } catch (_) {
+              return null; // unreadable: no night window to compare
+            }
+          }
+
+          final previous = bundle(await txn.query('day_result',
+              columns: ['payload_json'],
+              where: 'day_id = ? AND algo_version <= ?',
+              whereArgs: [day, _servedAlgoCeiling],
+              orderBy: 'algo_version DESC',
+              limit: 1));
+          for (final MapEntry(key: t, value: add) in incoming.entries) {
+            changed[t] = await _countChangingRows(
+                txn, t, await _primaryKeyColumns(txn, t), add, (_) => false);
+          }
+          await txn.delete('day_result',
+              where: 'day_id = ? AND payload_json LIKE $_importedPayloadLike',
+              whereArgs: [day]);
+          for (final t in series) {
+            await txn.delete(t, where: 'date = ?', whereArgs: [day]);
+          }
+          final batch = txn.batch();
+          for (final MapEntry(key: t, value: add) in incoming.entries) {
+            for (final row in add) {
+              batch.insert(t, row, conflictAlgorithm: ConflictAlgorithm.replace);
+            }
+          }
+          await batch.commit(noResult: true);
+          await ActivityStore.queueNapsCoveredBy(
+              txn,
+              day,
+              bundle([
+                    for (final row in incoming['day_result']!)
+                      if (row['algo_version'] == version) row,
+                  ]) ??
+                  const {},
+              previous: previous);
+          // Naps decided here go into the new bundle too.
+          if ((await txn.query('sleep_nap',
+                  columns: ['day_id'],
+                  where: 'day_id = ?',
+                  whereArgs: [day],
+                  limit: 1))
+              .isNotEmpty) {
+            await ActivityStore.markDayChanged(txn, day);
+          }
+        });
+        onPageCommitted();
+        if (changed.isEmpty) continue;
+        importedDays?.add(day);
+        changed.forEach((t, n) {
+          addChanged(t, n);
+          counts[t] = (counts[t] ?? 0) + incoming[t]!.length;
+        });
+      }
+    }
+
     try {
       // Never for a damaged-file salvage: the bulk copy reads the whole source
       // table before its first insert, so one bad page lost all of it.
@@ -15071,7 +15105,7 @@ class LocalDb {
           ))
             '${r['day_id']}',
         });
-        importedOnly.addAll({
+        keptSnapshots.addAll({
           for (final r in await txn.query(
             'day_result',
             columns: ['day_id'],
@@ -15080,13 +15114,14 @@ class LocalDb {
           ))
             '${r['day_id']}',
         });
-        if (importedOnly.isNotEmpty) {
-          importedOnly.removeAll(await measuredDays(txn));
-        }
         if (bulkAvailable) {
           await txn.execute('DROP TABLE IF EXISTS temp._restore_finalized_days');
           await txn.execute('CREATE TEMP TABLE _restore_finalized_days AS '
               'SELECT day_id FROM main.day_result WHERE $_ownFinalizedSql');
+          await txn.execute('DROP TABLE IF EXISTS temp._restore_kept_days');
+          await txn.execute('CREATE TEMP TABLE _restore_kept_days AS '
+              'SELECT DISTINCT day_id FROM main.day_result '
+              'WHERE payload_json LIKE $_importedPayloadLike');
         }
       });
       // The attach above only proved the file attaches; `src` reads next.
@@ -15140,11 +15175,6 @@ class LocalDb {
           // first, so a still-stuck attach fails THIS table's turn instead of
           // its `src` reads running exposed to the lock.
           await detachImp();
-          if (t == 'metric_series' || t == 'day_result') {
-            await dropReplacedSnapshots(series: t == 'metric_series');
-          } else if (t == 'metric_series_version' || t == 'metric_method') {
-            await settleSnapshots();
-          }
           if (await mergeBulkTable(t)) continue;
           // The bulk copy can decline after it attached, and its own detach
           // may have failed: retry before the per-row reader touches `src`.
@@ -15877,6 +15907,11 @@ class LocalDb {
           counts[t] ??= 0; // pages already committed still count
         }
       }
+      try {
+        await takeOverSnapshots();
+      } catch (_) {
+        if (!tolerant) rethrow;
+      }
       failed = false;
     } finally {
       await cleanupRestore(
@@ -15898,9 +15933,7 @@ class LocalDb {
       await ActivityStore(db).migrateLegacy();
     }
     if ((counts['sleep_nap'] ?? 0) > 0 ||
-        (counts['activity_suggestions'] ?? 0) > 0 ||
-        // A replaced night can give a nap beside it its time back.
-        takeoverDays.isNotEmpty) {
+        (counts['activity_suggestions'] ?? 0) > 0) {
       // Imported day bundles may be older than a decision we kept locally.
       // Recompose accepted naps after the merge, in bounded transactions.
       String cursor = '';

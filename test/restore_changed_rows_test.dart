@@ -195,6 +195,17 @@ void main() {
         LocalDb.debugBeforePageCommit = null;
       }
       if (!stopped) break;
+      // Never a gap, and never one's day beside the other's numbers.
+      expect(
+          (await db.query('metric_series',
+                  where: "date = ? AND key = 'rhr'", whereArgs: [day]))
+              .single['value'],
+          (jsonDecode((await LocalDb.dayResult(day))!['payload_json']
+                      as String) as Map)['who'] ==
+                  'mine'
+              ? 50.0
+              : 70.0,
+          reason: 'stopped at page $stopAt');
       await LocalDb.importFromDbFile(backup);
       final row = (await LocalDb.dayResult(day))!;
       expect((jsonDecode(row['payload_json'] as String) as Map)['who'], 'mine',
