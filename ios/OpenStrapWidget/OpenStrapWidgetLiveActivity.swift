@@ -31,6 +31,10 @@ struct OpenStrapWidgetAttributes: ActivityAttributes {
     var calories: Int?
     var maxHr: Int
     var rhr: Int
+    // Where the timer counts from, pauses removed; nil = `startedAt`.
+    var clockStart: Date?
+    // Set while paused: the clock holds here.
+    var pausedSec: Int?
   }
   var sessionName: String
   var startedAt: Date
@@ -193,6 +197,17 @@ private func isStale(_ context: ActivityViewContext<OpenStrapWidgetAttributes>) 
   return false
 }
 
+// The session clock as the app shows it: held while paused, pauses removed.
+private func clockText(_ context: ActivityViewContext<OpenStrapWidgetAttributes>) -> Text {
+  let s = context.state
+  guard let p = s.pausedSec else {
+    return Text(s.clockStart ?? context.attributes.startedAt, style: .timer)
+  }
+  let h = p / 3600, m = p / 60 % 60, sec = p % 60
+  return Text(verbatim: h > 0 ? String(format: "%d:%02d:%02d", h, m, sec)
+                              : String(format: "%d:%02d", m, sec))
+}
+
 // MARK: - Finish (interactive, iOS 17+)
 
 @available(iOSApplicationExtension 17.0, *)
@@ -213,7 +228,8 @@ private struct LockScreenView: View {
   let context: ActivityViewContext<OpenStrapWidgetAttributes>
   var body: some View {
     let s = shownState(context)
-    let live = !isStale(context)
+    let paused = context.state.pausedSec != nil
+    let live = !paused && !isStale(context)
     VStack(spacing: 12) {
       HStack(alignment: .center) {
         HStack(spacing: 8) {
@@ -232,10 +248,10 @@ private struct LockScreenView: View {
       }
       VStack(alignment: .leading, spacing: 5) {
         HStack {
-          Text(!live ? "NO SIGNAL" : s.zone >= 1 ? "ZONE \(s.zone)" : "WARMING UP")
+          Text(paused ? "" : !live ? "NO SIGNAL" : s.zone >= 1 ? "ZONE \(s.zone)" : "WARMING UP")
             .font(.system(size: 10, weight: .bold)).tracking(1).foregroundStyle(zoneColor(s.zone))
           Spacer()
-          Text(context.attributes.startedAt, style: .timer)
+          clockText(context)
             .font(.system(size: 13, weight: .semibold, design: .rounded))
             .foregroundStyle(Color.inkMuted).frame(maxWidth: 60, alignment: .trailing)
         }
@@ -263,7 +279,7 @@ struct OpenStrapWidgetLiveActivity: Widget {
         .activitySystemActionForegroundColor(Color.heartFill)
     } dynamicIsland: { context in
       let s = shownState(context)
-      let live = !isStale(context)
+      let live = context.state.pausedSec == nil && !isStale(context)
       // The island is always black whatever the app theme, so it draws with
       // the dark palette; the light one put near-white empty zones on black.
       return DynamicIsland {
@@ -290,7 +306,7 @@ struct OpenStrapWidgetLiveActivity: Widget {
           }
         }
         DynamicIslandExpandedRegion(.center) {
-          Text(context.attributes.startedAt, style: .timer)
+          clockText(context)
             .font(.system(size: 13, weight: .semibold, design: .rounded))
             .foregroundStyle(.secondary).frame(maxWidth: 56)
         }

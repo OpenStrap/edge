@@ -295,6 +295,9 @@ class WorkoutController {
 
   DateTime _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// The lock screen was last told the session is paused.
+  bool _laPaused = false;
+
   /// Last time this session's tallies were snapshotted to
   /// `live_workout_tally` — see [_persistLiveWorkoutTally]. Throttled the same
   /// way [_lastLaPush] is; a snapshot every tick would be a write per second
@@ -575,6 +578,7 @@ class WorkoutController {
       rhr: _restingHr(),
     );
     _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
+    _laPaused = false;
     // GPS route: only for run/ride/walk, and only if the user grants location.
     unawaited(_maybeStartRouteTracking(id, type));
     // A paired heart-rate sensor is armed by a workout and only by a workout —
@@ -1619,6 +1623,26 @@ class WorkoutController {
     }
   }
 
+  /// [hr] null draws no reading (the widget blanks 0).
+  void _pushLiveActivity(LiveWorkoutState w, int? hr, DateTime now,
+      {bool paused = false}) {
+    LiveActivity.update(
+      hr: hr ?? 0,
+      zone: hr == null ? 0 : _zoneFor(hr),
+      // Absent stays absent. These used to be coerced to 0, so a new user
+      // with no profile anchors (the case where both correctly abstain and
+      // the in-app gauge shows no figure) got a confident "0 kcal" pushed to
+      // the lock screen for the whole session. Unmeasured is not zero.
+      strain: w.strain,
+      calories: w.caloriesOrNull,
+      maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
+      rhr: _restingHr(),
+      // Pauses removed, so the lock screen shows the live screen's clock.
+      clockStart: now.subtract(w.elapsed),
+      pausedSec: paused ? w.elapsed.inSeconds : null,
+    );
+  }
+
   void _tickWorkout() {
     final w = activeWorkout;
     if (w == null) return;
@@ -1664,6 +1688,11 @@ class WorkoutController {
       // pause left running is still a forgotten session: it gets asked about.
       if (w.idleWatch.onPausedTick(now, pausedAt)) {
         unawaited(_nudgeIdleWorkout(w));
+      }
+      // Once per pause: the lock-screen clock holds with the app's.
+      if (!_laPaused) {
+        _laPaused = true;
+        _pushLiveActivity(w, null, now, paused: true);
       }
       return;
     }
@@ -1760,20 +1789,12 @@ class WorkoutController {
     // 0 bpm, which is a fabricated measurement on the lock screen. The last
     // frame is held instead; the native bridge stamps each push with a stale
     // date about a minute out, and the widget blanks HR and zone once it passes.
-    if (hr != null && DateTime.now().difference(_lastLaPush).inSeconds >= 4) {
+    // A resume goes out at once, reading or not, to start the clock again.
+    if (_laPaused ||
+        (hr != null && DateTime.now().difference(_lastLaPush).inSeconds >= 4)) {
+      _laPaused = false;
       _lastLaPush = DateTime.now();
-      LiveActivity.update(
-        hr: hr,
-        zone: _zoneFor(hr),
-        // Absent stays absent. These used to be coerced to 0, so a new user
-        // with no profile anchors — the case where both correctly abstain and
-        // the in-app gauge shows "—" — got a confident "0 kcal" pushed to the
-        // lock screen for the whole session. Unmeasured is not zero.
-        strain: w.strain,
-        calories: w.caloriesOrNull,
-        maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
-        rhr: _restingHr(),
-      );
+      _pushLiveActivity(w, hr, now);
     }
     // Snapshot the tallies so a hard-kill relaunch mid-workout can resume
     // near where it left off instead of zeroing strain/calories/zone minutes

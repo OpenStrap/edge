@@ -54,6 +54,9 @@ class LiveActivity {
   /// and Banister read, or a band that has not delivered a heart rate yet. They
   /// were coerced to 0 here, so a new user's lock screen read a confident
   /// "0 kcal" for a whole workout while the in-app gauge correctly read "—".
+  ///
+  /// [clockStart] is where the timer counts from (start plus every pause);
+  /// [pausedSec] non-null holds the clock at that many seconds.
   static Future<void> update({
     required int hr,
     required int zone,
@@ -61,6 +64,8 @@ class LiveActivity {
     required int? calories,
     required int maxHr,
     required int rhr,
+    required DateTime clockStart,
+    int? pausedSec,
   }) async {
     if (!_active) return;
     try {
@@ -70,6 +75,8 @@ class LiveActivity {
         'strain': VitalsOnlyMode.instance.on ? null : strain,
         'calories': calories,
         'maxHr': maxHr, 'rhr': rhr,
+        'clockStartMs': clockStart.millisecondsSinceEpoch,
+        'pausedSec': pausedSec,
       });
     } catch (_) {}
   }
