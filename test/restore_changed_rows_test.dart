@@ -224,7 +224,7 @@ void main() {
         () async {
       const same = '2026-10-12', older = '2026-10-13';
       const newer = '2026-10-15', partial = '2026-10-16';
-      const mixed = '2026-10-17';
+      const mixed = '2026-10-17', rescaled = '2026-10-18';
       final db = await LocalDb.instance;
       Future<void> clear() async {
         for (final t in [
@@ -251,6 +251,15 @@ void main() {
       await clear();
       await put(same, kAlgoVersion, 'mine', 'band', {'rhr': 50});
       await put(older, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
+      // A rescale adds a row and leaves the stamp; a newer build then only got
+      // the headline.
+      await put(rescaled, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
+      final before = (await db.query('day_result',
+              where: 'day_id = ?', whereArgs: [rescaled]))
+          .single;
+      await db.insert('day_result', {...before, 'algo_version': kAlgoVersion});
+      await db.insert('day_result',
+          {...before, 'algo_version': kAlgoVersion + 1, 'partial': 1});
       // Measured once, then imported over: the series could be either's.
       await put(mixed, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
       await db.insert('day_result', {
@@ -284,7 +293,7 @@ void main() {
       });
       final backup = await _snapshot('changed_rows.db');
       await clear();
-      for (final day in [same, older, newer, partial, mixed]) {
+      for (final day in [same, older, newer, partial, mixed, rescaled]) {
         await put(day, kAlgoVersion, 'import', 'whoop',
             {'rhr': 70, 'readiness': 90});
       }
@@ -308,7 +317,7 @@ void main() {
             70.0,
             reason: '$day keeps its numbers');
       }
-      for (final day in [same, older]) {
+      for (final day in [same, older, rescaled]) {
         final row = (await LocalDb.dayResult(day))!;
         expect((jsonDecode(row['payload_json'] as String) as Map)['who'],
             'mine', reason: day);

@@ -14988,18 +14988,22 @@ class LocalDb {
       };
       for (final day in keptSnapshots) {
         final rows = await src.rawQuery(
-            'SELECT algo_version, ${flag('finalized')}, ${flag('skipped')}, '
-            '${flag('partial')}, payload_json LIKE $_importedPayloadLike AS snap '
+            'SELECT algo_version, ${flag('computed_at')}, ${flag('finalized')}, '
+            '${flag('skipped')}, ${flag('partial')}, payload_json LIKE $_importedPayloadLike AS snap '
             'FROM day_result WHERE day_id = ?',
             [day]);
-        if (rows.isEmpty) continue;
-        // Only a row this build will serve, whole and as final as the snapshot.
         if (rows.any((h) => h['snap'] == 1 || h['algo_version'] is! int)) continue;
-        final served = rows.reduce((a, b) =>
+        // Only the row this build will serve, whole and as final as the
+        // snapshot. A newer build's row stays out.
+        final readable = [
+          for (final h in rows)
+            if ((h['algo_version'] as int) <= _servedAlgoCeiling) h,
+        ];
+        if (readable.isEmpty) continue;
+        final served = readable.reduce((a, b) =>
             (a['algo_version'] as int) > (b['algo_version'] as int) ? a : b);
         final version = served['algo_version'] as int;
-        if (version > _servedAlgoCeiling ||
-            served['finalized'] != 1 ||
+        if (served['finalized'] != 1 ||
             served['partial'] == 1 ||
             served['skipped'] == 1) {
           continue;
@@ -15016,11 +15020,22 @@ class LocalDb {
                 },
             ],
         };
+        incoming['day_result']!.removeWhere(
+            (r) => (r['algo_version'] as int) > _servedAlgoCeiling);
         // The series carry no version of their own, so they must be known to be
-        // that row's. A strain rescale moves a band day's row past its stamp.
+        // that row's. A rescale writes a later row over an older stamp; a row
+        // the stamp's own version was written after is not one.
         final stamp = incoming['metric_series_version']?.firstOrNull;
-        if (stamp?['algo_version'] != version &&
-            (rows.length > 1 || (stamp != null && stamp['source'] != 'band'))) {
+        final stamped = stamp?['algo_version'];
+        if (stamp == null
+            ? rows.length > 1
+            : (stamp['source'] ?? 'band') != 'band' ||
+                stamped is! int ||
+                stamped > version ||
+                rows.any((h) =>
+                    h['algo_version'] == stamped &&
+                    (h['computed_at'] as num? ?? 0) >
+                        (served['computed_at'] as num? ?? 0))) {
           continue;
         }
         final changed = <String, int>{};
@@ -15925,6 +15940,14 @@ class LocalDb {
       }
       failed = false;
     } finally {
+      if (failed) {
+        // A rescale that ran meanwhile may have marked itself done.
+        try {
+          await rearmDayUpgrades();
+        } catch (e) {
+          debugPrint('restore: re-arming the day upgrades failed: $e');
+        }
+      }
       await cleanupRestore(
         tempTables: bulkAvailable ? [
           '_restore_rr_carried', '_restore_rr_src_max',
