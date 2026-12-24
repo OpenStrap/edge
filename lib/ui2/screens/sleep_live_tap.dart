@@ -52,11 +52,13 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     String? note;
     try {
       var r = await app.endSleepLive();
-      if (r?.verdict == LiveSleepVerdict.dayHasNight) {
-        if (!mounted || !await _confirmReplace(l, r!)) return;
+      // Asked again if the saved night changed while the question was open.
+      while (r != null && r.verdict == LiveSleepVerdict.dayHasNight) {
+        if (!mounted || !await _confirmReplace(l, r)) return;
         // The wake time is the tap, not the moment the question was answered.
         r = await app.endSleepLive(
-            DateTime.fromMillisecondsSinceEpoch(r.wakeSec * 1000), true);
+            DateTime.fromMillisecondsSinceEpoch(r.wakeSec * 1000),
+            (r.savedOnsetSec!, r.savedWakeSec!));
       }
       if (r == null) return;
       switch (r.verdict) {

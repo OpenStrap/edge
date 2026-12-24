@@ -4053,21 +4053,22 @@ class AppState extends ChangeNotifier {
   /// pending start only once the row is stored, and only if it is still the
   /// start this tap used. A mis-tap or an implausibly long stretch writes
   /// nothing and keeps the start for the UI to resolve. So does a stretch on a
-  /// day whose night it does not overlap, unless [replace]: the day holds one
-  /// window, and a nap or a second half would wipe it. Null when no start is
+  /// day whose night it does not overlap, unless that night is [replacing], the
+  /// (onset, wake) the user agreed to lose: the day holds one window, and a nap
+  /// or a second half would wipe it. Null when no start is
   /// pending.
   Future<LiveSleepResult?> endSleepLive(
-      [DateTime? now, bool replace = false]) async {
+      [DateTime? now, (int, int)? replacing]) async {
     final start = sleepLiveStart;
     if (start == null) return null;
     final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
     final r = LiveSleepPolicy.resolve(start, nowSec);
     if (r.verdict != LiveSleepVerdict.ok) return r;
-    if (!replace) {
-      final saved = await _savedNight(r.dayId);
-      if (saved != null && (r.onsetSec >= saved.$2 || r.wakeSec <= saved.$1)) {
-        return r.withDayHasNight(saved.$1, saved.$2);
-      }
+    final saved = await _savedNight(r.dayId);
+    if (saved != null &&
+        saved != replacing &&
+        (r.onsetSec >= saved.$2 || r.wakeSec <= saved.$1)) {
+      return r.withDayHasNight(saved.$1, saved.$2);
     }
     final rederived = await setSleepOverride(
       r.dayId,

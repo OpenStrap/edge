@@ -179,7 +179,12 @@ void main() {
     var row = await LocalDb.getSleepOverride('2026-12-05');
     expect(row?['offset_ts'], up.millisecondsSinceEpoch ~/ 1000);
 
-    expect((await app.endSleepLive(wake, true))?.verdict, LiveSleepVerdict.ok);
+    int sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+    // Agreed to another night than the one now saved: asks again.
+    expect((await app.endSleepLive(wake, (sec(bed), sec(up) - 60)))?.verdict,
+        LiveSleepVerdict.dayHasNight);
+    expect((await app.endSleepLive(wake, (sec(bed), sec(up))))?.verdict,
+        LiveSleepVerdict.ok);
     row = await LocalDb.getSleepOverride('2026-12-05');
     expect(row?['onset_ts'], back.millisecondsSinceEpoch ~/ 1000);
     expect(app.sleepLiveStart, isNull);
