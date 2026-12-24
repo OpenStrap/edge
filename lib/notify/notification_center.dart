@@ -203,10 +203,10 @@ class NotificationCenter {
   /// ([weeklyFinding] is the whole condition — null means it isn't armed), and
   /// the hydration slots while the water reminder is on.
   ///
-  /// The cancels are not conditional and must stay that way: they are what
-  /// clears whatever an older build — or the user's own switch, a moment ago —
-  /// left standing. They also run BEFORE the permission check, deliberately —
-  /// see the note in [_armWeeklyLookback] for why the check moved down there.
+  /// The cancels are what clears whatever an older build — or the user's own
+  /// switch, a moment ago — left standing. The one thing they spare is a
+  /// one-shot already past its time today whose reason still holds. They also
+  /// run BEFORE the permission check, deliberately — see the note in [_armWeeklyLookback] for why the check moved down there.
   ///
   /// [bedtimeMinOfDay] is no longer read: it timed the wind-down nudge. Kept so
   /// the existing caller compiles unchanged; drop both together.
@@ -278,11 +278,33 @@ class NotificationCenter {
     // of them than before, and the total could pass the limit in between.
     await svc.cancelBand(
         NotificationService.idHabitsBase, NotificationService.maxHabitSlots);
-    await svc.cancel(NotificationService.idWeeklyRecap);
+    // A one-shot whose time has passed today is either shown and unanswered or
+    // still waiting on Android's inexact alarm. This runs after every sync, so
+    // cancelling it lost it: it stays while its reason holds.
+    final passNow = DateTime.now();
+    final passMin = passNow.hour * 60 + passNow.minute;
+    final wantWeekly = prefs.remindersEnabled && weeklyFinding != null;
+    final weeklyPast = wantWeekly &&
+        passNow.weekday == recapWeekday &&
+        passMin >= recapHour * 60 + recapMinute;
+    final checkInMin = checkInMinute(prefs, bedtimeMinOfDay);
+    final checkInPast = checkInDoneToday == false &&
+        checkInMin != null &&
+        checkInMin <= passMin;
+    // Both re-arm for a later day under the same id, which would replace one
+    // that is still pending. An unreadable list counts as pending.
+    final pending = weeklyPast || checkInPast ? await svc.pendingIds() : null;
+    bool stillPending(int id) => pending == null || pending.contains(id);
+    if (!weeklyPast) await svc.cancel(NotificationService.idWeeklyRecap);
     // The night-check is decided fresh on every call (armedTonight is always a
-    // real answer, unlike checkInDoneToday) — cancel unconditionally, then
-    // re-arm below exactly like the weekly recap just above.
-    await svc.cancel(NotificationService.idAlarmNightCheck);
+    // real answer, unlike checkInDoneToday) — cancel, then re-arm below.
+    final nightCheckPast = prefs.alarmNightCheckEnabled &&
+        !armedTonight &&
+        alarmExpectedTonight &&
+        passMin >= alarmNightCheckHour * 60;
+    if (!nightCheckPast) {
+      await svc.cancel(NotificationService.idAlarmNightCheck);
+    }
     // Wind-down follows the standing rule — cancel what this call cannot put
     // back, and only that. A null slot (switch off, or no LEARNED bedtime yet)
     // cancels; a real slot is armed below.
@@ -301,7 +323,8 @@ class NotificationCenter {
     // unrelated toggle. Cancelling then would drop tonight's prompt, and
     // re-arming would risk asking for a day already answered, so neither
     // happens and the next foreground pass (which does know) decides.
-    if (!prefs.checkInEnabled || checkInDoneToday != null) {
+    if (!prefs.checkInEnabled ||
+        (checkInDoneToday != null && !checkInPast)) {
       await svc.cancel(NotificationService.idCheckIn);
     }
     // The medication band is cancelled when the switch is OFF — that is where
@@ -322,9 +345,22 @@ class NotificationCenter {
     // re-arming is impossible and cancelling would silently disarm doses that
     // are still real. Collapsing both into `const []` chose preserve for both,
     // so the deleted-medication case never got its cancel.
+    var meds = const <int, MedSlot>{};
     if (!prefs.medsEnabled || medDefs != null) {
+      final armed = await _readMedArmed();
+      final plan = medBandPlan(prefs, medDefs ?? const [], medDosesToday, armed,
+          now: DateTime.now());
       await svc.cancelBand(
-          NotificationService.idMedsBase, NotificationService.maxMedSlots);
+          NotificationService.idMedsBase, NotificationService.maxMedSlots,
+          keep: plan.keep);
+      // Written before arming: an entry with nothing behind it only holds an
+      // id for the day, a missing one would lose the dose.
+      await _writeMedArmed({
+        for (final id in plan.keep) id: armed[id]!,
+        for (final e in plan.arm.entries)
+          e.key: medSlotInstant(e.value)!.millisecondsSinceEpoch ~/ 1000,
+      });
+      meds = plan.arm;
     }
     // idStillness is NOT a standing schedule and must not be cancelled with
     // them. It is a one-shot armed by live movement
@@ -343,20 +379,20 @@ class NotificationCenter {
     await svc.cancelBand(
         NotificationService.idWaterBase, NotificationService.maxWaterSlots);
     final water = waterSlotMinutes(prefs);
-    final wantWeekly = prefs.remindersEnabled && weeklyFinding != null;
+    final armWeekly = wantWeekly &&
+        !(weeklyPast && stillPending(NotificationService.idWeeklyRecap));
     final now = DateTime.now();
-    final checkIn = checkInDoneToday == null
+    final checkIn = checkInDoneToday == null ||
+            (checkInPast && stillPending(NotificationService.idCheckIn))
         ? null
         : checkInSlot(prefs, bedtimeMinOfDay,
             doneToday: checkInDoneToday, now: now);
-    final meds =
-        medPromptSlots(prefs, medDefs ?? const [], medDosesToday, now: now);
     final nightCheck = alarmNightCheckSlot(prefs,
         armedTonight: armedTonight,
         expectedTonight: alarmExpectedTonight,
         nowMin: now.hour * 60 + now.minute);
     if (water.isEmpty &&
-        !wantWeekly &&
+        !armWeekly &&
         windDownMin == null &&
         checkIn == null &&
         meds.isEmpty &&
@@ -368,7 +404,9 @@ class NotificationCenter {
     // keep arming Sunday 18:00 in the zone the app first launched in.
     await svc.ensureTimezone();
     await _armWaterSlots(svc, water);
-    if (wantWeekly) await _armWeeklyLookback(svc, weeklyFinding);
+    if (weeklyFinding != null && armWeekly) {
+      await _armWeeklyLookback(svc, weeklyFinding);
+    }
     if (windDownMin != null) {
       await _armWindDown(svc, windDownMin, bedtimeMinOfDay!);
     }
@@ -459,13 +497,13 @@ class NotificationCenter {
   /// Quiet hours are deliberately NOT applied: this is the user's own entered
   /// time, the same reasoning that exempts the alarm. Someone who takes a pill
   /// at 23:00 typed 23:00.
-  Future<void> _armMedSlots(NotificationService svc, List<MedSlot> slots) async {
-    for (var i = 0; i < slots.length; i++) {
-      final s = slots[i];
-      final at = medSlotInstant(s);
+  Future<void> _armMedSlots(
+      NotificationService svc, Map<int, MedSlot> slots) async {
+    for (final e in slots.entries) {
+      final at = medSlotInstant(e.value);
       if (at == null) continue;
       await svc.scheduleOnce(
-        id: NotificationService.idMedsBase + i,
+        id: e.key,
         category: NotifCategory.reminders,
         // NO MEDICATION NAME, deliberately. This lands on a lock screen, in
         // front of whoever is in the room, and "which drug" is the most
@@ -935,6 +973,66 @@ class NotificationCenter {
     return out;
   }
 
+  /// What a pass does with the medication band, given [armed] (id to due
+  /// epoch second, from the last pass).
+  ///
+  /// `keep`: ids whose dose came due earlier today and is neither taken nor
+  /// skipped. Shown, or still waiting on an inexact alarm, either way the
+  /// reminder is owed. `arm`: the upcoming slots, on the ids that are left, so
+  /// the next dose never overwrites one of those.
+  static ({Set<int> keep, Map<int, MedSlot> arm}) medBandPlan(
+    NotificationPrefs prefs,
+    List<MedDef> defs,
+    Map<String, Map<int, Map<String, Object?>>> dosesToday,
+    Map<int, int> armed, {
+    required DateTime now,
+  }) {
+    final upcoming = medPromptSlots(prefs, defs, dosesToday, now: now);
+    final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+    final owed = <int>{
+      if (prefs.medsEnabled)
+        for (final s in slotsForDay(defs, dayLabelOf(now), dosesToday, now: now))
+          if (s.remind &&
+              s.state != DoseState.taken &&
+              s.state != DoseState.skipped)
+            medSlotInstant(s)!.millisecondsSinceEpoch ~/ 1000,
+    };
+    final keep = {
+      for (final e in armed.entries)
+        if (e.value <= nowSec && owed.contains(e.value)) e.key,
+    };
+    final free = [
+      for (var i = 0; i < NotificationService.maxMedSlots; i++)
+        if (!keep.contains(NotificationService.idMedsBase + i))
+          NotificationService.idMedsBase + i,
+    ];
+    return (keep: keep, arm: Map.fromIterables(
+        free.take(upcoming.length), upcoming.take(free.length)));
+  }
+
+  static const String _medArmedPref = 'med_slot_armed';
+
+  Future<Map<int, int>> _readMedArmed() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return {
+        for (final e in p.getStringList(_medArmedPref) ?? const <String>[])
+          if (e.split(':') case [final id, final due])
+            int.parse(id): int.parse(due),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> _writeMedArmed(Map<int, int> armed) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList(_medArmedPref,
+          [for (final e in armed.entries) '${e.key}:${e.value}']);
+    } catch (_) {/* the next pass then keeps nothing, as before */}
+  }
+
   /// The absolute instant [s] is due, or null when its day cannot be resolved.
   ///
   /// Built as a calendar `DateTime(y, m, d, hour, minute)`, not
@@ -1184,7 +1282,13 @@ class NotificationCenter {
         await const FiredKeyStore().releasePrefix(slotDayPrefix);
       }
     }
-    await svc.cancel(NotificationService.idEveningBrief);
+    // Past its slot today and still planned: shown, or late on an inexact
+    // alarm. Nothing below re-arms it, so cancelling would lose it.
+    final sweepNow = DateTime.now();
+    final sweepPast = plan.any((s) =>
+        s.id == NotificationService.idEveningBrief &&
+        s.hour * 60 + s.minute <= sweepNow.hour * 60 + sweepNow.minute);
+    if (!sweepPast) await svc.cancel(NotificationService.idEveningBrief);
     await svc.cancel(NotificationService.idJournalLog);
     if (plan.isEmpty) return;
     // Read the clock after the LAST await (guard reads, pending query, cancels)

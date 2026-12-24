@@ -8,7 +8,8 @@ void main() {
   const ch = MethodChannel('dexterous.com/flutter/local_notifications');
   const water = NotificationService.idWaterBase;
 
-  Future<List<int>> cancelled({bool queryFails = false}) async {
+  Future<List<int>> cancelled(
+      {bool queryFails = false, Set<int> keep = const {}}) async {
     final ids = <int>[];
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -31,12 +32,18 @@ void main() {
     });
     addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
     AndroidFlutterLocalNotificationsPlugin.registerWith();
-    await NotificationService.instance.cancelBand(water, 40);
+    await NotificationService.instance.cancelBand(water, 40, keep: keep);
     return ids;
   }
 
   test('cancels only the pending or shown ids in the band', () async {
     expect(await cancelled(), [water + 1, water + 3]);
+  });
+
+  test('a kept id is not cancelled, also when the query fails', () async {
+    expect(await cancelled(keep: {water + 3}), [water + 1]);
+    expect(await cancelled(queryFails: true, keep: {water + 3}),
+        isNot(contains(water + 3)));
   });
 
   test('cancels the whole band when the query fails', () async {

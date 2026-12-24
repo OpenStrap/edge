@@ -750,7 +750,9 @@ class NotificationService {
   /// [cancel] for a slot band, limited to the ids that hold something (pending
   /// or shown). On Android every cancel rewrites the plugin's whole schedule
   /// cache, even for an empty slot. A failed query cancels the whole band.
-  Future<void> cancelBand(int base, int count) async {
+  /// Ids in [keep] are never touched.
+  Future<void> cancelBand(int base, int count,
+      {Set<int> keep = const {}}) async {
     Set<int>? held;
     try {
       // Pending first: one that fires in between then shows up as active.
@@ -763,7 +765,7 @@ class NotificationService {
     } catch (_) {}
     await Future.wait([
       for (var i = base; i < base + count; i++)
-        if (held == null || held.contains(i)) cancel(i),
+        if (!keep.contains(i) && (held == null || held.contains(i))) cancel(i),
     ]);
   }
 
