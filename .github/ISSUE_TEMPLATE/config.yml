@@ -1,5 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
+  - name: Known problems
+    url: https://github.com/OpenStrap/edge/issues
+    about: >-
+      Check the pinned Known Problems issue at the top of the Issues tab first.
+      If your problem is there, add a 👍 or new details instead of a new report.
+
   - name: Protocol / byte-level finding
     url: https://github.com/OpenStrap/protocol/issues/new
     about: >-

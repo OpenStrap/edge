@@ -2,6 +2,13 @@
 
 Thanks for looking. This is a small project and PRs genuinely get read.
 
+Using an AI assistant? Read [docs/AI_CONTRIBUTING.md](docs/AI_CONTRIBUTING.md)
+too. It has the workflow, the ground rules, and a master prompt to paste into
+your tool at the start of every session.
+
+Reporting a bug? Check the pinned **Known Problems** issue at the top of
+[Issues](https://github.com/OpenStrap/edge/issues) first.
+
 ## Which repo does my change go in?
 
 This is the one thing worth getting right before you start, because it decides
@@ -124,6 +131,8 @@ are green locally first.
 
 ## Pull requests
 
+- Fill in the PR template GitHub gives you (What / Why / How I tested / AI
+  use). If an AI helped, say which and with what.
 - Branch off `main`. One logical change per PR.
 - Explain *why*, not just what. If it fixes an issue, link it.
 - If it changes anything a user sees, say what it looked like before and after.

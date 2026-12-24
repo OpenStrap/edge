@@ -9,6 +9,10 @@ body:
         the app version, and whether the number is *wrong* or *missing* — those
         are usually different causes.
 
+        Before you start, check the pinned **Known Problems** issue at the top
+        of [Issues](https://github.com/OpenStrap/edge/issues). If your problem
+        is listed there, add a 👍 or your details to that issue instead.
+
   - type: textarea
     id: what
     attributes:
@@ -93,5 +97,7 @@ body:
       options:
         - label: The device's own app is not also connected to it
           required: false
+        - label: I've checked the pinned Known Problems issue
+          required: true
         - label: I've searched existing issues for this
           required: false
