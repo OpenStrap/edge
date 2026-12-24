@@ -237,23 +237,35 @@ void main() {
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: 18.5), _man20)));
       expect(find.text('Diesel'), findsOneWidget);
       expect(
-          find.text('Big engine, quick recovery, heart rate holds steady.'),
+          find.text('Big engine, quick recovery, heart rate drift under 5%.'),
           findsOneWidget);
       expect(find.textContaining('High, from 3 workouts'), findsNWidgets(3));
       expect(find.text('18.5'), findsOneWidget);
       expect(find.text('Closest change: Rebound'), findsOneWidget);
     });
 
-    testWidgets('a reading that rounds onto its line shows which side it is on',
+    testWidgets('a reading just under its line gets the decimals to show it',
         (t) async {
       await pump(
           t,
           AthleteTypeScreen(
               data: athleteTypeOf(
                   _r(vo2: 54.38, hrr: 17.96, drift: 4.9587), _man20)));
-      expect(find.text('<54.4'), findsOneWidget);
-      expect(find.text('<18.0'), findsOneWidget);
-      expect(find.text('<5.0'), findsOneWidget);
+      expect(find.text('54.38'), findsOneWidget);
+      expect(find.textContaining('High is 54.40 or more'), findsOneWidget);
+      expect(find.text('17.96'), findsOneWidget);
+      expect(find.text('4.96'), findsOneWidget);
+
+      // An average that rounds down (52.545 at 28): 52.53 is under it but
+      // over the 52.5 one decimal would print.
+      await pump(
+          t,
+          AthleteTypeScreen(
+              key: UniqueKey(),
+              data: athleteTypeOf(
+                  _r(vo2: 52.53), const {'age': 28, 'sex': 'm'})));
+      expect(find.text('52.53'), findsOneWidget);
+      expect(find.textContaining('High is 52.5 or more'), findsNothing);
 
       await pump(
           t,

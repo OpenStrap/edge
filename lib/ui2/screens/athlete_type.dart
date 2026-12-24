@@ -136,24 +136,31 @@ Widget _row(AppLocalizations? l, AthleteAxis a, AthleteResult r) {
   final level = m.high
       ? (l?.atypeHigh(m.count) ?? 'High, from ${m.count} workouts')
       : (l?.atypeLow(m.count) ?? 'Low, from ${m.count} workouts');
+  // One decimal, or as many as it takes to tell a reading under its line from
+  // the line: 4.96 against 5% reads as under, 5.0 would not. Durability is the
+  // axis that is high when under. The average prints to the same decimals.
+  final under = (a == AthleteAxis.durability) == m.high;
+  var places = 1;
+  while (under &&
+      places < 6 &&
+      displayFixed(m.value, places) == displayFixed(m.threshold, places)) {
+    places++;
+  }
+  final shown = displayFixed(m.value, places);
+  final line = displayFixed(m.threshold, places);
   final how = switch (a) {
-    AthleteAxis.engine => l?.atypeEngineHow(displayFixed(m.threshold, 1)) ??
-        'VO2max. High is ${displayFixed(m.threshold, 1)} or more, the average '
+    AthleteAxis.engine => l?.atypeEngineHow(line) ??
+        'VO2max. High is $line or more, the average '
             'for your age and sex.',
     AthleteAxis.rebound => l?.atypeReboundHow ??
         'Heart rate drop in the first minute after effort. High is 18 bpm or '
             'more.',
     AthleteAxis.durability => l?.atypeDurabilityHow ??
           'Heart rate rise between the two halves of a steady '
-              'workout, leaving out the first 10 minutes and any '
-              'cool-down. High is a rise under 5%.',
+              'workout. The first 10 minutes are left out, and so is a '
+              'clear drop at the end. High is a rise under 5%.',
   };
-  // A reading under its line can still round up onto it (4.96 against 5.0),
-  // and would then contradict its own level. Durability is high when under.
-  final under = (a == AthleteAxis.durability) == m.high;
-  final shown = displayFixed(m.value, 1);
-  final onLine = under && shown == displayFixed(m.threshold, 1);
-  return MetricRow(icon, color, _axisName(l, a), onLine ? '<$shown' : shown,
+  return MetricRow(icon, color, _axisName(l, a), shown,
       unit: unit, sub: '$level\n$how');
 }
 
@@ -166,33 +173,33 @@ String _needs(AppLocalizations? l, AthleteAxis a, AthleteResult r) =>
       AthleteAxis.rebound =>
         l?.atypeNeedsRecovery ?? 'Needs 3 workouts with a recovery reading',
       AthleteAxis.durability => l?.atypeNeedsSteady ??
-          'Needs 3 runs, walks, rides or rows with 20 minutes '
-              'averaging over 100 bpm, not counting the first 10 minutes '
-              'or the cool-down',
+          'Needs 3 runs, walks, rides or rows with 20 minutes or more '
+              'left after the first 10 and a clear drop at the end, '
+              'averaging 100 bpm or more over all that is left',
     };
 
 String _line(AppLocalizations? l, AthleteType t) => switch (t) {
       AthleteType.diesel =>
         l?.atypeDiesel ??
-          'Big engine, quick recovery, heart rate holds steady.',
+          'Big engine, quick recovery, heart rate drift under 5%.',
       AthleteType.racer => l?.atypeRacer ??
           'Big engine and quick recovery; heart rate climbs during '
               'steady workouts.',
       AthleteType.grinder => l?.atypeGrinder ??
-          'Big engine, heart rate holds steady; slower to recover.',
+          'Big engine, heart rate drift under 5%; slower to recover.',
       AthleteType.powerhouse =>
         l?.atypePowerhouse ??
           'Big engine; slower to recover, and heart rate climbs '
               'during steady workouts.',
       AthleteType.metronome => l?.atypeMetronome ??
-          'Heart rate holds steady and recovery is quick; engine has '
+          'Heart rate drift under 5% and quick recovery; engine has '
               'room to grow.',
       AthleteType.sparkplug => l?.atypeSparkplug ??
           'Quick recovery; heart rate climbs during steady workouts, '
               'and engine has room to grow.',
       AthleteType.steady => l?.atypeSteady ??
-          'Heart rate holds steady; engine and recovery have room to '
-              'grow.',
+          'Heart rate drift under 5%; engine and recovery have room '
+              'to grow.',
       AthleteType.starter => l?.atypeStarter ??
           'Early days on all three, the most room to move.',
     };

@@ -20080,7 +20080,7 @@
   "@atypeReboundHow": {
     "description": "What Rebound measures and where high starts."
   },
-  "atypeDurabilityHow": "Heart rate rise between the two halves of a steady workout, leaving out the first 10 minutes and any cool-down. High is a rise under 5%.",
+  "atypeDurabilityHow": "Heart rate rise between the two halves of a steady workout. The first 10 minutes are left out, and so is a clear drop at the end. High is a rise under 5%.",
   "@atypeDurabilityHow": {
     "description": "What Durability measures and where high starts."
   },
@@ -20096,7 +20096,7 @@
   "@atypeNeedsRecovery": {
     "description": "Rebound is unknown."
   },
-  "atypeNeedsSteady": "Needs 3 runs, walks, rides or rows with 20 minutes averaging over 100 bpm, not counting the first 10 minutes or the cool-down",
+  "atypeNeedsSteady": "Needs 3 runs, walks, rides or rows with 20 minutes or more left after the first 10 and a clear drop at the end, averaging 100 bpm or more over all that is left",
   "@atypeNeedsSteady": {
     "description": "Durability is unknown."
   },
@@ -20117,7 +20117,7 @@
   "@atypeEstimates": {
     "description": "Closing line."
   },
-  "atypeDiesel": "Big engine, quick recovery, heart rate holds steady.",
+  "atypeDiesel": "Big engine, quick recovery, heart rate drift under 5%.",
   "@atypeDiesel": {
     "description": "One-line description of the type Diesel."
   },
@@ -20125,7 +20125,7 @@
   "@atypeRacer": {
     "description": "One-line description of the type Racer."
   },
-  "atypeGrinder": "Big engine, heart rate holds steady; slower to recover.",
+  "atypeGrinder": "Big engine, heart rate drift under 5%; slower to recover.",
   "@atypeGrinder": {
     "description": "One-line description of the type Grinder."
   },
@@ -20133,7 +20133,7 @@
   "@atypePowerhouse": {
     "description": "One-line description of the type Powerhouse."
   },
-  "atypeMetronome": "Heart rate holds steady and recovery is quick; engine has room to grow.",
+  "atypeMetronome": "Heart rate drift under 5% and quick recovery; engine has room to grow.",
   "@atypeMetronome": {
     "description": "One-line description of the type Metronome."
   },
@@ -20141,7 +20141,7 @@
   "@atypeSparkplug": {
     "description": "One-line description of the type Sparkplug."
   },
-  "atypeSteady": "Heart rate holds steady; engine and recovery have room to grow.",
+  "atypeSteady": "Heart rate drift under 5%; engine and recovery have room to grow.",
   "@atypeSteady": {
     "description": "One-line description of the type Steady."
   },
