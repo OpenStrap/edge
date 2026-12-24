@@ -212,6 +212,7 @@ void main() {
     test('$how: a measured day in the backup replaces an imported local one',
         () async {
       const same = '2026-10-12', older = '2026-10-13';
+      const newer = '2026-10-15';
       final db = await LocalDb.instance;
       Future<void> clear() async {
         for (final t in [
@@ -238,9 +239,25 @@ void main() {
       await clear();
       await put(same, kAlgoVersion, 'mine', 'band', {'rhr': 50});
       await put(older, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
+      // The backup's own newer snapshot must not come back over it either.
+      await db.insert('day_result', {
+        ...(await db.query('day_result',
+                where: 'day_id = ?', whereArgs: [older]))
+            .single,
+        'algo_version': kAlgoVersion,
+        'payload_json': jsonEncode({'who': 'import', 'imported': true}),
+      });
+      // Measured by a newer build: nothing here can read it.
+      await db.insert('day_result', {
+        ...(await db.query('day_result',
+                where: 'day_id = ?', whereArgs: [same]))
+            .single,
+        'day_id': newer,
+        'algo_version': kAlgoVersion + 1,
+      });
       final backup = await _snapshot('changed_rows.db');
       await clear();
-      for (final day in [same, older]) {
+      for (final day in [same, older, newer]) {
         await put(day, kAlgoVersion, 'import', 'whoop',
             {'rhr': 70, 'readiness': 90});
       }
@@ -251,6 +268,11 @@ void main() {
       } finally {
         LocalDb.debugRowByRowMerge = false;
       }
+      expect(
+          (jsonDecode((await LocalDb.dayResult(newer))!['payload_json']
+              as String) as Map)['who'],
+          'import',
+          reason: 'the readable day stays');
       for (final day in [same, older]) {
         final row = (await LocalDb.dayResult(day))!;
         expect((jsonDecode(row['payload_json'] as String) as Map)['who'],

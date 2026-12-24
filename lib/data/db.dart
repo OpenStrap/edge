@@ -14447,11 +14447,14 @@ class LocalDb {
     // it would outrank an older measured row, and its scalars would sit under
     // the measured day's stamp.
     final importedOnly = <String>{};
+    // Only what this build can read: a newer build's day replaces nothing.
+    const measuredSql = 'skipped = 0 AND algo_version <= $_servedAlgoCeiling '
+        'AND payload_json NOT LIKE $_importedPayloadLike';
     Future<Set<String>> measuredDays(DatabaseExecutor ex) async => {
           for (final r in await ex.query(
             'day_result',
             columns: ['day_id'],
-            where: 'skipped = 0 AND payload_json NOT LIKE $_importedPayloadLike',
+            where: measuredSql,
             distinct: true,
           ))
             '${r['day_id']}',
@@ -14460,16 +14463,22 @@ class LocalDb {
     // series ahead of `metric_series`, the day rows ahead of `day_result`. A
     // restore cut short anywhere between leaves no measured day here yet, and
     // the next one does it all again.
+    // The backup's own snapshots of those days stay out too ([backupMeasured]).
+    // Read once: it walks every bundle in the file.
+    Set<String>? backupMeasured;
     Future<void> dropReplacedSnapshots({required bool series}) async {
-      if (importedOnly.isEmpty) return;
-      final Set<String> days;
-      try {
-        days = importedOnly.intersection(await measuredDays(src));
-      } on DatabaseException {
-        // No such table or column in this file, or a damaged page: the
-        // table's own read below decides what that means.
-        return;
+      var measured = backupMeasured;
+      if (measured == null) {
+        try {
+          measured = await measuredDays(src);
+        } on DatabaseException {
+          // No such table or column in this file, or a damaged page: the
+          // table's own read below decides what that means.
+          measured = const {};
+        }
+        backupMeasured = measured;
       }
+      final days = importedOnly.intersection(measured);
       if (days.isEmpty) return;
       await db.transaction((txn) async {
         final batch = txn.batch();
@@ -14794,6 +14803,11 @@ class LocalDb {
         filters.add('NOT EXISTS (SELECT 1 FROM temp._restore_protected_day_results p '
             'WHERE CAST(p.day_id AS TEXT) = CAST(${sourceColumn('day_id')} AS TEXT) AND '
             'CAST(p.algo_version AS TEXT) = CAST(${sourceColumn('algo_version')} AS TEXT))');
+        if (backupMeasured?.isNotEmpty ?? false) {
+          filters.add('NOT (${sourceColumn('payload_json')} LIKE '
+              '$_importedPayloadLike AND EXISTS (SELECT 1 FROM imp.day_result m '
+              'WHERE m.day_id = ${sourceColumn('day_id')} AND $measuredSql))');
+        }
       }
       if (t == 'metric_series' ||
           t == 'metric_series_version' ||
@@ -15662,6 +15676,10 @@ class LocalDb {
                     '${row['day_id']}|${row['algo_version']}',
                   )) {
                     continue; // locally finalized — never overwritten by import
+                  }
+                  if ((backupMeasured?.contains('${row['day_id']}') ?? false) &&
+                      '${row['payload_json']}'.contains('"imported":true')) {
+                    continue;
                   }
                   importedDays?.add('${row['day_id']}');
                 }
