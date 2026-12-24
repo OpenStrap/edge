@@ -167,6 +167,8 @@ const Map<String, String> kPrefTypes = {
   'ai_journal_min': 'int',
   'ai_morning_enabled': 'bool',
   'ai_morning_min': 'int',
+  'athlete_type.sides': 'string',
+  'athlete_type.told': 'string',
   'backup.cadence': 'string',
   'band.strap_name': 'string',
   'clock_format': 'string',

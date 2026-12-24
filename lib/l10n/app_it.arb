@@ -2497,7 +2497,7 @@
   "settingsAlertMeAtRowTitle": "Avvisami al",
   "settingsAlertMeAtRowSub": "Avvisa quando la fascia scende sotto questo livello di carica",
   "settingsRecoveryReadyRowTitle": "Recupero pronto",
-  "settingsRecoveryReadyRowSub": "Una notifica quando arriva il punteggio di recupero del mattino",
+  "settingsRecoveryReadyRowSub": "Una notifica quando arriva il punteggio di recupero del mattino o cambia il tuo tipo di atleta",
   "settingsWeeklyLookbackRowTitle": "Bilancio settimanale",
   "settingsWeeklyLookbackRowSub": "Domenica sera, ma solo per una settimana in cui è emerso davvero qualcosa. La maggior parte delle settimane è tranquilla",
   "settingsDetectedWorkoutsRowTitle": "Allenamenti rilevati",
@@ -4527,36 +4527,9 @@
   "atypeEngine": "Motore",
   "atypeRebound": "Recupero",
   "atypeDurability": "Resistenza",
-  "atypeHigh": "Livello alto, da {count} allenamenti",
-  "@atypeHigh": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeLow": "Livello basso, da {count} allenamenti",
-  "@atypeLow": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeEngineHow": "VO2max. Alto da {average} in su, la media per la tua età e il tuo sesso.",
-  "@atypeEngineHow": {
-    "placeholders": {
-      "average": {
-        "type": "String"
-      }
-    }
-  },
-  "atypeReboundHow": "Calo della frequenza cardiaca nel primo minuto dopo lo sforzo. Alto da 18 bpm in su.",
-  "atypeDurabilityHow": "Aumento della frequenza cardiaca tra le due metà di un allenamento costante. I primi 10 minuti non contano. Se la frequenza cardiaca finisce oltre il 15% sotto il suo livello tipico, non conta nemmeno quell’ultimo tratto. Alto se l’aumento è sotto il 5%.",
-  "atypeNeedsProfile": "Servono età e sesso nel tuo profilo",
-  "atypeNeedsRuns": "Servono 3 corse con una stima del VO2max",
-  "atypeNeedsRecovery": "Servono 3 allenamenti con una misura del recupero",
-  "atypeNeedsSteady": "Servono 3 sessioni di corsa, camminata, bici o canottaggio, ognuna con almeno 20 minuti di frequenza cardiaca, poche interruzioni e una media di almeno 100 bpm. I primi 10 minuti non contano. Se la frequenza cardiaca finisce oltre il 15% sotto il suo livello tipico, non conta nemmeno quell’ultimo tratto.",
+  "atypeHigh": "Livello alto",
+  "atypeLow": "Livello basso",
+  "atypeNotEnough": "Dati ancora insufficienti",
   "atypeClosest": "Cambiamento più vicino: {axis}",
   "@atypeClosest": {
     "placeholders": {
@@ -4565,15 +4538,29 @@
       }
     }
   },
-  "atypeWindow": "Dai tuoi ultimi 90 giorni. Cambia man mano che ti alleni.",
-  "atypeEstimates": "Le soglie di Recupero e Resistenza sono stime.",
-  "atypeDiesel": "Grande motore, recupero rapido, deriva cardiaca sotto il 5%.",
+  "atypeWindow": "Calcolato dai tuoi dati degli ultimi 90 giorni. Si adatta al tuo allenamento.",
+  "atypeChangedTitle": "Il tuo tipo di atleta è cambiato",
+  "atypeChangedBody": "Da {old} a {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeDiesel": "Grande motore, recupero rapido, bassa deriva cardiaca.",
   "atypeRacer": "Grande motore e recupero rapido; la frequenza cardiaca sale durante gli allenamenti costanti.",
-  "atypeGrinder": "Grande motore, deriva cardiaca sotto il 5%; recupera più lentamente.",
+  "atypeGrinder": "Grande motore, bassa deriva cardiaca; recupera più lentamente.",
   "atypePowerhouse": "Grande motore; recupera più lentamente e la frequenza cardiaca sale durante gli allenamenti costanti.",
-  "atypeMetronome": "Deriva cardiaca sotto il 5% e recupero rapido; il motore può crescere.",
+  "atypeMetronome": "Bassa deriva cardiaca e recupero rapido; il motore può crescere.",
   "atypeSparkplug": "Recupero rapido; la frequenza cardiaca sale durante gli allenamenti costanti e il motore può crescere.",
-  "atypeSteady": "Deriva cardiaca sotto il 5%; motore e recupero possono crescere.",
+  "atypeSteady": "Bassa deriva cardiaca; motore e recupero possono crescere.",
   "atypeStarter": "Agli inizi su tutti e tre, con il margine più ampio.",
   "focusTimerTitle": "Timer di concentrazione",
   "focusTimerDone": "Tempo scaduto.",

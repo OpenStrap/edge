@@ -2547,7 +2547,7 @@
   "settingsAlertMeAtRowTitle": "Warnen bei",
   "settingsAlertMeAtRowSub": "Warnt, wenn der Akku des Bands unter diesen Stand fällt",
   "settingsRecoveryReadyRowTitle": "Erholung verfügbar",
-  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist",
+  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist oder sich dein Athletentyp ändert",
   "settingsWeeklyLookbackRowTitle": "Wochenrückblick",
   "settingsWeeklyLookbackRowSub": "Sonntagabend – aber nur, wenn es in der Woche wirklich etwas Auffälliges gab. Die meisten Wochen sind ruhig",
   "settingsDetectedWorkoutsRowTitle": "Erkannte Trainings",
@@ -4429,36 +4429,9 @@
   "atypeEngine": "Motor",
   "atypeRebound": "Erholung",
   "atypeDurability": "Ausdauer",
-  "atypeHigh": "Hoch, aus {count} Trainings",
-  "@atypeHigh": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeLow": "Niedrig, aus {count} Trainings",
-  "@atypeLow": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeEngineHow": "VO2max. Hoch heißt {average} oder mehr, der Durchschnitt für dein Alter und Geschlecht.",
-  "@atypeEngineHow": {
-    "placeholders": {
-      "average": {
-        "type": "String"
-      }
-    }
-  },
-  "atypeReboundHow": "Abfall der Herzfrequenz in der ersten Minute nach der Belastung. Hoch heißt 18 bpm oder mehr.",
-  "atypeDurabilityHow": "Anstieg der Herzfrequenz zwischen den beiden Hälften eines gleichmäßigen Trainings. Die ersten 10 Minuten zählen nicht. Liegt die Herzfrequenz am Ende mehr als 15 % unter ihrem typischen Wert, zählt auch dieser letzte Abschnitt nicht. Hoch heißt ein Anstieg unter 5 %.",
-  "atypeNeedsProfile": "Braucht Alter und Geschlecht in deinem Profil",
-  "atypeNeedsRuns": "Braucht 3 Läufe mit VO2max-Schätzung",
-  "atypeNeedsRecovery": "Braucht 3 Trainings mit einem Erholungswert",
-  "atypeNeedsSteady": "Braucht 3 Einheiten Laufen, Gehen, Radfahren oder Rudern, jeweils mit mindestens 20 Minuten Herzfrequenz, wenigen Lücken und im Schnitt mindestens 100 bpm. Die ersten 10 Minuten zählen nicht. Liegt die Herzfrequenz am Ende mehr als 15 % unter ihrem typischen Wert, zählt auch dieser letzte Abschnitt nicht.",
+  "atypeHigh": "Hoch",
+  "atypeLow": "Niedrig",
+  "atypeNotEnough": "Noch nicht genug Daten",
   "atypeClosest": "Nächste mögliche Änderung: {axis}",
   "@atypeClosest": {
     "placeholders": {
@@ -4467,15 +4440,29 @@
       }
     }
   },
-  "atypeWindow": "Aus deinen letzten 90 Tagen. Der Typ ändert sich mit deinem Training.",
-  "atypeEstimates": "Die Schwellen für Erholung und Ausdauer sind Schätzungen.",
-  "atypeDiesel": "Großer Motor, schnelle Erholung, Herzfrequenzdrift unter 5 %.",
+  "atypeWindow": "Berechnet aus deinen Daten der letzten 90 Tage. Passt sich an dein Training an.",
+  "atypeChangedTitle": "Dein Athletentyp hat sich geändert",
+  "atypeChangedBody": "Von {old} zu {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeDiesel": "Großer Motor, schnelle Erholung, geringe Herzfrequenzdrift.",
   "atypeRacer": "Großer Motor und schnelle Erholung; die Herzfrequenz steigt bei gleichmäßigem Training an.",
-  "atypeGrinder": "Großer Motor, Herzfrequenzdrift unter 5 %; erholt sich langsamer.",
+  "atypeGrinder": "Großer Motor, geringe Herzfrequenzdrift; erholt sich langsamer.",
   "atypePowerhouse": "Großer Motor; erholt sich langsamer, und die Herzfrequenz steigt bei gleichmäßigem Training an.",
-  "atypeMetronome": "Herzfrequenzdrift unter 5 % und schnelle Erholung; der Motor kann noch wachsen.",
+  "atypeMetronome": "Geringe Herzfrequenzdrift und schnelle Erholung; der Motor kann noch wachsen.",
   "atypeSparkplug": "Schnelle Erholung; die Herzfrequenz steigt bei gleichmäßigem Training an, und der Motor kann noch wachsen.",
-  "atypeSteady": "Herzfrequenzdrift unter 5 %; Motor und Erholung können noch wachsen.",
+  "atypeSteady": "Geringe Herzfrequenzdrift; Motor und Erholung können noch wachsen.",
   "atypeStarter": "Bei allen dreien am Anfang, mit dem meisten Spielraum.",
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",

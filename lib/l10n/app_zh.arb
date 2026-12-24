@@ -2448,7 +2448,7 @@
   "settingsAlertMeAtRowTitle": "在此电量提醒我",
   "settingsAlertMeAtRowSub": "当手环电量低于此水平时发出提醒",
   "settingsRecoveryReadyRowTitle": "恢复值已就绪",
-  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成时会收到一条提醒",
+  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成或你的运动员类型变化时会收到一条提醒",
   "settingsWeeklyLookbackRowTitle": "每周回顾",
   "settingsWeeklyLookbackRowSub": "周日晚上发送，但仅限于确实发现了问题的那一周，大多数周都不会有提醒",
   "settingsDetectedWorkoutsRowTitle": "检测到的锻炼",
@@ -4429,36 +4429,9 @@
   "atypeEngine": "引擎",
   "atypeRebound": "恢复",
   "atypeDurability": "耐久",
-  "atypeHigh": "高，来自 {count} 次锻炼",
-  "@atypeHigh": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeLow": "低，来自 {count} 次锻炼",
-  "@atypeLow": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeEngineHow": "VO2max。达到 {average} 即为高，这是你的年龄和性别的平均值。",
-  "@atypeEngineHow": {
-    "placeholders": {
-      "average": {
-        "type": "String"
-      }
-    }
-  },
-  "atypeReboundHow": "用力后第一分钟内心率的下降。达到 18 bpm 即为高。",
-  "atypeDurabilityHow": "平稳锻炼前后两半之间的心率上升。最初 10 分钟不计。如果结尾心率比本次的一般水平低 15% 以上，这最后一段也不计。上升低于 5% 即为高。",
-  "atypeNeedsProfile": "需要在个人资料中填写年龄和性别",
-  "atypeNeedsRuns": "需要 3 次有 VO2max 估算的跑步",
-  "atypeNeedsRecovery": "需要 3 次有恢复数据的锻炼",
-  "atypeNeedsSteady": "需要 3 次跑步、步行、骑行或划船，每次至少有 20 分钟心率数据、缺失很少，且平均不低于 100 bpm。最初 10 分钟不计。如果结尾心率比本次的一般水平低 15% 以上，这最后一段也不计。",
+  "atypeHigh": "高",
+  "atypeLow": "低",
+  "atypeNotEnough": "数据还不够",
   "atypeClosest": "最接近的变化：{axis}",
   "@atypeClosest": {
     "placeholders": {
@@ -4467,15 +4440,29 @@
       }
     }
   },
-  "atypeWindow": "来自你最近 90 天的数据，会随训练而变化。",
-  "atypeEstimates": "恢复和耐久的阈值为估算值。",
-  "atypeDiesel": "引擎大，恢复快，心率漂移低于 5%。",
+  "atypeWindow": "根据你最近 90 天的数据计算，会随训练而变化。",
+  "atypeChangedTitle": "你的运动员类型变了",
+  "atypeChangedBody": "从 {old} 变为 {type}。{line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeDiesel": "引擎大，恢复快，心率漂移小。",
   "atypeRacer": "引擎大，恢复快；平稳锻炼时心率会上升。",
-  "atypeGrinder": "引擎大，心率漂移低于 5%；恢复较慢。",
+  "atypeGrinder": "引擎大，心率漂移小；恢复较慢。",
   "atypePowerhouse": "引擎大；恢复较慢，平稳锻炼时心率会上升。",
-  "atypeMetronome": "心率漂移低于 5%，恢复快；引擎还有提升空间。",
+  "atypeMetronome": "心率漂移小，恢复快；引擎还有提升空间。",
   "atypeSparkplug": "恢复快；平稳锻炼时心率会上升，引擎还有提升空间。",
-  "atypeSteady": "心率漂移低于 5%；引擎和恢复还有提升空间。",
+  "atypeSteady": "心率漂移小；引擎和恢复还有提升空间。",
   "atypeStarter": "三项都刚起步，提升空间最大。",
   "focusTimerTitle": "专注计时",
   "focusTimerDone": "时间到了。",

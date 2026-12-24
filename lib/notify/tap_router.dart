@@ -52,6 +52,11 @@ const String kRouteMovement = '/today/movement';
 /// channel). Lands on Home/Today, where the recovery ring lives.
 const String kRouteRecovery = '/today/recovery';
 
+/// "Your athlete type changed". On the recovery channel by its own route, the
+/// same way [kRouteRecovery] is, and under the same switch
+/// (NotificationPrefs.recoveryEnabled). Opens the athlete type screen.
+const String kRouteAthleteType = '/athlete-type';
+
 /// "Step goal reached" — same mechanism again: reminders-at-low was a dropped
 /// pair, so the achievement rides its own route at prompt class. Off switch:
 /// NotificationPrefs.stepGoalEnabled.
@@ -161,6 +166,7 @@ const Map<String, int> _screenRoutes = {
   kRouteWorkoutSuggestion: 0,
   kRouteDetectedActivities: 0,
   kRouteProfile: 0,
+  kRouteAthleteType: 2,
   kRouteRecap: 2, // Heart, i.e. Health — domainForRoute decides anyway
   kRouteAlarm: 0,
 };

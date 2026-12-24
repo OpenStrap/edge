@@ -21,14 +21,14 @@ const _now = 1800000000;
 const _man20 = <String, dynamic>{'age': 20, 'sex': 'm'};
 
 AthleteReadings _r({double? vo2 = 60, double? hrr = 25, double? drift = 2,
-        int hrrCount = 3, int driftCount = 3}) =>
+        int hrrCount = 3, int driftCount = 3, AthleteType? previous}) =>
     AthleteReadings(
       vo2max: vo2,
-      vo2maxCount: vo2 == null ? 0 : 3,
       hrrBpm: hrr,
       hrrCount: hrr == null ? 0 : hrrCount,
       driftPct: drift,
       driftCount: drift == null ? 0 : driftCount,
+      previous: previous,
     );
 
 /// A session whose heart rate is 140 for the first [split] minutes, then
@@ -107,7 +107,7 @@ void main() {
       expect(r.axes.keys, [AthleteAxis.engine]);
     });
 
-    test('no age or sex leaves the engine unknown and says so', () {
+    test('no age or sex leaves the engine unknown', () {
       for (final p in [
         <String, dynamic>{},
         {'age': 20},
@@ -115,9 +115,7 @@ void main() {
       ]) {
         final r = athleteTypeOf(_r(), p);
         expect(r.axes.containsKey(AthleteAxis.engine), isFalse);
-        expect(r.needsProfile, isTrue);
       }
-      expect(athleteTypeOf(_r(vo2: null), const {}).needsProfile, isFalse);
     });
 
     test('the closest change is the smallest share of its threshold', () {
@@ -132,6 +130,43 @@ void main() {
       expect(vo2maxAverageFor(const {'age': 80, 'sex': 'f'}),
           closeTo(28.3, 1e-6));
       expect(vo2maxAverageFor(const {'age': 80}), isNull);
+    });
+  });
+
+  group('margin', () {
+    test('with no previous side the plain line decides', () {
+      expect(resolveAbove(null, 18, 18, 1), isTrue);
+      expect(resolveAbove(null, 17.9, 18, 1), isFalse);
+    });
+
+    test('a side is kept inside the margin and lost past it', () {
+      expect(resolveAbove(true, 17.5, 18, 1), isTrue);
+      expect(resolveAbove(true, 17, 18, 1), isTrue);
+      expect(resolveAbove(true, 16.9, 18, 1), isFalse);
+      expect(resolveAbove(false, 18.5, 18, 1), isFalse);
+      expect(resolveAbove(false, 19, 18, 1), isFalse);
+      expect(resolveAbove(false, 19.1, 18, 1), isTrue);
+    });
+
+    test('every axis holds its side, durability the other way round', () {
+      AthleteType? type(AthleteType was, double vo2, double hrr, double drift) =>
+          athleteTypeOf(
+                  _r(vo2: vo2, hrr: hrr, drift: drift, previous: was), _man20)
+              .type;
+      // Just past all three lines, from both ends.
+      expect(type(AthleteType.diesel, 53.6, 17.2, 5.4), AthleteType.diesel);
+      expect(type(AthleteType.starter, 55.2, 18.8, 4.6), AthleteType.starter);
+      // Clearly past them.
+      expect(type(AthleteType.diesel, 53.2, 16.8, 5.6), AthleteType.starter);
+      expect(type(AthleteType.starter, 55.6, 19.2, 4.4), AthleteType.diesel);
+    });
+
+    test('the stored sides read back as the same type, junk as none', () {
+      for (final t in AthleteType.values) {
+        expect(AthleteType.fromSides(t.sides), t);
+      }
+      expect(AthleteType.fromSides(null), isNull);
+      expect(AthleteType.fromSides('HH'), isNull);
     });
   });
 
@@ -159,7 +194,6 @@ void main() {
       expect(r.hrrBpm, 20);
       expect(r.hrrCount, 3);
       expect(r.vo2max, 40);
-      expect(r.vo2maxCount, 3);
     });
 
     test('drift is read from the stored curve', () {
@@ -231,66 +265,47 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    testWidgets('a full type shows its name, line, axes and closest change',
+    testWidgets('a full type shows its name, line, sides and closest change',
         (t) async {
       await pump(t,
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: 18.5), _man20)));
       expect(find.text('Diesel'), findsOneWidget);
       expect(
-          find.text('Big engine, quick recovery, heart rate drift under 5%.'),
+          find.text('Big engine, quick recovery, low heart rate drift.'),
           findsOneWidget);
-      expect(find.textContaining('High, from 3 workouts'), findsNWidgets(3));
-      expect(find.text('18.5'), findsOneWidget);
+      expect(find.text('High'), findsNWidgets(3));
+      expect(find.text('Low'), findsNothing);
+      expect(find.text('18.5'), findsNothing);
       expect(find.text('Closest change: Rebound'), findsOneWidget);
+      expect(
+          find.text('Calculated from your last 90 days of data. '
+              'Adapts as you train.'),
+          findsOneWidget);
+      expect(find.textContaining('estimates'), findsNothing);
     });
 
-    testWidgets('a reading just under its line gets the decimals to show it',
-        (t) async {
+    testWidgets('a low axis says Low', (t) async {
       await pump(
-          t,
-          AthleteTypeScreen(
-              data: athleteTypeOf(
-                  _r(vo2: 54.38, hrr: 17.96, drift: 4.9587), _man20)));
-      expect(find.text('54.38'), findsOneWidget);
-      expect(find.textContaining('High is 54.40 or more'), findsOneWidget);
-      expect(find.text('17.96'), findsOneWidget);
-      expect(find.text('4.96'), findsOneWidget);
-
-      // An average that rounds down (52.545 at 28): 52.53 is under it but
-      // over the 52.5 one decimal would print.
-      await pump(
-          t,
-          AthleteTypeScreen(
-              key: UniqueKey(),
-              data: athleteTypeOf(
-                  _r(vo2: 52.53), const {'age': 28, 'sex': 'm'})));
-      expect(find.text('52.53'), findsOneWidget);
-      expect(find.textContaining('High is 52.5 or more'), findsNothing);
-
-      await pump(
-          t,
-          AthleteTypeScreen(
-              key: UniqueKey(),
-              data: athleteTypeOf(_r(vo2: 54.4, hrr: 18, drift: 5), _man20)));
-      expect(find.text('54.4'), findsOneWidget);
-      expect(find.text('18.0'), findsOneWidget);
-      expect(find.text('5.0'), findsOneWidget);
+          t, AthleteTypeScreen(data: athleteTypeOf(_r(drift: 9), _man20)));
+      expect(find.text('Racer'), findsOneWidget);
+      expect(find.text('High'), findsNWidgets(2));
+      expect(find.text('Low'), findsOneWidget);
     });
 
-    testWidgets('a missing axis: no name, and what it needs', (t) async {
+    testWidgets('a missing axis: no name, and not enough data', (t) async {
       await pump(t,
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: null), _man20)));
       expect(find.text('No type yet'), findsOneWidget);
       expect(find.textContaining('2 of 3 measured'), findsOneWidget);
-      expect(find.text('Needs 3 workouts with a recovery reading'),
-          findsOneWidget);
+      expect(find.text('Not enough data yet'), findsOneWidget);
+      expect(find.text('High'), findsNWidgets(2));
       expect(find.textContaining('Closest change'), findsNothing);
     });
 
-    testWidgets('nothing measured: all three say what they need', (t) async {
+    testWidgets('nothing measured: all three say so', (t) async {
       await pump(t, const AthleteTypeScreen(data: AthleteResult({})));
       expect(find.textContaining('0 of 3 measured'), findsOneWidget);
-      expect(find.textContaining('Needs 3'), findsNWidgets(3));
+      expect(find.text('Not enough data yet'), findsNWidgets(3));
     });
 
     testWidgets('a failed read is an error with a retry, not an empty state',

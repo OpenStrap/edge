@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'app_localizations.dart';
+import 'athlete_type_text.dart';
 import 'sweep_text.dart';
 
 String uiText(BuildContext context, String text) =>
@@ -146,6 +147,7 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (stale != null) {
     return l.notifSyncStaleBody(int.parse(stale[1]!));
   }
+  if (localizedAthleteTypeChange(l, text) case final changed?) return changed;
   // The evening sweep notification's body is the finding line itself.
   final sweep = sweepText(l, text);
   if (sweep != text) return sweep;
@@ -709,6 +711,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Your band" => l.dayStepsYourBand,
     "Your band hasn't synced in a while" =>
       l.supplementYourBandHasnTSynced0a4dfd,
+    "Your athlete type changed" => l.atypeChangedTitle,
     "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
       l.supplementYourBeatToBeatPatternfed8f0,
     "Your height is not on file, and this is worked out from it." =>

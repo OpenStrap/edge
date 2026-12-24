@@ -12493,7 +12493,7 @@
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "One note when your morning recovery score lands",
+  "settingsRecoveryReadyRowSub": "A note when your morning recovery score lands or your athlete type changes",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
@@ -20049,56 +20049,17 @@
   "@atypeDurability": {
     "description": "Axis name: heart rate holding steady over a long effort."
   },
-  "atypeHigh": "High, from {count} workouts",
+  "atypeHigh": "High",
   "@atypeHigh": {
-    "description": "Level and the workouts it rests on. count is always 3 or more.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+    "description": "The axis is on its high side."
   },
-  "atypeLow": "Low, from {count} workouts",
+  "atypeLow": "Low",
   "@atypeLow": {
-    "description": "Level and the workouts it rests on. count is always 3 or more.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+    "description": "The axis is on its low side."
   },
-  "atypeEngineHow": "VO2max. High is {average} or more, the average for your age and sex.",
-  "@atypeEngineHow": {
-    "description": "What Engine measures and where high starts.",
-    "placeholders": {
-      "average": {
-        "type": "String"
-      }
-    }
-  },
-  "atypeReboundHow": "Heart rate drop in the first minute after effort. High is 18 bpm or more.",
-  "@atypeReboundHow": {
-    "description": "What Rebound measures and where high starts."
-  },
-  "atypeDurabilityHow": "Heart rate rise between the two halves of a steady workout. The first 10 minutes are not counted. If heart rate ends more than 15% below its typical level, that last stretch is not counted either. High is a rise under 5%.",
-  "@atypeDurabilityHow": {
-    "description": "What Durability measures and where high starts."
-  },
-  "atypeNeedsProfile": "Needs your age and sex in your profile",
-  "@atypeNeedsProfile": {
-    "description": "Engine is unknown: age or sex missing."
-  },
-  "atypeNeedsRuns": "Needs 3 runs with a VO2max estimate",
-  "@atypeNeedsRuns": {
-    "description": "Engine is unknown: too few runs."
-  },
-  "atypeNeedsRecovery": "Needs 3 workouts with a recovery reading",
-  "@atypeNeedsRecovery": {
-    "description": "Rebound is unknown."
-  },
-  "atypeNeedsSteady": "Needs 3 runs, walks, rides or rows, each with at least 20 minutes of heart rate, few gaps and an average of 100 bpm or more. The first 10 minutes are not counted. If heart rate ends more than 15% below its typical level, that last stretch is not counted either.",
-  "@atypeNeedsSteady": {
-    "description": "Durability is unknown."
+  "atypeNotEnough": "Not enough data yet",
+  "@atypeNotEnough": {
+    "description": "The axis has too few readings to call."
   },
   "atypeClosest": "Closest change: {axis}",
   "@atypeClosest": {
@@ -20109,15 +20070,30 @@
       }
     }
   },
-  "atypeWindow": "From your last 90 days. It changes as you train.",
+  "atypeWindow": "Calculated from your last 90 days of data. Adapts as you train.",
   "@atypeWindow": {
     "description": "Closing line."
   },
-  "atypeEstimates": "Rebound and Durability thresholds are estimates.",
-  "@atypeEstimates": {
-    "description": "Closing line."
+  "atypeChangedTitle": "Your athlete type changed",
+  "@atypeChangedTitle": {
+    "description": "Notification title when the athlete type changes."
   },
-  "atypeDiesel": "Big engine, quick recovery, heart rate drift under 5%.",
+  "atypeChangedBody": "{old} to {type}. {line}",
+  "@atypeChangedBody": {
+    "description": "Notification body: the old type, the new type, and the new type's one-line description.",
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeDiesel": "Big engine, quick recovery, low heart rate drift.",
   "@atypeDiesel": {
     "description": "One-line description of the type Diesel."
   },
@@ -20125,7 +20101,7 @@
   "@atypeRacer": {
     "description": "One-line description of the type Racer."
   },
-  "atypeGrinder": "Big engine, heart rate drift under 5%; slower to recover.",
+  "atypeGrinder": "Big engine, low heart rate drift; slower to recover.",
   "@atypeGrinder": {
     "description": "One-line description of the type Grinder."
   },
@@ -20133,7 +20109,7 @@
   "@atypePowerhouse": {
     "description": "One-line description of the type Powerhouse."
   },
-  "atypeMetronome": "Heart rate drift under 5% and quick recovery; engine has room to grow.",
+  "atypeMetronome": "Low heart rate drift and quick recovery; engine has room to grow.",
   "@atypeMetronome": {
     "description": "One-line description of the type Metronome."
   },
@@ -20141,7 +20117,7 @@
   "@atypeSparkplug": {
     "description": "One-line description of the type Sparkplug."
   },
-  "atypeSteady": "Heart rate drift under 5%; engine and recovery have room to grow.",
+  "atypeSteady": "Low heart rate drift; engine and recovery have room to grow.",
   "@atypeSteady": {
     "description": "One-line description of the type Steady."
   },

@@ -2462,7 +2462,7 @@
   "settingsAlertMeAtRowTitle": "Avisarme al",
   "settingsAlertMeAtRowSub": "Avisa cuando la banda baje de este nivel de carga",
   "settingsRecoveryReadyRowTitle": "Recuperación lista",
-  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina",
+  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina o cambia tu tipo de atleta",
   "settingsWeeklyLookbackRowTitle": "Resumen semanal",
   "settingsWeeklyLookbackRowSub": "El domingo por la noche, pero solo para una semana en la que realmente se encontró algo. La mayoría de las semanas son silenciosas",
   "settingsDetectedWorkoutsRowTitle": "Entrenamientos detectados",
@@ -4429,36 +4429,9 @@
   "atypeEngine": "Motor",
   "atypeRebound": "Recuperación",
   "atypeDurability": "Resistencia",
-  "atypeHigh": "Nivel alto, de {count} entrenamientos",
-  "@atypeHigh": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeLow": "Nivel bajo, de {count} entrenamientos",
-  "@atypeLow": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeEngineHow": "VO2max. Alto es {average} o más, el promedio para tu edad y sexo.",
-  "@atypeEngineHow": {
-    "placeholders": {
-      "average": {
-        "type": "String"
-      }
-    }
-  },
-  "atypeReboundHow": "Bajada de la frecuencia cardíaca en el primer minuto tras el esfuerzo. Alto es 18 bpm o más.",
-  "atypeDurabilityHow": "Subida de la frecuencia cardíaca entre las dos mitades de un entrenamiento constante. Los primeros 10 minutos no cuentan. Si la frecuencia cardíaca termina más de un 15 % por debajo de su nivel típico, ese último tramo tampoco cuenta. Alto es una subida inferior al 5 %.",
-  "atypeNeedsProfile": "Necesita tu edad y sexo en tu perfil",
-  "atypeNeedsRuns": "Necesita 3 carreras con una estimación de VO2max",
-  "atypeNeedsRecovery": "Necesita 3 entrenamientos con una lectura de recuperación",
-  "atypeNeedsSteady": "Necesita 3 sesiones de carrera, caminata, bici o remo, cada una con al menos 20 minutos de frecuencia cardíaca, pocos huecos y una media de 100 bpm o más. Los primeros 10 minutos no cuentan. Si la frecuencia cardíaca termina más de un 15 % por debajo de su nivel típico, ese último tramo tampoco cuenta.",
+  "atypeHigh": "Nivel alto",
+  "atypeLow": "Nivel bajo",
+  "atypeNotEnough": "Aún no hay datos suficientes",
   "atypeClosest": "Cambio más cercano: {axis}",
   "@atypeClosest": {
     "placeholders": {
@@ -4467,15 +4440,29 @@
       }
     }
   },
-  "atypeWindow": "De tus últimos 90 días. Cambia a medida que entrenas.",
-  "atypeEstimates": "Los umbrales de Recuperación y Resistencia son estimaciones.",
-  "atypeDiesel": "Gran motor, recuperación rápida, deriva cardíaca inferior al 5 %.",
+  "atypeWindow": "Calculado con tus datos de los últimos 90 días. Se adapta a tu entrenamiento.",
+  "atypeChangedTitle": "Tu tipo de atleta ha cambiado",
+  "atypeChangedBody": "De {old} a {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeDiesel": "Gran motor, recuperación rápida, poca deriva cardíaca.",
   "atypeRacer": "Gran motor y recuperación rápida; la frecuencia cardíaca sube en los entrenamientos constantes.",
-  "atypeGrinder": "Gran motor, deriva cardíaca inferior al 5 %; tarda más en recuperarse.",
+  "atypeGrinder": "Gran motor, poca deriva cardíaca; tarda más en recuperarse.",
   "atypePowerhouse": "Gran motor; tarda más en recuperarse y la frecuencia cardíaca sube en los entrenamientos constantes.",
-  "atypeMetronome": "Deriva cardíaca inferior al 5 % y recuperación rápida; el motor puede crecer.",
+  "atypeMetronome": "Poca deriva cardíaca y recuperación rápida; el motor puede crecer.",
   "atypeSparkplug": "Recuperación rápida; la frecuencia cardíaca sube en los entrenamientos constantes y el motor puede crecer.",
-  "atypeSteady": "Deriva cardíaca inferior al 5 %; el motor y la recuperación pueden crecer.",
+  "atypeSteady": "Poca deriva cardíaca; el motor y la recuperación pueden crecer.",
   "atypeStarter": "Primeros pasos en los tres, con el mayor margen de mejora.",
   "focusTimerTitle": "Temporizador de enfoque",
   "focusTimerDone": "Se acabó el tiempo.",

@@ -1789,8 +1789,8 @@ class NotificationSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.activity, C.green,
                         l?.settingsRecoveryReadyRowTitle ?? 'Recovery ready',
                         sub: l?.settingsRecoveryReadyRowSub ??
-                            'One note when your morning recovery score '
-                                'lands',
+                            'A note when your morning recovery score lands or '
+                                'your athlete type changes',
                         toggle: prefs.recoveryEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
