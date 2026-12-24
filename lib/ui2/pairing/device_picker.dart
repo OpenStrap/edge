@@ -494,7 +494,7 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
         selected: selected,
         onPicked: sensor.pick,
         // The ring can be paired with the key its own app installed — see
-        // `pairOuraRingWithKey`. The strap has no keyless path at all, so
+        // `pairOuraRingWithKeys`. The strap has no keyless path at all, so
         // its typed-key function is the only way it pairs.
         onPickedWithKey: switch (sensor.entry.id) {
           final id when id == kOura.id => pairOuraRingWithTypedKey,

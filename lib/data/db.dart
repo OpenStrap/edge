@@ -9878,7 +9878,7 @@ class LocalDb {
   /// `(device_id, hex)`, so a row that lands on the primary's key when it came
   /// off another device is a frame the primary can evict. It defaults because
   /// the only wiring today is `BleEngine`'s `ArchiveSink`, and that engine
-  /// drives the primary band and nothing else (`_cursorDeviceId`); a secondary
+  /// drives the primary band and nothing else; a secondary
   /// device's frames go through `BandHost` → [commitSyncBatch], which already
   /// names its device.
   static Future<void> archiveRawRecord(

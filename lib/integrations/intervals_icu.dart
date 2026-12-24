@@ -134,7 +134,6 @@ class IntervalsIcu extends ChangeNotifier {
   bool get oauthAvailable => kIntervalsClientId.isNotEmpty;
   bool get signedIn => _auth != null;
   String? get athleteId => _auth?.athleteId;
-  bool get usesApiKey => _auth?.apiKey ?? false;
 
   /// Reads the saved sign-in. True when the read worked (even if nothing was
   /// saved); false when storage failed, so the caller can try again later.

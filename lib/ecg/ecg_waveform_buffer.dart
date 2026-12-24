@@ -74,8 +74,6 @@ class EcgPreviewScheduler {
   final List<void Function()> _listeners = [];
   bool _dirty = false;
 
-  bool get isDirty => _dirty;
-
   void addListener(void Function() l) => _listeners.add(l);
   void removeListener(void Function() l) => _listeners.remove(l);
 

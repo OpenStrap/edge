@@ -1166,19 +1166,6 @@ class BleEngine {
   /// — and every call site here just passes `'rec_ts_hw'` / `'counter_hw'`.
   final Future<int?> Function(String name)? cursorReader;
 
-  /// Which device's cursor namespace this engine reads and writes. Always
-  /// [LocalDb.kPrimaryDeviceId] until M2 gives every session its own id, and
-  /// it is a field rather than a literal so that change is a constructor
-  /// argument and not a hunt through the file. (`LocalDb.kPrimaryDeviceId` is
-  /// `''`, spelled out here rather than imported — see [cursorReader].)
-  ///
-  /// Unused in M0 on purpose: this engine drives one device and
-  /// `cursorReader`'s two call sites still pass the bare base name (the
-  /// caller composes the key — see [cursorReader]'s doc). M2's `DeviceSession`
-  /// seam is what reads this.
-  // ignore: unused_field
-  final String _cursorDeviceId = '';
-
   final DeviceState state = DeviceState();
 
   /// The device family every row this link produces is stamped with — `'gen4'`
@@ -1801,10 +1788,6 @@ class BleEngine {
   /// What this link has been told and acknowledged. Tests only.
   @visibleForTesting
   LiveStreamIntent get debugLiveApplied => _liveApplied;
-
-  /// What the current owners call for on this link. Tests only.
-  @visibleForTesting
-  LiveStreamIntent get debugLiveDesired => _desiredLive();
 
   /// Whether any owner still wants the IMU stream. False once the last one has
   /// let go, i.e. the stream is about to stop.
@@ -9117,7 +9100,7 @@ class BleEngine {
   /// auto-disable 59) while the rich 0x04 form previously armed here latched
   /// (event 56) without executing. Execution of the rich form is
   /// firmware-dependent — at least one other WHOOP 4 executes it (see
-  /// [AlarmPayloads]). The 7-byte short form ([setAlarmSimple]) is rev-1
+  /// [AlarmPayloads]). The 7-byte short form ([AlarmPayloads.simple]) is rev-1
   /// minus the haptic-mode u16 — the same bytes on the wire once padded, not
   /// a distinct form.
   ///
@@ -9242,18 +9225,6 @@ class BleEngine {
           'treating the reply as a confirmation.');
     }
     return (armed: when, echoed: echoed);
-  }
-
-  /// Time-only alarm (SET_ALARM_TIME = 0x42), SHORT 7-byte form:
-  /// `[0x01][u32 epoch-sec LE][u16 subsec LE]`. Kept for diagnostics/parity —
-  /// it is the rev-1 form minus the trailing haptic-mode u16 and pads to the
-  /// identical frame when that u16 is 0, so it is not a distinct wire form.
-  /// Use [setAlarm], which also converts to the strap's RTC frame; this sends
-  /// the raw epoch.
-  Future<void> setAlarmSimple(DateTime when) async {
-    await _send(Cmd.setAlarmTime, AlarmPayloads.simple(when));
-    _log('SET_ALARM_TIME (simple 7B) → '
-        'sec=${when.millisecondsSinceEpoch ~/ 1000}');
   }
 
   /// Read the armed alarm back. Body is band-specific (see
@@ -10493,11 +10464,6 @@ class DrainController {
   /// the old waiter and leave it parked against the replacement task.
   int _taskGeneration = 0;
 
-  /// The current task's generation — so a caller holding a waiter's own
-  /// generation (captured before [awaitComplete]) can tell whether the task
-  /// it waited on is still the live one before acting on the outcome.
-  int get taskGeneration => _taskGeneration;
-
   /// Outcome of each superseded task, by its generation: its own record and
   /// batch counts, and complete=true when it had reached HISTORY_COMPLETE when
   /// the next claim took over (the immediate auto-continue case), false when
@@ -11033,8 +10999,6 @@ class BurstStats {
   void onEvent() => _eventCount++;
 
   void onConsole() => _consoleCount++;
-
-  void onUnknown() => _unknownCount++;
 
   BurstStats snapshot() {
     final c = BurstStats()

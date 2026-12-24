@@ -194,9 +194,8 @@ const String kPebbleMtuUuid = '00000003-328e-0fbb-c642-1aa6699bdada';
 /// Notify. Connection parameters. Subscribed to when present; not required.
 const String kPebbleConnParamsUuid = '00000005-328e-0fbb-c642-1aa6699bdada';
 
-/// A separate service, discovered post-connect rather than scan-filtered:
-/// PPoGATT ("Pebble Protocol over GATT"), the reliable byte-transport.
-const String kPebblePpogattServiceUuid = '30000003-328e-0fbb-c642-1aa6699bdada';
+// PPoGATT ("Pebble Protocol over GATT"), the reliable byte-transport. A
+// separate service, discovered post-connect rather than scan-filtered.
 
 /// Read/notify. Every PPoGATT packet the watch sends arrives here.
 const String kPebblePpogattReadUuid = '30000004-328e-0fbb-c642-1aa6699bdada';

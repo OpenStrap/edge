@@ -23,7 +23,6 @@
 // noticeably; the median of slopes ignores it. It also degrades honestly — with
 // too few points the median is simply not computed and we abstain.
 
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -431,13 +430,5 @@ class BatteryForecaster {
           'tonight\'s sleep.';
     }
     return '$head, after your usual wake time.';
-  }
-
-  /// Whole hours remaining at the current rate, for compact UI. Null when the
-  /// forecast abstained.
-  static int? hoursRemaining(BatteryForecast f, DateTime now) {
-    final empty = f.predictedEmptyAt;
-    if (empty == null) return null;
-    return math.max(0, empty.difference(now).inMinutes) ~/ 60;
   }
 }

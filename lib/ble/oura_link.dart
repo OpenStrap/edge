@@ -1493,14 +1493,11 @@ Future<String?> pairOuraRing(BluetoothDevice device) =>
 /// refusal and nothing else. The key is still stored before the device row and
 /// dropped if pairing fails, exactly as on the install path.
 ///
-/// [key] is the vendor app's key, which is a credential for the user's own
+/// Each key is the vendor app's key, which is a credential for the user's own
 /// ring: it is kept in the keychain like ours and never leaves the phone.
-Future<String?> pairOuraRingWithKey(BluetoothDevice device, List<int> key) =>
-    pairOuraRingWithKeys(device, [key]);
-
-/// [pairOuraRingWithKey] for up to [kOuraMaxCandidateKeys] candidates: try each
-/// in the order given and keep the first the ring accepts. Null on success, or
-/// a sentence the user can act on.
+///
+/// Takes up to [kOuraMaxCandidateKeys] candidates: tries each in the order
+/// given and keeps the first the ring accepts.
 ///
 /// WHY SEVERAL. A user who extracted keys from a previous setup often has a
 /// handful and no way to tell which belongs to which ring — the key is not
@@ -1693,7 +1690,7 @@ Future<OuraPairAttempt> ouraPairHandshake(
   }
 }
 
-/// [pairOuraRingWithKey] for a key as the user typed or pasted it — the shape
+/// [pairOuraRingWithKeys] for a key as the user typed or pasted it — the shape
 /// a pairing screen's text field hands over. See [parseOuraKey].
 Future<String?> pairOuraRingWithTypedKey(BluetoothDevice device, String raw) {
   final draft = parseOuraKeys(raw);
