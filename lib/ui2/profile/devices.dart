@@ -2827,8 +2827,9 @@ class DeviceDetailView extends StatelessWidget {
                   const SizedBox(height: S.x5),
                 ],
                 // A PAIRED SENSOR'S OWN CARD, not the band block below. It has
-                // no advertising name it owns, no battery this app reads and
-                // nothing to buzz — and it has the one thing a user needs
+                // no advertising name it owns and nothing to buzz, a battery
+                // row only when the device reported one (its `device` row
+                // holds it) — and it has the one thing a user needs
                 // before they trust the row at all: what is captured, and what
                 // is calculated from it. Today the answer to the second is
                 // "nothing unless its experimental flag is on" (R6), and that
@@ -2857,6 +2858,12 @@ class DeviceDetailView extends StatelessWidget {
                                 : (l?.devicesWhatItDoesBeats ??
                                     'Heartbeat timing is saved under its name, during workouts and a few minutes after. Scoring workouts from it is experimental and off for now.'),
                             chevron: false),
+                        Divider(color: p.line, height: 1),
+                      ],
+                      if (battery != null) ...[
+                        SetRow(LucideIcons.batteryMedium, C.green,
+                            l?.devicesBattery ?? 'Battery',
+                            value: '${battery.round()}%', chevron: false),
                         Divider(color: p.line, height: 1),
                       ],
                       if (sensorFirmwareReports case final reports?)
@@ -2901,18 +2908,16 @@ class DeviceDetailView extends StatelessWidget {
                         Divider(color: p.line, height: 1),
                         SetRow(LucideIcons.downloadCloud, C.blue,
                             l?.devicesSyncNow ?? 'Sync now',
-                            // Only Oura genuinely fetches held history off a
-                            // cursor; every other `onSync` wired today is a
-                            // bounded listen window with no request and no
-                            // stored-history drain — see e.g.
-                            // `SessionLink.sync()`.
-                            // Claiming a "fetch" for those would be a promise
-                            // the connect does not keep.
-                            sub: s.family == 'oura'
-                                ? (l?.devicesSyncNowSub ??
-                                    'Fetch whatever it has been holding')
-                                : (l?.devicesSyncNowSubListen ??
-                                    'Listen for whatever it sends right now'),
+                            // Coros and the thermometer are a bounded listen
+                            // window with no stored-history request; claiming a
+                            // "fetch" for those would be a promise the connect
+                            // does not keep. Every other `onSync` reads what
+                            // the device stored.
+                            sub: s.family == 'coros' || s.family == 'thermometer'
+                                ? (l?.devicesSyncNowSubListen ??
+                                    'Listen for whatever it sends right now')
+                                : (l?.devicesSyncNowSub ??
+                                    'Fetch whatever it has been holding'),
                               onTap: onSync,
                             ),
                           ],
