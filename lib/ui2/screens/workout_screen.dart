@@ -1249,6 +1249,10 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   String? _importNote;
   bool _importFailed = false;
 
+  /// Bumped as a tapped import starts and ends: an automatic one that
+  /// overlaps it stays quiet.
+  int _importRun = 0;
+
   @override
   void initState() {
     super.initState();
@@ -1272,8 +1276,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     }
     // Never prompts: the tick only arms the hourly sweep. The refresh icon
     // beside it is what asks for access, so say so when it is still needed.
+    final run = _importRun;
     final res = await AutoWorkoutImport.maybeRun();
-    if (!mounted || !_autoImport || _importing) return;
+    if (!mounted || !_autoImport || _importing || run != _importRun) return;
     final failed = res == AutoImportOutcome.failed;
     if (!failed && res != AutoImportOutcome.skipped) return;
     final loc = AppLocalizations.of(context);
@@ -1297,6 +1302,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   /// after the fact, which a "since last time" cursor would miss forever.
   Future<void> _importWorkouts({bool silent = false}) async {
     if (_importing) return;
+    _importRun++;
     setState(() {
       _importing = true;
       // The auto path shares this body but must not speak over it: no note
@@ -1365,6 +1371,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         _importFailed = true;
       });
     } finally {
+      _importRun++;
       if (mounted) {
         setState(() => _importing = false);
         reload();

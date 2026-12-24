@@ -145,6 +145,9 @@ class _PairingScreenState extends State<PairingScreen> {
   BleBlocker? _blocker;
   bool _usedAccessoryPicker = false;
 
+  /// Handed to the app: leaving no longer stops it, so Back is not offered.
+  bool _committing = false;
+
   @override
   void initState() {
     super.initState();
@@ -169,6 +172,7 @@ class _PairingScreenState extends State<PairingScreen> {
       if (!mounted) return;
       _usedAccessoryPicker = accessorySetup;
       if (accessorySetup) {
+        setState(() => _committing = true);
         if (widget.replacing) {
           await app.replaceViaAccessorySetup();
         } else {
@@ -182,6 +186,7 @@ class _PairingScreenState extends State<PairingScreen> {
           if (mounted) setState(() => _phase = PairPhase.notFound);
           return;
         }
+        setState(() => _committing = true);
         if (widget.replacing) {
           await app.replaceWith(found);
         } else {
@@ -205,6 +210,8 @@ class _PairingScreenState extends State<PairingScreen> {
         _phase = classifyPairError(e, bondRefusals: app.device.bondRefusals);
         _detail = '$e';
       });
+    } finally {
+      if (mounted) setState(() => _committing = false);
     }
   }
 
@@ -216,7 +223,7 @@ class _PairingScreenState extends State<PairingScreen> {
         onPair: _pair,
         onSkip: widget.onSkip,
         resetEntry: widget.modelKnown && !_usedAccessoryPicker ? widget.entry : null,
-        onPickDifferent: Navigator.of(c).canPop()
+        onPickDifferent: !_committing && Navigator.of(c).canPop()
             ? () => Navigator.of(c).maybePop()
             : null,
       );

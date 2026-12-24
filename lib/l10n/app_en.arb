@@ -8276,7 +8276,7 @@
   "@homeNoPlanWhyStale": {
     "description": "Reason there is no plan: the cross-day rollup they come from is being rebuilt."
   },
-  "homeNoPlanWhyNone": "No step, strain or sleep targets yet.",
+  "homeNoPlanWhyNone": "Not enough data for step, strain or sleep targets yet.",
   "@homeNoPlanWhyNone": {
     "description": "Reason there is no plan: no baselines are established yet."
   },

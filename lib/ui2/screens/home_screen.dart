@@ -4319,7 +4319,7 @@ class _HomeScreenState extends State<HomeScreen>
                 // withheld.
                 why: d.insightsStale != null
                     ? (l?.homeNoPlanWhyStale ?? 'Your trends are being updated. This takes a minute after a sync.')
-                    : (l?.homeNoPlanWhyNone ?? 'No step, strain or sleep targets yet.'),
+                    : (l?.homeNoPlanWhyNone ?? 'Not enough data for step, strain or sleep targets yet.'),
               ) ??
             const SizedBox.shrink()
         : Surface(

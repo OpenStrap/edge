@@ -1671,7 +1671,7 @@
   "homeBedTime": "Deitar às {time}",
   "homeNoPlanTitle": "Ainda não há plano para hoje",
   "homeNoPlanWhyStale": "Suas tendências estão sendo atualizadas. Isso leva um minuto depois de uma sincronização.",
-  "homeNoPlanWhyNone": "Ainda não há metas de passos, esforço ou sono.",
+  "homeNoPlanWhyNone": "Ainda não há dados suficientes para metas de passos, esforço ou sono.",
   "homeGreetingStillUp": "Ainda acordado",
   "homeGreetingMorning": "Bom dia",
   "homeGreetingAfternoon": "Boa tarde",

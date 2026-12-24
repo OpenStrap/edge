@@ -7848,7 +7848,7 @@
   "@homeNoPlanWhyStale": {
     "description": "Reason there is no plan: the cross-day rollup they come from is being rebuilt."
   },
-  "homeNoPlanWhyNone": "ยังไม่มีเป้าหมายก้าว ความหนัก หรือการนอน",
+  "homeNoPlanWhyNone": "ยังมีข้อมูลไม่พอสำหรับเป้าหมายก้าว ความหนัก หรือการนอน",
   "@homeNoPlanWhyNone": {
     "description": "Reason there is no plan: no baselines are established yet."
   },

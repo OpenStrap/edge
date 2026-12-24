@@ -1711,7 +1711,7 @@
   "homeBedTime": "A letto {time}",
   "homeNoPlanTitle": "Ancora nessun piano per oggi",
   "homeNoPlanWhyStale": "Le tue tendenze sono in aggiornamento. Ci vuole un minuto dopo una sincronizzazione.",
-  "homeNoPlanWhyNone": "Ancora nessun obiettivo per passi, sforzo o sonno.",
+  "homeNoPlanWhyNone": "Ancora dati insufficienti per gli obiettivi di passi, sforzo o sonno.",
   "homeGreetingStillUp": "Ancora sveglio",
   "homeGreetingMorning": "Buongiorno",
   "homeGreetingAfternoon": "Buon pomeriggio",

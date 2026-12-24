@@ -1724,7 +1724,7 @@
   "homeBedTime": "Schlafenszeit {time}",
   "homeNoPlanTitle": "Noch kein Plan für heute",
   "homeNoPlanWhyStale": "Die tagesübergreifenden Auswertungen, auf denen er beruht, werden gerade neu berechnet.",
-  "homeNoPlanWhyNone": "Noch keine Ziele für Schritte, Strain oder Schlaf.",
+  "homeNoPlanWhyNone": "Noch nicht genug Daten für Ziele bei Schritten, Strain oder Schlaf.",
   "homeGreetingStillUp": "Noch wach",
   "homeGreetingMorning": "Guten Morgen",
   "homeGreetingAfternoon": "Guten Nachmittag",
