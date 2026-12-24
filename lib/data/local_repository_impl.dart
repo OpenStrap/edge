@@ -2444,6 +2444,11 @@ class LocalRepositoryImpl extends LocalRepository {
       // search refuses to run across one instead of reporting the day of a
       // version bump as a finding about the user.
       'algo_breaks': _algoBreaks(versions),
+      // Days another vendor's algorithm scored. Drawn like any other, but
+      // nothing may compute a band day against them.
+      'imported_dates': (await LocalDb.withReadExecutor(
+              (db) => LocalDb.importedDates(executor: db)))
+          .toList(),
       'coverage_devices': coverageDevices,
       // WHAT WAS RECORDING, for the middle row of §6.2's readout. Queried ONLY
       // when the day sets above already name two or more devices — a
