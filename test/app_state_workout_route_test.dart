@@ -206,6 +206,24 @@ void main() {
       await finish(app);
     });
 
+    test('a recorder whose stream errored listens again and keeps its route',
+        () async {
+      final app = await run('w4-t1c', 'running');
+      spies.emitFix(51.0, 0.0);
+      await until(() => app.routeTracker!.pointCount == 1);
+      final tracker = app.routeTracker;
+      spies.emitGeoError('SOMETHING_ELSE');
+      await until(() => app.routeLocationIssue != null);
+      expect(app.routeLocationIssue, GpsPermissionStatus.error);
+      await app.retryRouteTracking();
+      await until(() => spies.geoListens == 2 && spies.geoListening);
+      expect(identical(app.routeTracker, tracker), isTrue);
+      expect(app.routeLocationIssue, isNull);
+      spies.emitFix(51.001, 0.0);
+      await until(() => app.routeTracker!.pointCount == 2);
+      await finish(app);
+    });
+
     test('with no workout, or a non-route one, it does nothing', () async {
       final app = AppState.forTesting();
       await app.retryRouteTracking();

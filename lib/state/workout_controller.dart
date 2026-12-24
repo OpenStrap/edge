@@ -295,8 +295,9 @@ class WorkoutController {
 
   DateTime _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// The lock screen was last told the session is paused.
-  bool _laPaused = false;
+  /// The lock screen was last told the session is paused. Null after a
+  /// relaunch: what it shows is unknown, so the next tick tells it either way.
+  bool? _laPaused = false;
 
   /// Last time this session's tallies were snapshotted to
   /// `live_workout_tally` — see [_persistLiveWorkoutTally]. Throttled the same
@@ -758,10 +759,27 @@ class WorkoutController {
   }
 
   /// Re-attempt route tracking after the user fixed permissions (returns from
-  /// Settings). No-op unless a route-eligible session is live without a tracker.
+  /// Settings) or a recorder's stream errored. No-op while one records fine.
   Future<void> retryRouteTracking() async {
     final w = activeWorkout;
-    if (w == null || w.workoutId == null || _routeTracker != null) return;
+    if (w == null || w.workoutId == null) return;
+    final rt = _routeTracker;
+    if (rt != null) {
+      if (rt.error.value == null) return;
+      final perm = await GpsSource.ensurePermission();
+      if (_hostDisposed() ||
+          !identical(_routeTracker, rt) ||
+          rt.error.value == null) {
+        return;
+      }
+      if (perm != GpsPermissionStatus.granted) {
+        routeLocationIssue = perm;
+        _notify();
+        return;
+      }
+      await rt.restart(() => GpsSource.stream(standstillFixes: _autoPause()));
+      return;
+    }
     await _maybeStartRouteTracking(w.workoutId!, w.type);
   }
 
@@ -943,6 +961,7 @@ class WorkoutController {
           _setWorkoutActive(true);
           ScreenWake.enable();
           LiveActivity.resume();
+          _laPaused = null;
           _nudgeLive(); // a resumed workout owns its streams too
         } else {
           // A stale live row has no end_ts (it was never stopped). We don't
@@ -1690,7 +1709,8 @@ class WorkoutController {
         unawaited(_nudgeIdleWorkout(w));
       }
       // Once per pause: the lock-screen clock holds with the app's.
-      if (!_laPaused) {
+      // Not before the activity is up, or the one push would be dropped.
+      if (_laPaused != true && LiveActivity.isActive) {
         _laPaused = true;
         _pushLiveActivity(w, null, now, paused: true);
       }
@@ -1790,7 +1810,7 @@ class WorkoutController {
     // frame is held instead; the native bridge stamps each push with a stale
     // date about a minute out, and the widget blanks HR and zone once it passes.
     // A resume goes out at once, reading or not, to start the clock again.
-    if (_laPaused ||
+    if (_laPaused != false ||
         (hr != null && DateTime.now().difference(_lastLaPush).inSeconds >= 4)) {
       _laPaused = false;
       _lastLaPush = DateTime.now();

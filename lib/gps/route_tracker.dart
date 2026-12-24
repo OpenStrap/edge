@@ -235,6 +235,21 @@ class RouteTracker {
     });
   }
 
+  /// Listen again after [error]: the route so far stays, only the
+  /// subscription is replaced.
+  Future<void> restart(Stream<GpsSample> Function() source) async {
+    final old = _sub;
+    if (old == null || _stopped) return;
+    error.value = null;
+    try {
+      await old.cancel();
+    } catch (_) {}
+    if (_stopped) return; // stopped during the cancel
+    _sub = null;
+    _watchdog?.cancel();
+    start(source());
+  }
+
   void _onSample(GpsSample s) {
     if (_stopped) return;
     if (s.accuracy != null && s.accuracy! > maxAccuracyM) return;
