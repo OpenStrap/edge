@@ -2474,6 +2474,11 @@
     "description": "Fallback clause when the Rough Night card has no named moved measurements."
   },
   "roughNightJoinLast": "{rest} และ{last}",
+  "roughNightDrinkAsk": "เมื่อคืนคุณดื่มแอลกอฮอล์ไหม",
+  "roughNightDrinkYes": "ดื่ม",
+  "roughNightDrinkNo": "ไม่ได้ดื่ม",
+  "roughNightDrinkHeading": "ผลต่อคืนของคุณ",
+  "roughNightDrinkRow": "{name} {value} ปกติ {usual} ({delta})",
   "driverBreakdownHigherThanUsual": "สูงกว่าปกติของคุณ",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."
