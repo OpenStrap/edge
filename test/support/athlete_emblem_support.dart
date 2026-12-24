@@ -15,8 +15,10 @@ AthleteResult athleteResult(AthleteType t, {bool partial = false}) =>
     });
 
 Future<void> pumpAthlete(WidgetTester t, Widget home,
-    {bool reducedMotion = false}) async {
-  t.view.physicalSize = const Size(400 * 3, 1200 * 3);
+    {bool reducedMotion = false,
+    Size screen = const Size(400, 1200),
+    double textScale = 1}) async {
+  t.view.physicalSize = screen * 3;
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(
@@ -25,7 +27,9 @@ Future<void> pumpAthlete(WidgetTester t, Widget home,
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     builder: (c, child) => MediaQuery(
-        data: MediaQuery.of(c).copyWith(disableAnimations: reducedMotion),
+        data: MediaQuery.of(c).copyWith(
+            disableAnimations: reducedMotion,
+            textScaler: TextScaler.linear(textScale)),
         child: child!),
     home: home,
   ));

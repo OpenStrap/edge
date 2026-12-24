@@ -1,6 +1,8 @@
 // ATHLETE TYPE: the name, and which side each of its three axes is on. The
 // rules are in lib/compute/athlete_type.dart.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -16,8 +18,11 @@ import 'detail_load.dart';
 import 'home_screen.dart' show go;
 import 'metric_detail.dart' show detailScaffold;
 
-/// The emblem's width on this screen, from the design hand-off.
-const double kAthleteDetailEmblem = 72;
+/// The emblem's width here: it is the hero of the screen, about 72% of the
+/// width. On a short screen (a phone on its side) the height holds it back so
+/// the name still shows under it.
+double athleteHeroSize(Size screen) =>
+    math.min(screen.width * .72, screen.height * .6).clamp(220.0, 320.0);
 
 class AthleteTypeScreen extends StatefulWidget {
   const AthleteTypeScreen({super.key, this.data});
@@ -85,15 +90,21 @@ List<Widget> _body(BuildContext c, AthleteResult r) {
       )
     else ...[
       Padding(
-        padding: const EdgeInsets.only(top: S.x2, bottom: S.x3),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: AthleteEmblem(type, size: kAthleteDetailEmblem, turns: true),
+        padding: const EdgeInsets.only(top: S.x6, bottom: S.x8),
+        child: Center(
+          child: AthleteEmblem(type,
+              size: athleteHeroSize(MediaQuery.sizeOf(c)), turns: true),
         ),
       ),
-      Text(type.label, style: F.t1.copyWith(color: p.ink)),
-      const SizedBox(height: S.x1),
-      Text(athleteTypeLine(l, type), style: F.body.copyWith(color: p.ink2)),
+      // One word: it shrinks to the width rather than break inside the name.
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(type.label, style: F.display.copyWith(color: p.ink)),
+      ),
+      const SizedBox(height: S.x2),
+      Text(athleteTypeLine(l, type),
+          textAlign: TextAlign.center,
+          style: F.body.copyWith(color: p.ink2)),
     ],
     Section(
       l?.atypeReadings ?? 'Your three readings',

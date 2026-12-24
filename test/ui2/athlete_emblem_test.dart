@@ -25,7 +25,8 @@ void main() {
         t, AthleteTypeScreen(data: athleteResult(AthleteType.raider)));
     final emblem = t.widget<AthleteEmblem>(find.byType(AthleteEmblem));
     expect(emblem.type, AthleteType.raider);
-    expect(emblem.size, 72);
+    expect(emblem.size, closeTo(288, .01), reason: '72% of 400');
+    expect(t.getCenter(find.byType(AthleteEmblem)).dx, closeTo(200, .5));
     await pumpUntil(t, () => emblemDrawn(t));
     expect(gesture, findsOneWidget);
     await t.drag(find.byType(AthleteEmblem), const Offset(60, 0));
@@ -34,6 +35,51 @@ void main() {
     // It springs home and then stops asking for frames.
     await t.pumpAndSettle(const Duration(milliseconds: 16));
     expect(t.takeException(), isNull);
+  });
+
+  test('the hero size on a phone, a small phone, a tablet and on its side', () {
+    expect(athleteHeroSize(const Size(390, 844)), closeTo(280.8, .01));
+    expect(athleteHeroSize(const Size(320, 568)), closeTo(230.4, .01));
+    expect(athleteHeroSize(const Size(280, 600)), 220);
+    expect(athleteHeroSize(const Size(820, 1180)), 320);
+    expect(athleteHeroSize(const Size(844, 390)), 234);
+  });
+
+  for (final (name, screen) in [
+    ('a 320 wide phone', const Size(320, 568)),
+    ('a phone on its side', const Size(844, 390)),
+  ]) {
+    testWidgets('$name with large text: nothing overflows, all reachable',
+        (t) async {
+      await pumpAthlete(
+          t, AthleteTypeScreen(data: athleteResult(AthleteType.adventurer)),
+          screen: screen, textScale: 3.1);
+      await pumpUntil(t, () => emblemDrawn(t));
+      expect(t.takeException(), isNull);
+      await t.scrollUntilVisible(
+          find.textContaining('Calculated from your last 90 days'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('on the emblem, up and down scrolls and sideways turns',
+      (t) async {
+    await pumpAthlete(
+        t, AthleteTypeScreen(data: athleteResult(AthleteType.raider)),
+        screen: const Size(390, 500));
+    await pumpUntil(t, () => emblemDrawn(t));
+    double at() => t
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
+    await t.drag(find.byType(AthleteEmblem), const Offset(80, 0));
+    expect(at(), 0);
+    await t.pumpAndSettle(const Duration(milliseconds: 16));
+    await t.drag(find.byType(AthleteEmblem), const Offset(0, -120));
+    await t.pump();
+    expect(at(), greaterThan(0));
+    await t.pumpAndSettle(const Duration(milliseconds: 16));
   });
 
   testWidgets('a partial type has none', (t) async {
