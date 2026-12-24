@@ -5,7 +5,7 @@
 import 'package:flutter/material.dart' show TimeOfDay;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/screens/sleep_detail.dart'
-    show correctedSleepWindow;
+    show correctedSleepWindow, windowEndingOn;
 
 void main() {
   const seven = TimeOfDay(hour: 7, minute: 0);
@@ -41,5 +41,19 @@ void main() {
         const TimeOfDay(hour: 23, minute: 10), seven);
     expect(on, onset);
     expect(off, DateTime(2026, 8, 19, 7, 0));
+  });
+
+  // "I was asleep" has no measured night to be near: the window ends on the
+  // opened day, or it would replace the day before's night.
+  test('a typed window always ends on the opened day', () {
+    final day = DateTime(2026, 8, 19);
+    const noon = TimeOfDay(hour: 12, minute: 0);
+    const nineteen = TimeOfDay(hour: 19, minute: 0);
+    expect(windowEndingOn(day, noon, nineteen),
+        (DateTime(2026, 8, 19, 12), DateTime(2026, 8, 19, 19)));
+    expect(windowEndingOn(day, const TimeOfDay(hour: 23, minute: 0), seven),
+        (DateTime(2026, 8, 18, 23), DateTime(2026, 8, 19, 7)));
+    expect(windowEndingOn(day, const TimeOfDay(hour: 0, minute: 30), seven),
+        (DateTime(2026, 8, 19, 0, 30), DateTime(2026, 8, 19, 7)));
   });
 }
