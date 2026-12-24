@@ -5709,6 +5709,23 @@ class BleEngine {
     }
   }
 
+  /// `decodeRecord(hex)?.ts` for a live frame, read off [inner] where the
+  /// layout is fixed: decodeRecord re-parses the hex and, for an R10, runs the
+  /// motion and step search over its IMU window only for it to be thrown away.
+  static int? _liveFrameTs(Uint8List inner, String hex) {
+    switch (inner[0]) {
+      case PacketType.realtimeImuStream:
+        return null; // raw-only, never a sample
+      case PacketType.realtimeData:
+        return inner.length >= 9 ? u32(inner, 2) : null;
+      case PacketType.realtimeRawData:
+        if (inner.length < 18) return null;
+        if (inner[1] == Record.r10) return u32(inner, 7);
+        if (!kKnownRecordVersions.contains(inner[1])) return null;
+    }
+    return decodeRecord(hex)?.ts;
+  }
+
   void _processImmediateFrame(Frame frame) {
     final pt = frame.packetType;
     // NOTE: metadata never reaches here — [FrameRoutePolicy] routes every
@@ -5723,15 +5740,19 @@ class BleEngine {
     if (pt == PacketType.realtimeData ||
         pt == PacketType.realtimeRawData ||
         pt == PacketType.realtimeImuStream) {
-      final liveHex = _innerHex(frame.inner);
-      // recTs = the frame's REAL device time (epoch sec) — cheap decode, for the
-      // ephemeral sink (e.g. spot-check buffering). Null if undecodable.
-      final liveTs = decodeRecord(liveHex)?.ts;
-      onLiveFrame?.call(
-        pt,
-        liveHex,
-        (liveTs != null && liveTs > 0) ? liveTs : null,
-      );
+      // The headless engine wires no live sink, so it skips the hex entirely.
+      final liveSink = onLiveFrame;
+      if (liveSink != null) {
+        final liveHex = _innerHex(frame.inner);
+        // recTs = the frame's REAL device time (epoch sec), for the ephemeral
+        // sink (e.g. spot-check buffering). Null if undecodable.
+        final liveTs = _liveFrameTs(frame.inner, liveHex);
+        liveSink(
+          pt,
+          liveHex,
+          (liveTs != null && liveTs > 0) ? liveTs : null,
+        );
+      }
       // WHOOP MG live filtered ECG (type 43, data revision 17). Parsed here,
       // delivered synchronously, never persisted by the engine — the ECG
       // owner keeps only the accepted window (RAM otherwise). A frame that

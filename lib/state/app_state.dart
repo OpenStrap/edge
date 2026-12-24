@@ -5021,8 +5021,9 @@ class AppState extends ChangeNotifier {
     // A 0x2B envelope also carries gen5 Maverick's rev-21 100 Hz IMU record
     // (byte[1] != 10) — realtimeRr already yields no beats from it, but it
     // should not occupy the breathing R-R buffer at all (edge#286).
-    final isRrBearing = pt == 0x28 || (pt == 0x2B && proto.isR10Record(hex));
-    if ((breathingActive || breathingWindowOpen) && isRrBearing) {
+    // Checked last: isR10Record parses the whole frame's hex.
+    if ((breathingActive || breathingWindowOpen) &&
+        (pt == 0x28 || (pt == 0x2B && proto.isR10Record(hex)))) {
       _breathingController.tapFrame(hex);
     }
     // LIVE STEP COUNTER. Gen4: dedicated 0x33 IMU (~10 frames/s × 10 samples)
@@ -5051,7 +5052,11 @@ class AppState extends ChangeNotifier {
     try {
       // Gen5 Maverick live IMU is 0x2B; gen4 stays on frameAccel (0x33 / R10).
       // protocol's gen5 path abstains unless the record is the IMU buffer.
-      return proto.frameAccelForBand(hex);
+      // A 0x33 frame can only be gen4's, so it skips the gen5 attempt, which
+      // would parse the same hex a second time.
+      return hex.startsWith('33')
+          ? proto.frameAccel(hex)
+          : proto.frameAccelForBand(hex);
     } catch (_) {
       return null;
     }
