@@ -24,6 +24,9 @@ class CommunityNudge extends StatefulWidget {
   // scroll, and a rebuild would find the cooldown it just started.
   static List<_Ask>? _session;
 
+  /// Fires when an ask is taken down, by this card or by one it replaced.
+  static final _hides = ValueNotifier(0);
+
   /// "Reset all data" starts the asks over with everything else.
   static void resetSession() => _session = null;
 
@@ -62,6 +65,7 @@ class _CommunityNudgeState extends State<CommunityNudge> {
   @override
   void initState() {
     super.initState();
+    CommunityNudge._hides.addListener(_onHide);
     final dev = Prefs.getBool(Prefs.devMode, false);
     List<_Ask> due() => [for (final a in _Ask.values) if (_eligible(a)) a];
     // Developer mode shows every ask, so its list is never the session's.
@@ -104,16 +108,23 @@ class _CommunityNudgeState extends State<CommunityNudge> {
   }
 
   void _hide(_Ask a) {
-    // Before the mounted check: the next mount reuses the session's list.
+    // The card's CTA awaits open3rdPartyLink before calling this, so this
+    // state can be gone by now: the session's list and the listener reach
+    // whichever card is up instead.
     CommunityNudge._session?.remove(a);
-    // The card's CTA awaits open3rdPartyLink before calling this — if the
-    // widget tree was torn down while that was in flight, setState here
-    // would throw after dispose.
-    if (!mounted) return;
     // Always take the card down on tap. Dev mode still ignores the saved
     // dismissal/cooldown (see _eligible), so it comes back the next time
     // Home is shown (see didChangeDependencies).
-    setState(() => _asks.remove(a));
+    _asks.remove(a);
+    CommunityNudge._hides.value++;
+  }
+
+  void _onHide() => setState(() {});
+
+  @override
+  void dispose() {
+    CommunityNudge._hides.removeListener(_onHide);
+    super.dispose();
   }
 
   @override

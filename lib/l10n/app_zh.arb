@@ -4850,7 +4850,7 @@
   "pairSensorExplainerWearableMain": "当它是你的当前佩戴设备时，你的评分来自这台设备。它的数据属于实验性质。",
   "pairSensorExplainerThermometer": "它的读数会以它的名称保存。",
   "pairSensorExplainerMeasurementSwitch": "它的读数会以它的名称保存。在个人资料中使用这些读数属于实验功能，可在它的设备页面开启。",
-  "pairSensorExplainerWorkoutSwitch": "用于锻炼时的心率，并不能取代你的手环。在它的设备页面开启“锻炼时使用”后，锻炼进行时才会记录（实验功能）。",
+  "pairSensorExplainerWorkoutSwitch": "用于锻炼时的心率，并不能取代你的手环。在它的设备页面开启“在锻炼时使用”后，锻炼进行时才会记录（实验功能）。",
   "pairSensorTurnOnFromPage": "在设备页面开启",
   "voiceCuesSampleFailed": "无法播放试听。请检查网络连接。",
   "reportMyReportsCopySub": "点按复制 ID。将于 {date} 删除",

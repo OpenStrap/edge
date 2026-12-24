@@ -4850,7 +4850,7 @@
   "pairSensorExplainerWearableMain": "Mientras sea tu wearable activo, tus puntuaciones salen de él. Sus cifras son experimentales.",
   "pairSensorExplainerThermometer": "Sus lecturas se guardan con su nombre.",
   "pairSensorExplainerMeasurementSwitch": "Sus lecturas se guardan con su nombre. Usarlas en tu perfil es experimental; actívalo desde su página.",
-  "pairSensorExplainerWorkoutSwitch": "Frecuencia cardiaca para entrenamientos; no sustituye a tu pulsera. Registra durante un entrenamiento cuando «Usar en los entrenamientos» está activado en su página (experimental).",
+  "pairSensorExplainerWorkoutSwitch": "Frecuencia cardiaca para entrenamientos; no sustituye a tu pulsera. Registra durante un entrenamiento cuando «Usar durante los entrenamientos» está activado en su página (experimental).",
   "pairSensorTurnOnFromPage": "Actívalo en la página del dispositivo",
   "voiceCuesSampleFailed": "No se pudo reproducir la muestra. Revisa tu conexión.",
   "reportMyReportsCopySub": "Toca para copiar el ID. Se borra el {date}",

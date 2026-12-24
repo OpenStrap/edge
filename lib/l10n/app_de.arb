@@ -4850,7 +4850,7 @@
   "pairSensorExplainerWearableMain": "Solange es dein aktives Wearable ist, stammen deine Werte von diesem Gerät. Seine Zahlen sind experimentell.",
   "pairSensorExplainerThermometer": "Seine Messwerte werden unter seinem Namen gespeichert.",
   "pairSensorExplainerMeasurementSwitch": "Seine Messwerte werden unter seinem Namen gespeichert. Sie in deinem Profil zu verwenden ist experimentell; schalte es auf der Geräteseite ein.",
-  "pairSensorExplainerWorkoutSwitch": "Herzfrequenz für Trainings; es ersetzt dein Band nicht. Es zeichnet während eines Trainings auf, sobald „Beim Training verwenden“ auf seiner Seite eingeschaltet ist (experimentell).",
+  "pairSensorExplainerWorkoutSwitch": "Herzfrequenz für Trainings; es ersetzt dein Band nicht. Es zeichnet während eines Trainings auf, sobald „Beim Training nutzen“ auf seiner Seite eingeschaltet ist (experimentell).",
   "pairSensorTurnOnFromPage": "Auf der Geräteseite einschalten",
   "voiceCuesSampleFailed": "Die Hörprobe konnte nicht abgespielt werden. Prüfe deine Verbindung.",
   "reportMyReportsCopySub": "Zum Kopieren der ID tippen. Wird am {date} gelöscht",
