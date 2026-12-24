@@ -198,7 +198,7 @@ void main() {
       expect(find.text('Every day: From the ring’s own sleep stages'), findsOneWidget);
       expect(find.text('Every day: Estimated for the first 14 nights'), findsOneWidget);
       expect(find.text('Every day: Provisional estimate; needs a few nights'), findsOneWidget);
-      expect(find.text('Experimental. Once paired, it fills days that have no band data.'), findsOneWidget);
+      expect(find.text('Experimental. While it is your active wearable, it fills days that have no band data.'), findsOneWidget);
       expect(find.text('Pair Oura Ring'), findsOneWidget);
       expect(find.text('Pair it as my band'), findsNothing);
     });

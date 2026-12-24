@@ -3125,11 +3125,33 @@ class _HomeScreenState extends State<HomeScreen>
     }
     if (!mounted) return;
     _syncTapTimer?.cancel();
+    // It joined a connection that is still coming up: keep saying so until
+    // records land, or the grace runs out.
+    if (_bandPending(context)) {
+      _syncTapTimer = Timer(_tapGrace, _settleTap);
+    } else {
+      _settleTap();
+    }
+  }
+
+  void _settleTap() {
+    if (!mounted) return;
     final missed = _bandFault(context) != null;
     setState(() {
       _syncTapped = false;
       _syncMissed = missed;
     });
+  }
+
+  bool _bandPending(BuildContext c) {
+    try {
+      final app = c.read<AppState>();
+      return app.isPaired &&
+          const {BandCondition.connecting, BandCondition.scanning}
+              .contains(app.engine.bandStatus.condition);
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Why the paired band is not linked, or null when it is (or is on its way,

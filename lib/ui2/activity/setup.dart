@@ -553,7 +553,14 @@ class _ActivitySetupState extends State<ActivitySetup> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Bounded, and scrolled from the bottom: at large text the card
+              // must not push Start off the screen.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(c).height * 0.6),
+                child: SingleChildScrollView(
+                  reverse: true,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
                 // Beside the button that was refused: at the end of the list
                 // it sat below the fold, and Start looked like it did nothing.
                 if (_refused) ...[
@@ -575,7 +582,9 @@ class _ActivitySetupState extends State<ActivitySetup> {
                     icon: LucideIcons.play,
                     color: a.color,
                     onTap: _starting ? null : _start),
-              ]),
+                  ]),
+                ),
+              ),
             ),
           ],
         ),

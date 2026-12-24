@@ -672,7 +672,7 @@ class PairSensorView extends StatelessWidget {
                               'A sports watch. Each sync reads battery and a few seconds of heart rate. No workout uses it, and its readings never feed a score.',
                         DeviceCategory.wearable =>
                           l?.pairSensorExplainerWearableMain ??
-                              'Once paired, your scores come from it. Its numbers are experimental.',
+                              'While it is your active wearable, your scores come from it. Its numbers are experimental.',
                         // No use switch on a thermometer's page.
                         _ when adapterId == kThermometer.id =>
                           l?.pairSensorExplainerThermometer ??

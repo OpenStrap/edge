@@ -104,7 +104,8 @@ void main() {
     expect(find.text('Use readings (weight) in your numbers'), findsOneWidget);
     expect(
         find.text('Your newest weighing becomes your profile weight, if it is '
-            'within 10% of it.'),
+            'within 10% of it. With no profile weight yet, any weighing is '
+            'used.'),
         findsOneWidget);
     await _flip(t);
     expect(await t.runAsync(() => wearableEnabled('miscale2')), isTrue);

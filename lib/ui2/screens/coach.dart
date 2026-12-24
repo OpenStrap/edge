@@ -1345,6 +1345,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final chosen = _model.isNotEmpty ? _model : _search.text.trim();
     final l = AppLocalizations.of(context);
     if (chosen.isEmpty) {
