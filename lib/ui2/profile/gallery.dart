@@ -76,6 +76,8 @@ import '../ui2.dart';
 import 'devices.dart';
 import 'profile.dart';
 import 'wearable_numbers.dart';
+import '../streak/streak_gallery_award.dart';
+import '../streak/streak_gallery_screens.dart';
 
 /// A deterministic series — a gallery cannot depend on random data.
 final _series =
@@ -811,6 +813,12 @@ final _metres = List<double>.generate(
     120, (i) => 180 + 240 * sin(i / 120 * pi) + (i % 7) * 3.0);
 
 Map<String, Widget> extraCases() => {
+      // Activity streak (lib/ui2/streak). The cases are built in the two files
+      // imported above so the fixtures live beside the widgets they feed:
+      // AwardHero, StreakTile, StreakHomeBadge, StreakHomeCard, StreakHeatMap, StreakCard and
+      // StreakSheetBody (and StreakUnlockSheet, once it joins).
+      ...awardGalleryCases(),
+      ...streakScreensGalleryCases(),
       // The edge treatment that tells a horizontal row it continues. Swept
       // rather than photographed because the state worth seeing is the one a
       // still cannot hold: it is ABSENT when the content fits, present when it
@@ -1282,6 +1290,13 @@ Map<String, Widget> extraCases() => {
           ),
         );
       }),
+      'progress_bar': Surface(
+        child: Column(children: [
+          progressBar(frac: .4, color: C.orange),
+          const SizedBox(height: S.x3),
+          progressBar(frac: .4, color: C.orange, height: 6),
+        ]),
+      ),
       'activity_pace_bar': Builder(
         builder: (c) => Surface(
           child: Column(children: [

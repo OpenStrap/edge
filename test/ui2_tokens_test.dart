@@ -208,6 +208,10 @@ const _notComponents = {
   'CompareDays',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
+  // The streak screen: a pushed page around StreakSheetBody, which the
+  // gallery holds (streak_gallery_screens.dart); pumped by
+  // test/ui2/streak_screen_test.dart.
+  'StreakScreen',
   // WHOOP MG ECG routes: the Heart Screener entry reads the database and
   // pushes; the capture screen owns a live BLE reading (a gallery case would
   // start one); the detail screen reads and deletes a reading and routes to
