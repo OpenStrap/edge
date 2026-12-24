@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -128,21 +129,43 @@ final _healthCopyName = RegExp(
     r'|restore-\d+\.db(-journal|-wal|-shm)?'
     r'|openstrap-ecg-\d{4}-\d{2}-\d{2}-\d{6}-[A-Za-z0-9_]+\.pdf(\.part)?)$');
 
+/// Scratch folders of an import or restore: the unpacked database, left
+/// behind when the app is killed mid-way. `backup_` is the android backup
+/// staging folder, leaked the same way.
+final _scratchDirName =
+    RegExp(r'^(backup_|openstrap_(restore|import|gz|noopbak|noopfix)_)');
+
 /// Delete every copy of the health record the app has handed to a share
 /// sheet or staged in [tmpRoot]: manual exports, selected-day exports, CSV
-/// runs, issue-report archives and their intermediates.
+/// runs, issue-report archives and their intermediates, import scratch
+/// folders, and the file picker's copies of what was imported.
+///
+/// With no [tmpRoot], both the cache directory and [Directory.systemTemp]
+/// are swept: they are different folders on Android and iOS, and imports
+/// unpack into the second.
 ///
 /// For "Delete everything". The retention sweeps above keep the newest
 /// couple on purpose, and the OS purges the cache only when it likes, so a
 /// reset that wiped the database still left whole plaintext copies of it
 /// behind. Best effort: one undeletable file must not fail the reset.
 Future<void> purgeSharedHealthCopies([Directory? tmpRoot]) async {
-  try {
-    tmpRoot ??= await getTemporaryDirectory();
-  } catch (_) {
+  if (tmpRoot == null) {
+    final Directory cache;
+    try {
+      cache = await getTemporaryDirectory();
+    } catch (_) {
+      return;
+    }
+    await purgeSharedHealthCopies(cache);
+    await purgeSharedHealthCopies(Directory.systemTemp);
+    // On iOS the picker leaves its copy in the temp root under the file's own
+    // name, so only the plugin's clear can catch it.
+    try {
+      if (Platform.isIOS) await FilePicker.platform.clearTemporaryFiles();
+    } catch (_) {}
     return;
   }
-  for (final name in const ['db_share', 'openstrap_csv']) {
+  for (final name in const ['db_share', 'openstrap_csv', 'file_picker']) {
     try {
       final d = Directory(p.join(tmpRoot.path, name));
       if (d.existsSync()) await d.delete(recursive: true);
@@ -151,9 +174,8 @@ Future<void> purgeSharedHealthCopies([Directory? tmpRoot]) async {
   try {
     for (final e in tmpRoot.listSync()) {
       final name = p.basename(e.path);
-      // backup_* is the android backup staging dir; a killed write leaks it.
       final hit = e is Directory
-          ? name.startsWith('backup_')
+          ? _scratchDirName.hasMatch(name)
           : e is File && _healthCopyName.hasMatch(name);
       if (!hit) continue;
       try {
