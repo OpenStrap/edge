@@ -221,6 +221,13 @@ void main() {
       expect(app.routeLocationIssue, isNull);
       spies.emitFix(51.001, 0.0);
       await until(() => app.routeTracker!.pointCount == 2);
+      // Switched off and back on in Settings: the return does the same.
+      spies.emitGeoError('LOCATION_SERVICES_DISABLED');
+      await until(() => app.routeLocationIssue != null);
+      await app.retryRouteAfterSettings();
+      await until(() => spies.geoListens == 3 && spies.geoListening);
+      expect(identical(app.routeTracker, tracker), isTrue);
+      expect(app.routeLocationIssue, isNull);
       await finish(app);
     });
 

@@ -787,7 +787,10 @@ class WorkoutController {
   /// where the live screen sends the user. Only after a named refusal: a start
   /// still waiting on its permission dialog has none, and must not get a twin.
   Future<void> retryRouteAfterSettings() async {
-    if (routeLocationIssue == null || _routeTracker != null) return;
+    if (routeLocationIssue == null) return;
+    // A recorder that errored is still there and needs its stream back.
+    final rt = _routeTracker;
+    if (rt != null && rt.error.value == null) return;
     if (!await GpsSource.isAllowed()) return;
     if (_hostDisposed() || routeLocationIssue == null) return;
     await retryRouteTracking();
