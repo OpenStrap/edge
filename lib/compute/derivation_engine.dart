@@ -9282,6 +9282,10 @@ class DerivationEngine {
   }
 
   Future<bool> _runCrossDay(Profile profile) async {
+    // Read first: a "delete everything" during the build must not get its
+    // rollup written back into the emptied database.
+    final resetGen = ResetGate.generation;
+    if (ResetGate.active) return false;
     try {
       final reviewRevision = await LocalDb.activityReviewRevision();
       // The zone the inputs are read in, taken BEFORE they are read: a change
@@ -9363,6 +9367,7 @@ class DerivationEngine {
       // later build the same day replaces both. null when the need abstained,
       // so a past day reads "—", never a stale value. No backfill: an earlier
       // day's need was never stored anywhere.
+      if (ResetGate.changedSince(resetGen)) return false;
       if (!await LocalDb.putReviewedBaseline('crossday', bundleJson, reviewRevision,
           series: (date: builtForDay, key: 'sleep_need_min', value: needMin))) {
         _log('crossday: newer activity review; leaving its refresh queued');
@@ -9493,6 +9498,7 @@ class DerivationEngine {
   }
 
   Future<List<Map<String, dynamic>>> _refreshCrossDayInputArtifact() async {
+    final resetGen = ResetGate.generation;
     // The DB read itself must stay on the main isolate (sqflite), but
     // decoding up to _crossDayWindow (90) full day payloads + re-encoding
     // them was previously ALL synchronous main-isolate work with zero
@@ -9587,7 +9593,9 @@ class DerivationEngine {
         })
       );
     }, _crossDayTimeout, label: 'crossday-input');
-    await LocalDb.putReviewedBaseline('crossday_input', json, reviewRevision);
+    if (!ResetGate.changedSince(resetGen)) {
+      await LocalDb.putReviewedBaseline('crossday_input', json, reviewRevision);
+    }
     return days;
   }
 

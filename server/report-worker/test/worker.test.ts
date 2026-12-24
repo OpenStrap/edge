@@ -379,6 +379,8 @@ describe("cleanup cron", () => {
     await setStat("bytes", n * 10);
     expect(await cleanup(e)).toEqual({ blobs: n - 1, rows: n - 1 });
     expect(await stat("bytes")).toBe(10);
+    expect(await e.DB.prepare("SELECT install_id, title, description, meta FROM reports").first())
+      .toEqual({ install_id: "", title: "", description: "", meta: "{}" });
     expect(await cleanup(e)).toEqual({ blobs: 1, rows: 1 });
     expect(await stat("bytes")).toBe(0);
   });

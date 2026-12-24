@@ -447,6 +447,8 @@ class MedDb {
     // already covered every merged day. Otherwise the latest: a day the older
     // time was never due on must not turn into misses. Logged doses show
     // whatever the start is.
+    // ponytail: one start for the whole entry, so unlogged days of the older
+    // time can drop out of adherence; a start per weekday would keep them.
     int at(int? since) => since ?? -1;
     final merged = [
       (days: to.days, since: old?.since),

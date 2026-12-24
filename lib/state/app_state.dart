@@ -837,6 +837,10 @@ class AppState extends ChangeNotifier {
   /// The days are in the database and the summaries built from them are not, so
   /// reporting only the row count would claim a success the user does not have.
   String? importRollupError;
+
+  /// The import also failed at something a re-analysis does not redo (adopting
+  /// settings, the step refit, the alarms), so one must not clear the notice.
+  bool _importSetupFailed = false;
   /// Set when a restore committed some pages and then stopped.
   String? lastImportPartial;
 
@@ -887,6 +891,7 @@ class AppState extends ChangeNotifier {
     lastImportPrefsRestored = 0;
     lastImportPrefsRefused = 0;
     importRollupError = null;
+    _importSetupFailed = false;
     lastImportArchiveSkipped = 0;
     lastImportArchiveRestored = 0;
     lastImportRowsRestored = 0;
@@ -937,6 +942,7 @@ class AppState extends ChangeNotifier {
       await LocalDb.refitAllLiveStepGains();
     } catch (e) {
       importRollupError = '$e';
+      _importSetupFailed = true;
     } finally {
       invalidateLiveStepCalibration();
       // Table rows can arrive without settings, including from older backups.
@@ -946,6 +952,7 @@ class AppState extends ChangeNotifier {
         if (isConnected) await _syncArmNextAlarmOccurrence();
       } catch (e) {
         importRollupError ??= '$e';
+        _importSetupFailed = true;
       }
     }
     // An import can MERGE calibration rows (`live_step_calibration`) in from the
@@ -3841,6 +3848,7 @@ class AppState extends ChangeNotifier {
       // A clean pass can return before the rollup (a restore with no decoded
       // data), so the post-import notice goes only once the rollup lands.
       if (importRollupError != null &&
+          !_importSetupFailed &&
           runError == null &&
           failedDays == 0 &&
           await _derive.rebuildRollup(_profile)) {
