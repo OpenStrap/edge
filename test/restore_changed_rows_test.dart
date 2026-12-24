@@ -212,7 +212,7 @@ void main() {
     test('$how: a measured day in the backup replaces an imported local one',
         () async {
       const same = '2026-10-12', older = '2026-10-13';
-      const newer = '2026-10-15';
+      const newer = '2026-10-15', partial = '2026-10-16';
       final db = await LocalDb.instance;
       Future<void> clear() async {
         for (final t in [
@@ -255,6 +255,14 @@ void main() {
         'day_id': newer,
         'algo_version': kAlgoVersion + 1,
       });
+      // Only the headline of this one was ever measured.
+      await db.insert('day_result', {
+        ...(await db.query('day_result',
+                where: 'day_id = ?', whereArgs: [same]))
+            .single,
+        'day_id': partial,
+        'partial': 1,
+      });
       await db.insert('metric_series', {
         ...(await db.query('metric_series',
                 where: "date = ? AND key = 'rhr'", whereArgs: [same]))
@@ -263,7 +271,7 @@ void main() {
       });
       final backup = await _snapshot('changed_rows.db');
       await clear();
-      for (final day in [same, older, newer]) {
+      for (final day in [same, older, newer, partial]) {
         await put(day, kAlgoVersion, 'import', 'whoop',
             {'rhr': 70, 'readiness': 90});
       }
@@ -274,17 +282,19 @@ void main() {
       } finally {
         LocalDb.debugRowByRowMerge = false;
       }
-      expect(
-          (jsonDecode((await LocalDb.dayResult(newer))!['payload_json']
-              as String) as Map)['who'],
-          'import',
-          reason: 'the readable day stays');
-      expect(
-          (await db.query('metric_series',
-                  where: "date = ? AND key = 'rhr'", whereArgs: [newer]))
-              .single['value'],
-          70.0,
-          reason: 'and so do its numbers');
+      for (final day in [newer, partial]) {
+        expect(
+            (jsonDecode((await LocalDb.dayResult(day))!['payload_json']
+                as String) as Map)['who'],
+            'import',
+            reason: '$day keeps its snapshot');
+        expect(
+            (await db.query('metric_series',
+                    where: "date = ? AND key = 'rhr'", whereArgs: [day]))
+                .single['value'],
+            70.0,
+            reason: '$day keeps its numbers');
+      }
       for (final day in [same, older]) {
         final row = (await LocalDb.dayResult(day))!;
         expect((jsonDecode(row['payload_json'] as String) as Map)['who'],

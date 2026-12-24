@@ -14443,18 +14443,16 @@ class LocalDb {
     // rebuilt from the other export's numbers while day detail serves ours.
     final finalizedDays = <String>{};
     // Days this device holds ONLY as an importer's snapshot. Where the backup
-    // brings the measured day, the snapshot goes: at the current algo version
-    // it would outrank an older measured row, and its scalars would sit under
-    // the measured day's stamp.
+    // brings a whole measured day this build can read, that day takes over and
+    // the snapshot goes: at the current algo version it would outrank an older
+    // measured row, and its scalars would sit under the measured day's stamp.
+    // Any other day keeps its snapshot, bundle and series alike.
     final importedOnly = <String>{};
-    // Only what this build can read: a newer build's day replaces nothing.
-    const measuredSql = 'skipped = 0 AND algo_version <= $_servedAlgoCeiling '
-        'AND payload_json NOT LIKE $_importedPayloadLike';
     Future<Set<String>> measuredDays(DatabaseExecutor ex) async => {
           for (final r in await ex.query(
             'day_result',
             columns: ['day_id'],
-            where: measuredSql,
+            where: 'skipped = 0 AND payload_json NOT LIKE $_importedPayloadLike',
             distinct: true,
           ))
             '${r['day_id']}',
@@ -14468,51 +14466,71 @@ class LocalDb {
     // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
     // `bulkAvailable` says the file can be attached at all.
     var bulkAvailable = false;
-    // Read off the backup, so both go before the tables that replace them: the
-    // series ahead of `metric_series`, the day rows ahead of `day_result`. A
-    // restore cut short anywhere between leaves no measured day here yet, and
-    // the next one does it all again.
-    // The backup's own snapshots of those days stay out too ([backupMeasured]).
-    // Read once: it walks every bundle in the file.
-    Set<String>? backupMeasured;
-    // Local snapshots that stay because the backup's day is from a newer
-    // build. Their series stay with them.
+    // The backup's days that may take over. Its own snapshots of those days
+    // stay out. Partial days have no series, and beside a newer build's row the
+    // series are that row's, so neither may.
+    var takeoverDays = const <String>{};
     final keptSnapshots = <String>{};
-    Future<void> dropReplacedSnapshots({required bool series}) async {
-      var measured = backupMeasured;
-      if (measured == null) {
+    var snapshotsSettled = false;
+    Future<void> settleSnapshots() async {
+      if (snapshotsSettled) return;
+      snapshotsSettled = true;
+      if (importedOnly.isNotEmpty) {
         try {
-          measured = await measuredDays(src);
-          if (importedOnly.isNotEmpty) {
-            keptSnapshots.addAll({
-              for (final r in await src.query(
-                'day_result',
-                columns: ['day_id'],
-                where: 'algo_version > $_servedAlgoCeiling',
-                distinct: true,
-              ))
-                '${r['day_id']}',
-            }.intersection(importedOnly).difference(measured));
-          }
+          final hasPartial = (await src.rawQuery(
+                  'PRAGMA table_info(day_result)'))
+              .any((c) => c['name'] == 'partial');
+          final barred = {
+            for (final r in await src.query(
+              'day_result',
+              columns: ['day_id'],
+              where: 'algo_version > $_servedAlgoCeiling'
+                  '${hasPartial ? ' OR (partial = 1 AND NOT EXISTS '
+                      '(SELECT 1 FROM day_result n '
+                      'WHERE n.day_id = day_result.day_id '
+                      'AND n.algo_version > day_result.algo_version))' : ''}',
+              distinct: true,
+            ))
+              '${r['day_id']}',
+          };
+          takeoverDays = importedOnly
+              .intersection(await measuredDays(src))
+              .difference(barred);
         } on DatabaseException {
-          // No such table or column in this file, or a damaged page: the
-          // table's own read below decides what that means.
-          measured = const {};
+          // No such table or column in this file, or a damaged page: nothing
+          // takes over, and the table's own read below reports it.
         }
-        backupMeasured = measured;
-        if (bulkAvailable) {
-          for (final day in keptSnapshots) {
-            await db.execute(
-                'INSERT INTO temp._restore_finalized_days (day_id) VALUES (?)',
-                [day]);
-          }
-        }
+        // A day derived here since the restore began is this device's own.
+        takeoverDays = takeoverDays.difference(await measuredDays(db));
+        keptSnapshots.addAll(importedOnly.difference(takeoverDays));
       }
-      final days = importedOnly.intersection(measured);
-      if (days.isEmpty) return;
+      if (!bulkAvailable) return;
+      await db.transaction((txn) async {
+        for (final (table, days) in [
+          ('_restore_kept_days', keptSnapshots),
+          ('_restore_takeover_days', takeoverDays),
+        ]) {
+          await txn.execute('DROP TABLE IF EXISTS temp.$table');
+          await txn.execute('CREATE TEMP TABLE $table (day_id TEXT PRIMARY KEY)');
+          final batch = txn.batch();
+          for (final day in days) {
+            batch.execute('INSERT INTO temp.$table (day_id) VALUES (?)', [day]);
+          }
+          await batch.commit(noResult: true);
+        }
+      });
+    }
+
+    // Both go before the tables that replace them: the series ahead of
+    // `metric_series`, the day rows ahead of `day_result`. A restore cut short
+    // anywhere between leaves no measured day here yet, and the next one does
+    // it all again.
+    Future<void> dropReplacedSnapshots({required bool series}) async {
+      await settleSnapshots();
+      if (takeoverDays.isEmpty) return;
       await db.transaction((txn) async {
         final batch = txn.batch();
-        for (final day in days) {
+        for (final day in takeoverDays) {
           if (!series) {
             batch.delete('day_result',
                 where: 'day_id = ? AND payload_json LIKE $_importedPayloadLike',
@@ -14824,17 +14842,19 @@ class LocalDb {
         filters.add('NOT EXISTS (SELECT 1 FROM temp._restore_protected_day_results p '
             'WHERE CAST(p.day_id AS TEXT) = CAST(${sourceColumn('day_id')} AS TEXT) AND '
             'CAST(p.algo_version AS TEXT) = CAST(${sourceColumn('algo_version')} AS TEXT))');
-        if (backupMeasured?.isNotEmpty ?? false) {
-          filters.add('NOT (${sourceColumn('payload_json')} LIKE '
-              '$_importedPayloadLike AND EXISTS (SELECT 1 FROM imp.day_result m '
-              'WHERE m.day_id = ${sourceColumn('day_id')} AND $measuredSql))');
-        }
+        filters.add('${sourceColumn('day_id')} NOT IN '
+            '(SELECT day_id FROM temp._restore_kept_days)');
+        filters.add('NOT (${sourceColumn('day_id')} IN '
+            '(SELECT day_id FROM temp._restore_takeover_days) AND '
+            '${sourceColumn('payload_json')} LIKE $_importedPayloadLike)');
       }
       if (t == 'metric_series' ||
           t == 'metric_series_version' ||
           t == 'metric_method') {
         filters.add('NOT EXISTS (SELECT 1 FROM temp._restore_finalized_days p '
             'WHERE CAST(p.day_id AS TEXT) = CAST(${sourceColumn('date')} AS TEXT))');
+        filters.add('${sourceColumn('date')} NOT IN '
+            '(SELECT day_id FROM temp._restore_kept_days)');
       }
       final unbounded = filters.isEmpty ? '1' : filters.join(' AND ');
       final where = ['s.rowid > ?', 's.rowid <= ?', ...filters].join(' AND ');
@@ -15120,6 +15140,8 @@ class LocalDb {
           await detachImp();
           if (t == 'metric_series' || t == 'day_result') {
             await dropReplacedSnapshots(series: t == 'metric_series');
+          } else if (t == 'metric_series_version' || t == 'metric_method') {
+            await settleSnapshots();
           }
           if (await mergeBulkTable(t)) continue;
           // The bulk copy can decline after it attached, and its own detach
@@ -15698,8 +15720,9 @@ class LocalDb {
                   )) {
                     continue; // locally finalized — never overwritten by import
                   }
-                  if ((backupMeasured?.contains('${row['day_id']}') ?? false) &&
-                      '${row['payload_json']}'.contains('"imported":true')) {
+                  if (keptSnapshots.contains('${row['day_id']}') ||
+                      (takeoverDays.contains('${row['day_id']}') &&
+                          '${row['payload_json']}'.contains('"imported":true'))) {
                     continue;
                   }
                   importedDays?.add('${row['day_id']}');
@@ -15862,6 +15885,7 @@ class LocalDb {
         tempTables: bulkAvailable ? [
           '_restore_rr_carried', '_restore_rr_src_max',
           '_restore_protected_day_results', '_restore_finalized_days',
+          '_restore_kept_days', '_restore_takeover_days',
         ] : const [],
         closeSource: true,
         preserveError: failed,
@@ -15878,7 +15902,7 @@ class LocalDb {
     if ((counts['sleep_nap'] ?? 0) > 0 ||
         (counts['activity_suggestions'] ?? 0) > 0 ||
         // A replaced night can give a nap beside it its time back.
-        importedOnly.any((backupMeasured ?? const {}).contains)) {
+        takeoverDays.isNotEmpty) {
       // Imported day bundles may be older than a decision we kept locally.
       // Recompose accepted naps after the merge, in bounded transactions.
       String cursor = '';
