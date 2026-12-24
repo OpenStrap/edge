@@ -518,6 +518,39 @@ void main() {
       expect(find.text('Alarm sent to the band'), findsOneWidget);
     });
 
+    testWidgets('confirming the same date leaves an off alarm off', (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'off',
+                  hour: 7,
+                  minute: 0,
+                  weekdaysMask: kAlarmOneTime,
+                  onceDate: '2026-12-16',
+                  enabled: false,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('07:00'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Date'));
+      await t.tap(find.text('Date'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved!.onceDate, '2026-12-16');
+      expect(saved!.enabled, isFalse);
+    });
+
     testWidgets('failed swipe-to-delete keeps row intact without crashing',
         (t) async {
       var attempts = 0;

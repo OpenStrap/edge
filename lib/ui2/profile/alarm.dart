@@ -1067,7 +1067,9 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
         e.hour != _hour ||
         e.minute != _minute ||
         e.weekdaysMask != mask ||
-        (_dateChanged && !_isRecurring);
+        (_dateChanged &&
+            !_isRecurring &&
+            dayLabelOf(_onceDate) != e.onceDate);
     final now = widget.nowProvider();
     if (enabled && !_isRecurring) {
       final at = DateTime(
