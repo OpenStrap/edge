@@ -2107,6 +2107,14 @@ class AppState extends ChangeNotifier {
       // holds the derive latch from before the gate went up, so no pass that
       // read the substrate before the wipe can write its days back after it.
       await LocalDb.wipeAll();
+      // The Android step counter keeps its own store and listener outside the
+      // database, so turning the flag off alone left deleted steps to come
+      // back. Off first: a sync starting now would arm the counter again.
+      phoneStepsEnabled = false;
+      _phoneStepsToken++;
+      _phoneStepsSync = null;
+      _phoneStepsSyncDays = 0;
+      await _phonePedometer.stop();
       SensorFirmware.clear();
       // The rows are gone; the cached fit is not. Without this a walk banked
       // after a data reset would still be corrected by the pre-reset gain.
@@ -2241,7 +2249,6 @@ class AppState extends ChangeNotifier {
       // still on and health export still syncing, which is not "a fresh install".
       healthSyncEnabled = false;
       healthState = HealthLinkState.unknown;
-      phoneStepsEnabled = false;
       phoneStepsToday = 0;
       _phoneStepsDay = null;
       // The data edge, for the same reason. It only ever moves FORWARD, so a
@@ -5592,8 +5599,17 @@ class AppState extends ChangeNotifier {
         _orphanRecovery = null;
       });
 
+  /// The last disconnect's banking. Recovery waits for it: a quick reconnect
+  /// could otherwise bank the checkpoint of a session still being banked.
+  Future<void>? _liveFinalize;
+
   Future<void> _recoverOrphanedLiveSessionOnce() async {
     final resetGeneration = ResetGate.generation;
+    try {
+      await _liveFinalize;
+    } catch (_) {
+      // Banking failed: the checkpoint is what is left of it.
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_kLiveSessionCheckpoint);
@@ -6113,7 +6129,7 @@ class AppState extends ChangeNotifier {
       // Live stream ended → bank this bout's step window into `live_coverage`
       // and reset the counter. (No cadence calibration is involved: it was
       // removed with the 1 Hz step estimator at v55/v56.)
-      unawaited(_finalizeLivePedometer());
+      unawaited(_liveFinalize = _finalizeLivePedometer());
       // A new connection is a new live-HR session: without this the trace
       // buffer spliced readings from before the drop (or from a previously
       // paired band) onto the next session's chart as one continuous line.
