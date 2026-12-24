@@ -58,6 +58,26 @@ void main() {
     expect(find.text('Continue'), findsOneWidget);
   });
 
+  testWidgets('a later import that rebuilt the trends clears the old warning',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 6000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    const failed = ImportOutcome(source: 'Backup', days: 3, rollupError: 'boom');
+    Future<void> show(ImportOutcome later) => tester.pumpWidget(MaterialApp(
+        home: WelcomeView(
+            onNew: () {},
+            onImport: () {},
+            onContinue: () {},
+            landed: [later, failed])));
+
+    await show(const ImportOutcome(source: 'Journal CSV', journalRows: 2));
+    expect(find.textContaining('Re-analyze everything'), findsOneWidget);
+    await show(const ImportOutcome(source: 'Backup', days: 5));
+    expect(find.textContaining('Re-analyze everything'), findsNothing);
+    expect(find.text('3 days imported'), findsOneWidget);
+  });
+
   testWidgets('a lossy onboarding import stays on its report until Continue',
       (tester) async {
     final app = await _fresh();

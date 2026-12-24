@@ -130,7 +130,9 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
     });
     try {
       // The first voice turns cues on: downloading one asks for them. A later
-      // voice or an update leaves a switched-off switch alone.
+      // voice or an update leaves a switched-off switch alone. Read what is on
+      // disk first: a failed start has not, and would call any voice the first.
+      await _store.init();
       final first = _store.installedPacks.isEmpty;
       final choices = _store.enabledChoices;
       await _store.install(p, onProgress: (f) {

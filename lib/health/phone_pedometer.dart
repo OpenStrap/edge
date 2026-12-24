@@ -526,7 +526,8 @@ Future<int?> routinePhoneReference({
   final end = now();
   markEnd(end);
   try {
-    final n = await interval(end);
+    // The caller's screen waits on this and cannot be left meanwhile.
+    final n = await interval(end).timeout(const Duration(seconds: 30));
     return n == null || n < 0 ? null : n;
   } catch (_) {
     return null;

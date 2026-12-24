@@ -1268,7 +1268,13 @@ class WelcomeView extends StatelessWidget {
             ],
             for (final o in reports) ...[
               const SizedBox(height: S.x6),
-              ImportReport(o, onRetry: busy ? null : onImport),
+              ImportReport(o,
+                  onRetry: busy ? null : onImport,
+                  // A later import that added days rebuilt the trends for
+                  // every day stored, so an older failure is over.
+                  showRollup: identical(o, outcome) ||
+                      !landed.takeWhile((x) => !identical(x, o)).any(
+                          (x) => x.days > 0 && x.rollupError == null)),
             ],
             if (reports.isNotEmpty && onContinue != null) ...[
               const SizedBox(height: S.x4),

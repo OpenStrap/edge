@@ -288,7 +288,14 @@ class _ExercisePickerState extends State<_ExercisePicker> {
       child: Semantics(
         selected: selected,
         child: Pressable(
-          onTap: () => setState(() => filter = value),
+          onTap: () => setState(() {
+            filter = value;
+            // The short list is not searched: picking it ends the search.
+            if (value == _common) {
+              search.clear();
+              query = '';
+            }
+          }),
           child: Container(
             padding:
                 const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),

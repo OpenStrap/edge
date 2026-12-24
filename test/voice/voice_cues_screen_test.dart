@@ -33,6 +33,8 @@ class _FakeStore extends VoiceStore {
   Completer<void>? gate;
   bool fail = false;
   @override
+  Future<void> init() async {}
+  @override
   bool get enabled => on;
   @override
   String? get activeId => active;
