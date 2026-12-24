@@ -116,8 +116,6 @@ class RoughNight {
   /// English words inside a sentence that is localized. See [ask].
   final bool illnessFlagged;
 
-  bool get rough => signs >= 2;
-
   /// Tags worth offering, once attribution is opted into: the shared preset
   /// vocabulary minus anything already answered. `poor sleep` never appears —
   /// this card IS the sleep measurement, and asking the user to confirm it is

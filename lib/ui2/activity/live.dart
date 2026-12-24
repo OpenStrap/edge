@@ -769,7 +769,6 @@ class LiveShellState extends State<LiveShell> {
 
   bool _saving = false;
   bool _finishing = false;
-  bool get finishing => _finishing;
 
   Future<void> finish() async {
     // Stopping twice would stop the app's session twice and save the strength
