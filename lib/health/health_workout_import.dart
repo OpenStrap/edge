@@ -31,7 +31,7 @@
 // PLATFORM ASYMMETRY, and it is load-bearing:
 //   workouts — both platforms.
 //   routes   — APPLE ONLY, and via our own method channel, because the pinned
-//              `health` 11.1.1 has no route API at all (the string "route"
+//              `health` 12.2.1 has no route API at all (the string "route"
 //              does not occur anywhere in its lib/, ios/ or android/ sources).
 //              Health Connect gates routes behind READ_EXERCISE_ROUTES, a
 //              restricted permission needing a Google declaration or a
@@ -61,7 +61,7 @@ const MethodChannel kHealthRoutesChannel = MethodChannel(
 /// 90 days on Apple: it is the project's standing ceiling for how much history
 /// is worth carrying, and a route-bearing import is the most row-expensive
 /// thing this app ingests. Health Connect caps third-party reads at 30 days
-/// without `READ_HEALTH_DATA_HISTORY`, which the pinned `health` 11.1.1 cannot
+/// without `READ_HEALTH_DATA_HISTORY`, which the pinned `health` 12.2.1 cannot
 /// request — so Android asks for what it will actually be given rather than
 /// asking for 90 and quietly receiving 30.
 const int kImportWindowDaysApple = 90;
@@ -104,6 +104,10 @@ class ImportedWorkoutRow {
       };
 }
 
+/// A record may start or end this far outside its session and still be part of
+/// it. A whole-day total never fits, so it is never counted as one workout.
+const Duration _kPartSlack = Duration(minutes: 1);
+
 // An empty id would match every Health Connect point (its sourceId is always
 // ""), so it never counts as ours.
 bool _isOwn(HealthDataPoint p, String? ownApp) =>
@@ -119,9 +123,14 @@ bool _isOwn(HealthDataPoint p, String? ownApp) =>
 /// rewrites them under a fresh uuid on every pass, so importing them would add
 /// one more copy each time. HealthKit names the app in `sourceId`, Health
 /// Connect in `sourceName`, so either matching counts.
+///
+/// [parts] (Health Connect only) are the distance, calorie and step records
+/// around the workouts. The plugin's own totals there add up EVERY app's
+/// records in the session, so when [parts] is given the totals come from it,
+/// from the workout's own app only, and are absent when that app wrote none.
 @visibleForTesting
 List<ImportedWorkoutRow> workoutsFrom(List<HealthDataPoint> points,
-    {String? ownApp}) {
+    {String? ownApp, Iterable<HealthDataPoint>? parts}) {
   final out = <ImportedWorkoutRow>[];
   final seen = <String>{};
   for (final p in points) {
@@ -139,6 +148,22 @@ List<ImportedWorkoutRow> workoutsFrom(List<HealthDataPoint> points,
     // record. Dropped rather than repaired — we did not measure it and have no
     // standing to decide what it should have said.
     if (end <= start || end - start > 24 * 60 * 60) continue;
+    double? own(HealthDataType type) {
+      double? sum;
+      for (final q in parts!) {
+        final n = q.value;
+        if (q.type != type ||
+            q.sourceName != p.sourceName ||
+            n is! NumericHealthValue ||
+            q.dateFrom.isBefore(p.dateFrom.subtract(_kPartSlack)) ||
+            q.dateTo.isAfter(p.dateTo.add(_kPartSlack))) {
+          continue;
+        }
+        sum = (sum ?? 0) + n.numericValue;
+      }
+      return sum == 0 ? null : sum;
+    }
+
     out.add(ImportedWorkoutRow(
       uuid: p.uuid,
       startTs: start,
@@ -147,9 +172,15 @@ List<ImportedWorkoutRow> workoutsFrom(List<HealthDataPoint> points,
       // MANDATORY. A workout whose source we cannot name is one we cannot
       // honestly display, because the entire claim is "we did not measure this".
       source: p.sourceName.trim().isEmpty ? 'Unknown app' : p.sourceName,
-      energyKcal: v.totalEnergyBurned?.toDouble(),
-      distanceM: v.totalDistance?.toDouble(),
-      steps: v.totalSteps,
+      energyKcal: parts == null
+          ? v.totalEnergyBurned?.toDouble()
+          : own(HealthDataType.TOTAL_CALORIES_BURNED),
+      distanceM: parts == null
+          ? v.totalDistance?.toDouble()
+          : own(HealthDataType.DISTANCE_DELTA),
+      steps: parts == null
+          ? v.totalSteps
+          : own(HealthDataType.STEPS)?.round(),
     ));
   }
   return out;
@@ -384,7 +415,8 @@ class HealthWorkoutImporter {
     try {
       ownApp = (await PackageInfo.fromPlatform()).packageName;
     } catch (_) {}
-    rows = workoutsFrom(points, ownApp: ownApp);
+    rows = workoutsFrom(points,
+        ownApp: ownApp, parts: _isApple ? null : await _parts(points, ownApp));
     for (final p in points) {
       if (p.type != HealthDataType.WORKOUT || !_isOwn(p, ownApp)) continue;
       ownSources.add(p.sourceName);
@@ -443,6 +475,26 @@ class HealthWorkoutImporter {
       withRoutes: withRoutes,
       routesSupported: routesSupported,
     );
+  }
+
+  /// The distance, calorie and step records around each foreign workout. Read
+  /// per workout: a month of steps from every app is far more rows.
+  Future<Iterable<HealthDataPoint>> _parts(
+      List<HealthDataPoint> workouts, String? ownApp) async {
+    // By uuid: two overlapping workouts return the same record twice.
+    final out = <String, HealthDataPoint>{};
+    for (final w in workouts) {
+      if (w.type != HealthDataType.WORKOUT || _isOwn(w, ownApp)) continue;
+      final got = await _health.getHealthDataFromTypes(
+        types: [for (final t in _readTypes) if (!types.contains(t)) t],
+        startTime: w.dateFrom.subtract(_kPartSlack),
+        endTime: w.dateTo.add(_kPartSlack),
+      );
+      for (final p in got) {
+        out[p.uuid] = p;
+      }
+    }
+    return out.values;
   }
 
   /// Pull every route in the window in ONE channel call and file each under its
