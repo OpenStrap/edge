@@ -202,10 +202,7 @@ class BeatsData {
 class Beats extends StatefulWidget {
   final BeatsData? data;
 
-  /// The night to open. Null means the newest derived one.
-  final String? day;
-
-  const Beats({super.key, this.data, this.day});
+  const Beats({super.key, this.data});
 
   @override
   State<Beats> createState() => _BeatsState();
@@ -216,8 +213,6 @@ class _BeatsState extends DetailState<Beats, BeatsData> {
 
   @override
   BeatsData? get handed => widget.data;
-  @override
-  String? get initialDay => widget.day;
   @override
   String? resolvedDay(BeatsData data) => data.day;
   @override

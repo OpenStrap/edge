@@ -763,16 +763,6 @@ SkeletonPlan planSkeleton(
   return SkeletonPlan(shapes, planned, seen, seenLoose);
 }
 
-/// What one component paints over itself when its look is skeleton: its shapes in
-/// ITS OWN coordinates (origin = the component's top-left), with the heading
-/// dimmed. Empty when it has nothing to show.
-List<SkeletonShape> skeletonOfComponent(Element component, RenderBox box) {
-  final planner = _Planner(box, scaffoldOf(component), const [], heading: true);
-  final unit = planner.cardUnit(component);
-  if (unit == null) return const [];
-  return [for (final d in unit.drafts) SkeletonShape(kind: d.kind, rect: d.rect, color: d.color, section: 0)];
-}
-
 /// What a loose paragraph paints over itself when its look is skeleton, in the
 /// PARAGRAPH's own coordinates. Memoised: a pulsing placeholder asks every tick
 /// and only a change to a layout input moves a line.
@@ -903,44 +893,6 @@ List<SkeletonShape> revealedShapes(List<SkeletonShape> plan, double progress) {
   final shown = (progress.clamp(0.0, 1.0) * units).floor();
   if (shown >= units) return plan;
   return [for (final s in plan) if (s.section < shown) s];
-}
-
-/// A rounded placeholder line. Reusable for loading states. No animation.
-class SkeletonBar extends StatelessWidget {
-  final double? width;
-  final double height;
-  const SkeletonBar({super.key, this.width, this.height = 12});
-
-  @override
-  Widget build(BuildContext context) => _Placeholder(
-        width: width,
-        height: height,
-        radius: BorderRadius.circular(height / 2),
-      );
-}
-
-/// A rounded placeholder block (chart / image). No animation.
-class SkeletonBlock extends StatelessWidget {
-  final double? width;
-  final double height;
-  const SkeletonBlock({super.key, this.width, required this.height});
-
-  @override
-  Widget build(BuildContext context) => _Placeholder(width: width, height: height, radius: R.rMd);
-}
-
-class _Placeholder extends StatelessWidget {
-  final double? width;
-  final double height;
-  final BorderRadius radius;
-  const _Placeholder({required this.width, required this.height, required this.radius});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: width,
-        height: height,
-        child: DecoratedBox(decoration: BoxDecoration(color: P.of(context).line, borderRadius: radius)),
-      );
 }
 
 /// Resolver for the regions that must stay legible and interactive. Rects in

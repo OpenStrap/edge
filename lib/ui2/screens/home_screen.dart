@@ -280,16 +280,6 @@ bool workoutLiveOf(BuildContext c) {
   }
 }
 
-/// Whether cycle tracking is on, or false in a golden. `select` for the same
-/// reason as its neighbours.
-bool cycleTrackingOf(BuildContext c) {
-  try {
-    return c.select<AppState, bool>((a) => a.cycleTrackingEnabled);
-  } catch (_) {
-    return false;
-  }
-}
-
 /// Whether the band is actively sending data right now, or false in a
 /// golden. Same shape and same reasoning as [workoutLiveOf] — `select`
 /// because this only cares about the bool flipping, not AppState's ~1 Hz
@@ -1008,21 +998,6 @@ String asOfText(num ts, String shownDay, [AppLocalizations? l]) {
 String clockOfTs(num? ts) {
   if (ts == null) return '';
   return formatClockOf(DateTime.fromMillisecondsSinceEpoch(ts.round() * 1000));
-}
-
-const _months = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-String monthName(int month, AppLocalizations? l) {
-  if (l == null) return _months[month - 1];
-  return [
-    l.homeMonthJanuary, l.homeMonthFebruary, l.homeMonthMarch,
-    l.homeMonthApril, l.homeMonthMay, l.homeMonthJune,
-    l.homeMonthJuly, l.homeMonthAugust, l.homeMonthSeptember,
-    l.homeMonthOctober, l.homeMonthNovember, l.homeMonthDecember,
-  ][month - 1];
 }
 
 const _monthsShort = [

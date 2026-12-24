@@ -25,8 +25,6 @@ const _legacy = {
   'RefreshProgressIndicator',
   'RefreshIndicator',
   'CupertinoSliverRefreshControl',
-  'SkeletonBar',
-  'SkeletonBlock',
   'Skeletonize',
 };
 

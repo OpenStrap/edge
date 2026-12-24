@@ -96,11 +96,9 @@ class C {
 
   // neutrals
   static const n900 = Color(0xFF0F172A);
-  static const n800 = Color(0xFF1E293B);
   static const n600 = Color(0xFF475569);
   static const n500 = Color(0xFF64748B);
   static const n400 = Color(0xFF94A3B8);
-  static const n300 = Color(0xFFCBD5E1);
   static const n200 = Color(0xFFE2E8F0);
   static const n100 = Color(0xFFF1F5F9);
   static const n50 = Color(0xFFF8FAFC);
@@ -437,12 +435,6 @@ class Motion {
 
   static const guideOpenSettle = Duration(milliseconds: 380);
 
-  /// The longest a pulse-only frame (nothing but the placeholder pulse asked for it) goes
-  /// without the guide re-reading the page. Anything the guide hears about (a scroll, a
-  /// pointer, a run or route change, another animation) re-reads at once; this only
-  /// bounds how late a silent change (late data landing) is noticed while the pulse runs.
-  static const guidePulsePlanInterval = Duration(milliseconds: 150);
-
   /// The session clock. A live workout counts REAL seconds, so this is the one
   /// duration that must NOT pass through [motion] — reduced motion silences
   /// animation, it does not stop time. It lives here because theme.dart is the
@@ -464,25 +456,10 @@ class Motion {
   /// ring dirty, and the screen's clock repaints at most this often.
   static const ecgPreviewTick = Duration(milliseconds: 100);
 
-  /// Streak tier art (lib/ui2/streak/award). The idle loop is two pose cycles;
-  /// every layered motion has a period that divides it. Mirrors the ms
-  /// constants in award_core.dart (a test keeps the two in step).
-  static const awardIdle = Duration(milliseconds: 6480);
-
-  /// The shared unlock choreography, shield to buttons.
-  static const awardUnlock = Duration(milliseconds: 3685);
-
-  /// Thunder's unlock starts 1340 ms into the shared timeline (strike at 600 ms).
-  static const awardThunderUnlock = Duration(milliseconds: 2670);
-
-  /// The ember breath of the next locked tier.
-  static const awardLockBreath = Duration(milliseconds: 3240);
-
+  /// Streak tier art (lib/ui2/streak/award), whose other timings live in
+  /// award_core.dart.
   /// Idle loops repaint at 30 fps.
   static const awardFrame = Duration(milliseconds: 33);
-
-  /// Tap-to-skip and the buttons' settle on the unlock sheet.
-  static const awardButtons = Duration(milliseconds: 200);
 }
 
 /// Pigments of the streak tier art. This is drawn art, not text ink: it is not

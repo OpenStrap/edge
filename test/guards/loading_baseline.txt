@@ -26,7 +26,7 @@ legacy lib/ui2/screens/journal_compose.dart _JournalAiSheetState.build CircularP
 legacy lib/ui2/screens/sleep_detail.dart _SleepDetailState._frame RefreshIndicator e7cbbf4e1d32
 legacy lib/ui2/skeleton/async_section.dart AsyncSection.build PendingContent c5a2e60f4502
 legacy lib/ui2/skeleton/shown.dart Figure.build AcceptedText 864175957b6a
-legacy lib/ui2/skeleton/shown.dart Slow.build PendingContent 7b9129acb2c7
+legacy lib/ui2/skeleton/shown.dart Slow.build PendingContent c4e487309a38
 legacy lib/ui2/skeleton/shown.dart Slow.build PendingContent 9656d982ff5b
 unkeyed lib/ui2/activity/day_strain.dart _DayStrainDetailState._trace InlineMetrics 8f267b3a45ce
 unkeyed lib/ui2/activity/strength_progress.dart _chart ChartFrame 220fec4fee38

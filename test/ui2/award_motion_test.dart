@@ -19,7 +19,6 @@ import 'package:openstrap_edge/ui2/grammar.dart';
 import 'package:openstrap_edge/ui2/streak/award_tier.dart';
 import 'package:openstrap_edge/ui2/streak/streak_logic.dart';
 import 'package:openstrap_edge/ui2/streak/streak_unlock_sheet.dart';
-import 'package:openstrap_edge/ui2/theme.dart';
 
 /// Every tier has real art.
 const _ported = AwardTier.values;
@@ -52,11 +51,7 @@ double _worst(
 ]) => bs.expand((b) => _lags.map((o) => _dv(fn, b + o, dt))).reduce(math.max);
 
 void main() {
-  test('Motion.award* durations match the core constants', () {
-    expect(Motion.awardIdle.inMilliseconds, kAwardIdleMs);
-    expect(Motion.awardUnlock.inMilliseconds, kAwardUnlockMs);
-    expect(Motion.awardThunderUnlock.inMilliseconds, kAwardThunderUnlockMs);
-    expect(Motion.awardLockBreath.inMilliseconds, kAwardPeriodMs);
+  test('the idle loop is a whole number of pose cycles', () {
     expect(kAwardIdleMs % kAwardPeriodMs, 0);
   });
 

@@ -203,7 +203,7 @@ TrendCard(String label, String value, String unit, String delta,
 // D · something the system noticed
 InsightCard(String headline, String reason,
             {String action = '', IconData icon = LucideIcons.sparkles,
-             Color color = C.blue, VoidCallback? onTap})
+             Color color = C.blue})
 
 // E · something the user should do
 ActionCard(String title, String meta, String cta, IconData icon, Color color,
@@ -214,7 +214,7 @@ StatusCard(String what, String why,
            {String fix = '', IconData icon = LucideIcons.circleHelp,
             VoidCallback? onFix})
 StatusCard.forMetric(String what, Metric? m,
-           {String unit = 'nights', String why = '', VoidCallback? onFix})
+           {String unit = 'nights', String why = '', String? gap})
            // -> StatusCard? — null when the metric HAS a value
 
 // G · a gateway into serious data
@@ -300,8 +300,8 @@ painter an empty series and it draws nothing — fall through to a `StatusCard`.
 Long series are reduced by `minMaxColumns(List<double>, double width,
 double Function(double) y)` — at most two points per horizontal pixel, the
 column min and max in time order, so a 30 000-point night costs the same as a
-700-point one and single-sample spikes still survive. `maxColumns(d, cols)` is
-the bar-chart equivalent. Both are exported; use them if you write a painter.
+700-point one and single-sample spikes still survive. It is exported; use it if
+you write a painter.
 
 ```dart
 // charts.dart

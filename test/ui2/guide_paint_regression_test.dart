@@ -27,14 +27,14 @@ class _M0Plot extends CustomPainter implements GuidePlot { int paints = 0; @over
   @override bool shouldRepaint(_M0Plot oldDelegate) => true; }
 class _M0Background extends CustomPainter implements GuideDecoration { int paints = 0; @override void paint(Canvas canvas, Size size) {
     paints++; canvas.drawRect(Offset.zero & size, Paint()..color = C.purple); } @override bool shouldRepaint(_M0Background oldDelegate) => true; }
-final _m1Declaration = RegExp(r'class\s+(\w+)\s+extends\s+CustomPainter\b([^{]*)\{'); final _m1Classes = RegExp(r'\b(GuidePlot|GuideRing|GuideDecoration|GuidePlotOverlay)\b');
+final _m1Declaration = RegExp(r'class\s+(\w+)\s+extends\s+CustomPainter\b([^{]*)\{'); final _m1Classes = RegExp(r'\b(GuidePlot|GuideRing|GuideDecoration)\b');
 /// The painters of [source] that declare no placeholder treatment.
 List<String> _m1Unclassified(String source) => [ for (final m in _m1Declaration.allMatches(source)) if (!_m1Classes.hasMatch(m.group(2)!)) m.group(1)!, ];
 Map<String, String> _m1Painters() { final found = <String, String>{};
   for (final f in Directory('lib/ui2').listSync(recursive: true).whereType<File>()) { if (!f.path.endsWith('.dart')) continue;
     for (final m in _m1Declaration.allMatches(f.readAsStringSync())) { found[m.group(1)!] = m.group(2)!; } } return found; } void _tests1() {
   // WHY: owner review R3. A painter that draws data and was never classified leaks its real values into a placeholder, and nothing noticed the next one. Every CustomPainter
-  // in lib/ui2 declares one of GuidePlot / GuideRing / GuideDecoration / GuidePlotOverlay.
+  // in lib/ui2 declares one of GuidePlot / GuideRing / GuideDecoration.
   // # catches: a new chart painter added without a placeholder treatment.
   test('R3: every CustomPainter in lib/ui2 declares its placeholder treatment', () { final all = _m1Painters();
     expect(all.keys, containsAll(['LineChart', 'EcgWaveformPainter', 'Elevation', 'RouteMap', '_GuidePainter']),
@@ -42,7 +42,7 @@ Map<String, String> _m1Painters() { final found = <String, String>{};
     expect(_m1Unclassified('class _New extends CustomPainter {\n}'), ['_New'], reason: 'the check rejects an undeclared painter');
     expect(_m1Unclassified('class _Old extends CustomPainter implements GuideDecoration {}'), isEmpty);
     expect([for (final e in all.entries) if (!_m1Classes.hasMatch(e.value)) e.key], isEmpty,
-      reason: 'declare implements GuidePlot (data), GuideRing (dial), GuidePlotOverlay (marks over a plot) or GuideDecoration (no data)'); });
+      reason: 'declare implements GuidePlot (data), GuideRing (dial) or GuideDecoration (no data)'); });
   // WHY: the allow-list for decoration must not become the way out of the guard: these painters draw the user's data (review R3) and must stay plots.
   // # catches: silencing the guard by calling a data painter a decoration.
   test('R3: the painters named in the review are plots, not decorations', () { const data = ['EcgWaveformPainter', 'EcgLivePainter', 'Elevation', 'RouteMap', 'IntervalLadder', '_SideStrip', 'PosterMap', 'BreathRing', 'LineChart', 'Bars', 'Ring'];

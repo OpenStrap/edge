@@ -43,7 +43,6 @@ void main() {
         spec.title,
         spec.method,
         if (spec.suppress != null) spec.suppress!,
-        if (spec.suppressFix != null) spec.suppressFix!,
       ]) {
         if (text.isEmpty || _universal.contains(text)) continue;
         if (locales.every((l) => localizedText(l, text) == text)) {
