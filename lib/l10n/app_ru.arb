@@ -10143,7 +10143,6 @@
     }
   },
   "atypeWindow": "Рассчитано по вашим данным за последние 90 дней. Меняется вместе с тренировками.",
-  "atypeShareSub": "Тип атлета, по данным за 90 дней",
   "atypeChangedTitle": "Ваш тип атлета изменился",
   "atypeChangedBody": "Было: {old}, стало: {type}. {line}",
   "@atypeChangedBody": {

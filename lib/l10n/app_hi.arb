@@ -4441,7 +4441,6 @@
     }
   },
   "atypeWindow": "आपके पिछले 90 दिनों के डेटा से निकाला गया। ट्रेनिंग के साथ बदलता है।",
-  "atypeShareSub": "एथलीट प्रकार, 90 दिनों के डेटा से",
   "atypeChangedTitle": "आपका एथलीट प्रकार बदल गया",
   "atypeChangedBody": "{old} से {type}। {line}",
   "@atypeChangedBody": {

@@ -20074,10 +20074,6 @@
   "@atypeWindow": {
     "description": "Closing line."
   },
-  "atypeShareSub": "Athlete type, from 90 days of data",
-  "@atypeShareSub": {
-    "description": "Line under the type name on the share card. Seen by other people, so no 'your'."
-  },
   "atypeChangedTitle": "Your athlete type changed",
   "@atypeChangedTitle": {
     "description": "Notification title when the athlete type changes."

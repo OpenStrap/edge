@@ -18045,7 +18045,6 @@
     }
   },
   "atypeWindow": "คำนวณจากข้อมูล 90 วันล่าสุดของคุณ และปรับตามการฝึกของคุณ",
-  "atypeShareSub": "ประเภทนักกีฬา จากข้อมูล 90 วัน",
   "atypeChangedTitle": "ประเภทนักกีฬาของคุณเปลี่ยนแล้ว",
   "atypeChangedBody": "จาก {old} เป็น {type} {line}",
   "@atypeChangedBody": {

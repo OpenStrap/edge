@@ -28,14 +28,14 @@ const _textWidth = kPosterW - 2 * _side;
       x, y, w, w * emblemWindow.height / emblemWindow.width);
   return switch (f) {
     PosterFormat.post => (
-        emblem: window(94, -4, 206),
-        halo: const Offset(197, 101),
+        emblem: window(90, -5, 214),
+        halo: const Offset(197, 102),
         haloRadius: 160,
         ghost: window(-60, -120, 560),
       ),
     PosterFormat.story => (
-        emblem: window(24, 36, 252),
-        halo: const Offset(150, 180),
+        emblem: window(14, 34, 272),
+        halo: const Offset(150, 189),
         haloRadius: 210,
         ghost: window(-190, -40, 620),
       ),
@@ -158,32 +158,19 @@ class AthleteCard extends StatelessWidget {
                 Positioned(
                   left: _side,
                   width: _textWidth,
-                  top: story ? 295 : 206,
+                  top: story ? 314 : 216,
                   child: _line(type.label, F.n48,
-                      size: story ? 46 : 42,
-                      height: story ? 46 : 42,
+                      size: 48,
+                      height: 48,
                       weight: FontWeight.w800,
-                      spacing: -.02 * (story ? 46 : 42),
-                      align: align),
-                ),
-                Positioned(
-                  left: _side,
-                  width: _textWidth,
-                  top: story ? 348 : 255,
-                  child: _line(
-                      l?.atypeShareSub ?? 'Athlete type, from 90 days of data',
-                      F.cap,
-                      size: story ? 12 : 10.5,
-                      height: story ? 16 : 14,
-                      weight: FontWeight.w500,
-                      alpha: .74,
+                      spacing: -.02 * 48,
                       align: align),
                 ),
                 if (story)
                   Positioned(
                     left: _side,
                     right: _side,
-                    top: 376,
+                    top: 379,
                     child: Row(
                       children: [
                         for (final a in AthleteAxis.values)

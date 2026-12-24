@@ -4441,7 +4441,6 @@
     }
   },
   "atypeWindow": "根据你最近 90 天的数据计算，会随训练而变化。",
-  "atypeShareSub": "运动员类型，基于 90 天的数据",
   "atypeChangedTitle": "你的运动员类型变了",
   "atypeChangedBody": "从 {old} 变为 {type}。{line}",
   "@atypeChangedBody": {
