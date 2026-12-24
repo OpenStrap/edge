@@ -2573,15 +2573,17 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
     final n = '${r['n']}';
     final slope = (r['slope_per_unit'] as num?)?.toDouble();
     final rho = (r['rho'] as num?)?.toDouble() ?? 0;
-    if (slope == null) {
-      final direction = rho > 0
+    final (per, step) = _perUnit(l, r);
+    // Under .05 [_amount] prints 0.0, which reads as no effect.
+    if (slope == null || (slope * per).abs() < .05) {
+      final sign = slope == null || slope == 0 ? rho : slope;
+      final direction = sign > 0
           ? (l?.wellnessHigher ?? 'higher')
           : (l?.wellnessLower ?? 'lower');
       return l?.wellnessHeadlineNoSlope(n, field, direction, outcome) ??
           'On the $n days you logged $field, more of it went with '
               '$direction $outcome';
     }
-    final (per, step) = _perUnit(l, r);
     final direction = slope > 0
         ? (l?.wellnessHigher ?? 'higher')
         : (l?.wellnessLower ?? 'lower');
@@ -2639,11 +2641,22 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
   /// How to say one step of this field. Minutes-past-midnight is unreadable per
   /// minute, so caffeine timing is stated per HOUR later — a slope, never a
   /// cutoff time, which is a threshold read off a dozen self-reported points.
+  /// Millilitres, milligrams and minutes are stated per ordinary amount: the
+  /// effect of one of them rounds to nothing.
   (double, String) _perUnit(AppLocalizations? l, Map<String, dynamic> r) {
     if (r['field'] == 'caffeine_last_min') {
       return (60.0, l?.wellnessHourLater ?? 'hour later');
     }
     final u = (r['field_unit'] ?? '').toString();
+    final amount = switch (r['field']) {
+      'water_ml' => 500,
+      'caffeine_mg' => 100,
+      'screens_min' => 30,
+      _ => null,
+    };
+    if (amount != null) {
+      return (amount.toDouble(), '$amount ${localizedText(l, u)}');
+    }
     // Singular: the phrase is "per unit", "per mg", "per point".
     final one = u.isEmpty
         ? (l?.wellnessPointUnit ?? 'point')
