@@ -1994,9 +1994,10 @@ LiveFeed _feedOf(AppState app, LiveWorkoutState? w, {bool ownRoute = true}) {
     onFixRoute: () {
       final issue = app.routeLocationIssue;
       if (issue == null) return;
-      // A plain denial can be asked again; the rest can only be fixed in
-      // Settings, and re-asking there would do nothing.
-      if (issue == GpsPermissionStatus.denied) {
+      // A plain denial can be asked again and a failed start tried again; the
+      // rest can only be fixed in Settings.
+      if (issue == GpsPermissionStatus.denied ||
+          (issue == GpsPermissionStatus.error && !app.routeTracking)) {
         app.retryRouteTracking();
       } else {
         GpsSource.openSettingsFor(issue);

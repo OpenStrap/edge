@@ -190,6 +190,22 @@ void main() {
       await finish(app);
     });
 
+    test('back from Settings: starts only once location is allowed, and never '
+        'prompts', () async {
+      spies.permission = _deniedForever;
+      final app = await run('w4-t1b', 'running');
+      final prompts = geo().where((m) => m == 'requestPermission').length;
+      await app.retryRouteAfterSettings();
+      expect(app.routeTracker, isNull);
+      expect(app.routeLocationIssue, GpsPermissionStatus.deniedForever);
+      spies.permission = 2;
+      await app.retryRouteAfterSettings();
+      expect(app.routeTracker, isNotNull);
+      expect(app.routeLocationIssue, isNull);
+      expect(geo().where((m) => m == 'requestPermission').length, prompts);
+      await finish(app);
+    });
+
     test('with no workout, or a non-route one, it does nothing', () async {
       final app = AppState.forTesting();
       await app.retryRouteTracking();

@@ -761,6 +761,16 @@ class WorkoutController {
     await _maybeStartRouteTracking(w.workoutId!, w.type);
   }
 
+  /// App resume: location may have just been turned on in Settings, which is
+  /// where the live screen sends the user. Only after a named refusal: a start
+  /// still waiting on its permission dialog has none, and must not get a twin.
+  Future<void> retryRouteAfterSettings() async {
+    if (routeLocationIssue == null || _routeTracker != null) return;
+    if (!await GpsSource.isAllowed()) return;
+    if (_hostDisposed() || routeLocationIssue == null) return;
+    await retryRouteTracking();
+  }
+
   /// If the Live Activity's Finish button was tapped (App Intent set the flag),
   /// stop the workout here too. Called on app resume and polled from the 1 Hz
   /// workout tick.

@@ -8672,6 +8672,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> retryRouteTracking() => _workoutController.retryRouteTracking();
 
+  Future<void> retryRouteAfterSettings() =>
+      _workoutController.retryRouteAfterSettings();
+
   Future<void> maybeFinishFromLiveActivity() =>
       _workoutController.maybeFinishFromLiveActivity();
 
