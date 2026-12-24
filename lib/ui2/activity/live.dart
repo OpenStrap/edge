@@ -20,6 +20,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart' as wall;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -49,6 +50,7 @@ import 'catalogue.dart';
 import 'exercise_picker.dart';
 import 'ghost.dart';
 import 'live_map.dart';
+import 'rest_time.dart';
 import 'tiles.dart' show liveMapOn;
 import 'summary.dart';
 import '../../voice/voice_cues.dart';
@@ -1676,8 +1678,6 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   final logged = <LoggedSet>[];
 
-  static const restTarget = 90;
-
   /// A listenable rather than a field behind `setState`, for the same reason
   /// [LiveShellState.clock] is one: the countdown ticks once a second for a
   /// minute and a half between sets, and putting it behind `setState` rebuilt
@@ -1690,10 +1690,17 @@ class _LiveStrengthState extends State<LiveStrength> {
   final restLeft = ValueNotifier<int>(0);
   Timer? _rest;
 
+  /// When the rest ends (epoch ms), and how long it is in all (the ring's full
+  /// turn). Wall time, mirrored into the draft: the countdown is read from it,
+  /// so it stays true while the screen is minimised or the app is suspended.
+  int? _restEnd;
+  int _restTotal = kDefaultRestSec;
+
   @override
   void initState() {
     super.initState();
     _restore();
+    _restoreRest();
     _seedFromHistory();
   }
 
@@ -1805,8 +1812,8 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (plan.isEmpty || LiveDraft.dropping) return;
     HapticFeedback.mediumImpact();
     final now = DateTime.now();
-    // The rest ACTUALLY taken before this set, not the 90 s target — the
-    // target is what the timer counted down, the gap is what happened.
+    // The rest ACTUALLY taken before this set, not the chosen one: that is
+    // what the timer counted down, the gap is what happened.
     final prior = logged.isEmpty ? null : logged.last.at;
     setState(() {
       logged.add(LoggedSet(key, reps,
@@ -1817,17 +1824,75 @@ class _LiveStrengthState extends State<LiveStrength> {
       // A self-report belongs to the set it was given for.
       rpe = null;
     });
-    restLeft.value = restTarget;
-    if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
+    // The set first, then its rest: a rest never outlives a set that was lost.
     _persist();
+    final rest = restSecFor(key);
+    _setRest(_nowMs + rest * 1000, rest);
+    if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
+    _runRest();
+  }
+
+  /// A rest noticed this long after it ended gets no cue: the moment has gone.
+  static const _lateCueMs = 5000;
+
+  static int get _nowMs => wall.clock.now().millisecondsSinceEpoch;
+
+  void _setRest(int? end, int total) {
+    _restEnd = end;
+    _restTotal = total;
+    restLeft.value = _restLeftNow();
+    LiveDraft.current?.put('rest', end == null ? null : [end, total]);
+  }
+
+  /// Capped at the whole rest, so a phone clock set back while the screen was
+  /// away cannot stretch it.
+  int _restLeftNow() {
+    final end = _restEnd;
+    if (end == null) return 0;
+    return ((end - _nowMs) / 1000).ceil().clamp(0, _restTotal);
+  }
+
+  void _clearRest() {
+    _rest?.cancel();
+    if (_restEnd != null) _setRest(null, _restTotal);
+  }
+
+  /// A rest that ran out while the screen was away is simply over: no cue for
+  /// a moment that has already passed.
+  void _restoreRest() {
+    final saved = LiveDraft.current?.data['rest'];
+    if (plan.isEmpty || saved is! List || saved.length != 2) return;
+    final end = saved[0], total = saved[1];
+    if (end is! int || total is! int || total <= 0) return;
+    _restEnd = end;
+    _restTotal = total;
+    restLeft.value = _restLeftNow();
+    if (restLeft.value > 0) {
+      _runRest();
+    } else {
+      _clearRest();
+    }
+  }
+
+  void _runRest() {
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
       if (!mounted) return;
-      restLeft.value--;
+      final left = _restLeftNow();
+      if (left >= restLeft.value) {
+        // A second went by and the rest did not get shorter: the phone clock
+        // was set back. Carry on from what was showing.
+        _setRest(_nowMs + (restLeft.value - 1) * 1000, _restTotal);
+      } else {
+        restLeft.value = left;
+      }
       if (restLeft.value <= 0) {
-        t.cancel();
+        final late = _nowMs - (_restEnd ?? 0) > _lateCueMs;
+        _clearRest();
         // The one tick the shell has to see — see [restLeft].
         setState(() {});
+        // The app was suspended past the end.
+        if (late) return;
         HapticFeedback.mediumImpact();
         // A buzz is not a message. The rest-over moment was reachable only by
         // feeling the watch, or by watching a number nobody was told to watch.
@@ -1845,8 +1910,7 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   void goExercise(int i) {
     if (i < 0 || i >= plan.length) return;
-    _rest?.cancel();
-    restLeft.value = 0;
+    _clearRest();
     setState(() => index = i);
     _persistPlan();
     _seedFromHistory();
@@ -1860,8 +1924,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       recentKeys: _recentKeys,
     );
     if (!mounted || picked == null) return;
-    _rest?.cancel();
-    restLeft.value = 0;
+    _clearRest();
     setState(() {
       if (!plan.contains(picked)) plan.add(picked);
       index = plan.indexOf(picked);
@@ -1883,8 +1946,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       recentKeys: _recentKeys,
     );
     if (!mounted || picked == null || picked == plan[oldIndex]) return;
-    _rest?.cancel();
-    restLeft.value = 0;
+    _clearRest();
     setState(() {
       final existing = plan.indexOf(picked);
       if (mayReplace) {
@@ -1955,7 +2017,11 @@ class _LiveStrengthState extends State<LiveStrength> {
                     soft: true,
                     // No `setState`: nothing on the shell changes shape while
                     // the countdown stays above zero, and the ring listens.
-                    onTap: () => restLeft.value += 30),
+                    onTap: () {
+                      final end = _restEnd;
+                      if (end == null) return;
+                      _setRest(end + 30 * 1000, _restTotal + 30);
+                    }),
               ),
               const SizedBox(width: S.x3),
               Expanded(
@@ -1965,8 +2031,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                     icon: LucideIcons.skipForward,
                     color: C.teal,
                     onTap: () {
-                      _rest?.cancel();
-                      restLeft.value = 0;
+                      _clearRest();
                       setState(() {});
                     }),
               ),
@@ -2267,6 +2332,8 @@ class _LiveStrengthState extends State<LiveStrength> {
             () => _stepReps(c, 1),
             onTapValue: () => _editReps(c)),
         const SizedBox(height: S.x5),
+        _restStepper(p, l),
+        const SizedBox(height: S.x5),
         Align(
             alignment: Alignment.centerLeft,
             child: Text(l?.activityLiveEffortRpeHeader ?? 'EFFORT (RPE)',
@@ -2302,6 +2369,40 @@ class _LiveStrengthState extends State<LiveStrength> {
       ];
   }
 
+  /// The rest that follows each set of this exercise, kept for next time. Laid
+  /// out like [_stepper], but the value shrinks to fit rather than being cut:
+  /// five characters are wider than any load at large text.
+  Widget _restStepper(P p, AppLocalizations? l) {
+    final label = l?.activityLiveRestWord ?? 'Rest';
+    final sec = restSecFor(key);
+    void step(int by) => setState(() => saveRestSec(key, restSecFor(key) + by));
+    return Column(children: [
+      Text(l?.activitySummaryRestHeader ?? 'REST',
+          style: F.over.copyWith(color: p.ink3)),
+      const SizedBox(height: S.x3),
+      Row(children: [
+        counterButton(
+            p,
+            LucideIcons.minus,
+            sec > kMinRestSec ? p.ink : p.ink3,
+            l?.activityLiveDecrease(label) ?? '$label down',
+            () => step(-kRestStepSec)),
+        Expanded(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(clock(sec), style: F.n48.copyWith(color: p.ink)),
+          ),
+        ),
+        counterButton(
+            p,
+            LucideIcons.plus,
+            sec < kMaxRestSec ? p.ink : p.ink3,
+            l?.activityLiveIncrease(label) ?? '$label up',
+            () => step(kRestStepSec)),
+      ]),
+    ]);
+  }
+
   Widget _rest_(P p, BuildContext c) {
     final l = AppLocalizations.of(c);
     final u = unitsOf(c);
@@ -2316,7 +2417,7 @@ class _LiveStrengthState extends State<LiveStrength> {
             CustomPaint(
                 size: const Size(170, 170),
                 painter:
-                    Ring(restLeft.value / restTarget, p.on(C.teal), p.track)),
+                    Ring(restLeft.value / _restTotal, p.on(C.teal), p.track)),
             Column(mainAxisSize: MainAxisSize.min, children: [
               Text(clock(restLeft.value), style: F.n34.copyWith(color: p.ink)),
               if (logged.isNotEmpty)
