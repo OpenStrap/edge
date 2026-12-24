@@ -987,8 +987,8 @@ class AppState extends ChangeNotifier {
     try {
       await refreshActivityReviews();
       await _derive.finalizeImport(_profile);
-      rolledUp = true;
       await LocalDb.refreshComputeFreshness();
+      rolledUp = true;
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) _lastRecTs = recTsHw;
       _bandUntimedArchive = await LocalDb.hasGateDroppedArchive();
