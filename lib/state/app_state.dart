@@ -128,6 +128,7 @@ import '../gps/route_tracker.dart';
 import '../gps/screen_wake.dart';
 import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
+import '../notify/athlete_type_watch.dart' show checkAthleteTypeChange;
 import '../notify/battery_forecast.dart';
 import '../notify/hr_threshold_alert.dart';
 import '../notify/habit_reminders.dart';
@@ -357,7 +358,12 @@ class AppState extends ChangeNotifier {
     log: _log,
     notify: notifyListeners,
     refreshPhoneStepsToday: _refreshPhoneStepsToday,
-    maybeNotifyRecoveryReady: _maybeNotifyRecoveryReady,
+    maybeNotifyRecoveryReady: () async {
+      await _maybeNotifyRecoveryReady();
+      // Its own guards are inside; a headless run may not ask for permission.
+      await checkAthleteTypeChange(user ?? const {},
+          allowPermissionPrompt: !_background, log: _log);
+    },
     runHealthExport: _runHealthExport,
     healthSyncEnabled: () => healthSyncEnabled,
     telemetryConsent: () => telemetryConsent,

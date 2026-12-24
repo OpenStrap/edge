@@ -2448,7 +2448,7 @@
   "settingsAlertMeAtRowTitle": "मुझे अलर्ट करें",
   "settingsAlertMeAtRowSub": "जब बैंड इस चार्ज स्तर से नीचे गिरे तो चेतावनी दें",
   "settingsRecoveryReadyRowTitle": "रिकवरी तैयार",
-  "settingsRecoveryReadyRowSub": "जब आपका सुबह का रिकवरी स्कोर आता है तो एक नोट",
+  "settingsRecoveryReadyRowSub": "जब आपका सुबह का रिकवरी स्कोर आए या आपका एथलीट प्रकार बदले तो एक नोट",
   "settingsWeeklyLookbackRowTitle": "साप्ताहिक लुकबैक",
   "settingsWeeklyLookbackRowSub": "रविवार शाम, लेकिन केवल उस सप्ताह के लिए जिसमें वास्तव में कुछ मिला हो। ज़्यादातर सप्ताह शांत रहते हैं",
   "settingsDetectedWorkoutsRowTitle": "पहचाने गए वर्कआउट",
@@ -4407,6 +4407,63 @@
       }
     }
   },
+  "atypeTitle": "एथलीट प्रकार",
+  "atypeMeasured": "3 में से {count} मापे गए",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "अभी कोई प्रकार नहीं",
+  "atypeNoneBody": "प्रकार के लिए नीचे की तीनों रीडिंग चाहिए। 3 में से {count} मापी गईं।",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "आपकी तीन रीडिंग",
+  "atypeEngine": "पावर",
+  "atypeRebound": "रीजेनरेशन",
+  "atypeDurability": "सहनशक्ति",
+  "atypeHigh": "उच्च",
+  "atypeLow": "कम",
+  "atypeNotEnough": "अभी पर्याप्त डेटा नहीं है",
+  "atypeClosest": "सबसे नज़दीकी बदलाव: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "आपके पिछले 90 दिनों के डेटा से निकाला गया। ट्रेनिंग के साथ बदलता है।",
+  "atypeChangedTitle": "आपका एथलीट प्रकार बदल गया",
+  "atypeChangedBody": "{old} से {type}। {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "ज़्यादा पावर, तेज़ रीजेनरेशन, मज़बूत सहनशक्ति।",
+  "atypeRaider": "ज़्यादा पावर और तेज़ रीजेनरेशन; सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeKnight": "ज़्यादा पावर और मज़बूत सहनशक्ति; रीजेनरेशन में बढ़ने की गुंजाइश है।",
+  "atypeBerserker": "ज़्यादा पावर; रीजेनरेशन और सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeRanger": "तेज़ रीजेनरेशन और मज़बूत सहनशक्ति; पावर में बढ़ने की गुंजाइश है।",
+  "atypeNinja": "तेज़ रीजेनरेशन; पावर और सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeGuardian": "मज़बूत सहनशक्ति; पावर और रीजेनरेशन में बढ़ने की गुंजाइश है।",
+  "atypeAdventurer": "पावर, रीजेनरेशन और सहनशक्ति, तीनों में बढ़ने की गुंजाइश है।",
   "focusTimerTitle": "फ़ोकस टाइमर",
   "focusTimerDone": "समय पूरा हुआ।",
   "focusTimerMeta": "अंत के समय के आसपास नोटिफ़िकेशन भेजता है; बैटरी सेवर में Android इसे देर से दिखा सकता है। बैंड तभी वाइब्रेट होगा जब ऐप चल रहा हो और बैंड जुड़ा हो।",

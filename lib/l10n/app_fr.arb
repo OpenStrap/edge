@@ -2448,7 +2448,7 @@
   "settingsAlertMeAtRowTitle": "M’alerter à",
   "settingsAlertMeAtRowSub": "Avertit quand le bracelet passe sous ce niveau de charge",
   "settingsRecoveryReadyRowTitle": "Récupération prête",
-  "settingsRecoveryReadyRowSub": "Une note lorsque votre score de récupération matinal arrive",
+  "settingsRecoveryReadyRowSub": "Une note lorsque votre score de récupération matinal arrive ou que votre type d’athlète change",
   "settingsWeeklyLookbackRowTitle": "Rétrospective hebdomadaire",
   "settingsWeeklyLookbackRowSub": "Le dimanche soir, mais seulement pour une semaine où quelque chose a réellement été trouvé. La plupart des semaines sont calmes",
   "settingsDetectedWorkoutsRowTitle": "Séances détectées",
@@ -4407,6 +4407,63 @@
       }
     }
   },
+  "atypeTitle": "Type d’athlète",
+  "atypeMeasured": "{count} sur 3 mesurés",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Pas encore de type",
+  "atypeNoneBody": "Un type demande les trois mesures ci-dessous. {count} sur 3 disponibles.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Tes trois mesures",
+  "atypeEngine": "Puissance",
+  "atypeRebound": "Régén",
+  "atypeDurability": "Endurance",
+  "atypeHigh": "Niveau élevé",
+  "atypeLow": "Niveau bas",
+  "atypeNotEnough": "Pas encore assez de données",
+  "atypeClosest": "Changement le plus proche : {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Calculé à partir de tes données des 90 derniers jours. S’adapte à ton entraînement.",
+  "atypeChangedTitle": "Ton type d’athlète a changé",
+  "atypeChangedBody": "De {old} à {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Grande puissance, régén rapide, solide endurance.",
+  "atypeRaider": "Grande puissance et régén rapide ; l’endurance peut encore progresser.",
+  "atypeKnight": "Grande puissance et solide endurance ; la régén peut encore progresser.",
+  "atypeBerserker": "Grande puissance ; la régén et l’endurance peuvent encore progresser.",
+  "atypeRanger": "Régén rapide et solide endurance ; la puissance peut encore progresser.",
+  "atypeNinja": "Régén rapide ; la puissance et l’endurance peuvent encore progresser.",
+  "atypeGuardian": "Solide endurance ; la puissance et la régén peuvent encore progresser.",
+  "atypeAdventurer": "Puissance, régén et endurance peuvent toutes encore progresser.",
   "focusTimerTitle": "Minuteur de concentration",
   "focusTimerDone": "Le temps est écoulé.",
   "focusTimerMeta": "Envoie une notification vers l'heure de fin ; Android peut la retarder en économie de batterie. Votre bracelet ne vibre que si l'app tourne encore et que le bracelet est connecté.",

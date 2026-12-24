@@ -95,6 +95,33 @@ Future<void> shareCardDirect(BuildContext c, ActivityResult r) async {
   }
 }
 
+/// The [card]'s `RepaintBoundary` as a PNG, to the system share sheet. Throws
+/// when it fails; the caller says so. [origin] is [shareOrigin], read before
+/// the first await.
+Future<void> shareBoundary(GlobalKey card,
+    {required double pixelRatio,
+    required String name,
+    required Rect origin}) async {
+  final boundary =
+      card.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+  if (boundary == null) return;
+  final image = await boundary.toImage(pixelRatio: pixelRatio);
+  final ByteData? png;
+  try {
+    png = await image.toByteData(format: ui.ImageByteFormat.png);
+  } finally {
+    image.dispose();
+  }
+  if (png == null) return;
+  await Share.shareXFiles(
+    [
+      XFile.fromData(png.buffer.asUint8List(),
+          mimeType: 'image/png', name: name),
+    ],
+    sharePositionOrigin: origin,
+  );
+}
+
 class ShareSheet extends StatefulWidget {
   final ActivityResult result;
   const ShareSheet(this.result, {super.key});
@@ -168,24 +195,8 @@ class _ShareSheetState extends State<ShareSheet> {
     final origin = shareOrigin(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final boundary =
-          _card.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 3);
-      final ByteData? png;
-      try {
-        png = await image.toByteData(format: ui.ImageByteFormat.png);
-      } finally {
-        image.dispose();
-      }
-      if (png == null) return;
-      await Share.shareXFiles(
-        [
-          XFile.fromData(png.buffer.asUint8List(),
-              mimeType: 'image/png', name: '${r.activity.typeKey}.png'),
-        ],
-        sharePositionOrigin: origin,
-      );
+      await shareBoundary(_card,
+          pixelRatio: 3, name: '${r.activity.typeKey}.png', origin: origin);
     } catch (e) {
       // A share that quietly does nothing is worse than one that says it
       // failed: this swallowed every iPad share for the life of the screen.

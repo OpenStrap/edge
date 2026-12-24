@@ -54,6 +54,7 @@ const _mustTravel = {
   'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
   'rough_night.ask', 'rough_night.dismissed',
   // Existing history/dedupe state travels to avoid repeated alerts/imports.
+  'athlete_type.sides', 'athlete_type.told',
   'ai.journal_done_day', 'last_recovery_notif_day', 'last_stepgoal_day',
   'last_inactivity_ms', 'last_staleness_notified_ms', 'notif_relay_seen',
   'health_auto_import_last_ms', 'health_auto_import_workouts',

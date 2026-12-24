@@ -86,7 +86,11 @@ final _rules = <_Rule>[
     // stopwatch.dart: Pressable has no double-tap, and the Start/Stop/Lap/Reset
     // buttons (Pressable via BigButton) carry the same actions for screen
     // readers, so the double-tap is a shortcut, not the only way in.
-    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart'},
+    // athlete_emblem.dart: turning the emblem is decoration, not a control. It
+    // carries no information and no action, so there is nothing for a slider
+    // role or a 44 pt target to give access to.
+    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart',
+      'lib/ui2/athlete/athlete_emblem.dart'},
   ),
 ];
 
@@ -247,6 +251,12 @@ const _notComponents = {
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',
+  // Athlete type: a full screen that reads the stored sessions;
+  // athlete_type_test.dart pumps every state.
+  'AthleteTypeScreen',
+  // Its share screen: a full screen around AthleteCard, which the gallery
+  // holds; pumped by test/ui2/athlete_share_test.dart.
+  'AthleteShareScreen',
   // The Sleep tab's bedtime/wake taps: they write the pending start and the
   // sleep window through AppState and the database.
   // sleep_live_tap_widget_test.dart pumps it against a test store.

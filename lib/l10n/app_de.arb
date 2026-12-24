@@ -2547,7 +2547,7 @@
   "settingsAlertMeAtRowTitle": "Warnen bei",
   "settingsAlertMeAtRowSub": "Warnt, wenn der Akku des Bands unter diesen Stand fällt",
   "settingsRecoveryReadyRowTitle": "Erholung verfügbar",
-  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist",
+  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist oder sich dein Athletentyp ändert",
   "settingsWeeklyLookbackRowTitle": "Wochenrückblick",
   "settingsWeeklyLookbackRowSub": "Sonntagabend – aber nur, wenn es in der Woche wirklich etwas Auffälliges gab. Die meisten Wochen sind ruhig",
   "settingsDetectedWorkoutsRowTitle": "Erkannte Trainings",
@@ -4407,6 +4407,63 @@
       }
     }
   },
+  "atypeTitle": "Athletentyp",
+  "atypeMeasured": "{count} von 3 gemessen",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Noch kein Typ",
+  "atypeNoneBody": "Ein Typ braucht alle drei Werte unten. {count} von 3 gemessen.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Deine drei Werte",
+  "atypeEngine": "Leistung",
+  "atypeRebound": "Regeneration",
+  "atypeDurability": "Ausdauer",
+  "atypeHigh": "Hoch",
+  "atypeLow": "Niedrig",
+  "atypeNotEnough": "Noch nicht genug Daten",
+  "atypeClosest": "Nächste mögliche Änderung: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Berechnet aus deinen Daten der letzten 90 Tage. Passt sich an dein Training an.",
+  "atypeChangedTitle": "Dein Athletentyp hat sich geändert",
+  "atypeChangedBody": "Von {old} zu {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Hohe Leistung, schnelle Regeneration, starke Ausdauer.",
+  "atypeRaider": "Hohe Leistung und schnelle Regeneration; die Ausdauer kann noch wachsen.",
+  "atypeKnight": "Hohe Leistung und starke Ausdauer; die Regeneration kann noch besser werden.",
+  "atypeBerserker": "Hohe Leistung; Regeneration und Ausdauer können noch wachsen.",
+  "atypeRanger": "Schnelle Regeneration und starke Ausdauer; die Leistung kann noch wachsen.",
+  "atypeNinja": "Schnelle Regeneration; Leistung und Ausdauer können noch wachsen.",
+  "atypeGuardian": "Starke Ausdauer; Leistung und Regeneration können noch wachsen.",
+  "atypeAdventurer": "Leistung, Regeneration und Ausdauer können alle noch wachsen.",
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",
   "focusTimerMeta": "Sendet etwa zur Endzeit eine Benachrichtigung; Android kann sie im Energiesparmodus verzögern. Dein Band vibriert nur, solange die App noch läuft und das Band verbunden ist.",

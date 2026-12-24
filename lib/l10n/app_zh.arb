@@ -2448,7 +2448,7 @@
   "settingsAlertMeAtRowTitle": "在此电量提醒我",
   "settingsAlertMeAtRowSub": "当手环电量低于此水平时发出提醒",
   "settingsRecoveryReadyRowTitle": "恢复值已就绪",
-  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成时会收到一条提醒",
+  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成或你的运动员类型变化时会收到一条提醒",
   "settingsWeeklyLookbackRowTitle": "每周回顾",
   "settingsWeeklyLookbackRowSub": "周日晚上发送，但仅限于确实发现了问题的那一周，大多数周都不会有提醒",
   "settingsDetectedWorkoutsRowTitle": "检测到的锻炼",
@@ -4407,6 +4407,63 @@
       }
     }
   },
+  "atypeTitle": "运动员类型",
+  "atypeMeasured": "已测得 3 项中的 {count} 项",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "暂无类型",
+  "atypeNoneBody": "需要下面三项数据才能得出类型。已测得 3 项中的 {count} 项。",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "你的三项数据",
+  "atypeEngine": "动力",
+  "atypeRebound": "回血",
+  "atypeDurability": "耐力",
+  "atypeHigh": "高",
+  "atypeLow": "低",
+  "atypeNotEnough": "数据还不够",
+  "atypeClosest": "最接近的变化：{axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "根据你最近 90 天的数据计算，会随训练而变化。",
+  "atypeChangedTitle": "你的运动员类型变了",
+  "atypeChangedBody": "从 {old} 变为 {type}。{line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "动力强，回血快，耐力好。",
+  "atypeRaider": "动力强，回血快；耐力还有提升空间。",
+  "atypeKnight": "动力强，耐力好；回血还有提升空间。",
+  "atypeBerserker": "动力强；回血和耐力还有提升空间。",
+  "atypeRanger": "回血快，耐力好；动力还有提升空间。",
+  "atypeNinja": "回血快；动力和耐力还有提升空间。",
+  "atypeGuardian": "耐力好；动力和回血还有提升空间。",
+  "atypeAdventurer": "动力、回血和耐力都还有提升空间。",
   "focusTimerTitle": "专注计时",
   "focusTimerDone": "时间到了。",
   "focusTimerMeta": "会在接近结束时间时发送一条通知；开启省电模式时，Android 可能会延迟通知。只有应用仍在运行且手环已连接时，手环才会震动。",

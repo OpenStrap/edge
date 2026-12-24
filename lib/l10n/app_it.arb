@@ -2497,7 +2497,7 @@
   "settingsAlertMeAtRowTitle": "Avvisami al",
   "settingsAlertMeAtRowSub": "Avvisa quando la fascia scende sotto questo livello di carica",
   "settingsRecoveryReadyRowTitle": "Recupero pronto",
-  "settingsRecoveryReadyRowSub": "Una notifica quando arriva il punteggio di recupero del mattino",
+  "settingsRecoveryReadyRowSub": "Una notifica quando arriva il punteggio di recupero del mattino o cambia il tuo tipo di atleta",
   "settingsWeeklyLookbackRowTitle": "Bilancio settimanale",
   "settingsWeeklyLookbackRowSub": "Domenica sera, ma solo per una settimana in cui è emerso davvero qualcosa. La maggior parte delle settimane è tranquilla",
   "settingsDetectedWorkoutsRowTitle": "Allenamenti rilevati",
@@ -4505,6 +4505,63 @@
       }
     }
   },
+  "atypeTitle": "Tipo di atleta",
+  "atypeMeasured": "{count} su 3 misurati",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Ancora nessun tipo",
+  "atypeNoneBody": "Un tipo richiede tutte e tre le misure qui sotto. {count} su 3 disponibili.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Le tue tre misure",
+  "atypeEngine": "Potenza",
+  "atypeRebound": "Rigenerazione",
+  "atypeDurability": "Resistenza",
+  "atypeHigh": "Livello alto",
+  "atypeLow": "Livello basso",
+  "atypeNotEnough": "Dati ancora insufficienti",
+  "atypeClosest": "Cambiamento più vicino: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Calcolato dai tuoi dati degli ultimi 90 giorni. Si adatta al tuo allenamento.",
+  "atypeChangedTitle": "Il tuo tipo di atleta è cambiato",
+  "atypeChangedBody": "Da {old} a {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Grande potenza, rigenerazione rapida, forte resistenza.",
+  "atypeRaider": "Grande potenza e rigenerazione rapida; la resistenza può crescere.",
+  "atypeKnight": "Grande potenza e forte resistenza; la rigenerazione può migliorare.",
+  "atypeBerserker": "Grande potenza; rigenerazione e resistenza possono crescere.",
+  "atypeRanger": "Rigenerazione rapida e forte resistenza; la potenza può crescere.",
+  "atypeNinja": "Rigenerazione rapida; potenza e resistenza possono crescere.",
+  "atypeGuardian": "Forte resistenza; potenza e rigenerazione possono crescere.",
+  "atypeAdventurer": "Potenza, rigenerazione e resistenza possono tutte crescere.",
   "focusTimerTitle": "Timer di concentrazione",
   "focusTimerDone": "Tempo scaduto.",
   "focusTimerMeta": "Invia una notifica verso l'ora di fine; Android potrebbe ritardarla con il risparmio energetico. La fascia vibra solo se l'app è ancora in esecuzione e la fascia è connessa.",

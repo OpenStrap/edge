@@ -5749,7 +5749,7 @@
   "settingsAlertMeAtRowTitle": "Порог заряда",
   "settingsAlertMeAtRowSub": "Предупреждать, когда заряд браслета ниже этого уровня",
   "settingsRecoveryReadyRowTitle": "Восстановление рассчитано",
-  "settingsRecoveryReadyRowSub": "Одно уведомление после расчёта утренней оценки восстановления",
+  "settingsRecoveryReadyRowSub": "Уведомление после расчёта утренней оценки восстановления или при смене типа атлета",
   "settingsWeeklyLookbackRowTitle": "Итоги недели",
   "settingsWeeklyLookbackRowSub": "Вечером в воскресенье и только при наличии наблюдений за неделю. Большинство недель проходят без уведомления",
   "settingsDetectedWorkoutsRowTitle": "Обнаруженные тренировки",
@@ -10109,6 +10109,63 @@
       }
     }
   },
+  "atypeTitle": "Тип атлета",
+  "atypeMeasured": "Измерено {count} из 3",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Типа пока нет",
+  "atypeNoneBody": "Для типа нужны все три показателя ниже. Измерено {count} из 3.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Ваши три показателя",
+  "atypeEngine": "Мощность",
+  "atypeRebound": "Реген",
+  "atypeDurability": "Выносливость",
+  "atypeHigh": "Высокий уровень",
+  "atypeLow": "Низкий уровень",
+  "atypeNotEnough": "Пока недостаточно данных",
+  "atypeClosest": "Ближайшее изменение: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Рассчитано по вашим данным за последние 90 дней. Меняется вместе с тренировками.",
+  "atypeChangedTitle": "Ваш тип атлета изменился",
+  "atypeChangedBody": "Было: {old}, стало: {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Высокая мощность, быстрый реген, крепкая выносливость.",
+  "atypeRaider": "Высокая мощность и быстрый реген; выносливости есть куда расти.",
+  "atypeKnight": "Высокая мощность и крепкая выносливость; регену есть куда расти.",
+  "atypeBerserker": "Высокая мощность; регену и выносливости есть куда расти.",
+  "atypeRanger": "Быстрый реген и крепкая выносливость; мощности есть куда расти.",
+  "atypeNinja": "Быстрый реген; мощности и выносливости есть куда расти.",
+  "atypeGuardian": "Крепкая выносливость; мощности и регену есть куда расти.",
+  "atypeAdventurer": "Мощности, регену и выносливости есть куда расти.",
   "focusTimerTitle": "Таймер фокуса",
   "focusTimerDone": "Время вышло.",
   "focusTimerMeta": "Около времени окончания придёт уведомление; в режиме экономии заряда Android может задержать его. Браслет завибрирует, только если приложение ещё работает и браслет подключён.",

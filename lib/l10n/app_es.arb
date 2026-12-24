@@ -2462,7 +2462,7 @@
   "settingsAlertMeAtRowTitle": "Avisarme al",
   "settingsAlertMeAtRowSub": "Avisa cuando la banda baje de este nivel de carga",
   "settingsRecoveryReadyRowTitle": "Recuperación lista",
-  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina",
+  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina o cambia tu tipo de atleta",
   "settingsWeeklyLookbackRowTitle": "Resumen semanal",
   "settingsWeeklyLookbackRowSub": "El domingo por la noche, pero solo para una semana en la que realmente se encontró algo. La mayoría de las semanas son silenciosas",
   "settingsDetectedWorkoutsRowTitle": "Entrenamientos detectados",
@@ -4407,6 +4407,63 @@
       }
     }
   },
+  "atypeTitle": "Tipo de atleta",
+  "atypeMeasured": "{count} de 3 medidos",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Aún sin tipo",
+  "atypeNoneBody": "Un tipo necesita las tres lecturas de abajo. {count} de 3 medidas.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Tus tres lecturas",
+  "atypeEngine": "Potencia",
+  "atypeRebound": "Regeneración",
+  "atypeDurability": "Resistencia",
+  "atypeHigh": "Nivel alto",
+  "atypeLow": "Nivel bajo",
+  "atypeNotEnough": "Aún no hay datos suficientes",
+  "atypeClosest": "Cambio más cercano: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Calculado con tus datos de los últimos 90 días. Se adapta a tu entrenamiento.",
+  "atypeChangedTitle": "Tu tipo de atleta ha cambiado",
+  "atypeChangedBody": "De {old} a {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Mucha potencia, regeneración rápida, gran resistencia.",
+  "atypeRaider": "Mucha potencia y regeneración rápida; la resistencia puede crecer.",
+  "atypeKnight": "Mucha potencia y gran resistencia; la regeneración puede mejorar.",
+  "atypeBerserker": "Mucha potencia; la regeneración y la resistencia pueden crecer.",
+  "atypeRanger": "Regeneración rápida y gran resistencia; la potencia puede crecer.",
+  "atypeNinja": "Regeneración rápida; la potencia y la resistencia pueden crecer.",
+  "atypeGuardian": "Gran resistencia; la potencia y la regeneración pueden crecer.",
+  "atypeAdventurer": "La potencia, la regeneración y la resistencia pueden crecer.",
   "focusTimerTitle": "Temporizador de enfoque",
   "focusTimerDone": "Se acabó el tiempo.",
   "focusTimerMeta": "Envía una notificación hacia la hora de fin; Android puede retrasarla con el ahorro de batería. Tu pulsera solo vibra mientras la app sigue abierta y la pulsera está conectada.",

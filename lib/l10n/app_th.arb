@@ -11914,7 +11914,7 @@
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "แจ้งครั้งเดียวเมื่อมีคะแนนการฟื้นตัวตอนเช้า",
+  "settingsRecoveryReadyRowSub": "แจ้งเตือนเมื่อมีคะแนนการฟื้นตัวตอนเช้าหรือเมื่อประเภทนักกีฬาของคุณเปลี่ยน",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
@@ -18011,6 +18011,63 @@
       }
     }
   },
+  "atypeTitle": "ประเภทนักกีฬา",
+  "atypeMeasured": "วัดแล้ว {count} จาก 3",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "ยังไม่มีประเภท",
+  "atypeNoneBody": "ต้องมีค่าทั้งสามด้านล่างจึงจะระบุประเภทได้ วัดแล้ว {count} จาก 3",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "ค่าทั้งสามของคุณ",
+  "atypeEngine": "พลัง",
+  "atypeRebound": "รีเจน",
+  "atypeDurability": "ความทนทาน",
+  "atypeHigh": "สูง",
+  "atypeLow": "ต่ำ",
+  "atypeNotEnough": "ข้อมูลยังไม่เพียงพอ",
+  "atypeClosest": "การเปลี่ยนแปลงที่ใกล้ที่สุด: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "คำนวณจากข้อมูล 90 วันล่าสุดของคุณ และปรับตามการฝึกของคุณ",
+  "atypeChangedTitle": "ประเภทนักกีฬาของคุณเปลี่ยนแล้ว",
+  "atypeChangedBody": "จาก {old} เป็น {type} {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "พลังสูง รีเจนเร็ว ความทนทานดี",
+  "atypeRaider": "พลังสูงและรีเจนเร็ว ความทนทานยังพัฒนาได้อีก",
+  "atypeKnight": "พลังสูงและความทนทานดี รีเจนยังพัฒนาได้อีก",
+  "atypeBerserker": "พลังสูง รีเจนและความทนทานยังพัฒนาได้อีก",
+  "atypeRanger": "รีเจนเร็วและความทนทานดี พลังยังพัฒนาได้อีก",
+  "atypeNinja": "รีเจนเร็ว พลังและความทนทานยังพัฒนาได้อีก",
+  "atypeGuardian": "ความทนทานดี พลังและรีเจนยังพัฒนาได้อีก",
+  "atypeAdventurer": "พลัง รีเจน และความทนทานยังพัฒนาได้อีกทั้งหมด",
   "focusTimerTitle": "ตัวจับเวลาโฟกัส",
   "focusTimerDone": "หมดเวลาแล้ว",
   "focusTimerMeta": "ส่งการแจ้งเตือนในเวลาใกล้หมดเวลา Android อาจเลื่อนการแจ้งเตือนเมื่อเปิดโหมดประหยัดแบตเตอรี่ สายรัดจะสั่นเฉพาะเมื่อแอปยังทำงานอยู่และสายรัดเชื่อมต่ออยู่",

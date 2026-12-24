@@ -12493,7 +12493,7 @@
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "One note when your morning recovery score lands",
+  "settingsRecoveryReadyRowSub": "A note when your morning recovery score lands or your athlete type changes",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
@@ -20006,6 +20006,124 @@
         "type": "String"
       }
     }
+  },
+  "atypeTitle": "Athlete type",
+  "@atypeTitle": {
+    "description": "Athlete type: Health card and screen title."
+  },
+  "atypeMeasured": "{count} of 3 measured",
+  "@atypeMeasured": {
+    "description": "Health card line while some of the three axes are unknown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "No type yet",
+  "@atypeNoneTitle": {
+    "description": "Status card title when no type can be given."
+  },
+  "atypeNoneBody": "A type needs all three readings below. {count} of 3 measured.",
+  "@atypeNoneBody": {
+    "description": "Status card body when no type can be given.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Your three readings",
+  "@atypeReadings": {
+    "description": "Section title over the three axes."
+  },
+  "atypeEngine": "Power",
+  "@atypeEngine": {
+    "description": "Axis name, a game stat: aerobic power (VO2max)."
+  },
+  "atypeRebound": "Regen",
+  "@atypeRebound": {
+    "description": "Axis name, a game stat: how fast heart rate falls after effort. Not the app's daily Recovery score: do not use that word."
+  },
+  "atypeDurability": "Endurance",
+  "@atypeDurability": {
+    "description": "Axis name, a game stat: heart rate holding steady over a long effort."
+  },
+  "atypeHigh": "High",
+  "@atypeHigh": {
+    "description": "The axis is on its high side."
+  },
+  "atypeLow": "Low",
+  "@atypeLow": {
+    "description": "The axis is on its low side."
+  },
+  "atypeNotEnough": "Not enough data yet",
+  "@atypeNotEnough": {
+    "description": "The axis has too few readings to call."
+  },
+  "atypeClosest": "Closest change: {axis}",
+  "@atypeClosest": {
+    "description": "The axis nearest its threshold; axis is one of the axis names.",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Calculated from your last 90 days of data. Adapts as you train.",
+  "@atypeWindow": {
+    "description": "Closing line."
+  },
+  "atypeChangedTitle": "Your athlete type changed",
+  "@atypeChangedTitle": {
+    "description": "Notification title when the athlete type changes."
+  },
+  "atypeChangedBody": "{old} to {type}. {line}",
+  "@atypeChangedBody": {
+    "description": "Notification body: the old type, the new type, and the new type's one-line description.",
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "High power, fast regen, strong endurance.",
+  "@atypeGladiator": {
+    "description": "One-line description of the type Gladiator."
+  },
+  "atypeRaider": "High power and fast regen; endurance has room to grow.",
+  "@atypeRaider": {
+    "description": "One-line description of the type Raider."
+  },
+  "atypeKnight": "High power and strong endurance; regen has room to grow.",
+  "@atypeKnight": {
+    "description": "One-line description of the type Knight."
+  },
+  "atypeBerserker": "High power; regen and endurance have room to grow.",
+  "@atypeBerserker": {
+    "description": "One-line description of the type Berserker."
+  },
+  "atypeRanger": "Fast regen and strong endurance; power has room to grow.",
+  "@atypeRanger": {
+    "description": "One-line description of the type Ranger."
+  },
+  "atypeNinja": "Fast regen; power and endurance have room to grow.",
+  "@atypeNinja": {
+    "description": "One-line description of the type Ninja."
+  },
+  "atypeGuardian": "Strong endurance; power and regen have room to grow.",
+  "@atypeGuardian": {
+    "description": "One-line description of the type Guardian."
+  },
+  "atypeAdventurer": "Power, regen and endurance all have room to grow.",
+  "@atypeAdventurer": {
+    "description": "One-line description of the type Adventurer."
   },
   "focusTimerTitle": "Focus timer",
   "@focusTimerTitle": {

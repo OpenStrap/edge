@@ -100,14 +100,15 @@ NotifClass? classOf(NotificationEvent e) => switch (e.category) {
           when e.priority == NotifPriority.normal &&
               routePath(e.route ?? '') == kRouteMovement =>
         NotifClass.prompt,
-      // Same mechanism, two more route-keyed sanctions. The recovery-ready
-      // morning note (its channel was where deleted nudges went, so the ROUTE
+      // Same mechanism, more route-keyed sanctions. The athlete type change, and
+      // the recovery-ready morning note (its channel was where deleted nudges went, so the ROUTE
       // — not the category — is what re-opens) and the step-goal achievement.
-      // Both are reports about something that already happened and measured,
+      // All are reports about something that already happened and measured,
       // gated by their own switches (recoveryEnabled / stepGoalEnabled).
       NotifCategory.recovery
           when e.priority == NotifPriority.normal &&
-              routePath(e.route ?? '') == kRouteRecovery =>
+              const {kRouteRecovery, kRouteAthleteType}
+                  .contains(routePath(e.route ?? '')) =>
         NotifClass.prompt,
       NotifCategory.reminders
           when e.priority == NotifPriority.normal &&
