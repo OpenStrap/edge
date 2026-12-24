@@ -652,7 +652,8 @@ class SyntheticDay {
 
   /// This day as a Garmin watch would store it: a monitoring FIT file (HR
   /// and cumulative walking steps each minute, resetting at local midnight),
-  /// a sleep FIT file (one level record per stage change) and an HRV status
+  /// a sleep FIT file (a sleep-start event, then one level record at the end
+  /// of each stage) and an HRV status
   /// file. Directory index -> (sub-type, file timestamp, bytes).
   Map<int, (int, int, Uint8List)> garminFiles() {
     final monitor = FitWriter()
@@ -673,18 +674,18 @@ class SyntheticDay {
       monitor.data(0, [...u32le(fitSec(t)), 6, ...u32le(cycles), hr[t]!]);
     }
     final sleep = FitWriter()
-      ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)]);
-    for (final (a, _, st) in hypnogramBlocks()) {
+      ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)])
+      ..define(1, kFitMsgEvent, [(253, 4, 0x86), (0, 1, 0x00), (1, 1, 0x00)])
+      ..data(1, [...u32le(fitSec(sec(sleepOnset))), 74, 0]);
+    for (final (_, b, st) in hypnogramBlocks()) {
       final level = switch (st) {
         Stage.wake => 1,
         Stage.light => 2,
         Stage.deep => 3,
         Stage.rem => 4,
       };
-      sleep.data(0, [...u32le(fitSec(a)), level]);
+      sleep.data(0, [...u32le(fitSec(b)), level]);
     }
-    // Night over: a record with no level ends the last stage.
-    sleep.data(0, [...u32le(fitSec(sec(sleepOffset))), 0xff]);
     final hrv = FitWriter()
       ..define(0, kFitMsgHrvStatusSummary, [(253, 4, 0x86), (1, 2, 0x84)])
       ..data(0, [...u32le(fitSec(sec(sleepOffset))), ...u16le(45 * 128)]);

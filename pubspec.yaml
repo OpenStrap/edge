@@ -289,7 +289,7 @@ dependencies:
       # protocol d05b4df (feat/polar-pftp tip, contained in main): the Polar Loop
       # file protocol and parsers (#111) plus #90's opt-in parseV24Status (the v24
       # tail, incl. the u16@72 temperature candidate). R24.toMap() unchanged.
-      ref: 32b5604cba7295aecb643c2d1105d50f0f89b8a6
+      ref: 26321b2dc667b7229c817fa5178f8b55e3ac3be7
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git

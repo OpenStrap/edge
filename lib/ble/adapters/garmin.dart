@@ -692,12 +692,12 @@ List<BandEvent> _decodeFit(
         NeutralSample(anchor: TimeAnchor.measured, tsEpoch: t, hr: hr),
   ];
   // A bad-stamped sleep record cuts the file into runs, each staged on its
-  // own: it still ends the level before it (that level gets the default
-  // length) without stretching across the gap or becoming a stage itself.
+  // own: the level after it gets the default length, without stretching
+  // across the gap, and the record never becomes a stage itself.
   final stages = <(int, int, String)>[];
   var run = <FitMessage>[];
   for (final x in m) {
-    if (x.global != kFitMsgSleepLevel) continue;
+    if (x.global != kFitMsgSleepLevel && !fitIsSleepStart(x)) continue;
     if (x.timestamp != null && sane(x.timestamp!)) {
       run.add(x);
     } else {
