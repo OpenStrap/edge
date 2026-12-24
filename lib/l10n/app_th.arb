@@ -3712,7 +3712,7 @@
   "@dayTimelineAlsoLoggedSection": {
     "description": "Section heading over the day's untimed notes."
   },
-  "dayTimelineNoTimeNote": "แสดงโดยไม่ระบุเวลา",
+  "dayTimelineNoTimeNote": "รายการเหล่านี้ไม่ได้บันทึกเวลาไว้",
   "@dayTimelineNoTimeNote": {
     "description": "Footnote explaining why untimed notes are not placed on the timeline."
   },
@@ -18546,7 +18546,7 @@
   "chronotypeEvening": "คนนอนดึก",
   "breathingEffectNone": "นั่งนิ่งสองนาทีก่อนและหลัง เพื่อให้มีค่าเปรียบเทียบ จะยังไม่สรุปจนกว่าจะมีครบทั้งสองช่วงประมาณ {needed} ครั้ง",
   "breathingEffectSoFar": "วัดแล้ว {n} ครั้ง ต้องการอีกประมาณ {left} ครั้งจึงจะเปรียบเทียบได้",
-  "breathingEffectNoChange": "ไม่พบการเปลี่ยนแปลงจาก {n} ครั้ง ความแปรผันขณะพักหลังฝึกใกล้เคียงกับก่อนฝึก",
+  "breathingEffectNoChange": "ไม่พบการเปลี่ยนแปลงของความแปรผันขณะพักหลังฝึกจาก {n} ครั้ง",
   "breathingEffectHigher": "หลังการฝึก ความแปรผันขณะพักมักสูงขึ้นสองสามนาที จาก {n} ครั้ง",
   "breathingEffectLower": "หลังการฝึก ความแปรผันขณะพักมักต่ำลงสองสามนาที จาก {n} ครั้ง",
   "breathingEffectCaveat": "คุณรู้ว่ากำลังฝึกอยู่ และยังนั่งนิ่งอยู่พักหนึ่ง แค่นั้นก็ส่งผลได้ และแยกสองอย่างนี้ออกจากกันไม่ได้ นี่คือช่วงไม่กี่นาทีก่อนและหลัง ไม่ใช่การเปลี่ยนแปลงถาวร",

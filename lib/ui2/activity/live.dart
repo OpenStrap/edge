@@ -19,6 +19,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -1795,7 +1796,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     final until = LiveDraft.current?.data['rest_until'];
     if (until is num && logged.isNotEmpty) {
       final ms = until.toInt() - DateTime.now().millisecondsSinceEpoch;
-      if (ms > 0) _startRest((ms / 1000).ceil());
+      if (ms > 0) _startRest((ms / 1000).ceil(), until: until.toInt());
     }
   }
 
@@ -1902,17 +1903,23 @@ class _LiveStrengthState extends State<LiveStrength> {
     _persist();
   }
 
-  /// Where the running rest ends, on the draft so a minimise keeps it.
-  void _saveRest() => LiveDraft.current?.put('rest_until',
-      DateTime.now().millisecondsSinceEpoch + restLeft.value * 1000);
+  /// When the running rest ends, epoch ms. Wall time, so ticks missed while
+  /// the app was held up do not lengthen the rest.
+  int _restEnd = 0;
 
-  void _startRest(int seconds) {
+  /// Kept on the draft so a minimise keeps the rest.
+  void _saveRest() => LiveDraft.current?.put('rest_until', _restEnd);
+
+  void _startRest(int seconds, {int? until}) {
     restLeft.value = seconds;
+    _restEnd = until ?? DateTime.now().millisecondsSinceEpoch + seconds * 1000;
     _saveRest();
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
       if (!mounted) return;
-      restLeft.value--;
+      final due =
+          ((_restEnd - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
+      restLeft.value = math.max(0, math.min(restLeft.value - 1, due));
       if (restLeft.value <= 0) {
         t.cancel();
         // The one tick the shell has to see — see [restLeft].
@@ -2040,6 +2047,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                     // the countdown stays above zero, and the ring listens.
                     onTap: () {
                       restLeft.value += 30;
+                      _restEnd += 30000;
                       _saveRest();
                     }),
               ),
@@ -2053,6 +2061,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                     onTap: () {
                       _rest?.cancel();
                       restLeft.value = 0;
+                      _restEnd = DateTime.now().millisecondsSinceEpoch;
                       _saveRest();
                       setState(() {});
                     }),

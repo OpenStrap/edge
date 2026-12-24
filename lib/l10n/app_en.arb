@@ -4044,7 +4044,7 @@
   "@dayTimelineAlsoLoggedSection": {
     "description": "Section heading over the day's untimed notes."
   },
-  "dayTimelineNoTimeNote": "Shown without a time.",
+  "dayTimelineNoTimeNote": "No time was saved for these.",
   "@dayTimelineNoTimeNote": {
     "description": "Footnote explaining why untimed notes are not placed on the timeline."
   },
@@ -21041,7 +21041,7 @@
   "@breathingEffectNone": {"placeholders": {"needed": {"type": "int"}}},
   "breathingEffectSoFar": "Measured on {n, plural, one{{n} session} other{{n} sessions}} so far. About {left} more before there is enough to compare.",
   "@breathingEffectSoFar": {"placeholders": {"n": {"type": "int"}, "left": {"type": "int"}}},
-  "breathingEffectNoChange": "No detectable change across {n} sessions. Your resting variability afterwards looks like it did before.",
+  "breathingEffectNoChange": "No detectable change across {n} sessions in your resting variability afterwards.",
   "@breathingEffectNoChange": {"placeholders": {"n": {"type": "int"}}},
   "breathingEffectHigher": "After your sessions, your resting variability is usually higher for a few minutes. Across {n} sessions.",
   "@breathingEffectHigher": {"placeholders": {"n": {"type": "int"}}},
