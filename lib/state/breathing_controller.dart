@@ -76,6 +76,11 @@ class BreathingController {
   final List<String> _breathingFrames = [];
   Timer? _breathingRecomputeTimer;
 
+  // One read of the Live Activity's stop flag at a time, at 1 Hz while a
+  // session runs: the button does not bring the app forward.
+  Timer? _endFlagPoll;
+  bool _endFlagPollInFlight = false;
+
   // The quiet windows either side of the paced block. The window brackets the
   // session so it owns the stream before pacing and after it stops. Only the
   // quiet windows are stored.
@@ -188,6 +193,14 @@ class BreathingController {
         Timer.periodic(_breathingRecomputeInterval, (_) {
       unawaited(_recomputeBreathingCoherence());
     });
+    _endFlagPoll?.cancel();
+    _endFlagPoll = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_endFlagPollInFlight) return;
+      _endFlagPollInFlight = true;
+      unawaited(maybeStopBreathingFromLiveActivity()
+          .catchError((_) {})
+          .whenComplete(() => _endFlagPollInFlight = false));
+    });
   }
 
   /// End the guided-breathing session and bank it.
@@ -195,10 +208,12 @@ class BreathingController {
   /// A session shorter than a minute is NOT recorded. Opening the screen and
   /// closing it again is not a breathing session, and a history full of
   /// 4-second entries would bury the real ones.
-  Future<void> stopBreathingSession() async {
+  ///
+  /// [endedAt] is when it was ended, if that was before now; ignored unless it
+  /// falls inside the session.
+  Future<void> stopBreathingSession({DateTime? endedAt}) async {
     if (!breathingActive) return;
-    _breathingRecomputeTimer?.cancel();
-    _breathingRecomputeTimer = null;
+    dispose();
     breathingActive = false;
     _nudgeLive(); // the session's HR ownership ends; an open window keeps it
     unawaited(BreathingLiveActivity.end());
@@ -208,7 +223,12 @@ class BreathingController {
     _breathingStartedAt = null;
     _breathingTarget = null;
     if (started != null) {
-      final ended = breathingNow();
+      final now = breathingNow();
+      final ended = endedAt != null &&
+              !endedAt.isBefore(started) &&
+              endedAt.isBefore(now)
+          ? endedAt
+          : now;
       var seconds = ended.difference(started).inSeconds;
       // Clamped to what was asked for. Overshoot is always suspension, never
       // extra breathing — the pacer stops the moment the app leaves the
@@ -304,16 +324,22 @@ class BreathingController {
   Future<void> maybeStopBreathingFromLiveActivity() async {
     // Same latch, same fix as the workout Live Activity.
     final asked = await WidgetService.consumeEndBreathingFlag();
-    if (!asked) return;
-    if (breathingActive) await stopBreathingSession();
+    if (asked == null) return;
+    // A tap from before this session began was for an earlier one.
+    final started = _breathingStartedAt;
+    final at = asked.at;
+    if (started != null && at != null && at.isBefore(started)) return;
+    if (breathingActive) await stopBreathingSession(endedAt: at);
     // Ending from the Live Activity ends the whole thing, quiet windows
     // included — otherwise the streams stay on with no screen left to close
     // them, which is the leak `PopScope` was added to the screen to fix.
     await closeBreathingWindow();
   }
 
-  /// Cancels the periodic recompute without ending the session.
+  /// Cancels the periodic timers without ending the session.
   void dispose() {
+    _endFlagPoll?.cancel();
+    _endFlagPoll = null;
     _breathingRecomputeTimer?.cancel();
     _breathingRecomputeTimer = null;
   }
