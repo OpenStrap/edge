@@ -3589,12 +3589,16 @@ class LocalRepositoryImpl extends LocalRepository {
     // trace all band on the SAME ceiling this write did — `putSession` is
     // INSERT-OR-REPLACE, so omitting it would blank an edit's existing stamp.
     row['device_family'] = deviceFamily;
+    // A scored import that covers too little is removed again by the caller,
+    // so it retires nothing.
+    final kept = source != kScoredImportSessionSource ||
+        (!stats.isUnscored && _coversWindow(stats, endTs - startTs));
     var wrote = true;
     if (suggestion != null) {
       wrote = await ActivityStore(await LocalDb.instance).confirm(suggestion,
         startTs: startTs, endTs: endTs, session: row, mergeWith: mergeWith);
     } else {
-      await LocalDb.putSession(row);
+      await LocalDb.putSession(row, retireSuggestions: kept);
     }
 
     if (wrote) {
@@ -3614,10 +3618,6 @@ class LocalRepositoryImpl extends LocalRepository {
             window: (startTs, endTs));
       }
     }
-    // A scored import that covers too little is removed again by the caller,
-    // so it retires nothing.
-    final kept = source != kScoredImportSessionSource ||
-        (!stats.isUnscored && _coversWindow(stats, endTs - startTs));
     if (wrote && suggestion == null && kept) {
 
       // Retire the fragment(s) this window supersedes, so the athlete isn't

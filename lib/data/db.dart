@@ -18005,7 +18005,8 @@ class LocalDb {
   // ── sessions (workouts) I/O ────────────────────────────────────────────────
 
   /// Upsert a workout session row (INSERT OR REPLACE — idempotent on id).
-  static Future<void> putSession(Map<String, dynamic> row) async {
+  static Future<void> putSession(Map<String, dynamic> row,
+      {bool retireSuggestions = true}) async {
     final db = await instance;
     await db.transaction((tx) async {
       // The distance a person typed (v65) is not the writer's to know: a row
@@ -18022,7 +18023,7 @@ class LocalDb {
       }
       await tx.insert('sessions', row, conflictAlgorithm: ConflictAlgorithm.replace);
       final start = row['start_ts'] as int?;
-      if (start != null) {
+      if (start != null && retireSuggestions) {
         await ActivityStore.supersede(tx, ActivityKind.workout, start,
           (row['end_ts'] as int?) ?? DateTime.now().millisecondsSinceEpoch ~/ 1000);
       }
