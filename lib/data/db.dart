@@ -14466,9 +14466,9 @@ class LocalDb {
     // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
     // `bulkAvailable` says the file can be attached at all.
     var bulkAvailable = false;
-    // The backup's days that may take over. Its own snapshots of those days
-    // stay out. Partial days have no series, and beside a newer build's row the
-    // series are that row's, so neither may.
+    // The backup's days that may take over. Not partial ones, which have no
+    // series, nor days where it also holds a snapshot or a newer build's row:
+    // the series there may belong to that one.
     var takeoverDays = const <String>{};
     final keptSnapshots = <String>{};
     var snapshotsSettled = false;
@@ -14484,7 +14484,8 @@ class LocalDb {
             for (final r in await src.query(
               'day_result',
               columns: ['day_id'],
-              where: 'algo_version > $_servedAlgoCeiling'
+              where: 'algo_version > $_servedAlgoCeiling '
+                  'OR payload_json LIKE $_importedPayloadLike'
                   '${hasPartial ? ' OR (partial = 1 AND NOT EXISTS '
                       '(SELECT 1 FROM day_result n '
                       'WHERE n.day_id = day_result.day_id '
@@ -14506,18 +14507,15 @@ class LocalDb {
       }
       if (!bulkAvailable) return;
       await db.transaction((txn) async {
-        for (final (table, days) in [
-          ('_restore_kept_days', keptSnapshots),
-          ('_restore_takeover_days', takeoverDays),
-        ]) {
-          await txn.execute('DROP TABLE IF EXISTS temp.$table');
-          await txn.execute('CREATE TEMP TABLE $table (day_id TEXT PRIMARY KEY)');
-          final batch = txn.batch();
-          for (final day in days) {
-            batch.execute('INSERT INTO temp.$table (day_id) VALUES (?)', [day]);
-          }
-          await batch.commit(noResult: true);
+        await txn.execute('DROP TABLE IF EXISTS temp._restore_kept_days');
+        await txn.execute(
+            'CREATE TEMP TABLE _restore_kept_days (day_id TEXT PRIMARY KEY)');
+        final batch = txn.batch();
+        for (final day in keptSnapshots) {
+          batch.execute(
+              'INSERT INTO temp._restore_kept_days (day_id) VALUES (?)', [day]);
         }
+        await batch.commit(noResult: true);
       });
     }
 
@@ -14544,6 +14542,13 @@ class LocalDb {
           }
         }
         await batch.commit(noResult: true);
+        if (series) return;
+        // A replaced night can give a nap beside it its time back. Queued here
+        // too: a restore stopped after this has no takeover left to see.
+        for (final r in await txn
+            .query('sleep_nap', columns: ['day_id'], distinct: true)) {
+          await ActivityStore.markDayChanged(txn, r['day_id'] as String);
+        }
       });
     }
     // A LOCAL race wins over an OLDER snapshot, but a NEWER backup must be
@@ -14844,9 +14849,6 @@ class LocalDb {
             'CAST(p.algo_version AS TEXT) = CAST(${sourceColumn('algo_version')} AS TEXT))');
         filters.add('${sourceColumn('day_id')} NOT IN '
             '(SELECT day_id FROM temp._restore_kept_days)');
-        filters.add('NOT (${sourceColumn('day_id')} IN '
-            '(SELECT day_id FROM temp._restore_takeover_days) AND '
-            '${sourceColumn('payload_json')} LIKE $_importedPayloadLike)');
       }
       if (t == 'metric_series' ||
           t == 'metric_series_version' ||
@@ -15720,11 +15722,7 @@ class LocalDb {
                   )) {
                     continue; // locally finalized — never overwritten by import
                   }
-                  if (keptSnapshots.contains('${row['day_id']}') ||
-                      (takeoverDays.contains('${row['day_id']}') &&
-                          '${row['payload_json']}'.contains('"imported":true'))) {
-                    continue;
-                  }
+                  if (keptSnapshots.contains('${row['day_id']}')) continue;
                   importedDays?.add('${row['day_id']}');
                 }
                 if ((t == 'metric_series' ||
@@ -15885,7 +15883,7 @@ class LocalDb {
         tempTables: bulkAvailable ? [
           '_restore_rr_carried', '_restore_rr_src_max',
           '_restore_protected_day_results', '_restore_finalized_days',
-          '_restore_kept_days', '_restore_takeover_days',
+          '_restore_kept_days',
         ] : const [],
         closeSource: true,
         preserveError: failed,

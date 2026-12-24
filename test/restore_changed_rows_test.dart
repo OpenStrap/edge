@@ -213,6 +213,7 @@ void main() {
         () async {
       const same = '2026-10-12', older = '2026-10-13';
       const newer = '2026-10-15', partial = '2026-10-16';
+      const mixed = '2026-10-17';
       final db = await LocalDb.instance;
       Future<void> clear() async {
         for (final t in [
@@ -239,13 +240,14 @@ void main() {
       await clear();
       await put(same, kAlgoVersion, 'mine', 'band', {'rhr': 50});
       await put(older, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
-      // The backup's own newer snapshot must not come back over it either.
+      // Measured once, then imported over: the series could be either's.
+      await put(mixed, kAlgoVersion - 1, 'mine', 'band', {'rhr': 50});
       await db.insert('day_result', {
         ...(await db.query('day_result',
-                where: 'day_id = ?', whereArgs: [older]))
+                where: 'day_id = ?', whereArgs: [mixed]))
             .single,
         'algo_version': kAlgoVersion,
-        'payload_json': jsonEncode({'who': 'import', 'imported': true}),
+        'payload_json': jsonEncode({'who': 'theirs', 'imported': true}),
       });
       // Measured by a newer build: nothing here can read it.
       await db.insert('day_result', {
@@ -271,7 +273,7 @@ void main() {
       });
       final backup = await _snapshot('changed_rows.db');
       await clear();
-      for (final day in [same, older, newer, partial]) {
+      for (final day in [same, older, newer, partial, mixed]) {
         await put(day, kAlgoVersion, 'import', 'whoop',
             {'rhr': 70, 'readiness': 90});
       }
@@ -282,7 +284,7 @@ void main() {
       } finally {
         LocalDb.debugRowByRowMerge = false;
       }
-      for (final day in [newer, partial]) {
+      for (final day in [newer, partial, mixed]) {
         expect(
             (jsonDecode((await LocalDb.dayResult(day))!['payload_json']
                 as String) as Map)['who'],
