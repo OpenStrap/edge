@@ -14468,6 +14468,29 @@ class LocalDb {
     // On a phone that failed `src`'s reads with SQLITE_BUSY mid-restore.
     // `bulkAvailable` says the file can be attached at all.
     var bulkAvailable = false;
+    // An import writes day_result rows with a raw batch.insert, deliberately
+    // bypassing putDayResult (and therefore the curve-encode seam), so the rows
+    // arrive in whatever shape the source device stored — legacy, if it was on
+    // an older build. The re-encode walk is forward-only and latches `done`, so
+    // once it has finished those rows would never be looked at again and the
+    // growth this walk exists to remove would come straight back with the
+    // import. Rewind it.
+    //
+    // Restored days may still be on an old score scale too. The rescales leave
+    // a day already on the new one alone, so they just run again. Called with
+    // every write of days, in its transaction: a pass running beside the
+    // restore can mark itself done between two of them.
+    Future<void> rearmDayUpgrades(DatabaseExecutor x) => x.delete(
+          'compute_freshness',
+          where: 'key IN (?, ?, ?, ?, ?)',
+          whereArgs: const [
+            kReencodeCursorKey,
+            kStressRescaleKey,
+            kStrainRescaleKey,
+            kReadinessCalibrationKey,
+            kNapNextNightCleanupKey,
+          ],
+        );
     // A LOCAL race wins over an OLDER snapshot, but a NEWER backup must be
     // able to advance it (e.g. the final boundaries recorded on another
     // phone). `discarded` is an explicit local decision and always wins.
@@ -14625,7 +14648,6 @@ class LocalDb {
       List<String> tempTables = const [],
       bool closeSource = false,
       required bool preserveError,
-      Future<void> Function()? first,
     }) async {
       Object? firstError;
       StackTrace? firstStack;
@@ -14638,7 +14660,6 @@ class LocalDb {
         }
       }
 
-      if (first != null) await attempt(first);
       for (final name in tempTables) {
         await attempt(() => db.execute('DROP TABLE IF EXISTS temp.$name'));
       }
@@ -14888,6 +14909,7 @@ class LocalDb {
                   'WHERE $_ownFinalizedSql');
             }
             if (t == 'day_result') {
+              await rearmDayUpgrades(txn);
               final days = await txn.rawQuery(
                 'SELECT DISTINCT ${sourceColumn('day_id')} AS day_id '
                 'FROM imp.${quoteSql(t)} s WHERE $where',
@@ -14971,23 +14993,6 @@ class LocalDb {
           debugPrint('restore: detach after $t failed: $e');
         }
       }
-    }
-
-    // An import writes day_result rows with a raw batch.insert, deliberately
-    // bypassing putDayResult (and therefore the curve-encode seam), so the rows
-    // arrive in whatever shape the source device stored — legacy, if it was on
-    // an older build. The re-encode walk is forward-only and latches `done`, so
-    // once it has finished those rows would never be looked at again and the
-    // growth this walk exists to remove would come straight back with the
-    // import. Rewind it.
-    Future<void> rearmDayUpgrades() async {
-      await putComputeFreshness(kReencodeCursorKey, jsonEncode({}));
-      // Restored days may still be on an old score scale. The rescales leave a
-      // day already on the new one alone, so they just run again.
-      await deleteComputeFreshness(kStressRescaleKey);
-      await deleteComputeFreshness(kStrainRescaleKey);
-      await deleteComputeFreshness(kReadinessCalibrationKey);
-      await deleteComputeFreshness(kNapNextNightCleanupKey);
     }
 
     // Replaces an importer's snapshot with the day the backup measured: bundle
@@ -15118,6 +15123,7 @@ class LocalDb {
             }
           }
           await batch.commit(noResult: true);
+          await rearmDayUpgrades(txn);
           await ActivityStore.queueNapsCoveredBy(
               txn,
               day,
@@ -15234,9 +15240,6 @@ class LocalDb {
           // first, so a still-stuck attach fails THIS table's turn instead of
           // its `src` reads running exposed to the lock.
           await detachImp();
-          // Ahead of the days as well as after: a restore cut short in between
-          // must not leave old-scale days nothing will visit.
-          if (t == 'day_result') await rearmDayUpgrades();
           if (await mergeBulkTable(t)) continue;
           // The bulk copy can decline after it attached, and its own detach
           // may have failed: retry before the per-row reader touches `src`.
@@ -15477,6 +15480,7 @@ class LocalDb {
               // Rotate atomically with the first committed page. A killed
               // process must not leave old scratch valid after partial restore.
               await beforePageCommit(txn);
+              if (t == 'day_result') await rearmDayUpgrades(txn);
               if (t == SubstrateArchive.table) {
                 final r = await SubstrateArchive.restoreRows(
                   txn,
@@ -15982,10 +15986,6 @@ class LocalDb {
           '_restore_protected_day_results', '_restore_finalized_days',
           '_restore_kept_days',
         ] : const [],
-        // A rescale that ran meanwhile may have marked itself done.
-        first: failed || (counts['day_result'] ?? 0) > 0
-            ? rearmDayUpgrades
-            : null,
         closeSource: true,
         preserveError: failed,
       );
@@ -16023,6 +16023,8 @@ class LocalDb {
         await prefs.setStringList(kPendingWornOnPref, wornOn);
       }
     }
+    // Once more for a pass that was under way during the last write.
+    if ((counts['day_result'] ?? 0) > 0) await rearmDayUpgrades(db);
     // The raw-free nap cleanup runs again: imported old days, or legacy nap
     // edits recomposed into kept days, may carry the next-night nap double
     // count it removes.
