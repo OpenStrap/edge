@@ -424,13 +424,23 @@ class ActivityStore {
   /// nap is filed under the date it started on, which for a sleep begun before
   /// midnight is not the date the night is stored under. [previous] is the
   /// bundle this one replaces.
+  ///
+  /// Also retires the pending nap suggestions the night overlaps. They were made
+  /// from a sync while the night was still open; now that it holds them the
+  /// detector no longer finds them, so [reconcile] never reaches them, and
+  /// [confirm] could only refuse them (#1431).
   static Future<void> queueNapsCoveredBy(
     DatabaseExecutor tx,
     String dayId,
     Map bundle, {
     Map? previous,
   }) async {
-    final windows = [?_storedWindow(bundle), ?_storedWindow(previous)];
+    final night = _storedWindow(bundle);
+    if (night != null) {
+      await supersede(tx, ActivityKind.nap, night.onsetMs ~/ 1000,
+          night.offsetMs ~/ 1000);
+    }
+    final windows = [?night, ?_storedWindow(previous)];
     if (windows.isEmpty) return;
     final days = <String>{};
     for (final w in windows) {

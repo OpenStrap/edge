@@ -1,0 +1,158 @@
+// #1431: pieces of a night were listed as possible naps. A sync before the
+// night was complete proposed them, and nothing took them back once the night
+// covered them, so Confirm could only fail.
+
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart';
+import 'package:openstrap_edge/compute/substrate.dart';
+import 'package:openstrap_edge/data/activity_store.dart';
+import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/models/activity_suggestion.dart';
+
+final _midnight = DateTime(2026, 11, 11);
+int _at(int h, int m) =>
+    DateTime(2026, 11, 11, h, m).millisecondsSinceEpoch ~/ 1000;
+
+/// 1 Hz from midnight to [edge]: still with a low HR inside [sleep], moving
+/// with an awake HR everywhere else.
+Substrate _record(int edge, List<(int, int)> sleep) {
+  final t0 = _at(0, 0), n = edge - t0;
+  final asleep = [
+    for (var i = 0; i < n; i++)
+      sleep.any((b) => t0 + i >= b.$1 && t0 + i < b.$2),
+  ];
+  // A ramp, not an alternation: the rolling median erases a 1 Hz square wave.
+  double rad(int i) => (i % 9) * 10.0 * math.pi / 180.0;
+  return Substrate(
+    tsSec: [for (var i = 0; i < n; i++) t0 + i],
+    hr: [for (final a in asleep) a ? 54 : 78],
+    rrTsMs: const [],
+    rrMs: const [],
+    ax: [for (var i = 0; i < n; i++) asleep[i] ? 0.0 : math.cos(rad(i))],
+    ay: List<double>.filled(n, 0),
+    az: [for (var i = 0; i < n; i++) asleep[i] ? 1.0 : math.sin(rad(i))],
+    spo2Red: List<int>.filled(n, 0),
+    spo2Ir: List<int>.filled(n, 0),
+    skinTemp: List<int>.filled(n, 0),
+    skinContact: List<int>.filled(n, 0),
+  );
+}
+
+void main() {
+  group('a bout that may still be the night is not asked about', () {
+    List<int> asked(int edge, List<(int, int)> sleep, {(int, int)? night}) {
+      final out = <Map<String, dynamic>>[];
+      DerivationEngine.debugAttachNaps(
+        <String, dynamic>{},
+        <String, dynamic>{},
+        _record(edge, sleep),
+        night?.$1 ?? 0,
+        night?.$2 ?? 0,
+        candidates: out,
+        attributionStartSec: _at(0, 0),
+        attributionEndSec: _at(24, 0),
+        dataEdgeSec: edge,
+      );
+      // To the minute: the detector's smoothing moves a start by a few seconds.
+      return [for (final c in out) (c['start'] as int) ~/ 60 * 60];
+    }
+
+    final night = (_at(0, 30), _at(3, 15));
+    final bout = (_at(3, 42), _at(4, 59));
+
+    test('held just after it ends, asked once the night cannot resume', () {
+      expect(asked(_at(5, 10), [night, bout], night: night), isEmpty);
+      expect(asked(_at(6, 28), [night, bout], night: night), isEmpty);
+      expect(asked(_at(6, 30), [night, bout], night: night), [bout.$1]);
+    });
+
+    test('bouts chained to the night are held together', () {
+      final later = (_at(6, 10), _at(7, 20));
+      // 04:59 is long past, but the bout after it is not.
+      expect(asked(_at(7, 40), [night, bout, later], night: night), isEmpty);
+      expect(asked(_at(8, 55), [night, bout, later], night: night),
+          [bout.$1, later.$1]);
+    });
+
+    test('with no night found yet, the first bouts are held', () {
+      final first = (_at(2, 0), _at(2, 40));
+      expect(asked(_at(3, 0), [first]), isEmpty);
+      expect(asked(_at(4, 15), [first]), [first.$1]);
+    });
+
+    test('an afternoon nap is asked about straight away', () {
+      final full = (_at(0, 30), _at(7, 30));
+      final nap = (_at(14, 0), _at(14, 50));
+      expect(asked(_at(15, 0), [full, nap], night: full), [nap.$1]);
+    });
+  });
+
+  group('storing the night', () {
+    late Database db;
+    late ActivityStore store;
+
+    setUpAll(() {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+    });
+    setUp(() async {
+      await LocalDb.close();
+      LocalDb.dbName = 'nap_open_night_test.db';
+      await databaseFactory.deleteDatabase(
+        p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName),
+      );
+      db = await LocalDb.instance;
+      await db.update('activity_review_meta', {'activated_at': _at(0, 0) - 86400});
+      store = ActivityStore(db);
+    });
+    tearDown(() async {
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(
+        p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName),
+      );
+    });
+
+    Future<ActivitySuggestion> propose(int s, int e) async =>
+        (await store.reconcile(ActivityKind.nap, [
+          {'start': s, 'end': e, 'duration_min': 30, 'confidence': 0.7},
+        ])).single;
+    Future<void> storeNight(int s, int e) => LocalDb.putDayResult(
+          dayId: dayLabelOf(_midnight),
+          algoVersion: kAlgoVersion,
+          payloadJson: jsonEncode({
+            'sleep': {
+              'window': {
+                'value': {'onset_ms': s * 1000, 'offset_ms': e * 1000}
+              }
+            }
+          }),
+          windowJson: '{}',
+          source: 'band',
+          series: const {},
+        );
+    Future<List<String>> pending() async =>
+        [for (final s in await store.pending(nowTs: _at(15, 0))) s.id];
+
+    test('retires the nap suggestions it covers and no others', () async {
+      final inside = await propose(_at(3, 42), _at(4, 59));
+      final before = await propose(_at(0, 0) - 7200, _at(0, 0) - 5400);
+      final after = await propose(_at(14, 0), _at(14, 50));
+      await storeNight(_at(0, 30), _at(7, 30));
+      expect(await pending(), unorderedEquals([before.id, after.id]));
+      expect((await store.get(inside.id))!.status,
+          ActivityReviewStatus.superseded);
+    });
+
+    test('retires one filed under the day before', () async {
+      await propose(_at(0, 0) - 1500, _at(0, 0) - 300);
+      await storeNight(_at(0, 0) - 1800, _at(7, 30));
+      expect(await pending(), isEmpty);
+    });
+  });
+}
