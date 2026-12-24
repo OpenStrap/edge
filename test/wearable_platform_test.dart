@@ -336,6 +336,43 @@ void main() {
       await LocalDb.setCursor(kActiveWearableCursor, _watch);
     });
 
+    test('a replacement of the same brand keeps the days the old one decided',
+        () async {
+      await LocalDb.setCursor(kActiveWearableCursor, _watch);
+      await LocalDb.setCursor(wearableEnabledCursor('garmin'), '1');
+      expect(await activeWearable(), (_watch, 'garmin'));
+      final db = await LocalDb.instance;
+      const day = '2026-10-02';
+      await db.insert('day_result', {
+        'day_id': day,
+        'algo_version': 1,
+        'window_json': '{}',
+        'computed_at': 0,
+        'finalized': 1,
+        'payload_json': '{}',
+      });
+      await db.insert(
+          'metric_series', {'date': day, 'key': 'rhr', 'value': 51.0});
+      await LocalDb.upsertDevice(
+          id: 'garmin-new',
+          adapterId: 'garmin',
+          remoteId: 'AA:BB:CC:00:00:09',
+          label: 'garmin');
+      try {
+        await adoptPairedWearable('garmin-new', 'garmin');
+        expect(await activeWearable(), ('garmin-new', 'garmin'));
+        expect(await db.query('day_result',
+            where: 'day_id = ?', whereArgs: [day]), hasLength(1));
+        expect(await db.query('metric_series',
+            where: 'date = ?', whereArgs: [day]), hasLength(1));
+      } finally {
+        await db.delete('day_result', where: 'day_id = ?', whereArgs: [day]);
+        await db.delete('metric_series', where: 'date = ?', whereArgs: [day]);
+        await LocalDb.deleteDevice('garmin-new');
+        await LocalDb.setCursor(kActiveWearableCursor, _watch);
+      }
+    });
+
     test('the link syncs the adopted watch even when the old one banks later',
         () async {
       await LocalDb.setCursor(kActiveWearableCursor, _watch);
