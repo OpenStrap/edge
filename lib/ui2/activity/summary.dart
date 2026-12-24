@@ -3018,6 +3018,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         ),
       );
 
+  /// One line at any text size: the fixed columns leave little room at 2x.
+  Widget _fitClock(int sec, Color color) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: Text(clock(sec), style: F.cap.copyWith(color: color)));
+
   // ─────────────────── SPLITS ───────────────────
   // "Splits" is whatever this archetype breaks into: kilometres for a run,
   // sets for a lift, rounds for HIIT, laps for a swim.
@@ -3068,11 +3074,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                   ),
                 ),
                 Expanded(
-                    child: Text(clock(r.rounds[i].workSec),
-                        style: F.cap.copyWith(color: p.ink))),
+                    child: _fitClock(r.rounds[i].workSec, p.ink)),
                 Expanded(
-                    child: Text(clock(r.rounds[i].restSec),
-                        style: F.cap.copyWith(color: p.ink3))),
+                    child: _fitClock(r.rounds[i].restSec, p.ink3)),
                 if (anyHr)
                   SizedBox(
                     width: 52 * k,

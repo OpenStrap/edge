@@ -5016,7 +5016,7 @@
   "stepCalDoneAroundHouse": "Guardado. Tu teléfono contó {count} pasos y la banda {band}. Los pasos en casa ahora se ajustan un {pct} %.",
   "investigateNoRestingNoSleepWindow": "No se encontró un periodo de sueño en este día, así que no se pueden separar las lecturas del día de las de la noche.",
   "homeNoBandBody": "Para la frecuencia cardíaca y el sueño hace falta una banda o un reloj.",
-  "deviceUseReadingsSub": "Tu pesaje más reciente pasa a ser el peso de tu perfil si no difiere más de un 10 %. Si el perfil aún no tiene peso, se usa cualquier pesaje.",
+  "deviceUseReadingsSub": "El pesaje más reciente que no difiera más de un 10 % del peso de tu perfil lo sustituye. Si el perfil aún no tiene peso, se usa cualquier pesaje.",
   "focusTimerAndroidDelay": "El ahorro de batería puede retrasar la notificación.",
   "homeDbRebuiltKeptHere": "El archivo original se conserva en este teléfono. No se eliminó nada.",
   "homeDbRebuiltFood": "Registro de comidas",

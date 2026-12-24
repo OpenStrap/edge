@@ -5002,7 +5002,7 @@
   "stepCalDoneAroundHouse": "Salvo. Seu celular contou {count} passos e a pulseira {band}. Os passos em casa agora são ajustados em {pct}%.",
   "investigateNoRestingNoSleepWindow": "Nenhum período de sono foi encontrado neste dia, então não dá para separar as leituras do dia das da noite.",
   "homeNoBandBody": "Frequência cardíaca e sono precisam de uma pulseira ou um relógio.",
-  "deviceUseReadingsSub": "Sua pesagem mais recente vira o peso do perfil, se ficar a até 10% dele. Sem peso no perfil, qualquer pesagem é usada.",
+  "deviceUseReadingsSub": "A pesagem mais recente a até 10% do peso do perfil o substitui. Sem peso no perfil, qualquer pesagem é usada.",
   "focusTimerAndroidDelay": "A economia de bateria pode atrasar a notificação.",
   "homeDbRebuiltKeptHere": "O arquivo original foi mantido neste telefone. Nada foi apagado.",
   "homeDbRebuiltFood": "Diário alimentar",

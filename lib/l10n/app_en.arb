@@ -21129,7 +21129,7 @@
   "@stepCalDoneAroundHouse": {"placeholders": {"count": {"type": "int"}, "band": {"type": "int"}, "pct": {"type": "int"}}},
   "investigateNoRestingNoSleepWindow": "No sleep window was found for this day, so daytime readings cannot be told apart from night ones.",
   "homeNoBandBody": "Heart rate and sleep need a band or a watch.",
-  "deviceUseReadingsSub": "Your newest weighing becomes your profile weight, if it is within 10% of it. With no profile weight yet, any weighing is used.",
+  "deviceUseReadingsSub": "The newest weighing within 10% of your profile weight replaces it. With no profile weight yet, any weighing is used.",
   "focusTimerAndroidDelay": "Battery saving may delay the notification.",
   "homeDbRebuiltKeptHere": "The original file is kept on this phone. Nothing was deleted.",
   "homeDbRebuiltFood": "Food log",

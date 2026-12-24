@@ -5018,7 +5018,7 @@
   "stepCalDoneAroundHouse": "Salvato. Il telefono ha contato {count} passi, la fascia {band}. I passi in casa ora vengono corretti del {pct}%.",
   "investigateNoRestingNoSleepWindow": "Per questo giorno non è stato trovato un periodo di sonno, quindi le letture diurne non si distinguono da quelle notturne.",
   "homeNoBandBody": "Per frequenza cardiaca e sonno serve una fascia o un orologio.",
-  "deviceUseReadingsSub": "La pesata più recente diventa il peso del tuo profilo, se non se ne discosta più del 10%. Se il profilo non ha ancora un peso, vale qualsiasi pesata.",
+  "deviceUseReadingsSub": "La pesata più recente che non si discosta più del 10% dal peso del profilo lo sostituisce. Se il profilo non ha ancora un peso, vale qualsiasi pesata.",
   "focusTimerAndroidDelay": "Il risparmio energetico può ritardare la notifica.",
   "homeDbRebuiltKeptHere": "Il file originale è conservato su questo telefono. Non è stato eliminato nulla.",
   "homeDbRebuiltFood": "Diario alimentare",

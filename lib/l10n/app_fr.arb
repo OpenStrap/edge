@@ -5016,7 +5016,7 @@
   "stepCalDoneAroundHouse": "Enregistré. Votre téléphone a compté {count} pas et le bracelet {band}. Les pas à la maison sont désormais ajustés de {pct} %.",
   "investigateNoRestingNoSleepWindow": "Aucune période de sommeil n’a été trouvée pour cette journée : impossible de distinguer les mesures de jour de celles de nuit.",
   "homeNoBandBody": "La fréquence cardiaque et le sommeil nécessitent un bracelet ou une montre.",
-  "deviceUseReadingsSub": "Votre dernière pesée devient le poids de votre profil si l’écart ne dépasse pas 10 %. Sans poids dans le profil, toute pesée est retenue.",
+  "deviceUseReadingsSub": "La pesée la plus récente à moins de 10 % du poids de votre profil le remplace. Sans poids dans le profil, toute pesée est retenue.",
   "focusTimerAndroidDelay": "L’économie de batterie peut retarder la notification.",
   "homeDbRebuiltKeptHere": "Le fichier d’origine est conservé sur ce téléphone. Rien n’a été supprimé.",
   "homeDbRebuiltFood": "Journal alimentaire",

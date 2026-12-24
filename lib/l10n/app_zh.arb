@@ -5016,7 +5016,7 @@
   "stepCalDoneAroundHouse": "已保存。手机记录了 {count} 步，腕带记录了 {band} 步。居家步数现在按 {pct}% 调整。",
   "investigateNoRestingNoSleepWindow": "这一天没有找到睡眠时段，因此无法区分白天和夜间的读数。",
   "homeNoBandBody": "心率和睡眠需要手环或手表才能测量。",
-  "deviceUseReadingsSub": "最新一次称重若与个人资料体重相差不超过 10%，就会成为个人资料体重。个人资料还没有体重时，任何称重都会被采用。",
+  "deviceUseReadingsSub": "与个人资料体重相差不超过 10% 的最新一次称重会取代它。个人资料还没有体重时，任何称重都会被采用。",
   "focusTimerAndroidDelay": "省电模式可能会延迟通知。",
   "homeDbRebuiltKeptHere": "原始文件仍保存在本机，没有删除任何内容。",
   "homeDbRebuiltFood": "饮食记录",

@@ -5016,7 +5016,7 @@
   "stepCalDoneAroundHouse": "Gespeichert. Dein Smartphone hat {count} Schritte gezählt, das Band {band}. Schritte zu Hause werden jetzt um {pct} % angepasst.",
   "investigateNoRestingNoSleepWindow": "Für diesen Tag wurde kein Schlafzeitraum gefunden, daher lassen sich Tages- und Nachtwerte nicht trennen.",
   "homeNoBandBody": "Für Herzfrequenz und Schlaf brauchst du ein Band oder eine Uhr.",
-  "deviceUseReadingsSub": "Deine neueste Messung wird zu deinem Profilgewicht, wenn sie höchstens 10 % davon abweicht. Ohne Profilgewicht wird jede Messung übernommen.",
+  "deviceUseReadingsSub": "Die neueste Messung, die höchstens 10 % von deinem Profilgewicht abweicht, ersetzt es. Ohne Profilgewicht wird jede Messung übernommen.",
   "focusTimerAndroidDelay": "Der Energiesparmodus kann die Benachrichtigung verzögern.",
   "homeDbRebuiltKeptHere": "Die ursprüngliche Datei bleibt auf diesem Telefon. Es wurde nichts gelöscht.",
   "homeDbRebuiltFood": "Essensprotokoll",

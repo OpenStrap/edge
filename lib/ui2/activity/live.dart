@@ -238,6 +238,10 @@ class ActivityHost {
   /// When the running session started, for reopening one that has no draft.
   final DateTime? Function()? runningStart;
 
+  /// Awaited before the running session is reopened: puts what it already
+  /// stored on a draft that lacks it.
+  final Future<void> Function()? prepareResume;
+
   /// One buzz on the band, best effort (silent with no band connected).
   final Future<void> Function()? buzz;
 
@@ -260,6 +264,7 @@ class ActivityHost {
     this.connectedNow,
     this.runningType,
     this.runningStart,
+    this.prepareResume,
     this.buzz,
     this.ghostCandidates,
     this.ghostRoute,
@@ -1825,19 +1830,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// change rather than at finish: `saveStrengthSets` replaces by sequence, so
   /// re-sending the whole log is the same rows every time.
   void _persist() {
-    LiveDraft.current?.put('sets', [
-      for (final s in logged)
-        {
-          'k': s.exerciseKey,
-          'reps': s.reps,
-          'kg': s.loadKg,
-          'rpe': s.rpe,
-          'rest': s.restSec,
-          'hold': s.holdSec,
-          'note': s.note,
-          'at': s.at.millisecondsSinceEpoch,
-        },
-    ]);
+    LiveDraft.current?.put('sets', loggedSetsToDraft(logged));
     _persistPlan();
     widget.onSets?.call(List.of(logged));
   }
@@ -3334,6 +3327,22 @@ bool intervalOverlayAvailable(Activity a) => switch (archOf(a)) {
       Arch.flow => thermalActivities.contains(a.name),
       _ => false, // strength, laps, match, interval
     };
+
+/// The strength log as [LiveDraft.data] keeps it; [loggedSetsFromDraft] reads
+/// it back.
+List<Map<String, Object?>> loggedSetsToDraft(List<LoggedSet> sets) => [
+      for (final s in sets)
+        {
+          'k': s.exerciseKey,
+          'reps': s.reps,
+          'kg': s.loadKg,
+          'rpe': s.rpe,
+          'rest': s.restSec,
+          'hold': s.holdSec,
+          'note': s.note,
+          'at': s.at.millisecondsSinceEpoch,
+        },
+    ];
 
 /// The strength log as the live screen wrote it to [LiveDraft.data].
 List<LoggedSet> loggedSetsFromDraft(Object? saved) => [

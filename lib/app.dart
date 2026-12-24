@@ -802,6 +802,7 @@ class _LiveSessionBar extends StatelessWidget {
     _opening = true;
     try {
       history = await loadSetHistory();
+      await fillDraftSets(session);
     } finally {
       _opening = false;
     }

@@ -2304,9 +2304,9 @@ class _DeviceDetailState extends State<DeviceDetail> {
         'pebble' => () => _syncPebble(c),
         'polar_loop' => () => _syncPolarLoop(c),
         'colmi' => () => _syncColmiRing(c),
-        'helio_strap' => () => _syncSensor(c, HelioStrapLink.instance.sync),
+        'helio_strap' => () => _syncSensor(c, HelioStrapLink, HelioStrapLink.instance.sync),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
-          () => _syncSensor(c, () async {
+          () => _syncSensor(c, s.family, () async {
                 // The row's own remote id: a bare sync() picks the active
                 // or first same-adapter row, which may be another scale.
                 final row = s.deviceId == null
@@ -2326,9 +2326,9 @@ class _DeviceDetailState extends State<DeviceDetail> {
   }
 }
 
-/// Set while a manual sync runs: a link answers a second call with `false` at
-/// once, which would read as "could not reach it".
-bool _manualSync = false;
+/// The devices a manual sync is running for: a link answers a second call with
+/// `false` at once, which would read as "could not reach it".
+final _manualSyncs = <Object?>{};
 
 /// What forgetting a sensor costs. A ring or Mi Band also loses the pairing
 /// key this app minted, and the device keeps it.
@@ -2342,16 +2342,18 @@ String forgetSensorBody(AppLocalizations? l, String? adapterId) =>
 /// One manual sync tap: "syncing" snackbar, await [sync], then "synced" or
 /// the [fail] sentence. [fail] runs AFTER the await so it can read post-sync
 /// link state, and [AppLocalizations] is captured before it, as the
-/// per-family handlers did.
+/// per-family handlers did. [target] is the device: a second tap on the same
+/// one is dropped, another device's still runs.
 @visibleForTesting
 Future<void> syncWith(
   BuildContext c, {
   required String Function(AppLocalizations?) start,
   required Future<bool> Function() sync,
   required String Function(AppLocalizations?) fail,
+  Object? target,
 }) async {
-  if (_manualSync) return; // the first run reports its own result
-  _manualSync = true;
+  // The first run reports its own result.
+  if (!_manualSyncs.add(target)) return;
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
   // Stays up for as long as the sync does; closed below on every exit, unless
@@ -2367,7 +2369,7 @@ Future<void> syncWith(
   try {
     ok = await sync();
   } finally {
-    _manualSync = false;
+    _manualSyncs.remove(target);
     toast?.close();
   }
   if (!c.mounted) return;
@@ -2397,6 +2399,7 @@ String _watchFail(AppLocalizations? l) =>
 Future<void> _syncRing(BuildContext c, String? family) => syncWith(
       c,
       start: _ringStart,
+      target: OuraLink,
       sync: () => OuraLink.instance.sync(),
       // OURA ONLY: the other ring families have no category seam. Oura's
       // `false` names its OWN category: a refused key is not an unreachable
@@ -2433,6 +2436,7 @@ Future<void> _syncRing(BuildContext c, String? family) => syncWith(
 /// banks whatever heart rate arrives during it.
 Future<void> _syncCorosWatch(BuildContext c) => syncWith(c,
     start: (_) => uiText(c, 'Syncing…'),
+    target: CorosLink,
     sync: () => CorosLink.instance.sync(),
     fail: _watchFail);
 
@@ -2441,11 +2445,13 @@ Future<void> _syncCorosWatch(BuildContext c) => syncWith(c,
 /// with the device-neutral string, never the ring's.
 Future<void> _syncGarminWatch(BuildContext c) => syncWith(c,
     start: (_) => uiText(c, 'Syncing…'),
+    target: GarminLink,
     sync: () => GarminLink.instance.sync(),
     fail: _watchFail);
 
 Future<void> _syncUltrahumanRing(BuildContext c) => syncWith(c,
     start: _ringStart,
+    target: UltrahumanLink,
     sync: () => UltrahumanLink.instance.sync(),
     fail: _ringFail);
 
@@ -2453,6 +2459,7 @@ Future<void> _syncUltrahumanRing(BuildContext c) => syncWith(c,
 /// "collected what the window allowed", not "drained everything".
 Future<void> _syncMiband(BuildContext c) => syncWith(c,
     start: _plainStart,
+    target: MiBand234Link,
     sync: () => MiBand234Link.instance.sync(),
     // A rejected key needs a re-pair, which no amount of moving closer fixes.
     fail: (l) => MiBand234Link.instance.lastSyncFailure ==
@@ -2465,6 +2472,7 @@ Future<void> _syncMiband(BuildContext c) => syncWith(c,
 /// One bounded window (see `pebble_link.dart`).
 Future<void> _syncPebble(BuildContext c) => syncWith(c,
     start: _plainStart,
+    target: PebbleLink,
     sync: () => PebbleLink.instance.sync(),
     fail: _watchFail);
 
@@ -2472,6 +2480,7 @@ Future<void> _syncPebble(BuildContext c) => syncWith(c,
 /// before it will track anything, so that case gets its own message.
 Future<void> _syncPolarLoop(BuildContext c) => syncWith(c,
     start: _plainStart,
+    target: PolarLoopLink,
     sync: () => PolarLoopLink.instance.sync(),
     fail: (l) => PolarLoopLink.instance.lastSyncNeedsProfile
         ? (l?.devicesPolarLoopNeedsProfile ??
@@ -2481,8 +2490,10 @@ Future<void> _syncPolarLoop(BuildContext c) => syncWith(c,
 
 /// Any other paired sensor family: [_syncRing]'s promise without the
 /// ring-specific wording, a thermometer is not a ring.
-Future<void> _syncSensor(BuildContext c, Future<bool> Function() sync) =>
+Future<void> _syncSensor(
+        BuildContext c, Object? target, Future<bool> Function() sync) =>
     syncWith(c,
+        target: target,
         start: (l) => l?.devicesSyncingTheSensor ?? 'Syncing the sensor…',
         sync: sync,
         fail: (l) =>
@@ -2492,7 +2503,10 @@ Future<void> _syncSensor(BuildContext c, Future<bool> Function() sync) =>
 
 /// Same as [_syncRing], for a paired Colmi ring.
 Future<void> _syncColmiRing(BuildContext c) => syncWith(c,
-    start: _ringStart, sync: () => ColmiLink.instance.sync(), fail: _ringFail);
+    start: _ringStart,
+    target: ColmiLink,
+    sync: () => ColmiLink.instance.sync(),
+    fail: _ringFail);
 
 /// Forget a paired sensor. Same promise as forgetting the band — the source
 /// goes, the measurements stay — and it is true for the same reason: every row

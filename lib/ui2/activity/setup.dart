@@ -165,6 +165,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
 
   bool _starting = false;
   bool _refused = false;
+  bool _resuming = false;
 
   late final _routines = archOf(widget.a) == Arch.strength
       ? decodeRoutines(Prefs.getString(Prefs.routines, ''))
@@ -236,7 +237,8 @@ class _ActivitySetupState extends State<ActivitySetup> {
   /// A session started by the band gesture or restored after a crash has no
   /// draft, so the running type is the fallback. A type with no screen here
   /// goes back to the shell, whose live bar can finish it.
-  void _resume() {
+  Future<void> _resume() async {
+    if (_resuming) return;
     final d = LiveDraft.current;
     final a = activityByName(d?.activityKey ?? widget.host.runningType?.call());
     if (a == null) {
@@ -245,7 +247,18 @@ class _ActivitySetupState extends State<ActivitySetup> {
     }
     final draft =
         LiveDraft.currentOrOpen(a, widget.host.runningStart?.call());
-    Navigator.of(context).pushReplacement(MaterialPageRoute(
+    final prepare = widget.host.prepareResume;
+    if (prepare != null) {
+      _resuming = true;
+      try {
+        await prepare();
+      } finally {
+        _resuming = false;
+      }
+      // Ended while its sets loaded: nothing left to open.
+      if (!mounted || !identical(LiveDraft.current, draft)) return;
+    }
+    await Navigator.of(context).pushReplacement(MaterialPageRoute(
       builder: (_) => liveFor(a,
           private: draft?.private,
           weightKg: draft?.weightKg,
