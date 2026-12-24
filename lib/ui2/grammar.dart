@@ -925,7 +925,8 @@ class SignalCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// A small dial in the header row's slack — steps is the only caller today,
-  /// showing progress toward its goal without a second card.
+  /// showing progress toward its goal without a second card. It brings its own
+  /// loading boundary: the card's fade covers the figures only.
   final Widget? trailing;
 
   /// A figure that can still move (the night is still settling): the value is
@@ -978,11 +979,7 @@ class SignalCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (trailing != null) Slow(section: section, pending: pending,
-                  refreshing: refreshing,
-                  query: query,
-                  child: trailing!,
-                ),
+              ?trailing,
             ],
           ),
           const SizedBox(height: S.x3),

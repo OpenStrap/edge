@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../data/local_repository.dart';
 import '../../state/vitals_only.dart';
+import '../skeleton/async_section.dart' show SilentLoading;
 import '../skeleton/shown.dart';
 import 'home_screen.dart' show repoOf, unitsOf;
 
@@ -185,17 +186,43 @@ abstract class DetailState<W extends StatefulWidget, T> extends State<W> {
 
   /// Keep the stepper and retry outside the slow region. [children] builds
   /// the region from this read's value, or from [shape] while it is held.
-  Widget detailBody(BuildContext c, List<Widget> Function(T value) children) =>
-      detailRegion<T>(
-        c,
-        model.key,
-        value: Shown.data<T>(c, model.key),
-        shape: () => shape(model.last),
-        body: (d) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: children(d),
-        ),
-      );
+  ///
+  /// The region is one placeholder, except around an [OwnLoading] child: that one
+  /// stands outside it, between the parts before and after.
+  Widget detailBody(BuildContext c, List<Widget> Function(T value) children) {
+    Widget column(List<Widget> of, {Key? key}) => Column(key: key,
+        crossAxisAlignment: CrossAxisAlignment.stretch, children: of);
+    final from = Shown.placeholder(c, model.key)
+        ? shape(model.last)
+        : Shown.data<T>(c, model.key);
+    if (from == null) return _slowRegion(c, model.key, null);
+    final parts = <Widget>[], run = <Widget>[];
+    var own = 0, spoken = false;
+    void close() {
+      if (run.isEmpty) return;
+      final region = _slowRegion(c, model.key, column([...run]), part: own);
+      parts.add(spoken
+          ? SilentLoading(key: ValueKey(('part', own)), child: region)
+          : region);
+      spoken = true;
+      run.clear();
+    }
+
+    for (final child in children(from)) {
+      if (child is! OwnLoading) {
+        run.add(child);
+        continue;
+      }
+      close();
+      // Keyed by order, so an open editor or a moving ring in the card survives
+      // the parts around it changing with the reading.
+      parts.add(SilentLoading(key: ValueKey(('own', own++)), child: child));
+    }
+    close();
+    // Keyed as the single region is: a screen may add a row above the body when
+    // the value lands, and the regions must not start over then.
+    return own == 0 ? parts.single : column(parts, key: ValueKey((model.key, 'body')));
+  }
 
   @override
   void dispose() {
@@ -228,6 +255,17 @@ class DetailSections extends ChangeNotifier implements SectionSource {
   }
 }
 
+/// A card in a [DetailState.detailBody] that runs its own loading: it holds a
+/// [RingDial], whose boundary cannot sit under another. Every figure in it needs a
+/// [Slow] of its own, or it would show unmasked. The region beside it announces
+/// the read for both.
+class OwnLoading extends StatelessWidget {
+  const OwnLoading({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext c) => child;
+}
+
 /// A section's slow region, built from [value], or from [shape] while the
 /// display masks the region. The shape is built only here, under the mask, so
 /// it never reaches text outside the region (AGENTS.md §3.3). There is no
@@ -244,19 +282,31 @@ Widget detailRegion<T>(
   // A retained reading would draw under the mask, and the painter keeps icons,
   // so a reading-dependent icon would show.
   final from = Shown.placeholder(c, section) ? shape() : value;
+  return _slowRegion(c, section, from == null ? null : body(from),
+      rememberSize: rememberSize);
+}
+
+/// [part] tells apart the regions one section is split into.
+Widget _slowRegion(BuildContext c, String section, Widget? child,
+    {bool rememberSize = true, int part = 0}) {
   return Slow(
     // These settings can reformat stored values without issuing a new query.
     // Retire transitions as soon as their labels or units change.
     key: ValueKey((
       section,
+      part,
       Localizations.maybeLocaleOf(c),
       unitsOf(c)?.system,
       VitalsOnlyMode.instance.on,
     )),
     section: section,
-    memoryId: rememberSize ? 'read:$section' : null,
+    memoryId: !rememberSize
+        ? null
+        : part == 0
+        ? 'read:$section'
+        : 'read:$section:$part',
     // Nothing current and nothing masked (a failed read with no kept value,
     // or quiet loading): the honest absent marker, never a shape.
-    child: from == null ? const Center(child: Figure(Figure.absent)) : body(from),
+    child: child ?? const Center(child: Figure(Figure.absent)),
   );
 }
