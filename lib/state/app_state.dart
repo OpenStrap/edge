@@ -983,19 +983,20 @@ class AppState extends ChangeNotifier {
       );
     }
     // Imported rows include derived day_result/metric_series → refresh rollups.
-    var rolledUp = false;
     try {
       await refreshActivityReviews();
       await _derive.finalizeImport(_profile);
       await LocalDb.refreshComputeFreshness();
-      rolledUp = true;
+    } catch (e) {
+      importRollupError ??= '$e';
+    }
+    try {
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) _lastRecTs = recTsHw;
       _bandUntimedArchive = await LocalDb.hasGateDroppedArchive();
     } catch (e) {
       importRollupError ??= '$e';
-      // Past the rollup, what failed is a read a re-analysis does not redo.
-      if (rolledUp) _importSetupFailed = true;
+      _importSetupFailed = true; // a re-analysis does not redo these reads
     }
     bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
     notifyListeners();
@@ -3860,8 +3861,12 @@ class AppState extends ChangeNotifier {
       // A clean pass can return before the rollup (a restore with no decoded
       // data), so the post-import notice goes only once the rollup lands.
       if (importRollupError != null && runError == null && failedDays == 0) {
+        final resetGen = ResetGate.generation;
         if (!await _derive.rebuildRollup(_profile)) {
-          runError = 'trends were not rebuilt';
+          // After a "delete everything" there is nothing left to rebuild.
+          if (!ResetGate.changedSince(resetGen)) {
+            runError = 'trends were not rebuilt';
+          }
         } else if (!_importSetupFailed) {
           importRollupError = null;
         }

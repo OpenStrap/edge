@@ -59,7 +59,7 @@ enum AutoImportOutcome {
   /// A read ran; [workouts] says what came in.
   ran,
 
-  /// Access is granted but the read threw.
+  /// The pass threw before or during the read.
   failed,
 }
 
