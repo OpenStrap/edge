@@ -763,10 +763,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _settingsRestorePending = false;
+
   /// An onboarding import landed but its report is still up. Stored without
   /// moving the route, so a restart before Continue does not start over as new.
+  ///
+  /// Held back while a restore still owes its settings: the choice on record
+  /// would make the retry skip them.
   Future<void> noteImportLanded() async {
-    if (_onboardChoice != null) return;
+    if (_onboardChoice != null || _settingsRestorePending) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kOnboard, 'imported');
   }
@@ -946,6 +951,7 @@ class AppState extends ChangeNotifier {
     // Rows are committed from here on. A later failure must not discard the
     // day count, so it is surfaced through importRollupError instead.
     try {
+      _settingsRestorePending = await LocalDb.settingsRestorePending();
       await _adoptRestoredSettings(counts);
       await LocalDb.refitAllLiveStepGains();
     } catch (e) {

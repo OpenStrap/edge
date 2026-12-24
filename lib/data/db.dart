@@ -13690,6 +13690,11 @@ class LocalDb {
   /// pages make the phone look established, so a retry treats this as fresh.
   static const _kSettingsPending = 'backup_settings_pending';
 
+  /// A restore landed its rows but still owes the settings: its retry is only
+  /// honoured while no onboarding choice is on record.
+  static Future<bool> settingsRestorePending() async =>
+      await getCursor(_kSettingsPending) != null;
+
   /// [pending] skips the table probe (a failed merge committed rows) but keeps
   /// the onboarding signals, so a user who finished setup since is not fresh.
   static Future<bool> _backupPrefsFreshInstall(Database db,

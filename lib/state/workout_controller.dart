@@ -58,7 +58,8 @@ import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
 import '../ui2/activity/catalogue.dart' show Activity, activityByName, loadCarried;
-import '../ui2/activity/live.dart' show LiveDraft;
+import '../ui2/activity/live.dart' show LiveDraft, loggedSetsFromDraft;
+import '../ui2/activity/summary.dart' show LoggedSet, strengthSetsToRows;
 import 'auto_pause_policy.dart';
 import 'recovery_stall.dart';
 import 'warmup_watch.dart';
@@ -1115,6 +1116,13 @@ class WorkoutController {
     return lag < 0 || lag > 60000 ? null : d;
   }
 
+  /// The sets typed into this session's draft. Empty without one.
+  List<LoggedSet> _draftSetsFor(String? type, int startMs) {
+    final a = activityByName(type);
+    final d = a == null ? null : _draftFor(a, startMs);
+    return d == null ? const [] : loggedSetsFromDraft(d.data['sets']);
+  }
+
   /// The private flag a finished row is written with: the row's own, else
   /// setup's toggle on the draft, else the activity's default. In the one
   /// writer so no way of ending a session can drop it, or export it first.
@@ -1302,6 +1310,14 @@ class WorkoutController {
     // so calling stopWorkout() again is a clean retry — and the exception
     // propagates instead of being reported as a finished, saved session.
     try {
+      // Before the draft is cleared below: a set whose own write failed is
+      // only there, and not every stop goes through Finish.
+      final sets =
+          _draftSetsFor(w.type, w.startTime.millisecondsSinceEpoch);
+      if (sets.isNotEmpty) {
+        await LocalDb.replaceStrengthSets(id, strengthSetsToRows(sets));
+        if (discarded()) return;
+      }
       await LocalDb.putSession(sessionRow);
       final sensor = _workoutSensor;
       if (sensor != null) await LocalDb.stampSessionSensor(id, sensor);
