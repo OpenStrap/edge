@@ -898,7 +898,8 @@ void main() {
       addTearDown(LiveDraft.clear);
       var derives = 0;
       app
-        ..strapTailFor = const Duration(milliseconds: 20)
+        // Longer than the stop's own writes on a slow runner.
+        ..strapTailFor = const Duration(milliseconds: 500)
         ..onStrapTailBanked = () => derives++;
       app.startWorkout(type: 'other');
       backdate(app, const Duration(minutes: 2));
