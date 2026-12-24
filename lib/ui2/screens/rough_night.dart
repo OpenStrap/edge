@@ -125,6 +125,7 @@ class RoughNight {
     this.illnessFlagged = false,
     this.shifts = const [],
     this.drink = RoughNightDrink.none,
+    this.answersSeen = 0,
   });
 
   final String day;
@@ -154,6 +155,10 @@ class RoughNight {
   final List<RoughNightShift> shifts;
 
   final RoughNightDrink drink;
+
+  /// How many yeses had been stored when [drink] was read from the journal. A
+  /// later one is not in it yet. See [_Answers.saidYes].
+  final int answersSeen;
 
   bool get rough => signs >= 2;
 
@@ -405,6 +410,7 @@ Future<RoughNight?> loadRoughNight(
   // that could not be read leaves the question unasked.
   var settled = false;
   bool? logged;
+  final answersSeen = _answers.stored;
   try {
     settled = day != todayLabel(now) ||
         ((await repo.getToday())['status'] as Map?)?['overnight_state'] ==
@@ -429,6 +435,7 @@ Future<RoughNight?> loadRoughNight(
       tempRose: counted.tempRose,
       logged: logged,
     ),
+    answersSeen: answersSeen,
     // The descriptor is [ana.roughNight]'s, reached through the struct it
     // takes. Every other field is inert: `roughNight` reads `signsPresent` and
     // nothing else, and the hypothesis band is fixed to 'none' because no
@@ -454,6 +461,126 @@ Future<RoughNight?> loadRoughNight(
     illnessFlagged: illnessFlagged,
   );
 }
+
+/// The answers given on the card, and the one save that can be running.
+///
+/// One for the whole app: the Sleep tab and a pushed Sleep detail can both hold
+/// a card for the same night, and they must not save over each other or
+/// disagree. The stored answer stays where it was, a yes in the journal and a no
+/// in the prefs; this holds only what those two cannot say yet.
+class _Answers extends ChangeNotifier {
+  bool _busy = false;
+  bool get busy => _busy;
+
+  /// The night whose last save failed, and whether part of it was written.
+  ({String day, bool partial})? _failed;
+  ({String day, bool partial})? failedFor(String day) =>
+      _failed?.day == day ? _failed : null;
+
+  /// The night a "No" has not been stored for. The prefs cache takes a value
+  /// before the phone does and keeps it when refused, so it cannot be believed
+  /// for this night.
+  String? _unstoredNo;
+
+  /// Yeses stored so far, and the night of the last one.
+  int stored = 0;
+  String? _yesDay;
+
+  bool saidNo(String day) =>
+      _unstoredNo != day && Prefs.getString(kRoughNightNoDrink, '') == day;
+
+  /// A yes [n]'s own read of the journal was too early to see. A later read
+  /// speaks for itself, so a tag taken off again is off.
+  bool saidYes(RoughNight n) =>
+      n.drink == RoughNightDrink.ask &&
+      n.day == _yesDay &&
+      n.answersSeen < stored;
+
+  Future<bool> sayNo(String day) => _save(day, (_) async {
+        _unstoredNo = day;
+        if (!await Prefs.setStringAcked(kRoughNightNoDrink, day)) {
+          throw StateError('the answer was not stored');
+        }
+        _unstoredNo = null;
+      });
+
+  Future<bool> sayYes(String day, LocalRepository? repo) =>
+      _save(day, (wrote) async {
+        await _writeTags(repo, day, const {'alcohol'}, wrote);
+        stored++;
+        _yesDay = day;
+      });
+
+  Future<bool> tag(String day, LocalRepository? repo, Set<String> picked) =>
+      _save(day, (wrote) => _writeTags(repo, day, {...picked}, wrote));
+
+  /// Whether [write] ran and finished. False without running it while another
+  /// save is on its way.
+  Future<bool> _save(
+    String day,
+    Future<void> Function(VoidCallback wrote) write,
+  ) async {
+    if (_busy) return false;
+    _busy = true;
+    _failed = null;
+    notifyListeners();
+    var partial = false;
+    try {
+      await write(() => partial = true);
+      return true;
+    } catch (_) {
+      _failed = (day: day, partial: partial);
+      return false;
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Writes the [picked] tags onto the night of [night], MERGED into whatever
+  /// was already logged.
+  ///
+  /// Each tag lands on the day [roughNightTagDays] picks for it — behaviour
+  /// tags on the evening before, so they pair with this night and not the next.
+  /// `postJournal` replaces the row's whole tag set, so each stored day is read
+  /// first — the same read-merge the compose screen does. Nothing numeric is
+  /// written: the card asked whether, not how much, and a quantity nobody gave
+  /// is a fabricated one. "Add how much" leads to the editor that does ask.
+  Future<void> _writeTags(
+    LocalRepository? repo,
+    String night,
+    Set<String> picked,
+    VoidCallback wrote,
+  ) async {
+    if (repo == null) throw StateError('no repository');
+    final byDay = roughNightTagDays(night, picked);
+    final rows = <String, Map<String, dynamic>>{};
+    for (final e in await repo.getJournal(range: '30d')) {
+      final d = e['date'];
+      if (d is String && byDay.containsKey(d)) rows[d] = e;
+    }
+    for (final MapEntry(key: day, value: tagged) in byDay.entries) {
+      final row = rows[day];
+      final tags = <String>{
+        ...?(row?['tags'] as List?)?.map((t) => t.toString()),
+        ...tagged,
+      };
+      await repo.postJournal(
+        day,
+        tags.toList(),
+        (row?['note'] as String?) ?? '',
+      );
+      wrote();
+      BriefingStore.markJournalDone(day);
+    }
+  }
+}
+
+var _answers = _Answers();
+
+/// Forget every answer held in memory, as a restart does.
+@visibleForTesting
+void resetRoughNightAnswers() => _answers = _Answers();
 
 /// The card, and the tap that reveals the question.
 ///
@@ -486,49 +613,6 @@ class RoughNightCard extends StatefulWidget {
 class _RoughNightCardState extends State<RoughNightCard> {
   final _picked = <String>{};
   late String _ask = widget.ask ?? Prefs.getString(kRoughNightAsk, 'unset');
-  bool _saving = false;
-  bool _failed = false;
-  bool _partial = false;
-
-  /// A yes given here, before the journal has been read back.
-  bool _saidYes = false;
-
-  /// Read once per night, not in build: a refused write still lands in the
-  /// prefs cache.
-  late bool _saidNo = _storedNo();
-
-  bool _storedNo() =>
-      Prefs.getString(kRoughNightNoDrink, '') == widget.night.day;
-
-  @override
-  void didUpdateWidget(RoughNightCard old) {
-    super.didUpdateWidget(old);
-    final n = widget.night;
-    // The yes only stands in for a read that has not seen the tag yet. A read
-    // that has, or that no longer finds the night fit to ask about, replaces it.
-    if (n.day != old.night.day || n.drink != RoughNightDrink.ask) {
-      _saidYes = false;
-    }
-    if (n.day != old.night.day) _saidNo = _storedNo();
-  }
-
-  Future<void> _noDrink() async {
-    if (_saving) return;
-    setState(() => (_saving = true, _failed = false, _partial = false));
-    final day = widget.night.day;
-    final before = Prefs.getString(kRoughNightNoDrink, '');
-    final saved = await Prefs.setStringAcked(kRoughNightNoDrink, day);
-    // The prefs cache keeps a refused value, and a reopened card would read it
-    // as an answer.
-    if (!saved) await Prefs.setStringAcked(kRoughNightNoDrink, before);
-    if (!mounted) return;
-    setState(() {
-      _saving = false;
-      if (widget.night.day != day) return;
-      _saidNo = saved;
-      _failed = !saved;
-    });
-  }
 
   void _setAsk(String v) {
     Prefs.setString(kRoughNightAsk, v);
@@ -540,68 +624,30 @@ class _RoughNightCardState extends State<RoughNightCard> {
     widget.onDismiss?.call();
   }
 
-  /// Agreeing writes the [picked] tags onto that night, MERGED into
-  /// whatever was already logged.
-  ///
-  /// Each tag lands on the day [roughNightTagDays] picks for it — behaviour
-  /// tags on the evening before, so they pair with this night and not the next.
-  /// `postJournal` replaces the row's whole tag set, so each stored day is read
-  /// first — the same read-merge the compose screen does. Nothing numeric is
-  /// written: the card asked whether, not how much, and a quantity nobody gave
-  /// is a fabricated one. "Add how much" leads to the editor that does ask.
-  Future<void> _save(Set<String> picked, VoidCallback done) async {
-    if (_saving || picked.isEmpty) return;
-    setState(() {
-      _saving = true;
-      _failed = false;
-      _partial = false;
-    });
-    var wrote = false;
-    try {
-      final repo = context.read<AppState>().repo;
-      if (repo == null) {
-        setState(() => _failed = true);
-        return;
-      }
-      final byDay = roughNightTagDays(widget.night.day, picked);
-      final rows = <String, Map<String, dynamic>>{};
-      for (final e in await repo.getJournal(range: '30d')) {
-        final d = e['date'];
-        if (d is String && byDay.containsKey(d)) rows[d] = e;
-      }
-      for (final MapEntry(key: day, value: picked) in byDay.entries) {
-        final row = rows[day];
-        final tags = <String>{
-          ...?(row?['tags'] as List?)?.map((t) => t.toString()),
-          ...picked,
-        };
-        await repo.postJournal(
-          day,
-          tags.toList(),
-          (row?['note'] as String?) ?? '',
-        );
-        wrote = true;
-        BriefingStore.markJournalDone(day);
-      }
-      if (mounted) unawaited(context.read<AppState>().refreshAiReminders());
-      done();
-    } catch (_) {
-      if (mounted) setState(() => (_failed = true, _partial = wrote));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+  /// Both journal saves end here: the reminders read what was logged.
+  Future<void> _log(
+    Future<bool> Function(LocalRepository? repo) save, [
+    VoidCallback? done,
+  ]) async {
+    final app = context.read<AppState>();
+    if (!await save(app.repo)) return;
+    if (mounted) unawaited(app.refreshAiReminders());
+    done?.call();
   }
 
   @override
-  Widget build(BuildContext c) {
+  Widget build(BuildContext c) =>
+      ListenableBuilder(listenable: _answers, builder: (c, _) => _card(c));
+
+  Widget _card(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final n = widget.night;
-    final drank = n.drink == RoughNightDrink.yes || _saidYes;
+    final drank = n.drink == RoughNightDrink.yes || _answers.saidYes(n);
     final asking = !drank &&
         n.drink == RoughNightDrink.ask &&
         _ask != 'never' &&
-        !_saidNo;
+        !_answers.saidNo(n.day);
 
     return Surface(
       child: Column(
@@ -727,12 +773,9 @@ class _RoughNightCardState extends State<RoughNightCard> {
               l?.roughNightDrinkYes ?? 'Yes',
               color: C.indigo,
               soft: true,
-              onTap: _saving
+              onTap: _answers.busy
                   ? null
-                  : () => _save(const {'alcohol'}, () {
-                        if (!mounted || widget.night.day != day) return;
-                        setState(() => _saidYes = true);
-                      }),
+                  : () => _log((repo) => _answers.sayYes(day, repo)),
             ),
           ),
           const SizedBox(width: S.x3),
@@ -741,7 +784,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
               l?.roughNightDrinkNo ?? 'No',
               color: C.indigo,
               soft: true,
-              onTap: _saving ? null : _noDrink,
+              onTap: _answers.busy ? null : () => _answers.sayNo(day),
             ),
           ),
         ],
@@ -749,18 +792,21 @@ class _RoughNightCardState extends State<RoughNightCard> {
     ];
   }
 
-  List<Widget> _failure(AppLocalizations? l, P p) => [
-        if (_failed) ...[
-          Text(
-            _partial
-                ? (l?.roughNightPartialSave ??
-                    'Part of that may have been saved. Try again.')
-                : (l?.napsNotAppliedTitle ?? 'That has not been applied'),
-            style: F.cap.copyWith(color: p.on(C.red)),
-          ),
-          const SizedBox(height: S.x2),
-        ],
-      ];
+  List<Widget> _failure(AppLocalizations? l, P p) {
+    final failed = _answers.failedFor(widget.night.day);
+    return [
+      if (failed != null) ...[
+        Text(
+          failed.partial
+              ? (l?.roughNightPartialSave ??
+                  'Part of that may have been saved. Try again.')
+              : (l?.napsNotAppliedTitle ?? 'That has not been applied'),
+          style: F.cap.copyWith(color: p.on(C.red)),
+        ),
+        const SizedBox(height: S.x2),
+      ],
+    ];
+  }
 
   /// The half nobody sees until they ask for it. The action names nothing that
   /// is in the vocabulary behind it.
@@ -811,14 +857,17 @@ class _RoughNightCardState extends State<RoughNightCard> {
       const SizedBox(height: S.x4),
     ..._failure(l, p),
     BigButton(
-      _saving
+      _answers.busy
           ? (l?.roughNightSaving ?? 'Saving')
           : (l?.roughNightLogIt ?? 'Log it for that night'),
       icon: LucideIcons.check,
       color: C.domMind,
-      onTap: _saving || _picked.isEmpty
+      onTap: _answers.busy || _picked.isEmpty
           ? null
-          : () => _save(_picked, _dismiss),
+          : () => _log(
+                (repo) => _answers.tag(n.day, repo, _picked),
+                _dismiss,
+              ),
     ),
     const SizedBox(height: S.x3),
     // The amounts live in the editor that already asks for them, and the

@@ -7,6 +7,8 @@
 // change that makes this file's first test fail has loosened a gate that exists
 // to stop the app guessing at somebody's night.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -89,6 +91,8 @@ Map<String, Map<String, double>> _series([
 class _Repo extends LocalRepository {
   final journal = <String, (List<String>, String)>{};
   bool failWrites = false;
+  Completer<void>? gate;
+  int writes = 0;
 
   @override
   Future<List<Map<String, dynamic>>> getJournal({String range = '30d'}) async =>
@@ -98,6 +102,8 @@ class _Repo extends LocalRepository {
       ];
   @override
   Future<void> postJournal(String date, List<String> tags, String note) async {
+    writes++;
+    await gate?.future;
     if (failWrites) throw StateError('disk');
     journal[date] = ([...tags], note);
   }
@@ -415,7 +421,8 @@ void main() {
   });
 
   group('the drink question on the card', () {
-    RoughNight night(RoughNightDrink drink) => RoughNight(
+    RoughNight night(RoughNightDrink drink, {int answersSeen = 0}) =>
+        RoughNight(
       day: '2026-09-10',
       signs: 2,
       descriptor: 'x',
@@ -426,6 +433,7 @@ void main() {
         (key: 'rmssd', value: 38, usual: 62),
       ],
       drink: drink,
+      answersSeen: answersSeen,
     );
     const question = 'Had a drink last night?';
     const heading = 'How it affected your night';
@@ -435,6 +443,7 @@ void main() {
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       await Prefs.reload();
+      resetRoughNightAnswers();
       repo = _Repo();
     });
 
@@ -542,7 +551,7 @@ void main() {
       expect(find.text(question), findsOneWidget);
       expect(find.text('That has not been applied'), findsOneWidget);
 
-      // Reopened, it is asked again: the refused answer was not kept.
+      // Reopened, it is asked again: a refused answer is not an answer.
       await pump(t, night(RoughNightDrink.ask));
       expect(find.text(question), findsOneWidget);
 
@@ -565,6 +574,46 @@ void main() {
       await pump(t, night(RoughNightDrink.none), key: key);
       expect(find.text(heading), findsNothing);
       expect(find.text(invite), findsOneWidget);
+      // A read made after the yes that still says ask: the tag was taken off.
+      await pump(t, night(RoughNightDrink.ask, answersSeen: 1), key: key);
+      expect(find.text(question), findsOneWidget);
+    });
+
+    testWidgets('two cards for one night share one save and one answer',
+        (t) async {
+      t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final gate = repo.gate = Completer<void>();
+      final app = AppState.forTesting()..repo = repo;
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: Column(children: [
+                RoughNightCard(night: night(RoughNightDrink.ask)),
+                RoughNightCard(night: night(RoughNightDrink.ask)),
+              ]),
+            ),
+          ),
+        ),
+      ));
+      await t.pump();
+      await t.tap(find.text('Yes').first);
+      await t.pump();
+      // The other card cannot answer over a save that is on its way.
+      await t.tap(find.text('No').last, warnIfMissed: false);
+      await t.tap(find.text('Yes').last, warnIfMissed: false);
+      await t.pump();
+      expect(repo.writes, 1);
+      expect(Prefs.getString(kRoughNightNoDrink, ''), isEmpty);
+
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text(heading), findsNWidgets(2));
+      expect(find.text(question), findsNothing);
     });
 
     testWidgets('a night already logged goes straight to what moved',
