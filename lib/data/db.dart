@@ -4707,8 +4707,9 @@ class LocalDb {
   }
 
   /// Upsert imported workouts. Idempotent on the health store's uuid.
-  /// [unread] names the columns of a workout this read got nothing for: a value
-  /// stored earlier stays.
+  /// [unread] names the columns of a workout this read got nothing for: they
+  /// stay as stored, or empty. A sum of records an overlapping workout's read
+  /// happened to return is not this one's total.
   static Future<int> putImportedWorkouts(
     List<Map<String, Object?>> rows, {
     Map<String, Set<String>> unread = const {},
@@ -4726,7 +4727,7 @@ class LocalDb {
                 .firstOrNull;
         batch.insert(
           'imported_workout',
-          {...r, if (old != null) for (final c in keep) c: old[c]},
+          {...r, for (final c in keep) c: old?[c]},
           conflictAlgorithm: ConflictAlgorithm.replace,
         );
       }
