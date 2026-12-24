@@ -5077,5 +5077,10 @@
   "streakTierPhoenix": "凤凰",
   "streakDaysUnit": "{n, plural, other{天}}",
   "streakDaysCount": "{n, plural, other{{n} 天}}",
-  "streakTopTier": "最高等级"
+  "streakTopTier": "最高等级",
+  "sleepLiveReplaceTitle": "替换这一天的睡眠？",
+  "sleepLiveReplaceBody": "这一天已有睡眠记录：{saved}。保存 {tapped} 会将其替换。如要添加小睡，请使用“小睡”。",
+  "sleepLiveReplaceConfirm": "替换",
+  "dayStepsWearableTotalBody": "{when}的 {count} 步是你的穿戴设备给出的全天总数，不含时间，因此无法标注在时钟上。",
+  "logWorkoutImportedHrPartial": "手环只有这次训练部分时段的心率，因此保留了导入的训练。"
 }

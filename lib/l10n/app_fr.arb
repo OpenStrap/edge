@@ -5077,5 +5077,10 @@
   "streakTierPhoenix": "Phénix",
   "streakDaysUnit": "{n, plural, one{jour} other{jours}}",
   "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
-  "streakTopTier": "Niveau maximal"
+  "streakTopTier": "Niveau maximal",
+  "sleepLiveReplaceTitle": "Remplacer le sommeil de ce jour ?",
+  "sleepLiveReplaceBody": "Ce jour a déjà un sommeil enregistré : {saved}. Enregistrer {tapped} le remplace. Pour ajouter une sieste, utilise Siestes.",
+  "sleepLiveReplaceConfirm": "Remplacer",
+  "dayStepsWearableTotalBody": "Les {count} pas comptés {when} sont le total quotidien de ton appareil, qui ne contient pas d’horaires : impossible de les placer sur une horloge.",
+  "logWorkoutImportedHrPartial": "Le bracelet n’a la fréquence cardiaque que pour une partie de cette séance, la séance importée a donc été conservée."
 }

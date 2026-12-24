@@ -5077,5 +5077,10 @@
   "streakTierPhoenix": "Phönix",
   "streakDaysUnit": "{n, plural, one{Tag} other{Tage}}",
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
-  "streakTopTier": "Höchste Stufe"
+  "streakTopTier": "Höchste Stufe",
+  "sleepLiveReplaceTitle": "Schlaf dieses Tages ersetzen?",
+  "sleepLiveReplaceBody": "Für diesen Tag ist schon Schlaf gespeichert: {saved}. {tapped} ersetzt ihn. Ein Nickerchen trägst du unter „Nickerchen“ ein.",
+  "sleepLiveReplaceConfirm": "Ersetzen",
+  "dayStepsWearableTotalBody": "Die {count} Schritte {when} sind die Tagessumme deines Wearables. Sie enthält keine Uhrzeiten und lässt sich deshalb nicht zeitlich einordnen.",
+  "logWorkoutImportedHrPartial": "Das Band hat nur für einen Teil dieses Trainings Herzfrequenzdaten, daher wurde das importierte Training behalten."
 }

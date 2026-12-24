@@ -5077,5 +5077,10 @@
   "streakTierPhoenix": "Fénix",
   "streakDaysUnit": "{n, plural, one{día} other{días}}",
   "streakDaysCount": "{n, plural, one{{n} día} other{{n} días}}",
-  "streakTopTier": "Nivel máximo"
+  "streakTopTier": "Nivel máximo",
+  "sleepLiveReplaceTitle": "¿Reemplazar el sueño de este día?",
+  "sleepLiveReplaceBody": "Este día ya tiene sueño registrado: {saved}. Si guardas {tapped}, lo reemplaza. Para añadir una siesta, usa Siestas.",
+  "sleepLiveReplaceConfirm": "Reemplazar",
+  "dayStepsWearableTotalBody": "Los {count} pasos {when} son el total diario de tu dispositivo, que no incluye horarios, así que no se pueden situar en un reloj.",
+  "logWorkoutImportedHrPartial": "La banda solo tiene el pulso de una parte de este entrenamiento, así que se conservó el importado."
 }

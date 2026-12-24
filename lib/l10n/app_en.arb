@@ -21231,5 +21231,15 @@
   "streakDaysCount": "{n, plural, one{{n} day} other{{n} days}}",
   "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}},
   "streakTopTier": "Top tier",
-  "@streakTopTier": {"description": "Share card line when the top tier is held."}
+  "@streakTopTier": {"description": "Share card line when the top tier is held."},
+  "sleepLiveReplaceTitle": "Replace this day’s sleep?",
+  "@sleepLiveReplaceTitle": {"description": "Title of the question asked when the wake tap would overwrite a night the day already has."},
+  "sleepLiveReplaceBody": "This day already has sleep at {saved}. Saving {tapped} replaces it. To add a nap, use Naps.",
+  "@sleepLiveReplaceBody": {"description": "Body of the replace question. {saved} and {tapped} are clock ranges such as 23:00 – 07:00: the stored night and the one just tapped, in that order. Naps is the screen title.", "placeholders": {"saved": {"type": "String"}, "tapped": {"type": "String"}}},
+  "sleepLiveReplaceConfirm": "Replace",
+  "@sleepLiveReplaceConfirm": {"description": "Button that overwrites the stored night with the tapped window."},
+  "dayStepsWearableTotalBody": "The {count} steps {when} are your wearable’s own daily total, which has no times, so they can’t go on a clock.",
+  "@dayStepsWearableTotalBody": {"description": "Empty-state body when the day's steps are a wearable's whole-day total. {when} is dayStepsToday or dayStepsOnDay.", "placeholders": {"count": {"type": "String"}, "when": {"type": "String"}}},
+  "logWorkoutImportedHrPartial": "The band has heart rate for only part of this workout, so the imported one was kept.",
+  "@logWorkoutImportedHrPartial": {"description": "Shown when scoring an imported workout is refused because the band's heart rate does not cover enough of it."}
 }
