@@ -15778,7 +15778,7 @@
       }
     }
   },
-  "wearableBand": "In tests, about {band} off on average from the same number worked out second by second. Single days can be further off.",
+  "wearableBand": "In tests, off by about {band} on average from the same number worked out second by second. Single days can be further off.",
   "@wearableBand": {
     "description": "Confidence line under a wearable value: the method's measured mean absolute error against 1 Hz data, from a synthetic validation run. An average, not a per-day bound.",
     "placeholders": {
@@ -15798,7 +15798,7 @@
       }
     }
   },
-  "wearableBandPartial": "A partial score from resting heart rate only. In tests, about {band} off on average from the same partial score worked out second by second. It is not compared with full recovery.",
+  "wearableBandPartial": "A partial score from resting heart rate only. In tests, off by about {band} on average from the same partial score worked out second by second. It is not compared with full recovery.",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {

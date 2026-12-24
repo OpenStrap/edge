@@ -48,7 +48,6 @@ import '../../telemetry/health_uploader.dart';
 import '../../theme/theme_controller.dart';
 import '../ui2.dart';
 import '../guides/help_entry.dart';
-import '../nudges.dart';
 import 'alarm.dart';
 import 'band_notifications.dart';
 import 'data.dart';

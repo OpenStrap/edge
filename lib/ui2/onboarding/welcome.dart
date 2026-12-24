@@ -1204,7 +1204,7 @@ class WelcomeView extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final reports = [if (outcome != null) outcome!, ...landed];
+    final reports = [?outcome, ...landed];
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
