@@ -256,6 +256,11 @@ class LocalRepositoryImpl extends LocalRepository {
     final r = await LocalDb.baseline('crossday', executor: db);
     final cd = _decode(r?['payload_json']);
     if (cd == null) return null;
+    // The readiness inputs are ONE night's, the build day's. The multi-day
+    // families may outlive that day; these would be shown as today's.
+    if (cd['built_for_day'] != _todayLocalLabel()) {
+      cd.remove('readiness_glassbox');
+    }
     // A wearable's estimated TRIMP anywhere in the crossday input (a ring's,
     // say) moves the load and the strain target built on it: the load's EWMA
     // runs over the input's whole span (90 day rows), not 42 days. Labelled
