@@ -309,7 +309,11 @@ class _CoachScreenState extends State<CoachScreen> {
       }
       // A confirmed write can change what the reminders should say — a dose
       // marked or added, a day rated — and they are armed ahead of time.
-      if (wrote) await app.refreshAiReminders();
+      // The screens under this one re-read too, or they keep the old day.
+      if (wrote) {
+        app.bumpInsights();
+        await app.refreshAiReminders();
+      }
       _scrollDown();
     }
   }

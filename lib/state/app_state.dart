@@ -8778,6 +8778,8 @@ class AppState extends ChangeNotifier {
           (now + spec.step).clamp(0, spec.max).toDouble(),
         );
       });
+      // An open Nutrition screen shows the glass.
+      if (!_disposed) bumpInsights();
       _log('[gesture] water logged (+${spec.step.round()} ${spec.unit})');
       await HapticFeedback.mediumImpact();
     } catch (e) {
@@ -8817,6 +8819,7 @@ class AppState extends ChangeNotifier {
       await r.postJournal(date, tags, note);
       BriefingStore.markJournalDone(date);
       unawaited(refreshAiReminders());
+      if (!_disposed) bumpInsights();
       _log('[gesture] moment marked at $hhmm');
       await HapticFeedback.mediumImpact();
     } catch (e) {

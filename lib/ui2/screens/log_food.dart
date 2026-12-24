@@ -673,6 +673,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                               carbsG: r.carbsG,
                               fatG: r.fatG,
                               fibreG: r.fibreG,
+                              sugarG: r.sugarG,
+                              satFatG: r.satFatG,
+                              sodiumMg: r.sodiumMg,
+                              ironMg: r.ironMg,
+                              calciumMg: r.calciumMg,
                               // Scanned numbers stay scanned numbers when logged again.
                               source: r.source == FoodSource.barcode
                                   ? FoodSource.barcode
@@ -820,6 +825,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   }
                   final b = _base(label: label);
                   final scan = _scanned;
+                  // The pack's figures that have no box on this form.
+                  final grams = scan == null ? null : _num(_portion);
+                  final pack = grams == null ? null : scan?.forPortion(grams);
                   // An edit keeps its id and everything this form does not
                   // show — the nutrients only the coach writes, the note —
                   // rather than dropping them as a side effect.
@@ -837,9 +845,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       foodKey: scan?.barcode ?? o?.foodKey,
                       quantity: scan == null ? o?.quantity : _num(_portion),
                       unit: scan == null ? (o?.unit ?? 'g') : 'g',
-                      sugarG: o?.sugarG,
-                      satFatG: o?.satFatG,
-                      sodiumMg: o?.sodiumMg,
+                      sugarG: scan == null ? o?.sugarG : pack?.sugarG,
+                      satFatG: scan == null ? o?.satFatG : pack?.satFatG,
+                      sodiumMg: scan == null ? o?.sodiumMg : pack?.sodiumMg,
                       ironMg: o?.ironMg,
                       calciumMg: o?.calciumMg,
                       note: o?.note ?? '',
