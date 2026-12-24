@@ -80,7 +80,7 @@ class HighFreqWakeWindow {
   static const int minSamples = 3;
 
   /// [scheduledWindowEnd]/[scheduledWindowMinutes] are the currently-armed
-  /// alarm's smart-wake window (see `alarm_schedule.armedSmartWakeWindow`),
+  /// alarm's smart-wake window (see `alarm_schedule.armedSmartWakeWindowForAlarms`),
   /// when known. They widen the lease to also cover an alarm set well before
   /// the habitual wake — e.g. a 05:30 alarm on a 07:30-habitual-wake person —
   /// which the habitual-only window used to miss entirely, starving

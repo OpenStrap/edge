@@ -13,14 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum ClockFormat { system, h24, h12 }
 
-extension ClockFormatLabel on ClockFormat {
-  String get label => switch (this) {
-        ClockFormat.system => 'System',
-        ClockFormat.h24 => '24-hour',
-        ClockFormat.h12 => '12-hour',
-      };
-}
-
 class ClockFormatController extends ChangeNotifier {
   static const String _kClockFormat = 'clock_format'; // 'system'|'h24'|'h12'
 

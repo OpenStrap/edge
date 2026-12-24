@@ -61,15 +61,6 @@ class SleepProfilePolicy {
     return {for (final d in days) if (d is String) d};
   }
 
-  /// True when [payloadJson] predates fold tracking and must be discarded.
-  /// A null/corrupt payload is NOT "legacy" — there is simply nothing to
-  /// discard, and callers already treat it as a cold start.
-  static bool isLegacy(String? payloadJson) {
-    final m = _decode(payloadJson);
-    if (m == null) return false;
-    return m[foldedDaysKey] is! List;
-  }
-
   /// The payload to hand the staging worker, or null for a cold start.
   /// Corrupt and legacy payloads both collapse to null.
   static String? usableProfileJson(String? payloadJson) {

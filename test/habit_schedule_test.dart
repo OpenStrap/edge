@@ -1,7 +1,6 @@
 // Pure weekday-scheduling math for habits (no DB, no widgets):
 //   - mask ↔ weekday-list round trips, with "every day" normalised to 0,
-//   - habitScheduledOn reads a day's LOCAL weekday (1 = Mon … 7 = Sun),
-//   - habitConsistency counts only scheduled days toward done/total.
+//   - habitScheduledOn reads a day's LOCAL weekday (1 = Mon … 7 = Sun).
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/data/habit_schedule.dart';
@@ -49,34 +48,6 @@ void main() {
       expect(habitScheduledOn(mask, mon), isTrue);
       expect(habitScheduledOn(mask, wed), isTrue);
       expect(habitScheduledOn(mask, tue), isFalse);
-    });
-  });
-
-  group('consistency', () {
-    // A week Mon..Sun, all done except Tuesday.
-    final week = [
-      for (var i = 0; i < 7; i++)
-        (date: DateTime(2026, 12, 14).add(Duration(days: i)), done: i != 1),
-    ];
-
-    test('every-day habit: 6 of 7 (Tuesday missed)', () {
-      final r = habitConsistency(kHabitEveryDay, week);
-      expect(r.done, 6);
-      expect(r.total, 7);
-    });
-
-    test('Mon/Wed/Fri habit counts only its own days: 3 of 3', () {
-      // Mon(done) Wed(done) Fri(done) are all done; Tuesday's miss is off-schedule.
-      final r = habitConsistency(habitMaskFromDays(const [1, 3, 5]), week);
-      expect(r.done, 3);
-      expect(r.total, 3);
-    });
-
-    test('a missed scheduled day shows in the denominator but not numerator', () {
-      // Tue/Thu: Tuesday missed, Thursday done → 1 of 2.
-      final r = habitConsistency(habitMaskFromDays(const [2, 4]), week);
-      expect(r.done, 1);
-      expect(r.total, 2);
     });
   });
 }

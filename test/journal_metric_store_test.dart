@@ -145,21 +145,6 @@ void main() {
     expect(since.keys.toList(), ['2026-06-02', '2026-06-03']);
   });
 
-  test('field names are remembered across days', () async {
-    // So a user-invented field keeps appearing in the editor after the day it
-    // was invented on.
-    await LocalDb.putJournalMetrics('2026-06-01', {
-      'custom_magnesium': const JournalMetricValue(400),
-    });
-    await LocalDb.putJournalMetrics('2026-06-02', {
-      'mood': const JournalMetricValue(3),
-    });
-    expect(await LocalDb.journalMetricFields(), [
-      'custom_magnesium',
-      'mood',
-    ]);
-  });
-
   test('a day export carries the custom definitions, not just the numbers',
       () async {
     // The definitions are not day-scoped, so without an explicit copy an

@@ -2952,36 +2952,6 @@ class LocalDb {
     });
   }
 
-  /// Atomically replace legacy weekday rows + remove migrated recurring groups
-  /// in one transaction (used by legacy `setWakeTimeAllDays`).
-  static Future<void> _replaceLegacyWeeklyAlarmsImpl({
-    required List<Map<String, Object?>> scheduleRows,
-    required List<Map<String, Object?>> alarmRows,
-  }) async {
-    final db = await instance;
-    await db.transaction((txn) async {
-      for (final row in scheduleRows) {
-        await txn.insert(
-          'alarm_schedule',
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      await txn.delete(
-        'alarms',
-        where: "id LIKE 'migrated_rec_%'",
-      );
-      for (final row in alarmRows) {
-        await txn.insert(
-          'alarms',
-          row,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      await setCursor('alarms_migrated_v1', '1', txn: txn);
-    });
-  }
-
   static Future<void> _replaceLegacyWeekdayImpl({
     required Map<String, Object?> scheduleRow,
     required List<String> deleteAlarmIds,
@@ -3026,26 +2996,6 @@ class LocalDb {
         scheduleRow: scheduleRow,
         deleteAlarmIds: deleteAlarmIds,
         upsertAlarmRows: upsertAlarmRows,
-      );
-    });
-  }
-
-  static Future<void> replaceLegacyWeeklyAlarms({
-    required List<Map<String, Object?>> scheduleRows,
-    required List<Map<String, Object?>> alarmRows,
-    int? resetGeneration,
-  }) {
-    if (resetGeneration == null) {
-      return _replaceLegacyWeeklyAlarmsImpl(
-        scheduleRows: scheduleRows,
-        alarmRows: alarmRows,
-      );
-    }
-    return _withCommitGate(() {
-      _refuseAfterReset(resetGeneration);
-      return _replaceLegacyWeeklyAlarmsImpl(
-        scheduleRows: scheduleRows,
-        alarmRows: alarmRows,
       );
     });
   }
@@ -5977,9 +5927,6 @@ class LocalDb {
   /// Not fatal (see the pragma block below) but never silent.
   static int _syncFullDowngrades = 0;
 
-  /// Read-only view of [_syncFullDowngrades] for diagnostics/tests.
-  static int get syncFullDowngrades => _syncFullDowngrades;
-
   /// Serialises the ACK-gating commit process-wide.
   ///
   /// `PRAGMA synchronous` is PER-CONNECTION and there is one sqflite
@@ -6847,22 +6794,6 @@ class LocalDb {
       where: 'session_id = ?',
       whereArgs: [sessionId],
       orderBy: 'seq ASC',
-    );
-  }
-
-  /// The most recent sets logged for one exercise, newest first — the
-  /// substrate for "previous" and "best" on the live screen.
-  static Future<List<Map<String, Object?>>> recentSetsFor(
-    String exerciseKey, {
-    int limit = 60,
-  }) async {
-    final db = await instance;
-    return db.query(
-      'strength_set',
-      where: 'exercise_key = ?',
-      whereArgs: [exerciseKey],
-      orderBy: 'at_ts DESC',
-      limit: limit,
     );
   }
 
@@ -17627,16 +17558,6 @@ class LocalDb {
     return out;
   }
 
-  /// Every field name that has ever been recorded, so a user-defined field
-  /// keeps appearing in the editor after the day it was invented on.
-  static Future<List<String>> journalMetricFields() async {
-    final db = await instance;
-    final rows = await db.rawQuery(
-      'SELECT DISTINCT field FROM journal_metric ORDER BY field ASC',
-    );
-    return [for (final r in rows) r['field'] as String];
-  }
-
   /// Custom field definitions, ordered by label.
   static Future<List<JournalFieldSpec>> journalFieldDefs() async {
     final db = await instance;
@@ -18757,8 +18678,7 @@ class LocalDb {
           where: 'session_id = ?', whereArgs: [id]);
       // …and so do its typed sets. These used to survive the delete, so a
       // mistyped 200 kg set on a deleted workout kept coming back as
-      // "previous" and "best" on the strength screen (recentSetsFor reads
-      // strength_set with no session-existence filter) and kept exporting
+      // "previous" and "best" on the strength screen and kept exporting
       // under a dead session_id.
       await txn.delete('strength_set',
           where: 'session_id = ?', whereArgs: [id]);
