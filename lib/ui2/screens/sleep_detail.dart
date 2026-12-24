@@ -149,7 +149,7 @@ Widget _noOvernightLines(BuildContext c) {
   final l = AppLocalizations.of(c);
   return StatusCard(
     l?.sleepDetailNoNightDataTitle ?? 'No overnight data',
-    l?.sleepDetailNoNightDataBody ?? 'Nothing was recorded for this night.',
+    l?.sleepDetailNoNightDataBody ?? 'No heart rate or breathing was recorded overnight.',
     icon: LucideIcons.activity,
   );
 }
@@ -2569,8 +2569,9 @@ builder: (c, _, _) => Scrubber(
     final noc = n['nocturnal'];
     final vsBase = noc is Map ? noc['vs_baseline_bpm'] as num? : null;
     // Closing or answering the rough card must not bring this one up instead.
+    final dismissed = Prefs.getString(kRoughNightDismissed, '') == d.day;
     if (rough == null &&
-        Prefs.getString(kRoughNightDismissed, '') != d.day &&
+        !dismissed &&
         noc is Map &&
         noc['elevated'] == true &&
         vsBase != null) {
@@ -2588,7 +2589,9 @@ builder: (c, _, _) => Scrubber(
       // Only claim "nothing unusual" once there is enough history to have
       // looked. Before that the section is absent rather than reassuring from
       // no evidence — and the section above has already said why.
-      if (d.tstHistory.length < _recordNights ||
+      // Nor over a card the user closed: something did stand out.
+      if (dismissed ||
+          d.tstHistory.length < _recordNights ||
           !Shown.has(c, SleepSection.observation) ||
           Shown.failed(c, SleepSection.observation)) {
         return null;

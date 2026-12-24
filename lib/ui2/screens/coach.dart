@@ -1164,6 +1164,9 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   /// origin change and was later sent to the new endpoint.
   bool _pendingKeyDelete = false;
 
+  /// A save is running: the config can hold the new key beside the old URL.
+  bool _saving = false;
+
   @override
   void initState() {
     super.initState();
@@ -1265,7 +1268,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
         _msg = 'The API key was cleared because the endpoint changed.';
       }
       // Back on the origin the stored key was saved for: undo the clearing.
-      if (origin == coachEndpointOrigin(cfg.baseUrl)) {
+      if (!_saving && origin == coachEndpointOrigin(cfg.baseUrl)) {
         _key.text = cfg.apiKey ?? '';
         _pendingKeyDelete = false;
         _msg = null;
@@ -1365,6 +1368,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       if (mounted && nav.canPop()) nav.pop();
       return;
     }
+    _saving = true;
     try {
       await cfg.save(
         useChatGpt: false,
@@ -1384,6 +1388,8 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
             _msg = l?.coachKeychainRefused('$e') ?? 'The keychain refused the key: $e');
       }
       return;
+    } finally {
+      _saving = false;
     }
     _pendingKeyDelete = false;
     // Saved, but a cloud endpoint without a key leaves the coach off: say so

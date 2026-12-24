@@ -243,9 +243,13 @@ class _ActivitySetupState extends State<ActivitySetup> {
       Navigator.of(context).popUntil((r) => r.isFirst);
       return;
     }
+    final draft =
+        LiveDraft.currentOrOpen(a, widget.host.runningStart?.call());
     Navigator.of(context).pushReplacement(MaterialPageRoute(
       builder: (_) => liveFor(a,
-          private: d?.private, weightKg: d?.weightKg, host: widget.host),
+          private: draft?.private,
+          weightKg: draft?.weightKg,
+          host: widget.host),
     ));
   }
 

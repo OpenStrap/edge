@@ -30,11 +30,13 @@ import 'dart:math' show sqrt;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import 'package:provider/provider.dart';
 
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'day_timeline.dart';
 import 'detail_load.dart';
@@ -292,15 +294,25 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
   List<Object> get filters => [widget.metricKey];
   @override
   String? resolvedDay(InvestigateData data) => data.day;
+  /// The across-nights figure and the data revision it was read at.
+  (int, ana.Metric<ana.CvhrDistribution>)? _dist;
+
   @override
-  Future<InvestigateData> read(LocalRepository repo) =>
-      InvestigateData.load(repo, widget.metricKey,
-          want: requestedDay,
-          // The across-nights figure does not depend on the viewed day, so a
-          // day step keeps it. Any other reload reads it again.
-          cvhrDist: model.section(model.key)?.cause == LoadCause.day
-              ? model.last?.cvhrDist
-              : null);
+  Future<InvestigateData> read(LocalRepository repo) async {
+    final revision = context.read<AppState?>()?.insightsRevision.value;
+    // It does not depend on the viewed day, so a day step keeps it while the
+    // stored nights are the same. Any other reload reads it again.
+    final kept = model.section(model.key)?.cause == LoadCause.day &&
+            _dist?.$1 == revision
+        ? _dist?.$2
+        : null;
+    final data = await InvestigateData.load(repo, widget.metricKey,
+        want: requestedDay, cvhrDist: kept);
+    if (data.cvhrDist case final dist? when revision != null) {
+      _dist = (revision, dist);
+    }
+    return data;
+  }
 
   // A dated day with no figures: every panel and the provenance table mount.
   @override

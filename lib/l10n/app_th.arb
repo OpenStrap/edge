@@ -8481,7 +8481,7 @@
   "@wellnessNoDayStandsOutTitle": {
     "description": "Status card title when no weekday stands out as significant"
   },
-  "wellnessNoDayStandsOutBody": "แต่ละวันในสัปดาห์ของคุณใกล้เคียงกัน",
+  "wellnessNoDayStandsOutBody": "ไม่มีวันใดในสัปดาห์ที่ต่างจากวันอื่นอย่างชัดเจน",
   "@wellnessNoDayStandsOutBody": {
     "description": "Status card body explaining no weekday cleared the multiple-comparison bar"
   },
@@ -15141,7 +15141,7 @@
       }
     }
   },
-  "wearableBand": "คลาดเคลื่อนเฉลี่ยประมาณ {band} แต่ละวันอาจต่างมากกว่านี้",
+  "wearableBand": "ในการทดสอบคลาดเคลื่อนเฉลี่ยประมาณ {band} แต่ละวันอาจต่างมากกว่านี้",
   "@wearableBand": {
     "description": "Confidence line under a wearable value: the method's measured mean absolute error against 1 Hz data, from a synthetic validation run. An average, not a per-day bound.",
     "placeholders": {
@@ -15151,7 +15151,7 @@
       }
     }
   },
-  "wearableBandTruth": "ความยาวช่วงนี้ต่างจากเวลาบนเตียงของคุณเฉลี่ยประมาณ {band} แต่ละคืนอาจต่างมากกว่านี้",
+  "wearableBandTruth": "ในคืนทดสอบ ความยาวช่วงนี้ต่างจากเวลาบนเตียงเฉลี่ยประมาณ {band} แต่ละคืนอาจต่างมากกว่านี้",
   "@wearableBandTruth": {
     "description": "Confidence line under a wearable's sleep window: the method's measured mean absolute error of the window's length against the time in bed the synthetic validation nights were built with (a length, not where the edges fall). An average, not a per-night bound.",
     "placeholders": {
@@ -15161,7 +15161,7 @@
       }
     }
   },
-  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว คลาดเคลื่อนเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนนการฟื้นตัวเต็มรูปแบบ",
+  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว ในการทดสอบคลาดเคลื่อนเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนนการฟื้นตัวเต็มรูปแบบ",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {
@@ -18409,6 +18409,7 @@
   "activitySummaryTypeChanged": "เปลี่ยนประเภทกิจกรรมแล้ว",
   "activityShareStatusPrivateSharedBody": "หากแชร์การ์ดนี้ การ์ดจะถูกส่งออกไปตามปกติ การออกกำลังกายนี้ยังไม่รวมอยู่ในสรุปและการส่งออกข้อมูล",
   "homeDbRebuiltShare": "แชร์ไฟล์เดิม",
+  "homeDbRebuiltShareNote": "การแชร์จะส่งข้อมูลสุขภาพทั้งหมดของคุณโดยไม่เข้ารหัส",
   "homeWearableLoadFailedTitle": "อ่านค่าจากอุปกรณ์ไม่ได้",
   "welcomePassphraseWrong": "รหัสลับไม่ถูกต้อง หรือไฟล์ถูกแก้ไข",
   "alarmTurnOffAllTitle": "ปิดนาฬิกาปลุกทั้งหมด?",
@@ -18436,7 +18437,7 @@
   "discardChangesTitle": "ทิ้งการเปลี่ยนแปลงหรือไม่",
   "reportDiscardTitle": "ทิ้งรายงานนี้หรือไม่",
   "alarmStaleTitle": "สายรัดยังมีนาฬิกาปลุกเก่าอยู่",
-  "alarmStaleBody": "รายการนี้ไม่อยู่ในลิสต์ของคุณแล้ว แต่จะยังสั่นหากสายรัดไม่ได้รับการเปลี่ยนแปลงก่อนถึงเวลา",
+  "alarmStaleBody": "รายการนี้ไม่อยู่ในลิสต์ของคุณแล้ว แต่อาจยังสั่นได้หากสายรัดไม่ได้รับการเปลี่ยนแปลงก่อนถึงเวลา",
   "hueSearching": "กำลังค้นหา Hue bridge ของคุณ",
   "settingsQuietHoursRowSubHeld": "พักการแจ้งเตือนในช่วงเวลานี้ แต่นาฬิกาปลุกและเวลากินยายังแจ้งเตือนตามปกติ",
   "settingsBuzzFromShortcutAndroidSteps": "ส่ง broadcast wtf.openstrap.openstrap_edge.BUZZ_STRAP โดยตั้ง Package เป็น wtf.openstrap.openstrap_edge และใส่โทเค็นนี้เป็น string extra ชื่อ “token” หากขาดอย่างใดอย่างหนึ่งจะไม่มีอะไรเกิดขึ้น",
@@ -18548,7 +18549,7 @@
   "breathingEffectNoChange": "ไม่พบการเปลี่ยนแปลงจาก {n} ครั้ง ความแปรผันขณะพักหลังฝึกเหมือนกับก่อนฝึก",
   "breathingEffectHigher": "หลังการฝึก ความแปรผันขณะพักมักสูงขึ้นสองสามนาที จาก {n} ครั้ง",
   "breathingEffectLower": "หลังการฝึก ความแปรผันขณะพักมักต่ำลงสองสามนาที จาก {n} ครั้ง",
-  "breathingEffectCaveat": "คุณรู้ว่ากำลังฝึกอยู่ และยังนั่งนิ่งถึงสิบนาที แค่นั้นก็ส่งผลได้ และแยกสองอย่างนี้ออกจากกันไม่ได้ นี่คือช่วงไม่กี่นาทีก่อนและหลัง ไม่ใช่การเปลี่ยนแปลงถาวร",
+  "breathingEffectCaveat": "คุณรู้ว่ากำลังฝึกอยู่ และยังนั่งนิ่งอยู่พักหนึ่ง แค่นั้นก็ส่งผลได้ และแยกสองอย่างนี้ออกจากกันไม่ได้ นี่คือช่วงไม่กี่นาทีก่อนและหลัง ไม่ใช่การเปลี่ยนแปลงถาวร",
   "calmBreathingConnectFirst": "เชื่อมต่อสายรัดก่อน",
   "coachStatusThinking": "กำลังคิด…",
   "coachStatusReadingToday": "กำลังอ่านข้อมูลวันนี้…",
@@ -18599,7 +18600,7 @@
   "sleepDetailRecorded": "ที่บันทึกได้",
   "sleepDetailRecordedExplain": "บันทึกได้ {watched} จาก {inBed} ที่อยู่บนเตียง เปอร์เซ็นต์คิดจากเวลาที่บันทึกได้",
   "sleepDetailNoNightDataTitle": "ไม่มีข้อมูลช่วงกลางคืน",
-  "sleepDetailNoNightDataBody": "ไม่มีการบันทึกสำหรับคืนนี้",
+  "sleepDetailNoNightDataBody": "ไม่มีการบันทึกอัตราการเต้นหัวใจหรือการหายใจในช่วงกลางคืน",
   "sleepDetailCycleCount": "{n, plural, other{{n} รอบ}}",
   "sleepDetailCycleCountAvg": "{n, plural, other{{n} รอบ เฉลี่ย {avg}}}",
   "sleepDetailNoLongWakeups": "ไม่มีการตื่นนานตั้งแต่ 5 นาทีขึ้นไป",
@@ -18618,7 +18619,7 @@
   "settingsDetectedNapsSub": "แจ้งเตือนเมื่อตรวจพบการงีบ รายการจะอยู่ในกิจกรรมที่ตรวจพบอยู่แล้ว",
   "stepCalDoneAroundHouse": "บันทึกแล้ว โทรศัพท์นับได้ {count} ก้าว สายรัดนับได้ {band} ก้าว ก้าวในบ้านจะถูกปรับ {pct}%",
   "investigateNoRestingNoSleepWindow": "ไม่พบช่วงการนอนของวันนี้ จึงแยกค่าช่วงกลางวันกับกลางคืนไม่ได้",
-  "homeNoBandBody": "จะยังไม่มีการวัดใดๆ จนกว่าจะจับคู่สายรัดหรือนาฬิกา",
+  "homeNoBandBody": "การวัดอัตราการเต้นหัวใจและการนอนต้องใช้สายรัดหรือนาฬิกา",
   "deviceUseReadingsSub": "น้ำหนักที่ชั่งล่าสุดจะเป็นน้ำหนักในโปรไฟล์ หากต่างกันไม่เกิน 10%",
   "focusTimerAndroidDelay": "โหมดประหยัดแบตเตอรี่อาจทำให้การแจ้งเตือนล่าช้า",
   "homeDbRebuiltKeptHere": "เก็บไฟล์เดิมไว้ในโทรศัพท์เครื่องนี้ ไม่มีการลบข้อมูล",

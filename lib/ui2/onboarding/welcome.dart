@@ -379,6 +379,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       if (!mounted) return;
       final hold = await settleOnboardImport(app, outcome);
       if (!mounted) return;
+      if (_holding && !hold) {
+        _retryLandedNothing(
+            held,
+            outcome.error ??
+                outcome.readError ??
+                outcome.files.where((f) => f.problem).firstOrNull?.summary);
+        return;
+      }
       setState(() {
         _outcome = outcome;
         _holding = _holding || hold;
@@ -387,7 +395,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       // Closing the prompt is a decision, not a failure. Say nothing.
       if (mounted) setState(() => _outcome = held);
     } catch (e) {
-      if (mounted) {
+      if (mounted && _holding) {
+        _retryLandedNothing(held, '$e');
+      } else if (mounted) {
         setState(() =>
             _outcome = ImportOutcome(
                 source: l?.importSourceImport ?? 'Import',
@@ -401,6 +411,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         });
       }
     }
+  }
+
+  /// Continue confirms the import that landed, so its report stays up and the
+  /// failed retry is said beside it.
+  void _retryLandedNothing(ImportOutcome? held, String? why) {
+    setState(() => _outcome = held);
+    final title = AppLocalizations.of(context)?.welcomeNothingWasImported ??
+        'Nothing was imported';
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(why == null ? title : '$title. $why')));
   }
 
   @override

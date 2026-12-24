@@ -447,7 +447,7 @@ class AlarmScreenView extends StatelessWidget {
                     StatusCard(
                       l?.alarmStaleTitle ?? 'The band still has an old alarm',
                       l?.alarmStaleBody ??
-                          'It is not in your list any more. It will still buzz unless the band gets your change before then.',
+                          'It is not in your list any more. It can still buzz unless the band gets your change before then.',
                       icon: LucideIcons.triangleAlert,
                     ),
                   ] else if (_stateDetail(c, state) case final detail?) ...[

@@ -787,9 +787,9 @@ class _LiveSessionBar extends StatelessWidget {
 
   Future<void> _resume(BuildContext c) async {
     final app = c.read<AppState>();
-    final draft = LiveDraft.current;
     final a = _activityFor(app);
     if (a == null) return;
+    final draft = LiveDraft.currentOrOpen(a, app.activeWorkout?.startTime);
     final nav = Navigator.of(c);
     // The lifter's previous and best. Absent renders as "First time on this
     // lift", which would be a false claim on a resumed session.

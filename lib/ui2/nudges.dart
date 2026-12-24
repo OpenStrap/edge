@@ -63,10 +63,9 @@ class _CommunityNudgeState extends State<CommunityNudge> {
   void initState() {
     super.initState();
     final dev = Prefs.getBool(Prefs.devMode, false);
-    _asks = (dev ? null : CommunityNudge._session) ??
-        (CommunityNudge._session = [
-          for (final a in _Ask.values) if (_eligible(a)) a
-        ]);
+    List<_Ask> due() => [for (final a in _Ask.values) if (_eligible(a)) a];
+    // Developer mode shows every ask, so its list is never the session's.
+    _asks = dev ? due() : CommunityNudge._session ??= due();
     // Mark each shown ask as seen NOW, not only on snooze/silence — otherwise
     // the cooldown never actually starts and leaving Home without tapping
     // anything shows the same ask again on the very next rebuild.
@@ -101,6 +100,8 @@ class _CommunityNudgeState extends State<CommunityNudge> {
   }
 
   void _hide(_Ask a) {
+    // Before the mounted check: the next mount reuses the session's list.
+    CommunityNudge._session?.remove(a);
     // The card's CTA awaits open3rdPartyLink before calling this — if the
     // widget tree was torn down while that was in flight, setState here
     // would throw after dispose.

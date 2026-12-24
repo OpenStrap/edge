@@ -8930,7 +8930,7 @@
   "@wellnessNoDayStandsOutTitle": {
     "description": "Status card title when no weekday stands out as significant"
   },
-  "wellnessNoDayStandsOutBody": "Your days of the week look alike.",
+  "wellnessNoDayStandsOutBody": "No weekday differs clearly from the others.",
   "@wellnessNoDayStandsOutBody": {
     "description": "Status card body explaining no weekday cleared the multiple-comparison bar"
   },
@@ -15778,7 +15778,7 @@
       }
     }
   },
-  "wearableBand": "Off by about {band} on average. Single days can be further off.",
+  "wearableBand": "Off by about {band} on average in tests. Single days can be further off.",
   "@wearableBand": {
     "description": "Confidence line under a wearable value: the method's measured mean absolute error against 1 Hz data, from a synthetic validation run. An average, not a per-day bound.",
     "placeholders": {
@@ -15788,7 +15788,7 @@
       }
     }
   },
-  "wearableBandTruth": "This window's length is off by about {band} on average from your time in bed. Single nights can be further off.",
+  "wearableBandTruth": "On test nights this window's length is off by about {band} on average from the time in bed. Single nights can be further off.",
   "@wearableBandTruth": {
     "description": "Confidence line under a wearable's sleep window: the method's measured mean absolute error of the window's length against the time in bed the synthetic validation nights were built with (a length, not where the edges fall). An average, not a per-night bound.",
     "placeholders": {
@@ -15798,7 +15798,7 @@
       }
     }
   },
-  "wearableBandPartial": "A partial score from resting heart rate only, off by about {band} on average. It is not compared with full recovery.",
+  "wearableBandPartial": "A partial score from resting heart rate only, off by about {band} on average in tests. It is not compared with full recovery.",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {
@@ -20878,6 +20878,7 @@
   "activitySummaryTypeChanged": "Activity type changed",
   "activityShareStatusPrivateSharedBody": "Sharing this card still sends it. It stays out of summaries and data exports.",
   "homeDbRebuiltShare": "Share the old file",
+  "homeDbRebuiltShareNote": "Sharing it sends all your health data, unencrypted.",
   "homeWearableLoadFailedTitle": "Device readings could not be read",
   "welcomePassphraseWrong": "Wrong passphrase, or the file has been changed.",
   "alarmTurnOffAllTitle": "Turn off all alarms?",
@@ -20905,7 +20906,7 @@
   "discardChangesTitle": "Discard changes?",
   "reportDiscardTitle": "Discard this report?",
   "alarmStaleTitle": "The band still has an old alarm",
-  "alarmStaleBody": "It is not in your list any more. It will still buzz unless the band gets your change before then.",
+  "alarmStaleBody": "It is not in your list any more. It can still buzz unless the band gets your change before then.",
   "hueSearching": "Looking for your Hue bridge.",
   "settingsQuietHoursRowSubHeld": "Holds notifications in this window. Your alarm and medication times still go off",
   "settingsBuzzFromShortcutAndroidSteps": "Send the broadcast wtf.openstrap.openstrap_edge.BUZZ_STRAP with Package set to wtf.openstrap.openstrap_edge and this token as the “token” string extra. Without both, nothing happens.",
@@ -21046,7 +21047,7 @@
   "@breathingEffectHigher": {"placeholders": {"n": {"type": "int"}}},
   "breathingEffectLower": "After your sessions, your resting variability is usually lower for a few minutes. Across {n} sessions.",
   "@breathingEffectLower": {"placeholders": {"n": {"type": "int"}}},
-  "breathingEffectCaveat": "You knew you were doing it, and you also sat still for ten minutes — that on its own would do something, and this cannot tell the two apart. It is a few minutes either side, not a lasting change.",
+  "breathingEffectCaveat": "You knew you were doing it, and you also sat still for a while — that on its own would do something, and this cannot tell the two apart. It is a few minutes either side, not a lasting change.",
   "calmBreathingConnectFirst": "Connect your band first.",
   "coachStatusThinking": "Thinking…",
   "coachStatusReadingToday": "Reading today…",
@@ -21104,7 +21105,7 @@
   "sleepDetailRecordedExplain": "Recorded {watched} of your {inBed} in bed. Percentages use the recorded time.",
   "@sleepDetailRecordedExplain": {"placeholders": {"watched": {"type": "String"}, "inBed": {"type": "String"}}},
   "sleepDetailNoNightDataTitle": "No overnight data",
-  "sleepDetailNoNightDataBody": "Nothing was recorded for this night.",
+  "sleepDetailNoNightDataBody": "No heart rate or breathing was recorded overnight.",
   "sleepDetailCycleCount": "{n, plural, one{{n} cycle.} other{{n} cycles.}}",
   "@sleepDetailCycleCount": {"placeholders": {"n": {"type": "int"}}},
   "sleepDetailCycleCountAvg": "{n, plural, one{{n} cycle, {avg} on average.} other{{n} cycles, {avg} on average.}}",
@@ -21127,7 +21128,7 @@
   "stepCalDoneAroundHouse": "Saved. Your phone counted {count} steps where the band counted {band}. Around-the-house steps are now adjusted by {pct}%.",
   "@stepCalDoneAroundHouse": {"placeholders": {"count": {"type": "int"}, "band": {"type": "int"}, "pct": {"type": "int"}}},
   "investigateNoRestingNoSleepWindow": "No sleep window was found for this day, so daytime readings cannot be told apart from night ones.",
-  "homeNoBandBody": "Nothing is measured until a band or watch is paired.",
+  "homeNoBandBody": "Heart rate and sleep need a band or a watch.",
   "deviceUseReadingsSub": "Your newest weighing becomes your profile weight, if it is within 10% of it.",
   "focusTimerAndroidDelay": "Battery saving may delay the notification.",
   "homeDbRebuiltKeptHere": "The original file is kept on this phone. Nothing was deleted.",

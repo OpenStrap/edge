@@ -2674,7 +2674,7 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
       return StatusCard(
         l?.wellnessNoDayStandsOutTitle ?? 'No day of the week stands out',
         l?.wellnessNoDayStandsOutBody ??
-            'Your days of the week look alike.',
+            'No weekday differs clearly from the others.',
         icon: LucideIcons.calendarDays,
       );
     }

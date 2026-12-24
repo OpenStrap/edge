@@ -2174,7 +2174,9 @@ class EditProfile extends StatelessWidget {
           ])
             k: fields[k],
         });
-        if (c.mounted) Navigator.of(c).maybePop();
+        // Awaited: the pop must run while the form still counts as saving, or
+        // it asks to discard what was just saved.
+        if (c.mounted) await Navigator.of(c).maybePop();
       },
     );
   }

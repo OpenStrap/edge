@@ -541,6 +541,7 @@ class _PairSensorScreenState extends State<PairSensorScreen>
 
   Future<void> _forget(String id) async {
     final l = AppLocalizations.of(context);
+    if (_problem != null) setState(() => _problem = null);
     try {
       await HrsLink.forgetDevice(id);
     } catch (e) {

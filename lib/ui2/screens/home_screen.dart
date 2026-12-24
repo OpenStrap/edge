@@ -185,7 +185,7 @@ Widget? noBandCard(BuildContext c, AppLocalizations? l) {
   return StatusCard(
     l?.devicesNoBandPaired ?? 'No band is paired',
     l?.homeNoBandBody ??
-        'Nothing is measured until a band or watch is paired.',
+        'Heart rate and sleep need a band or a watch.',
     fix: l?.devicesPairABand ?? 'Pair a band',
     icon: LucideIcons.watch,
     onFix: () => goto(c, const RePair()),
@@ -817,7 +817,13 @@ StatusCard? dbRebuiltCard(DbRebuild? r,
           'The original file is kept on this phone. Nothing was deleted.';
   return StatusCard(
     l?.homeDbRebuiltTitle ?? 'Your database was rebuilt',
-    body.isEmpty ? kept : '$body\n\n$kept',
+    [
+      if (body.isNotEmpty) body,
+      kept,
+      if (onShare != null)
+        l?.homeDbRebuiltShareNote ??
+            'Sharing it sends all your health data, unencrypted.',
+    ].join('\n\n'),
     fix: onShare == null ? '' : (l?.homeDbRebuiltShare ?? 'Share the old file'),
     onFix: onShare,
     icon: LucideIcons.databaseBackup,

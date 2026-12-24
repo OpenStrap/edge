@@ -235,6 +235,9 @@ class ActivityHost {
   /// The running session's stored type, draft or no draft; null when none.
   final String? Function()? runningType;
 
+  /// When the running session started, for reopening one that has no draft.
+  final DateTime? Function()? runningStart;
+
   /// One buzz on the band, best effort (silent with no band connected).
   final Future<void> Function()? buzz;
 
@@ -256,6 +259,7 @@ class ActivityHost {
     this.connection,
     this.connectedNow,
     this.runningType,
+    this.runningStart,
     this.buzz,
     this.ghostCandidates,
     this.ghostRoute,
@@ -352,10 +356,11 @@ class LiveDraft {
       double? weightKg,
       int? workSec,
       int? restSec,
-      int? rounds}) {
+      int? rounds,
+      DateTime? startedAt}) {
     _loaded = true;
     _current = LiveDraft._(a.typeKey,
-        startedAt: DateTime.now(),
+        startedAt: startedAt ?? DateTime.now(),
         private: private,
         weightKg: weightKg,
         workSec: workSec,
@@ -364,6 +369,15 @@ class LiveDraft {
     _save();
     return _current!;
   }
+
+  /// The draft, opened on [startedAt] when the running session has none (a
+  /// band gesture, a restore): without it the screen counts from zero and its
+  /// Pause does not reach the session. Null when nothing is running.
+  static LiveDraft? currentOrOpen(Activity a, DateTime? startedAt) =>
+      current ??
+      (startedAt == null
+          ? null
+          : begin(a, private: a.private, startedAt: startedAt));
 
   /// Drop the in-memory copy WITHOUT touching what was written. The next read
   /// comes off Prefs again — which is what a relaunch after a kill does, and
@@ -374,15 +388,22 @@ class LiveDraft {
     _current = null;
   }
 
+  /// True while [readAs] shows a draft that is no longer the live one: saving
+  /// then would write an ended session back over the stored draft.
+  static bool _readOnly = false;
+
   /// Run [f] with an already cleared draft readable again, in memory only:
   /// a session ended elsewhere still builds its summary from what it held.
   static T readAs<T>(LiveDraft ended, T Function() f) {
     final before = current;
+    final wasReadOnly = _readOnly;
     _current = ended;
+    _readOnly = !identical(before, ended);
     try {
       return f();
     } finally {
       _current = before;
+      _readOnly = wasReadOnly;
     }
   }
 
@@ -448,6 +469,7 @@ class LiveDraft {
   }
 
   static void _save() {
+    if (_readOnly) return;
     final d = _current;
     if (d == null) return Prefs.setString(_key, '');
     Prefs.setString(

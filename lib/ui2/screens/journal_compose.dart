@@ -1470,7 +1470,16 @@ class _JournalAiSheetState extends State<_JournalAiSheet> {
               if (last != null && last.note.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x2),
-                  child: Text(last.note, style: F.cap.copyWith(color: p.ink2)),
+                  // Capped and scrolled: a long note must not push the input
+                  // and the button off the sheet.
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                        maxHeight: MediaQuery.of(c).size.height * 0.2),
+                    child: SingleChildScrollView(
+                      child: Text(last.note,
+                          style: F.cap.copyWith(color: p.ink2)),
+                    ),
+                  ),
                 ),
               if (_error != null)
                 Padding(
