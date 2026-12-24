@@ -1268,15 +1268,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   }
 
   Future<void> _setAutoImport(bool v) async {
+    // An import the user starts from here on owns the note.
+    final run = _importRun;
     setState(() => _autoImport = v);
     await AutoWorkoutImport.setEnabled(v);
     if (!v) {
-      if (mounted) setState(() => _importNote = null);
+      if (mounted && run == _importRun) setState(() => _importNote = null);
       return;
     }
     // Never prompts: the tick only arms the hourly sweep. The refresh icon
     // beside it is what asks for access, so say so when it is still needed.
-    final run = _importRun;
     final res = await AutoWorkoutImport.maybeRun();
     if (!mounted || !_autoImport || _importing || run != _importRun) return;
     final failed = res == AutoImportOutcome.failed;
