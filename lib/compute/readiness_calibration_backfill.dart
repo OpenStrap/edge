@@ -250,13 +250,10 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
     if (payload == null || stored == null) continue;
     final score = rescoreStoredReadiness(payload, stored,
         lookup(day, payload['device_family'] as String?));
-    // The metric FIRST, the bundle second: the bundle's version is what marks
-    // the day done, so a crash between the two leaves the day below v112 and
-    // the next pass redoes both (same inputs, same values). The other order
-    // left a v112 bundle beside the old trend value, never revisited.
-    await LocalDb.putMetricSeriesValue(day, 'readiness', score);
     final legacyTemp =
         stripLegacyGen4Temp(payload, row['algo_version'] as num?);
+    // The trend value goes in with the bundle, in one transaction: neither a
+    // crash nor a backup taken in between can hold one without the other.
     // `series: {}` + no `source`: the stored payload is rewritten as-is apart
     // from readiness, and the day's metric_series_version / metric_method rows
     // (its family stamp) are left untouched.
@@ -271,6 +268,7 @@ Future<({int seeded, int rescored, int forced})> backfillReadinessCalibration({
       readiness: score,
       dropSeries:
           legacyTemp ? {'skin_temp_adc', 'skin_temp_z'} : const {},
+      patchSeries: {'readiness': score},
     );
     rescored++;
     if (raw) forced++;

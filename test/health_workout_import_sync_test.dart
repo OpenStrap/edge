@@ -58,6 +58,24 @@ class _FakeHealth extends Health {
       points;
 }
 
+/// The workouts read fine, the distance, calories and steps around them don't.
+class _NoTotalsHealth extends _FakeHealth {
+  _NoTotalsHealth(super.points);
+
+  @override
+  Future<List<HealthDataPoint>> getHealthDataFromTypes({
+    required List<HealthDataType> types,
+    required DateTime startTime,
+    required DateTime endTime,
+    List<RecordingMethod> recordingMethodsToFilter = const [],
+  }) async {
+    if (!types.contains(HealthDataType.WORKOUT)) {
+      throw PlatformException(code: 'unavailable');
+    }
+    return points;
+  }
+}
+
 /// A store that refuses the read after the permission check passed, the way
 /// Health Connect does on a quota limit or a revoked companion grant.
 class _ThrowingHealth extends Health {
@@ -128,6 +146,32 @@ void main() {
   tearDown(() async {
     await LocalDb.close();
     await databaseFactory.deleteDatabase(p.join(dir.path, LocalDb.dbName));
+  });
+
+  test('unreadable totals keep the workout and the totals stored before',
+      () async {
+    final start = DateTime(2026, 8, 1, 9).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putImportedWorkouts([
+      {
+        'uuid': 'w1',
+        'start_ts': start,
+        'end_ts': start + 3600,
+        'kind': 'RUNNING',
+        'energy_kcal': null,
+        'distance_m': 5000.0,
+        'steps': null,
+        'source': 'Strava',
+      },
+    ]);
+    final r = await HealthWorkoutImporter(
+      health: _NoTotalsHealth([_w('w1'), _w('w2')]),
+      isApple: false,
+    ).sync(now: DateTime(2026, 8, 2));
+    expect(r.workouts, 2);
+    expect({
+      for (final w in await LocalDb.importedWorkouts())
+        w['uuid']: w['distance_m'],
+    }, {'w1': 5000.0, 'w2': null});
   });
 
   test('a fully-tombstoned read reports zero, not the pre-filter count',
