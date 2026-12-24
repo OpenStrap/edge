@@ -1649,6 +1649,31 @@ void main() {
       expect(find.text('Lowest'), findsNothing);
     });
 
+    testWidgets("tonight's sleep and a nap are not awake either", (t) async {
+      const night = 1000000, nap = 1040000, tonight = 1070000;
+      await pumpB(
+        t,
+        InvestigateData(
+          day: _day(0),
+          windowStart: night,
+          windowEnd: night + 25000,
+          timeline: {
+            'resp': [
+              ...line(nap + 300, const [12.0, 12.2, 12.4]),
+              ...line(tonight, const [11.0, 11.4, 11.2]),
+            ],
+            'naps': const [
+              {'start': nap, 'end': nap + 5400},
+            ],
+            'tonight_onset_ts': tonight,
+          },
+        ),
+      );
+      expect(find.text('No resting breathing rate away from sleep'),
+          findsOneWidget);
+      expect(find.text('Lowest'), findsNothing);
+    });
+
     testWidgets('no sleep window means it abstains rather than counts the night',
         (t) async {
       await pumpB(

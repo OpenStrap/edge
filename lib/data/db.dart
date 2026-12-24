@@ -11902,8 +11902,9 @@ class LocalDb {
   }
 
   /// One day's stored `window_json` (see [sleepWindowRows]), or null.
-  static Future<String?> sleepWindowJsonFor(String dayId) async {
-    final db = await instance;
+  static Future<String?> sleepWindowJsonFor(String dayId,
+      {DatabaseExecutor? executor}) async {
+    final db = executor ?? await instance;
     final rows = await db.rawQuery(
       'SELECT r.window_json AS window_json '
       'FROM day_result r '

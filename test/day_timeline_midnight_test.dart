@@ -52,6 +52,27 @@ void main() {
     expect(after['sessions'], hasLength(1));
   });
 
+  test('the timeline carries the onset of a night that starts before midnight',
+      () async {
+    int ms(int d, int h) => DateTime(2026, 12, d, h).millisecondsSinceEpoch;
+    Future<void> put(String day, int from, int to) => LocalDb.putDayResult(
+          dayId: day,
+          algoVersion: 15,
+          payloadJson: jsonEncode({
+            'scalars': {'rhr': 52.0},
+          }),
+          windowJson: jsonEncode({'onset_ms': from, 'offset_ms': to}),
+        );
+    await put('2026-12-10', ms(9, 23), ms(10, 7));
+    await put('2026-12-11', ms(10, 22), ms(11, 6));
+    await put('2026-12-12', ms(12, 1), ms(12, 8));
+    final repo = LocalRepositoryImpl(getProfileMap: () => const {});
+    expect((await repo.getDayTimeline('2026-12-10'))['tonight_onset_ts'],
+        ms(10, 22) ~/ 1000);
+    expect((await repo.getDayTimeline('2026-12-11'))['tonight_onset_ts'],
+        isNull, reason: 'that night began after midnight');
+  });
+
   test(
     'step span at the end of the day before is not named after a midnight workout',
     () async {

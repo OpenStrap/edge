@@ -5088,7 +5088,6 @@ class DerivationEngine {
 
   /// [next] (the following day's main sleep) when it is TONIGHT's from this
   /// day's side: begun inside this day and after its own sleep ended.
-  @visibleForTesting
   static ({int startSec, int endSec})? tonightSleep(
     ({int startSec, int endSec})? next, {
     required int dayStartSec,
@@ -5892,7 +5891,6 @@ class DerivationEngine {
   /// `SleepWindow.toJson()`; only reading a `value` envelope skipped every row,
   /// so the midsleep prior never had history. Envelope still accepted (its
   /// `value` is the string '—' on a night with no sleep).
-  @visibleForTesting
   static ({int startSec, int endSec})? storedWindowSpan(Object? raw) {
     if (raw is! String || raw.isEmpty) return null;
     final Object? decoded;

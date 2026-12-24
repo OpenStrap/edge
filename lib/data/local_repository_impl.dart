@@ -2080,6 +2080,19 @@ class LocalRepositoryImpl extends LocalRepository {
       });
     }
 
+    // Tonight's sleep is the next day's main sleep, by the derive's own rule.
+    // The all-day breathing line runs on into it.
+    final nextWindow = await LocalDb.withReadExecutor((db) =>
+        LocalDb.sleepWindowJsonFor(
+            dayLabelOf(DateTime.fromMillisecondsSinceEpoch(dayEnd * 1000)),
+            executor: db));
+    final tonight = DerivationEngine.tonightSleep(
+      DerivationEngine.storedWindowSpan(nextWindow),
+      dayStartSec: dayStart,
+      dayEndSec: dayEnd,
+      sleepOffsetSec: offMs == null ? 0 : (offMs / 1000).round(),
+    );
+
     // Workouts + device events for that calendar day.
     final sess = await LocalDb.withReadExecutor(
         (db) => LocalDb.sessionsInRange(dayStart, dayEnd - 1, executor: db));
@@ -2170,6 +2183,7 @@ class LocalRepositoryImpl extends LocalRepository {
         if (nHr > 0) 'avg_hr': {'v': (avgHr / nHr).round()},
       },
       'sleep': sleep,
+      'tonight_onset_ts': ?tonight?.startSec,
       'naps': naps,
       'sessions': [for (final r in sess) _workoutOf(r)],
       'events': events,
