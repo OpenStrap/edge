@@ -15,6 +15,7 @@
 
 import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:geolocator/geolocator.dart';
 
 import 'route_models.dart';
@@ -74,7 +75,7 @@ class GpsSource {
   /// best navigation accuracy), mapped to [GpsSample].
   static Stream<GpsSample> stream() {
     return Geolocator.getPositionStream(locationSettings: _settings())
-        .map(_toSample);
+        .map(toSample);
   }
 
   static LocationSettings _settings() {
@@ -117,10 +118,14 @@ class GpsSource {
     );
   }
 
-  static GpsSample _toSample(Position p) => GpsSample(
+  @visibleForTesting
+  static GpsSample toSample(Position p) => GpsSample(
         lat: p.latitude,
         lng: p.longitude,
-        alt: p.altitude,
+        // A fix with no altitude arrives as 0.0. hasAltitude alone can't tell:
+        // geolocator_android 4.6.2 drops it, so it is always false there. The
+        // cost is that an exact 0.0 reading on Android is stored as unknown.
+        alt: (p.hasAltitude || p.altitude != 0) ? p.altitude : null,
         accuracy: p.accuracy,
         // Negative speed is a known platform artifact (bad fix) — treat as
         // unknown rather than a real negative pace.
