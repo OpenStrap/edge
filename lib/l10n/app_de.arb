@@ -4454,11 +4454,11 @@
     }
   },
   "atypeReboundHow": "Abfall der Herzfrequenz in der ersten Minute nach der Belastung. Hoch heißt 18 bpm oder mehr.",
-  "atypeDurabilityHow": "Anstieg der Herzfrequenz zwischen den beiden Hälften eines gleichmäßigen Trainings. Die ersten 10 Minuten und ein deutlicher Abfall am Ende zählen nicht. Hoch heißt ein Anstieg unter 5 %.",
+  "atypeDurabilityHow": "Anstieg der Herzfrequenz zwischen den beiden Hälften eines gleichmäßigen Trainings. Die ersten 10 Minuten zählen nicht. Liegt die Herzfrequenz am Ende mehr als 15 % unter ihrem typischen Wert, zählt auch dieser letzte Abschnitt nicht. Hoch heißt ein Anstieg unter 5 %.",
   "atypeNeedsProfile": "Braucht Alter und Geschlecht in deinem Profil",
   "atypeNeedsRuns": "Braucht 3 Läufe mit VO2max-Schätzung",
   "atypeNeedsRecovery": "Braucht 3 Trainings mit einem Erholungswert",
-  "atypeNeedsSteady": "Braucht 3 Einheiten Laufen, Gehen, Radfahren oder Rudern, von denen ohne die ersten 10 Minuten und einen deutlichen Abfall am Ende mindestens 20 Minuten bleiben, mit im Schnitt mindestens 100 bpm über den ganzen Rest",
+  "atypeNeedsSteady": "Braucht 3 Einheiten Laufen, Gehen, Radfahren oder Rudern, jeweils mit mindestens 20 Minuten Herzfrequenz, wenigen Lücken und im Schnitt mindestens 100 bpm. Die ersten 10 Minuten zählen nicht. Liegt die Herzfrequenz am Ende mehr als 15 % unter ihrem typischen Wert, zählt auch dieser letzte Abschnitt nicht.",
   "atypeClosest": "Nächste mögliche Änderung: {axis}",
   "@atypeClosest": {
     "placeholders": {

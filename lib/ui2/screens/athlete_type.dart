@@ -157,8 +157,9 @@ Widget _row(AppLocalizations? l, AthleteAxis a, AthleteResult r) {
             'more.',
     AthleteAxis.durability => l?.atypeDurabilityHow ??
           'Heart rate rise between the two halves of a steady '
-              'workout. The first 10 minutes are left out, and so is a '
-              'clear drop at the end. High is a rise under 5%.',
+              'workout. The first 10 minutes are not counted. If heart '
+              'rate ends more than 15% below its typical level, that last '
+              'stretch is not counted either. High is a rise under 5%.',
   };
   return MetricRow(icon, color, _axisName(l, a), shown,
       unit: unit, sub: '$level\n$how');
@@ -173,9 +174,11 @@ String _needs(AppLocalizations? l, AthleteAxis a, AthleteResult r) =>
       AthleteAxis.rebound =>
         l?.atypeNeedsRecovery ?? 'Needs 3 workouts with a recovery reading',
       AthleteAxis.durability => l?.atypeNeedsSteady ??
-          'Needs 3 runs, walks, rides or rows with 20 minutes or more '
-              'left after the first 10 and a clear drop at the end, '
-              'averaging 100 bpm or more over all that is left',
+          'Needs 3 runs, walks, rides or rows, each with at least 20 '
+              'minutes of heart rate, few gaps and an average of 100 bpm '
+              'or more. The first 10 minutes are not counted. If heart '
+              'rate ends more than 15% below its typical level, that last '
+              'stretch is not counted either.',
     };
 
 String _line(AppLocalizations? l, AthleteType t) => switch (t) {

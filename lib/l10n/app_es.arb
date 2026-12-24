@@ -4454,11 +4454,11 @@
     }
   },
   "atypeReboundHow": "Bajada de la frecuencia cardíaca en el primer minuto tras el esfuerzo. Alto es 18 bpm o más.",
-  "atypeDurabilityHow": "Subida de la frecuencia cardíaca entre las dos mitades de un entrenamiento constante. No cuentan los primeros 10 minutos ni una bajada clara al final. Alto es una subida inferior al 5 %.",
+  "atypeDurabilityHow": "Subida de la frecuencia cardíaca entre las dos mitades de un entrenamiento constante. Los primeros 10 minutos no cuentan. Si la frecuencia cardíaca termina más de un 15 % por debajo de su nivel típico, ese último tramo tampoco cuenta. Alto es una subida inferior al 5 %.",
   "atypeNeedsProfile": "Necesita tu edad y sexo en tu perfil",
   "atypeNeedsRuns": "Necesita 3 carreras con una estimación de VO2max",
   "atypeNeedsRecovery": "Necesita 3 entrenamientos con una lectura de recuperación",
-  "atypeNeedsSteady": "Necesita 3 sesiones de carrera, caminata, bici o remo en las que queden 20 minutos o más sin los primeros 10 ni una bajada clara al final, con una media de 100 bpm o más en todo lo que queda",
+  "atypeNeedsSteady": "Necesita 3 sesiones de carrera, caminata, bici o remo, cada una con al menos 20 minutos de frecuencia cardíaca, pocos huecos y una media de 100 bpm o más. Los primeros 10 minutos no cuentan. Si la frecuencia cardíaca termina más de un 15 % por debajo de su nivel típico, ese último tramo tampoco cuenta.",
   "atypeClosest": "Cambio más cercano: {axis}",
   "@atypeClosest": {
     "placeholders": {

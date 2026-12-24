@@ -4454,11 +4454,11 @@
     }
   },
   "atypeReboundHow": "Baisse de la fréquence cardiaque dans la première minute après l’effort. Élevé à partir de 18 bpm.",
-  "atypeDurabilityHow": "Hausse de la fréquence cardiaque entre les deux moitiés d’une séance régulière. Les 10 premières minutes et une nette baisse à la fin ne comptent pas. Élevé si la hausse est inférieure à 5 %.",
+  "atypeDurabilityHow": "Hausse de la fréquence cardiaque entre les deux moitiés d’une séance régulière. Les 10 premières minutes ne comptent pas. Si la fréquence cardiaque finit à plus de 15 % sous son niveau typique, cette dernière partie ne compte pas non plus. Élevé si la hausse est inférieure à 5 %.",
   "atypeNeedsProfile": "Il faut ton âge et ton sexe dans ton profil",
   "atypeNeedsRuns": "Il faut 3 courses avec une estimation de VO2max",
   "atypeNeedsRecovery": "Il faut 3 séances avec une mesure de récupération",
-  "atypeNeedsSteady": "Il faut 3 séances de course, marche, vélo ou rameur où il reste 20 minutes ou plus sans les 10 premières ni une nette baisse à la fin, avec 100 bpm ou plus en moyenne sur tout ce qui reste",
+  "atypeNeedsSteady": "Il faut 3 séances de course, marche, vélo ou rameur, chacune avec au moins 20 minutes de fréquence cardiaque, peu de trous et une moyenne de 100 bpm ou plus. Les 10 premières minutes ne comptent pas. Si la fréquence cardiaque finit à plus de 15 % sous son niveau typique, cette dernière partie ne compte pas non plus.",
   "atypeClosest": "Changement le plus proche : {axis}",
   "@atypeClosest": {
     "placeholders": {

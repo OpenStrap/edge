@@ -4454,11 +4454,11 @@
     }
   },
   "atypeReboundHow": "用力后第一分钟内心率的下降。达到 18 bpm 即为高。",
-  "atypeDurabilityHow": "平稳锻炼前后两半之间的心率上升。不计最初 10 分钟，也不计结尾心率明显下降的部分。上升低于 5% 即为高。",
+  "atypeDurabilityHow": "平稳锻炼前后两半之间的心率上升。最初 10 分钟不计。如果结尾心率比本次的一般水平低 15% 以上，这最后一段也不计。上升低于 5% 即为高。",
   "atypeNeedsProfile": "需要在个人资料中填写年龄和性别",
   "atypeNeedsRuns": "需要 3 次有 VO2max 估算的跑步",
   "atypeNeedsRecovery": "需要 3 次有恢复数据的锻炼",
-  "atypeNeedsSteady": "需要 3 次跑步、步行、骑行或划船，除去最初 10 分钟和结尾心率明显下降的部分后至少剩 20 分钟，且剩余全程平均心率不低于 100 bpm",
+  "atypeNeedsSteady": "需要 3 次跑步、步行、骑行或划船，每次至少有 20 分钟心率数据、缺失很少，且平均不低于 100 bpm。最初 10 分钟不计。如果结尾心率比本次的一般水平低 15% 以上，这最后一段也不计。",
   "atypeClosest": "最接近的变化：{axis}",
   "@atypeClosest": {
     "placeholders": {
