@@ -1142,8 +1142,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       await repo.deleteCustomJournalField(h.key);
       // Its queued notifications go with it, and a habit added again under
       // the same name starts without the old reminder.
+      // The habit is gone either way, so the list reloads even if that fails.
       if (_habitReminders.containsKey(h.key)) {
-        await app.setHabitReminder(h.key, null);
+        try {
+          await app.setHabitReminder(h.key, null);
+        } on Object catch (_) {
+          _saveFailed();
+        }
       }
       await _load();
     } on Object catch (_) {

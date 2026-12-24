@@ -126,6 +126,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// entry's `foodKey`.
   OffProduct? _scanned;
 
+  /// [_scanned] as an edited entry reopened with it, not from a new scan.
+  OffProduct? _reopened;
+
   /// What the last lookup did, for the card that says so. Null before the
   /// first scan of this sheet.
   OffOutcome? _outcome;
@@ -193,7 +196,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     setState(() {
       _portion.text = _cleanPortion = _plain(e.quantity);
       _filledG = e.quantity;
-      _scanned = OffProduct.fromDefRow(row);
+      _scanned = _reopened = OffProduct.fromDefRow(row);
     });
   }
 
@@ -825,6 +828,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   }
                   final b = _base(label: label);
                   final scan = _scanned;
+                  // Same product, same portion: the entry's own figures
+                  // stay, the cached product may differ from them.
+                  final keep = scan == null ||
+                      (identical(scan, _reopened) &&
+                          _portion.text == _cleanPortion);
                   // The pack's figures that have no box on this form.
                   final grams = scan == null ? null : _num(_portion);
                   final pack = grams == null ? null : scan?.forPortion(grams);
@@ -845,9 +853,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       foodKey: scan?.barcode ?? o?.foodKey,
                       quantity: scan == null ? o?.quantity : _num(_portion),
                       unit: scan == null ? (o?.unit ?? 'g') : 'g',
-                      sugarG: scan == null ? o?.sugarG : pack?.sugarG,
-                      satFatG: scan == null ? o?.satFatG : pack?.satFatG,
-                      sodiumMg: scan == null ? o?.sodiumMg : pack?.sodiumMg,
+                      sugarG: keep ? o?.sugarG : pack?.sugarG,
+                      satFatG: keep ? o?.satFatG : pack?.satFatG,
+                      sodiumMg: keep ? o?.sodiumMg : pack?.sodiumMg,
                       ironMg: o?.ironMg,
                       calciumMg: o?.calciumMg,
                       note: o?.note ?? '',
