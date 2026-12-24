@@ -3712,7 +3712,7 @@
   "@dayTimelineAlsoLoggedSection": {
     "description": "Section heading over the day's untimed notes."
   },
-  "dayTimelineNoTimeNote": "รายการเหล่านี้ไม่ได้บันทึกเวลาไว้",
+  "dayTimelineNoTimeNote": "รายการเหล่านี้ไม่ได้วางบนไทม์ไลน์",
   "@dayTimelineNoTimeNote": {
     "description": "Footnote explaining why untimed notes are not placed on the timeline."
   },
@@ -7914,8 +7914,8 @@
     }
   },
   "wellnessStayAwakeTitle": "ไม่ให้หลับ",
-  "wellnessStayAwakeMeta": "เริ่มใช้ตอนที่ยังตื่นอยู่ สายรัดจะสั่นหากอัตราการเต้นของหัวใจลดลงและต่ำต่อเนื่อง สายรัดบอกไม่ได้ว่าคุณง่วงจริงหรือไม่ จึงอย่าพึ่งพาขณะขับรถ",
-  "wellnessStayAwakeOnMeta": "เปิดอยู่ กำลังเรียนรู้ระดับตอนตื่นของคุณ 10 นาที จากนั้นสายรัดจะสั่นหากอัตราการเต้นของหัวใจต่ำกว่าระดับนั้นมากอย่างต่อเนื่อง",
+  "wellnessStayAwakeMeta": "เริ่มใช้ตอนที่ยังตื่นอยู่ สายรัดจะสั่นหากอัตราการเต้นของหัวใจลดลงใกล้อัตราขณะพักและคงอยู่อย่างนั้น สายรัดบอกไม่ได้ว่าคุณง่วงจริงหรือไม่ จึงอย่าพึ่งพาขณะขับรถ",
+  "wellnessStayAwakeOnMeta": "เปิดอยู่ กำลังเรียนรู้ระดับตอนตื่นของคุณ 10 นาที จากนั้นสายรัดจะสั่นหากอัตราการเต้นของหัวใจต่ำกว่าระดับนั้นมากและใกล้อัตราขณะพักอย่างต่อเนื่อง",
   "wellnessStayAwakeStart": "เริ่ม",
   "wellnessStayAwakeStop": "หยุด",
   "wellnessWriteTheDayDown": "จดเรื่องราววันนี้",
@@ -18615,7 +18615,7 @@
   "settingsAutomationSubAndroid": "ทำงานเมื่อซิงก์ หรือสั่งให้สายรัดสั่น",
   "settingsAutomationSubIos": "สั่งให้สายรัดสั่นจากคำสั่งลัด",
   "settingsDetectedWorkoutsSub": "แจ้งเตือนเมื่อตรวจพบการออกกำลังกาย รายการจะอยู่ในกิจกรรมที่ตรวจพบอยู่แล้ว",
-  "settingsDetectedNapsSub": "แจ้งเตือนเมื่อตรวจพบการงีบ รายการจะอยู่ในกิจกรรมที่ตรวจพบอยู่แล้ว",
+  "settingsDetectedNapsSub": "แจ้งเตือนเมื่อมีการงีบที่ต้องตรวจสอบ รายการจะรออยู่ในกิจกรรมที่ตรวจพบอยู่แล้ว",
   "stepCalDoneAroundHouse": "บันทึกแล้ว โทรศัพท์นับได้ {count} ก้าว สายรัดนับได้ {band} ก้าว ก้าวในบ้านจะถูกปรับ {pct}%",
   "investigateNoRestingNoSleepWindow": "ไม่พบช่วงการนอนของวันนี้ จึงแยกค่าช่วงกลางวันกับกลางคืนไม่ได้",
   "homeNoBandBody": "การวัดอัตราการเต้นหัวใจตลอดวันและการนอนต้องใช้สายรัดหรือนาฬิกา",

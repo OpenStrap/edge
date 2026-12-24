@@ -4044,7 +4044,7 @@
   "@dayTimelineAlsoLoggedSection": {
     "description": "Section heading over the day's untimed notes."
   },
-  "dayTimelineNoTimeNote": "No time was saved for these.",
+  "dayTimelineNoTimeNote": "These are not placed on the timeline.",
   "@dayTimelineNoTimeNote": {
     "description": "Footnote explaining why untimed notes are not placed on the timeline."
   },
@@ -8345,11 +8345,11 @@
   "@wellnessStayAwakeTitle": {
     "description": "Wellness mind tab, Stay awake card (title)."
   },
-  "wellnessStayAwakeMeta": "Start it while you are awake. The band buzzes if your heart rate drops and stays low. It cannot tell if you are actually sleepy, so do not rely on it while driving.",
+  "wellnessStayAwakeMeta": "Start it while you are awake. The band buzzes if your heart rate drops toward its resting rate and stays there. It cannot tell if you are actually sleepy, so do not rely on it while driving.",
   "@wellnessStayAwakeMeta": {
     "description": "Wellness mind tab, Stay awake card (meta)."
   },
-  "wellnessStayAwakeOnMeta": "On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it.",
+  "wellnessStayAwakeOnMeta": "On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it, near your resting rate.",
   "@wellnessStayAwakeOnMeta": {
     "description": "Wellness mind tab, Stay awake card (onmeta)."
   },
@@ -21122,7 +21122,7 @@
   "settingsAutomationSubAndroid": "React to a sync, or buzz the band",
   "settingsAutomationSubIos": "Buzz the band from a shortcut",
   "settingsDetectedWorkoutsSub": "Notifies you when a workout is detected. It is listed in Detected activities either way",
-  "settingsDetectedNapsSub": "Notifies you when a nap is detected. It is listed in Detected activities either way",
+  "settingsDetectedNapsSub": "Notifies you when a nap needs review. It waits in Detected activities either way",
   "stepCalDoneAroundHouse": "Saved. Your phone counted {count} steps where the band counted {band}. Around-the-house steps are now adjusted by {pct}%.",
   "@stepCalDoneAroundHouse": {"placeholders": {"count": {"type": "int"}, "band": {"type": "int"}, "pct": {"type": "int"}}},
   "investigateNoRestingNoSleepWindow": "No sleep window was found for this day, so daytime readings cannot be told apart from night ones.",

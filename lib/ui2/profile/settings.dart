@@ -1875,7 +1875,7 @@ class NotificationSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.moon, C.blue,
                         l?.activityNapAlerts ?? 'Detected naps',
                         sub: l?.settingsDetectedNapsSub ??
-                            'Notifies you when a nap is detected. It is listed in Detected activities either way',
+                            'Notifies you when a nap needs review. It waits in Detected activities either way',
                         toggle: prefs.napDetectEnabled, chevron: false,
                         onTap: () => set(prefs.copyWith(napDetectEnabled: !prefs.napDetectEnabled))),
                     // Off by default, and it is the switch that lets the nudge

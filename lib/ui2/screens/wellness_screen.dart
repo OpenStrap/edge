@@ -611,9 +611,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                     'On, but the band is not connected. It cannot buzz until it reconnects.')
                 : on
                 ? (l?.wellnessStayAwakeOnMeta ??
-                    'On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it.')
+                    'On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it, near your resting rate.')
                 : (l?.wellnessStayAwakeMeta ??
-                    'Start it while you are awake. The band buzzes if your heart rate drops and stays low. It cannot tell if you are actually sleepy, so do not rely on it while driving.'),
+                    'Start it while you are awake. The band buzzes if your heart rate drops toward its resting rate and stays there. It cannot tell if you are actually sleepy, so do not rely on it while driving.'),
             on
                 ? (l?.wellnessStayAwakeStop ?? 'Stop')
                 : (l?.wellnessStayAwakeStart ?? 'Start'),
