@@ -14,6 +14,7 @@ import 'package:openstrap_edge/notify/notification_center.dart';
 import 'package:openstrap_edge/notify/notification_event.dart';
 import 'package:openstrap_edge/notify/tap_router.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _man20 = <String, dynamic>{'age': 20, 'sex': 'm'};
@@ -90,14 +91,52 @@ void main() {
     expect(await stored(kAthleteTypeSidesKey), 'HHH');
   });
 
-  test('the same change is not told twice on one day', () async {
+  test('going back and changing again is a new change, on the same day too',
+      () async {
     await start();
     await check();
     await check(drift: 9);
     await check();
     await check(drift: 9);
     expect(shown.map((e) => e.body.split('.').first),
-        ['Diesel to Racer', 'Racer to Diesel']);
+        ['Diesel to Racer', 'Racer to Diesel', 'Diesel to Racer']);
+  });
+
+  test('a note whose told type was never stored is not shown again', () async {
+    await start();
+    await check();
+    final before = (await stored(kAthleteTypeToldKey))!;
+    await check(drift: 9);
+    final after = await stored(kAthleteTypeToldKey);
+    // As if the write after the note had failed.
+    await (await SharedPreferences.getInstance())
+        .setString(kAthleteTypeToldKey, before);
+    expect(await check(drift: 9), isFalse);
+    expect(shown, hasLength(1));
+    expect(await stored(kAthleteTypeToldKey), after);
+  });
+
+  test('two checks at once: the second does nothing', () async {
+    await start({kAthleteTypeSidesKey: 'HHH', kAthleteTypeToldKey: 'HHH:1'});
+    final both = await Future.wait([check(drift: 9), check(drift: 9)]);
+    expect(both, [true, false]);
+    expect(shown, hasLength(1));
+    expect(await check(), isTrue, reason: 'the next check runs again');
+  });
+
+  test('a reset during the check: nothing shown, nothing written', () async {
+    await start({kAthleteTypeSidesKey: 'HHH', kAthleteTypeToldKey: 'HHH:1'});
+    final fired = await checkAthleteTypeChange(_man20, load: () async {
+      ResetGate.enter();
+      await (await SharedPreferences.getInstance()).clear();
+      ResetGate.leave();
+      return const AthleteReadings(
+          vo2max: 60, hrrBpm: 25, hrrCount: 3, driftPct: 9, driftCount: 3);
+    });
+    expect(fired, isFalse);
+    expect(shown, isEmpty);
+    expect(await stored(kAthleteTypeSidesKey), isNull);
+    expect(await stored(kAthleteTypeToldKey), isNull);
   });
 
   test('a missing axis tells nothing and keeps what is stored', () async {
