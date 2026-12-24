@@ -195,11 +195,7 @@ class BreathingController {
     });
     _endFlagPoll?.cancel();
     _endFlagPoll = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_endFlagPollInFlight) return;
-      _endFlagPollInFlight = true;
-      unawaited(maybeStopBreathingFromLiveActivity()
-          .catchError((_) {})
-          .whenComplete(() => _endFlagPollInFlight = false));
+      unawaited(maybeStopBreathingFromLiveActivity().catchError((_) {}));
     });
   }
 
@@ -320,8 +316,20 @@ class BreathingController {
     }
   }
 
-  /// Stop a breathing session requested by its Live Activity.
+  /// Stop a breathing session requested by its Live Activity. One at a time:
+  /// the poll and an app resume can both ask, and a second pass would close
+  /// the quiet window while the first is still banking the session.
   Future<void> maybeStopBreathingFromLiveActivity() async {
+    if (_endFlagPollInFlight) return;
+    _endFlagPollInFlight = true;
+    try {
+      await _stopFromLiveActivity();
+    } finally {
+      _endFlagPollInFlight = false;
+    }
+  }
+
+  Future<void> _stopFromLiveActivity() async {
     // Same latch, same fix as the workout Live Activity.
     final asked = await WidgetService.consumeEndBreathingFlag();
     if (asked == null) return;
