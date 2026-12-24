@@ -7,6 +7,8 @@
 // cards inside it; rows and spacing do the structure. [StreakSheetBody] is the
 // content; the name is from when this was a bottom sheet.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -112,6 +114,11 @@ class _ShareButton extends StatelessWidget {
   }
 }
 
+/// The award's width on the streak screen: its hero, about 72% of the width.
+/// On a short screen (a phone on its side) the height holds it back.
+double streakHeroSize(Size screen) =>
+    math.min(screen.width * .72, screen.height * .6).clamp(220.0, 320.0);
+
 class StreakSheetBody extends StatelessWidget {
   final StreakData data;
 
@@ -169,54 +176,34 @@ class StreakSheetBody extends StatelessWidget {
               ],
             ),
           ),
-        // number and shield
+        // the award, then the number
         Padding(
-          padding: const EdgeInsets.only(top: S.x1, bottom: S.x4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    streakCount(c, d.days, F.n48),
-                    const SizedBox(height: S.x2),
-                    _Status(d.doneToday, status),
-                  ],
-                ),
+          padding: const EdgeInsets.only(top: S.x6, bottom: S.x3),
+          child: Center(
+            child: Semantics(
+              image: true,
+              label: tier == null
+                  ? streakLockedA11y(l, AwardTier.spark, d.days, next: true)
+                  : streakTierA11y(l, tier, d.days),
+              child: ExcludeSemantics(
+                child: streakArt(d, streakHeroSize(MediaQuery.sizeOf(c))),
               ),
-              const SizedBox(width: S.x3),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Semantics(
-                    image: true,
-                    label: tier == null
-                        ? streakLockedA11y(
-                            l,
-                            AwardTier.spark,
-                            d.days,
-                            next: true,
-                          )
-                        : streakTierA11y(l, tier, d.days),
-                    child: ExcludeSemantics(child: streakArt(d, 88)),
-                  ),
-                  if (tier != null) ...[
-                    const SizedBox(height: S.x1),
-                    ExcludeSemantics(
-                      child: Text(
-                        awardTierName(l, tier),
-                        style: F.body.copyWith(
-                          color: p.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+            ),
           ),
         ),
+        if (tier != null)
+          ExcludeSemantics(
+            child: Text(
+              awardTierName(l, tier),
+              textAlign: TextAlign.center,
+              style: F.t2.copyWith(color: p.ink),
+            ),
+          ),
+        const SizedBox(height: S.x4),
+        streakCount(c, d.days, F.n48, center: true),
+        const SizedBox(height: S.x2),
+        _Status(d.doneToday, status),
+        const SizedBox(height: S.x5),
         // next tier
         if (next != null) ...[
           streakBar(c, next.fraction),
@@ -290,6 +277,7 @@ class _Status extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (done) ...[
