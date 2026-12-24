@@ -1501,8 +1501,13 @@ builder: (c, _, _) => Scrubber(
                     label: uiText(context, spec.title),
               describe: (v) =>
                   _slotSays(c, spec, series, _slotAt(v, series.length), d),
-              onChanged: (v) =>
-                  _pick.value = _slotAt(v, series.length),
+              onChanged: (v) {
+                _pick.value = _slotAt(v, series.length);
+                // Past midnight: rebuild the window, so axis and panel agree.
+                if (dayLabelOf(DateTime.now()) != dayLabelOf(_asOf)) {
+                  setState(() {});
+                }
+              },
               // Fill only when the axis genuinely starts at zero. Shaded to
               // a baseline of 52 bpm, a 52→60 week reads as a mountain — the
               // truncated-axis form with the truncation hidden.

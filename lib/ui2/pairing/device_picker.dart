@@ -310,11 +310,12 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   /// A category tile, tapped deliberately: the same confirmation a nearby row
   /// gets (a workout sensor and no band asks first), then the entry's own
   /// screen, whose connect-time band refusals go through the same flow.
-  Future<void> _browseEntry(BandEntry entry,
+  /// True when a wearable or sensor was paired on that screen.
+  Future<bool> _browseEntry(BandEntry entry,
       {bool modelKnown = false,
       bool confirmed = false,
       bool returnOnPair = false}) async {
-    if (_locked || _flow.running) return;
+    if (_locked || _flow.running) return false;
     setState(() {
       _problem = null;
       _notice = null;
@@ -322,15 +323,17 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
     });
     final l = AppLocalizations.of(context);
     try {
-      if (!confirmed && !await _flow.confirmBrowse(context, entry)) return;
-      if (!mounted) return;
-      await _openEntry(entry,
-          modelKnown: modelKnown, returnOnPair: returnOnPair);
+      if (!confirmed && !await _flow.confirmBrowse(context, entry)) return false;
+      if (!mounted) return false;
+      return await _openEntry(entry,
+              modelKnown: modelKnown, returnOnPair: returnOnPair) ==
+          BandFlowResult.pairedWearable;
     } catch (e) {
       if (mounted) {
         setState(() => _problem = l?.pairSensorCouldNotPair(e.toString()) ??
             'Could not pair that device: $e');
       }
+      return false;
     } finally {
       if (mounted) setState(() => _locked = false);
     }
@@ -346,12 +349,13 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   /// stay on pairing with nothing saying it was saved. Moving on is the answer.
   Future<void> _strapOnly() async {
     // First run: the sensor screen closes itself once the strap is saved.
-    await _browseEntry(kBleHrs,
+    final paired = await _browseEntry(kBleHrs,
         confirmed: true, returnOnPair: widget.onSkip != null);
     if (!mounted) return;
-    // A row, not a count: re-pairing upserts the same row, and a strap saved
-    // before this fix is already there.
-    if (context.read<AppState>().sensors.any((r) => r['adapter_id'] == kBleHrs.id)) {
+    // The result first: the list is stale when its refresh failed. A row
+    // otherwise, for a strap that was already there.
+    if (paired ||
+        context.read<AppState>().sensors.any((r) => r['adapter_id'] == kBleHrs.id)) {
       widget.onSkip?.call();
     }
   }

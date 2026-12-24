@@ -270,7 +270,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
-        child: Column(
+        child: LayoutBuilder(builder: (c, box) => Column(
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: S.x4),
@@ -557,7 +557,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
               // must not push Start off the screen.
               child: ConstrainedBox(
                 constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(c).height * 0.6),
+                    maxHeight: box.maxHeight * 0.6),
                 child: SingleChildScrollView(
                   reverse: true,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -587,7 +587,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }

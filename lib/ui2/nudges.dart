@@ -65,7 +65,11 @@ class _CommunityNudgeState extends State<CommunityNudge> {
     final dev = Prefs.getBool(Prefs.devMode, false);
     List<_Ask> due() => [for (final a in _Ask.values) if (_eligible(a)) a];
     // Developer mode shows every ask, so its list is never the session's.
-    _asks = dev ? due() : CommunityNudge._session ??= due();
+    // A dismissal can also arrive from a restored backup.
+    _asks = dev
+        ? due()
+        : ((CommunityNudge._session ??= due())
+          ..removeWhere((a) => Prefs.getBool(_dismissedKey(a), false)));
     // Mark each shown ask as seen NOW, not only on snooze/silence — otherwise
     // the cooldown never actually starts and leaving Home without tapping
     // anything shows the same ask again on the very next rebuild.
