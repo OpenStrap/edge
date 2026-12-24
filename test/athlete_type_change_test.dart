@@ -77,7 +77,7 @@ void main() {
     expect(shown.single.title, 'Your athlete type changed');
     expect(
         shown.single.body,
-        'Diesel to Racer. Big engine and quick recovery; heart rate climbs '
+        'Gladiator to Raider. Big engine and quick recovery; heart rate climbs '
         'during steady workouts.');
     expect(shown.single.route, kRouteAthleteType);
     expect(await stored(kAthleteTypeSidesKey), 'HHL');
@@ -99,7 +99,7 @@ void main() {
     await check();
     await check(drift: 9);
     expect(shown.map((e) => e.body.split('.').first),
-        ['Diesel to Racer', 'Racer to Diesel', 'Diesel to Racer']);
+        ['Gladiator to Raider', 'Raider to Gladiator', 'Gladiator to Raider']);
   });
 
   test('a note whose told type was never stored is not shown again', () async {
@@ -160,7 +160,7 @@ void main() {
     await (await SharedPreferences.getInstance())
         .setBool('notif_quiet_enabled', false);
     expect(await check(drift: 9), isTrue);
-    expect(shown.single.body, startsWith('Diesel to Racer. '));
+    expect(shown.single.body, startsWith('Gladiator to Raider. '));
   });
 
   test('with the switch off a change is followed and never told later',
@@ -226,7 +226,7 @@ void main() {
           l.atypeChangedTitle);
       for (final to in AthleteType.values) {
         final from =
-            to == AthleteType.diesel ? AthleteType.racer : AthleteType.diesel;
+            to == AthleteType.gladiator ? AthleteType.raider : AthleteType.gladiator;
         expect(
             localizedNotificationText(l, athleteTypeChangeBody(from, to)),
             l.atypeChangedBody(from.label, to.label, athleteTypeLine(l, to)));

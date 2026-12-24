@@ -60,14 +60,14 @@ void main() {
   group('type', () {
     test('every combination has its own name', () {
       const names = {
-        (true, true, true): 'Diesel',
-        (true, true, false): 'Racer',
-        (true, false, true): 'Grinder',
-        (true, false, false): 'Powerhouse',
-        (false, true, true): 'Metronome',
-        (false, true, false): 'Sparkplug',
-        (false, false, true): 'Steady',
-        (false, false, false): 'Starter',
+        (true, true, true): 'Gladiator',
+        (true, true, false): 'Raider',
+        (true, false, true): 'Knight',
+        (true, false, false): 'Berserker',
+        (false, true, true): 'Ranger',
+        (false, true, false): 'Ninja',
+        (false, false, true): 'Guardian',
+        (false, false, false): 'Adventurer',
       };
       names.forEach((k, name) {
         final r = athleteTypeOf(
@@ -154,11 +154,11 @@ void main() {
                   _r(vo2: vo2, hrr: hrr, drift: drift, previous: was), _man20)
               .type;
       // Just past all three lines, from both ends.
-      expect(type(AthleteType.diesel, 53.6, 17.2, 5.4), AthleteType.diesel);
-      expect(type(AthleteType.starter, 55.2, 18.8, 4.6), AthleteType.starter);
+      expect(type(AthleteType.gladiator, 53.6, 17.2, 5.4), AthleteType.gladiator);
+      expect(type(AthleteType.adventurer, 55.2, 18.8, 4.6), AthleteType.adventurer);
       // Clearly past them.
-      expect(type(AthleteType.diesel, 53.2, 16.8, 5.6), AthleteType.starter);
-      expect(type(AthleteType.starter, 55.6, 19.2, 4.4), AthleteType.diesel);
+      expect(type(AthleteType.gladiator, 53.2, 16.8, 5.6), AthleteType.adventurer);
+      expect(type(AthleteType.adventurer, 55.6, 19.2, 4.4), AthleteType.gladiator);
     });
 
     test('the stored sides read back as the same type, junk as none', () {
@@ -269,7 +269,7 @@ void main() {
         (t) async {
       await pump(t,
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: 18.5), _man20)));
-      expect(find.text('Diesel'), findsOneWidget);
+      expect(find.text('Gladiator'), findsOneWidget);
       expect(
           find.text('Big engine, quick recovery, low heart rate drift.'),
           findsOneWidget);
@@ -287,7 +287,7 @@ void main() {
     testWidgets('a low axis says Low', (t) async {
       await pump(
           t, AthleteTypeScreen(data: athleteTypeOf(_r(drift: 9), _man20)));
-      expect(find.text('Racer'), findsOneWidget);
+      expect(find.text('Raider'), findsOneWidget);
       expect(find.text('High'), findsNWidgets(2));
       expect(find.text('Low'), findsOneWidget);
     });
@@ -324,7 +324,7 @@ void main() {
               key: UniqueKey(), data: HealthData(profile: _man20, athlete: a)));
       await pump(t, health(_r()));
       expect(find.text('Athlete type'), findsOneWidget);
-      expect(find.text('Diesel'), findsOneWidget);
+      expect(find.text('Gladiator'), findsOneWidget);
 
       await pump(t, health(_r(drift: null)));
       expect(find.text('2 of 3 measured'), findsOneWidget);

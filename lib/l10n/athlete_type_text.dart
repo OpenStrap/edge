@@ -5,24 +5,24 @@ import '../compute/athlete_type.dart';
 import 'app_localizations.dart';
 
 String athleteTypeLine(AppLocalizations? l, AthleteType t) => switch (t) {
-      AthleteType.diesel =>
-        l?.atypeDiesel ?? 'Big engine, quick recovery, low heart rate drift.',
-      AthleteType.racer => l?.atypeRacer ??
+      AthleteType.gladiator =>
+        l?.atypeGladiator ?? 'Big engine, quick recovery, low heart rate drift.',
+      AthleteType.raider => l?.atypeRaider ??
           'Big engine and quick recovery; heart rate climbs during steady '
               'workouts.',
-      AthleteType.grinder => l?.atypeGrinder ??
+      AthleteType.knight => l?.atypeKnight ??
           'Big engine, low heart rate drift; slower to recover.',
-      AthleteType.powerhouse => l?.atypePowerhouse ??
+      AthleteType.berserker => l?.atypeBerserker ??
           'Big engine; slower to recover, and heart rate climbs during steady '
               'workouts.',
-      AthleteType.metronome => l?.atypeMetronome ??
+      AthleteType.ranger => l?.atypeRanger ??
           'Low heart rate drift and quick recovery; engine has room to grow.',
-      AthleteType.sparkplug => l?.atypeSparkplug ??
+      AthleteType.ninja => l?.atypeNinja ??
           'Quick recovery; heart rate climbs during steady workouts, and '
               'engine has room to grow.',
-      AthleteType.steady => l?.atypeSteady ??
+      AthleteType.guardian => l?.atypeGuardian ??
           'Low heart rate drift; engine and recovery have room to grow.',
-      AthleteType.starter => l?.atypeStarter ??
+      AthleteType.adventurer => l?.atypeAdventurer ??
           'Early days on all three, the most room to move.',
     };
 

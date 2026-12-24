@@ -68,14 +68,14 @@ enum AthleteAxis { engine, rebound, durability }
 
 /// The names are proper names, the same in every language.
 enum AthleteType {
-  diesel('Diesel', true, true, true),
-  racer('Racer', true, true, false),
-  grinder('Grinder', true, false, true),
-  powerhouse('Powerhouse', true, false, false),
-  metronome('Metronome', false, true, true),
-  sparkplug('Sparkplug', false, true, false),
-  steady('Steady', false, false, true),
-  starter('Starter', false, false, false);
+  gladiator('Gladiator', true, true, true),
+  raider('Raider', true, true, false),
+  knight('Knight', true, false, true),
+  berserker('Berserker', true, false, false),
+  ranger('Ranger', false, true, true),
+  ninja('Ninja', false, true, false),
+  guardian('Guardian', false, false, true),
+  adventurer('Adventurer', false, false, false);
 
   const AthleteType(this.label, this.engine, this.rebound, this.durability);
   final String label;

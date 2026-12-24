@@ -20093,37 +20093,37 @@
       }
     }
   },
-  "atypeDiesel": "Big engine, quick recovery, low heart rate drift.",
-  "@atypeDiesel": {
-    "description": "One-line description of the type Diesel."
+  "atypeGladiator": "Big engine, quick recovery, low heart rate drift.",
+  "@atypeGladiator": {
+    "description": "One-line description of the type Gladiator."
   },
-  "atypeRacer": "Big engine and quick recovery; heart rate climbs during steady workouts.",
-  "@atypeRacer": {
-    "description": "One-line description of the type Racer."
+  "atypeRaider": "Big engine and quick recovery; heart rate climbs during steady workouts.",
+  "@atypeRaider": {
+    "description": "One-line description of the type Raider."
   },
-  "atypeGrinder": "Big engine, low heart rate drift; slower to recover.",
-  "@atypeGrinder": {
-    "description": "One-line description of the type Grinder."
+  "atypeKnight": "Big engine, low heart rate drift; slower to recover.",
+  "@atypeKnight": {
+    "description": "One-line description of the type Knight."
   },
-  "atypePowerhouse": "Big engine; slower to recover, and heart rate climbs during steady workouts.",
-  "@atypePowerhouse": {
-    "description": "One-line description of the type Powerhouse."
+  "atypeBerserker": "Big engine; slower to recover, and heart rate climbs during steady workouts.",
+  "@atypeBerserker": {
+    "description": "One-line description of the type Berserker."
   },
-  "atypeMetronome": "Low heart rate drift and quick recovery; engine has room to grow.",
-  "@atypeMetronome": {
-    "description": "One-line description of the type Metronome."
+  "atypeRanger": "Low heart rate drift and quick recovery; engine has room to grow.",
+  "@atypeRanger": {
+    "description": "One-line description of the type Ranger."
   },
-  "atypeSparkplug": "Quick recovery; heart rate climbs during steady workouts, and engine has room to grow.",
-  "@atypeSparkplug": {
-    "description": "One-line description of the type Sparkplug."
+  "atypeNinja": "Quick recovery; heart rate climbs during steady workouts, and engine has room to grow.",
+  "@atypeNinja": {
+    "description": "One-line description of the type Ninja."
   },
-  "atypeSteady": "Low heart rate drift; engine and recovery have room to grow.",
-  "@atypeSteady": {
-    "description": "One-line description of the type Steady."
+  "atypeGuardian": "Low heart rate drift; engine and recovery have room to grow.",
+  "@atypeGuardian": {
+    "description": "One-line description of the type Guardian."
   },
-  "atypeStarter": "Early days on all three, the most room to move.",
-  "@atypeStarter": {
-    "description": "One-line description of the type Starter."
+  "atypeAdventurer": "Early days on all three, the most room to move.",
+  "@atypeAdventurer": {
+    "description": "One-line description of the type Adventurer."
   },
   "focusTimerTitle": "Focus timer",
   "@focusTimerTitle": {
