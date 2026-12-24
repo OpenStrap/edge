@@ -5016,7 +5016,7 @@
   "settingsDetectedNapsSub": "Ti avvisa quando c’è un pisolino da rivedere. Resta comunque in attesa nelle attività rilevate",
   "stepCalDoneAroundHouse": "Salvato. Il telefono ha contato {count} passi, la fascia {band}. I passi in casa ora vengono corretti del {pct}%.",
   "investigateNoRestingNoSleepWindow": "Per questo giorno non è stato trovato un periodo di sonno, quindi le letture diurne non si distinguono da quelle notturne.",
-  "homeNoBandBody": "Per la frequenza cardiaca di tutto il giorno e il sonno serve una fascia o un orologio.",
+  "homeNoBandBody": "Per la frequenza cardiaca di tutto il giorno e il sonno serve una fascia, un anello o un orologio.",
   "devicesSyncBusy": "Una sincronizzazione è ancora in corso. Riprova quando finisce.",
   "deviceUseReadingsSub": "La pesata più recente che non si discosta più del 10% dal peso del profilo lo sostituisce. Se il profilo non ha ancora un peso, vale qualsiasi pesata.",
   "focusTimerAndroidDelay": "Il risparmio energetico può ritardare la notifica.",

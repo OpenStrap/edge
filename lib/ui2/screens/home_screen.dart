@@ -185,7 +185,7 @@ Widget? noBandCard(BuildContext c, AppLocalizations? l) {
   return StatusCard(
     l?.devicesNoBandPaired ?? 'No band is paired',
     l?.homeNoBandBody ??
-        'All-day heart rate and sleep need a band or a watch.',
+        'All-day heart rate and sleep need a band, ring or watch.',
     fix: l?.devicesPairABand ?? 'Pair a band',
     icon: LucideIcons.watch,
     onFix: () => goto(c, const RePair()),

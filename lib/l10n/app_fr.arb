@@ -5014,7 +5014,7 @@
   "settingsDetectedNapsSub": "Vous prévient quand une sieste est à vérifier. Elle attend de toute façon dans les activités détectées",
   "stepCalDoneAroundHouse": "Enregistré. Votre téléphone a compté {count} pas et le bracelet {band}. Les pas à la maison sont désormais ajustés de {pct} %.",
   "investigateNoRestingNoSleepWindow": "Aucune période de sommeil n’a été trouvée pour cette journée : impossible de distinguer les mesures de jour de celles de nuit.",
-  "homeNoBandBody": "La fréquence cardiaque sur toute la journée et le sommeil nécessitent un bracelet ou une montre.",
+  "homeNoBandBody": "La fréquence cardiaque sur toute la journée et le sommeil nécessitent un bracelet, une bague ou une montre.",
   "devicesSyncBusy": "Une synchronisation est encore en cours. Réessayez quand elle sera terminée.",
   "deviceUseReadingsSub": "La pesée la plus récente dont l’écart avec le poids de votre profil ne dépasse pas 10 % le remplace. Sans poids dans le profil, toute pesée est retenue.",
   "focusTimerAndroidDelay": "L’économie de batterie peut retarder la notification.",

@@ -5014,7 +5014,7 @@
   "settingsDetectedNapsSub": "Te avisa cuando hay una siesta por revisar. En cualquier caso te espera en Actividades detectadas",
   "stepCalDoneAroundHouse": "Guardado. Tu teléfono contó {count} pasos y la banda {band}. Los pasos en casa ahora se ajustan un {pct} %.",
   "investigateNoRestingNoSleepWindow": "No se encontró un periodo de sueño en este día, así que no se pueden separar las lecturas del día de las de la noche.",
-  "homeNoBandBody": "Para la frecuencia cardíaca de todo el día y el sueño hace falta una banda o un reloj.",
+  "homeNoBandBody": "Para la frecuencia cardíaca de todo el día y el sueño hace falta una banda, un anillo o un reloj.",
   "devicesSyncBusy": "Aún hay una sincronización en curso. Inténtalo cuando termine.",
   "deviceUseReadingsSub": "El pesaje más reciente que no difiera más de un 10 % del peso de tu perfil lo sustituye. Si el perfil aún no tiene peso, se usa cualquier pesaje.",
   "focusTimerAndroidDelay": "El ahorro de batería puede retrasar la notificación.",

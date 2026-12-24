@@ -1917,6 +1917,12 @@ class _LiveStrengthState extends State<LiveStrength> {
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
       if (!mounted) return;
+      // Ended elsewhere while a dialog holds the screen open: the rest is over
+      // with it, and says nothing.
+      if (_draft != null && !identical(LiveDraft.current, _draft)) {
+        t.cancel();
+        return;
+      }
       final due =
           ((_restEnd - DateTime.now().millisecondsSinceEpoch) / 1000).ceil();
       restLeft.value = math.max(0, math.min(restLeft.value - 1, due));

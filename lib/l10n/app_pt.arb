@@ -5000,7 +5000,7 @@
   "settingsDetectedNapsSub": "Avisa quando há um cochilo para revisar. Ele fica nas atividades detectadas de qualquer forma",
   "stepCalDoneAroundHouse": "Salvo. Seu celular contou {count} passos e a pulseira {band}. Os passos em casa agora são ajustados em {pct}%.",
   "investigateNoRestingNoSleepWindow": "Nenhum período de sono foi encontrado neste dia, então não dá para separar as leituras do dia das da noite.",
-  "homeNoBandBody": "Frequência cardíaca o dia todo e sono precisam de uma pulseira ou um relógio.",
+  "homeNoBandBody": "Frequência cardíaca o dia todo e sono precisam de uma pulseira, um anel ou um relógio.",
   "devicesSyncBusy": "Uma sincronização ainda está em andamento. Tente de novo quando terminar.",
   "deviceUseReadingsSub": "A pesagem mais recente a até 10% do peso do perfil o substitui. Sem peso no perfil, qualquer pesagem é usada.",
   "focusTimerAndroidDelay": "A economia de bateria pode atrasar a notificação.",
