@@ -6,9 +6,8 @@ import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'support/loading_tabs_repo.dart';
 
-// Requested causes are day, range, picker, Retry,
-// pull-to-refresh and Sync. A saved-data revision is background, unless an
-// explicit Sync the wearer started fired it: then it is a requested read.
+// Sync revisions keep their provenance, but use background presentation.
+// Pull-to-refresh remains a requested read that can show placeholders.
 
 class _SyncingApp extends LoadingTabsApp {
   final syncing = Completer<void>();
@@ -49,7 +48,7 @@ void main() {
   });
 
   // A slow ring still answers the request after its neighbours have arrived.
-  testWidgets('revisions in one Sync mask each section only until it arrives',
+  testWidgets('revisions in one Sync keep each section cause until it arrives',
       (t) async {
     final repo = LoadingTabsRepo();
     final app = await mountLoadingTab(t, repo, const HomeScreen(hour: 9));
@@ -85,7 +84,7 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a revision fired during an explicit Sync masks as requested',
+  testWidgets('a revision fired during Sync stays unmasked',
       (t) async {
     final repo = LoadingTabsRepo();
     final app = _SyncingApp();
@@ -101,8 +100,8 @@ void main() {
     app.bumpInsights(); // the revision the Sync's derive fires
     await loadingFrames(t);
     expect(duringSync.isCompleted, isFalse);
-    expect(_masked, findsWidgets,
-        reason: 'a read the wearer asked for by syncing may show placeholders');
+    expect(_masked, findsNothing,
+        reason: 'Sync revisions use background presentation even while syncing');
 
     duringSync.complete(repo.today());
     app.syncing.complete();
@@ -121,8 +120,13 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  test('Sync is a requested cause; background and lifecycle are not', () {
-    expect(LoadCause.sync.requested, isTrue);
+  test('Sync is background while pull-to-refresh remains requested', () {
+    // why: syncing saved data must not hide accepted readings.
+    // production: LoadCause.requested.
+    // catches: classify Sync as a requested read
+    // reaches: when a read is caused by Sync, then its presentation stays background.
+    expect(LoadCause.sync.requested, isFalse);
+    expect(LoadCause.pullToRefresh.requested, isTrue);
     expect(LoadCause.background.requested, isFalse);
     expect(LoadCause.lifecycle.requested, isFalse);
   });

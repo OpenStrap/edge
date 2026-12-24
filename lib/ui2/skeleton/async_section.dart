@@ -8,6 +8,8 @@ import 'placeholder_paint.dart';
 import 'settling_height.dart';
 import 'load_memory.dart';
 import 'loading_status.dart';
+import 'load_motion.dart';
+export 'load_motion.dart';
 export 'loading_status.dart';
 export 'load_cause.dart';
 export 'shown.dart';
@@ -67,6 +69,14 @@ class AsyncSection<T> extends StatelessWidget {
   }
 }
 
+/// The loading regions below say nothing to a screen reader: one beside them
+/// already speaks for the whole section, which is read once.
+class SilentLoading extends InheritedWidget {
+  const SilentLoading({super.key, required super.child});
+  @override
+  bool updateShouldNotify(SilentLoading old) => false;
+}
+
 /// Masks a complete real-value region; keep retained structure outside this widget.
 class PendingContent extends StatefulWidget {
   const PendingContent({
@@ -95,6 +105,7 @@ class PendingContent extends StatefulWidget {
           ?.covered ??
       false;
 
+  LoadMotion get motion => LoadMotionRegion.of(child);
   final String? memoryId, memoryScope, pendingLabel;
   final bool knownShape, userInitiated;
   final Object? query;
@@ -118,6 +129,7 @@ class _PendingPulse extends ChangeNotifier {
     notifyListeners();
   });
   double value = .78;
+  bool get running => hasListeners;
   void join(VoidCallback listener) {
     if (!hasListeners) {
       value = .78;
@@ -146,17 +158,52 @@ class _PendingContentState extends State<PendingContent>
   bool _ink = false, _enabled = false, _reduced = false, _pulsing = false;
   bool _visibilityQueued = false, _nested = false, _outerCovers = false;
   bool _dependenciesReady = false, _warmStarted = false;
+  // A ring region (see [LoadMotion.ownsMask]) paints its own handoff. It is told
+  // each decision here, skips the mask once it is told, and holds its arc through
+  // a same-query refresh instead of fading it out: [_handedOff] drops the mask,
+  // [_ringRefresh] is that hold, [_ringPulseJoined] its share of the pulse clock.
+  // It keeps the timers of every other region: [_ringResolved] once it knows the
+  // value is here. [_valueShown]: an accepted value of this query has been on
+  // screen, so a new read has something to hold.
+  bool _handedOff = false, _ringRefresh = false, _ringPulseJoined = false;
+  bool _ringResolved = false, _valueShown = false;
+  double? _lastRingPulse;
+  bool get _ring => widget.motion.ownsMask;
+
+  // A failed read leaves a ring on screen too, but one with nothing to hold.
+  bool get _ringHolds =>
+      _ring &&
+      _valueShown &&
+      (widget.refreshing || widget.motion.reading != null);
 
   @override
   void initState() {
     super.initState();
+    // A parent that is loading could mask or fade this region a second time, so a
+    // ring slot under any enclosing boundary is refused, active or not.
+    assert(
+      !_ring || context.findAncestorStateOfType<_PendingContentState>() == null,
+      'A ring loading motion cannot sit under another PendingContent.',
+    );
     _fade.value = 1;
     _fade.addListener(_onFade);
-    if (widget.pending) _begin();
+    _valueShown = !widget.pending ||
+        widget.refreshing ||
+        widget.motion.reading != null;
+    if (widget.pending) {
+      _begin();
+    } else if (widget.motion.syncing) {
+      _holdRing();
+    }
   }
 
   void _begin({Widget? previous}) {
     _presenting = true;
+    if (_ringHolds) {
+      _showInk();
+      return;
+    }
+    _handedOff = false;
     _oldChild = widget.refreshing ? previous ?? widget.child : null;
     if (_oldChild == null) {
       _showInk();
@@ -168,12 +215,22 @@ class _PendingContentState extends State<PendingContent>
   }
 
   void _startExit() {
+    // A held ring whose new reading is not a ring leaves by the default fade.
+    if (!_ring) _ringRefresh = false;
     if (_delay != null) return;
-    if (_ink && (_reduced || !_enabled || _nested)) {
+    // Text that changes in place ([_presenting] is false) also lands at once then.
+    if ((_ink || !_presenting) && (_reduced || !_enabled || _nested)) {
       _release();
       return;
     }
-    _oldChild ??= widget.child;
+    if (!_ring) {
+      _oldChild ??= widget.child;
+    } else if (_presenting &&
+        !widget.pending &&
+        !(_ringRefresh && widget.motion.syncing)) {
+      // Not under a Sync: more may arrive, so the dim outlasts this value.
+      _tellResolved(revealed: false);
+    }
     _warmStarted = false;
     _delay = Timer(Motion.loadingFade, () {
       _delay = null;
@@ -193,14 +250,20 @@ class _PendingContentState extends State<PendingContent>
   void _startExitAnimation() {
     if (_warmStarted || _delay == null) return;
     _warmStarted = true;
-    if (!_reduced && _enabled && !_nested) {
+    if (!_ring && !_reduced && _enabled && !_nested) {
       _fade.animateTo(0, duration: Motion.loadingFade);
     }
   }
 
   void _showInk({bool incoming = false}) {
     _ink = true;
-    if (incoming) {
+    final held = _ringHolds;
+    if (held) {
+      _holdRing();
+    } else {
+      _handedOff = _ringResolved = false;
+    }
+    if (incoming && !held) {
       _playFade();
     } else {
       _fade.value = 1;
@@ -211,7 +274,24 @@ class _PendingContentState extends State<PendingContent>
     });
   }
 
+  // The ring keeps its arc, unmasked, while the reading it shows is read again.
+  void _holdRing() {
+    _handedOff = _ringRefresh = true;
+    _ringResolved = false;
+    // Joined here, not after the frame, so the pulse starts with the dimming
+    // and with the ink of the text beside it. This can run mid-build, before a
+    // list item has a position, so an off-screen ring leaves after the frame.
+    _syncRingPulse(true);
+    _queueVisibility();
+    _tell(LoadMotionPhase.refresh, pulse: _lastRingPulse = _ringPulse);
+  }
+
   void _release() {
+    if (_ring) {
+      _revealRing();
+      return;
+    }
+    _valueShown = true;
     _presenting = false;
     _ink = false;
     _oldChild = null;
@@ -227,7 +307,74 @@ class _PendingContentState extends State<PendingContent>
     }
   }
 
+  // The pulse is the shared placeholder clock, so rings that refresh together
+  // beat together. Reduced motion and idle tickers keep it still.
+  double get _ringPulse => _reduced || !_enabled ? 1 : _PendingPulse.shared.running ? _PendingPulse.shared.value : .78;
+
+  // The brightness of the placeholder ink on screen, as [_RenderPending] draws it.
+  double get _inkPulse => !_ink || _reduced
+      ? 1
+      : _pulsing ? _PendingPulse.shared.value : .78;
+
+  void _tell(LoadMotionPhase phase,
+          {double pulse = 1,
+          double? fade,
+          bool held = false,
+          bool revealed = false}) =>
+      widget.motion.onFrame?.call(LoadMotionFrame(phase,
+          pulse: pulse,
+          fade: fade ?? _fade.value,
+          held: held,
+          revealed: revealed,
+          inked: _ringRefresh));
+
+  // Only a moved pulse is sent: the clock's first tick repeats the value the
+  // refresh frame already carried.
+  void _onRingPulse() {
+    final pulse = _ringPulse;
+    if (pulse == _lastRingPulse) return;
+    _lastRingPulse = pulse;
+    _tell(LoadMotionPhase.refresh, pulse: pulse);
+  }
+
+  void _syncRingPulse(bool visible) {
+    final wanted = _ringRefresh && visible && _enabled && !_reduced;
+    if (wanted == _ringPulseJoined) return;
+    _ringPulseJoined = wanted;
+    wanted ? _PendingPulse.shared.join(_onRingPulse) : _PendingPulse.shared.leave(_onRingPulse);
+  }
+
+  // The value is here: the ring takes over from the mask and settles its own
+  // placeholder ink while the text beside it fades out.
+  void _tellResolved({required bool revealed}) {
+    // Read before the ink is retired.
+    final pulse = _inkPulse, held = _valueShown, fade = _ink ? _fade.value : 1.0;
+    _ringRefresh = false;
+    _syncRingPulse(false);
+    _fade.value = 1;
+    _handedOff = _ringResolved = true;
+    _tell(LoadMotionPhase.resolve,
+        pulse: pulse, fade: fade, held: held, revealed: revealed);
+  }
+
+  // The exit is over, or there was none to wait for. A ring is always told, also
+  // one that took over a region whose default exit was still running: it holds
+  // back what it has until it is.
+  void _revealRing() {
+    final held = _valueShown, resolved = _ringResolved;
+    if (!resolved) _tellResolved(revealed: true);
+    _retire();
+    _fade.value = 1;
+    _handedOff = _valueShown = true;
+    if (resolved) _tell(LoadMotionPhase.reveal, held: held);
+    // More may arrive: the ring moves to this value under the dim.
+    if (widget.motion.syncing) _holdRing();
+    _queueVisibility();
+  }
+
   void _retire() {
+    _ringRefresh = _ringResolved = false;
+    _syncRingPulse(false);
     _delay?.cancel();
     _minimumInk?.cancel();
     _delay = _minimumInk = null;
@@ -243,10 +390,20 @@ class _PendingContentState extends State<PendingContent>
       _retire();
       // Different identities cannot retain readings or callbacks from the old query.
       if (widget.pending) {
-        _showInk();
+        _handedOff = _valueShown = false;
+        // The old day is gone at once everywhere; a ring's ink then fades in, so
+        // the dial does not swap one full ring for another in a frame.
+        _showInk(incoming: _ring);
         _presenting = true;
+        _tell(LoadMotionPhase.leave);
       } else {
-        _fade.value = 1;
+        // A cached day has nothing to leave: it loads in on this frame.
+        _valueShown = false;
+        if (_ring) {
+          _revealRing();
+        } else {
+          _fade.value = 1;
+        }
       }
     } else if (!old.pending && widget.pending && !_presenting) {
       final previous = old.child;
@@ -256,6 +413,20 @@ class _PendingContentState extends State<PendingContent>
         !widget.pending &&
         _delay == null &&
         _minimumInk == null) {
+      _startExit();
+    } else if (!_presenting && old.motion.syncing != widget.motion.syncing) {
+      if (widget.motion.syncing) {
+        _holdRing();
+      } else if (_ring) {
+        _tellResolved(revealed: false);
+        _startExit();
+      } else {
+        _retire();
+      }
+    } else if (_ring &&
+        !_presenting &&
+        old.motion.reading != widget.motion.reading &&
+        widget.motion.reading != null) {
       _startExit();
     }
     _queueVisibility();
@@ -338,7 +509,12 @@ class _PendingContentState extends State<PendingContent>
     final wanted =
         _presenting && _ink && _enabled && !_reduced && !_nested && visible;
     if (_pulsing != wanted) setState(() => _pulsing = wanted);
-    if (!visible && _fade.isAnimating) {
+    _syncRingPulse(visible);
+    // An empty region is not off screen, and what lands in it may be text: its
+    // fade keeps time with the regions beside it.
+    final box = context.findRenderObject();
+    final empty = box is RenderBox && box.hasSize && box.size.isEmpty;
+    if (!visible && !empty && _fade.isAnimating) {
       _fade.value = _oldChild != null ? 0 : 1;
     }
   }
@@ -367,11 +543,15 @@ class _PendingContentState extends State<PendingContent>
               knownShape: widget.knownShape,
               child: child!,
             );
+      final bypass = _ring && _handedOff;
       final body = _PendingScope(
         active: _nested || _presenting || _fade.isAnimating,
         covered: _outerCovers || _presenting,
         child: Semantics(
-          label: _presenting && !_nested && widget.pendingLabel == null
+          label: _presenting &&
+                  !_nested &&
+                  widget.pendingLabel == null &&
+                  context.getInheritedWidgetOfExactType<SilentLoading>() == null
               ? (widget.refreshing ? 'Updating' : 'Loading')
               : null,
           child: ExcludeFocus(
@@ -382,10 +562,10 @@ class _PendingContentState extends State<PendingContent>
                 ignoring: _presenting,
                 child: SettlingHeight(
                   child: _PendingMask(
-                    pending: _ink && !_nested,
-                    outgoing: _oldChild != null,
+                    pending: _ink && !_nested && !bypass,
+                    outgoing: _oldChild != null && !bypass,
                     onComposition: _queueVisibility,
-                    fade: _nested ? 1 : _fade.value,
+                    fade: _nested || bypass ? 1 : _fade.value,
                     pulse: _reduced ? 1 : .78,
                     pulseActive: _pulsing,
                     child: value,

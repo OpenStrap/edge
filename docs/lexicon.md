@@ -15,3 +15,4 @@
 ## Loading
 
 - Refresh outcome: how one `DetailLoad.refresh` call ended. Loaded: this read published its value. Superseded: a newer request replaced it, or the screen's model was disposed, so it published nothing. Failed: this read failed and published the failure. Code after the await acts only on the outcome it needs.
+- Loading motion: how one region shows its load (`LoadMotion`). Text takes the usual one: a placeholder, which fades out before the value fades in. A ring's keeps the ring on screen and starts its arc on the frame the text beside it starts to fade in. Both use the same timers.
