@@ -619,7 +619,7 @@ class CoachDb {
     for (final v in _shadowed) {
       await db.execute('DROP VIEW IF EXISTS temp.$v');
     }
-    if (!scores) return _serveNoScores(db);
+    if (!scores) return _serveNoScores(db, today);
     if (today == null) return;
     final day = today.day.replaceAll("'", "''");
     final v = today.readiness?.toString() ?? 'NULL';
@@ -692,8 +692,13 @@ class CoachDb {
 
   /// Settings › Vitals only: the coach views with no score in them.
   /// `v_daily`/`v_sessions` keep their columns (a query naming `strain` still
-  /// runs, and reads NULL); the long-form views drop the score rows.
-  static Future<void> _serveNoScores(Database db) async {
+  /// runs, and reads NULL); the long-form views drop the score rows. A night
+  /// not final yet is held back here as it is with scores on ([_serveToday]).
+  static Future<void> _serveNoScores(Database db,
+      ({String day, num? readiness, bool pending})? today) async {
+    final pendingDay = today != null && today.pending
+        ? today.day.replaceAll("'", "''")
+        : null;
     final keys = [
       for (final k in VitalsOnlyMode.scoreKeys) "'$k'",
     ].join(', ');
@@ -703,16 +708,35 @@ class CoachDb {
                 ? 'NULL AS "${r['name']}"'
                 : '"${r['name']}"',
         ].join(', ');
-    await db.execute('CREATE TEMP VIEW v_daily AS SELECT '
-        '${await colsOf('v_daily')} FROM main.v_daily');
+    final daily = [
+      for (final r in await db.rawQuery('PRAGMA main.table_info(v_daily)'))
+        if (isScoreKey('${r['name']}'))
+          'NULL AS "${r['name']}"'
+        else if (pendingDay != null && _overnightCols.contains(r['name']))
+          "CASE WHEN date = '$pendingDay' THEN NULL ELSE \"${r['name']}\" END "
+              'AS "${r['name']}"'
+        else
+          '"${r['name']}"',
+    ].join(', ');
+    await db.execute(
+        'CREATE TEMP VIEW v_daily AS SELECT $daily FROM main.v_daily');
     await db.execute('CREATE TEMP VIEW v_sessions AS SELECT '
         '${await colsOf('v_sessions')} FROM main.v_sessions');
-    await db.execute('CREATE TEMP VIEW v_metric AS SELECT date, key, value '
+    final value = pendingDay == null
+        ? 'value'
+        : "CASE WHEN date = '$pendingDay' AND key IN ($_overnightKeys) "
+            'THEN NULL ELSE value END AS value';
+    await db.execute('CREATE TEMP VIEW v_metric AS SELECT date, key, $value '
         'FROM main.v_metric WHERE key NOT IN ($keys)');
     await db.execute('CREATE TEMP VIEW v_baselines AS SELECT * '
         'FROM main.v_baselines WHERE key NOT IN ($keys)');
     await db.execute('CREATE TEMP VIEW v_series AS SELECT * '
-        "FROM main.v_series WHERE series <> 'strain_curve'");
+        "FROM main.v_series WHERE series <> 'strain_curve'"
+        "${pendingDay == null ? '' : " AND NOT (date = '$pendingDay' AND series IN ($_overnightSeries))"}");
+    if (pendingDay != null) {
+      await db.execute('CREATE TEMP VIEW v_hypnogram AS SELECT * '
+          "FROM main.v_hypnogram WHERE date <> '$pendingDay'");
+    }
     // The old in-app feed's rows ("Low recovery, scored 31"): any that names
     // a score is left out.
     const text = "lower(coalesce(kind, '') || ' ' || coalesce(title, '') "
