@@ -1844,6 +1844,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a miles reader gets the splits cut at each mile',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      final r = ActivityResult(_first(Arch.route),
+          start: _start,
+          duration: const Duration(minutes: 20),
+          distanceKm: 3.3,
+          splits: const [KmSplit(1, 360), KmSplit(1, 360), KmSplit(1, 360)],
+          splitsMi: const [KmSplit(1, 579), KmSplit(1, 581)]);
+      await tester.pumpWidget(_frame(
+          ChangeNotifierProvider<UnitsController>.value(
+              value: UnitsController.seed(UnitSystem.imperial),
+              child: ActivitySummary(r, weightKg: 72.4)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Splits'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('MI'), findsOneWidget);
+      expect(find.text('9:39'), findsOneWidget);
+      expect(find.text('9:41'), findsOneWidget);
+      expect(find.text('6:00'), findsNothing);
+      expect(find.textContaining('per kilometre'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a minimised session keeps the sets that were typed into it',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);

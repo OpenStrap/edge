@@ -59,6 +59,15 @@ class GpsSource {
     }
   }
 
+  /// What a position-stream error mid-session means. A lost permission reads as
+  /// [GpsPermissionStatus.deniedForever]: the recorder is already running, so
+  /// Settings is the way back, not a second prompt.
+  static GpsPermissionStatus issueOf(Object error) => switch (error) {
+        LocationServiceDisabledException() => GpsPermissionStatus.serviceOff,
+        PermissionDeniedException() => GpsPermissionStatus.deniedForever,
+        _ => GpsPermissionStatus.error,
+      };
+
   /// Open the screen that can actually fix [issue]: the app's permission page
   /// for denied/deniedForever, the system location toggle for serviceOff.
   static Future<void> openSettingsFor(GpsPermissionStatus issue) async {

@@ -730,6 +730,13 @@ class WorkoutController {
     );
     tracker.resumeFrom(stored);
     _routeTracker = tracker;
+    // Location switched off (or the permission pulled) mid-session.
+    tracker.error.addListener(() {
+      if (_hostDisposed() || !identical(_routeTracker, tracker)) return;
+      final e = tracker.error.value;
+      routeLocationIssue = e == null ? null : GpsSource.issueOf(e);
+      _notify();
+    });
     try {
       // Turning auto-pause on mid-workout takes effect from the next one.
       tracker.start(GpsSource.stream(standstillFixes: _autoPause()));

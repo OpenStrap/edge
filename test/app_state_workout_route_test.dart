@@ -128,6 +128,19 @@ void main() {
       await finish(app);
     });
 
+    test('location switched off mid-run is named, and cleared by the next fix',
+        () async {
+      final app = await run('w4-p1b', 'running');
+      expect(app.routeLocationIssue, isNull);
+      spies.emitGeoError('LOCATION_SERVICES_DISABLED');
+      await until(() => app.routeLocationIssue != null);
+      expect(app.routeLocationIssue, GpsPermissionStatus.serviceOff);
+      expect(app.routeTracker, isNotNull, reason: 'the recorder keeps going');
+      spies.emitFix(12.97, 77.59);
+      await until(() => app.routeLocationIssue == null);
+      await finish(app);
+    });
+
     test('denied: the permission is requested, the refusal named', () async {
       spies.permission = _denied;
       final app = await run('w4-p2', 'walking');

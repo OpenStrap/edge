@@ -26,7 +26,7 @@ import 'package:provider/provider.dart';
 import '../../data/db.dart';
 import '../../gps/gps_source.dart';
 import '../../gps/ghost_math.dart' show ghostUnusableReason;
-import '../../gps/route_math.dart' show totalDistanceMeters;
+import '../../gps/route_math.dart' show kMetersPerMile, totalDistanceMeters;
 import '../../gps/route_models.dart';
 import '../../gps/route_tracker.dart' show RouteTracker;
 import '../../health/health_import_state.dart';
@@ -1985,7 +1985,8 @@ LiveFeed _feedOf(AppState app, LiveWorkoutState? w, {bool ownRoute = true}) {
     vertices: rf.vertices,
     distanceKm: ownRoute ? app.liveDistanceKm : null,
     position: rf.position,
-    gpsActive: app.routeTracking,
+    // A recorder whose stream errored still runs, but no fixes arrive.
+    gpsActive: app.routeTracking && app.routeLocationIssue == null,
     bandConnected: app.isConnected,
     // Both were implemented at the state layer and read by nothing, so a
     // location denial showed as an absent map and no sentence at all.
@@ -2219,6 +2220,11 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
     splits: [
       for (final s in route.splitsKm)
         KmSplit(s.meters / 1000, s.durationSec, avgHr: s.avgHr?.round()),
+    ],
+    splitsMi: [
+      for (final s in route.splitsMi)
+        KmSplit(s.meters / kMetersPerMile, s.durationSec,
+            avgHr: s.avgHr?.round()),
     ],
   );
 }
