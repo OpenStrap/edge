@@ -103,4 +103,23 @@ void main() {
     expect(c.down, 5);
     expect(routeClimb([at(0, 900), at(1, null)]), isNull);
   });
+
+  test('a steady hill adds up and jitter on the flat does not', () {
+    List<RoutePoint> route(List<double> alts) => [
+          for (var i = 0; i < alts.length; i++)
+            RoutePoint(
+                seq: i, tsMs: t0 + i * 1000, lat: 0, lng: i * 1e-4, alt: alts[i]),
+        ];
+    final hill = [for (var i = 0; i <= 500; i++) 100 + i * 0.4];
+    final up = routeClimb(route(hill))!;
+    expect(up.up, closeTo(200, 3));
+    expect(up.down, 0);
+    final back = routeClimb(route(hill.reversed.toList()))!;
+    expect(back.up, 0);
+    expect(back.down, closeTo(200, 3));
+    final flat =
+        routeClimb(route([for (var i = 0; i < 200; i++) i.isEven ? 100 : 102]))!;
+    expect(flat.up, 0);
+    expect(flat.down, 0);
+  });
 }

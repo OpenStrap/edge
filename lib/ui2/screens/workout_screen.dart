@@ -2218,6 +2218,12 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
   );
 }
 
+/// How far the altitude must move from the last counted height before it is
+/// climb or descent.
+// ponytail: a judgement, not measured. Tune on real routes: lower counts
+// drift as climb, higher loses small rollers.
+const double _kClimbStepM = 3;
+
 /// The route's altitudes with the metres climbed and descended, or null with
 /// fewer than two. A fix that carried no altitude is skipped: one of them must
 /// not hide the climb of the whole route.
@@ -2227,15 +2233,18 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
   final alt = [for (final p in pts) ?p.alt];
   if (alt.length < 2) return null;
   var up = 0.0, down = 0.0;
-  for (var i = 1; i < alt.length; i++) {
-    final d = alt[i] - alt[i - 1];
-    // A one-metre deadband: GPS altitude jitters by about that standing
-    // still, and summing the jitter over an hour invents a mountain.
-    if (d > 1) {
+  // Measured from the last counted height, not the last fix: fixes land a few
+  // metres apart, so a steady hill rises well under a metre between two.
+  var ref = alt.first;
+  for (final a in alt.skip(1)) {
+    final d = a - ref;
+    if (d.abs() < _kClimbStepM) continue;
+    if (d > 0) {
       up += d;
-    } else if (d < -1) {
+    } else {
       down -= d;
     }
+    ref = a;
   }
   return (alt: alt, up: up, down: down);
 }
