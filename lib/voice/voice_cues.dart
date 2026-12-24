@@ -109,8 +109,10 @@ class VoiceCues {
 
   /// Starts [f] in call order: the queue serialises stop+play, a newer play or
   /// stop cancels one that has not started, and a clip that is playing is cut
-  /// by the next. Completes when the clip ends, fails or is cut.
+  /// by the next. Completes when the clip ends or is cut, throws when it could
+  /// not be started.
   static Future<void> _play(File f, int gen) {
+    Object? failure;
     final started = _queue.then<Completer<void>?>((_) async {
       if (gen != _gen) return null;
       final done = Completer<void>();
@@ -139,6 +141,7 @@ class VoiceCues {
         }
       } catch (e) {
         debugPrint('[voice] play failed: $e');
+        failure = e;
         if (identical(_playing, done)) _playing = null;
         if (!done.isCompleted) done.complete();
       } finally {
@@ -147,7 +150,10 @@ class VoiceCues {
       return done;
     });
     _queue = started.then((_) {}, onError: (_) {});
-    return started.then((d) => d?.future);
+    return started.then((d) async {
+      await d?.future;
+      if (failure != null) throw failure!;
+    });
   }
 
   @visibleForTesting
@@ -159,7 +165,7 @@ class VoiceCues {
       final f = VoiceStore.instance.cueFile(cueId);
       if (f == null) return;
       // Fire and queue; do not hold the caller for the clip's length.
-      unawaited(_play(f, ++_gen));
+      _play(f, ++_gen).ignore();
     } catch (e) {
       debugPrint('[voice] say($cueId) failed: $e');
     }
@@ -181,7 +187,8 @@ class VoiceCues {
       await _play(f, gen);
     } catch (e) {
       debugPrint('[voice] demo failed: $e');
-      rethrow;
+      // Stopped or replaced while it was loading: not a failure to report.
+      if (gen == _gen) rethrow;
     } finally {
       c.close();
     }

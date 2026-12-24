@@ -7409,13 +7409,19 @@ class DerivationEngine {
   /// and notification passes below write one artifact each (last write wins,
   /// and the artifact is version/day stamped), so they are safe to interleave.
   Future<void> finalizeImport(Profile profile) async {
-    await _refreshBaselines();
     // A false here is a failed rollup or a newer review revision racing it; the
     // imported rows have landed either way and queued review jobs retry on
     // their own, so the import must not report failure.
-    if (!await _runCrossDay(profile)) _log('import: crossday rollup deferred');
+    if (!await rebuildRollup(profile)) _log('import: crossday rollup deferred');
     await _runNotifications();
     await LocalDb.refreshComputeFreshness();
+  }
+
+  /// Baselines and the cross-day rollup from the stored days. False when the
+  /// rollup did not land.
+  Future<bool> rebuildRollup(Profile profile) async {
+    await _refreshBaselines();
+    return _runCrossDay(profile);
   }
 
   /// Durable review jobs outlive a busy derive or a terminated process.

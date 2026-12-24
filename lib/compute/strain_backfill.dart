@@ -222,17 +222,11 @@ Future<StrainBackfillResult> backfillStrainScale({
     if (series is Map) series.remove('strain_curve');
 
     final partial = (row['partial'] as num?)?.toInt() == 1;
-    // The metric FIRST, the bundle second: the bundle's version is what marks
-    // the day done. A partial row has no trend value of its own, so only count
-    // the trend as rewritten when it actually was.
-    if (!partial) {
-      await LocalDb.putMetricSeriesValue(day, 'strain', next);
-      seriesDays++;
-    }
     // Stamped [kStrainRescaleAlgo], not the current version: the readiness
-    // re-score that runs next skips current-version days. No `series` and no
-    // `source`, so the day's metric_series_version / metric_method rows (its
-    // family stamp) are left untouched.
+    // re-score that runs next skips current-version days. The trend value
+    // goes in as `patchSeries`, in the bundle's transaction, so the day's
+    // metric_series_version / metric_method rows (its family stamp) are left
+    // untouched.
     await LocalDb.putDayResult(
       dayId: day,
       algoVersion: kStrainRescaleAlgo,
@@ -246,8 +240,11 @@ Future<StrainBackfillResult> backfillStrainScale({
       readiness: (row['readiness'] as num?)?.toDouble(),
       dropSeries:
           legacyTemp ? {'skin_temp_adc', 'skin_temp_z'} : const {},
+      patchSeries: {'strain': next},
     );
     bundleDays++;
+    // A partial row has no trend value of its own, so nothing was rewritten.
+    if (!partial) seriesDays++;
   }
 
   await _markDone();

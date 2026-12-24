@@ -7786,7 +7786,7 @@ class BleEngine {
       // through the same bounded path (15 failures -> stuck, data kept). The
       // baseline moves only at HISTORY_START, so a bare END re-offer stays
       // refused until the band re-sends the burst.
-      final crcLoss = !gateEnforced && _crcFailuresData > _burstCrcAtStart;
+      final crcLoss = !gateEnforced && crcAtArrival > _burstCrcAtStart;
       if (crcLoss) {
         d.consecutiveValidationFailures++;
       } else if (!gateEnforced) {
