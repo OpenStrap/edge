@@ -582,13 +582,23 @@ class WorkoutController {
     // recording the last workout's recovery tail stays armed into this one.
     _cancelStrapTail();
     _sensorArms++;
-    unawaited(HrsLink.instance.arm());
-    unawaited(PolarPmdLink.instance.arm());
+    _armSensors();
   }
 
   /// Bumped each time a workout arms the sensors, so a tail whose timer had
   /// already fired cannot disarm the next workout's links between its awaits.
   int _sensorArms = 0;
+
+  /// When the sensors were last asked to connect.
+  DateTime _sensorArmAt = DateTime.now();
+
+  /// Connects each paired workout sensor that is not connected already; one
+  /// that is, or that is connecting, is left alone.
+  void _armSensors() {
+    _sensorArmAt = DateTime.now();
+    unawaited(HrsLink.instance.arm());
+    unawaited(PolarPmdLink.instance.arm());
+  }
 
   /// Runs while the workout sensors stay armed past a workout's stop.
   Timer? _strapTail;
@@ -907,8 +917,7 @@ class WorkoutController {
           // kept and the gap shows honestly as a segment break.
           unawaited(_maybeStartRouteTracking(id, activeWorkout!.type));
           _sensorArms++;
-          unawaited(HrsLink.instance.arm());
-          unawaited(PolarPmdLink.instance.arm());
+          _armSensors();
           _setWorkoutActive(true);
           ScreenWake.enable();
           _nudgeLive(); // a resumed workout owns its streams too
@@ -1617,6 +1626,12 @@ class WorkoutController {
     // open pause, and what accrues in the wait is saved past the end time.
     if (_stopBoundary[w] != null) return;
     final now = DateTime.now();
+    // A sensor that dropped, or was still asleep at the start, is tried again
+    // for as long as the session is live, paused or not. Not a new arming
+    // ([_sensorArms]): the stop's recovery tail still disarms it.
+    // ponytail: a paired sensor left at home costs a 12 s connect attempt
+    // every 30 s; back off if battery use shows it.
+    if (now.difference(_sensorArmAt).inSeconds.abs() >= 30) _armSensors();
     w.elapsed = _sessionClock(w, now);
     _autoPauseTick(w, now);
     final pausedAt = LiveDraft.current?.pausedAt;
@@ -1796,6 +1811,10 @@ class WorkoutController {
 
   /// Run one 1 Hz tick without the timer.
   void debugTickWorkout() => _tickWorkout();
+
+  /// Make the last sensor connect attempt [ago] old.
+  void debugAgeSensorArm(Duration ago) =>
+      _sensorArmAt = DateTime.now().subtract(ago);
 
   /// Arm the 1 Hz tick timer so a test can prove [dispose] cancels it.
   void debugArmTimer() {
