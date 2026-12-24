@@ -37,6 +37,7 @@ import '../../state/vitals_only.dart';
 import '../profile/profile.dart' show ProfileAvatar;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
+import '../athlete/athlete_emblem.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import '../guides/help_entry.dart';
@@ -798,6 +799,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       l?.wellnessOpen ?? 'Open',
       LucideIcons.personStanding,
       C.orange,
+      leading: switch (r.type) {
+        null => null,
+        final t => AthleteEmblem(t, size: S.x10),
+      },
       onTap: () => go(c, const AthleteTypeScreen()),
     );
   }

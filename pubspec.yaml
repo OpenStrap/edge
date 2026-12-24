@@ -792,6 +792,8 @@ flutter:
     - assets/icons/
     # One blurred motion texture for the streak share card, turned to each tier's colour.
     - assets/streak/
+    # Athlete type emblems: packed tone and depth maps the app draws the dots from.
+    - assets/athlete/
     # Exercise drawings, CC BY-SA 4.0 (NOTICE.md). Written by
     # tool/update_exercise_drawings.dart.
     - assets/exercise_drawings/
