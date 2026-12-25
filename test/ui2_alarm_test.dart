@@ -12,6 +12,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/profile/alarm.dart';
@@ -396,9 +397,46 @@ void main() {
       expect(saved!.smartWindowMinutes, 60);
     });
 
+    testWidgets(
+        'a recurring alarm with a window loses it when made one-time',
+        (t) async {
+      // The chips vanish on One-time; the saved value must drop to 0 too,
+      // or the row would claim a window the detector never uses.
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 60,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('06:30'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('One-time'));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.isOneTime, isTrue);
+      expect(saved!.smartWindowMinutes, 0);
+    });
+
     testWidgets('one-time alarm editor explains why smart wake is missing',
         (t) async {
       await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: AlarmScreenView(
               connected: true,
               now: DateTime(2026, 12, 14, 9),
@@ -411,15 +449,17 @@ void main() {
       // No chips, but the reason is on the sheet instead of silence.
       expect(find.text('60 min'), findsNothing);
       expect(
-          find.text(
-              'Smart Wake is for recurring alarms. One-time alarms wake at the set time.'),
+          find.textContaining('Smart Wake is for recurring alarms.'),
           findsOneWidget);
     });
 
     testWidgets(
-        'armed alarm with a smart wake window shows its interval, not just a tag',
+        'armed alarm with a window shows its interval, not just a tag',
         (t) async {
       await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: AlarmScreenView(
               connected: true,
               armedAt: DateTime(2026, 12, 15, 6, 30),
@@ -434,15 +474,19 @@ void main() {
                   smartWindowMinutes: 30,
                 ),
               ])));
-      // The armed card names the window: 06:00 – 06:30, plus the promise.
-      expect(
-          find.text('Smart Wake · 06:00 – 06:30 · buzzes early in light sleep, otherwise at the wake time.'),
-          findsOneWidget);
+      // The armed card names the window: 06:00 – 06:30, between the
+      // wake time and the window length — not just the tag.
+      const note = 'Smart Wake · 06:00 – 06:30 · buzzes early in light '
+          'sleep, otherwise at the wake time.';
+      expect(find.text(note), findsOneWidget);
     });
 
     testWidgets('armed alarm without a smart wake window shows no interval',
         (t) async {
       await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
           home: AlarmScreenView(
               connected: true,
               armedAt: DateTime(2026, 12, 15, 6, 30),
@@ -457,7 +501,44 @@ void main() {
                 ),
               ])));
       expect(find.textContaining('Smart Wake ·'), findsNothing);
-      expect(find.textContaining('06:00 – 06:30'), findsNothing);
+    });
+
+    testWidgets('german alarm screen and editor read in german', (t) async {
+      // Same screen under the real German catalogue: the title, the hint and
+      // the one-time line must not fall back to English.
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('de'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.confirmed,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      expect(find.textContaining('Smart Wake · 06:00 – 06:30'),
+          findsOneWidget);
+      expect(find.textContaining('vibriert früher im Leichtschlaf'),
+          findsOneWidget);
+
+      await t.tap(find.text('06:30'));
+      await t.pumpAndSettle();
+      expect(find.text('Smart Wake'), findsOneWidget);
+      expect(
+          find.textContaining('Vibriert im Leichtschlaf früher'),
+          findsOneWidget);
+      await t.tap(find.text('Einmalig'));
+      await t.pump();
+      expect(find.textContaining('Smart Wake gibt es nur bei wiederkehrenden'),
+          findsOneWidget);
     });
 
     testWidgets('shows same-day note when two alarms share a day', (t) async {

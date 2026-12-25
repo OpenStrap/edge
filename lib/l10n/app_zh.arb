@@ -4761,7 +4761,7 @@
   "alarmSmartWakeTag": "智能唤醒 · {minutes} 分钟",
   "alarmSmartWakeSheetHint": "在浅睡时提前震动提醒，最晚仍会在设定时间准时震动。",
   "alarmSmartWakeSheetOffHint": "关闭 — 闹钟将在设定时间响铃。",
-  "alarmSmartWakeTitle": "Smart Wake",
+  "alarmSmartWakeTitle": "智能唤醒",
   "alarmSmartWakeOnceOnly": "智能唤醒仅适用于重复闹钟。一次性闹钟会在设定时间响铃。",
   "alarmSmartWakeRange": "{start} – {end}",
   "alarmSmartWakeWindowNote": "智能唤醒 · {range} · 浅睡时提前震动，否则按时响铃。",

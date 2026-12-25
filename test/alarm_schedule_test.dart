@@ -523,6 +523,31 @@ void main() {
       expect(a.nextOccurrence(mon), DateTime(2026, 12, 16, 6, 30)); // Wed
     });
 
+    test('a 60-minute smart wake window round-trips from a row', () {
+      // The alarm editor offers 60 min; the row reader must hand it back
+      // unchanged (it clamps 0..120, so 60 is inside the range).
+      final fromRow = AlarmItem.fromRow({
+        'id': 's60',
+        'hour': 6,
+        'minute': 30,
+        'weekdays_mask': kAlarmWeekdaysMask,
+        'enabled': 1,
+        'smart_window_minutes': 60,
+      });
+      expect(fromRow.smartWindowMinutes, 60);
+      expect(fromRow.toRow()['smart_window_minutes'], 60);
+      // Nothing near the ceiling may pass through: a 180-min value clamps.
+      final tooBig = AlarmItem.fromRow({
+        'id': 's180',
+        'hour': 6,
+        'minute': 30,
+        'weekdays_mask': kAlarmWeekdaysMask,
+        'enabled': 1,
+        'smart_window_minutes': 180,
+      });
+      expect(tooBig.smartWindowMinutes, 120);
+    });
+
     test('multiple alarms on the same day pick the earliest and flag same-day',
         () {
       const alarms = [

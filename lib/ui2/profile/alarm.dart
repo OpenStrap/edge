@@ -418,8 +418,8 @@ class AlarmScreenView extends StatelessWidget {
                   Surface(
                     // The armed alarm card is the "now" of tonight. With a
                     // Smart Wake window on the armed alarm, the window is the
-                    // whole point of that night, so it sits here rather than
-                    // only as a tag inside the alarm list.
+                    // whole point of that night, so it sits in this card
+                    // rather than only as a tag inside the alarm list.
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -439,6 +439,15 @@ class AlarmScreenView extends StatelessWidget {
                           _stateColor(state),
                           icon: _stateIcon(state),
                         ),
+                        if (armedSmartWakeWindowForAlarms(
+                                epoch: at.millisecondsSinceEpoch ~/ 1000,
+                                alarms: alarms) case final smart?) ...[
+                          const SizedBox(height: S.x3),
+                          _SmartWakeWindowNote(
+                            windowEnd: smart.windowEnd,
+                            minutes: smart.minutes,
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -450,16 +459,6 @@ class AlarmScreenView extends StatelessWidget {
                       icon: _stateIcon(state),
                     ),
                   ],
-                  if (armedSmartWakeWindowForAlarms(
-                          epoch: at.millisecondsSinceEpoch ~/ 1000,
-                          alarms: alarms) case final smart?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: S.x3),
-                      child: _SmartWakeWindowNote(
-                        windowEnd: smart.windowEnd,
-                        minutes: smart.minutes,
-                      ),
-                    ),
                   const SizedBox(height: S.x4),
                 ],
                 if (!connected) ...[
