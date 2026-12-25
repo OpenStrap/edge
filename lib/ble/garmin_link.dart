@@ -139,10 +139,13 @@ class GarminLink {
   /// files are in.
   Future<bool> sync() => _night.sync();
 
+  /// Has tonight's recording start by itself ([NightStream.arm]).
+  Future<void> armNight() => _night.arm();
+
   late final NightStream _night = NightStream(_sync, stop: stop,
       wanted: () async {
     final id = (await pairedRow())?['id'] as String?;
-    return id != null && await nightStreamUntil(kGarmin.id, id) != null;
+    return id != null && await detailedRecording(kGarmin.id, id);
   });
 
   Future<bool> _sync() async {

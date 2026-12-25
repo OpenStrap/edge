@@ -3343,7 +3343,7 @@
   "wearableMethodRhrOwnBeats": "Ruhepuls und seinen eigenen Schlag-zu-Schlag-Intervallen",
   "wearableMethodRawStages": "seiner Bewegung und Herzfrequenz, jede Sekunde",
   "deviceDetailedTitle": "Detaillierte Aufzeichnung",
-  "deviceDetailedDeviceSub": "Zeichnet Herzfrequenz, Herzschläge und Bewegung auf dem Gerät auf, für Schlafphasen und HRV. Verbraucht mehr von seinem Akku. Synchronisiere nach dem Einschalten.",
+  "deviceDetailedDeviceSub": "Zeichnet Herzfrequenz, Herzschläge und Bewegung auf dem Gerät auf, für Schlafphasen und HRV. Verbraucht mehr von seinem Akku. Startet und endet mit der nächsten Synchronisierung.",
   "deviceDetailedNightSub": "Bleibt von 21 bis 10 Uhr verbunden, um Bewegung und Herzfrequenz für Schlafphasen zu lesen. Lass dein Handy in der Nähe und die App laufen. Verbraucht mehr Akku.",
   "wearableMethodRingBeats": "seinen eigenen Schlag-zu-Schlag-Intervallen",
   "wearableUnlocksTitle": "Was dieses Wearable freischaltet",

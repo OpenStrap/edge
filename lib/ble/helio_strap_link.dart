@@ -450,10 +450,13 @@ class HelioStrapLink {
   /// history is in.
   Future<bool> sync() => _night.sync();
 
+  /// Has tonight's recording start by itself ([NightStream.arm]).
+  Future<void> armNight() => _night.arm();
+
   late final NightStream _night = NightStream(_sync, stop: stop,
       wanted: () async {
     final id = (await pairedHelioStrapRow())?['id'] as String?;
-    return id != null && await nightStreamUntil(kHelioStrap.id, id) != null;
+    return id != null && await detailedRecording(kHelioStrap.id, id);
   });
 
   Future<bool> _sync() async {

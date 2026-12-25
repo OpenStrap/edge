@@ -35,6 +35,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import '../../data/db.dart';
 import '../../data/models.dart';
 import '../../sync/reset_gate.dart';
+import '../night_stream.dart' show kNightStreamNote;
 import '../sensor_firmware.dart';
 import '_registry.dart' show DeviceCategory, TimeAnchor;
 import 'adapter.dart';
@@ -394,7 +395,9 @@ class BandHost {
         }
         if (notesAfterVendorWrites) {
           _vendorWrites = _vendorWrites.then((_) {
-            if (_vendorFailed) {
+            // Says the session goes on, not that something was saved: its link
+            // reads the failure off [sessionFailed].
+            if (_vendorFailed && key != kNightStreamNote) {
               onLog('[${adapter.id}] $key held back: a vendor write failed.');
             } else {
               onNote?.call(key, value);

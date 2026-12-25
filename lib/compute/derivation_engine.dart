@@ -2450,12 +2450,12 @@ const String kAnalyticsPin = '4011a04b7d94e563f3143d8c5adf99896443f4e9';
 // parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
 // the huami start-date and gen5 type-gate changes that landed on main after it.
 // Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-// REPIN @ db4e5a0: protocol feat/raw-wearables (#140), new parsers for what a
+// REPIN @ 4e16567: protocol feat/raw-wearables (#140), new parsers for what a
 // Polar Loop, a Helio Strap and a Garmin watch bank with detailed recording on.
 // On the way: v24 status docs and getters, a stricter Pebble packet window. NO
 // kAlgoVersion bump: no stored row came from these parsers before, and WHOOP
 // output is the same (freeze goldens).
-const String kProtocolPin = 'db4e5a04ddc6be77d727b20dc744177553c080b9';
+const String kProtocolPin = '4e16567d78d2b98c89a7b559b3cf49c6644be56c';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see

@@ -5,7 +5,8 @@
 // A Polar Loop records on its own memory and hands files over at each sync. A
 // Helio Strap and a Garmin watch send acceleration (and the watch its beats)
 // only while connected, so between [_kNightFromHour] and [_kNightToHour] their
-// sync stays connected after the stored history is in.
+// sync stays connected after the stored history is in, and the app starts one
+// itself when the night begins ([NightStream.arm]).
 //
 // OFF BY DEFAULT, and off means the sync is exactly what it was.
 //
@@ -47,6 +48,11 @@ int? nightEndSec(DateTime now) {
   return end.millisecondsSinceEpoch ~/ 1000;
 }
 
+/// How long from [now] until a night's stream may begin: nothing at night.
+Duration untilNight(DateTime now) => nightEndSec(now) != null
+    ? Duration.zero
+    : DateTime(now.year, now.month, now.day, _kNightFromHour).difference(now);
+
 /// [nightEndSec] for a device whose detailed recording is on. Null in a
 /// headless isolate, which does not live long enough to hold a night.
 Future<int?> nightStreamUntil(String family, String deviceId) async {
@@ -66,12 +72,12 @@ class NightStream {
   /// Ends the running session.
   final Future<void> Function() stop;
 
-  /// Whether tonight's stream should be running, asked when one has ended.
+  /// Whether the paired device's detailed recording is on.
   final Future<bool> Function() wanted;
 
   Future<void>? _running;
   Completer<bool>? _answer;
-  Timer? _retry;
+  Timer? _next;
   bool _streaming = false;
 
   /// One sync. While a session runs a second call is refused, except that a
@@ -81,16 +87,17 @@ class NightStream {
     final running = _running;
     if (running != null) {
       if (!_streaming) return false;
-      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed &&
-          await wanted()) {
-        return true;
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        if (await wanted()) return true;
+        // Ended or replaced meanwhile: that session is not this call's to stop.
+        if (_running != running) return false;
       }
       _streaming = false;
       await stop();
       await running;
       if (_running != null) return false;
     }
-    _retry?.cancel();
+    _next?.cancel();
     final answer = _answer = Completer<bool>();
     void done(bool ok) {
       if (!answer.isCompleted) answer.complete(ok);
@@ -100,7 +107,7 @@ class NightStream {
         .whenComplete(() {
       _running = null;
       _streaming = false;
-      unawaited(_scheduleRetry());
+      unawaited(arm(nightWait: _kRetry));
     });
     return answer.future;
   }
@@ -112,11 +119,16 @@ class NightStream {
     if (a != null && !a.isCompleted) a.complete(ok);
   }
 
-  Future<void> _scheduleRetry() async {
+  /// Has the next night start by itself: [nightWait] from now when it is night,
+  /// else at [_kNightFromHour]. Called whenever the app comes on screen,
+  /// a sleeping phone's timers being late, and when a session ends.
+  Future<void> arm({Duration nightWait = Duration.zero}) async {
     try {
-      if (!await wanted() || _running != null) return;
-      _retry?.cancel();
-      _retry = Timer(_kRetry, () => unawaited(sync()));
+      if (_running != null || !await wanted() || _running != null) return;
+      _next?.cancel();
+      final wait = untilNight(DateTime.now());
+      _next = Timer(
+          wait == Duration.zero ? nightWait : wait, () => unawaited(sync()));
     } catch (_) {/* the store is closing; the next sync starts over */}
   }
 }

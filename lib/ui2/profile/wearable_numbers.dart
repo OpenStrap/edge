@@ -11,15 +11,20 @@
 // slot of ours ([kDeviceValueSlot]) and are drawn only in [WearableDayView]'s
 // own-scores section, which is that device's page.
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../ble/adapters/_registry.dart'
     show DeviceCategory, categoryOf, kBandRegistry, kThermometer;
-import '../../ble/session_link.dart' show SessionLink;
+import '../../ble/garmin_link.dart' show GarminLink;
+import '../../ble/helio_strap_link.dart' show HelioStrapLink;
 import '../../ble/night_stream.dart' show detailedRecordingCursor;
+import '../../ble/polar_loop_link.dart' show PolarLoopLink;
+import '../../ble/session_link.dart' show SessionLink;
 import '../../compute/inputs/canonical.dart';
-import '../../compute/inputs/garmin_inputs.dart' show kPolarLoopFamily;
+import '../../compute/inputs/garmin_inputs.dart' show kHelioFamily, kPolarLoopFamily;
 import '../../compute/inputs/raw_inputs.dart';
 import '../../compute/inputs/validation_bands.dart' show kTruthBandRows;
 import '../../data/day_label.dart' show todayLabel;
@@ -934,8 +939,8 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
   }
 }
 
-/// Switches a wearable's detailed recording (`ble/night_stream.dart`). It takes
-/// effect at the next sync.
+/// Switches a wearable's detailed recording (`ble/night_stream.dart`). A sync
+/// is what starts or ends it, so one is tried at once.
 class _DetailedRecordingRow extends StatefulWidget {
   final String adapterId;
   const _DetailedRecordingRow(this.adapterId);
@@ -965,6 +970,11 @@ class _DetailedRecordingRowState extends State<_DetailedRecordingRow> {
   Future<void> _flip() async {
     try {
       await LocalDb.setCursor(_key, _on ? '0' : '1');
+      unawaited(switch (widget.adapterId) {
+        kPolarLoopFamily => PolarLoopLink.instance.sync(),
+        kHelioFamily => HelioStrapLink.instance.sync(),
+        _ => GarminLink.instance.sync(),
+      });
     } catch (e) {
       debugPrint('[devices] detailed recording not saved: $e');
     }

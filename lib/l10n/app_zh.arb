@@ -2735,7 +2735,7 @@
   "wearableMethodRhrOwnBeats": "静息心率和其自身的逐搏间期",
   "wearableMethodRawStages": "它每秒的活动和心率",
   "deviceDetailedTitle": "详细记录",
-  "deviceDetailedDeviceSub": "在设备上记录心率、心跳和活动，用于睡眠分期和 HRV。会更耗电。开启后请同步一次。",
+  "deviceDetailedDeviceSub": "在设备上记录心率、心跳和活动，用于睡眠分期和 HRV。会更耗电。下次同步时开始或停止。",
   "deviceDetailedNightSub": "21:00 至次日 10:00 保持连接以读取活动和心率，用于睡眠分期。请把手机放在附近并保持应用运行。会更耗电。",
   "wearableMethodRingBeats": "其自身的逐搏间期",
   "wearableUnlocksTitle": "此可穿戴设备可解锁的内容",

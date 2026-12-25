@@ -292,7 +292,7 @@ dependencies:
       # protocol feat/raw-wearables (PR #140): the Polar recording files, the
       # Helio's per-second heart rate and live acceleration, Garmin's live
       # services. Re-point at the merge commit once it lands.
-      ref: db4e5a04ddc6be77d727b20dc744177553c080b9
+      ref: 4e16567d78d2b98c89a7b559b3cf49c6644be56c
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git

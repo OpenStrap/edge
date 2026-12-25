@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import 'ai/briefing.dart' show BriefingPeriod;
 import 'coach/coach_config.dart';
+import 'ble/garmin_link.dart' show GarminLink;
+import 'ble/helio_strap_link.dart' show HelioStrapLink;
 import 'data/db.dart';
 import 'data/backup_extras.dart' show settingsRestoredSignal;
 import 'l10n/app_localizations.dart';
@@ -74,6 +76,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
     settingsRestoredSignal.addListener(_onSettingsRestored);
     unawaited(LocalDb.setForeground(
         screenReadsForeground(WidgetsBinding.instance.lifecycleState)));
+    _armNights();
     // Hand the BYOK provider config to AppState (briefing generation + the
     // key-aware AI notification schedule live there).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -93,6 +96,13 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       final app = context.read<AppState>();
       if (app.isPaired) app.openSession();
     });
+  }
+
+  /// A wearable that sends its detail only live has the night recorded from
+  /// here (`ble/night_stream.dart`); a no-op unless its switch is on.
+  void _armNights() {
+    unawaited(GarminLink.instance.armNight());
+    unawaited(HelioStrapLink.instance.armNight());
   }
 
   void _onSettingsRestored() {
@@ -147,6 +157,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
     if (state == AppLifecycleState.resumed) {
       AppLock.instance.onResume();
       unawaited(LocalDb.setForeground(true));
+      _armNights();
       app.resumeDerivationRetention();
       // The user may have flipped our notification switch either way in OS
       // Settings while we were backgrounded. Drop the cached authorization

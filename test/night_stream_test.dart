@@ -24,6 +24,8 @@ void main() {
     expect(nightEndSec(DateTime(2026, 12, 4, 21)), at(5, 10));
     expect(nightEndSec(DateTime(2026, 12, 5, 3)), at(5, 10));
     expect(nightEndSec(DateTime(2026, 12, 5, 10)), isNull);
+    expect(untilNight(DateTime(2026, 12, 5, 10)), const Duration(hours: 11));
+    expect(untilNight(DateTime(2026, 12, 5, 23)), Duration.zero);
   });
 
   test('a streaming session answers at once, is left alone in the background '
@@ -65,6 +67,11 @@ void main() {
     expect([sessions, stops], [3, 2]);
     session.complete(false);
     expect(await again, isFalse);
+
+    // Switched off, nothing starts by itself.
+    await n.arm();
+    await Future<void>.delayed(Duration.zero);
+    expect(sessions, 3);
   });
 
   test('a Garmin night: files first, then heart rate, beats and acceleration',
