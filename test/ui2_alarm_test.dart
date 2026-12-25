@@ -372,6 +372,94 @@ void main() {
       expect(saved!.onceDate, '2026-12-15');
     });
 
+    testWidgets('smart wake window offers 15/30/45/60 and saves 60',
+        (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('Add alarm'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('60 min'));
+      expect(find.text('60 min'), findsOneWidget);
+      await t.tap(find.text('60 min'));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.smartWindowMinutes, 60);
+    });
+
+    testWidgets('one-time alarm editor explains why smart wake is missing',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [])));
+
+      await t.tap(find.text('Add alarm'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('One-time'));
+      await t.pump();
+      // No chips, but the reason is on the sheet instead of silence.
+      expect(find.text('60 min'), findsNothing);
+      expect(
+          find.text(
+              'Smart Wake is for recurring alarms. One-time alarms wake at the set time.'),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'armed alarm with a smart wake window shows its interval, not just a tag',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.confirmed,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      // The armed card names the window: 06:00 – 06:30, plus the promise.
+      expect(
+          find.text('Smart Wake · 06:00 – 06:30 · buzzes early in light sleep, otherwise at the wake time.'),
+          findsOneWidget);
+    });
+
+    testWidgets('armed alarm without a smart wake window shows no interval',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.confirmed,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                ),
+              ])));
+      expect(find.textContaining('Smart Wake ·'), findsNothing);
+      expect(find.textContaining('06:00 – 06:30'), findsNothing);
+    });
+
     testWidgets('shows same-day note when two alarms share a day', (t) async {
       await t.pumpWidget(MaterialApp(
           home: AlarmScreenView(
