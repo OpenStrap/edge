@@ -45,7 +45,7 @@ void main() {
     final first = n.sync();
     await pumpEventQueue();
     expect(await n.sync(), isFalse, reason: 'history still coming in');
-    n.started(true);
+    await n.started(true);
     expect(await first, isTrue);
 
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
@@ -58,8 +58,11 @@ void main() {
     final off = n.sync();
     await pumpEventQueue();
     expect([sessions, stops], [2, 1]);
-    n.started(true);
+    // The one after it was let in before the switch was read: it ends there.
+    await n.started(true);
     expect(await off, isTrue);
+    await pumpEventQueue();
+    expect([sessions, stops], [2, 2]);
 
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final again = n.sync();

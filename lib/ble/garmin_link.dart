@@ -292,7 +292,7 @@ class GarminLink {
   Future<void> _streaming(bool whole) async {
     final host = _host;
     final stored = await host?.deriveSoFar() ?? false;
-    _night.started(
+    await _night.started(
         whole && stored && !lastSyncRefused && !(host?.sessionFailed ?? true));
   }
 

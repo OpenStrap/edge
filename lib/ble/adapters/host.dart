@@ -336,7 +336,7 @@ class BandHost {
   /// when it could not be stored (it stays buffered for the next commit).
   Future<bool> deriveSoFar() async {
     await _vendorWrites;
-    final stored = await _commit();
+    final stored = await _commit(all: true);
     await _pokeDerive();
     return stored;
   }

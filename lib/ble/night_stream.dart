@@ -112,11 +112,14 @@ class NightStream {
     return answer.future;
   }
 
-  /// The session's history is in and it goes on streaming.
-  void started(bool ok) {
+  /// The session's history is in and it goes on streaming, unless it was
+  /// switched off while that came in.
+  Future<void> started(bool ok) async {
+    final running = _running;
     _streaming = true;
     final a = _answer;
     if (a != null && !a.isCompleted) a.complete(ok);
+    if (!await wanted() && running != null && _running == running) await stop();
   }
 
   /// Has the next night start by itself: [nightWait] from now when it is night,
