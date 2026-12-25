@@ -53,11 +53,15 @@ Duration untilNight(DateTime now) => nightEndSec(now) != null
     ? Duration.zero
     : DateTime(now.year, now.month, now.day, _kNightFromHour).difference(now);
 
+bool get _headless => switch (WidgetsBinding.instance.lifecycleState) {
+      null || AppLifecycleState.detached => true,
+      _ => false,
+    };
+
 /// [nightEndSec] for a device whose detailed recording is on. Null in a
 /// headless isolate, which does not live long enough to hold a night.
 Future<int?> nightStreamUntil(String family, String deviceId) async {
-  final state = WidgetsBinding.instance.lifecycleState;
-  if (state == null || state == AppLifecycleState.detached) return null;
+  if (_headless) return null;
   final end = nightEndSec(DateTime.now());
   return end != null && await detailedRecording(family, deviceId) ? end : null;
 }
@@ -127,7 +131,8 @@ class NightStream {
   /// a sleeping phone's timers being late, and when a session ends.
   Future<void> arm({Duration nightWait = Duration.zero}) async {
     try {
-      if (_running != null || !await wanted() || _running != null) return;
+      if (_headless || _running != null) return;
+      if (!await wanted() || _running != null) return;
       _next?.cancel();
       final wait = untilNight(DateTime.now());
       _next = Timer(

@@ -219,6 +219,7 @@ Future<void> main() async {
       child: const OpenStrapApp(),
     ),
   );
+  armNights();
 }
 
 /// Run an optional startup init, swallowing (but logging) any failure so it can

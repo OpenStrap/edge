@@ -66,6 +66,14 @@ bool screenReadsForeground(AppLifecycleState? state) =>
     state != AppLifecycleState.paused &&
     state != AppLifecycleState.detached;
 
+/// A wearable that sends its detail only live has its night recorded from here
+/// (`ble/night_stream.dart`), at launch and on every return to the app. A no-op
+/// unless its switch is on.
+void armNights() {
+  unawaited(GarminLink.instance.armNight());
+  unawaited(HelioStrapLink.instance.armNight());
+}
+
 class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final _guideRunner = GuideRunner(navigatorKey: _navigatorKey);
@@ -76,7 +84,6 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
     settingsRestoredSignal.addListener(_onSettingsRestored);
     unawaited(LocalDb.setForeground(
         screenReadsForeground(WidgetsBinding.instance.lifecycleState)));
-    _armNights();
     // Hand the BYOK provider config to AppState (briefing generation + the
     // key-aware AI notification schedule live there).
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -96,13 +103,6 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       final app = context.read<AppState>();
       if (app.isPaired) app.openSession();
     });
-  }
-
-  /// A wearable that sends its detail only live has the night recorded from
-  /// here (`ble/night_stream.dart`); a no-op unless its switch is on.
-  void _armNights() {
-    unawaited(GarminLink.instance.armNight());
-    unawaited(HelioStrapLink.instance.armNight());
   }
 
   void _onSettingsRestored() {
@@ -157,7 +157,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
     if (state == AppLifecycleState.resumed) {
       AppLock.instance.onResume();
       unawaited(LocalDb.setForeground(true));
-      _armNights();
+      armNights();
       app.resumeDerivationRetention();
       // The user may have flipped our notification switch either way in OS
       // Settings while we were backgrounded. Drop the cached authorization
