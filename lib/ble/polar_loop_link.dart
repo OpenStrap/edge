@@ -37,6 +37,7 @@ import 'adapters/gatt_link.dart';
 import 'adapters/host.dart' show BandHost;
 import 'adapters/polar_loop.dart';
 import 'ble_state.dart' show withSecondaryLinkSlot;
+import 'night_stream.dart' show detailedRecording;
 
 /// `sync_cursor` name as the host namespaces the adapter's cursor.
 String _cursorItem(String deviceId) => '$kPolarLoopCursor:$deviceId';
@@ -93,6 +94,9 @@ class PolarLoopLink {
   /// A ceiling on one session, for a device that goes quiet mid-way.
   static const Duration _defaultWindow = Duration(minutes: 5);
 
+  /// The same with our own recordings to collect: megabytes, not kilobytes.
+  static const Duration _recordingWindow = Duration(minutes: 30);
+
   /// The device answered during the last session.
   bool lastSyncHeard = false;
 
@@ -121,6 +125,7 @@ class PolarLoopLink {
       'failed': lastSyncFailed,
       'cursor': await LocalDb.getCursor(_cursorItem(id)),
       'autosCursor': await LocalDb.getCursor('$kPolarLoopAutosCursor:$id'),
+      'recordingSince': await LocalDb.getCursor('$kPolarLoopRecCursor:$id'),
       'sessionActive': _inflight != null,
     };
   }
@@ -129,7 +134,7 @@ class PolarLoopLink {
   /// device answered, the sync ran to its end, and every row landed.
   /// SERIALISED: a second call while one is in flight is a no-op rather than a
   /// second radio session over the same peripheral.
-  Future<bool> sync({Duration window = _defaultWindow}) {
+  Future<bool> sync({Duration? window}) {
     // A second caller (a manual tap during a background sync) shares the
     // running sync's answer instead of reporting a connection it never tried.
     final running = _inflight;
@@ -153,7 +158,7 @@ class PolarLoopLink {
     return _inflight = f;
   }
 
-  Future<bool> _sync(Duration window) async {
+  Future<bool> _sync(Duration? window) async {
     // Read before the first await: a "delete everything" that lands while this
     // sync is parked on the link slot or still connecting must find it here.
     final resetGen = ResetGate.generation;
@@ -224,7 +229,11 @@ class PolarLoopLink {
               resetGeneration: resetGen);
           if (_stale(deviceId, forgets, resetGen)) return false;
           _host = h;
-          await h.run(link).timeout(window, onTimeout: () {
+          final ceiling = window ??
+              ((h.adapter as PolarLoopAdapter).recordingSince != null
+                  ? _recordingWindow
+                  : _defaultWindow);
+          await h.run(link).timeout(ceiling, onTimeout: () {
             timedOut = true;
             _log('session ceiling reached; ending it.');
           });
@@ -314,6 +323,9 @@ class PolarLoopLink {
         autosCursor:
             await LocalDb.getCursor('$kPolarLoopAutosCursor:$deviceId'),
         tzOffsetAt: (w) => w.timeZoneOffset.inMinutes,
+        record: await detailedRecording(kPolarLoop.id, deviceId),
+        recordingSince: int.tryParse(
+            await LocalDb.getCursor('$kPolarLoopRecCursor:$deviceId') ?? ''),
         profile: profileFrom(profile?.call(), DateTime.now()),
       ),
       deviceId: deviceId,

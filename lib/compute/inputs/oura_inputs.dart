@@ -277,12 +277,18 @@ final Map<String, Cell> kOuraStrapNightColumn = {
 /// [window] (a stored sleep window: its envelope, or its value), by the rule
 /// [withStrapSessions] merges them by: one source per [kBeatSourceBucketMs],
 /// the one with most beats in it, ties to the ring.
-Future<bool> ouraStrapOwnsNight(String deviceId, Object? window) async {
+Future<bool> ouraStrapOwnsNight(String deviceId, Object? window) async =>
+    await nightBeatOwner(kOuraFamily, deviceId, window) == 'strap';
+
+/// Whose beats own most of the night in [window]: `'strap'`, the wearable's
+/// `'own'`, or null when neither gave any.
+Future<String?> nightBeatOwner(
+    String family, String deviceId, Object? window) async {
   final ids = LocalDb.sessionSensorSources;
   final v = window is Map && window['value'] is Map ? window['value'] : window;
-  if (ids.isEmpty || v is! Map) return false;
+  if (v is! Map) return null;
   final on = v['onset_ms'], off = v['offset_ms'];
-  if (on is! num || off is! num) return false;
+  if (on is! num || off is! num) return null;
   final db = await LocalDb.instance;
   final rows = await db.rawQuery(
     "SELECT CASE WHEN source IN (${ids.map((s) => "'$s'").join(', ')}) "
@@ -291,7 +297,7 @@ Future<bool> ouraStrapOwnsNight(String deviceId, Object? window) async {
     'WHERE ((device_id = ? AND device_family = ?) '
     'OR source IN (${ids.map((s) => "'$s'").join(', ')})) '
     'AND rec_ts >= ? AND rec_ts <= ?',
-    [deviceId, kOuraFamily, on ~/ 1000 - 60, off ~/ 1000 + 60],
+    [deviceId, family, on ~/ 1000 - 60, off ~/ 1000 + 60],
   );
   final beats = [
     for (final r in rows)
@@ -305,5 +311,5 @@ Future<bool> ouraStrapOwnsNight(String deviceId, Object? window) async {
   for (final (g, src) in beats) {
     if (owner[g] == src) strap += src == '' ? -1 : 1;
   }
-  return strap > 0;
+  return beats.isEmpty ? null : (strap > 0 ? 'strap' : 'own');
 }

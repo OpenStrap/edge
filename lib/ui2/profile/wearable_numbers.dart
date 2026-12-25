@@ -17,7 +17,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../ble/adapters/_registry.dart'
     show DeviceCategory, categoryOf, kBandRegistry, kThermometer;
 import '../../ble/session_link.dart' show SessionLink;
+import '../../ble/night_stream.dart' show detailedRecordingCursor;
 import '../../compute/inputs/canonical.dart';
+import '../../compute/inputs/garmin_inputs.dart' show kPolarLoopFamily;
+import '../../compute/inputs/raw_inputs.dart';
 import '../../compute/inputs/validation_bands.dart' show kTruthBandRows;
 import '../../data/day_label.dart' show todayLabel;
 import '../../data/db.dart' show LocalDb;
@@ -198,6 +201,8 @@ String? methodText(AppLocalizations l, String? method) => switch (method) {
   'rhr_only_partial' => l.wearableMethodRhrOnly,
   kPartialReadinessMethod => l.wearableMethodPartialComposite,
   kStrapReadinessMethod => l.wearableMethodRhrStrapComposite,
+  kOwnBeatsReadinessMethod => l.wearableMethodRhrOwnBeats,
+  kRawStagesMethod => l.wearableMethodRawStages,
   kDeviceHrvReadinessMethod => l.wearableMethodDeviceHrvComposite,
   kDeviceRmssdMethod => l.wearableMethodDeviceRmssd,
   'hr_1min_zone_minutes' => l.wearableMethodZoneMinutes,
@@ -914,6 +919,10 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                           child: Switch(value: on, onChanged: _set))),
             ]),
           ),
+          if (wearable && on && kRawFamilies.contains(w.adapter)) ...[
+            const SizedBox(height: S.x5),
+            _DetailedRecordingRow(w.adapter),
+          ],
           if (wearable) ...[
             const SizedBox(height: S.x5),
             WearableUnlocks(w.adapter, always: true),
@@ -921,6 +930,58 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
         ]),
         );
       },
+    );
+  }
+}
+
+/// Switches a wearable's detailed recording (`ble/night_stream.dart`). It takes
+/// effect at the next sync.
+class _DetailedRecordingRow extends StatefulWidget {
+  final String adapterId;
+  const _DetailedRecordingRow(this.adapterId);
+
+  @override
+  State<_DetailedRecordingRow> createState() => _DetailedRecordingRowState();
+}
+
+class _DetailedRecordingRowState extends State<_DetailedRecordingRow> {
+  bool _on = false;
+
+  String get _key => detailedRecordingCursor(widget.adapterId);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final on = await LocalDb.getCursor(_key) == '1';
+      if (mounted) setState(() => _on = on);
+    } catch (_) {/* stays off */}
+  }
+
+  Future<void> _flip() async {
+    try {
+      await LocalDb.setCursor(_key, _on ? '0' : '1');
+    } catch (e) {
+      debugPrint('[devices] detailed recording not saved: $e');
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final l = _l(c);
+    return Surface(
+      pad: const EdgeInsets.symmetric(horizontal: S.x4),
+      child: SetRow(LucideIcons.activity, C.teal, l.deviceDetailedTitle,
+          sub: widget.adapterId == kPolarLoopFamily
+              ? l.deviceDetailedDeviceSub
+              : l.deviceDetailedNightSub,
+          toggle: _on,
+          onTap: _flip),
     );
   }
 }

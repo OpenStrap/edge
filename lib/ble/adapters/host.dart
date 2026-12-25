@@ -62,6 +62,7 @@ class _Second {
   double? skinTempC;
   double? deviceRmssdMs;
   double? deviceRespBrpm;
+  (double, double, double)? accelG;
   final List<int> rr = [];
 
   /// Parallel to [rr] when the beats were timed ([beatEndTimesMs]).
@@ -326,6 +327,18 @@ class BandHost {
     }
     await _vendorWrites;
     _reading.value = null;
+    await _pokeDerive();
+  }
+
+  /// Commit what the session has banked and have it derived, with the session
+  /// still running: a night's stream follows the history it fetched.
+  Future<void> deriveSoFar() async {
+    await _vendorWrites;
+    await _commit();
+    await _pokeDerive();
+  }
+
+  Future<void> _pokeDerive() async {
     // A wearable's day derives off what its sync banked, and nothing on the
     // band's path notices a secondary link's rows.
     if (_stored && adapter.entry.category == DeviceCategory.wearable) {
@@ -542,6 +555,7 @@ class BandHost {
     if (s.skinTempC != null) slot.skinTempC = s.skinTempC;
     if (s.deviceRmssdMs != null) slot.deviceRmssdMs = s.deviceRmssdMs;
     if (s.deviceRespBrpm != null) slot.deviceRespBrpm = s.deviceRespBrpm;
+    if (s.accelG != null) slot.accelG = s.accelG;
     // An arrival-stamped strap's beats keep their own times, off the chain.
     // A second's beats are timed together, however many samples carry them
     // (a sensor sending one beat per record): timed one at a time, each
@@ -633,6 +647,7 @@ class BandHost {
         if (fresh.skinTempC != null) slot.skinTempC = fresh.skinTempC;
         slot.deviceRmssdMs = fresh.deviceRmssdMs ?? slot.deviceRmssdMs;
         slot.deviceRespBrpm = fresh.deviceRespBrpm ?? slot.deviceRespBrpm;
+        slot.accelG = fresh.accelG ?? slot.accelG;
         if (slot.beatTs.length == slot.rr.length &&
             fresh.beatTs.length == fresh.rr.length) {
           slot.beatTs.addAll(fresh.beatTs);
@@ -703,6 +718,7 @@ class BandHost {
           skinTempC: slot.skinTempC,
           deviceRmssdMs: slot.deviceRmssdMs,
           deviceRespBrpm: slot.deviceRespBrpm,
+          accelG: slot.accelG,
           beatTsMs: slot.beatTs.length == slot.rr.length && slot.rr.isNotEmpty
               ? slot.beatTs
               : null,

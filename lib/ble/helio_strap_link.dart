@@ -27,6 +27,7 @@ import 'adapters/_registry.dart';
 import 'adapters/adapter.dart' show ReplayBandLink;
 import 'adapters/gatt_link.dart';
 import 'adapters/helio_strap.dart';
+import 'night_stream.dart';
 import 'adapters/host.dart' show BandHost;
 import '../sync/reset_gate.dart';
 import 'ble_state.dart' show withSecondaryLinkSlot;
@@ -418,7 +419,6 @@ class HelioStrapLink {
   /// Bumped by every forget. A sync that saw it move since it started
   /// does not connect, whatever its `_deviceId` says.
   int _forgets = 0;
-  bool _busy = false;
 
   /// How many syncs got past the slot wait to a connect attempt. Under a test
   /// `connect()` has no plugin and fails, so the return value alone cannot
@@ -444,11 +444,17 @@ class HelioStrapLink {
   /// auth key, the handshake failed, or no required characteristic was
   /// found. SERIALISED: a second call while one is in flight is a no-op
   /// rather than a second radio session over the same peripheral.
-  Future<bool> sync() {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync().whenComplete(() => _busy = false);
-  }
+  ///
+  /// With detailed recording on, a night's sync stays connected and banks the
+  /// strap's acceleration ([NightStream]); this still answers once the stored
+  /// history is in.
+  Future<bool> sync() => _night.sync();
+
+  late final NightStream _night = NightStream(_sync, stop: stop,
+      wanted: () async {
+    final id = (await pairedHelioStrapRow())?['id'] as String?;
+    return id != null && await nightStreamUntil(kHelioStrap.id, id) != null;
+  });
 
   Future<bool> _sync() async {
     // Read before the first await: a "delete everything" that lands while
@@ -524,9 +530,19 @@ class HelioStrapLink {
           }
           final anchor = DateTime.now().millisecondsSinceEpoch ~/ 1000;
           _anchorSec = anchor;
+          final detailed = await detailedRecording(kHelioStrap.id, deviceId);
           final h = host = BandHost(
             resetGeneration: resetGen,
-            adapter: HelioStrapAdapter(nowSeconds: () => anchor),
+            adapter: detailed
+                ? HelioStrapAdapter(
+                    detailed: true,
+                    secondHrSince: int.tryParse(await LocalDb.getCursor(
+                            '$kHelioSecondHrCursor:$deviceId') ??
+                        ''),
+                    streamUntilSec:
+                        await nightStreamUntil(kHelioStrap.id, deviceId),
+                  )
+                : HelioStrapAdapter(nowSeconds: () => anchor),
             deviceId: deviceId,
             onLog: (m) => debugPrint('[helio_strap] $m'),
             onNote: _handleNote,
@@ -582,11 +598,20 @@ class HelioStrapLink {
   bool lastSyncFailed = false;
 
   void _handleNote(String key, Object? value) {
+    if (key == kNightStreamNote) unawaited(_streaming(value == true));
     if (key == kHelioNoKeyNote ||
         key == kHelioAuthFailedNote ||
         key == kHelioIncompleteNote) {
       lastSyncFailed = true;
     }
+  }
+
+  /// The history is in and the session goes on: derive it, then answer the
+  /// sync that asked.
+  Future<void> _streaming(bool whole) async {
+    final host = _host;
+    await host?.deriveSoFar();
+    _night.started(whole && !lastSyncFailed && !(host?.sessionFailed ?? true));
   }
 
   /// Bank one reply verbatim (owner rulings R1-R3): a chunked-transport
@@ -629,6 +654,8 @@ class HelioStrapLink {
     Future<Uint8List?> Function()? authKeyReader,
     Duration firstReplyTimeout = const Duration(milliseconds: 100),
     Duration quietTimeout = const Duration(milliseconds: 20),
+    bool detailed = false,
+    int? streamUntilSec,
   }) async {
     _deviceId = deviceId;
     lastSyncFailed = false;
@@ -641,6 +668,10 @@ class HelioStrapLink {
         authKeyReader: authKeyReader,
         firstReplyTimeout: firstReplyTimeout,
         quietTimeout: quietTimeout,
+        detailed: detailed,
+        streamUntilSec: streamUntilSec,
+        streamQuiet: quietTimeout,
+        streamPause: quietTimeout,
       ),
       deviceId: deviceId,
       onLog: (m) => debugPrint('[helio_strap] $m'),

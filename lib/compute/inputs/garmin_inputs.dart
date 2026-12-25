@@ -117,13 +117,14 @@ Future<Substrate> sparseHrSubstrate(
     return Substrate.empty;
   }
   final db = await LocalDb.instance;
-  final rows = await db.rawQuery(
+  final stored = await db.rawQuery(
     'SELECT rec_ts, hr, skin_temp_c FROM decoded_onehz '
     'WHERE device_id = ? AND device_family = ? AND rec_ts >= ? '
     'AND rec_ts <= ? AND hr > 0 ORDER BY rec_ts',
     [deviceId, family, from, to],
   );
-  if (rows.isEmpty) return Substrate.empty;
+  if (stored.isEmpty) return Substrate.empty;
+  final rows = thinToCadence(stored, kHrCadenceSec[family]!);
   // A device that stores temperature as its own records (the Helio's rounds
   // start on their own seconds) has readings on rows with no HR, which the
   // query above drops. Each such reading joins the HR row of the same
@@ -149,6 +150,41 @@ Future<Substrate> sparseHrSubstrate(
   }
   return constructWearable(
       () => _sparseHrSubstrate(family, deviceId, withTemp, withSkinTemp));
+}
+
+/// Rows in one cadence bucket before it counts as a second-by-second run.
+const int _kDenseBucketRows = 30;
+
+/// [rows] (by `rec_ts`) with every second-by-second stretch folded to one row
+/// per [cadenceSec], its mean HR and temperature at its first second. The day
+/// is read at the cadence its method family is baselined at, so a night banked
+/// every second must not outweigh the rest of the day. Rows already at the
+/// device's own cadence come back untouched.
+List<Map<String, Object?>> thinToCadence(
+    List<Map<String, Object?>> rows, int cadenceSec) {
+  int bucket(Map<String, Object?> r) =>
+      (r['rec_ts'] as num).toInt() ~/ cadenceSec;
+  num mean(Iterable<num> v) => v.reduce((a, b) => a + b) / v.length;
+  final out = <Map<String, Object?>>[];
+  for (var i = 0; i < rows.length;) {
+    var j = i + 1;
+    while (j < rows.length && bucket(rows[j]) == bucket(rows[i])) {
+      j++;
+    }
+    final run = rows.sublist(i, j);
+    i = j;
+    if (run.length < _kDenseBucketRows) {
+      out.addAll(run);
+      continue;
+    }
+    final temps = [for (final r in run) ?(r['skin_temp_c'] as num?)];
+    out.add({
+      'rec_ts': run.first['rec_ts'],
+      'hr': mean(run.map((r) => r['hr'] as num)).round(),
+      'skin_temp_c': temps.isEmpty ? null : mean(temps),
+    });
+  }
+  return out;
 }
 
 Substrate _sparseHrSubstrate(String family, String deviceId,
