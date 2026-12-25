@@ -532,6 +532,37 @@ void main() {
       expect(find.textContaining('still fires at the wake time'), findsNothing);
     });
 
+    testWidgets('the note drops the promise when the wake time passes',
+        (t) async {
+      // The screen can stay open across the wake time while disconnected;
+      // the tick must drop the note's promise without any other rebuild.
+      final now = clock.now();
+      final armed = DateTime(now.year, now.month, now.day, now.hour, now.minute)
+          .add(const Duration(minutes: 2));
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: armed,
+              state: AlarmArmState.confirmed,
+              alarms: [
+                AlarmItem(
+                  id: 'a1',
+                  hour: armed.hour,
+                  minute: armed.minute,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      expect(find.textContaining('may buzz early'), findsOneWidget);
+
+      await t.pump(const Duration(minutes: 3));
+      expect(find.textContaining('may buzz early'), findsNothing);
+      expect(find.textContaining('Smart Wake · '), findsOneWidget);
+    });
+
     testWidgets('armed alarm without a smart wake window shows no interval',
         (t) async {
       await t.pumpWidget(MaterialApp(

@@ -692,6 +692,41 @@ void main() {
         reason: 'the flag names the previous epoch, not the armed one');
   });
 
+  test('a legacy flag (no epoch name) is revalidated, not trusted blindly',
+      () async {
+    // Installs from before alarm_confirmed_epoch: the flag is there, the name
+    // is not. With the arm's own SET stamp and no recorded fire it keeps the
+    // confirmation and records the name; without the stamp it reads
+    // unconfirmed (an interrupted replacement leaves no matching evidence).
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': 1785000000,
+      'alarm_epoch_confirmed': true,
+      'alarm_set_at_ms': DateTime.now().millisecondsSinceEpoch,
+    });
+    final withStamp = AppState.forTesting();
+    await withStamp.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      withStamp.dispose();
+    });
+    expect(withStamp.alarmConfirmed, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt('alarm_confirmed_epoch'), 1785000000,
+        reason: 'adopted into the epoch-bound form');
+
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': 1785000000,
+      'alarm_epoch_confirmed': true,
+    });
+    final withoutStamp = AppState.forTesting();
+    await withoutStamp.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      withoutStamp.dispose();
+    });
+    expect(withoutStamp.alarmConfirmed, isFalse);
+  });
+
   test('a confirmation naming the armed epoch survives a relaunch', () async {
     SharedPreferences.setMockInitialValues({
       'alarm_epoch': 1785000000,

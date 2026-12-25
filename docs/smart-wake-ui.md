@@ -28,7 +28,16 @@ Wecker-Editors zu finden — und bei Einmal-Weckern gar nicht. Die wichtigsten S
 |---|---|
 | Wecker-Editor (Sheet) | Block heißt **„Smart Wake“** (in RU/ZH & Co. der lokalisierte Name aus `alarmSmartWakeTag`, z. B. „Умный будильник“) mit Mond-Icon; Auswahl **Off · 15 · 30 · 45 · 60 min**; Hinweis unter den Chips wechselt mit der Auswahl (an: „Vibriert im Leichtschlaf früher — weckt aber spätestens zur gewählten Zeit.“ / aus: „Aus — der Wecker weckt zur eingestellten Zeit.“) |
 | Wecker-Editor bei Einmal-Weckern | statt Stille eine Zeile: „Smart Wake gibt es nur bei wiederkehrenden Weckern. Einmal-Wecker wecken zur eingestellten Zeit.“ |
-| Alarm-Screen, gestellter Alarm | **in der Status-Karte** (unter der Status-Pill) ein Mond-Hinweis mit **Intervall**: „Smart Wake · 06:00 – 06:30 · vibriert früher im Leichtschlaf und weckt trotzdem zur Weckzeit.“ (nur wenn der gestellte Wecker ein Fenster > 0 hat). Die Zusage erscheint nur bei bestätigtem Alarm **und** noch bevorstehender Weckzeit; sonst nur das Intervall (ein abgelaufener Epoch ist bereits ausgelöst oder verpasst). |
+| Alarm-Screen, gestellter Alarm | **in der Status-Karte** (unter der Status-Pill) ein Mond-Hinweis mit **Intervall**: „Smart Wake · 06:00 – 06:30 · vibriert früher im Leichtschlaf und weckt trotzdem zur Weckzeit.“ (nur wenn der gestellte Wecker ein Fenster > 0 hat). Die Zusage erscheint nur bei bestätigtem Alarm **und** noch bevorstehender Weckzeit — sie
+verschwindet per `_AlarmTick` von selbst, wenn die Weckzeit bei offenem Screen
+überschritten wird. Sonst nur das Intervall (ein abgelaufener Epoch ist bereits ausgelöst
+oder verpasst).
+
+Bestätigung ist an den Epoch gebunden (`alarm_confirmed_epoch`); das Flag allein genügt
+nicht (eine unterbrochene Ersetzung kann das alte Flag beim neuen Epoch hinterlassen).
+Alte Installationen ohne Epoch-Name werden beim ersten Start validiert (SET-Zeitstempel
+vorhanden, kein `alarm_fired_for_epoch` für diesen Epoch) und in die epoch-gebundene
+Form übernommen; sonst gilt der Alarm als unbestätigt. |
 | Alarm-Liste | Tag „Smart Wake · N Min.“ bleibt (bestand) |
 
 ## 60 Minuten

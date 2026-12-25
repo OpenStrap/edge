@@ -415,7 +415,11 @@ class AlarmScreenView extends StatelessWidget {
                   const SizedBox(height: S.x3),
                 ],
                 if (at != null) ...[
-                  Surface(
+                  // Rebuilt when the armed instant passes (see [_AlarmTick]):
+                  // the wake-time promise in the note below must drop with
+                  // it, not wait for the next unrelated rebuild. A pinned
+                  // [now] keeps the frozen clock for tests and goldens.
+                  _AlarmTick.wrap(at, now, (n) => Surface(
                     // The armed alarm card is the "now" of tonight. With a
                     // Smart Wake window on the armed alarm, the window is the
                     // whole point of that night, so it sits in this card
@@ -429,8 +433,8 @@ class AlarmScreenView extends StatelessWidget {
                         ),
                         Text(
                           armedLabel != null
-                              ? '${_whichDay(c, at, currentNow)} · $armedLabel'
-                              : _whichDay(c, at, currentNow),
+                              ? '${_whichDay(c, at, n)} · $armedLabel'
+                              : _whichDay(c, at, n),
                           style: F.cap.copyWith(color: p.ink2),
                         ),
                         const SizedBox(height: S.x3),
@@ -451,12 +455,12 @@ class AlarmScreenView extends StatelessWidget {
                             // elapsed epoch already fired or was missed; an
                             // unconfirmed one may never fire at all.
                             confirmed: state == AlarmArmState.confirmed &&
-                                at.isAfter(currentNow),
+                                at.isAfter(n),
                           ),
                         ],
                       ],
                     ),
-                  ),
+                  )),
                   if (_stateDetail(c, state) case final detail?) ...[
                     const SizedBox(height: S.x3),
                     StatusCard(
