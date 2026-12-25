@@ -415,7 +415,15 @@ class AlarmScreenView extends StatelessWidget {
                   const SizedBox(height: S.x3),
                 ],
                 if (at != null) ...[
-                  Surface(
+                  // Rebuilt when the armed instant passes (see [_AlarmTick]):
+                  // the wake-time promise in the note below must drop with
+                  // it, not wait for the next unrelated rebuild. A pinned
+                  // [now] keeps the frozen clock for tests and goldens.
+                  _AlarmTick.wrap(at, now, (n) => Surface(
+                    // The armed alarm card is the "now" of tonight. With a
+                    // Smart Wake window on the armed alarm, the window is the
+                    // whole point of that night, so it sits in this card
+                    // rather than only as a tag inside the alarm list.
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -425,8 +433,8 @@ class AlarmScreenView extends StatelessWidget {
                         ),
                         Text(
                           armedLabel != null
-                              ? '${_whichDay(c, at, currentNow)} · $armedLabel'
-                              : _whichDay(c, at, currentNow),
+                              ? '${_whichDay(c, at, n)} · $armedLabel'
+                              : _whichDay(c, at, n),
                           style: F.cap.copyWith(color: p.ink2),
                         ),
                         const SizedBox(height: S.x3),
@@ -435,9 +443,24 @@ class AlarmScreenView extends StatelessWidget {
                           _stateColor(state),
                           icon: _stateIcon(state),
                         ),
+                        if (armedSmartWakeWindowForAlarms(
+                                epoch: at.millisecondsSinceEpoch ~/ 1000,
+                                alarms: alarms) case final smart?) ...[
+                          const SizedBox(height: S.x3),
+                          _SmartWakeWindowNote(
+                            windowEnd: smart.windowEnd,
+                            minutes: smart.minutes,
+                            // Only an arm still ahead of us AND confirmed by
+                            // the band may repeat the wake-time promise. An
+                            // elapsed epoch already fired or was missed; an
+                            // unconfirmed one may never fire at all.
+                            confirmed: state == AlarmArmState.confirmed &&
+                                at.isAfter(n),
+                          ),
+                        ],
                       ],
                     ),
-                  ),
+                  )),
                   if (_stateDetail(c, state) case final detail?) ...[
                     const SizedBox(height: S.x3),
                     StatusCard(
@@ -760,6 +783,59 @@ class AlarmScreenView extends StatelessWidget {
           'This is the time the app last sent, but the band never confirmed it. Set it again while connected if you need to be sure.',
       AlarmArmState.none => null,
     };
+  }
+}
+
+/// One line under the armed alarm: the Smart Wake window that applies to
+/// THIS arming, written as the interval it really is (wake time minus
+/// [minutes] .. [windowEnd]) — not just a badge. The promise that the alarm
+/// still fires at the window end is part of the same note, because the window
+/// is the one thing on this screen that may buzz earlier than the time shown.
+class _SmartWakeWindowNote extends StatelessWidget {
+  final DateTime windowEnd;
+  final int minutes;
+
+  /// The band confirmed the armed alarm. Only then may the note repeat the
+  /// promise that the alarm still fires at the wake time; an unconfirmed or
+  /// pending arm cannot support it (the same rule the state card follows).
+  final bool confirmed;
+
+  const _SmartWakeWindowNote({
+    required this.windowEnd,
+    required this.minutes,
+    required this.confirmed,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final start = windowEnd.subtract(Duration(minutes: minutes));
+    final startText = AlarmScreenView._hhmm(start);
+    final endText = AlarmScreenView._hhmm(windowEnd);
+    final l10n = l;
+    final range = l10n?.alarmSmartWakeRange(startText, endText) ??
+        '$startText – $endText';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: S.x1 / 2),
+          child: Icon(LucideIcons.moon, size: 14, color: p.on(C.purple)),
+        ),
+        const SizedBox(width: S.x2),
+        Expanded(
+          child: Text(
+            confirmed
+                ? (l10n?.alarmSmartWakeWindowNote(range) ??
+                    'Smart Wake · $range · may buzz early in light sleep and still fires at the wake time.')
+                : (l10n?.alarmSmartWakeRangeOnly(range) ??
+                    'Smart Wake · $range'),
+            style: F.cap.copyWith(color: p.ink2),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -1395,9 +1471,20 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            uiText(c, 'Smart wake window'),
-                            style: F.body.copyWith(color: p.ink),
+                          Row(
+                            children: [
+                              Icon(LucideIcons.moon,
+                                  size: 16, color: p.on(C.purple)),
+                              const SizedBox(width: S.x2),
+                              Expanded(
+                                child: Text(
+                                  l?.alarmSmartWakeTitle ?? 'Smart Wake',
+                                  style: F.body.copyWith(
+                                      color: p.ink,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: S.x2),
                           ChoiceTiles<int>(
@@ -1408,18 +1495,30 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                               (15, l?.focusTimerMinutes(15) ?? '15 min'),
                               (30, l?.focusTimerMinutes(30) ?? '30 min'),
                               (45, l?.focusTimerMinutes(45) ?? '45 min'),
+                              (60, l?.focusTimerMinutes(60) ?? '60 min'),
                             ],
                             onPick: (m) => setState(() => _smartWindow = m),
                           ),
-                          if (_smartWindow > 0) ...[
-                            const SizedBox(height: S.x2),
-                            Text(
-                              l?.alarmSmartWakeSheetHint ??
-                                  'Buzzes early during light sleep — still fires at the wake time either way.',
-                              style: F.cap.copyWith(color: p.ink3),
-                            ),
-                          ],
+                          const SizedBox(height: S.x2),
+                          Text(
+                            _smartWindow > 0
+                                ? (l?.alarmSmartWakeSheetHint ??
+                                    'Buzzes early during light sleep — still fires at the wake time either way.')
+                                : (l?.alarmSmartWakeSheetOffHint ??
+                                    'Off — the alarm wakes you at the set time.'),
+                            style: F.cap.copyWith(color: p.ink3),
+                          ),
                         ],
+                      ),
+                    ),
+                  ] else ...[
+                    Divider(color: p.line, height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: S.x3),
+                      child: Text(
+                        l?.alarmSmartWakeOnceOnly ??
+                            'Smart Wake is for recurring alarms. One-time alarms wake at the set time.',
+                        style: F.cap.copyWith(color: p.ink3),
                       ),
                     ),
                   ],

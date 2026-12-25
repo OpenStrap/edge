@@ -70,6 +70,8 @@ final _sameOnPurpose = <String>{
   // the unit's symbol, the same in these languages
   for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh'])
     '$code:bpUnit',
+  // the German brand name the feature carries in every German sentence
+  'de:alarmSmartWakeRangeOnly',
   'it:dataExportFormatDb', // spelled the same in Italian
 };
 

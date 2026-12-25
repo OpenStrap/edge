@@ -6966,7 +6966,52 @@ class AppState extends ChangeNotifier {
   /// that key existed gets 0, i.e. no floor (the old accept-any behaviour).
   void _seedAlarmFromPrefs(int epoch, SharedPreferences prefs) {
     _alarm.set(epoch, prefs.getInt('alarm_set_at_ms') ?? 0);
-    _alarm.confirmed = prefs.getBool('alarm_epoch_confirmed') ?? false;
+    // The confirmation names the epoch it belongs to. A bare flag would let
+    // an interrupted replacement (new epoch written, old flag still true)
+    // present the new arm as confirmed.
+    //
+    // Rows written by the version before `alarm_confirmed_epoch` existed have
+    // the flag without the name. They are NOT trusted outright (that is the
+    // interrupted-replacement case), and the normal reconnect path will not
+    // repair them (the scheduler skips an unchanged epoch). So one legacy
+    // record is revalidated here on the first seed that sees it: the flag
+    // survives only when the arm it describes is still the one on the band,
+    // its SET was this arm's (`alarm_set_at_ms` ≥ the arm) and no fire has
+    // been recorded since — otherwise it reads unconfirmed, which is the
+    // honest state the user can clear by setting the alarm again.
+    final confirmedEpoch = prefs.getInt('alarm_confirmed_epoch');
+    final confirmed = prefs.getBool('alarm_epoch_confirmed') ?? false;
+    final bool verified;
+    if (confirmedEpoch != null) {
+      // Epoch-bound from a write by this version: the names must agree.
+      verified = confirmedEpoch == epoch && confirmed;
+    } else if (confirmed) {
+      // Legacy flag: revalidate once instead of trusting it (the flag could
+      // be the previous epoch's, see above). The arm that set it left an
+      // `alarm_set_at_ms` for THIS epoch and nothing has recorded a fire of
+      // it since; an interrupted replacement leaves the old arm's stamp with
+      // a new epoch, and a fire leaves `alarm_fired_for_epoch`.
+      // The SET stamp must also BELONG to this arm: written before the
+      // wake time it armed (an interrupted replacement leaves the previous
+      // arm's stamp, which is an earlier wake time's write — a stamp after
+      // this epoch is impossible for the arm that set it) and not older
+      // than the epoch it claims to arm. The stamp is wall ms; the epoch
+      // is the wake time in seconds, so a valid SET is always earlier.
+      final setAtMs = prefs.getInt('alarm_set_at_ms');
+      final firedFor = prefs.getInt('alarm_fired_for_epoch');
+      verified = setAtMs != null &&
+          setAtMs > 0 &&
+          setAtMs <= epoch * 1000 + const Duration(minutes: 5).inMilliseconds &&
+          firedFor != epoch;
+      if (verified) {
+        // Adopt the legacy confirmation into the epoch-bound form so the
+        // next seed does not have to revalidate it again.
+        unawaited(prefs.setInt('alarm_confirmed_epoch', epoch));
+      }
+    } else {
+      verified = false;
+    }
+    _alarm.confirmed = verified;
     // Only an offload extension moves the grace-window end past
     // `alarm_set_at_ms + grace`; it persists that end here so a relaunch inside
     // it keeps showing "Setting alarm…". (`alarm_latch_alert` is the later
@@ -7534,6 +7579,14 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     // A newer arm (or a clear) during the await owns what is persisted now.
     if (_disposed || _armGen != gen) return;
+    // Drop any earlier arm's confirmation BEFORE writing this epoch. A
+    // stop between the two writes then leaves a new epoch with NO
+    // confirmation (a legacy flag from the old arm would otherwise be
+    // revalidated against the old arm's `alarm_set_at_ms` and read as this
+    // arm's). The writes below write ours right after.
+    await prefs.remove('alarm_epoch_confirmed');
+    await prefs.remove('alarm_confirmed_epoch');
+    if (_disposed || _armGen != gen) return;
     // Asked again right before the epoch write: the helper awaits, and a clear
     // or newer arm in those gaps must not be overwritten by this older epoch.
     if (!await saveArmedAlarmEpoch(prefs, epoch, armedFor,
@@ -7543,12 +7596,25 @@ class AppState extends ChangeNotifier {
     if (_disposed || _armGen != gen) return;
     await prefs.setInt('alarm_set_at_ms', setAtMs);
     if (_disposed || _armGen != gen) return;
-    // Not confirmed yet — event 56 (below, in _handleAlarmEvent) flips this.
-    await prefs.setBool('alarm_epoch_confirmed', echoed);
+    // Not confirmed yet — event 56 (below, in _handleAlarmEvent) flips this,
+    // and it can land during any of the awaits above WITHOUT changing
+    // `_armGen` (same arm). Read the machine's live confirmation instead of
+    // only [echoed]: writing `echoed:false` over a confirmation that already
+    // arrived would leave the flag true with the name 0, which the seed then
+    // rejects (no re-arm for an unchanged epoch → stuck "not confirmed").
+    final confirmedNow = echoed || _alarm.confirmed;
+    await prefs.setBool('alarm_epoch_confirmed', confirmedNow);
+    await prefs.setInt('alarm_confirmed_epoch', confirmedNow ? epoch : 0);
     if (_disposed || _armGen != gen) return;
     await prefs.remove('alarm_fired_for_epoch');
     if (_disposed || _armGen != gen) return;
     if (echoed) {
+      await _finishEchoConfirmed(prefs, gen);
+      return;
+    }
+    if (confirmedNow) {
+      // Event 56 got in first (same arm): self-confirmed out of the grace
+      // window, same as the echoed reply.
       await _finishEchoConfirmed(prefs, gen);
       return;
     }
@@ -7695,6 +7761,10 @@ class AppState extends ChangeNotifier {
       // A newer arm during the await owns the persisted flag now.
       if (_disposed || _armGen != gen || _savedAlarm != epoch) return;
       await prefs.setBool('alarm_epoch_confirmed', true);
+      // A newer arm can land during that write too: naming the older epoch
+      // then would overwrite the newer arm's name and hide its confirmation.
+      if (_disposed || _armGen != gen || _savedAlarm != epoch) return;
+      await prefs.setInt('alarm_confirmed_epoch', epoch);
       await _finishEchoConfirmed(prefs, gen);
       return;
     }
@@ -7947,6 +8017,7 @@ class AppState extends ChangeNotifier {
     // An arm that landed during the await owns the persisted epoch now.
     if (_armGen == gen) await prefs.remove('alarm_epoch');
     if (_armGen == gen) await prefs.remove('alarm_epoch_confirmed');
+    if (_armGen == gen) await prefs.remove('alarm_confirmed_epoch');
     if (_armGen == gen) await prefs.remove('alarm_fired_for_epoch');
     if (_armGen == gen) await prefs.remove('smart_wake_fired_epoch');
     // 'alarm_schedule_cleared' tells an import that an empty schedule means
@@ -8009,11 +8080,21 @@ class AppState extends ChangeNotifier {
         // Its absence after a SET is the tell that the write never took.
         _log('[alarm] strap CONFIRMED arm — ALARM_SET (event $id) received.');
         final gen = _armGen;
+        // Capture the epoch THIS 56 confirms BEFORE any await: a newer arm
+        // landing during the writes below replaces `_savedAlarm`, and the
+        // name must be the arm the event belonged to, not the newer one.
+        final confirmedEpoch = _savedAlarm ?? device.alarmEpoch;
+        final confirmedGen = gen;
         unawaited(() async {
           try {
             final prefs = await SharedPreferences.getInstance();
             // A newer arm during the await is not the one 56 confirmed.
-            if (_armGen != gen) return;
+            if (_armGen != confirmedGen || confirmedEpoch == null) return;
+            // Name the epoch first: the flag alone is what older code reads,
+            // and a stop between the two writes must leave the name of the
+            // arm whose 56 this was, never a name for a newer epoch.
+            await prefs.setInt('alarm_confirmed_epoch', confirmedEpoch);
+            if (_armGen != confirmedGen) return;
             await prefs.setBool('alarm_epoch_confirmed', true);
           } catch (e) {
             _log('[alarm] persisting confirmation failed: $e');
@@ -8082,6 +8163,8 @@ class AppState extends ChangeNotifier {
       await prefs.remove('alarm_epoch');
       if (_armGen != gen) return;
       await prefs.remove('alarm_epoch_confirmed');
+      if (_armGen != gen) return;
+      await prefs.remove('alarm_confirmed_epoch');
       if (_armGen != gen) return;
       await prefs.remove('alarm_fired_for_epoch');
       // A newer arm may have latched its own early buzz while the removes

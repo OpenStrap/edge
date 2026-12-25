@@ -637,7 +637,8 @@ class AlarmItem {
   final String label;
   final bool enabled;
 
-  /// Smart Wake Window in minutes (0 = off; otherwise 15/30/45).
+  /// Smart Wake Window in minutes (0 = off; the editor offers 15/30/45/60,
+  /// read back clamped to 0..120).
   final int smartWindowMinutes;
 
   /// Last local modification time (unix ms), used for backup merge resolution.
