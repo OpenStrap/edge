@@ -446,7 +446,12 @@ class AlarmScreenView extends StatelessWidget {
                           _SmartWakeWindowNote(
                             windowEnd: smart.windowEnd,
                             minutes: smart.minutes,
-                            confirmed: state == AlarmArmState.confirmed,
+                            // Only an arm still ahead of us AND confirmed by
+                            // the band may repeat the wake-time promise. An
+                            // elapsed epoch already fired or was missed; an
+                            // unconfirmed one may never fire at all.
+                            confirmed: state == AlarmArmState.confirmed &&
+                                at.isAfter(currentNow),
                           ),
                         ],
                       ],
@@ -819,7 +824,7 @@ class _SmartWakeWindowNote extends StatelessWidget {
           child: Text(
             confirmed
                 ? (l10n?.alarmSmartWakeWindowNote(range) ??
-                    'Smart Wake · $range · buzzes early in light sleep and still fires at the wake time.')
+                    'Smart Wake · $range · may buzz early in light sleep and still fires at the wake time.')
                 : (l10n?.alarmSmartWakeRangeOnly(range) ??
                     'Smart Wake · $range'),
             style: F.cap.copyWith(color: p.ink2),

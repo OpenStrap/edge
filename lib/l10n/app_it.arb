@@ -3324,7 +3324,7 @@
   "alarmSmartWakeTitle": "Sveglia intelligente",
   "alarmSmartWakeOnceOnly": "Sveglia intelligente è disponibile solo per le sveglie ricorrenti. Le sveglie una tantum suonano all’ora impostata.",
   "alarmSmartWakeRange": "{start} – {end}",
-  "alarmSmartWakeWindowNote": "Sveglia intelligente · {range} · vibra prima nel sonno leggero e suona comunque all’ora della sveglia.",
+  "alarmSmartWakeWindowNote": "Sveglia intelligente · {range} · può vibrare prima nel sonno leggero e suona comunque all’ora della sveglia.",
   "alarmSmartWakeRangeOnly": "Sveglia intelligente · {range}",
   "alarmTurnOffAll": "Disattiva tutte le sveglie",
   "alarmAllTurnedOff": "Tutte le sveglie disattivate",

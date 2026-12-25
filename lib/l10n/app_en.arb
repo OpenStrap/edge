@@ -20786,7 +20786,7 @@
   "alarmSmartWakeTitle": "Smart Wake",
   "alarmSmartWakeOnceOnly": "Smart Wake is for recurring alarms. One-time alarms wake at the set time.",
   "alarmSmartWakeRange": "{start} – {end}",
-  "alarmSmartWakeWindowNote": "Smart Wake · {range} · buzzes early in light sleep and still fires at the wake time.",
+  "alarmSmartWakeWindowNote": "Smart Wake · {range} · may buzz early in light sleep and still fires at the wake time.",
   "alarmSmartWakeRangeOnly": "Smart Wake · {range}",
   "@alarmSmartWakeRange": {"description": "Interval of the smart wake window: start – wake time.", "placeholders": {"start": {"type": "String"}, "end": {"type": "String"}}},
   "@alarmSmartWakeRangeOnly": {"description": "Interval of the smart wake window without the wake-time promise (band not confirmed).", "placeholders": {"range": {"type": "String"}}},

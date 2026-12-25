@@ -10494,7 +10494,7 @@
   "alarmSmartWakeTitle": "Умный будильник",
   "alarmSmartWakeOnceOnly": "Умный будильник доступен только для повторяющихся будильников. Разовые будильники срабатывают в заданное время.",
   "alarmSmartWakeRange": "{start} – {end}",
-  "alarmSmartWakeWindowNote": "Умный будильник · {range} · вибрирует раньше в лёгком сне и всё равно разбудит в назначенное время подъёма.",
+  "alarmSmartWakeWindowNote": "Умный будильник · {range} · может вибрировать раньше в лёгком сне и всё равно разбудит в назначенное время подъёма.",
   "alarmSmartWakeRangeOnly": "Умный будильник · {range}",
   "alarmTurnOffAll": "Выключить все будильники",
   "alarmAllTurnedOff": "Все будильники выключены",

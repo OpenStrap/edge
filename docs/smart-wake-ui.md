@@ -28,7 +28,7 @@ Wecker-Editors zu finden — und bei Einmal-Weckern gar nicht. Die wichtigsten S
 |---|---|
 | Wecker-Editor (Sheet) | Block heißt **„Smart Wake“** (in RU/ZH & Co. der lokalisierte Name aus `alarmSmartWakeTag`, z. B. „Умный будильник“) mit Mond-Icon; Auswahl **Off · 15 · 30 · 45 · 60 min**; Hinweis unter den Chips wechselt mit der Auswahl (an: „Vibriert im Leichtschlaf früher — weckt aber spätestens zur gewählten Zeit.“ / aus: „Aus — der Wecker weckt zur eingestellten Zeit.“) |
 | Wecker-Editor bei Einmal-Weckern | statt Stille eine Zeile: „Smart Wake gibt es nur bei wiederkehrenden Weckern. Einmal-Wecker wecken zur eingestellten Zeit.“ |
-| Alarm-Screen, gestellter Alarm | **in der Status-Karte** (unter der Status-Pill) ein Mond-Hinweis mit **Intervall**: „Smart Wake · 06:00 – 06:30 · vibriert früher im Leichtschlaf und weckt trotzdem zur Weckzeit.“ (nur wenn der gestellte Wecker ein Fenster > 0 hat). Die Zusage erscheint nur bei bestätigtem Alarm; sonst nur das Intervall. |
+| Alarm-Screen, gestellter Alarm | **in der Status-Karte** (unter der Status-Pill) ein Mond-Hinweis mit **Intervall**: „Smart Wake · 06:00 – 06:30 · vibriert früher im Leichtschlaf und weckt trotzdem zur Weckzeit.“ (nur wenn der gestellte Wecker ein Fenster > 0 hat). Die Zusage erscheint nur bei bestätigtem Alarm **und** noch bevorstehender Weckzeit; sonst nur das Intervall (ein abgelaufener Epoch ist bereits ausgelöst oder verpasst). |
 | Alarm-Liste | Tag „Smart Wake · N Min.“ bleibt (bestand) |
 
 ## 60 Minuten
@@ -38,7 +38,8 @@ Die Auswahl wird um **60 min** erweitert. Die bestehende Logik trägt das ohne E
 - `AlarmItem.fromRow` klemmt bereits auf `0..120`.
 - `armedSmartWakeWindow` / `inSmartWakeWindow` akzeptieren beliebige Minuten.
 - `HighFreqWakeWindow.planFromRows` rechnet `preSyncAt = targetWake − (Fenster + 45 min)`
-  → bei 60 min = 105 min Vorlauf. Getestet in
+  → bei 60 min = 105 min Vorlauf (gilt, wenn der Zweig `scheduled_alarm` gewählt wird;
+  ein aktiver Habitual-Plan hat Vorrang). Getestet in
   `test/high_freq_wake_window_presync_test.dart`.
 
 Bewusste Folge (Produktentscheidung): Mit 60 min kann das Band bis zu einer Stunde vor

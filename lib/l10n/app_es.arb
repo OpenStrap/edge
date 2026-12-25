@@ -4764,7 +4764,7 @@
   "alarmSmartWakeTitle": "Despertar suave",
   "alarmSmartWakeOnceOnly": "Despertar suave solo está disponible en alarmas recurrentes. Las alarmas puntuales suenan a la hora elegida.",
   "alarmSmartWakeRange": "{start} – {end}",
-  "alarmSmartWakeWindowNote": "Despertar suave · {range} · vibra antes en sueño ligero y sigue sonando a la hora de despertar.",
+  "alarmSmartWakeWindowNote": "Despertar suave · {range} · puede vibrar antes en sueño ligero y sigue sonando a la hora de despertar.",
   "alarmSmartWakeRangeOnly": "Despertar suave · {range}",
   "alarmTurnOffAll": "Desactivar todas las alarmas",
   "alarmAllTurnedOff": "Todas las alarmas desactivadas",
