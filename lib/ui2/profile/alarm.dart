@@ -446,6 +446,7 @@ class AlarmScreenView extends StatelessWidget {
                           _SmartWakeWindowNote(
                             windowEnd: smart.windowEnd,
                             minutes: smart.minutes,
+                            confirmed: state == AlarmArmState.confirmed,
                           ),
                         ],
                       ],
@@ -785,9 +786,15 @@ class _SmartWakeWindowNote extends StatelessWidget {
   final DateTime windowEnd;
   final int minutes;
 
+  /// The band confirmed the armed alarm. Only then may the note repeat the
+  /// promise that the alarm still fires at the wake time; an unconfirmed or
+  /// pending arm cannot support it (the same rule the state card follows).
+  final bool confirmed;
+
   const _SmartWakeWindowNote({
     required this.windowEnd,
     required this.minutes,
+    required this.confirmed,
   });
 
   @override
@@ -804,14 +811,17 @@ class _SmartWakeWindowNote extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: S.x1 ~/ 2),
+          padding: const EdgeInsets.only(top: S.x1 / 2),
           child: Icon(LucideIcons.moon, size: 14, color: p.on(C.purple)),
         ),
         const SizedBox(width: S.x2),
         Expanded(
           child: Text(
-            l10n?.alarmSmartWakeWindowNote(range) ??
-                'Smart Wake · $range · buzzes early in light sleep, otherwise at the wake time.',
+            confirmed
+                ? (l10n?.alarmSmartWakeWindowNote(range) ??
+                    'Smart Wake · $range · buzzes early in light sleep and still fires at the wake time.')
+                : (l10n?.alarmSmartWakeRangeOnly(range) ??
+                    'Smart Wake · $range'),
             style: F.cap.copyWith(color: p.ink2),
           ),
         ),
@@ -1457,11 +1467,13 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                               Icon(LucideIcons.moon,
                                   size: 16, color: p.on(C.purple)),
                               const SizedBox(width: S.x2),
-                              Text(
-                                l?.alarmSmartWakeTitle ?? 'Smart Wake',
-                                style: F.body.copyWith(
-                                    color: p.ink,
-                                    fontWeight: FontWeight.w600),
+                              Expanded(
+                                child: Text(
+                                  l?.alarmSmartWakeTitle ?? 'Smart Wake',
+                                  style: F.body.copyWith(
+                                      color: p.ink,
+                                      fontWeight: FontWeight.w600),
+                                ),
                               ),
                             ],
                           ),

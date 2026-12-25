@@ -475,10 +475,35 @@ void main() {
                 ),
               ])));
       // The armed card names the window: 06:00 – 06:30, between the
-      // wake time and the window length — not just the tag.
+      // wake time and the window length — not just the tag. Confirmed arm:
+      // the note may repeat that the alarm still fires at the wake time.
       const note = 'Smart Wake · 06:00 – 06:30 · buzzes early in light '
-          'sleep, otherwise at the wake time.';
+          'sleep and still fires at the wake time.';
       expect(find.text(note), findsOneWidget);
+    });
+
+    testWidgets('an unconfirmed arm shows the interval, not the promise',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.unknown,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      expect(find.text('Smart Wake · 06:00 – 06:30'), findsOneWidget);
+      expect(find.textContaining('still fires at the wake time'), findsNothing);
     });
 
     testWidgets('armed alarm without a smart wake window shows no interval',

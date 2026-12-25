@@ -15,8 +15,9 @@ Wecker-Editors zu finden — und bei Einmal-Weckern gar nicht. Die wichtigsten S
 ## Leitplanken (aus der Gate-Entscheidung, unverändert)
 
 1. **Der Bandalarm bleibt heilig.** Nichts an der UI darf versprechen, dass der Alarm
-   „nur“ zur Weckzeit feuert. Der Satz „der Bandalarm bleibt in jedem Fall gestellt“
-   steht direkt dort, wo das Fenster gewählt wird.
+   „nur“ zur Weckzeit feuert. Der Satz „vibriert früher im Leichtschlaf — weckt aber
+   spätestens zur gewählten Zeit“ steht direkt dort, wo das Fenster gewählt wird; die
+   Zusage am armierten Alarm erscheint nur, wenn das Band den Alarm bestätigt hat.
 2. **Ehrlich:** kein „weckt erfrischt“, nur „vibriert früher im Leichtschlaf“.
 3. **Journal-Cofaktoren werden nie benannt** (kein „Alkohol erkannt“).
 4. **Keine neue Logik** in diesem PR: Detektor, Fensterprüfung und Fallback sind unberührt.
@@ -27,7 +28,7 @@ Wecker-Editors zu finden — und bei Einmal-Weckern gar nicht. Die wichtigsten S
 |---|---|
 | Wecker-Editor (Sheet) | Block heißt **„Smart Wake“** (in RU/ZH & Co. der lokalisierte Name aus `alarmSmartWakeTag`, z. B. „Умный будильник“) mit Mond-Icon; Auswahl **Off · 15 · 30 · 45 · 60 min**; Hinweis unter den Chips wechselt mit der Auswahl (an: „Vibriert im Leichtschlaf früher — weckt aber spätestens zur gewählten Zeit.“ / aus: „Aus — der Wecker weckt zur eingestellten Zeit.“) |
 | Wecker-Editor bei Einmal-Weckern | statt Stille eine Zeile: „Smart Wake gibt es nur bei wiederkehrenden Weckern. Einmal-Wecker wecken zur eingestellten Zeit.“ |
-| Alarm-Screen, gestellter Alarm | unter der Status-Karte ein Mond-Hinweis mit **Intervall**: „Smart Wake · 06:00 – 06:30 · vibriert früher im Leichtschlaf, sonst zur Weckzeit.“ (nur wenn der gestellte Wecker ein Fenster > 0 hat) |
+| Alarm-Screen, gestellter Alarm | **in der Status-Karte** (unter der Status-Pill) ein Mond-Hinweis mit **Intervall**: „Smart Wake · 06:00 – 06:30 · vibriert früher im Leichtschlaf und weckt trotzdem zur Weckzeit.“ (nur wenn der gestellte Wecker ein Fenster > 0 hat). Die Zusage erscheint nur bei bestätigtem Alarm; sonst nur das Intervall. |
 | Alarm-Liste | Tag „Smart Wake · N Min.“ bleibt (bestand) |
 
 ## 60 Minuten
@@ -39,6 +40,11 @@ Die Auswahl wird um **60 min** erweitert. Die bestehende Logik trägt das ohne E
 - `HighFreqWakeWindow.planFromRows` rechnet `preSyncAt = targetWake − (Fenster + 45 min)`
   → bei 60 min = 105 min Vorlauf. Getestet in
   `test/high_freq_wake_window_presync_test.dart`.
+
+Bewusste Folge (Produktentscheidung): Mit 60 min kann das Band bis zu einer Stunde vor
+der Weckzeit vibrieren, wenn der Detektor Leichtschlaf sieht. Der feste Alarm auf dem Band
+bleibt gestellt und feuert zur Weckzeit weiter — der frühe Buzz ist ein zusätzliches
+Angebot, kein Ersatz. Wer das nicht will, wählt ein kürzeres Fenster oder Off.
 
 ## Bewusst nicht enthalten
 

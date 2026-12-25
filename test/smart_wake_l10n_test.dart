@@ -17,6 +17,7 @@ const _smartWakeKeys = [
   'alarmSmartWakeSheetOffHint',
   'alarmSmartWakeRange',
   'alarmSmartWakeWindowNote',
+  'alarmSmartWakeRangeOnly',
 ];
 
 Map<String, dynamic> _arb(String code) =>
@@ -68,6 +69,27 @@ void main() {
       expect(arb['alarmSmartWakeWindowNote'],
           isNot(en['alarmSmartWakeWindowNote']),
           reason: code);
+    }
+  });
+
+  test('the generated getters speak each locale, not english', () {
+    // The ARB files can be localized while the generated lookup still hands
+    // back the English sentence (a stale gen-l10n, or a key the generator
+    // dropped). Read through the same getters the UI calls.
+    final enL = lookupAppLocalizations(const Locale('en'));
+    final enTitle = enL.alarmSmartWakeTitle;
+    final enNote = enL.alarmSmartWakeWindowNote('06:00 – 06:30');
+    for (final locale in AppLocalizations.supportedLocales) {
+      final code = locale.languageCode;
+      if (code == 'en' || code == 'de') continue;
+      final l = lookupAppLocalizations(locale);
+      expect(l.alarmSmartWakeTitle, isNot(enTitle), reason: code);
+      expect(l.alarmSmartWakeWindowNote('06:00 – 06:30'), isNot(enNote),
+          reason: code);
+      expect(l.alarmSmartWakeOnceOnly, isNot(enL.alarmSmartWakeOnceOnly),
+          reason: code);
+      expect(l.alarmSmartWakeRangeOnly('06:00 – 06:30'),
+          contains('06:00 – 06:30'), reason: code);
     }
   });
 
