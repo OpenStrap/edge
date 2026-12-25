@@ -167,6 +167,11 @@ class NeutralSample {
   final double? deviceRmssdMs;
   final double? deviceRespBrpm;
 
+  /// This second's mean acceleration in g, or null when the device sent none.
+  /// Lands in `decoded_onehz.ax/ay/az`, the columns a band's gravity uses; the
+  /// axes are the device's own, which is all an angle CHANGE needs.
+  final (double x, double y, double z)? accelG;
+
   /// Anything the band emitted that we do not have a column for, under the
   /// band's OWN name for it (owner rulings R1-R3: capture everything, decide
   /// what to do with it later). Never an input to a derivation, never in a
@@ -194,6 +199,7 @@ class NeutralSample {
     this.skinTempC,
     this.deviceRmssdMs,
     this.deviceRespBrpm,
+    this.accelG,
     this.vendor = const <String, Object?>{},
     this.beatTsMs,
     this.gapMs = 0,

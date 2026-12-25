@@ -73,6 +73,7 @@ import 'inputs/garmin_inputs.dart'
         kWearableFamilies,
         methodFamily;
 import 'inputs/oura_inputs.dart' show kOuraFamily, ouraStrapOwnsNight;
+import 'inputs/raw_inputs.dart' show rawNightBlock;
 import 'inputs/ultrahuman_inputs.dart' show ultrahumanDayBlock;
 import 'hr_max.dart'
     show
@@ -2449,7 +2450,12 @@ const String kAnalyticsPin = '4011a04b7d94e563f3143d8c5adf99896443f4e9';
 // parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
 // the huami start-date and gen5 type-gate changes that landed on main after it.
 // Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-const String kProtocolPin = '32b5604cba7295aecb643c2d1105d50f0f89b8a6';
+// REPIN @ 4e16567: protocol feat/raw-wearables (#140), new parsers for what a
+// Polar Loop, a Helio Strap and a Garmin watch bank with detailed recording on.
+// On the way: v24 status docs and getters, a stricter Pebble packet window. NO
+// kAlgoVersion bump: no stored row came from these parsers before, and WHOOP
+// output is the same (freeze goldens).
+const String kProtocolPin = '4e16567d78d2b98c89a7b559b3cf49c6644be56c';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -5409,7 +5415,11 @@ class DerivationEngine {
             (searchSub.lastTs ?? -1) < _localDayLabelToSec(dayId)
         ? await wearableNight(range.$1, range.$2)
         : null;
-    if (ownNight != null) vendorNights = [...vendorNights, ownNight];
+    if (ownNight != null) {
+      vendorNights = ownNight.source == kRawNightSource
+          ? [ownNight, ...vendorNights]
+          : [...vendorNights, ownNight];
+    }
     String? stagingKey;
     if ((revisions != null && !debugDisableStagedSleepCache) || checkpointPlan != null) {
       try {
@@ -7853,6 +7863,14 @@ class DerivationEngine {
     // confirmed) — drives the Sleep screen's "is this right?" prompt + the
     // manual-edit affordance. Carried verbatim from the segmentation candidate.
     bundle['sleep_source'] = day.sleepSource;
+    // What of a wearable's day came off its own raw seconds
+    // (inputs/raw_inputs.dart). Never on a band's day.
+    if (isWearableFamily(daySub.deviceFamily) && daySub.deviceIds.length == 1) {
+      final raw = await rawNightBlock(
+          daySub.deviceFamily!, daySub.deviceIds.single,
+          sleepSource: day.sleepSource, window: day.sleepJson['window']);
+      if (raw != null) bundle['raw_night'] = raw;
+    }
     // A sparse watch's day (inputs/canonical.dart): our own HR-led night,
     // served beside the watch's. Never on a band's day.
     final hrNight = await sparseHrNight(daySub,
@@ -8316,7 +8334,8 @@ class DerivationEngine {
       }
       // Method, family and class on each envelope of a wearable's day
       // (inputs/canonical.dart). A band's day is untouched.
-      tagEnvelopes(bundle['clinical'] as Map?, daySub.deviceFamily);
+      tagEnvelopes(bundle['clinical'] as Map?, daySub.deviceFamily,
+          rawNight: bundle['raw_night']);
 
       // DB writes + notification the pure compute deferred to us (DB-owning isolate).
       for (final w in blocks.sessionHrrWrites) {
@@ -8552,7 +8571,8 @@ class DerivationEngine {
           provisionalReadiness: ((bundle['clinical'] as Map?)?[
                   'readiness_composite'] as Map?)?['provisional'] ==
               true,
-          deviceHrvNight: deviceHrvNight(bundle)),
+          deviceHrvNight: deviceHrvNight(bundle),
+          rawNight: bundle['raw_night']),
       // Absent tonight means gone: an earlier pass's device night RMSSD
       // must not outlive the readings that made it.
       clearIfAbsent: const {'ln_rmssd_dev'},
@@ -9017,6 +9037,12 @@ class DerivationEngine {
     SleepSessionCandidate prev,
     SleepSessionCandidate next,
   ) {
+    // One device's night staged off its raw seconds, against its own hypnogram:
+    // ours either way round, whichever is longer.
+    if (prev.deviceId != null && prev.deviceId == next.deviceId) {
+      final had = prev.flags.contains(kRawNightFlag);
+      if (had != next.flags.contains(kRawNightFlag)) return had;
+    }
     final vendorWins = next.sleepSource == 'vendor_staged' &&
         prev.sleepSource != 'vendor_staged' &&
         vendorEdgesAgree(next.sleepOnsetSec, next.sleepOffsetSec,

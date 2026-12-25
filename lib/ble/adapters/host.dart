@@ -35,6 +35,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import '../../data/db.dart';
 import '../../data/models.dart';
 import '../../sync/reset_gate.dart';
+import '../night_stream.dart' show kNightStreamNote;
 import '../sensor_firmware.dart';
 import '_registry.dart' show DeviceCategory, TimeAnchor;
 import 'adapter.dart';
@@ -62,6 +63,7 @@ class _Second {
   double? skinTempC;
   double? deviceRmssdMs;
   double? deviceRespBrpm;
+  (double, double, double)? accelG;
   final List<int> rr = [];
 
   /// Parallel to [rr] when the beats were timed ([beatEndTimesMs]).
@@ -326,6 +328,20 @@ class BandHost {
     }
     await _vendorWrites;
     _reading.value = null;
+    await _pokeDerive();
+  }
+
+  /// Commit what the session has banked and have it derived, with the session
+  /// still running: a night's stream follows the history it fetched. False
+  /// when it could not be stored (it stays buffered for the next commit).
+  Future<bool> deriveSoFar() async {
+    await _vendorWrites;
+    final stored = await _commit(all: true);
+    await _pokeDerive();
+    return stored;
+  }
+
+  Future<void> _pokeDerive() async {
     // A wearable's day derives off what its sync banked, and nothing on the
     // band's path notices a secondary link's rows.
     if (_stored && adapter.entry.category == DeviceCategory.wearable) {
@@ -379,7 +395,9 @@ class BandHost {
         }
         if (notesAfterVendorWrites) {
           _vendorWrites = _vendorWrites.then((_) {
-            if (_vendorFailed) {
+            // Says the session goes on, not that something was saved: its link
+            // reads the failure off [sessionFailed].
+            if (_vendorFailed && key != kNightStreamNote) {
               onLog('[${adapter.id}] $key held back: a vendor write failed.');
             } else {
               onNote?.call(key, value);
@@ -542,6 +560,7 @@ class BandHost {
     if (s.skinTempC != null) slot.skinTempC = s.skinTempC;
     if (s.deviceRmssdMs != null) slot.deviceRmssdMs = s.deviceRmssdMs;
     if (s.deviceRespBrpm != null) slot.deviceRespBrpm = s.deviceRespBrpm;
+    if (s.accelG != null) slot.accelG = s.accelG;
     // An arrival-stamped strap's beats keep their own times, off the chain.
     // A second's beats are timed together, however many samples carry them
     // (a sensor sending one beat per record): timed one at a time, each
@@ -633,6 +652,7 @@ class BandHost {
         if (fresh.skinTempC != null) slot.skinTempC = fresh.skinTempC;
         slot.deviceRmssdMs = fresh.deviceRmssdMs ?? slot.deviceRmssdMs;
         slot.deviceRespBrpm = fresh.deviceRespBrpm ?? slot.deviceRespBrpm;
+        slot.accelG = fresh.accelG ?? slot.accelG;
         if (slot.beatTs.length == slot.rr.length &&
             fresh.beatTs.length == fresh.rr.length) {
           slot.beatTs.addAll(fresh.beatTs);
@@ -703,6 +723,7 @@ class BandHost {
           skinTempC: slot.skinTempC,
           deviceRmssdMs: slot.deviceRmssdMs,
           deviceRespBrpm: slot.deviceRespBrpm,
+          accelG: slot.accelG,
           beatTsMs: slot.beatTs.length == slot.rr.length && slot.rr.isNotEmpty
               ? slot.beatTs
               : null,

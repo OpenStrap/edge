@@ -61,6 +61,8 @@
 // can be re-run over what was already banked.
 
 import 'dart:async';
+import 'dart:io' show zlib;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -71,6 +73,7 @@ import 'package:pointycastle/export.dart' show AESEngine, ECBBlockCipher, KeyPar
 import '../../compute/substrate.dart' show plausibleHrOrNull;
 import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
+import '../night_stream.dart';
 import '_registry.dart';
 import 'adapter.dart';
 import 'inbox.dart';
@@ -121,6 +124,10 @@ const String kHelioIncompleteNote = 'helio_fetch_incomplete';
 /// counted in whole local days: the fetch starts at the local midnight this
 /// many days before today.
 const Duration kHelioFetchWindow = Duration(days: 2);
+
+/// Adapter-side `sync_cursor` name: the newest second of [HelioStrapAdapter]'s
+/// per-second heart rate already banked.
+const String kHelioSecondHrCursor = 'helio_second_hr';
 
 /// The secure-storage key the adapter reads from and the pairing screen
 /// writes to — shared so the two can never drift onto different items.
@@ -302,7 +309,26 @@ class HelioStrapAdapter extends BandAdapter {
   final Duration firstReplyTimeout;
   final Duration quietTimeout;
 
+  /// Detailed recording (night_stream.dart): also read the strap's heart rate
+  /// of every second, from [secondHrSince] on. Off: the strap's per-minute
+  /// history alone.
+  final bool detailed;
+  final int? secondHrSince;
+
+  /// Stay connected after the history and bank the strap's acceleration until
+  /// this Unix second. Null: end with the history.
+  final int? streamUntilSec;
+
+  /// How long the acceleration may go quiet before its run is taken as over
+  /// (the strap ends one itself after a minute), and the pause before the next.
+  final Duration streamQuiet, streamPause;
+
   HelioStrapAdapter({
+    this.detailed = false,
+    this.secondHrSince,
+    this.streamUntilSec,
+    this.streamQuiet = const Duration(seconds: 2),
+    this.streamPause = const Duration(seconds: 1),
     int Function()? nowSeconds,
     Future<Uint8List?> Function()? authKeyReader,
     this.authTimeout = const Duration(seconds: 8),
@@ -587,9 +613,109 @@ class HelioStrapAdapter extends BandAdapter {
       }
       if (strayRaw.isNotEmpty) yield SampleBatch(const [], raw: strayRaw);
       if (incomplete) yield const BandNote(kHelioIncompleteNote);
+
+      if (detailed) {
+        // Its own cursor, not the window above: two days of seconds would be
+        // most of a megabyte over the air on every sync.
+        final from = math.max(secondHrSince ?? 0, nowSeconds() - 86400);
+        final hr = await _secondHr(link, controlInbox, dataInbox,
+            DateTime.fromMillisecondsSinceEpoch(from * 1000), now);
+        final rows = [
+          for (final (sec, bpm) in hr)
+            if (plausibleSec(sec))
+              NeutralSample(
+                  anchor: TimeAnchor.measured, tsEpoch: sec, hr: bpm),
+        ];
+        if (rows.isNotEmpty) {
+          yield SampleBatch(rows);
+          yield VendorScalars(const [],
+              cursors: {kHelioSecondHrCursor: '${rows.last.tsEpoch}'});
+        }
+      }
+      final until = streamUntilSec;
+      if (until != null && nowSeconds() < until) {
+        yield BandNote(kNightStreamNote, !incomplete);
+        yield* _streamAccel(link, until);
+      }
     } finally {
       await subData.cancel();
       await subControl.cancel();
+    }
+  }
+
+  /// The strap's heart rate of every second since [since]. Newer firmware
+  /// keeps it as plain records, older as compressed blocks and refuses the
+  /// type it does not know, so each is asked in turn. Empty when none answered.
+  Future<List<(int, int)>> _secondHr(BandLink link, Inbox<Uint8List> control,
+      Inbox<Uint8List> data, DateTime since, DateTime now) async {
+    for (final type in const [
+      kHuami2021TypeSecondHr,
+      kHuami2021TypeSecondHrV2,
+      kHuami2021TypeSecondHrV1,
+    ]) {
+      var refused = false;
+      final round = await _fetchOneRound(link, control, data, type, since,
+          since.timeZoneOffset.inMinutes, now,
+          checkStart: false,
+          anyCount: type != kHuami2021TypeSecondHr,
+          firstReplyTimeout: firstReplyTimeout,
+          quietTimeout: quietTimeout,
+          strayRaw: [],
+          onFailed: () => refused = true);
+      if (round == null) {
+        if (refused) continue;
+        return const []; // nothing newer
+      }
+      if (type == kHuami2021TypeSecondHr) {
+        return parseHuami2021SecondHr(round.bytes);
+      }
+      try {
+        return parseHuami2021SecondHrBlocks(
+            Uint8List.fromList(zlib.decode(round.bytes)));
+      } catch (e) {
+        link.log('helio_strap: per-second heart rate did not unpack.');
+        return const [];
+      }
+    }
+    link.log('helio_strap: this firmware keeps no per-second heart rate.');
+    return const [];
+  }
+
+  /// The strap's acceleration, one mean a second, until [until] or the link
+  /// goes. Its seconds are the phone's: a packet is a fraction of a second old.
+  Stream<BandEvent> _streamAccel(BandLink link, int until) async* {
+    final inbox = Inbox<(int, List<int>)>();
+    final sub = link.notify(kHuami2021RawDataChar).listen(inbox.add,
+        onDone: inbox.close,
+        onError: (Object _) => inbox.close());
+    // The strap answers its control writes only while someone listens.
+    final control =
+        link.notify(kHuami2021RawControlChar).listen((_) {}, onError: (_) {});
+    final seconds = AccelSeconds();
+    try {
+      for (var empty = 0; empty < 5 && nowSeconds() < until;) {
+        for (final w in kHuami2021RawStart) {
+          if (!await link.write(kHuami2021RawControlChar, w)) return;
+        }
+        var got = false;
+        while (nowSeconds() < until) {
+          final r = await inbox.next(streamQuiet);
+          if (r == null) break;
+          final g = parseHuami2021RawAccel(r.$2);
+          if (g == null) continue;
+          got = true;
+          final s = seconds.add(r.$1, g);
+          if (s != null) yield SampleBatch([s]);
+        }
+        empty = got ? 0 : empty + 1;
+        await Future<void>.delayed(streamPause);
+      }
+      final last = seconds.take();
+      if (last != null) yield SampleBatch([last]);
+      await link.write(kHuami2021RawControlChar, kHuami2021RawStop);
+    } finally {
+      await sub.cancel();
+      await control.cancel();
     }
   }
 
@@ -769,6 +895,7 @@ Future<_FetchRound?> _fetchOneRound(
   required List<Uint8List> strayRaw,
   required void Function() onFailed,
   required bool checkStart,
+  bool anyCount = false,
 }) async {
   for (var attempt = 0; attempt <= 2; attempt++) {
     // A frame that arrived late for an EARLIER round (a previous type, or
@@ -858,7 +985,10 @@ Future<_FetchRound?> _fetchOneRound(
 
     final countOk = buffer.ok &&
         endStatus != null &&
-        huami2021FetchCountMatches(type, start.expected, buffer.bytes.length);
+        // A compressed round announces its unpacked size.
+        (anyCount ||
+            huami2021FetchCountMatches(
+                type, start.expected, buffer.bytes.length));
     if (!countOk) {
       // ack(keep), discard, retry same cursor. The replies are archived,
       // not decoded.
