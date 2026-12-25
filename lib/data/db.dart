@@ -57,6 +57,7 @@ import '../models/activity_suggestion.dart';
 import '../compute/accepted_naps.dart';
 import '../compute/nap_edits.dart' show NapEditKind;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
+import '../compute/inputs/raw_inputs.dart' show kRawFamilies;
 import '../compute/manual_session.dart' show sampleSpansSec;
 import '../compute/vendor_sleep.dart' show VendorEpoch, VendorNight;
 import 'journal_fields.dart';
@@ -8942,7 +8943,12 @@ class LocalDb {
     var ops = 2;
     // A sample with no heart side (a temperature record) leaves the second's
     // beats alone: they belong to the HR sample it merged with.
-    if (n.hr == null && n.rrMs.isEmpty) return ops;
+    // Neither does a heart rate alone from a wearable whose beats arrive by
+    // themselves: its history is read again long after them.
+    if (n.rrMs.isEmpty &&
+        (n.hr == null || kRawFamilies.contains(deviceFamily))) {
+      return ops;
+    }
     // SCOPED TO THE WRITING DEVICE. Clear the second before reinserting so a
     // shrinking beat count can't strand stale high-index beats — same
     // reasoning as _queueRrBeats, and it must run even when this sample

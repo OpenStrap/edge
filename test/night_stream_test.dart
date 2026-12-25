@@ -29,6 +29,7 @@ void main() {
   test('a streaming session answers at once, is left alone in the background '
       'and ended by a sync on screen', () async {
     var sessions = 0, stops = 0;
+    var wanted = true;
     late Completer<bool> session;
     late NightStream n;
     n = NightStream(() {
@@ -37,7 +38,7 @@ void main() {
     }, stop: () async {
       stops++;
       session.complete(true);
-    }, wanted: () async => false);
+    }, wanted: () async => wanted);
 
     final first = n.sync();
     await pumpEventQueue();
@@ -50,10 +51,18 @@ void main() {
     expect(await n.sync(), isTrue);
     expect([sessions, stops], [1, 0]);
 
+    // Switched off since: a background sync ends it too.
+    wanted = false;
+    final off = n.sync();
+    await pumpEventQueue();
+    expect([sessions, stops], [2, 1]);
+    n.started(true);
+    expect(await off, isTrue);
+
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final again = n.sync();
     await pumpEventQueue();
-    expect([sessions, stops], [2, 1]);
+    expect([sessions, stops], [3, 2]);
     session.complete(false);
     expect(await again, isFalse);
   });

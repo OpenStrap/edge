@@ -610,8 +610,9 @@ class HelioStrapLink {
   /// sync that asked.
   Future<void> _streaming(bool whole) async {
     final host = _host;
-    await host?.deriveSoFar();
-    _night.started(whole && !lastSyncFailed && !(host?.sessionFailed ?? true));
+    final stored = await host?.deriveSoFar() ?? false;
+    _night.started(
+        whole && stored && !lastSyncFailed && !(host?.sessionFailed ?? true));
   }
 
   /// Bank one reply verbatim (owner rulings R1-R3): a chunked-transport

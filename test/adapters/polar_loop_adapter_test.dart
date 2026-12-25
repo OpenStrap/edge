@@ -802,6 +802,36 @@ void main() {
       expect(dev.removed, isEmpty);
     });
 
+    test('switched off mid-download, the rest is collected at the next sync; '
+        'what did not read is kept as sent', () async {
+      final files = recorded();
+      // Its last frame is cut short.
+      final hr = files['${dir}HR0.REC'] = [
+        ..._rec(14, own, [(0, [60, 0, 61], 0)]), 90, 0, 14,
+      ];
+      late FakeLoop dev;
+      Future<String?> go({String? breakOn}) async {
+        await PolarLoopLink.instance.ingestForTest('loop-test',
+            nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+            adapter: recorder(record: false, since: began), script: (link) {
+          link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+          dev = FakeLoop(link, files: files);
+          if (breakOn != null) dev.breakOn.add(breakOn);
+        });
+        return LocalDb.getCursor('$kPolarLoopRecCursor:loop-test');
+      }
+
+      await LocalDb.setCursor('$kPolarLoopRecCursor:loop-test', '$began');
+      expect(await go(breakOn: '${dir}ACC0.REC'), '$began');
+      expect(dev.removed, ['${dir}HR0.REC']);
+      final kept = await (await LocalDb.instance)
+          .query(LocalDb.rawArchiveTable, columns: ['frame']);
+      expect(kept.map((r) => r['frame']), contains(equals(hr)));
+      files.remove('${dir}HR0.REC');
+      expect(await go(), '');
+      expect(dev.removed, contains('${dir}PPI0.REC'));
+    });
+
     test('switched off, the last recording is collected and none started; '
         'never on, the controls are not touched', () async {
       late FakeLoop dev;

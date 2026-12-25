@@ -64,6 +64,7 @@ void main() {
     await _put([_s(t, hr: 61)]);
     await _put([_s(t, g: (0.1, -0.2, 0.97))]);
     await _put([_s(t, rr: [980])]);
+    await _put([_s(t, hr: 61)]); // the history, read again at the next sync
     final db = await LocalDb.instance;
     final row = (await db.query('decoded_onehz', where: 'rec_ts = $t')).single;
     expect([row['hr'], row['ax'], row['ay'], row['az']], [61, 0.1, -0.2, 0.97]);
@@ -144,6 +145,39 @@ void main() {
                 (cellsBefore['resting_hr']!['value'] as num))
             .abs(),
         lessThanOrEqualTo(4));
+  });
+
+  test('a hole in the recording stays unobserved and does not move the stages '
+      'after it', () async {
+    final from = SyntheticDay.sec(_truth.start);
+    final holeLo = from + 4 * 3600, holeHi = holeLo + 20 * 60;
+    Map<int, String> stages(bool Function(int t) keep) {
+      final night = rawNightFrom(kPolarLoopFamily, _id, [
+        for (var t = from; t < SyntheticDay.sec(_truth.end); t++)
+          if (_truth.accel[t] case final g? when keep(t))
+            {'rec_ts': t, 'hr': _truth.hr[t], 'ax': g.$1, 'ay': g.$2, 'az': g.$3},
+      ], const [], _day)!;
+      return {
+        for (final e in night.epochs)
+          for (var t = e.startSec; t < e.endSec; t++) t: e.stage,
+      };
+    }
+
+    final whole = stages((_) => true);
+    final holed = stages((t) => t < holeLo || t >= holeHi);
+    expect(
+        holed.keys.where((t) => t > holeLo + 60 && t < holeHi - 60), isEmpty);
+    double agreement(int shift) {
+      final after = [
+        for (final t in whole.keys)
+          if (t > holeHi + 1800 && holed.containsKey(t + shift)) t,
+      ];
+      return after.where((t) => whole[t] == holed[t + shift]).length /
+          after.length;
+    }
+
+    expect(agreement(0), greaterThan(0.9));
+    expect(agreement(0), greaterThan(agreement(20 * 60)));
   });
 
   test('too little of a night is left to the device', () async {

@@ -331,11 +331,13 @@ class BandHost {
   }
 
   /// Commit what the session has banked and have it derived, with the session
-  /// still running: a night's stream follows the history it fetched.
-  Future<void> deriveSoFar() async {
+  /// still running: a night's stream follows the history it fetched. False
+  /// when it could not be stored (it stays buffered for the next commit).
+  Future<bool> deriveSoFar() async {
     await _vendorWrites;
-    await _commit();
+    final stored = await _commit();
     await _pokeDerive();
+    return stored;
   }
 
   Future<void> _pokeDerive() async {

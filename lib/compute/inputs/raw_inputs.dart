@@ -101,19 +101,17 @@ VendorNight? rawNightFrom(String family, String deviceId,
       return null;
     }
     final epochs = <VendorEpoch>[];
-    for (var i = lo; i < hi && i - lo < s4.length; i++) {
-      final stage = s4[i - lo];
+    // One label per second of the window, recorded or not: the seconds the
+    // stager calls unobserved stay out, so they read as unobserved here too.
+    for (var i = 0; i < s4.length; i++) {
+      final stage = s4[i];
       if (!const {'wake', 'light', 'deep', 'rem'}.contains(stage)) continue;
-      final t = sub.tsSec[i];
-      // Up to the next row while that is close by; a longer hole stays
-      // uncovered, so it reads as unobserved.
-      final next = i + 1 < n ? sub.tsSec[i + 1] : t + 1;
-      final end = next - t <= kVendorEpochJitterSec ? next : t + 1;
+      final t = sub.tsSec[lo] + i;
       final last = epochs.isEmpty ? null : epochs.last;
       if (last != null && last.stage == stage && last.endSec == t) {
-        epochs.last = VendorEpoch(last.startSec, end, stage);
+        epochs.last = VendorEpoch(last.startSec, t + 1, stage);
       } else {
-        epochs.add(VendorEpoch(t, end, stage));
+        epochs.add(VendorEpoch(t, t + 1, stage));
       }
     }
     if (epochs.isEmpty) return null;

@@ -288,8 +288,9 @@ class GarminLink {
   /// sync that asked.
   Future<void> _streaming(bool whole) async {
     final host = _host;
-    await host?.deriveSoFar();
-    _night.started(whole && !lastSyncRefused && !(host?.sessionFailed ?? true));
+    final stored = await host?.deriveSoFar() ?? false;
+    _night.started(
+        whole && stored && !lastSyncRefused && !(host?.sessionFailed ?? true));
   }
 
   void _handleNote(String key, Object? value) {

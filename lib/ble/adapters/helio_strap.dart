@@ -684,9 +684,8 @@ class HelioStrapAdapter extends BandAdapter {
   /// The strap's acceleration, one mean a second, until [until] or the link
   /// goes. Its seconds are the phone's: a packet is a fraction of a second old.
   Stream<BandEvent> _streamAccel(BandLink link, int until) async* {
-    final inbox = Inbox<Uint8List>();
-    final sub = link.notify(kHuami2021RawDataChar).listen(
-        (r) => inbox.add(Uint8List.fromList(r.$2)),
+    final inbox = Inbox<(int, List<int>)>();
+    final sub = link.notify(kHuami2021RawDataChar).listen(inbox.add,
         onDone: inbox.close,
         onError: (Object _) => inbox.close());
     // The strap answers its control writes only while someone listens.
@@ -700,12 +699,12 @@ class HelioStrapAdapter extends BandAdapter {
         }
         var got = false;
         while (nowSeconds() < until) {
-          final b = await inbox.next(streamQuiet);
-          if (b == null) break;
-          final g = parseHuami2021RawAccel(b);
+          final r = await inbox.next(streamQuiet);
+          if (r == null) break;
+          final g = parseHuami2021RawAccel(r.$2);
           if (g == null) continue;
           got = true;
-          final s = seconds.add(nowSeconds(), g);
+          final s = seconds.add(r.$1, g);
           if (s != null) yield SampleBatch([s]);
         }
         empty = got ? 0 : empty + 1;

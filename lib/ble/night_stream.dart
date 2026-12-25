@@ -76,12 +76,13 @@ class NightStream {
 
   /// One sync. While a session runs a second call is refused, except that a
   /// person's (the app is on screen) ends a night's stream and syncs again,
-  /// and a background one leaves it alone.
+  /// and a background one leaves a stream that is still wanted alone.
   Future<bool> sync() async {
     final running = _running;
     if (running != null) {
       if (!_streaming) return false;
-      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed &&
+          await wanted()) {
         return true;
       }
       _streaming = false;

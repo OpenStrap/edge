@@ -509,8 +509,7 @@ class PolarLoopAdapter extends BandAdapter {
 
   // ── our own recordings ────────────────────────────────────────────────────
 
-  /// The recordings asked for, in the order their files are read. Beats come
-  /// after heart rate: a heart-rate row replaces its second's beats.
+  /// The recordings asked for, in the order their files are read.
   static const List<int> _recTypes = [
     kPolarPmdMeasTypeOfflineHr,
     kPolarPmdMeasTypeAcc,
@@ -560,8 +559,6 @@ class PolarLoopAdapter extends BandAdapter {
         yield VendorScalars(const [],
             cursors: {kPolarLoopRecCursor: '${nowSeconds()}'});
       }
-    } else {
-      yield const VendorScalars([], cursors: {kPolarLoopRecCursor: ''});
     }
 
     int? shift;
@@ -599,7 +596,15 @@ class PolarLoopAdapter extends BandAdapter {
           yield const BandNote(kPolarLoopSessionFailedNote);
           return;
         }
-        final rec = got.ok ? parsePolarRecording(got.bytes, type) : null;
+        var rec = got.ok ? parsePolarRecording(got.bytes, type) : null;
+        if (rec != null &&
+            rec.incomplete &&
+            rec.hr.isEmpty &&
+            rec.acc.isEmpty &&
+            rec.ppi.isEmpty &&
+            rec.skinTempC.isEmpty) {
+          rec = null; // not one frame of it read
+        }
         shift ??= rec == null ? null : _clockShift(rec.startSec);
         if (rec == null || shift == null) {
           // Left on the device, whose own memory bounds what can pile up. One
@@ -635,11 +640,21 @@ class PolarLoopAdapter extends BandAdapter {
         samples.removeWhere((s) => s.tsEpoch > now + 300);
         link.log('polar_loop: ${f.name}: ${got.bytes.length} bytes -> '
             '${samples.length} seconds'
-            '${rec.truncated ? ' (cut short)' : ''}');
-        // Beats the device did not time cannot be placed: kept as sent.
-        final untimed = rec.ppi.isNotEmpty && rec.ppiEndNs.contains(null);
+            '${rec.incomplete ? ' (not all of it read)' : ''}');
+        // The file goes once this is stored, so what the samples do not hold
+        // is kept as sent: frames that did not read, and beats the device did
+        // not time. In pieces, a row being no place for megabytes.
+        final keep = rec.incomplete || rec.ppiEndNs.contains(null);
+        const piece = 64 * 1024;
         final banked = Completer<bool>();
-        yield SampleBatch(samples, raw: untimed ? [got.bytes] : null);
+        yield SampleBatch(samples,
+            raw: keep
+                ? [
+                    for (var o = 0; o < got.bytes.length; o += piece)
+                      got.bytes.sublist(
+                          o, math.min(o + piece, got.bytes.length)),
+                  ]
+                : null);
         yield OffloadCheckpoint(() async {
           if (!banked.isCompleted) banked.complete(true);
           return true;
@@ -655,13 +670,17 @@ class PolarLoopAdapter extends BandAdapter {
           yield const BandNote(kPolarLoopSessionFailedNote);
           return;
         }
-        // Stop here rather than read its beats: re-reading this heart rate
-        // next time would replace beats whose own file is gone by then.
+        // It would refuse the rest too: no use downloading them every sync.
         if (!gone.ok) return;
       }
       if (left == 0) {
         await io.request(pftpRemoveRequest(dir), what: 'REMOVE $dir');
       }
+    }
+    // Only now: until every file has been through, the next sync still needs to
+    // know when this recording began.
+    if (!record) {
+      yield const VendorScalars([], cursors: {kPolarLoopRecCursor: ''});
     }
   }
 
