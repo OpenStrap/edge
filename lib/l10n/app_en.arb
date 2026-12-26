@@ -11556,6 +11556,10 @@
   "@activityLiveNextPose": {
     "description": "Live flow (yoga) screen: button to advance to the next pose."
   },
+  "activityLivePreviousPose": "Previous pose",
+  "@activityLivePreviousPose": {
+    "description": "Live flow (yoga) screen: button back to the pose before."
+  },
   "activityLiveNextRest": "Rest · {time}",
   "@activityLiveNextRest": {
     "description": "Live interval screen: 'Rest · {time}' preview of the upcoming rest phase.",
@@ -18490,9 +18494,9 @@
       }
     }
   },
-  "guideStartStep4": "To stop, tap the red square (**{finish}**). In a strength workout, tap **{pause}** first. You land on the summary of your session.",
+  "guideStartStep4": "To stop, tap the red square (**{finish}**). In a strength workout, tap **{pause}**, then **{finish}**, and confirm. You land on the summary of your session.",
   "@guideStartStep4": {
-    "description": "Step 4 caption. {finish} is the accessibility label of the red stop button.",
+    "description": "Step 4 caption. {finish} is the label of the finish button: a red square, or the button a paused strength workout shows.",
     "placeholders": {
       "finish": {
         "type": "String",

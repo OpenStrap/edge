@@ -81,6 +81,8 @@ Guide get startStopWorkoutGuide => Guide(
             target: _finish,
             anchor: _finish,
             action: GuideAction.tap,
+            // Pause and a cancelled Finish leave the session running.
+            finishOnLeave: true,
             caption: GuideCopy.startWorkoutCaptionFinish,
           ),
         ]),

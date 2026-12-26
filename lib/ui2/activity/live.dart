@@ -26,6 +26,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 // The permission enum only — a pure value type, no geolocator call from this
 // file. The rule this file keeps is no AppState and no LocalDb: the live
@@ -44,6 +45,7 @@ import '../../state/units_controller.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../charts.dart';
 import '../grammar.dart';
+import '../guides/guide_runner.dart' show GuideRunner;
 import '../paint_activity.dart';
 import '../theme.dart';
 import 'catalogue.dart';
@@ -705,6 +707,8 @@ class LiveShellState extends State<LiveShell> {
     // log twice; the second tap must do nothing at all.
     if (_finishing) return;
     _finishing = true;
+    // The guide's last step is done here, not on a tap that can be cancelled.
+    context.read<GuideRunner?>()?.activeRun?.lastActionSucceeded();
     _hold();
     _t?.cancel();
     // A rest cue still queued must not speak over the save; 'done' follows it.
@@ -1141,9 +1145,9 @@ class _WarmupNoteState extends State<_WarmupNote> {
   void initState() {
     super.initState();
     _fold = Timer(kWarmupNoteFold, () {
-      if (mounted && !MediaQuery.of(context).accessibleNavigation) {
-        _toggle();
-      }
+      if (!mounted || MediaQuery.of(context).accessibleNavigation) return;
+      final fold = widget.onFold;
+      fold != null ? fold() : setState(() => _open = false);
     });
   }
 
@@ -3501,7 +3505,7 @@ class _LiveFlowState extends State<LiveFlow>
           const SizedBox(height: S.x4),
           Row(children: [
             Expanded(
-              child: BigButton(l?.activityLivePreviousLabel ?? 'Previous',
+              child: BigButton(l?.activityLivePreviousPose ?? 'Previous pose',
                   icon: LucideIcons.chevronLeft,
                   color: C.teal,
                   soft: true,

@@ -1774,7 +1774,7 @@ void main() {
         await tester.pump();
       }
       for (var i = 0; i < 2; i++) {
-        await tester.tap(find.text('Previous'));
+        await tester.tap(find.text('Previous pose'));
         await tester.pump();
       }
       await tester.tap(find.bySemanticsLabel('Finish session'));
