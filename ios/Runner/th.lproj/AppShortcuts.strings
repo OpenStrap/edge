@@ -2,9 +2,9 @@
 "${applicationName} buzz" = "${applicationName} สั่น";
 "${applicationName} enable tomorrow's alarm" = "${applicationName} เปิดนาฬิกาปลุกพรุ่งนี้";
 "${applicationName} readiness" = "ความพร้อมใน ${applicationName}";
-"${applicationName} recovery" = "การฟื้นตัวใน ${applicationName}";
+"${applicationName} recovery" = "Recovery ใน ${applicationName}";
 "${applicationName} sleep" = "การนอนใน ${applicationName}";
-"${applicationName} strain" = "ความหนักใน ${applicationName}";
+"${applicationName} strain" = "Strain ใน ${applicationName}";
 "Breathe with ${applicationName}" = "หายใจไปกับ ${applicationName}";
 "Buzz my band with ${applicationName}" = "สั่นสายรัดของฉันด้วย ${applicationName}";
 "Enable tomorrow's alarm in ${applicationName}" = "เปิดนาฬิกาปลุกพรุ่งนี้ใน ${applicationName}";

@@ -244,7 +244,7 @@ private struct LockScreenView: View {
     }
     .padding(16).clay(24).padding(8)
   }
-  private func stat(_ label: String, _ value: String, _ c: Color) -> some View {
+  private func stat(_ label: LocalizedStringKey, _ value: String, _ c: Color) -> some View {
     VStack(spacing: 1) {
       Text(value).font(.system(size: 18, weight: .bold, design: .rounded)).foregroundStyle(c)
         .contentTransition(.numericText())
