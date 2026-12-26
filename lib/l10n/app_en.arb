@@ -11919,6 +11919,8 @@
       }
     }
   },
+  "activityLiveLogSetNumber": "Log set {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Log set",
   "@activityLiveLogSet": {
     "description": "Live strength screen: button that banks the current set."
@@ -18488,14 +18490,15 @@
       }
     }
   },
-  "guideStartStep4": "To stop, tap the red square (**{finish}**). You land on the summary of your session.",
+  "guideStartStep4": "To stop, tap the red square (**{finish}**). In a strength workout, tap **{pause}** first. You land on the summary of your session.",
   "@guideStartStep4": {
     "description": "Step 4 caption. {finish} is the accessibility label of the red stop button.",
     "placeholders": {
       "finish": {
         "type": "String",
         "description": "Accessibility label of the finish button"
-      }
+      },
+      "pause": {"type": "String", "description": "Label of the pause button"}
     }
   },
   "guideStartNoBandTitle": "No band connected?",

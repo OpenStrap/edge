@@ -11,6 +11,7 @@ import 'guide_text.dart';
 
 enum ScreenLabel implements GuideText {
   activityLiveFinishSessionLabel,
+  activityLivePauseLabel,
   activityPickerSearchLabel,
   activitySetupHeartRateLabel,
   activitySetupPrivateLabel,
@@ -73,6 +74,7 @@ enum ScreenLabel implements GuideText {
   @override
   String of(AppLocalizations l) => switch (this) {
         ScreenLabel.activityLiveFinishSessionLabel => l.activityLiveFinishSessionLabel,
+        ScreenLabel.activityLivePauseLabel => l.activityLivePauseLabel,
         ScreenLabel.activityPickerSearchLabel => l.activityPickerSearchLabel,
         ScreenLabel.activitySetupHeartRateLabel => l.activitySetupHeartRateLabel,
         ScreenLabel.activitySetupPrivateLabel => l.activitySetupPrivateLabel,

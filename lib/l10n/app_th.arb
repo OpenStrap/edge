@@ -11402,6 +11402,8 @@
       }
     }
   },
+  "activityLiveLogSetNumber": "บันทึกเซ็ต {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "บันทึกเซ็ต",
   "@activityLiveLogSet": {
     "description": "Live strength screen: button that banks the current set."
@@ -17269,7 +17271,7 @@
   "guideStartStep1": "ที่แท็บ **{tab}** แตะการ์ด **{card}**",
   "guideStartStep2": "หากิจกรรมของคุณ: พิมพ์ใน **{search}** หรือแตะเลือกจากรายการ",
   "guideStartStep3": "ตรวจรายละเอียด แล้วแตะ **{start}**",
-  "guideStartStep4": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) คุณจะไปที่สรุปการออกกำลังกายของคุณ",
+  "guideStartStep4": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) ในการฝึกความแข็งแรง ให้แตะ **{pause}** ก่อน คุณจะไปที่สรุปการออกกำลังกายของคุณ",
   "guideStartNoBandTitle": "ไม่ได้เชื่อมต่อสายรัดใช่ไหม",
   "guideStartNoBandBody": "คุณยังเริ่มการออกกำลังกายได้ สายรัดที่ไม่ได้เชื่อมต่อจะไม่ส่งอัตราการเต้นหัวใจ แต่เซ็นเซอร์วัดอัตราการเต้นหัวใจอื่นที่เชื่อมต่ออยู่สามารถส่งข้อมูลได้",
   "guideStartPauseTitle": "ต้องการพักไหม",

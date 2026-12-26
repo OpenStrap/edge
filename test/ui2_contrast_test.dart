@@ -52,6 +52,17 @@ void main() {
     });
   });
 
+  test('both inks read on the exercise stage, resting or not', () {
+    themes.forEach((name, p) {
+      for (final ground in [p.stage, p.stageRest]) {
+        for (final ink in [p.ink, p.stageInk2]) {
+          expect(P.contrast(ink, ground), greaterThanOrEqualTo(_aa),
+              reason: name);
+        }
+      }
+    });
+  });
+
   group('P.on() makes any accent safe as text', () {
     themes.forEach((name, p) {
       for (final accent in C.all) {

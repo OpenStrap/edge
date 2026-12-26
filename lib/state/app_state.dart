@@ -2891,7 +2891,8 @@ class AppState extends ChangeNotifier {
 
   /// Keeps the 3D figures of the exercises logged in the last 30 days on the
   /// phone and drops the rest. Silent: without a figure the drawing shows.
-  /// [also] is kept while the app runs (the component gallery's samples).
+  /// [also] is kept while the app runs (the running workout, the gallery's
+  /// samples).
   Future<void> syncExerciseClips({Iterable<String> also = const []}) async {
     _alsoClips.addAll(also);
     try {
