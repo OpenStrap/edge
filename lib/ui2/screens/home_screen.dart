@@ -2466,7 +2466,9 @@ class HomeData {
   /// The three illness fields, replaced together. Test-facing sugar, and they
   /// travel as a set on purpose — they are read as one envelope, and setting
   /// one without the others describes a state the pipeline cannot produce.
-  HomeData copyOrIllness(String? state, String? day, double? z) => HomeData(
+  HomeData copyOrIllness(String? state, String? day, double? z,
+          {String? recoveryState, String? heldOverNight}) =>
+      HomeData(
         name: name,
         dayId: dayId,
         readiness: readiness,
@@ -2489,13 +2491,13 @@ class HomeData {
         hrvProvisional: hrvProvisional,
         respProvisional: respProvisional,
         skinTempProvisional: skinTempProvisional,
-        heldOverNight: heldOverNight,
+        heldOverNight: heldOverNight ?? this.heldOverNight,
         illnessState: state,
         illnessDay: day,
         illnessZ: z,
         insightsStale: insightsStale,
         absentDiag: absentDiag,
-        recoveryState: recoveryState,
+        recoveryState: recoveryState ?? this.recoveryState,
         readinessUpdate: readinessUpdate,
         hrv: hrv,
         baselines: baselines,
@@ -3691,6 +3693,18 @@ class _HomeScreenState extends State<HomeScreen>
     // rule as the push: older verdicts live in Observations, not on Home.
     final day = d.illnessDay;
     if (day == null || !isRecentFindingDate(day, today: today)) return null;
+    // The night just ended is not settled yet: still arriving
+    // (night_in_progress — the ring says "Sleeping…") or being finalised
+    // (provisional). The only verdict there is would be an OLDER night's,
+    // shown above that ring as if it were last night. Same for a held-over
+    // overnight (today's night not settled, Home shows a prior one). Hold
+    // the card until the night has settled — the verdict is still there
+    // afterwards, it does not expire.
+    if (d.recoveryState == 'night_in_progress' ||
+        d.recoveryState == 'provisional' ||
+        d.heldOverNight != null) {
+      return null;
+    }
     final l = AppLocalizations.of(c);
 
     final sameNight = day == today;
@@ -3703,7 +3717,7 @@ class _HomeScreenState extends State<HomeScreen>
             : sameNight
                 ? (l?.homeIllnessAmberSameNight ?? 'Last night sat outside your normal range')
                 : (l?.homeIllnessAmberOtherNight(prettyDay(d.illnessDay, l)) ??
-                    '${prettyDay(d.illnessDay, l)} sat outside your normal range'),
+                    'The night ending ${prettyDay(d.illnessDay, l)} sat outside your normal range'),
         z == null
             ? (l?.homeIllnessBodyNoZ ??
                 'Your resting heart rate has been above your usual over recent nights. A pattern, not a cause.')

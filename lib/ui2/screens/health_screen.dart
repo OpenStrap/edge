@@ -991,7 +991,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                     ? (l?.healthIllnessLastNightTitle ??
                         'Last night sat outside your normal range')
                       : (l?.healthIllnessDayTitle(prettyDay(illnessDay, l)) ??
-                            '${prettyDay(illnessDay, l)} sat outside your normal range')),
+                            'The night ending ${prettyDay(illnessDay, l)} sat outside your normal range')),
             // The RUN is what is above baseline — the accumulator only clears
             // after two nights back under. The stored z is the LATEST night's
             // own deviation and can be negative while the run is still up,
