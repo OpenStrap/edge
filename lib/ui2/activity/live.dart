@@ -708,7 +708,10 @@ class LiveShellState extends State<LiveShell> {
     if (_finishing) return;
     _finishing = true;
     // The guide's last step is done here, not on a tap that can be cancelled.
-    context.read<GuideRunner?>()?.activeRun?.lastActionSucceeded();
+    // On the next frame: the guide notes the tap just after this has run.
+    final guide = context.read<GuideRunner?>()?.activeRun;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => guide?.lastActionSucceeded());
     _hold();
     _t?.cancel();
     // A rest cue still queued must not speak over the save; 'done' follows it.
