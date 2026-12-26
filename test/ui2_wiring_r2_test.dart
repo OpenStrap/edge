@@ -626,12 +626,17 @@ void main() {
     expect(de.healthIllnessDayTitle('Freitag, 25 Dezember'),
         'Die Nacht auf Freitag, 25 Dezember lag außerhalb deines normalen '
         'Bereichs');
-    // Portuguese: a weekday takes "na" ("na segunda-feira"), not "em".
+    // Portuguese: "dia" is gender-neutral, so the title works for every
+    // weekday (segunda-feira is feminine, sábado/domingo are masculine).
     final pt = lookupAppLocalizations(const Locale('pt'));
     expect(
-        pt.homeIllnessAmberOtherNight('Segunda-feira, 20 de maio'),
-        'A noite que terminou na Segunda-feira, 20 de maio ficou fora da '
+        pt.homeIllnessAmberOtherNight('Sábado, 25 de dezembro'),
+        'A noite que terminou no dia Sábado, 25 de dezembro ficou fora da '
         'sua faixa normal');
+    expect(
+        pt.healthIllnessDayTitle('Segunda-feira, 20 de maio'),
+        'A noite que terminou no dia Segunda-feira, 20 de maio ficou fora '
+        'da sua faixa normal');
   });
 
   // Health's copy of the watch takes the same freshness rule as Home and the
