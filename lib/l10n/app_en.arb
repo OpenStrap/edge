@@ -6849,9 +6849,9 @@
   "@healthIllnessLastNightTitle": {
     "description": "Illness observation card title when the flagged night is last night"
   },
-  "healthIllnessDayTitle": "{day} sat outside your normal range",
+  "healthIllnessDayTitle": "The night ending {day} sat outside your normal range",
   "@healthIllnessDayTitle": {
-    "description": "Illness observation card title when the flagged night is an earlier day",
+    "description": "Illness observation card title when the flagged night is an earlier day. The {day} is the WAKE day the night ended on (the app's day label), not the evening it began.",
     "placeholders": {
       "day": {
         "type": "String"
@@ -8101,9 +8101,9 @@
   "@homeIllnessAmberSameNight": {
     "description": "Illness watch headline when last night sat outside the normal range (amber state, same night)."
   },
-  "homeIllnessAmberOtherNight": "{day} sat outside your normal range",
+  "homeIllnessAmberOtherNight": "The night ending {day} sat outside your normal range",
   "@homeIllnessAmberOtherNight": {
-    "description": "Illness watch headline naming a specific past night that sat outside the normal range.",
+    "description": "Illness watch headline naming a specific past night. The {day} is the WAKE day the night ended on (the app's day label), not the evening it began.",
     "placeholders": {
       "day": {
         "type": "String",
