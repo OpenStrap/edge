@@ -175,6 +175,11 @@ class P {
     return _solve(flat, toward, Color.alphaBlend(wash(accent), card2), dark);
   }
 
+  /// [accent] as a ring arc, never text: the dark theme's colour in both
+  /// themes. On a white card it can fall below 3:1, so the number under the
+  /// ring carries the reading.
+  Color mark(Color accent) => const P(true).on(accent);
+
   /// [accent] rendered as a FILLED surface under [inkOnFill], darkened until
   /// white text on it clears [_aa]. Buttons, chips, CTA badges.
   Color fill(Color accent) => _solve(accent, const Color(0xFF000000), C.white, false);

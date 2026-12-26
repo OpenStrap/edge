@@ -244,7 +244,7 @@ void main() {
       expect(painter, isNot(isA<StageRing>()));
       expect(painter, isA<Ring>());
       final ring = painter as Ring;
-      expect(ring.color, _p(t).on(C.blue));
+      expect(ring.color, _p(t).mark(C.blue));
       expect(ring.v, closeTo(442 / 480, 1e-9));
       expect(ring.solid, isTrue);
     });
