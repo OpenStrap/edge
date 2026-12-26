@@ -410,6 +410,8 @@ void main() {
       expect(d.rhr.value, isNull);
       // The night is still resolvable — it is just no longer a reading.
       expect(d.heldOverNight, '2026-05-16');
+      // ...and nothing arrived for today: not a night that is settling.
+      expect(d.overnightBuilding, isFalse);
     });
 
     // A night still computing and a night that never happened are different
@@ -417,6 +419,7 @@ void main() {
     test('the absence says which of the two it is', () async {
       final building = await HomeData.load(_FakeRepo(today: bundle('building')));
       expect(building.readiness.note, contains('still being worked out'));
+      expect(building.overnightBuilding, isTrue);
 
       final missing = await HomeData.load(_FakeRepo(today: bundle('missing')));
       expect(missing.readiness.note, contains('reached the app'));
@@ -508,11 +511,27 @@ void main() {
       expect(find.textContaining('outside your normal range'), findsOneWidget);
     });
 
-    testWidgets('held back while a prior overnight is held over', (t) async {
+    // A held-over night only means "settling" when today's records actually
+    // arrived and are being worked out (overnight_state 'building'). When
+    // nothing arrived ('missing' — the band was not worn or not synced) there
+    // is no settling night: the DATED verdict is still true and stays.
+    testWidgets('held back while a held-over night is still being built',
+        (t) async {
       await t.pumpWidget(frame(base.copyOrIllness('red', '2026-05-20', 3.1,
-          recoveryState: 'final', heldOverNight: '2026-05-19')));
+          recoveryState: 'final',
+          heldOverNight: '2026-05-19',
+          overnightBuilding: true)));
       expect(find.textContaining('add up to a raised'), findsNothing);
       expect(find.textContaining('normal range'), findsNothing);
+    });
+
+    testWidgets('a stale held-over night keeps the dated verdict', (t) async {
+      await t.pumpWidget(frame(base.copyOrIllness('amber', '2026-05-19', 2.2,
+          recoveryState: 'final',
+          heldOverNight: '2026-05-16',
+          overnightBuilding: false)));
+      expect(find.textContaining('The night ending'), findsOneWidget);
+      expect(find.textContaining('19 May'), findsOneWidget);
     });
 
     testWidgets('red shows, and claims no streak it cannot back',

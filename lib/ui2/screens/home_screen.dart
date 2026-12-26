@@ -2373,6 +2373,13 @@ class HomeData {
   /// as one.
   final String? heldOverNight;
 
+  /// Today's night is actively being worked out: the band's records have
+  /// reached the app, the night is not settled yet (`status.overnight_state
+  /// == 'building'`). Distinguishes "still arriving" from "nothing arrived"
+  /// (`missing` — the band was not worn or not synced) for a held-over
+  /// night: only the settling case may hold a dated verdict back.
+  final bool overnightBuilding;
+
   /// The illness watch's own state — 'green' / 'amber' / 'red', or null before
   /// it has the 7 nights of baseline it needs. Home renders it only when it is
   /// amber or red; see the exception noted at the top of this file.
@@ -2442,6 +2449,7 @@ class HomeData {
     this.bedtime = Metric.empty,
     this.strainTarget,
     this.heldOverNight,
+    this.overnightBuilding = false,
     this.illnessState,
     this.illnessDay,
     this.illnessZ,
@@ -2467,7 +2475,9 @@ class HomeData {
   /// travel as a set on purpose — they are read as one envelope, and setting
   /// one without the others describes a state the pipeline cannot produce.
   HomeData copyOrIllness(String? state, String? day, double? z,
-          {String? recoveryState, String? heldOverNight}) =>
+          {String? recoveryState,
+          String? heldOverNight,
+          bool? overnightBuilding}) =>
       HomeData(
         name: name,
         dayId: dayId,
@@ -2492,6 +2502,7 @@ class HomeData {
         respProvisional: respProvisional,
         skinTempProvisional: skinTempProvisional,
         heldOverNight: heldOverNight ?? this.heldOverNight,
+        overnightBuilding: overnightBuilding ?? this.overnightBuilding,
         illnessState: state,
         illnessDay: day,
         illnessZ: z,
@@ -2742,6 +2753,8 @@ class HomeData {
         name: profile['name']?.toString(),
       dayId: (today['status'] as Map?)?['today_day']?.toString(),
       heldOverNight: heldOver,
+      overnightBuilding:
+          ((today['status'] as Map?)?['overnight_state']?.toString()) == 'building',
       illnessState: illness is Map ? illness['state']?.toString() : null,
       illnessDay: illness is Map ? illness['date']?.toString() : null,
       illnessZ: illness is Map ? (illness['z'] as num?)?.toDouble() : null,
@@ -3696,13 +3709,16 @@ class _HomeScreenState extends State<HomeScreen>
     // The night just ended is not settled yet: still arriving
     // (night_in_progress — the ring says "Sleeping…") or being finalised
     // (provisional). The only verdict there is would be an OLDER night's,
-    // shown above that ring as if it were last night. Same for a held-over
-    // overnight (today's night not settled, Home shows a prior one). Hold
-    // the card until the night has settled — the verdict is still there
-    // afterwards, it does not expire.
+    // shown above that ring as if it were last night. The same while a
+    // held-over night is actively BUILDING (the band's records arrived, the
+    // night is still being worked out). A held-over night with nothing
+    // arriving (overnight_state 'missing': the band was not worn or not
+    // synced) is not settling — the dated verdict stays, it says which night
+    // it is about. Once settled the verdict is still there; it does not
+    // expire with this hold.
     if (d.recoveryState == 'night_in_progress' ||
         d.recoveryState == 'provisional' ||
-        d.heldOverNight != null) {
+        (d.heldOverNight != null && d.overnightBuilding)) {
       return null;
     }
     final l = AppLocalizations.of(c);
