@@ -26,6 +26,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app_lock.dart';
+import '../exercise3d/clip_store.dart';
+import '../exercise3d/exercise_clips.dart';
 import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
@@ -2143,6 +2145,12 @@ class AppState extends ChangeNotifier {
       } catch (e) {
         _log('[reset] voice reset failed: $e');
       }
+      // Which figures are on the phone says which exercises were logged.
+      try {
+        await ClipStore.instance.reset();
+      } catch (e) {
+        _log('[reset] exercise clips reset failed: $e');
+      }
 
       // The alarm cache too: wipeAll emptied the table, and a re-pair in this
       // process would otherwise arm the deleted schedule on the new band.
@@ -2819,6 +2827,7 @@ class AppState extends ChangeNotifier {
     _tapSub = NotificationService.instance.taps.listen(_handleTapRoute);
     unawaited(NotificationService.instance.consumeLaunchRoute());
     unawaited(checkPendingSiriRoute());
+    if (!isHeadless) unawaited(syncExerciseClips());
   }
 
   /// Build the object graph WITHOUT running [_init] and without touching a
@@ -2876,6 +2885,27 @@ class AppState extends ChangeNotifier {
     await _maybeEnableTomorrowAlarmFromSiri();
     final route = await WidgetService.consumePendingRoute();
     if (route != null) _handleTapRoute(route);
+  }
+
+  final Set<String> _alsoClips = {};
+
+  /// Keeps the 3D figures of the exercises logged in the last 30 days on the
+  /// phone and drops the rest. Silent: without a figure the drawing shows.
+  /// [also] is kept while the app runs (the component gallery's samples).
+  Future<void> syncExerciseClips({Iterable<String> also = const []}) async {
+    _alsoClips.addAll(also);
+    try {
+      if (_initDone != null) await _initDone;
+      final since = DateTime.now().subtract(const Duration(days: 30));
+      final logged = await LocalDb.exercisesLoggedSince(since.millisecondsSinceEpoch ~/ 1000);
+      final body = '${user?['sex'] ?? ''}'.toLowerCase() == 'f' ? 'female' : 'male';
+      await ClipStore.instance.sync({
+        for (final key in [...logged, ..._alsoClips])
+          if (exerciseClips[key] case (final name, _)?) '$name-$body',
+      });
+    } catch (e) {
+      _log('[clips] sync failed: $e');
+    }
   }
 
   /// Siri latches the request time even when the app resumes after midnight.

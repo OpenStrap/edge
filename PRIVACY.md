@@ -1,6 +1,6 @@
 # Privacy Policy — Edge / OpenStrap
 
-_Last updated: December 7, 2026_
+_Last updated: December 26, 2026_
 
 Edge ("the App") is an independent, open-source project. It is not affiliated
 with, sponsored by, or endorsed by WHOOP, Inc.
@@ -88,8 +88,17 @@ App. It runs when the App starts and when you bring it back to the foreground.
 
 You can turn it off in Settings › Privacy › "Check for updates", and then the
 App makes no network request of its own accord at all, apart from the live
-workout map below if you leave it on. This check is on by default
+workout map below if you leave it on and the exercise figures if you log
+strength sets. This check is on by default
 because a sideloaded app has no store to tell you a security fix exists.
+
+**Exercise figures**
+When you log strength sets, the App downloads the 3D figure of those exercises
+from exercises.openstrap.org, our file host on Cloudflare, and deletes the
+figure of an exercise you have not logged for 30 days. The request names the
+file, so it shows which exercise and which of the two bodies (male or female)
+is asked for. It carries no account, no identifier, and none of your sets,
+weights or dates. Like any network request it discloses your IP address.
 
 **Barcode lookup for food logging**
 The food log can read a barcode with the camera and fill in the nutrition
