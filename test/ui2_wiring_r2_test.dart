@@ -626,6 +626,12 @@ void main() {
     expect(de.healthIllnessDayTitle('Freitag, 25 Dezember'),
         'Die Nacht auf Freitag, 25 Dezember lag außerhalb deines normalen '
         'Bereichs');
+    // Portuguese: a weekday takes "na" ("na segunda-feira"), not "em".
+    final pt = lookupAppLocalizations(const Locale('pt'));
+    expect(
+        pt.homeIllnessAmberOtherNight('Segunda-feira, 20 de maio'),
+        'A noite que terminou na Segunda-feira, 20 de maio ficou fora da '
+        'sua faixa normal');
   });
 
   // Health's copy of the watch takes the same freshness rule as Home and the
