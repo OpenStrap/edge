@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/locale_controller.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -60,8 +61,68 @@ void main() {
     );
     expect(
       th.notifRecoveryReadySleptBody(80, 7, 30),
-      'การฟื้นตัว 80 นอน 7 ชม. 30 นาที',
+      'Recovery 80 นอน 7 ชม. 30 นาที',
     );
+  });
+
+  test('Thai keeps exercise names in English', () {
+    // Thai gyms use the English names: "Barbell row", not a transliteration.
+    for (final exercise in exerciseLibrary) {
+      expect(exercise.labelFor('th'), exercise.label, reason: exercise.key);
+    }
+  });
+
+  test('Thai keeps metric and equipment names in English', () {
+    final th = lookupAppLocalizations(const Locale('th'));
+    expect(th.homeRingRecovery, 'Recovery');
+    expect(th.homeRingStrain, 'Strain');
+    expect(th.activityZonesTitle, 'HR Zone');
+    expect(th.activitySummaryRoutePace, 'Pace');
+    expect(th.activityExerciseEquipment('Barbell', 'x'), 'Barbell');
+    final arb =
+        jsonDecode(File('lib/l10n/app_th.arb').readAsStringSync())
+            as Map<String, dynamic>;
+    // The Thai words these names used to be translated to. "ความหนัก" is fine
+    // for effort in general, just not for Strain.
+    final old = RegExp('การฟื้นตัว|โซน|เพซ|บาร์เบล|ดัมเบล');
+    // "Overreaching": training past what the body recovers from.
+    const ordinary = {'workoutFormOverreaching'};
+    final wrong = [
+      for (final MapEntry(:key, :value) in arb.entries)
+        if (!key.startsWith('@') && value is String && !ordinary.contains(key))
+          if (old.hasMatch(value)) '$key: $value',
+    ];
+    expect(wrong, isEmpty);
+  });
+
+  test('Thai pairing help asks for pairing mode, off the wrist', () {
+    final th = lookupAppLocalizations(const Locale('th'));
+    expect(th.pairingIdleTitle, contains('โหมดจับคู่'));
+    expect(th.pairingIdleBody, startsWith('ถอดสายรัดออกจากข้อมือ'));
+    expect(th.pairingIdleBody, contains('ไฟสีน้ำเงินกะพริบ'));
+    expect(th.pairingFailedAdviceBody, contains(th.pairingTryAgain));
+  });
+
+  test('Thai spells each term one way', () {
+    final arb =
+        jsonDecode(File('lib/l10n/app_th.arb').readAsStringSync())
+            as Map<String, dynamic>;
+    // Not used -> used everywhere else in the catalogue.
+    const variants = {
+      'เซนเซอร์': 'เซ็นเซอร์',
+      'ซิงก์': 'ซิงค์',
+      'แคลอรี่': 'แคลอรี',
+      'บลูทูธ': 'Bluetooth',
+      'รีสตาร์ท': 'รีสตาร์ต',
+    };
+    final wrong = [
+      for (final MapEntry(:key, :value) in arb.entries)
+        if (!key.startsWith('@') && value is String)
+          for (final variant in variants.entries)
+            if (value.contains(variant.key))
+              '$key: ${variant.key}, use ${variant.value}',
+    ];
+    expect(wrong, isEmpty);
   });
 
   testWidgets('Thai is reachable in the picker and persists after selection', (
