@@ -1765,20 +1765,23 @@ class NotificationSettingsView extends StatelessWidget {
                         onTap: () => set(prefs.copyWith(
                             alarmNightCheckEnabled:
                                 !prefs.alarmNightCheckEnabled))),
-                    // The low-battery threshold, only while band alerts are
-                    // on — an interval for a muted alert is furniture, same
-                    // rule as the water row below.
+                    // The low-battery levels, only while band alerts are on —
+                    // a level for a muted alert is furniture, same rule as
+                    // the water row below.
                     if (prefs.deviceEnabled)
                       SetRow(LucideIcons.batteryLow, C.orange,
                           l?.settingsAlertMeAtRowTitle ?? 'Alert me at',
-                          sub: l?.settingsAlertMeAtRowSub ??
-                              'Warn when the band drops under this charge '
-                                  'level',
-                          value: '${prefs.batteryAlertPct}%',
-                          chevron: false,
-                          onTap: () => set(prefs.copyWith(
-                              batteryAlertPct:
-                                  _nextBatteryPct(prefs.batteryAlertPct)))),
+                          sub: l?.settingsBatteryLevelsRowSub ??
+                              'One warning at each level as the band drains',
+                          value: batteryLevelsLabel(
+                              prefs.batteryAlertLevels, l),
+                          onTap: () async {
+                        final next =
+                            await _pickBatteryLevels(c, prefs.batteryAlertLevels);
+                        if (next != null) {
+                          set(prefs.copyWith(batteryAlertLevels: next));
+                        }
+                      }),
                     // The retained recovery-channel switch, now with a real
                     // event behind it again: the morning "recovery is ready"
                     // note. It was cut in the three-class cull and sat dead —
@@ -1998,14 +2001,74 @@ class NotificationSettingsView extends StatelessWidget {
     return waterEvery[(i + 1) % waterEvery.length].$1;
   }
 
-  /// Low-battery alert thresholds, tapped through in place like [waterEvery].
-  /// Bounds match NotificationPrefs.batteryPctMin/Max, so every choice here is
-  /// one the pref will store unclamped.
-  static const batteryChoices = [10, 15, 20, 25, 30, 40];
+  /// "30%, 15%, 5%" for the row, highest first; "Off" when none is on.
+  @visibleForTesting
+  static String batteryLevelsLabel(List<int> levels, AppLocalizations? l) {
+    if (levels.isEmpty) return l?.settingsBatteryLevelsOff ?? 'Off';
+    final sorted = [...levels]..sort((a, b) => b - a);
+    return sorted.map((v) => '$v%').join(', ');
+  }
 
-  static int _nextBatteryPct(int pct) {
-    final i = batteryChoices.indexOf(pct);
-    return batteryChoices[(i + 1) % batteryChoices.length];
+  /// One switch per level in NotificationPrefs.batteryLevelChoices. Returns
+  /// the levels on when the sheet closes (highest first), or null if nothing
+  /// changed. Each level is independent: turning on 40% does not imply the
+  /// others, and turning every one off is a real choice (no low-battery
+  /// alerts) that the row then shows as "Off".
+  static Future<List<int>?> _pickBatteryLevels(
+      BuildContext c, List<int> current) async {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final on = {...current};
+    await showModalBottomSheet<void>(
+      context: c,
+      backgroundColor: p.card,
+      showDragHandle: true,
+      isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion(c),
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x4),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                      l?.settingsBatteryLevelsSheetTitle ??
+                          'Low battery alerts',
+                      style: F.t2.copyWith(color: p.ink)),
+                  const SizedBox(height: S.x2),
+                  Text(
+                      l?.settingsBatteryLevelsSheetNote ??
+                          'Each level you turn on warns once as the band '
+                              'drains past it, and again only after it has '
+                              'been charged.',
+                      style: F.body.copyWith(color: p.ink2)),
+                  const SizedBox(height: S.x3),
+                  for (final level in NotificationPrefs.batteryLevelChoices)
+                    SetRow(LucideIcons.batteryLow, C.orange, '$level%',
+                        toggle: on.contains(level),
+                        chevron: false,
+                        onTap: () => setSheet(() {
+                              if (!on.remove(level)) on.add(level);
+                            })),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final next = [
+      for (final level in NotificationPrefs.batteryLevelChoices)
+        if (on.contains(level)) level,
+    ];
+    final before = {...current};
+    if (before.length == next.length && next.every(before.contains)) {
+      return null;
+    }
+    return next;
   }
 
   static String _hhmm(int minuteOfDay) => formatClockMinute(minuteOfDay);

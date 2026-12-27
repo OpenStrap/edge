@@ -49,6 +49,8 @@ const Map<String, String> kPrefsNotBackedUp = {
       'restoring it silences the first alert here',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
+  'device_alerts.low_armed_mask': 'low-battery level latches belong to the '
+      'old band; the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
       'import cannot bring a cancelled alarm back',
   'alarm_epoch': 'arm belongs to the old band; the restored schedule must arm again',
@@ -199,6 +201,7 @@ const Map<String, String> kPrefTypes = {
   'notif_alarm_latch_failed': 'bool',
   'notif_alarm_night_check': 'bool',
   'notif_auto_detect': 'bool',
+  'notif_battery_levels': 'int',
   'notif_battery_pct': 'int',
   'notif_checkin': 'bool',
   'notif_critical_override': 'bool',

@@ -11906,7 +11906,10 @@
   "@settingsAlertMeAtRowTitle": {
     "description": "Notification row title for the low-battery threshold"
   },
-  "settingsAlertMeAtRowSub": "เตือนเมื่อแบตเตอรี่สายรัดต่ำกว่าระดับนี้",
+  "settingsBatteryLevelsRowSub": "แจ้งเตือนหนึ่งครั้งในแต่ละระดับเมื่อแบตเตอรี่สายรัดลดลง",
+  "settingsBatteryLevelsOff": "ปิด",
+  "settingsBatteryLevelsSheetTitle": "การแจ้งเตือนแบตเตอรี่ต่ำ",
+  "settingsBatteryLevelsSheetNote": "แต่ละระดับที่เปิดไว้จะแจ้งเตือนหนึ่งครั้งเมื่อแบตเตอรี่สายรัดลดต่ำกว่าระดับนั้น และจะแจ้งอีกครั้งหลังจากชาร์จแล้วเท่านั้น",
   "@settingsAlertMeAtRowSub": {
     "description": "Notification row subtitle for the low-battery threshold"
   },

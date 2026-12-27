@@ -12485,9 +12485,21 @@
   "@settingsAlertMeAtRowTitle": {
     "description": "Notification row title for the low-battery threshold"
   },
-  "settingsAlertMeAtRowSub": "Warn when the band drops under this charge level",
-  "@settingsAlertMeAtRowSub": {
-    "description": "Notification row subtitle for the low-battery threshold"
+  "settingsBatteryLevelsRowSub": "One warning at each level as the band drains",
+  "@settingsBatteryLevelsRowSub": {
+    "description": "Notification row subtitle for the low-battery alert levels"
+  },
+  "settingsBatteryLevelsOff": "Off",
+  "@settingsBatteryLevelsOff": {
+    "description": "Value shown on the low-battery row when every level is turned off"
+  },
+  "settingsBatteryLevelsSheetTitle": "Low battery alerts",
+  "@settingsBatteryLevelsSheetTitle": {
+    "description": "Title of the sheet that turns low-battery alert levels on and off"
+  },
+  "settingsBatteryLevelsSheetNote": "Each level you turn on warns once as the band drains past it, and again only after it has been charged.",
+  "@settingsBatteryLevelsSheetNote": {
+    "description": "Explanation at the top of the low-battery levels sheet"
   },
   "settingsRecoveryReadyRowTitle": "Recovery ready",
   "@settingsRecoveryReadyRowTitle": {
