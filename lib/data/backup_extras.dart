@@ -409,6 +409,10 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
     if (await _hasTable(src, 'backup_prefs')) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
+      // Read BEFORE the loop: the rows come back in no defined order, so a
+      // backup's own old threshold restored first must not count as this
+      // phone's choice when its level mask comes up next.
+      final hadLegacyBatteryPct = prefs.containsKey('notif_battery_pct');
       for (final row in await src.query('backup_prefs')) {
         final key = row['key'] as String;
         if (!_backedUp(key) || (!freshInstall && prefs.containsKey(key))) {
@@ -421,7 +425,7 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         // been kept.
         if (!freshInstall &&
             key == 'notif_battery_levels' &&
-            prefs.containsKey('notif_battery_pct')) {
+            hadLegacyBatteryPct) {
           continue;
         }
         // What was sent to ONE phone's health store is not portable: carried
