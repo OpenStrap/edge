@@ -1,5 +1,5 @@
-// The two nightly-RMSSD labels Investigate shows are translated in every
-// shipped language, not left in English.
+// The RMSSD labels Investigate shows (two nightly, one whole-night) are
+// translated in every shipped language, not left in English.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +16,9 @@ void main() {
           reason: code);
       expect(l.investigateRmssdNightly, startsWith('RMSSD'), reason: code);
       expect(l.investigateRmssdStored, startsWith('RMSSD'), reason: code);
+      expect(l.investigateRmssdWholeNight, isNot(en.investigateRmssdWholeNight),
+          reason: code);
+      expect(l.investigateRmssdWholeNight, startsWith('RMSSD'), reason: code);
     }
   });
 }
