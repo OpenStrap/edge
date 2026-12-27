@@ -72,6 +72,8 @@ final _sameOnPurpose = <String>{
   for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh'])
     '$code:bpUnit',
   'th:bpBandRecovery', // Thai keeps metric names in English
+  // the German brand name the feature carries in every German sentence
+  'de:alarmSmartWakeRangeOnly',
   'it:dataExportFormatDb', // spelled the same in Italian
 };
 
