@@ -536,6 +536,14 @@ class MetricData {
   /// usual range the chart draws, the same band the recovery breakdown draws.
   final Map<String, dynamic>? baselines;
 
+  /// Why the newest night has no HRV, when it is a reason the wearer can act
+  /// on (see [hrvRefusalReason]), and that night's day label. Both null on
+  /// every other metric and on every night that published or was refused for
+  /// a reason this screen does not explain. Without it a refused night reads
+  /// as "not yet", which promises a number that is never coming.
+  final String? hrvRefusal;
+  final String? hrvRefusalDay;
+
   const MetricData({
     this.series = const [],
     this.wear = const [],
@@ -549,6 +557,8 @@ class MetricData {
     this.sources = const [],
     this.viewingDeviceId,
     this.baselines,
+    this.hrvRefusal,
+    this.hrvRefusalDay,
   });
 
   static Future<MetricData> load(
@@ -587,11 +597,18 @@ class MetricData {
       ];
     }
     Map<String, dynamic>? baselines;
+    String? hrvRefusal, hrvRefusalDay;
     if (kBaselineKeyOf.containsKey(key)) {
       // An unreadable bundle is no band, never a guessed one.
       try {
-        final b = (await repo.getDayHeart(todayLabel()))['baselines'];
+        final heart = await repo.getDayHeart(todayLabel());
+        final b = heart['baselines'];
         if (b is Map) baselines = b.cast<String, dynamic>();
+        final hrv = heart['hrv'];
+        if (key == 'hrv' && hrv is Map && hrv['refusal'] is String) {
+          hrvRefusal = hrv['refusal'] as String;
+          hrvRefusalDay = heart['served_day'] as String?;
+        }
       } catch (_) {}
     }
     final coverage = _coverageOf(chart['coverage_devices']);
@@ -612,6 +629,8 @@ class MetricData {
       sources: _deviceOptions(candidates, coverage),
       // viewingDeviceId stays null: see the field's doc.
       baselines: baselines,
+      hrvRefusal: hrvRefusal,
+      hrvRefusalDay: hrvRefusalDay,
     );
   }
 }
@@ -984,8 +1003,25 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         // dates.
         final series = denseDays(all, win);
         final vals = [for (final v in series) ?v];
+        // Last night WAS measured and refused. "Not produced a value yet"
+        // promises a number that is not coming; say why it is blank instead.
+        final refusedToday = win == 1 &&
+            d.hrvRefusal == 'noisy_beats' &&
+            d.hrvRefusalDay == todayLabel();
         return [
-        if (vals.isEmpty) ...[
+        if (vals.isEmpty && refusedToday) ...[
+          StatusCard(
+            l?.metricDetailHrvRefusedTitle ?? 'No HRV for last night',
+            l?.metricDetailHrvRefusedBody ??
+                "Your band's beat readings were too uneven to tell your "
+                    'breathing apart from measurement noise, so we left it '
+                    'blank rather than guess.',
+            fix: l?.metricDetailHrvRefusedFix ??
+                'Wearing the band a little snugger, or a finger\'s width '
+                    'higher up your arm, usually helps.',
+            icon: spec.icon,
+          ),
+        ] else if (vals.isEmpty) ...[
           StatusCard(
             win == 1
                 ? (l?.metricDetailNothingRecordedToday ??
@@ -1347,6 +1383,19 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
                         'Latest ${_fmt(spec, latest)} ${unitBeside(spec.unit)} · $asOf')
                     .replaceAll('  ', ' '),
                 style: F.cap.copyWith(color: p.ink3)),
+          ),
+        ],
+        // The newest night was measured and refused, so the "Latest" above is
+        // older than it looks. Say why, with the one thing the wearer can do.
+        if (d.hrvRefusal == 'noisy_beats') ...[
+          const SizedBox(height: S.x2),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${l?.metricDetailHrvRefusedLatest ?? "No HRV for your latest night: your band's beat readings were too uneven to measure it."} '
+              '${l?.metricDetailHrvRefusedFix ?? "Wearing the band a little snugger, or a finger's width higher up your arm, usually helps."}',
+              style: F.cap.copyWith(color: p.ink3),
+            ),
           ),
         ],
         if (band != null) ...[

@@ -1086,6 +1086,10 @@ class LocalRepositoryImpl extends LocalRepository {
         // (detail_cards.dart HeartDayContent), so rounding at the source here
         // is safe.
         'lf_hf': _round2(_sub(b, 'clinical.hrv_freq.value')?['lf_hf'] as num?),
+        // Why this night has no HRV, when it is a reason the wearer can act
+        // on. Null otherwise; see [hrvRefusalReason].
+        'refusal':
+            hrvRefusalReason(_sub(b, 'clinical.rmssd_sleep_session')),
       },
       // Poincaré irregular-beat screen (sd1/sd2/flag/confidence).
       'irregular': _sub(b, 'clinical')?['irregular'],
