@@ -1050,8 +1050,16 @@ class AppState extends ChangeNotifier {
   }
 
   /// The authorization scope in the order the settings screen lists it.
-  List<HealthPermType> get healthPermTypes =>
-      healthPermTypesFor(_healthExport.requestedHealthTypes);
+  /// The iOS 27 RMSSD type follows HRV once a read has shown the OS has it.
+  List<HealthPermType> get healthPermTypes => [
+        for (final t
+            in healthPermTypesFor(_healthExport.requestedHealthTypes)) ...[
+          t,
+          if (t == HealthPermType.hrv &&
+              healthPermissions.containsKey(HealthPermType.hrvRmssd.key))
+            HealthPermType.hrvRmssd,
+        ],
+      ];
 
   /// Re-read per-type WRITE authorization WITHOUT prompting (resume-safe).
   /// Never throws; an unreadable store leaves every key at `unknown`.
@@ -1089,7 +1097,10 @@ class AppState extends ChangeNotifier {
     if (!_rmssdPromptAllowed || !healthSyncEnabled || _rmssdAsking) return;
     _rmssdAsking = true;
     try {
-      if (await _healthExport.requestRmssdIfUndecided() && healthSyncEnabled) {
+      final asked = await _healthExport.requestRmssdIfUndecided();
+      // The resume's own read can land before the sheet is answered.
+      if (asked) unawaited(refreshHealthPermissions());
+      if (asked && healthSyncEnabled) {
         // A pass already running read the grant before the answer, and a
         // sync started now would join it and skip the backfill. Run one more
         // after it.

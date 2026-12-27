@@ -217,7 +217,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
   static IconData _typeIcon(HealthPermType t) => switch (t) {
         HealthPermType.sleep => LucideIcons.moonStar,
         HealthPermType.restingHr => LucideIcons.heartPulse,
-        HealthPermType.hrv => LucideIcons.waves,
+        HealthPermType.hrv || HealthPermType.hrvRmssd => LucideIcons.waves,
         HealthPermType.respRate => LucideIcons.wind,
         HealthPermType.heartRate => LucideIcons.gauge,
         HealthPermType.activeEnergy => LucideIcons.flame,
@@ -230,7 +230,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
   static Color _typeColor(HealthPermType t) => switch (t) {
         HealthPermType.sleep => C.indigo,
         HealthPermType.restingHr => C.red,
-        HealthPermType.hrv => C.blue,
+        HealthPermType.hrv || HealthPermType.hrvRmssd => C.blue,
         HealthPermType.respRate => C.teal,
         HealthPermType.heartRate => C.red,
         HealthPermType.activeEnergy => C.orange,
@@ -245,6 +245,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
         HealthPermType.sleep => l?.healthTypeSleep ?? 'Sleep',
         HealthPermType.restingHr => l?.healthTypeRestingHr ?? 'Resting heart rate',
         HealthPermType.hrv => l?.healthTypeHrv ?? 'HRV',
+        HealthPermType.hrvRmssd => '${l?.healthTypeHrv ?? 'HRV'} (RMSSD)',
         HealthPermType.respRate => l?.healthTypeRespRate ?? 'Respiratory rate',
         HealthPermType.heartRate => l?.healthTypeHeartRate ?? 'Heart rate',
         HealthPermType.activeEnergy =>
