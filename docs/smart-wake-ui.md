@@ -1,81 +1,75 @@
-# Smart Wake — Oberflächen-Konzept
+# Smart Wake — surface design notes
 
-Stand: 25.12.2026 · Branch `feat/smart-wake-ui` (Basis `main` f1bfd8dd)
+Status: 25 December 2026 · branch `feat/smart-wake-ui` (base `main` f1bfd8dd)
 
-Dieses Dokument beschreibt, wo die Smart-Wake-Funktion (v2) sichtbar wird, was sie
-verspricht und was sie bewusst nicht verspricht.
+What this covers: where the Smart Wake function (v2) appears, what it promises and what
+it deliberately does not promise.
 
-## Warum
+## Why
 
-Die v2-Logik (`lib/state/smart_wake.dart`, PR #630) ist seit dem 14.11.2026 auf `main`
-vollständig verdrahtet, war aber nur als englischer Block „Smart wake window“ am Ende des
-Wecker-Editors zu finden — und bei Einmal-Weckern gar nicht. Die wichtigsten Sätze
-(Bandas-Fallback, Bedingungen) standen nirgends in der Oberfläche.
+The v2 logic (`lib/state/smart_wake.dart`, PR #630) has been fully wired on `main` since
+14 November 2026, but its only control was an English-titled block ("Smart wake window")
+at the very bottom of the alarm editor — and it disappeared entirely on one-time alarms.
+The key sentences (band fallback, conditions) appeared nowhere in the UI.
 
-## Leitplanken (aus der Gate-Entscheidung, unverändert)
+## Guardrails (from the gate decision, unchanged)
 
-1. **Der Bandalarm bleibt heilig.** Nichts an der UI darf versprechen, dass der Alarm
-   „nur“ zur Weckzeit feuert. Der Satz „vibriert früher im Leichtschlaf — weckt aber
-   spätestens zur gewählten Zeit“ steht direkt dort, wo das Fenster gewählt wird; die
-   Zusage am armierten Alarm erscheint nur, wenn das Band den Alarm bestätigt hat.
-2. **Ehrlich:** kein „weckt erfrischt“, nur „vibriert früher im Leichtschlaf“.
-3. **Journal-Cofaktoren werden nie benannt** (kein „Alkohol erkannt“).
-4. **Keine neue Logik** in diesem PR: Detektor, Fensterprüfung und Fallback sind unberührt.
+1. **The band alarm stays sacred.** Nothing in the UI may promise that the alarm fires
+   only at the wake time. "Buzzes early during light sleep — still fires at the wake time
+   either way" sits right where the window is chosen; the promise on the armed alarm
+   appears only when the band confirmed that arm. (Making that confirmation trustworthy —
+   it names the epoch it belongs to — lives in the companion PR: "fix(alarm): bind the
+   stored arm confirmation to its epoch".)
+2. **Honest:** no "wakes you refreshed", only "buzzes earlier in light sleep".
+3. **Journal confounders are never named** (no "alcohol detected").
+4. **No new detector logic** in this change: detector, window check and fallback are
+   untouched.
 
-## Wo es sichtbar wird
+## Where it shows
 
-| Ort | Was neu ist |
+| Where | What is new |
 |---|---|
-| Wecker-Editor (Sheet) | Block heißt **„Smart Wake“** (in RU/ZH & Co. der lokalisierte Name aus `alarmSmartWakeTag`, z. B. „Умный будильник“) mit Mond-Icon; Auswahl **Off · 15 · 30 · 45 · 60 min**; Hinweis unter den Chips wechselt mit der Auswahl (an: „Vibriert im Leichtschlaf früher — weckt aber spätestens zur gewählten Zeit.“ / aus: „Aus — der Wecker weckt zur eingestellten Zeit.“) |
-| Wecker-Editor bei Einmal-Weckern | statt Stille eine Zeile: „Smart Wake gibt es nur bei wiederkehrenden Weckern. Einmal-Wecker wecken zur eingestellten Zeit.“ |
-| Alarm-Screen, gestellter Alarm | **in der Status-Karte** (unter der Status-Pill) ein Mond-Hinweis mit **Intervall**: „Smart Wake · 06:00 – 06:30 · vibriert früher im Leichtschlaf und weckt trotzdem zur Weckzeit.“ (nur wenn der gestellte Wecker ein Fenster > 0 hat). Die Zusage erscheint nur bei bestätigtem Alarm **und** noch bevorstehender Weckzeit — sie
-verschwindet per `_AlarmTick` von selbst, wenn die Weckzeit bei offenem Screen
-überschritten wird. Sonst nur das Intervall (ein abgelaufener Epoch ist bereits ausgelöst
-oder verpasst).
+| Alarm editor (sheet) | Block titled **"Smart Wake"** (localized in RU/ZH & co. from the `alarmSmartWakeTag` name, e.g. "Умный будильник") with a moon icon; choices **Off · 15 · 30 · 45 · 60 min**; the hint under the chips follows the selection (on: "Buzzes early during light sleep — still fires at the wake time either way." / off: "Off — the alarm wakes you at the set time.") |
+| Alarm editor, one-time alarm | instead of silence, one line: "Smart Wake is for recurring alarms. One-time alarms wake at the set time." |
+| Alarm screen, armed alarm | **inside the status card** (under the state pill) a moon note with the **interval** — "Smart Wake · 06:00 – 06:30 · may buzz early in light sleep and still fires at the wake time." Only shown when the armed alarm carries a window > 0, and the promise only when the alarm is confirmed **and** still ahead; it drops by itself via `_AlarmTick` once the wake time passes with the screen open. Otherwise the interval only (an elapsed epoch has already fired or been missed). |
+| Alarm list | tag "Smart Wake · N min" unchanged (existing) |
 
-Bestätigung ist an den Epoch gebunden (`alarm_confirmed_epoch`); das Flag allein genügt
-nicht (eine unterbrochene Ersetzung kann das alte Flag beim neuen Epoch hinterlassen).
-Alte Installationen ohne Epoch-Name werden beim ersten Start validiert (SET-Zeitstempel
-vorhanden, kein `alarm_fired_for_epoch` für diesen Epoch) und in die epoch-gebundene
-Form übernommen; sonst gilt der Alarm als unbestätigt. |
-| Alarm-Liste | Tag „Smart Wake · N Min.“ bleibt (bestand) |
+## 60 minutes
 
-## 60 Minuten
+The choices grow by **60 min**. The existing logic carries it without changes:
 
-Die Auswahl wird um **60 min** erweitert. Die bestehende Logik trägt das ohne Eingriff:
-
-- `AlarmItem.fromRow` klemmt bereits auf `0..120`.
-- `armedSmartWakeWindow` / `inSmartWakeWindow` akzeptieren beliebige Minuten.
-- `HighFreqWakeWindow.planFromRows` rechnet `preSyncAt = targetWake − (Fenster + 45 min)`
-  → bei 60 min = 105 min Vorlauf (gilt, wenn der Zweig `scheduled_alarm` gewählt wird;
-  ein aktiver Habitual-Plan hat Vorrang). Getestet in
+- `AlarmItem.fromRow` clamps to `0..120` already.
+- `armedSmartWakeWindow` / `inSmartWakeWindow` accept any minute value.
+- `HighFreqWakeWindow.planFromRows` computes `preSyncAt = targetWake − (window + 45 min)`
+  → 105 min lead for a 60-min window (applies when the `scheduled_alarm` branch is
+  selected; an active habitual plan takes priority). Covered in
   `test/high_freq_wake_window_presync_test.dart`.
 
-Bewusste Folge (Produktentscheidung): Mit 60 min kann das Band bis zu einer Stunde vor
-der Weckzeit vibrieren, wenn der Detektor Leichtschlaf sieht. Der feste Alarm auf dem Band
-bleibt gestellt und feuert zur Weckzeit weiter — der frühe Buzz ist ein zusätzliches
-Angebot, kein Ersatz. Wer das nicht will, wählt ein kürzeres Fenster oder Off.
+Deliberate consequence (product decision): with 60 min the band may buzz up to an hour
+before the wake time when the detector sees light sleep. The fixed band alarm stays armed
+and still fires at the wake time — the early buzz is an extra offer, not a replacement.
+Anyone who does not want that picks a shorter window or Off.
 
-## Bewusst nicht enthalten
+## Not included
 
-- **Einmal-Wecker mit Smart Wake** (eigene Produktentscheidung; die Detektion verlangt
+- **One-time alarms with Smart Wake** (own product decision; detection requires
   `isRecurring`).
-- Ein eigener Smart-Wake-Screen / Status-Pill im Schlaf-Tab (Folge-Schritt, siehe
-  Konzept in der PR-Beschreibung).
-- Änderungen an der Detektion oder den Schwellen.
+- A dedicated Smart Wake screen / status pill in the Sleep tab (follow-up).
+- Changes to the detector or thresholds.
 
 ## Tests
 
-- `test/ui2_alarm_test.dart`: 60-min-Chip wird angeboten und gespeichert;
-  Einmal-Wecker-Editor zeigt den Hinweis statt Chips; Alarm-Screen zeigt das Intervall
-  `06:00 – 06:30` mit Zusage; ohne Fenster kein Intervall.
-- `test/high_freq_wake_window_presync_test.dart`: 60-min-Fenster → `preSyncAt` 05:15,
-  `effectiveLease` 105 min, Lease bleibt bis zur Weckzeit.
-- `test/smart_wake_l10n_test.dart` (neu): alle 10 Sprachen haben die 6 Smart-Wake-Keys mit
-  den gleichen Platzhaltern; das Fenster-Intervall wird in jeder Sprache formatiert;
-  keine Sprache fällt auf den englischen Satz zurück (DE/EN behalten den Namen „Smart Wake“).
-- `test/alarm_schedule_test.dart`: `AlarmItem.fromRow` gibt 60 min unverändert zurück,
-  180 min klemmt auf 120.
-- `test/ui2_alarm_test.dart` (DE-Lauf): die echten deutschen Texte im Alarm-Screen und
-  im Editor (Titel, Leichtschlaf-Hinweis, Einmal-Zeile); Einmal-Wecker-Regression:
-  ein 60-min-Fenster wird beim Umschalten auf einmalig auf 0 gesetzt.
+- `test/ui2_alarm_test.dart`: the 60-min chip is offered and saved; the one-time editor
+  shows the explanation instead of the chips; the alarm screen shows the interval
+  `06:00 – 06:30` with the promise; no interval without a window; the promise drops when
+  the wake time passes on an open screen; German pass over title / hint / one-time line;
+  switching a 60-min recurring alarm to one-time zeroes the window.
+- `test/high_freq_wake_window_presync_test.dart`: 60-min window → `preSyncAt` 05:15,
+  `effectiveLease` 105 min, the lease stays live until the wake time.
+- `test/smart_wake_l10n_test.dart` (new): every locale has the Smart Wake keys with the
+  same placeholders; the interval formats in every language; no locale falls back to the
+  English sentence (DE/EN keep the name "Smart Wake").
+- `test/alarm_schedule_test.dart`: `AlarmItem.fromRow` returns 60 min unchanged and
+  clamps 180 to 120.
+- `test/l10n_no_english_copies_test.dart`: the placeholder-only `alarmSmartWakeRange` and
+  the German `alarmSmartWakeRangeOnly` are listed as identical-on-purpose.

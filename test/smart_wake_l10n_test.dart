@@ -5,6 +5,7 @@
 // the message instead. Both are checked across every catalogue on disk.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
 

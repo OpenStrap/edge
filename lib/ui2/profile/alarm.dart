@@ -30,7 +30,6 @@ import 'package:provider/provider.dart';
 
 import '../../data/day_label.dart' show calendarDaysBetween, dayLabelOf;
 import '../../l10n/app_localizations.dart';
-import '../../l10n/display_text.dart';
 import '../../state/alarm_schedule.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClock, use24HourClock;
@@ -816,8 +815,8 @@ class AlarmScreenView extends StatelessWidget {
   }
 }
 
-/// One line under the armed alarm: the Smart Wake window that applies to
-/// THIS arming, written as the interval it really is (wake time minus
+/// One line inside the armed-alarm card: the Smart Wake window that applies
+/// to THIS arming, written as the interval it really is (wake time minus
 /// [minutes] .. [windowEnd]) — not just a badge. The promise that the alarm
 /// still fires at the window end is part of the same note, because the window
 /// is the one thing on this screen that may buzz earlier than the time shown.
@@ -840,9 +839,13 @@ class _SmartWakeWindowNote extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final start = windowEnd.subtract(Duration(minutes: minutes));
-    final startText = AlarmScreenView._hhmm(start);
-    final endText = AlarmScreenView._hhmm(windowEnd);
+    // The interval comes from the same helper the detector's window check
+    // reads (`inSmartWakeWindow`), not from a Duration built here: the token
+    // guard bans `Duration(` in lib/ui2 (animation timing has to pass through
+    // Motion), and the window must not be computed two different ways.
+    final span = smartWakeWindowRange(windowEnd, minutes);
+    final startText = AlarmScreenView._hhmm(span.start);
+    final endText = AlarmScreenView._hhmm(span.end);
     final l10n = l;
     final range = l10n?.alarmSmartWakeRange(startText, endText) ??
         '$startText – $endText';

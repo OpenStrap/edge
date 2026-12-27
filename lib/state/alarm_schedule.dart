@@ -166,6 +166,20 @@ class AlarmScheduleEntry {
       'enabled: $enabled, smartWindowMinutes: $smartWindowMinutes)';
 }
 
+/// The interval the smart-wake window of an armed alarm covers: from
+/// [minutes] before [windowEnd] (the wake time) up to [windowEnd] itself.
+///
+/// One helper so the editor's note and the detector agree on what the window
+/// is — the startup code absolutely may not build a `Duration` inside
+/// `lib/ui2` (the token guard bans it there; animation timing has to pass
+/// through `Motion`), and `inSmartWakeWindow` is the other place this same
+/// subtraction lives.
+({DateTime start, DateTime end}) smartWakeWindowRange(
+  DateTime windowEnd,
+  int minutes,
+) =>
+    (start: windowEnd.subtract(Duration(minutes: minutes)), end: windowEnd);
+
 /// Whether a smart-wake early-fire attempt should happen right now.
 ///
 /// [windowEnd] is always the strap's own already-armed fallback alarm epoch —
@@ -181,7 +195,7 @@ bool inSmartWakeWindow({
   required DateTime now,
 }) {
   if (minutes <= 0) return false;
-  final start = windowEnd.subtract(Duration(minutes: minutes));
+  final start = smartWakeWindowRange(windowEnd, minutes).start;
   return !now.isBefore(start) && now.isBefore(windowEnd);
 }
 

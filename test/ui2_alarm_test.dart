@@ -595,6 +595,10 @@ void main() {
         (t) async {
       // The screen can stay open across the wake time while disconnected;
       // the tick must drop the note's promise without any other rebuild.
+      // `clock.now()` is the wall clock here (the test only rounds it down to
+      // the minute), so the alarm must not be limited to weekdays — on a
+      // weekend the armed instant would fall on a day the mask excludes and
+      // the note would never render.
       final now = clock.now();
       final armed = DateTime(now.year, now.month, now.day, now.hour, now.minute)
           .add(const Duration(minutes: 2));
@@ -611,7 +615,7 @@ void main() {
                   id: 'a1',
                   hour: armed.hour,
                   minute: armed.minute,
-                  weekdaysMask: kAlarmWeekdaysMask,
+                  weekdaysMask: kAlarmEveryDayMask,
                   smartWindowMinutes: 30,
                 ),
               ])));
