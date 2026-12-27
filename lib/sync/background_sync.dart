@@ -87,6 +87,8 @@ Future<void> handleHeadlessAlarmEvent(
       return;
     }
     await prefs.setBool('alarm_epoch_confirmed', true);
+    final armed = prefs.getInt('alarm_epoch');
+    if (armed != null) await prefs.setInt('alarm_confirmed_epoch', armed);
     return;
   }
   // Event 57 (STRAP_DRIVEN_ALARM_EXECUTED): match against the armed wake slot
@@ -146,14 +148,23 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
   if (result.disabled) {
     await prefs.remove('alarm_epoch');
     await prefs.remove('alarm_epoch_confirmed');
+    await prefs.remove('alarm_confirmed_epoch');
     await prefs.remove('alarm_fired_for_epoch');
   } else if (result.epoch != null) {
     // The strap's own reply already named this wake time: no wait needed.
     final confirmed = result.echoed ||
         await awaitAlarmLatch(() => latchedSince(armedAtMs));
+    // Drop any earlier arm's confirmation BEFORE writing this epoch: a stop
+    // between the two writes must leave a new epoch with no confirmation,
+    // never the old arm's legacy flag (which the legacy revalidation would
+    // accept against the old arm's `alarm_set_at_ms`). The new values are
+    // written right below.
+    await prefs.remove('alarm_epoch_confirmed');
+    await prefs.remove('alarm_confirmed_epoch');
     await saveArmedAlarmEpoch(prefs, result.epoch!, remoteId);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
     await prefs.setBool('alarm_epoch_confirmed', confirmed);
+    await prefs.setInt('alarm_confirmed_epoch', confirmed ? result.epoch! : 0);
     await prefs.remove('alarm_fired_for_epoch');
   }
 }
