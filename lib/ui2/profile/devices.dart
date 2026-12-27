@@ -37,7 +37,8 @@
 // (ASSUMPTIONS R6).
 
 import '../../l10n/display_text.dart';
-import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, ValueListenable, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothDevice;
@@ -102,7 +103,7 @@ import '../onboarding/profile_setup.dart' show formatDay;
 import '../screens/detail_load.dart';
 import '../ui2.dart';
 import 'profile.dart';
-import 'settings.dart' show backToRoot;
+import 'settings.dart' show NotificationSettings, backToRoot;
 import 'wearable_numbers.dart' show DeviceUseSwitch, WearableDayScreen;
 
 /// Measurement quality, which is the ONLY thing that decides precedence.
@@ -2269,6 +2270,9 @@ class _DeviceDetailState extends State<DeviceDetail> {
       health: _health,
       forecast: _forecast,
       onFind: app?.buzzBand,
+      onCallBuzz: s.isBand && defaultTargetPlatform == TargetPlatform.iOS
+          ? () => goto(c, const NotificationSettings())
+          : null,
       onInstallImage: (s.isBand && family == 'gen5')
           ? () => goto(c, const FirmwareFlashScreen())
           : null,
@@ -2671,12 +2675,16 @@ class DeviceDetailView extends StatelessWidget {
   /// null hides the row.
   final VoidCallback? onInstallImage;
 
+  /// Opens the incoming-call buzz setting. iOS only, null hides the row.
+  final VoidCallback? onCallBuzz;
+
   final ValueListenable<Map<String, String>>? sensorFirmwareReports;
 
   const DeviceDetailView(this.s,
       {super.key,
       this.onFind,
       this.onInstallImage,
+      this.onCallBuzz,
       this.onForget,
       this.onSync,
       this.onRename,
@@ -2993,6 +3001,15 @@ class DeviceDetailView extends StatelessWidget {
                             sub: l?.devicesFindItByFeel ?? 'Find it by feel',
                             chevron: false,
                             onTap: onFind),
+                      ],
+                      if (onCallBuzz != null) ...[
+                        Divider(color: p.line, height: 1),
+                        SetRow(LucideIcons.phoneIncoming, C.green,
+                            l?.settingsCallBuzzRowTitle ??
+                                'Buzz on incoming calls',
+                            sub: l?.settingsCallBuzzRowSub ??
+                                'The band vibrates while a call rings',
+                            onTap: onCallBuzz),
                       ],
                       if (onInstallImage != null) ...[
                         Divider(color: p.line, height: 1),

@@ -12577,6 +12577,22 @@
   "@settingsBuzzOnAppNotificationsRowSub": {
     "description": "Settings row subtitle for the band-notification relay screen entry"
   },
+  "settingsCallBuzzRowTitle": "Buzz on incoming calls",
+  "@settingsCallBuzzRowTitle": {
+    "description": "Settings toggle: buzz the strap while an incoming call rings (iOS)"
+  },
+  "settingsCallBuzzRowSub": "The band vibrates while a call rings",
+  "@settingsCallBuzzRowSub": {
+    "description": "Subtitle of the incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnTitle": "Batteries will drain faster",
+  "@settingsCallBuzzWarnTitle": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnBody": "To notice calls with the screen locked, the app keeps live heart rate on all the time. The band and the phone will need charging more often. Swiping the app away stops call alerts.",
+  "@settingsCallBuzzWarnBody": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
+  },
   "settingsGroupQuietHours": "Quiet hours",
   "@settingsGroupQuietHours": {
     "description": "Settings group heading for the quiet-hours rows"

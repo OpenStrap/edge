@@ -3,6 +3,7 @@ import UIKit
 import AudioToolbox
 import AVFoundation
 import BackgroundTasks
+import CallKit
 import CoreMotion
 #if canImport(FoundationModels)
 import FoundationModels
@@ -83,6 +84,10 @@ import FoundationModels
     // Band-gesture actions channel (double-tap → play/pause, skip, ring phone).
     if let registrar = registry.registrar(forPlugin: "ActionBridge") {
       ActionBridge.register(messenger: registrar.messenger())
+    }
+    // Incoming-call state → Dart, which buzzes the band (lib/notify/call_buzzer.dart).
+    if let registrar = registry.registrar(forPlugin: "CallMonitorBridge") {
+      CallMonitorBridge.shared.attach(messenger: registrar.messenger())
     }
     // AccessorySetupKit pairing bridge (iOS 18+). The ASK picker provisions the WHOOP so
     // iOS 26 keeps the app eligible for background relaunch (TN3115). No-op pre-iOS 18.
@@ -577,5 +582,65 @@ enum AppleIntelligenceBridge {
     default:
       return "unsupported"
     }
+  }
+}
+
+/// Reports only THAT a call is ringing, never the number, caller or app.
+final class CallMonitorBridge: NSObject, CXCallObserverDelegate {
+  static let shared = CallMonitorBridge()
+  private var channel: FlutterMethodChannel?
+  private var observer: CXCallObserver?
+  private var task: UIBackgroundTaskIdentifier = .invalid
+
+  func attach(messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "openstrap/call_monitor", binaryMessenger: messenger)
+    self.channel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { return result(nil) }
+      switch call.method {
+      case "start":
+        if self.observer == nil {
+          let observer = CXCallObserver()
+          observer.setDelegate(self, queue: .main)
+          self.observer = observer
+        }
+        result(nil)
+      case "stop":
+        self.observer = nil
+        self.endTask()
+        result(nil)
+      case "isRinging":
+        result(self.refresh())
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+    channel?.invokeMethod("ringing", arguments: refresh())
+  }
+
+  /// Current ringing state. Holds a background task while it rings so the
+  /// repeat timer keeps running with the phone locked.
+  private func refresh() -> Bool {
+    let ringing = observer?.calls.contains {
+      !$0.isOutgoing && !$0.hasConnected && !$0.hasEnded
+    } ?? false
+    if !ringing {
+      endTask()
+    } else if task == .invalid {
+      task = UIApplication.shared.beginBackgroundTask(withName: "call-buzz") { [weak self] in
+        self?.endTask()
+      }
+    }
+    return ringing
+  }
+
+  private func endTask() {
+    guard task != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(task)
+    task = .invalid
   }
 }

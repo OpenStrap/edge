@@ -213,6 +213,7 @@ const Map<String, String> kPrefTypes = {
   'notif_quiet_start': 'int',
   'notif_recovery': 'bool',
   'notif_relay_enabled': 'bool',
+  'call_buzz_enabled': 'bool',
   'notif_relay_packages': 'stringList',
   'notif_relay_seen': 'stringList',
   'notif_reminders': 'bool',

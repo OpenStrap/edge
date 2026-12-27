@@ -11998,6 +11998,22 @@
   "@settingsBuzzOnAppNotificationsRowSub": {
     "description": "Settings row subtitle for the band-notification relay screen entry"
   },
+  "settingsCallBuzzRowTitle": "สั่นเมื่อมีสายเรียกเข้า",
+  "@settingsCallBuzzRowTitle": {
+    "description": "Incoming-call buzz toggle"
+  },
+  "settingsCallBuzzRowSub": "สายรัดจะสั่นขณะมีสายเรียกเข้า",
+  "@settingsCallBuzzRowSub": {
+    "description": "Incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnTitle": "แบตเตอรี่จะหมดเร็วขึ้น",
+  "@settingsCallBuzzWarnTitle": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnBody": "เพื่อให้รู้ว่ามีสายเข้าขณะล็อกหน้าจอ แอปจะเปิดอัตราการเต้นของหัวใจแบบสดไว้ตลอดเวลา คุณจะต้องชาร์จสายรัดและโทรศัพท์บ่อยขึ้น หากปัดแอปทิ้ง จะไม่มีการแจ้งเตือนสายเข้า",
+  "@settingsCallBuzzWarnBody": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
+  },
   "settingsGroupQuietHours": "ช่วงเงียบ",
   "@settingsGroupQuietHours": {
     "description": "Settings group heading for the quiet-hours rows"

@@ -1616,6 +1616,22 @@ class _NotificationSettingsState extends State<NotificationSettings>
     }
   }
 
+  /// Null hides the row: not iOS, or no band to buzz.
+  bool? get _callBuzz {
+    if (defaultTargetPlatform != TargetPlatform.iOS) return null;
+    try {
+      final app = context.read<AppState>();
+      return app.isPaired ? app.callBuzzer.enabled : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _setCallBuzz(bool on) async {
+    await context.read<AppState>().callBuzzer.setEnabled(on);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _apply(NotificationPrefs next) async {
     setState(() => _prefs = next);
     await next.save();
@@ -1661,6 +1677,8 @@ class _NotificationSettingsState extends State<NotificationSettings>
       loaded: p != null,
       granted: _granted,
       relaySupported: _relaySupported,
+      callBuzz: _callBuzz,
+      onCallBuzzChanged: _setCallBuzz,
       onChanged: _apply,
       onRequestPermission: _requestPermission,
     );
@@ -1675,6 +1693,10 @@ class NotificationSettingsView extends StatelessWidget {
   /// showing a control that cannot work.
   final bool relaySupported;
 
+  /// iOS only: buzz the strap while a call rings. Null hides the row.
+  final bool? callBuzz;
+  final ValueChanged<bool>? onCallBuzzChanged;
+
   final Future<void> Function(NotificationPrefs next)? onChanged;
   final VoidCallback? onRequestPermission;
 
@@ -1684,6 +1706,8 @@ class NotificationSettingsView extends StatelessWidget {
     this.loaded = true,
     this.granted = true,
     this.relaySupported = false,
+    this.callBuzz,
+    this.onCallBuzzChanged,
     this.onChanged,
     this.onRequestPermission,
   });
@@ -1716,6 +1740,27 @@ class NotificationSettingsView extends StatelessWidget {
                     onFix: onRequestPermission,
                   ),
                 if (loaded) ...[
+                  if (callBuzz case final on?) ...[
+                    settingsGroup(c, l?.settingsGroupTheStrap ?? 'The strap', [
+                      SetRow(LucideIcons.phoneIncoming, C.green,
+                          l?.settingsCallBuzzRowTitle ??
+                              'Buzz on incoming calls',
+                          sub: l?.settingsCallBuzzRowSub ??
+                              'The band vibrates while a call rings',
+                          toggle: on,
+                          chevron: false,
+                          onTap: () => onCallBuzzChanged?.call(!on)),
+                    ]),
+                    // Shown before it is switched on too: the cost is what
+                    // the choice is about.
+                    StatusCard(
+                      l?.settingsCallBuzzWarnTitle ??
+                          'Batteries will drain faster',
+                      l?.settingsCallBuzzWarnBody ??
+                          'To notice calls with the screen locked, the app keeps live heart rate on all the time. The band and the phone will need charging more often. Swiping the app away stops call alerts.',
+                      icon: LucideIcons.triangleAlert,
+                    ),
+                  ],
                   settingsGroup(
                       c,
                       l?.settingsGroupManageNotifications ??

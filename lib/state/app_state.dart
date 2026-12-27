@@ -147,6 +147,7 @@ import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
 import '../data/models.dart';
 import '../notify/device_alerts.dart';
+import '../notify/call_buzzer.dart';
 import '../notify/notification_relay.dart';
 import '../notify/notification_service.dart';
 import '../notify/tap_router.dart';
@@ -438,6 +439,14 @@ class AppState extends ChangeNotifier {
   late final NotificationRelay notificationRelay = NotificationRelay(
     buzz: () => engine.buzz(),
     isConnected: () => engine.isConnected,
+  );
+
+  /// Buzzes the strap while an incoming call rings (iOS only, off by default).
+  late final CallBuzzer callBuzzer = CallBuzzer(
+    buzz: () => engine.buzz(),
+    isConnected: () => engine.isConnected,
+    retainWake: () => _liveStreamController.retainHrHold(),
+    releaseWake: () => _liveStreamController.releaseHrHold(),
   );
 
   /// Fires a strap haptic at each water-reminder slot (best-effort, only when
@@ -868,6 +877,7 @@ class AppState extends ChangeNotifier {
     CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
     await gestureSettings.bootstrap();
     await notificationRelay.reloadFromPrefs();
+    await callBuzzer.reloadFromPrefs();
     _deviceAlerts.refreshThreshold();
     await armWaterReminder();
     // Restored reminder choices take effect now; the coach and locale
@@ -3020,6 +3030,7 @@ class AppState extends ChangeNotifier {
     // WidgetsBindingObserver, a 120 s Timer.periodic and a StreamSubscription —
     // its observer accumulated on the binding across every hot restart.
     notificationRelay.dispose();
+    callBuzzer.dispose();
     gestureSettings.dispose();
     navRequest.dispose();
     screenRequest.dispose();
@@ -4343,6 +4354,7 @@ class AppState extends ChangeNotifier {
     unawaited(gestureSettings.bootstrap());
     // Notification relay (Android only; inert + invisible elsewhere). Best-effort.
     unawaited(notificationRelay.bootstrap());
+    unawaited(callBuzzer.bootstrap());
     // DB integrity check — see _checkSchemaHealth doc. Best-effort, non-blocking.
     unawaited(_checkSchemaHealth());
     // Rehydrate/finalize any workout left `status='live'` by a killed previous
@@ -5911,6 +5923,7 @@ class AppState extends ChangeNotifier {
   void _onEngineState(String deviceId, DeviceState s) {
     if (_resetting || _replacingBand) return; // candidate is not the primary yet
     _appendLiveHr(deviceId, s.liveHr, s.liveHrAt);
+    callBuzzer.poll();
     // Bank the name the moment the band says it, so it survives the
     // disconnect. Written through `cleanDeviceLabel` for the same reason the
     // BLE side reads through it: a garbled response must never become the
