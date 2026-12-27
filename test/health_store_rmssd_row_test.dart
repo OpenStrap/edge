@@ -38,13 +38,14 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('a denied RMSSD shows on its own row, right after HRV',
+  testWidgets('a denied RMSSD shows on its own row, right after SDNN',
       (t) async {
     await pump(t, {
       'hrv': HealthWriteAuth.authorized,
       'hrv_rmssd': HealthWriteAuth.denied,
     });
-    final hrv = t.getCenter(find.text('HRV')).dy;
+    expect(find.text('HRV'), findsNothing);
+    final hrv = t.getCenter(find.text('HRV (SDNN)')).dy;
     final rmssd = t.getCenter(find.text('HRV (RMSSD)')).dy;
     expect(t.getCenter(find.text('Allowed')).dy, closeTo(hrv, 1));
     expect(t.getCenter(find.text('Denied')).dy, closeTo(rmssd, 1));
@@ -55,6 +56,7 @@ void main() {
   testWidgets('no RMSSD row where the OS has no such type', (t) async {
     await pump(t, {'hrv': HealthWriteAuth.authorized});
     expect(find.text('HRV'), findsOneWidget);
+    expect(find.text('HRV (SDNN)'), findsNothing);
     expect(find.text('HRV (RMSSD)'), findsNothing);
   });
 }

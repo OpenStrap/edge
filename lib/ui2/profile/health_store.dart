@@ -197,7 +197,11 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
         ),
     };
     final p = P.of(c);
-    return SetRow(_typeIcon(t), _typeColor(t), _typeLabel(l, t),
+    // Plain "HRV" is ambiguous once the RMSSD row sits below it.
+    final sdnn = t == HealthPermType.hrv &&
+        c.read<AppState>().healthPermTypes.contains(HealthPermType.hrvRmssd);
+    final name = _typeLabel(l, t);
+    return SetRow(_typeIcon(t), _typeColor(t), sdnn ? '$name (SDNN)' : name,
         trailing: Container(
           padding:
               const EdgeInsets.symmetric(horizontal: S.x2, vertical: S.x1 / 2),
