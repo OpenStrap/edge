@@ -414,6 +414,16 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         if (!_backedUp(key) || (!freshInstall && prefs.containsKey(key))) {
           continue;
         }
+        // The low-battery levels replaced a single threshold. On an install
+        // that still holds only the old key, that IS this phone's choice
+        // (NotificationPrefs.resolveBatteryLevels reads it), so a backup's
+        // levels must not override it, the same way the old key would have
+        // been kept.
+        if (!freshInstall &&
+            key == 'notif_battery_levels' &&
+            prefs.containsKey('notif_battery_pct')) {
+          continue;
+        }
         // What was sent to ONE phone's health store is not portable: carried
         // over, it keeps these weighings from ever reaching this phone's.
         if (dropHealthExports && key.startsWith('health_weight_')) continue;

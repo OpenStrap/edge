@@ -12497,7 +12497,7 @@
   "@settingsBatteryLevelsSheetTitle": {
     "description": "Title of the sheet that turns low-battery alert levels on and off"
   },
-  "settingsBatteryLevelsSheetNote": "Each level you turn on warns once as the band drains past it, and again only after it has been charged.",
+  "settingsBatteryLevelsSheetNote": "Each level you turn on warns once as the band drains past it. It warns again after the band is charged, or after the battery climbs 10 points above it.",
   "@settingsBatteryLevelsSheetNote": {
     "description": "Explanation at the top of the low-battery levels sheet"
   },

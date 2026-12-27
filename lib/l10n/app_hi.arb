@@ -2449,7 +2449,7 @@
   "settingsBatteryLevelsRowSub": "बैंड की बैटरी घटने पर हर स्तर पर एक चेतावनी",
   "settingsBatteryLevelsOff": "बंद",
   "settingsBatteryLevelsSheetTitle": "कम बैटरी की चेतावनियाँ",
-  "settingsBatteryLevelsSheetNote": "चालू किया गया हर स्तर बैटरी के उससे नीचे जाने पर एक बार चेतावनी देता है, और दोबारा सिर्फ़ चार्ज करने के बाद।",
+  "settingsBatteryLevelsSheetNote": "चालू किया गया हर स्तर बैटरी के उससे नीचे जाने पर एक बार चेतावनी देता है। चार्ज करने के बाद, या बैटरी के उससे 10 अंक ऊपर जाने पर, यह फिर से चेतावनी देता है।",
   "settingsRecoveryReadyRowTitle": "रिकवरी तैयार",
   "settingsRecoveryReadyRowSub": "जब आपका सुबह का रिकवरी स्कोर आता है तो एक नोट",
   "settingsWeeklyLookbackRowTitle": "साप्ताहिक लुकबैक",

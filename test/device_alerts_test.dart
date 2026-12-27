@@ -743,6 +743,74 @@ void main() {
     });
   });
 
+  group('DeviceAlerts low battery levels, review fixes', () {
+    late _FakeSink sink;
+    late _FakeStore store;
+
+    setUp(() {
+      sink = _FakeSink();
+      store = _FakeStore();
+    });
+
+    DeviceAlerts alerts() => DeviceAlerts(sink: sink, store: store);
+
+    test('each level clears the previous card first, so it is heard', () async {
+      // Band alerts use onlyAlertOnce: on Android a card that only replaces
+      // one still in the tray makes no sound. Every low alert cancels first.
+      final a = alerts();
+      a.onDeviceState(batteryPct: 29);
+      await a.settled;
+      a.onDeviceState(batteryPct: 14);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 2);
+      expect(
+          sink.cancelled
+              .where((id) => id == NotificationService.idLowBattery)
+              .length,
+          2);
+    });
+
+    test('a forgotten band does not leave its spent levels to the next one',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 1);
+      a.forgetBand();
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 2);
+    });
+
+    test('a plug-in re-arm is on disk even if the rest of the update is lost',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      a.onDeviceState(batteryPct: 12, charging: true, chargingTs: tsAged(2));
+      await a.settled;
+      final choices = NotificationPrefs.batteryLevelChoices;
+      final mask = store.values[DeviceAlerts.debugLowArmedMaskKey]!;
+      for (final level in NotificationPrefs.batteryLevelsDefault) {
+        expect(mask & (1 << choices.indexOf(level)), isNot(0),
+            reason: '$level% re-armed');
+      }
+    });
+
+    test('an upgrade with an out-of-range old threshold clamps it', () async {
+      // The old app clamped a stored 99 to 40%: that drain already fired at
+      // 40%, so a 40% level counts as spent and does not re-announce.
+      store.values[DeviceAlerts.debugLegacyLowArmedKey] = 0;
+      store.values[NotificationPrefs.batteryPctPrefKey] = 99;
+      store.values[NotificationPrefs.batteryLevelsPrefKey] =
+          NotificationPrefs.batteryLevelsToMask([40]);
+      final a = alerts();
+      a.onDeviceState(batteryPct: 35);
+      await a.settled;
+      expect(sink.countOf(NotificationService.idLowBattery), 0);
+    });
+  });
+
   group('NotificationPrefs battery levels', () {
     test('a mask round-trips, highest first, dropping unknown values', () {
       final mask = NotificationPrefs.batteryLevelsToMask([5, 30, 15, 99]);

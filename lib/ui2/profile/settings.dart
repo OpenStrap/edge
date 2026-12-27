@@ -2042,8 +2042,9 @@ class NotificationSettingsView extends StatelessWidget {
                   Text(
                       l?.settingsBatteryLevelsSheetNote ??
                           'Each level you turn on warns once as the band '
-                              'drains past it, and again only after it has '
-                              'been charged.',
+                              'drains past it. It warns again after the band '
+                              'is charged, or after the battery climbs 10 '
+                              'points above it.',
                       style: F.body.copyWith(color: p.ink2)),
                   const SizedBox(height: S.x3),
                   for (final level in NotificationPrefs.batteryLevelChoices)

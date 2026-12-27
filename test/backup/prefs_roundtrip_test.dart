@@ -151,6 +151,25 @@ void main() {
     expect(now['notif_fired:2026-09-21:low_read'], true);
   });
 
+  test('a backup\'s battery levels do not override an old local threshold',
+      () async {
+    await env.wipe();
+    await setPrefs({...Map.of(_settings), 'notif_battery_levels': 3});
+    await env.seedData();
+    final path = await LocalDb.exportCopy();
+
+    await env.wipe();
+    await env.seedData(t0: 1790100000); // not fresh
+    await setPrefs({'notif_battery_pct': 20}); // from before levels existed
+    expect(await isFreshInstall(), isFalse);
+    await LocalDb.importFromDbFile(path);
+
+    final now = await allPrefs();
+    expect(now.containsKey('notif_battery_levels'), isFalse,
+        reason: 'the old local choice still decides');
+    expect(now['notif_battery_pct'], 20);
+  });
+
   test('importing the same backup twice changes nothing', () async {
     await env.wipe();
     await setPrefs(Map.of(_settings));

@@ -5750,7 +5750,7 @@
   "settingsBatteryLevelsRowSub": "Одно предупреждение на каждом уровне по мере разряда браслета",
   "settingsBatteryLevelsOff": "Выкл.",
   "settingsBatteryLevelsSheetTitle": "Предупреждения о низком заряде",
-  "settingsBatteryLevelsSheetNote": "Каждый включённый уровень предупреждает один раз, когда заряд браслета опускается ниже него, и снова только после зарядки.",
+  "settingsBatteryLevelsSheetNote": "Каждый включённый уровень предупреждает один раз, когда заряд браслета опускается ниже него. Снова он предупредит после зарядки или если заряд поднимется на 10 пунктов выше.",
   "settingsRecoveryReadyRowTitle": "Восстановление рассчитано",
   "settingsRecoveryReadyRowSub": "Одно уведомление после расчёта утренней оценки восстановления",
   "settingsWeeklyLookbackRowTitle": "Итоги недели",

@@ -2548,7 +2548,7 @@
   "settingsBatteryLevelsRowSub": "Eine Warnung bei jeder Stufe, während das Band sich entlädt",
   "settingsBatteryLevelsOff": "Aus",
   "settingsBatteryLevelsSheetTitle": "Warnungen bei niedrigem Akku",
-  "settingsBatteryLevelsSheetNote": "Jede aktivierte Stufe warnt einmal, wenn der Akku des Bands darunter fällt, und erst nach dem nächsten Laden wieder.",
+  "settingsBatteryLevelsSheetNote": "Jede aktivierte Stufe warnt einmal, wenn der Akku des Bands darunter fällt. Sie warnt erneut nach dem Laden oder wenn der Akku wieder 10 Punkte darüber liegt.",
   "settingsRecoveryReadyRowTitle": "Erholung verfügbar",
   "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist",
   "settingsWeeklyLookbackRowTitle": "Wochenrückblick",

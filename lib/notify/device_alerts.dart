@@ -221,9 +221,13 @@ class DeviceAlerts {
         // so the upgrade does not re-announce a drain the user was already
         // told about; the lower levels stay armed, so the band is still
         // flagged before it dies.
+        // Clamped the way the old alert clamped it, so a stored 99 counts
+        // as the 40% the old app actually used.
         final legacyPct =
-            (await _store.readInt(NotificationPrefs.batteryPctPrefKey)) ??
-                NotificationPrefs.batteryPctDefault;
+            ((await _store.readInt(NotificationPrefs.batteryPctPrefKey)) ??
+                    NotificationPrefs.batteryPctDefault)
+                .clamp(NotificationPrefs.batteryPctMin,
+                    NotificationPrefs.batteryPctMax);
         var mask = _allArmed;
         final choices = NotificationPrefs.batteryLevelChoices;
         for (var i = 0; i < choices.length; i++) {
@@ -251,11 +255,15 @@ class DeviceAlerts {
   }
 
   /// The band was forgotten: its charging state must not speak for the next
-  /// one. Rides the same queue so it can't interleave an in-flight decision.
+  /// one, and neither may the levels it already spent, or a replacement band
+  /// that starts low would never be warned. Rides the same queue so it can't
+  /// interleave an in-flight decision.
   void forgetBand() {
     _queue = _queue.then((_) async {
       _wasCharging = null;
       _onChargerForLow = null;
+      _armedMask = _allArmed;
+      await _io(() => _store.writeInt(_kLowArmedMask, _allArmed));
     }).catchError((_) {});
   }
 
@@ -402,6 +410,12 @@ class DeviceAlerts {
     // then-show means a throwing store swallows the alert entirely. Neither is
     // acceptable, and neither step reads the other's result — so all of them are
     // attempted independently.
+    // The level latches first, before any other I/O: a re-arm from a real
+    // plug-in that is only in memory when the process dies is lost for good,
+    // because the same plug-in is deduplicated after a restart.
+    if (armedMask != armedBefore) {
+      await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
+    }
     if (cancelChargingCard) {
       await _io(() => _notes.cancel(NotificationService.idCharging));
     }
@@ -442,6 +456,10 @@ class DeviceAlerts {
       // the latch is the only guard and a kill between show and the write at
       // the bottom would re-alert on restart.
       await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
+      // Clear the previous level's card first. Band alerts are posted with
+      // onlyAlertOnce, so on Android a 15% alert that only REPLACED a 30%
+      // card still in the tray would arrive without sound or vibration.
+      await _io(() => _notes.cancel(NotificationService.idLowBattery));
       final dropped = await _showWasDropped(() => _notes.show(_event(
             osId: NotificationService.idLowBattery,
             // The percentage alone is not unique within a day: charge past the
@@ -467,9 +485,6 @@ class DeviceAlerts {
         _armedMask = armedMask;
         await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
       }
-    }
-    if (armedMask != armedBefore) {
-      await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
     }
   }
 

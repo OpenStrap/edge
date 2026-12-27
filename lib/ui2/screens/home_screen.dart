@@ -456,10 +456,11 @@ StatusProgress? deriveStatusProgress(
   }
 }
 
-/// Draining, not charging, at or under the same default the low-battery
-/// notification uses ([NotificationPrefs.batteryPctDefault]) — this reads the
-/// shared constant rather than the user's live pref, since a color hint on
-/// Home is not worth an async prefs read on every build.
+/// Draining, not charging, under 15% ([NotificationPrefs.batteryPctDefault],
+/// the single threshold the low-battery notification used before it had
+/// levels). A fixed color hint, deliberately not tied to the user's alert
+/// levels: those warn early on purpose (30% by default), and a red battery
+/// on Home at 30% would read as an emergency it is not.
 bool lowBattery(double pct, bool charging) =>
     // Strict `<`, matching device_alerts.dart's own `fireLow` comparison —
     // the color hint should agree with the alert at the boundary, not just
