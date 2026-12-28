@@ -1086,8 +1086,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       ];
     }
     final importedThisWeek = d.weekImported;
+    // Large text stacks the tiles, which would push this row off the screen.
+    final stacked = MediaQuery.textScalerOf(c).scale(1) >= 1.3;
     return [
       ..._suggestionCards(c, d),
+      if (stacked) ...[_logPastRow(c), const SizedBox(height: S.x3)],
       _sumTiles(c, [
         Expanded(child: _sum(p, '${d.workoutsTracked ?? d.workouts.length}',
             loc?.workoutTrackedLabel ?? 'Tracked')),
@@ -1127,8 +1130,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           style: F.cap.copyWith(color: p.ink3, height: 1.5),
         ),
       ],
-      const SizedBox(height: S.x3),
-      _logPastRow(c),
+      if (!stacked) ...[const SizedBox(height: S.x3), _logPastRow(c)],
       // The import card lives UP HERE, under the numbers it feeds — at the
       // bottom of a long list nobody reached it without scrolling past every
       // session it exists to fill.

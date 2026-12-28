@@ -190,9 +190,13 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
   Widget _permRow(
       BuildContext c, AppLocalizations? l, HealthPermType t, HealthWriteAuth? s) {
     final a = s ?? HealthWriteAuth.unknown;
+    // Plain "HRV" is ambiguous once the RMSSD row sits below it.
+    final sdnn = t == HealthPermType.hrv &&
+        c.read<AppState>().healthPermTypes.contains(HealthPermType.hrvRmssd);
+    final name = sdnn ? '${_typeLabel(l, t)} (SDNN)' : _typeLabel(l, t);
     // Allowed is the normal state: plain text. Badges are for the exceptions.
     if (a == HealthWriteAuth.authorized) {
-      return SetRow(_typeIcon(t), _typeColor(t), _typeLabel(l, t),
+      return SetRow(_typeIcon(t), _typeColor(t), name,
           value: l?.healthPermAuthorized ?? 'Allowed', chevron: false);
     }
     final (color, icon, label) = switch (a) {
@@ -217,11 +221,7 @@ class _HealthStoreScreenState extends State<HealthStoreScreen>
     // At large text the chip would squeeze the type name off the row, so the
     // status goes under the name instead.
     final big = bigText(c);
-    // Plain "HRV" is ambiguous once the RMSSD row sits below it.
-    final sdnn = t == HealthPermType.hrv &&
-        c.read<AppState>().healthPermTypes.contains(HealthPermType.hrvRmssd);
-    final name = _typeLabel(l, t);
-    return SetRow(_typeIcon(t), _typeColor(t), sdnn ? '$name (SDNN)' : name,
+    return SetRow(_typeIcon(t), _typeColor(t), name,
         value: big ? label : '',
         trailing: big ? null : Container(
           padding:
