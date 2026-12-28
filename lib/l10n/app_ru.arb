@@ -3868,6 +3868,84 @@
   "wellnessDaysYouDidIt": "Дни выполнения",
   "wellnessAddAHabit": "Добавить привычку",
   "wellnessWhatYouLogTitle": "Ваши записи в сравнении с показателями",
+  "quitTitle": "Отказ от привычки",
+  "quitCardInvite": "Счёт дней с отказа от курения, вейпа или алкоголя",
+  "quitDay": "День {n}",
+  "@quitDay": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitSince": "{what}, дата отказа: {date}",
+  "@quitSince": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "quitWhat": "От чего вы отказались?",
+  "quitSmoking": "Курение",
+  "quitVaping": "Вейп",
+  "quitDateLabel": "Дата отказа",
+  "quitNights": "До и сейчас",
+  "quitBeforeNow": "До: {before}, сейчас: {now}",
+  "@quitBeforeNow": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "quitNowOnly": "Сейчас: {now}",
+  "@quitNowOnly": {
+    "placeholders": {
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "quitNoBefore": "Нет данных за 14 дней до отказа",
+  "quitFewBefore": "Слишком мало ночей до отказа: {have} из {need} нужных",
+  "@quitFewBefore": {
+    "placeholders": {
+      "have": {
+        "type": "int"
+      },
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "quitNeedsMore": "{n, plural, one{Нужна ещё {n} ночь} few{Нужно ещё {n} ночи} many{Нужно ещё {n} ночей} other{Нужно ещё {n} ночи}}",
+  "@quitNeedsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitOnlyImported": "Для этого показателя за 14 дней до отказа есть только импортированные данные, они не сравниваются",
+  "quitNowNeedsMore": "{n, plural, one{Сейчас: нужна ещё {n} ночь} few{Сейчас: нужно ещё {n} ночи} many{Сейчас: нужно ещё {n} ночей} other{Сейчас: нужно ещё {n} ночи}}",
+  "@quitNowNeedsMore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitFootnote": "Ваши собственные ночи до и после. На эти показатели влияет и другое.",
+  "quitReset": "Прекратить отслеживание",
+  "quitResetTitle": "Прекратить отслеживание?",
+  "quitResetBody": "Счёт дней и дата отказа будут удалены. Записанные ночи останутся.",
   "wellnessWhatYouLogSubtitle": "Дозы, различия по привычкам и дням недели",
   "wellnessRemoveHabitConfirmTitle": "Удалить {label}?",
   "@wellnessRemoveHabitConfirmTitle": {

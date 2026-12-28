@@ -8520,6 +8520,130 @@
   "@wellnessWhatYouLogTitle": {
     "description": "Action card title linking to journal findings analysis"
   },
+  "quitTitle": "Quit tracker",
+  "@quitTitle": {
+    "description": "Quit tracker: screen title and the title of its card on the Habits tab"
+  },
+  "quitCardInvite": "Count the days since you stopped smoking, vaping or drinking",
+  "@quitCardInvite": {
+    "description": "Quit tracker card with no tracker set"
+  },
+  "quitDay": "Day {n}",
+  "@quitDay": {
+    "description": "Quit tracker day count; the quit date is day 1",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitSince": "{what}, quit {date}",
+  "@quitSince": {
+    "description": "Quit tracker: what was stopped and the quit date",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "quitWhat": "What did you stop?",
+  "@quitWhat": {
+    "description": "Quit tracker: heading over the three choices"
+  },
+  "quitSmoking": "Smoking",
+  "@quitSmoking": {
+    "description": "Quit tracker choice: stopped smoking"
+  },
+  "quitVaping": "Vaping",
+  "@quitVaping": {
+    "description": "Quit tracker choice: stopped vaping"
+  },
+  "quitDateLabel": "Quit date",
+  "@quitDateLabel": {
+    "description": "Quit tracker: label of the date row"
+  },
+  "quitNights": "Before and now",
+  "@quitNights": {
+    "description": "Quit tracker: heading over the three nightly comparisons"
+  },
+  "quitBeforeNow": "Before {before}, now {now}",
+  "@quitBeforeNow": {
+    "description": "Quit tracker row: mean before the quit date and mean of the last 7 days",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "quitNowOnly": "Now {now}",
+  "@quitNowOnly": {
+    "description": "Quit tracker row: mean of the last 7 days when there is no before figure",
+    "placeholders": {
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "quitNoBefore": "No data from the 14 days before you quit",
+  "@quitNoBefore": {
+    "description": "Quit tracker row: no nights recorded in the 14 days before the quit date"
+  },
+  "quitFewBefore": "Too few nights from before you quit: {have} of {need} needed",
+  "@quitFewBefore": {
+    "description": "Quit tracker row: some nights before the quit date, fewer than needed; this count cannot grow",
+    "placeholders": {
+      "have": {
+        "type": "int"
+      },
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "quitNeedsMore": "{n, plural, one{Needs {n} more night} other{Needs {n} more nights}}",
+  "@quitNeedsMore": {
+    "description": "Quit tracker row: nights still to record before the comparison shows",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitOnlyImported": "For this metric, only imported readings in the 14 days before you quit, and those are not compared",
+  "@quitOnlyImported": {
+    "description": "Quit tracker row: every reading of this one metric in the 14 days before the quit date was imported from another service; other metrics may have their own"
+  },
+  "quitNowNeedsMore": "{n, plural, one{Now: needs {n} more night} other{Now: needs {n} more nights}}",
+  "@quitNowNeedsMore": {
+    "description": "Quit tracker row: nights still to record before the now figure shows, when there is no before figure",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitFootnote": "Your own nights before and after. Other things change these numbers too.",
+  "@quitFootnote": {
+    "description": "Quit tracker: line under the comparison"
+  },
+  "quitReset": "Stop tracking",
+  "@quitReset": {
+    "description": "Quit tracker: button that ends the tracker"
+  },
+  "quitResetTitle": "Stop tracking?",
+  "@quitResetTitle": {
+    "description": "Quit tracker: title of the confirm sheet for ending it"
+  },
+  "quitResetBody": "The day count and the quit date are removed. Your recorded nights stay.",
+  "@quitResetBody": {
+    "description": "Quit tracker: body of the confirm sheet for ending it"
+  },
   "wellnessWhatYouLogSubtitle": "Dose, habit difference, and the day of the week",
   "@wellnessWhatYouLogSubtitle": {
     "description": "Action card subtitle describing what the journal findings screen covers"
