@@ -249,6 +249,17 @@ void main() {
       expect(ring.solid, isTrue);
     });
 
+    testWidgets('the score rings draw the mark colour in the light theme', (
+      t,
+    ) async {
+      await _pump(t, _slept());
+      final colors = [
+        for (final w in t.widgetList<CustomPaint>(find.byType(CustomPaint)))
+          if (w.painter case final Ring r) r.color,
+      ];
+      expect(colors, containsAll([_p(t).mark(C.green), _p(t).mark(C.purple)]));
+    });
+
     testWidgets('a night past the target fills one full circle', (t) async {
       await _pump(
         t,
