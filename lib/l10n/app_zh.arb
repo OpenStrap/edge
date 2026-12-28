@@ -4774,7 +4774,7 @@
   "historySessionCountType": "{count, plural, other{{count} 次训练}} · {type}",
   "historyNothingInPeriod": "这段时间没有训练",
   "historyNoMatch": "没有符合这些筛选条件的训练",
-  "historyImportsPartial": "来自其他应用的训练只能追溯到首次同步时",
+  "historyImportsPartial": "来自其他应用的训练可能不完整：这里只显示已同步的内容",
   "strengthProgressTitle": "力量进展",
   "strengthProgressSub": "每个动作的历史、训练量和纪录",
   "strengthProgressAction": "进展",

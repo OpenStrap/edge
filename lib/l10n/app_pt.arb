@@ -4760,7 +4760,7 @@
   "historySessionCountType": "{count, plural, one{{count} sessão} other{{count} sessões}} · {type}",
   "historyNothingInPeriod": "Nenhuma sessão neste período",
   "historyNoMatch": "Nenhuma sessão corresponde a estes filtros",
-  "historyImportsPartial": "Os treinos de outros apps só vão até a primeira sincronização",
+  "historyImportsPartial": "Os treinos de outros apps podem estar incompletos: aqui só aparece o que foi sincronizado",
   "strengthProgressTitle": "Progresso de força",
   "strengthProgressSub": "Histórico, volume e recordes de cada exercício",
   "strengthProgressAction": "Progresso",

@@ -18378,7 +18378,7 @@
   "historySessionCountType": "{count, plural, other{{count} ครั้ง}} · {type}",
   "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้",
   "historyNoMatch": "ไม่มีการออกกำลังกายที่ตรงกับตัวกรองนี้",
-  "historyImportsPartial": "การออกกำลังกายจากแอปอื่นย้อนหลังได้ถึงการซิงค์ครั้งแรกเท่านั้น",
+  "historyImportsPartial": "การออกกำลังกายจากแอปอื่นอาจไม่ครบ: แสดงเฉพาะที่ซิงค์แล้วเท่านั้น",
   "strengthProgressTitle": "ความก้าวหน้าด้านความแข็งแรง",
   "strengthProgressSub": "ประวัติ ปริมาณการฝึก และสถิติของแต่ละท่า",
   "strengthProgressAction": "ความก้าวหน้า",

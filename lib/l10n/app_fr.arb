@@ -4774,7 +4774,7 @@
   "historySessionCountType": "{count, plural, one{{count} séance} other{{count} séances}} · {type}",
   "historyNothingInPeriod": "Aucune séance sur cette période",
   "historyNoMatch": "Aucune séance ne correspond à ces filtres",
-  "historyImportsPartial": "Les entraînements d’autres apps ne remontent qu’à leur première synchronisation",
+  "historyImportsPartial": "Les entraînements d’autres apps peuvent être incomplets : seul ce qui a été synchronisé apparaît ici",
   "strengthProgressTitle": "Progrès en musculation",
   "strengthProgressSub": "Historique, volume et records de chaque exercice",
   "strengthProgressAction": "Progrès",

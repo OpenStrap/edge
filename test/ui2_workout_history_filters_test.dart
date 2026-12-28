@@ -371,8 +371,30 @@ void main() {
     expect(_tile(t, l.workoutWeeklyLoadLabel), load);
   });
 
-  testWidgets('12 months notes that imports only reach back to the first '
-      'sync', (t) async {
+  testWidgets('12 months keeps the month read\'s 200-import limit for the '
+      'tiles', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    final at = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 3600;
+    await t.runAsync(() => LocalDb.putImportedWorkouts([
+          for (var i = 0; i < 201; i++)
+            {
+              'uuid': 'cap$i',
+              'start_ts': at - i,
+              'end_ts': at - i + 600,
+              'kind': 'walking',
+              'source': 'Apple Health',
+            },
+        ]));
+    addTearDown(() => t.runAsync(() async =>
+        (await LocalDb.instance).delete('imported_workout')));
+    await _mount(t, _RowsRepo(const [], const []));
+    final week = _tile(t, l.workoutThisWeek);
+    await _tapChip(t, _periodKey, '12 months');
+    expect(_tile(t, l.workoutThisWeek), week);
+  });
+
+  testWidgets('12 months notes that imported workouts may be incomplete', (
+      t) async {
     final l = lookupAppLocalizations(const Locale('en'));
     await _mount(t, _Repo());
     expect(find.text(l.historyImportsPartial), findsNothing);

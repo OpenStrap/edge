@@ -10516,7 +10516,7 @@
   "@historySessionCountType": {"placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
   "historyNothingInPeriod": "За этот период тренировок нет",
   "historyNoMatch": "Нет тренировок по этим фильтрам",
-  "historyImportsPartial": "Тренировки из других приложений доступны только с момента первой синхронизации",
+  "historyImportsPartial": "Тренировки из других приложений могут быть неполными: здесь видно только то, что синхронизировано",
   "strengthProgressTitle": "Прогресс в силовых",
   "strengthProgressSub": "История, объём и рекорды по каждому упражнению",
   "strengthProgressAction": "Прогресс",

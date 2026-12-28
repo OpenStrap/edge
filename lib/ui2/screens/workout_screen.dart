@@ -1227,8 +1227,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           const SizedBox(height: S.x2),
           Text(
               AppLocalizations.of(c)?.historyImportsPartial ??
-                  'Workouts from other apps only go back as far as they were '
-                      'first synced',
+                  'Workouts from other apps may be incomplete: only what has '
+                      'been synced shows here',
               style: F.cap.copyWith(color: P.of(c).ink3, height: 1.5)),
         ],
       ];
@@ -2890,6 +2890,9 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
         }
       }
     }
+    // Imports the month read's row limit would not reach. The year read
+    // keeps them for History's list but not for the month-read summaries below.
+    final pastMonthLimit = Set<_PastWorkout>.identity();
     // Workouts another app recorded, on the SAME window the band's own list
     // uses. The store is read 90 days back (30 on Android) because that is the
     // most history worth carrying, but showing three months of imports beside
@@ -2898,12 +2901,14 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
       // 12 months: the same bound as the repo's 'year' read, and a limit a
       // year of imports cannot reach.
       final year = range == 'year';
+      const monthLimit = 200;
       final since = year
           ? historyPeriodStart(HistoryPeriod.months12, now)
           : end.subtract(Motion.tick * 86400 * 31);
-      for (final r in await LocalDb.importedWorkouts(
-          limit: year ? 5000 : 200,
-          sinceTs: year ? since.millisecondsSinceEpoch ~/ 1000 : null)) {
+      final imported = await LocalDb.importedWorkouts(
+          limit: year ? 5000 : monthLimit,
+          sinceTs: year ? since.millisecondsSinceEpoch ~/ 1000 : null);
+      for (final (i, r) in imported.indexed) {
         final ts = (r['start_ts'] as num?)?.toInt();
         final endTs = (r['end_ts'] as num?)?.toInt();
         final src = (r['source'] as String?)?.trim();
@@ -2938,6 +2943,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
           importedTitle: title,
           distanceM: (r['distance_m'] as num?)?.toDouble(),
         ));
+        if (i >= monthLimit) pastMonthLimit.add(past.last);
       }
     } catch (_) {
       // Nothing imported is the normal state, and an unreadable table must not
@@ -2949,13 +2955,15 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
     // Everything but History's list (tiles, week strip, weekly load, tonnage,
     // the Tracked fallback) sees only what the month read would return, on
     // the month read's own bounds: the repo's now − 31 days for sessions, the
-    // import cutoff above for imports. The 12-month list must not move them.
+    // import cutoff and row limit above for imports. The 12-month list must
+    // not move them.
     final month = range == 'year'
         ? [
             for (final w in past)
-              if (!w.start.isBefore(w.importedFrom == null
-                  ? now.subtract(Motion.tick * 86400 * 31)
-                  : end.subtract(Motion.tick * 86400 * 31)))
+              if (!pastMonthLimit.contains(w) &&
+                  !w.start.isBefore(w.importedFrom == null
+                      ? now.subtract(Motion.tick * 86400 * 31)
+                      : end.subtract(Motion.tick * 86400 * 31)))
                 w,
           ]
         : past;

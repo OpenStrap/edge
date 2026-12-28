@@ -4774,7 +4774,7 @@
   "historySessionCountType": "{count, plural, one{1 Einheit} other{{count} Einheiten}} · {type}",
   "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum",
   "historyNoMatch": "Keine Einheiten passen zu diesen Filtern",
-  "historyImportsPartial": "Workouts aus anderen Apps reichen nur bis zur ersten Synchronisierung zurück",
+  "historyImportsPartial": "Workouts aus anderen Apps sind evtl. unvollständig: Hier erscheint nur, was synchronisiert wurde",
   "strengthProgressTitle": "Kraftfortschritt",
   "strengthProgressSub": "Verlauf, Volumen und Rekorde für jede Übung",
   "strengthProgressAction": "Fortschritt",
