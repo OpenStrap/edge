@@ -35,11 +35,17 @@ class AthleteTypeScreen extends StatefulWidget {
 }
 
 class _AthleteTypeScreenState
-    extends DetailState<AthleteTypeScreen, AthleteResult> {
+    extends DetailState<AthleteTypeScreen, AthleteResult> with RevisionReload {
   _AthleteTypeScreenState() : super('athlete_type');
 
   @override
   AthleteResult? get handed => widget.data;
+
+  /// A derive can move a reading, and Health re-reads then too.
+  @override
+  void reload() {
+    if (widget.data == null) load(LoadCause.background);
+  }
 
   @override
   Future<AthleteResult> read(LocalRepository repo) async =>

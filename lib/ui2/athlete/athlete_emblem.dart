@@ -23,12 +23,17 @@ class AthleteEmblems {
   static Future<EmblemSpec>? _spec;
   static final _models = <AthleteType, Future<EmblemModel>>{};
 
+  /// What has been unpacked. Answered from here and not from the finished
+  /// future, which only answers in the zone that started it.
+  static final _ready = <AthleteType, EmblemModel>{};
+
   static EmblemSpec? _loaded;
 
   /// The shared file once it has been read, for a caller that cannot wait.
   static EmblemSpec? get specNow => _loaded;
 
   static Future<EmblemSpec> spec() async {
+    if (_loaded case final s?) return s;
     try {
       return await (_spec ??= _readSpec());
     } catch (_) {
@@ -45,8 +50,9 @@ class AthleteEmblems {
   }
 
   static Future<EmblemModel> model(AthleteType t) async {
+    if (_ready[t] case final m?) return m;
     try {
-      return await (_models[t] ??= _readModel(t));
+      return _ready[t] = await (_models[t] ??= _readModel(t));
     } catch (_) {
       _models.remove(t);
       rethrow;
