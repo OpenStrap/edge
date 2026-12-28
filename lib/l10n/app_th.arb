@@ -11950,7 +11950,7 @@
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "แจ้งครั้งเดียวเมื่อมีคะแนน Recovery ตอนเช้า",
+  "settingsRecoveryReadyRowSub": "แจ้งเตือนเมื่อมีคะแนน Recovery ตอนเช้าหรือเมื่อประเภทนักกีฬาของคุณเปลี่ยน",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
@@ -17320,7 +17320,7 @@
   "guideStartStep1": "ที่แท็บ **{tab}** แตะการ์ด **{card}**",
   "guideStartStep2": "หากิจกรรมของคุณ: พิมพ์ใน **{search}** หรือแตะเลือกจากรายการ",
   "guideStartStep3": "ตรวจรายละเอียด แล้วแตะ **{start}**",
-  "guideStartStep4": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) คุณจะไปที่สรุปการออกกำลังกายของคุณ",
+  "guideStartStep4": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) ในการฝึกความแข็งแรง ให้แตะ **{pause}** แล้วแตะ **{finish}** และยืนยัน คุณจะไปที่สรุปการออกกำลังกายของคุณ",
   "guideStartNoBandTitle": "ไม่ได้เชื่อมต่อสายรัดใช่ไหม",
   "guideStartNoBandBody": "คุณยังเริ่มการออกกำลังกายได้ สายรัดที่ไม่ได้เชื่อมต่อจะไม่ส่งอัตราการเต้นหัวใจ แต่เซ็นเซอร์วัดอัตราการเต้นหัวใจอื่นที่เชื่อมต่ออยู่สามารถส่งข้อมูลได้",
   "guideStartPauseTitle": "ต้องการพักไหม",
@@ -18547,5 +18547,72 @@
   "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้",
   "historyNoMatch": "ไม่มีการออกกำลังกายที่ตรงกับตัวกรองนี้",
   "historyImportsPartial": "การออกกำลังกายจากแอปอื่นอาจไม่ครบ: แสดงเฉพาะที่ซิงค์แล้วเท่านั้น",
-  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้"
+  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้",
+  "roughNightDrinkAsk": "เมื่อคืนคุณดื่มแอลกอฮอล์ไหม",
+  "roughNightDrinkYes": "ดื่ม",
+  "roughNightDrinkNo": "ไม่ได้ดื่ม",
+  "roughNightDrinkHeading": "ผลต่อคืนของคุณ",
+  "roughNightDrinkRow": "{name} {value} ปกติ {usual} ({delta})",
+  "activityLivePreviousPose": "ท่าก่อนหน้า",
+  "activityLiveLogSetNumber": "บันทึกเซ็ต {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "ประเภทนักกีฬา",
+  "atypeMeasured": "วัดแล้ว {count} จาก 3",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "ยังไม่มีประเภท",
+  "atypeNoneBody": "ต้องมีค่าทั้งสามด้านล่างจึงจะระบุประเภทได้ วัดแล้ว {count} จาก 3",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "ค่าทั้งสามของคุณ",
+  "atypeEngine": "พลัง",
+  "atypeRebound": "รีเจน",
+  "atypeDurability": "ความทนทาน",
+  "atypeHigh": "สูง",
+  "atypeLow": "ต่ำ",
+  "atypeNeedsEngine": "ต้องมีการวิ่งกลางแจ้งที่มีเส้นทางและอัตราการเต้นหัวใจสองสามครั้ง และอายุกับเพศในโปรไฟล์",
+  "atypeNeedsRebound": "ต้องมีการออกกำลังกาย 3 ครั้งที่มีอัตราการเต้นหัวใจต่ออีกอย่างน้อย 1 นาทีหลังจบ",
+  "atypeNeedsDurability": "ต้องมีการวิ่ง เดิน ปั่นจักรยาน หรือพายที่ความหนักคงที่ 3 ครั้ง ครั้งละ 30 นาทีขึ้นไป พร้อมอัตราการเต้นหัวใจ",
+  "atypeClosest": "การเปลี่ยนแปลงที่ใกล้ที่สุด: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "ประมาณจากข้อมูล 90 วันล่าสุดของคุณ และปรับตามการฝึกของคุณ",
+  "atypeChangedTitle": "ประเภทนักกีฬาของคุณเปลี่ยนแล้ว",
+  "atypeChangedBody": "จาก {old} เป็น {type} {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "พลังสูง รีเจนเร็ว ความทนทานดี",
+  "atypeRaider": "พลังสูงและรีเจนเร็ว ความทนทานยังพัฒนาได้อีก",
+  "atypeKnight": "พลังสูงและความทนทานดี รีเจนยังพัฒนาได้อีก",
+  "atypeBerserker": "พลังสูง รีเจนและความทนทานยังพัฒนาได้อีก",
+  "atypeRanger": "รีเจนเร็วและความทนทานดี พลังยังพัฒนาได้อีก",
+  "atypeNinja": "รีเจนเร็ว พลังและความทนทานยังพัฒนาได้อีก",
+  "atypeGuardian": "ความทนทานดี พลังและรีเจนยังพัฒนาได้อีก",
+  "atypeAdventurer": "พลัง รีเจน และความทนทานยังพัฒนาได้อีกทั้งหมด"
 }

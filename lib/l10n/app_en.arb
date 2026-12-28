@@ -2806,6 +2806,40 @@
       }
     }
   },
+  "roughNightDrinkAsk": "Had a drink last night?",
+  "@roughNightDrinkAsk": {
+    "description": "Rough Night card: question asked when the night moved without a skin temperature rise."
+  },
+  "roughNightDrinkYes": "Yes",
+  "@roughNightDrinkYes": {
+    "description": "Rough Night card: answer to the drink question, a drink was had."
+  },
+  "roughNightDrinkNo": "No",
+  "@roughNightDrinkNo": {
+    "description": "Rough Night card: answer to the drink question, no drink was had."
+  },
+  "roughNightDrinkHeading": "How it affected your night",
+  "@roughNightDrinkHeading": {
+    "description": "Rough Night card: heading over the measurements that moved, once the user said they had a drink."
+  },
+  "roughNightDrinkRow": "{name} {value}, usually {usual} ({delta})",
+  "@roughNightDrinkRow": {
+    "description": "Rough Night card: one measurement that moved, e.g. 'Resting heart rate 61, usually 54 (+7 bpm)'. {delta} is already signed and carries its unit.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Higher than your usual",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."
@@ -11737,6 +11771,10 @@
   "@activityLiveNextPose": {
     "description": "Live flow (yoga) screen: button to advance to the next pose."
   },
+  "activityLivePreviousPose": "Previous pose",
+  "@activityLivePreviousPose": {
+    "description": "Live flow (yoga) screen: button back to the pose before."
+  },
   "activityLiveNextRest": "Rest · {time}",
   "@activityLiveNextRest": {
     "description": "Live interval screen: 'Rest · {time}' preview of the upcoming rest phase.",
@@ -12100,6 +12138,8 @@
       }
     }
   },
+  "activityLiveLogSetNumber": "Log set {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Log set",
   "@activityLiveLogSet": {
     "description": "Live strength screen: button that banks the current set."
@@ -12686,7 +12726,7 @@
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "One note when your morning recovery score lands",
+  "settingsRecoveryReadyRowSub": "A note when your morning recovery score lands or your athlete type changes",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
@@ -18703,14 +18743,15 @@
       }
     }
   },
-  "guideStartStep4": "To stop, tap the red square (**{finish}**). You land on the summary of your session.",
+  "guideStartStep4": "To stop, tap the red square (**{finish}**). In a strength workout, tap **{pause}**, then **{finish}**, and confirm. You land on the summary of your session.",
   "@guideStartStep4": {
-    "description": "Step 4 caption. {finish} is the accessibility label of the red stop button.",
+    "description": "Step 4 caption. {finish} is the label of the finish button: a red square, or the button a paused strength workout shows.",
     "placeholders": {
       "finish": {
         "type": "String",
         "description": "Accessibility label of the finish button"
-      }
+      },
+      "pause": {"type": "String", "description": "Label of the pause button"}
     }
   },
   "guideStartNoBandTitle": "No band connected?",
@@ -20322,6 +20363,123 @@
         "type": "String"
       }
     }
+  },
+  "atypeTitle": "Athlete type",
+  "@atypeTitle": {
+    "description": "Athlete type: Health card and screen title."
+  },
+  "atypeMeasured": "{count} of 3 measured",
+  "@atypeMeasured": {
+    "description": "Health card line while some of the three axes are unknown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "No type yet",
+  "@atypeNoneTitle": {
+    "description": "Status card title when no type can be given."
+  },
+  "atypeNoneBody": "A type needs all three readings below. {count} of 3 measured.",
+  "@atypeNoneBody": {
+    "description": "Status card body when no type can be given.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Your three readings",
+  "@atypeReadings": {
+    "description": "Section title over the three axes."
+  },
+  "atypeEngine": "Power",
+  "@atypeEngine": {
+    "description": "Axis name, a game stat: aerobic power (VO2max)."
+  },
+  "atypeRebound": "Regen",
+  "@atypeRebound": {
+    "description": "Axis name, a game stat: how fast heart rate falls after effort. Not the app's daily Recovery score: do not use that word."
+  },
+  "atypeDurability": "Endurance",
+  "@atypeDurability": {
+    "description": "Axis name, a game stat: heart rate holding steady over a long effort."
+  },
+  "atypeHigh": "High",
+  "@atypeHigh": {
+    "description": "The axis is on its high side."
+  },
+  "atypeLow": "Low",
+  "@atypeLow": {
+    "description": "The axis is on its low side."
+  },
+  "atypeNeedsEngine": "Needs a few outdoor runs with a route and heart rate, and your age and sex in Profile",
+  "atypeNeedsRebound": "Needs 3 workouts with heart rate for at least a minute after they end",
+  "atypeNeedsDurability": "Needs 3 steady runs, walks, rides or rows of 30 minutes or more, with heart rate",
+  "atypeClosest": "Closest change: {axis}",
+  "@atypeClosest": {
+    "description": "The axis nearest its threshold; axis is one of the axis names.",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Estimated from your last 90 days of data. Adapts as you train.",
+  "@atypeWindow": {
+    "description": "Closing line."
+  },
+  "atypeChangedTitle": "Your athlete type changed",
+  "@atypeChangedTitle": {
+    "description": "Notification title when the athlete type changes."
+  },
+  "atypeChangedBody": "{old} to {type}. {line}",
+  "@atypeChangedBody": {
+    "description": "Notification body: the old type, the new type, and the new type's one-line description.",
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "High power, fast regen, strong endurance.",
+  "@atypeGladiator": {
+    "description": "One-line description of the type Gladiator."
+  },
+  "atypeRaider": "High power and fast regen; endurance has room to grow.",
+  "@atypeRaider": {
+    "description": "One-line description of the type Raider."
+  },
+  "atypeKnight": "High power and strong endurance; regen has room to grow.",
+  "@atypeKnight": {
+    "description": "One-line description of the type Knight."
+  },
+  "atypeBerserker": "High power; regen and endurance have room to grow.",
+  "@atypeBerserker": {
+    "description": "One-line description of the type Berserker."
+  },
+  "atypeRanger": "Fast regen and strong endurance; power has room to grow.",
+  "@atypeRanger": {
+    "description": "One-line description of the type Ranger."
+  },
+  "atypeNinja": "Fast regen; power and endurance have room to grow.",
+  "@atypeNinja": {
+    "description": "One-line description of the type Ninja."
+  },
+  "atypeGuardian": "Strong endurance; power and regen have room to grow.",
+  "@atypeGuardian": {
+    "description": "One-line description of the type Guardian."
+  },
+  "atypeAdventurer": "Power, regen and endurance all have room to grow.",
+  "@atypeAdventurer": {
+    "description": "One-line description of the type Adventurer."
   },
   "focusTimerTitle": "Focus timer",
   "@focusTimerTitle": {

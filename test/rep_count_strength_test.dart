@@ -66,7 +66,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byIcon(LucideIcons.minus).at(1)); // load, reps, rest
     await tester.pump();
-    await tester.tap(find.text('Log set'));
+    await tester.tap(find.textContaining('Log set'));
     await tester.pump();
     expect(sets.last.reps, 8, reason: 'a typed number logs by tap');
 
