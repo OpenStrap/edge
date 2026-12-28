@@ -4704,13 +4704,13 @@
   "@investigateTimeDomain": {
     "description": "HRV table title: time-domain metrics"
   },
-  "investigateRmssd": "RMSSD",
-  "@investigateRmssd": {
-    "description": "HRV metric label: RMSSD (kept as scientific abbreviation)"
-  },
   "investigateRmssdNightly": "RMSSD รายคืน (เฉลี่ยช่วงละ 5 นาที)",
   "@investigateRmssdNightly": {
     "description": "HRV metric label: the nightly headline RMSSD, the mean of the RMSSDs of the sleep session's 5-minute windows (RMSSD kept as scientific abbreviation)"
+  },
+  "investigateRmssdWholeNight": "RMSSD ทั้งคืน (คำนวณครั้งเดียว)",
+  "@investigateRmssdWholeNight": {
+    "description": "Nerd stats, Time domain table: one RMSSD over the whole night's cleaned beats, without the 5-minute windows or per-window cleaning of the nightly figure. Labelled so it is not read as the nightly HRV, which it usually exceeds on a noisy night."
   },
   "investigateRmssdStored": "RMSSD รายคืน (ค่าประมาณแบบเดิม)",
   "@investigateRmssdStored": {

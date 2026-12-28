@@ -1035,11 +1035,48 @@ void main() {
       ));
       await t.pumpAndSettle();
       expect(find.text('SDNN'), findsOneWidget, reason: 'the table rendered');
-      expect(find.text('RMSSD'), findsNothing,
+      expect(find.text('RMSSD, whole night (one pass)'), findsNothing,
           reason: 'whole-night RMSSD is absent, so its row is dropped');
       expect(find.text('RMSSD, nightly (mean of 5-min windows)'),
           findsOneWidget);
       expect(find.text('61.0 ms'), findsOneWidget);
+    });
+
+    testWidgets('a refused nightly leaves a whole-night row named as one',
+        (t) async {
+      // OS-DKD0PH, Dec 23: the session estimator refused the night, and the
+      // only RMSSD left on the screen was the whole-night 229 ms. Under a bare
+      // "RMSSD" it read as the nightly HRV, against a 125 ms baseline.
+      t.view.physicalSize = const Size(390 * 3, 3000 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Investigate('hrv',
+            data: InvestigateData(day: _day(0), hrv: {
+              'rmssd_sleep_session': {
+                'value': '—',
+                'confidence': 0,
+                'note': 'rmssd_refused:acf1=-0.385',
+              },
+              'hrv_time': {
+                'value': {
+                  'rmssd_ms': 229.0,
+                  'sdnn_ms': 201.1,
+                  'n_beats': 22118,
+                },
+                'confidence': 0.3,
+                'tier': 'HIGH',
+              },
+            })),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('RMSSD, whole night (one pass)'),
+          findsOneWidget);
+      expect(find.text('229.0 ms'), findsOneWidget);
+      expect(find.text('RMSSD'), findsNothing,
+          reason: 'no bare RMSSD label to mistake for the nightly figure');
+      expect(find.text('RMSSD, nightly (mean of 5-min windows)'), findsNothing);
     });
 
     testWidgets('a legacy fallback RMSSD is not labelled the 5-min-window mean',
