@@ -4589,9 +4589,9 @@
   "atypeDurability": "Resistenza",
   "atypeHigh": "Livello alto",
   "atypeLow": "Livello basso",
-  "atypeNeedsEngine": "Servono alcune corse all’aperto, e la tua età e il sesso nel Profilo",
-  "atypeNeedsRebound": "Servono 3 allenamenti con frequenza cardiaca dopo la fine",
-  "atypeNeedsDurability": "Servono 3 allenamenti costanti da 30 minuti o più",
+  "atypeNeedsEngine": "Servono alcune corse all’aperto con percorso registrato, e la tua età e il sesso nel Profilo",
+  "atypeNeedsRebound": "Servono 3 allenamenti con frequenza cardiaca per almeno un minuto dopo la fine",
+  "atypeNeedsDurability": "Servono 3 sessioni costanti da 30 minuti o più con frequenza cardiaca: corsa, camminata, bici o vogatore",
   "atypeClosest": "Cambiamento più vicino: {axis}",
   "@atypeClosest": {
     "placeholders": {

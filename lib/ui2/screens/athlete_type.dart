@@ -166,11 +166,14 @@ Widget _row(AppLocalizations? l, AthleteAxis a, AthleteResult r) {
         ? ''
         : switch (a) {
             AthleteAxis.engine => l?.atypeNeedsEngine ??
-                'Needs a few outdoor runs, and your age and sex in Profile',
+                'Needs a few outdoor runs with a recorded route, and your '
+                    'age and sex in Profile',
             AthleteAxis.rebound => l?.atypeNeedsRebound ??
-                'Needs 3 workouts with heart rate after they end',
+                'Needs 3 workouts with heart rate for at least a minute '
+                    'after they end',
             AthleteAxis.durability => l?.atypeNeedsDurability ??
-                'Needs 3 steady workouts of 30 minutes or more',
+                'Needs 3 steady runs, walks, rides or rows of 30 minutes or '
+                    'more, with heart rate',
           },
   );
 }

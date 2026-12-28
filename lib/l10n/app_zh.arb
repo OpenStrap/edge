@@ -4491,9 +4491,9 @@
   "atypeDurability": "耐力",
   "atypeHigh": "高",
   "atypeLow": "低",
-  "atypeNeedsEngine": "需要几次户外跑步，并在个人资料中填写年龄和性别",
-  "atypeNeedsRebound": "需要 3 次结束后仍有心率的训练",
-  "atypeNeedsDurability": "需要 3 次 30 分钟以上的匀速训练",
+  "atypeNeedsEngine": "需要几次记录了路线的户外跑步，并在个人资料中填写年龄和性别",
+  "atypeNeedsRebound": "需要 3 次结束后至少一分钟仍有心率的训练",
+  "atypeNeedsDurability": "需要 3 次 30 分钟以上、有心率的匀速跑步、步行、骑行或划船",
   "atypeClosest": "最接近的变化：{axis}",
   "@atypeClosest": {
     "placeholders": {

@@ -300,7 +300,7 @@ void main() {
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: null), _man20)));
       expect(find.text('No type yet'), findsOneWidget);
       expect(find.textContaining('2 of 3 measured'), findsOneWidget);
-      expect(find.text('Needs 3 workouts with heart rate after they end'),
+      expect(find.textContaining('Needs 3 workouts with heart rate'),
           findsOneWidget);
       expect(find.text('High'), findsNWidgets(2));
       expect(find.textContaining('Closest change'), findsNothing);

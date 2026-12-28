@@ -4491,9 +4491,9 @@
   "atypeDurability": "Endurance",
   "atypeHigh": "Niveau élevé",
   "atypeLow": "Niveau bas",
-  "atypeNeedsEngine": "Il faut quelques courses en extérieur, ainsi que ton âge et ton sexe dans Profil",
-  "atypeNeedsRebound": "Il faut 3 séances avec fréquence cardiaque après la fin",
-  "atypeNeedsDurability": "Il faut 3 séances régulières de 30 minutes ou plus",
+  "atypeNeedsEngine": "Il faut quelques courses en extérieur avec un parcours enregistré, ainsi que ton âge et ton sexe dans Profil",
+  "atypeNeedsRebound": "Il faut 3 séances avec la fréquence cardiaque pendant au moins une minute après la fin",
+  "atypeNeedsDurability": "Il faut 3 séances régulières de 30 minutes ou plus avec fréquence cardiaque : course, marche, vélo ou rameur",
   "atypeClosest": "Changement le plus proche : {axis}",
   "@atypeClosest": {
     "placeholders": {
