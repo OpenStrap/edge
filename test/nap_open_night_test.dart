@@ -172,6 +172,30 @@ void main() {
           isTrue);
     });
 
+    test('times moved off the night are saved though it removed the nap',
+        () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      await storeNight(_at(0, 30), _at(7, 30));
+      Future<bool> save(int s, int e, {required bool edited}) =>
+          store.confirm(nap, startTs: s, endTs: e, edited: edited);
+      final refused = throwsA(isA<ActivityReviewException>());
+      await expectLater(
+          save(nap.startTs, nap.endTs, edited: false), refused);
+      await expectLater(save(_at(4, 0), _at(5, 0), edited: true), refused);
+      expect(await save(_at(8, 0), _at(8, 40), edited: true), isTrue);
+      final saved = (await db.query('sleep_nap')).single;
+      expect([saved['start_ts'], saved['end_ts'], saved['source']],
+          [_at(8, 0), _at(8, 40), 'manual']);
+    });
+
+    test('a nap held back for the night can still remind', () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isTrue);
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 29)), isFalse);
+      await storeNight(_at(0, 30), _at(7, 30));
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isFalse);
+    });
+
     test('a nap the user turned down stays turned down', () async {
       final nap = await propose(_at(3, 42), _at(4, 59));
       await store.discard(nap);
