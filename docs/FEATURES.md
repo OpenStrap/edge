@@ -40,7 +40,9 @@ never changes them (the heat and air parts need the weather integration turned o
 
 Strength progress: every exercise you log sets for gets its own history, with the heaviest
 set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from
-**Activity** > **History**, or from an exercise on a finished session.
+**Activity** > **History**, or from an exercise on a finished session. It opens with this week's
+sets per muscle group beside last week's: a set counts 1 for the main muscle and ½ for the ones
+that help.
 
 Rest between sets: pick it for each exercise, from 15 seconds to 10 minutes. It is remembered for
 next time, and the countdown keeps going while the workout is minimised.

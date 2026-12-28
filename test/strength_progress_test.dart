@@ -10,7 +10,7 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart'
-    show exerciseLibrary;
+    show exerciseByKey, exerciseLibrary;
 import 'package:openstrap_edge/ui2/activity/exercise_icon.dart';
 import 'package:openstrap_edge/ui2/activity/strength_progress.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart' show oneRepMax;
@@ -400,5 +400,55 @@ void main() {
     await t.pump();
     await t.pump();
     expect(find.text('1 session · best 100 kg × 5'), findsOneWidget);
+  });
+
+  group('sets per muscle', () {
+    test('1 for the main muscle, half for the helpers', () {
+      expect(setShares(exerciseByKey('pull_up')!),
+          {'back': 1, 'biceps': .5, 'core': .5});
+      // wger: Glutes and Quads both direct, Hamstrings already in legs.
+      expect(
+          setShares(exerciseByKey('wger:e9f3446f-ca98-4bf2-817c-0dacd123cecd')!),
+          {'glutes': 1, 'legs': 1});
+    });
+
+    test('every lift counts for something, forearm work aside', () {
+      expect([
+        for (final e in exerciseLibrary)
+          if (setShares(e).isEmpty) e.label
+      ], everyElement(contains('Wrist')));
+    });
+
+    test('only the sessions of the week', () {
+      final all = strengthProgressFrom([
+        _row(8, 5, 60),
+        _row(9, 5, 60),
+        _row(9, 5, 60),
+        _row(16, 5, 60),
+      ]);
+      expect(weeklySets(all, DateTime(2026, 11, 9), DateTime(2026, 11, 16)),
+          {'chest': 2, 'triceps': 1, 'shoulders': 1});
+    });
+
+    testWidgets('the list opens with them, and drops an empty fortnight',
+        (t) async {
+      Map<String, Object?> at(DateTime d) => {
+            ..._row(1, 5, 60),
+            'session_ts': d.millisecondsSinceEpoch ~/ 1000,
+          };
+      final now = DateTime.now();
+      await _pump(
+          t, StrengthProgressScreen(key: UniqueKey(), loader: _rows([at(now)])));
+      expect(find.text('Sets per muscle this week'), findsOneWidget);
+      expect(find.text('1 · last week 0', findRichText: true), findsOneWidget);
+      expect(find.text('0.5 · last week 0', findRichText: true),
+          findsNWidgets(2));
+      await _pump(
+          t,
+          StrengthProgressScreen(
+              key: UniqueKey(),
+              loader: _rows([at(now.subtract(const Duration(days: 30)))])));
+      expect(find.text('Sets per muscle this week'), findsNothing);
+    });
   });
 }
