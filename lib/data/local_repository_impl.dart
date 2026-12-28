@@ -2217,6 +2217,10 @@ class LocalRepositoryImpl extends LocalRepository {
   }
 
   @override
+  Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() =>
+      LocalDb.workoutStartsForStreak();
+
+  @override
   Future<List<Map<String, dynamic>>> getSessions({
     int? from,
     int? to,

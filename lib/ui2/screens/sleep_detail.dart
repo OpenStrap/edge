@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show DiagnosticPropertiesBuilder, DoubleProperty;
 import '../skeleton/load_memory.dart';
+import 'sleep_load.dart';
 import '../skeleton/async_section.dart';
 import '../skeleton/reading_actions.dart';
 import '../../l10n/display_text.dart';
@@ -224,7 +225,6 @@ String _capitalise(String s) =>
     s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 class SleepData {
-  final bool timelinePending, historyPending;
   final String? day;
 
   /// The night this screen opens on when nobody asked for one: the night
@@ -262,7 +262,6 @@ class SleepData {
   final double? unobservedMin, awakenings, longestSleepMin, solMin;
 
   const SleepData({
-    this.timelinePending = false, this.historyPending = false,
     this.day,
     this.latestDay,
     this.days = const [],
@@ -372,7 +371,9 @@ class SleepData {
     return null;
   }
 
-  static Future<SleepData> load(LocalRepository repo, {String? want, void Function(SleepData)? onNight,
+  static Future<SleepData> load(LocalRepository repo, {String? want,
+    void Function(SleepSection, SleepData)? onSection,
+    void Function(SleepSection)? onSectionFailed,
   }) async {
     final today = await repo.getToday();
     // THE NIGHT `getToday` ACTUALLY SERVED. Home's Sleep card is that night, so
@@ -394,51 +395,80 @@ class SleepData {
     final day = pickDay(days, want, prefer);
     if (day == null) return SleepData(days: days, latestDay: latest);
 
+    onSection?.call(SleepSection.dates,
+        SleepData(day: day, latestDay: latest, days: days));
     final night = await repo.getDaySleepV2(day);
-    onNight?.call(SleepData(day: day, latestDay: latest, days: days, night: night, timelinePending: true, historyPending: true,
-      ),
-    );
+    onSection?.call(SleepSection.night,
+        SleepData(day: day, latestDay: latest, days: days, night: night));
     var deviceNights = const <Map<String, Object?>>[];
+    var timeline = const <String, dynamic>{};
+    var signalsFailed = false;
     try {
-      deviceNights = await repo.getDeviceNights(day);
-    } on UnimplementedError {
-      // A repository without per-device nights: ours only.
+      try {
+        deviceNights = await repo.getDeviceNights(day);
+      } on UnimplementedError {
+        // A repository without per-device nights: ours only.
+      }
+      timeline = await repo.getDayTimeline(day);
+    } catch (_) {
+      if (onSectionFailed == null) rethrow;
+      signalsFailed = true;
+      onSectionFailed(SleepSection.signals);
     }
-    final timeline = await repo.getDayTimeline(day);
-    onNight?.call(SleepData(day: day, latestDay: latest, days: days, night: night, timeline: timeline, deviceNights: deviceNights, historyPending: true,
-      ),
-    );
-    final cd = await repo.getInsights();
-    final coach = cd['sleep_coach'];
-    final needEnv = coach is Map ? coach['need'] : null;
-    final needSec = envValue(needEnv)?['need_sec'] as num?;
-    final debtEnv = cd['sleep_debt'];
-    final debtH = envValue(debtEnv)?['debt_hours'] as num?;
-    final bedEnv = coach is Map ? coach['bedtime'] : null;
+    if (!signalsFailed) {
+      onSection?.call(SleepSection.signals, SleepData(
+        day: day, latestDay: latest, days: days, night: night,
+        timeline: timeline, deviceNights: deviceNights,
+      ));
+    }
 
-    // Personal history for the comparisons. These are `metric_series` reads —
-    // one small row per day per key — not day bundles, so the whole comparison
-    // costs three scalar queries and one window query rather than 28 payload
-    // decodes.
-    final cut = _noonOf(day);
-    final tst = _trailing(await repo.getChart('sleep'), cut);
-    final deep = _trailing(await repo.getChart('deep'), cut);
-    // Stored as whole percent; the night's own `efficiency` is 0…1.
-    final eff = _trailing(await repo.getChart('efficiency'), cut);
-    // The shape of THIS night. Four scalar series, read for one day each — the
-    // day bundle's `accounting` carries the same figures but `_daySleep` does
-    // not re-export them, and metric_series is one row per day per key.
-    final unobserved = _on(await repo.getChart('unobserved_min'), cut);
-    final wakeups = _on(await repo.getChart('awakenings'), cut);
-    final longest = _on(await repo.getChart('longest_sleep_min'), cut);
-    final sol = _on(await repo.getChart('sol_min'), cut);
-    // The nights BEFORE this one, like the series above. The newest nights
-    // overall would compare a past night against nights that came after it.
-    final wins = await repo.sleepWindows(days: _window, before: day);
-    final onsets = <int>[
-      for (final w in wins.reversed)
-        if (w['onset_ts'] is num) (w['onset_ts'] as num).round(),
-    ];
+    var need = Metric.empty;
+    var debt = Metric.empty;
+    var bedtime = Metric.empty;
+    var tst = const <double>[];
+    var deep = const <double>[];
+    var eff = const <double>[];
+    var onsets = const <int>[];
+    double? unobserved, wakeups, longest, sol;
+    try {
+      final cd = await repo.getInsights();
+      final coach = cd['sleep_coach'];
+      final needEnv = coach is Map ? coach['need'] : null;
+      final needSec = envValue(needEnv)?['need_sec'] as num?;
+      final debtEnv = cd['sleep_debt'];
+      final debtH = envValue(debtEnv)?['debt_hours'] as num?;
+      final bedEnv = coach is Map ? coach['bedtime'] : null;
+      need = envMetric(needEnv, needSec == null ? null : needSec / 60, unit: 'min');
+      debt = envMetric(debtEnv, debtH == null ? null : debtH * 60, unit: 'min');
+      bedtime = envMetric(bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?);
+
+      // Personal history for the comparisons. These are `metric_series` reads —
+      // one small row per day per key — not day bundles, so the whole comparison
+      // costs three scalar queries and one window query rather than 28 payload
+      // decodes.
+      final cut = _noonOf(day);
+      tst = _trailing(await repo.getChart('sleep'), cut);
+      deep = _trailing(await repo.getChart('deep'), cut);
+      // Stored as whole percent; the night's own `efficiency` is 0…1.
+      eff = _trailing(await repo.getChart('efficiency'), cut);
+      // The shape of THIS night. Four scalar series, read for one day each — the
+      // day bundle's `accounting` carries the same figures but `_daySleep` does
+      // not re-export them, and metric_series is one row per day per key.
+      unobserved = _on(await repo.getChart('unobserved_min'), cut);
+      wakeups = _on(await repo.getChart('awakenings'), cut);
+      longest = _on(await repo.getChart('longest_sleep_min'), cut);
+      sol = _on(await repo.getChart('sol_min'), cut);
+      // The nights BEFORE this one, like the series above. The newest nights
+      // overall would compare a past night against nights that came after it.
+      final wins = await repo.sleepWindows(days: _window, before: day);
+      onsets = <int>[
+        for (final w in wins.reversed)
+          if (w['onset_ts'] is num) (w['onset_ts'] as num).round(),
+      ];
+    } catch (_) {
+      if (onSectionFailed == null) rethrow;
+      onSectionFailed(SleepSection.history);
+    }
 
     return SleepData(
       day: day,
@@ -446,12 +476,9 @@ class SleepData {
       days: days,
       night: night,
       timeline: timeline,
-      need: envMetric(needEnv, needSec == null ? null : needSec / 60, unit: 'min',
-      ),
-      debt: envMetric(debtEnv, debtH == null ? null : debtH * 60, unit: 'min'),
-      bedtime:
-          envMetric(bedEnv, envValue(bedEnv)?['bedtime_min_of_day'] as num?,
-      ),
+      need: need,
+      debt: debt,
+      bedtime: bedtime,
       tstHistory: tst,
       deepHistory: deep,
       effHistory: eff,
@@ -471,7 +498,6 @@ class SleepData {
 /// forward again stored that night's literal date, and the next morning's
 /// sync reloaded onto it, so the tab sat on yesterday's night until the
 /// arrows were touched again.
-@visibleForTesting
 String? sleepStepperDay(String day, String? latestDay) =>
     day == latestDay ? null : day;
 
@@ -482,7 +508,6 @@ String? sleepStepperDay(String day, String? latestDay) =>
 /// the sleep plan, until the arrows were touched. So the pin is released when
 /// the edited night is still the newest one. A night the user stepped to
 /// meanwhile ([current] != [edited]) is left alone.
-@visibleForTesting
 String? sleepDayAfterOverride(
         String? current, String edited, String? latestDay,
 ) =>
@@ -569,38 +594,75 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   bool get revisionReloads => widget.embedded && widget.data == null;
 
   @override
-  void reload() => _load();
+  void reload() => _model.refresh(LoadCause.background);
+
+  late final _model = SleepLoad(
+    repo: () => repoOf(context),
+    app: () => context.read<AppState?>(),
+    settings: () => [
+      VitalsOnlyMode.instance.on,
+      Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? '',
+    ],
+    observation: (repo, day) async =>
+        Prefs.getString(kRoughNightDismissed, '') == day
+            ? null
+            : loadRoughNight(repo, day, c: context),
+    day: widget.day,
+    handed: widget.data,
+  )..addListener(_nightChanged);
+
+  String? _shownDay;
+  void _nightChanged() {
+    final day = _model.dates.day;
+    if (_shownDay != day) {
+      _shownDay = day;
+      _scrubT = null;
+      _staging = null;
+    }
+    if (_overrideWaiting &&
+        !_model.loading &&
+        !_model.failed &&
+        _model.night?.day == _overrideWaitingDay &&
+        _model.night?.night['has_sleep'] == true) {
+      _overrideWaiting = false;
+      _overrideFailed = null;
+    }
+  }
+
+  String? get _day => _model.day;
+  bool get _failed => _model.failed;
+  SleepData? get _d => _model.night;
 
   /// The pushed screen's scaffold, or the tab's own header and footer.
   Widget _frame(BuildContext c, String title, List<Widget> body,
       {String sub = '',
   }) {
-    final nav = _d ?? _lastGood;
+    final nav = _model.dates;
     final content = <Widget>[
-      ...dayNavRow(_day ?? ((_failed || _loading) ? nav?.latestDay : nav?.day) ?? nav?.day, nav?.days ?? const [], _goDay,
-      ),
+      ...dayNavRow(_day ?? nav.latestDay ?? nav.day, nav.days, _goDay),
       ReadingActions(
-        failed: _failed,
+        failed: _failed ||
+            _model.section(SleepSection.observation) is SectionFailed,
         showBack: _day != null,
         accent: C.domSleep,
         backLabel: AppLocalizations.of(c)?.homeBackToToday ?? 'Back to today',
         onBack: () {
-          final latest = nav?.latestDay;
+          final latest = nav.latestDay;
           if (latest != null) _goDay(latest);
         },
-        onRetry: () => _load(userInitiated: true),
+        onRetry: () => _model.refresh(LoadCause.retry),
       ),
       ...body,
     ];
-    Widget status(Widget child) => LoadingStatus(pending: _loading, failed: _failed,
-      query: _loadGen, userInitiated: _userRead, label: title, child: child,
+    Widget status(Widget child) => LoadingStatus(pending: _model.loading, failed: _failed,
+      query: _model.request, userInitiated: _model.cause.requested, label: title, child: child,
     );
     if (!widget.embedded) {
       return status(detailScaffold(c, title, content, sub: sub));
     }
     final p = P.of(c);
     return status(RefreshIndicator(
-      onRefresh: () => _load(userInitiated: true),
+      onRefresh: () => _model.refresh(LoadCause.pullToRefresh),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x16),
@@ -614,50 +676,20 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               child: Text(sub, style: F.over.copyWith(color: p.ink3)),
             ),
           ...content,
-          // Not under a read error: `_d` may still be the latest night while
-          // the asked-for one failed.
-          if (!_failed && (_d?.isLatestNight ?? _day == null))
-            PendingContent(pending: _mask,
-                refreshing: _refreshing,
-                query: _presentationQuery,
-                child: Column(
+          if (!_failed && (Shown.data<SleepData>(c, SleepSection.night)?.isLatestNight ?? _day == null))
+            Slow(section: SleepSection.night, child: Fast(child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: widget.todayFooter,
-                ),
-              ),
-          ...widget.footer,
+            ))),
+          for (final item in widget.footer) Fast(child: item),
         ],
       ),
     ),
     );
   }
 
-  Widget _values(Widget child) => PendingContent(pending: _mask,
-    refreshing: _refreshing,
-    query: _presentationQuery,
-    child: child,
-  );
+  Widget _values(Widget child) => Slow(section: SleepSection.night, child: child);
 
-  SleepData? _d;
-  String? _valueDay;
-
-  bool _corePending = true;
-  bool get _mask => _loading && _corePending;
-  SleepData? _retainedSleep;
-  int _servedNightGeneration = 0;
-  Object get _presentationQuery => (_day, _servedNightGeneration);
-
-  /// The last read that worked. A retry drops `_d` so the old night is not
-  /// drawn while it runs; the error view still steps through this one's days.
-  SleepData? _lastGood;
-  bool _loading = true;
-  String? _day;
-
-  /// The last read threw. Kept apart from "no night": a read that failed
-  /// under a busy database must not tell someone with months of history that
-  /// the band recorded nothing, and on a day step it must not leave the
-  /// previous night drawn under the new date.
-  bool _failed = false;
   bool _saving = false; // an override write + its forced re-derive is in flight
   /// The instant both night charts have selected, in epoch seconds. One value
   /// for both: a device's night and ours can have different bounds, so a
@@ -672,58 +704,44 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// Why the last correction did not take. Null when it did.
   String? _overrideFailed;
 
+  /// The night [_overrideFailed] is about. The tab can move to a newer night
+  /// without a tap once the edit's pin is released, and the notice must not
+  /// follow it there.
+  String? _overrideFailedDay;
+
+  /// The night a correction notice on screen belongs to: the shown night, else
+  /// the selected one, else today, which is where a window typed on a day with
+  /// no row is stored.
+  String _noticeNight(SleepData d) => d.day ?? _model.day ?? todayLabel();
+
+  /// [_overrideFailed], when it is about the night [d] shows.
+  String? _noticeFor(SleepData d) =>
+      _overrideFailedDay == _noticeNight(d) ? _overrideFailed : null;
+
   /// [_overrideFailed] holds "saved, waiting for the band", not a failure.
   bool _overrideWaiting = false;
-
-  /// Whether the shown night can still be corrected. False once the day's
-  /// recordings have been pruned: no re-analysis reaches it any more, so the
-  /// correction buttons would only ever fail (see AppState.sleepCorrectable).
-  /// Unknown counts as correctable, which is how the screen behaved before.
-  bool _correctable = false;
-
-  /// Whether the day's recordings were actually pruned, as opposed to never
-  /// recorded (a fresh install, a night without the band). Only the first may
-  /// say "no longer on the phone"; both leave the day uncorrectable.
-  bool _recordingsPruned = false;
-
-  /// Whether the night's whole derive window is still kept. False on the
-  /// oldest kept day: the prune cut at its midnight took the evening half, so
-  /// confirming the detected times or going back to automatic would be
-  /// declined; only a bedtime after midnight, or Not sleep, can land.
-  bool _wholeNightKept = true;
-
-  /// Whether "These times are right" can land. Not the same as
-  /// [_wholeNightKept]: on the oldest kept day a fallback window that starts
-  /// after the prune cut can still be confirmed.
-  bool _confirmable = true;
-
-  /// Last night's state against the user's own nights, when it was rough enough
-  /// to say so and has not been dismissed. See `rough_night.dart` — it REPLACES
-  /// the elevated-sleeping-HR card rather than joining it, so one night can
-  /// never read as two observations.
-  RoughNight? _rough;
+  String? _overrideWaitingDay;
 
   @override
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
-    _day = widget.day;
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
+    if (widget.data == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _model.refresh(LoadCause.initial);
+      });
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  /// Settings › Vitals only flipped: reword the duration row now.
   void _onNoScores() {
-    if (mounted) setState(() {});
+    if (widget.data == null) reload();
+    setState(() {});
   }
 
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
+    _model.dispose();
     super.dispose();
   }
 
@@ -739,6 +757,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (revisionReloads) return;
     final Object localeKey;
     try {
       final code = context.watch<LocaleController>().code;
@@ -750,15 +769,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       _seenLocale = localeKey;
     } else if (_seenLocale != localeKey && widget.data == null) {
       _seenLocale = localeKey;
-      _load();
+      _model.refresh(LoadCause.dependencies);
     }
   }
-
-  // A locale change and `_goDay` can each kick off a `_load()` while a prior
-  // one is still in flight; whichever resolves last would otherwise win and
-  // could paint the wrong night. Stamp each call and only apply the result
-  // still holding the latest stamp.
-  int _loadGen = 0;
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -767,158 +780,37 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ),
     );
   }
-  bool _refreshing = false;
-  bool _userRead = false;
-  Future<void> _load({bool userInitiated = false}) async {
-    _userRead = userInitiated;
-    final elapsed = Stopwatch()..start();
-    // A save finishing after the screen closed calls this; context is gone.
-    if (!mounted) return;
-    final gen = ++_loadGen;
-    final queryDay = _day;
-    _refreshing = _d != null && _valueDay == queryDay;
-    _retainedSleep = _refreshing ? _d : null;
-    setState(() {
-      _loading = true;
-      _corePending = true;
-      _failed = false;
-      _correctable = false;
-      _wholeNightKept = false;
-      _confirmable = false;
-    });
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted && gen == _loadGen) setState(() => _loading = false);
-      return;
-    }
-    AppState? app;
-    try {
-      app = context.read<AppState>();
-    } catch (_) {}
-    try {
-      Future<void>? permission;
-      Future<void> authorize(SleepData d) async {
-      var correctable = false;
-      var wholeNightKept = false;
-      var confirmable = false;
-      var recordingsPruned = false;
-      if (app != null && d.day != null) {
-        try {
-          correctable =
-              await app.sleepCorrectable(d.day!, sleepSource: 'rejected',
-            );
-          if (!correctable) {
-            recordingsPruned = await app.sleepRecordingsPruned(d.day!);
-          }
-          wholeNightKept =
-              correctable && await app.sleepCorrectable(d.day!);
-          final onset = (d.night['onset_ts'] as num?)?.toInt();
-          confirmable = wholeNightKept ||
-              (correctable &&
-                  onset != null &&
-                  await app.sleepCorrectable(d.day!,
-                      sleepSource: 'confirmed', onsetSec: onset,
-                    ));
-        } catch (e) {
-          correctable = false; wholeNightKept = false; confirmable = false;
-          debugPrint('sleep detail: correctability read failed: $e');
-        }
-      }
-      if (mounted && gen == _loadGen) { setState(() {
-        _correctable = correctable;
-        _wholeNightKept = wholeNightKept;
-        _confirmable = confirmable;
-        _recordingsPruned = recordingsPruned;
-      }); }
-      }
-      final d = await SleepData.load(repo, want: queryDay, onNight: (d) {
-        if (!mounted || gen != _loadGen || !d.hasNight) { return; }
-        setState(() {
-            if (_refreshing && _retainedSleep?.day != d.day) {
-              _refreshing = false;
-              _retainedSleep = null;
-              _servedNightGeneration++;
-              _scrubT = null;
-              _staging = null;
-            }
-            _d = d; _valueDay = queryDay;
-            _corePending = false;
-          if (permission == null) { _correctable = false; _wholeNightKept = false; _confirmable = false; } });
-        permission ??= authorize(d);
-      },
-      );
-      permission ??= authorize(d);
-      await permission;
-      // LAST NIGHT ONLY. The card names the luteal phase, and `getCycle` knows
-      // today's phase and no other day's — so a card offered while stepping
-      // back through the record would either drop that half or invent it.
-      // Stepping back is also not the moment to ask about a night, which is the
-      // stronger half of the reason.
-      final rough = d.day == todayLabel() &&
-              Prefs.getString(kRoughNightDismissed, '') != d.day
-          ? await loadRoughNight(repo, d.day!, c: mounted ? context : null)
-          : null;
-      if (mounted && gen == _loadGen) {
-        LoadMemory.local.record('sleep:duration', elapsed.elapsedMilliseconds.toDouble(),
-        );
-        // A sync that lands the window while this screen is open ends the wait.
-      final scored = _overrideWaiting && d.night['has_sleep'] == true;
-      setState(() => (
-              _overrideWaiting = scored ? false : _overrideWaiting,
-              _overrideFailed = scored ? null : _overrideFailed,
-              _d = d,
-              _valueDay = queryDay,
-              _lastGood = d,
-              _rough = rough,
-            _corePending = false,
-            _loading = false,
-              _failed = false,
-            ),
-        );
-      }
-    } catch (_) {
-      if (mounted && gen == _loadGen) {
-        setState(() => (_loading = false, _failed = true));
-      }
-    }
-  }
 
-  /// Another night. The scrub cursor belongs to the night it was placed on, so
-  /// it goes with it.
   void _goDay(String day) {
-    setState(() {
-      _day = sleepStepperDay(day, (_d ?? _lastGood)?.latestDay);
-      _scrubT = null;
-      _overrideFailed = null;
-      _overrideWaiting = false;
-      _loading = true;
-      _failed = false;
-    });
-    _load(userInitiated: true);
+    _overrideFailed = null;
+    _overrideWaiting = false;
+    _model.showDay(day);
   }
 
   @override
-  Widget build(BuildContext c) {
-    final d = _d ?? (_loading ? _lastGood : null) ?? const SleepData();
-    final old = _retainedSleep;
-    final timelinePending = _mask || d.timelinePending;
-    final historyPending = _mask || d.historyPending;
-    final warmTimeline = _refreshing && old != null && !old.timelinePending;
-    final warmHistory = _refreshing && old != null && !old.historyPending;
-    final signals = timelinePending && warmTimeline ? old : d;
-    final history = historyPending && warmHistory ? old : d;
+  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
+
+  Widget _build(BuildContext c) {
+    final d = Shown.data<SleepData>(c, SleepSection.night) ?? const SleepData();
+    final signals = Shown.data<SleepData>(c, SleepSection.signals);
+    final history = Shown.data<SleepData>(c, SleepSection.history);
+    final signalsReady = _model.section(SleepSection.signals) is SectionValue;
     final l = AppLocalizations.of(c);
     final p = P.of(c);
     final title = l?.sleepDetailNavTitle ?? 'Sleep';
-    if (_mask && !d.hasNight && !_refreshing) {
-      return _frame(c, title, sub: dayNavLabel(_day, l).toUpperCase(), [
+    if (Shown.waiting(c, SleepSection.night) && !Shown.has(c, SleepSection.night)) {
+      final sub = _model.dates.days.length < 2
+          ? dayNavLabel(_day ?? _model.dates.day, l).toUpperCase()
+          : '';
+      return _frame(c, title, sub: sub, [
         _answer(c, p, const SleepData(), const {}),
         const SizedBox(height: S.x3),
         _night(c, p, const SleepData(), const {}),
+        ..._napsButton(c, l, _day ?? _model.dates.day),
       ]);
     }
 
-    if (_failed && (_valueDay != _day || !d.hasNight)) {
+    if (_failed && !Shown.has(c, SleepSection.night)) {
       return _frame(c, title, [_answer(c, p, const SleepData(), const {})]);
     }
 
@@ -962,36 +854,38 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         // is stored and applied when the band syncs, so that falls through
         // to the button below.
         if (rejectedDay != null &&
-            ((!_correctable && (rejected || _recordingsPruned)) ||
-                (rejected && !_wholeNightKept))) ...[
+            ((!_model.correctable && (rejected || _model.recordingsPruned)) ||
+                (rejected && !_model.wholeNightKept))) ...[
           // Uncorrectable with nothing ever recorded (a fresh install, a
           // night without the band) offers no button and says nothing more:
           // the card above already says why there is no night. "No longer on
           // the phone" is only true once the prune has actually run past it;
           // a rejected night was recorded by definition.
-          if (_correctable) ...[
+          if (_model.correctable) ...[
             const SizedBox(height: S.x2),
             _eveningPrunedNote(c, l),
-          ] else if (rejected || _recordingsPruned) ...[
+          ] else if (rejected || _model.recordingsPruned) ...[
             const SizedBox(height: S.x2),
             _uncorrectableNote(c, l),
           ],
         ] else if (rejected) ...[
           const SizedBox(height: S.x2),
           TextButton(
-            // `_loading` too: mid-step this is still the previous day's undo.
-            onPressed: _saving || _mask || !_correctable
+            onPressed: _saving ||
+                    _model.loading ||
+                    Shown.waiting(c, SleepSection.night) ||
+                    !_model.correctable
                 ? null
                 : () => _clearWindow(rejectedDay),
             child: Text(
                 l?.sleepDetailUndoRejection ?? 'Undo — go back to automatic',
             ),
           ),
-          if (!_saving && _overrideFailed != null)
+          if (!_saving && _noticeFor(d) != null)
             StatusCard(
               l?.sleepDetailCorrectionFailedTitle ??
                   'That correction has not been applied',
-              _overrideFailed!,
+              _noticeFor(d)!,
               icon: LucideIcons.triangleAlert,
             ),
         ] else ...[
@@ -1002,23 +896,23 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           TextButton(
             // A new window can wait for a first sync. Pruned nights are
             // excluded above and the write checks the chosen times again.
-            onPressed: _saving || _loading || _failed
+            onPressed: _saving || _model.loading || _failed
                 ? null
                 : () => _addWindow(doorDay),
             child: Text(l?.sleepDetailIWasAsleep ?? 'I was asleep'),
           ),
-          if (!_wholeNightKept && _correctable) _eveningPrunedNote(c, l),
+          if (!_model.wholeNightKept && _model.correctable) _eveningPrunedNote(c, l),
           if (_saving)
             Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
                 style: F.cap.copyWith(color: P.of(c).ink3),
             ),
-          if (!_saving && _overrideFailed != null)
+          if (!_saving && _noticeFor(d) != null)
             StatusCard(
               _overrideWaiting
                   ? (l?.sleepDetailWindowWaitingTitle ?? 'Saved')
                   : l?.sleepDetailCorrectionFailedTitle ??
                       'That correction has not been applied',
-              _overrideFailed!,
+              _noticeFor(d)!,
               icon: _overrideWaiting ? LucideIcons.clock : LucideIcons.triangleAlert,
             ),
         ],
@@ -1030,7 +924,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     }
 
     final n = d.night;
-    final unusual = _unusual(c, p, d, n);
+    final unusual = _unusual(c, p, history ?? d, n);
+    final usual = history == null ? null : _versusUsual(c, p, history, n);
 
     // The stepper names the night, so the nav bar does not say it twice. With
     // one night on disk there is no stepper, and then the subtitle is the only
@@ -1084,15 +979,18 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ),
 
       // ── 4 · AGAINST THE USER'S OWN NIGHTS ──
-      if (historyPending || _versusUsual(c, p, history, n) != null)
-        Section(l?.sleepDetailVersusUsualSection ?? 'Against your usual', PendingContent(
-          pending: historyPending && !_failed,
-              refreshing: warmHistory, memoryId: 'sleep-history', knownShape: false, pendingLabel: l?.sleepDetailVersusUsualSection ?? 'Against your usual',
-          query: _presentationQuery, child: _failed && historyPending
-                  ? const Text('?')
-                  : _versusUsual(c, p, history, n) ?? const SizedBox(height: 96),
-            ),
+      if (history == null || usual != null)
+        Section(l?.sleepDetailVersusUsualSection ?? 'Against your usual',
+          Slow(section: SleepSection.history, memoryId: 'sleep-history',
+            label: l?.sleepDetailVersusUsualSection ?? 'Against your usual',
+            // Pending: the card's own shape (nothing read), masked by the Slow,
+            // not a blank box. A failed read keeps its dash.
+            child: usual ?? (Shown.failed(c, SleepSection.history)
+                ? const Text('—')
+                : (_versusUsual(c, p, const SleepData(), n) ??
+                    const SizedBox(height: 96))),
           ),
+        ),
 
       // ── 5 · WHAT STOOD OUT ──
       // Named after the night the nav bar is already showing. "Unusual last
@@ -1110,10 +1008,19 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
       // ── 6 · THE SIGNALS UNDERNEATH ──
         Section(l?.sleepDetailOvernightSection ?? 'Overnight signals',
-          PendingContent(pending: timelinePending && !_failed,
-            refreshing: warmTimeline, memoryId: 'sleep-signals', knownShape: false, query: _presentationQuery, pendingLabel: l?.sleepDetailOvernightSection ?? 'Overnight signals', child: _failed && timelinePending
-                ? const Text('?')
-                : _overnight(c, p, signals),
+          Slow(section: SleepSection.signals, memoryId: 'sleep-signals',
+            label: l?.sleepDetailOvernightSection ?? 'Overnight signals',
+            child: signals == null
+                ? (Shown.failed(c, SleepSection.signals)
+                    ? const Text('—')
+                    : _overnight(c, p, const SleepData()))
+                : ExcludeSemantics(
+                    excluding: !signalsReady,
+                    child: IgnorePointer(
+                      ignoring: !signalsReady,
+                      child: _overnight(c, p, signals),
+                    ),
+                  ),
           ),
         ),
 
@@ -1126,7 +1033,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // night against your usual duration and onset is already in "Against
       // your usual" above, so a stand-in here would say it twice.
       if (d.isLatestNight && !widget.embedded && !VitalsOnlyMode.instance.on)
-        Section(l?.sleepDetailTonightSection ?? 'Tonight', _values(_tonight(c, p, d)),
+        Section(l?.sleepDetailTonightSection ?? 'Tonight', Slow(
+          section: SleepSection.history,
+          child: history == null ? const Text('—') : _tonight(c, p, history),
+        ),
           ),
 
       const SizedBox(height: S.x5),
@@ -1149,6 +1059,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final tst = n['duration_min'] as num?;
     final eff = n['efficiency'] as num?;
     final inBed = n['in_bed_min'] as num?;
+    final waiting = Shown.waiting(c, SleepSection.night);
     final allDay = n['total_asleep_min'] as num?;
     // Other sleep is read off the same bounded periods the total is summed from,
     // not `total - duration_min`: a main period clamped on read would otherwise
@@ -1165,8 +1076,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         : math.max(0, inBed - unobserved);
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _values(Text(
-              _failed && (_valueDay != _day || !d.hasNight) ? '?' : hm(tst), style: F.n48.copyWith(color: p.ink),
+        _values(Figure(
+              _failed && !Shown.has(c, SleepSection.night) ? '?' : hm(tst), style: F.n48.copyWith(color: p.ink),
             ),
           ),
         const SizedBox(height: S.x1),
@@ -1177,7 +1088,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         // unjudged nap day publishes no total, so nothing is claimed here.
         if (allDay != null && other >= _kOtherSleepMinMin) ...[
           const SizedBox(height: S.x2),
-          _values(Text(
+          _values(Figure(
               l?.sleepDetailOtherSleep(hm(other), hm(allDay)) ??
                   'Plus ${hm(other)} of other sleep, ${hm(allDay)} in all',
               style: F.body.copyWith(color: p.ink2),
@@ -1190,7 +1101,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             Icon(LucideIcons.moon, size: 15, color: p.ink3),
             const SizedBox(width: S.x2),
             Flexible(
-              child: _values(Text('$from → $to',
+              child: _values(Figure('$from → $to',
                   style: F.body
                       .copyWith(color: p.ink, fontWeight: FontWeight.w600,
                       ),
@@ -1200,26 +1111,24 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ],
             ),
         ],
-        if (inBed != null || eff != null) ...[
+        if (waiting || inBed != null || eff != null) ...[
           const SizedBox(height: S.x4),
           InlineMetrics([
-            if (inBed != null) (l?.sleepDetailInBed ?? 'IN BED', hm(inBed), C.indigo),
+            if (waiting || inBed != null) (l?.sleepDetailInBed ?? 'IN BED', hm(inBed), C.indigo),
             if (watched != null)
               (l?.sleepDetailWatched ?? 'WATCHED', hm(watched), C.sky),
-            if (eff != null)
+            if (waiting || eff != null)
               (watched == null
                   ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
                   : (l?.sleepDetailAsleep ?? 'ASLEEP'),
-                  _pct(eff * 100), C.green,
+                  eff == null ? Figure.absent : _pct(eff * 100), C.green,
                   ),
-          ], pending: _mask,
-              refreshing: _refreshing,
-              query: _presentationQuery,
+          ], section: SleepSection.night,
             ),
         ],
         if (watched != null) ...[
           const SizedBox(height: S.x3),
-          _values(Text(
+          _values(Figure(
             l?.sleepDetailWatchedExplain(hm(watched), hm(inBed!)) ??
                 'We watched ${hm(watched)} of your ${hm(inBed!)} in bed; the rest '
                     'is not a measurement. Asleep, and the stage shares below, are out '
@@ -1257,11 +1166,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return [
       const SizedBox(height: S.x2),
       GuideBox(child: TextButton(
-        // `_loading` too: `_goDay` swaps `_day` and keeps the old `_d` on
-        // screen until `_load()` resolves, so a tap in that window would
-        // open naps for the day you just navigated away from.
         onPressed:
-            _saving || _mask ? null : () => go(c, NapsScreen(day: day)),
+            _saving || Shown.waiting(c, SleepSection.night) ? null : () => go(c, NapsScreen(day: day)),
         child: Text(l?.sleepDetailEditNaps ?? 'Naps'),
       ),
       ),
@@ -1282,10 +1188,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final vendor = source == 'vendor_staged';
 
     final busy = _saving;
-    // Every button below acts on `day`, the night drawn. While a day step is
-    // loading that is still the night the user stepped away from, not the
-    // date the stepper reads, the same reason the naps button waits.
-    final locked = busy || _mask || _failed;
+    final locked = busy || _model.loading || !_model.correctable || _failed;
     return [
       const SizedBox(height: S.x3),
       Surface(
@@ -1339,13 +1242,15 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           const SizedBox(height: S.x2),
           // No buttons when uncorrectable; the note says why: pruned
           // recordings, or (imported, never worn) nothing to re-analyse.
-          if (!_correctable)
-            _recordingsPruned
+          if (!_model.correctable && !_model.loading)
+            _model.recordingsPruned
                 ? _uncorrectableNote(c, l)
                 : _noRecordingsNote(c, l)
           else
-          Wrap(spacing: S.x2, children: [
-            if (fallback && _confirmable)
+          ExcludeSemantics(
+            excluding: !_model.correctable,
+            child: Wrap(spacing: S.x2, children: [
+            if (fallback && _model.confirmable)
               TextButton(
                 onPressed: locked ? null : () => _confirmWindow(day),
                 child: Text(l?.sleepDetailConfirmTimes ?? 'These times are right',
@@ -1358,7 +1263,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                   : (l?.sleepDetailSetTimesMyself ?? 'Set the times myself'),
                     ),
             ),
-            if (mine && _wholeNightKept)
+            if (mine && _model.wholeNightKept)
               TextButton(
                 onPressed: locked ? null : () => _clearWindow(day),
                 child:
@@ -1373,7 +1278,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                   ? null
                   : () async {
                       // On the oldest kept night there is no undo.
-                      if (!_wholeNightKept &&
+                      if (!_model.wholeNightKept &&
                           !await confirmRemove(c,
                               title: l?.sleepDetailNotSleep ?? 'Not sleep',
                               body: l?.sleepDetailNotSleepNoUndo ??
@@ -1386,21 +1291,21 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                     },
               child: Text(l?.sleepDetailNotSleep ?? 'Not sleep'),
             ),
-          ],
-              ),
-          if (_correctable && !_wholeNightKept) _eveningPrunedNote(c, l),
+            ]),
+          ),
+          if (_model.correctable && !_model.wholeNightKept) _eveningPrunedNote(c, l),
           if (busy) ...[
             const SizedBox(height: S.x2),
             Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
                 style: F.cap.copyWith(color: p.ink3),
               ),
           ],
-          if (!busy && _overrideFailed != null) ...[
+          if (!busy && _noticeFor(d) != null) ...[
             const SizedBox(height: S.x3),
             StatusCard(
               l?.sleepDetailCorrectionFailedTitle ??
                   'That correction has not been applied',
-              _overrideFailed!,
+              _noticeFor(d)!,
               icon: LucideIcons.triangleAlert,
             ),
           ],
@@ -1511,7 +1416,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       return const SizedBox.shrink();
     }
     return SleepLiveTap(
-      onSaved: _load,
+      onSaved: () => _model.refresh(LoadCause.background),
       onTooLong: (r) async {
         // Probably a start that was never closed: let the user fix the
         // times.
@@ -1563,11 +1468,28 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       _overrideFailed = null;
       _overrideWaiting = false;
     });
+    // A read can start while the time pickers are open (a sync, any
+    // revision). The confirmed times are kept and written once it lands, so
+    // the write is never judged against a night that is still being read.
+    await _model.settled();
+    if (!mounted) return false;
+    if (_model.section(SleepSection.night) is! SectionValue) {
+      // The night did not load; its failure card offers the retry.
+      setState(() => _saving = false);
+      return false;
+    }
     final l = AppLocalizations.of(context);
     String? failed;
     // setSleepOverride says false when the row is stored but the re-derive
     // threw; that is a failure to apply, not "waiting for the band".
     var rederived = true;
+    // Read before the write: the write's own reload marks the night unread,
+    // and an unread night reads as 'auto', the very value a clear produces.
+    final before = _source;
+    // New times can end on another day and be saved under it while this
+    // night stays on screen, so leaving the night is measured from this
+    // selection, not from the key.
+    final shown = _model.day ?? _model.dates.day;
     try {
       rederived = await write() != false;
     } on SleepCorrectionUnavailable catch (e) {
@@ -1589,40 +1511,46 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-    final before = _source;
-    // Opened without a day, the screen reloads onto whichever night Home
-    // treats as last night, and an edit (Not sleep above all) can change
-    // that answer to another night. Pin the edited night unless the user has
-    // already stepped away from it.
-    if (_day == null && _d?.day == day) _day = day;
-    if (mounted) await _load();
+    if (mounted) await _model.afterOverride(day);
     if (!mounted) return failed == null;
-    // Only a reload that worked says which night is latest now; after a
-    // failed one `_d` is the old result and releasing the pin could make a
-    // retry open another night.
-    if (!_failed) _day = sleepDayAfterOverride(_day, day, _d?.latestDay);
     // EVERY failure below this screen is silent: the forced re-derive catches
     // and logs its own throw, and it returns at its first line when another
     // re-analysis is already running. Both leave the write in the database and
     // the night on screen unchanged — indistinguishable from a correction that
     // worked, which is how a rejected one got dropped without a word. So the
     // reloaded night is checked against what the edit asked for.
-    // The user stepped to another night meanwhile: the reloaded night is not
-    // the one edited, so it cannot say whether the edit took.
-    if (failed == null && _d?.day != null && _d?.day != day) return true;
+    // The user stepped to another night meanwhile: nothing on screen is
+    // about this edit.
+    final selectedDay = _model.day ?? _model.dates.day;
+    if (selectedDay != null && selectedDay != day && selectedDay != shown) {
+      return failed == null;
+    }
+    // A refused write is reported where it started. Whether a stored edit
+    // took can only be read from the edited night after a full reload. When
+    // the key moved or the read failed there is no such night, so no verdict
+    // is given; the failed night offers its own retry.
+    final nightMatches = _d != null && _d!.day == day;
+    if (failed == null &&
+        ((selectedDay != null && selectedDay != day) ||
+            (_model.failed && !nightMatches))) {
+      return true;
+    }
     final took = applied != null
         ? applied(_d?.night ?? const <String, dynamic>{})
-        : _source != before;
+        : _d != null && _source != before;
     if (failed != null || !took) {
       final empty = _userWindowEmpty(_d?.night ?? const <String, dynamic>{}, l);
       // Stored, but the band has nothing for this day yet.
       final waiting =
           failed == null &&
+          !_model.failed &&
           rederived &&
           empty == null &&
-          (_d?.day == null || (!_correctable && !_recordingsPruned));
+          (_d?.day == null || (!_model.correctable && !_model.recordingsPruned));
       setState(() {
         _overrideWaiting = waiting;
+        _overrideWaitingDay = waiting ? day : null;
+        _overrideFailedDay = _noticeNight(_d ?? const SleepData());
         _overrideFailed = failed ??
             empty ??
             (waiting
@@ -1700,8 +1628,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   }) {
     final l = AppLocalizations.of(c);
     final stages = device == null ? d.stages : SleepData.stagesOf(device);
-    if (_mask && stages.isEmpty) {
-      return Surface(child: ChartFrame(pending: true,
+    if (Shown.waiting(c, SleepSection.night) && stages.isEmpty) {
+      return Surface(child: ChartFrame(section: SleepSection.night,
         title: l?.sleepDetailThroughTheNight ?? 'Through the night',
         unit: l?.sleepDetailUnitStage ?? 'stage', height: 132,
         child: const SizedBox.expand(),
@@ -1729,9 +1657,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ChartFrame(
-          pending: _mask,
-            refreshing: _refreshing,
-            query: _presentationQuery,
+          section: SleepSection.night,
           title: l?.sleepDetailThroughTheNight ?? 'Through the night',
           unit: l?.sleepDetailUnitStage ?? 'stage',
           height: lane * 4,
@@ -1753,7 +1679,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
             ),
         ],
         const SizedBox(height: S.x2),
-        _values(Text(
+        _values(Figure(
           cycles > 0
               ? (mean == null
                   ? (l?.sleepDetailTapDragCycles(cycles) ??
@@ -1770,7 +1696,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ),
         if (_shape(c, d) case final shape?) ...[
           const SizedBox(height: S.x2),
-          _values(Text(shape, style: F.over.copyWith(color: p.ink3, height: 1.5)),
+          _values(Figure(shape, style: F.over.copyWith(color: p.ink3, height: 1.5)),
             ),
         ],
       ],
@@ -1811,14 +1737,14 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       ),
       if (parts.isNotEmpty) ...[
         const SizedBox(height: S.x2),
-        _values(Text(parts.join(' · '),
+        _values(Figure(parts.join(' · '),
             style: F.over.copyWith(color: p.ink2, height: 1.5),
           ),
         ),
       ],
       if (missing.isNotEmpty) ...[
         const SizedBox(height: S.x1),
-        _values(Text(
+        _values(Figure(
           l?.sleepDetailDeviceMissingStages(label, missing.join(' / ')) ??
               '$label does not report ${missing.join(' or ')}; that time is '
                   'counted in its other stages.',
@@ -2269,7 +2195,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         decoration: BoxDecoration(color: s.$3, shape: BoxShape.circle),
     );
     final name = Text(s.$1, style: F.body.copyWith(color: p.ink));
-    final value = Text(s.$2,
+    final value = Figure(s.$2,
         textAlign: TextAlign.right,
         style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w600),
     );
@@ -2290,7 +2216,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           name,
           const SizedBox(height: S.x1),
-          _values(Text(s.$2, style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w600,
+          _values(Figure(s.$2, style: F.cap.copyWith(color: p.ink, fontWeight: FontWeight.w600,
                   ),
                 ),
       ),
@@ -2391,9 +2317,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final tst = (n['duration_min'] as num?)?.toDouble();
     if (tst != null) {
       rows.add(_Compare(
-        pending: _mask,
-          refreshing: _refreshing,
-          query: _presentationQuery,
         // No-scores mode measures the night against your usual, not a need.
         label: VitalsOnlyMode.instance.on
             ? (l?.sleepDetailAskUsualDuration ??
@@ -2423,9 +2346,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // The device's own count: no estimator interval to blur it by.
       final deep = (n['deep_min'] as num).toDouble();
       rows.add(_Compare(
-        pending: _mask,
-          refreshing: _refreshing,
-          query: _presentationQuery,
           label: l?.sleepDetailAskDeep ?? 'Did you get your usual deep sleep?',
         value: hm(deep),
         tonight: deep,
@@ -2440,9 +2360,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     } else if (deepRange != null) {
       final deep = deepRange.pointSec / 60;
       rows.add(_Compare(
-        pending: _mask,
-          refreshing: _refreshing,
-          query: _presentationQuery,
         label: l?.sleepDetailAskDeep ?? 'Did you get your usual deep sleep?',
         value: _rangeText(deepRange),
         tonight: deep,
@@ -2460,9 +2377,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final eff = (n['efficiency'] as num?)?.toDouble();
     if (eff != null) {
       rows.add(_Compare(
-        pending: _mask,
-          refreshing: _refreshing,
-          query: _presentationQuery,
         label: l?.sleepDetailAskSleptThrough ??
             'Did you sleep through your time in bed?',
         value: _pct(eff * 100),
@@ -2486,9 +2400,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (onset != null && d.onsetHistory.isNotEmpty) {
       final rel = [for (final o in d.onsetHistory) _relMinutes(o, onset)];
       rows.add(_Compare(
-        pending: _mask,
-          refreshing: _refreshing,
-          query: _presentationQuery,
         label: l?.sleepDetailAskOnTime ??
             'Did you fall asleep at your usual time?',
         value: clockOfTs(onset),
@@ -2628,11 +2539,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // on one channel, the rough card needs two of four channels past their own
     // minimal detectable change on this person's scale. Showing both puts two
     // cards on one observation and the reader cannot tell they are one.
-    final rough = _rough;
+    final rough = Shown.data<RoughNight>(c, SleepSection.observation);
     if (rough != null) {
       items.add(RoughNightCard(
         night: rough,
-        onDismiss: () => setState(() => _rough = null),
+        onDismiss: _model.dismissObservation,
       ),
       );
     }
@@ -2657,7 +2568,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // Only claim "nothing unusual" once there is enough history to have
       // looked. Before that the section is absent rather than reassuring from
       // no evidence — and the section above has already said why.
-      if (d.tstHistory.length < _recordNights) return null;
+      if (d.tstHistory.length < _recordNights ||
+          !Shown.has(c, SleepSection.observation) ||
+          Shown.failed(c, SleepSection.observation)) {
+        return null;
+      }
       return Surface(
         color: p.card2,
         elevation: 0,
@@ -2735,11 +2650,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
     if (all.isEmpty) {
       return summary.isEmpty
-          ? _values(_noOvernightLines(c))
-          : Surface(child: InlineMetrics(summary, pending: _mask,
-                refreshing: _refreshing,
-                query: _presentationQuery,
-              ),
+          ? _noOvernightLines(c)
+          : Surface(child: InlineMetrics(summary),
             );
     }
 
@@ -2865,11 +2777,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
     if (series.isEmpty) {
       return summary.isEmpty
-          ? _values(_noOvernightLines(c))
-          : Surface(child: InlineMetrics(summary, pending: _mask,
-                refreshing: _refreshing,
-                query: _presentationQuery,
-              ),
+          ? _noOvernightLines(c)
+          : Surface(child: InlineMetrics(summary),
             );
     }
     final linked = n['onset_ts'] is num &&
@@ -2879,16 +2788,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return Surface(
       child: Column(children: [
         if (summary.isNotEmpty) ...[
-          InlineMetrics(summary, pending: _mask,
-              refreshing: _refreshing,
-              query: _presentationQuery,
-            ),
+          InlineMetrics(summary),
           const SizedBox(height: S.x5),
         ],
         ChartFrame(
-          pending: _mask,
-            refreshing: _refreshing,
-            query: _presentationQuery,
           title: loc?.sleepDetailThroughTheNight ?? 'Through the night',
           unit: units.join(' · '),
           height: 44.0 * series.length + 20,
@@ -2931,7 +2834,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                   painter: NightStack(series, colors, axes: axes),
                   ),
         ),
-        if (linked) _values(_scrubPanel(c, p, d, n)),
+        if (linked) _scrubPanel(c, p, d, n),
       ],
       ),
     );
@@ -3010,9 +2913,6 @@ class _Compare extends StatelessWidget {
   final double tonight;
   final List<double> history;
   final Color color;
-  final bool pending;
-  final bool refreshing;
-  final Object? query;
 
   /// How far [tonight] could be wrong on this row's own axis, in the same
   /// units. Zero for a measured quantity. Non-zero on a row whose value is an
@@ -3027,9 +2927,6 @@ class _Compare extends StatelessWidget {
   final String Function(double) fmt, dfmt;
 
   const _Compare({
-    this.refreshing = false,
-    this.query,
-    this.pending = false,
     required this.label,
     required this.value,
     required this.tonight,
@@ -3044,11 +2941,6 @@ class _Compare extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    Widget values(Widget child) => PendingContent(pending: pending,
-      refreshing: refreshing,
-      query: query,
-      child: child,
-    );
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final band = _band(history);
@@ -3058,10 +2950,9 @@ class _Compare extends StatelessWidget {
         ),
       const SizedBox(width: S.x2),
       Flexible(
-        child: values(Text(value,
+        child: Figure(value,
             textAlign: TextAlign.right,
             style: F.n17.copyWith(color: p.ink, fontWeight: FontWeight.w600),
-            ),
           ),
       ),
     ],
@@ -3073,11 +2964,10 @@ class _Compare extends StatelessWidget {
       return Column(children: [
         head,
         const SizedBox(height: S.x1),
-        values(Text(
+        Figure(
             l?.sleepDetailNoPersonalRangeYet(history.length, _minNights) ??
                 'No personal range yet — ${history.length} of $_minNights nights.',
             style: F.over.copyWith(color: p.ink3),
-            ),
           ),
       ],
       );
@@ -3103,24 +2993,22 @@ class _Compare extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       head,
       const SizedBox(height: S.x3),
-      values(_Strip(
+      _Strip(
           lo: lo,
           hi: hi,
           bandLo: band.lo,
           bandHi: band.hi,
           mark: tonight,
           color: color,
-          ),
         ),
       const SizedBox(height: S.x2),
-      values(Text(
+      Figure(
           l?.sleepDetailVerdictSummary(
                   verdict, fmt(band.lo), fmt(band.hi), band.n,
                 ) ??
               '$verdict · usual ${fmt(band.lo)}–${fmt(band.hi)} over ${band.n} '
                   'nights',
           style: F.over.copyWith(color: p.ink3, height: 1.5),
-          ),
         ),
     ],
     );

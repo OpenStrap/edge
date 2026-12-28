@@ -6815,6 +6815,27 @@ class LocalDb {
     );
   }
 
+  /// Every logged set of the finished sessions, oldest session first, with the
+  /// time its session started as `session_ts` (the set's own time when the
+  /// session row is gone). The open session is left out: a workout still
+  /// running is not a point on a history. [exerciseKey] narrows it to one lift;
+  /// a [limit] of 1 asks whether there is anything to show.
+  static Future<List<Map<String, Object?>>> strengthProgressRows(
+      {String? exerciseKey, int? limit}) async {
+    final db = await instance;
+    return db.rawQuery('''
+      SELECT s.*, COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
+      FROM strength_set s
+      LEFT JOIN sessions se ON se.id = s.session_id
+      WHERE se.status IS NOT 'live'
+        AND s.reps > 0
+        AND COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) IS NOT NULL
+        ${exerciseKey == null ? '' : 'AND s.exercise_key = ?'}
+      ORDER BY session_ts ASC, s.session_id ASC, s.seq ASC
+      ${limit == null ? '' : 'LIMIT ?'}
+    ''', [?exerciseKey, ?limit]);
+  }
+
   /// Newest-set and heaviest-set candidates per logged exercise, in two
   /// queries. The caller keeps the first row per key (most reps wins a tie).
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.
@@ -17981,6 +18002,44 @@ class LocalDb {
       "SELECT COUNT(*) c FROM sessions WHERE status IS NOT 'live'",
     );
     return (r.first['c'] as num?)?.toInt() ?? 0;
+  }
+
+  /// The activity streak's input: when each finished workout started and how
+  /// long it ran, and nothing else. Two narrow columns instead of the full
+  /// session payload, because the streak walks the whole history. Band and
+  /// manual sessions come from `sessions` (finished only, and never a private
+  /// one: private means hidden from summaries and exports, and the streak card
+  /// is both), workouts another app
+  /// recorded from `imported_workout` (a row without a source is skipped, the
+  /// same rule the Activity list uses). Epoch SECONDS; `minutes` is null when
+  /// the row carries no duration.
+  static Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() async {
+    final db = await instance;
+    final out = <({int startTs, int? minutes})>[];
+    final own = await db.rawQuery(
+      "SELECT start_ts, end_ts, duration_min FROM sessions "
+      "WHERE status IS NOT 'live' AND start_ts IS NOT NULL AND private = 0",
+    );
+    for (final r in own) {
+      final s = (r['start_ts'] as num?)?.toInt();
+      if (s == null) continue;
+      final e = (r['end_ts'] as num?)?.toInt();
+      final m = (r['duration_min'] as num?)?.toInt() ??
+          (e != null && e > s ? ((e - s) / 60).round() : null);
+      out.add((startTs: s, minutes: m));
+    }
+    final imp = await db.rawQuery(
+      "SELECT start_ts, end_ts FROM imported_workout "
+      "WHERE start_ts IS NOT NULL AND end_ts IS NOT NULL AND end_ts > start_ts "
+      "AND source IS NOT NULL AND TRIM(source) <> ''",
+    );
+    for (final r in imp) {
+      final s = (r['start_ts'] as num?)?.toInt();
+      final e = (r['end_ts'] as num?)?.toInt();
+      if (s == null || e == null) continue;
+      out.add((startTs: s, minutes: ((e - s) / 60).round()));
+    }
+    return out;
   }
 
   /// TS-03 — the highest heart rate the band has ever OBSERVED on this user,

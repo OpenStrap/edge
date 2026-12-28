@@ -124,6 +124,8 @@ void main() {
         for (final e in Hypnogram.cols(p).entries) 'hypnogram ${e.key.name}': e.value,
         for (var i = 0; i < ZoneRows.cols(p).length; i++)
           'zone ${i + 1}': ZoneRows.cols(p)[i],
+        'ring target tick': RingTarget.of(p, 0).tick,
+        'ring target zone': RingTarget.of(p, 0).zone,
       };
       marks.forEach((what, ink) {
         test('$name · $what against the card it is drawn on', () {
@@ -135,6 +137,19 @@ void main() {
           }
         });
       });
+    });
+
+    test('a ring target reads on the ring it is drawn on', () {
+      // The tick and the zone sit on the track, not on the card, and the
+      // tick also crosses the strain arc. Non-text marks, WCAG 1.4.11: 3:1.
+      for (final p in themes.values) {
+        final g = RingTarget.of(p, 0);
+        expect(P.contrast(g.tick, p.track), greaterThanOrEqualTo(3.0));
+        expect(P.contrast(g.zone, p.track), greaterThanOrEqualTo(3.0));
+        // On the arc the tick is set in a band of the card, so it is the card
+        // that has to stand out from the arc.
+        expect(P.contrast(p.card, p.on(C.purple)), greaterThanOrEqualTo(3.0));
+      }
     });
 
     test('the swatch in the key is the mark on the chart', () {

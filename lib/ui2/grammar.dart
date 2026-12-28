@@ -1130,6 +1130,14 @@ class _Bar extends StatelessWidget {
   }
 }
 
+/// The one progress bar, for screens outside this file. A function, not a
+/// widget, so the bar stays one class and the loading baseline keeps its row.
+Widget progressBar({
+  required double? frac,
+  required Color color,
+  double height = 8,
+}) => _Bar(frac: frac, color: color, height: height);
+
 // ══════════════════ C · TREND ══════════════════
 /// Something changing. Value → context → direction.
 ///
@@ -2139,10 +2147,12 @@ class MetricRow extends StatelessWidget {
 /// Related numbers that belong on one line, not in four cards.
 class InlineMetrics extends StatelessWidget {
   final List<(String, String, Color)> items;
+  final Object? section;
   final bool pending;
   final bool refreshing;
   final Object? query;
   const InlineMetrics(this.items, {super.key, this.refreshing = false,
+    this.section,
     this.query,
     this.pending = false,
   });
@@ -2169,7 +2179,7 @@ class InlineMetrics extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Slow(
+                  child: Slow(section: section,
                     refreshing: refreshing,
                     query: query,
                     pending: pending, child: Figure(
@@ -2392,8 +2402,9 @@ class Observation extends StatelessWidget {
   }
 }
 
-/// Consistency, never a streak. "18 of 24 days" cannot reset to zero, so a
-/// missed day costs a day rather than costing everything.
+/// Consistency: "18 of 24 days". It cannot reset to zero, so a missed day costs
+/// a day rather than costing everything. The activity streak is a separate
+/// widget; see ui2/README.md.
 class Consistency extends StatelessWidget {
   final int have, of;
   final String label;
@@ -2976,6 +2987,7 @@ class BigButton extends StatelessWidget {
 /// seven-day window is worse than no labels at all.
 class ChartFrame extends StatelessWidget {
   final String title;
+  final Object? section;
   final bool pending;
   final bool refreshing;
   final Object? query;
@@ -3031,6 +3043,7 @@ class ChartFrame extends StatelessWidget {
     super.key,
     required this.title,
     this.refreshing = false,
+    this.section,
     this.query,
     this.pending = false,
     required this.unit,
@@ -3204,7 +3217,9 @@ class ChartFrame extends StatelessWidget {
         title,
         AppLocalizations.of(c)?.supplementMeasuredIn(uiText(c, unit)) ??
             'measured in $unit',
-        if (!pending) ...[
+        // A keyed chart is masked by its section, not by [pending]: what the
+        // plot hides, the summary does not read out.
+        if (!pending && !(section != null && Shown.waiting(c, section!))) ...[
         ?_spoken(c),
         if (band != null && a != null)
           usualRangeText(
@@ -3236,7 +3251,7 @@ class ChartFrame extends StatelessWidget {
           ExcludeSemantics(child: _header(c, p, scaler.scale(1) > 1.3)),
           const SizedBox(height: S.x3),
 
-          Slow(pending: pending,
+          Slow(section: section, pending: pending,
             refreshing: refreshing,
             query: query,
             child: Column(

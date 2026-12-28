@@ -38,7 +38,8 @@ class RetainedSubstrate {
   };
 }
 
-/// At most three loads per day: separate windows, or their shared union.
+/// At most four loads per day: separate windows, or their shared union, plus
+/// the HR dip's previous evening.
 /// Both days and loads are ordered least recently used first.
 class SubstrateRetention {
   final _days = <String, Map<String, RetainedSubstrate>>{};
@@ -73,7 +74,7 @@ class SubstrateRetention {
     final loads = _days.remove(day) ?? {};
     loads.remove(load);
     loads[load] = entry;
-    while (loads.length > 3) {
+    while (loads.length > 4) {
       loads.remove(loads.keys.first);
     }
     _days[day] = loads;

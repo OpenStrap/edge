@@ -53,8 +53,8 @@ Future<void> _settle(WidgetTester t) async {
       sw.elapsed < const Duration(seconds: 10);) {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
-    await t.pump(const Duration(milliseconds: 16));
-    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) return;
+    await t.pump(const Duration(milliseconds: 100));
+    if (find.bySemanticsLabel('Loading').evaluate().isEmpty) return;
   }
 }
 
@@ -78,6 +78,24 @@ Future<_Repo> _open(WidgetTester t, {String? day}) async {
 }
 
 void main() {
+  // why: a day step must keep navigation usable while retiring the old curve.
+  // catches: keeping yesterday's number under the new date.
+  testWidgets('a held day masks the curve and keeps the stepper', (t) async {
+    final repo = await _open(t, day: _days[1]);
+    expect(find.text('6.5'), findsWidgets);
+    repo.hold[_days.last] = Completer<void>();
+    await t.tap(find.bySemanticsLabel('Previous day'));
+    await t.pump();
+    expect(repo.asked.last, _days.last);
+    expect(find.text(dayNavLabel(_days.last)), findsOneWidget);
+    expect(find.text('6.5'), findsNothing);
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    repo.hold[_days.last]!.complete();
+    await _settle(t);
+    expect(find.text('6.0'), findsWidgets);
+    expect(find.text('6.5'), findsNothing);
+  });
+
   testWidgets('a step that cannot be read stays on the day on screen',
       (t) async {
     final repo = await _open(t, day: '2026-11-13');

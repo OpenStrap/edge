@@ -8,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../grammar.dart';
 import '../theme.dart';
 import 'catalogue.dart';
+import 'exercise_drawing.dart';
 
 enum ExercisePickMode { choose, add, change }
 
@@ -239,25 +240,38 @@ class _ExercisePickerState extends State<_ExercisePicker> {
                           _row(p, visible[index], languageCode),
                     ),
             ),
-            Divider(color: p.line, height: 1),
-            Pressable(
-              onTap: () => launchUrl(
-                Uri.parse(
-                  'https://openstrap.github.io/edge/notice.html'
-                  '#wger-exercise-data',
+            // One link for both credits: the drawings' section follows wger's on
+            // that page. Away while typing, when a small phone needs the room.
+            if (MediaQuery.viewInsetsOf(context).bottom == 0) ...[
+              Divider(color: p.line, height: 1),
+              Pressable(
+                onTap: () => launchUrl(
+                  Uri.parse(
+                    'https://openstrap.github.io/edge/notice.html'
+                    '#wger-exercise-data',
+                  ),
+                  mode: LaunchMode.externalApplication,
                 ),
-                mode: LaunchMode.externalApplication,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: S.x2),
-                child: Text(
-                  l?.activityExercisePickerWgerCredit ??
-                      'Exercise catalogue from wger',
-                  textAlign: TextAlign.center,
-                  style: F.over.copyWith(color: p.ink3),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: S.x2),
+                  child: Column(
+                    children: [
+                      for (final credit in [
+                        l?.activityExercisePickerWgerCredit ??
+                            'Exercise catalogue from wger',
+                        l?.activityExercisePickerDrawingsCredit ??
+                            'Exercise drawings from Workout Guide',
+                      ])
+                        Text(
+                          credit,
+                          textAlign: TextAlign.center,
+                          style: F.over.copyWith(color: p.ink3),
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
@@ -321,6 +335,21 @@ class _ExercisePickerState extends State<_ExercisePicker> {
               padding: const EdgeInsets.symmetric(vertical: S.x3),
               child: Row(
                 children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: p.wash(C.purple),
+                      borderRadius: R.rSm,
+                    ),
+                    child: ExerciseDrawing(
+                      exercise.key,
+                      color: p.on(C.purple),
+                      size: 50,
+                    ),
+                  ),
+                  const SizedBox(width: S.x3),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

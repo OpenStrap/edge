@@ -26,6 +26,8 @@
 // with yesterday, no streak. It answers one question — where did today's steps
 // come from — and the trend lives one screen up.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -38,7 +40,8 @@ import '../../models/metric.dart' show whyFromNote;
 import '../activity/catalogue.dart' show activityByName;
 import '../profile/devices.dart' show bandLabelFor;
 import '../ui2.dart';
-import 'home_screen.dart' show clockOfTs, prettyDay, repoOf, thousands;
+import 'detail_load.dart';
+import 'home_screen.dart' show clockOfTs, prettyDay, thousands;
 import 'metric_detail.dart'
     show dayNavLabel, dayNavRow, detailScaffold, pickDay;
 
@@ -257,101 +260,65 @@ class DayStepsDetail extends StatefulWidget {
   State<DayStepsDetail> createState() => _DayStepsDetailState();
 }
 
-class _DayStepsDetailState extends State<DayStepsDetail> {
-  DayStepsData? _d;
-  bool _loading = true;
-  String? _day;
-  // A quick second tap on the day stepper starts a second load; the first
-  // can finish last and must not paint the old day under the new label.
-  int _loadToken = 0;
-  // The last read threw. The old day's numbers must not stay up under the
-  // new day's label, and a first read that failed is not an empty day.
-  bool _failed = false;
+class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
+  _DayStepsDetailState() : super('day_steps');
 
   @override
-  void initState() {
-    super.initState();
-    _day = widget.day;
-    if (widget.data != null) {
-      _d = widget.data;
-      _loading = false;
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
-  }
-
-  Future<void> _load() async {
-    final token = ++_loadToken;
-    final repo = repoOf(context);
-    if (repo == null) {
-      if (mounted) {
-        setState(() {
-          _loading = false;
-          _failed = true;
-        });
-      }
-      return;
-    }
-    try {
-      final d = await DayStepsData.load(repo,
+  DayStepsData? get handed => widget.data;
+  @override
+  String? get initialDay => widget.day ?? todayLabel();
+  @override
+  String? resolvedDay(DayStepsData data) => data.day;
+  @override
+  Future<DayStepsData> read(LocalRepository repo) =>
+      DayStepsData.load(repo,
           bandLabel: bandLabel(context),
           bandHasNoCounter: pairedBandHasNoCounter(context),
-          want: _day);
-      if (mounted && token == _loadToken) {
-        setState(() => (_d = d, _loading = false, _failed = false));
-      }
-    } catch (_) {
-      if (mounted && token == _loadToken) {
-        setState(() => (_loading = false, _failed = true));
-      }
-    }
-  }
+          want: requestedDay);
 
-  void _goDay(String day) {
-    setState(() {
-      _day = day;
-      _loading = true;
-      _failed = false;
-    });
-    _load();
-  }
+  // One phone stretch per row the last day had, so the chart card and the
+  // rows card mount. Times and counts are placeholders, never a reading.
+  @override
+  DayStepsData shape(DayStepsData? last) => DayStepsData(spans: [
+    for (var i = 0;
+        i < math.max(1, mergeAdjacent(last?.spans ?? const []).length);
+        i++)
+      DayStepSpan(startTs: i * 7200, endTs: i * 7200 + 1800, steps: 1,
+          fromBand: false),
+  ]);
 
   @override
-  Widget build(BuildContext c) {
+  Widget detail(BuildContext c, DayStepsData? value) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final d = _d ?? const DayStepsData();
+    final d = value ?? const DayStepsData();
     // Same rule as Sleep: the stepper names the day, so the nav bar only does
     // when there is no stepper.
     return detailScaffold(c, l?.dayStepsTitle ?? 'Steps',
-        sub: d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '', [
-      ...dayNavRow(_day ?? d.day, d.days, _goDay),
-      if (_loading) ...[
-        const SizedBox(height: S.x8),
-        const Center(child: CircularProgressIndicator()),
-      ] else if (_failed) ...[
+        sub: value != null && d.days.length < 2 ? dayNavLabel(d.day, l).toUpperCase() : '', [
+      ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
+      if (Shown.failed(c, model.key)) ...[
         const SizedBox(height: S.x2),
         StatusCard(
-          (_day ?? d.day) == null
+          (requestedDay) == null
               ? (l?.wellnessLoadFailedTitle ?? 'This could not be read')
-              : (l?.homeDayLoadFailedTitle(prettyDay(_day ?? d.day, l)) ??
-                  '${prettyDay(_day ?? d.day, l)} could not be read'),
+              : (l?.homeDayLoadFailedTitle(prettyDay(requestedDay, l)) ??
+                  '${prettyDay(requestedDay, l)} could not be read'),
           l?.homeLoadFailedBody ??
               'The stored day failed to load. Nothing was deleted — this is a '
                   'read that went wrong, not missing data.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
-          onFix: () {
-            setState(() => (_loading = true, _failed = false));
-            _load();
-          },
+          onFix: () => load(LoadCause.retry),
         ),
-      ] else if (d.spans.isEmpty)
+      ] else detailBody(c, (d) => [
+      if (d.spans.isEmpty)
         _absent(c, d)
       else ...[
         _chart(c, p, d),
         Section(l?.dayStepsThroughDay ?? 'Through the day', _rows(c, p, d)),
       ],
+      ]),
     ]);
   }
 

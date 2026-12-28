@@ -87,37 +87,35 @@ void main() {
       await loadingFrames(t);
     });
 
-    if (!sleep) {
-      // why: unchanged displayed text never fades on a revision read.
-      // catches: start the region exit animation when pending becomes true.
-      testWidgets('$name unchanged unrequested read has no fade', (t) async {
-        final repo = LoadingTabsRepo();
-        final app = await mountLoadingTab(t, repo, screen());
-        expect(find.text(oldText), findsOneWidget);
-        await t.pump(const Duration(seconds: 1));
-        // The 1 s frame fires the first-load release timers; let its fade end.
-        await t.pump(const Duration(milliseconds: 500));
-        final gate = repo.hold(query);
-        app.bumpInsights();
-        await t.pump();
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 125));
-        final paint = paintFor(t, find.text(oldText));
-        gate.complete(sleep ? repo.night() : repo.today());
-        expect(
-          paint.fade,
-          1.0,
-          reason: 'the read has produced no changed displayed text',
-        );
-        expect(paint.pending, isFalse);
-        for (final elapsed in [0, 125, 125, 250]) {
-          await t.pump(Duration(milliseconds: elapsed));
-          expect(paintFor(t, find.text(oldText)).fade, 1.0,
-            reason: 'unchanged formatted text stays opaque after completion too');
-        }
-        await loadingFrames(t);
-      });
-    }
+    // why: unchanged displayed text never fades on a revision read.
+    // catches: start the region exit animation when pending becomes true.
+    testWidgets('$name unchanged unrequested read has no fade', (t) async {
+      final repo = LoadingTabsRepo();
+      final app = await mountLoadingTab(t, repo, screen());
+      expect(find.text(oldText), findsOneWidget);
+      await t.pump(const Duration(seconds: 1));
+      // The 1 s frame fires the first-load release timers; let its fade end.
+      await t.pump(const Duration(milliseconds: 500));
+      final gate = repo.hold(query);
+      app.bumpInsights();
+      await t.pump();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 125));
+      final paint = paintFor(t, find.text(oldText));
+      gate.complete(sleep ? repo.night() : repo.today());
+      expect(
+        paint.fade,
+        1.0,
+        reason: 'the read has produced no changed displayed text',
+      );
+      expect(paint.pending, isFalse);
+      for (final elapsed in [0, 125, 125, 250]) {
+        await t.pump(Duration(milliseconds: elapsed));
+        expect(paintFor(t, find.text(oldText)).fade, 1.0,
+          reason: 'unchanged formatted text stays opaque after completion too');
+      }
+      await loadingFrames(t);
+    });
 
     // why: a requested day change may show placeholders. Positive
     // control for the no-placeholder tests; a global disable must fail here.
@@ -216,6 +214,52 @@ void main() {
       );
       expect(paintFor(t, find.text('73')).fade, 1.0);
     }
+  });
+
+  // why: available dates belong to the switcher even before a first night
+  // arrives. A late answer must not follow the wearer onto another day.
+  // catches: waiting for the duration to publish dates or accepting an old read.
+  testWidgets('Sleep can step away from the first unfinished night', (t) async {
+    final repo = LoadingTabsRepo();
+    final first = repo.hold('sleep:$loadingYesterday');
+    final next = repo.hold('sleep:$loadingOlder');
+    await mountLoadingTab(t, repo, SleepDetail(embedded: true, day: loadingYesterday));
+    expect(repo.reads, contains('sleep:$loadingYesterday'));
+    expect(first.isCompleted, isFalse);
+    await t.tap(find.bySemanticsLabel('Previous day'));
+    await loadingFrames(t);
+    expect(repo.reads, contains('sleep:$loadingOlder'));
+    next.complete(repo.night(281));
+    await loadingFrames(t);
+    expect(find.text('4h 41m'), findsOneWidget);
+    first.complete(repo.night());
+    await t.pumpAndSettle();
+    expect(find.text('4h 41m'), findsOneWidget);
+    expect(find.text('7h 17m'), findsNothing);
+  });
+
+  // why: both fixed labels are known before the measurements arrive.
+  // catches: omit IN BED and ASLEEP OF THAT while values are unavailable.
+  testWidgets('structural row count is two before the slow sleep read', (
+    t,
+  ) async {
+    final repo = LoadingTabsRepo();
+    final gate = repo.hold('sleep:$loadingYesterday');
+    await mountLoadingTab(
+      t,
+      repo,
+      SleepDetail(embedded: true, day: loadingYesterday),
+    );
+    expect(gate.isCompleted, isFalse);
+    gate.complete(repo.night());
+    for (final label in ['IN BED', 'ASLEEP OF THAT']) {
+      expect(
+        find.text(label),
+        findsOneWidget,
+        reason: 'both structural slots exist before any measurements',
+      );
+    }
+    await loadingFrames(t);
   });
 
   // why: the signed detected-list fix is an early cheap count, not a spinner

@@ -118,6 +118,13 @@ Map<String, dynamic> _deriveSingleDay(Substrate sub) {
     hypnoStages: day.hypnoStages,
     sleepOnsetSec: day.sleepOnsetSec,
     sleepOffsetSec: day.sleepOffsetSec,
+    dipBaselineHr: [
+      // The golden's dip baseline: the fixture day's own waking samples.
+      for (var i = 0; i < daySub.tsSec.length; i++)
+        if (daySub.tsSec[i] < day.sleepOnsetSec ||
+            daySub.tsSec[i] >= day.sleepOffsetSec)
+          daySub.hr[i],
+    ],
     profile: const Profile().toMap(),
     dayConfidence: day.confidence,
     dayFlags: day.flags,

@@ -16,7 +16,7 @@ Future<List<int>> readingPixels(WidgetTester t, String reading) async {
 }
 
 void main() {
-  // A background read must keep Home legible until a new figure arrives.
+  // A background read must keep readings legible until a new figure arrives.
   // Remounting the reading would skip the fade, especially at large text sizes.
   testWidgets('Home and Sleep fade changed readings in place', (t) async {
     for (final (sleep, large, delay) in [(false, false, 80), (false, false, 220), (true, false, 220), (false, true, 220)]) {
@@ -51,7 +51,7 @@ void main() {
       expect(gate.isCompleted, isFalse);
       final held = paintFor(t, find.text(oldReading));
       expect(held.pending, isFalse);
-      expect(held.fade, closeTo(sleep ? 1 - delay / 250 : 1, .000001));
+      expect(held.fade, 1.0);
       if (!sleep) {
         expect(t.getRect(note), noteBounds);
         final icons = find.descendant(of: find.byType(RingTrio), matching: find.byType(Icon));
@@ -60,12 +60,10 @@ void main() {
       }
       gate.complete(sleep ? repo.night(398) : repo.today(86));
       await t.pump();
-      if (!sleep) {
-        await t.pump();
-        await t.pump(const Duration(milliseconds: 125));
-        expect(paintFor(t, find.text(oldReading)).fade, closeTo(.5, .000001));
-      }
-      await t.pump(Duration(milliseconds: sleep ? 250 - delay : 125));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 125));
+      expect(paintFor(t, find.text(oldReading)).fade, closeTo(.5, .000001));
+      await t.pump(const Duration(milliseconds: 125));
       final incoming = sleep ? '6h 38m' : '86';
       expect(paintFor(t, find.text(incoming)).pending, isFalse);
       // A newly mounted ready boundary would incorrectly start at full opacity.
@@ -239,8 +237,8 @@ void main() {
       final signals = find.byWidgetPredicate(
         (w) => w is PendingContent && w.memoryId == 'sleep-signals',
       );
-      expect(t.widget<PendingContent>(signals).pending, true);
-      expect(t.widget<PendingContent>(signals).refreshing, true);
+      expect(t.widget<PendingContent>(signals).pending, false);
+      expect(t.widget<PendingContent>(signals).refreshing, false);
       expect(
         find.byWidgetPredicate(
           (w) => w is Scrubber && w.label == 'Through the night',

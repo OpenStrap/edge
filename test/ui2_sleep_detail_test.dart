@@ -13,6 +13,7 @@ import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
+import 'package:openstrap_edge/ui2/screens/sleep_load.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -564,6 +565,33 @@ void main() {
       expect(stepped.day, '2026-05-19');
       expect(stepped.latestDay, '2026-05-22');
     });
+
+    test('failed timeline still loads history independently', () async {
+      final repo = _FailingTimelineRepo();
+      final failed = <SleepSection>[];
+      final loaded = <SleepSection>[];
+      final data = await SleepData.load(
+        repo,
+        onSection: (s, _) => loaded.add(s),
+        onSectionFailed: failed.add,
+      );
+      expect(failed, [SleepSection.signals]);
+      expect(loaded, [SleepSection.dates, SleepSection.night]);
+      expect(data.tstHistory, [420]);
+    });
+
+    test('failed history still emits signals independently', () async {
+      final repo = _FailingHistoryRepo();
+      final failed = <SleepSection>[];
+      final loaded = <SleepSection>[];
+      await SleepData.load(
+        repo,
+        onSection: (s, _) => loaded.add(s),
+        onSectionFailed: failed.add,
+      );
+      expect(failed, [SleepSection.history]);
+      expect(loaded, [SleepSection.dates, SleepSection.night, SleepSection.signals]);
+    });
   });
 
   group('sleepScrubTempDelta', () {
@@ -907,4 +935,27 @@ class _HeldOverRepo extends LocalRepository {
   Future<List<Map<String, dynamic>>> sleepWindows(
           {int days = 60, String? before}) async =>
       [];
+}
+
+class _FailingTimelineRepo extends _HeldOverRepo {
+  @override
+  Future<Map<String, dynamic>> getDayTimeline(String date) async =>
+      throw StateError('timeline boom');
+
+  @override
+  Future<Map<String, dynamic>> getChart(String metric,
+          {int? from, int? to, Set<String> signals = const {}}) async =>
+      metric == 'sleep'
+          ? {
+              'points': [
+                {'t': 1000, 'v': 420},
+              ],
+            }
+          : {};
+}
+
+class _FailingHistoryRepo extends _HeldOverRepo {
+  @override
+  Future<Map<String, dynamic>> getInsights() async =>
+      throw StateError('insights boom');
 }

@@ -118,7 +118,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 220));
         final paint = paintFor(t, find.text(oldText));
         expect(paint.pending, false);
-        expect(paint.fade, closeTo(sleep ? .12 : 1, .000001));
+        expect(paint.fade, 1.0);
         expect(repo.reads.where((k) => k == firstKey).length, reads + 1);
         expect(gate.isCompleted, isFalse);
         expect(find.text(oldText), findsOneWidget);

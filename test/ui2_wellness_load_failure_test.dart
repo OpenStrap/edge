@@ -1,8 +1,5 @@
-// The sleep plan at the bottom of the Sleep tab is `WellnessScreen` in
-// `sleepPlanOnly` mode, and its `_load` makes about ten reads (medication,
-// breathing, insights, charts, journal). Any one of them throwing used to leave
-// `_loading` set for good, so the section showed a spinner forever with no
-// error and no way to retry. A read that throws now ends in a retryable card.
+// The sleep plan shares the Wellness read. A failed insight query must
+// end the loading announcement and leave a usable retry in the footer.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,7 +51,7 @@ class _FlakyRepo extends LocalRepository {
 }
 
 /// `_load` goes to sqflite on a real event loop, so real time has to pass
-/// between pumps. Polls until the spinner is gone; false if it never goes.
+/// between pumps. Wait for the loading announcement to clear.
 Future<bool> _settle(WidgetTester t) async {
   // A time budget, not a poll count: one poll costs 40-100 ms of real time
   // and more under a full parallel run, while the first database open runs.
@@ -63,7 +60,7 @@ Future<bool> _settle(WidgetTester t) async {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump(const Duration(milliseconds: 16));
-    if (find.byType(CircularProgressIndicator).evaluate().isEmpty) return true;
+    if (find.bySemanticsLabel('Loading').evaluate().isEmpty) return true;
   }
   return false;
 }
@@ -97,18 +94,21 @@ void main() {
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('a read that throws shows a retryable card, not a spinner',
+  testWidgets('a failed sleep plan announces loading again on retry',
       (t) async {
     final repo = _FlakyRepo(1);
     await _pump(t, repo);
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
 
     expect(await _settle(t), isTrue,
-        reason: 'the sleep plan never left its spinner');
+        reason: 'the sleep plan never finished loading');
     expect(find.text('This could not be read'), findsOneWidget);
 
     await t.tap(find.text('Try again'));
     await t.pump();
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
     expect(await _settle(t), isTrue);
+    expect(find.text('No recovery breakdown yet'), findsOneWidget);
     expect(find.text('This could not be read'), findsNothing);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

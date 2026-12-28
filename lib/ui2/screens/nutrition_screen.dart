@@ -28,6 +28,7 @@ import '../../data/journal_fields.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import '../onboarding/profile_setup.dart' show formatDay;
+import 'detail_load.dart';
 import 'journal_compose.dart' show OsTextField;
 import 'log_food.dart';
 
@@ -41,6 +42,15 @@ class NutritionScreen extends StatefulWidget {
   @override
   State<NutritionScreen> createState() => _NutritionScreenState();
 }
+
+typedef _NutritionData = ({
+  NutritionWindow week,
+  Metric? burned,
+  Map<String, double> burnedByDate,
+  Map<String, double> wornMinByDate,
+  double? waterMl,
+  Map<String, dynamic> profile,
+});
 
 class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
   int _tab = 0;
@@ -57,30 +67,18 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
   /// its IndexedStack, so a field initialiser would still be yesterday after
   /// midnight and an occasion logged at 00:05 would land on the wrong day.
   String get _date => todayLabel();
-  NutritionWindow? _week;
-  Metric? _burned;
-
-  /// Whole-day total burn per local day label, for the weekly balance. Kept
-  /// apart from [_burned], which is today's running total and only fits the
-  /// per-day card.
-  Map<String, double> _burnedByDate = const {};
-  Map<String, double> _wornMinByDate = const {};
-  double? _waterMl;
-  /// The day [_waterMl] was read for. Past midnight on a tab nobody reloaded
-  /// it is still yesterday's, and a full yesterday disabled today's + button.
-  String? _waterDate;
-  bool _loading = true;
-  bool _failed = false;
-
-  /// The local profile map, read once per load. Targets live here rather than
-  /// in a new table: they are two numbers the user typed, the same shape as
-  /// `step_goal` next to them.
-  Map<String, dynamic> _profile = const {};
+  final _model = DetailLoad<_NutritionData>('nutrition');
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(LoadCause.initial);
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
   }
 
   /// Burned calories and water come from the derived store and the journal,
@@ -88,14 +86,17 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
   /// after a sync, water logged on Wellness. This tab is never disposed, so
   /// without this it showed launch-time figures all day.
   @override
-  void reload() => _load();
+  void reload() => _load(LoadCause.background);
 
-  Future<void> _load() async {
-    final t = beginRead(#nutrition);
+  Future<void> _load(LoadCause cause) async {
+    if (!mounted) return;
     final app = context.read<AppState>();
-    try {
+    final now = DateTime.now();
+    final date = dayLabelOf(now);
+    final about = About.day(_model.key, date);
+    final outcome = await _model.refresh(about, cause, () async {
       final db = await LocalDb.instance;
-      final week = await NutritionDb.window(db, days: 7);
+      final week = await NutritionDb.window(db, days: 7, now: now);
       final weekDates = {for (final d in week.days) d.date};
       // Measured days only: an imported vendor total is a different estimate,
       // and averaging it with ours mixes two scales in one figure.
@@ -113,7 +114,6 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           weekOf(await LocalDb.metricSeries('worn_min', from: from));
       Metric? burned;
       double? water;
-      final date = _date;
       final repo = app.repo;
       if (repo != null) {
         final today = await repo.getToday();
@@ -121,38 +121,25 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
         if (daily is Map) burned = Metric.parse(daily['calories_total']);
         water = (await repo.getJournalMetrics(date))['water_ml']?.value;
       }
-      if (!stillNewest(#nutrition, t)) return;
-      setState(() {
-        _week = week;
-        _burned = burned;
-        _burnedByDate = burnedByDate;
-        _wornMinByDate = wornMinByDate;
-        _waterMl = water;
-        _waterDate = date;
-        _profile = {...?app.user};
-        _loading = false;
-        _failed = false;
-      });
-    } catch (_) {
-      // A locked or busy database used to leave the tab on a spinner forever.
-      if (stillNewest(#nutrition, t)) {
-        setState(() => (_loading = false, _failed = true));
-      }
+      return (
+        week: week,
+        burned: burned,
+        burnedByDate: burnedByDate,
+        wornMinByDate: wornMinByDate,
+        waterMl: water,
+        profile: {...?app.user},
+      );
+    }, (_) => about);
+    // A read spanning midnight may have fetched burn for a different day.
+    if (outcome is RefreshLoaded && mounted &&
+        _model.section(_model.key)?.about.day != _date) {
+      await _load(LoadCause.day);
     }
-  }
-
-  NutritionDay? get _today {
-    final w = _week;
-    if (w == null) return null;
-    for (final d in w.days) {
-      if (d.date == _date) return d;
-    }
-    return null;
   }
 
   Future<void> _logFood({String meal = 'snack'}) async {
     final ok = await LogFoodSheet.show(context, date: _date, meal: meal);
-    if (ok == true) await _load();
+    if (ok == true) await _load(LoadCause.background);
   }
 
   /// One tap's worth of water, from the field spec that performs the tap.
@@ -181,9 +168,8 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       // guard already set that left both buttons dead until the screen was
       // rebuilt — the flag outliving the operation it was protecting.
       //
-      // Step from what is stored for today, not from `_waterMl`: that is the
-      // last load's figure, and on a tab left open past midnight it is still
-      // yesterday's total, so the first tap wrote yesterday + 250 ml to today.
+      // The displayed total can still belong to yesterday after midnight.
+      // Step from today's stored value so the first glass starts a new day.
       //
       // Drop the key rather than omitting it from a spread: `putJournalMetrics`
       // clears the day and re-inserts what it is handed, so leaving `water_ml`
@@ -203,11 +189,22 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
         final n = next;
         if (n != null) fields['water_ml'] = JournalMetricValue(n);
       });
-      if (mounted) {
-        setState(() {
-          _waterMl = next;
-          _waterDate = date;
-        });
+      if (!mounted) return;
+      final current = _model.section(_model.key);
+      if (current is SectionValue<_NutritionData> &&
+          current.about.day == date && date == _date) {
+        final data = current.data;
+        _model.accept(current.about, LoadCause.background, (
+          week: data.week,
+          burned: data.burned,
+          burnedByDate: data.burnedByDate,
+          wornMinByDate: data.wornMinByDate,
+          waterMl: next,
+          profile: data.profile,
+        ));
+      } else {
+        // A concurrent revision may have read water before this write.
+        reload();
       }
     } catch (_) {
       if (mounted) {
@@ -227,15 +224,15 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
   /// Edit an entry — amount, meal, time — or remove it from the same sheet.
   Future<void> _editFood(FoodEntry e) async {
     final ok = await LogFoodSheet.show(context, entry: e);
-    if (ok == true) await _load();
+    if (ok == true) await _load(LoadCause.background);
   }
 
   /// Today's protein against the typed target. The Goals tab compares the
   /// seven-day mean; this is the number to act on before the day ends. A
   /// floor says "at least", and no figure at all is said, never drawn as 0 g.
-  Widget? _proteinToday(BuildContext c, NutritionDay? day) {
-    final target = _target('protein_target');
-    if (target == null || target <= 0 || day == null || !day.logged) {
+  Widget? _proteinToday(BuildContext c, NutritionDay day, _NutritionData data) {
+    final target = _target(data, 'protein_target');
+    if (target == null || target <= 0 || !day.logged) {
       return null;
     }
     final l = AppLocalizations.of(c);
@@ -265,6 +262,14 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
 
   @override
   Widget build(BuildContext c) {
+    if (_model.section(_model.key)?.about.day != _date) {
+      _load(LoadCause.day);
+    }
+    return ShownScope(source: _model, builder: _build);
+  }
+
+  Widget _build(BuildContext c) {
+    final data = Shown.data<_NutritionData>(c, _model.key);
     final l = AppLocalizations.of(c);
     final logFood = Pressable(
       semanticLabel: l?.nutritionLogFood ?? 'Log food',
@@ -282,9 +287,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           ScreenTitle(l?.nutritionTitle ?? 'Nutrition', trailing: logFood),
         SubTabs(_tabs(c), _tab, (i) => setState(() => _tab = i), color: C.domFood),
         const SizedBox(height: S.x5),
-        if (_loading)
-          const Center(child: CircularProgressIndicator())
-        else if (_failed)
+        if (Shown.failed(c, _model.key))
           StatusCard(
             l?.wellnessLoadFailedTitle ?? 'This could not be read',
             l?.wellnessLoadFailedBody ??
@@ -292,13 +295,13 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                     'is a read that went wrong, not missing data.',
             fix: l?.homeTryAgain ?? 'Try again',
             icon: LucideIcons.databaseZap,
-            onFix: () {
-              setState(() => (_loading = true, _failed = false));
-              _load();
-            },
+            onFix: () => _load(LoadCause.retry),
           )
         else
-          [_todayTab, _weekTab, _goalsTab][_tab](c),
+          detailRegion<_NutritionData>(c, _model.key,
+              value: data,
+              shape: _shape,
+              body: (data) => [_todayTab, _weekTab, _goalsTab][_tab](c, data)),
       ],
     );
     if (!widget.page) return list;
@@ -318,14 +321,36 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
 
   // ── TODAY ────────────────────────────────────────────────────────────────
 
-  Widget _todayTab(BuildContext c) {
+  // The tabs' cards over the same days with nothing logged: which days the
+  // week holds is structure; every entry, total and goal is left out.
+  _NutritionData _shape() {
+    final today = todayLabel();
+    final dates = [...?_model.last?.week.days.map((d) => d.date)];
+    if (dates.isEmpty) dates.add(today);
+    return (
+      week: NutritionWindow(
+          [for (final d in dates) rollupDay(d, const [], today: today)]),
+      burned: null,
+      burnedByDate: const {},
+      wornMinByDate: const {},
+      waterMl: null,
+      profile: const {},
+    );
+  }
+
+  Widget _todayTab(BuildContext c, _NutritionData data) {
     final l = AppLocalizations.of(c);
-    final day = _today;
-    final w = _week;
+    final w = data.week;
+    final day = w.days.last;
+    // Held, the cards stand in with no claim on them: the read has not said
+    // that nothing was logged.
+    final held = Shown.placeholder(c, _model.key);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (day == null || !day.logged)
+        if (!day.logged && held)
+          const StatusCard('', '', icon: LucideIcons.utensils)
+        else if (!day.logged)
           StatusCard(
             l?.nutritionEmptyTodayTitle ?? 'Nothing logged today',
             l?.nutritionEmptyTodayBody ?? 'One tap is a complete log.',
@@ -334,8 +359,8 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
             onFix: _logFood,
           )
         else
-          DayEnergyCard(day: day, burned: _burned),
-        if (_proteinToday(c, day) case final protein?) ...[
+          DayEnergyCard(day: day, burned: data.burned),
+        if (_proteinToday(c, day, data) case final protein?) ...[
           const SizedBox(height: S.x4),
           protein,
         ],
@@ -348,14 +373,15 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 for (final m in kMeals) ...[
                   MealRow(
                     meal: m,
-                    entries: day?.mealEntries(m) ?? const [],
+                    entries: day.mealEntries(m),
+                    held: held,
                     onTap: () => _logFood(meal: m),
                   ),
                   // The individual entries, indented under the occasion they
                   // belong to, each one editable and removable. A mistyped
                   // 2,000 kcal used to be permanent and it silently poisoned
                   // every seven-day mean it fell into.
-                  for (final e in day?.mealEntries(m) ?? const <FoodEntry>[])
+                  for (final e in day.mealEntries(m))
                     Padding(
                       padding: const EdgeInsets.only(left: S.x8),
                       child: FoodRow(
@@ -378,16 +404,17 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
         Builder(builder: (bc) {
           final live = bc.select<AppState, bool>((a) => a.repo != null) &&
               !_writingWater;
-          final ml = _waterDate == _date ? _waterMl : null;
+          final ml = data.waterMl;
           return _WaterRow(
             ml: ml,
+            held: held,
             onDown: (!live || ml == null) ? null : () => _stepWater(-1),
             onUp: (!live || (ml ?? 0) >= _waterSpec.max)
                 ? null
                 : () => _stepWater(1),
           );
         }),
-        if (day != null && day.logged && day.kcal.isFloor) ...[
+        if (day.logged && day.kcal.isFloor) ...[
           const SizedBox(height: S.x4),
           StatusCard(
             l?.nutritionFloorTitle ?? 'Today\'s energy is a floor, not a total',
@@ -400,7 +427,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
             onFix: _logFood,
           ),
         ],
-        if (w != null && w.daysExcluded > 0) ...[
+        if (w.daysExcluded > 0) ...[
           const SizedBox(height: S.x4),
           Observation(
             l?.nutritionDaysNotCounted(w.daysExcluded, w.span) ??
@@ -417,16 +444,16 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
 
   // ── WEEK ─────────────────────────────────────────────────────────────────
 
-  Widget _weekTab(BuildContext c) {
+  Widget _weekTab(BuildContext c, _NutritionData data) {
     final l = AppLocalizations.of(c);
-    final w = _week;
-    if (w == null) return const SizedBox.shrink();
+    final w = data.week;
     final counted = w.counted.length;
-    final balance = weeklyEnergyBalance(w, _burnedByDate, _wornMinByDate);
+    final balance = weeklyEnergyBalance(w, data.burnedByDate, data.wornMinByDate);
     // PARTIAL, not "excluded": today is excluded from the averages too, and it
     // is not partial — a day cannot be judged incomplete while it is still
     // happening (see `DayLogState.inProgress`).
     final partial = _partialDays(w);
+    final held = Shown.placeholder(c, _model.key);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -447,8 +474,11 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
           l?.nutritionSevenDayAvg ?? 'Seven-day average',
           counted == 0
               ? StatusCard(
-                  l?.nutritionNoCompleteDayTitle ?? 'No complete day to average yet',
-                  l?.nutritionNoCompleteDayBody ?? 'You have none.',
+                  held
+                      ? ''
+                      : l?.nutritionNoCompleteDayTitle ??
+                          'No complete day to average yet',
+                  held ? '' : l?.nutritionNoCompleteDayBody ?? 'You have none.',
                   icon: LucideIcons.chartNoAxesColumn,
                 )
               : Surface(
@@ -571,18 +601,18 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     ];
   }
 
-  double? _target(String key) => (_profile[key] as num?)?.toDouble();
+  double? _target(_NutritionData data, String key) => (data.profile[key] as num?)?.toDouble();
 
   /// The same gated mean the Week tab prints, so goal progress and the average
   /// can never disagree — including about how many days went into it.
-  NutrientMean? _meanFor(String key) =>
-      key == 'kcal_target' ? _week?.meanKcal : _week?.meanProtein;
+  NutrientMean? _meanFor(_NutritionData data, String key) =>
+      key == 'kcal_target' ? data.week.meanKcal : data.week.meanProtein;
 
-  Future<void> _editTargets() async {
+  Future<void> _editTargets(_NutritionData data) async {
     final specs = _goalSpecs(context);
     final ctrls = {
       for (final g in specs)
-        g.$1: TextEditingController(text: _target(g.$1)?.round().toString() ?? ''),
+        g.$1: TextEditingController(text: _target(data, g.$1)?.round().toString() ?? ''),
     };
     // inside the sheet: a snackbar goes to the page's Scaffold, under the modal
     String? unreadable;
@@ -671,25 +701,28 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       messenger?.showSnackBar(SnackBar(content: Text(failed)));
     }
     if (!mounted) return;
-    await _load();
+    await _load(LoadCause.background);
   }
 
-  Widget _goalsTab(BuildContext c) {
+  Widget _goalsTab(BuildContext c, _NutritionData data) {
     final l = AppLocalizations.of(c);
     final p = P.of(c);
     final specs = _goalSpecs(c);
-    final set = [for (final g in specs) if (_target(g.$1) != null) g];
+    final set = [for (final g in specs) if (_target(data, g.$1) != null) g];
+    final held = Shown.placeholder(c, _model.key);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (set.isEmpty)
+        if (set.isEmpty && held)
+          const StatusCard('', '', icon: LucideIcons.target)
+        else if (set.isEmpty)
           StatusCard(
             l?.nutritionNoTargetsTitle ?? 'No targets set',
             l?.nutritionNoTargetsBody ?? 'A target here is one you type.',
             fix: l?.nutritionSetTargetFix ?? 'Set a target',
             icon: LucideIcons.target,
-            onFix: _editTargets,
+            onFix: () => _editTargets(data),
           )
         else
           Section(
@@ -698,13 +731,13 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final g in set) ...[
-                  _goalCard(c, g),
+                  _goalCard(c, data, g),
                   const SizedBox(height: S.x3),
                 ],
               ],
             ),
             action: l?.nutritionEditAction ?? 'Edit',
-            onAction: _editTargets,
+            onAction: () => _editTargets(data),
           ),
         const SizedBox(height: S.x4),
         Surface(
@@ -731,10 +764,12 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 LucideIcons.flame,
                 C.purple,
                 l?.nutritionEstimatedExpenditure ?? 'Estimated expenditure',
-                _burned?.value == null
+                held
+                    ? ''
+                    : data.burned?.value == null
                     ? (l?.nutritionNotMeasured ?? 'Not measured')
-                    : '${_burned!.value!.round()}',
-                unit: _burned?.value == null ? '' : 'kcal',
+                    : '${data.burned!.value!.round()}',
+                unit: data.burned?.value == null ? '' : 'kcal',
                 sub: l?.nutritionExpenditureSub ?? 'TODAY, FROM HEART RATE AND YOUR PROFILE',
               ),
             ],
@@ -747,10 +782,10 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
   /// Current → target → the rate between them. The "current" is the mean of
   /// COMPLETE days only, the same denominator the Week tab uses, so the goal
   /// and the average can never disagree about what was counted.
-  Widget _goalCard(BuildContext c, (String, String, String, Color) g) {
+  Widget _goalCard(BuildContext c, _NutritionData data, (String, String, String, Color) g) {
     final l = AppLocalizations.of(c);
-    final target = _target(g.$1)!;
-    final m = _meanFor(g.$1);
+    final target = _target(data, g.$1)!;
+    final m = _meanFor(data, g.$1);
     final mean = m?.value;
     // A stable per-goal noun, not `g.$2`'s last word: the label is a full
     // localized phrase ("Énergie quotidienne" in French puts the adjective
@@ -773,17 +808,17 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                 'Every complete day had an occasion logged without a '
                     '$nutrient figure, so the average would only be a lower '
                     'bound.')
-            : (_week?.counted.length ?? 0) > 0
+            : data.week.counted.isNotEmpty
                 ? (l?.nutritionCountedNoFigureBody(
-                        _week!.counted.length, _week!.span, nutrient) ??
-                    '${_week!.counted.length} of the last ${_week!.span} days '
+                        data.week.counted.length, data.week.span, nutrient) ??
+                    '${data.week.counted.length} of the last ${data.week.span} days '
                         'counted, but none of them carried a $nutrient '
                         'figure.')
-                : (l?.nutritionDayCountsRuleFull(_week?.span ?? 7) ??
+                : (l?.nutritionDayCountsRuleFull(data.week.span) ??
                     'A day counts once every occasion carries a figure and '
                         'the log reaches the evening. None of the last '
-                        '${_week?.span ?? 7} days has.'),
-        fix: (m?.floorDays ?? 0) > 0 || (_week?.counted.length ?? 0) > 0
+                        '${data.week.span} days has.'),
+        fix: (m?.floorDays ?? 0) > 0 || data.week.counted.isNotEmpty
             ? (l?.nutritionAddNumbersFix ?? 'Add the numbers to an occasion')
             : (l?.nutritionLogOccasionFix ?? 'Log an eating occasion'),
         icon: LucideIcons.target,
@@ -922,11 +957,16 @@ class MealRow extends StatelessWidget {
     required this.meal,
     required this.entries,
     this.onTap,
+    this.held = false,
   });
 
   final String meal;
   final List<FoodEntry> entries;
   final VoidCallback? onTap;
+
+  /// Under a placeholder: an empty occasion makes no claim that it was not
+  /// logged.
+  final bool held;
 
   static const _icons = {
     'breakfast': LucideIcons.eggFried,
@@ -972,7 +1012,9 @@ class MealRow extends StatelessWidget {
                     style: F.body.copyWith(color: p.ink),
                   ),
                   Text(
-                    entries.isEmpty
+                    entries.isEmpty && held
+                        ? ''
+                        : entries.isEmpty
                         ? (l?.nutritionNotLogged ?? 'Not logged')
                         : total == null
                         ? (l?.nutritionLoggedNoEnergy(entries.length) ??
@@ -1062,7 +1104,15 @@ class _Mean extends StatelessWidget {
 /// the whole row, and water needs two targets pointing opposite ways. Nothing
 /// else about it departs from that row's shape.
 class _WaterRow extends StatelessWidget {
-  const _WaterRow({required this.ml, this.onDown, this.onUp});
+  const _WaterRow({
+    required this.ml,
+    this.onDown,
+    this.onUp,
+    this.held = false,
+  });
+
+  /// Under a placeholder: nothing has said the day's water is not logged.
+  final bool held;
 
   /// Null is NOT logged, which is a different answer from a logged zero and
   /// reads differently here: "Not logged" against "0.0 L".
@@ -1081,7 +1131,9 @@ class _WaterRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(l?.nutritionWaterLabel ?? 'Water', style: F.body.copyWith(color: p.ink)),
             Text(
-              ml == null
+              held
+                  ? ''
+                  : ml == null
                   ? (l?.nutritionNotLogged ?? 'Not logged')
                   : (l?.nutritionTapToChange ?? 'Tap − or + to change'),
               style: F.over.copyWith(color: p.ink3),
@@ -1098,7 +1150,9 @@ class _WaterRow extends StatelessWidget {
           child: Text(
             // NEVER a bare em-dash. An absent value says the word; a dash is a
             // shrug the reader has to interpret, and the suite pins this.
-            ml == null
+            held
+                ? ''
+                : ml == null
                 ? (l?.nutritionNoneYet ?? 'None yet')
                 : '${displayFixed(ml! / 1000, 1)} L',
             textAlign: TextAlign.center,

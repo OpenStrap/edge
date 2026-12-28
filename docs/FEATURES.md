@@ -35,6 +35,13 @@ A finished outdoor workout gets a one-line note when it was hot or
 high up, since both can raise heart rate for the same effort. It only explains the numbers, it
 never changes them (the heat part needs the weather integration turned on).
 
+Strength progress: every exercise you log sets for gets its own history, with the heaviest
+set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from
+**Activity** > **History**, or from an exercise on a finished session.
+
+Exercise drawings: about half of the exercises show the movement as a two-pose drawing, in the
+exercise picker and on the exercise's own page. The rest keep their pictogram.
+
 Ghost run: pick an earlier run with a stored route and race it live. A ghost marker moves along
 the old route by the old clock, the screen shows the gap in metres and seconds with a mini map,
 the band can buzz when the lead changes, and the summary shows where you gained or lost time.

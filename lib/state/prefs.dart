@@ -130,6 +130,12 @@ class Prefs {
   static int get logDayRollover =>
       Prefs.getInt(logDayRolloverMin, 0).clamp(0, logDayRolloverMax);
 
+  /// Highest activity-streak tier whose unlock sheet has been shown: -1 none,
+  /// 0..4 a tier index. Absent means the feature has never run on this install,
+  /// which `maybeShowStreakUnlock` seeds silently from history so nobody gets a
+  /// celebration for a streak they already had.
+  static const String streakTierShown = 'streak.tier_shown';
+
   /// "Log clear naps automatically" (#625). Absent = off. Holds WHEN it was
   /// turned on, in epoch seconds, so only naps that end after that are logged
   /// without asking: switching it on never rewrites days already past.

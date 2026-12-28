@@ -269,12 +269,12 @@ class _SlowScope extends InheritedWidget {
 /// [pending], [refreshing] and [query].
 class Slow extends StatelessWidget {
   const Slow({super.key, required this.child, this.section,
-      this.memoryId, this.label, this.pending = false, this.refreshing = false,
-      this.query});
+      this.memoryId, this.label, this.knownShape = true,
+      this.pending = false, this.refreshing = false, this.query});
   final Widget child;
   final Object? section;
   final String? memoryId, label;
-  final bool pending, refreshing;
+  final bool pending, refreshing, knownShape;
   final Object? query;
 
   @override
@@ -288,12 +288,14 @@ class Slow extends StatelessWidget {
     final d = Shown._of(c, section);
     if (d == null) {
       return PendingContent(pending: pending, refreshing: refreshing,
-          query: query, memoryId: memoryId, pendingLabel: label, child: child);
+          query: query, memoryId: memoryId, knownShape: knownShape,
+          pendingLabel: label, child: child);
     }
     return _SlowScope(
       section: section!,
       child: PendingContent(pending: d.placeholder, query: d.about,
-          memoryId: memoryId, pendingLabel: label, child: child),
+          memoryId: memoryId, knownShape: knownShape,
+          pendingLabel: label, child: child),
     );
   }
 }

@@ -2,7 +2,10 @@
 // behind / level in words, refuse a gap it can not compute, buzz the band
 // once per change of lead (never spam), and congratulate at the finish.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:openstrap_edge/gps/ghost_math.dart';
@@ -12,6 +15,7 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/ghost.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
+import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -251,12 +255,156 @@ void main() {
       await t.pumpAndSettle();
     });
 
+    // why: CodeRabbit on #1390: a held read draws the card with no comparison
+    // and keeps its State when the comparison arrives, so the win check that
+    // ran only in initState never fired.
+    // catches: a winning result that arrives after the card was built, silent.
+    testWidgets('a win that arrives after the card was built plays its haptic',
+        (t) async {
+      final haptics = <String?>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments as String?);
+          }
+          return null;
+        },
+      );
+      addTearDown(() => t.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      const win = GhostComparison(
+        23,
+        3000,
+        [
+          GhostSplit(1, 0, 1000, 320, 333),
+          GhostSplit(2, 1000, 2000, 350, 333),
+          GhostSplit(3, 2000, 3000, 310, 333),
+        ],
+        GhostSplit(3, 2000, 3000, 310, 333),
+        GhostSplit(2, 1000, 2000, 350, 333),
+      );
+      await t.pumpWidget(_frame(
+          const GhostSummaryCard(null, hapticKey: 'late-win', held: true)));
+      await t.pump();
+      expect(haptics, isEmpty);
+      await t.pumpWidget(
+          _frame(const GhostSummaryCard(win, hapticKey: 'late-win')));
+      await t.pump();
+      expect(haptics.where((h) => h?.contains('heavy') ?? false), hasLength(1));
+      // Rebuilt with the same result: once per key, not again.
+      await t.pumpWidget(
+          _frame(const GhostSummaryCard(win, hapticKey: 'late-win')));
+      await t.pump();
+      expect(haptics.where((h) => h?.contains('heavy') ?? false), hasLength(1));
+      await t.pumpAndSettle();
+    });
+
     testWidgets('no comparison is a refusal, not a time', (t) async {
       await t.pumpWidget(_frame(const GhostSummaryCard(null)));
       await t.pump();
       expect(find.textContaining('Not compared'), findsOneWidget);
       expect(find.byKey(const Key('ghost-result')), findsNothing);
     });
+  });
+
+  // why: CodeRabbit on #1214: the route's read identity held locale and
+  // units, so changing either mid-race read the route again and replaced the
+  // live panel with a dash for that read.
+  // catches: a display setting starting a read of stored values.
+  testWidgets('a locale change redraws the live panel without a new read',
+      (t) async {
+    var reads = 0;
+    Widget race(Locale locale) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          locale: locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: GhostLive(
+                ghostId: 'past',
+                elapsedSec: 0,
+                fix: null,
+                loadRoute: (id) async {
+                  reads++;
+                  return _ghostPts();
+                },
+              ),
+            ),
+          ),
+        );
+    await t.pumpWidget(race(const Locale('en')));
+    await t.pumpAndSettle();
+    expect(reads, 1);
+    expect(find.text('—'), findsNothing);
+
+    await t.pumpWidget(race(const Locale('de')));
+    await t.pump();
+    expect(find.text('—'), findsNothing, reason: 'the panel stays up');
+    await t.pumpAndSettle();
+    expect(reads, 1);
+  });
+
+  testWidgets('live route retries a failed read without leaving the race',
+      (t) async {
+    var attempts = 0;
+    final retry = Completer<List<RoutePoint>?>();
+    await t.pumpWidget(_frame(GhostLive(
+      ghostId: 'past', elapsedSec: 0, fix: null,
+      loadRoute: (id) async {
+        expect(id, 'past');
+        if (++attempts == 1) throw StateError('read failed');
+        if (attempts == 2) return retry.future;
+        return _ghostPts();
+      },
+    )));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Tap to retry'));
+    await t.pump();
+    expect(attempts, 2);
+    expect(find.textContaining('Tap to retry'), findsNothing);
+    retry.complete(null);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(gap(t), 'Waiting for GPS');
+  });
+
+  // Why: a route still on disk cannot establish a result or a refusal.
+  // catches: retaining the failed future's error during a fresh read.
+  testWidgets('live route and comparison wait for their own reads', (t) async {
+    final track = Completer<List<RoutePoint>?>();
+    await t.pumpWidget(_frame(GhostLive(
+      ghostId: 'past', loadRoute: (_) => track.future, elapsedSec: 0, fix: null,
+    )));
+    expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+    expect(find.textContaining('Could not load'), findsNothing);
+    track.complete(null);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Could not load'), findsOneWidget);
+
+    final first = Completer<List<RoutePoint>?>();
+    final retry = Completer<List<RoutePoint>?>();
+    var calls = 0;
+    await t.pumpWidget(_frame(GhostSummary(
+      ghostId: 'past', sessionId: 'current',
+      loadRoute: (_) => ++calls == 1 ? first.future : retry.future,
+    )));
+    expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+    first.completeError(StateError('refused'));
+    await t.pumpAndSettle();
+    final error = find.text('Could not read your saved routes. Tap to retry.');
+    expect(error, findsOneWidget);
+    await t.tap(error);
+    await t.pump();
+    expect(error, findsNothing);
+    expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+    expect(find.textContaining('Not compared'), findsNothing);
+    retry.complete(null);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Not compared'), findsOneWidget);
   });
 
   group('picker', () {
@@ -300,20 +448,32 @@ void main() {
       expect(got?.picked?.id, 'good');
     });
 
+    // Why: the heading is known before we can say there are no matches.
     testWidgets('no runs with a route: says what to do', (t) async {
+      final candidates = Completer<List<GhostCandidate>>();
+      var calls = 0;
       await t.pumpWidget(
         _screen(
           Builder(
             builder: (c) => TextButton(
               onPressed: () =>
-                  pickGhost(c, typeKey: 'running', load: (_) async => []),
+                  pickGhost(c, typeKey: 'running', load: (_) {
+                    calls++;
+                    return candidates.future;
+                  }),
               child: const Text('open'),
             ),
           ),
         ),
       );
       await t.tap(find.text('open'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Pick a ghost'), findsOneWidget);
+      expect(t.widget<PendingContent>(find.byType(PendingContent)).pending, isTrue);
+      expect(find.textContaining('recorded route yet'), findsNothing);
+      candidates.complete([]);
       await t.pumpAndSettle();
+      expect(calls, 1);
       expect(find.textContaining('recorded route yet'), findsOneWidget);
     });
   });

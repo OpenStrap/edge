@@ -103,6 +103,13 @@ abstract class LocalRepository {
     bool includeDetected = true,
   }) => throw UnimplementedError('re-layer: getSessions');
 
+  /// When each finished workout started (epoch seconds) and how long it ran, for
+  /// the activity streak: band and manual sessions plus workouts another app
+  /// recorded. Two narrow columns on purpose, because the streak walks the
+  /// whole history.
+  Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() =>
+      throw UnimplementedError('re-layer: workoutStartsForStreak');
+
   /// Cross-day analytics rollup (illness/anomaly/load/SRI/jetlag/chronotype/
   /// sleep-debt/percentile/glass-box/BRV) — the seam the cross-day screens and
   /// notifications read. Empty map when no rollup has been computed yet.

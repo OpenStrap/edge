@@ -103,6 +103,13 @@ Map<String, dynamic> _bundle(Substrate sub) {
     sleepRrMs: s.rrMs, sleepSkinTemp: s.skinTemp,
     sleepJson: day.sleepJson, hypnoStages: day.hypnoStages,
     sleepOnsetSec: day.sleepOnsetSec, sleepOffsetSec: day.sleepOffsetSec,
+    dipBaselineHr: [
+      // The golden's dip baseline: the fixture day's own waking samples.
+      for (var i = 0; i < d.tsSec.length; i++)
+        if (d.tsSec[i] < day.sleepOnsetSec ||
+            d.tsSec[i] >= day.sleepOffsetSec)
+          d.hr[i],
+    ],
     profile: const Profile().toMap(), dayConfidence: day.confidence,
     dayFlags: day.flags, deviceFamily: d.deviceFamily,
     sleepSource: day.sleepSource,
@@ -241,7 +248,7 @@ void main() {
       markTestSkipped('committed golden is UTC; run this test with TZ=UTC');
       return;
     }
-    expect(kAlgoVersion, 157, reason: 'ED-2b repins analytics; transfer remains exact');
+    expect(kAlgoVersion, 158, reason: 'ED-2b repins analytics; transfer remains exact');
     final fixture = _fixture();
     final baseline = substrateFromDecodedPage(fixture.frames, fixture.rr);
     final transferred = Substrate.fromTransfer(baseline.toJson());

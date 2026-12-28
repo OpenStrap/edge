@@ -40,6 +40,11 @@ import 'package:clock/clock.dart' as pc;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
+import '../streak/streak_loader.dart';
+import '../streak/streak_logic.dart';
+import '../streak/streak_sheet.dart';
+import '../streak/streak_tile.dart';
+import '../streak/streak_unlock.dart';
 
 import '../../ai/briefing.dart'
     show Briefing, BriefingPeriod, BriefingStore, currentBriefingPeriod, resolveBriefingToShow;
@@ -1518,6 +1523,18 @@ String strainMetTitle(AppLocalizations? l, Map<String, dynamic> target) {
           'Strain target met ($low–$high)');
 }
 
+/// The day's strain target as fractions of the 0–21 ring, or null when there
+/// is none to draw (no plan). The zone needs both of its ends.
+({double at, double? low, double? high})? _strainAim(Map<String, dynamic>? t) {
+  final at = t?['value'];
+  if (at is! num || !at.isFinite) return null;
+  double? lap(Object? v) =>
+      v is num && v.isFinite ? (v / 21).clamp(0.0, 1.0) : null;
+  final low = lap(t!['low']), high = lap(t['high']);
+  final zone = low != null && high != null && low < high;
+  return (at: lap(at)!, low: zone ? low : null, high: zone ? high : null);
+}
+
 /// "Updated 8:12 · 2 → 28" off a `todayHeadlineOf` `recovery_update`, or null.
 String? recoveryUpdatedLine(Object? update, AppLocalizations? l) {
   if (update case {
@@ -1652,6 +1669,10 @@ class _RingState {
   /// arc. Null for every other ring and state.
   final List<SleepArc>? arcs;
 
+  /// The strain ring's target as fractions of the lap ([_strainAim]). Null for
+  /// every other ring, and on a day with no plan.
+  final ({double at, double? low, double? high})? aim;
+
   const _RingState(
     this.kind,
     this.label,
@@ -1671,6 +1692,7 @@ class _RingState {
     this.twoSided = true,
     this.reading = false,
     this.range,
+    this.aim,
   });
 
   /// The usual range's limits as drawn on the gauge, e.g. ('51', '57').
@@ -1697,6 +1719,11 @@ class _RingState {
 
   Color arc(P p) => calibrating || provisional ? p.ink3 : p.on(color);
   Color ink(P p) => measured && !provisional ? p.on(color) : p.ink3;
+
+  RingTarget? target(P p) => switch (aim) {
+        final a? => RingTarget.of(p, a.at, low: a.low, high: a.high),
+        null => null,
+      };
 
   String get spoken => [
         label,
@@ -1766,11 +1793,14 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
       return v == null
           ? _gap(k, l?.homeRingStrain ?? 'Strain', LucideIcons.zap, C.purple,
               d.strain, l?.homeRingNoStrain ?? 'No strain', l, unit: 'days',
+              // The plan row names the target before there is a reading.
+              aim: _strainAim(d.strainTarget),
             )
           : _RingState(k, l?.homeRingStrain ?? 'Strain', LucideIcons.zap, C.purple,
               value: displayFixed(v, 1), sub: l?.homeStrainOf21 ?? 'of 21',
               // Bounded 0-21 scale: out of range is bad data, not overflow.
               frac: (v / 21).clamp(0.0, 1.0),
+              aim: _strainAim(d.strainTarget),
               );
     case HomeRingKind.sleep:
       final label = l?.homeRingSleep ?? 'Sleep';
@@ -1958,6 +1988,7 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
 _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
     Metric m, String word, AppLocalizations? l,
     {String unit = 'nights', String fallbackWhy = '',
+    ({double at, double? low, double? high})? aim,
 }) {
   final counts = baselineCountsFromNote(m.note);
   if (counts != null) {
@@ -1983,6 +2014,8 @@ _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
           (fallbackWhy.isNotEmpty
               ? fallbackWhy
               : (l?.homeGapNoReason ?? 'No reason recorded.')),
+      // Not on the calibrating ring above: its dashes count days, not strain.
+      aim: aim,
   );
 }
 
@@ -2067,6 +2100,7 @@ class _Dial extends StatelessWidget {
                 t: animate(c, 1),
                 solid: r.measured,
                 background: p.card,
+                target: r.target(p),
                 ),
       );
   }
@@ -2887,6 +2921,36 @@ DateTime Function() debugHomeWallClock = DateTime.now;
 
 class _HomeScreenState extends State<HomeScreen>
     with RevisionReload {
+  /// The activity streak card's data. Read beside the model, and not at all
+  /// when the screen was handed its data (goldens, gallery).
+  StreakData? _streak;
+
+  /// A new tier was reached while another route covered this screen; ask again
+  /// when it is uncovered.
+  bool _unlockDeferred = false;
+
+  void _loadStreak() {
+    loadStreak(repoOf(context)).then((d) {
+      if (!mounted || d == null) return;
+      setState(() => _streak = d);
+      _unlockDeferred = maybeShowStreakUnlock(context, d);
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Reading TickerMode here is what runs this again when a route above pops.
+    final visible = TickerMode.valuesOf(context).enabled;
+    if (_unlockDeferred && visible) {
+      _unlockDeferred = false;
+      // A fresh read: what the held-back check saw may be stale by now.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadStreak();
+      });
+    }
+  }
+
   // Home's reads. Event handlers call it; the display reads its sections.
   late final _model = HomeLoad(
     repo: () => repoOf(context),
@@ -3014,6 +3078,9 @@ class _HomeScreenState extends State<HomeScreen>
         away: away,
     );
     _dayAtHide = null;
+    // The streak card rolls over at midnight with no database change to say so
+    // ("Done today" from yesterday must not outlive the day).
+    if (widget.data == null) _loadStreak();
     // A past day kept after a short absence needs no read here: if its data
     // changes, the database revision reloads it like any other day.
     if (_day != null && !back) return;
@@ -3025,6 +3092,7 @@ class _HomeScreenState extends State<HomeScreen>
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
     if (widget.data != null) return;
+    _loadStreak();
     _lifecycle = AppLifecycleListener(
         onHide: _onHide, onRestart: _onReturnFromBackground,
     );
@@ -3041,7 +3109,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// offload landed, the derive ran, and Home kept saying "Nothing derived
   /// yet" until the app was relaunched.
   @override
-  void reload() => _model.refresh(LoadCause.background);
+  void reload() {
+    _model.refresh(LoadCause.background);
+    if (widget.data == null) _loadStreak();
+  }
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
@@ -3688,6 +3759,7 @@ class _HomeScreenState extends State<HomeScreen>
       }
     }
     await _model.refresh(LoadCause.pullToRefresh);
+    if (mounted && widget.data == null) _loadStreak();
   }
 
   Widget _glance(BuildContext c, HomeData d, {required bool isToday, bool pending = false,
@@ -3836,6 +3908,11 @@ class _HomeScreenState extends State<HomeScreen>
         activity.calories,
       ),
     );
+    // The activity streak: today only, and only once any workout exists.
+    final streak = _streak;
+    if (isToday && streak != null && streak.hasAnySession) {
+      cards.add(StreakHomeCard(streak, onTap: () => openStreak(c, streak)));
+    }
     if (noScores) {
       final rrLabel = l?.healthRowRespRate ?? 'Respiratory rate';
       add(

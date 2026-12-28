@@ -5252,6 +5252,7 @@
   "activityExercisePickerAllFilter": "Все",
   "activityExercisePickerNoMatch": "Подходящих упражнений нет",
   "activityExercisePickerWgerCredit": "Каталог упражнений wger",
+  "activityExercisePickerDrawingsCredit": "Рисунки упражнений — Workout Guide",
   "activityExercisePickerSourceLabel": "Источник и авторы: {exercise}",
   "@activityExercisePickerSourceLabel": {
     "placeholders": {
@@ -10515,5 +10516,87 @@
   "@historySessionCountType": {"placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
   "historyNothingInPeriod": "За этот период тренировок нет",
   "historyNoMatch": "Нет тренировок по этим фильтрам",
-  "historyImportsPartial": "Тренировки из других приложений доступны только с момента первой синхронизации"
+  "historyImportsPartial": "Тренировки из других приложений доступны только с момента первой синхронизации",
+  "strengthProgressTitle": "Прогресс в силовых",
+  "strengthProgressSub": "История, объём и рекорды по каждому упражнению",
+  "strengthProgressAction": "Прогресс",
+  "strengthProgressFailed": "Не удалось прочитать ваши подходы.",
+  "strengthProgressFailedWhy": "Они по-прежнему сохранены. Попробуйте прочитать их ещё раз.",
+  "strengthProgressEmptyWhy": "Записывайте подходы в силовой тренировке: после её завершения каждое упражнение появится здесь.",
+  "strengthProgressRow": "{n, plural, one{{n} тренировка} few{{n} тренировки} many{{n} тренировок} other{{n} тренировки}} · лучшее: {best}",
+  "@strengthProgressRow": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "best": {
+        "type": "String"
+      }
+    }
+  },
+  "strengthProgressRecords": "Рекорды",
+  "strengthProgressHeaviest": "Самый тяжёлый подход",
+  "strengthProgressOneRepMax": "Оценка 1RM",
+  "strengthProgressOneRepMaxNote": "1RM — это оценка (по Эпли) по подходам не более чем из {n} повторов, а не вес, который вы подняли.",
+  "@strengthProgressOneRepMaxNote": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "strengthProgressMostVolume": "Наибольший объём за тренировку",
+  "strengthProgressMostReps": "Больше всего повторов с собственным весом",
+  "strengthProgressVolume": "Объём",
+  "strengthProgressSpacing": "Одно деление на тренировку с равными промежутками, сколько бы дней между ними ни прошло.",
+  "streakTitle": "Серия",
+  "streakUnit": "{n, plural, one{день серии} few{дня серии} many{дней серии} other{дня серии}}",
+  "@streakUnit": {"placeholders": {"n": {"type": "int"}}},
+  "streakDays": "{n, plural, one{{n} день} few{{n} дня} many{{n} дней} other{{n} дня}} серии",
+  "streakNone": "Серии пока нет",
+  "streakNoneSub": "Запишите тренировку сегодня (не приватную), чтобы начать её",
+  "streakHomeNoneSub": "Запишите тренировку (не приватную), чтобы начать её",
+  "streakOpen": "Сегодня ещё не засчитано",
+  "streakDone": "Сегодня выполнено",
+  "streakNextIn": "{tier} через {n, plural, one{{n} день} few{{n} дня} many{{n} дней} other{{n} дня}}",
+  "streakNextOf": "{n} из {need}",
+  "streakLockedDays": "{need} дней",
+  "streakLockedNextA11y": "{tier}, закрыто. {n} из {need} дней. {left, plural, one{Остался {left} день} few{Осталось {left} дня} many{Осталось {left} дней} other{Осталось {left} дня}}.",
+  "streakLockedFarA11y": "{tier}, закрыто. Открывается после {need} дней серии.",
+  "streakBest": "Лучшая серия",
+  "streakActive": "Активные дни, последние 26 недель",
+  "streakTiersEarned": "Получено уровней",
+  "streakTiersOf": "{n} из {total}",
+  "streakHeat": "Последние 26 недель",
+  "streakHeatNote": "Чем насыщеннее оранжевый, тем больше минут тренировок. День с контуром пропущен, но не прервал текущую серию; один в неделю допускается.",
+  "streakHeatA11y": "Дни с тренировками, последние 26 недель, {have} из {total} дней",
+  "streakLess": "Меньше",
+  "streakMore": "Больше",
+  "streakTiers": "Уровни",
+  "streakShare": "Поделиться",
+  "streakShareA11y": "Поделиться серией",
+  "streakCardActive": "Активные дни",
+  "streakCardWorkouts": "Тренировки",
+  "streakUnlockNext": "Далее: {tier} на {n}-й день",
+  "streakA11y": "Уровень «{tier}», серия: {n, plural, one{{n} день} few{{n} дня} many{{n} дней} other{{n} дня}}",
+  "streakTierSpark": "Искра",
+  "streakTierFire": "Огонь",
+  "streakTierThunder": "Гром",
+  "streakTierComet": "Комета",
+  "streakTierPhoenix": "Феникс",
+  "streakDaysUnit": "{n, plural, one{день} few{дня} many{дней} other{дня}}",
+  "@streakDaysUnit": {"placeholders": {"n": {"type": "int"}}},
+  "streakDaysCount": "{n, plural, one{{n} день} few{{n} дня} many{{n} дней} other{{n} дня}}",
+  "@streakDays": {"placeholders": {"n": {"type": "int"}}},
+  "@streakNextIn": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
+  "@streakNextOf": {"placeholders": {"n": {"type": "int"}, "need": {"type": "int"}}},
+  "@streakLockedDays": {"placeholders": {"need": {"type": "int"}}},
+  "@streakLockedNextA11y": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}, "need": {"type": "int"}, "left": {"type": "int"}}},
+  "@streakLockedFarA11y": {"placeholders": {"tier": {"type": "String"}, "need": {"type": "int"}}},
+  "@streakTiersOf": {"placeholders": {"n": {"type": "int"}, "total": {"type": "int"}}},
+  "@streakHeatA11y": {"placeholders": {"have": {"type": "int"}, "total": {"type": "int"}}},
+  "@streakUnlockNext": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
+  "@streakA11y": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
+  "@streakDaysCount": {"placeholders": {"n": {"type": "int"}}},
+  "streakTopTier": "Высший уровень"
 }
