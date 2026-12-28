@@ -2122,7 +2122,12 @@ import 'vendor_sleep.dart';
 // leaves out saved workouts and moving minutes. `hr_dip` / `dip_pct` move and
 // are fixed from the moment the night is scored; with no HR from the day before
 // (first day of wear, pruned raw) the dip is absent. Nothing else moves.
-const int kAlgoVersion = 158;
+// 158 → 159: other wearables only. The HR-led sleep window allows a hole of
+// three samples when the device's HR is slower than one per 100 s, so one missed
+// 5-min reading no longer splits the night, and Ultrahuman staging moved with
+// it. The bump lets finished nights with their input still kept score again.
+// WHOOP output does not move.
+const int kAlgoVersion = 159;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
