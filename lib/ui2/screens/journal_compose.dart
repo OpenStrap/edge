@@ -507,7 +507,13 @@ class _JournalComposeState extends State<_JournalEditor> {
                             spacing: S.x2,
                             runSpacing: S.x2,
                             children: [
-                              for (final t in kJournalPresetTags)
+                              // Tags from the assistant or a band tap too, or
+                              // they are saved unseen and cannot be removed.
+                              for (final t in {
+                                ...kJournalPresetTags,
+                                ..._loadedTags,
+                                ..._tags,
+                              })
                                 Semantics(
                                   selected: _tags.contains(t),
                                   child: Pressable(

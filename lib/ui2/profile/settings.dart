@@ -391,7 +391,6 @@ class _MoreSettingsState extends State<MoreSettings>
       updateChecks: app.updateChecksEnabled,
       updateAvailable: app.updateAvailable,
       updateMandatory: app.updateMandatory,
-      onEditProfile: () => goto(c, const EditProfile()),
       onAlarm: () => goto(c, const AlarmScreen()),
       onNotifications: () => goto(c, const NotificationSettings()),
       onData: () => goto(c, const DataScreen()),
@@ -1040,8 +1039,7 @@ class MoreSettingsView extends StatelessWidget {
   /// double-tap, step calibration). Default true (gallery, tests).
   final bool hasBand;
 
-  final VoidCallback? onEditProfile,
-      onAlarm,
+  final VoidCallback? onAlarm,
       onNotifications,
       onData,
       onAutomation,
@@ -1112,7 +1110,6 @@ class MoreSettingsView extends StatelessWidget {
     this.onVersionTap,
     this.onToggleDev,
     this.onGallery,
-    this.onEditProfile,
     this.onAlarm,
     this.hasBand = true,
     this.onNotifications,

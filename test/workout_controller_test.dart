@@ -688,8 +688,8 @@ void main() {
       r.c.dispose();
     });
 
-    test('a paused session holds its clock: no tally, no notify, no Live '
-        'Activity push', () async {
+    test('a paused session holds its clock: no tally, no '
+        'notify', () async {
       final probe = TimerProbe();
       await probe.run(() async {
         final r = _Rig()..hr = 130;

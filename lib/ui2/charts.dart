@@ -144,26 +144,6 @@ List<List<Offset>> minMaxRuns(
   return runs;
 }
 
-/// Column maxima only — for bar charts, where a column is one bar and the
-/// minimum is the baseline. Same contract as [minMaxColumns].
-///
-/// Ceiling: this is a PEAK, which is right for a rate (heart rate, pace) and
-/// wrong for anything additive. Ninety days of TRIMP reduced to thirty columns
-/// shows the hardest day in each column, not the column's load. Nothing plots
-/// an additive series long enough to be reduced today; add a sum mode before
-/// anything does.
-List<double> maxColumns(List<double> d, int cols) {
-  final n = d.length;
-  if (n == 0 || cols <= 0 || n <= cols) return d;
-  return [
-    for (var c = 0; c < cols; c++)
-      d
-          .sublist((c * n / cols).floor(),
-              ((c + 1) * n / cols).ceil().clamp((c * n / cols).floor() + 1, n))
-          .reduce(max),
-  ];
-}
-
 /// ── THE Y AXIS ────────────────────────────────────────────────────────────
 ///
 /// One object, shared by the painter that draws the curve and the [ChartFrame]
@@ -533,7 +513,8 @@ class Bars extends CustomPainter implements GuidePlot {
   Bars(this.d, this.color,
       {this.highlight = -1, this.t = 1, this.axis, this.colorOf});
 
-  /// [maxColumns] over a series with holes: a column of nothing stays nothing.
+  /// Column maxima over a series with holes: a column of nothing stays nothing.
+  /// A PEAK is right for a rate and wrong for anything additive.
   static List<double?> _columns(List<double?> d, int cols) {
     final n = d.length;
     if (cols <= 0 || n <= cols) return d;

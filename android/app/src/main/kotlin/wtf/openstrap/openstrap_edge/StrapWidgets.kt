@@ -70,8 +70,6 @@ internal object StrapWidgets {
     const val ORANGE = 0xFFF97316.toInt()
     const val RED = 0xFFEF4444.toInt()
     const val BLUE = 0xFF3B82F6.toInt()      // sleep
-    const val PURPLE = 0xFF8B5CF6.toInt()    // strain / movement
-    const val N400 = 0xFF94A3B8.toInt()
 
     /**
      * How old the snapshot may be before the widget stops presenting it as
@@ -190,19 +188,6 @@ internal object StrapWidgets {
             prefs.getString("ring_${key}_why", "") ?: "",
             readDouble(prefs, "ring_${key}_frac", -1.0),
         )
-    }
-
-    // ── formatting ───────────────────────────────────────────────────────────
-    /** "45m" / "7h 05m" — the phone's own `hm()` (lib/ui2/screens/home_screen.dart),
-     *  so the same night reads identically on the phone, the widget and iOS.
-     *  Empty for "no measurement": never a bare dash. */
-    fun hm(min: Int): String {
-        if (min < 0) return ""
-        if (min < 60) return "${min}m"
-        // Locale.ROOT: default-locale %d emits localized digit shapes (ar/fa/bn),
-        // diverging from the plain "$x" templates beside it — two digit systems
-        // on one widget. The iOS sibling formats invariantly.
-        return String.format(java.util.Locale.ROOT, "%dh %02dm", min / 60, min % 60)
     }
 
     // ── ring renderer ────────────────────────────────────────────────────────

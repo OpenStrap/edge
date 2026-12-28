@@ -18,10 +18,6 @@
   "@whoopFirmwareWarningDetails": {
     "description": "Prominent WHOOP firmware warning shared by connection and pairing screens."
   },
-  "appTitle": "OpenStrap",
-  "@appTitle": {
-    "description": "App name shown in the OS task switcher / MaterialApp title."
-  },
   "profileTitle": "Profile",
   "@profileTitle": {
     "description": "Profile screen header."
@@ -100,10 +96,6 @@
   },
   "coachChatgptSignOut": "Sign out of ChatGPT",
   "@coachChatgptSignOut": {
-    "description": "Coach, ChatGPT sign-in: shown while signing in or out with ChatGPT."
-  },
-  "coachChatgptPrivacy": "Your questions and the rows the coach reads are sent to OpenAI under your ChatGPT account, where your ChatGPT data controls, including model training, may apply. Check them in ChatGPT settings. See exactly what is sent on \"What was sent\".",
-  "@coachChatgptPrivacy": {
     "description": "Coach, ChatGPT sign-in: shown while signing in or out with ChatGPT."
   },
   "coachChatgptTermsTitle": "Before you sign in",
@@ -187,10 +179,6 @@
   "@whatsNewTitle": {
     "description": "Title of the one-time sheet shown after the app updates."
   },
-  "actionSettings": "Settings",
-  "@actionSettings": {
-    "description": "Settings icon semantic label."
-  },
   "actionUpdateApp": "Update the app",
   "@actionUpdateApp": {
     "description": "Fix action: the file needs a newer version of the app."
@@ -206,10 +194,6 @@
   "stateOff": "Off",
   "@stateOff": {
     "description": "On/off toggle state: off."
-  },
-  "pillLocalNoCloud": "Local · no cloud",
-  "@pillLocalNoCloud": {
-    "description": "Pill badge: everything computed on-device."
   },
   "pairingSkipForNow": "Skip for now",
   "@pairingSkipForNow": {
@@ -379,10 +363,6 @@
   "@profileSetupWeightConsequence": {
     "description": "What is lost without weight."
   },
-  "profileSetupOptional": "OPTIONAL",
-  "@profileSetupOptional": {
-    "description": "Field tag: optional."
-  },
   "profileSetupPickOneToContinue": "Pick one option above to continue.",
   "@profileSetupPickOneToContinue": {
     "description": "Hint below the disabled Continue button."
@@ -404,14 +384,6 @@
   "@alarmNavSub": {
     "description": "Alarm screen subtitle."
   },
-  "alarmArmedFor": "ARMED FOR",
-  "@alarmArmedFor": {
-    "description": "Armed-for section label."
-  },
-  "alarmNextLabel": "NEXT",
-  "@alarmNextLabel": {
-    "description": "Next-occurrence section label."
-  },
   "alarmScheduleGroup": "Weekly schedule",
   "@alarmScheduleGroup": {
     "description": "Settings group: the 7-day alarm schedule."
@@ -424,17 +396,9 @@
   "@alarmNotConnectedTitle": {
     "description": "Status card: band not connected."
   },
-  "alarmNotConnectedBody": "Changing, testing or cancelling the alarm needs a live connection. An alarm that is already set still works; it lives on the band.",
-  "@alarmNotConnectedBody": {
-    "description": "Status card body: band not connected."
-  },
   "alarmSetAnAlarm": "Set an alarm",
   "@alarmSetAnAlarm": {
     "description": "Button: set an alarm."
-  },
-  "alarmChangeTheTime": "Change the time",
-  "@alarmChangeTheTime": {
-    "description": "Button: change the time."
   },
   "alarmBackToSleepTitle": "Buzz again if my heart rate drops back to sleep level",
   "alarmBackToSleepSub": "Needs the app running and the band connected.",
@@ -445,17 +409,9 @@
   "@alarmTestTheBuzz": {
     "description": "Button: test the buzz."
   },
-  "alarmCancelTheAlarm": "Cancel the alarm",
-  "@alarmCancelTheAlarm": {
-    "description": "Button: cancel the alarm."
-  },
   "alarmBuzzingTheBand": "Buzz sent to the band",
   "@alarmBuzzingTheBand": {
     "description": "Snackbar: the test buzz command reached the band. The app gets no signal when the buzz ends, so this must not claim the band is still buzzing."
-  },
-  "alarmCancelled": "Alarm cancelled",
-  "@alarmCancelled": {
-    "description": "Snackbar: alarm cancelled."
   },
   "alarmSentToBand": "Alarm sent to the band",
   "@alarmSentToBand": {
@@ -518,10 +474,6 @@
   "@alarmHeadlineNone": {
     "description": "Detail card headline: none."
   },
-  "alarmDetailConfirmed": "The band reported that it latched the alarm.",
-  "@alarmDetailConfirmed": {
-    "description": "Detail card body: confirmed."
-  },
   "alarmDetailPending": "The write reached the band. Its confirmation usually arrives within a few seconds.",
   "@alarmDetailPending": {
     "description": "Detail card body: pending."
@@ -533,10 +485,6 @@
   "bandNotifNavTitle": "Band notifications",
   "@bandNotifNavTitle": {
     "description": "Screen title."
-  },
-  "bandNotifNavSub": "WHAT MAKES THE STRAP BUZZ",
-  "@bandNotifNavSub": {
-    "description": "Screen subtitle."
   },
   "bandNotifUnsupportedTitle": "This phone cannot do it",
   "@bandNotifUnsupportedTitle": {
@@ -554,10 +502,6 @@
   "@bandNotifBuzzOnAppNotifs": {
     "description": "Setting row title."
   },
-  "bandNotifBuzzSub": "The strap buzzes when an app below notifies you. Only the app’s name is kept, on this phone; what a notification says is never read",
-  "@bandNotifBuzzSub": {
-    "description": "Setting row sub."
-  },
   "bandNotifAppsArmed": "Apps that buzz",
   "@bandNotifAppsArmed": {
     "description": "Setting row title: count of armed apps."
@@ -565,10 +509,6 @@
   "bandNotifPermissionTitle": "Android needs to let us see notifications",
   "@bandNotifPermissionTitle": {
     "description": "Status card: needs permission."
-  },
-  "bandNotifPermissionBody": "The permission says which app posted, and that is all this uses it for. The names stay on this phone and nothing leaves it.",
-  "@bandNotifPermissionBody": {
-    "description": "Status card body: needs permission."
   },
   "bandNotifGrantAccess": "Grant notification access",
   "@bandNotifGrantAccess": {
@@ -782,14 +722,6 @@
       }
     }
   },
-  "devicesAddASensor": "Add a sensor",
-  "@devicesAddASensor": {
-    "description": "Row/sheet title: add a sensor."
-  },
-  "devicesAddASensorSub": "A heart-rate strap or a ring, alongside the band",
-  "@devicesAddASensorSub": {
-    "description": "Row sub."
-  },
   "devicesWhichSourceWins": "Which source wins",
   "@devicesWhichSourceWins": {
     "description": "Row title: opens the per-signal priority editor."
@@ -808,10 +740,6 @@
   },
   "devicesNoBandPaired": "No band is paired",
   "@devicesNoBandPaired": {
-    "description": "Status card title."
-  },
-  "devicesNothingMeasuringYet": "Nothing is measuring yet",
-  "@devicesNothingMeasuringYet": {
     "description": "Status card title."
   },
   "devicesPhoneCountingBody": "Your phone only counts steps. Pair a band for heart rate, sleep, recovery and temperature.",
@@ -955,10 +883,6 @@
         "type": "String"
       }
     }
-  },
-  "devicesForgetSensorBody": "It stops being used in workouts and has to be paired again. Everything already saved on this phone stays.",
-  "@devicesForgetSensorBody": {
-    "description": "Dialog body: forget a sensor."
   },
   "devicesKeepItPaired": "Keep it paired",
   "@devicesKeepItPaired": {
@@ -1308,22 +1232,6 @@
   "@flashConfirmTitle": {
     "description": "Install-an-image screen (WHOOP 5): ConfirmTitle"
   },
-  "flashConfirmBody": "The strap has the file and verified it. Nothing is installed until you press Sure, and that cannot be undone.\n\n{name}\nsha256 {sha}",
-  "@flashConfirmBody": {
-    "description": "Install-an-image screen (WHOOP 5): ConfirmBody",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "sha": {
-        "type": "String"
-      }
-    }
-  },
-  "flashConfirmSure": "Sure",
-  "@flashConfirmSure": {
-    "description": "Install-an-image screen (WHOOP 5): ConfirmSure"
-  },
   "flashConfirmCancel": "Cancel",
   "@flashConfirmCancel": {
     "description": "Install-an-image screen (WHOOP 5): ConfirmCancel"
@@ -1384,17 +1292,9 @@
   "@devicePickerTitle": {
     "description": "Unified pairing screen title."
   },
-  "devicePickerSubtitle": "Bring whatever you use. You can add more anytime.",
-  "@devicePickerSubtitle": {
-    "description": "Unified pairing screen subtitle."
-  },
   "devicePickerBrowseByCategory": "Browse by category",
   "@devicePickerBrowseByCategory": {
     "description": "Section header over the device category list."
-  },
-  "devicePickerPrivacyNote": "Everything stays on this phone. Nothing is sent anywhere unless you choose to export it.",
-  "@devicePickerPrivacyNote": {
-    "description": "Footer privacy note on the device picker."
   },
   "devicePickerSearchLabel": "Search devices or types",
   "@devicePickerSearchLabel": {
@@ -1646,10 +1546,6 @@
   "@phoneImportMeasuredElsewhereBody": {
     "description": "Explanatory body."
   },
-  "phoneImportNeverAveraged": "Shown as they arrived. Never averaged into one of this app’s own numbers, never used to teach it to guess one from the wrist.",
-  "@phoneImportNeverAveraged": {
-    "description": "Note: never blended."
-  },
   "phoneImportReadFrom": "Read from {store}",
   "@phoneImportReadFrom": {
     "description": "Button label.",
@@ -1658,14 +1554,6 @@
         "type": "String"
       }
     }
-  },
-  "phoneImportMovedTitle": "Height, weight and workouts moved",
-  "@phoneImportMovedTitle": {
-    "description": "Status card title: moved features."
-  },
-  "phoneImportMovedBody": "Height and weight are on Edit profile now, and workouts this phone recorded are on Workout, under History. Each one sits on the screen it fills.",
-  "@phoneImportMovedBody": {
-    "description": "Status card body: moved features."
   },
   "phoneImportRhrDenied": "{store} did not grant resting heart rate. Nothing was read.",
   "@phoneImportRhrDenied": {
@@ -1716,10 +1604,6 @@
       }
     }
   },
-  "profileDefaultName": "You",
-  "@profileDefaultName": {
-    "description": "Default display name."
-  },
   "profileSourcesCount": "{n, plural, one{1 source} other{{n} sources}}",
   "@profileSourcesCount": {
     "description": "Row sub: N sources.",
@@ -1741,30 +1625,9 @@
   "@profileAiCoach": {
     "description": "Row title."
   },
-  "profileNotSetUp": "Not set up",
-  "@profileNotSetUp": {
-    "description": "Row sub: not configured."
-  },
-  "profileMoreSettings": "More settings",
-  "@profileMoreSettings": {
-    "description": "Row title."
-  },
-  "profileMoreSettingsSub": "Import from {store}, export, backup, units, privacy, reset",
-  "@profileMoreSettingsSub": {
-    "description": "Row sub with health-store name.",
-    "placeholders": {
-      "store": {
-        "type": "String"
-      }
-    }
-  },
   "welcomeHeadline": "Set up your band",
   "@welcomeHeadline": {
     "description": "Welcome screen headline."
-  },
-  "welcomeSubhead": "Every number is computed on this phone from the raw signal.",
-  "@welcomeSubhead": {
-    "description": "Welcome screen subhead."
   },
   "welcomeSetUpMyBand": "Set up my band",
   "@welcomeSetUpMyBand": {
@@ -2076,10 +1939,6 @@
   "@whatChangedTitle": {
     "description": "What Changed screen: nav bar title."
   },
-  "whatChangedSub": "AGAINST YOUR OWN HISTORY",
-  "@whatChangedSub": {
-    "description": "What Changed screen: nav bar subtitle, all caps."
-  },
   "whatChangedNoDataTitle": "Nothing has landed for this day yet",
   "@whatChangedNoDataTitle": {
     "description": "What Changed screen: status card title when the selected day has no data at all."
@@ -2111,10 +1970,6 @@
   "whatChangedNothingBody": "No metric with enough history showed a change worth reporting.",
   "@whatChangedNothingBody": {
     "description": "What Changed screen: status card body explaining that every metric sat within its normal range."
-  },
-  "whatChangedMethodologyNote": "Compared with your own recent days, in your own units, with the window shown. Nothing here is a cause or a diagnosis.",
-  "@whatChangedMethodologyNote": {
-    "description": "What Changed screen: footnote under the findings list explaining the methodology and its limits."
   },
   "whatChangedDayLinkTitle": "What happened that day",
   "@whatChangedDayLinkTitle": {
@@ -2241,15 +2096,6 @@
   "@aiBriefingFailedTitle": {
     "description": "Status card title when briefing generation failed."
   },
-  "aiBriefingFailedGeneric": "It failed: {error}",
-  "@aiBriefingFailedGeneric": {
-    "description": "Fallback error message shown when briefing generation throws a non-coach exception.",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "aiBriefingSentSection": "What was sent",
   "@aiBriefingSentSection": {
     "description": "Section header: payload was sent off-device."
@@ -2257,10 +2103,6 @@
   "aiBriefingReadSection": "What was read",
   "@aiBriefingReadSection": {
     "description": "Section header: payload was only read on-device (local endpoint)."
-  },
-  "aiBriefingNoneBody": "Nothing. There was no request — the note above was written on this phone.",
-  "@aiBriefingNoneBody": {
-    "description": "Banner text when no model request was made at all (nightly sweep found nothing)."
   },
   "aiBriefingLocalBody": "These numbers went to {host}, on this machine. Nothing left it.",
   "@aiBriefingLocalBody": {
@@ -2282,14 +2124,6 @@
         "type": "String"
       }
     }
-  },
-  "aiBriefingNoneCardTitle": "Nothing stood out, so nothing was asked",
-  "@aiBriefingNoneCardTitle": {
-    "description": "Status card title when the nightly sweep found nothing worth asking a model about."
-  },
-  "aiBriefingNoneCardBody": "The sweep runs on this phone. It only calls a model when it has a finding to hand it, and today it had none.",
-  "@aiBriefingNoneCardBody": {
-    "description": "Status card body explaining the sweep only calls a model when it has a finding."
   },
   "aiBriefingEmptyCardTitle": "Nothing was available to send",
   "@aiBriefingEmptyCardTitle": {
@@ -2521,15 +2355,6 @@
   "@readinessDetailNotMeasured": {
     "description": "Row value in the absence diagnostic: this input was not measured."
   },
-  "readinessDetailNightsOfHistory": "{n, plural, one{{n} night of your own history} other{{n} nights of your own history}}",
-  "@readinessDetailNightsOfHistory": {
-    "description": "Row value in the absence diagnostic stating how many of the user's own nights back the baseline.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "readinessDetailNightsOfTarget": "{have} of {need} nights",
   "@readinessDetailNightsOfTarget": {
     "description": "Row value in the absence diagnostic: how many of the user's own nights back this input against the floor every input needs before it can be used.",
@@ -2541,19 +2366,6 @@
         "type": "int"
       }
     }
-  },
-  "readinessDetailNeedSuffix": "{need}. Each input is ranked against your own nights, so the score cannot start before there are enough of them.",
-  "@readinessDetailNeedSuffix": {
-    "description": "Sentence appended after the pipeline's own 'need N more nights' message.",
-    "placeholders": {
-      "need": {
-        "type": "String"
-      }
-    }
-  },
-  "readinessDetailNoNoteFallback": "Everything above was present, and the comparison against your own history still could not be made.",
-  "@readinessDetailNoNoteFallback": {
-    "description": "Fallback sentence when readiness is absent but the pipeline left no specific note."
   },
   "readinessDetailNotAvailable": "not available",
   "@readinessDetailNotAvailable": {
@@ -2696,10 +2508,6 @@
   "@dayStepsHonestyMixed": {
     "description": "Footnote explaining wrist vs phone step-counting error when both sources contributed."
   },
-  "dayStepsHonestyStrap": "Counted at your wrist, where a real walk tends to read low and rhythmic hand work can read as walking.",
-  "@dayStepsHonestyStrap": {
-    "description": "Footnote explaining wrist step-counting error when only the strap contributed."
-  },
   "dayStepsHonestyPhone": "Counted by your phone, so only the steps you had it on you for are here.",
   "@dayStepsHonestyPhone": {
     "description": "Footnote explaining phone step-counting coverage when only the phone contributed."
@@ -2761,10 +2569,6 @@
   "roughNightTellWhatHappened": "Tell it what happened",
   "@roughNightTellWhatHappened": {
     "description": "Button inviting the user to open the optional attribution question on the Rough Night card."
-  },
-  "roughNightNothingToAnswer": "Nothing to answer — this card only reports the night.",
-  "@roughNightNothingToAnswer": {
-    "description": "Rough Night card note shown after the user has permanently declined the attribution question."
   },
   "roughNightWhatElse": "What else was going on?",
   "@roughNightWhatElse": {
@@ -3137,10 +2941,6 @@
   "@circadianDetailForecastTitle": {
     "description": "Chart title for the alertness-shape forecast"
   },
-  "circadianDetailForecastFootnote": "No scale — the shape is the whole output.",
-  "@circadianDetailForecastFootnote": {
-    "description": "Footnote noting the forecast chart has no numeric scale"
-  },
   "circadianDetailTroughText": "The flattest stretch lands in {troughLabel}, around {start}–{end}.",
   "@circadianDetailTroughText": {
     "description": "Sentence naming the predicted flattest/lowest-alertness window of the day",
@@ -3443,10 +3243,6 @@
   "@beatsTodayLabel": {
     "description": "X-axis label for the most recent day in a rolling-window chart"
   },
-  "beatsAnchorsLastNight": "Anchors last night",
-  "@beatsAnchorsLastNight": {
-    "description": "Inline metric label: PRSA anchor count for the most recent night"
-  },
   "beatsCleanBeats": "Clean beats",
   "@beatsCleanBeats": {
     "description": "Inline metric label: percentage of beats that were clean"
@@ -3504,95 +3300,17 @@
       }
     }
   },
-  "beatsNotScreenedNote": " Last night was not screened: {note}",
-  "@beatsNotScreenedNote": {
-    "description": "Appended clause giving the reason last night specifically was not screened",
-    "placeholders": {
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "logWorkoutCouldNotLog": "Could not log this one — try again.",
-  "@logWorkoutCouldNotLog": {
-    "description": "Error snack bar when confirming a detected workout suggestion fails to save"
-  },
-  "logWorkoutCouldNotDismiss": "Could not dismiss this one — try again.",
-  "@logWorkoutCouldNotDismiss": {
-    "description": "Error snack bar when dismissing a detected workout suggestion fails"
-  },
-  "logWorkoutAdjustTimes": "Adjust the times",
-  "@logWorkoutAdjustTimes": {
-    "description": "Button/screen-title for widening the times on a detected workout before logging it"
-  },
-  "logWorkoutDetectedActivityTitle": "Detected activity",
-  "@logWorkoutDetectedActivityTitle": {
-    "description": "Nav bar title on the detected-workout review screen"
-  },
-  "logWorkoutYoursToConfirmSub": "YOURS TO CONFIRM",
-  "@logWorkoutYoursToConfirmSub": {
-    "description": "Nav bar subtitle (all caps) on the detected-workout review screen"
-  },
-  "logWorkoutReadFailedTitle": "Could not read your detected activity",
-  "@logWorkoutReadFailedTitle": {
-    "description": "Status card title when reading detected workout suggestions fails"
-  },
-  "logWorkoutReadFailedBody": "The store did not answer. Nothing has been logged or dismissed.",
-  "@logWorkoutReadFailedBody": {
-    "description": "Status card body when reading detected workout suggestions fails"
-  },
   "logWorkoutTryAgain": "Try again",
   "@logWorkoutTryAgain": {
     "description": "Retry action label on the failed-read status card"
-  },
-  "logWorkoutReadingSpotted": "Reading what the band spotted…",
-  "@logWorkoutReadingSpotted": {
-    "description": "Loading message while detected workout suggestions are being read"
-  },
-  "logWorkoutNothingToReviewTitle": "Nothing to review",
-  "@logWorkoutNothingToReviewTitle": {
-    "description": "Status card title when there are no detected workouts left to review"
-  },
-  "logWorkoutNothingToReviewBody": "This one may already have been logged or dismissed.",
-  "@logWorkoutNothingToReviewBody": {
-    "description": "Status card body when there are no detected workouts left to review"
-  },
-  "logWorkoutHardMinutesTitle": "These are the hard minutes, not the whole session",
-  "@logWorkoutHardMinutesTitle": {
-    "description": "Status card title explaining that detection only reports the hard-effort core of a session"
-  },
-  "logWorkoutHardMinutesBody": "Detection catches only the sustained effort, so a warm-up and rests between sets fall outside it. Widen the times before logging if needed.",
-  "@logWorkoutHardMinutesBody": {
-    "description": "Status card body explaining that detection only reports the hard-effort core of a session"
-  },
-  "logWorkoutMinutesOfEffort": "{mins} min of effort",
-  "@logWorkoutMinutesOfEffort": {
-    "description": "Duration line on a detected-workout card, e.g. '25 min of effort'",
-    "placeholders": {
-      "mins": {
-        "type": "int"
-      }
-    }
   },
   "logWorkoutAvgHr": "Avg HR",
   "@logWorkoutAvgHr": {
     "description": "Metric label: average heart rate over a detected bout"
   },
-  "logWorkoutPeakHr": "Peak HR",
-  "@logWorkoutPeakHr": {
-    "description": "Metric label: peak heart rate over a detected bout"
-  },
-  "logWorkoutLooksLike": "Looks like",
-  "@logWorkoutLooksLike": {
-    "description": "Metric label naming the guessed activity type of a detected bout"
-  },
   "logWorkoutLogIt": "Log it",
   "@logWorkoutLogIt": {
     "description": "Primary button to confirm/log a workout"
-  },
-  "logWorkoutNotAWorkout": "Not a workout",
-  "@logWorkoutNotAWorkout": {
-    "description": "Button to dismiss a detected bout as not a workout"
   },
   "logWorkoutToday": "Today",
   "@logWorkoutToday": {
@@ -3605,14 +3323,6 @@
   "logWorkoutDefaultTitle": "Log a past workout",
   "@logWorkoutDefaultTitle": {
     "description": "Default screen title for the manual workout log form when no title is supplied"
-  },
-  "logWorkoutWindowRescoredSub": "THE WINDOW, RE-SCORED",
-  "@logWorkoutWindowRescoredSub": {
-    "description": "Nav bar subtitle (all caps) when retiming an existing logged workout"
-  },
-  "logWorkoutYourOwnTimesSub": "YOUR OWN TIMES",
-  "@logWorkoutYourOwnTimesSub": {
-    "description": "Nav bar subtitle (all caps) when logging a brand-new manual workout"
   },
   "logWorkoutWhenGroup": "When",
   "@logWorkoutWhenGroup": {
@@ -3670,14 +3380,6 @@
   "@logWorkoutCouldNotSave": {
     "description": "Status card body when saving the workout form fails"
   },
-  "logWorkoutScoredTitle": "Scored from what the band recorded",
-  "@logWorkoutScoredTitle": {
-    "description": "Status card title explaining that strain/calories are computed from recorded heart rate"
-  },
-  "logWorkoutScoredBody": "Strain and calories come from your heart rate within these times, the same way the day is scored. Nothing is guessed from duration.",
-  "@logWorkoutScoredBody": {
-    "description": "Status card body explaining that strain/calories are computed from recorded heart rate, not estimated"
-  },
   "logWorkoutSaving": "Saving…",
   "@logWorkoutSaving": {
     "description": "Save button label while the workout form is submitting"
@@ -3722,10 +3424,6 @@
   "logFoodScanBarcode": "Scan a barcode",
   "@logFoodScanBarcode": {
     "description": "Row label to scan a product barcode"
-  },
-  "logFoodScanSubOn": "Asks openfoodfacts.org about the barcode, and fills in what it can stand behind",
-  "@logFoodScanSubOn": {
-    "description": "Subtitle under the scan-barcode row when online lookups are already allowed"
   },
   "logFoodScanSubOff": "Looks the pack up online. Asks first",
   "@logFoodScanSubOff": {
@@ -3791,10 +3489,6 @@
   "@logFoodConsentBody1": {
     "description": "First paragraph of the barcode-lookup consent sheet, explaining what data leaves the phone"
   },
-  "logFoodConsentBody2": "Their numbers are typed in by the public and a fair few of them are wrong, so anything that fails a sanity check is left blank rather than filled in. Everything it does fill in is yours to edit before you save.",
-  "@logFoodConsentBody2": {
-    "description": "Second paragraph of the barcode-lookup consent sheet, explaining data quality and editability"
-  },
   "logFoodConsentBody3": "You can turn this back off in Settings › Privacy. Typing the numbers off the pack works either way.",
   "@logFoodConsentBody3": {
     "description": "Third paragraph of the barcode-lookup consent sheet, explaining how to revoke consent"
@@ -3826,10 +3520,6 @@
   "logFoodNoNumbersTitle": "No numbers for this one",
   "@logFoodNoNumbersTitle": {
     "description": "Status card title when a barcode lookup found the product but no usable nutrition numbers"
-  },
-  "logFoodNoNumbersBody": "Open Food Facts has the product but nothing usable on its nutrition — or what it had did not survive a sanity check.",
-  "@logFoodNoNumbersBody": {
-    "description": "Status card body when a barcode lookup found the product but no usable nutrition numbers"
   },
   "logFoodNotFoundTitle": "Not in Open Food Facts",
   "@logFoodNotFoundTitle": {
@@ -3879,14 +3569,6 @@
   "logFoodPillOpenFoodFacts": "Open Food Facts",
   "@logFoodPillOpenFoodFacts": {
     "description": "Provenance pill on a food row: number came from an Open Food Facts barcode scan"
-  },
-  "logFoodPillYours": "Yours",
-  "@logFoodPillYours": {
-    "description": "Provenance pill on a food row: numbers were typed in by the user"
-  },
-  "logFoodBareOccasion": "LOGGED · ENERGY NOT RECORDED",
-  "@logFoodBareOccasion": {
-    "description": "Detail line on a food row that was logged with no energy/macro numbers, all caps"
   },
   "logFoodOpensInBrowser": "{label}, opens in your browser",
   "@logFoodOpensInBrowser": {
@@ -3996,10 +3678,6 @@
   "@dayTimelineTitle": {
     "description": "Day timeline screen title."
   },
-  "dayTimelineSub": "MIDNIGHT TO MIDNIGHT",
-  "@dayTimelineSub": {
-    "description": "Day timeline screen subtitle, all-caps."
-  },
   "dayTimelineHeartRateTitle": "Heart rate",
   "@dayTimelineHeartRateTitle": {
     "description": "Title of the day's heart-rate chart."
@@ -4051,10 +3729,6 @@
   "dayTimelinePatternsNote": "Patterns in your own logs, not causes. Two things next to each other here happened near each other, which is all this page claims.",
   "@dayTimelinePatternsNote": {
     "description": "Footnote reminding the user the timeline shows adjacency, not causation."
-  },
-  "journalComposeNotReady": "Not ready yet — open the app first.",
-  "@journalComposeNotReady": {
-    "description": "Snackbar shown when trying to add a custom journal field before the app has a repository ready."
   },
   "journalComposeSaveFailed": "Could not save it — check storage and retry.",
   "@journalComposeSaveFailed": {
@@ -4206,10 +3880,6 @@
   "@journalComposeWeightKgLabel": {
     "description": "Fallback text-field label for weight in kilograms when no units controller is available."
   },
-  "journalComposeWeightScaleNote": "What you or your scale read. The band does not measure this.",
-  "@journalComposeWeightScaleNote": {
-    "description": "Note in the weight-entry dialog clarifying the band does not measure weight."
-  },
   "journalComposeClear": "Clear",
   "@journalComposeClear": {
     "description": "Button to clear today's weight entry."
@@ -4229,15 +3899,6 @@
   "journalComposeTrendFootnote": "Entered by you or your scale. Days with no entry are left empty.",
   "@journalComposeTrendFootnote": {
     "description": "Footnote under the weight trend chart."
-  },
-  "journalComposeWeightTrendExplainer": "From you or your scale; the band doesn’t measure weight. The line is a 7-day average, because water and food alone move a scale 1–2 kg. {count, plural, one{{count} day entered.} other{{count} days entered.}}",
-  "@journalComposeWeightTrendExplainer": {
-    "description": "Closing explainer under the weight trend chart, ending in a count of days entered.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "nutritionTabToday": "Today",
   "@nutritionTabToday": {
@@ -4340,10 +4001,6 @@
   "@nutritionNoCompleteDayTitle": {
     "description": "Nutrition Week tab: title shown when there is no complete day yet to average"
   },
-  "nutritionNoCompleteDayBody": "You have none.",
-  "@nutritionNoCompleteDayBody": {
-    "description": "Nutrition Week tab: body text under the no-complete-day title"
-  },
   "nutritionLabelEnergy": "Energy",
   "@nutritionLabelEnergy": {
     "description": "Nutrition Week tab: row label for the energy mean"
@@ -4371,10 +4028,6 @@
   "nutritionLabelEaten": "EATEN",
   "@nutritionLabelEaten": {
     "description": "Nutrition Week tab: all-caps inline metric label for energy eaten"
-  },
-  "nutritionLabelBurned": "BURNED",
-  "@nutritionLabelBurned": {
-    "description": "Nutrition screen: all-caps inline metric label for energy burned (used in Week tab and Today card)"
   },
   "nutritionLabelBalance": "BALANCE",
   "@nutritionLabelBalance": {
@@ -4725,10 +4378,6 @@
   "@coachBaseUrlLabel": {
     "description": "Coach AI settings: text field label for the provider base URL"
   },
-  "coachBriefingMenuSub": "The exact snapshot that left this device",
-  "@coachBriefingMenuSub": {
-    "description": "Coach screen: subtitle on the menu row that opens the AI briefing detail"
-  },
   "coachBriefingMenuTitle": "Briefing, and what was sent",
   "@coachBriefingMenuTitle": {
     "description": "Coach screen: menu row title that opens the briefing and what-was-sent detail"
@@ -4736,10 +4385,6 @@
   "coachChooseModelFix": "Choose a model",
   "@coachChooseModelFix": {
     "description": "Coach screen: call-to-action button to open AI setup when no model is configured"
-  },
-  "coachCloudDataNote": "Your questions and the rows the coach reads are sent to this endpoint. See exactly what that is on \"What was sent\".",
-  "@coachCloudDataNote": {
-    "description": "Coach AI settings: privacy note shown when a cloud provider is selected"
   },
   "coachDeleteChat": "Delete {title}",
   "@coachDeleteChat": {
@@ -4951,10 +4596,6 @@
   "@coachWhereModelRuns": {
     "description": "Coach AI settings: section header above the provider preset list"
   },
-  "coachYourDataYourModel": "YOUR DATA, YOUR MODEL",
-  "@coachYourDataYourModel": {
-    "description": "Coach screen: all-caps headline in the empty-chat welcome card"
-  },
   "investigateNerdStatsLabel": "NERD STATS",
   "@investigateNerdStatsLabel": {
     "description": "Subtitle on the Investigate (nerd stats) screen header"
@@ -4978,10 +4619,6 @@
   "investigateSourceLabel": "Source",
   "@investigateSourceLabel": {
     "description": "Provenance table row label: data source"
-  },
-  "investigateSourceOnDevice": "Band records · derived on this phone",
-  "@investigateSourceOnDevice": {
-    "description": "Provenance value: data derived on-device from band records"
   },
   "investigateSourceImported": "Imported · {source}",
   "@investigateSourceImported": {
@@ -5453,10 +5090,6 @@
   "@investigateNotPublished": {
     "description": "Value shown when segmentation confidence is not published"
   },
-  "investigateNothingComputedForKey": "Nothing computed for this key",
-  "@investigateNothingComputedForKey": {
-    "description": "Status card title: nothing computed for this metric key"
-  },
   "investigateNoStoredSeries": "No stored series",
   "@investigateNoStoredSeries": {
     "description": "Status card title: no stored data series for this metric"
@@ -5509,14 +5142,6 @@
   "investigateUnitless": "unitless",
   "@investigateUnitless": {
     "description": "Value shown when the series has no unit"
-  },
-  "investigateStorage": "Storage",
-  "@investigateStorage": {
-    "description": "Table row: how the series is stored"
-  },
-  "investigateOneValuePerDerivedDay": "one value per derived day",
-  "@investigateOneValuePerDerivedDay": {
-    "description": "Value: one stored value per derived day"
   },
   "investigateMethodLabel": "METHOD",
   "@investigateMethodLabel": {
@@ -5867,25 +5492,13 @@
       }
     }
   },
-  "metricDetailNoValueYet": "Today has not produced a value yet.",
-  "@metricDetailNoValueYet": {
-    "description": "Empty-state body: today has not produced a value and the install has no data at all yet."
-  },
   "metricDetailNoValueYetWiderRanges": "Earlier days are under the other ranges above.",
   "@metricDetailNoValueYetWiderRanges": {
     "description": "Empty-state body: today has not produced a value but wider ranges above have data."
   },
-  "metricDetailNoValueInWindow": "No day in this window produced a value.",
-  "@metricDetailNoValueInWindow": {
-    "description": "Empty-state body for a multi-day window with no value in it."
-  },
   "metricDetailWearBandFix": "Wear your device overnight to start the series",
   "@metricDetailWearBandFix": {
     "description": "Empty-state fix suggestion telling the user to wear the band overnight."
-  },
-  "metricDetailHrvNeedsBeatsFix": "This chart needs beat-to-beat intervals recorded overnight, which only a device that records beats supplies. A chest strap records only during workouts, and many watches, rings and straps report their own HRV instead: it is on their device page",
-  "@metricDetailHrvNeedsBeatsFix": {
-    "description": "Empty HRV chart fix when no band is paired: the chart needs overnight beat intervals (only a device that records beats supplies them); a chest strap records only during workouts, and many wearables report their own HRV instead."
   },
   "metricDetailBreakdownLinkTitle": "Breakdown",
   "@metricDetailBreakdownLinkTitle": {
@@ -6315,10 +5928,6 @@
   "@cycleReproOptionalHint": {
     "description": "Subtitle shown when no reproductive state has been set."
   },
-  "cycleReproPrivateHint": "Only you and this phone. Never exported.",
-  "@cycleReproPrivateHint": {
-    "description": "Subtitle shown once a reproductive state has been set, noting privacy."
-  },
   "cycleTurnOffTracking": "Turn off cycle tracking",
   "@cycleTurnOffTracking": {
     "description": "Text button to disable cycle tracking."
@@ -6581,10 +6190,6 @@
       }
     }
   },
-  "cycleComparisonNotCorrection": "A comparison, not a correction. Your recovery score is not adjusted by this, and nothing here is a training instruction.",
-  "@cycleComparisonNotCorrection": {
-    "description": "Disclaimer under the day-against-itself comparison."
-  },
   "cycleCompareHrvLabel": "HRV",
   "@cycleCompareHrvLabel": {
     "description": "Short label for HRV used in the day-against-itself comparison line."
@@ -6800,10 +6405,6 @@
   "@healthSubOvernight": {
     "description": "Overview row sub-label: overnight reading"
   },
-  "healthSubRmssdAsleep": "HRV, asleep",
-  "@healthSubRmssdAsleep": {
-    "description": "Overview HRV row sub-label"
-  },
   "healthSubLastNight": "Last night",
   "@healthSubLastNight": {
     "description": "Sub-label / chart axis label meaning last night"
@@ -6894,56 +6495,9 @@
   "@healthSeeAll": {
     "description": "Section action button: open the full findings log"
   },
-  "healthNapsTitle": "Naps",
-  "@healthNapsTitle": {
-    "description": "Section title: Naps"
-  },
-  "healthNoNapReading": "No nap reading",
-  "@healthNoNapReading": {
-    "description": "Empty-state title when there is no nap day to name"
-  },
-  "healthNoNapReadingFor": "No nap reading for {day}",
-  "@healthNoNapReadingFor": {
-    "description": "Empty-state title when there is no nap reading for a named day",
-    "placeholders": {
-      "day": {
-        "type": "String"
-      }
-    }
-  },
-  "healthNapsBody": "Naps come off the same second-by-second recording as the rest of the day, and this day does not have enough of it.",
-  "@healthNapsBody": {
-    "description": "Empty-state body explaining why naps may be missing"
-  },
   "healthDaytimeSleep": "Daytime sleep",
   "@healthDaytimeSleep": {
     "description": "Nap row label"
-  },
-  "healthValueNone": "None",
-  "@healthValueNone": {
-    "description": "Value shown when zero naps were measured (a measured zero, not absence)"
-  },
-  "healthNoneDetectedOn": "None detected · {day}",
-  "@healthNoneDetectedOn": {
-    "description": "Nap row sub-label when zero naps were detected on a day",
-    "placeholders": {
-      "day": {
-        "type": "String"
-      }
-    }
-  },
-  "healthNapCountLabel": "{n, plural, one{{n} nap} other{{n} naps}}",
-  "@healthNapCountLabel": {
-    "description": "Nap row sub-label: N naps counted, ICU plural",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "healthAddOrCorrect": "Add or correct",
-  "@healthAddOrCorrect": {
-    "description": "Naps section action button"
   },
   "healthNoTrendYet": "No {label} trend yet",
   "@healthNoTrendYet": {
@@ -7038,18 +6592,6 @@
   "healthChronotypeJetlagRegularity": "Natural bedtime, weekend shift and schedule consistency",
   "@healthChronotypeJetlagRegularity": {
     "description": "Body clock card subtitle"
-  },
-  "healthChronotypeLabel": "NATURAL BEDTIME",
-  "@healthChronotypeLabel": {
-    "description": "Body clock inline-metric label: CHRONOTYPE"
-  },
-  "healthSocialJetlagLabel": "WEEKEND SHIFT",
-  "@healthSocialJetlagLabel": {
-    "description": "Body clock inline-metric label: SOCIAL JETLAG"
-  },
-  "healthRegularityLabel": "CONSISTENCY",
-  "@healthRegularityLabel": {
-    "description": "Body clock inline-metric label: REGULARITY"
   },
   "healthConsistencyTitle": "Consistency",
   "@healthConsistencyTitle": {
@@ -7510,54 +7052,6 @@
   "@homeOvernightNothingYet": {
     "description": "Home ring gap reason: nothing from last night has synced yet."
   },
-  "homeMonthJanuary": "January",
-  "@homeMonthJanuary": {
-    "description": "Full month name: January, used in the Home date line."
-  },
-  "homeMonthFebruary": "February",
-  "@homeMonthFebruary": {
-    "description": "Full month name: February, used in the Home date line."
-  },
-  "homeMonthMarch": "March",
-  "@homeMonthMarch": {
-    "description": "Full month name: March, used in the Home date line."
-  },
-  "homeMonthApril": "April",
-  "@homeMonthApril": {
-    "description": "Full month name: April, used in the Home date line."
-  },
-  "homeMonthMay": "May",
-  "@homeMonthMay": {
-    "description": "Full month name: May, used in the Home date line."
-  },
-  "homeMonthJune": "June",
-  "@homeMonthJune": {
-    "description": "Full month name: June, used in the Home date line."
-  },
-  "homeMonthJuly": "July",
-  "@homeMonthJuly": {
-    "description": "Full month name: July, used in the Home date line."
-  },
-  "homeMonthAugust": "August",
-  "@homeMonthAugust": {
-    "description": "Full month name: August, used in the Home date line."
-  },
-  "homeMonthSeptember": "September",
-  "@homeMonthSeptember": {
-    "description": "Full month name: September, used in the Home date line."
-  },
-  "homeMonthOctober": "October",
-  "@homeMonthOctober": {
-    "description": "Full month name: October, used in the Home date line."
-  },
-  "homeMonthNovember": "November",
-  "@homeMonthNovember": {
-    "description": "Full month name: November, used in the Home date line."
-  },
-  "homeMonthDecember": "December",
-  "@homeMonthDecember": {
-    "description": "Full month name: December, used in the Home date line."
-  },
   "homeMonthJanuaryShort": "Jan",
   "@homeMonthJanuaryShort": {
     "description": "Abbreviated month name: January, for compact date chips (e.g. \"Tue 11 Jan\")."
@@ -7605,34 +7099,6 @@
   "homeMonthDecemberShort": "Dec",
   "@homeMonthDecemberShort": {
     "description": "Abbreviated month name: December, for compact date chips."
-  },
-  "homeWeekdayMonday": "Monday",
-  "@homeWeekdayMonday": {
-    "description": "Full weekday name: Monday, used in the Home date line."
-  },
-  "homeWeekdayTuesday": "Tuesday",
-  "@homeWeekdayTuesday": {
-    "description": "Full weekday name: Tuesday, used in the Home date line."
-  },
-  "homeWeekdayWednesday": "Wednesday",
-  "@homeWeekdayWednesday": {
-    "description": "Full weekday name: Wednesday, used in the Home date line."
-  },
-  "homeWeekdayThursday": "Thursday",
-  "@homeWeekdayThursday": {
-    "description": "Full weekday name: Thursday, used in the Home date line."
-  },
-  "homeWeekdayFriday": "Friday",
-  "@homeWeekdayFriday": {
-    "description": "Full weekday name: Friday, used in the Home date line."
-  },
-  "homeWeekdaySaturday": "Saturday",
-  "@homeWeekdaySaturday": {
-    "description": "Full weekday name: Saturday, used in the Home date line."
-  },
-  "homeWeekdaySunday": "Sunday",
-  "@homeWeekdaySunday": {
-    "description": "Full weekday name: Sunday, used in the Home date line."
   },
   "homeReadinessNotScored": "Not scored",
   "@homeReadinessNotScored": {
@@ -8320,10 +7786,6 @@
   "@wellnessTabCycle": {
     "description": "Wellness sub-tab label: Cycle"
   },
-  "wellnessStartASitting": "START A SITTING",
-  "@wellnessStartASitting": {
-    "description": "Hero card label to start a breathing sitting, all caps"
-  },
   "wellnessExercisesNoun": "exercises",
   "@wellnessExercisesNoun": {
     "description": "Noun for the count of breathing exercises on the start card"
@@ -8882,30 +8344,6 @@
       }
     }
   },
-  "wellnessRangeTo": "{lo} to {hi}",
-  "@wellnessRangeTo": {
-    "description": "Confidence interval range phrase, e.g. '0.10 to 0.40'",
-    "placeholders": {
-      "lo": {
-        "type": "String"
-      },
-      "hi": {
-        "type": "String"
-      }
-    }
-  },
-  "wellnessRankCorrelation": "Rank correlation {rho}{ci}. ",
-  "@wellnessRankCorrelation": {
-    "description": "Finding detail stating the rank correlation coefficient and its confidence interval",
-    "placeholders": {
-      "rho": {
-        "type": "String"
-      },
-      "ci": {
-        "type": "String"
-      }
-    }
-  },
   "wellnessCaffeineCaveat": "This counts only your last caffeine of the day, so two cups and five look the same. A long, stressful day can bring both late coffee and a poor night.",
   "@wellnessCaffeineCaveat": {
     "description": "Extra caveat paragraph shown for the last-caffeine-of-day finding"
@@ -9051,10 +8489,6 @@
   "@sleepDetailInBed": {
     "description": "Inline metric label: time spent in bed."
   },
-  "sleepDetailWatched": "WATCHED",
-  "@sleepDetailWatched": {
-    "description": "Inline metric label: time the band actually recorded."
-  },
   "sleepDetailAsleepOfThat": "ASLEEP OF THAT",
   "@sleepDetailAsleepOfThat": {
     "description": "Inline metric label for asleep percentage when a 'watched' window is also shown."
@@ -9063,37 +8497,13 @@
   "@sleepDetailAsleep": {
     "description": "Inline metric label for asleep percentage (efficiency)."
   },
-  "sleepDetailWatchedExplain": "We watched {watched} of your {inBed} in bed; the rest is not a measurement. Asleep, and the stage shares below, are out of the time we watched.",
-  "@sleepDetailWatchedExplain": {
-    "description": "Explanatory sentence under the total-sleep card about the watched vs. in-bed window.",
-    "placeholders": {
-      "watched": {
-        "type": "String"
-      },
-      "inBed": {
-        "type": "String"
-      }
-    }
-  },
   "sleepDetailWindowMine": "You set this window",
   "@sleepDetailWindowMine": {
     "description": "Label when the user has set/confirmed the sleep window themselves."
   },
-  "sleepDetailWindowFallback": "This window was inferred from heart rate",
-  "@sleepDetailWindowFallback": {
-    "description": "Label when the sleep window was inferred from heart rate as a fallback."
-  },
   "sleepDetailStagedByRing": "Staged by your device",
   "@sleepDetailStagedByRing": {
     "description": "Chip on a night whose window and stages came from the user's ring rather than our own detection."
-  },
-  "sleepDetailWindowAuto": "This window was staged from the signals",
-  "@sleepDetailWindowAuto": {
-    "description": "Label when the sleep window was auto-staged from the signals."
-  },
-  "sleepDetailWindowFallbackBody": "Staging could not find the edges, so the times are a best guess.",
-  "@sleepDetailWindowFallbackBody": {
-    "description": "Explanation shown under the fallback window label."
   },
   "sleepDetailWindowSol": "From the start of your window to asleep: {band}.",
   "@sleepDetailWindowSol": {
@@ -9204,44 +8614,6 @@
   "@sleepDetailUnitStage": {
     "description": "Unit label on the hypnogram chart frame."
   },
-  "sleepDetailTapDragCycles": "{n, plural, one{Tap or drag the chart for any moment. {n} cycle.} other{Tap or drag the chart for any moment. {n} cycles.}}",
-  "@sleepDetailTapDragCycles": {
-    "description": "Hint sentence under the hypnogram, stating the sleep-cycle count with no average available.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "sleepDetailTapDragCyclesAvg": "{n, plural, one{Tap or drag the chart for any moment. {n} cycle, {avg} on average.} other{Tap or drag the chart for any moment. {n} cycles, {avg} on average.}}",
-  "@sleepDetailTapDragCyclesAvg": {
-    "description": "Hint sentence under the hypnogram, stating the sleep-cycle count and its average length.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "avg": {
-        "type": "String"
-      }
-    }
-  },
-  "sleepDetailTapDragNone": "Tap or drag the chart for any moment of the night.",
-  "@sleepDetailTapDragNone": {
-    "description": "Hint sentence under the hypnogram when there were no complete sleep cycles."
-  },
-  "sleepDetailNoWakeups": "No wake-ups of 5 minutes or more; shorter ones are invisible to a wrist.",
-  "@sleepDetailNoWakeups": {
-    "description": "Sentence describing a night with zero qualifying wake-ups."
-  },
-  "sleepDetailAtLeastWakeups": "{n, plural, one{At least {n} wake-up of 5 minutes or more; shorter ones are invisible to a wrist.} other{At least {n} wake-ups of 5 minutes or more; shorter ones are invisible to a wrist.}}",
-  "@sleepDetailAtLeastWakeups": {
-    "description": "Sentence stating a floor count of wake-ups of 5+ minutes.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "sleepDetailLongestStretch": "Longest unbroken stretch {longest}.",
   "@sleepDetailLongestStretch": {
     "description": "Sentence stating the longest unbroken sleep stretch of the night.",
@@ -9292,10 +8664,6 @@
   "@sleepDetailBreathing": {
     "description": "Label for the breathing-rate signal (title case)."
   },
-  "sleepDetailTemp": "Temp",
-  "@sleepDetailTemp": {
-    "description": "Short label for skin temperature in the scrub readout card."
-  },
   "sleepDetailTempRelative": "Temp (rel.)",
   "@sleepDetailTempRelative": {
     "description": "Short label for the scrub readout card's skin-temperature value, which is a relative sensor deviation from that day's median, not degrees. Keep the 'relative' meaning."
@@ -9303,10 +8671,6 @@
   "sleepDetailNotMeasuredCap": "Not measured",
   "@sleepDetailNotMeasuredCap": {
     "description": "Capitalized, standalone label shown in place of a stage pill when the instant was not recorded."
-  },
-  "sleepDetailNoSignalAtMoment": "No signal recorded at this moment.",
-  "@sleepDetailNoSignalAtMoment": {
-    "description": "Message shown in the scrub card when no signal is available at the scrubbed instant."
   },
   "sleepDetailStageAwake": "Awake",
   "@sleepDetailStageAwake": {
@@ -9380,10 +8744,6 @@
   "@sleepDetailMoreThanUsual": {
     "description": "Verdict phrase: this night's deep sleep was more than usual."
   },
-  "sleepDetailAsleepWhileInBed": "Asleep while in bed",
-  "@sleepDetailAsleepWhileInBed": {
-    "description": "Row label in the 'against your usual' comparison: sleep efficiency."
-  },
   "sleepDetailLowerThanUsual": "lower than usual",
   "@sleepDetailLowerThanUsual": {
     "description": "Verdict phrase: sleep efficiency was lower than usual."
@@ -9400,10 +8760,6 @@
         "type": "String"
       }
     }
-  },
-  "sleepDetailFellAsleep": "Fell asleep",
-  "@sleepDetailFellAsleep": {
-    "description": "Row label in the 'against your usual' comparison: sleep onset time."
   },
   "sleepDetailEarlierThanUsual": "earlier than usual",
   "@sleepDetailEarlierThanUsual": {
@@ -9582,14 +8938,6 @@
       }
     }
   },
-  "sleepDetailNoOvernightTitle": "No overnight signal lines",
-  "@sleepDetailNoOvernightTitle": {
-    "description": "Status card title when no overnight signal lines were recorded."
-  },
-  "sleepDetailNoOvernightBody": "No overnight recordings reached this day.",
-  "@sleepDetailNoOvernightBody": {
-    "description": "Status card body explaining why no overnight signals exist."
-  },
   "sleepDetailSolUnder15": "under 15 minutes",
   "@sleepDetailSolUnder15": {
     "description": "Sleep-onset-latency band label for under 15 minutes."
@@ -9621,10 +8969,6 @@
   "workoutTabHistory": "History",
   "@workoutTabHistory": {
     "description": "Workout screen sub-tab label"
-  },
-  "workoutScreenTitle": "Workout",
-  "@workoutScreenTitle": {
-    "description": "Workout screen title"
   },
   "workoutStartSessionLabel": "START A SESSION",
   "@workoutStartSessionLabel": {
@@ -9783,10 +9127,6 @@
   "@workoutAddWeightFix": {
     "description": "Fix action label on the missing-weight card"
   },
-  "workoutCalorieEstimatesTitle": "Calorie figures are estimates",
-  "@workoutCalorieEstimatesTitle": {
-    "description": "StatusCard title reminding calories are estimated"
-  },
   "workoutSuggestionsTitle": "{n, plural, one{{n} effort we spotted but did not log} other{{n} efforts we spotted but did not log}}",
   "@workoutSuggestionsTitle": {
     "description": "Title of the detected-but-unlogged effort card on History",
@@ -9924,15 +9264,6 @@
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "workoutImportFailed": "Failed: {error}",
-  "@workoutImportFailed": {
-    "description": "Import status note when the sync throws",
-    "placeholders": {
-      "error": {
-        "type": "String"
       }
     }
   },
@@ -10183,25 +9514,6 @@
   "@activitySetupNoMetEstimate": {
     "description": "Shown instead of a calorie estimate when the activity has no published MET (e.g. General workout, Padel)"
   },
-  "activitySummaryCalorieNoMet": "Estimated from your heart rate and weight. This activity has no published effort level, so none is used.",
-  "@activitySummaryCalorieNoMet": {
-    "description": "Calorie basis line on the summary screen for a session whose activity has no published MET (e.g. General workout, Padel)"
-  },
-  "activitySetupCalorieEstimate": "About {est} kcal per {minutes} min, from the activity's effort level ({met}× resting) and your weight.",
-  "@activitySetupCalorieEstimate": {
-    "description": "Calorie estimate line on the activity setup screen, e.g. 'About 250 kcal per 30 min, from 8.0 MET and your weight.'",
-    "placeholders": {
-      "est": {
-        "type": "int"
-      },
-      "minutes": {
-        "type": "int"
-      },
-      "met": {
-        "type": "String"
-      }
-    }
-  },
   "activitySetupTrackSets": "Sets, reps and load — logged by you",
   "@activitySetupTrackSets": {
     "description": "What this session type will record — strength training tracked by sets"
@@ -10271,17 +9583,9 @@
   "@activityPickerNoMatchTitle": {
     "description": "Status card title when a search finds no matching activity"
   },
-  "activityPickerNoMatchBody": "The catalogue covers about seventy activities with a published energy cost. Pick the closest one.",
-  "@activityPickerNoMatchBody": {
-    "description": "Status card body when a search finds no matching activity"
-  },
   "activityPickerQuickStart": "QUICK START",
   "@activityPickerQuickStart": {
     "description": "Section heading over the quick-start row when the user has no activity history"
-  },
-  "activityPickerRecent": "RECENT",
-  "@activityPickerRecent": {
-    "description": "Section heading over the recent-activities row"
   },
   "activityPickerMostDone": "MOST DONE",
   "@activityPickerMostDone": {
@@ -10301,19 +9605,6 @@
     "description": "Semantic label for removing an activity from favorites",
     "placeholders": {
       "name": {
-        "type": "String"
-      }
-    }
-  },
-  "activityPickerCalorieEstimatesTitle": "Calorie figures are estimates",
-  "@activityPickerCalorieEstimatesTitle": {
-    "description": "Status card title explaining that calorie figures are estimates"
-  },
-  "activityPickerMetValue": "{met}× resting",
-  "@activityPickerMetValue": {
-    "description": "MET value shown on an activity row when no calorie estimate is available, e.g. '8.0 MET'",
-    "placeholders": {
-      "met": {
         "type": "String"
       }
     }
@@ -10660,10 +9951,6 @@
   "@activityShareOpenFailed": {
     "description": "Snackbar shown when the OS share sheet fails to open"
   },
-  "activitySharePhotoHeader": "YOUR PHOTO",
-  "@activitySharePhotoHeader": {
-    "description": "Section eyebrow header above the photo picker row on the share screen"
-  },
   "activityShareAddPhoto": "Add a photo",
   "@activityShareAddPhoto": {
     "description": "Row label when no photo has been chosen yet for the share card"
@@ -10672,17 +9959,9 @@
   "@activityShareChangePhoto": {
     "description": "Row label when a photo has already been chosen, to pick a different one"
   },
-  "activitySharePhotoHint": "From this phone. Nothing is uploaded",
-  "@activitySharePhotoHint": {
-    "description": "Subtitle under the photo row explaining the photo stays on-device"
-  },
   "activityShareRemovePhoto": "Remove the photo",
   "@activityShareRemovePhoto": {
     "description": "Row label/button to remove the chosen photo from the share card"
-  },
-  "activityShareBasemapHeader": "BASEMAP",
-  "@activityShareBasemapHeader": {
-    "description": "Section eyebrow header above the basemap toggle row on the share screen"
   },
   "activityShareDrawMap": "Draw the real map",
   "@activityShareDrawMap": {
@@ -10712,10 +9991,6 @@
   "@activityShareStatusPrivateTitle": {
     "description": "Status card title shown when the session being shared is marked private"
   },
-  "activityShareStatusPrivateBody": "Hidden from summaries and exports.",
-  "@activityShareStatusPrivateBody": {
-    "description": "Status card body explaining a private session is hidden from summaries and exports"
-  },
   "activityPosterFormatPost": "Post",
   "@activityPosterFormatPost": {
     "description": "Format switcher label for the 1:1 feed post crop of the share card"
@@ -10727,10 +10002,6 @@
   "activitySummaryRpeHeadline": "How hard did that feel?",
   "@activitySummaryRpeHeadline": {
     "description": "Header of the TS-09 post-session effort rating card"
-  },
-  "activitySummaryRpeBody": "Your own rating of the effort. It is a feeling, not a measurement — which is the point, because it can disagree with the numbers above.",
-  "@activitySummaryRpeBody": {
-    "description": "Explanatory body text under the effort rating card header"
   },
   "activitySummaryRateEffort": "Rate this effort {n} of 10",
   "@activitySummaryRateEffort": {
@@ -10766,10 +10037,6 @@
   "@activitySummaryChangeType": {
     "description": "Semantic label on the pencil icon that lets the user correct the activity type"
   },
-  "activitySummaryShareToStrava": "Share to Strava",
-  "@activitySummaryShareToStrava": {
-    "description": "Label on the button that exports the recorded route as a GPX file to the OS share sheet for manual upload to Strava (or anywhere else that reads GPX) — no Strava account or API call involved"
-  },
   "activitySummaryUnsavedTitle": "This session is not saved yet",
   "@activitySummaryUnsavedTitle": {
     "description": "Title of the status card shown when a finished session failed to save"
@@ -10790,10 +10057,6 @@
   "@activitySummaryPrivate": {
     "description": "Pill label shown next to the hero stat when the session is marked private"
   },
-  "activitySummaryStepsBasis": "Steps came from the strap's own motion sensor, which only counts them on foot.",
-  "@activitySummaryStepsBasis": {
-    "description": "Sentence explaining where the step count came from, appended to the calorie basis note"
-  },
   "activitySummaryCaloriesNeedWeight": "Calories need your weight.",
   "@activitySummaryCaloriesNeedWeight": {
     "description": "Calorie basis note when the user has no weight on file"
@@ -10805,24 +10068,6 @@
   "activitySummaryNoCalorieWithStrain": "No calories for this session: set your maximum and resting heart rates to get them. Strain above is the measured effort, on 0–21.",
   "@activitySummaryNoCalorieWithStrain": {
     "description": "Calorie basis note when there is no calorie figure but a strain figure exists"
-  },
-  "activitySummaryCalorieNoHr": "Estimated from the activity's effort level ({met}× resting) and your weight. No heart rate reached this session.",
-  "@activitySummaryCalorieNoHr": {
-    "description": "Calorie basis note when calories were estimated from MET and weight with no heart rate",
-    "placeholders": {
-      "met": {
-        "type": "String"
-      }
-    }
-  },
-  "activitySummaryCalorieWithHr": "Estimated from the activity's effort level ({met}× resting), your weight and heart rate.",
-  "@activitySummaryCalorieWithHr": {
-    "description": "Calorie basis note when calories were estimated using heart rate too",
-    "placeholders": {
-      "met": {
-        "type": "String"
-      }
-    }
   },
   "activitySummaryNothingLoggedWithLoad": "Nothing was logged with a load",
   "@activitySummaryNothingLoggedWithLoad": {
@@ -11353,10 +10598,6 @@
   "@activityLiveAddExerciseTitle": {
     "description": "Live strength screen: title of the sheet for adding another exercise."
   },
-  "activityLiveChooseExerciseBody": "Pick the first exercise before logging a set.",
-  "@activityLiveChooseExerciseBody": {
-    "description": "Empty live-strength state before an exercise has been selected."
-  },
   "activityLiveChangeExercise": "Change exercise",
   "@activityLiveChangeExercise": {
     "description": "Accessibility label for changing the current strength exercise."
@@ -11389,10 +10630,6 @@
   "activityLiveBestLabel": "Best",
   "@activityLiveBestLabel": {
     "description": "Live strength screen: header over the lifter's best-ever set for this exercise."
-  },
-  "activityLiveBodyweightExcludedNote": "Bodyweight — left out of volume",
-  "@activityLiveBodyweightExcludedNote": {
-    "description": "Live strength screen: note shown when the set is logged as bodyweight-only."
   },
   "activityLiveBodyweightOnly": "bodyweight only",
   "@activityLiveBodyweightOnly": {
@@ -11727,10 +10964,6 @@
   "@activityLivePrivateSession": {
     "description": "Live measured session: badge shown for a private session."
   },
-  "activityLiveRecordingRoute": "Recording route",
-  "@activityLiveRecordingRoute": {
-    "description": "Live measured session: pill shown while a GPS route is actively recording."
-  },
   "activityLiveRepsBodyweightRow": "{n, plural, one{{n} rep · bodyweight} other{{n} reps · bodyweight}}",
   "@activityLiveRepsBodyweightRow": {
     "description": "Live strength screen: 'N reps · bodyweight' row in the this-exercise set list.",
@@ -11790,15 +11023,6 @@
   "activityLiveRouteFootnoteNoDistance": "Distance appears once GPS settles.",
   "@activityLiveRouteFootnoteNoDistance": {
     "description": "Live measured session: route-chart footnote before any distance has been computed."
-  },
-  "activityLiveRouteFootnoteWithDistance": "{distance} from the fixes recorded so far.",
-  "@activityLiveRouteFootnoteWithDistance": {
-    "description": "Live measured session: route-chart footnote naming the distance recorded so far.",
-    "placeholders": {
-      "distance": {
-        "type": "String"
-      }
-    }
   },
   "activityLiveRouteSoFarTitle": "Route so far",
   "@activityLiveRouteSoFarTitle": {
@@ -11946,14 +11170,6 @@
   "gesturesItDoesTitle": "Action",
   "@gesturesItDoesTitle": {
     "description": "Heading for the group of selectable double-tap actions"
-  },
-  "gesturesNoPhoneActionsTitle": "Nothing on the phone?",
-  "@gesturesNoPhoneActionsTitle": {
-    "description": "Heading shown when no phone-side actions are available"
-  },
-  "gesturesNoPhoneActionsBody": "Ring my phone and flashlight are missing because the app could not reach the system to ask what’s allowed. Reopen the app and come back.",
-  "@gesturesNoPhoneActionsBody": {
-    "description": "Body text explaining why phone-native double-tap actions are missing"
   },
   "settingsBarcodeSaveFailed": "That could not be saved — it may be back next time you open the app.",
   "@settingsBarcodeSaveFailed": {
@@ -12171,10 +11387,6 @@
   "@settingsManageNotificationsRowSub": {
     "description": "Settings row subtitle for the manage-notifications row"
   },
-  "settingsGroupPreferences": "Preferences",
-  "@settingsGroupPreferences": {
-    "description": "Settings group heading for units/appearance/cycle-tracking"
-  },
   "settingsUnitsRowTitle": "Units",
   "@settingsUnitsRowTitle": {
     "description": "Settings row title cycling the measurement unit system"
@@ -12227,14 +11439,6 @@
   "@settingsCycleTrackingRowTitle": {
     "description": "Settings row title toggling cycle tracking"
   },
-  "settingsCycleTrackingRowSub": "Adds the Cycle tab to Wellness. Off hides it and keeps everything already logged",
-  "@settingsCycleTrackingRowSub": {
-    "description": "Settings row subtitle for the cycle-tracking toggle"
-  },
-  "settingsGroupYourData": "Your data",
-  "@settingsGroupYourData": {
-    "description": "Settings group heading for export/backup/health-write rows"
-  },
   "settingsExportBackupImportRowTitle": "Export, backup, import",
   "@settingsExportBackupImportRowTitle": {
     "description": "Settings row title opening the data screen"
@@ -12246,24 +11450,6 @@
   "settingsImportFoodCsvRowSub": "From MyNetDiary, MyFitnessPal and the like",
   "@settingsImportFoodCsvRowSub": {
     "description": "Subtitle of the import-food-CSV settings row."
-  },
-  "settingsFoodCsvImported": "Imported {n, plural, one{{n} item} other{{n} items}}.",
-  "@settingsFoodCsvImported": {
-    "description": "Snackbar after a CSV food-log import: how many entries were added.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsFoodCsvSkipped": "{n, plural, one{{n} row skipped} other{{n} rows skipped}}.",
-  "@settingsFoodCsvSkipped": {
-    "description": "Snackbar after a CSV food-log import: how many rows were skipped.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
   },
   "settingsFoodCsvImportFailed": "That CSV could not be imported.",
   "@settingsFoodCsvImportFailed": {
@@ -12280,10 +11466,6 @@
   "settingsExportBackupImportRowSub": "Spreadsheets, a full copy, and bringing history in",
   "@settingsExportBackupImportRowSub": {
     "description": "Settings row subtitle for the data screen entry"
-  },
-  "settingsGroupAutomation": "Automation",
-  "@settingsGroupAutomation": {
-    "description": "Settings group heading for double-tap and Tasker/Shortcuts rows"
   },
   "settingsDoubleTapRowTitle": "Double-tap",
   "@settingsDoubleTapRowTitle": {
@@ -12316,10 +11498,6 @@
   "settingsTaskerShortcutsRowTitle": "Tasker and Shortcuts",
   "@settingsTaskerShortcutsRowTitle": {
     "description": "Settings row title opening the automation screen"
-  },
-  "settingsTaskerShortcutsRowSub": "Android only for events out. iOS can buzz the band but cannot be triggered by it",
-  "@settingsTaskerShortcutsRowSub": {
-    "description": "Settings row subtitle stating the Android/iOS automation asymmetry"
   },
   "settingsGroupPrivacy": "Privacy",
   "@settingsGroupPrivacy": {
@@ -12429,10 +11607,6 @@
   "@settingsNotificationsNavTitle": {
     "description": "Title of the notification settings screen"
   },
-  "settingsNotificationsNavSub": "WHAT MAY INTERRUPT YOU",
-  "@settingsNotificationsNavSub": {
-    "description": "Subtitle under the notification settings screen title"
-  },
   "settingsNotificationsOffSystemTitle": "Notifications are off at the system level",
   "@settingsNotificationsOffSystemTitle": {
     "description": "Status card title when OS-level notification permission is denied"
@@ -12509,10 +11683,6 @@
   "@settingsDetectedWorkoutsRowTitle": {
     "description": "Notification row title for auto-detected workout prompts"
   },
-  "settingsDetectedWorkoutsRowSub": "Ask about efforts the band spotted that you did not start. Off hides the prompt and the review cards; the band goes on measuring either way",
-  "@settingsDetectedWorkoutsRowSub": {
-    "description": "Notification row subtitle for auto-detected workout prompts"
-  },
   "settingsMovementNudgeRowTitle": "Movement nudge",
   "@settingsMovementNudgeRowTitle": {
     "description": "Notification row title for the sedentary-movement nudge"
@@ -12585,10 +11755,6 @@
   "@settingsQuietHoursRowTitle": {
     "description": "Settings row title toggling quiet hours"
   },
-  "settingsQuietHoursRowSub": "Nothing buzzes inside this window",
-  "@settingsQuietHoursRowSub": {
-    "description": "Settings row subtitle for the quiet-hours toggle"
-  },
   "settingsQuietHoursStartsRowTitle": "Starts",
   "@settingsQuietHoursStartsRowTitle": {
     "description": "Settings row title for the quiet-hours start time"
@@ -12600,14 +11766,6 @@
   "settingsHealthExceptionsBreakThroughRowTitle": "Health exceptions break through",
   "@settingsHealthExceptionsBreakThroughRowTitle": {
     "description": "Settings row title toggling whether health-exception alerts bypass quiet hours"
-  },
-  "settingsAlarmNotOnListTitle": "The alarm is not on this list",
-  "@settingsAlarmNotOnListTitle": {
-    "description": "Status card title clarifying the alarm has its own off switch"
-  },
-  "settingsAlarmNotOnListBody": "Cancel it on the Alarm screen instead.",
-  "@settingsAlarmNotOnListBody": {
-    "description": "Status card body directing to the alarm screen to cancel it"
   },
   "settingsImportNoPermission": "{store} did not grant those fields. Nothing was read.",
   "@settingsImportNoPermission": {
@@ -12748,25 +11906,9 @@
   "@settingsSyncFinishesExtras": {
     "description": "Technical detail line listing the broadcast intent's extras"
   },
-  "settingsNeverSendSectionTitle": "What it will never send",
-  "@settingsNeverSendSectionTitle": {
-    "description": "Section heading listing what the automation event never includes"
-  },
-  "settingsNeverSendBody": "No recovery, strain or sleep score is sent, on either platform. A missing number would arrive as a bare zero. Sync facts go out, not measurements.",
-  "@settingsNeverSendBody": {
-    "description": "Section body listing what the automation event never includes"
-  },
   "settingsBuzzFromShortcutSectionTitle": "Buzzing the band from a shortcut",
   "@settingsBuzzFromShortcutSectionTitle": {
     "description": "Section heading explaining the inbound band-buzz endpoint"
-  },
-  "settingsBuzzFromShortcutAndroidBody": "Send wtf.openstrap.openstrap_edge.BUZZ_STRAP with this token as the “token” string extra. Without it any app on the phone could buzz your band.",
-  "@settingsBuzzFromShortcutAndroidBody": {
-    "description": "Section body on Android explaining how to trigger the band buzz"
-  },
-  "settingsBuzzFromShortcutIosBody": "This direction works on iOS: a shortcut you run yourself can reach the app. What it cannot do is run itself when the band syncs.",
-  "@settingsBuzzFromShortcutIosBody": {
-    "description": "Section body on iOS explaining the inbound band-buzz endpoint"
   },
   "settingsNoTokenYet": "No token yet — reopen this screen.",
   "@settingsNoTokenYet": {
@@ -13331,15 +12473,6 @@
   "@ecgFailedTimeout": {
     "description": "WHOOP MG ECG: No result within two minutes."
   },
-  "ecgFailedGeneric": "The band did not accept the reading ({reason}).",
-  "@ecgFailedGeneric": {
-    "description": "WHOOP MG ECG: The band did not accept the reading ({reason}).",
-    "placeholders": {
-      "reason": {
-        "type": "String"
-      }
-    }
-  },
   "ecgBusy": "Finish the other live session first.",
   "@ecgBusy": {
     "description": "WHOOP MG ECG: Finish the other live session first."
@@ -13597,7 +12730,6 @@
   "activityLoadFailed": "Could not load activities. Try again.",
   "activityReviewProblem": "Could not finish",
   "activityReview": "Review",
-  "activityLoading": "Loading…",
   "activityPending": "{count} to review",
   "@activityPending": {
     "placeholders": {
@@ -13621,7 +12753,6 @@
   "activityEditNap": "Edit nap",
   "activityEditWorkout": "Edit workout",
   "activityNapAlerts": "Detected naps",
-  "activityPushHint": "Push alerts only. Suggestions remain in Detected activities.",
   "devicesWornOn": "Worn on",
   "@devicesWornOn": {
     "description": "Step calibration wearing-location setting"
@@ -13662,14 +12793,7 @@
   "@devicesWornOtherSub": {
     "description": "Step calibration wearing-location setting"
   },
-  "tabHome": "Home",
   "tabHealth": "Health",
-  "tabNutrition": "Nutrition",
-  "tabWorkout": "Workout",
-  "tabWellness": "Wellness",
-  "@tabHome": {
-    "description": "Bottom tab bar labels (tabHome..tabWellness). Keep short; the five must read as different words."
-  },
   "activityCatalogueName": "{key, select, other{{name}}}",
   "@activityCatalogueName": {
     "description": "Display name only. Never persist translated activity or group names.",
@@ -13679,15 +12803,6 @@
       },
       "name": {
         "type": "String"
-      }
-    }
-  },
-  "supplementSmartWindowMinutes": "{m} min before wake time",
-  "@supplementSmartWindowMinutes": {
-    "description": "Presentation-only text; interpolated values remain unchanged.",
-    "placeholders": {
-      "m": {
-        "type": "int"
       }
     }
   },
@@ -14253,10 +13368,6 @@
       }
     }
   },
-  "supplementADeviationNotATemperaturefc109f": "A deviation, not a temperature. Imported nights carry different units, so they are not charted together.",
-  "@supplementADeviationNotATemperaturefc109f": {
-    "description": "Presentation-only text for existing interface, exports or notifications."
-  },
   "supplementADoseIsDue1543e3": "A dose is due.",
   "@supplementADoseIsDue1543e3": {
     "description": "Presentation-only text for existing interface, exports or notifications."
@@ -14331,10 +13442,6 @@
   },
   "supplementBloodOxygen8cd845": "Blood oxygen",
   "@supplementBloodOxygen8cd845": {
-    "description": "Presentation-only text for existing interface, exports or notifications."
-  },
-  "supplementBreathingRateRecoveredFromRespiratory66461f": "Breathing rate recovered from respiratory sinus arrhythmia — the periodic modulation breathing imposes on beat timing — over a grid of candidate rates.",
-  "@supplementBreathingRateRecoveredFromRespiratory66461f": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementBreathingVariability99a552": "Breathing variability",
@@ -14589,16 +13696,8 @@
   "@supplementMorningCortisolc31c55": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementMotionCoprocessord1ef3c": "Motion coprocessor",
-  "@supplementMotionCoprocessord1ef3c": {
-    "description": "Presentation-only text for existing interface, exports or notifications."
-  },
   "supplementMovementMinutes4670da": "Movement minutes",
   "@supplementMovementMinutes4670da": {
-    "description": "Presentation-only text for existing interface, exports or notifications."
-  },
-  "supplementNightToNightCoefficientOf0cae4a": "Night-to-night coefficient of variation of RMSSD.",
-  "@supplementNightToNightCoefficientOf0cae4a": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementNightlySweepe95625": "Nightly sweep",
@@ -14701,10 +13800,6 @@
   "@supplementREMSleepd0c12b": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementRMSSDOverTheLongestArtefact4d9ff2": "RMSSD over the longest artefact-free window during sleep. Beat timing is recovered from the band's 1 Hz records and corrected by the Lipponen–Tarvainen method before any statistic is taken. Pulse-derived, so this is PRV: real and trendable, but not ECG HRV.",
-  "@supplementRMSSDOverTheLongestArtefact4d9ff2": {
-    "description": "Presentation-only text for existing interface, exports or notifications."
-  },
   "supplementReadingYourFoodLog4efdaa": "Reading your food log…",
   "@supplementReadingYourFoodLog4efdaa": {
     "description": "Presentation-only text for existing interface, exports or notifications."
@@ -14747,10 +13842,6 @@
   },
   "supplementSetStepGoalb12cf1": "Set step goal",
   "@supplementSetStepGoalb12cf1": {
-    "description": "Presentation-only text for existing interface, exports or notifications."
-  },
-  "supplementShownTonightOnVitalsa1d4ef": "Shown tonight on Vitals",
-  "@supplementShownTonightOnVitalsa1d4ef": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementSkinTemperatureElevated8165c1": "Skin temperature elevated",
@@ -15270,10 +14361,6 @@
   "@supplementWorseThanUsual06f439": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementWristOptical06ad7e": "wrist optical",
-  "@supplementWristOptical06ad7e": {
-    "description": "Presentation-only text for existing interface, exports or notifications."
-  },
   "presentationBluetoothHeartRateSensor": "Bluetooth heart rate sensor",
   "presentationGarminWatch": "Garmin watch",
   "presentationPolarSensor": "Polar sensor",
@@ -15474,21 +14561,9 @@
   "@devicesWhatItDoesBeats": {
     "description": "Row sub: a workout sensor ranked for beat timing."
   },
-  "pairSensorExplainerWorkout": "Heart rate for workouts; it doesn’t replace your band. It records while a workout runs, once checked against the hardware; until then it records nothing.",
-  "@pairSensorExplainerWorkout": {
-    "description": "Explanatory body before pairing a workout sensor (chest strap, arm band)."
-  },
   "pairSensorExplainerCoros": "A sports watch. Each sync reads battery and a few seconds of heart rate. No workout uses it, and its readings never feed a score.",
   "@pairSensorExplainerCoros": {
     "description": "Explanatory body before pairing a Coros watch (synced in short windows, never armed by a workout)."
-  },
-  "pairSensorExplainerWearable": "Its own records are saved and labelled as its own. Working out our numbers from it (sleep, resting heart rate, strain) is experimental and off for now.",
-  "@pairSensorExplainerWearable": {
-    "description": "Explanatory body before pairing a watch, ring or band that is not the primary band."
-  },
-  "pairSensorExplainerMeasurement": "Its readings are saved under its name. Using them in your profile is experimental and off until it’s been checked against the hardware.",
-  "@pairSensorExplainerMeasurement": {
-    "description": "Explanatory body before pairing a scale or thermometer."
   },
   "pairSensorKeyReplacesTitle": "Pairing replaces the Oura app's key",
   "@pairSensorKeyReplacesTitle": {
@@ -16338,22 +15413,6 @@
   "@healthWellbeingTitle": {
     "description": "Health tab section with doors to mind, habits, medication and cycle."
   },
-  "healthWellbeingMindSub": "Breathing, mood and the journal",
-  "@healthWellbeingMindSub": {
-    "description": "Health tab: subtitle of the Mind door."
-  },
-  "healthWellbeingHabitsSub": "Daily habits, counted as days kept",
-  "@healthWellbeingHabitsSub": {
-    "description": "Health tab: subtitle of the Habits door."
-  },
-  "healthWellbeingMedsSub": "Today's doses and the last week",
-  "@healthWellbeingMedsSub": {
-    "description": "Health tab: subtitle of the Medication door."
-  },
-  "healthWellbeingCycleSub": "Log your period and see where you are in the cycle",
-  "@healthWellbeingCycleSub": {
-    "description": "Health tab: subtitle of the Cycle door."
-  },
   "activityStepsFoodTitle": "Steps and food",
   "@activityStepsFoodTitle": {
     "description": "Activity tab section with doors to steps and nutrition."
@@ -16466,10 +15525,6 @@
       }
     }
   },
-  "deviceUseScoresTitle": "Use this device for scores",
-  "@deviceUseScoresTitle": {
-    "description": "Device page: switch title on a paired non-WHOOP wearable. On makes it the wearable the app's scores come from."
-  },
   "deviceUseMainTitle": "Your device for scores",
   "@deviceUseMainTitle": {
     "description": "Title of the Beta row on a paired wearable's page. A wearable is the one device the scores come from."
@@ -16493,40 +15548,6 @@
   "deviceUseWorking": "Updating your days…",
   "@deviceUseWorking": {
     "description": "Device page: shown under the use switch while past days are being recalculated after it was flipped."
-  },
-  "deviceUseSheetTitle": "Use {device} for scores?",
-  "@deviceUseSheetTitle": {
-    "description": "Confirmation sheet title before a wearable starts feeding scores.",
-    "placeholders": {
-      "device": {
-        "type": "String"
-      }
-    }
-  },
-  "deviceUseSheetWhat": "This device becomes the one your scores come from. Past days with its data are worked out again. Some values are estimates, and they're labelled.",
-  "@deviceUseSheetWhat": {
-    "description": "Confirmation sheet: what turning a wearable on does."
-  },
-  "deviceUseSheetSwitch": "Only one device can do this at a time, so {other} will be switched off.",
-  "@deviceUseSheetSwitch": {
-    "description": "Confirmation sheet: shown when another wearable is feeding scores now; it stops when this one starts.",
-    "placeholders": {
-      "other": {
-        "type": "String"
-      }
-    }
-  },
-  "deviceUseSheetOff": "You can turn it off any time. Whatever it added is then taken back out.",
-  "@deviceUseSheetOff": {
-    "description": "Confirmation sheet: the switch can be turned off, and the device's contribution is removed."
-  },
-  "deviceUseSheetConfirm": "Use it",
-  "@deviceUseSheetConfirm": {
-    "description": "Confirmation sheet: confirm button."
-  },
-  "deviceUseSheetCancel": "Not now",
-  "@deviceUseSheetCancel": {
-    "description": "Confirmation sheet: cancel button."
   },
   "settingsReportIssueRowTitle": "Report an issue",
   "@settingsReportIssueRowTitle": {
@@ -16740,15 +15761,6 @@
   "reportMyReportsGroup": "My reports",
   "@reportMyReportsGroup": {
     "description": "Issue report: heading over reports sent from this phone."
-  },
-  "reportMyReportsSub": "Tap to delete it now. Otherwise it's deleted on {date}",
-  "@reportMyReportsSub": {
-    "description": "Issue report: row subtitle for a sent report.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
   },
   "reportDelete": "Delete",
   "@reportDelete": {
@@ -17137,7 +16149,6 @@
   "stepCalRoutineTooShort": "That routine ended before the timer finished. Keep going until it completes.",
   "stepCalSaveFailed": "Could not save that calibration.",
   "stepCalDoneGait": "Saved. You counted {count} steps and the band saw {band} steps. From now on this kind of walking is corrected by {pct}%.",
-  "stepCalDoneHousehold": "Saved. Your phone counted {count} steps of the {band} steps the band saw. Household movement is now scaled to {gain}.",
   "@stepCalCalibrated": {
     "description": "Badge on a category row: how many supervised routines are behind its gain.",
     "placeholders": {
@@ -17165,20 +16176,6 @@
       },
       "pct": {
         "type": "int"
-      }
-    }
-  },
-  "@stepCalDoneHousehold": {
-    "description": "Result of a household calibration: the phone's count (the reference), the band's count, and the resulting scale as a fixed-2 string.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "band": {
-        "type": "int"
-      },
-      "gain": {
-        "type": "String"
       }
     }
   },
@@ -17912,10 +16909,6 @@
   "@guideBackToGuide": {
     "description": "Button on the off-path guide card that returns to the last screen of the guide."
   },
-  "guideDoneTitle": "Done",
-  "@guideDoneTitle": {
-    "description": "Title of the guide card after the last step."
-  },
   "guideDoneBody": "That was the last step.",
   "@guideDoneBody": {
     "description": "Body of the guide card after the last step."
@@ -18156,26 +17149,6 @@
       }
     }
   },
-  "guideAlarmMissingTitle": "Don't see \"{group}\"?",
-  "@guideAlarmMissingTitle": {
-    "description": "Footer card title: the user cannot see the weekly schedule. {group} is its in-app heading.",
-    "placeholders": {
-      "group": {
-        "type": "String",
-        "description": "Heading of the weekly schedule"
-      }
-    }
-  },
-  "guideAlarmMissingBody": "**{group}** only shows while your band is connected. Keep the band close to your phone, wait for it to connect, then look again.",
-  "@guideAlarmMissingBody": {
-    "description": "Footer card body: why the weekly schedule can be missing (the band is not connected).",
-    "placeholders": {
-      "group": {
-        "type": "String",
-        "description": "Heading of the weekly schedule"
-      }
-    }
-  },
   "guideAddNapTitle": "Where to log a nap yourself",
   "@guideAddNapTitle": {
     "description": "Title of the navigation guide for adding a nap by hand."
@@ -18374,20 +17347,6 @@
       }
     }
   },
-  "guideFixTimesBackBody": "**{back}** only shows after you set or confirm the times yourself, while the whole night's recordings are still stored.",
-  "@guideFixTimesBackBody": {
-    "description": "Footer card body: Back to automatic needs user-set or confirmed times and recordings for the whole night.",
-    "placeholders": {
-      "back": {
-        "type": "String",
-        "description": "Name of the Back to automatic button"
-      }
-    }
-  },
-  "guideFixTimesAskTitle": "What the pickers ask",
-  "@guideFixTimesAskTitle": {
-    "description": "Footer card title: explains the two time pickers that open."
-  },
   "guideFixTimesAskBody": "First the time you went to bed, then the time you got up. The night is worked out again from those two times.",
   "@guideFixTimesAskBody": {
     "description": "Footer card body."
@@ -18485,16 +17444,6 @@
       "start": {
         "type": "String",
         "description": "Name of the Start button"
-      }
-    }
-  },
-  "guideStartStep4": "To stop, tap the red square (**{finish}**). You land on the summary of your session.",
-  "@guideStartStep4": {
-    "description": "Step 4 caption. {finish} is the accessibility label of the red stop button.",
-    "placeholders": {
-      "finish": {
-        "type": "String",
-        "description": "Accessibility label of the finish button"
       }
     }
   },
@@ -18697,15 +17646,6 @@
       }
     }
   },
-  "welcomeCorruptTables": "{tables} could not be read — SQLite reported the file itself as corrupted for those tables. Every other table imported normally.",
-  "@welcomeCorruptTables": {
-    "description": "Some tables in an imported backup were corrupted.",
-    "placeholders": {
-      "tables": {
-        "type": "String"
-      }
-    }
-  },
   "welcomeRejectsMore": "{shown}; and {count} more.",
   "@welcomeRejectsMore": {
     "description": "Tail of the refused-rows list: the first few, then how many more.",
@@ -18777,14 +17717,6 @@
   "aiBriefingUnknownBody": "This note was saved before the app recorded where briefings go, so it can’t say where these numbers were sent.",
   "@aiBriefingUnknownBody": {
     "description": "AI briefing, what-was-sent banner: a briefing saved before its endpoint was recorded."
-  },
-  "alarmAllDays": "All days",
-  "@alarmAllDays": {
-    "description": "Snackbar action: copy the wake time just set to every weekday."
-  },
-  "alarmCopiedToAllDays": "Wake time copied to every day",
-  "@alarmCopiedToAllDays": {
-    "description": "Snackbar: wake time copied to every weekday."
   },
   "coachSignInOpenRouter": "Sign in with OpenRouter",
   "@coachSignInOpenRouter": {
@@ -18914,11 +17846,9 @@
       }
     }
   },
-  "ghostLoading": "Loading your ghost",
   "ghostLoadFailed": "Could not load that ghost's route",
   "ghostYou": "You",
   "ghostGhostLegend": "Ghost",
-  "ghostSummaryTitle": "Ghost race",
   "ghostWon": "You beat your ghost by {t}",
   "@ghostWon": {
     "placeholders": {
@@ -19053,15 +17983,6 @@
   "settingsHealthOpenSystemSub": "To change a {store} choice: Settings → Health → Data Access & Devices",
   "@settingsHealthOpenSystemSub": {
     "description": "Subtitle of the row that opens the OS settings app",
-    "placeholders": {
-      "store": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsHealthFootnote": "{store} reports the write status of each data type. The status is re-read every time the app is opened; changes made in the system settings appear there.",
-  "@settingsHealthFootnote": {
-    "description": "Footnote on the health-store screen explaining the status read and re-check",
     "placeholders": {
       "store": {
         "type": "String"
@@ -19523,14 +18444,6 @@
   "@workoutLogPastBodyNoScores": {
     "description": "Vitals only: body of the 'Did something the band missed?' card, saying measured instead of scored"
   },
-  "logWorkoutMeasuredTitle": "Measured from what the band recorded",
-  "@logWorkoutMeasuredTitle": {
-    "description": "Vitals only: Log a past workout, title of the note saying the session comes from the band's recording"
-  },
-  "logWorkoutMeasuredBody": "Calories come from your heart rate within these times. Nothing is guessed from duration.",
-  "@logWorkoutMeasuredBody": {
-    "description": "Vitals only: body of that note, without strain"
-  },
   "logWorkoutUnmeasuredSaved": "Saved. No heart rate was recorded over that window, so it has no calorie figure — the times are all this one carries.",
   "@logWorkoutUnmeasuredSaved": {
     "description": "Vitals only: shown after saving a logged workout whose window has no heart rate"
@@ -19732,10 +18645,6 @@
   "@coachStarterVitals": {
     "description": "Coach starter question in Vitals only."
   },
-  "cycleComparisonNotCorrectionVitals": "A comparison, not a correction. Your readings are not adjusted by this, and nothing here is a training instruction.",
-  "@cycleComparisonNotCorrectionVitals": {
-    "description": "Cycle screen footnote in Vitals only."
-  },
   "devicesPhoneCountingBodyVitals": "Your phone only counts steps. Pair a band for heart rate, sleep and temperature.",
   "@devicesPhoneCountingBodyVitals": {
     "description": "Devices screen, phone steps only, Vitals only."
@@ -19775,10 +18684,6 @@
   "workoutZonesUnreadableBody": "Nothing was deleted.",
   "@workoutZonesUnreadableBody": {
     "description": "Activity zones card body in Vitals only when the zone boundaries or the daily zone minutes could not be read."
-  },
-  "coachLocalServeNote": "Out of the box, Ollama and LM Studio only answer the computer they run on. To reach them from this phone, on a network you trust: in LM Studio, start the server and turn on \"Serve on Local Network\"; for Ollama, set OLLAMA_HOST=0.0.0.0 and restart it.",
-  "@coachLocalServeNote": {
-    "description": "Coach AI settings: under the API key field while a local endpoint is set. How to let Ollama or LM Studio take requests from the Wi-Fi."
   },
   "coachNotesTitle": "About you",
   "@coachNotesTitle": {
@@ -20213,8 +19118,6 @@
   "@circadianDetailUnitHourOfDay": {"description": "Unit label under the sleep timing chart on the Body clock screen: the vertical axis is the hour of the day"},
   "circadianDetailUnitShapeOnly": "shape only",
   "@circadianDetailUnitShapeOnly": {"description": "Unit label under the daily HRV pattern chart on the Body clock screen: the chart shows the shape of the curve, there is no value scale"},
-  "circadianDetailUnitDays": "days",
-  "@circadianDetailUnitDays": {"description": "Unit label for the rhythm strength measure on the Body clock screen"},
   "ecgAnalyzeSub": "Your coach reads the waveform.",
   "@ecgAnalyzeSub": {"description": "Subtitle on the Analyze now card of a saved ECG reading; the analysis is the coach model's, not the band's"},
   "healthReportFailed": "Could not build or share the report. Try again.",
@@ -20332,10 +19235,6 @@
   "@settingsResetIntegrationCredsWarning": {
     "description": "Snackbar after Delete everything when an intervals.icu or Hue credential could not be removed"
   },
-  "alarmOnceGroup": "One-time alarms",
-  "@alarmOnceGroup": {"description": "Group title on the alarm screen for alarms that fire once on a chosen day."},
-  "alarmOnceAdd": "Add a one-time alarm",
-  "@alarmOnceAdd": {"description": "Row that adds an alarm for one chosen day and time."},
   "alarmOnceRemoveTitle": "Remove this alarm?",
   "@alarmOnceRemoveTitle": {"description": "Title of the confirmation for removing a one-time alarm."},
   "alarmOnceRemoveBody": "It will not go off.",
@@ -20714,13 +19613,9 @@
   "@importFileNotRecognised": {
     "description": "Data > Import."
   },
-  "importFileNothingNew": "Nothing new: everything in it is already on this phone",
   "importFileNothingNewImported": "Nothing new was imported",
   "@importFileNothingNewImported": {
     "description": "Data > Import. A file brought nothing new, without claiming its contents are already on the phone."
-  },
-  "@importFileNothingNew": {
-    "description": "Data > Import."
   },
   "importEntriesAdded": "{n, plural, one{1 entry added} other{{n} entries added}}",
   "@importEntriesAdded": {
@@ -21208,8 +20103,6 @@
   "@streakShare": {"description": "Soft share button on the unlock sheet."},
   "streakShareA11y": "Share streak",
   "@streakShareA11y": {"description": "Screen reader label of the share icon."},
-  "streakCardActive": "Active days",
-  "@streakCardActive": {"description": "Share card stat label."},
   "streakCardWorkouts": "Workouts",
   "@streakCardWorkouts": {"description": "Share card stat label."},
   "streakUnlockNext": "Next: {tier} at {n} days",

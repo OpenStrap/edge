@@ -174,9 +174,6 @@ class Panner extends StatelessWidget {
   /// [onStart] (1 for a one-finger drag).
   final void Function(Offset delta, double scale)? onMove;
 
-  /// The fingers lifted or the gesture was taken by something else: commit.
-  final VoidCallback? onEnd;
-
   final String label;
   final String? value, increasedValue, decreasedValue;
   final VoidCallback? onIncrease, onDecrease;
@@ -189,7 +186,6 @@ class Panner extends StatelessWidget {
     required this.child,
     this.onStart,
     this.onMove,
-    this.onEnd,
     this.value,
     this.increasedValue,
     this.decreasedValue,
@@ -215,7 +211,6 @@ class Panner extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onScaleStart: (_) => onStart?.call(),
         onScaleUpdate: (e) => move(e.focalPointDelta, e.scale),
-        onScaleEnd: (_) => onEnd?.call(),
         child: child,
       ),
     );
@@ -935,12 +930,8 @@ class SignalCard extends StatelessWidget {
   /// A figure that can still move (the night is still settling): the value is
   /// drawn grey, as a provisional ring is.
   final bool muted;
-  final bool pending;
-  final bool refreshing;
-  final Object? query;
 
-  /// The load model's section this figure belongs to. Below a [ShownScope]
-  /// it replaces [pending], [refreshing] and [query].
+  /// The load model's section this figure belongs to.
   final Object? section;
 
   const SignalCard(
@@ -954,16 +945,13 @@ class SignalCard extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.muted = false,
-    this.pending = false,
-    this.refreshing = false,
-    this.query,
     this.section,
   });
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final waiting = section == null ? pending : Shown.waiting(c, section!);
+    final waiting = section != null && Shown.waiting(c, section!);
     return Surface(
       onTap: waiting ? null : onTap,
       child: Column(
@@ -983,9 +971,7 @@ class SignalCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (trailing != null) Slow(section: section, pending: pending,
-                  refreshing: refreshing,
-                  query: query,
+              if (trailing != null) Slow(section: section,
                   child: trailing!,
                 ),
             ],
@@ -999,9 +985,7 @@ class SignalCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Slow(section: section, pending: pending,
-                    refreshing: refreshing,
-                    query: query,
+                  child: Slow(section: section,
                     child: Figure(
                     value,
                     style: F.n24.copyWith(color: muted ? p.ink3 : p.ink),
@@ -1018,9 +1002,7 @@ class SignalCard extends StatelessWidget {
           ),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: S.x1),
-            Slow(section: section, pending: pending,
-              refreshing: refreshing,
-              query: query,
+            Slow(section: section,
               child: Figure(
               sub,
               style: F.over.copyWith(color: p.ink3),
@@ -1406,7 +1388,6 @@ class InsightCard extends StatelessWidget {
   final String headline, reason, action;
   final IconData icon;
   final Color color;
-  final VoidCallback? onTap;
 
   const InsightCard(
     this.headline,
@@ -1415,7 +1396,6 @@ class InsightCard extends StatelessWidget {
     this.action = '',
     this.icon = LucideIcons.sparkles,
     this.color = C.blue,
-    this.onTap,
   });
 
   @override
@@ -1423,7 +1403,6 @@ class InsightCard extends StatelessWidget {
     final p = P.of(c);
     final ink = p.on(color);
     return Surface(
-      onTap: onTap,
       color: p.wash(color, strength: .65),
       elevation: 0,
       child: Column(
@@ -1736,7 +1715,6 @@ class StatusCard extends StatelessWidget {
     String unit = 'nights',
     String why = '',
     String? gap,
-    VoidCallback? onFix,
   }) {
     if (m != null && !m.isEmpty) return null;
     final need = needMessageFromNote(m?.note, unit: unit);
@@ -1754,7 +1732,6 @@ class StatusCard extends StatelessWidget {
                       ? 'Not enough history yet to know what normal looks like for you.'
                       : "We don't know why this is missing."),
       fix: need ?? '',
-      onFix: onFix,
     );
   }
 
@@ -2156,14 +2133,7 @@ class MetricRow extends StatelessWidget {
 class InlineMetrics extends StatelessWidget {
   final List<(String, String, Color)> items;
   final Object? section;
-  final bool pending;
-  final bool refreshing;
-  final Object? query;
-  const InlineMetrics(this.items, {super.key, this.refreshing = false,
-    this.section,
-    this.query,
-    this.pending = false,
-  });
+  const InlineMetrics(this.items, {super.key, this.section});
 
   @override
   Widget build(BuildContext c) {
@@ -2187,10 +2157,7 @@ class InlineMetrics extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Slow(section: section,
-                    refreshing: refreshing,
-                    query: query,
-                    pending: pending, child: Figure(
+                  child: Slow(section: section, child: Figure(
                     e.$2,
                     style: F.n17.copyWith(color: p.on(e.$3)),
                     maxLines: 1,
@@ -3005,9 +2972,6 @@ class BigButton extends StatelessWidget {
 class ChartFrame extends StatelessWidget {
   final String title;
   final Object? section;
-  final bool pending;
-  final bool refreshing;
-  final Object? query;
 
   /// `bpm`, `ms`, `min`, `°`. Always rendered.
   final String unit;
@@ -3059,10 +3023,7 @@ class ChartFrame extends StatelessWidget {
   const ChartFrame({
     super.key,
     required this.title,
-    this.refreshing = false,
     this.section,
-    this.query,
-    this.pending = false,
     required this.unit,
     required this.child,
     this.height = 120,
@@ -3236,9 +3197,9 @@ class ChartFrame extends StatelessWidget {
         title,
         AppLocalizations.of(c)?.supplementMeasuredIn(uiText(c, unit)) ??
             'measured in $unit',
-        // A keyed chart is masked by its section, not by [pending]: what the
-        // plot hides, the summary does not read out.
-        if (!pending && !(section != null && Shown.waiting(c, section!))) ...[
+        // A keyed chart is masked by its section: what the plot hides, the
+        // summary does not read out.
+        if (!(section != null && Shown.waiting(c, section!))) ...[
         ?_spoken(c),
         if (band != null && a != null)
           usualRangeText(
@@ -3270,9 +3231,7 @@ class ChartFrame extends StatelessWidget {
           ExcludeSemantics(child: _header(c, p, scaler.scale(1) > 1.3)),
           const SizedBox(height: S.x3),
 
-          Slow(section: section, pending: pending,
-            refreshing: refreshing,
-            query: query,
+          Slow(section: section,
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // ── plot, or the honest absence of one ──

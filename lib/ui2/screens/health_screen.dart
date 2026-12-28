@@ -95,11 +95,8 @@ class HealthData {
   /// disqualifies a gap from being the answer.
   final String? nightGap;
 
-  /// The newest derived day's naps — minutes, how many, and whether the day
-  /// produced a nap answer at all. `nap_min` has been written on every judged
-  /// day and read by nothing; the `naps` block behind it had no reader either.
+  /// The newest derived day's nap minutes, and which day that is.
   final int? napMin;
-  final int? napCount;
   final String napDay;
 
   /// EVERYTHING THE APP HAS EVER NOTICED, newest first — see findings.dart.
@@ -124,7 +121,6 @@ class HealthData {
     this.insightsStale,
     this.nightGap,
     this.napMin,
-    this.napCount,
     this.napDay = '',
     this.findings = const [],
     this.baselines,
@@ -268,7 +264,6 @@ class HealthData {
       insightsStale: staleReasonOf(cd),
       nightGap: gap,
       napMin: (naps['nap_min'] as num?)?.round(),
-      napCount: (naps['naps'] as List?)?.length,
       napDay: napDay,
       findings:
           findingsHistory(cd, readiness: ready, irregularDays: irregular),

@@ -1135,10 +1135,21 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           'It stops being asked. The days you already recorded stay.',
     );
     if (!ok || !mounted) return;
-    final repo = context.read<AppState>().repo;
+    final app = context.read<AppState>();
+    final repo = app.repo;
     if (repo == null) return;
     try {
       await repo.deleteCustomJournalField(h.key);
+      // Its queued notifications go with it, and a habit added again under
+      // the same name starts without the old reminder.
+      // The habit is gone either way, so the list reloads even if that fails.
+      if (_habitReminders.containsKey(h.key)) {
+        try {
+          await app.setHabitReminder(h.key, null);
+        } on Object catch (_) {
+          _saveFailed();
+        }
+      }
       await _load();
     } on Object catch (_) {
       _saveFailed();

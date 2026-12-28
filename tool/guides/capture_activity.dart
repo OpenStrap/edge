@@ -161,7 +161,7 @@ Future<Map<String, Object?>> _offPath( WidgetTester t, Guide guide, GuideRun run
     'shapeKinds': overlay.paintedShapes .map((s) => s.kind.name) .toSet() .toList(), }; }
 void main() { TestWidgetsFlutterBinding.ensureInitialized(); final enabled = _output?.isNotEmpty ?? false; setUpAll(() async {
     if (!enabled) return; expect( _guides.map((g) => g.id), unorderedEquals(_steps.keys), reason: 'all eight review paths must match the shipped catalogue', );
-    await loadFonts(); // Manrope and Barlow Condensed, including bundled weights.
+    await loadFonts(); // Manrope, including bundled weights.
     await skLoadAppFonts(); // Package-scoped Lucide and SDK MaterialIcons too.
     sqfliteFfiInit(); databaseFactory = databaseFactoryFfi; LocalDb.dbName = 'guide_activity_shots_test.db'; await _resetDb(); });
   tearDownAll(() async { if (enabled) await LocalDb.close(); }); for (final guide in _guides) {

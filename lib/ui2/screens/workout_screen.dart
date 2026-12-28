@@ -26,7 +26,7 @@ import 'package:provider/provider.dart';
 import '../../data/db.dart';
 import '../../gps/gps_source.dart';
 import '../../gps/ghost_math.dart' show ghostUnusableReason;
-import '../../gps/route_math.dart' show totalDistanceMeters;
+import '../../gps/route_math.dart' show kMetersPerMile, totalDistanceMeters;
 import '../../gps/route_models.dart';
 import '../../gps/route_tracker.dart' show RouteTracker;
 import '../../health/health_import_state.dart';
@@ -1263,8 +1263,18 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       final on = await AutoWorkoutImport.isEnabled();
       if (!mounted) return;
       setState(() => _autoImport = on);
-      if (on) unawaited(AutoWorkoutImport.maybeRun());
+      if (on) await _autoImportNow();
     }();
+  }
+
+  /// The hourly import, and the signal that makes this tab and the others read
+  /// the rows it stored.
+  Future<AutoImportOutcome> _autoImportNow() async {
+    final res = await AutoWorkoutImport.maybeRun();
+    if (res == AutoImportOutcome.ran && mounted) {
+      appOf(context)?.bumpInsights();
+    }
+    return res;
   }
 
   Future<void> _setAutoImport(bool v) async {
@@ -1278,7 +1288,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     }
     // Never prompts: the tick only arms the hourly sweep. The refresh icon
     // beside it is what asks for access, so say so when it is still needed.
-    final res = await AutoWorkoutImport.maybeRun();
+    final res = await _autoImportNow();
     if (!mounted || !_autoImport || _importing || run != _importRun) return;
     final failed = res == AutoImportOutcome.failed;
     if (!failed && res != AutoImportOutcome.skipped) return;
@@ -1985,7 +1995,8 @@ LiveFeed _feedOf(AppState app, LiveWorkoutState? w, {bool ownRoute = true}) {
     vertices: rf.vertices,
     distanceKm: ownRoute ? app.liveDistanceKm : null,
     position: rf.position,
-    gpsActive: app.routeTracking,
+    // A recorder whose stream errored still runs, but no fixes arrive.
+    gpsActive: app.routeTracking && app.routeLocationIssue == null,
     bandConnected: app.isConnected,
     // Both were implemented at the state layer and read by nothing, so a
     // location denial showed as an absent map and no sentence at all.
@@ -1993,9 +2004,10 @@ LiveFeed _feedOf(AppState app, LiveWorkoutState? w, {bool ownRoute = true}) {
     onFixRoute: () {
       final issue = app.routeLocationIssue;
       if (issue == null) return;
-      // A plain denial can be asked again; the rest can only be fixed in
-      // Settings, and re-asking there would do nothing.
-      if (issue == GpsPermissionStatus.denied) {
+      // A plain denial can be asked again and a failed recorder tried again;
+      // the rest can only be fixed in Settings.
+      if (issue == GpsPermissionStatus.denied ||
+          issue == GpsPermissionStatus.error) {
         app.retryRouteTracking();
       } else {
         GpsSource.openSettingsFor(issue);
@@ -2219,6 +2231,11 @@ ActivityResult _withRoute(ActivityResult r, WorkoutRoute route) {
     splits: [
       for (final s in route.splitsKm)
         KmSplit(s.meters / 1000, s.durationSec, avgHr: s.avgHr?.round()),
+    ],
+    splitsMi: [
+      for (final s in route.splitsMi)
+        KmSplit(s.meters / kMetersPerMile, s.durationSec,
+            avgHr: s.avgHr?.round()),
     ],
   );
 }

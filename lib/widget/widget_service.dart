@@ -785,7 +785,7 @@ class WidgetService {
   ///
   /// The intent latches the unix second it ran at ([requestedAt]); the caller
   /// resolves which weekday that means against the schedule
-  /// (siriTomorrowAlarmWeekday), using that instant rather than the time of
+  /// (siriTomorrowDateForAlarms), using that instant rather than the time of
   /// this launch/resume, which may be after midnight. [weekday] is set instead
   /// only for a request an older build latched as a fixed weekday before an
   /// update, so it isn't dropped. Same App-Group-flag pattern as

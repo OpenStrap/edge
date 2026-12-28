@@ -349,7 +349,7 @@ struct EnableTomorrowAlarmIntent: AppIntent {
     // means depends on the schedule: asked at 00:40 on a Tuesday with a
     // 07:00 Tuesday alarm, it is that morning's; asked at 09:00 after that
     // alarm has passed, it is Wednesday's. Only the Dart side has the
-    // schedule, so it resolves the weekday (siriTomorrowAlarmWeekday in
+    // schedule, so it resolves the weekday (siriTomorrowDateForAlarms in
     // lib/state/alarm_schedule.dart) against this instant — not against
     // whenever the app happens to launch/resume, which may be after midnight.
     let requestedAt = Int(Date().timeIntervalSince1970)

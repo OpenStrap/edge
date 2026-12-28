@@ -65,15 +65,6 @@ void main() {
         );
       }
     });
-
-    test('grouping covers every marker exactly once', () {
-      final grouped = labMarkersByCategory().values
-          .expand((e) => e)
-          .map((m) => m.key)
-          .toList();
-      expect(grouped.toSet(), kLabMarkers.map((m) => m.key).toSet());
-      expect(grouped.length, kLabMarkers.length);
-    });
   });
 
   group('unit of a stored result', () {

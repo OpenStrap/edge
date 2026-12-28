@@ -116,8 +116,7 @@ const _mustStay = {
 
 // Interpolated keys, including ones hidden behind key-building helpers.
 // Notification dedupe/allocation survives to avoid replaying alerts; UI choices
-// and community-ask dismissal/cooldown are user preferences. metricTab has no
-// current writer, but its public key builder is covered for future callers.
+// and community-ask dismissal/cooldown are user preferences.
 const _dynamicExamples = {
   r'ai.briefing.${p.id}': 'ai.briefing.morning',
   r'ecg.guard.$serial': 'ecg.guard.MG123',
@@ -128,7 +127,6 @@ const _dynamicExamples = {
   r'$_kSlot$cat:${e.dedupeKey}': 'notif_osid:health:2026-09-21:low_read',
   r'$_kOwner$cat:$slot': 'notif_osslot:health:0',
   r'$_kNext$cat': 'notif_osnext:health',
-  r'ui.metric_tab.$metric': 'ui.metric_tab.sleep',
   r'nudge.${a.name}.dismissed': 'nudge.discord.dismissed',
   r'nudge.${a.name}.last_shown_ms': 'nudge.discord.last_shown_ms',
 };

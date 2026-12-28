@@ -232,6 +232,29 @@ void main() {
       expect(find.textContaining('Tier'), findsNothing);
     });
 
+    // catches: a stored sensor battery that no row shows, and a device that
+    // reads its history back labelled as a live listen.
+    testWidgets('a sensor’s page shows its stored battery and says what a sync does',
+        (t) async {
+      HealthSource src(String family, {double? battery}) => HealthSource(
+          name: 'Device',
+          kind: 'Device',
+          tier: SourceTier.wristOptical,
+          icon: Icons.watch,
+          batteryPct: battery,
+          deviceId: '$family-0a1b2c3d',
+          family: family);
+      await pumpPair(t, DeviceDetailView(src('garmin', battery: 64), onSync: () {}),
+          size: const Size(412, 2400));
+      expect(find.text('Battery'), findsOneWidget);
+      expect(find.text('64%'), findsOneWidget);
+      expect(find.text('Fetch whatever it has been holding'), findsOneWidget);
+      await pumpPair(t, DeviceDetailView(src('coros'), onSync: () {}),
+          size: const Size(412, 2400));
+      expect(find.text('Battery'), findsNothing);
+      expect(find.text('Listen for whatever it sends right now'), findsOneWidget);
+    });
+
     testWidgets('a band’s page does not get the card', (t) async {
       await pumpPair(
           t,

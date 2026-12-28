@@ -33,6 +33,20 @@ import '../data/local_repository.dart';
 import '../data/med_store.dart';
 import '../data/nutrition_store.dart';
 import '../health/health_export.dart';
+import '../ui2/activity/catalogue.dart' show activityByName;
+
+/// The catalogue key for what the model called a workout ("run" is 'running').
+/// Route recording and the activity's own screen only match those keys.
+String coachWorkoutType(String type) {
+  const aliases = {
+    'run': 'running', 'jog': 'running', 'walk': 'walking', 'hike': 'hiking',
+    'ride': 'cycling', 'bike': 'cycling', 'cycle': 'cycling', //
+    'swim': 'swimming', 'ski': 'skiing', 'row': 'rowing',
+    'strength': 'weight_training', 'weights': 'weight_training',
+  };
+  final t = type.trim().toLowerCase();
+  return activityByName(aliases[t] ?? t)?.typeKey ?? type;
+}
 
 /// Raised when the model's arguments cannot be honoured. The message goes back
 /// into the transcript so the model can correct itself rather than retrying the
@@ -285,6 +299,11 @@ class CoachActions {
             'carbs_g': e.carbsG,
             'fat_g': e.fatG,
             'fibre_g': e.fibreG,
+            if (e.sugarG != null) 'sugar_g': e.sugarG,
+            if (e.satFatG != null) 'sat_fat_g': e.satFatG,
+            if (e.sodiumMg != null) 'sodium_mg': e.sodiumMg,
+            if (e.ironMg != null) 'iron_mg': e.ironMg,
+            if (e.calciumMg != null) 'calcium_mg': e.calciumMg,
             if (e.note.isNotEmpty) 'note': e.note,
           },
       ],
@@ -490,7 +509,9 @@ class CoachActions {
     if (mins == null || mins <= 0) {
       throw CoachActionError('A completed workout needs a duration in minutes.');
     }
-    final type = str(a['type']).isEmpty ? 'other' : str(a['type']).toLowerCase();
+    final type = str(a['type']).isEmpty
+        ? 'other'
+        : coachWorkoutType(str(a['type']).toLowerCase());
     final startTs = epochOf(d, start);
     try {
       final r = await repo.logManualWorkout(
