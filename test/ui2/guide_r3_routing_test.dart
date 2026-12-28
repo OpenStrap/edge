@@ -25,7 +25,9 @@ LiveGuideOverlayState _overlay(WidgetTester t) => t.state(find.byType(LiveGuideO
       expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityHistory); expect(app.runner.activeRun!.currentStep!.id, 'log-past');
       // History reveals its target at the bottom of a lazy page. Scroll back to the navigation row before choosing another sub-tab, as a user does.
       final pageScroll = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
-      t.state<ScrollableState>(pageScroll).position.jumpTo(0); await settleLiveGuide(t, frames: 18); final tabs = find.byType(SubTabs); final subTabs = t.widget<SubTabs>(tabs);
+      t.state<ScrollableState>(pageScroll).position.jumpTo(0); await settleLiveGuide(t, frames: 18);
+      // History has its own period/type SubTabs below; the screen's tab bar is the first.
+      final tabs = find.byType(SubTabs).first; final subTabs = t.widget<SubTabs>(tabs);
       final activities = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, subTabs.items[1])).first;
       await t.tapAt(t.getRect(activities).intersect(t.getRect(tabs)).center); await settleLiveGuide(t, frames: 18); expect(app.runner.activeRun!.state, isA<GuideOffPath>());
       final history = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, subTabs.items[2]));

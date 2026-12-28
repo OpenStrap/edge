@@ -77,7 +77,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text(l.workoutTabHistory));
     await t.pumpAndSettle();
-    expect(find.text(l.workoutNoRecentSessionsTitle), findsOneWidget);
+    expect(find.text(l.workoutLogPastFix), findsOneWidget,
+        reason: 'History is open');
     expect(find.text(l.workoutNoSessionsTitle), findsNothing);
     await t.pumpWidget(const SizedBox());
   });

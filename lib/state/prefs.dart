@@ -106,6 +106,7 @@ class Prefs {
 
   /// The four-tab bar's index (Today, Sleep, Activity, Health).
   static const String shellTabV2 = 'ui.shell_tab.v2';
+  static const String workoutsRange = 'ui.workouts_range';
 
   /// Automatic local backup: the chosen cadence, and when one last ran.
   static const String backupCadence = 'backup.cadence';
