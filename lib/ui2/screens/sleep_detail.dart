@@ -2582,6 +2582,8 @@ builder: (c, _, _) => Scrubber(
     final rough = Shown.data<RoughNight>(c, SleepSection.observation);
     if (rough != null) {
       items.add(RoughNightCard(
+        // Another night is another card: nothing picked or saving carries over.
+        key: ValueKey(rough.day),
         night: rough,
         onDismiss: _model.dismissObservation,
       ),
