@@ -6998,6 +6998,14 @@ class AppState extends ChangeNotifier {
       // case needs a kill in a narrow window of a build from before this key,
       // and the band holds the armed alarm either way, so it is accepted
       // rather than trading it for "not confirmed" on every upgraded arm.
+      //
+      // One more producer of the same shape is accepted on purpose: an older
+      // arm's event-56 handler that validated before a replacement was
+      // published and writes its flag after the replacement's clears. The
+      // pair spans two keys in a store with no cross-isolate compare-and-set,
+      // so no ordering here closes every interleaving — closing it needs a
+      // single-record store (one key per confirmation, written once), which is
+      // the follow-up this note is the placeholder for.
       verified = setAtMs != null &&
           setAtMs > 0 &&
           setAtMs <= epoch * 1000 + const Duration(minutes: 5).inMilliseconds;
