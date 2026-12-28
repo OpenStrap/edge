@@ -293,15 +293,16 @@ Duration? registrationAuthRetryDelay({required int retry, required int? code}) =
         ? const Duration(milliseconds: 1500)
         : null;
 
-/// True for WHOOP 5.0 / MG firmware 50.43.x, which keeps answering commands
+/// True for WHOOP 5.0 / MG firmware 50.43.x and 50.44.x, which keeps answering commands
 /// but sends no history or live data until a WHOOP-signed membership token is
-/// on the band (edge#673; reported on 50.43.1.0 and 50.43.2.0).
+/// on the band (edge#673; reported on 50.43.1.0, 50.43.2.0 and 50.44.1.0).
 /// [firmware] is `Gen5HelloInfo.firmwareVersion` (`major.minor.build.x`).
 // ponytail: a version prefix, not a probe for the token itself. A later
 // firmware with the same lock needs adding here; one that lifts it on 50.43
 // still only shows this while the data flags below are tripped.
 bool isDataLockedFirmware(String? firmware) =>
-    firmware != null && firmware.startsWith('50.43.');
+    firmware != null &&
+    (firmware.startsWith('50.43.') || firmware.startsWith('50.44.'));
 
 /// How recent the last live heart rate must be to count as "the band is
 /// sending live data now". The engine uses the same window to decide whether
@@ -418,8 +419,8 @@ BandStatus bandStatusFor({
     return const BandStatus(
       BandCondition.firmwareLocked,
       'The band’s firmware is probably holding back its data',
-      'This band runs WHOOP firmware 50.43, which can connect and answer the '
-          'app but send no recordings or live heart rate until a '
+      'This band runs WHOOP firmware 50.43/50.44, which can connect and '
+          'answer the app but send no recordings or live heart rate until a '
           'WHOOP-signed membership token is on it. That is one possible '
           'reason no data is arriving. OpenStrap cannot issue that token. '
           'Everything already saved here is safe.',
