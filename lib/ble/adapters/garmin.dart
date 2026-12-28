@@ -43,6 +43,7 @@ import 'package:openstrap_protocol/openstrap_protocol.dart';
 
 import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
+import '../night_stream.dart';
 import '_registry.dart';
 import 'adapter.dart';
 import 'signals.dart';
@@ -93,6 +94,13 @@ Map<int, (int, int)> garminDecodeReadFiles(String? s) => {
 String garminEncodeReadFiles(Map<int, (int, int)> m) =>
     [for (final MapEntry(:key, value: (t, n)) in m.entries) '$key:$t:$n']
         .join(',');
+
+/// The live services a night's stream reads.
+const List<int> _kLiveServices = [
+  kGarminServiceRealtimeHr,
+  kGarminServiceRealtimeHrv,
+  kGarminServiceRealtimeAccel,
+];
 
 /// Shown next to every value the watch computed itself.
 const String kGarminAttribution = 'Garmin';
@@ -159,7 +167,17 @@ class GarminAdapter extends BandAdapter {
     this.mlChars = const [kGarminNotifyChar, kGarminWriteChar],
     this.maxWrite = 20,
     this.priorSteps = const {},
+    this.streamUntilSec,
+    this.streamQuiet = const Duration(minutes: 2),
   });
+
+  /// Detailed recording (night_stream.dart): stay connected after the files
+  /// and bank the watch's live heart rate, beats and acceleration until this
+  /// Unix second. Null: end with the files.
+  final int? streamUntilSec;
+
+  /// A stream silent for this long is over.
+  final Duration streamQuiet;
 
   @override
   BandEntry get entry => kGarmin;
@@ -473,7 +491,12 @@ class GarminAdapter extends BandAdapter {
       }
     }
 
+    // The night's stream: each live service's handle, and what arrives on them.
+    final live = <int, int>{};
+    final stream = StreamController<(int, int, List<int>)>();
+
     void onDisconnected() {
+      if (!stream.isClosed) stream.close();
       if (!closeAllDone.isCompleted) closeAllDone.complete(false);
       if (!registerDone.isCompleted) registerDone.complete(null);
       if (!events.isClosed) events.close();
@@ -493,6 +516,30 @@ class GarminAdapter extends BandAdapter {
           return;
         }
         if (!registerDone.isCompleted) registerDone.complete(decoded);
+        return;
+      }
+      if (decoded is GarminRegisterMlResponse &&
+          _kLiveServices.contains(decoded.service)) {
+        if (!decoded.accepted) {
+          link.log('garmin: live service ${decoded.service} declined '
+              '(status ${decoded.status}).');
+          return;
+        }
+        live[decoded.handle] = decoded.service;
+        if (decoded.service == kGarminServiceRealtimeAccel) {
+          unawaited(link.write(writeChar,
+              garminEncodeTx(decoded.handle, kGarminRealtimeAccelStart)));
+        }
+        return;
+      }
+      if (decoded is GarminMlrData && live.containsKey(decoded.handle)) {
+        // Never archived: a night of these is a database, not a record.
+        if (!stream.isClosed) {
+          stream.add((rec.$1, live[decoded.handle]!, decoded.payload));
+        }
+        return;
+      }
+      if (decoded is GarminHandleClosed && live.remove(decoded.handle) != null) {
         return;
       }
       final handle = gfdiHandle;
@@ -602,9 +649,22 @@ class GarminAdapter extends BandAdapter {
         timer.cancel();
         kick.cancel();
       }
+      if (archived.isNotEmpty) {
+        yield SampleBatch(const [], raw: List.of(archived));
+        archived.clear();
+      }
+      final until = streamUntilSec;
+      if (until != null && !stream.isClosed && nowSeconds() < until) {
+        yield BandNote(kNightStreamNote, drained && !skipped);
+        for (final s in _kLiveServices) {
+          await link.write(writeChar, garminEncodeTx(0, garminRegisterMlRequest(s)));
+        }
+        yield* _liveSamples(stream.stream, until);
+      }
     } finally {
       await sub.cancel();
       if (!events.isClosed) events.close();
+      if (!stream.isClosed) unawaited(stream.close());
     }
     if (archived.isNotEmpty) {
       yield SampleBatch(const [], raw: List.of(archived));
@@ -615,6 +675,38 @@ class GarminAdapter extends BandAdapter {
       throw StateError('garmin: the session ended before every file was '
           'read');
     }
+  }
+
+  /// One sample per live message, acceleration folded to one mean a second.
+  Stream<BandEvent> _liveSamples(
+      Stream<(int, int, List<int>)> messages, int until) async* {
+    final seconds = AccelSeconds();
+    await for (final (sec, service, b) in messages.timeout(streamQuiet,
+        onTimeout: (sink) => sink.close())) {
+      if (nowSeconds() >= until) break;
+      final hr = service == kGarminServiceRealtimeHr
+          ? parseGarminRealtimeHr(b)
+          : null;
+      final rr = service == kGarminServiceRealtimeHrv
+          ? parseGarminRealtimeRr(b)
+          : null;
+      final g = service == kGarminServiceRealtimeAccel
+          ? parseGarminRealtimeAccel(b)
+          : null;
+      final done = g == null ? null : seconds.add(sec, g);
+      if (hr != null || rr != null) {
+        yield SampleBatch([
+          NeutralSample(
+              anchor: TimeAnchor.arrival,
+              tsEpoch: sec,
+              hr: hr,
+              rrMs: [?rr]),
+        ]);
+      }
+      if (done != null) yield SampleBatch([done]);
+    }
+    final last = seconds.take();
+    if (last != null) yield SampleBatch([last]);
   }
 }
 

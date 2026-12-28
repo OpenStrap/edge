@@ -230,6 +230,9 @@ const _notComponents = {
   'StrengthProgressScreen', 'ExerciseProgressScreen',
   // Focus timer: a screen wired to AppState's timer and the band, reached from Wellness.
   'FocusTimerScreen',
+  // Quit tracker: a screen that reads the database, reached from Wellness.
+  // quit_tracker_screen_test.dart pumps it.
+  'QuitTracker',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart
   'StopwatchScreen',
   // Trends custom chart: a full screen that reads the database; its math is
@@ -243,7 +246,11 @@ const _notComponents = {
   'ProfileSetupScreen', 'ProfileSetupView',
   // Connections: a settings screen that signs in to and reads each service.
   'ConnectedApps',
-  // The summary's heat and altitude line: it reads the stored route and, with
+  // The Health card reads the weather switch, and the screen behind it reads
+  // stored nights and asks the network. air_nights_test.dart pumps both with a
+  // fake fetch.
+  'AirNightsEntryCard', 'AirNightsScreen',
+  // The summary's heat, altitude and air line: it reads the stored route and, with
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',

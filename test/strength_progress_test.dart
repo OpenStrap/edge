@@ -137,6 +137,7 @@ void main() {
       'Glute Kickback (Machine)',
       'Machine Hip Abduction',
       'Standing Adduction (Cable)',
+      'Superman',
       'Turkish Get-Up',
     });
     Movement? of(String label) =>
@@ -147,6 +148,11 @@ void main() {
     expect(of('Dumbbell Split Squat'), Movement.lunge);
     expect(of('Upright Row, SZ-bar'), Movement.shrug);
     expect(of('Renegade Row'), Movement.row);
+    expect(of('Bench dip'), Movement.dip); // not the bench press
+    expect(of('Nordic hamstring curl'), Movement.legMachine); // not the arms
+    expect(of('Muscle-up'), Movement.pullUp);
+    expect(of('Hanging knee raise'), Movement.legRaise); // not lateral
+    expect(of('Lying leg raise'), Movement.core); // no bar
     expect(movementOf('not_in_the_catalogue'), isNull);
   });
 

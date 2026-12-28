@@ -41,6 +41,7 @@ import '../ui2.dart';
 import 'detail_load.dart';
 import '../guides/help_entry.dart';
 import 'advanced.dart';
+import 'air_nights.dart' show AirNightsEntryCard;
 import 'blood_pressure.dart' show CuffBpEntryCard;
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
 import 'compare_days.dart';
@@ -988,7 +989,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                     ? (l?.healthIllnessLastNightTitle ??
                         'Last night sat outside your normal range')
                       : (l?.healthIllnessDayTitle(prettyDay(illnessDay, l)) ??
-                            '${prettyDay(illnessDay, l)} sat outside your normal range')),
+                            'The night ending ${prettyDay(illnessDay, l)} sat outside your normal range')),
             // The RUN is what is above baseline — the accumulator only clears
             // after two nights back under. The stored z is the LATEST night's
             // own deviation and can be negative while the run is still up,
@@ -1040,6 +1041,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           ]),
         ),
       for (final g in gaps) ...[const SizedBox(height: S.x3), g],
+      // Only while the weather integration is on.
+      const AirNightsEntryCard(),
       // OBSERVATIONS — the illness watch, wrapped, plus a door to the other
       // three detectors.
       //

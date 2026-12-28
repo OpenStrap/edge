@@ -2,7 +2,8 @@
 // tab. getDayHeart falls back to the latest complete day when today's is not
 // in yet, so the reading it serves can be older than last night: the section
 // heading must not call it "HRV last night" then, and the card names its
-// night instead.
+// night instead. A night that was measured and refused as too noisy says so,
+// rather than that it "produced no reading".
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,9 +21,10 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 
 /// [served] is the day getDayHeart actually read.
 class _Repo extends LocalRepository {
-  _Repo(this.served, {this.stressDay});
+  _Repo(this.served, {this.hrv = const {'rmssd': 47.0}, this.stressDay});
   final String served;
   final String? stressDay;
+  final Map<String, dynamic> hrv;
 
   @override
   Future<Map<String, dynamic>> getToday() async => const {};
@@ -41,7 +43,7 @@ class _Repo extends LocalRepository {
   @override
   Future<Map<String, dynamic>> getDayHeart(String date) async => {
         'served_day': served,
-        'hrv': {'rmssd': 47.0},
+        'hrv': hrv,
       };
 
   @override
@@ -60,24 +62,31 @@ class _Repo extends LocalRepository {
 
 /// sqflite answers on a real event loop: real time for the queries, a pump
 /// to commit the setState they land in, polled rather than guessed.
-Future<void> _settle(WidgetTester t, [String until = '47']) async {
+Future<void> _settle(WidgetTester t, Finder ready) async {
   for (final sw = Stopwatch()..start();
       sw.elapsed < const Duration(seconds: 10);) {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump(const Duration(milliseconds: 16));
-    if (find.text(until).evaluate().isNotEmpty) return;
+    // The placeholder before the read already shows the no-HRV card, so
+    // "ready" alone is not enough: the load has to have landed too.
+    if (ready.evaluate().isNotEmpty &&
+        find.bySemanticsLabel('Loading').evaluate().isEmpty) {
+      return;
+    }
   }
 }
 
 Future<void> _pump(WidgetTester t, String served,
-    {String? stressDay, String until = '47'}) async {
+    {String? stressDay,
+    Map<String, dynamic> hrv = const {'rmssd': 47.0},
+    Finder? ready}) async {
   t.view.physicalSize = const Size(390 * 3, 844 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   final app = AppState.forTesting();
   addTearDown(app.dispose);
-  app.repo = _Repo(served, stressDay: stressDay);
+  app.repo = _Repo(served, hrv: hrv, stressDay: stressDay);
   await t.pumpWidget(MaterialApp(
     theme: buildTheme(Brightness.light),
     home: ChangeNotifierProvider<AppState>.value(
@@ -85,7 +94,7 @@ Future<void> _pump(WidgetTester t, String served,
       child: const Scaffold(body: WellnessScreen()),
     ),
   ));
-  await _settle(t, until);
+  await _settle(t, ready ?? find.text('47'));
 }
 
 void main() {
@@ -124,8 +133,26 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await Prefs.reload();
     await _pump(t, todayLabel(),
-        stressDay: '2026-08-14', until: 'No stress reading last night');
+        stressDay: '2026-08-14', ready: find.text('No stress reading last night'));
     expect(find.text('No stress reading last night'), findsOneWidget);
     expect(find.text('61'), findsNothing);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('a night refused as noisy says why, and what helps', (t) async {
+    await _pump(t, todayLabel(),
+        hrv: const {'refusal': 'noisy_beats'},
+        ready: find.text('No HRV reading last night'));
+    expect(find.text('No HRV reading last night'), findsOneWidget);
+    expect(find.textContaining('measurement noise'), findsOneWidget);
+    expect(find.textContaining('snugger'), findsOneWidget);
+    expect(find.textContaining('produced no reading'), findsNothing);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('a night with no reading for another reason keeps its copy',
+      (t) async {
+    await _pump(t, todayLabel(),
+        hrv: const {}, ready: find.text('No HRV reading last night'));
+    expect(find.textContaining('produced no reading'), findsOneWidget);
+    expect(find.textContaining('snugger'), findsNothing);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

@@ -175,8 +175,8 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       expect(outline.right, lessThanOrEqualTo(390)); expect(outline.top, greaterThanOrEqualTo(0));
       expect(outline.bottom, lessThanOrEqualTo(844)); await t.tap(_label(l.workoutStartSessionLabel)); await _reveal(t);
       expect(_step(app), 1); expect(_caption(t), _plain(l.guideStartStep2(l.activityPickerSearchLabel))); }); }); group('guide #8 log a past workout', () {
-    testWidgets('History tab -> the far "Log a past workout" card is scrolled into view -> the real form', (t) async {
-      // why: a third guide, with a scroll step on a real lazy list and a sub-tab tap that changes the same screen (the later anchor appears).
+    testWidgets('History tab -> the "Log a past workout" row -> the real form', (t) async {
+      // why: a third guide, with a sub-tab tap that changes the same screen (the later anchor appears).
       final app = await pumpLiveGuideApp(t); await _startFromHelp(t, app, 'log-past-workout'); final l = _l(t); expect(_step(app), 0);
       await t.tap(_label(l.workoutTabHistory)); await _reveal(t); expect(_step(app), 1);
       expect(find.byKey(LiveGuideOverlay.scrollMarkerKey), findsNothing, reason: 'revealed and in view: no scroll indicator');
