@@ -1717,6 +1717,7 @@ ActivityHost activityHost(AppState app,
       return _finishSession(app, draft, sessionId);
     },
     onSets: (sets) => _bankSets(app, sets),
+    countReps: app.countReps,
     history: history,
     bandConnected: app.isConnected,
     bandPaired: app.isPaired,

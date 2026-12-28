@@ -4816,5 +4816,7 @@
   "streakTierPhoenix": "凤凰",
   "streakDaysUnit": "{n, plural, other{天}}",
   "streakDaysCount": "{n, plural, other{{n} 天}}",
-  "streakTopTier": "最高等级"
+  "streakTopTier": "最高等级",
+  "settingsCountRepsRowTitle": "计算次数",
+  "settingsCountRepsRowSub": "弯举和三头肌动作，仅限佩戴手环的手臂。实验功能，数字可能有误"
 }

@@ -4818,5 +4818,7 @@
   "streakTierPhoenix": "Fenice",
   "streakDaysUnit": "{n, plural, one{giorno} other{giorni}}",
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
-  "streakTopTier": "Livello massimo"
+  "streakTopTier": "Livello massimo",
+  "settingsCountRepsRowTitle": "Conta ripetizioni",
+  "settingsCountRepsRowSub": "Curl e tricipiti, solo il braccio con la fascia. Sperimentale, i numeri possono essere errati"
 }

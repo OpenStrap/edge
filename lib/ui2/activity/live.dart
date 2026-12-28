@@ -219,6 +219,11 @@ class ActivityHost {
   /// Previous and best set per exercise key, from the user's own log.
   final Map<String, SetHistory> history;
 
+  /// Starts (or, with nulls, stops) the band's rep count for one exercise.
+  /// See `AppState.countReps`. Absent means nothing counts.
+  final void Function(String? exerciseKey, void Function(int reps)? onReps)?
+      countReps;
+
   /// Whether the band is connected right now.
   final bool bandConnected;
 
@@ -242,6 +247,7 @@ class ActivityHost {
     this.onFinish,
     this.onSets,
     this.history = const {},
+    this.countReps,
     this.bandConnected = false,
     this.bandPaired = true,
     this.buzz,
@@ -518,7 +524,8 @@ Widget liveFor(
         history: history,
         private: p,
         onFinish: onFinish,
-        onSets: host.onSets),
+        onSets: host.onSets,
+        countReps: host.countReps),
     Arch.laps => LiveSwim(a,
         feed: feed, weightKg: weightKg, private: p, onFinish: onFinish),
     // MT-08: heat and cold have no poses, so no pose screen either.
@@ -1649,6 +1656,9 @@ class LiveStrength extends StatefulWidget {
   /// Banks the log on every change. See [ActivityHost.onSets].
   final void Function(List<LoggedSet>)? onSets;
 
+  /// See [ActivityHost.countReps].
+  final void Function(String?, void Function(int)?)? countReps;
+
   const LiveStrength(this.a,
       {super.key,
       this.feed,
@@ -1656,7 +1666,8 @@ class LiveStrength extends StatefulWidget {
       this.private = false,
       this.history = const {},
       this.onFinish,
-      this.onSets});
+      this.onSets,
+      this.countReps});
 
   @override
   State<LiveStrength> createState() => _LiveStrengthState();
@@ -1699,9 +1710,22 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   @override
   void dispose() {
+    widget.countReps?.call(null, null);
     _rest?.cancel();
     restLeft.dispose();
     super.dispose();
+  }
+
+  /// A fresh count for the current exercise; drops any half-received set.
+  void _armReps() =>
+      widget.countReps?.call(plan.isEmpty ? null : key, _onCounted);
+
+  /// A set the band counted is logged as it lands, at the load on screen. A
+  /// wrong one is fixed by tapping the logged set.
+  void _onCounted(int n) {
+    if (!mounted || LiveDraft.current?.pausedAt != null) return;
+    reps = n.clamp(1, kMaxStrengthReps);
+    logSet();
   }
 
   /// Plan and sets written before this screen was rebuilt — the session was
@@ -1784,6 +1808,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// mode from this session's sets, else from the exercise itself, so a first
   /// push-up after bench does not log the bench load.
   void _seedFromHistory() {
+    _armReps(); // every exercise change comes through here
     if (plan.isEmpty) return;
     final prev = widget.history[key]?.previous;
     if (prev == null) {
@@ -1818,6 +1843,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       rpe = null;
     });
     restLeft.value = restTarget;
+    _armReps();
     if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
     _persist();
     _rest?.cancel();
@@ -1973,9 +1999,10 @@ class _LiveStrengthState extends State<LiveStrength> {
             ])
           : BigButton(AppLocalizations.of(ctx)?.activityLiveLogSet ?? 'Log set',
               icon: LucideIcons.plus, color: C.purple, onTap: logSet),
-      // Nothing here is measured: the sets, reps and load are typed, and the
-      // only things that follow the clock are the duration readout and the
-      // heart-rate block, which each ask for the tick through [LiveTick].
+      // The sets and load are typed; reps are typed or counted by the band,
+      // which logs the set itself (see [_onCounted]). The only things that
+      // follow the clock are the duration readout and the heart-rate block,
+      // which each ask for the tick through [LiveTick].
       bodyFollowsClock: false,
       body: (ctx, _) => _body(ctx),
     );

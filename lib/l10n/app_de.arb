@@ -4816,5 +4816,7 @@
   "streakTierPhoenix": "Phönix",
   "streakDaysUnit": "{n, plural, one{Tag} other{Tage}}",
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
-  "streakTopTier": "Höchste Stufe"
+  "streakTopTier": "Höchste Stufe",
+  "settingsCountRepsRowTitle": "Wiederholungen zählen",
+  "settingsCountRepsRowSub": "Curls und Trizeps, nur am Arm mit dem Band. Experimentell, Zahlen können falsch sein"
 }

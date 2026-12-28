@@ -20896,5 +20896,7 @@
   "streakDaysCount": "{n, plural, one{{n} day} other{{n} days}}",
   "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}},
   "streakTopTier": "Top tier",
-  "@streakTopTier": {"description": "Share card line when the top tier is held."}
+  "@streakTopTier": {"description": "Share card line when the top tier is held."},
+  "settingsCountRepsRowTitle": "Count reps",
+  "settingsCountRepsRowSub": "Counts curls and triceps on the band arm and logs each set. Experimental, numbers may be wrong"
 }

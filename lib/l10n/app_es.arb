@@ -4816,5 +4816,7 @@
   "streakTierPhoenix": "Fénix",
   "streakDaysUnit": "{n, plural, one{día} other{días}}",
   "streakDaysCount": "{n, plural, one{{n} día} other{{n} días}}",
-  "streakTopTier": "Nivel máximo"
+  "streakTopTier": "Nivel máximo",
+  "settingsCountRepsRowTitle": "Contar repeticiones",
+  "settingsCountRepsRowSub": "Curls y tríceps, solo el brazo con la banda. Experimental, los números pueden fallar"
 }

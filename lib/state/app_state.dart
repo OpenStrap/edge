@@ -64,6 +64,8 @@ import '../cloud/companion_client.dart';
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
+import '../compute/rep_exercises.dart';
+import '../compute/rep_session.dart';
 import '../compute/inputs/canonical.dart'
     show
         activeWearable,
@@ -677,6 +679,7 @@ class AppState extends ChangeNotifier {
     healthSyncEnabled = prefs.getBool(_kHealthSync) ?? false;
     phoneStepsEnabled = prefs.getBool(_kPhoneSteps) ?? false;
     sleepHmmStagesEnabled = prefs.getBool(kSleepHmmStagesPref) ?? false;
+    countRepsEnabled = prefs.getBool(_kCountReps) ?? false;
     // Pull early without delaying launch. syncPhoneSteps queues a fresh light
     // derive AFTER the sensor rows land, including when an earlier band pass
     // already finished. The screen must not wait for another BLE drain.
@@ -1003,10 +1006,30 @@ class AppState extends ChangeNotifier {
   // Shared with `HealthExporter.exportWorkoutId`, which has to honour this
   // switch from callers that never see this class.
   static const String _kHealthSync = kHealthSyncPref;
+  static const String _kCountReps = 'count_reps';
 
   /// EXPERIMENTAL, default off: the derivation engine re-stages the sleep
   /// window with the HMM classifier (it reads the pref itself on every pass).
   bool sleepHmmStagesEnabled = false;
+
+  /// EXPERIMENTAL, default off: count reps from the band in strength sessions.
+  bool countRepsEnabled = false;
+
+  /// The field moves only once the pref write is accepted.
+  Future<bool> setCountReps(bool on) async {
+    bool saved;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      saved = await prefs.setBool(_kCountReps, on);
+    } catch (e) {
+      _log('[settings] count reps switch not saved: $e');
+      saved = false;
+    }
+    if (!saved) return false;
+    countRepsEnabled = on;
+    notifyListeners();
+    return true;
+  }
 
   /// Toggle the experimental HMM sleep staging. The field moves only once the
   /// pref write is accepted, since the engine reads the pref: a failed write
@@ -2037,6 +2060,7 @@ class AppState extends ChangeNotifier {
       healthShareConsent = false;
       consentChosen = false;
       sleepHmmStagesEnabled = false;
+      countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
       deviceId = '';
@@ -4924,6 +4948,7 @@ class AppState extends ChangeNotifier {
       if (f != null) {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
+        _feedReps(f);
       }
     } else if (pt == 0x2B && !_imuStreamSeen) {
       // Gen5 Maverick live IMU is 0x2B (100 Hz planar), not top-level 0x33.
@@ -4931,8 +4956,36 @@ class AppState extends ChangeNotifier {
       if (f != null) {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
+        _feedReps(f);
       }
     }
+  }
+
+  // ── rep counting (strength sessions, opt-in) ────────────────────────────────
+  RepSession? _repSession; // non-null only while the strength screen counts
+  void Function(int reps)? _onReps;
+
+  /// Start a fresh count for [exerciseKey], reporting each finished set to
+  /// [onReps]. Stops counting when the key is null or unsupported, or the
+  /// setting is off. Any half-received set is dropped either way.
+  void countReps(String? exerciseKey, void Function(int reps)? onReps) {
+    final on = countRepsEnabled &&
+        onReps != null &&
+        kRepCountExercises.contains(exerciseKey);
+    _onReps = on ? onReps : null;
+    _repSession = on ? RepSession() : null;
+    _liveStreamController.setRepCounting(on);
+  }
+
+  void _feedReps(proto.ImuFrame f) {
+    final session = _repSession;
+    final xs = f.xs, ys = f.ys, zs = f.zs;
+    if (session == null || xs == null || ys == null || zs == null) return;
+    // Raw counts to g.
+    List<double> g(List<double> raw) => [for (final v in raw) v / 4096];
+    final set = session.add(g(xs), g(ys), g(zs),
+        nowMs: DateTime.now().millisecondsSinceEpoch);
+    if (set != null) _onReps?.call(set.reps);
   }
 
   proto.ImuFrame? _safeFrameAccel(String hex) {
