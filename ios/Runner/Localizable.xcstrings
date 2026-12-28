@@ -220,7 +220,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ถาม OpenStrap เรื่องการฟื้นตัวของวันนี้"
+            "value": "ถาม OpenStrap เรื่อง Recovery ของวันนี้"
           }
         },
         "zh-Hans": {
@@ -266,7 +266,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ถาม OpenStrap เรื่องความหนักของวันนี้"
+            "value": "ถาม OpenStrap เรื่อง Strain ของวันนี้"
           }
         },
         "zh-Hans": {
@@ -496,7 +496,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ดูการฟื้นตัว"
+            "value": "ดู Recovery"
           }
         },
         "zh-Hans": {
@@ -588,7 +588,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ดูความหนัก"
+            "value": "ดู Strain"
           }
         },
         "zh-Hans": {
@@ -910,7 +910,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "การฟื้นตัว"
+            "value": "Recovery"
           }
         },
         "zh-Hans": {
@@ -956,7 +956,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "การฟื้นตัว HRV อัตราการเต้นหัวใจขณะพัก การนอน และความหนักจากการซิงค์ล่าสุดของ OpenStrap เป็น JSON สำหรับคำสั่งลัดของคุณเอง ค่าที่ไม่มีจะเป็น null"
+            "value": "Recovery, HRV, อัตราการเต้นหัวใจขณะพัก, การนอน และ Strain จากการซิงค์ล่าสุดของ OpenStrap เป็น JSON สำหรับคำสั่งลัดของคุณเอง ค่าที่ไม่มีจะเป็น null"
           }
         },
         "zh-Hans": {
@@ -1002,7 +1002,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ข้ามไปเงียบๆ เมื่อ Bluetooth ใช้ไม่ได้หรือเชื่อมต่อสายรัดไม่ได้ ข้อผิดพลาดด้านการจับคู่ สิทธิ์ และอื่นๆ จะยังคงแจ้งตามปกติ"
+            "value": "ข้ามไปเงียบ ๆ เมื่อ Bluetooth ใช้ไม่ได้หรือเชื่อมต่อสายรัดไม่ได้ ข้อผิดพลาดด้านการจับคู่ สิทธิ์ และอื่น ๆ จะยังคงแจ้งตามปกติ"
           }
         },
         "zh-Hans": {
@@ -1186,7 +1186,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เริ่มเซสชันหายใจแบบเรโซแนนซ์พร้อมคำแนะนำใน OpenStrap"
+            "value": "เริ่มเซสชันหายใจแบบ Resonance พร้อมคำแนะนำใน OpenStrap"
           }
         },
         "zh-Hans": {
@@ -1278,7 +1278,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ความหนัก"
+            "value": "Strain"
           }
         },
         "zh-Hans": {
@@ -1462,7 +1462,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ความหนักวันนี้ตอนนี้อยู่ที่ %@ จาก 21"
+            "value": "Strain วันนี้ตอนนี้อยู่ที่ %@ จาก 21"
           }
         },
         "zh-Hans": {
@@ -1738,7 +1738,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "การฟื้นตัวของคุณอยู่ที่ %lld จาก 100"
+            "value": "Recovery ของคุณอยู่ที่ %lld จาก 100"
           }
         },
         "zh-Hans": {

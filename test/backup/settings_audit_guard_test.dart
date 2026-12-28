@@ -38,12 +38,13 @@ const _mustTravel = {
   'hr_alert.target',
   'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.auto_pause', 'workout.ghost_buzz', 'workout.rpe_skips',
   'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.favorite_activities', 'workout.show_map', 'workout.live_map',
-  'workout.load_carried_last',
+  'workout.load_carried_last', 'workout.rest_by_exercise',
   'notif_health', 'notif_recovery', 'notif_reminders', 'notif_device',
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',
   'notif_critical_override', 'notif_water', 'notif_water_interval',
   'notif_auto_detect', 'notif_nap_detect', 'notif_movement', 'notif_meds',
-  'notif_checkin', 'notif_battery_pct', 'notif_stepgoal', 'notif_winddown',
+  'notif_checkin', 'notif_battery_pct', 'notif_battery_levels',
+  'notif_stepgoal', 'notif_winddown',
   'notif_alarm_latch_failed', 'notif_alarm_night_check',
   'notif_relay_enabled', 'notif_relay_packages',
   'ui.shell_tab.v2', 'ui.recap_range', 'ui.workouts_range',
@@ -53,6 +54,8 @@ const _mustTravel = {
   'ui.whats_new_seen_version',
   'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
   'rough_night.ask', 'rough_night.dismissed',
+  // What the user stopped and when: their own entry, kept on a new phone.
+  'quit.kind', 'quit.date',
   // Existing history/dedupe state travels to avoid repeated alerts/imports.
   'ai.journal_done_day', 'last_recovery_notif_day', 'last_stepgoal_day',
   'last_inactivity_ms', 'last_staleness_notified_ms', 'notif_relay_seen',
@@ -86,7 +89,8 @@ const _mustStay = {
   // Layout estimates depend on this phone's display.
   'ui.load_memory.v1',
   'onboard.completed', 'onboard.skipped_pairing', 'onboard.saw_profile_setup',
-  'device_alerts.low_armed', 'hr_alert.last_fired_ms',
+  'device_alerts.low_armed', 'device_alerts.low_armed_mask',
+  'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
   'paired_worn_on', 'ble.ask_add_pending',
   'consent_telemetry', 'consent_health_data', 'consent_chosen', 'ai_journal_reasons',
@@ -141,12 +145,12 @@ const _indirectKeys = <String, List<String>>{
   'lib/state/prefs.dart:key': [], // generic SharedPreferences facade
   'lib/notify/device_alerts.dart:key': [
     'device_alerts.last_charge_event_ts', 'device_alerts.last_charge_wall_sec',
-    'device_alerts.charge_shown_day', 'device_alerts.low_armed'],
+    'device_alerts.charge_shown_day', 'device_alerts.low_armed_mask'],
   'lib/notify/notification_center.dart:prefsKey': [
     'last_recovery_notif_day', 'last_stepgoal_day'],
   'lib/health/health_import_state.dart:what.key': [
     'health_import_profile_at', 'health_import_workouts_at'],
-  'lib/notify/notification_prefs.dart:_kBatteryPct': ['notif_battery_pct'],
+  'lib/notify/notification_prefs.dart:_kBatteryLevels': ['notif_battery_levels'],
   'lib/state/app_state.dart:key': ['band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:_kHealthSync': ['health_sync'],
   'lib/state/app_state.dart:kSleepHmmStagesPref': ['sleep_hmm_stages'],

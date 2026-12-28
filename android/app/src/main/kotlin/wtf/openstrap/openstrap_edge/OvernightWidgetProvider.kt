@@ -61,7 +61,7 @@ class OvernightWidgetProvider : HomeWidgetProvider() {
                 // The absence is a WORD, in the sentence colour. Never a dash,
                 // and never a zero — a zero RMSSD is a claim about a heart.
                 setTextViewText(R.id.val_hrv, if (hrv >= 0) "$hrv ms" else "Not measured")
-                setTextColor(R.id.val_hrv, if (hrv >= 0) pal.good else pal.ink2)
+                setTextColor(R.id.val_hrv, if (hrv >= 0) pal.ink else pal.ink2)
                 setTextViewText(R.id.sub_hrv, if (base > 0) "base $base ms" else "")
                 setTextColor(R.id.sub_hrv, pal.inkMuted)
                 setTextViewText(R.id.val_rhr, if (rhr >= 0) "$rhr bpm" else "Not measured")

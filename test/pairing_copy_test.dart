@@ -20,7 +20,7 @@ const _recovery = {
   'it': 'recupero',
   'pt': 'recuperação',
   'ru': 'восстановлен',
-  'th': 'การฟื้นตัว',
+  'th': 'Recovery',
   'zh': '恢复',
 };
 

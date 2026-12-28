@@ -46,6 +46,22 @@ class RepositoryException implements Exception {
 bool rmssdFromSessionEstimator(Object? sessionEnvelope) =>
     sessionEnvelope is Map && sessionEnvelope['value'] is num;
 
+/// Why a night's sleep-session HRV was left blank, when the reason is one the
+/// wearer can act on. `'noisy_beats'` is the jitter gate: analytics refused
+/// the night because its beat-to-beat differences looked like measurement
+/// noise rather than breathing (note prefix `rmssd_refused:`), which on an
+/// optical band mostly comes down to how the band sits. Null when a value was
+/// published, when there is no envelope, and for every other refusal (no
+/// beats in the window, a beat-time fault): those are not the wearer's to fix
+/// and this does not try to explain them.
+String? hrvRefusalReason(Object? sessionEnvelope) {
+  if (sessionEnvelope is! Map || sessionEnvelope['value'] is num) return null;
+  final note = sessionEnvelope['note'];
+  return note is String && note.startsWith('rmssd_refused:')
+      ? 'noisy_beats'
+      : null;
+}
+
 /// The local data contract for every insights screen + the AI Coach.
 /// Return types mirror the cloud ApiClient exactly (defensive Map/List blobs).
 abstract class LocalRepository {

@@ -19,6 +19,7 @@
 // Nothing here reads the database, the band or the repository: a gallery that
 // needs data is a gallery nobody opens on a fresh install.
 
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:math';
 
@@ -30,6 +31,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../coach/coach_config.dart';
@@ -45,6 +47,7 @@ import '../../data/nutrition_store.dart';
 import '../../ai/nightly_sweep.dart' show SweepFinding;
 import '../../compute/findings.dart';
 import '../../models/metric.dart';
+import '../../state/app_state.dart' show AppState;
 import '../../models/activity_suggestion.dart';
 import '../screens/detected_activities.dart';
 import '../guides/help_entry.dart';
@@ -61,6 +64,7 @@ import '../activity/tiles.dart';
 import '../pairing/whoop_firmware_warning.dart';
 import '../activity/share.dart' show ShareSheet, shareOrigin;
 import '../activity/exercise_drawing.dart';
+import '../activity/exercise_figure.dart';
 import '../activity/exercise_icon.dart';
 import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
@@ -1087,15 +1091,15 @@ Map<String, Widget> extraCases() => {
       'chart_ring': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
-          child: ChartFrame(
+          child: Fast(child: ChartFrame(
             title: 'Recovery',
             unit: 'out of 100',
             height: 120,
             footnote: 'Against your own 14-day baseline, not a population.',
             child: CustomPaint(
                 size: Size.infinite,
-                painter: Ring(.72, p.on(C.green), p.track)),
-          ),
+                painter: Ring(.72, p.mark(C.green), p.track)),
+          )),
         );
       }),
       // Past 100% a ring is an eased spiral, one lap inside the last with a
@@ -1125,15 +1129,15 @@ Map<String, Widget> extraCases() => {
       'chart_ring_overflow': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
-          child: ChartFrame(
+          child: Fast(child: ChartFrame(
             title: 'Strain',
             unit: '150% of target',
             height: 120,
             child: CustomPaint(
                 size: Size.infinite,
-                painter: Ring(1.5, p.on(C.purple), p.track,
+                painter: Ring(1.5, p.mark(C.purple), p.track,
                     solid: true, background: p.card)),
-          ),
+          )),
         );
       }),
       'chart_macro_ring': Builder(builder: (c) {
@@ -1334,6 +1338,16 @@ Map<String, Widget> extraCases() => {
             ExerciseDrawing('bench_press',
                 color: P.of(c).on(C.purple), size: 96),
             ExerciseDrawing('', color: P.of(c).on(C.purple), size: 96),
+          ]),
+        ),
+      ),
+      // The 3D figure that replaces the drawing once its files are here: with a
+      // barbell, in a machine, and the body alone.
+      'exercise_figures': Builder(
+        builder: (c) => Surface(
+          child: Column(children: [
+            for (final key in kGalleryFigures)
+              ExerciseFigure(key, color: P.of(c).on(C.purple)),
           ]),
         ),
       ),
@@ -2725,6 +2739,9 @@ class _FlowScreen extends StatelessWidget {
   }
 }
 
+/// Exercises whose 3D figures the gallery shows.
+const kGalleryFigures = ['back_squat', 'lat_pulldown', 'push_up'];
+
 /// The whole design system on one scroll, at a scale and a theme you choose.
 ///
 /// The two controls are the point. 2.0× and 3.1× are what iOS hands an app
@@ -2749,6 +2766,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
   int _mode = 0;
 
   late final _cases = galleryCases();
+
+  @override
+  void initState() {
+    super.initState();
+    // Fetched to look at; the next launch drops the ones not in use.
+    unawaited(context.read<AppState?>()?.syncExerciseClips(also: kGalleryFigures));
+  }
 
   @override
   Widget build(BuildContext c) {

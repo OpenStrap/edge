@@ -1,7 +1,6 @@
 legacy lib/ui2/activity/live.dart _IntervalOverlayState.build LinearProgressIndicator ca4954f3afb7
 legacy lib/ui2/activity/live.dart _LiveIntervalState.build LinearProgressIndicator 556a7e519838
 legacy lib/ui2/activity/strength_progress.dart _ProgressState.placeholder CircularProgressIndicator 2e38e77b22c3
-legacy lib/ui2/activity/summary.dart _ConditionsNoteState.build FutureBuilder 9db8eae6e55d
 legacy lib/ui2/grammar.dart BigButton.build CircularProgressIndicator 97e579ec8c88
 legacy lib/ui2/grammar.dart _Bar.build LinearProgressIndicator d09a9f348003
 legacy lib/ui2/onboarding/pairing.dart PairingView.build CircularProgressIndicator 067129be1732
@@ -53,8 +52,6 @@ unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 121b06b49d03
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 267d9cccb8b1
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 2936e6c43152
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 59a50bccb4ae
-unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 7edb72692aec
-unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame c330a61a104b
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame c956e057f920
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame d5abd6fbb908
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame d844fcdcd2f6
