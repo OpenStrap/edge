@@ -10684,6 +10684,18 @@
       }
     }
   },
+  "historyPeriodToday": "Сегодня",
+  "historyPeriod7d": "7 дней",
+  "historyPeriod30d": "30 дней",
+  "historyPeriod12m": "12 месяцев",
+  "historyTypeAll": "Все",
+  "historySessionCount": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}}",
+  "historySessionCountType": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}} · {type}",
+  "@historySessionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@historySessionCountType": {"placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
+  "historyNothingInPeriod": "За этот период тренировок нет",
+  "historyNoMatch": "Нет тренировок по этим фильтрам",
+  "historyImportsPartial": "Тренировки из других приложений могут быть неполными: здесь видно только то, что синхронизировано",
   "strengthProgressTitle": "Прогресс в силовых",
   "strengthProgressSub": "История, объём и рекорды по каждому упражнению",
   "strengthProgressAction": "Прогресс",
