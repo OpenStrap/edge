@@ -44,6 +44,7 @@ import 'ui2/screens/sleep_tab.dart';
 import 'ui2/screens/wellness_screen.dart';
 import 'ui2/screens/workout_screen.dart';
 import 'ui2/ui2.dart';
+import 'ui2/daily_log_prompt.dart' show maybeShowDailyLogPrompt;
 import 'ui2/guides/guide_runner.dart';
 import 'ui2/profile/settings.dart' show MoreSettings;
 import 'ui2/guides/guide_dim.dart';
@@ -58,7 +59,6 @@ class OpenStrapApp extends StatefulWidget {
 /// Whether screen reads may use the reader connection at this lifecycle state.
 /// Null (no report yet) counts as visible; the observer corrects it on the
 /// first report.
-@visibleForTesting
 bool screenReadsForeground(AppLifecycleState? state) =>
     state != AppLifecycleState.hidden &&
     state != AppLifecycleState.paused &&
@@ -612,10 +612,16 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
   GuideRunner? _guideRunner;
   GuideShellLink? _guideShell;
   bool _persistSelection = true;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    // The "How was yesterday?" offer also gets a chance on every resume; it
+    // decides for itself whether today's turn has already been used.
+    _lifecycle = AppLifecycleListener(onResume: () {
+      if (mounted) unawaited(maybeShowDailyLogPrompt(context));
+    });
     // A tapped notification asks for a tab via AppState.navRequest. Jump there,
     // then clear the request so it isn't replayed on rebuild.
     _app = context.read<AppState>();
@@ -646,11 +652,19 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
       // never covers them; only in the foreground, because a background
       // relaunch builds this shell with no one looking.
       final app = _app!;
+      final seenBefore = Prefs.getString(Prefs.whatsNewSeenVersion, '');
       unawaited(() async {
         await maybeShowWhatsNew(context, existingInstall: existingInstall);
         app.allowRmssdPrompt();
         if (screenReadsForeground(WidgetsBinding.instance.lifecycleState)) {
           await app.maybeRequestRmssdHealth();
+        }
+        // Last, so neither the notes nor a HealthKit dialog sits over the
+        // Journal this opens; and not on a launch that just showed the notes,
+        // so two sheets never arrive back to back.
+        if (mounted &&
+            Prefs.getString(Prefs.whatsNewSeenVersion, '') == seenBefore) {
+          await maybeShowDailyLogPrompt(context);
         }
       }());
     });
@@ -729,6 +743,7 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
     _app?.navRequest.removeListener(_consumeSoon);
     _app?.screenRequest.removeListener(_consumeSoon);
     ActivityRelaunch.stop(_relaunchNavigator);
+    _lifecycle?.dispose();
     _selection.dispose();
     super.dispose();
   }

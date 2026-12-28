@@ -4818,5 +4818,9 @@
   "streakDaysCount": "{n, plural, other{{n} 天}}",
   "streakTopTier": "最高等级",
   "settingsDailyLogPromptTitle": "询问昨天的情况",
-  "settingsDailyLogPromptSub": "每天第一次打开应用时，提示记录昨天。仅在应用内显示，不是通知。如果昨天已经写过则跳过。"
+  "settingsDailyLogPromptSub": "每天第一次打开应用时，提示记录昨天。仅在应用内显示，不是通知。如果昨天已经写过则跳过。",
+  "dailyLogPromptTitle": "昨天过得怎么样？",
+  "dailyLogPromptBody": "心情、咖啡因、饮水——趁还记得，花一分钟记录一下。",
+  "dailyLogPromptLog": "记录昨天",
+  "dailyLogPromptNotToday": "今天不了"
 }

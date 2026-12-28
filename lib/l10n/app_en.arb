@@ -20904,5 +20904,21 @@
   "settingsDailyLogPromptSub": "The first time you open the app each day, offer to log yesterday. In the app, not a notification. Skipped if yesterday is already written.",
   "@settingsDailyLogPromptSub": {
     "description": "Settings row subtitle for the opt-in in-app prompt to log yesterday"
+  },
+  "dailyLogPromptTitle": "How was yesterday?",
+  "@dailyLogPromptTitle": {
+    "description": "Title of the opt-in in-app sheet offering to log yesterday"
+  },
+  "dailyLogPromptBody": "Mood, caffeine, water — a minute while you still remember it.",
+  "@dailyLogPromptBody": {
+    "description": "Body of the sheet offering to log yesterday"
+  },
+  "dailyLogPromptLog": "Log yesterday",
+  "@dailyLogPromptLog": {
+    "description": "Button that opens the journal on yesterday"
+  },
+  "dailyLogPromptNotToday": "Not today",
+  "@dailyLogPromptNotToday": {
+    "description": "Button that dismisses the sheet until tomorrow"
   }
 }

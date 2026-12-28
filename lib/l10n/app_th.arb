@@ -18422,5 +18422,9 @@
   "streakDaysCount": "{n, plural, other{{n} วัน}}",
   "streakTopTier": "ระดับสูงสุด",
   "settingsDailyLogPromptTitle": "ถามเรื่องเมื่อวาน",
-  "settingsDailyLogPromptSub": "เมื่อเปิดแอปครั้งแรกของแต่ละวัน จะเสนอให้บันทึกเมื่อวาน อยู่ในแอป ไม่ใช่การแจ้งเตือน ข้ามหากบันทึกเมื่อวานไว้แล้ว"
+  "settingsDailyLogPromptSub": "เมื่อเปิดแอปครั้งแรกของแต่ละวัน จะเสนอให้บันทึกเมื่อวาน อยู่ในแอป ไม่ใช่การแจ้งเตือน ข้ามหากบันทึกเมื่อวานไว้แล้ว",
+  "dailyLogPromptTitle": "เมื่อวานเป็นอย่างไรบ้าง",
+  "dailyLogPromptBody": "อารมณ์ คาเฟอีน น้ำดื่ม ใช้เวลาแค่นาทีเดียวขณะที่ยังจำได้",
+  "dailyLogPromptLog": "บันทึกเมื่อวาน",
+  "dailyLogPromptNotToday": "ไม่ใช่วันนี้"
 }
