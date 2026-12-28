@@ -3402,7 +3402,7 @@
   "healthWearNotUpdatedSince": "não atualizado desde {time}",
   "dayStrainWornAsOf": "Uso até {time}",
   "bandStatusFirmwareLockedTitle": "O firmware da pulseira provavelmente está segurando os dados",
-  "bandStatusFirmwareLockedReason": "Esta pulseira usa o firmware 50.43 da WHOOP, que consegue conectar e responder ao app, mas não envia gravações nem frequência cardíaca ao vivo até ter um token de assinatura da WHOOP. Esse é um possível motivo para nenhum dado estar chegando. O OpenStrap não consegue emitir esse token. Tudo o que já está salvo aqui está seguro.",
+  "bandStatusFirmwareLockedReason": "Esta pulseira usa o firmware 50.43/50.44 da WHOOP, que consegue conectar e responder ao app, mas não envia gravações nem frequência cardíaca ao vivo até ter um token de assinatura da WHOOP. Esse é um possível motivo para nenhum dado estar chegando. O OpenStrap não consegue emitir esse token. Tudo o que já está salvo aqui está seguro.",
   "bandStatusFirmwareLockedFix": "Se for o firmware, nada no app muda isso, e o aviso some quando a pulseira voltar a enviar gravações",
   "settingsSleepHmmRowTitle": "Fases do sono experimentais (HMM)",
   "@settingsSleepHmmRowTitle": {
@@ -4891,5 +4891,6 @@
   "airNightsErrorTitle": "Não foi possível comparar suas noites",
   "airNightsErrorBody": "A qualidade do ar da sua localização não carregou. Verifique a conexão e o acesso à localização.",
   "airNightsOffTitle": "Tempo e ar está desativado",
-  "airNightsOffBody": "Ative em Perfil > Conexões para comparar suas noites."
+  "airNightsOffBody": "Ative em Perfil > Conexões para comparar suas noites.",
+  "whyHrvTooNoisy": "O intervalo entre batimentos tinha ruído demais para medir a VFC dessa noite."
 }

@@ -9,6 +9,10 @@ body:
         the app version, and whether the number is *wrong* or *missing* — those
         are usually different causes.
 
+        Before you start, search the open
+        [Issues](https://github.com/OpenStrap/edge/issues). If your problem is
+        there, add a 👍 or your details to that issue instead.
+
   - type: textarea
     id: what
     attributes:

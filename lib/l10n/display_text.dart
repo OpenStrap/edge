@@ -706,6 +706,8 @@ String localizedText(AppLocalizations? l, String text) {
     "Time is up." => l.focusTimerDone,
     "No activity recorded today yet." =>
       l.supplementTodayHasNotProducedAnyf103a0,
+    "Beat timing was too noisy to measure HRV for this night." =>
+      l.whyHrvTooNoisy,
     "Too few clean beat-to-beat intervals to work this out." =>
       l.supplementTooFewCleanBeatTo5c2edf,
     "Too few half-hour stretches of clean breathing through the night to compare against each other." =>
