@@ -228,7 +228,7 @@ void main() {
       'ru': ('Только Pebble 2. У 2 SE нет датчика пульса.',
         'Pebble 2 SE показывает сон и шаги по данным самих часов. У него нет датчика пульса, поэтому приложение не может рассчитать дневную нагрузку или оценить восстановление по его данным.'),
       'th': ('เฉพาะ Pebble 2 รุ่น 2 SE ไม่มีเซ็นเซอร์วัดอัตราการเต้นของหัวใจ',
-        'Pebble 2 SE แสดงข้อมูลการนอนและจำนวนก้าวที่นาฬิกาบันทึกเอง รุ่นนี้ไม่มีเซ็นเซอร์วัดอัตราการเต้นของหัวใจ แอปจึงคำนวณภาระร่างกายรายวันหรือประเมินการฟื้นตัวจากข้อมูลของรุ่นนี้ไม่ได้'),
+        'Pebble 2 SE แสดงข้อมูลการนอนและจำนวนก้าวที่นาฬิกาบันทึกเอง รุ่นนี้ไม่มีเซ็นเซอร์วัดอัตราการเต้นของหัวใจ แอปจึงคำนวณ Strain รายวันหรือประเมิน Recovery จากข้อมูลของรุ่นนี้ไม่ได้'),
       'it': ('Solo Pebble 2. La 2 SE non ha un sensore di frequenza cardiaca.',
         'Pebble 2 SE mostra il sonno e i passi rilevati dall\'orologio. Non ha un sensore di frequenza cardiaca, quindi questa app non può calcolare lo sforzo giornaliero né stimare il recupero.'),
       'pt': ('Só Pebble 2. O 2 SE não tem sensor de frequência cardíaca.',
