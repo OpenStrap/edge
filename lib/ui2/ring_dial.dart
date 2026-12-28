@@ -267,13 +267,13 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
 
   bool _reduced = false;
 
-  /// Reduced motion lands everything at once and leaves the clocks running under
-  /// it. If it is switched off again before they end, what landed stays landed.
+  /// A reduced-motion change finishes active clocks at their directional ends,
+  /// so dimming lands immediately and completed motion cannot resume.
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduced = !Motion.enabled(context);
-    if (_reduced && !reduced) {
+    if (_reduced != reduced) {
       for (final clock in [_move, _handoff, _dim, _plus, _planMove, _planDim]) {
         if (!clock.isAnimating) continue;
         clock.value = clock.status == AnimationStatus.reverse ? 0 : 1;
@@ -363,7 +363,8 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
       final at = _swept(context), night = _night(context);
       _fromHue = _hue(context, p);
       _fromInk = _hue(context, p, text: true);
-      _was = _stageArcs(old, p, _onOneLap(night)) ?? _sections(context, p, at);
+      _was = _stageArcs(old, p, _onOneLap(night)) ??
+          _sections(context, p, at) ?? [RingArc(_fromHue!, at)];
       _fromNight = {
         if (old.staged)
           for (final a in night!) a.kind: a.fraction

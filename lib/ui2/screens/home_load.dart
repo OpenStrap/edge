@@ -116,16 +116,18 @@ class HomeLoad extends ChangeNotifier implements SyncingSource {
   // A backlog can publish many revisions. Only the first answer for each
   // section is requested, even if a later revision overtakes its read.
   LoadCause _requested(Object key, About about, LoadCause cause) {
+    final pending = switch (_sections[key]) {
+      SectionUnread(cause: final c, about: final a)
+          when (c.requested || c == LoadCause.sync) &&
+              a == about && !cause.requested => c,
+      _ => null,
+    };
+    if (pending != null) return pending;
     if (cause == LoadCause.background && _syncs > 0 &&
         _awaitingSync.contains(key)) {
       return LoadCause.sync;
     }
-    return switch (_sections[key]) {
-      SectionUnread(cause: final c, about: final a)
-          when (c.requested || c == LoadCause.sync) &&
-              a == about && !cause.requested => c,
-      _ => cause,
-    };
+    return cause;
   }
 
   void _accept<T>(Object key, About about, LoadCause cause, T data) {
