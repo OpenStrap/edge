@@ -231,4 +231,8 @@ class Prefs {
   /// on a fresh install (so a brand-new user is never shown a changelog) and
   /// before this shipped. Advanced on every launch so the sheet is one-time.
   static const String whatsNewSeenVersion = 'ui.whats_new_seen_version';
+
+  /// Local day label (YYYY-MM-DD) on which the "How was yesterday?" prompt was
+  /// last shown, so it appears at most once a day. Empty until first shown.
+  static const String dailyLogPromptShownOn = 'ui.daily_log_prompt_shown_on';
 }

@@ -80,4 +80,43 @@ void main() {
       expect((await NotificationPrefs.load()).dailyLogPromptEnabled, isTrue);
     });
   });
+
+  group('dailyLogPromptDue', () {
+    bool due({
+      bool enabled = true,
+      String today = '2026-03-10',
+      String lastShownOn = '2026-03-09',
+      bool yesterdayLogged = false,
+    }) => dailyLogPromptDue(
+      enabled: enabled,
+      today: today,
+      lastShownOn: lastShownOn,
+      yesterdayLogged: yesterdayLogged,
+    );
+
+    test('due when enabled, not shown today, and yesterday is empty', () {
+      expect(due(), isTrue);
+      expect(due(lastShownOn: ''), isTrue);
+    });
+
+    test('not due when disabled', () => expect(due(enabled: false), isFalse));
+
+    test('not due when already shown today', () {
+      expect(due(lastShownOn: '2026-03-10'), isFalse);
+    });
+
+    test('not due when yesterday is already logged', () {
+      expect(due(yesterdayLogged: true), isFalse);
+    });
+  });
+
+  group('yesterdayLabel', () {
+    test('crosses a year boundary', () {
+      expect(yesterdayLabel(DateTime(2027, 1, 1, 0, 30)), '2026-12-31');
+    });
+
+    test('is the previous local day across a DST change', () {
+      expect(yesterdayLabel(DateTime(2026, 3, 9, 0, 30)), '2026-03-08');
+    });
+  });
 }
