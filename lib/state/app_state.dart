@@ -2146,6 +2146,7 @@ class AppState extends ChangeNotifier {
         _log('[reset] voice reset failed: $e');
       }
       // Which figures are on the phone says which exercises were logged.
+      _alsoClips.clear();
       try {
         await ClipStore.instance.reset();
       } catch (e) {
