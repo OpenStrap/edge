@@ -4,10 +4,13 @@
 // an exercise whose grip, stance, support or load position differs from the
 // artwork is left out and keeps its pictogram. Upstream names are not enough:
 // "cable-standing-hip-adduction" draws an abduction, "machine-glute-kickback" a
-// cable, and "assisted-dip" the seated dip machine.
+// cable, "assisted-dip" the seated dip machine, and "shrimp-squat" a held-on
+// squat with the free leg in front.
 //
 // The one exception is the equipment itself, when the movement is the same:
-// the straight-bar barbell curl uses the EZ-bar curl drawing.
+// the straight-bar barbell curl uses the EZ-bar curl drawing, the handstand
+// push-up is drawn on push-up handles, the dragon flag on a stand, the crunch
+// with the feet on a bench and the calf raise holding on to bars.
 //
 // Plain Dart, because tool/update_exercise_drawings.dart reads it too. Run that
 // tool after changing the table.
@@ -46,6 +49,35 @@ const exerciseDrawings = <String, String>{
   'leg_press': 'leg-press',
   'plank': 'plank',
   'hanging_leg_raise': 'hanging-leg-raise',
+  'dip': 'dip',
+  'handstand_push_up': 'handstand-push-up',
+  'pike_push_up': 'pike-push-up',
+  'diamond_push_up': 'diamond-push-up',
+  'decline_push_up': 'decline-push-up',
+  'archer_push_up': 'archer-push-up',
+  'bench_dip': 'bench-dip',
+  'chin_up': 'chin-up',
+  'inverted_row': 'inverted-row',
+  'bodyweight_squat': 'bodyweight-squat',
+  'jump_squat': 'jump-squat',
+  'pistol_squat': 'pistol-squat',
+  'nordic_curl': 'nordic-hamstring-curl',
+  'dragon_flag': 'dragon-flag',
+  'v_up': 'v-up',
+  'incline_push_up': 'incline-push-up',
+  'knee_push_up': 'knee-push-up',
+  'wide_push_up': 'wide-push-up',
+  'superman': 'superman',
+  'lunge': 'forward-lunge',
+  'lateral_lunge': 'lateral-lunge',
+  'glute_bridge': 'glute-bridge',
+  'single_leg_glute_bridge': 'single-leg-glute-bridge',
+  'calf_raise': 'calf-raise',
+  'crunch': 'crunch',
+  'reverse_crunch': 'reverse-crunch',
+  'bicycle_crunch': 'bicycle-crunch',
+  'lying_leg_raise': 'lying-leg-raise',
+  'hanging_knee_raise': 'hanging-knee-raise',
   // 2 Handed Kettlebell Swing
   'wger:1b020b3a-3732-4c7e-92fd-a0cec90ed69b': 'kettlebell-swing',
   // Belt Squat
