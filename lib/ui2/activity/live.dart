@@ -1901,7 +1901,6 @@ class _LiveStrengthState extends State<LiveStrength> {
   Future<void> changeExercise() async {
     if (plan.isEmpty) return addExercise();
     final oldIndex = index;
-    final mayReplace = setsHere.isEmpty;
     final picked = await showExercisePicker(
       context,
       mode: ExercisePickMode.change,
@@ -1909,6 +1908,8 @@ class _LiveStrengthState extends State<LiveStrength> {
       recentKeys: _recentKeys,
     );
     if (!mounted || picked == null || picked == plan[oldIndex]) return;
+    // Read now: the band can log a set while the picker is open.
+    final mayReplace = setsHere.isEmpty;
     _rest?.cancel();
     restLeft.value = 0;
     setState(() {
@@ -1961,10 +1962,15 @@ class _LiveStrengthState extends State<LiveStrength> {
       private: widget.private,
       weightKg: widget.weightKg,
       onFinish: widget.onFinish,
-      result: (elapsed) => _baseResult(widget.a,
-          widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
-          widget.private,
-          strength: log),
+      result: (elapsed) {
+        // Counting ends here: a set landing during the save would be in the
+        // summary and not in the database.
+        widget.countReps?.call(null, null);
+        return _baseResult(widget.a,
+            widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
+            widget.private,
+            strength: log);
+      },
       footer: (ctx) => plan.isEmpty
           ? BigButton(
               AppLocalizations.of(ctx)?.activityExercisePickerChooseTitle ??

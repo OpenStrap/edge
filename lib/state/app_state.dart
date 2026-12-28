@@ -105,6 +105,7 @@ import 'sync_controller.dart';
 import 'stay_awake.dart';
 import 'bedtime_guard.dart';
 import 'back_to_sleep.dart';
+import '../ui2/activity/live.dart' show LiveDraft;
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'live_sleep_policy.dart';
@@ -4981,6 +4982,8 @@ class AppState extends ChangeNotifier {
     final session = _repSession;
     final xs = f.xs, ys = f.ys, zs = f.zs;
     if (session == null || xs == null || ys == null || zs == null) return;
+    // Nothing done while paused counts, not even once it is resumed.
+    if (LiveDraft.current?.pausedAt != null) return session.reset();
     // Raw counts to g.
     List<double> g(List<double> raw) => [for (final v in raw) v / 4096];
     final set = session.add(g(xs), g(ys), g(zs),

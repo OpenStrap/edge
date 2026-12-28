@@ -1056,11 +1056,9 @@ packages:
   openstrap_analytics:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "d6f4726042151bec1ede4e1ce29f48859be4ee64"
-      resolved-ref: "d6f4726042151bec1ede4e1ce29f48859be4ee64"
-      url: "https://github.com/OpenStrap/analytics.git"
-    source: git
+      path: "../../../analytics/.worktrees/reps"
+      relative: true
+    source: path
     version: "1.0.0"
   openstrap_protocol:
     dependency: "direct main"
