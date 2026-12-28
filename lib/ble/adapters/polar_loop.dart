@@ -17,11 +17,14 @@
 //   3. Set the device's clock, system and local, every session.
 //   4. Read the day folders (steps, nightly recovery, sleep) from the cursor
 //      forward, then the newest 24/7 heart-rate files.
-//   5. Tell the device the sync is over.
+//   5. With detailed recording on, collect what the device recorded for us
+//      since the last sync and start it recording again (below).
+//   6. Tell the device the sync is over.
 //
-// NOTHING IS DELETED. The device keeps its history until it needs the space
-// and this adapter never asks it to free any, so there is no trim and no
-// [OffloadCheckpoint]: a re-read is harmless, the stores dedupe by timestamp.
+// ONLY OUR OWN RECORDINGS ARE DELETED. The device's history stays: a re-read is
+// harmless, the stores dedupe by timestamp. A recording is megabytes and its
+// memory holds about three days of them, so each file is removed once the host
+// has committed what it held ([OffloadCheckpoint]), never before.
 //
 // WHAT BECOMES WHAT:
 //   24/7 heart rate  -> sparse samples (`decoded_onehz`, family `polar_loop`)
@@ -29,9 +32,10 @@
 //                       stage-minute observations
 //   steps            -> a daily `steps` observation
 //   recovery, energy, distance -> vendor observations, labelled Polar's own
-//   pulse-to-pulse intervals -> decoded by the protocol layer but NOT stored
-//                       yet: they are durations with no per-beat clock, and
-//                       nothing here reads them.
+//   pulse-to-pulse intervals in the 24/7 files -> decoded by the protocol
+//                       layer but NOT stored: durations with no per-beat clock.
+//   our recordings   -> heart rate, mean acceleration and skin temperature a
+//                       second, and beats at the time each one ended
 //
 // ASSUMPTIONS (docs/ASSUMPTIONS.md has the falsifiers):
 //   * The files' wall clock is the phone's local time, because the adapter sets
@@ -39,6 +43,8 @@
 //   * A heart-rate run taken at high activity is one value a second; any other
 //     run is summarised by its mean at the run's start.
 //   * Higher-numbered 24/7 files are newer.
+//   * A recording's clock is the phone's UTC or local time: which one is read
+//     off the moment we started it, and one that is neither is left alone.
 
 import 'dart:async';
 import 'dart:math' as math;
@@ -46,6 +52,7 @@ import 'dart:typed_data';
 
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 
+import '../../compute/substrate.dart' show plausibleRrOrNull;
 import '../../compute/vendor_sleep.dart' show VendorEpoch;
 import '../../data/observation.dart';
 import '_registry.dart';
@@ -59,6 +66,10 @@ const String kPolarLoopAttribution = 'Polar';
 /// Adapter-side `sync_cursor` name (the host stores it as `name:deviceId`).
 const String kPolarLoopCursor = 'polar_loop_cursor';
 const String kPolarLoopAutosCursor = 'polar_loop_autos_cursor';
+
+/// The Unix second this phone last started the device recording. Empty: it is
+/// not recording for us.
+const String kPolarLoopRecCursor = 'polar_loop_rec_start';
 
 /// The device answered at least once. A connect alone is not a sync.
 const String kPolarLoopHeardNote = 'polar_loop_heard';
@@ -136,7 +147,16 @@ class PolarLoopAdapter extends BandAdapter {
   final Duration packetTimeout;
   final Duration retryDelay;
 
+  /// Detailed recording (night_stream.dart): keep the device recording heart
+  /// rate, beats, acceleration and skin temperature on its own memory.
+  final bool record;
+
+  /// [kPolarLoopRecCursor] as the last session left it, or null.
+  final int? recordingSince;
+
   PolarLoopAdapter({
+    this.record = false,
+    this.recordingSince,
     int Function()? nowSeconds,
     this.tzOffsetMinutes = 0,
     this.tzOffsetAt,
@@ -451,6 +471,17 @@ class PolarLoopAdapter extends BandAdapter {
       if (lastAuto != null) cursors[kPolarLoopAutosCursor] = lastAuto;
       if (cursors.isNotEmpty) yield VendorScalars(const [], cursors: cursors);
       if (held) yield const BandNote(kPolarLoopSessionFailedNote);
+
+      // 5. After the cursors: a long download that breaks off keeps the rest.
+      if (record || recordingSince != null) {
+        final pmd = _Pmd(link, packetTimeout);
+        try {
+          yield* _recordings(link, io, pmd,
+              days.length > 14 ? days.sublist(days.length - 14) : days);
+        } finally {
+          await pmd.close();
+        }
+      }
     } finally {
       link.log('polar_loop: session end; heard=$heard failed=$failed '
           'held=$held days=$daysRead hrFiles=$hrFiles hrSamples=$hrSamples '
@@ -474,6 +505,272 @@ class PolarLoopAdapter extends BandAdapter {
     final loc = await io.request(pftpQueryMessage(kPftpQuerySetLocalTime,
         pftpSetLocalTimeParams(local, tzOffsetMinutes)));
     return !sys.broken && !loc.broken && loc.ok;
+  }
+
+  // ── our own recordings ────────────────────────────────────────────────────
+
+  /// The recordings asked for, in the order their files are read.
+  static const List<int> _recTypes = [
+    kPolarPmdMeasTypeOfflineHr,
+    kPolarPmdMeasTypeAcc,
+    kPolarPmdMeasTypePpi,
+    kPolarPmdMeasTypeSkinTemp,
+  ];
+
+  /// Stop the recording, list what it left, start the next one, and only then
+  /// download: the hole between two recordings is a few seconds, not the whole
+  /// transfer.
+  Stream<BandEvent> _recordings(
+      BandLink link, _Pftp io, _Pmd pmd, List<String> days) async* {
+    final offered = polarPmdFeatures(
+        await link.read(kPolarPmdControlChar) ?? const <int>[]);
+    if (offered == null) {
+      link.log('polar_loop: recording controls not readable; skipped.');
+      return;
+    }
+    if (!await _stopRecording(link, pmd)) return;
+
+    // Newest first, so the recording whose start we know sets the clock.
+    final dirs = <String>[];
+    for (final day in days.reversed) {
+      final root = '$kPolarUserRoot$day/R/';
+      final r = await io.request(pftpGetRequest(root), what: 'GET $root');
+      if (r.broken) {
+        yield const BandNote(kPolarLoopSessionFailedNote);
+        return;
+      }
+      final names = [
+        for (final e in (r.ok ? parsePftpDirectory(r.bytes) : null) ??
+            const <PftpEntry>[])
+          if (RegExp(r'^\d{6}/$').hasMatch(e.name)) e.name,
+      ]..sort();
+      dirs.addAll([for (final n in names.reversed) '$root$n']);
+    }
+
+    if (record) {
+      final started = <int>[];
+      for (final type in _recTypes) {
+        if (offered.contains(type) && await _startRecording(link, pmd, type)) {
+          started.add(type);
+        }
+      }
+      link.log('polar_loop: recording types $started');
+      if (started.isNotEmpty) {
+        yield VendorScalars(const [],
+            cursors: {kPolarLoopRecCursor: '${nowSeconds()}'});
+      }
+    }
+
+    int? shift;
+    final unreadable = <int>{};
+    for (final dir in dirs) {
+      final r = await io.request(pftpGetRequest(dir), what: 'GET $dir');
+      if (r.broken) {
+        yield const BandNote(kPolarLoopSessionFailedNote);
+        return;
+      }
+      final entries = r.ok ? parsePftpDirectory(r.bytes) : null;
+      if (entries == null) continue;
+      int order(PftpEntry e) => _recTypes.indexOf(polarRecType(e.name) ?? -1);
+      final files = [
+        for (final e in entries)
+          if (e.size > 0 && order(e) >= 0) e,
+      ]..sort((a, b) {
+          final t = order(a).compareTo(order(b));
+          if (t != 0) return t;
+          // Numbered parts: PPI2 before PPI10.
+          final n = a.name.length.compareTo(b.name.length);
+          return n != 0 ? n : a.name.compareTo(b.name);
+        });
+      var left = entries.length - files.length;
+      int? hrNext;
+      for (final f in files) {
+        final type = polarRecType(f.name)!;
+        final path = '$dir${f.name}';
+        if (unreadable.contains(type)) {
+          left++;
+          continue;
+        }
+        final got = await io.request(pftpGetRequest(path), what: 'GET $path');
+        if (got.broken) {
+          yield const BandNote(kPolarLoopSessionFailedNote);
+          return;
+        }
+        var rec = got.ok ? parsePolarRecording(got.bytes, type) : null;
+        if (rec != null &&
+            rec.incomplete &&
+            rec.hr.isEmpty &&
+            rec.acc.isEmpty &&
+            rec.ppi.isEmpty &&
+            rec.skinTempC.isEmpty) {
+          rec = null; // not one frame of it read
+        }
+        shift ??= rec == null ? null : _clockShift(rec.startSec);
+        if (rec == null || shift == null) {
+          // Left on the device, whose own memory bounds what can pile up. One
+          // file a type is tried a session, not megabytes of them.
+          link.log('polar_loop: ${f.name} (${got.bytes.length} bytes) '
+              '${rec == null ? 'not decodable' : 'has a clock we cannot place'}'
+              '; left on the device.');
+          unreadable.add(type);
+          left++;
+          continue;
+        }
+        final samples = <NeutralSample>[];
+        if (type == kPolarPmdMeasTypeOfflineHr) {
+          final n = rec.hr.length;
+          final end = rec.hrEndNs;
+          // A later part with no clock of its own follows the part before it.
+          final first = end != null
+              ? end ~/ 1000000000 - n + 1
+              : math.max(rec.startSec, hrNext ?? 0);
+          hrNext = first + n;
+          for (var i = 0; i < n; i++) {
+            final bpm = rec.hr[i];
+            if (bpm < _kHrMin || bpm > _kHrMax) continue;
+            samples.add(NeutralSample(
+                anchor: TimeAnchor.measured,
+                tsEpoch: first + i + shift,
+                hr: bpm));
+          }
+        } else {
+          samples.addAll(_recSamples(rec, shift));
+        }
+        final now = nowSeconds();
+        samples.removeWhere((s) => s.tsEpoch > now + 300);
+        link.log('polar_loop: ${f.name}: ${got.bytes.length} bytes -> '
+            '${samples.length} seconds'
+            '${rec.incomplete ? ' (not all of it read)' : ''}');
+        // The file goes once this is stored, so what the samples do not hold
+        // is kept as sent: frames that did not read, and beats the device did
+        // not time. In pieces, a row being no place for megabytes.
+        final keep = rec.incomplete || rec.ppiEndNs.contains(null);
+        const piece = 64 * 1024;
+        final banked = Completer<bool>();
+        yield SampleBatch(samples,
+            raw: keep
+                ? [
+                    for (var o = 0; o < got.bytes.length; o += piece)
+                      got.bytes.sublist(
+                          o, math.min(o + piece, got.bytes.length)),
+                  ]
+                : null);
+        yield OffloadCheckpoint(() async {
+          if (!banked.isCompleted) banked.complete(true);
+          return true;
+        });
+        if (!await banked.future
+            .timeout(packetTimeout, onTimeout: () => false)) {
+          link.log('polar_loop: ${f.name} was not stored; keeping it.');
+          return;
+        }
+        final gone =
+            await io.request(pftpRemoveRequest(path), what: 'REMOVE $path');
+        if (gone.broken) {
+          yield const BandNote(kPolarLoopSessionFailedNote);
+          return;
+        }
+        // It would refuse the rest too: no use downloading them every sync.
+        if (!gone.ok) return;
+      }
+      if (left == 0) {
+        await io.request(pftpRemoveRequest(dir), what: 'REMOVE $dir');
+      }
+    }
+    // Only now: until every file has been through, the next sync still needs to
+    // know when this recording began.
+    if (!record) {
+      yield const VendorScalars([], cursors: {kPolarLoopRecCursor: ''});
+    }
+  }
+
+  /// Seconds to add to a recording's own clock to get Unix time, or null when
+  /// its start is neither when we started it nor that moment on a local clock.
+  int? _clockShift(int startSec) {
+    final since = recordingSince;
+    if (since == null) return null;
+    final tz = tzOffsetMinutes * 60;
+    for (final shift in [0, -tz]) {
+      if ((startSec + shift - since).abs() <= 300) return shift;
+    }
+    return null;
+  }
+
+  List<NeutralSample> _recSamples(PolarRecording rec, int shift) {
+    int sec(int ns) => ns ~/ 1000000000 + shift;
+    final beats = <int, (List<int>, List<int>)>{};
+    for (var i = 0; i < rec.ppi.length; i++) {
+      final p = rec.ppi[i];
+      final end = rec.ppiEndNs[i];
+      final ms = plausibleRrOrNull(p.ppiMs)?.round();
+      if (end == null || ms == null || p.blocker || p.contact == false) continue;
+      final (rr, at) = beats[sec(end)] ??= ([], []);
+      rr.add(ms);
+      at.add(end ~/ 1000000 + shift * 1000);
+    }
+    return [
+      for (final MapEntry(:key, value: (rr, at)) in beats.entries)
+        NeutralSample(
+            anchor: TimeAnchor.measured,
+            tsEpoch: key,
+            rrMs: rr,
+            beatTsMs: at),
+      for (final MapEntry(:key, :value) in polarAccPerSecond(rec.acc).entries)
+        NeutralSample(
+            anchor: TimeAnchor.measured, tsEpoch: key + shift, accelG: value),
+      for (final (ns, c) in rec.skinTempC)
+        NeutralSample(
+            anchor: TimeAnchor.measured, tsEpoch: sec(ns), skinTempC: c),
+    ];
+  }
+
+  /// Ends every recording of ours and waits until the device says it has: a
+  /// file is whole only then.
+  Future<bool> _stopRecording(BandLink link, _Pmd pmd) async {
+    for (var i = 0; i < 10; i++) {
+      final status = await pmd.request(polarPmdStatusRequest());
+      if (status == null) {
+        link.log('polar_loop: no recording status; skipped.');
+        return false;
+      }
+      final active = polarPmdOfflineActive(status).intersection({..._recTypes});
+      if (active.isEmpty) return true;
+      if (i == 0) {
+        for (final type in active) {
+          await pmd.request(polarPmdOfflineStop(type));
+        }
+      } else {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    link.log('polar_loop: the recording did not stop; left alone.');
+    return false;
+  }
+
+  Future<bool> _startRecording(BandLink link, _Pmd pmd, int type) async {
+    var settings = const <int, int>{};
+    if (type == kPolarPmdMeasTypeAcc || type == kPolarPmdMeasTypeSkinTemp) {
+      final params = await pmd.request(polarPmdOfflineSettingsRequest(type));
+      final offered = params == null ? null : parsePolarPmdSettings(params);
+      if (offered == null) return false;
+      settings = {
+        for (final key in const [
+          kPolarSettingSampleRate,
+          kPolarSettingResolution,
+          kPolarSettingRange,
+          kPolarSettingChannels,
+        ])
+          if (offered[key] case final List<int> v when v.isNotEmpty)
+            key: key == kPolarSettingSampleRate ? _rate(v) : v.reduce(math.max),
+      };
+    }
+    return await pmd.request(polarPmdOfflineStart(type, settings)) != null;
+  }
+
+  /// The slowest rate that still shows a movement within a second.
+  static int _rate(List<int> offered) {
+    final enough = [for (final r in offered) if (r >= 10) r];
+    return enough.isEmpty ? offered.reduce(math.max) : enough.reduce(math.min);
   }
 
   // ── decoding into rows ────────────────────────────────────────────────────
@@ -731,6 +1028,40 @@ class _Pftp {
       await s.cancel();
     }
   }
+}
+
+/// The device's measurement control point: one command, one answer.
+class _Pmd {
+  _Pmd(this._link, this._timeout) {
+    _sub = _link.notify(kPolarPmdControlChar).listen((p) => _inbox.add(p.$2),
+        onDone: _inbox.close);
+  }
+
+  final BandLink _link;
+  final Duration _timeout;
+  final _inbox = Inbox<List<int>>();
+  late final StreamSubscription<(int, List<int>)> _sub;
+
+  /// The answer's parameters, or null when it was refused or none came.
+  Future<List<int>?> request(List<int> command) async {
+    _inbox.drain();
+    if (!await _link.write(kPolarPmdControlChar, command)) return null;
+    final params = <int>[];
+    while (true) {
+      // `F0 | command | type | status | more | parameters`.
+      final r = await _inbox.firstWhere(
+          (b) => b.length >= 4 && b[0] == 0xF0 && b[1] == command[0], _timeout);
+      if (r == null || r[3] != 0) {
+        _link.log('polar_loop: recording command ${command.take(2).toList()} '
+            '${r == null ? 'got no answer' : 'refused, status ${r[3]}'}');
+        return null;
+      }
+      params.addAll(r.skip(5));
+      if (r.length < 5 || r[4] == 0) return params;
+    }
+  }
+
+  Future<void> close() => _sub.cancel();
 }
 
 /// A session with nothing carried forward: tests and first syncs.
