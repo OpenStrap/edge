@@ -4816,5 +4816,7 @@
   "streakTierPhoenix": "Phénix",
   "streakDaysUnit": "{n, plural, one{jour} other{jours}}",
   "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
-  "streakTopTier": "Niveau maximal"
+  "streakTopTier": "Niveau maximal",
+  "settingsDailyLogPromptTitle": "Demander pour hier",
+  "settingsDailyLogPromptSub": "À la première ouverture de l'app chaque jour, propose de noter hier. Dans l'app, pas une notification. Ignoré si hier est déjà renseigné."
 }

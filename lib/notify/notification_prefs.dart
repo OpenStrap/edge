@@ -85,6 +85,10 @@ class NotificationPrefs {
   /// fires because yesterday is blank is a streak wearing a different hat.
   final bool checkInEnabled;
 
+  /// Opt-in in-app offer to log yesterday on the first open of the day.
+  /// Not a notification; nothing is scheduled.
+  final bool dailyLogPromptEnabled;
+
   /// The low-battery alert threshold, in percent. DeviceAlerts used to
   /// hard-code 15%; this is the same alert with the number in the user's
   /// hands. Read back by DeviceAlerts through its own persisted store (same
@@ -141,6 +145,7 @@ class NotificationPrefs {
     this.movementEnabled = false,
     this.medsEnabled = false,
     this.checkInEnabled = false,
+    this.dailyLogPromptEnabled = false,
     this.batteryAlertPct = batteryPctDefault,
     this.stepGoalEnabled = true,
     this.windDownEnabled = false,
@@ -163,6 +168,7 @@ class NotificationPrefs {
   static const _kMovement = 'notif_movement';
   static const _kMeds = 'notif_meds';
   static const _kCheckIn = 'notif_checkin';
+  static const _kDailyLogPrompt = 'notif_daily_log_prompt';
 
   /// The low-battery alert threshold's persisted key. PUBLIC because
   /// DeviceAlerts reads it back through its own store seam on headless BLE
@@ -193,6 +199,7 @@ class NotificationPrefs {
       movementEnabled: p.getBool(_kMovement) ?? false,
       medsEnabled: p.getBool(_kMeds) ?? false,
       checkInEnabled: p.getBool(_kCheckIn) ?? false,
+      dailyLogPromptEnabled: p.getBool(_kDailyLogPrompt) ?? false,
       batteryAlertPct: ((p.getInt(_kBatteryPct) ?? batteryPctDefault)
               .clamp(batteryPctMin, batteryPctMax))
           .toInt(),
@@ -220,6 +227,7 @@ class NotificationPrefs {
     await p.setBool(_kMovement, movementEnabled);
     await p.setBool(_kMeds, medsEnabled);
     await p.setBool(_kCheckIn, checkInEnabled);
+    await p.setBool(_kDailyLogPrompt, dailyLogPromptEnabled);
     await p.setInt(
         _kBatteryPct, batteryAlertPct.clamp(batteryPctMin, batteryPctMax).toInt());
     await p.setBool(_kStepGoal, stepGoalEnabled);
@@ -244,6 +252,7 @@ class NotificationPrefs {
     bool? movementEnabled,
     bool? medsEnabled,
     bool? checkInEnabled,
+    bool? dailyLogPromptEnabled,
     int? batteryAlertPct,
     bool? stepGoalEnabled,
     bool? windDownEnabled,
@@ -267,6 +276,8 @@ class NotificationPrefs {
         movementEnabled: movementEnabled ?? this.movementEnabled,
         medsEnabled: medsEnabled ?? this.medsEnabled,
         checkInEnabled: checkInEnabled ?? this.checkInEnabled,
+        dailyLogPromptEnabled:
+            dailyLogPromptEnabled ?? this.dailyLogPromptEnabled,
         batteryAlertPct: batteryAlertPct ?? this.batteryAlertPct,
         stepGoalEnabled: stepGoalEnabled ?? this.stepGoalEnabled,
         windDownEnabled: windDownEnabled ?? this.windDownEnabled,

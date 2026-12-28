@@ -4816,5 +4816,7 @@
   "streakTierPhoenix": "Phönix",
   "streakDaysUnit": "{n, plural, one{Tag} other{Tage}}",
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
-  "streakTopTier": "Höchste Stufe"
+  "streakTopTier": "Höchste Stufe",
+  "settingsDailyLogPromptTitle": "Nach gestern fragen",
+  "settingsDailyLogPromptSub": "Beim ersten Öffnen der App jeden Tag anbieten, den gestrigen Tag festzuhalten. In der App, keine Benachrichtigung. Wird übersprungen, wenn gestern schon eingetragen ist."
 }

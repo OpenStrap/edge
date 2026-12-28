@@ -10586,5 +10586,7 @@
   "@streakUnlockNext": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
   "@streakA11y": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
   "@streakDaysCount": {"placeholders": {"n": {"type": "int"}}},
-  "streakTopTier": "Высший уровень"
+  "streakTopTier": "Высший уровень",
+  "settingsDailyLogPromptTitle": "Спрашивать про вчера",
+  "settingsDailyLogPromptSub": "При первом открытии приложения за день предлагает записать вчерашний день. В приложении, не уведомление. Пропускается, если вчера уже записано."
 }

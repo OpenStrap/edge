@@ -4818,5 +4818,7 @@
   "streakTierPhoenix": "Fenice",
   "streakDaysUnit": "{n, plural, one{giorno} other{giorni}}",
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
-  "streakTopTier": "Livello massimo"
+  "streakTopTier": "Livello massimo",
+  "settingsDailyLogPromptTitle": "Chiedi di ieri",
+  "settingsDailyLogPromptSub": "La prima volta che apri l'app ogni giorno, propone di registrare ieri. Nell'app, non è una notifica. Saltato se ieri è già scritto."
 }

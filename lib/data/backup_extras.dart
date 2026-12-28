@@ -202,6 +202,7 @@ const Map<String, String> kPrefTypes = {
   'notif_battery_pct': 'int',
   'notif_checkin': 'bool',
   'notif_critical_override': 'bool',
+  'notif_daily_log_prompt': 'bool',
   'notif_device': 'bool',
   'notif_fired_keys': 'stringList',
   'notif_health': 'bool',

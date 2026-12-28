@@ -4816,5 +4816,7 @@
   "streakTierPhoenix": "फ़ीनिक्स",
   "streakDaysUnit": "{n, plural, other{दिन}}",
   "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}",
-  "streakTopTier": "सर्वोच्च स्तर"
+  "streakTopTier": "सर्वोच्च स्तर",
+  "settingsDailyLogPromptTitle": "कल के बारे में पूछें",
+  "settingsDailyLogPromptSub": "हर दिन ऐप पहली बार खोलने पर कल को दर्ज करने का सुझाव देता है। ऐप के अंदर, नोटिफ़िकेशन नहीं। अगर कल पहले से लिखा है तो छोड़ दिया जाता है।"
 }

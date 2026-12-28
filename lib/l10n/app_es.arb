@@ -4816,5 +4816,7 @@
   "streakTierPhoenix": "Fénix",
   "streakDaysUnit": "{n, plural, one{día} other{días}}",
   "streakDaysCount": "{n, plural, one{{n} día} other{{n} días}}",
-  "streakTopTier": "Nivel máximo"
+  "streakTopTier": "Nivel máximo",
+  "settingsDailyLogPromptTitle": "Preguntar por ayer",
+  "settingsDailyLogPromptSub": "La primera vez que abras la app cada día, te ofrece registrar ayer. Dentro de la app, no es una notificación. Se omite si ayer ya está escrito."
 }

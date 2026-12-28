@@ -1887,6 +1887,17 @@ class NotificationSettingsView extends StatelessWidget {
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
                             checkInEnabled: !prefs.checkInEnabled))),
+                    SetRow(LucideIcons.calendarCheck, C.purple,
+                        l?.settingsDailyLogPromptTitle ?? 'Ask about yesterday',
+                        sub: l?.settingsDailyLogPromptSub ??
+                            'The first time you open the app each day, offer to '
+                                'log yesterday. In the app, not a notification. '
+                                'Skipped if yesterday is already written.',
+                        toggle: prefs.dailyLogPromptEnabled,
+                        chevron: false,
+                        onTap: () => set(prefs.copyWith(
+                            dailyLogPromptEnabled:
+                                !prefs.dailyLogPromptEnabled))),
                     // A prompt to log, not a reading. The app measures no
                     // hydration and this row may never imply it does.
                     SetRow(LucideIcons.glassWater, C.teal,
