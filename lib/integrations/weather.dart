@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,11 +13,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 const kWeatherAttribution = 'Weather data by Open-Meteo.com (CC BY 4.0)';
 const _kOn = 'integration_weather_on';
 
-Future<bool> weatherEnabled() async =>
-    (await SharedPreferences.getInstance()).getBool(_kOn) ?? false;
+final _on = ValueNotifier<bool>(false);
 
-Future<void> setWeatherEnabled(bool on) async =>
-    (await SharedPreferences.getInstance()).setBool(_kOn, on);
+/// The switch as last read or set, for a card that comes and goes with it.
+/// Call [weatherEnabled] once to fill it in.
+ValueListenable<bool> get weatherSwitch => _on;
+
+Future<bool> weatherEnabled() async =>
+    _on.value = (await SharedPreferences.getInstance()).getBool(_kOn) ?? false;
+
+Future<void> setWeatherEnabled(bool on) async {
+  await (await SharedPreferences.getInstance()).setBool(_kOn, on);
+  _on.value = on;
+}
 
 /// One decimal place: about 11 km, enough for weather, not enough to find a home.
 double roundCoord(double v) => (v * 10).round() / 10;
@@ -41,6 +50,35 @@ Uri airUri(double lat, double lon, int pastDays) =>
       'timezone': 'auto',
     });
 
+/// Open-Meteo keeps this many past days of hourly values.
+const kPastDaysMax = 92;
+
+/// Hourly PM2.5 for every past day the service keeps. Unix times, because the
+/// service writes local times with today's UTC offset for the whole period, an
+/// hour out on every day before a clock change.
+Uri pm25Uri(double lat, double lon) =>
+    Uri.https('air-quality-api.open-meteo.com', '/v1/air-quality', {
+      'latitude': '$lat',
+      'longitude': '$lon',
+      'hourly': 'pm2_5',
+      'past_days': '$kPastDaysMax',
+      'forecast_days': '1',
+      'timezone': 'auto',
+      'timeformat': 'unixtime',
+    });
+
+/// The US AQI by the hour, for a workout that is already over. UTC hours, as
+/// [feelsLikeUri].
+Uri aqiUri(double lat, double lon, int pastDays) =>
+    Uri.https('air-quality-api.open-meteo.com', '/v1/air-quality', {
+      'latitude': '$lat',
+      'longitude': '$lon',
+      'hourly': 'us_aqi',
+      'past_days': '$pastDays',
+      'forecast_days': '1',
+      'timezone': 'GMT',
+    });
+
 /// One reading of what it felt like outside, for a workout that is already
 /// over. UTC hours, so the workout's own instant picks the row whatever zone
 /// the phone is in now.
@@ -56,32 +94,45 @@ Uri feelsLikeUri(double lat, double lon, int pastDays) =>
 
 /// The feels-like (°C) in [reply] for [when]'s UTC hour, or null when the
 /// service has no reading for that hour. Never a zero.
-double? feelsLikeFrom(Map reply, DateTime when) {
+double? feelsLikeFrom(Map reply, DateTime when) =>
+    _hourFrom(reply, 'apparent_temperature', when);
+
+double? _hourFrom(Map reply, String key, DateTime when) {
   final h = reply['hourly'] as Map?;
   final times = (h?['time'] as List?)?.cast<String>();
-  final vals = h?['apparent_temperature'] as List?;
+  final vals = h?[key] as List?;
   if (times == null || vals == null) return null;
   final u = when.toUtc();
   String two(int n) => n.toString().padLeft(2, '0');
-  final key = '${u.year}-${two(u.month)}-${two(u.day)}T${two(u.hour)}:00';
-  final i = times.indexOf(key);
+  final i = times.indexOf(
+      '${u.year}-${two(u.month)}-${two(u.day)}T${two(u.hour)}:00');
   final v = i >= 0 && i < vals.length ? vals[i] : null;
   return v is num ? v.toDouble() : null;
 }
 
-/// Open-Meteo keeps 92 past days. Null for anything older, anything in the
-/// future, or any failure: a note about the weather is never worth an error.
 Future<double?> feelsLikeAt(DateTime when, double lat, double lon,
-    {http.Client? client, DateTime? now}) async {
+        {http.Client? client, DateTime? now}) =>
+    _hourAt((days) => feelsLikeUri(lat, lon, days), 'apparent_temperature',
+        when, client, now);
+
+/// The US AQI for [when]'s hour, under the same rules as [feelsLikeAt].
+Future<double?> aqiAt(DateTime when, double lat, double lon,
+        {http.Client? client, DateTime? now}) =>
+    _hourAt((days) => aqiUri(lat, lon, days), 'us_aqi', when, client, now);
+
+/// Null for anything older than the service keeps, anything in the future, or
+/// any failure: a note about the weather is never worth an error.
+Future<double?> _hourAt(Uri Function(int pastDays) uri, String key,
+    DateTime when, http.Client? client, DateTime? now) async {
   final age = (now ?? DateTime.now()).difference(when);
-  if (age.isNegative || age.inDays + 1 > 92) return null;
+  if (age.isNegative || age.inDays + 1 > kPastDaysMax) return null;
   final c = client ?? http.Client();
   try {
     final r = await c
-        .get(feelsLikeUri(lat, lon, age.inDays + 1))
+        .get(uri(age.inDays + 1))
         .timeout(const Duration(seconds: 20));
     if (r.statusCode != 200) return null;
-    return feelsLikeFrom(jsonDecode(r.body) as Map, when);
+    return _hourFrom(jsonDecode(r.body) as Map, key, when);
   } catch (_) {
     return null;
   } finally {
@@ -128,14 +179,12 @@ List<Map<String, Object?>> summarizeWeather(Map forecast, Map? air) {
   ];
 }
 
-/// The coach tool's reply: JSON, or a sentence saying why there is none.
-Future<String> weatherForCoach({int pastDays = 7, http.Client? client}) async {
-  if (!await weatherEnabled()) {
-    return 'Weather is off. The user can turn it on in Profile > Connections.';
-  }
+/// One coarse reading of where the phone is, already rounded, or null without
+/// location permission. Never asks for the permission itself.
+Future<({double lat, double lon})?> _roundedHere() async {
   final perm = await Geolocator.checkPermission();
   if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) {
-    return 'No location permission, so no weather. Do not guess the weather.';
+    return null;
   }
   // A cached fix from an earlier outing is the wrong place's weather.
   final last = await Geolocator.getLastKnownPosition();
@@ -144,7 +193,47 @@ Future<String> weatherForCoach({int pastDays = 7, http.Client? client}) async {
       await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
               accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 10)));
-  final lat = roundCoord(pos.latitude), lon = roundCoord(pos.longitude);
+  return (lat: roundCoord(pos.latitude), lon: roundCoord(pos.longitude));
+}
+
+/// Hourly PM2.5 here for the past [kPastDaysMax] days, or null when the
+/// integration is off. Throws when there is no location or no answer, so the
+/// screen can say so and offer a retry.
+Future<Map?> pm25History(
+    {http.Client? client,
+    Future<({double lat, double lon})?> Function() where =
+        _roundedHere}) async {
+  if (!await weatherEnabled()) return null;
+  final here = await where();
+  // The location can take seconds; the switch may have gone off meanwhile.
+  if (!await weatherEnabled()) return null;
+  if (here == null) throw StateError('no location permission');
+  final c = client ?? http.Client();
+  try {
+    final r = await c
+        .get(pm25Uri(here.lat, here.lon))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw http.ClientException('air ${r.statusCode}');
+    return jsonDecode(r.body) as Map;
+  } finally {
+    if (client == null) c.close(); // also ends a request that timed out
+  }
+}
+
+/// The coach tool's reply: JSON, or a sentence saying why there is none.
+Future<String> weatherForCoach({int pastDays = 7, http.Client? client}) async {
+  if (!await weatherEnabled()) {
+    return 'Weather is off. The user can turn it on in Profile > Connections.';
+  }
+  final here = await _roundedHere();
+  // The location can take seconds; the switch may have gone off meanwhile.
+  if (!await weatherEnabled()) {
+    return 'Weather is off. The user can turn it on in Profile > Connections.';
+  }
+  if (here == null) {
+    return 'No location permission, so no weather. Do not guess the weather.';
+  }
+  final (:lat, :lon) = here;
   final days = pastDays.clamp(1, 30);
   final c = client ?? http.Client();
   try {
