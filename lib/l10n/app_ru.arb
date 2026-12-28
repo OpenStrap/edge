@@ -10762,8 +10762,10 @@
   "sleepLiveSavedNap": "Сохранено как дневной сон. Ночь не изменилась.",
   "sleepTurnInBy": "Лечь до",
   "askCoachSleep": "Как прошла ночь по сравнению с обычными?",
-  "askCoachDay": "Как прошёл {day} по сравнению с обычным?",
-  "@askCoachDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachSleepDay": "Каким был мой сон {day} по сравнению с обычным?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Какой была моя нагрузка {day} по сравнению с обычной?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "Почему моё восстановление {score}?",
   "@askCoachRecovery": {"placeholders": {"score": {"type": "int"}}},
   "askCoachNoRecovery": "Почему восстановление не оценено?",
@@ -10779,7 +10781,5 @@
   "healthTools": "Инструменты",
   "healthCompare": "Сравнение",
   "healthLogsAndNumbers": "Ваши записи и ваши цифры",
-  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным",
-  "stayAwakeSub": "Браслет вибрирует, если пульс остаётся низким. Не полагайтесь на него за рулём.",
-  "stayAwakeOnSub": "Первые 10 минут изучает ваш уровень бодрствования. Не полагайтесь на него за рулём."
+  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным"
 }

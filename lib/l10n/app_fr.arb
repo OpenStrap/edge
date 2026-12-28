@@ -4878,7 +4878,10 @@
   "sleepLiveSavedNap": "Enregistré comme sieste. La nuit reste inchangée.",
   "sleepTurnInBy": "Au lit avant",
   "askCoachSleep": "Comment était la nuit dernière par rapport à d’habitude ?",
-  "askCoachDay": "Comment était {day} par rapport à d’habitude ?",
+  "askCoachSleepDay": "Comment était mon sommeil le {day} par rapport à d’habitude ?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Comment était mon effort le {day} par rapport à d’habitude ?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "Pourquoi ma récupération est-elle de {score} ?",
   "askCoachNoRecovery": "Pourquoi ma récupération n’a-t-elle pas de score ?",
   "askCoachRecoveryDay": "Pourquoi ma récupération était-elle de {score} le {day} ?",
@@ -4892,7 +4895,5 @@
   "healthTools": "Outils",
   "healthCompare": "Comparer",
   "healthLogsAndNumbers": "Tes notes et tes chiffres",
-  "healthWhatChangedSub": "N’importe quel jour face à ton habitude",
-  "stayAwakeSub": "Fait vibrer le bracelet si ta fréquence cardiaque reste basse. Ne t’y fie pas au volant.",
-  "stayAwakeOnSub": "Apprend ton niveau éveillé pendant les 10 premières minutes. Ne t’y fie pas au volant."
+  "healthWhatChangedSub": "N’importe quel jour face à ton habitude"
 }

@@ -896,12 +896,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         SetRow(LucideIcons.eye, C.orange,
             l?.wellnessStayAwakeTitle ?? 'Stay awake',
             sub: on
-                ? (l?.stayAwakeOnSub ??
-                    'Learning your awake level for the first 10 minutes. Do '
-                        'not rely on it while driving.')
-                : (l?.stayAwakeSub ??
-                    'Buzzes the band if your heart rate stays low. Do not '
-                        'rely on it while driving.'),
+                ? (l?.wellnessStayAwakeOnMeta ??
+                    'On. Learning your awake level for 10 minutes, then the band buzzes if your heart rate stays 8 bpm or more below it for 90 seconds.')
+                : (l?.wellnessStayAwakeMeta ??
+                    'Buzzes the band if your heart rate stays at least 8 bpm below your level from the first 10 minutes of readings for 90 seconds, and close to your resting rate when that is known. Heart rate only: it cannot tell if you are actually sleepy. Do not rely on it while driving. Start it while you are awake.'),
             toggle: on,
             onTap: () => c.read<AppState>().setStayAwake(!on)),
       ]),

@@ -21180,8 +21180,10 @@
   "@sleepTurnInBy": {"description": "Label before a bedtime, such as 22:40."},
   "askCoachSleep": "How was last night against my usual?",
   "@askCoachSleep": {"description": "Short label or question in the reorganised layout: How was last night against my usual?"},
-  "askCoachDay": "How was {day} against my usual?",
-  "@askCoachDay": {"description": "Short label or question in the reorganised layout: How was {day} against my usual?", "placeholders": {"day": {"type": "String"}}},
+  "askCoachSleepDay": "How was my sleep on {day} against my usual?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "How was my strain on {day} against my usual?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "Why is my recovery {score}?",
   "@askCoachRecovery": {"description": "Short label or question in the reorganised layout: Why is my recovery {score}?", "placeholders": {"score": {"type": "int"}}},
   "askCoachNoRecovery": "Why is my recovery not scored?",
@@ -21205,9 +21207,5 @@
   "healthLogsAndNumbers": "Your logs and your numbers",
   "@healthLogsAndNumbers": {"description": "Short label or question in the reorganised layout: Your logs and your numbers"},
   "healthWhatChangedSub": "Any day against your own usual",
-  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"},
-  "stayAwakeSub": "Buzzes the band if your heart rate stays low. Do not rely on it while driving.",
-  "@stayAwakeSub": {"description": "Short label or question in the reorganised layout: Buzzes the band if your heart rate stays low. Do not rely on it while driving."},
-  "stayAwakeOnSub": "Learning your awake level for the first 10 minutes. Do not rely on it while driving.",
-  "@stayAwakeOnSub": {"description": "Short label or question in the reorganised layout: Learning your awake level for the first 10 minutes. Do not rely on it while driving."}
+  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"}
 }

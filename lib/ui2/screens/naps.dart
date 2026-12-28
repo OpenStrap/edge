@@ -107,8 +107,15 @@ class NapsScreen extends StatefulWidget {
   State<NapsScreen> createState() => _NapsScreenState();
 }
 
-class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
+class _NapsScreenState extends DetailState<NapsScreen, NapsData>
+    with RevisionReload {
   _NapsScreenState() : super('naps');
+
+  /// A nap confirmed above lands in the day's list once its review has run.
+  @override
+  void reload() {
+    if (handed == null && !_busy) load(LoadCause.background);
+  }
 
   bool _busy = false;
   String? _failed;
@@ -321,8 +328,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
       ]);
     }
     return detailScaffold(c, l?.napsTitle ?? 'Naps', [
-      DetectedActivitiesScreen.inline(ActivityKind.nap,
-          onChanged: () => load(LoadCause.background)),
+      const DetectedActivitiesScreen.inline(ActivityKind.nap),
       ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
       detailBody(c, (d) {
         final day = d.day;

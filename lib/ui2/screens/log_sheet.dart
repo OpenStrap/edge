@@ -74,8 +74,11 @@ class LogSheet extends StatelessWidget {
   /// Where the tapped action runs.
   final BuildContext home;
 
-  void _toast(String text) => ScaffoldMessenger.maybeOf(home)
-      ?.showSnackBar(SnackBar(content: Text(text)));
+  void _toast(String text) {
+    // The write can outlive the screen it was started from.
+    if (!home.mounted) return;
+    ScaffoldMessenger.maybeOf(home)?.showSnackBar(SnackBar(content: Text(text)));
+  }
 
   Future<void> _water(AppLocalizations? l) async {
     final repo = home.read<AppState>().repo;

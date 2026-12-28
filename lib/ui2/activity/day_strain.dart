@@ -320,7 +320,8 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
     }
     final on = displayDay(day, l);
     return AskCoachRow(
-        l?.askCoachDay(on) ?? 'How was $on against my usual?');
+        l?.askCoachStrainDay(on) ??
+            'How was my strain on $on against my usual?');
   }
 
   // ── the curve, and only then the number ────────────────────────────────────

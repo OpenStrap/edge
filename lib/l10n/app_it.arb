@@ -4880,7 +4880,10 @@
   "sleepLiveSavedNap": "Salvato come pisolino. La notte resta invariata.",
   "sleepTurnInBy": "A letto entro le",
   "askCoachSleep": "Com’è andata stanotte rispetto al solito?",
-  "askCoachDay": "Com’è andato {day} rispetto al solito?",
+  "askCoachSleepDay": "Com’è stato il mio sonno il {day} rispetto al solito?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Com’è stato il mio sforzo il {day} rispetto al solito?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "Perché il mio recupero è {score}?",
   "askCoachNoRecovery": "Perché il mio recupero non ha un punteggio?",
   "askCoachRecoveryDay": "Perché il mio recupero era {score} il {day}?",
@@ -4894,7 +4897,5 @@
   "healthTools": "Strumenti",
   "healthCompare": "Confronta",
   "healthLogsAndNumbers": "Le tue note e i tuoi numeri",
-  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito",
-  "stayAwakeSub": "Fa vibrare la fascia se la frequenza cardiaca resta bassa. Non farci affidamento alla guida.",
-  "stayAwakeOnSub": "Nei primi 10 minuti impara il tuo livello da sveglio. Non farci affidamento alla guida."
+  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito"
 }

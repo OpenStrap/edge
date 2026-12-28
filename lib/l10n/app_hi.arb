@@ -4878,7 +4878,10 @@
   "sleepLiveSavedNap": "झपकी के रूप में सहेजा गया। रात वैसी ही रहेगी।",
   "sleepTurnInBy": "इस समय तक सो जाएँ",
   "askCoachSleep": "पिछली रात मेरी सामान्य रातों के मुकाबले कैसी थी?",
-  "askCoachDay": "{day} मेरे सामान्य दिनों के मुकाबले कैसा था?",
+  "askCoachSleepDay": "{day} को मेरी नींद मेरी सामान्य नींद के मुकाबले कैसी थी?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "{day} को मेरा स्ट्रेन मेरे सामान्य दिनों के मुकाबले कैसा था?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "मेरी रिकवरी {score} क्यों है?",
   "askCoachNoRecovery": "मेरी रिकवरी का स्कोर क्यों नहीं है?",
   "askCoachRecoveryDay": "{day} को मेरी रिकवरी {score} क्यों थी?",
@@ -4892,7 +4895,5 @@
   "healthTools": "टूल",
   "healthCompare": "तुलना करें",
   "healthLogsAndNumbers": "आपकी एंट्री और आपके आँकड़े",
-  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले",
-  "stayAwakeSub": "हृदय गति कम बनी रहे तो बैंड कंपन करता है। गाड़ी चलाते समय इस पर भरोसा न करें।",
-  "stayAwakeOnSub": "पहले 10 मिनट आपका जागने का स्तर सीखता है। गाड़ी चलाते समय इस पर भरोसा न करें।"
+  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले"
 }

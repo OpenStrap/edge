@@ -4030,7 +4030,7 @@ class _HomeScreenState extends State<HomeScreen>
         onlyInBed: true,
         onSaved: reload,
         // The two time pickers live on the night itself.
-        onTooLong: (_) => go(c, const SleepDetail()),
+        onTooLong: (r) => go(c, SleepDetail(fixWindow: r)),
       ),
       logRow(c),
       const SizedBox(height: S.x3),

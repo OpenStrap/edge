@@ -4878,7 +4878,10 @@
   "sleepLiveSavedNap": "Als Nickerchen gespeichert. Die Nacht bleibt unverändert.",
   "sleepTurnInBy": "Schlafen gehen bis",
   "askCoachSleep": "Wie war letzte Nacht im Vergleich zu sonst?",
-  "askCoachDay": "Wie war {day} im Vergleich zu sonst?",
+  "askCoachSleepDay": "Wie war mein Schlaf am {day} im Vergleich zu sonst?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Wie war mein Strain am {day} im Vergleich zu sonst?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "Warum ist meine Erholung {score}?",
   "askCoachNoRecovery": "Warum wurde meine Erholung nicht bewertet?",
   "askCoachRecoveryDay": "Warum war meine Erholung am {day} bei {score}?",
@@ -4892,7 +4895,5 @@
   "healthTools": "Werkzeuge",
   "healthCompare": "Vergleichen",
   "healthLogsAndNumbers": "Deine Einträge und deine Werte",
-  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert",
-  "stayAwakeSub": "Lässt das Band vibrieren, wenn dein Puls niedrig bleibt. Verlass dich beim Fahren nicht darauf.",
-  "stayAwakeOnSub": "Lernt in den ersten 10 Minuten deinen Wachwert. Verlass dich beim Fahren nicht darauf."
+  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert"
 }

@@ -18536,7 +18536,10 @@
   "sleepLiveSavedNap": "บันทึกเป็นการงีบแล้ว ข้อมูลกลางคืนยังเหมือนเดิม",
   "sleepTurnInBy": "เข้านอนก่อน",
   "askCoachSleep": "เมื่อคืนเป็นอย่างไรเมื่อเทียบกับปกติของฉัน",
-  "askCoachDay": "{day} เป็นอย่างไรเมื่อเทียบกับปกติของฉัน",
+  "askCoachSleepDay": "การนอนของฉันเมื่อ {day} เป็นอย่างไรเมื่อเทียบกับปกติ",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "ความหนักของฉันเมื่อ {day} เป็นอย่างไรเมื่อเทียบกับปกติ",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "ทำไมการฟื้นตัวของฉันเป็น {score}",
   "askCoachNoRecovery": "ทำไมการฟื้นตัวของฉันไม่มีคะแนน",
   "askCoachRecoveryDay": "ทำไมการฟื้นตัวของฉันเมื่อ {day} เป็น {score}",
@@ -18550,7 +18553,5 @@
   "healthTools": "เครื่องมือ",
   "healthCompare": "เปรียบเทียบ",
   "healthLogsAndNumbers": "บันทึกของคุณและตัวเลขของคุณ",
-  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ",
-  "stayAwakeSub": "สายรัดจะสั่นถ้าหัวใจเต้นช้าต่อเนื่อง อย่าพึ่งพาขณะขับรถ",
-  "stayAwakeOnSub": "เรียนรู้ระดับขณะตื่นของคุณใน 10 นาทีแรก อย่าพึ่งพาขณะขับรถ"
+  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ"
 }

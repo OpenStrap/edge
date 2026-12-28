@@ -4878,7 +4878,10 @@
   "sleepLiveSavedNap": "已保存为小睡，夜间睡眠保持不变。",
   "sleepTurnInBy": "最晚就寝",
   "askCoachSleep": "昨晚和我平时相比怎么样？",
-  "askCoachDay": "{day} 和我平时相比怎么样？",
+  "askCoachSleepDay": "{day} 我的睡眠和平时相比怎么样？",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "{day} 我的应力和平时相比怎么样？",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "为什么我的恢复是 {score}？",
   "askCoachNoRecovery": "为什么我的恢复没有评分？",
   "askCoachRecoveryDay": "为什么我 {day} 的恢复是 {score}？",
@@ -4892,7 +4895,5 @@
   "healthTools": "工具",
   "healthCompare": "比较",
   "healthLogsAndNumbers": "你的记录和你的数据",
-  "healthWhatChangedSub": "任意一天与你平时对比",
-  "stayAwakeSub": "心率持续偏低时手环会震动。开车时不要依赖它。",
-  "stayAwakeOnSub": "前 10 分钟学习你清醒时的水平。开车时不要依赖它。"
+  "healthWhatChangedSub": "任意一天与你平时对比"
 }

@@ -48,6 +48,7 @@ import 'investigate.dart';
 import 'metric_detail.dart';
 import 'naps.dart';
 import 'rough_night.dart';
+import '../../state/live_sleep_policy.dart' show LiveSleepResult;
 import 'sleep_live_tap.dart';
 
 /// Nights of history before a personal normal is claimed at all. Below this the
@@ -586,7 +587,11 @@ class SleepDetail extends StatefulWidget {
       this.embedded = false,
       this.footer = const [],
       this.todayFooter = const [],
+      this.fixWindow,
   });
+
+  /// An in-bed stretch too long to save as it is: the pickers open on it.
+  final LiveSleepResult? fixWindow;
 
   @override
   State<SleepDetail> createState() => _SleepDetailState();
@@ -733,7 +738,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     VitalsOnlyMode.instance.addListener(_onNoScores);
     if (widget.data == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _model.refresh(LoadCause.initial);
+        if (!mounted) return;
+        _model.refresh(LoadCause.initial);
+        if (widget.fixWindow case final r?) _fixLive(r);
       });
     }
   }
@@ -991,8 +998,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       if (d.isLatestNight && !tonightFirst) _tonight(c, p, history),
       _values(AskCoachRow(d.isLatestNight
           ? (l?.askCoachSleep ?? 'How was last night against my usual?')
-          : (l?.askCoachDay(displayDay(d.day, l)) ??
-              'How was ${displayDay(d.day, l)} against my usual?'))),
+          : (l?.askCoachSleepDay(displayDay(d.day, l)) ??
+              'How was my sleep on ${displayDay(d.day, l)} against my usual?'))),
 
       // ── 3 · WHAT IT WAS MADE OF ──
       Section(l?.sleepDetailStagesSection ?? 'Stages',
@@ -1436,22 +1443,22 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   Widget _liveTap(Widget? idle) => SleepLiveTap(
         idle: idle,
         onSaved: () => _model.refresh(LoadCause.background),
-        onTooLong: (r) async {
-          // Probably a start that was never closed: let the user fix the
-          // times.
-          // The start is kept when nothing was saved (picker dismissed, write
-          // refused), so the bedtime isn't lost with the failed save.
-          final app = context.read<AppState>();
-          final start = app.sleepLiveStart;
-          final saved = await _editWindow(r.dayId, r.onsetSec, r.wakeSec,
-              requireSubstrate: false, moveFromDay: false,
-          );
-          // A bedtime tapped while the edit saved is a new one: keep it.
-          if (saved && mounted && app.sleepLiveStart == start) {
-            app.cancelSleepLive();
-          }
-        },
+        onTooLong: _fixLive,
       );
+
+  /// Probably a start that was never closed: let the user fix the times. The
+  /// start is kept when nothing was saved (picker dismissed, write refused),
+  /// so the bedtime isn't lost with the failed save.
+  Future<void> _fixLive(LiveSleepResult r) async {
+    final app = context.read<AppState>();
+    final start = app.sleepLiveStart;
+    final saved = await _editWindow(r.dayId, r.onsetSec, r.wakeSec,
+        requireSubstrate: false, moveFromDay: false);
+    // A bedtime tapped while the edit saved is a new one: keep it.
+    if (saved && mounted && app.sleepLiveStart == start) {
+      app.cancelSleepLive();
+    }
+  }
 
   /// "I was asleep" on a night with no window: the edit pickers, seeded with
   /// 23:00 the evening before and 07:00 on [day] (the night belongs to the

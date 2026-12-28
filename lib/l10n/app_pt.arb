@@ -4864,7 +4864,10 @@
   "sleepLiveSavedNap": "Salvo como soneca. A noite continua igual.",
   "sleepTurnInBy": "Deite-se até",
   "askCoachSleep": "Como foi a última noite em relação ao meu normal?",
-  "askCoachDay": "Como foi {day} em relação ao meu normal?",
+  "askCoachSleepDay": "Como foi meu sono em {day} em relação ao meu normal?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Como foi meu esforço em {day} em relação ao meu normal?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "Por que minha recuperação é {score}?",
   "askCoachNoRecovery": "Por que minha recuperação não tem pontuação?",
   "askCoachRecoveryDay": "Por que minha recuperação foi {score} em {day}?",
@@ -4878,7 +4881,5 @@
   "healthTools": "Ferramentas",
   "healthCompare": "Comparar",
   "healthLogsAndNumbers": "Seus registros e seus números",
-  "healthWhatChangedSub": "Qualquer dia em relação ao seu normal",
-  "stayAwakeSub": "Faz a pulseira vibrar se sua frequência cardíaca continuar baixa. Não confie nisso ao dirigir.",
-  "stayAwakeOnSub": "Aprende seu nível acordado nos primeiros 10 minutos. Não confie nisso ao dirigir."
+  "healthWhatChangedSub": "Qualquer dia em relação ao seu normal"
 }
