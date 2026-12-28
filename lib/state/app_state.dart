@@ -7619,6 +7619,9 @@ class AppState extends ChangeNotifier {
         if (_disposed || _armGen != gen) return;
       }
     } catch (e) {
+      // A newer arm owns the stored state now: leave it untouched (the
+      // remove below is not ours to make).
+      if (_disposed || _armGen != gen) return;
       // Reported, not fatal: the alarm IS on the band, so the unconfirmed
       // safety path below (retry + warning) still has to be installed.
       _log('[alarm] persisting the confirmation failed: $e');
@@ -7779,12 +7782,18 @@ class AppState extends ChangeNotifier {
       if (_disposed || _armGen != gen || _savedAlarm != epoch) return;
       // A newer arm can land during these writes: both are checked against
       // the same generation and epoch so the older retry cannot overwrite a
-      // newer arm's pair (name first, flag second — see the helper).
-      await saveAlarmConfirmation(prefs,
-          epoch: epoch,
-          confirmed: true,
-          stillCurrent: () =>
-              !_disposed && _armGen == gen && _savedAlarm == epoch);
+      // newer arm's pair (name first, flag second — see the helper). A failed
+      // write is reported, not fatal: the alarm is on the band and the
+      // pending-warning state has to be finished either way.
+      try {
+        await saveAlarmConfirmation(prefs,
+            epoch: epoch,
+            confirmed: true,
+            stillCurrent: () =>
+                !_disposed && _armGen == gen && _savedAlarm == epoch);
+      } catch (e) {
+        _log('[alarm] persisting the confirmation failed: $e');
+      }
       if (_disposed || _armGen != gen || _savedAlarm != epoch) return;
       await _finishEchoConfirmed(prefs, gen);
       return;

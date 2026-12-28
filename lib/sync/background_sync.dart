@@ -173,7 +173,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     await prefs.remove('alarm_fired_for_epoch');
   } else if (result.epoch != null) {
     // The strap's own reply already named this wake time: no wait needed.
-    var confirmed = result.echoed ||
+    final confirmed = result.echoed ||
         await awaitAlarmLatch(() => latchedSince(armedAtMs));
     // Drop any earlier arm's confirmation BEFORE writing this epoch: a stop
     // between the two writes must leave a new epoch with no confirmation,
@@ -187,17 +187,17 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     }
     await saveArmedAlarmEpoch(prefs, result.epoch!, remoteId);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
-    // A 56 that landed after the latch wait ended (or while these writes
-    // awaited) persists its own confirmation for this epoch. Read that back
-    // before writing the pair this arm decided on: a stale false must not
-    // erase a confirmation that arrived after the last poll.
-    await prefs.reload();
-    if ((prefs.getBool('alarm_epoch_confirmed') ?? false) &&
-        prefs.getInt('alarm_confirmed_epoch') == result.epoch) {
-      confirmed = true;
+    // Only a CONFIRMED arm writes the pair here. "Unconfirmed" is the state
+    // the checked removals above already persisted, before the epoch moved —
+    // a separate false write at this point would be one more awaited write
+    // for an event 56 that lands late (its handler persists true/epoch for
+    // this arm) to collide with: a false written after the handler's true
+    // would erase a confirmation the latch wait had missed. With no false
+    // write there is nothing that can overwrite it.
+    if (confirmed) {
+      await saveAlarmConfirmation(prefs,
+          epoch: result.epoch!, confirmed: true);
     }
-    await saveAlarmConfirmation(prefs,
-        epoch: result.epoch!, confirmed: confirmed);
     await prefs.remove('alarm_fired_for_epoch');
   }
 }
