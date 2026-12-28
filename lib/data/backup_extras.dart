@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../coach/coach_config.dart' show CoachConfig;
+import '../notify/notification_prefs.dart' show NotificationPrefs;
 
 const Map<String, String> kPrefsNotBackedUp = {
   'ui.load_memory.v1': 'anonymous presentation estimates belong to this install',
@@ -412,7 +413,11 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
       // Read BEFORE the loop: the rows come back in no defined order, so a
       // backup's own old threshold restored first must not count as this
       // phone's choice when its level mask comes up next.
-      final hadLegacyBatteryPct = prefs.containsKey('notif_battery_pct');
+      // The old build stored its default on every save, so only another value
+      // is a choice.
+      final legacyPct = prefs.get('notif_battery_pct');
+      final hadLegacyBatteryPct = legacyPct != null &&
+          legacyPct != NotificationPrefs.batteryPctDefault;
       for (final row in await src.query('backup_prefs')) {
         final key = row['key'] as String;
         if (!_backedUp(key) || (!freshInstall && prefs.containsKey(key))) {
