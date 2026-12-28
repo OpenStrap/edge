@@ -5546,6 +5546,10 @@
   },
   "metricDetailWearBandFix": "สวมอุปกรณ์ขณะนอนเพื่อเริ่มมีชุดข้อมูล",
   "metricDetailHrvNeedsBeatsFix": "กราฟนี้ต้องใช้ช่วงห่างระหว่างการเต้นแต่ละครั้งที่บันทึกขณะนอน ซึ่งได้จากอุปกรณ์ที่บันทึกการเต้นของหัวใจเท่านั้น สายรัดหน้าอกบันทึกเฉพาะระหว่างออกกำลังกาย และนาฬิกา แหวน และสายรัดหลายรุ่นรายงาน HRV ของตัวเองแทน ซึ่งอยู่ในหน้าอุปกรณ์",
+  "metricDetailHrvRefusedTitle": "ไม่มี HRV ของเมื่อคืน",
+  "metricDetailHrvRefusedBody": "ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะแยกการหายใจออกจากสัญญาณรบกวนในการวัดได้ เราจึงเว้นว่างไว้แทนการเดา",
+  "metricDetailHrvRefusedFix": "การสวมสายรัดให้กระชับขึ้นเล็กน้อย หรือสูงขึ้นไปบนแขนประมาณหนึ่งนิ้ว มักช่วยได้",
+  "metricDetailHrvRefusedLatest": "ไม่มี HRV ของคืนล่าสุด: ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะวัดได้",
   "@metricDetailWearBandFix": {
     "description": "Empty-state fix suggestion telling the user to wear the band overnight."
   },
@@ -6490,7 +6494,7 @@
   "@healthIllnessLastNightTitle": {
     "description": "Illness observation card title when the flagged night is last night"
   },
-  "healthIllnessDayTitle": "{day} อยู่นอกช่วงปกติของคุณ",
+  "healthIllnessDayTitle": "คืนก่อนหน้า {day} อยู่นอกช่วงปกติของคุณ",
   "@healthIllnessDayTitle": {
     "description": "Illness observation card title when the flagged night is an earlier day",
     "placeholders": {
@@ -7680,7 +7684,7 @@
   "@homeIllnessAmberSameNight": {
     "description": "Illness watch headline when last night sat outside the normal range (amber state, same night)."
   },
-  "homeIllnessAmberOtherNight": "{day} อยู่นอกช่วงปกติของคุณ",
+  "homeIllnessAmberOtherNight": "คืนก่อนหน้า {day} อยู่นอกช่วงปกติของคุณ",
   "@homeIllnessAmberOtherNight": {
     "description": "Illness watch headline naming a specific past night that sat outside the normal range.",
     "placeholders": {
@@ -9782,6 +9786,14 @@
   "activityRoutineSave": "บันทึกเป็นรูทีน",
   "activityRoutineSaved": "บันทึกเป็นรูทีนแล้ว",
   "activityRoutineStart": "เริ่มรูทีนนี้",
+  "activityRoutineHeader": "รูทีน",
+  "activityRoutineNone": "ไม่มี",
+  "activityRoutineEdit": "แก้ไขรูทีน",
+  "activityRoutineExercisesHeader": "ท่าออกกำลังกาย",
+  "activityRoutineStartNamed": "เริ่ม {name}",
+  "activityRoutineDelete": "ลบรูทีน",
+  "activityRoutineDeleteTitle": "ลบรูทีนนี้หรือไม่?",
+  "activityRoutineDeleteBody": "การออกกำลังกายที่ทำไปแล้วจะยังอยู่",
   "@activitySetupStart": {
     "description": "Button label to start a new activity session"
   },
