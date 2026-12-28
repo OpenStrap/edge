@@ -55,6 +55,8 @@ void main() {
 
     expect(rows, hasLength(1));
     expect(rows.single['rec_ts'], 100);
+    // The per-HR counts are over the same rows.
+    expect(await LocalDb.onehzHrCountsBetween(100, 101), [(hr: 55.0, n: 1)]);
     // Would throw a TypeError before the fix if the null row leaked through.
     expect(() => [for (final r in rows) SmartWakeSample.fromRow(r)],
         returnsNormally);

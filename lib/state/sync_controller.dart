@@ -937,6 +937,9 @@ class SyncController {
           // exactly as in openSession.
           // Reset BEFORE arming: an IMU ON step waits after the toggle, so
           // frames can land inside the await and would then be wiped.
+          // Recover first, as openSession does: the new session's checkpoint
+          // would overwrite a killed session's steps.
+          await _recoverOrphanedLiveSession();
           _resetLivePedometer();
           await engine.reconcileLiveStreams();
           await engine.getBattery();

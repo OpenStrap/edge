@@ -105,9 +105,8 @@ class WhatChangedData {
 }
 
 class WhatChangedScreen extends StatefulWidget {
-  const WhatChangedScreen({super.key, this.day, this.data});
+  const WhatChangedScreen({super.key, this.data});
 
-  final String? day;
   final WhatChangedData? data;
 
   @override
@@ -119,8 +118,6 @@ class _WhatChangedScreenState extends DetailState<WhatChangedScreen, WhatChanged
 
   @override
   WhatChangedData? get handed => widget.data;
-  @override
-  String? get initialDay => widget.day;
   @override
   List<Object> get filters => [VitalsOnlyMode.instance.on];
   @override

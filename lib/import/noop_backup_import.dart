@@ -386,6 +386,10 @@ class NoopBackupImporter {
         });
       }
 
+      // This day derives when the next one opens (or in finish), so it is
+      // marked and the complete day before it is not.
+      if (corrupt.isNotEmpty) ingest.incomplete = true;
+
       // Jump straight to the next local day holding a sample, so a gap between
       // export spans (or one stray early row) is not walked an empty day at a
       // time. Only when every live table can seek its key: without that, this
@@ -542,7 +546,9 @@ class NoopBackupImporter {
       if (p is Map && p['import_snapshot'] == true) {
         final edge = (p['data_edge_sec'] as num?)?.toInt();
         final (_, to) = bounds[d]!;
+        // A day from a damaged file is read again too; the engine decides.
         if (edge == null ||
+            p['import_incomplete'] == true ||
             await _hasRowsIn(src, readable, ids, edge + 1, to)) {
           continue;
         }

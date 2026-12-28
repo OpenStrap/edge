@@ -6,6 +6,7 @@
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -49,15 +50,26 @@ class _StopwatchScreenState extends State<StopwatchScreen>
     with SingleTickerProviderStateMixin {
   // Per-instance, so one screen releasing can't drop another's hold.
   late final String _wakeOwner = 'stopwatch-$hashCode';
-  final Stopwatch _sw = Stopwatch();
+  // Wall time, not a Stopwatch: its monotonic clock stops while a locked phone
+  // sleeps, so a pocketed effort read short.
+  // ponytail: a clock change mid-run shifts the reading.
+  Duration _banked = Duration.zero;
+  DateTime? _since;
   // A frame-synced Ticker (no Duration, pauses with the route) repaints the
-  // clock; the Stopwatch itself keeps the time.
+  // clock; [_elapsed] keeps the time.
   late final Ticker _ticker;
   final List<Duration> _laps = [];
   // Only the clock text listens; the rest of the screen rebuilds on actions.
   final _tick = ValueNotifier<int>(0);
 
-  bool get _running => _sw.isRunning;
+  bool get _running => _since != null;
+
+  Duration get _elapsed {
+    final since = _since;
+    if (since == null) return _banked;
+    final run = clock.now().difference(since);
+    return run.isNegative ? _banked : _banked + run;
+  }
 
   @override
   void initState() {
@@ -70,11 +82,12 @@ class _StopwatchScreenState extends State<StopwatchScreen>
   void _toggle() {
     setState(() {
       if (_running) {
-        _sw.stop();
+        _banked = _elapsed;
+        _since = null;
         _ticker.stop();
         unawaited(ScreenWake.releaseOwner(_wakeOwner));
       } else {
-        _sw.start();
+        _since = clock.now();
         if (!_ticker.isActive) _ticker.start();
         unawaited(ScreenWake.hold(_wakeOwner));
       }
@@ -82,15 +95,15 @@ class _StopwatchScreenState extends State<StopwatchScreen>
   }
 
   void _lap() {
-    if (_sw.elapsed == Duration.zero) return;
-    setState(() => _laps.add(_sw.elapsed));
+    final at = _elapsed;
+    if (at == Duration.zero) return;
+    setState(() => _laps.add(at));
   }
 
   void _reset() {
     setState(() {
-      _sw
-        ..stop()
-        ..reset();
+      _banked = Duration.zero;
+      _since = null;
       _laps.clear();
       _ticker.stop();
     });
@@ -110,7 +123,7 @@ class _StopwatchScreenState extends State<StopwatchScreen>
   Widget build(BuildContext c) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final elapsed = _sw.elapsed;
+    final elapsed = _elapsed;
     final splits = lapSplits(_laps);
     final idle = elapsed == Duration.zero && _laps.isEmpty;
     // Nothing is saved, so leaving with a time on the clock asks first.
@@ -158,7 +171,7 @@ class _StopwatchScreenState extends State<StopwatchScreen>
                                 child: ValueListenableBuilder<int>(
                                   valueListenable: _tick,
                                   builder: (_, _, _) => Text(
-                                    formatStopwatch(_sw.elapsed),
+                                    formatStopwatch(_elapsed),
                                     style: F.n48.copyWith(
                                       color: p.ink,
                                       fontFeatures: _tabular,

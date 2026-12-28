@@ -502,6 +502,8 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
     final v = d.alertness.value;
     if (v == null) return null;
     final assumedPhase = d.cosinorV['acrophase_hours'] == null;
+    // The curve ends with the waking day, so its length follows last night.
+    final span = (v.shape.length - 1) * v.stepHours;
     return Surface(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ChartFrame(
@@ -514,8 +516,8 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
           height: 96,
           xLabels: [
             _hourClock(v.startHour),
-            _hourClock(v.startHour + 9),
-            _hourClock(v.startHour + 18),
+            _hourClock(v.startHour + span / 2),
+            _hourClock(v.startHour + span),
           ],
           // No `series:`. A shape has no reading; handing the frame one would
           // have it speak numbers off a curve that deliberately has none.
@@ -570,13 +572,13 @@ class _CircadianDetailState extends DetailState<CircadianDetail, CircadianData> 
         (l?.circadianDetailMidSleepWork ?? 'Mid-sleep, working days',
             _hourClock(d.midWorkH)),
       // `abs_hours` is UNSIGNED. Whether the free-day clock runs later or
-      // earlier is the sign of free minus work; the card that used to say
-      // "later" read it off the magnitude.
+      // earlier is the sign of free minus work, the short way round midnight;
+      // the card that used to say "later" read it off the magnitude.
       if (d.jetlag.value != null)
         (
           l?.circadianDetailSocialJetlag ?? 'Weekend shift',
           '${_hm(d.jetlag.value!)}'
-              '${d.midFreeH == null || d.midWorkH == null ? '' : (d.midFreeH! >= d.midWorkH! ? ' ${l?.circadianDetailLater ?? 'later'}' : ' ${l?.circadianDetailEarlier ?? 'earlier'}')}',
+              '${d.midFreeH == null || d.midWorkH == null ? '' : ((d.midFreeH! - d.midWorkH!) % 24 <= 12 ? ' ${l?.circadianDetailLater ?? 'later'}' : ' ${l?.circadianDetailEarlier ?? 'earlier'}')}',
         ),
       if (d.nFree != null && d.nWork != null)
         (l?.circadianDetailNightsCompared ?? 'Free / working nights compared',

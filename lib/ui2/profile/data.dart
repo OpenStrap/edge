@@ -46,6 +46,7 @@ import '../onboarding/welcome.dart'
         ImportReport,
         PassphraseCancelled,
         askBackupPassphrase,
+        dropPickerCopies,
         runImport;
 import '../screens/home_screen.dart' show dbRebuiltCard, shareRebuiltDb;
 import '../ui2.dart';
@@ -591,6 +592,9 @@ class _DataScreenState extends State<DataScreen> {
     }
     final file = picked?.files.single;
     final bytes = file?.bytes;
+    // The food log is in memory now; the picker's copy of it is not needed.
+    final copy = file?.path;
+    if (copy != null) unawaited(dropPickerCopies([copy]));
     // cancelled — not a failure, say nothing
     if (file == null || bytes == null) return ('', false);
     // Reported through the same card as "Import a file", so a food log reads

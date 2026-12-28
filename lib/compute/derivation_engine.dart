@@ -2122,7 +2122,12 @@ import 'vendor_sleep.dart';
 // leaves out saved workouts and moving minutes. `hr_dip` / `dip_pct` move and
 // are fixed from the moment the night is scored; with no HR from the day before
 // (first day of wear, pruned raw) the dip is absent. Nothing else moves.
-const int kAlgoVersion = 158;
+// 158 → 159: other wearables only. The HR-led sleep window allows a hole of
+// three samples when the device's HR is slower than one per 100 s, so one missed
+// 5-min reading no longer splits the night, and Ultrahuman staging moved with
+// it. The bump lets finished nights with their input still kept score again.
+// WHOOP output does not move.
+const int kAlgoVersion = 159;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -3299,7 +3304,15 @@ class _BaselineHistoryCache {
   /// dates the frozen movement floor reads whole. Days after [date] are left
   /// out, so today's values moving through the day do not unsettle the days
   /// before it.
-  String inputsBefore(String date) {
+  ///
+  /// Kept per day: the series never change for this cache's lifetime, and
+  /// every derived day is fingerprinted twice.
+  String inputsBefore(String date) =>
+      _inputsBefore[date] ??= _hashInputsBefore(date);
+
+  final Map<String, String> _inputsBefore = {};
+
+  String _hashInputsBefore(String date) {
     final b = StringBuffer();
     for (final key in _series.keys.toList()..sort()) {
       final series = _series[key]!;
@@ -4168,6 +4181,8 @@ class DerivationEngine {
     final head = [
       'v${debugFingerprintAlgoVersion ?? kAlgoVersion}',
       if (await _hmmStagesOn()) 'hmm',
+      // Holds the day unfinalized, so the day has one more derive to run.
+      if (await LocalDb.archiveRedriveUnfinished()) 'replaying',
       dataNowSec,
       // The edges a day is aged against (band and wearable; see
       // [_agingEdgeFor]), from the pass's own memo.
@@ -4353,9 +4368,17 @@ class DerivationEngine {
         // night) and has to be re-derived back to automatic.
         ...editedDays,
       };
+      // While the archive replay is still filling old days, a day behind the
+      // raw window waits for the end of it: derived half filled, its night
+      // would then be kept over the whole one.
+      final replayHoldSec = await LocalDb.archiveRedriveUnfinished()
+          ? _localDayStartOf(dataNowSec - rawRetentionDays * 86400)
+          : null;
       final todoDays = [
         for (final day in scope.targetDays)
-          if (!finalized.contains(day) || overrideDays.contains(day)) day,
+          if ((!finalized.contains(day) || overrideDays.contains(day)) &&
+              !windowTruncatedByPrune(day, replayHoldSec))
+            day,
       ];
       if (todoDays.isEmpty) {
         _log('derive: all days finalized — nothing to do');
@@ -5078,7 +5101,6 @@ class DerivationEngine {
 
   /// [next] (the following day's main sleep) when it is TONIGHT's from this
   /// day's side: begun inside this day and after its own sleep ended.
-  @visibleForTesting
   static ({int startSec, int endSec})? tonightSleep(
     ({int startSec, int endSec})? next, {
     required int dayStartSec,
@@ -5882,7 +5904,6 @@ class DerivationEngine {
   /// `SleepWindow.toJson()`; only reading a `value` envelope skipped every row,
   /// so the midsleep prior never had history. Envelope still accepted (its
   /// `value` is the string '—' on a night with no sleep).
-  @visibleForTesting
   static ({int startSec, int endSec})? storedWindowSpan(Object? raw) {
     if (raw is! String || raw.isEmpty) return null;
     final Object? decoded;
@@ -6967,7 +6988,8 @@ class DerivationEngine {
               jsonEncode(history.quietWindowEntries()));
           await LocalDb.setCursor('baseline_sig', sig);
         } else {
-          await _storeQuietEntries();
+          await LocalDb.setCursor(_baselineQuietCursor,
+              jsonEncode(post.quietWindowEntries()));
           await LocalDb.setCursor('baseline_sig', await _baselineSignature());
         }
       }
@@ -7164,6 +7186,9 @@ class DerivationEngine {
   /// that lock and cleared in its `finally`, so no live pass sees it.
   bool _importPass = false;
 
+  /// The running import pass comes from a file that was only partly readable.
+  bool _importIncomplete = false;
+
   /// The per-day budget in force right now, for tests.
   @visibleForTesting
   Duration get debugPerDayTimeout => _perDayTimeout;
@@ -7273,6 +7298,9 @@ class DerivationEngine {
     void Function(String day)? onDayKept,
     void Function(String day, Object error)? onDayFailed,
     int? resetGeneration,
+    // Part of the file could not be read, so these days lack a channel. The
+    // row says so, and a readable copy may replace it later.
+    bool incomplete = false,
   }) async {
     if (sub.isEmpty || dates.isEmpty) return 0;
     // [resetGeneration] is [ResetGate.generation] when the import began. It
@@ -7337,7 +7365,8 @@ class DerivationEngine {
         // had; it just was not shared.
         final existing = await LocalDb.dayResult(day.date);
         if (LocalDb.isMeasuredDayRow(existing) &&
-            !importReachesFurther(existing, dataNowSec)) {
+            !importReachesFurther(existing, dataNowSec,
+                incomplete: incomplete)) {
           _log('import day ${day.date} kept (already measured on this device)');
           onDayKept?.call(day.date);
           continue;
@@ -7365,17 +7394,20 @@ class DerivationEngine {
         }
       }
       return done;
-    }));
+    }, incomplete: incomplete));
   }
 
   /// Run [body] with the import per-day budget ([_perDayTimeout]). Called
-  /// only under the run lock, so no live pass can observe the flag.
-  Future<T> _asImportPass<T>(Future<T> Function() body) async {
+  /// only under the run lock, so no live pass can observe the flags.
+  Future<T> _asImportPass<T>(Future<T> Function() body,
+      {bool incomplete = false}) async {
     _importPass = true;
+    _importIncomplete = incomplete;
     try {
       return await body();
     } finally {
       _importPass = false;
+      _importIncomplete = false;
     }
   }
 
@@ -8402,7 +8434,9 @@ class DerivationEngine {
     // result lock in as finalized purely by age, or its missing naps/
     // workouts/HRR/wear/curves would never get a chance to be filled in by a
     // later retry.
-    final ageFinalized = (day.endSec + _finalizationSec) < dataNowSec;
+    // Nor while the archive replay may still add to the day.
+    final ageFinalized = (day.endSec + _finalizationSec) < dataNowSec &&
+        !await LocalDb.archiveRedriveUnfinished();
     // A result with NOTHING in it is never finalized — not even by
     // forceFinalize. Locking an all-absent row is what made the destructive
     // re-analyze permanent; leaving it unlocked means a later pass (or a
@@ -8420,10 +8454,15 @@ class DerivationEngine {
     // _markDaySkipped: never let a thinner result overwrite a richer one.
     var effectiveFinalized = finalized;
     var effectivePartial = !secondHalfOk;
+    var importIncomplete = _importIncomplete;
     if (!secondHalfOk) {
       final existing = await LocalDb.dayResult(day.date);
-      if (_isRealDayResult(existing)) {
-        final prev = _decodeBundle(existing!['payload_json']);
+      final prev =
+          existing == null ? null : _decodeBundle(existing['payload_json']);
+      // The repair of a damaged import did not finish, so the same file must
+      // be able to try again.
+      if (prev?['import_incomplete'] == true) importIncomplete = true;
+      if (existing != null && _isRealDayResult(existing)) {
         if (prev != null) {
           final sleepMoved = sleepWindowChanged(prev, bundle);
           final recovered =
@@ -8526,6 +8565,8 @@ class DerivationEngine {
         // reaching further into the day may replace it
         // ([importReachesFurther]). Only deriveImportedDays force-finalizes.
         if (forceFinalize && suppliedSubstrate) 'import_snapshot': true,
+        if (forceFinalize && suppliedSubstrate && importIncomplete)
+          'import_incomplete': true,
       }),
       windowJson: jsonEncode(
         ((day.sleepJson['window'] as Map?) ?? const {}).cast<String, dynamic>(),
@@ -8929,7 +8970,8 @@ class DerivationEngine {
       // live re-derive never inherits it.
       if (e.key == 'data_edge_sec' ||
           e.key == 'wear_edge_sec' ||
-          e.key == 'import_snapshot') {
+          e.key == 'import_snapshot' ||
+          e.key == 'import_incomplete') {
         continue;
       }
       if (!carrySleep && kSleepOwnedDetailKeys.contains(e.key)) continue;
@@ -9185,7 +9227,8 @@ class DerivationEngine {
         // forever. A timeout or a one-off error does not — that day gets
         // another chance while it still has raw.
         finalized: !_transientSkipReasons.contains(reason) &&
-            (dayEndSec + _finalizationSec) < dataNowSec,
+            (dayEndSec + _finalizationSec) < dataNowSec &&
+            !await LocalDb.archiveRedriveUnfinished(),
         skipped: true,
       );
     } catch (_) {
@@ -9526,16 +9569,12 @@ class DerivationEngine {
     final prevRecords = <String, Map<String, dynamic>>{};
     try {
       final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
-      final decoded = raw is String && raw.isNotEmpty ? jsonDecode(raw) : null;
-      if (crossDayArtifactUsableToday(decoded, today) &&
-          (decoded as Map)['review_revision'] == reviewRevision &&
-          decoded['zone'] == zone &&
-          decoded['row_sigs'] is Map) {
-        prevSigs = (decoded['row_sigs'] as Map).cast<String, dynamic>();
-        for (final rec in decoded['days'] as List) {
-          if (rec is Map && rec['date'] is String) {
-            prevRecords[rec['date'] as String] = rec.cast<String, dynamic>();
-          }
+      if (raw is String && raw.isNotEmpty) {
+        final prev = await _decodePrevCrossDayInput(
+            raw, today: today, reviewRevision: reviewRevision, zone: zone);
+        if (prev != null) {
+          prevSigs = prev.$1;
+          prevRecords.addAll(prev.$2);
         }
       }
     } catch (_) {
@@ -9598,6 +9637,34 @@ class DerivationEngine {
     }
     return days;
   }
+
+  /// The stored `crossday_input`'s row signatures and records by date, or null
+  /// when this build cannot reuse it. Decoded off this isolate: it holds up to
+  /// 90 days and is read on every pass that derived anything.
+  static Future<(Map<String, dynamic>, Map<String, Map<String, dynamic>>)?>
+      _decodePrevCrossDayInput(
+    String raw, {
+    required String today,
+    required int reviewRevision,
+    required String zone,
+  }) =>
+          _runIsolateCancellable(() {
+            final decoded = jsonDecode(raw);
+            if (!crossDayArtifactUsableToday(decoded, today) ||
+                (decoded as Map)['review_revision'] != reviewRevision ||
+                decoded['zone'] != zone ||
+                decoded['row_sigs'] is! Map) {
+              return null;
+            }
+            return (
+              (decoded['row_sigs'] as Map).cast<String, dynamic>(),
+              <String, Map<String, dynamic>>{
+                for (final rec in decoded['days'] as List)
+                  if (rec is Map && rec['date'] is String)
+                    rec['date'] as String: rec.cast<String, dynamic>(),
+              },
+            );
+          }, _crossDayTimeout, label: 'crossday-input-prev');
 
   // ── notifications generator ─────────────────────────────────────────────────
 
@@ -9722,13 +9789,21 @@ class DerivationEngine {
   /// morning only; a later, longer export of the same range must be able to
   /// finish it. The same file again, or an older shorter one, reaches no
   /// further and keeps the row. A band-derived row never carries the marker.
+  ///
+  /// A row from a damaged file (`import_incomplete`) also yields to a readable
+  /// one reaching at least as far, but not to another [incomplete] one.
   @visibleForTesting
-  static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec) {
+  static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec,
+      {bool incomplete = false}) {
     if (row == null) return false;
     final p = _decodeBundle(row['payload_json']);
     if (p == null || p['import_snapshot'] != true) return false;
     final prevEdge = (p['data_edge_sec'] as num?)?.toInt();
-    return prevEdge != null && edgeSec > prevEdge;
+    if (prevEdge == null) return false;
+    return edgeSec > prevEdge ||
+        (!incomplete &&
+            p['import_incomplete'] == true &&
+            edgeSec >= prevEdge);
   }
 
   /// One `day_result` row as a cross-day input record, with the per-day
@@ -10075,6 +10150,9 @@ class DerivationEngine {
   ///     why a workout's average HR is written into the bundle (it was once
   ///     re-derived lazily and vanished the moment its substrate aged out).
   Future<void> _pruneOldDecoded(List<String> rawDayIds, int dataNowSec) async {
+    // Replayed seconds sit behind the window by nature: cutting now would drop
+    // the days [run] holds back until the replay is done.
+    if (await LocalDb.archiveRedriveUnfinished()) return;
     final cutoffSec = rawPruneCutoffSec(
       dataNowSec: dataNowSec,
       rawDayIds: rawDayIds,

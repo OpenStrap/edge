@@ -499,6 +499,19 @@ void main() {
           reason: 'a number left on screen after the link died is a lie');
     });
 
+    test('a disarm after an arm that waits on a teardown cancels it', () async {
+      final d = HrsLink.instance.disarm();
+      final a = HrsLink.instance.arm(); // chains on that teardown
+      var read = false;
+      HrsLink.instance.afterRowReadForTest = () async => read = true;
+      addTearDown(() => HrsLink.instance.afterRowReadForTest = null);
+      final last = HrsLink.instance.disarm();
+      await Future.wait([d, last]);
+      expect(await a, isFalse);
+      expect(read, isFalse, reason: 'the cancelled arm must not start');
+      await expectNoSlotLeak();
+    });
+
     test('an arm chained on a FAILING teardown still runs', () async {
       HrsLink.failTeardownForTest = () => throw StateError('tail flush failed');
       final d = HrsLink.instance.disarm();

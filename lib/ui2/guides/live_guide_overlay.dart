@@ -110,7 +110,6 @@ class LiveGuideOverlay extends StatefulWidget {
   /// The mid-screen scroll indicator (shown while the target is out of view).
   static const scrollMarkerKey = ValueKey('guide-live-scroll-marker');
   static const tapHandKey = GuideTapHand.handKey;
-  static const scrollChevronKey = GuideScrollIndicator.chevronKey;
   static const targetProxyKey = ValueKey('guide-live-target-proxy');
   static const routeProxyKey = ValueKey('guide-live-route-proxy');
   /// The moving hand's own transform layer.

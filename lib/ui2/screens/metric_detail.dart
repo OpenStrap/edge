@@ -88,7 +88,6 @@ class MetricSpec {
   /// Non-null when this metric must NOT be charted. The string is the honest
   /// reason, shown as a `StatusCard` in place of the chart.
   final String? suppress;
-  final String? suppressFix;
 
   /// How it is computed, and who published the method. Rendered by Nerd stats.
   final String method;
@@ -116,7 +115,6 @@ class MetricSpec {
     this.icon = LucideIcons.activity,
     this.higherBetter = true,
     this.suppress,
-    this.suppressFix,
     this.method = '',
     this.citation = '',
     this.requires = const {},
@@ -522,14 +520,6 @@ class MetricData {
   /// [_deviceOptions]. Empty means no filter is drawn.
   final List<DeviceOption> sources;
 
-  /// The device whose data [series] holds, or NULL for the merged view.
-  ///
-  /// Null is the ONLY value on this screen in M6: `metric_series` holds one
-  /// merged value per day and a per-device daily trend does not exist and must
-  /// not be faked (final-plan §6.4, §7.3). Selecting a device DIMS the days it
-  /// did not contribute to; it does not re-query.
-  final String? viewingDeviceId;
-
   /// The newest day bundle's personal `baselines` block, loaded only for the
   /// metrics the pipeline keeps a baseline for ([kBaselineKeyOf]). It is the
   /// usual range the chart draws, the same band the recovery breakdown draws.
@@ -546,7 +536,6 @@ class MetricData {
     this.coverage = const {},
     this.recording = const {},
     this.sources = const [],
-    this.viewingDeviceId,
     this.baselines,
   });
 
@@ -609,7 +598,6 @@ class MetricData {
       coverage: coverage,
       recording: recording,
       sources: _deviceOptions(candidates, coverage),
-      // viewingDeviceId stays null: see the field's doc.
       baselines: baselines,
     );
   }
@@ -955,7 +943,6 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         StatusCard(
           l?.metricDetailNotShownTitle ?? 'Not shown as a trend',
           uiText(context, spec.suppress!),
-          fix: uiText(context, spec.suppressFix ?? ''),
           icon: spec.icon,
         ),
         const SizedBox(height: S.x5),

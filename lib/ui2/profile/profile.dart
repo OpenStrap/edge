@@ -287,16 +287,10 @@ class AvatarCircle extends StatelessWidget {
   final double size;
   final Color accent;
 
-  /// Override the stored position and zoom — the picker's live values
-  /// mid-gesture.
-  final Alignment? align;
-  final double? zoom;
   const AvatarCircle({
     super.key,
     required this.size,
     this.accent = C.domHome,
-    this.align,
-    this.zoom,
   });
 
   @override
@@ -333,8 +327,8 @@ class AvatarCircle extends StatelessWidget {
             ),
     );
     if (photo == null) return glyph();
-    final a = align ?? photoAlignOf(storedAlign);
-    final z = zoom ?? photoZoomOf(storedZoom);
+    final a = photoAlignOf(storedAlign);
+    final z = photoZoomOf(storedZoom);
     // Decoded to fit a box 1.5× the shown size (zoom included), so it stays
     // sharp without holding a 12 MP camera photo at full resolution on every
     // tab.

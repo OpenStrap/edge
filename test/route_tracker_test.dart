@@ -8,6 +8,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
 import 'package:openstrap_edge/gps/route_tracker.dart';
+import 'package:openstrap_edge/state/auto_pause_policy.dart';
 
 const double _mPerDegLngAtEq = 111319.49;
 
@@ -676,6 +677,51 @@ void main() {
       async.flushMicrotasks();
       unawaited(ctrl.close());
     });
+  });
+
+  // One fix a second through the tracker into the auto-pause policy.
+  List<AutoPauseAction> autoPause(
+      int seconds, double Function(int s) metres, double Function(int s) speed,
+      {void Function(RouteTracker t)? atEnd}) {
+    final acts = <AutoPauseAction>[];
+    fakeAsync((async) {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 1000);
+      final policy = AutoPausePolicy(AutoPauseSpeeds.foot);
+      t.start(ctrl.stream);
+      for (var s = 0; s < seconds; s++) {
+        ctrl.add(GpsSample(
+            lat: 0,
+            lng: metres(s) / _mPerDegLngAtEq,
+            tsMs: s * 1000,
+            speed: speed(s)));
+        async.flushMicrotasks();
+        acts.add(policy.onTick(DateTime(2026).add(Duration(seconds: s)),
+            speedMps: t.speedWithin(const Duration(seconds: 5)),
+            pausedByUs: false,
+            pausedByUser: false));
+        async.elapse(const Duration(seconds: 1));
+      }
+      atEnd?.call(t);
+      unawaited(t.stop());
+      async.flushMicrotasks();
+      unawaited(ctrl.close());
+    });
+    return acts;
+  }
+
+  test('a stop with fixes still arriving auto-pauses', () {
+    // 3 m/s for 5 s, then standing at 15 m.
+    final acts = autoPause(
+        30, (s) => s < 5 ? s * 3.0 : 15, (s) => s < 5 ? 3 : 0);
+    expect(acts, contains(AutoPauseAction.pause));
+    expect(acts.take(12), everyElement(AutoPauseAction.none));
+  });
+
+  test('walking on a phone that reports speed 0 never auto-pauses', () {
+    final acts = autoPause(60, (s) => s * 1.4, (_) => 0,
+        atEnd: (t) => expect(t.currentSpeedMps.value, greaterThan(1)));
+    expect(acts, everyElement(AutoPauseAction.none));
   });
 
   test('drops GPS-noise-floor jitter: no distance, no new vertex, anchor '

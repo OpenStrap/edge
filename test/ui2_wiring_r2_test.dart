@@ -23,6 +23,7 @@ import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/models/metric.dart';
+import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileAvatar;
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -1226,6 +1227,36 @@ void main() {
       expect(find.textContaining('A prediction, not a reading'), findsOneWidget);
     });
 
+    testWidgets('the axis ends where the curve does', (t) async {
+      ClockFormatController.seed(ClockFormat.h24);
+      addTearDown(ClockFormatController.debugReset);
+      await pumpC(
+        t,
+        CircadianData(
+          alertness: ana.alertnessForecast(
+              wakeLocalHour: 7.0, sleepDurationHours: 8.0),
+        ),
+      );
+      for (final s in ['07:00', '15:00', '23:00']) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+    });
+
+    testWidgets('the weekend shift goes the short way round midnight',
+        (t) async {
+      await pumpC(
+        t,
+        const CircadianData(
+          jetlag:
+              Metric(value: 2.5, confidence: .6, tier: MetricTier.estimate),
+          midFreeH: 2.0,
+          midWorkH: 23.5,
+        ),
+        advanced: false,
+      );
+      expect(find.text('2h 30m later'), findsOneWidget);
+    });
+
     testWidgets('the card survives 3.1x text', (t) async {
       // Any RenderFlex overflow anywhere in the pumped page fails this.
       await pumpC(
@@ -1615,6 +1646,31 @@ void main() {
           findsOneWidget);
       expect(find.textContaining('a day you were moving, not a day anything '
           'went wrong'), findsOneWidget);
+      expect(find.text('Lowest'), findsNothing);
+    });
+
+    testWidgets("tonight's sleep and a nap are not awake either", (t) async {
+      const night = 1000000, nap = 1040000, tonight = 1070000;
+      await pumpB(
+        t,
+        InvestigateData(
+          day: _day(0),
+          windowStart: night,
+          windowEnd: night + 25000,
+          timeline: {
+            'resp': [
+              ...line(nap + 300, const [12.0, 12.2, 12.4]),
+              ...line(tonight, const [11.0, 11.4, 11.2]),
+            ],
+            'naps': const [
+              {'start': nap, 'end': nap + 5400},
+            ],
+            'tonight_onset_ts': tonight,
+          },
+        ),
+      );
+      expect(find.text('No resting breathing rate away from sleep'),
+          findsOneWidget);
       expect(find.text('Lowest'), findsNothing);
     });
 

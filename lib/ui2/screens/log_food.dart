@@ -126,6 +126,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// entry's `foodKey`.
   OffProduct? _scanned;
 
+  /// [_scanned] as an edited entry reopened with it, not from a new scan.
+  OffProduct? _reopened;
+
   /// What the last lookup did, for the card that says so. Null before the
   /// first scan of this sheet.
   OffOutcome? _outcome;
@@ -193,7 +196,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     setState(() {
       _portion.text = _cleanPortion = _plain(e.quantity);
       _filledG = e.quantity;
-      _scanned = OffProduct.fromDefRow(row);
+      _scanned = _reopened = OffProduct.fromDefRow(row);
     });
   }
 
@@ -673,6 +676,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                               carbsG: r.carbsG,
                               fatG: r.fatG,
                               fibreG: r.fibreG,
+                              sugarG: r.sugarG,
+                              satFatG: r.satFatG,
+                              sodiumMg: r.sodiumMg,
+                              ironMg: r.ironMg,
+                              calciumMg: r.calciumMg,
                               // Scanned numbers stay scanned numbers when logged again.
                               source: r.source == FoodSource.barcode
                                   ? FoodSource.barcode
@@ -820,10 +828,29 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   }
                   final b = _base(label: label);
                   final scan = _scanned;
+                  // Same product, same portion: the entry's own figures
+                  // stay, the cached product may differ from them.
+                  final keep = scan == null ||
+                      (identical(scan, _reopened) &&
+                          (_portion.text == _cleanPortion ||
+                              _num(_portion) == null || // cleared, not changed
+                              _num(_portion) == Typed.of(_cleanPortion).value));
+                  // The pack's figures that have no box on this form.
+                  final grams = scan == null ? null : _num(_portion);
+                  final pack = grams == null ? null : scan?.forPortion(grams);
                   // An edit keeps its id and everything this form does not
                   // show — the nutrients only the coach writes, the note —
                   // rather than dropping them as a side effect.
                   final o = _editing;
+                  // A new portion of the same food scales what it was logged
+                  // with; the pack only fills in what the entry never had.
+                  final was = o?.quantity ?? 0;
+                  final own = keep || !identical(scan, _reopened) || grams == null
+                      ? 1.0
+                      : was > 0 ? grams / was : null;
+                  double? scaled(double? v, [double? packed]) =>
+                      v == null || own == null ? packed : v * own;
+                  final same = identical(scan, _reopened);
                   _write(
                     FoodEntry(
                       id: o?.id ?? b.id,
@@ -837,11 +864,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       foodKey: scan?.barcode ?? o?.foodKey,
                       quantity: scan == null ? o?.quantity : _num(_portion),
                       unit: scan == null ? (o?.unit ?? 'g') : 'g',
-                      sugarG: o?.sugarG,
-                      satFatG: o?.satFatG,
-                      sodiumMg: o?.sodiumMg,
-                      ironMg: o?.ironMg,
-                      calciumMg: o?.calciumMg,
+                      sugarG: keep ? o?.sugarG : same ? scaled(o?.sugarG, pack?.sugarG) : pack?.sugarG,
+                      satFatG: keep ? o?.satFatG : same ? scaled(o?.satFatG, pack?.satFatG) : pack?.satFatG,
+                      sodiumMg: keep ? o?.sodiumMg : same ? scaled(o?.sodiumMg, pack?.sodiumMg) : pack?.sodiumMg,
+                      ironMg: scaled(o?.ironMg, o?.ironMg),
+                      calciumMg: scaled(o?.calciumMg, o?.calciumMg),
                       note: o?.note ?? '',
                       source: scan == null
                           ? FoodSource.manual

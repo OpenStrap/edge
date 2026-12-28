@@ -31,10 +31,9 @@ const kGuideMarkerColor = C.yellow;
 /// [leading] sits before the text (the live "tap" label's pointing hand).
 class GuideMarkerPill extends StatelessWidget {
   final String text;
-  final bool arrow;
   final Widget? leading;
   final Color color;
-  const GuideMarkerPill(this.text, {super.key, this.arrow = false, this.leading, this.color = C.yellow});
+  const GuideMarkerPill(this.text, {super.key, this.leading, this.color = C.yellow});
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -46,10 +45,6 @@ class GuideMarkerPill extends StatelessWidget {
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: S.x1)],
               Flexible(child: Text(text, style: F.cap.copyWith(color: C.n900, fontWeight: FontWeight.w700))),
-              if (arrow) ...[
-                const SizedBox(width: S.x1),
-                const Icon(LucideIcons.arrowRight, size: 14, color: C.n900),
-              ],
             ],
           ),
         ),

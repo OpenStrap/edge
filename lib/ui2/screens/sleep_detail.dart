@@ -118,6 +118,21 @@ int _otherSleepMin(Object? periods) {
   return (newOnset, newWake);
 }
 
+/// The window two picked clock times mean for a night with nothing measured:
+/// it ends on [day], and the bedtime is the last [bed] before that wake.
+/// [correctedSleepWindow] can't answer this: with only a placeholder to be
+/// near, it put an afternoon bedtime on the day before.
+(DateTime, DateTime) windowEndingOn(DateTime day, TimeOfDay bed, TimeOfDay up) {
+  final wake = DateTime(day.year, day.month, day.day, up.hour, up.minute);
+  final onset = DateTime(day.year, day.month, day.day, bed.hour, bed.minute);
+  return (
+    onset.isBefore(wake)
+        ? onset
+        : DateTime(day.year, day.month, day.day - 1, bed.hour, bed.minute),
+    wake,
+  );
+}
+
 /// A per-second label from the segmenter, or NULL for a second nobody watched.
 ///
 /// `unobserved` is not a stage. The catch-all used to be `SleepStage.light`, so
@@ -1383,9 +1398,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// correcting times, not entering a date. See [correctedSleepWindow].
   ///
   /// True when the window was stored. It is written without requiring
-  /// recordings by default: the night may not have synced yet.
+  /// recordings by default: the night may not have synced yet. [endsOn] is the
+  /// day the window must end on when the seed is a placeholder, not a night.
   Future<bool> _editWindow(String day, int t0, int t1,
-      {bool requireSubstrate = false, bool moveFromDay = true,
+      {bool requireSubstrate = false, bool moveFromDay = true, DateTime? endsOn,
   }) async {
     final onset = DateTime.fromMillisecondsSinceEpoch(t0 * 1000);
     final wake = DateTime.fromMillisecondsSinceEpoch(t1 * 1000);
@@ -1402,7 +1418,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       helpText: l?.sleepDetailWakeTimeHelp ?? 'WHEN YOU GOT UP',
     );
     if (up == null || !mounted) return false;
-    final (newOnset, newWake) = correctedSleepWindow(onset, wake, bed, up);
+    final (newOnset, newWake) = endsOn != null
+        ? windowEndingOn(endsOn, bed, up)
+        : correctedSleepWindow(onset, wake, bed, up);
     // Applied = the stored night IS the typed window. The source alone can't
     // say: re-timing a night that is already manual leaves it unchanged, and
     // a window erased by the derive comes back as a different source.
@@ -1468,6 +1486,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       day,
       DateTime(d.year, d.month, d.day - 1, 23).millisecondsSinceEpoch ~/ 1000,
       DateTime(d.year, d.month, d.day, 7).millisecondsSinceEpoch ~/ 1000,
+      endsOn: d,
     );
   }
 

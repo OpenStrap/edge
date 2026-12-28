@@ -20,6 +20,7 @@ class _CapturingEngine extends DerivationEngine {
     void Function(String day)? onDayKept,
     void Function(String day, Object error)? onDayFailed,
     int? resetGeneration,
+      bool incomplete = false,
   }) async {
     subs.add(sub);
     return dates.length;

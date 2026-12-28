@@ -295,17 +295,13 @@ List<String> driverQualifiers(BuildContext c, DriverFacts f) {
 }
 
 /// The drivers list: what helped, what held you back, and what did neither.
-///
-/// [initialOpen] exists so the gallery can photograph an expanded row. Nothing
-/// in the app passes it.
 class DriverBreakdown extends StatefulWidget {
-  const DriverBreakdown(this.facts, {super.key, this.initialOpen, this.section});
+  const DriverBreakdown(this.facts, {super.key, this.section});
 
   final List<DriverFacts> facts;
 
   /// The load model's section [facts] came from.
   final Object? section;
-  final String? initialOpen;
 
   @override
   State<DriverBreakdown> createState() => _DriverBreakdownState();
@@ -315,12 +311,6 @@ class _DriverBreakdownState extends State<DriverBreakdown> {
   /// The one open row. This screen was already long before it grew a chart per
   /// input, so the histories are behind a tap and only one is out at a time.
   String? _open;
-
-  @override
-  void initState() {
-    super.initState();
-    _open = widget.initialOpen;
-  }
 
   @override
   Widget build(BuildContext c) {

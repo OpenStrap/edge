@@ -464,14 +464,14 @@ Future<ImportOutcome> runImport(
       } catch (_) {}
     }
   } finally {
-    await _deletePickerCopies(paths);
+    await dropPickerCopies(paths);
   }
 }
 
 /// [deletePickerCopies] against this app's cache directory, the one the
 /// picker copies into. No cache directory (a test without the plugin): no
 /// cleanup.
-Future<void> _deletePickerCopies(List<String> paths) async {
+Future<void> dropPickerCopies(List<String> paths) async {
   final String cache;
   try {
     cache = (await getTemporaryDirectory()).path;

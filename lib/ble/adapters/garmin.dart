@@ -618,9 +618,6 @@ class GarminAdapter extends BandAdapter {
   }
 }
 
-/// The single instance. Const, so it costs nothing to reference.
-const GarminAdapter kGarminAdapter = GarminAdapter();
-
 /// One downloaded FIT file into events: HR samples, and the watch's own
 /// numbers as attributed observations. A file that is not valid FIT is
 /// banked raw and decoded no further; a valid one is not banked, since a

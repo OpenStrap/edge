@@ -158,8 +158,8 @@ void main() {
   });
 
     test('putDayResult encodes on the way in', () {
-    // The single write seam. All four callers (DerivationEngine x2,
-    // cloud_import, whoop_import) go through it, which is the only reason
+    // The single write seam. Every caller (DerivationEngine x2,
+    // whoop_import) goes through it, which is the only reason
     // producers can keep building plain [{t,v}] lists in memory.
     final code = stripCommentsAndStrings(
       File('lib/data/db.dart').readAsStringSync(),

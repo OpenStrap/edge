@@ -295,6 +295,10 @@ class WorkoutController {
 
   DateTime _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// The lock screen was last told the session is paused. Null after a
+  /// relaunch: what it shows is unknown, so the next tick tells it either way.
+  bool? _laPaused = false;
+
   /// Last time this session's tallies were snapshotted to
   /// `live_workout_tally` — see [_persistLiveWorkoutTally]. Throttled the same
   /// way [_lastLaPush] is; a snapshot every tick would be a write per second
@@ -575,6 +579,7 @@ class WorkoutController {
       rhr: _restingHr(),
     );
     _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
+    _laPaused = false;
     // GPS route: only for run/ride/walk, and only if the user grants location.
     unawaited(_maybeStartRouteTracking(id, type));
     // A paired heart-rate sensor is armed by a workout and only by a workout —
@@ -582,13 +587,23 @@ class WorkoutController {
     // recording the last workout's recovery tail stays armed into this one.
     _cancelStrapTail();
     _sensorArms++;
-    unawaited(HrsLink.instance.arm());
-    unawaited(PolarPmdLink.instance.arm());
+    _armSensors();
   }
 
   /// Bumped each time a workout arms the sensors, so a tail whose timer had
   /// already fired cannot disarm the next workout's links between its awaits.
   int _sensorArms = 0;
+
+  /// When the sensors were last asked to connect.
+  DateTime _sensorArmAt = DateTime.now();
+
+  /// Connects each paired workout sensor that is not connected already; one
+  /// that is, or that is connecting, is left alone.
+  void _armSensors() {
+    _sensorArmAt = DateTime.now();
+    unawaited(HrsLink.instance.arm());
+    unawaited(PolarPmdLink.instance.arm());
+  }
 
   /// Runs while the workout sensors stay armed past a workout's stop.
   Timer? _strapTail;
@@ -720,8 +735,16 @@ class WorkoutController {
     );
     tracker.resumeFrom(stored);
     _routeTracker = tracker;
+    // Location switched off (or the permission pulled) mid-session.
+    tracker.error.addListener(() {
+      if (_hostDisposed() || !identical(_routeTracker, tracker)) return;
+      final e = tracker.error.value;
+      routeLocationIssue = e == null ? null : GpsSource.issueOf(e);
+      _notify();
+    });
     try {
-      tracker.start(GpsSource.stream());
+      // Turning auto-pause on mid-workout takes effect from the next one.
+      tracker.start(GpsSource.stream(standstillFixes: _autoPause()));
     } catch (_) {
       _routeTracker = null;
       routeLocationIssue = GpsPermissionStatus.error;
@@ -736,11 +759,41 @@ class WorkoutController {
   }
 
   /// Re-attempt route tracking after the user fixed permissions (returns from
-  /// Settings). No-op unless a route-eligible session is live without a tracker.
+  /// Settings) or a recorder's stream errored. No-op while one records fine.
   Future<void> retryRouteTracking() async {
     final w = activeWorkout;
-    if (w == null || w.workoutId == null || _routeTracker != null) return;
+    if (w == null || w.workoutId == null) return;
+    final rt = _routeTracker;
+    if (rt != null) {
+      if (rt.error.value == null) return;
+      final perm = await GpsSource.ensurePermission();
+      if (_hostDisposed() ||
+          !identical(_routeTracker, rt) ||
+          rt.error.value == null) {
+        return;
+      }
+      if (perm != GpsPermissionStatus.granted) {
+        routeLocationIssue = perm;
+        _notify();
+        return;
+      }
+      await rt.restart(() => GpsSource.stream(standstillFixes: _autoPause()));
+      return;
+    }
     await _maybeStartRouteTracking(w.workoutId!, w.type);
+  }
+
+  /// App resume: location may have just been turned on in Settings, which is
+  /// where the live screen sends the user. Only after a named refusal: a start
+  /// still waiting on its permission dialog has none, and must not get a twin.
+  Future<void> retryRouteAfterSettings() async {
+    if (routeLocationIssue == null) return;
+    // A recorder that errored is still there and needs its stream back.
+    final rt = _routeTracker;
+    if (rt != null && rt.error.value == null) return;
+    if (!await GpsSource.isAllowed()) return;
+    if (_hostDisposed() || routeLocationIssue == null) return;
+    await retryRouteTracking();
   }
 
   /// If the Live Activity's Finish button was tapped (App Intent set the flag),
@@ -907,10 +960,11 @@ class WorkoutController {
           // kept and the gap shows honestly as a segment break.
           unawaited(_maybeStartRouteTracking(id, activeWorkout!.type));
           _sensorArms++;
-          unawaited(HrsLink.instance.arm());
-          unawaited(PolarPmdLink.instance.arm());
+          _armSensors();
           _setWorkoutActive(true);
           ScreenWake.enable();
+          LiveActivity.resume();
+          _laPaused = null;
           _nudgeLive(); // a resumed workout owns its streams too
         } else {
           // A stale live row has no end_ts (it was never stopped). We don't
@@ -972,7 +1026,12 @@ class WorkoutController {
           _log('[workout] finalized a stale live-session row from a previous run (id=${row['id']}).');
         }
       }
-      if (resumed) _notify();
+      if (resumed) {
+        _notify();
+      } else if (activeWorkout == null) {
+        // Only stale rows: their lock-screen activity still counts up.
+        LiveActivity.end();
+      }
     } catch (e) {
       _log('[workout] reconcile orphaned live session failed: $e');
     }
@@ -1586,6 +1645,26 @@ class WorkoutController {
     }
   }
 
+  /// [hr] null draws no reading (the widget blanks 0).
+  void _pushLiveActivity(LiveWorkoutState w, int? hr, DateTime now,
+      {bool paused = false}) {
+    LiveActivity.update(
+      hr: hr ?? 0,
+      zone: hr == null ? 0 : _zoneFor(hr),
+      // Absent stays absent. These used to be coerced to 0, so a new user
+      // with no profile anchors (the case where both correctly abstain and
+      // the in-app gauge shows no figure) got a confident "0 kcal" pushed to
+      // the lock screen for the whole session. Unmeasured is not zero.
+      strain: w.strain,
+      calories: w.caloriesOrNull,
+      maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
+      rhr: _restingHr(),
+      // Pauses removed, so the lock screen shows the live screen's clock.
+      clockStart: now.subtract(w.elapsed),
+      pausedSec: paused ? w.elapsed.inSeconds : null,
+    );
+  }
+
   void _tickWorkout() {
     final w = activeWorkout;
     if (w == null) return;
@@ -1617,6 +1696,12 @@ class WorkoutController {
     // open pause, and what accrues in the wait is saved past the end time.
     if (_stopBoundary[w] != null) return;
     final now = DateTime.now();
+    // A sensor that dropped, or was still asleep at the start, is tried again
+    // for as long as the session is live, paused or not. Not a new arming
+    // ([_sensorArms]): the stop's recovery tail still disarms it.
+    // ponytail: a paired sensor left at home costs a 12 s connect attempt
+    // every 30 s; back off if battery use shows it.
+    if (now.difference(_sensorArmAt).inSeconds.abs() >= 30) _armSensors();
     w.elapsed = _sessionClock(w, now);
     _autoPauseTick(w, now);
     final pausedAt = LiveDraft.current?.pausedAt;
@@ -1625,6 +1710,12 @@ class WorkoutController {
       // pause left running is still a forgotten session: it gets asked about.
       if (w.idleWatch.onPausedTick(now, pausedAt)) {
         unawaited(_nudgeIdleWorkout(w));
+      }
+      // Once per pause: the lock-screen clock holds with the app's.
+      // Not before the activity is up, or the one push would be dropped.
+      if (_laPaused != true && LiveActivity.isActive) {
+        _laPaused = true;
+        _pushLiveActivity(w, null, now, paused: true);
       }
       return;
     }
@@ -1721,20 +1812,12 @@ class WorkoutController {
     // 0 bpm, which is a fabricated measurement on the lock screen. The last
     // frame is held instead; the native bridge stamps each push with a stale
     // date about a minute out, and the widget blanks HR and zone once it passes.
-    if (hr != null && DateTime.now().difference(_lastLaPush).inSeconds >= 4) {
+    // A resume goes out at once, reading or not, to start the clock again.
+    if (_laPaused != false ||
+        (hr != null && DateTime.now().difference(_lastLaPush).inSeconds >= 4)) {
+      _laPaused = false;
       _lastLaPush = DateTime.now();
-      LiveActivity.update(
-        hr: hr,
-        zone: _zoneFor(hr),
-        // Absent stays absent. These used to be coerced to 0, so a new user
-        // with no profile anchors — the case where both correctly abstain and
-        // the in-app gauge shows "—" — got a confident "0 kcal" pushed to the
-        // lock screen for the whole session. Unmeasured is not zero.
-        strain: w.strain,
-        calories: w.caloriesOrNull,
-        maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
-        rhr: _restingHr(),
-      );
+      _pushLiveActivity(w, hr, now);
     }
     // Snapshot the tallies so a hard-kill relaunch mid-workout can resume
     // near where it left off instead of zeroing strain/calories/zone minutes
@@ -1796,6 +1879,10 @@ class WorkoutController {
 
   /// Run one 1 Hz tick without the timer.
   void debugTickWorkout() => _tickWorkout();
+
+  /// Make the last sensor connect attempt [ago] old.
+  void debugAgeSensorArm(Duration ago) =>
+      _sensorArmAt = DateTime.now().subtract(ago);
 
   /// Arm the 1 Hz tick timer so a test can prove [dispose] cancels it.
   void debugArmTimer() {

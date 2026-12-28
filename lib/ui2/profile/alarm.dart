@@ -641,7 +641,8 @@ class AlarmScreenView extends StatelessWidget {
     await _run(
       c,
       onSaveAlarm == null ? null : () => onSaveAlarm!(alarm),
-      l?.alarmSentToBand ?? 'Alarm sent to the band',
+      // An alarm that stays off sends nothing.
+      alarm.enabled ? l?.alarmSentToBand ?? 'Alarm sent to the band' : null,
     );
   }
 
@@ -946,6 +947,10 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
   late Set<int> _days;
   late DateTime _onceDate;
   bool _datePickedExplicitly = false;
+
+  /// Picked in this sheet, unlike [_datePickedExplicitly], which a stored
+  /// date also sets.
+  bool _dateChanged = false;
   late int _smartWindow;
   late final TextEditingController _labelCtrl;
   String? _error;
@@ -1043,8 +1048,10 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
       ),
     );
     if (picked == null || !mounted) return;
+    final day = DateTime(picked.year, picked.month, picked.day);
     setState(() {
-      _onceDate = DateTime(picked.year, picked.month, picked.day);
+      if (day != _onceDate) _dateChanged = true;
+      _onceDate = day;
       _datePickedExplicitly = true;
       _error = null;
     });
@@ -1052,7 +1059,18 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
 
   void _save() {
     final l = AppLocalizations.of(context);
-    final enabled = widget.existing?.enabled ?? true;
+    final e = widget.existing;
+    final mask = _isRecurring ? alarmMaskFromDays(_days) : kAlarmOneTime;
+    // A new time or day on an alarm that is off switches it on. A rename or
+    // another smart window leaves it off.
+    final enabled = e == null ||
+        e.enabled ||
+        e.hour != _hour ||
+        e.minute != _minute ||
+        e.weekdaysMask != mask ||
+        (_dateChanged &&
+            !_isRecurring &&
+            dayLabelOf(_onceDate) != e.onceDate);
     final now = widget.nowProvider();
     if (enabled && !_isRecurring) {
       final at = DateTime(
@@ -1069,7 +1087,6 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
         return;
       }
     }
-    final mask = _isRecurring ? alarmMaskFromDays(_days) : kAlarmOneTime;
     final saved = AlarmItem(
       id: widget.existing?.id ?? '',
       hour: _hour,

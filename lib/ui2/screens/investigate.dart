@@ -786,10 +786,25 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       ];
     }
 
+    // The line runs to midnight, so it also covers tonight's sleep once that
+    // began before then, and any nap.
+    final tonight = d.timeline['tonight_onset_ts'];
+    final naps = d.timeline['naps'];
+    bool asleep(num t) =>
+        (t >= t0 && t <= t1) ||
+        (tonight is num && t >= tonight) ||
+        (naps is List &&
+            naps.any((n) =>
+                n is Map &&
+                n['start'] is num &&
+                n['end'] is num &&
+                t >= (n['start'] as num) &&
+                t <= (n['end'] as num)));
+
     final awake = <double>[
       for (final e in line)
         if (e is Map && e['t'] is num && e['v'] is num)
-          if ((e['t'] as num) < t0 || (e['t'] as num) > t1)
+          if (!asleep(e['t'] as num))
             (e['v'] as num).toDouble(),
     ]..sort();
     // Three windows is the floor for calling anything a floor. Below it the
