@@ -1659,6 +1659,7 @@ class AppState extends ChangeNotifier {
     // Read right before the merge, after the await: an overlapping update can
     // change the goal while this one waits.
     final goalBefore = user?['step_goal'];
+    final sexBefore = user?['sex'];
     final before = user;
     final merged = user = {...?user, ...fields};
     try {
@@ -1681,6 +1682,10 @@ class AppState extends ChangeNotifier {
     // steps detail screen one tap away already showed the new one.
     if (fields.containsKey('step_goal') && fields['step_goal'] != goalBefore) {
       bumpInsights();
+    }
+    // The exercise figures come in the body of the profile's sex.
+    if (fields.containsKey('sex') && fields['sex'] != sexBefore) {
+      unawaited(syncExerciseClips());
     }
     return user!;
   }
@@ -2894,6 +2899,7 @@ class AppState extends ChangeNotifier {
   /// phone and drops the rest. Silent: without a figure the drawing shows.
   /// [also] is kept while the app runs (the component gallery's samples).
   Future<void> syncExerciseClips({Iterable<String> also = const []}) async {
+    if (_resetting) return;
     _alsoClips.addAll(also);
     try {
       if (_initDone != null) await _initDone;
