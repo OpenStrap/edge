@@ -2286,7 +2286,7 @@
   "activityLiveChooseExerciseBody": "Escolha o primeiro exercício antes de registrar uma série.",
   "activityLiveChangeExercise": "Trocar exercício",
   "activityExerciseCategory": "{category, select, Abs{Abdômen} Arms{Braços} Back{Costas} Calves{Panturrilhas} Chest{Peito} Legs{Pernas} Shoulders{Ombros} other{{category}}}",
-  "activityExerciseEquipment": "{key, select, Barbell{Barra} Bench{Banco} Cablemachine{Polia} Dumbbell{Halter} Gymmat{Colchonete} Inclinebench{Banco inclinado} Kettlebell{Kettlebell} nonebodyweightexercise{Peso corporal} Pullupbar{Barra fixa} SZBar{Barra W} other{{name}}}",
+  "activityExerciseEquipment": "{key, select, Barbell{Barra} Bench{Banco} Cablemachine{Polia} Dumbbell{Halter} Gymmat{Colchonete} Inclinebench{Banco inclinado} Kettlebell{Kettlebell} nonebodyweightexercise{Peso corporal} Parallelbars{Barras paralelas} Pullupbar{Barra fixa} SZBar{Barra W} other{{name}}}",
   "activityLiveAllowLocation": "Permitir localização",
   "activityLiveBestLabel": "Melhor",
   "activityLiveBodyweightExcludedNote": "Peso corporal, deixado fora do volume",

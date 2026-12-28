@@ -87,7 +87,6 @@ class _ExercisePickerState extends State<_ExercisePicker> {
 
   List<ExerciseDef> _search(String languageCode, AppLocalizations? l) {
     final needle = query.trim();
-    final q = searchFold(needle);
     // the category and equipment on screen are translated; search those too
     bool hit(ExerciseDef e) =>
         e.matches(needle, languageCode) ||
@@ -95,7 +94,7 @@ class _ExercisePickerState extends State<_ExercisePicker> {
             [
               l.activityExerciseCategory(e.category),
               for (final name in e.equipment) _equipment(l, name),
-            ].any((v) => searchFold(v).contains(q)));
+            ].any((v) => searchHit(v, needle)));
     bool inFilter(ExerciseDef e) => switch (filter) {
       _common || _all => true,
       _bodyweight => e.bodyweight,

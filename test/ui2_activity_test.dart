@@ -280,7 +280,7 @@ void main() {
     test('the offline strength catalogue keeps old keys and wger provenance',
         () {
       expect(coreExerciseCount, 20);
-      expect(calisthenicsExerciseCount, 40);
+      expect(calisthenicsExerciseCount, 43);
       expect(wgerExerciseCount, wgerWeightliftingSelection.length);
       expect(
           {for (final e in exerciseLibrary.where((e) => e.fromWger))
@@ -391,6 +391,8 @@ void main() {
       final dip = exerciseByKey('dip')!;
       expect(dip.bodyweight, isTrue);
       expect(dip.matches('dips', 'en'), isTrue);
+      expect(dip.equipment, ['Parallel bars'],
+          reason: 'a dip needs bars, as a pull-up does');
       expect(dip.labelFor('it'), 'Dip alle parallele');
       expect(exerciseByKey('handstand_push_up')!.matches('HSPU', 'en'), isTrue);
       expect(exerciseByKey('muscle_up')!.step, exerciseByKey('pull_up')!.step,
@@ -403,6 +405,26 @@ void main() {
           exerciseByKey('pistol_squat')!.matches('one-leg squat', 'en'), isTrue);
       expect(exerciseByKey('push_up')!.matches('dips', 'en'), isFalse,
           reason: 'aliases must not pull other lifts into a dips search');
+    });
+
+    test('a search finds a lift with or without its hyphen or space', () {
+      Set<String> found(String q, [String code = 'en']) => {
+            for (final e in exerciseLibrary)
+              if (e.matches(q, code)) e.key,
+          };
+      for (final q in ['pullup', 'pull up', 'pull-up', 'Pull-Ups', 'pullups']) {
+        expect(found(q), contains('pull_up'), reason: q);
+      }
+      expect(found('pushup'), found('push-up'));
+      expect(found('chinup'), contains('chin_up'));
+      expect(found('muscleup'), {'muscle_up'});
+      expect(found('stepup', 'it'), contains('step_up'));
+      expect(found('one arm pushup'), {'one_arm_push_up'});
+      // Joined words must not make new ones.
+      expect(searchHit('and ips', 'dip'), isFalse);
+      expect(searchHit('Cable core', 'ecore'), isFalse);
+      expect(found('-'), isNot(isEmpty)); // a plain match, not everything
+      expect(found('zzz'), isEmpty);
     });
 
     test('the lifting catalogue excludes other workouts and mobility drills', () {
