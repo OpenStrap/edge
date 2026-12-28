@@ -20,7 +20,7 @@ import 'package:openstrap_edge/ui2/guides/guide_runner.dart'; import 'package:op
 import 'package:openstrap_edge/ui2/guides/help_screen.dart'; import 'package:openstrap_edge/ui2/guides/live_guide_overlay.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart'; import 'package:openstrap_edge/ui2/grammar.dart' show BigButton, Surface;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import 'package:openstrap_edge/coach/coach_config.dart';
-import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileAvatar;
+import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileButton;
 import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart'; import '../support/live_guide_harness.dart';
 // skipOffstage: false - while Help is open the shell is offstage under it.
 AppLocalizations _l(WidgetTester t) => AppLocalizations.of(t.element(find.byType(AppMainShell, skipOffstage: false)))!;
@@ -189,7 +189,7 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
       FlutterSecureStorage.setMockInitialValues({}); final app = await pumpLiveGuideApp(t, coachConfig: CoachConfig());
       await _startFromHelp(t, app, 'coach-setup'); final l = _l(t); expect(_step(app), 0);
       expect(_caption(t), _plain(l.guideCoachStep1(l.homeProfileSettings)));
-      await t.tap(find.byType(ProfileAvatar).hitTestable().first); await _reveal(t); expect(_step(app), 1);
+      await t.tap(find.byType(ProfileButton).hitTestable().first); await _reveal(t); expect(_step(app), 1);
       await t.tap(_label(l.coachNavTitle)); await _reveal(t); expect(find.byType(CoachSetup), findsOneWidget); expect(_step(app), 2,
           reason: 'every control of the form is built at once; the key step must wait for a provider to be picked');
       await t.ensureVisible(_label('OpenAI')); await t.pump(); await t.tap(_label('OpenAI')); await _reveal(t);
@@ -203,7 +203,7 @@ void main() { setUpAll(() async { sqfliteFfiInit(); databaseFactory = databaseFa
     Future<(LiveGuideApp, AppLocalizations)> toProvider(WidgetTester t) async {
       FlutterSecureStorage.setMockInitialValues({}); final app = await pumpLiveGuideApp(t, coachConfig: CoachConfig());
       await _startFromHelp(t, app, 'coach-setup'); final l = _l(t);
-      await t.tap(find.byType(ProfileAvatar).hitTestable().first); await _reveal(t);
+      await t.tap(find.byType(ProfileButton).hitTestable().first); await _reveal(t);
       await t.tap(_label(l.coachNavTitle)); await _reveal(t); expect(_step(app), 2); return (app, l); }
     Future<void> tapProvider(WidgetTester t, String name) async {
       await t.ensureVisible(_label(name)); await t.pump(); await t.tap(_label(name)); await _reveal(t); }

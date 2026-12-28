@@ -407,7 +407,7 @@ Map<String, Widget> componentCases() => {
       'nav_bar': const NavBar('Last night', sub: 'MON 14 AUG'),
       // The way into Profile from every tab's header. No AppState here, so
       // it draws the plain glyph rather than an initial.
-      'profile_avatar': const ProfileAvatar(),
+      'profile_avatar': const ProfileButton(),
       // The same circle at Edit profile's size, and the picker around it.
       // No AppState: the glyph and "Add photo", never a stored photo.
       'avatar_circle': const AvatarCircle(size: 88),
@@ -926,7 +926,8 @@ Map<String, Widget> extraCases() => {
       // zero, so it says None rather than a dash), and a day nothing could be
       // said about at all.
       'review_dot': const ReviewDot(),
-      'log_sheet': Builder(builder: (c) => LogSheet(home: c)),
+      'log_sheet': IgnorePointer(
+          child: Builder(builder: (c) => LogSheet(home: c))),
       'activity_proposal_nap': ActivityProposalCard(
         suggestion: ActivitySuggestion(id: 'nap-fixture', kind: ActivityKind.nap,
           startTs: 1787157000, endTs: 1787160600, revision: 0,

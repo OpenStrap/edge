@@ -29,6 +29,7 @@ import '../../compute/vendor_sleep.dart' show vendorStagesReported;
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/date_text.dart' show displayDay;
 import '../../l10n/decimal_text.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
@@ -38,7 +39,7 @@ import '../../models/activity_suggestion.dart' show ActivityKind;
 import '../../models/metric.dart';
 import '../profile/alarm.dart' show alarmDoor;
 import '../profile/devices.dart' show DeviceFilter;
-import '../profile/profile.dart' show HeaderActions;
+import '../profile/profile.dart' show ProfileAvatar;
 import '../ui2.dart';
 import 'coach.dart' show AskCoachRow;
 import 'detected_activities.dart' show PendingReview, reviewText;
@@ -672,7 +673,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         padding: const EdgeInsets.fromLTRB(S.x4, S.x4, S.x4, S.x16),
         children: [
           ScreenTitle(title,
-              trailing: const HeaderActions(accent: C.domSleep),
+              trailing: const ProfileAvatar(accent: C.domSleep),
             ),
           if (sub.isNotEmpty)
             Padding(
@@ -990,8 +991,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       if (d.isLatestNight && !tonightFirst) _tonight(c, p, history),
       _values(AskCoachRow(d.isLatestNight
           ? (l?.askCoachSleep ?? 'How was last night against my usual?')
-          : (l?.askCoachDay(prettyDay(d.day, l)) ??
-              'How was ${prettyDay(d.day, l)} against my usual?'))),
+          : (l?.askCoachDay(displayDay(d.day, l)) ??
+              'How was ${displayDay(d.day, l)} against my usual?'))),
 
       // ── 3 · WHAT IT WAS MADE OF ──
       Section(l?.sleepDetailStagesSection ?? 'Stages',

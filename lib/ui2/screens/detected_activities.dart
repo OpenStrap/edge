@@ -84,18 +84,22 @@ bool canMergeWorkouts(
 
 class DetectedActivitiesScreen extends StatefulWidget {
   const DetectedActivitiesScreen({super.key, this.focusId, this.preloaded})
-      : only = null;
+      : only = null,
+        onChanged = null;
 
   /// The same list with no page around it, for one [kind], inside the screen
   /// that logs that kind by hand. Draws nothing while nothing waits.
   const DetectedActivitiesScreen.inline(ActivityKind kind,
-      {super.key, this.preloaded})
+      {super.key, this.preloaded, this.onChanged})
       : only = kind,
         focusId = null;
 
   final String? focusId;
   final List<ActivitySuggestion>? preloaded;
   final ActivityKind? only;
+
+  /// A row was answered, so what the screen around this list read is stale.
+  final VoidCallback? onChanged;
   @override
   State<DetectedActivitiesScreen> createState() =>
       _DetectedActivitiesScreenState();
@@ -240,6 +244,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     if (!mounted) return;
     setState(() => _busy = false);
     bumpInsights(context);
+    widget.onChanged?.call();
     await _load(LoadCause.background);
     if (mounted && error != null) setState(() => _error = error);
   }
@@ -258,6 +263,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
           ),
         ),
       );
+      if (mounted) widget.onChanged?.call();
       if (mounted) await _load(LoadCause.background);
     } else {
       final result = await Navigator.of(
@@ -320,6 +326,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
         ),
       ),
     );
+    if (mounted) widget.onChanged?.call();
     if (mounted) await _load(LoadCause.background);
   }
 

@@ -8,8 +8,10 @@ import '../../l10n/display_text.dart';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../state/app_state.dart';
 import '../grammar.dart';
 import '../guides/guide_accordion.dart';
 import '../profile/profile.dart' show openProfile;
@@ -49,6 +51,7 @@ class ActivityPicker extends StatefulWidget {
 
 class _ActivityPickerState extends State<ActivityPicker> {
   String q = '';
+  late double? _weightKg = widget.weightKg;
   int group = -1;
 
   /// The group that was open before this one. [AnimatedCrossFade] builds both
@@ -78,6 +81,7 @@ class _ActivityPickerState extends State<ActivityPicker> {
   @override
   void didUpdateWidget(ActivityPicker oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.weightKg != widget.weightKg) _weightKg = widget.weightKg;
     final was = _canFavoriteFor(oldWidget);
     final now = _canFavorite;
     if (was != now) {
@@ -97,11 +101,21 @@ class _ActivityPickerState extends State<ActivityPicker> {
     super.dispose();
   }
 
+  /// The weight was read when this route opened; the profile can set one since.
+  Future<void> _addWeight(BuildContext c) async {
+    final repo = c.read<AppState>().repo;
+    await openProfile(c);
+    try {
+      final kg = ((await repo?.getProfile())?['weight_kg'] as num?)?.toDouble();
+      if (mounted && kg != null) setState(() => _weightKg = kg);
+    } catch (_) {/* the card stays */}
+  }
+
   void _pick(BuildContext c, Activity a) {
     if (widget.onPick != null) return widget.onPick!(c, a);
     Navigator.of(c).push(MaterialPageRoute(
         builder: (_) =>
-            ActivitySetup(a, weightKg: widget.weightKg, host: widget.host)));
+            ActivitySetup(a, weightKg: _weightKg, host: widget.host)));
   }
 
   @override
@@ -190,7 +204,7 @@ class _ActivityPickerState extends State<ActivityPicker> {
                         for (var i = 0; i < results.length; i++) ...[
                           ActivityRow(
                             results[i],
-                            weightKg: widget.weightKg,
+                            weightKg: _weightKg,
                             favorite: favKeys.contains(results[i].typeKey),
                             onToggleFavorite: canFavorite
                                 ? () =>
@@ -288,7 +302,7 @@ class _ActivityPickerState extends State<ActivityPicker> {
                                     i++) ...[
                                   ActivityRow(
                                     activityLibrary[gi].items[i],
-                                    weightKg: widget.weightKg,
+                                    weightKg: _weightKg,
                                     favorite: favKeys.contains(
                                         activityLibrary[gi].items[i].typeKey),
                                     onToggleFavorite: canFavorite
@@ -311,18 +325,18 @@ class _ActivityPickerState extends State<ActivityPicker> {
                   ],
                   // Without a weight there is no calorie estimate at all, and
                   // this is the only place that says so and offers the fix.
-                  if (widget.weightKg == null && widget.host.onStart != null) ...[
+                  if (_weightKg == null && widget.host.onStart != null) ...[
                     const SizedBox(height: S.x5),
                     StatusCard(
                       l?.workoutCalorieNeedWeightTitle ??
                           'Calorie estimates need your weight',
                       '',
                       fix: l?.workoutAddWeightFix ?? 'Add weight in profile',
-                      onFix: () => openProfile(c),
+                      onFix: () => _addWeight(c),
                       icon: LucideIcons.flame,
                     ),
                   ],
-                  if (widget.weightKg != null) ...[
+                  if (_weightKg != null) ...[
                     const SizedBox(height: S.x5),
                     StatusCard(
                       l?.activityPickerCalorieEstimatesTitle ??

@@ -14,6 +14,10 @@ enum LiveSleepVerdict {
   /// Longer than [LiveSleepPolicy.maxSeconds]: most likely the start was never
   /// closed. Nothing is written; the UI hands over to the two time pickers.
   tooLong,
+
+  /// Another nap the user logged or confirmed covers part of it. Nothing is
+  /// written and the start stays pending.
+  napOverlap,
 }
 
 class LiveSleepResult {
@@ -43,6 +47,10 @@ class LiveSleepResult {
 
   LiveSleepResult asNap() =>
       LiveSleepResult(verdict, onsetSec, wakeSec, dayId, nap: true);
+
+  /// Another nap already covers part of it, so nothing was written.
+  LiveSleepResult asNapOverlap() => LiveSleepResult(
+      LiveSleepVerdict.napOverlap, onsetSec, wakeSec, dayId);
 
   LiveSleepResult withScored() => LiveSleepResult(
       verdict, onsetSec, wakeSec, dayId,

@@ -220,7 +220,7 @@ void main() {
       );
       await Prefs.reload();
       final semantics = t.ensureSemantics();
-      await t.tap(find.byType(ProfileAvatar));
+      await t.tap(find.byType(ProfileButton));
       await settleLiveGuide(t);
       expect(find.byType(ProfileHome), findsOneWidget);
       // Help is in Profile's About group; the coach is set up from

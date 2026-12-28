@@ -7,8 +7,8 @@
 // a nap" on a nap the band found, "Delete" only on one you logged yourself,
 // naps.dart:480) and Activity > History (footer 2). One 'any' variant.
 //
-// The list exists only while something is waiting; with nothing pending step
-// 2's target is absent and the missing-target help says where to look.
+// The list exists only while a workout is waiting; with none, or only a nap,
+// step 2's target is absent and the missing-target help names Sleep > Naps.
 
 import 'guide.dart';
 import 'guide_navigation.dart';

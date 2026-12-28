@@ -81,8 +81,7 @@ class LogSheet extends StatelessWidget {
     final repo = home.read<AppState>().repo;
     try {
       if (repo == null) return;
-      await stepWater(repo, todayLabel(), 1);
-      final ml = kJournalFieldsByKey['water_ml']!.step.round();
+      final ml = (await stepWater(repo, todayLabel(), 1)).added.round();
       _toast(l?.logWaterAdded(ml) ?? '$ml ml of water added');
     } catch (_) {
       _toast(l?.wellnessCouldNotSave ?? 'Could not save. Try again.');

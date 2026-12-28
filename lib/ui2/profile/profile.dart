@@ -239,18 +239,18 @@ Widget settingsGroup(BuildContext c, String title, List<Widget> rows) {
 Future<void> goto(BuildContext c, Widget w) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => w));
 
-/// The one way into the profile stack. [ProfileAvatar] calls this — profile
+/// The one way into the profile stack. [ProfileButton] calls this — profile
 /// is a pushed route, never a tab.
-void openProfile(BuildContext c) => goto(c, const ProfileHome());
+Future<void> openProfile(BuildContext c) => goto(c, const ProfileHome());
 
 /// The way into Profile, in the top-right of every tab. It used to be a gear
 /// on Home only, so four tabs out of five had no road to devices, battery,
 /// export or settings.
-class ProfileAvatar extends StatelessWidget {
+class ProfileButton extends StatelessWidget {
   /// The tab's own accent, so the avatar reads as part of the header it sits
   /// in.
   final Color accent;
-  const ProfileAvatar({super.key, this.accent = C.domHome});
+  const ProfileButton({super.key, this.accent = C.domHome});
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -262,15 +262,15 @@ class ProfileAvatar extends StatelessWidget {
 }
 
 /// The end of every tab's header: the coach, then the profile.
-class HeaderActions extends StatelessWidget {
+class ProfileAvatar extends StatelessWidget {
   final Color accent;
-  const HeaderActions({super.key, required this.accent});
+  const ProfileAvatar({super.key, required this.accent});
 
   @override
   Widget build(BuildContext c) => Row(mainAxisSize: MainAxisSize.min, children: [
         const Flexible(child: CoachButton()),
         const SizedBox(width: S.x2),
-        ProfileAvatar(accent: accent),
+        ProfileButton(accent: accent),
       ]);
 }
 

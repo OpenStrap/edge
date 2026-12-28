@@ -489,7 +489,8 @@ class _LogWorkoutState extends State<LogWorkout> {
                 // itself comes first, and the form is for what it missed.
                 if (_fresh)
                   ...[
-                  const DetectedActivitiesScreen.inline(ActivityKind.workout),
+                  DetectedActivitiesScreen.inline(ActivityKind.workout,
+                      onChanged: _loadSpans),
                   PendingReview(
                     ActivityKind.workout,
                     (c, n) => n == 0

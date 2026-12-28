@@ -23,7 +23,7 @@ legacy lib/ui2/screens/ecg.dart EcgCaptureBody.build LinearProgressIndicator 024
 legacy lib/ui2/screens/home_screen.dart _HomeScreenState._phaseStatusCard CircularProgressIndicator 65394ddef0e0
 legacy lib/ui2/screens/home_screen.dart _HomeScreenState._refreshable RefreshIndicator 780c511bb1c2
 legacy lib/ui2/screens/journal_compose.dart _JournalAiSheetState.build CircularProgressIndicator 7c91fed33c08
-legacy lib/ui2/screens/sleep_detail.dart _SleepDetailState._frame RefreshIndicator 5d1cf887b93b
+legacy lib/ui2/screens/sleep_detail.dart _SleepDetailState._frame RefreshIndicator e7cbbf4e1d32
 legacy lib/ui2/skeleton/async_section.dart AsyncSection.build PendingContent c5a2e60f4502
 legacy lib/ui2/skeleton/shown.dart Figure.build AcceptedText 864175957b6a
 legacy lib/ui2/skeleton/shown.dart Slow.build PendingContent 7b9129acb2c7

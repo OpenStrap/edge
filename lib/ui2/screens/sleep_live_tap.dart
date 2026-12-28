@@ -63,17 +63,21 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
       if (r == null) return;
       switch (r.verdict) {
         case LiveSleepVerdict.ok:
-          note = r.nap
-              ? l?.sleepLiveSavedNap ??
-                  'Saved as a nap. The night stays as it was.'
-              : r.reanalysisFailed
+          note = r.reanalysisFailed
               ? l?.sleepDetailReanalyseFailed ??
                   'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.'
+              : r.nap
+              ? l?.sleepLiveSavedNap ??
+                  'Saved as a nap. The night stays as it was.'
               : r.scored
                   ? l?.sleepLiveSavedScored ?? 'Saved. This night is already scored.'
                   : l?.sleepLiveSaved ??
                       'Saved. If your band has this night stored, it scores after the next sync.';
           widget.onSaved();
+        case LiveSleepVerdict.napOverlap:
+          note = l?.napsOverlap ??
+              'That overlaps a nap already on this day. '
+                  'Remove that one first, rather than counting the same hour twice.';
         case LiveSleepVerdict.tooShort:
           note = l?.sleepLiveTooShort ??
               'That was under 10 minutes, so nothing was saved. Cancel it, or keep going.';

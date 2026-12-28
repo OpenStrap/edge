@@ -4009,9 +4009,15 @@ class AppState extends ChangeNotifier {
     if (r.verdict != LiveSleepVerdict.ok) return r;
     if (LiveSleepPolicy.isNap(r.onsetSec, r.wakeSec,
         nightEndSec: await _nightEnd(r.dayId))) {
-      await _saveLiveNap(r);
+      // The start stays pending until the user removes the other nap or cancels.
+      if (!await _saveLiveNap(r)) return r.asNapOverlap();
       if (sleepLiveStart == start) cancelSleepLive();
-      await reanalyzeForNapEdit();
+      try {
+        await reanalyzeForNapEdit();
+      } catch (e) {
+        _log('[sleep] nap saved, refresh failed: $e');
+        return r.asNap().withReanalysisFailed();
+      }
       return r.asNap();
     }
     final rederived = await setSleepOverride(
@@ -4052,17 +4058,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// A nap already logged over the same time is left as it is.
-  Future<void> _saveLiveNap(LiveSleepResult r) async {
-    final logged = [
-      for (final n in await LocalDb.napEdits(r.dayId))
-        if (n['source'] == 'manual') n,
-    ];
-    if (logged.any((n) =>
-        (n['start_ts'] as num) < r.wakeSec && (n['end_ts'] as num) > r.onsetSec)) {
-      return;
-    }
-    await HealthNapExporter.shared.synchronized(() async {
+  /// False when another logged or confirmed nap covers part of the same time,
+  /// and nothing is written. The very same window is already saved.
+  Future<bool> _saveLiveNap(LiveSleepResult r) async {
+    return HealthNapExporter.shared.synchronized(() async {
+      for (final n in await LocalDb.napEdits(r.dayId)) {
+        if (n['source'] != 'manual' && n['source'] != 'confirmed') continue;
+        final s = (n['start_ts'] as num).toInt();
+        final e = (n['end_ts'] as num).toInt();
+        if (s == r.onsetSec && e == r.wakeSec) return true;
+        if (s < r.wakeSec && e > r.onsetSec) return false;
+      }
       await LocalDb.putNapEdit(
           dayId: r.dayId,
           startTs: r.onsetSec,
@@ -4070,6 +4076,7 @@ class AppState extends ChangeNotifier {
           source: 'manual');
       await HealthNapExporter.exportConfirmedNap(
           dayId: r.dayId, startTs: r.onsetSec, endTs: r.wakeSec);
+      return true;
     });
   }
 

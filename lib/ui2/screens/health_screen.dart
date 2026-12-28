@@ -34,7 +34,7 @@ import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../state/app_state.dart';
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
-import '../profile/profile.dart' show HeaderActions, SetRow, settingsGroup;
+import '../profile/profile.dart' show ProfileAvatar, SetRow, settingsGroup;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
 import '../ui2.dart';
@@ -714,7 +714,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         listenable: VitalsOnlyMode.instance,
         builder: (c, _) => ListView(padding: pad, children: [
       ScreenTitle(l?.healthTitle ?? 'Health',
-          trailing: const HeaderActions(accent: C.domHealth)),
+          trailing: const ProfileAvatar(accent: C.domHealth)),
       SubTabs(_tabsOf(l), _tab, _select, color: C.blue),
       const SizedBox(height: S.x5),
       switch (_tab) {
@@ -819,6 +819,15 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 value: d,
                 shape: () => const HealthData(),
                 body: (d) => _overview(c, d, v)),
+        // The heart and wear rows have their own read, and it can have worked.
+        if (healthFailed != null && vitalsFailed == null) ...[
+          const SizedBox(height: S.x3),
+          detailRegion<VitalsData>(c, _vitalSigns.key,
+              value: v,
+              shape: () => const VitalsData(),
+              body: (v) =>
+                  _rowList(P.of(c), _dayRows(c, null, v, breathing: false))),
+        ],
         // One card is enough when both reads failed.
         if (healthFailed == null && vitalsFailed != null) ...[
           const SizedBox(height: S.x3),

@@ -81,6 +81,26 @@ void main() {
     expect(naps.single['end_ts'], up.millisecondsSinceEpoch ~/ 1000);
   });
 
+  test('a nap over one the user confirmed is refused and stays pending',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(
+        () async => (await LocalDb.instance).delete('sleep_nap'));
+    int sec(int h, int m) =>
+        DateTime(2026, 12, 5, h, m).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-05',
+        startTs: sec(14, 5),
+        endTs: sec(14, 30),
+        source: 'confirmed');
+    await app.startSleepLive(DateTime(2026, 12, 5, 14));
+    final r = await app.endSleepLive(DateTime(2026, 12, 5, 14, 40));
+    expect(r?.verdict, LiveSleepVerdict.napOverlap);
+    expect(app.sleepLiveStart, sec(14, 0));
+    expect(await LocalDb.napEdits('2026-12-05'), hasLength(1));
+  });
+
   test('a second start keeps the first; wake before start writes nothing',
       () async {
     final app = AppState.forTesting();

@@ -23,7 +23,7 @@ import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/models/metric.dart';
-import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileAvatar;
+import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileButton;
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
@@ -734,7 +734,7 @@ void main() {
         await t.pumpWidget(frame(configured));
         expect(find.byType(CoachButton), findsOneWidget);
         expect(find.bySemanticsLabel(says), findsOneWidget);
-        expect(find.byType(ProfileAvatar), findsOneWidget);
+        expect(find.byType(ProfileButton), findsOneWidget);
         expect(find.byIcon(LucideIcons.settings), findsNothing);
       });
     }

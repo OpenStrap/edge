@@ -18314,7 +18314,7 @@
       }
     }
   },
-  "guideRemoveMissingBody": "The card is only there while something is waiting for your answer. Once it has been answered, look under **{sleep}** > **{naps}** for naps, or **{activity}** > **{history}** for workouts.",
+  "guideRemoveMissingBody": "Only workouts wait here, and only until you answer. Naps, spotted or saved, are under **{sleep}** > **{naps}**. Saved workouts are under **{activity}** > **{history}**.",
   "@guideRemoveMissingBody": {
     "description": "Footer card body. Bold words are in-app labels; > separates the taps.",
     "placeholders": {
@@ -20938,6 +20938,10 @@
   "askCoachRecovery": "Why is my recovery {score}?",
   "@askCoachRecovery": {"description": "Short label or question in the reorganised layout: Why is my recovery {score}?", "placeholders": {"score": {"type": "int"}}},
   "askCoachNoRecovery": "Why is my recovery not scored?",
+  "askCoachRecoveryDay": "Why was my recovery {score} on {day}?",
+  "@askCoachRecoveryDay": {"placeholders": {"score": {"type": "int"}, "day": {"type": "String"}}},
+  "askCoachNoRecoveryDay": "Why was my recovery not scored on {day}?",
+  "@askCoachNoRecoveryDay": {"placeholders": {"day": {"type": "String"}}},
   "@askCoachNoRecovery": {"description": "Short label or question in the reorganised layout: Why is my recovery not scored?"},
   "askCoachStrain": "How much more should I do today?",
   "@askCoachStrain": {"description": "Short label or question in the reorganised layout: How much more should I do today?"},

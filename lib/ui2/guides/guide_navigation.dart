@@ -375,7 +375,7 @@ class GuideNavigation {
   static TargetFound? entry(Element page, GuideHop hop, AppLocalizations l) {
     if (hop.node == GuideNode.settings || hop.node == GuideNode.profileHome) {
       final avatar = onstageElements(page)
-          .where((e) => _typeName(e.widget.runtimeType) == 'ProfileAvatar')
+          .where((e) => _typeName(e.widget.runtimeType) == 'ProfileButton')
           .firstOrNull;
       final root = laidOutBox(page),
           box = avatar == null ? null : laidOutBox(avatar);

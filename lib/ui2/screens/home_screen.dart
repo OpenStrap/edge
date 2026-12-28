@@ -4007,7 +4007,7 @@ class _HomeScreenState extends State<HomeScreen>
   /// The greeting beside the header buttons, or under them at large text,
   /// where side by side it broke a name over four lines.
   Widget _headerRow(BuildContext c, Widget greeting) {
-    const actions = HeaderActions(accent: C.domHome);
+    const actions = ProfileAvatar(accent: C.domHome);
     return bigText(c)
         ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Align(alignment: AlignmentDirectional.centerEnd, child: actions),
