@@ -18069,6 +18069,54 @@ class LocalDb {
     return out;
   }
 
+  /// The year wrap's rows for [year]. Days a wearable only estimated are left
+  /// out, as trends do, and so are private sessions.
+  static Future<
+      ({
+        List<({String date, double? steps, double? sleepMin})> days,
+        Map<String, double> lifted,
+      })> yearWrapRows(int year) => withReadExecutor((db) async {
+        final from = '$year-01-01', to = '$year-12-31';
+        final values = <String, Map<String, double>>{};
+        for (final key in const ['steps', 'tst_min']) {
+          final notOurs = await metricNotOursDates(key, executor: db);
+          for (final r in await metricSeries(key, from: from, executor: db)) {
+            final date = r['date'] as String;
+            if (date.compareTo(to) > 0 || notOurs.contains(date)) continue;
+            (values[date] ??= {})[key] = (r['value'] as num).toDouble();
+          }
+        }
+        final sets = await db.rawQuery(
+          "SELECT se.start_ts AS ts, SUM(s.reps * s.load_kg) AS kg "
+          "FROM strength_set s JOIN sessions se ON se.id = s.session_id "
+          "WHERE se.status IS NOT 'live' AND se.private = 0 "
+          "AND s.reps > 0 AND s.load_kg > 0 "
+          "AND se.start_ts >= ? AND se.start_ts < ? "
+          "GROUP BY s.session_id",
+          [
+            DateTime(year).millisecondsSinceEpoch ~/ 1000,
+            DateTime(year + 1).millisecondsSinceEpoch ~/ 1000,
+          ],
+        );
+        final lifted = <String, double>{};
+        for (final r in sets) {
+          final day = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(
+              (r['ts'] as num).toInt() * 1000));
+          lifted[day] = (lifted[day] ?? 0) + (r['kg'] as num).toDouble();
+        }
+        return (
+          days: [
+            for (final e in values.entries)
+              (
+                date: e.key,
+                steps: e.value['steps'],
+                sleepMin: e.value['tst_min'],
+              ),
+          ],
+          lifted: lifted,
+        );
+      });
+
   /// TS-03 — the highest heart rate the band has ever OBSERVED on this user,
   /// and the local day it was held on. Null when no day ever produced one.
   ///

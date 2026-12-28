@@ -2230,6 +2230,13 @@ class LocalRepositoryImpl extends LocalRepository {
       LocalDb.workoutStartsForStreak();
 
   @override
+  Future<
+      ({
+        List<({String date, double? steps, double? sleepMin})> days,
+        Map<String, double> lifted,
+      })> yearWrapRows(int year) => LocalDb.yearWrapRows(year);
+
+  @override
   Future<List<Map<String, dynamic>>> getSessions({
     int? from,
     int? to,

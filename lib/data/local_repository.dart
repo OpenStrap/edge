@@ -126,6 +126,15 @@ abstract class LocalRepository {
   Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() =>
       throw UnimplementedError('re-layer: workoutStartsForStreak');
 
+  /// What the year wrap adds up: steps and time asleep per stored day of
+  /// [year], and kilograms lifted per local day.
+  Future<
+      ({
+        List<({String date, double? steps, double? sleepMin})> days,
+        Map<String, double> lifted,
+      })> yearWrapRows(int year) =>
+      throw UnimplementedError('re-layer: yearWrapRows');
+
   /// Cross-day analytics rollup (illness/anomaly/load/SRI/jetlag/chronotype/
   /// sleep-debt/percentile/glass-box/BRV) — the seam the cross-day screens and
   /// notifications read. Empty map when no rollup has been computed yet.
