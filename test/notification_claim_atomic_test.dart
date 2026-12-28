@@ -348,6 +348,15 @@ void main() {
       // the key was never consumed, so a later real alert still fires
       expect(await center.emit(e), isTrue);
       expect(presented, 1);
+
+      // a check that said yes and then fails does not lose the alert
+      calls = 0;
+      expect(
+          await center.emit(_ev('$_today:hr_alert:841'),
+              stillWanted: () async =>
+                  ++calls < 2 || (throw StateError('read failed'))),
+          isTrue);
+      expect(presented, 2);
     });
   });
 }
