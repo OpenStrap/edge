@@ -1669,7 +1669,15 @@ class _LiveStrengthState extends State<LiveStrength> {
   final plan = <String>[];
   int index = 0;
 
-  double kg = 40;
+  /// The load on the stepper. A bodyweight lift has its own, what is added to
+  /// the body, so a dip never opens on the bench press's kilos, nor the bench
+  /// on the dip belt's.
+  double get kg => _added ? _addedKg : _barKg;
+  set kg(double v) => _added ? _addedKg = v : _barKg = v;
+  double _barKg = 40;
+  double _addedKg = 0;
+  bool get _added => plan.isNotEmpty && isAddedLoad(key);
+
   int reps = 8;
   /// Null until the lifter picks one; a pre-selected default would be stored
   /// on every set as a self-report nobody gave.
@@ -1789,7 +1797,8 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// Open each exercise at what the user did last time. Nothing to go on →
   /// leave the stepper where it is rather than guessing a load, but take the
   /// mode from this session's sets, else from the exercise itself, so a first
-  /// push-up after bench does not log the bench load.
+  /// push-up after bench does not log the bench load. A bodyweight lift with
+  /// nothing to go on has nothing added.
   void _seedFromHistory() {
     if (plan.isEmpty) return;
     final prev = widget.history[key]?.previous;
@@ -1798,12 +1807,15 @@ class _LiveStrengthState extends State<LiveStrength> {
       final bw = here.isNotEmpty
           ? here.last.loadKg == null
           : def?.bodyweight ?? false;
-      if (bw != bodyweight) setState(() => bodyweight = bw);
+      setState(() {
+        bodyweight = bw;
+        if (_added) kg = here.isEmpty ? 0 : here.last.loadKg ?? 0;
+      });
       return;
     }
     setState(() {
       bodyweight = prev.loadKg == null;
-      kg = prev.loadKg ?? kg;
+      kg = prev.loadKg ?? (_added ? 0 : kg);
       reps = prev.reps;
     });
   }
@@ -2231,7 +2243,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                             ? (l?.activityLiveRepsBodyweightRow(
                                     setsHere[i].reps) ??
                                 '${setsHere[i].reps} reps · bodyweight')
-                            : '${_fmt(setsHere[i].loadKg!, u)} '
+                            : '${loadSign(key)}${_fmt(setsHere[i].loadKg!, u)} '
                                 '${uiText(c, u?.weightUnit ?? 'kg')} × '
                                 '${setsHere[i].reps}',
                         style: F.body.copyWith(color: p.ink),
@@ -2281,13 +2293,15 @@ class _LiveStrengthState extends State<LiveStrength> {
   List<Widget> _entry(P p, BuildContext c) {
     final l = AppLocalizations.of(c);
     final u = unitsOf(c);
-    final stepKg = u?.loadStepKg(def?.step ?? 2.5) ?? (def?.step ?? 2.5);
+    final stepKg = _stepKg(u);
     return [
         _stepper(
             c,
             p,
             l?.activityLiveWeightLabel ?? 'WEIGHT',
-            bodyweight ? (l?.activityLiveBwAbbrev ?? 'BW') : _fmt(kg, u),
+            bodyweight
+                ? (l?.activityLiveBwAbbrev ?? 'BW')
+                : '${loadSign(key)}${_fmt(kg, u)}',
             bodyweight ? '' : (u?.weightUnit ?? 'kg'),
             () => _stepLoad(c, -stepKg, u),
             () => _stepLoad(c, stepKg, u),
@@ -2311,7 +2325,7 @@ class _LiveStrengthState extends State<LiveStrength> {
               const SizedBox(width: S.x3),
             ],
             Pressable(
-              onTap: () => setState(() => bodyweight = !bodyweight),
+              onTap: () => _toggleBodyweight(u),
               child: Text(
                   bodyweight
                       ? (l?.activityLiveBodyweightExcludedNote ??
@@ -2438,15 +2452,17 @@ class _LiveStrengthState extends State<LiveStrength> {
                                     '${logged.last.reps} reps logged')
                                 : (u?.isImperial == true
                                     ? (l?.presentationWeightRepsLogged(
-                                            _fmt(logged.last.loadKg!, u),
+                                            '${loadSign(logged.last.exerciseKey)}'
+                                                '${_fmt(logged.last.loadKg!, u)}',
                                             uiText(c, u!.weightUnit),
                                             logged.last.reps,
                                           ) ??
-                                        '${_fmt(logged.last.loadKg!, u)} ${u!.weightUnit} × ${logged.last.reps} logged')
+                                        '${loadSign(logged.last.exerciseKey)}${_fmt(logged.last.loadKg!, u)} ${u!.weightUnit} × ${logged.last.reps} logged')
                                     : (l?.activityLiveWeightRepsLogged(
-                                            _fmt(logged.last.loadKg!),
+                                            '${loadSign(logged.last.exerciseKey)}'
+                                                '${_fmt(logged.last.loadKg!)}',
                                             logged.last.reps) ??
-                                        '${_fmt(logged.last.loadKg!)} kg × '
+                                        '${loadSign(logged.last.exerciseKey)}${_fmt(logged.last.loadKg!)} kg × '
                                             '${logged.last.reps} logged')),
                             style: F.cap.copyWith(color: p.ink3),
                           ),
@@ -2503,13 +2519,39 @@ class _LiveStrengthState extends State<LiveStrength> {
   }
 
   /// Clamped by [stepStrengthLoad]; says so when a press hits a limit.
+  ///
+  /// Bodyweight is the bottom of the scale: a plus leaves it, at the load set
+  /// before or else the first step, and on a bodyweight lift stepping down to
+  /// nothing returns to it. The number on screen always moves with the press.
   void _stepLoad(BuildContext c, double delta, UnitsController? u) {
+    if (bodyweight) {
+      if (delta < 0) return _limitHint(c, strengthLoadRangeText(c, u));
+      return _toggleBodyweight(u);
+    }
     final next = stepStrengthLoad(kg, delta, u);
     if (delta != 0 && (delta > 0 ? next <= kg : next >= kg)) {
       _limitHint(c, strengthLoadRangeText(c, u));
     }
-    setState(() => kg = next);
+    setState(() {
+      kg = next;
+      if (_added && next == 0) bodyweight = true;
+    });
   }
+
+  /// A lift with no increment of its own (a leg raise) moves in 2.5 kg once it
+  /// is loaded; a zero step would leave the buttons dead.
+  double _stepKg(UnitsController? u) {
+    final own = def?.step ?? 0;
+    final step = own > 0 ? own : 2.5;
+    return u?.loadStepKg(step) ?? step;
+  }
+
+  void _toggleBodyweight(UnitsController? u) => setState(() {
+        bodyweight = !bodyweight;
+        if (!bodyweight && _added && kg == 0) {
+          kg = stepStrengthLoad(0, _stepKg(u), u);
+        }
+      });
 
   void _stepReps(BuildContext c, int delta) {
     final next = (reps + delta).clamp(1, kMaxStrengthReps);
@@ -2633,7 +2675,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (!mounted || picked == null) return;
     setState(() {
       kg = picked;
-      bodyweight = false;
+      bodyweight = _added && picked == 0;
     });
   }
 
@@ -2712,7 +2754,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                 ? (l?.activityLiveNoneYet ?? 'None yet')
                 : s.loadKg == null
                 ? (l?.activityLiveRepsOnly(s.reps) ?? '${s.reps} reps')
-                : '${_fmt(s.loadKg!, u)} ${uiText(c, u?.weightUnit ?? 'kg')} × ${s.reps}',
+                : '${loadSign(s.exerciseKey)}${_fmt(s.loadKg!, u)} ${uiText(c, u?.weightUnit ?? 'kg')} × ${s.reps}',
               style: F.cap
                   .copyWith(color: p.ink, fontWeight: FontWeight.w600)),
         ]),
