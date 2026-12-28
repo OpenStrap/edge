@@ -4493,7 +4493,7 @@
   "atypeDurability": "Resistência",
   "atypeHigh": "Nível alto",
   "atypeLow": "Nível baixo",
-  "atypeNeedsEngine": "Precisa de algumas corridas ao ar livre com rota gravada, e da sua idade e sexo no Perfil",
+  "atypeNeedsEngine": "Precisa de algumas corridas ao ar livre com rota e frequência cardíaca, e da sua idade e sexo no Perfil",
   "atypeNeedsRebound": "Precisa de 3 treinos com frequência cardíaca por pelo menos um minuto após o fim",
   "atypeNeedsDurability": "Precisa de 3 sessões constantes de 30 minutos ou mais com frequência cardíaca: corrida, caminhada, bike ou remo",
   "atypeClosest": "Mudança mais próxima: {axis}",

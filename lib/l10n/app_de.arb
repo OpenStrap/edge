@@ -4491,7 +4491,7 @@
   "atypeDurability": "Ausdauer",
   "atypeHigh": "Hoch",
   "atypeLow": "Niedrig",
-  "atypeNeedsEngine": "Braucht ein paar Läufe im Freien mit aufgezeichneter Route sowie Alter und Geschlecht im Profil",
+  "atypeNeedsEngine": "Braucht ein paar Läufe im Freien mit Route und Herzfrequenz sowie Alter und Geschlecht im Profil",
   "atypeNeedsRebound": "Braucht 3 Workouts mit Herzfrequenz für mindestens eine Minute nach dem Ende",
   "atypeNeedsDurability": "Braucht 3 gleichmäßige Einheiten ab 30 Minuten mit Herzfrequenz: Laufen, Gehen, Radfahren oder Rudern",
   "atypeClosest": "Nächste mögliche Änderung: {axis}",

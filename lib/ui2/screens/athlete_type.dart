@@ -166,8 +166,8 @@ Widget _row(AppLocalizations? l, AthleteAxis a, AthleteResult r) {
         ? ''
         : switch (a) {
             AthleteAxis.engine => l?.atypeNeedsEngine ??
-                'Needs a few outdoor runs with a recorded route, and your '
-                    'age and sex in Profile',
+                'Needs a few outdoor runs with a route and heart rate, '
+                    'and your age and sex in Profile',
             AthleteAxis.rebound => l?.atypeNeedsRebound ??
                 'Needs 3 workouts with heart rate for at least a minute '
                     'after they end',
