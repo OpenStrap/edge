@@ -20920,5 +20920,25 @@
   "dailyLogPromptNotToday": "Not today",
   "@dailyLogPromptNotToday": {
     "description": "Button that dismisses the sheet until tomorrow"
+  },
+  "homeLogYourDayTitle": "Log your day",
+  "@homeLogYourDayTitle": {
+    "description": "Title of the Home card that opens the journal for today"
+  },
+  "homeLogYourDaySub": "Mood, caffeine, water and the rest",
+  "@homeLogYourDaySub": {
+    "description": "Subtitle of the Log your day card"
+  },
+  "homeLogYourDayOpen": "Open",
+  "@homeLogYourDayOpen": {
+    "description": "Button label on the Log your day card"
+  },
+  "homeLoggedToday": "Logged today",
+  "@homeLoggedToday": {
+    "description": "One-line row on Home once today has a journal entry"
+  },
+  "homeLoggedTodayEdit": "Edit",
+  "@homeLoggedTodayEdit": {
+    "description": "Hint on the Logged today row that it opens the journal to edit"
   }
 }

@@ -4824,5 +4824,10 @@
   "dailyLogPromptTitle": "Com'è andata ieri?",
   "dailyLogPromptBody": "Umore, caffeina, acqua: un minuto finché te lo ricordi.",
   "dailyLogPromptLog": "Registra ieri",
-  "dailyLogPromptNotToday": "Non oggi"
+  "dailyLogPromptNotToday": "Non oggi",
+  "homeLogYourDayTitle": "Registra la tua giornata",
+  "homeLogYourDaySub": "Umore, caffeina, acqua e il resto",
+  "homeLogYourDayOpen": "Apri",
+  "homeLoggedToday": "Registrato oggi",
+  "homeLoggedTodayEdit": "Modifica"
 }

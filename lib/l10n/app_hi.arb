@@ -4822,5 +4822,10 @@
   "dailyLogPromptTitle": "कल कैसा रहा?",
   "dailyLogPromptBody": "मूड, कैफीन, पानी — कल की बातें याद हैं तो बस एक मिनट।",
   "dailyLogPromptLog": "कल का लॉग करें",
-  "dailyLogPromptNotToday": "आज नहीं"
+  "dailyLogPromptNotToday": "आज नहीं",
+  "homeLogYourDayTitle": "अपना दिन दर्ज करें",
+  "homeLogYourDaySub": "मूड, कैफीन, पानी और बाकी सब",
+  "homeLogYourDayOpen": "खोलें",
+  "homeLoggedToday": "आज दर्ज किया गया",
+  "homeLoggedTodayEdit": "संपादित करें"
 }

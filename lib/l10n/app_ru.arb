@@ -10592,5 +10592,10 @@
   "dailyLogPromptTitle": "Как прошёл вчерашний день?",
   "dailyLogPromptBody": "Настроение, кофеин, вода — минутка, пока вы всё помните.",
   "dailyLogPromptLog": "Записать вчера",
-  "dailyLogPromptNotToday": "Не сегодня"
+  "dailyLogPromptNotToday": "Не сегодня",
+  "homeLogYourDayTitle": "Запишите свой день",
+  "homeLogYourDaySub": "Настроение, кофеин, вода и всё остальное",
+  "homeLogYourDayOpen": "Открыть",
+  "homeLoggedToday": "Сегодня записано",
+  "homeLoggedTodayEdit": "Изменить"
 }

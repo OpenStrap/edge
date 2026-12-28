@@ -4822,5 +4822,10 @@
   "dailyLogPromptTitle": "Wie war gestern?",
   "dailyLogPromptBody": "Stimmung, Koffein, Wasser – eine Minute, solange du dich noch erinnerst.",
   "dailyLogPromptLog": "Gestern eintragen",
-  "dailyLogPromptNotToday": "Heute nicht"
+  "dailyLogPromptNotToday": "Heute nicht",
+  "homeLogYourDayTitle": "Tag eintragen",
+  "homeLogYourDaySub": "Stimmung, Koffein, Wasser und mehr",
+  "homeLogYourDayOpen": "Öffnen",
+  "homeLoggedToday": "Heute eingetragen",
+  "homeLoggedTodayEdit": "Bearbeiten"
 }

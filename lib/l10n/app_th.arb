@@ -18426,5 +18426,10 @@
   "dailyLogPromptTitle": "เมื่อวานเป็นอย่างไรบ้าง",
   "dailyLogPromptBody": "อารมณ์ คาเฟอีน น้ำดื่ม ใช้เวลาแค่นาทีเดียวขณะที่ยังจำได้",
   "dailyLogPromptLog": "บันทึกเมื่อวาน",
-  "dailyLogPromptNotToday": "ไม่ใช่วันนี้"
+  "dailyLogPromptNotToday": "ไม่ใช่วันนี้",
+  "homeLogYourDayTitle": "บันทึกวันของคุณ",
+  "homeLogYourDaySub": "อารมณ์ คาเฟอีน น้ำ และอื่น ๆ",
+  "homeLogYourDayOpen": "เปิด",
+  "homeLoggedToday": "บันทึกวันนี้แล้ว",
+  "homeLoggedTodayEdit": "แก้ไข"
 }

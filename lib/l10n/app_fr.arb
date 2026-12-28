@@ -4822,5 +4822,10 @@
   "dailyLogPromptTitle": "Comment était hier ?",
   "dailyLogPromptBody": "Humeur, caféine, eau : une minute tant que vous vous en souvenez.",
   "dailyLogPromptLog": "Noter hier",
-  "dailyLogPromptNotToday": "Pas aujourd'hui"
+  "dailyLogPromptNotToday": "Pas aujourd'hui",
+  "homeLogYourDayTitle": "Notez votre journée",
+  "homeLogYourDaySub": "Humeur, caféine, eau et le reste",
+  "homeLogYourDayOpen": "Ouvrir",
+  "homeLoggedToday": "Noté aujourd’hui",
+  "homeLoggedTodayEdit": "Modifier"
 }

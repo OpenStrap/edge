@@ -4822,5 +4822,10 @@
   "dailyLogPromptTitle": "昨天过得怎么样？",
   "dailyLogPromptBody": "心情、咖啡因、饮水——趁还记得，花一分钟记录一下。",
   "dailyLogPromptLog": "记录昨天",
-  "dailyLogPromptNotToday": "今天不了"
+  "dailyLogPromptNotToday": "今天不了",
+  "homeLogYourDayTitle": "记录你的一天",
+  "homeLogYourDaySub": "心情、咖啡因、饮水等",
+  "homeLogYourDayOpen": "打开",
+  "homeLoggedToday": "今天已记录",
+  "homeLoggedTodayEdit": "编辑"
 }

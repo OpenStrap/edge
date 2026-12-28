@@ -4822,5 +4822,10 @@
   "dailyLogPromptTitle": "¿Cómo fue ayer?",
   "dailyLogPromptBody": "Ánimo, cafeína, agua: un minuto mientras aún lo recuerdas.",
   "dailyLogPromptLog": "Registrar ayer",
-  "dailyLogPromptNotToday": "Hoy no"
+  "dailyLogPromptNotToday": "Hoy no",
+  "homeLogYourDayTitle": "Registra tu día",
+  "homeLogYourDaySub": "Ánimo, cafeína, agua y más",
+  "homeLogYourDayOpen": "Abrir",
+  "homeLoggedToday": "Registrado hoy",
+  "homeLoggedTodayEdit": "Editar"
 }

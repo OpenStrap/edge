@@ -97,6 +97,7 @@ import 'detected_activities.dart';
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'health_screen.dart' show skinTempText;
 import 'metric_detail.dart';
+import 'log_day_card.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
 
@@ -3584,6 +3585,8 @@ class _HomeScreenState extends State<HomeScreen>
       if (!bare) ...[
         const _RecoveryStallCard(),
         const DetectedActivitiesCard(),
+        // Today only: the Journal it opens is today's.
+        if (isToday) const LogDayCard(),
         const CommunityNudge(),
       ],
       if (!bare) ...[
