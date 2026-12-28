@@ -1061,11 +1061,17 @@ class AppState extends ChangeNotifier {
         ],
       ];
 
+  int _healthPermissionReads = 0;
+
   /// Re-read per-type WRITE authorization WITHOUT prompting (resume-safe).
   /// Never throws; an unreadable store leaves every key at `unknown`.
+  /// The newest read wins: one started before a grant can finish after it.
   Future<void> refreshHealthPermissions() async {
+    final read = ++_healthPermissionReads;
     try {
-      healthPermissions = await _healthExport.permissionStatuses();
+      final statuses = await _healthExport.permissionStatuses();
+      if (read != _healthPermissionReads) return;
+      healthPermissions = statuses;
     } catch (e) {
       _log('[health] permission status read: $e');
     }
