@@ -1721,7 +1721,7 @@ class _RingState {
   /// reading, so it is not one.
   bool get measured => why == null && !calibrating;
 
-  Color arc(P p) => calibrating || provisional ? p.ink3 : p.on(color);
+  Color arc(P p) => calibrating || provisional ? p.ink3 : p.mark(color);
   Color ink(P p) => measured && !provisional ? p.on(color) : p.ink3;
 
   RingTarget? target(P p) => switch (aim) {

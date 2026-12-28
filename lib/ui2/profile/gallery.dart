@@ -1091,15 +1091,15 @@ Map<String, Widget> extraCases() => {
       'chart_ring': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
-          child: ChartFrame(
+          child: Fast(child: ChartFrame(
             title: 'Recovery',
             unit: 'out of 100',
             height: 120,
             footnote: 'Against your own 14-day baseline, not a population.',
             child: CustomPaint(
                 size: Size.infinite,
-                painter: Ring(.72, p.on(C.green), p.track)),
-          ),
+                painter: Ring(.72, p.mark(C.green), p.track)),
+          )),
         );
       }),
       // Past 100% a ring is an eased spiral, one lap inside the last with a
@@ -1129,15 +1129,15 @@ Map<String, Widget> extraCases() => {
       'chart_ring_overflow': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
-          child: ChartFrame(
+          child: Fast(child: ChartFrame(
             title: 'Strain',
             unit: '150% of target',
             height: 120,
             child: CustomPaint(
                 size: Size.infinite,
-                painter: Ring(1.5, p.on(C.purple), p.track,
+                painter: Ring(1.5, p.mark(C.purple), p.track,
                     solid: true, background: p.card)),
-          ),
+          )),
         );
       }),
       'chart_macro_ring': Builder(builder: (c) {
