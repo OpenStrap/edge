@@ -64,7 +64,7 @@ void main() {
 
     await tester.tap(find.text('Skip rest'));
     await tester.pump();
-    await tester.tap(find.byIcon(LucideIcons.minus).last);
+    await tester.tap(find.byIcon(LucideIcons.minus).at(1)); // load, reps, rest
     await tester.pump();
     await tester.tap(find.text('Log set'));
     await tester.pump();
