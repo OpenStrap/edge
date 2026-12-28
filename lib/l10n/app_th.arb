@@ -10684,6 +10684,7 @@
   "@activitySummaryTopSet": {
     "description": "Section title above the heaviest logged set on a strength session"
   },
+  "activitySummaryOneRepMaxAdded": "ประมาณ 1RM +{value} {unit, select, lb{ปอนด์} other{กก.}}",
   "activitySummaryOneRepMax": "ประมาณ 1RM {value} {unit, select, lb{ปอนด์} other{กก.}}",
   "@activitySummaryOneRepMax": {
     "description": "Estimated one-rep-max caption under the top set exercise name",
@@ -18493,6 +18494,7 @@
   "strengthProgressRecords": "สถิติ",
   "strengthProgressHeaviest": "เซ็ตที่หนักที่สุด",
   "strengthProgressOneRepMax": "ประมาณ 1RM",
+  "strengthProgressOneRepMaxAddedNote": "คิดรวมน้ำหนักตัวของคุณในตอนนั้น และแสดงน้ำหนักที่คุณเพิ่มได้",
   "strengthProgressOneRepMaxNote": "1RM เป็นค่าประมาณ (Epley) จากเซ็ตที่ไม่เกิน {n} ครั้ง ไม่ใช่น้ำหนักที่คุณยกจริง",
   "strengthProgressMostVolume": "ปริมาณการฝึกสูงสุดในหนึ่งครั้งที่ฝึก",
   "strengthProgressMostReps": "จำนวนครั้งมากที่สุดด้วยน้ำหนักตัว",

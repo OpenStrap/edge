@@ -518,6 +518,23 @@ void main() {
       await finish(app);
     });
 
+    test('a strength session keeps the body weight, and no load', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      final a = allActivities.firstWhere((a) => a.track == Track.sets);
+      app.startWorkout(workoutId: 'w4-lift', type: a.typeKey);
+      LiveDraft.begin(a, weightKg: 72.5);
+      await sessionLanded('w4-lift');
+      backdate(app, const Duration(minutes: 1));
+      await app.stopWorkout();
+      await settleMs(300);
+      final row = (await sessionRow('w4-lift'))!;
+      expect(row['load_kg'], isNull);
+      expect(row['body_kg'], 72.5);
+      await finish(app);
+    });
+
     test('a retried stop keeps what the row already holds', () async {
       await Prefs.ensureLoaded();
       addTearDown(LiveDraft.clear);

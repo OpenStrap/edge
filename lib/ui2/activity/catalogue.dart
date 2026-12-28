@@ -106,6 +106,12 @@ class Activity {
 /// outing to the next and nothing can measure it.
 const loadCarried = {'Rucking', 'Treadmill ruck'};
 
+/// Whether a session keeps the body weight it was done at
+/// (`sessions.body_kg`): a ruck for its share of body weight, a strength
+/// session for the lifts in [wholeBodyLifts].
+bool keepsBodyWeight(Activity a) =>
+    loadCarried.contains(a.name) || a.track == Track.sets;
+
 /// Activities done on a machine that shows its own distance. Nothing in this
 /// app can measure it, so the summary takes what the machine said, typed by
 /// the user, and keeps it apart from any measured distance
@@ -408,6 +414,19 @@ class ExerciseCredit {
 
   const ExerciseCredit(this.licenseName, this.licenseUrl, this.author);
 }
+
+/// Lifts that move the whole body, so the load is body weight plus whatever
+/// hangs from it. Other bodyweight lifts (push-ups, squats) move a share of it
+/// that nobody measured.
+const wholeBodyLifts = {
+  'pull_up',
+  'neutral_grip_pull_up',
+  'archer_pull_up',
+  'chin_up',
+  'muscle_up',
+  'dip',
+  'straight_bar_dip',
+};
 
 class ExerciseDef {
   final String key;

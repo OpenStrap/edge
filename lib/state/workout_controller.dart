@@ -57,7 +57,7 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
+import '../ui2/activity/catalogue.dart' show activityByName, keepsBodyWeight;
 import '../ui2/activity/live.dart' show LiveDraft;
 import 'auto_pause_policy.dart';
 import 'recovery_stall.dart';
@@ -1105,7 +1105,7 @@ class WorkoutController {
 
   /// The pack weight and body weight the setup screen put on the live draft,
   /// when that draft is for the session of [type] that started at [startMs];
-  /// null otherwise (not a weight-carrying activity, no draft, or a draft for
+  /// null otherwise (an activity that keeps neither, no draft, or a draft for
   /// something else). [startWorkout] clears the draft and setup opens the
   /// session's own right after, so a matching one began within moments of the
   /// session: the minute allowed is slack, and a leftover from another
@@ -1114,7 +1114,7 @@ class WorkoutController {
       String? type, int startMs) {
     final a = activityByName(type);
     final d = LiveDraft.current;
-    if (a == null || d == null || !loadCarried.contains(a.name)) return null;
+    if (a == null || d == null || !keepsBodyWeight(a)) return null;
     final lag = d.startedAt.millisecondsSinceEpoch - startMs;
     if (d.activityKey != a.typeKey || lag < 0 || lag > 60000) return null;
     final kg = (d.data['load_kg'] as num?)?.toDouble();

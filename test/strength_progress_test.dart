@@ -10,10 +10,11 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart'
-    show exerciseLibrary;
+    show activityByName, exerciseLibrary;
 import 'package:openstrap_edge/ui2/activity/exercise_icon.dart';
 import 'package:openstrap_edge/ui2/activity/strength_progress.dart';
-import 'package:openstrap_edge/ui2/activity/summary.dart' show oneRepMax;
+import 'package:openstrap_edge/ui2/activity/summary.dart'
+    show ActivityResult, ActivitySummary, LoggedSet, StrengthLog, oneRepMax;
 import 'package:openstrap_edge/ui2/screens/workout_screen.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
@@ -400,5 +401,50 @@ void main() {
     await t.pump();
     await t.pump();
     expect(find.text('1 session · best 100 kg × 5'), findsOneWidget);
+  });
+
+  group('1RM of a lift that moves the body', () {
+    Map<String, Object?> row(String key, int reps, double? kg, double? body) =>
+        {..._row(1, reps, kg, key: key), 'body_kg': body};
+    double? rm(Map<String, Object?> r) =>
+        strengthProgressFrom([r]).single.sessions.single.oneRepMaxKg;
+
+    test('counts the body and gives back the added weight', () {
+      // (75 + 20) x (1 + 5/30) - 75
+      expect(rm(row('muscle_up', 5, 20, 75)), closeTo(35.83, .01));
+      expect(rm(row('bench_press', 5, 20, 75)), closeTo(23.33, .01));
+    });
+
+    test('no body weight, or only part of the body: no estimate', () {
+      expect(rm(row('pull_up', 5, 20, null)), isNull);
+      expect(rm(row('push_up', 5, 20, 75)), isNull);
+      expect(rm(row('pull_up', 5, null, 75)), isNull);
+    });
+
+    testWidgets('is shown as added weight, with a note', (t) async {
+      await _pump(
+          t,
+          ExerciseProgressScreen('dip',
+              loader: _rows([row('dip', 5, 20, 75)])));
+      expect(find.text('+36 kg'), findsOneWidget);
+      expect(find.textContaining('counts your body weight'), findsOneWidget);
+    });
+
+    testWidgets('the summary agrees, and leaves it out without a body weight',
+        (t) async {
+      final at = DateTime(2026, 11, 1, 18);
+      ActivitySummary summary(double? bodyKg) => ActivitySummary(
+          ActivityResult(activityByName('weight_training')!,
+              start: at,
+              duration: const Duration(minutes: 30),
+              bodyKg: bodyKg,
+              strength: StrengthLog([LoggedSet('dip', 5, loadKg: 20, at: at)])),
+          key: ValueKey(bodyKg));
+      await _pump(t, summary(75));
+      expect(find.text('1RM estimate +36 kg'), findsOneWidget);
+      await _pump(t, summary(null));
+      expect(find.textContaining('1RM estimate'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
   });
 }

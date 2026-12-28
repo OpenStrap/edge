@@ -706,8 +706,25 @@ Future<EditSetResult?> showEditSetDialog(
 /// Epley 1RM estimate — ALWAYS an estimate, never shown without saying so.
 /// Epley B. (1985), Poundage Chart. Boone's/Brzycki disagree by a few kg; at
 /// six reps or fewer they are all within noise of each other.
-double? oneRepMax(LoggedSet? s) =>
-    s?.loadKg == null || s!.reps < 1 ? null : s.loadKg! * (1 + s.reps / 30);
+///
+/// Always in the unit of [LoggedSet.loadKg], the weight on the bar or belt. A
+/// pull-up or dip lifts the body too, so for [wholeBodyLifts] the equation runs
+/// on body weight plus load, as their 1RM is tested (Coyne et al. 2015,
+/// "Reliability of pull up and dip maximal strength tests"), and [bodyKg] is
+/// taken off again. Null without a body weight, and for the other bodyweight
+/// lifts: the plate alone is not the load.
+double? oneRepMax(LoggedSet? s, {double? bodyKg}) {
+  final load = s?.loadKg;
+  if (load == null || s!.reps < 1) return null;
+  final factor = 1 + s.reps / 30;
+  if (!(exerciseByKey(s.exerciseKey)?.bodyweight ?? false)) {
+    return load * factor;
+  }
+  if (!wholeBodyLifts.contains(s.exerciseKey) || (bodyKg ?? 0) <= 0) {
+    return null;
+  }
+  return (load + bodyKg!) * factor - bodyKg;
+}
 
 /// One HIIT round.
 class IntervalRound {
@@ -2949,7 +2966,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     switch (arch) {
       case Arch.strength:
         final top = r.strength.topSet;
-        final rm = oneRepMax(top);
+        final rm = oneRepMax(top, bodyKg: r.bodyKg);
         return [
           if (top != null)
             Section(
@@ -2975,16 +2992,22 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                   top.exerciseKey,
                               style: F.body.copyWith(
                                   color: p.ink, fontWeight: FontWeight.w600)),
-                          Row(children: [
+                          if (rm != null) Row(children: [
                             Flexible(
                                 child: Text(
                                     () {
                                       final imp = _u?.isImperial == true;
                                       final n = (imp
-                                              ? _u!.weightValue(rm!)
-                                              : rm!)
+                                              ? _u!.weightValue(rm)
+                                              : rm)
                                           .round();
                                       final unit = imp ? 'lb' : 'kg';
+                                      if (wholeBodyLifts
+                                          .contains(top.exerciseKey)) {
+                                        return l?.activitySummaryOneRepMaxAdded(
+                                                n, unit) ??
+                                            '1RM estimate +$n $unit';
+                                      }
                                       return l?.activitySummaryOneRepMax(
                                               n, unit) ??
                                           '1RM estimate $n $unit';
