@@ -16,7 +16,7 @@ LiveGuideOverlayState _overlay(WidgetTester t) => t.state(find.byType(LiveGuideO
   // # catches: a correct policy disconnected from the overlay and progress rewinding.
   testWidgets('A: leaving For you highlights For you and the recovery button selects it', (t) async { final app = await pumpLiveGuideApp(t);
     try { await app.runner.start(r2Guide('start-workout'), band: null); await settleLiveGuide(t, frames: 18);
-      expect(app.runner.activeRun!.currentStep!.id, 'start-card'); final tabs = find.byType(SubTabs); final subTabs = t.widget<SubTabs>(tabs);
+      expect(app.runner.activeRun!.currentStep!.id, 'start-card'); final tabs = find.byType(SubTabs).first; final subTabs = t.widget<SubTabs>(tabs);
       final pageScroll = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
       t.state<ScrollableState>(pageScroll).position.jumpTo(0); await settleLiveGuide(t, frames: 18);
       final history = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, subTabs.items[1])).first;
