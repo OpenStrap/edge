@@ -175,6 +175,43 @@ void main() {
     expect(app.sleepLiveStart, wake.millisecondsSinceEpoch ~/ 1000);
   });
 
+  test('a night over a logged nap is refused and stays pending', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async => (await LocalDb.instance).delete('sleep_nap'));
+    int sec(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    // On the day the night started, not the day it is filed under.
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-04',
+        startTs: sec(DateTime(2026, 12, 4, 23, 10)),
+        endTs: sec(DateTime(2026, 12, 4, 23, 40)),
+        source: 'manual');
+    await app.startSleepLive(bed);
+    final r = await app.endSleepLive(wake);
+    expect(r?.verdict, LiveSleepVerdict.napOverlap);
+    expect(app.sleepLiveStart, sec(bed));
+    expect(await LocalDb.getSleepOverride('2026-12-05'), isNull);
+  });
+
+  test('a start already saved as a confirmed nap is dropped', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async {
+      final db = await LocalDb.instance;
+      await db.delete('sleep_nap');
+      await db.delete('day_result');
+    });
+    final lie = DateTime(2026, 12, 5, 14).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-05',
+        startTs: lie,
+        endTs: lie + 3600,
+        source: 'confirmed');
+    Prefs.setInt(AppState.kSleepLiveStartPref, lie);
+    await app.dropCommittedSleepLive();
+    expect(app.sleepLiveStart, isNull);
+  });
+
   test('exactly 10 minutes is saved', () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
