@@ -2,6 +2,8 @@
 // the Journal on the same label the Journal itself uses, and collapses to a
 // one-line row once logged.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -138,5 +140,98 @@ void main() {
     await mount(t, now: () => DateTime(2026, 3, 11, 1));
     expect(find.text('Logged today'), findsOneWidget);
     expect(find.byType(ActionCard), findsNothing);
+  });
+
+  // Real DB turns with a pump between each, so the card's reads settle.
+  Future<void> real(WidgetTester t) => t.runAsync(() async {
+    for (var i = 0; i < 8; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await t.pump();
+    }
+  });
+
+  testWidgets('a new day after resume brings the card back', (t) async {
+    var now = DateTime(2026, 3, 11, 12);
+    await t.runAsync(
+      () => LocalDb.putJournalMetrics('2026-03-11', {
+        'mood': const JournalMetricValue(4),
+      }),
+    );
+    await mount(t, now: () => now);
+    expect(find.text('Logged today'), findsOneWidget);
+
+    now = DateTime(2026, 3, 12, 9);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await real(t);
+    await t.pump();
+    expect(find.byType(ActionCard), findsOneWidget);
+    expect(find.text('Logged today'), findsNothing);
+  });
+
+  testWidgets('logged elsewhere while covered: collapses on pop', (t) async {
+    await mount(t);
+    expect(find.byType(ActionCard), findsOneWidget);
+    final nav = Navigator.of(t.element(find.byType(LogDayCard)));
+    unawaited(
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('x')),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    await t.runAsync(
+      () => LocalDb.putJournalMetrics('2026-03-11', {
+        'mood': const JournalMetricValue(2),
+      }),
+    );
+    nav.pop();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    await real(t);
+    await t.pump();
+    expect(find.text('Logged today'), findsOneWidget);
+  });
+
+  testWidgets('an IndexedStack tab switch re-checks', (
+    t,
+  ) async {
+    final tab = ValueNotifier(0);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ValueListenableBuilder<int>(
+          valueListenable: tab,
+          builder: (_, i, _) => Scaffold(
+            body: IndexedStack(
+              index: i,
+              children: [
+                LogDayCard(now: _noon),
+                const Text('other'),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await real(t);
+    await t.pump();
+    expect(find.byType(ActionCard), findsOneWidget);
+    tab.value = 1;
+    await t.pump();
+    await t.runAsync(
+      () => LocalDb.putJournalMetrics('2026-03-11', {
+        'mood': const JournalMetricValue(2),
+      }),
+    );
+    tab.value = 0;
+    await t.pump();
+    await real(t);
+    await t.pump();
+    expect(find.text('Logged today'), findsOneWidget);
   });
 }
