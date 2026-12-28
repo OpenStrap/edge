@@ -72,6 +72,9 @@ class ClipStore extends ChangeNotifier {
   /// Counts [sync] calls and resets: work from before the last one is stale.
   int _turn = 0, _resets = 0;
 
+  /// The client of the sync that is downloading, closed by [reset].
+  http.Client? _fetching;
+
   /// Folder of the files, once known.
   Directory? get dir => _dir;
 
@@ -95,6 +98,7 @@ class ClipStore extends ChangeNotifier {
   /// Deletes everything. A download on its way is thrown away.
   Future<void> reset() {
     _resets++;
+    _fetching?.close(); // or a stalled file holds the reset up
     return _queue = _queue.then((_) async {
       _set({});
       try {
@@ -154,6 +158,7 @@ class ClipStore extends ChangeNotifier {
 
     if (ready.length == wanted.length) return;
     final client = _client ?? http.Client();
+    if (_client == null) _fetching = client;
     try {
       for (final clip in wanted) {
         if (ready.contains(clip)) continue;
@@ -175,6 +180,7 @@ class ClipStore extends ChangeNotifier {
         _set({..._ready, clip});
       }
     } finally {
+      _fetching = null;
       if (_client == null) client.close();
     }
   }

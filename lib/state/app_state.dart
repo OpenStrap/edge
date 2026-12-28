@@ -1052,14 +1052,28 @@ class AppState extends ChangeNotifier {
   }
 
   /// The authorization scope in the order the settings screen lists it.
-  List<HealthPermType> get healthPermTypes =>
-      healthPermTypesFor(_healthExport.requestedHealthTypes);
+  /// The iOS 27 RMSSD type follows HRV once a read has shown the OS has it.
+  List<HealthPermType> get healthPermTypes => [
+        for (final t
+            in healthPermTypesFor(_healthExport.requestedHealthTypes)) ...[
+          t,
+          if (t == HealthPermType.hrv &&
+              healthPermissions.containsKey(HealthPermType.hrvRmssd.key))
+            HealthPermType.hrvRmssd,
+        ],
+      ];
+
+  int _healthPermissionReads = 0;
 
   /// Re-read per-type WRITE authorization WITHOUT prompting (resume-safe).
   /// Never throws; an unreadable store leaves every key at `unknown`.
+  /// The newest read wins: one started before a grant can finish after it.
   Future<void> refreshHealthPermissions() async {
+    final read = ++_healthPermissionReads;
     try {
-      healthPermissions = await _healthExport.permissionStatuses();
+      final statuses = await _healthExport.permissionStatuses();
+      if (read != _healthPermissionReads) return;
+      healthPermissions = statuses;
     } catch (e) {
       _log('[health] permission status read: $e');
     }
@@ -1091,7 +1105,10 @@ class AppState extends ChangeNotifier {
     if (!_rmssdPromptAllowed || !healthSyncEnabled || _rmssdAsking) return;
     _rmssdAsking = true;
     try {
-      if (await _healthExport.requestRmssdIfUndecided() && healthSyncEnabled) {
+      final asked = await _healthExport.requestRmssdIfUndecided();
+      // The resume's own read can land before the sheet is answered.
+      if (asked) unawaited(refreshHealthPermissions());
+      if (asked && healthSyncEnabled) {
         // A pass already running read the grant before the answer, and a
         // sync started now would join it and skip the backfill. Run one more
         // after it.
@@ -1659,6 +1676,7 @@ class AppState extends ChangeNotifier {
     // Read right before the merge, after the await: an overlapping update can
     // change the goal while this one waits.
     final goalBefore = user?['step_goal'];
+    final sexBefore = user?['sex'];
     final before = user;
     final merged = user = {...?user, ...fields};
     try {
@@ -1681,6 +1699,10 @@ class AppState extends ChangeNotifier {
     // steps detail screen one tap away already showed the new one.
     if (fields.containsKey('step_goal') && fields['step_goal'] != goalBefore) {
       bumpInsights();
+    }
+    // The exercise figures come in the body of the profile's sex.
+    if (fields.containsKey('sex') && fields['sex'] != sexBefore) {
+      unawaited(syncExerciseClips());
     }
     return user!;
   }
@@ -2895,6 +2917,7 @@ class AppState extends ChangeNotifier {
   /// [also] is kept while the app runs (the running workout, the gallery's
   /// samples).
   Future<void> syncExerciseClips({Iterable<String> also = const []}) async {
+    if (_resetting) return;
     _alsoClips.addAll(also);
     try {
       if (_initDone != null) await _initDone;

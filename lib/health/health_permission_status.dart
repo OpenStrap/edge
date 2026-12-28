@@ -30,6 +30,10 @@ enum HealthPermType {
   sleep('sleep'),
   restingHr('resting_hr'),
   hrv('hrv'),
+
+  /// iOS 27's own RMSSD type, granted apart from the SDNN behind [hrv]. No
+  /// plugin type maps to it: Health Connect's RMSSD is the [hrv] row.
+  hrvRmssd('hrv_rmssd'),
   respRate('resp_rate'),
   heartRate('heart_rate'),
   activeEnergy('active_energy'),

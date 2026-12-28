@@ -283,7 +283,7 @@ struct OpenStrapBatteryEntryView: View {
     case .accessoryInline:
       Label(
         entry.hasData
-          ? "\(entry.name) \(entry.pct)%\(entry.stale ? " · last known" : "")"
+          ? "\(entry.name) \(entry.pct)%\(entry.stale ? " · \(String(localized: "last known"))" : "")"
           : "\(entry.name) not connected",
         systemImage: entry.symbol)
     default: BatterySmallView(e: entry)

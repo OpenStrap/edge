@@ -63,7 +63,8 @@ void _serve(_Job job) {
     slow = clock.elapsedMilliseconds > _slowMs ? slow + 1 : 0;
     if (slow > 4 && raster.height > _minHeight) {
       slow = 0;
-      raster = ClipRaster(model, skin, _skinSize, (raster.width * .75).round(), (raster.height * .75).round());
+      final height = math.max(_minHeight, (raster.height * .75).round());
+      raster = ClipRaster(model, skin, _skinSize, (raster.width * height / raster.height).round(), height);
     }
   });
 }

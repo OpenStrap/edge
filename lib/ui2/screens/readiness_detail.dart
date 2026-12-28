@@ -318,7 +318,7 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                   CustomPaint(
                     size: const Size(150, 150),
                     painter: Ring(d.readiness.normalized(100),
-                        d.provisional ? p.ink3 : p.on(band.color),
+                        d.provisional ? p.ink3 : p.mark(band.color),
                         p.track,
                         stroke: 14, t: animate(c, 1)),
                   ),

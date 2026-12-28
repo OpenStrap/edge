@@ -432,8 +432,16 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
       MonoTable(l?.investigateTimeDomain ?? 'Time domain', [
         // Whole-night RMSSD, from the same `hrv_time` envelope as the rest of
         // this table. Absent (refused) drops the row; it never borrows the
-        // nightly headline, which is a different statistic.
-        (l?.investigateRmssd ?? 'RMSSD', ms(time['rmssd_ms'])),
+        // nightly headline, which is a different statistic. Named for what it
+        // is: on a night the headline refused, this row stands alone, and a
+        // bare "RMSSD" (229 ms against a 125 ms baseline) read as the nightly
+        // HRV gone wrong. It takes every beat in one pass, without the 5-min
+        // windows and their cleaning, so noise lifts it above the headline.
+        (
+          l?.investigateRmssdWholeNight ??
+              'RMSSD, whole night (one pass)',
+          ms(time['rmssd_ms'])
+        ),
         // The nightly headline, labelled by the estimator that produced it:
         // the session mean when its envelope holds a value. A bundle derived
         // before `rmssd` became that single estimator stores an earlier
