@@ -307,6 +307,10 @@ const _notComponents = {
   // Home and Health's loader for the active wearable's cells: it reads the
   // database. `WearableCellsCard` is its pure half, and has a gallery case.
   'WearableCells',
+  // Today's "Log your day" card: reads the journal tables to pick between
+  // the full card and the one-line "Logged today" row, and re-reads on resume.
+  // Pumped off a real database by log_day_card_test.dart.
+  'LogDayCard',
   // A paired device's beta "use this device" switch: reads and flips the
   // device flags in the database, and opens a confirm sheet that re-derives.
   // Pumped off a real database by device_use_switch_test.dart.
