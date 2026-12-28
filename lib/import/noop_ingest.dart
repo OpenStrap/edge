@@ -141,6 +141,10 @@ class NoopIngest {
   /// knows the date's samples are not needed, as context or otherwise.
   void markKept(String date) => keptDates.add(date);
 
+  /// Set by the source once a channel can no longer be read. Days derived from
+  /// then on are stored as replaceable by a readable copy.
+  bool incomplete = false;
+
   void _kept(String day) => keptDates.add(day);
   void _failed(String day, Object e) => failedDates.putIfAbsent(day, () => '$e');
 
@@ -267,7 +271,8 @@ class NoopIngest {
       if (st != null) steps += await flushStepCoverage(st, last, resetGeneration: _resetGen);
       final sub = _buildSubstrate(_secs, _rrTs, _rrMs);
       days += await _engine.deriveImportedDays(sub, _profile, {last},
-          onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen);
+          onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen,
+          incomplete: incomplete);
       onProgress?.call(days);
     }
     // A date that carried ONLY a step counter still banks its real count —
@@ -292,7 +297,8 @@ class NoopIngest {
     // midnight its context.
     final sub = _buildSubstrate(_secs, _rrTs, _rrMs);
     days += await _engine.deriveImportedDays(sub, _profile, {date},
-        onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen);
+        onDayKept: _kept, onDayFailed: _failed, resetGeneration: _resetGen,
+          incomplete: incomplete);
     onProgress?.call(days);
     // Keep [date]'s samples as the prior evening for the NEXT date; drop older.
     final keep = dayKeeper(date);

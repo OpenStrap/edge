@@ -405,6 +405,24 @@ void main() {
     expect(m.onehz.valueAt('extra', 1), isNull);
   });
 
+  test('merge with nothing to merge keeps a sorted day and sorts others', () {
+    final sorted = _bucket([
+      {'rec_ts': 3, 'counter': 0, 'ts_ms': 3000},
+      {'rec_ts': 5, 'counter': 0, 'ts_ms': 5000},
+    ]);
+    final kept = SubstrateArchiveCodec.merge(sorted, ArchiveBucket.empty);
+    expect(identical(kept.onehz, sorted.onehz), isTrue);
+    final shuffled = _bucket([
+      {'rec_ts': 5, 'counter': 0, 'ts_ms': 3000},
+      {'rec_ts': 3, 'counter': 0, 'ts_ms': 5000},
+    ]);
+    final m = SubstrateArchiveCodec.merge(shuffled, ArchiveBucket.empty);
+    expect(
+      [m.onehz.valueAt('rec_ts', 0), m.onehz.valueAt('rec_ts', 1)],
+      [3, 5],
+    );
+  });
+
   test('fingerprint differs when any single value differs', () {
     List<Map<String, Object?>> rows() => [
       for (var i = 0; i < 10; i++)

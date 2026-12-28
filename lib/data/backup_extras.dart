@@ -36,6 +36,8 @@ const Map<String, String> kPrefsNotBackedUp = {
       'a non-default one is reported for re-entry',
   'companion_url': 'a server address a restored file must not be able to set; '
       'it redirects announcements, updates and uploads',
+  'med_slot_armed': 'which reminder ids this phone\'s OS holds and when each '
+      'is due; the new phone has armed none of them',
   'db.health_ok': 'when this install\'s database last passed its check; a '
       'restored stamp would skip checking the new one',
   'backup.folder': 'storage-access URI permission belongs to this phone',

@@ -19,7 +19,8 @@ class _Engine extends DerivationEngine {
       {void Function(String day)? onDayDone,
       void Function(String day)? onDayKept,
       void Function(String day, Object error)? onDayFailed,
-      int? resetGeneration}) async => 0;
+      int? resetGeneration,
+      bool incomplete = false}) async => 0;
   @override
   Future<void> finalizeImport(Profile profile) async {}
 }

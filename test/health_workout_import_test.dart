@@ -46,6 +46,42 @@ void main() {
       expect(w.distanceM, 8200.0);
     });
 
+    test('Health Connect totals come from the workout\'s own app only', () {
+      HealthDataPoint part(String uuid, HealthDataType type, num v,
+              {String source = 'watch', DateTime? from, DateTime? to}) =>
+          HealthDataPoint(
+            uuid: uuid,
+            value: NumericHealthValue(numericValue: v),
+            type: type,
+            unit: HealthDataUnit.NO_UNIT,
+            dateFrom: from ?? DateTime(2026, 8, 1, 9),
+            dateTo: to ?? DateTime(2026, 8, 1, 10),
+            sourceId: '',
+            sourcePlatform: HealthPlatformType.googleHealthConnect,
+            sourceDeviceId: 'dev',
+            sourceName: source,
+          );
+      final w = workoutsFrom([
+        // The plugin's sums: both apps' records added up.
+        _w(source: 'watch', energy: 900, distance: 10100, steps: 12000),
+      ], parts: [
+        part('d1', HealthDataType.DISTANCE_DELTA, 3000,
+            to: DateTime(2026, 8, 1, 9, 30)),
+        part('d2', HealthDataType.DISTANCE_DELTA, 2000,
+            from: DateTime(2026, 8, 1, 9, 30)),
+        part('d3', HealthDataType.DISTANCE_DELTA, 5100, source: 'phone'),
+        part('s1', HealthDataType.STEPS, 6000),
+        part('s2', HealthDataType.STEPS, 6000, source: 'phone'),
+        // The whole day's steps are not this workout's.
+        part('s3', HealthDataType.STEPS, 15000,
+            from: DateTime(2026, 8, 1), to: DateTime(2026, 8, 2)),
+        part('k1', HealthDataType.TOTAL_CALORIES_BURNED, 400, source: 'ours'),
+      ]).single;
+      expect(w.distanceM, 5000.0);
+      expect(w.steps, 6000);
+      expect(w.energyKcal, isNull, reason: 'the watch wrote no calories');
+    });
+
     test('absent energy and distance stay absent, never zero', () {
       // A "0.0 km" under a run is a wrong number, not a missing one.
       final w = workoutsFrom([_w()]).single;

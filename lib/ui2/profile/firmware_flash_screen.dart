@@ -83,6 +83,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
               'until you confirm, and that cannot be undone.\n\n'
               '${f.fileName}\nsha256 ${f.sha}',
       remove: l?.flashConfirmInstall ?? 'Install',
+      icon: LucideIcons.upload,
       keep: l?.flashConfirmCancel ?? 'Cancel',
     );
     if (sure) {
@@ -122,23 +123,23 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
       case FlashFailure.data:
         return l?.flashFailData(f.failureOffset) ??
             'The strap rejected data at byte ${f.failureOffset}. '
-                'Nothing was committed.';
+            'Nothing was installed.';
       case FlashFailure.verify:
         return l?.flashFailVerify ??
-            'The strap did not verify the image. Nothing was committed.';
+            'The strap did not verify the image. Nothing was installed.';
       case FlashFailure.cancelled:
-        return l?.flashFailCancelled ?? 'Cancelled. Nothing was committed.';
+        return l?.flashFailCancelled ?? 'Cancelled. Nothing was installed.';
       case FlashFailure.commitRejected:
         return l?.flashFailCommitRejected ??
-            'The strap did not accept the commit.';
+            'The image was not installed. The strap refused it or never got the command.';
       case FlashFailure.commitUnknown:
         return l?.flashCommitUnknown ?? _commitUnknownFallback;
     }
   }
 
   static const _commitUnknownFallback =
-      'The commit was sent but the strap did not answer. It may or may not '
-      'have been applied. Do not try again. Check the strap\'s firmware '
+      'The strap did not answer after the install command. The image may or '
+      'may not be installed. Do not try again. Check the strap\'s firmware '
       'version after it restarts.';
 
   @override
@@ -219,11 +220,15 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
             onTap: _pick),
       if (_pickProblem != null) ...[
         const SizedBox(height: S.x2),
-        Text(
-            _pickProblem == _PickProblem.tooLarge
-                ? (l?.flashBlockTooLarge ?? 'That file is too large for an image.')
-                : (l?.flashPickUnreadable ?? 'That file could not be read.'),
-            style: F.cap.copyWith(color: p.on(C.red))),
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Text(
+              _pickProblem == _PickProblem.tooLarge
+                  ? (l?.flashBlockTooLarge ?? 'That file is too large for an image.')
+                  : (l?.flashPickUnreadable ?? 'That file could not be read.'),
+              style: F.cap.copyWith(color: p.on(C.red))),
+        ),
       ],
       const SizedBox(height: S.x3),
       if (f.unresolved && f.failure == null)
@@ -244,15 +249,11 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
             value: f.progress,
             semanticsLabel: l?.flashProgress(f.chunksDone, f.chunksTotal)),
         const SizedBox(height: S.x2),
-        Semantics(
-          liveRegion: true,
-          container: true,
-          child: Text(
-              l?.flashProgress(f.chunksDone, f.chunksTotal) ??
-                  '${f.chunksDone} of ${f.chunksTotal} blocks sent. '
-                      'Keep the app open and the strap close.',
-              style: F.cap.copyWith(color: p.ink2)),
-        ),
+        Text(
+            l?.flashProgress(f.chunksDone, f.chunksTotal) ??
+                '${f.chunksDone} of ${f.chunksTotal} blocks sent. '
+                    'Keep the app open and the strap close.',
+            style: F.cap.copyWith(color: p.ink2)),
         const SizedBox(height: S.x3),
         BigButton(l?.flashStop ?? 'Stop', soft: true, onTap: f.cancel),
       ],
@@ -260,7 +261,7 @@ class _FirmwareFlashScreenState extends State<FirmwareFlashScreen> {
         Semantics(
           liveRegion: true,
           container: true,
-          child: Text(l?.flashCommitting ?? 'Sending the commit…',
+          child: Text(l?.flashCommitting ?? 'Installing…',
               style: F.cap.copyWith(color: p.ink2)),
         ),
       if (done)

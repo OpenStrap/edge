@@ -64,4 +64,64 @@ void main() {
     expect(repo.fields, hasLength(1));
     expect(find.text('slept badly'), findsOneWidget);
   });
+
+  testWidgets('the chosen kind chip is announced as selected', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final handle = t.ensureSemantics();
+
+    final app = AppState.forTesting();
+    app.repo = _Repo();
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const Scaffold(body: JournalCompose(date: '2026-09-01')),
+      ),
+    ));
+    await t.pumpAndSettle();
+
+    final add = find.text('Track something else');
+    await t.ensureVisible(add.first);
+    await t.tap(add.first);
+    await t.pumpAndSettle();
+
+    expect(t.getSemantics(find.text('A 1–5 rating')),
+        isSemantics(isSelected: true));
+    expect(t.getSemantics(find.text('An amount')),
+        isSemantics(isSelected: false));
+    handle.dispose();
+  });
+
+  testWidgets('typing a note arms the discard guard, deleting it disarms',
+      (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+
+    final app = AppState.forTesting();
+    app.repo = _Repo();
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const Scaffold(body: JournalCompose(date: '2026-09-01')),
+      ),
+    ));
+    await t.pumpAndSettle();
+    bool canPop() => t
+        .widget<PopScope>(find.byWidgetPredicate((w) => w is PopScope).last)
+        .canPop;
+
+    final note = find.byType(TextField).last;
+    await t.ensureVisible(note);
+    expect(canPop(), isTrue);
+    await t.enterText(note, 'a');
+    await t.pump();
+    expect(canPop(), isFalse);
+    await t.enterText(note, '');
+    await t.pump();
+    expect(canPop(), isTrue);
+  });
 }

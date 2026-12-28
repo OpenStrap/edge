@@ -38,8 +38,10 @@ void main() {
         final app = AppState.forTesting();
         app.device.connection = 'connected';
         app.startWorkout(workoutId: 'w4-z1', type: 'strength');
-        await app.startBreathingSession();
         expect(probe.active(kTick), hasLength(1));
+        await app.startBreathingSession();
+        // Breathing's lock screen stop poll is a second 1 s timer.
+        expect(probe.active(kTick), hasLength(2));
         expect(probe.active(kBreathRecompute), hasLength(1));
         await sessionLanded('w4-z1');
         app.dispose();

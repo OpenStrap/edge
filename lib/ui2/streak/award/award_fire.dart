@@ -85,9 +85,6 @@ final Map<String, List<double>> _firePoses = {
   'DROOP': firePose(sx: 1.16, sy: .93, tip: -.1),
 };
 
-/// The flame pose set, shared with Comet.
-Map<String, List<double>> get firePoses => _firePoses;
-
 final AwardTrack _fire = AwardTrack(
   poses: _firePoses,
   lagw: fireLagWeights(),

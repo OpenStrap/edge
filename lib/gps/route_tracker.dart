@@ -128,8 +128,8 @@ class RouteTracker {
   final ValueNotifier<bool> stalled = ValueNotifier<bool>(false);
 
   /// Non-null after the GPS stream errored (location service died mid-run).
-  /// The live map surfaces this instead of showing "Waiting for GPS…" forever.
-  final ValueNotifier<String?> error = ValueNotifier<String?>(null);
+  /// Cleared by the next fix.
+  final ValueNotifier<Object?> error = ValueNotifier<Object?>(null);
 
   StreamSubscription<GpsSample>? _sub;
   Timer? _watchdog;
@@ -140,6 +140,8 @@ class RouteTracker {
   int _seq = 0;
   RoutePoint? _last;
   int _rejectStreak = 0;
+  // Below this (m/s, derived from the anchor) a sub-floor fix counts as standing.
+  static const _standstillMps = 0.5;
   // Consecutive accepted fixes whose platform speed read exactly 0.0.
   int _zeroSpeedRun = 0;
   int _movingMs = 0;
@@ -219,7 +221,7 @@ class RouteTracker {
         // `_stopped` guard: an event already in flight when stop()/dispose()
         // cancelled the subscription must not write to a disposed notifier.
         if (_stopped) return;
-        error.value = e.toString();
+        error.value = e;
       },
       cancelOnError: false,
     );
@@ -231,6 +233,21 @@ class RouteTracker {
       final quiet = clock.now().difference(_lastFixAt) >= stallAfter;
       if (quiet != stalled.value) stalled.value = quiet;
     });
+  }
+
+  /// Listen again after [error]: the route so far stays, only the
+  /// subscription is replaced.
+  Future<void> restart(Stream<GpsSample> Function() source) async {
+    final old = _sub;
+    if (old == null || _stopped) return;
+    error.value = null;
+    try {
+      await old.cancel();
+    } catch (_) {}
+    if (_stopped) return; // stopped during the cancel
+    _sub = null;
+    _watchdog?.cancel();
+    start(source());
   }
 
   void _onSample(GpsSample s) {
@@ -269,12 +286,15 @@ class RouteTracker {
         // captured, coarsely, once it clears the floor — see [minMovementM].
         // It still agrees with the anchor, so it breaks a spike streak.
         _rejectStreak = 0;
-        // A sub-floor fix is standstill evidence: a zero-speed run must be
-        // made of consecutive fixes that all cleared the floor (real movement).
-        _zeroSpeedRun = 0;
-        _gateSpeed = s.speed ??
-            rmath.fallbackSpeedMps(
-                prev, RoutePoint(seq: _seq, tsMs: s.tsMs, lat: s.lat, lng: s.lng));
+        final derived = rmath.fallbackSpeedMps(
+            prev, RoutePoint(seq: _seq, tsMs: s.tsMs, lat: s.lat, lng: s.lng));
+        // A slow sub-floor fix is standstill evidence and ends a zero-speed
+        // run. A brisk one is just a walker between two accepted fixes: at one
+        // fix a second a step is shorter than the floor.
+        if (derived == null || derived < _standstillMps) _zeroSpeedRun = 0;
+        // Some Android devices report 0.0 while moving, so a zero is unknown
+        // here too. At a real stop the derived speed decays towards 0.
+        _gateSpeed = s.speed == null || s.speed == 0 ? derived : s.speed;
         _gateAt = clock.now();
         return;
       } else {

@@ -198,7 +198,8 @@ Future<bool> _settleLoad(WidgetTester t) async {
     await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)));
     await t.pump(const Duration(milliseconds: 16));
-    if (find.bySemanticsLabel('Loading').evaluate().isEmpty) {
+    // The skeleton's label is in the display language (Russian in one test).
+    if (find.bySemanticsLabel(RegExp('^(Loading|Загрузка)\$')).evaluate().isEmpty) {
       await _frames(t);
       return true;
     }

@@ -52,6 +52,8 @@ void main() {
       'ไม่นับ 2 คืนเพราะมีชั่วโมงที่สังเกตได้น้อยเกินไป',
     );
     expect(th.activityExerciseCategory('Abs'), 'หน้าท้อง');
+    expect(th.activityCatalogueName('krunning', 'Running'), 'วิ่ง');
+    expect(th.activityCatalogueName('custom', 'My sport'), 'My sport');
     expect(th.activityExerciseCategory('Custom'), 'Custom');
     expect(th.activityExerciseEquipment('Pullupbar', 'Pull-up bar'), 'บาร์โหน');
     expect(

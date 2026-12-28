@@ -116,6 +116,9 @@ GuideUnitLook? _look(Element e) => GuideDimScope.controllerOf(e)?.looks?.lookOf(
       final m = await pumpR2Scene(t, scene, singlePending: false, size: const Size(412, 1500)); try { await settleLiveGuide(t, frames: 18);
         final steps = m.run.variant.steps; final page0 = m.app.runner.routes.page!;
         final first = steps[1].target.resolve(page0, r2Locale) as TargetFound; await t.tapAt(first.rect.center); final bad = <String>[];
+        // Discarding asks first.
+        await settleLiveGuide(t, frames: 18);
+        await t.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Discard'))); await t.pump();
         var checked = 0; for (var i = 0; i < 60; i++) { await t.pump(const Duration(milliseconds: 16));
           final page = m.app.runner.routes.page; if (page == null) continue; for (final step in [steps[1]]) {
             // Save is step 3's target: real once the run is there (the frame the bar appears in, the guide card may still sit over it for a frame while the run moves on).

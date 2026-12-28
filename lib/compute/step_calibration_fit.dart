@@ -824,8 +824,6 @@ class CalibrationSession {
   /// read (everyday refuses without it rather than fitting against nothing).
   int? get phoneSteps => _phoneSteps;
 
-  bool get isFinished => _finished;
-
   /// Cadence the STRAP reports for the routine, in spm — its own reading, and
   /// the one [categoryBand] will later compare against. 0 until it can be
   /// measured, which is not a cadence.

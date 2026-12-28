@@ -160,18 +160,6 @@ class UnitsController extends ChangeNotifier {
     return '${perHour.toStringAsFixed(decimals)} $speedUnit';
   }
 
-  /// Instantaneous pace from a live speed (m/s) → "5:30 /km" — the LIVE
-  /// counterpart to [pace] (which needs a whole distance+duration). Used for
-  /// a live "current pace" readout that updates every fix instead of only
-  /// reflecting the run's average so far.
-  String? paceFromSpeed(double? metersPerSec) {
-    if (metersPerSec == null || !metersPerSec.isFinite || metersPerSec <= 0) {
-      return null;
-    }
-    final formatted = formatPace(distanceUnitMeters / metersPerSec);
-    return formatted == null ? null : '$formatted $paceUnit';
-  }
-
   // ── edit-field helpers (display ↔ metric for storage) ──────────────────────
   String get weightLabel => isImperial ? 'Weight (lb)' : 'Weight (kg)';
   String get heightLabel => isImperial ? 'Height (in)' : 'Height (cm)';

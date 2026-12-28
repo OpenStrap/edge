@@ -361,10 +361,6 @@ class GuideHandMachine {
     // Land exactly on the centre: the next sweep's cache key then matches its neighbours'.
     if (p is _Sweep) tip = _center(p.to);
   }
-
-  /// Phases still queued (for tests).
-  @visibleForTesting
-  int get queued => _queue.length;
 }
 
 /// The hover highlight's opacity for a target whose centre is [distance] from the fingertip.

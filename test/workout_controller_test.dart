@@ -10,12 +10,18 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import 'package:openstrap_edge/ble/hrs_link.dart';
+import 'package:openstrap_edge/compute/inputs/canonical.dart'
+    show wearableEnabledCursor;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/workout_controller.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart' show activityByName;
-import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
+import 'package:openstrap_edge/ui2/activity/live.dart'
+    show LiveDraft, loggedSetsFromDraft;
+import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
+    show fillDraftSets;
 
 import 'support/app_state_workout_harness.dart';
 
@@ -258,9 +264,32 @@ void main() {
         backdateRig(r, const Duration(seconds: 30));
         await r.c.stopWorkout();
         expect((await sessionRow('wc-draft-set'))?['status'], 'done');
+        final sets = await LocalDb.strengthSets('wc-draft-set');
+        expect(sets.single['load_kg'], 60.0);
         expect(r.c.droppedSessionId, isNull);
       },
     );
+
+    test('a session reopened without a draft keeps its stored sets', () async {
+      final r = _Rig();
+      await started(r, 'wc-reopen', type: 'weight_training');
+      addTearDown(LiveDraft.clear);
+      await LocalDb.saveStrengthSets('wc-reopen', [
+        {
+          'exercise_key': 'bench_press',
+          'set_index': 1,
+          'reps': 5,
+          'load_kg': 60.0,
+          'at_ts': nowMs() ~/ 1000,
+        },
+      ]);
+      final d = LiveDraft.begin(activityByName('weight_training')!);
+      await fillDraftSets(d, 'wc-reopen');
+      final sets = loggedSetsFromDraft(d.data['sets']);
+      expect((sets.single.exerciseKey, sets.single.loadKg), ('bench_press', 60.0));
+      await r.c.stopWorkout();
+      expect(await LocalDb.strengthSets('wc-reopen'), hasLength(1));
+    });
 
     test('a stop still reading the sets of a session that was replaced '
         'leaves the new session running', () async {
@@ -630,8 +659,37 @@ void main() {
   });
 
   group('the 1 Hz tick', () {
-    test('a paused session holds its clock: no tally, no notify, no Live '
-        'Activity push', () async {
+    test('a sensor that is not connected is tried again every 30 s, until the '
+        'stop', () async {
+      await LocalDb.setCursor(wearableEnabledCursor('ble_hrs'), '1');
+      var tries = 0;
+      // No sensor row: each attempt reads it and gives up.
+      HrsLink.instance.afterRowReadForTest = () async => tries++;
+      addTearDown(() => HrsLink.instance.afterRowReadForTest = null);
+      final r = _Rig();
+      await started(r, 'wc-rearm');
+      await until(() => tries == 1, what: 'the arm at the start');
+      await settleMs(50);
+      r.c.debugTickWorkout();
+      await settleMs(50);
+      expect(tries, 1, reason: 'the last attempt is under 30 s old');
+      r.c.debugAgeSensorArm(const Duration(seconds: 31));
+      r.c.debugTickWorkout();
+      await until(() => tries == 2, what: 'the second attempt');
+      await settleMs(50);
+      backdateRig(r, const Duration(minutes: 5));
+      r.c.debugAgeSensorArm(const Duration(seconds: 31));
+      final stop = r.c.stopWorkout();
+      r.c.debugTickWorkout();
+      await stop;
+      r.c.debugTickWorkout();
+      await settleMs(50);
+      expect(tries, 2, reason: 'a stopped workout connects nothing');
+      r.c.dispose();
+    });
+
+    test('a paused session holds its clock: no tally, no '
+        'notify', () async {
       final probe = TimerProbe();
       await probe.run(() async {
         final r = _Rig()..hr = 130;

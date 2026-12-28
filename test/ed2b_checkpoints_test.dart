@@ -612,6 +612,18 @@ void main() {
     }
   });
 
+  test('E16 a checkpoint blob over one read slice comes back whole', () async {
+    final db = await _storage();
+    final state = Uint8List.fromList(
+        List.generate(2 * 1024 * 1024 + 123, (i) => i % 251));
+    final row = {..._sampleRow(), 'state': state};
+    await db.insert('day_checkpoint', row);
+    final read = await LocalDb.dayCheckpoint(
+        row['day_id'] as String, row['algo_version'] as int,
+        maxBytes: state.length);
+    expect(read!['state'], state);
+  });
+
   test('E16 wipe clears checkpoints with every other table', () async {
     final db = await _storage();
     await db.insert('day_checkpoint', _sampleRow());

@@ -23,6 +23,7 @@ import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/models/metric.dart';
+import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileAvatar;
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -75,14 +76,22 @@ class _FakeRepo extends LocalRepository {
       this.baselines,
       this.charts = const {}});
 
+  int dayReads = 0;
+  final chartReads = <String>[];
+
   @override
-  Future<Map<String, dynamic>> getDayHeart(String date) async => {
-        'daytime_hrv': ?daytimeHrv[date],
-        if (date == _day(0)) 'baselines': ?baselines,
-      };
+  Future<Map<String, dynamic>> getDayHeart(String date) async {
+    dayReads++;
+    return {
+      'daytime_hrv': ?daytimeHrv[date],
+      if (date == _day(0)) 'baselines': ?baselines,
+    };
+  }
   @override
-  Future<Map<String, dynamic>> getDaySleepV2(String date) async =>
-      nights[date] ?? const {};
+  Future<Map<String, dynamic>> getDaySleepV2(String date) async {
+    dayReads++;
+    return nights[date] ?? const {};
+  }
 
   @override
   Future<Map<String, dynamic>> getToday() async => today;
@@ -94,8 +103,10 @@ class _FakeRepo extends LocalRepository {
   Future<List<String>> availableDays() async => days;
   @override
   Future<Map<String, dynamic>> getChart(String metric,
-          {int? from, int? to, Set<String> signals = const {}}) async =>
-      {'points': charts[metric] ?? const []};
+          {int? from, int? to, Set<String> signals = const {}}) async {
+    chartReads.add(metric);
+    return {'points': charts[metric] ?? const []};
+  }
   // Health reads the wear block for the night's off-wrist stretches and the
   // day's naps. Absent here on purpose: an empty map is "we never looked",
   // which is what a fake with no fixture is.
@@ -371,7 +382,7 @@ void main() {
             'sleep': [(t: _noon(1), v: 400.0), (t: _noon(0), v: 420.0)],
           }));
       expect(
-          find.text('Your usual range appears after 14 days. 2 so far.'),
+          find.text('Your usual range appears after 15 days. 2 so far.'),
           findsOneWidget);
       expect(find.text('Above usual'), findsNothing);
     });
@@ -629,7 +640,7 @@ void main() {
         cause: 'database disk image is malformed',
         quarantinePath: '/data/openstrap.corrupt.1755300000.db',
         salvaged: const {'day_result': 412, 'food_entry': 0, 'med_dose': 0},
-      ))!;
+      ), null, null, true)!;
       // The reassuring half.
       expect(card.why, contains('day_result 412'));
       // The half that actually tells someone their food log is gone. A summed
@@ -640,6 +651,20 @@ void main() {
       // And the original is still on disk — never imply a delete.
       expect(card.why, contains('/data/openstrap.corrupt.1755300000.db'));
       expect(card.why, contains('nothing was '));
+    });
+
+    test('Home leaves out table names, the path and the cause', () {
+      final card = dbRebuiltCard((
+        cause: 'database disk image is malformed',
+        quarantinePath: '/data/x.db',
+        salvaged: const {'decoded_onehz': 9, 'food_entry': 0},
+      ))!;
+      expect(card.why, contains('Empty: Food log.'));
+      expect(card.why, contains('kept on this phone'));
+      expect(card.why, isNot(contains('decoded_onehz')));
+      expect(card.why, isNot(contains('/data/x.db')));
+      expect(card.why, isNot(contains('malformed')));
+      expect(card.why, isNot(contains('Nothing could be read back')));
     });
 
     test('does not pretend when nothing came back', () {
@@ -703,7 +728,7 @@ void main() {
           findsOneWidget);
       // The banner says it once, off the note. 14 − 6 = 8.
       expect(find.textContaining('Need 8 more nights'), findsOneWidget);
-      expect(find.textContaining('before readiness can score'), findsNothing);
+      expect(find.textContaining('before recovery can score'), findsNothing);
     });
 
     testWidgets('a scored day carries no diagnostic at all', (t) async {
@@ -734,7 +759,7 @@ void main() {
             'rhr': {'value': true, 'baseline_n': 6, 'baseline_sd': 1.2},
             'note': 'need_baseline:have=6,need=14',
           })));
-      expect(find.textContaining('before readiness can score'), findsNothing);
+      expect(find.textContaining('before recovery can score'), findsNothing);
       expect(find.textContaining('Need 8 more nights'), findsOneWidget);
     });
 
@@ -745,7 +770,7 @@ void main() {
               data: ReadinessData(
                   heldOverNight: '2026-05-16', absentDiag: diag)));
       expect(find.textContaining('The last night scored was'), findsOneWidget);
-      expect(find.textContaining('before readiness can score'),
+      expect(find.textContaining('before recovery can score'),
           findsOneWidget);
     });
   });
@@ -1056,6 +1081,18 @@ void main() {
       expect(d.hourlyDays, 3);
     });
 
+    test('the default view reads no per-day bundle', () async {
+      final repo = _FakeRepo(days: [_day(1), _day(2)]);
+      await CircadianData.load(repo, nights: false);
+      expect(repo.dayReads, 0);
+    });
+
+    test('what changed reads each history once', () async {
+      final repo = _FakeRepo(days: [_day(1)]);
+      await WhatChangedData.load(repo);
+      expect(repo.chartReads.toSet().length, repo.chartReads.length);
+    });
+
     test('today is never in it', () async {
       final d = await CircadianData.load(_FakeRepo(
         days: [_day(0), _day(1)],
@@ -1181,14 +1218,43 @@ void main() {
       );
       expect(find.text('Today, predicted'), findsOneWidget);
       expect(find.textContaining('flattest stretch lands in'), findsOneWidget);
-      // No score, and the chart says why there is no axis to read one off.
-      expect(find.textContaining('No scale — the shape is the whole output'),
-          findsOneWidget);
+      // The unit slot says there is no scale; no second line about it.
+      expect(find.textContaining('No scale'), findsNothing);
       // The safety refusal is COPY, on the card, in both directions.
       expect(find.textContaining('not a fitness-to-drive check'), findsOneWidget);
       expect(find.textContaining('does not say you are impaired'),
           findsOneWidget);
       expect(find.textContaining('A prediction, not a reading'), findsOneWidget);
+    });
+
+    testWidgets('the axis ends where the curve does', (t) async {
+      ClockFormatController.seed(ClockFormat.h24);
+      addTearDown(ClockFormatController.debugReset);
+      await pumpC(
+        t,
+        CircadianData(
+          alertness: ana.alertnessForecast(
+              wakeLocalHour: 7.0, sleepDurationHours: 8.0),
+        ),
+      );
+      for (final s in ['07:00', '15:00', '23:00']) {
+        expect(find.text(s), findsOneWidget, reason: s);
+      }
+    });
+
+    testWidgets('the weekend shift goes the short way round midnight',
+        (t) async {
+      await pumpC(
+        t,
+        const CircadianData(
+          jetlag:
+              Metric(value: 2.5, confidence: .6, tier: MetricTier.estimate),
+          midFreeH: 2.0,
+          midWorkH: 23.5,
+        ),
+        advanced: false,
+      );
+      expect(find.text('2h 30m later'), findsOneWidget);
     });
 
     testWidgets('the card survives 3.1x text', (t) async {
@@ -1580,6 +1646,31 @@ void main() {
           findsOneWidget);
       expect(find.textContaining('a day you were moving, not a day anything '
           'went wrong'), findsOneWidget);
+      expect(find.text('Lowest'), findsNothing);
+    });
+
+    testWidgets("tonight's sleep and a nap are not awake either", (t) async {
+      const night = 1000000, nap = 1040000, tonight = 1070000;
+      await pumpB(
+        t,
+        InvestigateData(
+          day: _day(0),
+          windowStart: night,
+          windowEnd: night + 25000,
+          timeline: {
+            'resp': [
+              ...line(nap + 300, const [12.0, 12.2, 12.4]),
+              ...line(tonight, const [11.0, 11.4, 11.2]),
+            ],
+            'naps': const [
+              {'start': nap, 'end': nap + 5400},
+            ],
+            'tonight_onset_ts': tonight,
+          },
+        ),
+      );
+      expect(find.text('No resting breathing rate away from sleep'),
+          findsOneWidget);
       expect(find.text('Lowest'), findsNothing);
     });
 

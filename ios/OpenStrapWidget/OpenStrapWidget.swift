@@ -44,7 +44,8 @@ struct OpenStrapEntry: TimelineEntry {
   static let placeholder = OpenStrapEntry(date: Date(), snap: .placeholder)
 
   static func now(_ snap: SW.Snapshot, at date: Date) -> OpenStrapEntry {
-    OpenStrapEntry(date: date, snap: snap, vitals: SW.vitalsOnly ? SW.readVitals() : nil)
+    OpenStrapEntry(date: date, snap: SW.dated(snap, at: date),
+                   vitals: SW.vitalsOnly ? SW.readVitals() : nil)
   }
 }
 
@@ -62,7 +63,9 @@ struct Provider: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<OpenStrapEntry>) -> Void) {
     let snap = SW.read()
     let vitals = SW.vitalsOnly ? SW.readVitals() : nil
-    completion(SW.timeline(snap, Date()) { OpenStrapEntry(date: $0, snap: snap, vitals: vitals) })
+    completion(SW.timeline(snap, Date()) {
+      OpenStrapEntry(date: $0, snap: SW.dated(snap, at: $0), vitals: vitals)
+    })
   }
 }
 

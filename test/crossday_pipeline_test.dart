@@ -68,6 +68,19 @@ List<Map<String, dynamic>> _synthDays(
 
 void main() {
   group('buildCrossDayBundle', () {
+    test('a wearable switch is not scored against the old device', () {
+      final days = _synthDays(30);
+      for (var i = 0; i < days.length; i++) {
+        days[i]['skin_temp_family'] = i < 26 ? 'gen4' : 'watch';
+        if (i >= 26) days[i]['rhr'] = 75.0;
+      }
+      final out = buildCrossDayBundle(days, const {},
+          methodFamilies: const {'gen4': 'hr_1hz', 'watch': 'hr_1min'});
+      final recent = (out['recent'] as List).cast<Map>();
+      expect(recent.skip(26).any((r) => r['illness'] == true), isFalse);
+      expect(recent.last['method'], 'hr_1min');
+    });
+
     test('returns a well-formed map with all family keys', () {
       final days = _synthDays(30);
       final out = buildCrossDayBundle(days, const {});

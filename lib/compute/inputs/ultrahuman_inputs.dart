@@ -155,19 +155,23 @@ String stageRingEpoch(
 /// window): the HR-led window ([hrLedWindow]) at 5 minutes, each record in it
 /// staged by [stageRingEpoch], wake trimmed off both ends. Null with no
 /// sustained dip or nothing asleep.
+///
+/// A record with no usable HR still goes to the window as HR 0, the detector's
+/// off-skin sample, which it bridges for under 30 minutes; left out, it is a
+/// hole in the record and cuts the night there. It is never staged: the time
+/// it covers is 'unobserved'.
 Future<VendorNight?> ultrahumanNight(String deviceId, int from, int to) async {
   final c = kHrCadenceSec[kUltrahumanFamily]!;
-  final recs = [
-    for (final r in await ultrahumanRecords(deviceId, from, to))
-      if (ultrahumanHrQualityValid(r.hrQuality) && r.hr >= 25 && r.hr <= 230) r,
-  ];
+  bool usable(UltrahumanRecord r) =>
+      ultrahumanHrQualityValid(r.hrQuality) && r.hr >= 25 && r.hr <= 230;
+  final recs = await ultrahumanRecords(deviceId, from, to);
   final w = hrLedWindow([for (final r in recs) r.tsA], [
-    for (final r in recs) r.hr,
+    for (final r in recs) usable(r) ? r.hr : 0,
   ], c);
   if (w == null) return null;
   final night = [
     for (final r in recs)
-      if (r.tsA >= w.onsetSec && r.tsA < w.offsetSec) r,
+      if (usable(r) && r.tsA >= w.onsetSec && r.tsA < w.offsetSec) r,
   ];
   if (night.isEmpty) return null;
   final hrv = [for (final r in night) if (r.hrv > 0) r.hrv];
@@ -189,8 +193,12 @@ Future<VendorNight?> ultrahumanNight(String deviceId, int from, int to) async {
     decodedAtSec: night[last].tsA + c,
     epochs: [
       for (var i = first; i <= last; i++)
-        VendorEpoch(night[i].tsA,
-            i < last ? night[i + 1].tsA : night[i].tsA + c, stages[i]),
+        if (i < last && night[i + 1].tsA - night[i].tsA > c * 3 ~/ 2) ...[
+          VendorEpoch(night[i].tsA, night[i].tsA + c, stages[i]),
+          VendorEpoch(night[i].tsA + c, night[i + 1].tsA, 'unobserved'),
+        ] else
+          VendorEpoch(night[i].tsA,
+              i < last ? night[i + 1].tsA : night[i].tsA + c, stages[i]),
     ],
   );
 }

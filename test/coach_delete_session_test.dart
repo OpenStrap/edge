@@ -161,6 +161,23 @@ void main() {
     expect(await _indexIds(dir), hasLength(2));
   });
 
+  test('the question is saved before the reply arrives', () async {
+    final dir = await _documents();
+    final reply = Completer<http.Response>();
+    final engine = await _engine(MockClient((_) => reply.future));
+    final sends = <Future<void>>[];
+    _send(engine, 'how did I sleep', sends);
+    for (var i = 0; i < 200 && (await _indexIds(dir)).isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(_coachFiles(dir), hasLength(1));
+
+    reply.complete(_reply('ok'));
+    await sends.single;
+    await engine.persist();
+    expect(_coachFiles(dir), hasLength(1));
+  });
+
   test('a delete waits for a save already writing that chat', () async {
     final dir = await _documents();
     final engine = await _engine(MockClient((_) async => _reply('ok')));

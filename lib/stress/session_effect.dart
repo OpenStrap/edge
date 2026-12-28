@@ -125,8 +125,8 @@ String breathingEffectLine(BreathingEffect e, [AppLocalizations? l]) {
   }
   if (!e.detected) {
     return l?.breathingEffectNoChange(e.pairs) ??
-        'No detectable change across ${e.pairs} sessions. Your resting '
-        'variability afterwards looks like it did before.';
+        'No detectable change across ${e.pairs} sessions in your resting '
+            'variability afterwards.';
   }
   return e.direction > 0
       ? l?.breathingEffectHigher(e.pairs) ??

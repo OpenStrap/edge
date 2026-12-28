@@ -116,8 +116,6 @@ class RoughNight {
   /// English words inside a sentence that is localized. See [ask].
   final bool illnessFlagged;
 
-  bool get rough => signs >= 2;
-
   /// Tags worth offering, once attribution is opted into: the shared preset
   /// vocabulary minus anything already answered. `poor sleep` never appears —
   /// this card IS the sleep measurement, and asking the user to confirm it is
@@ -411,6 +409,9 @@ class _RoughNightCardState extends State<RoughNightCard> {
   bool _failed = false;
   bool _partial = false;
 
+  /// "Do not ask again" tapped on this card, so it can still be taken back.
+  bool _justDeclined = false;
+
   void _setAsk(String v) {
     Prefs.setString(kRoughNightAsk, v);
     setState(() => _ask = v);
@@ -509,8 +510,7 @@ class _RoughNightCardState extends State<RoughNightCard> {
           const SizedBox(height: S.x3),
           Text(
             l?.roughNightSummary(_sentence(l, n.moved)) ??
-                '${_sentence(l, n.moved)}, against your own nights. '
-                    'This is a measurement of the night, not a verdict on you.',
+                '${_sentence(l, n.moved)}, compared with your own nights.',
             style: F.cap.copyWith(color: p.ink2, height: 1.5),
           ),
           // WHAT THE APP ALREADY KNOWS. Stated, never asked — a screen that
@@ -552,6 +552,14 @@ class _RoughNightCardState extends State<RoughNightCard> {
           soft: true,
           onTap: () => _setAsk('on'),
         )
+      else if (_justDeclined)
+        Pressable(
+          onTap: () => _setAsk('on'),
+          child: Text(
+            l?.roughNightDeclinedUndo ?? 'Will not ask again. Undo',
+            style: F.cap.copyWith(color: p.on(C.domMind)),
+          ),
+        ),
     ];
   }
 
@@ -624,7 +632,10 @@ class _RoughNightCardState extends State<RoughNightCard> {
     ),
     const SizedBox(height: S.x2),
     Pressable(
-      onTap: () => _setAsk('never'),
+      onTap: () {
+        _justDeclined = true;
+        _setAsk('never');
+      },
       child: Text(
         l?.roughNightDoNotAskAgain ?? 'Do not ask again',
         style: F.over.copyWith(color: p.ink3),

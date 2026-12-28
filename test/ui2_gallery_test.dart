@@ -220,6 +220,18 @@ void main() {
     }
   });
 
+  test('cases that write the real journal or prefs cannot be tapped', () {
+    final cases = galleryCases();
+    for (final k in const [
+      'community_nudge',
+      'rough_night_invite',
+      'rough_night_asking',
+      'rough_night_declined',
+    ]) {
+      expect(cases[k], isA<IgnorePointer>(), reason: k);
+    }
+  });
+
   test('every component in the gallery has a name and a widget', () {
     final cases = galleryCases();
     expect(cases.keys.where((k) => k.trim().isEmpty), isEmpty);

@@ -18,7 +18,8 @@ class VendorEpoch {
   final int startSec;
   final int endSec;
 
-  /// 'wake' | 'light' | 'deep' | 'rem'.
+  /// 'wake' | 'light' | 'deep' | 'rem', or 'unobserved' for a hole inside a
+  /// night we staged ourselves.
   final String stage;
   const VendorEpoch(this.startSec, this.endSec, this.stage);
 }

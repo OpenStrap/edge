@@ -15,6 +15,7 @@ import 'package:openstrap_edge/data/recent_slice.dart';
 import 'package:openstrap_edge/data/storage_operation.dart';
 import 'package:openstrap_edge/support/issue_report.dart';
 import 'package:openstrap_edge/support/report_crypto.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/profile/report_issue.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
@@ -143,6 +144,27 @@ void main() {
         plain);
   });
 
+  test('a zip that fails off thread keeps its error and leaves no file',
+      () async {
+    final dir = await Directory.systemTemp.createTemp('zipfail');
+    addTearDown(() => dir.delete(recursive: true));
+    await expectLater(
+        writeReportZip('${dir.path}/r.zip',
+            draft: const ReportDraft(
+                category: ReportCategory.sync,
+                title: 't',
+                description: 'd',
+                includeDatabase: true),
+            meta: const {},
+            device: const {},
+            state: const {},
+            syncLog: '',
+            telemetry: const [],
+            databaseGz: File('${dir.path}/gone.db.gz')),
+        throwsA(isA<FileSystemException>()));
+    expect(dir.listSync(), isEmpty);
+  });
+
   test('report file creation holds the storage operation gate', () async {
     final dir = await Directory.systemTemp.createTemp('report_storage');
     addTearDown(() => dir.delete(recursive: true));
@@ -251,11 +273,12 @@ void main() {
     await tester.pumpAndSettle();
     const slice = 'Include the last 2 weeks of health data';
     const full = 'Full health database (share locally only)';
-    Switch sw(int i) => tester.widget<Switch>(find.byType(Switch).at(i));
+    OnOffSwitch sw(int i) =>
+        tester.widget<OnOffSwitch>(find.byType(OnOffSwitch).at(i));
     expect(find.text(slice), findsOneWidget);
     expect(find.text(full), findsOneWidget);
-    expect(sw(0).value, isFalse);
-    expect(sw(1).value, isFalse);
+    expect(sw(0).on, isFalse);
+    expect(sw(1).on, isFalse);
     expect(find.text('Create ticket'), findsOneWidget);
     expect(find.text('Share locally'), findsOneWidget);
     for (final path in reportPaths()) {
@@ -270,7 +293,7 @@ void main() {
 
     await tester.tap(find.text(slice));
     await tester.pumpAndSettle();
-    expect(sw(0).value, isTrue);
+    expect(sw(0).on, isTrue);
     expect(find.text('database_14d.db.gz'), findsOneWidget);
     expect(find.text('database.db.gz'), findsNothing);
     expect(ticket().onTap, isNotNull);
@@ -279,11 +302,16 @@ void main() {
     // list shows the full file instead of the slice.
     await tester.tap(find.text(full));
     await tester.pumpAndSettle();
-    expect(sw(1).value, isTrue);
+    expect(sw(1).on, isTrue);
     expect(ticket().onTap, isNull);
     expect(find.text(noUpload), findsOneWidget);
-    expect(sw(0).value, isTrue);
-    expect(sw(0).onChanged, isNull);
+    expect(sw(0).on, isTrue);
+    expect(
+        tester
+            .widget<SetRow>(find.ancestor(
+                of: find.text(slice), matching: find.byType(SetRow)))
+            .onTap,
+        isNull);
     expect(find.text('database.db.gz'), findsOneWidget);
     expect(find.text('database_14d.db.gz'), findsNothing);
 
@@ -291,6 +319,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(ticket().onTap, isNotNull);
     expect(find.text(noUpload), findsNothing);
+  });
+
+  testWidgets('Create ticket without a title says so beside the button',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(390 * 3, 3000 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: const ReportIssueScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create ticket'));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(SnackBar),
+            matching: find.text('Add a title first.')),
+        findsOneWidget);
+  });
+
+  testWidgets('Back asks before dropping a typed report', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: const ReportIssueScreen()));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'sleep is wrong');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard this report?'), findsOneWidget);
   });
 
   testWidgets('tapping a sent report asks before deleting it', (tester) async {
@@ -307,7 +367,8 @@ void main() {
         theme: buildTheme(Brightness.light),
         home: const ReportIssueScreen()));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('r-abc123'));
+    // The row copies the ID; only the Delete pill deletes.
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Delete report r-abc123?'), findsOneWidget);
     await tester.tap(find.text('Keep it'));
@@ -438,6 +499,13 @@ void main() {
         'chunk_id': 'new', 'kind': 'k', 'status': 's',
         'created_at': recent * 1000, 'updated_at': recent * 1000,
       });
+      // A ms column: the old row is above any seconds cutoff and must still go.
+      for (final ts in [old, recent]) {
+        await db.insert('raw_archive_frames', {
+          'hash': Uint8List.fromList([ts % 256]), 'packet_type': 1,
+          'captured_at': ts * 1000, 'reason': 'test',
+        });
+      }
       for (final day in ['2029-12-01', '2030-01-19']) {
         await db.insert('day_result', {
           'day_id': day, 'algo_version': 1, 'payload_json': '{}',
@@ -463,6 +531,10 @@ void main() {
           r['rec_ts']
       ], [recent, recent + 1]);
       expect(await counts(db), before, reason: 'live database untouched');
+      expect([
+        for (final r in await copy.query('raw_archive_frames'))
+          r['captured_at']
+      ], [recent * 1000]);
 
       // Fewer days of second-by-second data: only those tables shrink.
       final mid = nowSec - 5 * 86400;
@@ -491,6 +563,45 @@ void main() {
       expect(await schema(copy), await schema(db));
       expect((await copy.rawQuery('PRAGMA user_version')).first.values.first,
           LocalDb.schemaVersion);
+    });
+
+    test('logs and workouts older than the window stay on the phone', () async {
+      final db = await LocalDb.instance;
+      final now = DateTime(2030, 1, 20, 12);
+      final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+      for (final (id, ts, day) in [
+        ('old', nowSec - 30 * 86400, '2029-12-21'),
+        ('new', nowSec - 86400, '2030-01-19'),
+      ]) {
+        await db.insert('journal', {'date': day, 'updated_at': ts});
+        await db.insert('cycle_log', {'date': day, 'kind': 'k'});
+        await db.insert('sessions', {
+          'id': id,
+          'start_ts': ts,
+          'type': 'run',
+          'status': 'done',
+          'created_at': ts,
+        });
+        await db.insert('workout_split',
+            {'session_id': id, 'km': 1, 'meters': 1000, 'duration_sec': 300});
+      }
+      addTearDown(() async {
+        for (final t in ['journal', 'cycle_log', 'sessions', 'workout_split']) {
+          await db.delete(t);
+        }
+      });
+      final path = await exportRecentSlice(now: now);
+      addTearDown(() => deleteDatabase(path));
+      final copy = await databaseFactory.openDatabase(path);
+      addTearDown(copy.close);
+      expect([for (final r in await copy.query('journal')) r['date']],
+          ['2030-01-19']);
+      expect([for (final r in await copy.query('cycle_log')) r['date']],
+          ['2030-01-19']);
+      expect([for (final r in await copy.query('sessions')) r['id']], ['new']);
+      expect([
+        for (final r in await copy.query('workout_split')) r['session_id']
+      ], ['new']);
     });
   });
 }

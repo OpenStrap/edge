@@ -47,7 +47,7 @@ void main() {
     test('need_baseline keeps its "Need N more" wording, per unit', () {
       expect(whyFromNote('need_baseline:have=4,need=7'), 'Need 3 more nights');
       expect(whyFromNote('need_baseline:have=0,need=14', unit: 'days'),
-          'Wear 14 more days to unlock');
+          'Need 14 more days of wear');
     });
 
     test('need_input names the INPUT, and counts it when it is countable', () {
@@ -96,7 +96,7 @@ void main() {
     test('a stamped but uncalibrated device is not called unstamped', () {
       final s = whyFromNote('unknown_device_family:id=helio_strap')!;
       expect(s, isNot(contains('not stamped')));
-      expect(s, contains('no calibration for this one'));
+      expect(s, contains('for this device'));
     });
   });
 }
