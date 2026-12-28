@@ -22,6 +22,7 @@ import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart' show ProfileAvatar;
 import 'package:openstrap_edge/ui2/screens/screens.dart';
@@ -409,6 +410,8 @@ void main() {
       expect(d.rhr.value, isNull);
       // The night is still resolvable — it is just no longer a reading.
       expect(d.heldOverNight, '2026-05-16');
+      // ...and nothing arrived for today: not a night that is settling.
+      expect(d.overnightBuilding, isFalse);
     });
 
     // A night still computing and a night that never happened are different
@@ -416,6 +419,7 @@ void main() {
     test('the absence says which of the two it is', () async {
       final building = await HomeData.load(_FakeRepo(today: bundle('building')));
       expect(building.readiness.note, contains('still being worked out'));
+      expect(building.overnightBuilding, isTrue);
 
       final missing = await HomeData.load(_FakeRepo(today: bundle('missing')));
       expect(missing.readiness.note, contains('reached the app'));
@@ -488,6 +492,48 @@ void main() {
       expect(find.textContaining('outside your normal range'), findsOneWidget);
     });
 
+    // The watch is a verdict about the newest SETTLED night. While the night
+    // just ended is still arriving (night_in_progress — the ring says
+    // "Sleeping…") or finishing (provisional), the only verdict there is is
+    // an older night's, shown above that ring as if it were last night.
+    testWidgets('held back while the night just ended is still settling',
+        (t) async {
+      for (final s in ['night_in_progress', 'provisional']) {
+        await t.pumpWidget(frame(base.copyOrIllness('amber', '2026-05-20', 2.4,
+            recoveryState: s)));
+        expect(find.textContaining('normal range'), findsNothing, reason: s);
+        expect(find.textContaining('add up to a raised'), findsNothing,
+            reason: s);
+      }
+      // Settled: the same verdict is shown.
+      await t.pumpWidget(frame(base.copyOrIllness('amber', '2026-05-20', 2.4,
+          recoveryState: 'final')));
+      expect(find.textContaining('outside your normal range'), findsOneWidget);
+    });
+
+    // A held-over night only means "settling" when today's records actually
+    // arrived and are being worked out (overnight_state 'building'). When
+    // nothing arrived ('missing' — the band was not worn or not synced) there
+    // is no settling night: the DATED verdict is still true and stays.
+    testWidgets('held back while a held-over night is still being built',
+        (t) async {
+      await t.pumpWidget(frame(base.copyOrIllness('red', '2026-05-20', 3.1,
+          recoveryState: 'final',
+          heldOverNight: '2026-05-19',
+          overnightBuilding: true)));
+      expect(find.textContaining('add up to a raised'), findsNothing);
+      expect(find.textContaining('normal range'), findsNothing);
+    });
+
+    testWidgets('a stale held-over night keeps the dated verdict', (t) async {
+      await t.pumpWidget(frame(base.copyOrIllness('amber', '2026-05-19', 2.2,
+          recoveryState: 'final',
+          heldOverNight: '2026-05-16',
+          overnightBuilding: false)));
+      expect(find.textContaining('The night ending'), findsOneWidget);
+      expect(find.textContaining('19 May'), findsOneWidget);
+    });
+
     testWidgets('red shows, and claims no streak it cannot back',
         (t) async {
       await t.pumpWidget(frame(base.copyOrIllness('red', '2026-05-20', 3.1)));
@@ -521,7 +567,11 @@ void main() {
 
     testWidgets('an older night is named rather than called last night',
         (t) async {
+      // The day label is the morning that night ENDED on; the title says so
+      // ("the night ending …") instead of leaving it readable as the night of
+      // that date — the night after it.
       await t.pumpWidget(frame(base.copyOrIllness('amber', '2026-05-19', 2.2)));
+      expect(find.textContaining('The night ending'), findsOneWidget);
       expect(find.textContaining('19 May'), findsOneWidget);
       expect(find.textContaining('Last night'), findsNothing);
     });
@@ -558,6 +608,35 @@ void main() {
       expect(find.textContaining('20 May sat outside'), findsOneWidget);
       expect(find.textContaining('Last night'), findsNothing);
     });
+  });
+
+  // The date is the WAKE day (the morning the night ended on). The title says
+  // so in the reader's own language instead of leaving "{day} sat outside…"
+  // readable as the night of that date.
+  test('the earlier night is named as the night that ended that day', () {
+    const enOut = 'The night ending Friday, 25 December sat outside your '
+        'normal range';
+    final en = lookupAppLocalizations(const Locale('en'));
+    expect(en.homeIllnessAmberOtherNight('Friday, 25 December'), enOut);
+    expect(en.healthIllnessDayTitle('Friday, 25 December'), enOut);
+    final de = lookupAppLocalizations(const Locale('de'));
+    expect(de.homeIllnessAmberOtherNight('Freitag, 25 Dezember'),
+        'Die Nacht auf Freitag, 25 Dezember lag außerhalb deines '
+        'Normalbereichs');
+    expect(de.healthIllnessDayTitle('Freitag, 25 Dezember'),
+        'Die Nacht auf Freitag, 25 Dezember lag außerhalb deines normalen '
+        'Bereichs');
+    // Portuguese: "dia" is gender-neutral, so the title works for every
+    // weekday (segunda-feira is feminine, sábado/domingo are masculine).
+    final pt = lookupAppLocalizations(const Locale('pt'));
+    expect(
+        pt.homeIllnessAmberOtherNight('Sábado, 25 de dezembro'),
+        'A noite que terminou no dia Sábado, 25 de dezembro ficou fora da '
+        'sua faixa normal');
+    expect(
+        pt.healthIllnessDayTitle('Segunda-feira, 20 de maio'),
+        'A noite que terminou no dia Segunda-feira, 20 de maio ficou fora '
+        'da sua faixa normal');
   });
 
   // Health's copy of the watch takes the same freshness rule as Home and the

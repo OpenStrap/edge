@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/health/health_export.dart';
+import 'package:openstrap_edge/health/health_permission_status.dart';
 import 'package:openstrap_edge/health/health_rmssd_export.dart';
 
 void main() {
@@ -124,6 +125,35 @@ void main() {
       expect(await asked(reply), ['status']);
     }
     expect(await asked('notDetermined', apple: false), isEmpty);
+    status = 'authorized';
+  });
+
+  test('the RMSSD grant is its own permission, only where the OS has the type',
+      () async {
+    const auth = MethodChannel('openstrap/health_auth');
+    messenger.setMockMethodCallHandler(
+        auth,
+        (call) async => [
+              for (final t in (call.arguments as Map)['types'] as List)
+                {'type': t, 'status': 'authorized'},
+            ]);
+    addTearDown(() => messenger.setMockMethodCallHandler(auth, null));
+    Future<Map<String, HealthWriteAuth>> read(String reply,
+        {bool apple = true}) {
+      status = reply;
+      return HealthExporter(isApple: apple).permissionStatuses();
+    }
+
+    const key = 'hrv_rmssd';
+    final denied = await read('denied');
+    expect(denied[key], HealthWriteAuth.denied);
+    expect(denied['hrv'], HealthWriteAuth.authorized); // SDNN, unaffected
+    expect((await read('notDetermined'))[key], HealthWriteAuth.notDetermined);
+    expect((await read('authorized'))[key], HealthWriteAuth.authorized);
+    expect((await read('failed'))[key], HealthWriteAuth.unknown);
+    // iOS < 27 and Android: no row, and no extra type in the counts.
+    expect((await read('unsupported')).containsKey(key), isFalse);
+    expect((await read('denied', apple: false)).containsKey(key), isFalse);
     status = 'authorized';
   });
 

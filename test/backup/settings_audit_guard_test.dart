@@ -38,7 +38,7 @@ const _mustTravel = {
   'hr_alert.target',
   'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.auto_pause', 'workout.ghost_buzz', 'workout.rpe_skips',
   'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.favorite_activities', 'workout.show_map', 'workout.live_map',
-  'workout.load_carried_last',
+  'workout.load_carried_last', 'workout.rest_by_exercise',
   'notif_health', 'notif_recovery', 'notif_reminders', 'notif_device',
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',
   'notif_critical_override', 'notif_water', 'notif_water_interval',
@@ -53,6 +53,8 @@ const _mustTravel = {
   'ui.whats_new_seen_version',
   'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
   'rough_night.ask', 'rough_night.dismissed',
+  // What the user stopped and when: their own entry, kept on a new phone.
+  'quit.kind', 'quit.date',
   // Existing history/dedupe state travels to avoid repeated alerts/imports.
   'ai.journal_done_day', 'last_recovery_notif_day', 'last_stepgoal_day',
   'last_inactivity_ms', 'last_staleness_notified_ms', 'notif_relay_seen',
