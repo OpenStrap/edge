@@ -4875,5 +4875,5 @@
   "streakDaysCount": "{n, plural, one{{n} día} other{{n} días}}",
   "streakTopTier": "Nivel máximo",
   "settingsCountRepsRowTitle": "Contar repeticiones",
-  "settingsCountRepsRowSub": "Curls y tríceps, solo el brazo con la banda. Experimental, los números pueden fallar"
+  "settingsCountRepsRowSub": "Cuenta curls y tríceps en el brazo con la banda y registra cada serie. Experimental, los números pueden fallar"
 }

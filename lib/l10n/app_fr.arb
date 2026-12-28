@@ -4875,5 +4875,5 @@
   "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
   "streakTopTier": "Niveau maximal",
   "settingsCountRepsRowTitle": "Compter les répétitions",
-  "settingsCountRepsRowSub": "Curls et triceps, bras portant le bracelet uniquement. Expérimental, les chiffres peuvent être faux"
+  "settingsCountRepsRowSub": "Compte les curls et triceps du bras portant le bracelet et enregistre chaque série. Expérimental, les chiffres peuvent être faux"
 }

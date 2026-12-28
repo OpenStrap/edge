@@ -4875,5 +4875,5 @@
   "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}",
   "streakTopTier": "सर्वोच्च स्तर",
   "settingsCountRepsRowTitle": "रेप्स गिनें",
-  "settingsCountRepsRowSub": "कर्ल और ट्राइसेप्स, केवल बैंड वाली बांह। प्रयोगात्मक, गिनती गलत हो सकती है"
+  "settingsCountRepsRowSub": "बैंड वाली बांह के कर्ल और ट्राइसेप्स गिनता है और हर सेट दर्ज करता है। प्रयोगात्मक, गिनती गलत हो सकती है"
 }

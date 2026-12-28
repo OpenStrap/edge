@@ -4875,5 +4875,5 @@
   "streakDaysCount": "{n, plural, other{{n} 天}}",
   "streakTopTier": "最高等级",
   "settingsCountRepsRowTitle": "计算次数",
-  "settingsCountRepsRowSub": "弯举和三头肌动作，仅限佩戴手环的手臂。实验功能，数字可能有误"
+  "settingsCountRepsRowSub": "统计佩戴手环手臂的弯举和三头肌动作，并自动记录每一组。实验功能，数字可能有误"
 }

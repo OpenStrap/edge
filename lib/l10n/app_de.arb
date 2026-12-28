@@ -4875,5 +4875,5 @@
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
   "streakTopTier": "Höchste Stufe",
   "settingsCountRepsRowTitle": "Wiederholungen zählen",
-  "settingsCountRepsRowSub": "Curls und Trizeps, nur am Arm mit dem Band. Experimentell, Zahlen können falsch sein"
+  "settingsCountRepsRowSub": "Zählt Curls und Trizeps am Arm mit dem Band und trägt jeden Satz ein. Experimentell, Zahlen können falsch sein"
 }

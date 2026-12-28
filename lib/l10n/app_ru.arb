@@ -10764,5 +10764,5 @@
   "@streakDaysCount": {"placeholders": {"n": {"type": "int"}}},
   "streakTopTier": "Высший уровень",
   "settingsCountRepsRowTitle": "Считать повторы",
-  "settingsCountRepsRowSub": "Сгибания и трицепс, только рука с браслетом. Эксперимент, цифры могут быть неверны"
+  "settingsCountRepsRowSub": "Считает сгибания и трицепс на руке с браслетом и записывает каждый подход. Эксперимент, цифры могут быть неверны"
 }

@@ -385,7 +385,11 @@ class AppState extends ChangeNotifier {
     nudgeLive: _liveStreamController.nudge,
     retainHrHold: _liveStreamController.retainHrHold,
     releaseHrHold: _liveStreamController.releaseHrHold,
-    setWorkoutActive: (active) => _deriveScheduler.setWorkoutActive(active),
+    setWorkoutActive: (active) {
+      // Every way a workout ends stops the count, a band double tap too.
+      if (!active) countReps(null, null);
+      _deriveScheduler.setWorkoutActive(active);
+    },
     notify: notifyListeners,
     log: _log,
     liveHr: () => liveHr,
@@ -6114,6 +6118,7 @@ class AppState extends ChangeNotifier {
       // THIS device only — a second device's trace is a separate session.
       _clearLiveHrTrace(deviceId);
       _sync.onLinkDropped();
+      _repSession?.reset(); // half a set, however soon the band is back
     }
     if (_prevConn != 'connected' && s.connection == 'connected') {
       // A Tasker BUZZ_STRAP that arrived while disconnected/dead only gets a

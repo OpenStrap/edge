@@ -4877,5 +4877,5 @@
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
   "streakTopTier": "Livello massimo",
   "settingsCountRepsRowTitle": "Conta ripetizioni",
-  "settingsCountRepsRowSub": "Curl e tricipiti, solo il braccio con la fascia. Sperimentale, i numeri possono essere errati"
+  "settingsCountRepsRowSub": "Conta curl e tricipiti del braccio con la fascia e registra ogni serie. Sperimentale, i numeri possono essere errati"
 }

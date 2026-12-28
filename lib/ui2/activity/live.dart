@@ -1730,7 +1730,8 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// A set the band counted is logged as it lands, at the load on screen. A
   /// wrong one is fixed by tapping the logged set.
   void _onCounted(int n) {
-    if (!mounted || LiveDraft.current?.pausedAt != null) return;
+    final draft = LiveDraft.current;
+    if (!mounted || draft == null || draft.pausedAt != null) return;
     reps = n.clamp(1, kMaxStrengthReps);
     logSet();
   }

@@ -4861,5 +4861,5 @@
   "streakDaysCount": "{n, plural, =0{{n} dias} one{{n} dia} other{{n} dias}}",
   "streakTopTier": "Nível máximo",
   "settingsCountRepsRowTitle": "Contar repetições",
-  "settingsCountRepsRowSub": "Roscas e tríceps, só no braço com a pulseira. Experimental, os números podem estar errados"
+  "settingsCountRepsRowSub": "Conta roscas e tríceps no braço com a pulseira e registra cada série. Experimental, os números podem estar errados"
 }
