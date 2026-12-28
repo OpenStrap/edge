@@ -2384,7 +2384,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '1045727983b8d81460f4252fb2772f2abde0f3e7';
+const String kAnalyticsPin = '58a09defe76c2e6946a90656dac6544741cdabc6';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
