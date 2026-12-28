@@ -1048,7 +1048,7 @@
   "investigateStrapChipReported": "vom Band-Chip gemeldet",
   "investigateTimeDomain": "Zeitbereich",
   "investigateRmssdNightly": "RMSSD, nächtlich (Mittel der 5-Min.-Fenster)",
-  "investigateRmssdWholeNight": "RMSSD, ganze Nacht (alle Schläge auf einmal)",
+  "investigateRmssdWholeNight": "RMSSD, ganze Nacht (in einem Durchgang)",
   "investigateRmssdStored": "RMSSD, nächtlich (frühere Schätzung)",
   "investigateSdnn": "SDNN",
   "investigateSdann": "SDANN",

@@ -1046,7 +1046,7 @@
   "investigateStrapChipReported": "segnalato dal chip della fascia",
   "investigateTimeDomain": "Dominio del tempo",
   "investigateRmssdNightly": "RMSSD, notturna (media di finestre di 5 min)",
-  "investigateRmssdWholeNight": "RMSSD, notte intera (tutti i battiti insieme)",
+  "investigateRmssdWholeNight": "RMSSD, notte intera (in un unico calcolo)",
   "investigateRmssdStored": "RMSSD, notturna (stima precedente)",
   "investigateSdnn": "SDNN",
   "investigateSdann": "SDANN",

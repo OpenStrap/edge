@@ -439,7 +439,7 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
         // windows and their cleaning, so noise lifts it above the headline.
         (
           l?.investigateRmssdWholeNight ??
-              'RMSSD, whole night (all beats at once)',
+              'RMSSD, whole night (one pass)',
           ms(time['rmssd_ms'])
         ),
         // The nightly headline, labelled by the estimator that produced it:

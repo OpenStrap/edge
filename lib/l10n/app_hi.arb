@@ -1007,7 +1007,7 @@
   "investigateStrapChipReported": "बैंड चिप द्वारा दर्ज",
   "investigateTimeDomain": "टाइम डोमेन",
   "investigateRmssdNightly": "RMSSD, रात का (5-मिनट विंडो का औसत)",
-  "investigateRmssdWholeNight": "RMSSD, पूरी रात (सभी धड़कनें एक साथ)",
+  "investigateRmssdWholeNight": "RMSSD, पूरी रात (एक ही गणना में)",
   "investigateRmssdStored": "RMSSD, रात का (पहले का अनुमान)",
   "investigateSdnn": "SDNN",
   "investigateSdann": "SDANN",

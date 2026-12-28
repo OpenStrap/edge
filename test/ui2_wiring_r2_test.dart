@@ -956,7 +956,7 @@ void main() {
       ));
       await t.pumpAndSettle();
       expect(find.text('SDNN'), findsOneWidget, reason: 'the table rendered');
-      expect(find.text('RMSSD, whole night (all beats at once)'), findsNothing,
+      expect(find.text('RMSSD, whole night (one pass)'), findsNothing,
           reason: 'whole-night RMSSD is absent, so its row is dropped');
       expect(find.text('RMSSD, nightly (mean of 5-min windows)'),
           findsOneWidget);
@@ -992,7 +992,7 @@ void main() {
             })),
       ));
       await t.pumpAndSettle();
-      expect(find.text('RMSSD, whole night (all beats at once)'),
+      expect(find.text('RMSSD, whole night (one pass)'),
           findsOneWidget);
       expect(find.text('229.0 ms'), findsOneWidget);
       expect(find.text('RMSSD'), findsNothing,

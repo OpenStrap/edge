@@ -7204,7 +7204,7 @@
   "devicesOuraProtocolTimeout": "Кольцо перестало отвечать во время синхронизации. Попробуйте синхронизировать ещё раз.",
   "devicesOuraCheckpointUnconfirmed": "Не удалось завершить синхронизацию. Попробуйте синхронизировать ещё раз.",
   "investigateRmssdNightly": "RMSSD, ночной (среднее по 5-минутным окнам)",
-  "investigateRmssdWholeNight": "RMSSD, вся ночь (все удары сразу)",
+  "investigateRmssdWholeNight": "RMSSD, вся ночь (одним расчётом)",
   "investigateRmssdStored": "RMSSD, ночной (прежняя оценка)",
   "devicesOuraWriteRefused": "Не удалось отправить команду кольцу. Попробуйте синхронизировать ещё раз.",
   "devicePickerBlurbPebble": "Только Pebble 2 или Pebble 2 SE. Синхронизирует шаги и сон, а на Pebble 2 и пульс (у SE нет датчика пульса).",

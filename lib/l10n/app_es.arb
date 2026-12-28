@@ -1009,7 +1009,7 @@
   "investigateStrapChipReported": "chip de la banda reportó",
   "investigateTimeDomain": "Dominio del tiempo",
   "investigateRmssdNightly": "RMSSD, nocturno (media de ventanas de 5 min)",
-  "investigateRmssdWholeNight": "RMSSD, noche completa (todos los latidos a la vez)",
+  "investigateRmssdWholeNight": "RMSSD, noche completa (en un solo cálculo)",
   "investigateRmssdStored": "RMSSD, nocturno (estimación anterior)",
   "investigateSdnn": "SDNN",
   "investigateSdann": "SDANN",

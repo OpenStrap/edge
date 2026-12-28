@@ -1009,7 +1009,7 @@
   "investigateStrapChipReported": "informado pelo chip da pulseira",
   "investigateTimeDomain": "Domínio do tempo",
   "investigateRmssdNightly": "RMSSD, noturno (média de janelas de 5 min)",
-  "investigateRmssdWholeNight": "RMSSD, noite inteira (todos os batimentos de uma vez)",
+  "investigateRmssdWholeNight": "RMSSD, noite inteira (num único cálculo)",
   "investigateRmssdStored": "RMSSD, noturno (estimativa anterior)",
   "investigateSdnn": "SDNN",
   "investigateSdann": "SDANN",
