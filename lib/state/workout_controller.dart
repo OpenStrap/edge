@@ -57,7 +57,7 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, keepsBodyWeight;
+import '../ui2/activity/catalogue.dart' show activityByName, keepsBodyWeight, loadCarried, wholeBodyLifts;
 import '../ui2/activity/live.dart' show LiveDraft;
 import 'auto_pause_policy.dart';
 import 'recovery_stall.dart';
@@ -1117,6 +1117,13 @@ class WorkoutController {
     if (a == null || d == null || !keepsBodyWeight(a)) return null;
     final lag = d.startedAt.millisecondsSinceEpoch - startMs;
     if (d.activityKey != a.typeKey || lag < 0 || lag > 60000) return null;
+    // A strength session without a pull-up or dip has no use for it.
+    final sets = d.data['sets'];
+    if (!loadCarried.contains(a.name) &&
+        !(sets is List &&
+            sets.any((s) => s is Map && wholeBodyLifts.contains(s['k'])))) {
+      return null;
+    }
     final kg = (d.data['load_kg'] as num?)?.toDouble();
     return (loadKg: kg != null && kg > 0 ? kg : null, bodyKg: d.weightKg);
   }

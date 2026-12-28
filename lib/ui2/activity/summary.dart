@@ -717,10 +717,10 @@ double? oneRepMax(LoggedSet? s, {double? bodyKg}) {
   final load = s?.loadKg;
   if (load == null || s!.reps < 1) return null;
   final factor = 1 + s.reps / 30;
-  if (!(exerciseByKey(s.exerciseKey)?.bodyweight ?? false)) {
-    return load * factor;
-  }
-  if (!wholeBodyLifts.contains(s.exerciseKey) || (bodyKg ?? 0) <= 0) {
+  final def = exerciseByKey(s.exerciseKey);
+  if (def == null || !movesBody(def)) return load * factor;
+  // 0 kg added is a bodyweight set, as in the progress screen.
+  if (!wholeBodyLifts.contains(def.key) || load <= 0 || (bodyKg ?? 0) <= 0) {
     return null;
   }
   return (load + bodyKg!) * factor - bodyKg;

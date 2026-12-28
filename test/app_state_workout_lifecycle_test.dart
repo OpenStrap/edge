@@ -518,21 +518,28 @@ void main() {
       await finish(app);
     });
 
-    test('a strength session keeps the body weight, and no load', () async {
+    test('a strength session keeps the body weight for a dip, not a bench',
+        () async {
       await Prefs.ensureLoaded();
       addTearDown(LiveDraft.clear);
-      final app = AppState.forTesting();
       final a = allActivities.firstWhere((a) => a.track == Track.sets);
-      app.startWorkout(workoutId: 'w4-lift', type: a.typeKey);
-      LiveDraft.begin(a, weightKg: 72.5);
-      await sessionLanded('w4-lift');
-      backdate(app, const Duration(minutes: 1));
-      await app.stopWorkout();
-      await settleMs(300);
-      final row = (await sessionRow('w4-lift'))!;
-      expect(row['load_kg'], isNull);
-      expect(row['body_kg'], 72.5);
-      await finish(app);
+      for (final (key, kept) in [('dip', 72.5), ('bench_press', null)]) {
+        final app = AppState.forTesting();
+        final id = 'w4-lift-$key';
+        app.startWorkout(workoutId: id, type: a.typeKey);
+        LiveDraft.begin(a, weightKg: 72.5).put('sets', [
+          {'k': key, 'reps': 5, 'kg': 20.0}
+        ]);
+        await sessionLanded(id);
+        backdate(app, const Duration(minutes: 1));
+        await app.stopWorkout();
+        await settleMs(300);
+        final row = (await sessionRow(id))!;
+        expect(row['load_kg'], isNull);
+        expect(row['body_kg'], kept);
+        await finish(app);
+        LiveDraft.clear();
+      }
     });
 
     test('a retried stop keeps what the row already holds', () async {

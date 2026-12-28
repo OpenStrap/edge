@@ -108,7 +108,7 @@ const loadCarried = {'Rucking', 'Treadmill ruck'};
 
 /// Whether a session keeps the body weight it was done at
 /// (`sessions.body_kg`): a ruck for its share of body weight, a strength
-/// session for the lifts in [wholeBodyLifts].
+/// session for the lifts in [wholeBodyLifts], and only when it has one.
 bool keepsBodyWeight(Activity a) =>
     loadCarried.contains(a.name) || a.track == Track.sets;
 
@@ -427,6 +427,20 @@ const wholeBodyLifts = {
   'dip',
   'straight_bar_dip',
 };
+
+/// wger lifts that also move part of the body, where the logged weight is not
+/// the load either (on the pull-up machine it is even the help). Their rows do
+/// not say so, and the generated file is not for editing.
+const _partBodyWgerLifts = {
+  'wger:37abbe32-2fab-4818-8355-fffcff2dc3e3', // Weighted push-ups
+  'wger:8d333b94-148c-48f8-9154-8b13279500d1', // Weighted Crunch
+  'wger:591992cb-48ee-4b39-b790-e05b4a2c11e3', // Weighted Step-ups
+  'wger:7f834f07-fa7b-46b6-8ffa-45930b0602db', // Pull Ups on Machine
+};
+
+/// Whether [e] moves the body as well as the logged weight.
+bool movesBody(ExerciseDef e) =>
+    e.bodyweight || _partBodyWgerLifts.contains(e.key);
 
 class ExerciseDef {
   final String key;

@@ -419,6 +419,11 @@ void main() {
       expect(rm(row('pull_up', 5, 20, null)), isNull);
       expect(rm(row('push_up', 5, 20, 75)), isNull);
       expect(rm(row('pull_up', 5, null, 75)), isNull);
+      expect(rm(row('wger:37abbe32-2fab-4818-8355-fffcff2dc3e3', 5, 20, 75)), isNull);
+      expect(
+          oneRepMax(LoggedSet('dip', 5, loadKg: 0, at: DateTime(2026)),
+              bodyKg: 75),
+          isNull);
     });
 
     testWidgets('is shown as added weight, with a note', (t) async {
