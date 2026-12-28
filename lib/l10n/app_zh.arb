@@ -4886,5 +4886,22 @@
   "streakTierPhoenix": "凤凰",
   "streakDaysUnit": "{n, plural, other{天}}",
   "streakDaysCount": "{n, plural, other{{n} 天}}",
-  "streakTopTier": "最高等级"
+  "streakTopTier": "最高等级",
+  "yearWrapTitle": "你的 {year}",
+  "yearWrapBody": "到目前为止的步数、睡眠和力量训练。",
+  "yearWrapBodyDone": "步数、睡眠和力量训练。",
+  "yearWrapToGo": "{n, plural, other{还剩 {n} 天}}",
+  "yearWrapFrom": "{date}开始",
+  "yearWrapSteps": "步",
+  "yearWrapBest": "{date} {steps} 步",
+  "yearWrapLifted": "{unit} 总举重量",
+  "yearWrapLiftDays": "{n, plural, other{力量训练 {n} 天}}",
+  "yearWrapRun": "天不间断",
+  "yearWrapRunFact": "每天至少 {steps} 步",
+  "yearWrapSleep": "小时睡眠",
+  "yearWrapSleepDays": "{n, plural, other{相当于整整 {n} 天}}",
+  "yearWrapWatch": "观看",
+  "yearWrapNext": "下一页",
+  "yearWrapBack": "上一页",
+  "yearWrapClose": "关闭"
 }

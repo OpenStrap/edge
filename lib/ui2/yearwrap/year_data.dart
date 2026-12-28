@@ -11,8 +11,9 @@ const kYearWrapMinDays = 14;
 /// no lifting.
 const kYearRunSteps = 5000;
 
-/// Days in a row before the run is worth a card.
-const kYearRunMin = 7;
+/// Days in a row before the run is worth a card: it is drawn with one peg for
+/// each day, and fewer do not read as a number.
+const kYearRunMin = 20;
 
 /// The year on offer today, and whether it is still running.
 typedef YearWindow = ({int year, bool open});
@@ -171,9 +172,9 @@ List<({double steps, double sleep})> _line(
           }(),
       ];
 
-  final steps = norm(smooth(norm([for (final d in dates) byDate[d]?.steps]), 6));
+  final steps = norm(smooth(norm([for (final d in dates) byDate[d]?.steps]), 19));
   final sleep =
-      norm(smooth(norm([for (final d in dates) byDate[d]?.sleepMin]), 9));
+      norm(smooth(norm([for (final d in dates) byDate[d]?.sleepMin]), 24));
   return [
     for (var i = 0; i < dates.length; i++) (steps: steps[i], sleep: sleep[i]),
   ];

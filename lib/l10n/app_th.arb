@@ -18544,5 +18544,22 @@
   "airNightsErrorTitle": "เปรียบเทียบคืนของคุณไม่ได้",
   "airNightsErrorBody": "โหลดคุณภาพอากาศสำหรับตำแหน่งของคุณไม่ได้ ตรวจสอบการเชื่อมต่อและสิทธิ์เข้าถึงตำแหน่ง",
   "airNightsOffTitle": "สภาพอากาศและอากาศปิดอยู่",
-  "airNightsOffBody": "เปิดได้ที่ โปรไฟล์ > การเชื่อมต่อ เพื่อเปรียบเทียบคืนของคุณ"
+  "airNightsOffBody": "เปิดได้ที่ โปรไฟล์ > การเชื่อมต่อ เพื่อเปรียบเทียบคืนของคุณ",
+  "yearWrapTitle": "ปี {year} ของคุณ",
+  "yearWrapBody": "ก้าว การนอน และการยกน้ำหนักจนถึงตอนนี้",
+  "yearWrapBodyDone": "ก้าว การนอน และการยกน้ำหนัก",
+  "yearWrapToGo": "{n, plural, other{อีก {n} วัน}}",
+  "yearWrapFrom": "ตั้งแต่ {date}",
+  "yearWrapSteps": "ก้าว",
+  "yearWrapBest": "{steps} ก้าว เมื่อ {date}",
+  "yearWrapLifted": "{unit} ที่ยกได้",
+  "yearWrapLiftDays": "{n, plural, other{ยกน้ำหนัก {n} วัน}}",
+  "yearWrapRun": "วันติดต่อกัน",
+  "yearWrapRunFact": "วันละ {steps} ก้าวขึ้นไป",
+  "yearWrapSleep": "ชั่วโมงที่นอนหลับ",
+  "yearWrapSleepDays": "{n, plural, other{เท่ากับ {n} วันเต็ม}}",
+  "yearWrapWatch": "ดู",
+  "yearWrapNext": "ถัดไป",
+  "yearWrapBack": "ย้อนกลับ",
+  "yearWrapClose": "ปิด"
 }

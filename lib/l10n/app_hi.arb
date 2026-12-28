@@ -4886,5 +4886,22 @@
   "streakTierPhoenix": "फ़ीनिक्स",
   "streakDaysUnit": "{n, plural, other{दिन}}",
   "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}",
-  "streakTopTier": "सर्वोच्च स्तर"
+  "streakTopTier": "सर्वोच्च स्तर",
+  "yearWrapTitle": "आपका {year}",
+  "yearWrapBody": "अब तक के कदम, नींद और वेट ट्रेनिंग।",
+  "yearWrapBodyDone": "कदम, नींद और वेट ट्रेनिंग।",
+  "yearWrapToGo": "{n, plural, other{{n} दिन बाकी}}",
+  "yearWrapFrom": "{date} से",
+  "yearWrapSteps": "कदम",
+  "yearWrapBest": "{date} को {steps}",
+  "yearWrapLifted": "{unit} वज़न उठाया",
+  "yearWrapLiftDays": "{n, plural, other{{n} दिन वेट ट्रेनिंग}}",
+  "yearWrapRun": "दिन लगातार",
+  "yearWrapRunFact": "हर दिन {steps} या ज़्यादा कदम",
+  "yearWrapSleep": "घंटे की नींद",
+  "yearWrapSleepDays": "{n, plural, other{यानी पूरे {n} दिन}}",
+  "yearWrapWatch": "देखें",
+  "yearWrapNext": "आगे",
+  "yearWrapBack": "पीछे",
+  "yearWrapClose": "बंद करें"
 }

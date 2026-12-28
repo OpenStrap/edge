@@ -91,6 +91,7 @@ import '../profile/wearable_numbers.dart'
 import '../ui2.dart';
 import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
+import '../yearwrap/year_card.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
 import 'coach.dart';
 import 'detected_activities.dart';
@@ -3374,6 +3375,7 @@ class _HomeScreenState extends State<HomeScreen>
         // Stepping to a neighbouring day keeps the stepper on screen.
         ...dayNavRow(_day, _days, _goDay),
         const _RecoveryStallCard(),
+        const YearWrapCard(),
         const DetectedActivitiesCard(),
         const TelemetryNotice(),
         if (failed)
@@ -3533,6 +3535,7 @@ class _HomeScreenState extends State<HomeScreen>
 
       if (bare) ...[
         const _RecoveryStallCard(),
+        const YearWrapCard(),
         const DetectedActivitiesCard(),
       ],
       ...dayNavRow(_day ?? (mask ? todayLabel() : d.dayId), _days, _goDay),
@@ -3671,6 +3674,7 @@ class _HomeScreenState extends State<HomeScreen>
       ],
       if (!bare) ...[
         const _RecoveryStallCard(),
+        const YearWrapCard(),
         const DetectedActivitiesCard(),
         const CommunityNudge(),
       ],

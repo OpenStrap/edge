@@ -30,6 +30,8 @@ import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../ui2.dart';
 import '../guides/help_entry.dart' show helpScreenFor;
 import '../screens/home_screen.dart' show deviceBatteryOf;
+import '../yearwrap/year_data.dart';
+import '../yearwrap/year_story.dart';
 import 'connected_apps.dart';
 import 'devices.dart';
 import 'settings.dart';
@@ -1058,6 +1060,15 @@ class _ProfileHomeState extends State<ProfileHome> {
   void initState() {
     super.initState();
     _readVersion();
+    _readYear();
+  }
+
+  YearWrap? _year;
+
+  Future<void> _readYear() async {
+    final app = context.read<AppState>();
+    final wrap = await loadYearWrap(app.repo, yearInProfile(DateTime.now()));
+    if (mounted) setState(() => _year = wrap);
   }
 
   Future<void> _readVersion() async {
@@ -1096,6 +1107,8 @@ class _ProfileHomeState extends State<ProfileHome> {
           onEdit: () => _open(c, const EditProfile()),
           onConnections: () => _open(c, const ConnectedApps()),
           onVersionTap: () => _tapVersion(c),
+          year: _year?.window.year,
+          onYear: () => openYearStory(c, _year!),
           onHelp: () => _open(c, helpScreenFor(c)),
         ),
       );
@@ -1111,7 +1124,14 @@ class ProfileHomeView extends StatelessWidget {
   /// A band is paired. Without one, Device settings holds only Android's
   /// background-sync rows, so on iOS the row is not drawn at all.
   final bool hasBand;
-  final VoidCallback? onDevices, onEdit, onConnections, onHelp, onVersionTap;
+  /// The year there is a wrap for; null draws no row.
+  final int? year;
+  final VoidCallback? onDevices,
+      onEdit,
+      onConnections,
+      onHelp,
+      onVersionTap,
+      onYear;
   final ValueChanged<SettingsSection>? onSection;
 
   const ProfileHomeView(
@@ -1119,6 +1139,8 @@ class ProfileHomeView extends StatelessWidget {
       this.stats,
       this.version = '',
       this.hasBand = true,
+      this.year,
+      this.onYear,
       this.onDevices,
       this.onSection,
       this.onEdit,
@@ -1167,6 +1189,10 @@ class ProfileHomeView extends StatelessWidget {
                       sub: l?.profileEditProfileSub ??
                           'Sex, age, height, weight',
                       onTap: onEdit),
+                  if (year case final y?)
+                    SetRow(LucideIcons.calendar, C.orange,
+                        l?.yearWrapTitle('$y') ?? 'Your $y',
+                        onTap: onYear),
                 ]),
                 // One page each; the old single Settings page, split. Language
                 // lives in App settings; Connections is a page of its own.

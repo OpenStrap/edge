@@ -10777,5 +10777,22 @@
   "@streakUnlockNext": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
   "@streakA11y": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
   "@streakDaysCount": {"placeholders": {"n": {"type": "int"}}},
-  "streakTopTier": "Высший уровень"
+  "streakTopTier": "Высший уровень",
+  "yearWrapTitle": "Ваш {year}",
+  "yearWrapBody": "Шаги, сон и силовые тренировки на сегодня.",
+  "yearWrapBodyDone": "Шаги, сон и силовые тренировки.",
+  "yearWrapToGo": "{n, plural, one{Остался {n} день} few{Осталось {n} дня} other{Осталось {n} дней}}",
+  "yearWrapFrom": "С {date}",
+  "yearWrapSteps": "шагов",
+  "yearWrapBest": "{steps}, {date}",
+  "yearWrapLifted": "{unit} поднято",
+  "yearWrapLiftDays": "{n, plural, one{{n} день силовых тренировок} few{{n} дня силовых тренировок} other{{n} дней силовых тренировок}}",
+  "yearWrapRun": "дней подряд",
+  "yearWrapRunFact": "Каждый день от {steps} шагов",
+  "yearWrapSleep": "часов сна",
+  "yearWrapSleepDays": "{n, plural, one{Это {n} полный день} few{Это {n} полных дня} other{Это {n} полных дней}}",
+  "yearWrapWatch": "Смотреть",
+  "yearWrapNext": "Далее",
+  "yearWrapBack": "Назад",
+  "yearWrapClose": "Закрыть"
 }

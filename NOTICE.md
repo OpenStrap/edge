@@ -38,6 +38,13 @@ to its theme.
 These files, with those changes, stay under CC BY-SA 4.0, separate from the
 AGPL-licensed code. Refresh with `dart run tool/update_exercise_drawings.dart`.
 
+## Year wrap figures
+
+`lib/ui2/yearwrap/year_glyphs.dart` holds the outlines of the digits, comma and
+period of [Anybody](https://github.com/Etcetera-Type-Co/Anybody), Copyright 2020
+The Anybody Project Authors, under the SIL Open Font License 1.1
+(`assets/fonts/Anybody/OFL.txt`).
+
 ## 3D exercise figures
 
 The figures, motion clips and equipment that the app downloads for the exercises

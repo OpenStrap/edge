@@ -4886,5 +4886,22 @@
   "streakTierPhoenix": "Fénix",
   "streakDaysUnit": "{n, plural, one{día} other{días}}",
   "streakDaysCount": "{n, plural, one{{n} día} other{{n} días}}",
-  "streakTopTier": "Nivel máximo"
+  "streakTopTier": "Nivel máximo",
+  "yearWrapTitle": "Tu {year}",
+  "yearWrapBody": "Pasos, sueño y pesas hasta ahora.",
+  "yearWrapBodyDone": "Pasos, sueño y pesas.",
+  "yearWrapToGo": "{n, plural, one{Queda 1 día} other{Quedan {n} días}}",
+  "yearWrapFrom": "Desde el {date}",
+  "yearWrapSteps": "pasos",
+  "yearWrapBest": "{steps} el {date}",
+  "yearWrapLifted": "{unit} levantados",
+  "yearWrapLiftDays": "{n, plural, one{1 día de pesas} other{{n} días de pesas}}",
+  "yearWrapRun": "días seguidos",
+  "yearWrapRunFact": "{steps} pasos o más cada día",
+  "yearWrapSleep": "horas dormidas",
+  "yearWrapSleepDays": "{n, plural, one{Es 1 día entero} other{Son {n} días enteros}}",
+  "yearWrapWatch": "Ver",
+  "yearWrapNext": "Siguiente",
+  "yearWrapBack": "Atrás",
+  "yearWrapClose": "Cerrar"
 }

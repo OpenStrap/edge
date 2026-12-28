@@ -143,5 +143,10 @@ List<YearDigit> yearBlock(
   return out;
 }
 
+/// The tallest a number may stand: one or two slanted figures any taller would
+/// lean out of the screen.
+double yearNumberHeight(String number, double room) =>
+    number.length < 3 ? math.min(280, room) : room;
+
 Rect yearBounds(List<YearDigit> digits) =>
     digits.map((d) => d.box).reduce((a, b) => a.expandToInclude(b));

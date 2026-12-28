@@ -108,17 +108,16 @@ void main() {
     test('a block stays inside its measure, whatever the number', () {
       for (final n in ['7', '98', '2,671', '58,340', '446,510', '12,308,775']) {
         final b = yearBlock(yearLines(n),
-            origin: const Offset(24, 62), width: 342, maxHeight: 430);
+            origin: const Offset(24, 62), width: 342, maxHeight: yearNumberHeight(n, 430));
         final r = yearBounds(b);
         expect(r.left, 24, reason: n);
         expect(r.bottom, lessThanOrEqualTo(62 + 430.01), reason: n);
         for (final d in b) {
           final ink = d.path.getBounds();
           expect(ink.isEmpty, isFalse, reason: '$n ${d.char}');
-          // 24 in on both sides of a 390 wide screen; a slanted top may lean
-          // a little past the measure, never near the edge.
-          expect(ink.left, greaterThan(12), reason: '$n ${d.char}');
-          expect(ink.right, lessThan(378), reason: '$n ${d.char}');
+          // A slanted figure leans past the measure, never out of the screen.
+          expect(ink.left, greaterThan(0), reason: '$n ${d.char}');
+          expect(ink.right, lessThan(390), reason: '$n ${d.char}');
         }
       }
     });

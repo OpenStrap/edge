@@ -4886,5 +4886,22 @@
   "streakTierPhoenix": "Phönix",
   "streakDaysUnit": "{n, plural, one{Tag} other{Tage}}",
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
-  "streakTopTier": "Höchste Stufe"
+  "streakTopTier": "Höchste Stufe",
+  "yearWrapTitle": "Dein {year}",
+  "yearWrapBody": "Schritte, Schlaf und Krafttraining bis jetzt.",
+  "yearWrapBodyDone": "Schritte, Schlaf und Krafttraining.",
+  "yearWrapToGo": "{n, plural, one{Noch 1 Tag} other{Noch {n} Tage}}",
+  "yearWrapFrom": "Seit {date}",
+  "yearWrapSteps": "Schritte",
+  "yearWrapBest": "{steps} am {date}",
+  "yearWrapLifted": "{unit} bewegt",
+  "yearWrapLiftDays": "{n, plural, one{An 1 Krafttrainingstag} other{An {n} Krafttrainingstagen}}",
+  "yearWrapRun": "Tage hintereinander",
+  "yearWrapRunFact": "Jeden Tag mindestens {steps} Schritte",
+  "yearWrapSleep": "Stunden geschlafen",
+  "yearWrapSleepDays": "{n, plural, one{Das ist 1 voller Tag} other{Das sind {n} volle Tage}}",
+  "yearWrapWatch": "Ansehen",
+  "yearWrapNext": "Weiter",
+  "yearWrapBack": "Zurück",
+  "yearWrapClose": "Schließen"
 }

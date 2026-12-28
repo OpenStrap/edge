@@ -4886,5 +4886,22 @@
   "streakTierPhoenix": "Phénix",
   "streakDaysUnit": "{n, plural, one{jour} other{jours}}",
   "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
-  "streakTopTier": "Niveau maximal"
+  "streakTopTier": "Niveau maximal",
+  "yearWrapTitle": "Ton année {year}",
+  "yearWrapBody": "Pas, sommeil et musculation jusqu’ici.",
+  "yearWrapBodyDone": "Pas, sommeil et musculation.",
+  "yearWrapToGo": "{n, plural, one{Plus que 1 jour} other{Plus que {n} jours}}",
+  "yearWrapFrom": "Depuis le {date}",
+  "yearWrapSteps": "pas",
+  "yearWrapBest": "{steps} le {date}",
+  "yearWrapLifted": "{unit} soulevés",
+  "yearWrapLiftDays": "{n, plural, one{1 jour de musculation} other{{n} jours de musculation}}",
+  "yearWrapRun": "jours d’affilée",
+  "yearWrapRunFact": "{steps} pas ou plus chaque jour",
+  "yearWrapSleep": "heures de sommeil",
+  "yearWrapSleepDays": "{n, plural, one{Soit 1 jour entier} other{Soit {n} jours entiers}}",
+  "yearWrapWatch": "Voir",
+  "yearWrapNext": "Suivant",
+  "yearWrapBack": "Retour",
+  "yearWrapClose": "Fermer"
 }
