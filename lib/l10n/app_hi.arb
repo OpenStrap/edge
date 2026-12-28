@@ -3657,7 +3657,7 @@
   "healthWearNotUpdatedSince": "{time} से अपडेट नहीं हुआ",
   "dayStrainWornAsOf": "पहना, {time} तक का आंकड़ा",
   "bandStatusFirmwareLockedTitle": "बैंड का फ़र्मवेयर शायद उसका डेटा रोक रहा है",
-  "bandStatusFirmwareLockedReason": "यह बैंड WHOOP फ़र्मवेयर 50.43 पर चल रहा है, जो कनेक्ट होकर ऐप को जवाब दे सकता है, लेकिन जब तक बैंड पर WHOOP द्वारा साइन किया गया सदस्यता टोकन न हो, तब तक हो सकता है कि कोई रिकॉर्डिंग या लाइव हृदय गति न भेजे। डेटा न आने का एक संभावित कारण यह हो सकता है। OpenStrap वह टोकन जारी नहीं कर सकता। यहाँ पहले से सहेजा गया सब कुछ सुरक्षित है।",
+  "bandStatusFirmwareLockedReason": "यह बैंड WHOOP फ़र्मवेयर 50.43/50.44 पर चल रहा है, जो कनेक्ट होकर ऐप को जवाब दे सकता है, लेकिन जब तक बैंड पर WHOOP द्वारा साइन किया गया सदस्यता टोकन न हो, तब तक हो सकता है कि कोई रिकॉर्डिंग या लाइव हृदय गति न भेजे। डेटा न आने का एक संभावित कारण यह हो सकता है। OpenStrap वह टोकन जारी नहीं कर सकता। यहाँ पहले से सहेजा गया सब कुछ सुरक्षित है।",
   "bandStatusFirmwareLockedFix": "अगर वजह फ़र्मवेयर है, तो ऐप इसे बदल नहीं सकता और बैंड के फिर से रिकॉर्डिंग भेजते ही यह संदेश हट जाएगा",
   "settingsSleepHmmRowTitle": "प्रायोगिक नींद चरण विश्लेषण (HMM)",
   "@settingsSleepHmmRowTitle": {
@@ -4884,6 +4884,16 @@
   "alarmNotConnectedOfflineBody": "बदलाव अभी सहेजे जाते हैं और बैंड दोबारा जुड़ने पर सिंक होते हैं। कंपन जांच के लिए कनेक्शन जरूरी है।",
   "alarmSameDayNote": "बैंड एक समय में केवल एक अलार्म रखता है। लगातार अलार्म के बीच अगला सेट करने के लिए फोन जुड़ा होना चाहिए।",
   "guideAlarmAddStep": "**{group}** के नीचे **{add}** पर टैप करें, समय और एक बार या नियमित दिन चुनकर सहेजें।",
+  "historyPeriodToday": "आज",
+  "historyPeriod7d": "7 दिन",
+  "historyPeriod30d": "30 दिन",
+  "historyPeriod12m": "12 महीने",
+  "historyTypeAll": "सभी",
+  "historySessionCount": "{count, plural, one{{count} सेशन} other{{count} सेशन}}",
+  "historySessionCountType": "{count, plural, one{{count} सेशन} other{{count} सेशन}} · {type}",
+  "historyNothingInPeriod": "इस अवधि में कोई सेशन नहीं",
+  "historyNoMatch": "इन फ़िल्टर से कोई सेशन मेल नहीं खाता",
+  "historyImportsPartial": "दूसरे ऐप्स के वर्कआउट अधूरे हो सकते हैं: यहाँ सिर्फ़ वही दिखता है जो सिंक हुआ है",
   "strengthProgressTitle": "स्ट्रेंथ में प्रगति",
   "strengthProgressSub": "हर व्यायाम का इतिहास, वॉल्यूम और रिकॉर्ड",
   "strengthProgressAction": "प्रगति",
@@ -4935,5 +4945,6 @@
   "streakTierPhoenix": "फ़ीनिक्स",
   "streakDaysUnit": "{n, plural, other{दिन}}",
   "streakDaysCount": "{n, plural, one{{n} दिन} other{{n} दिन}}",
-  "streakTopTier": "सर्वोच्च स्तर"
+  "streakTopTier": "सर्वोच्च स्तर",
+  "whyHrvTooNoisy": "इस रात का HRV मापने के लिए धड़कनों के समय में बहुत ज़्यादा शोर था।"
 }

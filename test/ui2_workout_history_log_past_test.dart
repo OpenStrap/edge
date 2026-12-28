@@ -24,6 +24,12 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+/// 07:00, [ago] days back: inside the 30 days History opens on.
+DateTime _day(int ago) {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day - ago, 7);
+}
+
 class _Repo extends LocalRepository {
   _Repo(this.sessions);
   final int sessions;
@@ -51,7 +57,7 @@ class _Repo extends LocalRepository {
           'id': 'session-$i',
           'type': 'running',
           'start_ts':
-              DateTime(2026, 11, 28 - i, 7).millisecondsSinceEpoch ~/ 1000,
+              _day(i + 1).millisecondsSinceEpoch ~/ 1000,
           'duration_min': 40,
           'strain': 8.0,
           'calories': 400,

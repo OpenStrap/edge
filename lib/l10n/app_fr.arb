@@ -3657,7 +3657,7 @@
   "healthWearNotUpdatedSince": "pas mis à jour depuis {time}",
   "dayStrainWornAsOf": "Porté, à {time}",
   "bandStatusFirmwareLockedTitle": "Le firmware du bracelet retient probablement ses données",
-  "bandStatusFirmwareLockedReason": "Ce bracelet utilise le firmware WHOOP 50.43, qui peut se connecter et répondre à l’application sans envoyer ni enregistrements ni fréquence cardiaque en direct tant qu’un jeton d’abonnement signé par WHOOP n’est pas présent sur le bracelet. C’est une raison possible pour laquelle aucune donnée n’arrive. OpenStrap ne peut pas émettre ce jeton. Tout ce qui est déjà enregistré ici est en sécurité.",
+  "bandStatusFirmwareLockedReason": "Ce bracelet utilise le firmware WHOOP 50.43/50.44, qui peut se connecter et répondre à l’application sans envoyer ni enregistrements ni fréquence cardiaque en direct tant qu’un jeton d’abonnement signé par WHOOP n’est pas présent sur le bracelet. C’est une raison possible pour laquelle aucune donnée n’arrive. OpenStrap ne peut pas émettre ce jeton. Tout ce qui est déjà enregistré ici est en sécurité.",
   "bandStatusFirmwareLockedFix": "Si c’est le firmware, l’application n’y peut rien et ce message disparaît dès que le bracelet renvoie des enregistrements",
   "settingsSleepHmmRowTitle": "Stadification du sommeil expérimentale (HMM)",
   "@settingsSleepHmmRowTitle": {
@@ -4884,6 +4884,16 @@
   "alarmNotConnectedOfflineBody": "Les modifications sont enregistrées et envoyées dès que le bracelet se reconnecte. Le test de vibration nécessite une connexion.",
   "alarmSameDayNote": "Le bracelet ne garde qu'une alarme à la fois. Deux alarmes nécessitent une connexion entre elles pour armer la suivante.",
   "guideAlarmAddStep": "Sous **{group}**, touchez **{add}** pour choisir l'heure, ponctuelle ou récurrente, puis enregistrer.",
+  "historyPeriodToday": "Aujourd'hui",
+  "historyPeriod7d": "7 jours",
+  "historyPeriod30d": "30 jours",
+  "historyPeriod12m": "12 mois",
+  "historyTypeAll": "Toutes",
+  "historySessionCount": "{count, plural, one{{count} séance} other{{count} séances}}",
+  "historySessionCountType": "{count, plural, one{{count} séance} other{{count} séances}} · {type}",
+  "historyNothingInPeriod": "Aucune séance sur cette période",
+  "historyNoMatch": "Aucune séance ne correspond à ces filtres",
+  "historyImportsPartial": "Les entraînements d’autres apps peuvent être incomplets : seul ce qui a été synchronisé apparaît ici",
   "strengthProgressTitle": "Progrès en musculation",
   "strengthProgressSub": "Historique, volume et records de chaque exercice",
   "strengthProgressAction": "Progrès",
@@ -4935,5 +4945,6 @@
   "streakTierPhoenix": "Phénix",
   "streakDaysUnit": "{n, plural, one{jour} other{jours}}",
   "streakDaysCount": "{n, plural, one{{n} jour} other{{n} jours}}",
-  "streakTopTier": "Niveau maximal"
+  "streakTopTier": "Niveau maximal",
+  "whyHrvTooNoisy": "Le rythme des battements était trop bruité pour mesurer la VFC de cette nuit."
 }

@@ -3974,7 +3974,7 @@
   "healthWearNotUpdatedSince": "nicht aktualisiert seit {time}",
   "dayStrainWornAsOf": "Getragen, Stand {time}",
   "bandStatusFirmwareLockedTitle": "Die Firmware des Bands hält wahrscheinlich seine Daten zurück",
-  "bandStatusFirmwareLockedReason": "Dieses Band läuft mit WHOOP-Firmware 50.43. Sie kann sich verbinden und der App antworten, aber keine Aufzeichnungen und keine Live-Herzfrequenz senden, solange kein von WHOOP signiertes Mitgliedschafts-Token auf dem Band ist. Das ist ein möglicher Grund, warum keine Daten ankommen. OpenStrap kann dieses Token nicht ausstellen. Alles, was hier schon gespeichert ist, bleibt erhalten.",
+  "bandStatusFirmwareLockedReason": "Dieses Band läuft mit WHOOP-Firmware 50.43/50.44. Sie kann sich verbinden und der App antworten, aber keine Aufzeichnungen und keine Live-Herzfrequenz senden, solange kein von WHOOP signiertes Mitgliedschafts-Token auf dem Band ist. Das ist ein möglicher Grund, warum keine Daten ankommen. OpenStrap kann dieses Token nicht ausstellen. Alles, was hier schon gespeichert ist, bleibt erhalten.",
   "bandStatusFirmwareLockedFix": "Liegt es an der Firmware, lässt sich das in der App nicht ändern, und der Hinweis verschwindet, sobald das Band wieder Aufzeichnungen sendet",
   "guideTapMarker": "tippen",
   "guideScrollMarker": "scrollen",
@@ -4884,6 +4884,16 @@
   "alarmNotConnectedOfflineBody": "Änderungen werden gespeichert und beim nächsten Verbinden an das Band gesendet. Der Vibrationstest braucht eine Verbindung.",
   "alarmSameDayNote": "Das Band speichert jeweils nur einen Wecker. Für aufeinanderfolgende Wecker muss das Telefon dazwischen verbunden sein.",
   "guideAlarmAddStep": "Tippe unter **{group}** auf **{add}**, um die Zeit zu wählen, einmalig oder wiederkehrend festzulegen und zu speichern.",
+  "historyPeriodToday": "Heute",
+  "historyPeriod7d": "7 Tage",
+  "historyPeriod30d": "30 Tage",
+  "historyPeriod12m": "12 Monate",
+  "historyTypeAll": "Alle",
+  "historySessionCount": "{count, plural, one{1 Einheit} other{{count} Einheiten}}",
+  "historySessionCountType": "{count, plural, one{1 Einheit} other{{count} Einheiten}} · {type}",
+  "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum",
+  "historyNoMatch": "Keine Einheiten passen zu diesen Filtern",
+  "historyImportsPartial": "Workouts aus anderen Apps sind evtl. unvollständig: Hier erscheint nur, was synchronisiert wurde",
   "strengthProgressTitle": "Kraftfortschritt",
   "strengthProgressSub": "Verlauf, Volumen und Rekorde für jede Übung",
   "strengthProgressAction": "Fortschritt",
@@ -4935,5 +4945,6 @@
   "streakTierPhoenix": "Phönix",
   "streakDaysUnit": "{n, plural, one{Tag} other{Tage}}",
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
-  "streakTopTier": "Höchste Stufe"
+  "streakTopTier": "Höchste Stufe",
+  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen."
 }
