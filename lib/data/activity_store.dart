@@ -704,6 +704,13 @@ class ActivityStore {
         expected.kind == ActivityKind.nap &&
         (await tx.query('activity_suggestions',
             where: 'id = ?', whereArgs: [expected.id])).isEmpty;
+    // With no row left to say so, the nap itself tells a repeated save.
+    if (removed &&
+        (await tx.query('sleep_nap',
+            where: "start_ts = ? AND end_ts = ? AND source = 'manual'",
+            whereArgs: [startTs, endTs])).isNotEmpty) {
+      return false;
+    }
     final row = removed
         ? <String, dynamic>{
             'day_id': dayLabelOf(

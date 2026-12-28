@@ -183,6 +183,9 @@ void main() {
           save(nap.startTs, nap.endTs, edited: false), refused);
       await expectLater(save(_at(4, 0), _at(5, 0), edited: true), refused);
       expect(await save(_at(8, 0), _at(8, 40), edited: true), isTrue);
+      // The same save again is a no-op; another over that nap is refused.
+      expect(await save(_at(8, 0), _at(8, 40), edited: true), isFalse);
+      await expectLater(save(_at(8, 0), _at(8, 50), edited: true), refused);
       final saved = (await db.query('sleep_nap')).single;
       expect([saved['start_ts'], saved['end_ts'], saved['source']],
           [_at(8, 0), _at(8, 40), 'manual']);
