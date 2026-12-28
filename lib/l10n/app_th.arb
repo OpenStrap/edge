@@ -215,7 +215,7 @@
   "@profileSetupSexPreferNotToSay": {
     "description": "Sex option: prefer not to say."
   },
-  "profileSetupOtherSexNote": "แคลอรีใช้ค่าเฉลี่ยของสูตรชายและหญิง ส่วนภาระการฝึกและความหนักใช้สูตรชาย",
+  "profileSetupOtherSexNote": "แคลอรีใช้ค่าเฉลี่ยของสูตรชายและหญิง ส่วนภาระการฝึกและ Strain ใช้สูตรชาย",
   "@profileSetupOtherSexNote": {
     "description": "Note shown when 'prefer not to say' is picked."
   },
@@ -623,7 +623,7 @@
   "@devicesNoBandPaired": {
     "description": "Status card title."
   },
-  "devicesPhoneCountingBody": "โทรศัพท์นับได้เฉพาะก้าว จับคู่สายรัดเพื่อดูอัตราการเต้นหัวใจ การนอน การฟื้นตัว และอุณหภูมิ",
+  "devicesPhoneCountingBody": "โทรศัพท์นับได้เฉพาะก้าว จับคู่สายรัดเพื่อดูอัตราการเต้นหัวใจ การนอน Recovery และอุณหภูมิ",
   "@devicesPhoneCountingBody": {
     "description": "Status card body: phone only."
   },
@@ -7330,7 +7330,7 @@
   "@homeNoPlanWhyStale": {
     "description": "Reason there is no plan: the cross-day rollup they come from is being rebuilt."
   },
-  "homeNoPlanWhyNone": "ยังมีข้อมูลไม่พอสำหรับเป้าหมายก้าว ความหนัก หรือการนอน",
+  "homeNoPlanWhyNone": "ยังมีข้อมูลไม่พอสำหรับเป้าหมายก้าว Strain หรือการนอน",
   "@homeNoPlanWhyNone": {
     "description": "Reason there is no plan: no baselines are established yet."
   },
@@ -8563,7 +8563,7 @@
   "@workoutTonnageFootnotePartial": {
     "description": "Conditional clause inserted into the tonnage footnote when some sets had no weight"
   },
-  "workoutTonnageFootnoteOutro": "อย่าเปรียบเทียบยอดรวมระหว่างท่าที่ต่างกัน ไม่นับรวมในความหนักหรือการฟื้นตัว",
+  "workoutTonnageFootnoteOutro": "อย่าเปรียบเทียบยอดรวมระหว่างท่าที่ต่างกัน ไม่นับรวมใน Strain หรือ Recovery",
   "@workoutTonnageFootnoteOutro": {
     "description": "Closing sentence of the tonnage chart footnote"
   },
@@ -8606,7 +8606,7 @@
   "@workoutTrimpUnit": {
     "description": "Chart unit label, training-impulse acronym"
   },
-  "workoutDailyLoadFootnoteIntro": "นาทีในแต่ละโซนหัวใจ โซนหนักมีน้ำหนักมากกว่า ไม่มีเพดาน ต่างจากความหนัก (0–21) ",
+  "workoutDailyLoadFootnoteIntro": "นาทีในแต่ละ HR Zone โดย Zone ที่หนักกว่ามีน้ำหนักมากกว่า ไม่มีเพดาน ต่างจาก Strain (0–21) ",
   "@workoutDailyLoadFootnoteIntro": {
     "description": "First sentence of the daily load chart footnote"
   },
@@ -9145,11 +9145,11 @@
   "@dayStrainNoMinuteTraceTitle": {
     "description": "Status card title when a day has a strain score but no per-minute trace stored"
   },
-  "dayStrainNoReasonBody": "ไม่มีค่าความหนักของวันนี้",
+  "dayStrainNoReasonBody": "ไม่มีค่า Strain ของวันนี้",
   "@dayStrainNoReasonBody": {
     "description": "Fallback body text when no strain trace exists and no reason was given by the backend"
   },
-  "dayStrainScoredNoTraceBody": "ความหนักของวันคือ {strain} ไม่มีกราฟรายนาที",
+  "dayStrainScoredNoTraceBody": "Strain ของวันคือ {strain} ไม่มีกราฟรายนาที",
   "@dayStrainScoredNoTraceBody": {
     "description": "Body text when a day has a strain score but no per-minute curve stored",
     "placeholders": {
@@ -9243,7 +9243,7 @@
       }
     }
   },
-  "dayStrainInputsMeasuredCeilingNote": "แถบโซนใช้ค่าสูงสุดที่วัดได้ ส่วนความหนักใช้ค่าประมาณ",
+  "dayStrainInputsMeasuredCeilingNote": "แถบ Zone ใช้ค่าสูงสุดที่วัดได้ ส่วน Strain ใช้ค่าประมาณ",
   "@dayStrainInputsMeasuredCeilingNote": {
     "description": "Sentence noting the zone bar uses a different, measured ceiling than the strain score"
   },
@@ -13511,7 +13511,7 @@
   "@supplementYouHaveNoWakeAlarmaf3d5a": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYouHaveSetYourZones535d10": "กราฟนี้ใช้ได้กับโซนที่เราคำนวณเท่านั้น ล้างโซนที่คุณตั้งเองเพื่อใช้งาน",
+  "supplementYouHaveSetYourZones535d10": "กราฟนี้ใช้ได้กับ Zone ที่เราคำนวณเท่านั้น ล้าง Zone ที่คุณตั้งเองเพื่อใช้งาน",
   "@supplementYouHaveSetYourZones535d10": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -14273,7 +14273,7 @@
       }
     }
   },
-  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว ในวันจำลอง ต่างจากคะแนนบางส่วนเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนนการฟื้นตัวเต็มรูปแบบ",
+  "wearableBandPartial": "คะแนนบางส่วนจากอัตราการเต้นหัวใจขณะพักอย่างเดียว ในวันจำลอง ต่างจากคะแนนบางส่วนเดียวกันที่คำนวณรายวินาทีเฉลี่ยประมาณ {band} ไม่ได้เทียบกับคะแนน Recovery เต็มรูปแบบ",
   "@wearableBandPartial": {
     "description": "Confidence line under the partial (resting-HR-only) readiness value: its measured mean absolute error against the same partial score from 1 Hz data, from a synthetic validation run.",
     "placeholders": {
@@ -16745,7 +16745,7 @@
   "storageBreakdownIncomplete": "บางส่วนวัดไม่ได้และไม่ได้แสดง เปิดหน้านี้อีกครั้งเพื่อลองใหม่",
   "rowOpensOutsideApp": "เปิดนอกแอป",
   "settingsLogDayRowTitle": "วันใหม่เริ่มเวลา",
-  "settingsLogDayRowSub": "นิสัย บันทึกประจำวัน และเช็กอินประจำวันจะนับเป็นของวันก่อนหน้าจนถึงเวลานี้ ส่วนความหนัก การนอน การฟื้นตัว น้ำ คาเฟอีน และแอลกอฮอล์ยังนับตามวันปฏิทิน",
+  "settingsLogDayRowSub": "นิสัย บันทึกประจำวัน และเช็กอินประจำวันจะนับเป็นของวันก่อนหน้าจนถึงเวลานี้ ส่วน Strain การนอน Recovery น้ำ คาเฟอีน และแอลกอฮอล์ยังนับตามวันปฏิทิน",
   "settingsLogDayMidnight": "เที่ยงคืน",
   "wellnessDayChanged": "วันเปลี่ยนระหว่างที่หน้านี้เปิดอยู่ โหลดใหม่แล้ว โปรดแก้ไขอีกครั้ง",
   "aiBriefingJournalReasonsTitle": "ใช้บันทึกประจำวันประกอบคำอธิบาย",
@@ -17456,7 +17456,7 @@
   "coachLocalServeSteps": "โดยค่าเริ่มต้น Ollama และ LM Studio จะตอบเฉพาะคอมพิวเตอร์ที่ตัวเองทำงานอยู่ หากต้องการเข้าถึงจากโทรศัพท์เครื่องนี้ เฉพาะในเครือข่ายที่คุณไว้ใจ: ใน LM Studio ให้เริ่มเซิร์ฟเวอร์แล้วเปิด \"Serve on Local Network\" ส่วน Ollama ให้ตั้ง OLLAMA_HOST=0.0.0.0 แล้วเปิดใหม่ จากนั้นแทนที่ \"localhost\" ด้านบนด้วยที่อยู่ของคอมพิวเตอร์เครื่องนั้นใน Wi-Fi ของคุณ เช่น 192.168.1.20",
   "coachAddApiKey": "เพิ่มคีย์ API เพื่อใช้ผู้ให้บริการนี้",
   "coachIntroBodyApple": "ถามเกี่ยวกับสองสัปดาห์ล่าสุดของคุณได้ โมเดลนี้บันทึกข้อมูลหรือสร้างกราฟไม่ได้",
-  "activityZonesManualHidesChart": "ขณะที่ตั้งโซนของคุณเอง กราฟความหนักย้อนหลัง 28 วันจะถูกซ่อน",
+  "activityZonesManualHidesChart": "ขณะที่ตั้ง Zone ของคุณเอง กราฟความหนักย้อนหลัง 28 วันจะถูกซ่อน",
   "devicesForgetAnySensorBody": "จะไม่มีการเก็บข้อมูลจากอุปกรณ์นี้อีกจนกว่าคุณจะจับคู่ใหม่ ข้อมูลที่บันทึกไว้ในโทรศัพท์เครื่องนี้แล้วยังอยู่",
   "devicesForgetKeyedSensorBody": "จะไม่มีการเก็บข้อมูลจากอุปกรณ์นี้อีกจนกว่าคุณจะจับคู่ใหม่ คีย์จับคู่จะถูกลบออกจากโทรศัพท์เครื่องนี้ คุณจึงอาจต้องรีเซ็ตอุปกรณ์เป็นค่าจากโรงงานก่อน ข้อมูลที่บันทึกไว้ในโทรศัพท์เครื่องนี้แล้วยังอยู่",
   "pairSensorExplainerWearableMain": "ขณะที่เป็นอุปกรณ์สวมใส่ที่ใช้งานอยู่ คะแนนของคุณในวันที่ไม่มีข้อมูลจากสายรัดจะมาจากอุปกรณ์นี้ ตัวเลขจากอุปกรณ์นี้ยังอยู่ในขั้นทดลอง",
@@ -17484,7 +17484,7 @@
   "ghostSplitLabelMi": "ไมล์ {km}",
   "ghostBestStretchMi": "ได้เวลามากสุด: ไมล์ {km} เร็วกว่า {t}",
   "ghostWorstStretchMi": "เสียเวลามากสุด: ไมล์ {km} ช้ากว่า {t}",
-  "activitySummarySplitsPerKm": "สปลิตคิดต่อกิโลเมตร เพซเป็น นาที/กม.",
+  "activitySummarySplitsPerKm": "สปลิตคิดต่อกิโลเมตร Pace เป็น นาที/กม.",
   "activityExportNothingToSend": "การออกกำลังกายนี้ไม่มีอัตราการเต้นของหัวใจหรือเส้นทางเหลือในโทรศัพท์ให้ส่ง",
   "activityExportFailed": "บันทึกไฟล์ไม่ได้ ลองอีกครั้ง",
   "activityIntervalsSendRow": "ส่งไปยัง intervals.icu",
@@ -17561,9 +17561,9 @@
   "coachStatusCalendar": "กำลังอ่านปฏิทินของคุณ…",
   "coachKeyClearedEndpoint": "ล้างคีย์ API แล้ว เพราะมีการเปลี่ยนเอนด์พอยต์",
   "coachFiguresStageUnit": "ระยะ",
-  "supplementRecoveryNeedsNights": "ต้องการอีก {n} คืนจึงจะให้คะแนนการฟื้นตัวได้",
-  "supplementRecoveryNeedsSteadyNights": "ต้องมีคืนที่วัดได้สม่ำเสมอมากกว่านี้จึงจะให้คะแนนการฟื้นตัวได้",
-  "supplementRecoveryTooExtreme": "ค่าการฟื้นตัววันนี้ผิดจากประวัติของคุณมากเกินกว่าจะเชื่อถือได้ จึงไม่แสดง",
+  "supplementRecoveryNeedsNights": "ต้องการอีก {n} คืนจึงจะให้คะแนน Recovery ได้",
+  "supplementRecoveryNeedsSteadyNights": "ต้องมีคืนที่วัดได้สม่ำเสมอมากกว่านี้จึงจะให้คะแนน Recovery ได้",
+  "supplementRecoveryTooExtreme": "ค่า Recovery วันนี้ผิดจากประวัติของคุณมากเกินกว่าจะเชื่อถือได้ จึงไม่แสดง",
   "loadingPlain": "กำลังโหลด",
   "ecgFailedNotAccepted": "สายรัดไม่รับการวัดนี้ ลองอีกครั้ง",
   "manualWindowEndNotAfterStart": "เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่ม",
@@ -17571,7 +17571,7 @@
   "manualWindowTooLong": "นานเกิน 24 ชั่วโมง ตรวจสอบวันที่",
   "manualWindowInFuture": "ช่วงเวลานี้ยังมาไม่ถึง",
   "manualWindowOverlaps": "ทับซ้อนกับการออกกำลังกายที่บันทึกไว้แล้ว",
-  "manualWindowNotRecomputable": "ไม่มีข้อมูลอัตราการเต้นหัวใจของการออกกำลังกายนี้แล้ว การเปลี่ยนเวลาจะลบค่าความหนักและแคลอรี",
+  "manualWindowNotRecomputable": "ไม่มีข้อมูลอัตราการเต้นหัวใจของการออกกำลังกายนี้แล้ว การเปลี่ยนเวลาจะลบค่า Strain และแคลอรี",
   "activityReviewUnavailable": "ไม่มีคำแนะนำนี้แล้ว",
   "activityReviewChanged": "คำแนะนำนี้เปลี่ยนไปเมื่อมีข้อมูลเพิ่ม ตรวจสอบเวลาใหม่แล้วลองอีกครั้ง",
   "activityReviewEndInFuture": "เวลาสิ้นสุดอยู่ในอนาคต",
@@ -17617,7 +17617,7 @@
   "devicesKindWristBand": "สายรัดข้อมือ",
   "devicesKindStepCounter": "เครื่องนับก้าว",
   "alarmRepeatRow": "ทำซ้ำ",
-  "settingsAutomationSubAndroid": "ทำงานเมื่อซิงก์ หรือสั่งให้สายรัดสั่น",
+  "settingsAutomationSubAndroid": "ทำงานเมื่อซิงค์ หรือสั่งให้สายรัดสั่น",
   "settingsAutomationSubIos": "สั่งให้สายรัดสั่นจากคำสั่งลัด",
   "settingsDetectedWorkoutsSub": "แจ้งเตือนเมื่อตรวจพบการออกกำลังกาย รายการจะอยู่ในกิจกรรมที่ตรวจพบอยู่แล้ว",
   "settingsDetectedNapsSub": "แจ้งเตือนเมื่อมีการงีบที่ต้องตรวจสอบ รายการจะรออยู่ในกิจกรรมที่ตรวจพบอยู่แล้ว",

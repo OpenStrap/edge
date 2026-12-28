@@ -323,10 +323,11 @@ void main() {
       for (final (i, e) in exerciseLibrary
           .take(coreExerciseCount + calisthenicsExerciseCount)
           .indexed) {
-        // The calisthenics lifts have no hi/th/zh names yet: English there.
+        // Thai keeps the English names; the calisthenics lifts have none in
+        // hi or zh yet.
         for (final code in [
           ...['de', 'es', 'fr', 'it', 'pt'],
-          if (i < coreExerciseCount) ...['hi', 'th', 'zh'],
+          if (i < coreExerciseCount) ...['hi', 'zh'],
         ]) {
           expect(e.localizedLabels[code], isNotEmpty,
               reason: '${e.key} has no $code name');

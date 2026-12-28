@@ -539,7 +539,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Supino reto',
       'hi': 'बेंच प्रेस',
-      'th': 'เบนช์เพรส',
       'zh': '卧推',
     },
   ),
@@ -559,7 +558,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Supino inclinado com halteres',
       'hi': 'इनक्लाइन डम्बल प्रेस',
-      'th': 'ดัมเบลเพรสบนม้าเอียง',
       'zh': '上斜哑铃卧推',
     },
   ),
@@ -577,7 +575,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Crucifixo no cabo',
       'hi': 'केबल फ़्लाई',
-      'th': 'เคเบิลฟลาย',
       'zh': '绳索夹胸',
     },
   ),
@@ -595,7 +592,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'it': 'Piegamenti',
       'pt': 'Flexão de braço',
       'hi': 'पुश-अप',
-      'th': 'วิดพื้น',
       'zh': '俯卧撑',
     },
     bodyweight: true,
@@ -615,7 +611,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Desenvolvimento militar',
       'hi': 'ओवरहेड प्रेस',
-      'th': 'โอเวอร์เฮดเพรส',
       'zh': '过头推举',
     },
   ),
@@ -633,7 +628,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Tríceps na polia',
       'hi': 'ट्राइसेप्स पुशडाउन',
-      'th': 'ไตรเซปส์พุชดาวน์',
       'zh': '肱三头肌下压',
     },
   ),
@@ -651,7 +645,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Tríceps francês',
       'hi': 'ओवरहेड एक्सटेंशन',
-      'th': 'โอเวอร์เฮดเอ็กซ์เทนชัน',
       'zh': '过头臂屈伸',
     },
   ),
@@ -669,7 +662,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Remada curvada com barra',
       'hi': 'बारबेल रो',
-      'th': 'บาร์เบลโรว์',
       'zh': '杠铃划船',
     },
   ),
@@ -687,7 +679,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Puxada frontal',
       'hi': 'लैट पुलडाउन',
-      'th': 'แลตพูลดาวน์',
       'zh': '高位下拉',
     },
   ),
@@ -705,7 +696,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'it': 'Trazioni alla sbarra',
       'pt': 'Barra fixa',
       'hi': 'पुल-अप',
-      'th': 'พูลอัป',
       'zh': '引体向上',
     },
     bodyweight: true,
@@ -724,7 +714,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Rosca direta com barra',
       'hi': 'बारबेल कर्ल',
-      'th': 'บาร์เบลเคิร์ล',
       'zh': '杠铃弯举',
     },
   ),
@@ -742,7 +731,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Agachamento livre',
       'hi': 'बैक स्क्वाट',
-      'th': 'แบ็กสควอต',
       'zh': '颈后深蹲',
     },
   ),
@@ -760,7 +748,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Agachamento frontal',
       'hi': 'फ़्रंट स्क्वाट',
-      'th': 'ฟรอนต์สควอต',
       'zh': '颈前深蹲',
     },
   ),
@@ -778,7 +765,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Levantamento terra',
       'hi': 'डेडलिफ़्ट',
-      'th': 'เดดลิฟต์',
       'zh': '硬拉',
     },
   ),
@@ -797,7 +783,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Levantamento terra romeno',
       'hi': 'रोमानियन डेडलिफ़्ट',
-      'th': 'โรมาเนียนเดดลิฟต์',
       'zh': '罗马尼亚硬拉',
     },
   ),
@@ -814,7 +799,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Elevação pélvica',
       'hi': 'हिप थ्रस्ट',
-      'th': 'ฮิปทรัสต์',
       'zh': '臀推',
     },
   ),
@@ -831,7 +815,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Leg press',
       'hi': 'लेग प्रेस',
-      'th': 'เลกเพรส',
       'zh': '腿举',
     },
   ),
@@ -849,7 +832,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'it': 'Plank',
       'pt': 'Prancha',
       'hi': 'प्लैंक',
-      'th': 'แพลงก์',
       'zh': '平板支撑',
     },
     bodyweight: true,
@@ -869,7 +851,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
 
       'pt': 'Elevação de pernas na barra',
       'hi': 'हैंगिंग लेग रेज़',
-      'th': 'แฮงกิงเลกเรส',
       'zh': '悬垂举腿',
     },
     bodyweight: true,
@@ -888,7 +869,6 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'it': 'Dip alle parallele',
       'pt': 'Mergulho nas paralelas',
       'hi': 'डिप्स',
-      'th': 'ดิป',
       'zh': '双杠臂屈伸',
     },
     bodyweight: true,
