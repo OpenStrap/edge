@@ -126,6 +126,19 @@ void main() {
     expect(find.textContaining('snugger'), findsOneWidget);
   });
 
+  testWidgets('7 days with no reading at all: still says why', (t) async {
+    await _pump(
+        t,
+        MetricData(
+          daysAvailable: 10,
+          hrvRefusal: 'noisy_beats',
+          hrvRefusalDay: todayLabel(),
+        ));
+    await t.tap(find.text('7 days'));
+    await t.pumpAndSettle();
+    expect(find.textContaining(_latestLine), findsOneWidget);
+  });
+
   testWidgets('7 days, nothing refused: no line', (t) async {
     await _pump(t, MetricData(daysAvailable: 10, series: _series(10)));
     await t.tap(find.text('7 days'));
