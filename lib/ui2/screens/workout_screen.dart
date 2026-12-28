@@ -957,7 +957,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     ];
   }
 
-  /// Back-log a session the band never saw, or never saw the whole of.
+  /// Back-log a session the band never saw, or never saw the whole of. The
+  /// full card is for an empty History; with sessions it is [_logPastRow].
   Widget _logPastCard(BuildContext c) {
     final loc = AppLocalizations.of(c);
     return StatusCard(
@@ -972,6 +973,42 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       fix: loc?.workoutLogPastFix ?? 'Log a past workout',
       icon: LucideIcons.calendarPlus,
       onFix: () => _push(c, const LogWorkout()),
+    );
+  }
+
+  /// The same entry as one row under the numbers. As the full card it sat
+  /// below every session, and a month of them hid it (#1340).
+  Widget _logPastRow(BuildContext c) {
+    final p = P.of(c);
+    final loc = AppLocalizations.of(c);
+    return Surface(
+      onTap: () => _push(c, const LogWorkout()),
+      child: Row(
+        children: [
+          Icon(LucideIcons.calendarPlus, size: 22, color: p.on(C.domMove)),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  loc?.workoutLogPastFix ?? 'Log a past workout',
+                  style: F.body.copyWith(
+                    color: p.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  loc?.workoutLogPastRowLine ?? 'For a session the band missed',
+                  style: F.cap.copyWith(color: p.ink2),
+                ),
+              ],
+            ),
+          ),
+          Icon(LucideIcons.chevronRight, size: 18, color: p.ink3),
+        ],
+      ),
     );
   }
 
@@ -1056,6 +1093,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           style: F.cap.copyWith(color: p.ink3, height: 1.5),
         ),
       ],
+      const SizedBox(height: S.x3),
+      _logPastRow(c),
       // The import card lives UP HERE, under the numbers it feeds — at the
       // bottom of a long list nobody reached it without scrolling past every
       // session it exists to fill.
@@ -1101,8 +1140,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                 : null),
         const SizedBox(height: S.x3),
       ],
-      const SizedBox(height: S.x3),
-      _logPastCard(c),
     ];
   }
 
@@ -1943,6 +1980,7 @@ Future<ActivityResult> _finishSession(
   await LocalDb.replaceStrengthSets(id, _setRows(draft.strength.sets));
   // `stopWorkout` told open screens to re-read before that write landed.
   app.insightsRevision.value++;
+  if (draft.strength.sets.isNotEmpty) unawaited(app.syncExerciseClips());
 
   // The GPS tail is flushed by stopWorkout before it returns, so the route
   // read here is the whole route.

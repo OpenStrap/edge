@@ -175,6 +175,11 @@ class P {
     return _solve(flat, toward, Color.alphaBlend(wash(accent), card2), dark);
   }
 
+  /// [accent] as a ring arc, never text: the dark theme's colour in both
+  /// themes. On a white card it can fall below 3:1, so the number under the
+  /// ring carries the reading.
+  Color mark(Color accent) => const P(true).on(accent);
+
   /// [accent] rendered as a FILLED surface under [inkOnFill], darkened until
   /// white text on it clears [_aa]. Buttons, chips, CTA badges.
   Color fill(Color accent) => _solve(accent, const Color(0xFF000000), C.white, false);
@@ -408,6 +413,7 @@ class Motion {
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion
   /// like the rest (the guide then shows the finished state at once).
+  /// Also Home's rings filling in to their value (`_Dial`, home_screen.dart).
   static const reveal = Duration(milliseconds: 800);
 
   /// Minimum interval between live-guide plans during page animations.

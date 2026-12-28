@@ -554,11 +554,19 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final hrv = data.heart['hrv'];
     final rmssd = _reading(hrv is Map ? hrv['rmssd'] : null);
     if (rmssd == null) {
+      // A night that was measured and refused is not a night that "produced
+      // no reading": say why, and what the wearer can do about it.
+      final refused = !_hrvIsOlder(data) &&
+          hrv is Map &&
+          hrv['refusal'] == 'noisy_beats';
       return StatusCard(
         l?.wellnessNoHrvTitle ?? 'No HRV reading last night',
-        l?.wellnessNoHrvBody ??
-            'HRV is read from beat timing while you sleep, and last night '
-                'produced no reading.',
+        refused
+            ? '${l?.metricDetailHrvRefusedBody ?? "Your band's beat readings were too uneven to tell your breathing apart from measurement noise, so we left it blank rather than guess."} '
+                '${l?.metricDetailHrvRefusedFix ?? "Wearing the band a little snugger, or a finger's width higher up your arm, usually helps."}'
+            : (l?.wellnessNoHrvBody ??
+                'HRV is read from beat timing while you sleep, and last '
+                    'night produced no reading.'),
         icon: LucideIcons.activity,
       );
     }

@@ -11,6 +11,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart' show rootBundle;
 
 import '../../compute/athlete_type.dart';
+import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../theme.dart';
 import 'emblem_model.dart';
 import 'emblem_painter.dart';
@@ -220,7 +221,7 @@ class _AthleteEmblemState extends State<AthleteEmblem>
   }
 }
 
-class _SolidPainter extends CustomPainter {
+class _SolidPainter extends CustomPainter implements GuideDecoration {
   final EmblemSpec sp;
   final AthleteType type;
   final EmblemSize size;
@@ -235,7 +236,7 @@ class _SolidPainter extends CustomPainter {
       old.type != type || !identical(old.size, size) || !identical(old.sp, sp);
 }
 
-class _ArtPainter extends CustomPainter {
+class _ArtPainter extends CustomPainter implements GuideDecoration {
   final EmblemArt art;
   final _Turn turn;
   final double windowWidth;

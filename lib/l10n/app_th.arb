@@ -4704,13 +4704,13 @@
   "@investigateTimeDomain": {
     "description": "HRV table title: time-domain metrics"
   },
-  "investigateRmssd": "RMSSD",
-  "@investigateRmssd": {
-    "description": "HRV metric label: RMSSD (kept as scientific abbreviation)"
-  },
   "investigateRmssdNightly": "RMSSD รายคืน (เฉลี่ยช่วงละ 5 นาที)",
   "@investigateRmssdNightly": {
     "description": "HRV metric label: the nightly headline RMSSD, the mean of the RMSSDs of the sleep session's 5-minute windows (RMSSD kept as scientific abbreviation)"
+  },
+  "investigateRmssdWholeNight": "RMSSD ทั้งคืน (คำนวณครั้งเดียว)",
+  "@investigateRmssdWholeNight": {
+    "description": "Nerd stats, Time domain table: one RMSSD over the whole night's cleaned beats, without the 5-minute windows or per-window cleaning of the nightly figure. Labelled so it is not read as the nightly HRV, which it usually exceeds on a noisy night."
   },
   "investigateRmssdStored": "RMSSD รายคืน (ค่าประมาณแบบเดิม)",
   "@investigateRmssdStored": {
@@ -5546,6 +5546,10 @@
   },
   "metricDetailWearBandFix": "สวมอุปกรณ์ขณะนอนเพื่อเริ่มมีชุดข้อมูล",
   "metricDetailHrvNeedsBeatsFix": "กราฟนี้ต้องใช้ช่วงห่างระหว่างการเต้นแต่ละครั้งที่บันทึกขณะนอน ซึ่งได้จากอุปกรณ์ที่บันทึกการเต้นของหัวใจเท่านั้น สายรัดหน้าอกบันทึกเฉพาะระหว่างออกกำลังกาย และนาฬิกา แหวน และสายรัดหลายรุ่นรายงาน HRV ของตัวเองแทน ซึ่งอยู่ในหน้าอุปกรณ์",
+  "metricDetailHrvRefusedTitle": "ไม่มี HRV ของเมื่อคืน",
+  "metricDetailHrvRefusedBody": "ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะแยกการหายใจออกจากสัญญาณรบกวนในการวัดได้ เราจึงเว้นว่างไว้แทนการเดา",
+  "metricDetailHrvRefusedFix": "การสวมสายรัดให้กระชับขึ้นเล็กน้อย หรือสูงขึ้นไปบนแขนประมาณหนึ่งนิ้ว มักช่วยได้",
+  "metricDetailHrvRefusedLatest": "ไม่มี HRV ของคืนล่าสุด: ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะวัดได้",
   "@metricDetailWearBandFix": {
     "description": "Empty-state fix suggestion telling the user to wear the band overnight."
   },
@@ -6490,7 +6494,7 @@
   "@healthIllnessLastNightTitle": {
     "description": "Illness observation card title when the flagged night is last night"
   },
-  "healthIllnessDayTitle": "{day} อยู่นอกช่วงปกติของคุณ",
+  "healthIllnessDayTitle": "คืนก่อนหน้า {day} อยู่นอกช่วงปกติของคุณ",
   "@healthIllnessDayTitle": {
     "description": "Illness observation card title when the flagged night is an earlier day",
     "placeholders": {
@@ -7680,7 +7684,7 @@
   "@homeIllnessAmberSameNight": {
     "description": "Illness watch headline when last night sat outside the normal range (amber state, same night)."
   },
-  "homeIllnessAmberOtherNight": "{day} อยู่นอกช่วงปกติของคุณ",
+  "homeIllnessAmberOtherNight": "คืนก่อนหน้า {day} อยู่นอกช่วงปกติของคุณ",
   "@homeIllnessAmberOtherNight": {
     "description": "Illness watch headline naming a specific past night that sat outside the normal range.",
     "placeholders": {
@@ -9375,6 +9379,7 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "สำหรับการออกกำลังกายที่สายรัดพลาดไป",
   "workoutNoSessionsTitle": "ยังไม่มีการออกกำลังกายที่บันทึก",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"
@@ -9781,6 +9786,14 @@
   "activityRoutineSave": "บันทึกเป็นรูทีน",
   "activityRoutineSaved": "บันทึกเป็นรูทีนแล้ว",
   "activityRoutineStart": "เริ่มรูทีนนี้",
+  "activityRoutineHeader": "รูทีน",
+  "activityRoutineNone": "ไม่มี",
+  "activityRoutineEdit": "แก้ไขรูทีน",
+  "activityRoutineExercisesHeader": "ท่าออกกำลังกาย",
+  "activityRoutineStartNamed": "เริ่ม {name}",
+  "activityRoutineDelete": "ลบรูทีน",
+  "activityRoutineDeleteTitle": "ลบรูทีนนี้หรือไม่?",
+  "activityRoutineDeleteBody": "การออกกำลังกายที่ทำไปแล้วจะยังอยู่",
   "@activitySetupStart": {
     "description": "Button label to start a new activity session"
   },
@@ -11926,7 +11939,10 @@
   "@settingsAlertMeAtRowTitle": {
     "description": "Notification row title for the low-battery threshold"
   },
-  "settingsAlertMeAtRowSub": "เตือนเมื่อแบตเตอรี่สายรัดต่ำกว่าระดับนี้",
+  "settingsBatteryLevelsRowSub": "แจ้งเตือนหนึ่งครั้งในแต่ละระดับเมื่อแบตเตอรี่สายรัดลดลง",
+  "settingsBatteryLevelsOff": "ปิด",
+  "settingsBatteryLevelsSheetTitle": "การแจ้งเตือนแบตเตอรี่ต่ำ",
+  "settingsBatteryLevelsSheetNote": "แต่ละระดับที่เปิดไว้จะแจ้งเตือนหนึ่งครั้งเมื่อแบตเตอรี่สายรัดลดต่ำกว่าระดับนั้น และจะแจ้งอีกครั้งหลังจากชาร์จ หรือเมื่อแบตเตอรี่กลับขึ้นไปสูงกว่าระดับนั้น 10 จุด",
   "@settingsAlertMeAtRowSub": {
     "description": "Notification row subtitle for the low-battery threshold"
   },
@@ -17311,12 +17327,12 @@
   "guideStartPauseBody": "แตะ **{pause}** เพื่อหยุดเวลา และแตะ **{resume}** เพื่อทำต่อ",
   "guideLogPastTitle": "บันทึกการออกกำลังกายที่ลืมบันทึกได้ที่ไหน",
   "guideLogPastStep1": "ที่แท็บ **{tab}** เปิด **{history}**",
-  "guideLogPastStep2": "เลื่อนลงไปล่างสุดแล้วแตะ **{log}**",
+  "guideLogPastStep2": "แตะ **{log}**",
   "guideLogPastStep3": "เลือกกิจกรรม กรอกเวลาใน **{when}** แล้วแตะ **{logIt}**",
   "guideLogPastScoreTitle": "จะได้คะแนนไหม",
   "guideLogPastScoreBody": "หากสายรัดบันทึกอัตราการเต้นหัวใจของคุณในช่วงเวลานั้นไว้ และโปรไฟล์ของคุณมีอายุและเพศ การออกกำลังกายจะได้คะแนนจากข้อมูลนั้น หากไม่มี จะบันทึกโดยไม่มีคะแนน",
   "guideLogPastMissingTitle": "ไม่เห็น \"{log}\" ใช่ไหม",
-  "guideLogPastMissingBody": "อยู่ล่างสุดของ **{history}** ต่อจากรายการของคุณ เลื่อนลงไปให้สุด",
+  "guideLogPastMissingBody": "อยู่ใน **{history}** ใต้ยอดรวมและเหนือรายการของคุณ หากยังไม่มีรายการ จะอยู่ใต้ข้อความที่แจ้งเรื่องนี้",
   "guideSearchOrPick": "ค้นหาหรือเลือก",
   "guideAddNapMissingTitle": "ไม่เห็น **{naps}**?",
   "guideAddNapMissingBody": "**{naps}** อยู่ใต้ข้อมูลคืนนั้น เลื่อนลงเพื่อหาปุ่มนี้",

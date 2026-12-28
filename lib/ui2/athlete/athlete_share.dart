@@ -12,6 +12,7 @@ import '../../l10n/app_localizations.dart';
 import '../activity/poster.dart';
 import '../activity/share.dart' show shareBoundary, shareOrigin;
 import '../grammar.dart';
+import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../streak/streak_card.dart' show kStreakCardRatio;
 import '../theme.dart';
 import 'athlete_emblem.dart';
@@ -235,7 +236,7 @@ class AthleteCard extends StatelessWidget {
 }
 
 /// Ground, light, the faint large figure and the emblem.
-class _CardPainter extends CustomPainter {
+class _CardPainter extends CustomPainter implements GuideDecoration {
   final PosterFormat format;
   final Color core;
   final EmblemArt? art;

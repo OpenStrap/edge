@@ -993,28 +993,29 @@ class Hypnogram extends CustomPainter implements GuidePlot {
     SleepStage.deep: C.blue,
   };
 
-  /// Contrast each lane is drawn at against the worst surface it can sit on,
-  /// lightest lane first. Ordered so the ramp runs light to dark in BOTH
-  /// themes: awake is the palest mark and deep the darkest. On a light card
-  /// darker means more contrast; on a dark card it means less, so the targets
-  /// flip. The lowest target is still the 4.5:1 floor every mark clears.
-  static const _lightTheme = [4.6, 6.2, 8.2, 11.0];
-  static const _darkTheme = [11.0, 8.2, 6.2, 4.6];
+  /// Contrast each lane is drawn at against the worst DARK surface, lightest
+  /// lane first: awake is the palest mark and deep the darkest.
+  ///
+  /// The light theme draws the same colours, so a stage keeps its identity when
+  /// the phone switches. On a white card only deep clears 3:1 and awake is
+  /// 1.4:1: a deliberate exception (#1436), because the chart names every lane
+  /// and prints its total beside it.
+  static const _ramp = [11.0, 8.2, 6.2, 4.6];
 
   /// The lane colours as drawn. Each keeps its hue and is pushed lighter or
   /// darker until it hits its step on the ramp, so the four lanes differ by
   /// lightness as well as hue and by lane position on top of that.
-  static final _colsCache = <bool, Map<SleepStage, Color>>{};
-  static Map<SleepStage, Color> cols(P p) => _colsCache[p.dark] ??= Map.unmodifiable({
-        for (final s in SleepStage.values)
-          s: _shade(p, pigment[s]!,
-              (p.dark ? _darkTheme : _lightTheme)[s.index]),
-      });
+  /// These are marks: a word in a lane's hue goes through [P.on] ([pigment]).
+  static final _cols = Map<SleepStage, Color>.unmodifiable({
+    for (final s in SleepStage.values)
+      s: _shade(const P(true), pigment[s]!, _ramp[s.index]),
+  });
+  static Map<SleepStage, Color> cols(P p) => _cols;
 
   /// Any [hue] shaded to [lane]'s step on the ramp, so another ring drawn
   /// beside the sleep ring (the no-scores gauges) sits at the same lightness.
   static Color shadeAs(P p, Color hue, SleepStage lane) =>
-      _shade(p, hue, (p.dark ? _darkTheme : _lightTheme)[lane.index]);
+      _shade(const P(true), hue, _ramp[lane.index]);
 
   static double _worst(P p, Color c) => [p.bg, p.card, p.card2]
       .map((b) => P.contrast(c, b))

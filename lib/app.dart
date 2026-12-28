@@ -189,6 +189,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // already-running process (openAppWhenRun doesn't guarantee a fresh
       // launch) — the constructor-time check alone would miss that case.
       unawaited(app.checkPendingSiriRoute());
+      unawaited(app.syncExerciseClips());
       // Backups run on foreground, when due — there is no background scheduler
       // that works on both platforms, and a schedule that claims "daily" while
       // delivering whenever the OS feels like it is worse than one that is

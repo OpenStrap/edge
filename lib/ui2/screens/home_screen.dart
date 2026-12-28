@@ -456,10 +456,11 @@ StatusProgress? deriveStatusProgress(
   }
 }
 
-/// Draining, not charging, at or under the same default the low-battery
-/// notification uses ([NotificationPrefs.batteryPctDefault]) — this reads the
-/// shared constant rather than the user's live pref, since a color hint on
-/// Home is not worth an async prefs read on every build.
+/// Draining, not charging, under 15% ([NotificationPrefs.batteryPctDefault],
+/// the single threshold the low-battery notification used before it had
+/// levels). A fixed color hint, deliberately not tied to the user's alert
+/// levels: those warn early on purpose (30% by default), and a red battery
+/// on Home at 30% would read as an emergency it is not.
 bool lowBattery(double pct, bool charging) =>
     // Strict `<`, matching device_alerts.dart's own `fireLow` comparison —
     // the color hint should agree with the alert at the boundary, not just
@@ -1141,6 +1142,7 @@ class RingTrio extends StatelessWidget {
       );
     }
     final rings = [for (final k in _kinds(noScores)) ring(k)];
+    String? day(HomeRingKind k) => (Shown.data<HomeData>(c, k) ?? d).dayId;
     final info = d;
     final gaps = [for (final k in _kinds(noScores)) _ringOf(k, info, l, noScores: noScores)]
         .where((r) => r.why != null && !info.pendingRings.contains(r.kind) && !info.failedRings.contains(r.kind)).toList();
@@ -1216,7 +1218,8 @@ class RingTrio extends StatelessWidget {
           // size and the type gets the width instead.
           for (var i = 0; i < rings.length; i++) ...[
             if (i > 0) const SizedBox(height: S.x2),
-            _RingRow(rings[i], onTap: _open(c, rings[i].kind)),
+            _RingRow(rings[i],
+                day: day(rings[i].kind), onTap: _open(c, rings[i].kind)),
           ]
         else
           Row(
@@ -1225,7 +1228,9 @@ class RingTrio extends StatelessWidget {
               for (var i = 0; i < rings.length; i++) ...[
                 if (i > 0) const SizedBox(width: S.x3),
                 Expanded(
-                    child: _RingColumn(rings[i], onTap: _open(c, rings[i].kind)),
+                    child: _RingColumn(rings[i],
+                        day: day(rings[i].kind),
+                        onTap: _open(c, rings[i].kind)),
                   ),
               ],
             ],
@@ -1717,7 +1722,7 @@ class _RingState {
   /// reading, so it is not one.
   bool get measured => why == null && !calibrating;
 
-  Color arc(P p) => calibrating || provisional ? p.ink3 : p.on(color);
+  Color arc(P p) => calibrating || provisional ? p.ink3 : p.mark(color);
   Color ink(P p) => measured && !provisional ? p.on(color) : p.ink3;
 
   RingTarget? target(P p) => switch (aim) {
@@ -2049,16 +2054,77 @@ List<RingArc>? _stageArcs(_RingState r, P p) {
 
 /// The dial itself. An empty [frac] draws the track and nothing else — which is
 /// exactly what [Ring] already does with a zero sweep.
-class _Dial extends StatelessWidget {
+class _Dial extends StatefulWidget {
   final _RingState r;
   final double stroke;
 
-  const _Dial(this.r, {required this.stroke});
+  /// The day [r] was read for.
+  final String? day;
+
+  /// The section is being read again and [r] is the blank ring.
+  final bool waiting;
+
+  const _Dial(this.r,
+      {super.key, required this.stroke, this.day, this.waiting = false});
 
   @override
+  State<_Dial> createState() => _DialState();
+}
+
+class _DialState extends State<_Dial> {
+  /// The sweep of the last reading that showed. Kept while a refresh waits, so
+  /// the ring does not empty and fill again when the same value comes back.
+  double _to = 0;
+
+  /// Where a new tween starts: empty, or the value reduced motion landed on.
+  double _from = 0;
+
+  /// What [_to] is a reading of: its day, and whether there is one at all.
+  (String?, bool) _of = (null, false);
+
+  /// The arc moves from what it drew to what is true: from empty the first
+  /// time the ring shows a day's value (Home opening, a placeholder resolving,
+  /// a step to another day), and from the old value, not from zero, when a
+  /// sync changes it. A value that goes away takes its arc with it at once. A
+  /// rebuild with the same value does not move; reduced motion lands at once.
+  /// The sweep is animated, not `t`: `t` scales up from zero and stops at 1,
+  /// so it can draw a ring in but not take one down to a lower value.
+  @override
   Widget build(BuildContext c) {
+    final r = widget.r;
+    // The placeholder outlasts the read. An arc that moved under it would be
+    // most of the way there by the time the ring shows.
+    final hidden = widget.waiting || PendingContent.covers(c);
+    if (!hidden) {
+      // Calibrating dashes count nights, not a reading.
+      final read = r.calibrating ? null : r.frac;
+      final of = (widget.day, read != null);
+      // Another day, or no reading on one side: nothing to move from.
+      if (of != _of) _from = 0;
+      _of = of;
+      _to = read ?? 0;
+    }
+    // No tween here: a zero duration does not stop one that is running.
+    if (!Motion.enabled(c)) {
+      _from = _to;
+      return _paint(c, hidden ? 0 : _to);
+    }
+    return TweenAnimationBuilder<double>(
+      key: ValueKey(_of),
+      tween: Tween(begin: _from, end: _to),
+      duration: Motion.reveal,
+      curve: Curves.easeOutCubic,
+      builder: (c, swept, _) => _paint(c, hidden ? 0 : swept),
+    );
+  }
+
+  Widget _paint(BuildContext c, double swept) {
     final p = P.of(c);
+    final r = widget.r, stroke = widget.stroke;
     final stages = r.z == null && !r.calibrating ? _stageArcs(r, p) : null;
+    // The stage arcs keep their split while the night's sweep moves. At rest
+    // [swept] is exactly the sweep, so they are the night's own fractions.
+    final to = r.frac ?? 0, k = to > 0 ? swept / to : 1.0;
     return CustomPaint(
         size: Size.infinite,
         // Calibrating draws as discrete dashes filling in night by night;
@@ -2092,12 +2158,13 @@ class _Dial extends StatelessWidget {
                 stroke: stroke, segments: r.need ?? 24,
                 )
             : stages != null
-            ? StageRing(stages, p.track,
-                stroke: stroke, t: animate(c, 1), background: p.card,
+            ? StageRing(
+                [for (final a in stages) RingArc(a.color, a.fraction * k)],
+                p.track,
+                stroke: stroke, background: p.card,
                 )
-            : Ring(r.frac ?? 0, r.arc(p), p.track,
+            : Ring(swept, r.arc(p), p.track,
                 stroke: stroke,
-                t: animate(c, 1),
                 solid: r.measured,
                 background: p.card,
                 target: r.target(p),
@@ -2111,8 +2178,9 @@ class _Dial extends StatelessWidget {
 /// accessibility step, and nothing about "7h 45m" gets shorter.
 class _RingColumn extends StatelessWidget {
   final _RingState r;
+  final String? day;
   final VoidCallback? onTap;
-  const _RingColumn(this.r, {this.onTap});
+  const _RingColumn(this.r, {this.day, this.onTap});
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -2126,7 +2194,9 @@ class _RingColumn extends StatelessWidget {
               child: Stack(alignment: Alignment.center, children: [
                 Positioned.fill(child: Slow(section: r.kind,
                   memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r, stroke: 7),
+                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
+                    key: ValueKey(r.kind), stroke: 7, day: day,
+                    waiting: Shown.waiting(c, r.kind)),
                 )),
                 Icon(r.icon, size: 20, color: r.ink(P.of(c))),
               ]),
@@ -2142,8 +2212,9 @@ class _RingColumn extends StatelessWidget {
 /// The accessibility layout: ring left, type in the width it needs.
 class _RingRow extends StatelessWidget {
   final _RingState r;
+  final String? day;
   final VoidCallback? onTap;
-  const _RingRow(this.r, {this.onTap});
+  const _RingRow(this.r, {this.day, this.onTap});
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -2158,7 +2229,9 @@ class _RingRow extends StatelessWidget {
               child: Stack(alignment: Alignment.center, children: [
                 Positioned.fill(child: Slow(section: r.kind,
                   memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r, stroke: 5),
+                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
+                    key: ValueKey(r.kind), stroke: 5, day: day,
+                    waiting: Shown.waiting(c, r.kind)),
                 )),
                 Icon(r.icon, size: 15, color: r.ink(P.of(c))),
               ]),
@@ -2373,6 +2446,13 @@ class HomeData {
   /// as one.
   final String? heldOverNight;
 
+  /// Today's night is actively being worked out: the band's records have
+  /// reached the app, the night is not settled yet (`status.overnight_state
+  /// == 'building'`). Distinguishes "still arriving" from "nothing arrived"
+  /// (`missing` — the band was not worn or not synced) for a held-over
+  /// night: only the settling case may hold a dated verdict back.
+  final bool overnightBuilding;
+
   /// The illness watch's own state — 'green' / 'amber' / 'red', or null before
   /// it has the 7 nights of baseline it needs. Home renders it only when it is
   /// amber or red; see the exception noted at the top of this file.
@@ -2442,6 +2522,7 @@ class HomeData {
     this.bedtime = Metric.empty,
     this.strainTarget,
     this.heldOverNight,
+    this.overnightBuilding = false,
     this.illnessState,
     this.illnessDay,
     this.illnessZ,
@@ -2466,7 +2547,11 @@ class HomeData {
   /// The three illness fields, replaced together. Test-facing sugar, and they
   /// travel as a set on purpose — they are read as one envelope, and setting
   /// one without the others describes a state the pipeline cannot produce.
-  HomeData copyOrIllness(String? state, String? day, double? z) => HomeData(
+  HomeData copyOrIllness(String? state, String? day, double? z,
+          {String? recoveryState,
+          String? heldOverNight,
+          bool? overnightBuilding}) =>
+      HomeData(
         name: name,
         dayId: dayId,
         readiness: readiness,
@@ -2489,13 +2574,14 @@ class HomeData {
         hrvProvisional: hrvProvisional,
         respProvisional: respProvisional,
         skinTempProvisional: skinTempProvisional,
-        heldOverNight: heldOverNight,
+        heldOverNight: heldOverNight ?? this.heldOverNight,
+        overnightBuilding: overnightBuilding ?? this.overnightBuilding,
         illnessState: state,
         illnessDay: day,
         illnessZ: z,
         insightsStale: insightsStale,
         absentDiag: absentDiag,
-        recoveryState: recoveryState,
+        recoveryState: recoveryState ?? this.recoveryState,
         readinessUpdate: readinessUpdate,
         hrv: hrv,
         baselines: baselines,
@@ -2740,6 +2826,8 @@ class HomeData {
         name: profile['name']?.toString(),
       dayId: (today['status'] as Map?)?['today_day']?.toString(),
       heldOverNight: heldOver,
+      overnightBuilding:
+          ((today['status'] as Map?)?['overnight_state']?.toString()) == 'building',
       illnessState: illness is Map ? illness['state']?.toString() : null,
       illnessDay: illness is Map ? illness['date']?.toString() : null,
       illnessZ: illness is Map ? (illness['z'] as num?)?.toDouble() : null,
@@ -3691,6 +3779,21 @@ class _HomeScreenState extends State<HomeScreen>
     // rule as the push: older verdicts live in Observations, not on Home.
     final day = d.illnessDay;
     if (day == null || !isRecentFindingDate(day, today: today)) return null;
+    // The night just ended is not settled yet: still arriving
+    // (night_in_progress — the ring says "Sleeping…") or being finalised
+    // (provisional). The only verdict there is would be an OLDER night's,
+    // shown above that ring as if it were last night. The same while a
+    // held-over night is actively BUILDING (the band's records arrived, the
+    // night is still being worked out). A held-over night with nothing
+    // arriving (overnight_state 'missing': the band was not worn or not
+    // synced) is not settling — the dated verdict stays, it says which night
+    // it is about. Once settled the verdict is still there; it does not
+    // expire with this hold.
+    if (d.recoveryState == 'night_in_progress' ||
+        d.recoveryState == 'provisional' ||
+        (d.heldOverNight != null && d.overnightBuilding)) {
+      return null;
+    }
     final l = AppLocalizations.of(c);
 
     final sameNight = day == today;
@@ -3703,7 +3806,7 @@ class _HomeScreenState extends State<HomeScreen>
             : sameNight
                 ? (l?.homeIllnessAmberSameNight ?? 'Last night sat outside your normal range')
                 : (l?.homeIllnessAmberOtherNight(prettyDay(d.illnessDay, l)) ??
-                    '${prettyDay(d.illnessDay, l)} sat outside your normal range'),
+                    'The night ending ${prettyDay(d.illnessDay, l)} sat outside your normal range'),
         z == null
             ? (l?.homeIllnessBodyNoZ ??
                 'Your resting heart rate has been above your usual over recent nights. A pattern, not a cause.')
