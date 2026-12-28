@@ -57,7 +57,7 @@ void main() {
       await pumpUntil(t, () => emblemDrawn(t));
       expect(t.takeException(), isNull);
       await t.scrollUntilVisible(
-          find.textContaining('Calculated from your last 90 days'), 200,
+          find.textContaining('Estimated from your last 90 days'), 200,
           scrollable: find.byType(Scrollable).first);
       expect(t.takeException(), isNull);
     });

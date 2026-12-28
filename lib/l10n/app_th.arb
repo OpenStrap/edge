@@ -11950,7 +11950,7 @@
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "แจ้งเตือนเมื่อมีคะแนนการฟื้นตัวตอนเช้าหรือเมื่อประเภทนักกีฬาของคุณเปลี่ยน",
+  "settingsRecoveryReadyRowSub": "แจ้งเตือนเมื่อมีคะแนน Recovery ตอนเช้าหรือเมื่อประเภทนักกีฬาของคุณเปลี่ยน",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
