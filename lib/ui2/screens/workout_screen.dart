@@ -1054,6 +1054,38 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     ];
   }
 
+  Widget _summaryTiles(BuildContext c, _WorkoutData d) {
+    final p = P.of(c);
+    final loc = AppLocalizations.of(c);
+    return Row(children: [
+        Expanded(child: _sum(p, '${d.workoutsTracked ?? d.workouts.length}',
+            loc?.workoutTrackedLabel ?? 'Tracked')),
+        const SizedBox(width: S.x3),
+        Expanded(child: _sum(p, '${d.weekCount}',
+            loc?.workoutThisWeek ?? 'This week')),
+        const SizedBox(width: S.x3),
+        // Vitals only: the For you headline's figure, in place of summed
+        // strain.
+        if (VitalsOnlyMode.instance.on)
+          Expanded(
+              child: _sum(
+                  p,
+                  _zoneWeekTotalText(d) ??
+                      (d.zoneReadFailed || !d.zonesRead
+                          ? '–' // not read, or reads failed: not "None"
+                          : (loc?.workoutNoneLabel ?? 'None')),
+                  loc?.workoutZoneMinutesTileLabel ?? 'Zone min, 7 days'))
+        else
+        Expanded(
+            child: _sum(
+                p,
+                d.weekLoad == null
+                    ? (loc?.workoutNoneLabel ?? 'None')
+                    : d.weekLoad!.round().toString(),
+                loc?.workoutWeeklyLoadLabel ?? 'Weekly load')),
+      ]);
+  }
+
   List<Widget> _history(BuildContext c, _WorkoutData d) {
     final p = P.of(c);
     final loc = AppLocalizations.of(c);
@@ -1072,6 +1104,11 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           _typeChips(c, [type]),
         ],
         const SizedBox(height: S.x3),
+        // The same tiles 12 months shows: the filters don't change them.
+        if ((d.workoutsTracked ?? 0) > 0) ...[
+          _summaryTiles(c, d),
+          const SizedBox(height: S.x3),
+        ],
         if (!never)
           Text(_emptyLine(c), style: F.cap.copyWith(color: p.ink2))
         else
@@ -1126,33 +1163,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         (n == 1 ? '1 session' : '$n sessions');
     return [
       ..._suggestionCards(c, d),
-      Row(children: [
-        Expanded(child: _sum(p, '${d.workoutsTracked ?? d.workouts.length}',
-            loc?.workoutTrackedLabel ?? 'Tracked')),
-        const SizedBox(width: S.x3),
-        Expanded(child: _sum(p, '${d.weekCount}',
-            loc?.workoutThisWeek ?? 'This week')),
-        const SizedBox(width: S.x3),
-        // Vitals only: the For you headline's figure, in place of summed
-        // strain.
-        if (VitalsOnlyMode.instance.on)
-          Expanded(
-              child: _sum(
-                  p,
-                  _zoneWeekTotalText(d) ??
-                      (d.zoneReadFailed || !d.zonesRead
-                          ? '–' // not read, or reads failed: not "None"
-                          : (loc?.workoutNoneLabel ?? 'None')),
-                  loc?.workoutZoneMinutesTileLabel ?? 'Zone min, 7 days'))
-        else
-        Expanded(
-            child: _sum(
-                p,
-                d.weekLoad == null
-                    ? (loc?.workoutNoneLabel ?? 'None')
-                    : d.weekLoad!.round().toString(),
-                loc?.workoutWeeklyLoadLabel ?? 'Weekly load')),
-      ]),
+      _summaryTiles(c, d),
       // The seam, said where the two numbers sit next to each other. "This
       // week" counts every session you did; "Weekly load" counts only the ones
       // this band watched — and without this line the gap between them reads
