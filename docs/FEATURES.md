@@ -26,14 +26,17 @@ so a workout counts the same for a fit person with a low resting HR as for anyon
 It needs three days of your data before it shows a number. Nightly HRV is RMSSD from one
 estimator, and a night where the beat detector over-counts is refused rather than scored.
 
+Air and your nights: with the weather integration on, compares resting heart rate and HRV on
+the nights after bad-air days with the nights after clean ones, over the last 92 days.
+
 ## Activity
 
 Auto-detected workouts, live workout tracking with GPS routes, heart-rate zones you can
 edit, and GPX export. Interval workouts come with quick plans (Tabata and friends), remember
 the last plan you ran, and buzz your band at every work and rest change.
-A finished outdoor workout gets a one-line note when it was hot or
-high up, since both can raise heart rate for the same effort. It only explains the numbers, it
-never changes them (the heat part needs the weather integration turned on).
+A finished outdoor workout gets a one-line note when it was hot,
+high up or the air quality was poor, since each can raise heart rate for the same effort. It only explains the numbers, it
+never changes them (the heat and air parts need the weather integration turned on).
 
 Strength progress: every exercise you log sets for gets its own history, with the heaviest
 set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from

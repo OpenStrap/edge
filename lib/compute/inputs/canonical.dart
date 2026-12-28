@@ -38,6 +38,7 @@ import 'garmin_inputs.dart';
 import 'miband_inputs.dart';
 import 'oura_inputs.dart';
 import 'pebble_inputs.dart';
+import 'raw_inputs.dart';
 import 'sparse_inputs.dart';
 import 'ultrahuman_inputs.dart';
 import 'validation_bands.dart';
@@ -494,9 +495,12 @@ Future<Substrate> wearableSubstrate(
     kColmiFamily => colmiSubstrate(wearable.$1, from, to),
     kOuraFamily => ouraSubstrate(wearable.$1, from, to),
     // Every other family with an HR cadence: its HR rows, and the skin
-    // temperature on them when it declares one.
-    final f => sparseHrSubstrate(f, wearable.$1, from, to,
-        withSkinTemp: declaredSignals(f).contains(InputSignal.skinTempC)),
+    // temperature on them when it declares one (a Polar Loop only records it).
+    final f => _withOwnBeats(
+        await sparseHrSubstrate(f, wearable.$1, from, to,
+            withSkinTemp: declaredSignals(f).contains(InputSignal.skinTempC) ||
+                f == kPolarLoopFamily),
+        f, wearable.$1, from, to),
   };
   if (!own.isEmpty || columnFor(wearable.$2) == null) {
     return withStrapSessions(own, from, to);
@@ -505,6 +509,18 @@ Future<Substrate> wearableSubstrate(
       Substrate.fromJson(own.toJson()..['device_family'] = wearable.$2),
       from,
       to);
+}
+
+/// [sub] with the wearable's own beats, for a family that can bank them
+/// ([kRawFamilies]); [sub] itself when it banked none.
+Future<Substrate> _withOwnBeats(
+    Substrate sub, String family, String deviceId, int from, int to) async {
+  if (sub.isEmpty || !kRawFamilies.contains(family)) return sub;
+  final beats = await deviceBeats(family, deviceId, from, to);
+  if (beats.isEmpty) return sub;
+  return Substrate.fromJson(sub.toJson()
+    ..['rr_ts_ms'] = [for (final b in beats) b.$1]
+    ..['rr_ms'] = [for (final b in beats) b.$2]);
 }
 
 /// Seconds past a session's end a strap's rows still take over: the tail
@@ -642,13 +658,17 @@ Substrate _withStrapBeats(Substrate sub, List<Map<String, Object?>> beats) {
 /// primary band left empty and the device staged none: staged off a ring
 /// whose records carry more than HR ([ultrahumanNight]); unstaged, the window
 /// alone, off a Colmi's or an Oura's HR ([colmiNight], [ouraNight]), which
-/// comes after the ring's own night and stands only where that one does not. Null otherwise, which is
+/// comes after the ring's own night and stands only where that one does not;
+/// or staged off the raw seconds a wearable banked ([rawNight]), which comes
+/// ahead of its own hypnogram. Null otherwise, which is
 /// every WHOOP-only install.
 Future<VendorNight?> wearableNight(int from, int to) async =>
     switch (await activeWearable()) {
       (final id, kUltrahumanFamily) => ultrahumanNight(id, from, to),
       (final id, kColmiFamily) => colmiNight(id, from, to),
       (final id, kOuraFamily) => ouraNight(id, from, to),
+      (final id, final f) when kRawFamilies.contains(f) =>
+        rawNight(f, id, from, to),
       _ => null,
     };
 
@@ -1148,13 +1168,17 @@ SeriesMethod Function(String key)? seriesMethodFor(
   bool strapNight = false,
   bool provisionalReadiness = false,
   bool deviceHrvNight = false,
+  Object? rawNight,
 }) {
   final fam = methodFamily(family);
   if (fam == null) return null;
   final admitted = kDeviceRmssdFamilies.contains(family);
   // A ring night a strap's beats own ([ouraStrapOwnsNight]).
   final strapBeats = strapNight && family == kOuraFamily;
-  final column = strapBeats ? kOuraStrapNightColumn : columnFor(family);
+  final column = strapBeats
+      ? kOuraStrapNightColumn
+      : rawColumn(columnFor(family), rawNight);
+  final ownBeats = rawNight is Map && rawNight['beats'] == true;
   return (key) => switch (column?[kSeriesKeyRow[key]]) {
     // PE-1: an admitted wearable's own night RMSSD, and the readiness and
     // composite z of a night that took it, are ours under the device-HRV
@@ -1199,7 +1223,7 @@ SeriesMethod Function(String key)? seriesMethodFor(
     _ when column != null &&
         family != kOuraFamily &&
         kStrapBeatSeriesKeys.contains(key) => (
-      method: kRrStrapMethod,
+      method: ownBeats ? kRrRingMethod : kRrStrapMethod,
       family: fam,
       cls: MetricClass.ours.name,
     ),
@@ -1243,7 +1267,9 @@ SeriesMethod Function(String key)? seriesMethodFor(
 /// if a wearable's estimates are wanted there.
 Map<String, dynamic> withoutWearableEstimates(Map<String, dynamic> b) {
   final family = b['device_family'] as String?;
-  final of = columnFor(family) == null ? null : seriesMethodFor(family);
+  final of = columnFor(family) == null
+      ? null
+      : seriesMethodFor(family, rawNight: b['raw_night']);
   final scalars = b['scalars'];
   if (of == null || scalars is! Map) return b;
   // A row the column serves as unavailable is not this wearable's number
@@ -1311,8 +1337,9 @@ const Map<String, String> kEnvelopeSeriesKey = {
 /// `unavailable`; its `note` is the reason. A 1 Hz band's day is left
 /// exactly as it is: no stamp there means ours at `hr_1hz`, which its
 /// `metric_method` rows also say per key, so no band payload moves.
-void tagEnvelopes(Map? clinical, String? family) {
+void tagEnvelopes(Map? clinical, String? family, {Object? rawNight}) {
   final of = seriesMethodFor(family,
+      rawNight: rawNight,
       deviceHrvNight: clinical != null && deviceHrvNight({'clinical': clinical}));
   if (clinical == null || of == null || columnFor(family) == null) return;
   for (final MapEntry(:key, :value) in clinical.entries) {
@@ -1474,7 +1501,7 @@ Future<Map<String, Map<String, Object?>>?> dayCells(String date) async {
           await ouraStrapOwnsNight(
               wearable.$1, (stored['sleep'] as Map?)?['window'])
       ? kOuraStrapNightColumn
-      : column;
+      : rawColumn(column, stored['raw_night'])!;
   final cells = resolveCells(
     served,
     day: day,
