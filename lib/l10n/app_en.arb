@@ -5887,6 +5887,22 @@
   "@metricDetailHrvNeedsBeatsFix": {
     "description": "Empty HRV chart fix when no band is paired: the chart needs overnight beat intervals (only a device that records beats supplies them); a chest strap records only during workouts, and many wearables report their own HRV instead."
   },
+  "metricDetailHrvRefusedTitle": "No HRV for last night",
+  "@metricDetailHrvRefusedTitle": {
+    "description": "Metric detail (HRV), Today tab: title of the card shown when last night's HRV was measured but refused as too noisy."
+  },
+  "metricDetailHrvRefusedBody": "Your band's beat readings were too uneven to tell your breathing apart from measurement noise, so we left it blank rather than guess.",
+  "@metricDetailHrvRefusedBody": {
+    "description": "Metric detail (HRV), Today tab: why last night's HRV is blank. The band's beat-to-beat readings looked like measurement noise rather than breathing, so the app left it empty instead of guessing."
+  },
+  "metricDetailHrvRefusedFix": "Wearing the band a little snugger, or a finger's width higher up your arm, usually helps.",
+  "@metricDetailHrvRefusedFix": {
+    "description": "Metric detail (HRV): what the wearer can do about a night refused as too noisy, i.e. wear the band snugger or a little higher up the arm."
+  },
+  "metricDetailHrvRefusedLatest": "No HRV for your latest night: your band's beat readings were too uneven to measure it.",
+  "@metricDetailHrvRefusedLatest": {
+    "description": "Metric detail (HRV), 7/30-day tabs: line under the latest reading saying the newest night has no HRV because the band's beat readings were too uneven."
+  },
   "metricDetailBreakdownLinkTitle": "Breakdown",
   "@metricDetailBreakdownLinkTitle": {
     "description": "Title of the doorway row from the Steps metric screen (Today only) into the day's step breakdown."
