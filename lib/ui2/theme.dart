@@ -143,6 +143,12 @@ class P {
 
   /// The colour an elevated surface casts. Black in the dark theme: a navy
   /// shadow is lighter than the dark page and reads as a glow, not a shadow.
+  /// The ground behind the exercise figure, light enough in dark mode for black
+  /// plates to stand out, its second ink, and the rest that drains over it.
+  Color get stage => dark ? const Color(0xFF3F4C5E) : C.n200;
+  Color get stageInk2 => dark ? ink : C.n600;
+  Color get stageRest => dark ? const Color(0xFF0F766E) : const Color(0xFF8FD9CF);
+
   Color get shadow => dark ? const Color(0xFF000000) : C.n900;
 
   Color get ink => dark ? const Color(0xFFF1F5F9) : C.n900;
@@ -316,6 +322,24 @@ class F {
 
   // Numerals — a parallel display ramp. Tabular, so a live value never jitters
   // its own layout as digits change.
+  // The two above 48 are the live strength screen's: read from the floor, with
+  // the phone an arm away.
+  static const n120 = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 120,
+      height: 1,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -2.4,
+      fontFeatures: _tab);
+  static const n60 = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 60,
+      height: 1,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -1.2,
+      fontFeatures: _tab);
   static const n48 = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,

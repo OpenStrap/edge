@@ -547,6 +547,11 @@
   "roughNightDoNotAskAgain": "दोबारा न पूछें",
   "roughNightSeveralMoved": "रात के कई माप एक साथ बदले",
   "roughNightJoinLast": "{rest} और {last}",
+  "roughNightDrinkAsk": "क्या आपने कल रात शराब पी थी?",
+  "roughNightDrinkYes": "हाँ",
+  "roughNightDrinkNo": "नहीं",
+  "roughNightDrinkHeading": "आपकी रात पर इसका असर",
+  "roughNightDrinkRow": "{name} {value}, आमतौर पर {usual} ({delta})",
   "driverBreakdownHigherThanUsual": "आपके सामान्य से अधिक",
   "driverBreakdownLowerThanUsual": "आपके सामान्य से कम",
   "driverBreakdownRightOnUsual": "{now} · आपके सामान्य के बिल्कुल अनुरूप",
@@ -2298,6 +2303,7 @@
   "activityLiveNextExercise": "अगला व्यायाम",
   "activityLiveNextLabel": "अगला",
   "activityLiveNextPose": "अगला आसन",
+  "activityLivePreviousPose": "पिछला आसन",
   "activityLiveNextRest": "आराम · {time}",
   "activityLiveNextWork": "काम · {time}",
   "activityLiveNoHrBody": "बैंड कनेक्ट नहीं है, इसलिए इस सेशन के लिए कोई डेटा नहीं आ रहा।",
@@ -2367,6 +2373,8 @@
   "activityLiveWorkWord": "काम",
   "activityLiveYouLabel": "आप",
   "activityLiveZoneLabel": "ज़ोन {z}",
+  "activityLiveLogSetNumber": "सेट {n} दर्ज करें",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "सेट दर्ज करें",
   "activityLiveRestOverAnnounce": "आराम खत्म",
   "activityLiveSkipRest": "आराम छोड़ें",
@@ -2484,7 +2492,7 @@
   "settingsBatteryLevelsSheetTitle": "कम बैटरी की चेतावनियाँ",
   "settingsBatteryLevelsSheetNote": "चालू किया गया हर स्तर बैटरी के उससे नीचे जाने पर एक बार चेतावनी देता है। चार्ज करने के बाद, या बैटरी के उससे 10 अंक ऊपर जाने पर, यह फिर से चेतावनी देता है।",
   "settingsRecoveryReadyRowTitle": "रिकवरी तैयार",
-  "settingsRecoveryReadyRowSub": "जब आपका सुबह का रिकवरी स्कोर आता है तो एक नोट",
+  "settingsRecoveryReadyRowSub": "जब आपका सुबह का रिकवरी स्कोर आए या आपका एथलीट प्रकार बदले तो एक नोट",
   "settingsWeeklyLookbackRowTitle": "साप्ताहिक लुकबैक",
   "settingsWeeklyLookbackRowSub": "रविवार शाम, लेकिन केवल उस सप्ताह के लिए जिसमें वास्तव में कुछ मिला हो। ज़्यादातर सप्ताह शांत रहते हैं",
   "settingsDetectedWorkoutsRowTitle": "पहचाने गए वर्कआउट",
@@ -4104,7 +4112,7 @@
   "guideStartStep1": "**{tab}** टैब पर **{card}** कार्ड पर टैप करें।",
   "guideStartStep2": "अपनी गतिविधि ढूँढें: **{search}** में लिखें, या सूची में से चुनें।",
   "guideStartStep3": "ब्योरा जाँचें, फिर **{start}** पर टैप करें।",
-  "guideStartStep4": "रोकने के लिए लाल चौकोर (**{finish}**) पर टैप करें। आप अपने सेशन के सारांश पर पहुँचेंगे।",
+  "guideStartStep4": "रोकने के लिए लाल चौकोर (**{finish}**) पर टैप करें। स्ट्रेंथ वर्कआउट में **{pause}** पर, फिर **{finish}** पर टैप करें और पुष्टि करें। आप अपने सेशन के सारांश पर पहुँचेंगे।",
   "guideStartNoBandTitle": "बैंड कनेक्ट नहीं है?",
   "guideStartNoBandBody": "फिर भी आप सेशन शुरू कर सकते हैं। डिस्कनेक्ट किया हुआ बैंड हृदय गति नहीं देता, लेकिन कोई दूसरा कनेक्ट किया हुआ हृदय गति सेंसर दे सकता है।",
   "guideStartPauseTitle": "ब्रेक चाहिए?",
@@ -4467,6 +4475,65 @@
       }
     }
   },
+  "atypeTitle": "एथलीट प्रकार",
+  "atypeMeasured": "3 में से {count} मापे गए",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "अभी कोई प्रकार नहीं",
+  "atypeNoneBody": "प्रकार के लिए नीचे की तीनों रीडिंग चाहिए। 3 में से {count} मापी गईं।",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "आपकी तीन रीडिंग",
+  "atypeEngine": "पावर",
+  "atypeRebound": "रीजेनरेशन",
+  "atypeDurability": "सहनशक्ति",
+  "atypeHigh": "उच्च",
+  "atypeLow": "कम",
+  "atypeNeedsEngine": "रूट और हृदय गति के साथ कुछ आउटडोर दौड़ और प्रोफ़ाइल में आपकी उम्र व लिंग चाहिए",
+  "atypeNeedsRebound": "3 वर्कआउट चाहिए जिनमें खत्म होने के बाद कम से कम एक मिनट की हृदय गति हो",
+  "atypeNeedsDurability": "हृदय गति के साथ 30 मिनट या ज़्यादा के 3 एक समान गति वाले सेशन चाहिए: दौड़, पैदल, साइकिल या रोइंग",
+  "atypeClosest": "सबसे नज़दीकी बदलाव: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "आपके पिछले 90 दिनों के डेटा से अनुमानित। ट्रेनिंग के साथ बदलता है।",
+  "atypeChangedTitle": "आपका एथलीट प्रकार बदल गया",
+  "atypeChangedBody": "{old} से {type}। {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "ज़्यादा पावर, तेज़ रीजेनरेशन, मज़बूत सहनशक्ति।",
+  "atypeRaider": "ज़्यादा पावर और तेज़ रीजेनरेशन; सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeKnight": "ज़्यादा पावर और मज़बूत सहनशक्ति; रीजेनरेशन में बढ़ने की गुंजाइश है।",
+  "atypeBerserker": "ज़्यादा पावर; रीजेनरेशन और सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeRanger": "तेज़ रीजेनरेशन और मज़बूत सहनशक्ति; पावर में बढ़ने की गुंजाइश है।",
+  "atypeNinja": "तेज़ रीजेनरेशन; पावर और सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeGuardian": "मज़बूत सहनशक्ति; पावर और रीजेनरेशन में बढ़ने की गुंजाइश है।",
+  "atypeAdventurer": "पावर, रीजेनरेशन और सहनशक्ति, तीनों में बढ़ने की गुंजाइश है।",
   "focusTimerTitle": "फ़ोकस टाइमर",
   "focusTimerDone": "समय पूरा हुआ।",
   "focusTimerMeta": "अंत के समय के आसपास नोटिफ़िकेशन भेजता है; बैटरी सेवर में Android इसे देर से दिखा सकता है। बैंड तभी वाइब्रेट होगा जब ऐप चल रहा हो और बैंड जुड़ा हो।",
