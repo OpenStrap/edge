@@ -97,7 +97,8 @@ body:
       label: Mockups / examples
       description: >-
         Sketches, screenshots or links to similar features in other apps. This
-        issue is public, so remove personal data from screenshots.
+        issue is public, so remove personal data and health readings from
+        screenshots.
     validations:
       required: false
 

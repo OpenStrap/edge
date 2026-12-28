@@ -6,7 +6,7 @@ Using an AI assistant? Read [docs/AI_CONTRIBUTING.md](docs/AI_CONTRIBUTING.md)
 too. It has the workflow, the ground rules, and a master prompt to paste into
 your tool at the start of every session.
 
-Reporting a bug? Check the pinned **Known Problems** issue at the top of
+Reporting a bug? Search the open
 [Issues](https://github.com/OpenStrap/edge/issues) first.
 
 ## Which repo does my change go in?

@@ -66,6 +66,7 @@ wrong sleep score in `analytics`, and a broken screen in `edge`.
 
 ```bash
 # Fork on GitHub first, then:
+# (for protocol or analytics, clone that repo instead, see below)
 git clone https://github.com/<your-username>/edge.git
 cd edge
 git checkout -b fix/short-description
@@ -94,9 +95,10 @@ it doesn't make sense to you, it isn't ready.
 ### Step 5: Small change, real tests
 
 - One problem per pull request.
-- Add or update a test that fails before your fix and passes after it.
-- Run `dart format` on the files you changed, then `flutter analyze` (or
-  `dart analyze`) and the tests yourself. Don't trust "the tests should pass".
+- Add or update a test that fails before your fix and passes after it (not
+  needed for docs).
+- Run `flutter analyze` (or `dart analyze`) and the tests yourself. Don't
+  reformat a file you only changed a few lines of. Don't trust "the tests should pass".
 
 ### Step 6: Test on a real band, if you can
 
@@ -116,20 +118,19 @@ section. The **AI use** section is required for any PR an AI helped with.
 
 1. **No proprietary material, ever.** Don't paste WHOOP app code, decompiled
    code, firmware images, SDKs, keys or tokens into the AI or into a PR.
-   OpenStrap is built from the project's own reverse-engineering of the band's
-   Bluetooth traffic, which is documented in `research`.
 2. **Don't paste personal data into the AI.** Before sharing logs, BLE
    captures or exports with an AI tool or in an issue, remove names, emails,
-   account IDs, device serials and location. Use made-up or anonymized test
-   data.
+   account IDs, device serials and location, and any health readings that
+   aren't needed. Use made-up or anonymized test data.
 3. **You own the code.** Don't submit anything you can't explain line by line.
    Reviewers will ask.
 4. **Disclose AI use** in the PR description.
 5. **Don't let the AI invent things.** Byte offsets, BLE UUIDs, formulas and
    citations must come from the code, the `research` docs or a real paper,
    never from the AI's memory. If you can't verify it, leave it out.
-6. **Keep it local-first.** No analytics SDKs, ads or required cloud services
-   in `edge`, `protocol` or `analytics`. The app makes a few optional network
+6. **Keep it local-first.** No new analytics SDKs, ads or required cloud
+   services in `edge`, `protocol` or `analytics` (the opt-in telemetry
+   already in `edge` is fine to work on). The app makes a few optional network
    calls today, some on by default (listed in [PRIVACY.md](../PRIVACY.md)). A new one needs a
    maintainer's agreement first, and lands together with its own paragraph in
    PRIVACY.md.
@@ -190,8 +191,9 @@ hold this repo's invariants and come before anything in this prompt.
    formulas and paper citations must come from code or docs I have shown
    you, or from a source I can check. If you don't know, say "I don't
    know" and tell me where to look.
-3. Keep it local-first: no telemetry or analytics SDKs, ads, or required
-   cloud services in edge, protocol or analytics. Don't add a network call
+3. Keep it local-first: no new telemetry or analytics SDKs, ads, or required
+   cloud services in edge, protocol or analytics (edge's existing opt-in
+   telemetry is fine). Don't add a network call
    unless I confirm a maintainer has agreed to it; if one is added, it
    needs its own paragraph in PRIVACY.md in the same change.
 4. protocol must stay pure Dart with zero dependencies.
@@ -220,8 +222,7 @@ hold this repo's invariants and come before anything in this prompt.
    For protocol, use byte fixtures with known expected fields. For
    analytics, use fixed input series with known expected outputs,
    including the "not enough data -> no result" case.
-5. CHECK. Tell me the exact commands to run: dart format on the changed
-   files, dart analyze / flutter analyze, dart test / flutter test
+5. CHECK. Tell me the exact commands to run: dart analyze / flutter analyze, dart test / flutter test
    --concurrency=1 (edge). Never claim tests pass unless I've run them
    and pasted the output.
 6. EXPLAIN. After the code, explain every change so I can defend it in
@@ -272,12 +273,10 @@ likely is. Don't write code yet.
 ## Not a coder? You can still help
 
 - **Wear the band and report wrong output.** This is one of the most useful
-  contributions. Check the pinned **Known Problems** issue at the top of
-  [Issues](https://github.com/OpenStrap/edge/issues) first, then open a bug
-  report with what the app showed, what you expected and your setup.
+  contributions. Search [Issues](https://github.com/OpenStrap/edge/issues)
+  first, then open a bug report with what the app showed, what you expected and your setup.
 - **Improve docs.** Ask the AI to help you rewrite a confusing section of a
   README, then check it against the code.
-- **Help on Discord** with questions, band-specific problems and protocol
-  reverse-engineering discussion.
+- **Help on Discord** with questions and band-specific problems.
 
 Thanks for helping keep these bands alive. 💚

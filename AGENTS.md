@@ -29,16 +29,15 @@ PR rather than reviewing one, read
 - **No proprietary material** (WHOOP app code, decompiled code, firmware, SDKs,
   keys, tokens) and **no personal data** (names, emails, serials, location) in
   code, tests, logs or screenshots.
-- **Local-first.** No telemetry/analytics SDKs, ads or required cloud
-  services. A new network call needs a maintainer's agreement and its own
+- **Local-first.** No new telemetry/analytics SDKs, ads or required cloud
+  services (the opt-in Firebase telemetry already here is fine to work on). A new network call needs a maintainer's agreement and its own
   `PRIVACY.md` paragraph in the same change.
 - **Test for real.** A test that fails before and passes after; run
   `flutter analyze` and `flutter test --concurrency=1` (or the relevant files).
   Never claim tests pass without having run them.
 - **PRs use the template** (`.github/pull_request_template.md`): What / Why /
   How I tested / AI use. Disclose AI use there; no `Co-Authored-By` trailers.
-- **Bugs:** check the pinned Known Problems issue before filing; use the issue
-  forms.
+- **Bugs:** search existing issues before filing; use the issue forms.
 
 The rest of this file is reviewer context and the repo's invariants (§3), which
 bind contributors too.
