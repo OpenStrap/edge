@@ -388,8 +388,17 @@ class AppState extends ChangeNotifier {
     retainHrHold: _liveStreamController.retainHrHold,
     releaseHrHold: _liveStreamController.releaseHrHold,
     setWorkoutActive: (active) {
-      // Every way a workout ends stops the count, a band double tap too.
-      if (!active) countReps(null, null);
+      // Every way a workout ends stops the count, a band double tap too. A
+      // stop that failed resumes the same workout, so its count starts again.
+      final w = activeWorkout;
+      final held = _repsHeld;
+      if (!active) {
+        final key = _repKey, onReps = _onReps;
+        countReps(null, null);
+        if (w != null && key != null) _repsHeld = (w, key, onReps);
+      } else if (held != null && identical(held.$1, w)) {
+        countReps(held.$2, held.$3);
+      }
       _deriveScheduler.setWorkoutActive(active);
     },
     notify: notifyListeners,
@@ -5023,6 +5032,13 @@ class AppState extends ChangeNotifier {
   // ── rep counting (strength sessions, opt-in) ────────────────────────────────
   RepSession? _repSession; // non-null only while the strength screen counts
   void Function(int reps)? _onReps;
+  String? _repKey;
+
+  @visibleForTesting
+  bool get debugCountingReps => _repSession != null;
+
+  /// What was being counted when a stop tore the workout down.
+  (LiveWorkoutState, String, void Function(int reps)?)? _repsHeld;
 
   /// Start a fresh count for [exerciseKey], reporting each finished set to
   /// [onReps]. Stops counting when the key is null or unsupported, or the
@@ -5031,7 +5047,9 @@ class AppState extends ChangeNotifier {
     final on = countRepsEnabled &&
         onReps != null &&
         kRepCountExercises.contains(exerciseKey);
+    _repsHeld = null;
     _onReps = on ? onReps : null;
+    _repKey = on ? exerciseKey : null;
     _repSession = on ? RepSession() : null;
     _liveStreamController.setRepCounting(on);
   }
@@ -5041,7 +5059,10 @@ class AppState extends ChangeNotifier {
     final xs = f.xs, ys = f.ys, zs = f.zs;
     if (session == null || xs == null || ys == null || zs == null) return;
     // Nothing done while paused counts, not even once it is resumed.
-    if (LiveDraft.current?.pausedAt != null) return session.reset();
+    // The same once a stop has begun: the end time is already taken.
+    if (LiveDraft.current?.pausedAt != null || _workoutController.stopping) {
+      return session.reset();
+    }
     // Raw counts to g.
     List<double> g(List<double> raw) => [for (final v in raw) v / 4096];
     final set = session.add(g(xs), g(ys), g(zs),
