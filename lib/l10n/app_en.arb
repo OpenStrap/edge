@@ -15632,6 +15632,11 @@
   "@wearableMethodDeviceRmssd": {
     "description": "How HRV was computed: our night's mean of the wearable's own RMSSD readings."
   },
+  "wearableMethodRhrOwnBeats": "resting heart rate and its own beat-to-beat intervals",
+  "wearableMethodRawStages": "its movement and heart rate, every second",
+  "deviceDetailedTitle": "Detailed recording",
+  "deviceDetailedDeviceSub": "Records heart rate, beats and movement on the device, for sleep stages and HRV. Uses more of its battery. Starts and stops at the next sync.",
+  "deviceDetailedNightSub": "Stays connected from 9 PM to 10 AM to read movement and heart rate, for sleep stages. Keep your phone nearby and the app running. Uses more battery.",
   "wearableMethodRingBeats": "its own beat-to-beat intervals",
   "wearableUnlocksTitle": "What this wearable unlocks",
   "wearableUnlocksOurs": "Measured by us",
