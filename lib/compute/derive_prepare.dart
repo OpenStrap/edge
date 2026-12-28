@@ -543,7 +543,7 @@ SleepSessionCandidate prepareSleepSessionCandidate(
           return SleepSessionCandidate(
             dayId: targetDay,
             confidence: seg.confidence,
-            flags: const [],
+            flags: [if (n.source == kRawNightSource) kRawNightFlag],
             sleepJson: seg.toJson(),
             hypnoStages: List<String>.from(seg.stages4),
             sleepOnsetSec: (win.onsetMs! / 1000).round(),
@@ -552,7 +552,7 @@ SleepSessionCandidate prepareSleepSessionCandidate(
             // (inputs/ultrahuman_inputs.dart) is ours, not the device's.
             // Our HR-led window alone is the HR fallback's night.
             sleepSource: switch (n.source) {
-              kOurRingNightSource => 'auto',
+              kOurRingNightSource || kRawNightSource => 'auto',
               kHrWindowNightSource => 'auto_fallback',
               _ => 'vendor_staged',
             },

@@ -23,6 +23,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../compute/quit_compare.dart' show quitDayNumber;
 import '../../data/db.dart';
 import 'package:intl/intl.dart';
 
@@ -58,6 +59,7 @@ import '../profile/profile.dart' show OnOffSwitch, SetRow;
 import 'journal_compose.dart';
 import 'start_card.dart';
 import 'metric_detail.dart' show detailScaffold;
+import 'quit_tracker.dart';
 
 class WellnessScreen extends StatefulWidget {
   /// Only the sleep plan (need, debt, bedtime, what charged and drained you),
@@ -301,6 +303,29 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   // Outside the data-loading gate too: a running timer must stay reachable
   // (and stoppable) when an unrelated read fails.
+  Widget _quitCard(BuildContext c, AppLocalizations? l) {
+    final quit = readQuit();
+    final day = quit == null ? null : quitDayNumber(quit.date, todayLabel());
+    return ActionCard(
+      l?.quitTitle ?? 'Quit tracker',
+      day == null
+          ? (l?.quitCardInvite ??
+              'Count the days since you stopped smoking, vaping or drinking')
+          : (l?.quitDay(day) ?? 'Day $day'),
+      day == null
+          ? (l?.focusTimerStart ?? 'Start')
+          : (l?.wellnessOpen ?? 'Open'),
+      LucideIcons.calendarDays,
+      C.domMind,
+      onTap: () async {
+        await Navigator.of(c).push(
+          MaterialPageRoute<void>(builder: (_) => const QuitTracker()),
+        );
+        if (mounted) setState(() {});
+      },
+    );
+  }
+
   Widget _focusCard(BuildContext c, AppLocalizations? l) => ActionCard(
         l?.focusTimerTitle ?? 'Focus timer',
         l?.focusTimerMeta ??
@@ -1022,6 +1047,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
           soft: true,
           onTap: () => _addHabit(c),
         ),
+        const SizedBox(height: S.x5),
+        _quitCard(c, l),
         // MIND-01/04/12 — the whole dose-response and habit-difference half of
         // journal analysis, plus the weekday test, behind ONE door. It has
         // lived here computed-and-discarded for months; putting the rows on
