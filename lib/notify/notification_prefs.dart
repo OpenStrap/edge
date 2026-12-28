@@ -85,12 +85,19 @@ class NotificationPrefs {
   /// fires because yesterday is blank is a streak wearing a different hat.
   final bool checkInEnabled;
 
-  /// The low-battery alert threshold, in percent. DeviceAlerts used to
-  /// hard-code 15%; this is the same alert with the number in the user's
-  /// hands. Read back by DeviceAlerts through its own persisted store (same
-  /// key), so a headless BLE state update picks up a change without a full
-  /// NotificationPrefs load. Clamped to [batteryPctAllowed] when scheduling.
-  final int batteryAlertPct;
+  /// The low-battery alert levels, in percent, highest first. Each one warns
+  /// once per drain as the band falls under it, so a band that is left off
+  /// the charger is flagged with room to spare (30%), again when it matters
+  /// (15%) and once more before it dies (5%), instead of by a single note
+  /// that is easy to miss and then silence until the band is flat. Empty
+  /// means no low-battery alerts at all.
+  ///
+  /// DeviceAlerts used to take ONE threshold (15%, later the user's pick);
+  /// this is the same alert with several rungs. Read back by DeviceAlerts
+  /// through its own persisted store ([batteryLevelsPrefKey], a bitmask over
+  /// [batteryLevelChoices]), so a headless BLE state update picks up a change
+  /// without a full NotificationPrefs load.
+  final List<int> batteryAlertLevels;
 
   /// The step-goal achievement: one note on the day the step ESTIMATE first
   /// crosses the user's goal. On by default — it fires at most once a day and
@@ -116,14 +123,64 @@ class NotificationPrefs {
   /// armed for tonight, so it only ever speaks up about an actual gap.
   final bool alarmNightCheckEnabled;
 
-  /// Allowed bounds for [batteryAlertPct]. Below 5% a band is dying, not low;
-  /// above 40% the alert would fire constantly and be muted forever.
+  /// Allowed bounds for a low-battery level. Below 5% a band is dying, not
+  /// low; above 40% the alert would fire constantly and be muted forever.
   static const int batteryPctMin = 5;
   static const int batteryPctMax = 40;
 
-  /// The shipped default threshold — what an unset store degrades to (also
-  /// DeviceAlerts' fallback, so the number is spelled exactly once).
+  /// The single threshold the app shipped before alert levels existed. Kept
+  /// only to read an old install's choice back (see [resolveBatteryLevels]).
   static const int batteryPctDefault = 15;
+
+  /// Every level the user can turn on, highest first. All inside
+  /// [batteryPctMin]..[batteryPctMax], and a superset of the old single-level
+  /// choices (10, 15, 20, 25, 30, 40), so an old pick always maps onto one.
+  static const List<int> batteryLevelChoices = [40, 30, 25, 20, 15, 10, 5];
+
+  /// The shipped levels: a heads-up with room to spare, a real warning, and a
+  /// last call before the band shuts down.
+  static const List<int> batteryLevelsDefault = [30, 15, 5];
+
+  /// [levels] as a bitmask over [batteryLevelChoices] (bit i = choice i).
+  /// Values that are not a choice are dropped. Pure.
+  static int batteryLevelsToMask(Iterable<int> levels) {
+    var mask = 0;
+    for (final l in levels) {
+      final i = batteryLevelChoices.indexOf(l);
+      if (i >= 0) mask |= 1 << i;
+    }
+    return mask;
+  }
+
+  /// The levels in [mask], highest first. Bits past the choice list are
+  /// ignored. Pure.
+  static List<int> batteryLevelsFromMask(int mask) => [
+        for (var i = 0; i < batteryLevelChoices.length; i++)
+          if (mask & (1 << i) != 0) batteryLevelChoices[i],
+      ];
+
+  /// The levels a store holds. Pure.
+  ///
+  /// [mask] is the stored [batteryLevelsPrefKey]; when it is set it is the
+  /// answer, including an empty set the user chose on purpose. Without it the
+  /// install predates alert levels: a single threshold the user moved away
+  /// from the old default ([legacyPct] under [batteryPctPrefKey]) is kept as
+  /// their only level, because it was a deliberate choice; an untouched one
+  /// (absent, or still the default) gets [batteryLevelsDefault].
+  static List<int> resolveBatteryLevels({int? mask, int? legacyPct}) {
+    if (mask != null) return batteryLevelsFromMask(mask);
+    if (legacyPct != null) {
+      final pct = legacyPct.clamp(batteryPctMin, batteryPctMax).toInt();
+      if (pct != batteryPctDefault) {
+        // The nearest choice at or below it; the old choices are all in the
+        // list, so a real old value maps onto itself.
+        final nearest = batteryLevelChoices.firstWhere((c) => c <= pct,
+            orElse: () => batteryPctMin);
+        return [nearest];
+      }
+    }
+    return batteryLevelsDefault;
+  }
 
   const NotificationPrefs({
     this.healthEnabled = true,
@@ -141,7 +198,7 @@ class NotificationPrefs {
     this.movementEnabled = false,
     this.medsEnabled = false,
     this.checkInEnabled = false,
-    this.batteryAlertPct = batteryPctDefault,
+    this.batteryAlertLevels = batteryLevelsDefault,
     this.stepGoalEnabled = true,
     this.windDownEnabled = false,
     this.alarmLatchFailedEnabled = true,
@@ -164,12 +221,17 @@ class NotificationPrefs {
   static const _kMeds = 'notif_meds';
   static const _kCheckIn = 'notif_checkin';
 
-  /// The low-battery alert threshold's persisted key. PUBLIC because
-  /// DeviceAlerts reads it back through its own store seam on headless BLE
-  /// state updates, without loading a full [NotificationPrefs]. Both sides of
-  /// that coupling must spell it once.
+  /// The OLD single low-battery threshold's key. No longer written; read only
+  /// to carry an old install's choice into [batteryLevelsPrefKey].
   static const String batteryPctPrefKey = 'notif_battery_pct';
   static const _kBatteryPct = batteryPctPrefKey;
+
+  /// The low-battery alert levels' persisted key: a bitmask over
+  /// [batteryLevelChoices]. PUBLIC because DeviceAlerts reads it back through
+  /// its own store seam on headless BLE state updates, without loading a full
+  /// [NotificationPrefs]. Both sides of that coupling must spell it once.
+  static const String batteryLevelsPrefKey = 'notif_battery_levels';
+  static const _kBatteryLevels = batteryLevelsPrefKey;
   static const _kStepGoal = 'notif_stepgoal';
   static const _kWindDown = 'notif_winddown';
   static const _kAlarmLatchFailed = 'notif_alarm_latch_failed';
@@ -193,9 +255,10 @@ class NotificationPrefs {
       movementEnabled: p.getBool(_kMovement) ?? false,
       medsEnabled: p.getBool(_kMeds) ?? false,
       checkInEnabled: p.getBool(_kCheckIn) ?? false,
-      batteryAlertPct: ((p.getInt(_kBatteryPct) ?? batteryPctDefault)
-              .clamp(batteryPctMin, batteryPctMax))
-          .toInt(),
+      batteryAlertLevels: resolveBatteryLevels(
+        mask: p.getInt(_kBatteryLevels),
+        legacyPct: p.getInt(_kBatteryPct),
+      ),
       stepGoalEnabled: p.getBool(_kStepGoal) ?? true,
       windDownEnabled: p.getBool(_kWindDown) ?? false,
       alarmLatchFailedEnabled: p.getBool(_kAlarmLatchFailed) ?? true,
@@ -220,8 +283,7 @@ class NotificationPrefs {
     await p.setBool(_kMovement, movementEnabled);
     await p.setBool(_kMeds, medsEnabled);
     await p.setBool(_kCheckIn, checkInEnabled);
-    await p.setInt(
-        _kBatteryPct, batteryAlertPct.clamp(batteryPctMin, batteryPctMax).toInt());
+    await p.setInt(_kBatteryLevels, batteryLevelsToMask(batteryAlertLevels));
     await p.setBool(_kStepGoal, stepGoalEnabled);
     await p.setBool(_kWindDown, windDownEnabled);
     await p.setBool(_kAlarmLatchFailed, alarmLatchFailedEnabled);
@@ -244,7 +306,7 @@ class NotificationPrefs {
     bool? movementEnabled,
     bool? medsEnabled,
     bool? checkInEnabled,
-    int? batteryAlertPct,
+    List<int>? batteryAlertLevels,
     bool? stepGoalEnabled,
     bool? windDownEnabled,
     bool? alarmLatchFailedEnabled,
@@ -267,7 +329,7 @@ class NotificationPrefs {
         movementEnabled: movementEnabled ?? this.movementEnabled,
         medsEnabled: medsEnabled ?? this.medsEnabled,
         checkInEnabled: checkInEnabled ?? this.checkInEnabled,
-        batteryAlertPct: batteryAlertPct ?? this.batteryAlertPct,
+        batteryAlertLevels: batteryAlertLevels ?? this.batteryAlertLevels,
         stepGoalEnabled: stepGoalEnabled ?? this.stepGoalEnabled,
         windDownEnabled: windDownEnabled ?? this.windDownEnabled,
         alarmLatchFailedEnabled:

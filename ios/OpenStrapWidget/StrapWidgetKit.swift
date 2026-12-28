@@ -27,11 +27,9 @@ enum SW {
 
   /// ui2's tokens, resolved for both appearances.
   ///
-  /// The accents are `P.on(accent)` — ui2 nudges an accent toward the page ink
-  /// until it clears WCAG AA 4.5:1 on the worst surface it can land on, and a
-  /// ring spends that solved value for BOTH its arc and its number (see
-  /// `_RingState.arc` / `.ink` in home_screen.dart). Recomputing these means
-  /// running `P.on`'s binary search, not eyeballing a hex.
+  /// The accents are `P.mark(accent)`: the dark theme's `P.on(accent)` in both
+  /// themes, for arcs and dials only. Numbers are set in ink. Recomputing these
+  /// means running `P.on`'s binary search, not eyeballing a hex.
   struct Pal {
     let card, ink, ink2, ink3, track: Color
     /// Readiness tiers, then the two domain accents the other rings carry.
@@ -40,8 +38,8 @@ enum SW {
     static let light = Pal(
       card: c(0xFFFFFF), ink: c(0x0F172A), ink2: c(0x475569),
       ink3: c(0x627188), track: c(0xE2E8F0),
-      good: c(0x1A7A48), warn: c(0xA5521D), bad: c(0xB9393E),
-      sleep: c(0x2F66C0), move: c(0x734FCF))
+      good: c(0x22C55E), warn: c(0xF87E28), bad: c(0xF07374),
+      sleep: c(0x689EF7), move: c(0xA988F7))
     static let dark = Pal(
       card: c(0x151C26), ink: c(0xF1F5F9), ink2: c(0x94A3B8),
       ink3: c(0x7F8DA0), track: c(0x232D3B),
