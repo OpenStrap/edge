@@ -6490,7 +6490,7 @@
   "@healthIllnessLastNightTitle": {
     "description": "Illness observation card title when the flagged night is last night"
   },
-  "healthIllnessDayTitle": "{day} อยู่นอกช่วงปกติของคุณ",
+  "healthIllnessDayTitle": "คืนก่อนหน้า {day} อยู่นอกช่วงปกติของคุณ",
   "@healthIllnessDayTitle": {
     "description": "Illness observation card title when the flagged night is an earlier day",
     "placeholders": {
@@ -7680,7 +7680,7 @@
   "@homeIllnessAmberSameNight": {
     "description": "Illness watch headline when last night sat outside the normal range (amber state, same night)."
   },
-  "homeIllnessAmberOtherNight": "{day} อยู่นอกช่วงปกติของคุณ",
+  "homeIllnessAmberOtherNight": "คืนก่อนหน้า {day} อยู่นอกช่วงปกติของคุณ",
   "@homeIllnessAmberOtherNight": {
     "description": "Illness watch headline naming a specific past night that sat outside the normal range.",
     "placeholders": {

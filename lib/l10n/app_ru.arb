@@ -3040,7 +3040,7 @@
   "healthWhyNoReadingLastNight": "За прошлую ночь измерений нет.",
   "healthIllnessRedTitle": "Последние ночи в сумме показывают повышенный пульс в покое",
   "healthIllnessLastNightTitle": "Прошлая ночь вне обычного диапазона",
-  "healthIllnessDayTitle": "{day}: вне обычного диапазона",
+  "healthIllnessDayTitle": "Ночь перед этим днём ({day}) прошла вне обычного диапазона",
   "@healthIllnessDayTitle": {
     "placeholders": {
       "day": {
@@ -3662,7 +3662,7 @@
   "homeBriefingSubtitleEmpty": "Нажмите, чтобы составить сводку за сегодня",
   "homeIllnessRedTitle": "Последние ночи в сумме показывают повышенный пульс в покое",
   "homeIllnessAmberSameNight": "Прошлая ночь вне обычного диапазона",
-  "homeIllnessAmberOtherNight": "{day}: вне обычного диапазона",
+  "homeIllnessAmberOtherNight": "Ночь перед этим днём ({day}) прошла вне обычного диапазона",
   "@homeIllnessAmberOtherNight": {
     "placeholders": {
       "day": {
