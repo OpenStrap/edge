@@ -258,6 +258,10 @@ void main() {
           if (w.painter case final Ring r) r.color,
       ];
       expect(colors, containsAll([_p(t).mark(C.green), _p(t).mark(C.purple)]));
+      final icons = [
+        for (final icon in t.widgetList<Icon>(find.byType(Icon))) icon.color,
+      ];
+      expect(icons, containsAll([_p(t).on(C.green), _p(t).on(C.purple)]));
     });
 
     testWidgets('a night past the target retains its earned ratio for the plus renderer', (t) async {

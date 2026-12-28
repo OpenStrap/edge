@@ -18,7 +18,7 @@ typedef RingPlan = ({double at, double? low, double? high});
 /// What a [RingDial] says.
 @immutable
 class RingReading {
-  /// The ring's pigment. It is drawn solved for the surface ([P.on]).
+  /// The ring's pigment, drawn with [P.mark]; center icons use [P.on].
   final Color color;
 
   /// What to sweep, in laps. Null when there is no reading: then no arc is drawn.
@@ -86,7 +86,8 @@ class RingReading {
       o.color == color &&
       o.muted == muted;
 
-  Color arc(P p) => muted ? p.ink3 : p.on(color);
+  Color arc(P p) => muted ? p.ink3 : p.mark(color);
+  Color ink(P p) => muted ? p.ink3 : p.on(color);
 }
 
 /// The scored night split by stage, in the hypnogram's own colours — or null
@@ -239,7 +240,7 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
   /// The change under way: the sweep from [_from] to [_to], the hue it started
   /// in, and whether it leaves a trace over what was there ([_was]).
   double _from = 0, _to = 0;
-  Color? _fromHue;
+  Color? _fromHue, _fromInk;
   bool _traced = false;
   List<RingArc>? _was;
 
@@ -354,12 +355,14 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
     if (fresh || !old.hasArc || !r.hasArc) {
       _from = 0;
       _fromHue = null;
+      _fromInk = null;
       _fromNight = null;
       _traced = false;
     } else {
       final p = P.of(context);
       final at = _swept(context), night = _night(context);
       _fromHue = _hue(context, p);
+      _fromInk = _hue(context, p, text: true);
       _was = _stageArcs(old, p, _onOneLap(night)) ?? _sections(context, p, at);
       _fromNight = {
         if (old.staged)
@@ -543,8 +546,9 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
   }
 
   /// A ring coloured by its value fades to its new band as the arc moves.
-  Color _hue(BuildContext c, P p) {
-    final from = _fromHue, to = _drawn.arc(p), k = _progress;
+  Color _hue(BuildContext c, P p, {bool text = false}) {
+    final from = text ? _fromInk : _fromHue;
+    final to = text ? _drawn.ink(p) : _drawn.arc(p), k = _progress;
     return from == null || k == 1 || !Motion.enabled(c)
         ? to
         : Color.lerp(from, to, k)!;
@@ -635,8 +639,10 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
     final p = P.of(c), r = widget.reading;
     // A dial that is not a ring blanks [_drawn] for its whole read, but the centre
     // has no placeholder to hide behind: greying it would show even a quick read.
-    if (!r.fills && _has(c)) return r.solid ? r.arc(p) : p.ink3;
-    return _held || _waiting || !_drawn.solid ? p.ink3 : _hue(c, p);
+    if (!r.fills && _has(c)) return r.solid ? r.ink(p) : p.ink3;
+    return _held || _waiting || !_drawn.solid
+        ? p.ink3
+        : _hue(c, p, text: true);
   }
 
   /// The placeholder ring becomes the track: from the ink it was drawn in, at

@@ -72,6 +72,7 @@ import '../onboarding/welcome.dart' show ImportFileResult, ImportOutcome, Import
 // Screens are deliberately not re-exported from the ui2 barrel (see the
 // barrel test), so their components are imported by path.
 import '../screens/screens.dart';
+import '../screens/detail_load.dart' show OwnLoading;
 import '../skeleton/async_section.dart';
 import '../skeleton/load_memory.dart';
 import '../skeleton/reading_actions.dart';
@@ -186,6 +187,15 @@ Map<String, Widget> componentCases() => {
       // swept: they are the two components a regression would be noticed in
       // last and cost the most.
       'rings': const RingTrio(d: _ringsMeasured),
+      'ring_dial': const OwnLoading(
+        child: RingDial(
+          RingReading(color: C.green, frac: .82),
+          section: null,
+          placeholder: C.green,
+          stroke: 14,
+          size: 150,
+        ),
+      ),
       // The two states that decide whether the trio is honest, in one picture:
       // recovery still filling its baseline (progress, not a bad score), and a
       // real duration with no computed need to draw it against.
@@ -272,14 +282,17 @@ Map<String, Widget> componentCases() => {
       ),
       'action': const ActionCard('Charge the strap', '18% remaining',
           'Remind me', LucideIcons.batteryLow, C.orange),
-      'reading_pending': const TickerMode(
-        enabled: false,
-        child: PendingContent(
-          pending: true,
-          child: RememberedLayout(
-            id: 'gallery.readings',
+      'reading_pending': const LoadMotionRegion(
+        motion: LoadMotion.fade,
+        child: TickerMode(
+          enabled: false,
+          child: PendingContent(
             pending: true,
-            child: Text('Overnight respiratory rate'),
+            child: RememberedLayout(
+              id: 'gallery.readings',
+              pending: true,
+              child: Text('Overnight respiratory rate'),
+            ),
           ),
         ),
       ),
