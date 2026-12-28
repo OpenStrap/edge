@@ -25,6 +25,7 @@ const _dynamicReads = <String, List<String>>{
   'device_alerts.dart|key|int': [
     'device_alerts.last_charge_event_ts', 'device_alerts.last_charge_wall_sec',
     'device_alerts.charge_shown_day', 'notif_battery_pct',
+    'notif_battery_levels',
   ],
   "fired_keys.dart|'\$_prefix\$dedupeKey'|bool": ['notif_fired:2026-09-21:x'],
   'notification_center.dart|prefsKey|string': [
