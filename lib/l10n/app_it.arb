@@ -4879,5 +4879,5 @@
   "streakDaysUnit": "{n, plural, one{giorno} other{giorni}}",
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
   "streakTopTier": "Livello massimo",
-  "whyHrvTooNoisy": "I tempi tra i battiti erano troppo disturbati per misurare l’HRV di questa notte."
+  "whyHrvTooNoisy": "I tempi tra i battiti erano troppo disturbati per misurare l’HRV di quella notte."
 }

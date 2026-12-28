@@ -18416,7 +18416,7 @@
   "streakDaysUnit": "{n, plural, other{วัน}}",
   "streakDaysCount": "{n, plural, other{{n} วัน}}",
   "streakTopTier": "ระดับสูงสุด",
-  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนี้ไม่ได้",
+  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้",
   "investigateRmssdWholeNight": "RMSSD ทั้งคืน (คำนวณครั้งเดียว)",
   "@investigateRmssdWholeNight": {
     "description": "Nerd stats, Time domain table: one RMSSD over the whole night's cleaned beats, without the 5-minute windows or per-window cleaning of the nightly figure. Labelled so it is not read as the nightly HRV, which it usually exceeds on a noisy night."
