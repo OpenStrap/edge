@@ -77,6 +77,8 @@ void main() {
     expect(th.homeRingRecovery, 'Recovery');
     expect(th.homeRingStrain, 'Strain');
     expect(th.activityZonesTitle, 'HR Zone');
+    expect(th.activityZonesNameAerobic, 'Aerobic');
+    expect(th.activityZonesNameThreshold, 'Threshold');
     expect(th.activitySummaryRoutePace, 'Pace');
     expect(th.activityExerciseEquipment('Barbell', 'x'), 'Barbell');
     final arb =
@@ -99,6 +101,7 @@ void main() {
     final th = lookupAppLocalizations(const Locale('th'));
     expect(th.pairingIdleTitle, contains('โหมดจับคู่'));
     expect(th.pairingIdleBody, startsWith('ถอดสายรัดออกจากข้อมือ'));
+    expect(th.pairingIdleBody, contains('แตะด้านบน'));
     expect(th.pairingIdleBody, contains('ไฟสีน้ำเงินกะพริบ'));
     expect(th.pairingFailedAdviceBody, contains(th.pairingTryAgain));
   });
