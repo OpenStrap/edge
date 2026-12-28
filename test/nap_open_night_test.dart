@@ -194,6 +194,11 @@ void main() {
       expect(await store.mayNotifyNew(nap, nowTs: _at(8, 29)), isFalse);
       await storeNight(_at(0, 30), _at(7, 30));
       expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isFalse);
+      // Back under the same id but shorter: its own end decides.
+      await storeNight(_at(0, 30), _at(3, 15));
+      expect((await propose(_at(3, 42), _at(4, 30))).id, nap.id);
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isFalse);
+      expect(await store.mayNotifyNew(nap, nowTs: _at(7, 50)), isTrue);
     });
 
     test('a nap the user turned down stays turned down', () async {

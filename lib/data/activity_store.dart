@@ -157,16 +157,18 @@ class ActivityStore {
   }
 
   Future<bool> mayNotifyNew(ActivitySuggestion suggestion, {int? nowTs}) async {
+    // The row as it stands: a removed nap can come back under the same id with
+    // other times, and it is that one the prompt would open.
+    final s = await get(suggestion.id);
+    if (s == null || s.status != ActivityReviewStatus.pending) return false;
     final age =
-        (nowTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) -
-        suggestion.endTs;
+        (nowTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) - s.endTs;
     // A nap can be held back this long before it is first asked about (see
     // DerivationEngine._openNightFrom), so its two hours start after that.
-    final held = suggestion.kind == ActivityKind.nap ? napNightContinuationSec : 0;
+    final held = s.kind == ActivityKind.nap ? napNightContinuationSec : 0;
     if (age < 0 || age >= 2 * 3600 + held) return false;
     final meta = (await db.query('activity_review_meta')).single;
-    if (suggestion.endTs <= (meta['alert_after_ts'] as int)) return false;
-    return (await get(suggestion.id))?.status == ActivityReviewStatus.pending;
+    return s.endTs > (meta['alert_after_ts'] as int);
   }
 
   /// Returns only genuinely NEW pending proposals, for one-time notification.

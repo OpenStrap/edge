@@ -8375,9 +8375,7 @@ class DerivationEngine {
         try {
           // A nap logged just above is no longer pending, so [mayNotifyNew]
           // already declines it. One that could not be logged yet still asks.
-          // Asked by emit itself, right before presenting: a night stored in
-          // the meantime can remove the nap.
-          if (forceFinalize) continue;
+          if (forceFinalize || !await activityStore.mayNotifyNew(suggestion)) continue;
           final nap = suggestion.kind == ActivityKind.nap;
           await NotificationCenter.instance.emit(NotificationEvent(
             dedupeKey: '${day.date}:activity:${suggestion.id}',
@@ -8386,7 +8384,16 @@ class DerivationEngine {
             body: 'A possible ${nap ? 'nap' : 'workout'} is ready to review.',
             date: day.date, route: activitySuggestionRoute(suggestion.id, suggestion.kind.name),
           ), allowPermissionPrompt: false,
-              stillWanted: () => activityStore.mayNotifyNew(suggestion));
+              // Again right before presenting: a night stored in the meantime
+              // can remove the nap. A read that fails says nothing new, and
+              // the prompt is not sent again, so it goes ahead.
+              stillWanted: () async {
+                try {
+                  return await activityStore.mayNotifyNew(suggestion);
+                } catch (_) {
+                  return true;
+                }
+              });
         } catch (e) {
           _log('activity prompt failed for ${suggestion.id}: $e');
         }
