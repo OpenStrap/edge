@@ -100,9 +100,15 @@ Future<void> handleHeadlessAlarmEvent(
     // unconfirmed, which is recoverable; a confirmed-for-the-wrong-epoch is
     // not.
     await prefs.setInt('alarm_confirmed_epoch', armed);
-    // Only confirm if the arm is still the one validated above.
+    // Only confirm if the arm is still the one validated above — epoch AND
+    // band owner: another band may have persisted an arm for the same wake
+    // time meanwhile, which the epoch alone cannot tell apart.
     await prefs.reload();
     if (prefs.getInt('alarm_epoch') != armed) return;
+    if (remoteId != null) {
+      final owner = prefs.getString(kAlarmRemoteId);
+      if (owner != null && owner != remoteId) return;
+    }
     await prefs.setBool('alarm_epoch_confirmed', true);
     return;
   }
@@ -167,7 +173,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     await prefs.remove('alarm_fired_for_epoch');
   } else if (result.epoch != null) {
     // The strap's own reply already named this wake time: no wait needed.
-    final confirmed = result.echoed ||
+    var confirmed = result.echoed ||
         await awaitAlarmLatch(() => latchedSince(armedAtMs));
     // Drop any earlier arm's confirmation BEFORE writing this epoch: a stop
     // between the two writes must leave a new epoch with no confirmation,
@@ -181,6 +187,15 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     }
     await saveArmedAlarmEpoch(prefs, result.epoch!, remoteId);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
+    // A 56 that landed after the latch wait ended (or while these writes
+    // awaited) persists its own confirmation for this epoch. Read that back
+    // before writing the pair this arm decided on: a stale false must not
+    // erase a confirmation that arrived after the last poll.
+    await prefs.reload();
+    if ((prefs.getBool('alarm_epoch_confirmed') ?? false) &&
+        prefs.getInt('alarm_confirmed_epoch') == result.epoch) {
+      confirmed = true;
+    }
     await saveAlarmConfirmation(prefs,
         epoch: result.epoch!, confirmed: confirmed);
     await prefs.remove('alarm_fired_for_epoch');

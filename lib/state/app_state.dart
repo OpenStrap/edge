@@ -7578,6 +7578,9 @@ class AppState extends ChangeNotifier {
     // checked: a failed one would leave exactly that stale flag behind, so
     // the arm is not saved at all.
     final clearedFlag = await prefs.remove('alarm_epoch_confirmed');
+    // A newer arm that ran during that await owns the stored pair now: do
+    // not take its name away before bowing out below.
+    if (_disposed || _armGen != gen) return;
     final clearedName = await prefs.remove('alarm_confirmed_epoch');
     if (!clearedFlag || !clearedName) {
       throw StateError('Could not clear the previous alarm confirmation.');
@@ -7601,18 +7604,24 @@ class AppState extends ChangeNotifier {
     // confirmed"). Re-read after the write as well: a 56 that landed while
     // the unconfirmed pair was in flight may have been overtaken by it.
     var confirmedNow = echoed || _alarm.confirmed;
-    await saveAlarmConfirmation(prefs,
-        epoch: epoch,
-        confirmed: confirmedNow,
-        stillCurrent: () => !_disposed && _armGen == gen);
-    if (_disposed || _armGen != gen) return;
-    if (!confirmedNow && _alarm.confirmed) {
-      confirmedNow = true;
+    try {
       await saveAlarmConfirmation(prefs,
           epoch: epoch,
-          confirmed: true,
+          confirmed: confirmedNow,
           stillCurrent: () => !_disposed && _armGen == gen);
       if (_disposed || _armGen != gen) return;
+      if (!confirmedNow && _alarm.confirmed) {
+        confirmedNow = true;
+        await saveAlarmConfirmation(prefs,
+            epoch: epoch,
+            confirmed: true,
+            stillCurrent: () => !_disposed && _armGen == gen);
+        if (_disposed || _armGen != gen) return;
+      }
+    } catch (e) {
+      // Reported, not fatal: the alarm IS on the band, so the unconfirmed
+      // safety path below (retry + warning) still has to be installed.
+      _log('[alarm] persisting the confirmation failed: $e');
     }
     await prefs.remove('alarm_fired_for_epoch');
     if (_disposed || _armGen != gen) return;
