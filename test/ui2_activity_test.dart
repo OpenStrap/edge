@@ -477,6 +477,20 @@ void main() {
       expect(hero.$1, grouped(volumeLb));
     });
 
+    test('an imported session without a route keeps its distance', () {
+      ActivityResult run({double? distanceKm}) =>
+          ActivityResult(_first(Arch.route),
+              start: _start,
+              duration: const Duration(minutes: 30),
+              distanceKm: distanceKm,
+              enteredKm: 5);
+      expect(sessionStats(run(), UnitsController.seed(UnitSystem.metric)),
+          contains(('Distance', '5.00 km')));
+      // A measured one is the hero, so it is not listed twice.
+      expect(sessionStats(run(distanceKm: 5.02), null).map((s) => s.$1),
+          isNot(contains('Distance')));
+    });
+
     test('a climb follows the unit setting: feet next to miles, never a '
         'bare m that reads as miles', () {
       final r = ActivityResult(_first(Arch.journey),

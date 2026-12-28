@@ -832,7 +832,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // stay, the cached product may differ from them.
                   final keep = scan == null ||
                       (identical(scan, _reopened) &&
-                          _portion.text == _cleanPortion);
+                          (_portion.text == _cleanPortion ||
+                              _num(_portion) != null &&
+                                  _num(_portion) == Typed.of(_cleanPortion).value));
                   // The pack's figures that have no box on this form.
                   final grams = scan == null ? null : _num(_portion);
                   final pack = grams == null ? null : scan?.forPortion(grams);

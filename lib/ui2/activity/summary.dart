@@ -1161,6 +1161,15 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
       : UnitsController.formatPace(secPerKm * perUnit);
 
   add('Time', hms(r.duration));
+  // An imported session without a route keeps the distance its app recorded.
+  // [ActivityResult.machineKm] has its own card.
+  final importedKm =
+      r.distanceKm == null && r.machineKm == null ? r.enteredKm ?? 0 : 0.0;
+  add(
+      'Distance',
+      importedKm <= 0
+          ? null
+          : '${displayFixed(u?.distanceValue(importedKm * 1000) ?? importedKm, 2)} $distanceUnit');
   switch (r.arch) {
     case Arch.route:
       add('Pace', pace == null ? null : '$pace /$distanceUnit');
