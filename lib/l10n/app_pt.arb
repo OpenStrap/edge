@@ -4804,7 +4804,7 @@
   "streakDaysCount": "{n, plural, =0{{n} dias} one{{n} dia} other{{n} dias}}",
   "streakTopTier": "Nível máximo",
   "settingsDailyLogPromptTitle": "Perguntar sobre ontem",
-  "settingsDailyLogPromptSub": "Na primeira vez que abrir o app a cada dia, oferece registrar ontem. Dentro do app, não é uma notificação. Ignorado se ontem já estiver escrito.",
+  "settingsDailyLogPromptSub": "Na primeira vez que abrir o app a cada dia, oferece registrar ontem. Dentro do app, não é uma notificação. Ignorado se ontem já estiver escrito",
   "dailyLogPromptTitle": "Como foi ontem?",
   "dailyLogPromptBody": "Humor, cafeína, água: um minuto enquanto você ainda se lembra.",
   "dailyLogPromptLog": "Registrar ontem",

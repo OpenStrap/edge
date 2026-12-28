@@ -178,4 +178,16 @@ void main() {
     expect(find.text(_title), findsNothing);
     expect(Prefs.getString(Prefs.dailyLogPromptShownOn, ''), '');
   });
+
+  testWidgets('shows after unlock when an earlier call found it locked', (
+    t,
+  ) async {
+    await mount(t);
+    var locked = true;
+    await fire(t, locked: () => locked);
+    expect(find.text(_title), findsNothing);
+    locked = false;
+    await fire(t, locked: () => locked);
+    expect(find.text(_title), findsOneWidget);
+  });
 }

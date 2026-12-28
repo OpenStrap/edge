@@ -99,6 +99,10 @@ void main() {
       expect(due(lastShownOn: ''), isTrue);
     });
 
+    test('due when last shown yesterday (crossing midnight)', () {
+      expect(due(lastShownOn: '2026-03-09', today: '2026-03-10'), isTrue);
+    });
+
     test('not due when disabled', () => expect(due(enabled: false), isFalse));
 
     test('not due when already shown today', () {

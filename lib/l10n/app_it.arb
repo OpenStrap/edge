@@ -4820,7 +4820,7 @@
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
   "streakTopTier": "Livello massimo",
   "settingsDailyLogPromptTitle": "Chiedi di ieri",
-  "settingsDailyLogPromptSub": "La prima volta che apri l'app ogni giorno, propone di registrare ieri. Nell'app, non è una notifica. Saltato se ieri è già scritto.",
+  "settingsDailyLogPromptSub": "La prima volta che apri l'app ogni giorno, propone di registrare ieri. Nell'app, non è una notifica. Saltato se ieri è già scritto",
   "dailyLogPromptTitle": "Com'è andata ieri?",
   "dailyLogPromptBody": "Umore, caffeina, acqua: un minuto finché te lo ricordi.",
   "dailyLogPromptLog": "Registra ieri",

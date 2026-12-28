@@ -20901,7 +20901,7 @@
   "@settingsDailyLogPromptTitle": {
     "description": "Settings row title for the opt-in in-app prompt to log yesterday"
   },
-  "settingsDailyLogPromptSub": "The first time you open the app each day, offer to log yesterday. In the app, not a notification. Skipped if yesterday is already written.",
+  "settingsDailyLogPromptSub": "The first time you open the app each day, offer to log yesterday. In the app, not a notification. Skipped if yesterday is already written",
   "@settingsDailyLogPromptSub": {
     "description": "Settings row subtitle for the opt-in in-app prompt to log yesterday"
   },

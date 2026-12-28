@@ -59,6 +59,7 @@ class OpenStrapApp extends StatefulWidget {
 /// Whether screen reads may use the reader connection at this lifecycle state.
 /// Null (no report yet) counts as visible; the observer corrects it on the
 /// first report.
+@visibleForTesting
 bool screenReadsForeground(AppLifecycleState? state) =>
     state != AppLifecycleState.hidden &&
     state != AppLifecycleState.paused &&
@@ -613,6 +614,9 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
   GuideShellLink? _guideShell;
   bool _persistSelection = true;
   AppLifecycleListener? _lifecycle;
+  // Set when the launch chain (What's New, HealthKit, daily prompt) is over;
+  // until then a resume or unlock must not jump the queue.
+  bool _launchPromptDone = false;
 
   @override
   void initState() {
@@ -620,8 +624,13 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
     // The "How was yesterday?" offer also gets a chance on every resume; it
     // decides for itself whether today's turn has already been used.
     _lifecycle = AppLifecycleListener(onResume: () {
-      if (mounted) unawaited(maybeShowDailyLogPrompt(context));
+      if (mounted && _launchPromptDone) {
+        unawaited(maybeShowDailyLogPrompt(context));
+      }
     });
+    // Unlocking is the first chance for a user with App Lock: a launch or a
+    // resume finds the app locked and skips.
+    AppLock.instance.addListener(_lockChanged);
     // A tapped notification asks for a tab via AppState.navRequest. Jump there,
     // then clear the request so it isn't replayed on rebuild.
     _app = context.read<AppState>();
@@ -654,17 +663,21 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
       final app = _app!;
       final seenBefore = Prefs.getString(Prefs.whatsNewSeenVersion, '');
       unawaited(() async {
-        await maybeShowWhatsNew(context, existingInstall: existingInstall);
-        app.allowRmssdPrompt();
-        if (screenReadsForeground(WidgetsBinding.instance.lifecycleState)) {
-          await app.maybeRequestRmssdHealth();
-        }
-        // Last, so neither the notes nor a HealthKit dialog sits over the
-        // Journal this opens; and not on a launch that just showed the notes,
-        // so two sheets never arrive back to back.
-        if (mounted &&
-            Prefs.getString(Prefs.whatsNewSeenVersion, '') == seenBefore) {
-          await maybeShowDailyLogPrompt(context);
+        try {
+          await maybeShowWhatsNew(context, existingInstall: existingInstall);
+          app.allowRmssdPrompt();
+          if (screenReadsForeground(WidgetsBinding.instance.lifecycleState)) {
+            await app.maybeRequestRmssdHealth();
+          }
+          // Last, so neither the notes nor a HealthKit dialog sits over the
+          // Journal this opens; and not on a launch that just showed the
+          // notes, so two sheets never arrive back to back.
+          if (mounted &&
+              Prefs.getString(Prefs.whatsNewSeenVersion, '') == seenBefore) {
+            await maybeShowDailyLogPrompt(context);
+          }
+        } finally {
+          _launchPromptDone = true;
         }
       }());
     });
@@ -737,6 +750,12 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
     }
   }
 
+  void _lockChanged() {
+    if (mounted && _launchPromptDone && !AppLock.instance.locked) {
+      unawaited(maybeShowDailyLogPrompt(context));
+    }
+  }
+
   @override
   void dispose() {
     if (_guideShell != null) _guideRunner?.detachShell(_guideShell!);
@@ -744,6 +763,7 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
     _app?.screenRequest.removeListener(_consumeSoon);
     ActivityRelaunch.stop(_relaunchNavigator);
     _lifecycle?.dispose();
+    AppLock.instance.removeListener(_lockChanged);
     _selection.dispose();
     super.dispose();
   }

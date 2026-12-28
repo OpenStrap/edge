@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 
-import '../app.dart' show screenReadsForeground;
 import '../data/day_label.dart';
 import '../data/db.dart';
 import '../l10n/app_localizations.dart';
@@ -49,9 +48,15 @@ Future<void> maybeShowDailyLogPrompt(
   bool Function()? isLocked,
 }) async {
   bool locked() => (isLocked ?? () => AppLock.instance.locked)();
-  bool away() =>
-      !screenReadsForeground(WidgetsBinding.instance.lifecycleState) ||
-      locked();
+  bool away() {
+    // Null (no report yet) counts as foreground.
+    final s = WidgetsBinding.instance.lifecycleState;
+    return s == AppLifecycleState.hidden ||
+        s == AppLifecycleState.paused ||
+        s == AppLifecycleState.detached ||
+        locked();
+  }
+
   if (_promptInFlight || !context.mounted || away()) return;
   if (ModalRoute.of(context)?.isCurrent == false) return;
   final today = dayLabelOf(now());
@@ -91,6 +96,9 @@ Future<void> maybeShowDailyLogPrompt(
         ),
       );
     }
+  } catch (_) {
+    // A failed read is not worth a sheet; nothing was stamped, so a later
+    // foreground tries again.
   } finally {
     _promptInFlight = false;
   }

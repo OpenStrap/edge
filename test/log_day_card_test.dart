@@ -35,7 +35,6 @@ void main() {
   });
 
   tearDown(() async {
-    Prefs.logDayRolloverMax = 360;
     await LocalDb.close();
     final dir = await databaseFactory.getDatabasesPath();
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
@@ -130,7 +129,6 @@ void main() {
   testWidgets('rollover: at 01:00 the check uses yesterday, like the Journal', (
     t,
   ) async {
-    Prefs.logDayRolloverMax = 360;
     Prefs.setInt(Prefs.logDayRolloverMin, 180);
     await t.runAsync(
       () => LocalDb.putJournalMetrics('2026-03-10', {
@@ -197,9 +195,7 @@ void main() {
     expect(find.text('Logged today'), findsOneWidget);
   });
 
-  testWidgets('an IndexedStack tab switch re-checks', (
-    t,
-  ) async {
+  testWidgets('an IndexedStack tab switch re-checks', (t) async {
     final tab = ValueNotifier(0);
     await t.pumpWidget(
       MaterialApp(

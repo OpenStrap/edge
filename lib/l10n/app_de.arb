@@ -4818,7 +4818,7 @@
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
   "streakTopTier": "Höchste Stufe",
   "settingsDailyLogPromptTitle": "Nach gestern fragen",
-  "settingsDailyLogPromptSub": "Beim ersten Öffnen der App jeden Tag anbieten, den gestrigen Tag festzuhalten. In der App, keine Benachrichtigung. Wird übersprungen, wenn gestern schon eingetragen ist.",
+  "settingsDailyLogPromptSub": "Beim ersten Öffnen der App jeden Tag anbieten, den gestrigen Tag festzuhalten. In der App, keine Benachrichtigung. Wird übersprungen, wenn gestern schon eingetragen ist",
   "dailyLogPromptTitle": "Wie war gestern?",
   "dailyLogPromptBody": "Stimmung, Koffein, Wasser – eine Minute, solange du dich noch erinnerst.",
   "dailyLogPromptLog": "Gestern eintragen",
