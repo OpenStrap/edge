@@ -3974,7 +3974,7 @@
   "healthWearNotUpdatedSince": "nicht aktualisiert seit {time}",
   "dayStrainWornAsOf": "Getragen, Stand {time}",
   "bandStatusFirmwareLockedTitle": "Die Firmware des Bands hält wahrscheinlich seine Daten zurück",
-  "bandStatusFirmwareLockedReason": "Dieses Band läuft mit WHOOP-Firmware 50.43. Sie kann sich verbinden und der App antworten, aber keine Aufzeichnungen und keine Live-Herzfrequenz senden, solange kein von WHOOP signiertes Mitgliedschafts-Token auf dem Band ist. Das ist ein möglicher Grund, warum keine Daten ankommen. OpenStrap kann dieses Token nicht ausstellen. Alles, was hier schon gespeichert ist, bleibt erhalten.",
+  "bandStatusFirmwareLockedReason": "Dieses Band läuft mit WHOOP-Firmware 50.43/50.44. Sie kann sich verbinden und der App antworten, aber keine Aufzeichnungen und keine Live-Herzfrequenz senden, solange kein von WHOOP signiertes Mitgliedschafts-Token auf dem Band ist. Das ist ein möglicher Grund, warum keine Daten ankommen. OpenStrap kann dieses Token nicht ausstellen. Alles, was hier schon gespeichert ist, bleibt erhalten.",
   "bandStatusFirmwareLockedFix": "Liegt es an der Firmware, lässt sich das in der App nicht ändern, und der Hinweis verschwindet, sobald das Band wieder Aufzeichnungen sendet",
   "guideTapMarker": "tippen",
   "guideScrollMarker": "scrollen",
@@ -4878,5 +4878,16 @@
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
   "streakTopTier": "Höchste Stufe",
   "settingsCountRepsRowTitle": "Wiederholungen zählen",
-  "settingsCountRepsRowSub": "Zählt Curls und Trizeps am Arm mit dem Band und trägt jeden Satz ein. Experimentell, Zahlen können falsch sein"
+  "settingsCountRepsRowSub": "Zählt Curls und Trizeps am Arm mit dem Band und trägt jeden Satz ein. Experimentell, Zahlen können falsch sein",
+  "historyPeriodToday": "Heute",
+  "historyPeriod7d": "7 Tage",
+  "historyPeriod30d": "30 Tage",
+  "historyPeriod12m": "12 Monate",
+  "historyTypeAll": "Alle",
+  "historySessionCount": "{count, plural, one{1 Einheit} other{{count} Einheiten}}",
+  "historySessionCountType": "{count, plural, one{1 Einheit} other{{count} Einheiten}} · {type}",
+  "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum",
+  "historyNoMatch": "Keine Einheiten passen zu diesen Filtern",
+  "historyImportsPartial": "Workouts aus anderen Apps sind evtl. unvollständig: Hier erscheint nur, was synchronisiert wurde",
+  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen."
 }

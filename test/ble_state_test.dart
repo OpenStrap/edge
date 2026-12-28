@@ -738,6 +738,11 @@ void main() {
       );
     });
 
+    test('50.44 is the same lock', () {
+      expect(isDataLockedFirmware('50.44.1.0'), isTrue);
+      expect(isDataLockedFirmware('50.41.1.0'), isFalse);
+    });
+
     test('a 50.43 band that sends nothing is named by its firmware (#673)', () {
       for (final flags in [
         (stuck: true, clock: false),

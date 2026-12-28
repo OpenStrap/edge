@@ -20,6 +20,11 @@ import 'package:openstrap_edge/models/metric.dart';
 void main() {
   skinTempAbsentTests();
   group('whyFromNote', () {
+    test('a refused HRV night says why', () {
+      expect(whyFromNote('rmssd_refused:acf1=-0.388 — too noisy'),
+          'Beat timing was too noisy to measure HRV for this night.');
+    });
+
     test('nothing said means nothing is said', () {
       expect(whyFromNote(null), isNull);
       expect(whyFromNote(''), isNull);
