@@ -588,6 +588,11 @@
   "roughNightDoNotAskAgain": "Nicht erneut fragen",
   "roughNightSeveralMoved": "Mehrere nächtliche Werte haben sich gleichzeitig verändert",
   "roughNightJoinLast": "{rest} und {last}",
+  "roughNightDrinkAsk": "Hast du gestern Abend Alkohol getrunken?",
+  "roughNightDrinkYes": "Ja",
+  "roughNightDrinkNo": "Nein",
+  "roughNightDrinkHeading": "So hat es deine Nacht beeinflusst",
+  "roughNightDrinkRow": "{name} {value}, sonst {usual} ({delta})",
   "driverBreakdownHigherThanUsual": "Höher als sonst",
   "driverBreakdownLowerThanUsual": "Niedriger als sonst",
   "driverBreakdownRightOnUsual": "{now} · genau wie sonst",
@@ -2387,6 +2392,7 @@
   "activityLiveNextExercise": "Nächste Übung",
   "activityLiveNextLabel": "ALS NÄCHSTES",
   "activityLiveNextPose": "Nächste Haltung",
+  "activityLivePreviousPose": "Vorherige Haltung",
   "activityLiveNextRest": "Pause · {time}",
   "activityLiveNextWork": "Arbeit · {time}",
   "activityLiveNoHrBody": "Das Band ist nicht verbunden, daher kommen für dieses Training keine Werte an.",
@@ -2456,6 +2462,8 @@
   "activityLiveWorkWord": "Arbeit",
   "activityLiveYouLabel": "DU",
   "activityLiveZoneLabel": "Zone {z}",
+  "activityLiveLogSetNumber": "Satz {n} erfassen",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Satz erfassen",
   "activityLiveRestOverAnnounce": "Pause vorbei",
   "activityLiveSkipRest": "Pause überspringen",
@@ -2583,7 +2591,7 @@
   "settingsBatteryLevelsSheetTitle": "Warnungen bei niedrigem Akku",
   "settingsBatteryLevelsSheetNote": "Jede aktivierte Stufe warnt einmal, wenn der Akku des Bands darunter fällt. Sie warnt erneut nach dem Laden oder wenn der Akku wieder 10 Punkte darüber liegt.",
   "settingsRecoveryReadyRowTitle": "Erholung verfügbar",
-  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist",
+  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist oder sich dein Athletentyp ändert",
   "settingsWeeklyLookbackRowTitle": "Wochenrückblick",
   "settingsWeeklyLookbackRowSub": "Sonntagabend – aber nur, wenn es in der Woche wirklich etwas Auffälliges gab. Die meisten Wochen sind ruhig",
   "settingsDetectedWorkoutsRowTitle": "Erkannte Trainings",
@@ -4107,7 +4115,7 @@
   "guideStartStep1": "Tippe im Tab **{tab}** auf die Karte **{card}**.",
   "guideStartStep2": "Such dir deine Aktivität: Tippe in **{search}** etwas ein oder wähle eine aus der Liste.",
   "guideStartStep3": "Prüfe die Angaben und tippe dann auf **{start}**.",
-  "guideStartStep4": "Zum Beenden tippe auf das rote Quadrat (**{finish}**). Du landest in der Zusammenfassung deines Trainings.",
+  "guideStartStep4": "Zum Beenden tippe auf das rote Quadrat (**{finish}**). Beim Krafttraining tippe auf **{pause}**, dann auf **{finish}** und bestätige. Du landest in der Zusammenfassung deines Trainings.",
   "guideStartNoBandTitle": "Kein Band verbunden?",
   "guideStartNoBandBody": "Du kannst trotzdem ein Training starten. Ein nicht verbundenes Band liefert keine Herzfrequenz, ein anderer verbundener Herzfrequenzsensor kann sie aber liefern.",
   "guideStartPauseTitle": "Pause nötig?",
@@ -4467,6 +4475,65 @@
       }
     }
   },
+  "atypeTitle": "Athletentyp",
+  "atypeMeasured": "{count} von 3 gemessen",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Noch kein Typ",
+  "atypeNoneBody": "Ein Typ braucht alle drei Werte unten. {count} von 3 gemessen.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Deine drei Werte",
+  "atypeEngine": "Leistung",
+  "atypeRebound": "Regeneration",
+  "atypeDurability": "Ausdauer",
+  "atypeHigh": "Hoch",
+  "atypeLow": "Niedrig",
+  "atypeNeedsEngine": "Braucht ein paar Läufe im Freien mit Route und Herzfrequenz sowie Alter und Geschlecht im Profil",
+  "atypeNeedsRebound": "Braucht 3 Workouts mit Herzfrequenz für mindestens eine Minute nach dem Ende",
+  "atypeNeedsDurability": "Braucht 3 gleichmäßige Einheiten ab 30 Minuten mit Herzfrequenz: Laufen, Gehen, Radfahren oder Rudern",
+  "atypeClosest": "Nächste mögliche Änderung: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Geschätzt aus deinen Daten der letzten 90 Tage. Passt sich an dein Training an.",
+  "atypeChangedTitle": "Dein Athletentyp hat sich geändert",
+  "atypeChangedBody": "Von {old} zu {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Hohe Leistung, schnelle Regeneration, starke Ausdauer.",
+  "atypeRaider": "Hohe Leistung und schnelle Regeneration; die Ausdauer kann noch wachsen.",
+  "atypeKnight": "Hohe Leistung und starke Ausdauer; die Regeneration kann noch besser werden.",
+  "atypeBerserker": "Hohe Leistung; Regeneration und Ausdauer können noch wachsen.",
+  "atypeRanger": "Schnelle Regeneration und starke Ausdauer; die Leistung kann noch wachsen.",
+  "atypeNinja": "Schnelle Regeneration; Leistung und Ausdauer können noch wachsen.",
+  "atypeGuardian": "Starke Ausdauer; Leistung und Regeneration können noch wachsen.",
+  "atypeAdventurer": "Leistung, Regeneration und Ausdauer können alle noch wachsen.",
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",
   "focusTimerMeta": "Sendet etwa zur Endzeit eine Benachrichtigung; Android kann sie im Energiesparmodus verzögern. Dein Band vibriert nur, solange die App noch läuft und das Band verbunden ist.",

@@ -144,16 +144,18 @@ class StreakTile extends StatelessWidget {
 
 /// The number and its unit: "12 day streak". Side by side on a baseline, or
 /// stacked once the text is large enough that they no longer fit one line.
+/// [center] is for the streak screen, where they stand under the award.
 Widget streakCount(
   BuildContext c,
   int days,
   TextStyle numStyle, {
   double gap = S.x2,
+  bool center = false,
 }) {
   final p = P.of(c);
   final number = FittedBox(
     fit: BoxFit.scaleDown,
-    alignment: AlignmentDirectional.centerStart,
+    alignment: center ? Alignment.center : AlignmentDirectional.centerStart,
     child: Text(
       '$days',
       style: streakNumStyle(numStyle).copyWith(color: p.ink),
@@ -163,16 +165,20 @@ Widget streakCount(
   final unit = Text(
     AppLocalizations.of(c)?.streakUnit(days) ?? 'day streak',
     style: F.head.copyWith(color: p.ink),
+    textAlign: center ? TextAlign.center : null,
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
   );
   if (bigText(c)) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment:
+          center ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [number, unit],
     );
   }
   return Row(
+    mainAxisAlignment:
+        center ? MainAxisAlignment.center : MainAxisAlignment.start,
     crossAxisAlignment: CrossAxisAlignment.baseline,
     textBaseline: TextBaseline.alphabetic,
     children: [

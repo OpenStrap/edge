@@ -20,28 +20,31 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
 
+import '../../compute/athlete_type.dart';
 import '../../compute/findings.dart';
 import '../../compute/vo2max_standing_read.dart';
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/lab_catalogue.dart';
-import '../../data/session_load.dart';
 import '../../data/local_repository.dart';
 import '../../import/journal_csv_import.dart' show isValidDayLabel;
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
+import '../../notify/athlete_type_watch.dart' show loadAthleteReadings;
 import '../../state/app_state.dart';
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
 import '../profile/profile.dart' show ProfileAvatar, SetRow, settingsGroup;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
+import '../athlete/athlete_emblem.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import '../guides/help_entry.dart';
 import 'advanced.dart';
 import 'air_nights.dart' show AirNightsEntryCard;
+import 'athlete_type.dart';
 import 'blood_pressure.dart' show CuffBpEntryCard;
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
 import 'calm_breathing.dart';
@@ -114,6 +117,10 @@ class HealthData {
   /// mL/kg/min; null until enough recent runs carry a VO2max estimate.
   final double? vo2max;
 
+  /// What the athlete type is read from; null when the sessions could not be
+  /// read, which leaves its card out rather than claiming nothing is measured.
+  final AthleteReadings? athlete;
+
   const HealthData({
     this.today = const {},
     this.insights = const {},
@@ -127,6 +134,7 @@ class HealthData {
     this.napDay = '',
     this.findings = const [],
     this.vo2max,
+    this.athlete,
   });
 
   /// The stored points for [key].
@@ -240,18 +248,12 @@ class HealthData {
     final napDay = days.isEmpty ? todayLabel() : days.first;
     final naps = await _soft(() => repo.getDayNaps(napDay));
 
-    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    // A failed read leaves the row out; the rest of the screen is unaffected.
-    var sessions = const <Map<String, dynamic>>[];
+    // A failed read leaves the VO2max row and the athlete type out; the rest of
+    // the screen is unaffected.
+    AthleteReadings? athlete;
     try {
-      await LocalDb.clearPreGuardVo2maxEstimates();
-      sessions = [
-        for (final r in await LocalDb.sessionsInRange(
-            nowSec - kVo2maxStandingWindowSec, nowSec))
-          if (!sessionCarriedLoad(r)) r,
-      ];
+      athlete = await loadAthleteReadings();
     } catch (_) {}
-    final vo2max = readVo2maxStanding(sessions, nowSec: nowSec);
 
     return HealthData(
       today: today,
@@ -266,7 +268,8 @@ class HealthData {
       napDay: napDay,
       findings:
           findingsHistory(cd, readiness: ready, irregularDays: irregular),
-      vo2max: vo2max,
+      vo2max: athlete?.vo2max,
+      athlete: athlete,
     );
   }
 }
@@ -791,6 +794,23 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     }
   }
 
+  Widget _athleteCard(BuildContext c, AthleteResult r) {
+    final l = AppLocalizations.of(c);
+    return ActionCard(
+      l?.atypeTitle ?? 'Athlete type',
+      r.type?.label ??
+          (l?.atypeMeasured(r.measured) ?? '${r.measured} of 3 measured'),
+      l?.wellnessOpen ?? 'Open',
+      LucideIcons.personStanding,
+      C.orange,
+      leading: switch (r.type) {
+        null => null,
+        final t => AthleteEmblem(t, size: S.x10),
+      },
+      onTap: () => go(c, const AthleteTypeScreen()),
+    );
+  }
+
   // ─────────────── OVERVIEW ───────────────
   /// Today's card, or one stored day once the user steps back.
   Widget _overviewTab(BuildContext c, HealthData? d) {
@@ -821,7 +841,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             // tab's own cards, each saying absent, under the mask.
             detailRegion<HealthData>(c, _day.key,
                 value: d,
-                shape: () => const HealthData(),
+                shape: () => const HealthData(athlete: AthleteReadings()),
                 body: (d) => _overview(c, d, v)),
         // The heart and wear rows have their own read, and it can have worked.
         if (healthFailed != null && vitalsFailed == null) ...[
@@ -1157,6 +1177,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         const SizedBox(height: S.x2),
       ],
       _rowList(p, [...rows, ...dayRows]),
+      // A name read off three numbers, not a measurement: Vitals only drops it.
+      if (d.athlete case final a? when !vitalsOnly) ...[
+        const SizedBox(height: S.x3),
+        _athleteCard(c, athleteTypeOf(a, _liveProfile(c) ?? d.profile)),
+      ],
       for (final g in gaps) ...[const SizedBox(height: S.x3), g],
       // Only while the weather integration is on.
       const AirNightsEntryCard(),

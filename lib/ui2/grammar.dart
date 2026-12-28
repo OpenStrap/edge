@@ -34,6 +34,7 @@ import '../l10n/display_text.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/decimal_text.dart' show parseTypedNumber;
 import '../l10n/presentation_text.dart';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -65,6 +66,10 @@ class Pressable extends StatefulWidget {
   /// (an icon-only control), optional otherwise.
   final String? semanticLabel;
 
+  /// Runs again and again while the finger stays down (a stepper), until it
+  /// says false. [onTap] stays the single press.
+  final bool Function()? onHold;
+
   // There is no `expand: false`. It used to exist, documented as "the hit area
   // is still expanded via the parent's slop" — no such mechanism was ever in
   // this codebase, so what it actually did was drop the 44 pt minimum at seven
@@ -78,6 +83,7 @@ class Pressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.semanticLabel,
+    this.onHold,
   });
 
   @override
@@ -87,12 +93,31 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable> {
   bool _down = false;
   bool _focused = false;
+  Timer? _held;
+
+  void _release([_]) {
+    _held?.cancel();
+    if (mounted && _down) setState(() => _down = false);
+  }
+
+  void _hold(_) {
+    setState(() => _down = true);
+    _held = Timer.periodic(Motion.fast, (_) {
+      if (widget.onHold?.call() != true) _held?.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _held?.cancel();
+    super.dispose();
+  }
 
   // Eligibility changes keep the child mounted; focus and press state do not.
   @override
   void didUpdateWidget(Pressable old) {
     super.didUpdateWidget(old);
-    if (widget.onTap == null) { _focused = false; _down = false; }
+    if (widget.onTap == null) { _focused = false; _down = false; _held?.cancel(); }
   }
 
   // The guide run (guides/guide_dim.dart) paints its dim or skeleton INSIDE the
@@ -146,6 +171,9 @@ class _PressableState extends State<Pressable> {
             onTapDown: enabled ? (_) => setState(() => _down = true) : null,
             onTapUp: enabled ? (_) => setState(() => _down = false) : null,
             onTapCancel: enabled ? () => setState(() => _down = false) : null,
+            onLongPressStart: enabled && widget.onHold != null ? _hold : null,
+            onLongPressEnd: enabled && widget.onHold != null ? _release : null,
+            onLongPressCancel: enabled && widget.onHold != null ? _release : null,
             child: AnimatedScale(
               scale: _down ? .975 : 1,
               duration: motion(c, Motion.fast),
@@ -157,6 +185,30 @@ class _PressableState extends State<Pressable> {
       ),
     );
   }
+}
+
+/// A sideways swipe as a shortcut for a previous and a next button that are on
+/// the screen too: it says nothing to a screen reader because they do.
+class Swipes extends StatelessWidget {
+  final VoidCallback onPrevious, onNext;
+  final Widget child;
+  const Swipes(
+      {super.key,
+      required this.onPrevious,
+      required this.onNext,
+      required this.child});
+
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v.abs() < 200) return;
+          v > 0 ? onPrevious() : onNext();
+        },
+        child: child,
+      );
 }
 
 /// ── PANNER ── a drag or pinch that moves content by the finger's travel ──
@@ -1511,6 +1563,10 @@ class ActionCard extends StatelessWidget {
   final Color color;
   final VoidCallback? onTap;
 
+  /// Replaces the [icon] tile, for a card whose subject has a picture of its
+  /// own (the athlete type emblem).
+  final Widget? leading;
+
   const ActionCard(
     this.title,
     this.meta,
@@ -1519,6 +1575,7 @@ class ActionCard extends StatelessWidget {
     this.color, {
     super.key,
     this.onTap,
+    this.leading,
   });
 
   @override
@@ -1538,13 +1595,15 @@ class ActionCard extends StatelessWidget {
     );
     final head = Row(
       children: [
-        Container(
-          width: S.tap,
-          height: S.tap,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.wash(color), borderRadius: R.rMd),
-          child: Icon(icon, size: 20, color: p.on(color)),
-        ),
+        leading ??
+            Container(
+              width: S.tap,
+              height: S.tap,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: p.wash(color), borderRadius: R.rMd),
+              child: Icon(icon, size: 20, color: p.on(color)),
+            ),
         const SizedBox(width: S.x3),
         Expanded(
           child: Column(
@@ -2909,6 +2968,9 @@ class BigButton extends StatelessWidget {
 
   /// Shows a small spinner in place of [icon] (work in progress).
   final bool busy;
+
+  /// At least; it grows with the label.
+  final double height;
   final VoidCallback? onTap;
 
   const BigButton(
@@ -2918,6 +2980,7 @@ class BigButton extends StatelessWidget {
     this.color = C.green,
     this.soft = false,
     this.busy = false,
+    this.height = 52,
     this.onTap,
   });
 
@@ -2931,7 +2994,7 @@ class BigButton extends StatelessWidget {
       child: Container(
         // A minimum, never a fixed height — at accessibility text sizes the
         // label is taller than 52 and a fixed box would clip it.
-        constraints: const BoxConstraints(minHeight: 52),
+        constraints: BoxConstraints(minHeight: height),
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
         alignment: Alignment.center,

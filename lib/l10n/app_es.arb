@@ -549,6 +549,11 @@
   "roughNightDoNotAskAgain": "No volver a preguntar",
   "roughNightSeveralMoved": "Varias mediciones nocturnas se movieron juntas",
   "roughNightJoinLast": "{rest} y {last}",
+  "roughNightDrinkAsk": "¿Bebiste alcohol anoche?",
+  "roughNightDrinkYes": "Sí",
+  "roughNightDrinkNo": "No",
+  "roughNightDrinkHeading": "Cómo afectó a tu noche",
+  "roughNightDrinkRow": "{name}: {value}, normalmente {usual} ({delta})",
   "driverBreakdownHigherThanUsual": "Más alto que lo habitual",
   "driverBreakdownLowerThanUsual": "Más bajo que lo habitual",
   "driverBreakdownRightOnUsual": "{now} · justo en tu habitual",
@@ -2312,6 +2317,7 @@
   "activityLiveNextExercise": "Siguiente ejercicio",
   "activityLiveNextLabel": "SIGUIENTE",
   "activityLiveNextPose": "Siguiente postura",
+  "activityLivePreviousPose": "Postura anterior",
   "activityLiveNextRest": "Descanso · {time}",
   "activityLiveNextWork": "Trabajo · {time}",
   "activityLiveNoHrBody": "La banda no está conectada, así que no llega nada para esta sesión.",
@@ -2381,6 +2387,8 @@
   "activityLiveWorkWord": "Trabajo",
   "activityLiveYouLabel": "TÚ",
   "activityLiveZoneLabel": "Zona {z}",
+  "activityLiveLogSetNumber": "Registrar serie {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Registrar serie",
   "activityLiveRestOverAnnounce": "Fin del descanso",
   "activityLiveSkipRest": "Saltar descanso",
@@ -2498,7 +2506,7 @@
   "settingsBatteryLevelsSheetTitle": "Avisos de batería baja",
   "settingsBatteryLevelsSheetNote": "Cada nivel activado avisa una vez cuando la batería de la banda baja de él. Vuelve a avisar después de cargarla o si la batería sube 10 puntos por encima.",
   "settingsRecoveryReadyRowTitle": "Recuperación lista",
-  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina",
+  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina o cambia tu tipo de atleta",
   "settingsWeeklyLookbackRowTitle": "Resumen semanal",
   "settingsWeeklyLookbackRowSub": "El domingo por la noche, pero solo para una semana en la que realmente se encontró algo. La mayoría de las semanas son silenciosas",
   "settingsDetectedWorkoutsRowTitle": "Entrenamientos detectados",
@@ -4107,7 +4115,7 @@
   "guideStartStep1": "En la pestaña **{tab}**, toca la tarjeta **{card}**.",
   "guideStartStep2": "Busca tu actividad: escribe en **{search}** o toca una de la lista.",
   "guideStartStep3": "Revisa los detalles y toca **{start}**.",
-  "guideStartStep4": "Para detenerla, toca el cuadrado rojo (**{finish}**). Llegarás al resumen de tu sesión.",
+  "guideStartStep4": "Para detenerla, toca el cuadrado rojo (**{finish}**). En un entrenamiento de fuerza, toca **{pause}**, luego **{finish}** y confirma. Llegarás al resumen de tu sesión.",
   "guideStartNoBandTitle": "¿Sin banda conectada?",
   "guideStartNoBandBody": "Aun así puedes empezar una sesión. Una banda desconectada no aporta frecuencia cardíaca, pero otro sensor de frecuencia cardíaca conectado sí puede hacerlo.",
   "guideStartPauseTitle": "¿Necesitas un descanso?",
@@ -4467,6 +4475,65 @@
       }
     }
   },
+  "atypeTitle": "Tipo de atleta",
+  "atypeMeasured": "{count} de 3 medidos",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Aún sin tipo",
+  "atypeNoneBody": "Un tipo necesita las tres lecturas de abajo. {count} de 3 medidas.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Tus tres lecturas",
+  "atypeEngine": "Potencia",
+  "atypeRebound": "Regeneración",
+  "atypeDurability": "Resistencia",
+  "atypeHigh": "Nivel alto",
+  "atypeLow": "Nivel bajo",
+  "atypeNeedsEngine": "Necesita algunas carreras al aire libre con ruta y frecuencia cardíaca, y tu edad y sexo en Perfil",
+  "atypeNeedsRebound": "Necesita 3 entrenamientos con frecuencia cardíaca durante al menos un minuto tras terminar",
+  "atypeNeedsDurability": "Necesita 3 sesiones constantes de 30 minutos o más con frecuencia cardíaca: correr, caminar, bici o remo",
+  "atypeClosest": "Cambio más cercano: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Estimado con tus datos de los últimos 90 días. Se adapta a tu entrenamiento.",
+  "atypeChangedTitle": "Tu tipo de atleta ha cambiado",
+  "atypeChangedBody": "De {old} a {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Mucha potencia, regeneración rápida, gran resistencia.",
+  "atypeRaider": "Mucha potencia y regeneración rápida; la resistencia puede crecer.",
+  "atypeKnight": "Mucha potencia y gran resistencia; la regeneración puede mejorar.",
+  "atypeBerserker": "Mucha potencia; la regeneración y la resistencia pueden crecer.",
+  "atypeRanger": "Regeneración rápida y gran resistencia; la potencia puede crecer.",
+  "atypeNinja": "Regeneración rápida; la potencia y la resistencia pueden crecer.",
+  "atypeGuardian": "Gran resistencia; la potencia y la regeneración pueden crecer.",
+  "atypeAdventurer": "La potencia, la regeneración y la resistencia pueden crecer.",
   "focusTimerTitle": "Temporizador de enfoque",
   "focusTimerDone": "Se acabó el tiempo.",
   "focusTimerMeta": "Envía una notificación hacia la hora de fin; Android puede retrasarla con el ahorro de batería. Tu pulsera solo vibra mientras la app sigue abierta y la pulsera está conectada.",

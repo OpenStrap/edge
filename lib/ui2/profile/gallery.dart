@@ -81,6 +81,9 @@ import '../ui2.dart';
 import 'devices.dart';
 import 'profile.dart';
 import 'wearable_numbers.dart';
+import '../../compute/athlete_type.dart' show AthleteType;
+import '../athlete/athlete_emblem.dart';
+import '../athlete/athlete_share.dart' show AthleteCard;
 import '../streak/streak_gallery_award.dart';
 import '../streak/streak_gallery_screens.dart';
 
@@ -824,6 +827,18 @@ Map<String, Widget> extraCases() => {
       // StreakSheetBody (and StreakUnlockSheet, once it joins).
       ...awardGalleryCases(),
       ...streakScreensGalleryCases(),
+      // The athlete type emblem at its three drawn sizes, and its share card.
+      'athlete emblem': Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          for (final s in const [72.0, 40.0, 24.0])
+            AthleteEmblem(AthleteType.raider, size: s, turns: s == 72),
+        ],
+      ),
+      'athlete card, post': const AthleteCard(AthleteType.gladiator,
+          format: PosterFormat.post, core: C.orange),
+      'athlete card, story': const AthleteCard(AthleteType.adventurer,
+          format: PosterFormat.story, core: C.purple),
       // The edge treatment that tells a horizontal row it continues. Swept
       // rather than photographed because the state worth seeing is the one a
       // still cannot hold: it is ABSENT when the content fits, present when it
@@ -1441,21 +1456,29 @@ Map<String, Widget> extraCases() => {
         ]),
       ),
 
-      // The rough-night card in all three states it can be in. Swept rather
+      // The rough-night card in every state it can be in. Swept rather
       // than photographed because what can break here is length: four moved
       // measurements, four knowns and fourteen tag chips is the longest this
       // card ever gets, and it is the 3.1x sweep that catches it.
       //
       // Not photographed for a second reason. A PNG of a card offering
       // "alcohol" is a file in the repo that a reviewer meets out of context,
-      // and the whole design of this card is that nobody meets that vocabulary
-      // without asking for it.
-      'rough_night_invite': const RoughNightCard(night: _roughFull),
+      // and nobody should meet that vocabulary without a night behind it.
+      //
+      // Inert: its buttons write the real journal and the real answers.
+      'rough_night_invite': _inert(const RoughNightCard(night: _roughFull)),
+      'rough_night_drink_ask':
+          _inert(const RoughNightCard(night: _roughDrinkAsk, ask: 'unset')),
+      'rough_night_drink_yes': _inert(const RoughNightCard(night: _roughDrank)),
       'rough_night_asking':
-          const RoughNightCard(night: _roughBare, ask: 'on'),
+          _inert(const RoughNightCard(night: _roughBare, ask: 'on')),
       'rough_night_declined':
-          const RoughNightCard(night: _roughTwoSign, ask: 'never'),
+          _inert(const RoughNightCard(night: _roughTwoSign, ask: 'never')),
     };
+
+/// Out of reach of a tap and of the keyboard, which IgnorePointer alone lets in.
+Widget _inert(Widget child) =>
+    IgnorePointer(child: ExcludeFocus(child: child));
 
 /// The longest realistic night: every sign fired and every knowable known.
 const _roughFull = RoughNight(
@@ -1489,6 +1512,35 @@ const _roughBare = RoughNight(
       'overnight',
   moved: ['your resting heart rate ran higher', 'your HRV ran lower'],
   knows: [],
+);
+
+/// The night that gets the drink question, and the same night after a yes.
+const _roughDrinkAsk = RoughNight(
+  day: '2026-08-15',
+  signs: 2,
+  descriptor: 'a rougher night than usual for you — your body worked harder '
+      'overnight',
+  moved: ['your resting heart rate ran higher', 'your HRV ran lower'],
+  knows: [],
+  drink: RoughNightDrink.ask,
+);
+const _roughDrank = RoughNight(
+  day: '2026-08-15',
+  signs: 3,
+  descriptor: 'a rougher night than usual for you — your body worked harder '
+      'overnight',
+  moved: [
+    'your resting heart rate ran higher',
+    'your HRV ran lower',
+    'your heart rate dropped less overnight than it usually does',
+  ],
+  knows: ['You trained until 10:15 PM, which often does this on its own.'],
+  shifts: [
+    (key: 'rhr', value: 61.2, usual: 54.1),
+    (key: 'rmssd', value: 38, usual: 62),
+    (key: 'dip_pct', value: 11, usual: 19),
+  ],
+  drink: RoughNightDrink.yes,
 );
 
 /// Two signs, one knowable. The card's floor — below two signs there is no
