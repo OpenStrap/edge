@@ -229,9 +229,10 @@ class DeriveCoordinator {
       // is free now. A heavy pass resumes after its rescan instead: a review
       // started here would take the engine and the rescan would no-op.
       if (!heavy) resumeWantedNapReviews();
-      // Manual sync publishes once the rescan has saved its final values.
-      // Other passes let screens read the sweep while the rescan runs.
-      if (!heavy || !scheduler.savingManualSync) bumpInsights();
+      // Publish a manual sweep once, after the rescan has had its chance to
+      // revise the values. A failed rescan cannot undo the saved sweep.
+      final publishAfterRescan = heavy && scheduler.savingManualSync;
+      if (!publishAfterRescan) bumpInsights();
       _notify(); // screens re-fetch from the derived store
       // Same signal, for the surfaces that can't listen: home/lock-screen
       // widget, Watch mirror, Siri intents (WidgetService.refresh).
@@ -243,6 +244,7 @@ class DeriveCoordinator {
       unawaited(_maybeNotifyRecoveryReady());
       if (heavy) {
         final rescan = await _rescan();
+        if (publishAfterRescan) bumpInsights();
         // Only a successful sweep can resume at the rescan alone.
         if (outcome == DeriveRunOutcome.done) outcome = rescan;
       }
@@ -312,6 +314,8 @@ class DeriveCoordinator {
   // The rolling baseline can change the scalars of recent finalized days.
   // A held engine latch skips the callback, leaving only this work pending.
   Future<DeriveRunOutcome> _rescan({bool standalone = false}) async {
+    // An inline rescan already shares its heavy pass's nap-review hold.
+    if (standalone) _heavyPassesOpen++;
     try {
       final hook = debugRescanRecent;
       var outcome = hook == null
@@ -334,8 +338,7 @@ class DeriveCoordinator {
             },
           ));
       // A standalone retry runs after listeners have read the earlier sweep.
-      if (outcome == DeriveRunOutcome.done &&
-          (scheduler.savingManualSync || (standalone && n > 0))) {
+      if (standalone && n > 0 && outcome == DeriveRunOutcome.done) {
         bumpInsights();
       }
       if (n > 0) _notify();
@@ -343,6 +346,11 @@ class DeriveCoordinator {
     } catch (e) {
       _log('[derive] rescan failed: $e');
       return DeriveRunOutcome.failed;
+    } finally {
+      if (standalone) {
+        _heavyPassesOpen--;
+        resumeWantedNapReviews();
+      }
     }
   }
 

@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart';
-import 'package:openstrap_edge/compute/derive_scheduler.dart' show DeriveRunOutcome;
+import 'package:openstrap_edge/compute/derive_scheduler.dart' show DeriveJobKind, DeriveRunOutcome;
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/state/derive_coordinator.dart';
 
@@ -352,6 +352,38 @@ void main() {
     expect(calls, 1);
     expect(coordinator.insightsRevision.value, 1);
   });
+
+  for (final fails in [false, true]) {
+    test('nap edit waits for standalone rescan and review (fails: $fails)',
+        () async {
+      final coordinator = make();
+      addTearDown(coordinator.dispose);
+      final rescan = Completer<int>();
+      final review = Completer<bool>();
+      var reviews = 0;
+      coordinator.debugRescanRecent = (_) => rescan.future;
+      coordinator.debugRefreshActivityReviews = (_) {
+        reviews++;
+        return review.future;
+      };
+      final pass = coordinator.scheduler.run(kind: DeriveJobKind.rescan);
+      var finished = false;
+      final edit = coordinator.reanalyzeForNapEdit().then((_) => finished = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(reviews, 0);
+      if (fails) {
+        rescan.completeError(StateError('write refused'));
+      } else {
+        rescan.complete(1);
+      }
+      expect(await pass, fails ? DeriveRunOutcome.failed : DeriveRunOutcome.done);
+      expect(reviews, 1);
+      expect(finished, isFalse);
+      review.complete(true);
+      await edit;
+      expect(finished, isTrue);
+    });
+  }
 
   test('reanalyzeForNapEdit is a fresh, non-retry review refresh', () async {
     final coordinator = make();

@@ -339,6 +339,7 @@ void main() {
           "CREATE TRIGGER refuse_core BEFORE $operation ON $table $when "
           "BEGIN SELECT RAISE($refusal); END",
         );
+        final before = rig.app.insightsRevision.value;
         final request = _Receipt(rig.app.syncNow());
         String? target;
         if (fault != 'enqueue') {
@@ -371,6 +372,10 @@ void main() {
               ? 3
               : 1,
         );
+        if (fault == 'rescan') {
+          // Each sweep publishes even when the rescan throws.
+          expect(rig.app.insightsRevision.value, before + attempts);
+        }
         await db.execute('DROP TRIGGER refuse_core');
         final next = _Receipt(rig.app.syncNow());
         await rig.jobQueued('derive_heavy');
@@ -706,6 +711,67 @@ void main() {
     }),
   );
 
+  test('a refused cross-day write keeps the rescan checkpoint pending',
+      () async {
+    await _seedRescanDay();
+    await LocalDb.setCursor('baseline_sig', 'last-saved');
+    final db = await LocalDb.instance;
+    await db.execute('''
+      CREATE TRIGGER reject_rollup BEFORE INSERT ON baselines
+      WHEN NEW.key = 'crossday_input'
+      BEGIN SELECT RAISE(ABORT, 'refused rollup'); END
+    ''');
+    final engine = DerivationEngine();
+    final failures = <int>[];
+    await engine.rescanRecent(
+      const Profile(),
+      onOutcome: (count, error) => failures.add(count),
+    );
+    expect(failures, [1]);
+    expect(await LocalDb.getCursor('baseline_sig'), 'last-saved');
+    expect(await LocalDb.getCursor('baseline_sig_failed'), isNotNull);
+    expect(await LocalDb.getCursorInt('baseline_sig_retries'), 1);
+
+    await db.execute('DROP TRIGGER reject_rollup');
+    await engine.rescanRecent(const Profile());
+    expect(await LocalDb.baseline('crossday_input'), isNotNull);
+    expect(await LocalDb.getCursor('baseline_sig'), isNot('last-saved'));
+    expect(await LocalDb.getCursor('baseline_sig_failed'), isNull);
+    expect(await LocalDb.getCursorInt('baseline_sig_retries'), 0);
+  });
+
+  test('a newer review defers the rollup without spending a rescan retry',
+      () async {
+    await _seedRescanDay();
+    final now = DateTime.now();
+    for (var i = 1; i <= 3; i++) {
+      await LocalDb.putDayResult(
+        dayId: dayLabelOf(DateTime(now.year, now.month, now.day - i)),
+        algoVersion: kAlgoVersion,
+        payloadJson: '{"scalars":{"rhr":60}}',
+        windowJson: '{}',
+        rhr: 60,
+      );
+    }
+    // Advance the review between building the inputs and saving the bundle.
+    final db = await LocalDb.instance;
+    await db.execute('''
+      CREATE TRIGGER newer_review AFTER INSERT ON baselines
+      WHEN NEW.key = 'crossday_input'
+      BEGIN UPDATE activity_review_meta SET revision = revision + 1; END
+    ''');
+    final logs = <String>[];
+    final failures = <int>[];
+    await DerivationEngine(log: logs.add).rescanRecent(
+      const Profile(),
+      onOutcome: (count, error) => failures.add(count),
+    );
+    expect(logs, contains(contains('newer activity review')));
+    expect(failures, [0]);
+    expect(await LocalDb.getCursor('baseline_sig_failed'), isNull);
+    expect(await LocalDb.getCursorInt('baseline_sig_retries'), 0);
+  });
+
   test('a matching stamp with an outstanding failure still needs a save',
       () async {
     final day = await _seedRescanDay();
@@ -727,21 +793,27 @@ void main() {
   });
 
   test(
-    'a travel hold cannot publish a manual save or spend rescan retries',
+    'a held rescan publishes the sweep without completing Sync',
     syncCase((rig, timers) async {
       rig.engine.link = true;
       final day = await _seedRescanDay();
       final offset = DateTime.now().timeZoneOffset.inMinutes + 240;
       await LocalDb.putBaseline('tz_travel_guard', '{"offset_min":$offset}');
-      final before = rig.app.insightsRevision.value;
+      rig.app.debugDeriveRun = (profile, {heavy = false, onDayDone}) async {
+        await putTodayReadiness(readiness: 64);
+        return 1;
+      };
+      final reads = <Future<Map<String, dynamic>?>>[];
+      rig.app.insightsRevision.addListener(() {
+        reads.add(LocalDb.dayResult(day));
+      });
       final request = _Receipt(rig.app.syncNow());
       await rig.jobQueued('derive_heavy');
       await _startHeavy(rig, timers);
-      await rig.waitFor(() => rig.passes.isNotEmpty && !rig.app.deriving);
-      expect(request.ended, isTrue);
+      await rig.waitFor(() => request.ended);
       expect(request.succeeded, isFalse);
-      expect(rig.app.insightsRevision.value, before);
-      expect(await LocalDb.dayResult(day), isNull);
+      expect(reads, hasLength(1));
+      expect((await reads.single)!['readiness'], 64);
       expect(await LocalDb.getCursor('baseline_sig'), isNull);
       expect(await LocalDb.getCursor('baseline_sig_retries'), isNull);
       expect(await LocalDb.computeJobs(state: 'failed'), hasLength(1));
@@ -876,6 +948,7 @@ void main() {
     syncCase((rig, timers) async {
       rig.engine.link = true;
       var passes = 0;
+      final before = rig.app.insightsRevision.value;
       rig.app.debugDeriveRun = (profile, {heavy = false, onDayDone}) async {
         if (++passes == 1) DerivationEngine.debugRunning = true;
         return 0;
@@ -886,6 +959,7 @@ void main() {
         await _startHeavy(rig, timers);
         await rig.waitFor(() => passes == 1 && !rig.app.deriving);
         expect(request.ended, isFalse);
+        expect(rig.app.insightsRevision.value, before + 1);
       } finally {
         DerivationEngine.debugRunning = false;
       }

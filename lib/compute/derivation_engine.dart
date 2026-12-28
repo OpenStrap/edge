@@ -3600,6 +3600,8 @@ class RescanTravelHeld implements Exception {
   const RescanTravelHeld();
 }
 
+enum _CrossDayOutcome { done, deferred, failed }
+
 class DerivationEngine {
   DerivationEngine({this.log, this.background = false, this.offloadActive});
   final void Function(String)? log;
@@ -4706,7 +4708,9 @@ class DerivationEngine {
                     'never landed, from stored inputs)' : ''}');
             await _refreshBaselines();
           }
-          if (r.rescored > 0) crossDayRebuilt = await _runCrossDay(profile);
+          if (r.rescored > 0) {
+            crossDayRebuilt = await _runCrossDay(profile) == _CrossDayOutcome.done;
+          }
         } catch (e) {
           _log('[derive] readiness calibration failed (will retry): $e');
         }
@@ -6955,8 +6959,9 @@ class DerivationEngine {
         try {
           if (debugFailRescanRefresh) throw StateError('debugFailRescanRefresh');
           await _refreshBaselines();
-          // Cross-day rollup + notifications reflect the refreshed scalars.
-          await _runCrossDay(profile);
+          // A newer review or zone has its own refresh. Only a failed
+          // build or write spends this baseline's retry budget.
+          if (await _runCrossDay(profile) == _CrossDayOutcome.failed) failed++;
           await _runNotifications();
         } catch (e) {
           failed++;
@@ -7455,10 +7460,10 @@ class DerivationEngine {
   /// and the artifact is version/day stamped), so they are safe to interleave.
   Future<void> finalizeImport(Profile profile) async {
     await _refreshBaselines();
-    // A false here is a failed rollup or a newer review revision racing it; the
-    // imported rows have landed either way and queued review jobs retry on
-    // their own, so the import must not report failure.
-    if (!await _runCrossDay(profile)) _log('import: crossday rollup deferred');
+    // The imported rows have landed even if the rollup needs another pass.
+    if (await _runCrossDay(profile) != _CrossDayOutcome.done) {
+      _log('import: crossday rollup deferred');
+    }
     await _runNotifications();
     await LocalDb.refreshComputeFreshness();
   }
@@ -7480,7 +7485,7 @@ class DerivationEngine {
         if (revisions.isEmpty) return landed ? true : null;
         // Rebuild from the accepted day rows, including when an input artifact
         // was already cached today. A failed rollup must leave the work durable.
-        if (!await _runCrossDay(profile)) return false;
+        if (await _runCrossDay(profile) != _CrossDayOutcome.done) return false;
         await LocalDb.refreshComputeFreshness();
         await LocalDb.finishActivityReviews(revisions);
         landed = true;
@@ -9338,7 +9343,7 @@ class DerivationEngine {
     return builtFor is String && builtFor.isNotEmpty && builtFor == today;
   }
 
-  Future<bool> _runCrossDay(Profile profile) async {
+  Future<_CrossDayOutcome> _runCrossDay(Profile profile) async {
     try {
       final reviewRevision = await LocalDb.activityReviewRevision();
       // The zone the inputs are read in, taken BEFORE they are read: a change
@@ -9351,7 +9356,7 @@ class DerivationEngine {
       final days = await _refreshCrossDayInputArtifact();
       if (days.length < 3) {
         _log('crossday: only ${days.length} usable day(s) — skip');
-        return true;
+        return _CrossDayOutcome.done;
       }
       final profileMap = profile.toMap();
       // Her own logged cycle starts. Read on the DB-owning isolate (sqflite),
@@ -9411,7 +9416,7 @@ class DerivationEngine {
         // The zone moved while this was built: drop it; the stale check
         // rebuilds it on the next pass in the new zone.
         _log('crossday: zone changed during the build; not stored');
-        return false;
+        return _CrossDayOutcome.deferred;
       }
       // `series`: the need this build computed, kept per day: the artifact
       // only ever holds the latest one, so without this every past night was
@@ -9423,7 +9428,7 @@ class DerivationEngine {
       if (!await LocalDb.putReviewedBaseline('crossday', bundleJson, reviewRevision,
           series: (date: builtForDay, key: 'sleep_need_min', value: needMin))) {
         _log('crossday: newer activity review; leaving its refresh queued');
-        return false;
+        return _CrossDayOutcome.deferred;
       }
       if (dropped.isNotEmpty) {
         // Loud, not debug-only: a dropped field is a metric the user will see
@@ -9432,7 +9437,7 @@ class DerivationEngine {
             'JSON-encodable and were stored as absent: ${dropped.join(", ")}');
       }
       _log('crossday: stored over ${days.length} day(s)');
-      return true;
+      return _CrossDayOutcome.done;
     } catch (e, st) {
       // NOT a debug line. A failure here means the stored bundle is now STALE
       // — the reader's version/day stamp will reject it and the whole
@@ -9441,7 +9446,7 @@ class DerivationEngine {
       debugPrint('[derive] crossday BUNDLE DROPPED — the stored artifact is '
           'now stale and every cross-day metric will read absent: $e\n$st');
       _log('crossday FAILED/skipped: $e');
-      return false;
+      return _CrossDayOutcome.failed;
     }
   }
 
