@@ -2497,7 +2497,7 @@
   "settingsBatteryLevelsSheetTitle": "Avisos de bateria fraca",
   "settingsBatteryLevelsSheetNote": "Cada nível ligado avisa uma vez quando a bateria da pulseira passa dele. Ele volta a avisar depois de uma recarga, ou se a bateria subir 10 pontos acima dele.",
   "settingsRecoveryReadyRowTitle": "Recuperação pronta",
-  "settingsRecoveryReadyRowSub": "Um aviso quando sua pontuação de recuperação da manhã sair",
+  "settingsRecoveryReadyRowSub": "Um aviso quando sua pontuação de recuperação da manhã sair ou seu tipo de atleta mudar",
   "settingsWeeklyLookbackRowTitle": "Retrospectiva semanal",
   "settingsWeeklyLookbackRowSub": "Domingo à noite, mas só numa semana em que algo foi encontrado. A maioria das semanas é tranquila",
   "settingsDetectedWorkoutsRowTitle": "Treinos detectados",
@@ -4474,6 +4474,65 @@
       }
     }
   },
+  "atypeTitle": "Tipo de atleta",
+  "atypeMeasured": "{count} de 3 medidos",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Ainda sem tipo",
+  "atypeNoneBody": "Um tipo precisa das três leituras abaixo. {count} de 3 medidas.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Suas três leituras",
+  "atypeEngine": "Potência",
+  "atypeRebound": "Regeneração",
+  "atypeDurability": "Resistência",
+  "atypeHigh": "Nível alto",
+  "atypeLow": "Nível baixo",
+  "atypeNeedsEngine": "Precisa de algumas corridas ao ar livre com rota e frequência cardíaca, e da sua idade e sexo no Perfil",
+  "atypeNeedsRebound": "Precisa de 3 treinos com frequência cardíaca por pelo menos um minuto após o fim",
+  "atypeNeedsDurability": "Precisa de 3 sessões constantes de 30 minutos ou mais com frequência cardíaca: corrida, caminhada, bike ou remo",
+  "atypeClosest": "Mudança mais próxima: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Estimado com seus dados dos últimos 90 dias. Adapta-se conforme você treina.",
+  "atypeChangedTitle": "Seu tipo de atleta mudou",
+  "atypeChangedBody": "De {old} para {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Muita potência, regeneração rápida, grande resistência.",
+  "atypeRaider": "Muita potência e regeneração rápida; a resistência pode crescer.",
+  "atypeKnight": "Muita potência e grande resistência; a regeneração pode melhorar.",
+  "atypeBerserker": "Muita potência; a regeneração e a resistência podem crescer.",
+  "atypeRanger": "Regeneração rápida e grande resistência; a potência pode crescer.",
+  "atypeNinja": "Regeneração rápida; a potência e a resistência podem crescer.",
+  "atypeGuardian": "Grande resistência; a potência e a regeneração podem crescer.",
+  "atypeAdventurer": "Potência, regeneração e resistência podem crescer.",
   "activitySetupAddIntervalsLabel": "Adicionar intervalos",
   "activitySetupAddIntervalsDetail": "Fazer isto em rodadas cronometradas de esforço e descanso",
   "voiceCuesTitle": "Avisos de voz",

@@ -4713,6 +4713,10 @@
   "@investigateRmssdNightly": {
     "description": "HRV metric label: the nightly headline RMSSD, the mean of the RMSSDs of the sleep session's 5-minute windows (RMSSD kept as scientific abbreviation)"
   },
+  "investigateRmssdWholeNight": "RMSSD ทั้งคืน (คำนวณครั้งเดียว)",
+  "@investigateRmssdWholeNight": {
+    "description": "Nerd stats, Time domain table: one RMSSD over the whole night's cleaned beats, without the 5-minute windows or per-window cleaning of the nightly figure. Labelled so it is not read as the nightly HRV, which it usually exceeds on a noisy night."
+  },
   "investigateRmssdStored": "RMSSD รายคืน (ค่าประมาณแบบเดิม)",
   "@investigateRmssdStored": {
     "description": "HRV metric label: a nightly RMSSD stored by an earlier version of the app, computed by a method other than the 5-minute-window mean (RMSSD kept as scientific abbreviation)"
@@ -5547,6 +5551,10 @@
   },
   "metricDetailWearBandFix": "สวมอุปกรณ์ขณะนอนเพื่อเริ่มมีชุดข้อมูล",
   "metricDetailHrvNeedsBeatsFix": "กราฟนี้ต้องใช้ช่วงห่างระหว่างการเต้นแต่ละครั้งที่บันทึกขณะนอน ซึ่งได้จากอุปกรณ์ที่บันทึกการเต้นของหัวใจเท่านั้น สายคาดอกบันทึกเฉพาะระหว่างออกกำลังกาย และนาฬิกา แหวน และสายรัดหลายรุ่นรายงาน HRV ของตัวเองแทน ซึ่งอยู่ในหน้าอุปกรณ์",
+  "metricDetailHrvRefusedTitle": "ไม่มี HRV ของเมื่อคืน",
+  "metricDetailHrvRefusedBody": "ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะแยกการหายใจออกจากสัญญาณรบกวนในการวัดได้ เราจึงเว้นว่างไว้แทนการเดา",
+  "metricDetailHrvRefusedFix": "การสวมสายรัดให้กระชับขึ้นเล็กน้อย หรือสูงขึ้นไปบนแขนประมาณหนึ่งนิ้ว มักช่วยได้",
+  "metricDetailHrvRefusedLatest": "ไม่มี HRV ของคืนล่าสุด: ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะวัดได้",
   "@metricDetailWearBandFix": {
     "description": "Empty-state fix suggestion telling the user to wear the band overnight."
   },
@@ -8078,6 +8086,26 @@
   "@wellnessWhatYouLogTitle": {
     "description": "Action card title linking to journal findings analysis"
   },
+  "quitTitle": "ติดตามการเลิก",
+  "quitCardInvite": "นับจำนวนวันตั้งแต่คุณเลิกบุหรี่ บุหรี่ไฟฟ้า หรือแอลกอฮอล์",
+  "quitDay": "วันที่ {n}",
+  "quitSince": "{what} เลิกเมื่อ {date}",
+  "quitWhat": "คุณเลิกอะไร",
+  "quitSmoking": "บุหรี่",
+  "quitVaping": "บุหรี่ไฟฟ้า",
+  "quitDateLabel": "วันที่เลิก",
+  "quitNights": "ก่อนและตอนนี้",
+  "quitBeforeNow": "ก่อน {before} ตอนนี้ {now}",
+  "quitNowOnly": "ตอนนี้ {now}",
+  "quitNoBefore": "ไม่มีข้อมูลจาก 14 วันก่อนที่คุณเลิก",
+  "quitFewBefore": "จำนวนคืนก่อนเลิกน้อยเกินไป: มี {have} จาก {need} คืนที่ต้องใช้",
+  "quitNeedsMore": "{n, plural, other{ต้องการอีก {n} คืน}}",
+  "quitOnlyImported": "สำหรับค่านี้ ใน 14 วันก่อนที่คุณเลิกมีเฉพาะข้อมูลที่นำเข้า ซึ่งไม่นำมาเปรียบเทียบ",
+  "quitNowNeedsMore": "{n, plural, other{ตอนนี้: ต้องการอีก {n} คืน}}",
+  "quitFootnote": "คืนของคุณเองก่อนและหลังเลิก สิ่งอื่นก็ทำให้ค่าเหล่านี้เปลี่ยนได้เช่นกัน",
+  "quitReset": "หยุดติดตาม",
+  "quitResetTitle": "หยุดติดตามหรือไม่?",
+  "quitResetBody": "จำนวนวันและวันที่เลิกจะถูกลบ คืนที่บันทึกไว้จะยังอยู่",
   "wellnessWhatYouLogSubtitle": "ปริมาณ ความต่างของนิสัย และวันในสัปดาห์",
   "@wellnessWhatYouLogSubtitle": {
     "description": "Action card subtitle describing what the journal findings screen covers"
@@ -9356,6 +9384,7 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "สำหรับการออกกำลังกายที่สายรัดพลาดไป",
   "workoutNoSessionsTitle": "ยังไม่มีการออกกำลังกายที่บันทึก",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"
@@ -9762,6 +9791,14 @@
   "activityRoutineSave": "บันทึกเป็นรูทีน",
   "activityRoutineSaved": "บันทึกเป็นรูทีนแล้ว",
   "activityRoutineStart": "เริ่มรูทีนนี้",
+  "activityRoutineHeader": "รูทีน",
+  "activityRoutineNone": "ไม่มี",
+  "activityRoutineEdit": "แก้ไขรูทีน",
+  "activityRoutineExercisesHeader": "ท่าออกกำลังกาย",
+  "activityRoutineStartNamed": "เริ่ม {name}",
+  "activityRoutineDelete": "ลบรูทีน",
+  "activityRoutineDeleteTitle": "ลบรูทีนนี้หรือไม่?",
+  "activityRoutineDeleteBody": "การออกกำลังกายที่ทำไปแล้วจะยังอยู่",
   "@activitySetupStart": {
     "description": "Button label to start a new activity session"
   },
@@ -11907,6 +11944,10 @@
   "@settingsAlertMeAtRowTitle": {
     "description": "Notification row title for the low-battery threshold"
   },
+  "settingsBatteryLevelsRowSub": "แจ้งเตือนหนึ่งครั้งในแต่ละระดับเมื่อแบตเตอรี่สายรัดลดลง",
+  "settingsBatteryLevelsOff": "ปิด",
+  "settingsBatteryLevelsSheetTitle": "การแจ้งเตือนแบตเตอรี่ต่ำ",
+  "settingsBatteryLevelsSheetNote": "แต่ละระดับที่เปิดไว้จะแจ้งเตือนหนึ่งครั้งเมื่อแบตเตอรี่สายรัดลดต่ำกว่าระดับนั้น และจะแจ้งอีกครั้งหลังจากชาร์จ หรือเมื่อแบตเตอรี่กลับขึ้นไปสูงกว่าระดับนั้น 10 จุด",
   "@settingsAlertMeAtRowSub": {
     "description": "Notification row subtitle for the low-battery threshold"
   },
@@ -11914,7 +11955,7 @@
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "แจ้งครั้งเดียวเมื่อมีคะแนน Recovery ตอนเช้า",
+  "settingsRecoveryReadyRowSub": "แจ้งเตือนเมื่อมีคะแนน Recovery ตอนเช้าหรือเมื่อประเภทนักกีฬาของคุณเปลี่ยน",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
@@ -14339,6 +14380,16 @@
   "@supplementVO2maxEst25e886": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
+  "activityStatCoreTemp": "อุณหภูมิแกนกลาง (ประมาณ)",
+  "activityStatCriticalSpeed": "ความเร็ววิกฤต",
+  "activityCriticalSpeedShare": "การวิ่งครั้งนี้มีความเร็วเฉลี่ย {pct}% ของความเร็ววิกฤตของคุณ",
+  "@activityCriticalSpeedShare": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "supplementViewData9a8de9": "ดูข้อมูล",
   "@supplementViewData9a8de9": {
     "description": "Presentation-only text for existing interface, exports or notifications."
@@ -14995,6 +15046,11 @@
   "wearableMethodRhrStrapComposite": "อัตราการเต้นหัวใจขณะพักและช่วงเวลาจังหวะหัวใจจากสายคาด",
   "wearableMethodDeviceHrvComposite": "อัตราการเต้นหัวใจขณะพักและค่า HRV ที่อุปกรณ์วัดเอง",
   "wearableMethodDeviceRmssd": "ค่า HRV ที่อุปกรณ์วัดเอง ตลอดคืนที่เรากำหนด",
+  "wearableMethodRhrOwnBeats": "อัตราการเต้นหัวใจขณะพักและช่วงเวลาระหว่างจังหวะหัวใจของอุปกรณ์เอง",
+  "wearableMethodRawStages": "การเคลื่อนไหวและอัตราการเต้นหัวใจของอุปกรณ์ ทุกวินาที",
+  "deviceDetailedTitle": "การบันทึกแบบละเอียด",
+  "deviceDetailedDeviceSub": "บันทึกอัตราการเต้นหัวใจ จังหวะหัวใจ และการเคลื่อนไหวไว้ในอุปกรณ์ สำหรับระยะการนอนและ HRV ใช้แบตเตอรี่มากขึ้น เริ่มและหยุดเมื่อซิงค์ครั้งถัดไป",
+  "deviceDetailedNightSub": "เชื่อมต่อไว้ตั้งแต่ 21:00 ถึง 10:00 น. เพื่ออ่านการเคลื่อนไหวและอัตราการเต้นหัวใจ สำหรับระยะการนอน วางโทรศัพท์ไว้ใกล้ ๆ และเปิดแอปทิ้งไว้ ใช้แบตเตอรี่มากขึ้น",
   "wearableMethodRingBeats": "ช่วงเวลาระหว่างจังหวะหัวใจของอุปกรณ์เอง",
   "wearableUnlocksTitle": "สิ่งที่อุปกรณ์นี้ช่วยให้ใช้ได้",
   "wearableUnlocksOurs": "เราเป็นผู้วัด",
@@ -17560,6 +17616,69 @@
       }
     }
   },
+  "activityConditionsAir": "คุณภาพอากาศไม่ดี (AQI {aqi}) ซึ่งอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม",
+  "@activityConditionsAir": {
+    "placeholders": {
+      "aqi": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsTitle": "อากาศกับคืนของคุณ",
+  "airNightsEntryMeta": "อัตราการเต้นหัวใจขณะพักและ HRV หลังวันที่อากาศแย่",
+  "airNightsDefinition": "วันที่อากาศแย่คือวันที่ฝุ่นละเอียด (PM2.5) เฉลี่ยเกิน {limit} µg/m³",
+  "@airNightsDefinition": {
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsDays": "วันที่มีข้อมูลอากาศ: {days} วันที่อากาศแย่: {badDays}",
+  "@airNightsDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "badDays": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsAfterBad": "หลังวันอากาศแย่",
+  "airNightsAfterClean": "หลังวันอากาศดี",
+  "airNightsDifference": "ส่วนต่าง",
+  "airNightsCounts": "จำนวนคืนหลังวันอากาศแย่: {bad} หลังวันอากาศดี: {clean}",
+  "@airNightsCounts": {
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsThinTitle": "ยังมีคืนไม่พอให้เปรียบเทียบ",
+  "airNightsThin": "คืนที่บันทึกไว้หลังวันอากาศแย่: {bad} หลังวันอากาศดี: {clean} ต้องมีอย่างน้อยกลุ่มละ {min}",
+  "@airNightsThin": {
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsCaveat": "เป็นอากาศ ณ ตำแหน่งปัจจุบันของคุณ จึงไม่ได้นับรวมการเดินทาง และยังมีสิ่งอื่นที่ทำให้ตัวเลขเหล่านี้เปลี่ยนได้",
+  "airNightsErrorTitle": "เปรียบเทียบคืนของคุณไม่ได้",
+  "airNightsErrorBody": "โหลดคุณภาพอากาศสำหรับตำแหน่งของคุณไม่ได้ ตรวจสอบการเชื่อมต่อและสิทธิ์เข้าถึงตำแหน่ง",
+  "airNightsOffTitle": "สภาพอากาศและอากาศปิดอยู่",
+  "airNightsOffBody": "เปิดได้ที่ โปรไฟล์ > การเชื่อมต่อ เพื่อเปรียบเทียบคืนของคุณ",
   "settingsGroupWrite": "เขียน",
   "settingsGroupPermissions": "สิทธิ์",
   "settingsGroupManage": "จัดการ",
@@ -18011,6 +18130,65 @@
       }
     }
   },
+  "atypeTitle": "ประเภทนักกีฬา",
+  "atypeMeasured": "วัดแล้ว {count} จาก 3",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "ยังไม่มีประเภท",
+  "atypeNoneBody": "ต้องมีค่าทั้งสามด้านล่างจึงจะระบุประเภทได้ วัดแล้ว {count} จาก 3",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "ค่าทั้งสามของคุณ",
+  "atypeEngine": "พลัง",
+  "atypeRebound": "รีเจน",
+  "atypeDurability": "ความทนทาน",
+  "atypeHigh": "สูง",
+  "atypeLow": "ต่ำ",
+  "atypeNeedsEngine": "ต้องมีการวิ่งกลางแจ้งที่มีเส้นทางและอัตราการเต้นหัวใจสองสามครั้ง และอายุกับเพศในโปรไฟล์",
+  "atypeNeedsRebound": "ต้องมีการออกกำลังกาย 3 ครั้งที่มีอัตราการเต้นหัวใจต่ออีกอย่างน้อย 1 นาทีหลังจบ",
+  "atypeNeedsDurability": "ต้องมีการวิ่ง เดิน ปั่นจักรยาน หรือพายที่ความหนักคงที่ 3 ครั้ง ครั้งละ 30 นาทีขึ้นไป พร้อมอัตราการเต้นหัวใจ",
+  "atypeClosest": "การเปลี่ยนแปลงที่ใกล้ที่สุด: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "ประมาณจากข้อมูล 90 วันล่าสุดของคุณ และปรับตามการฝึกของคุณ",
+  "atypeChangedTitle": "ประเภทนักกีฬาของคุณเปลี่ยนแล้ว",
+  "atypeChangedBody": "จาก {old} เป็น {type} {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "พลังสูง รีเจนเร็ว ความทนทานดี",
+  "atypeRaider": "พลังสูงและรีเจนเร็ว ความทนทานยังพัฒนาได้อีก",
+  "atypeKnight": "พลังสูงและความทนทานดี รีเจนยังพัฒนาได้อีก",
+  "atypeBerserker": "พลังสูง รีเจนและความทนทานยังพัฒนาได้อีก",
+  "atypeRanger": "รีเจนเร็วและความทนทานดี พลังยังพัฒนาได้อีก",
+  "atypeNinja": "รีเจนเร็ว พลังและความทนทานยังพัฒนาได้อีก",
+  "atypeGuardian": "ความทนทานดี พลังและรีเจนยังพัฒนาได้อีก",
+  "atypeAdventurer": "พลัง รีเจน และความทนทานยังพัฒนาได้อีกทั้งหมด",
   "focusTimerTitle": "ตัวจับเวลาโฟกัส",
   "focusTimerDone": "หมดเวลาแล้ว",
   "focusTimerMeta": "ส่งการแจ้งเตือนเมื่อหมดเวลาโดยประมาณ Android อาจเลื่อนการแจ้งเตือนเมื่อเปิดโหมดประหยัดแบตเตอรี่ สายรัดจะสั่นเฉพาะเมื่อแอปยังทำงานอยู่และสายรัดเชื่อมต่ออยู่",
@@ -18369,16 +18547,6 @@
   "alarmNotConnectedOfflineBody": "การเปลี่ยนแปลงจะถูกบันทึกไว้และส่งเมื่อสายรัดเชื่อมต่อใหม่ การทดสอบการสั่นต้องเชื่อมต่ออยู่",
   "alarmSameDayNote": "สายรัดเก็บนาฬิกาปลุกได้ครั้งละหนึ่งรายการ หากตั้งปลุกติดกันต้องเชื่อมต่อโทรศัพท์ระหว่างนั้นเพื่อตั้งรายการถัดไป",
   "guideAlarmAddStep": "ใต้หัวข้อ **{group}** แตะ **{add}** เพื่อเลือกเวลา ตั้งแบบครั้งเดียวหรือปลุกซ้ำ แล้วบันทึก",
-  "historyPeriodToday": "วันนี้",
-  "historyPeriod7d": "7 วัน",
-  "historyPeriod30d": "30 วัน",
-  "historyPeriod12m": "12 เดือน",
-  "historyTypeAll": "ทั้งหมด",
-  "historySessionCount": "{count, plural, other{{count} ครั้ง}}",
-  "historySessionCountType": "{count, plural, other{{count} ครั้ง}} · {type}",
-  "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้",
-  "historyNoMatch": "ไม่มีการออกกำลังกายที่ตรงกับตัวกรองนี้",
-  "historyImportsPartial": "การออกกำลังกายจากแอปอื่นอาจไม่ครบ: แสดงเฉพาะที่ซิงค์แล้วเท่านั้น",
   "strengthProgressTitle": "ความก้าวหน้าด้านความแข็งแรง",
   "strengthProgressSub": "ประวัติ ปริมาณการฝึก และสถิติของแต่ละท่า",
   "strengthProgressAction": "ความก้าวหน้า",
@@ -18431,124 +18599,15 @@
   "streakDaysUnit": "{n, plural, other{วัน}}",
   "streakDaysCount": "{n, plural, other{{n} วัน}}",
   "streakTopTier": "ระดับสูงสุด",
-  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้",
-  "investigateRmssdWholeNight": "RMSSD ทั้งคืน (คำนวณครั้งเดียว)",
-  "@investigateRmssdWholeNight": {
-    "description": "Nerd stats, Time domain table: one RMSSD over the whole night's cleaned beats, without the 5-minute windows or per-window cleaning of the nightly figure. Labelled so it is not read as the nightly HRV, which it usually exceeds on a noisy night."
-  },
-  "workoutLogPastRowLine": "สำหรับการออกกำลังกายที่สายรัดพลาดไป",
-  "settingsBatteryLevelsRowSub": "แจ้งเตือนหนึ่งครั้งในแต่ละระดับเมื่อแบตเตอรี่สายรัดลดลง",
-  "settingsBatteryLevelsOff": "ปิด",
-  "settingsBatteryLevelsSheetTitle": "การแจ้งเตือนแบตเตอรี่ต่ำ",
-  "settingsBatteryLevelsSheetNote": "แต่ละระดับที่เปิดไว้จะแจ้งเตือนหนึ่งครั้งเมื่อแบตเตอรี่สายรัดลดต่ำกว่าระดับนั้น และจะแจ้งอีกครั้งหลังจากชาร์จ หรือเมื่อแบตเตอรี่กลับขึ้นไปสูงกว่าระดับนั้น 10 จุด",
-  "metricDetailHrvRefusedTitle": "ไม่มี HRV ของเมื่อคืน",
-  "metricDetailHrvRefusedBody": "ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะแยกการหายใจออกจากสัญญาณรบกวนในการวัดได้ เราจึงเว้นว่างไว้แทนการเดา",
-  "metricDetailHrvRefusedFix": "การสวมสายรัดให้กระชับขึ้นเล็กน้อย หรือสูงขึ้นไปบนแขนประมาณหนึ่งนิ้ว มักช่วยได้",
-  "metricDetailHrvRefusedLatest": "ไม่มี HRV ของคืนล่าสุด: ค่าการเต้นของหัวใจจากสายรัดของคุณไม่สม่ำเสมอเกินกว่าจะวัดได้",
-  "quitTitle": "ติดตามการเลิก",
-  "quitCardInvite": "นับจำนวนวันตั้งแต่คุณเลิกบุหรี่ บุหรี่ไฟฟ้า หรือแอลกอฮอล์",
-  "quitDay": "วันที่ {n}",
-  "quitSince": "{what} เลิกเมื่อ {date}",
-  "quitWhat": "คุณเลิกอะไร",
-  "quitSmoking": "บุหรี่",
-  "quitVaping": "บุหรี่ไฟฟ้า",
-  "quitDateLabel": "วันที่เลิก",
-  "quitNights": "ก่อนและตอนนี้",
-  "quitBeforeNow": "ก่อน {before} ตอนนี้ {now}",
-  "quitNowOnly": "ตอนนี้ {now}",
-  "quitNoBefore": "ไม่มีข้อมูลจาก 14 วันก่อนที่คุณเลิก",
-  "quitFewBefore": "จำนวนคืนก่อนเลิกน้อยเกินไป: มี {have} จาก {need} คืนที่ต้องใช้",
-  "quitNeedsMore": "{n, plural, other{ต้องการอีก {n} คืน}}",
-  "quitOnlyImported": "สำหรับค่านี้ ใน 14 วันก่อนที่คุณเลิกมีเฉพาะข้อมูลที่นำเข้า ซึ่งไม่นำมาเปรียบเทียบ",
-  "quitNowNeedsMore": "{n, plural, other{ตอนนี้: ต้องการอีก {n} คืน}}",
-  "quitFootnote": "คืนของคุณเองก่อนและหลังเลิก สิ่งอื่นก็ทำให้ค่าเหล่านี้เปลี่ยนได้เช่นกัน",
-  "quitReset": "หยุดติดตาม",
-  "quitResetTitle": "หยุดติดตามหรือไม่?",
-  "quitResetBody": "จำนวนวันและวันที่เลิกจะถูกลบ คืนที่บันทึกไว้จะยังอยู่",
-  "activityRoutineHeader": "รูทีน",
-  "activityRoutineNone": "ไม่มี",
-  "activityRoutineEdit": "แก้ไขรูทีน",
-  "activityRoutineExercisesHeader": "ท่าออกกำลังกาย",
-  "activityRoutineStartNamed": "เริ่ม {name}",
-  "activityRoutineDelete": "ลบรูทีน",
-  "activityRoutineDeleteTitle": "ลบรูทีนนี้หรือไม่?",
-  "activityRoutineDeleteBody": "การออกกำลังกายที่ทำไปแล้วจะยังอยู่",
-  "activityStatCoreTemp": "อุณหภูมิแกนกลาง (ประมาณ)",
-  "activityStatCriticalSpeed": "ความเร็ววิกฤต",
-  "activityCriticalSpeedShare": "การวิ่งครั้งนี้มีความเร็วเฉลี่ย {pct}% ของความเร็ววิกฤตของคุณ",
-  "@activityCriticalSpeedShare": {
-    "placeholders": {
-      "pct": {
-        "type": "int"
-      }
-    }
-  },
-  "wearableMethodRhrOwnBeats": "อัตราการเต้นหัวใจขณะพักและช่วงเวลาระหว่างจังหวะหัวใจของอุปกรณ์เอง",
-  "wearableMethodRawStages": "การเคลื่อนไหวและอัตราการเต้นหัวใจของอุปกรณ์ ทุกวินาที",
-  "deviceDetailedTitle": "การบันทึกแบบละเอียด",
-  "deviceDetailedDeviceSub": "บันทึกอัตราการเต้นหัวใจ จังหวะหัวใจ และการเคลื่อนไหวไว้ในอุปกรณ์ สำหรับระยะการนอนและ HRV ใช้แบตเตอรี่มากขึ้น เริ่มและหยุดเมื่อซิงค์ครั้งถัดไป",
-  "deviceDetailedNightSub": "เชื่อมต่อไว้ตั้งแต่ 21:00 ถึง 10:00 น. เพื่ออ่านการเคลื่อนไหวและอัตราการเต้นหัวใจ สำหรับระยะการนอน วางโทรศัพท์ไว้ใกล้ ๆ และเปิดแอปทิ้งไว้ ใช้แบตเตอรี่มากขึ้น",
-  "activityConditionsAir": "คุณภาพอากาศไม่ดี (AQI {aqi}) ซึ่งอาจทำให้ชีพจรสูงขึ้นทั้งที่ออกแรงเท่าเดิม",
-  "@activityConditionsAir": {
-    "placeholders": {
-      "aqi": {
-        "type": "String"
-      }
-    }
-  },
-  "airNightsTitle": "อากาศกับคืนของคุณ",
-  "airNightsEntryMeta": "อัตราการเต้นหัวใจขณะพักและ HRV หลังวันที่อากาศแย่",
-  "airNightsDefinition": "วันที่อากาศแย่คือวันที่ฝุ่นละเอียด (PM2.5) เฉลี่ยเกิน {limit} µg/m³",
-  "@airNightsDefinition": {
-    "placeholders": {
-      "limit": {
-        "type": "String"
-      }
-    }
-  },
-  "airNightsDays": "วันที่มีข้อมูลอากาศ: {days} วันที่อากาศแย่: {badDays}",
-  "@airNightsDays": {
-    "placeholders": {
-      "days": {
-        "type": "String"
-      },
-      "badDays": {
-        "type": "String"
-      }
-    }
-  },
-  "airNightsAfterBad": "หลังวันอากาศแย่",
-  "airNightsAfterClean": "หลังวันอากาศดี",
-  "airNightsDifference": "ส่วนต่าง",
-  "airNightsCounts": "จำนวนคืนหลังวันอากาศแย่: {bad} หลังวันอากาศดี: {clean}",
-  "@airNightsCounts": {
-    "placeholders": {
-      "bad": {
-        "type": "String"
-      },
-      "clean": {
-        "type": "String"
-      }
-    }
-  },
-  "airNightsThinTitle": "ยังมีคืนไม่พอให้เปรียบเทียบ",
-  "airNightsThin": "คืนที่บันทึกไว้หลังวันอากาศแย่: {bad} หลังวันอากาศดี: {clean} ต้องมีอย่างน้อยกลุ่มละ {min}",
-  "@airNightsThin": {
-    "placeholders": {
-      "bad": {
-        "type": "String"
-      },
-      "clean": {
-        "type": "String"
-      },
-      "min": {
-        "type": "String"
-      }
-    }
-  },
-  "airNightsCaveat": "เป็นอากาศ ณ ตำแหน่งปัจจุบันของคุณ จึงไม่ได้นับรวมการเดินทาง และยังมีสิ่งอื่นที่ทำให้ตัวเลขเหล่านี้เปลี่ยนได้",
-  "airNightsErrorTitle": "เปรียบเทียบคืนของคุณไม่ได้",
-  "airNightsErrorBody": "โหลดคุณภาพอากาศสำหรับตำแหน่งของคุณไม่ได้ ตรวจสอบการเชื่อมต่อและสิทธิ์เข้าถึงตำแหน่ง",
-  "airNightsOffTitle": "สภาพอากาศและอากาศปิดอยู่",
-  "airNightsOffBody": "เปิดได้ที่ โปรไฟล์ > การเชื่อมต่อ เพื่อเปรียบเทียบคืนของคุณ"
+  "historyPeriodToday": "วันนี้",
+  "historyPeriod7d": "7 วัน",
+  "historyPeriod30d": "30 วัน",
+  "historyPeriod12m": "12 เดือน",
+  "historyTypeAll": "ทั้งหมด",
+  "historySessionCount": "{count, plural, other{{count} ครั้ง}}",
+  "historySessionCountType": "{count, plural, other{{count} ครั้ง}} · {type}",
+  "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้",
+  "historyNoMatch": "ไม่มีการออกกำลังกายที่ตรงกับตัวกรองนี้",
+  "historyImportsPartial": "การออกกำลังกายจากแอปอื่นอาจไม่ครบ: แสดงเฉพาะที่ซิงค์แล้วเท่านั้น",
+  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้"
 }

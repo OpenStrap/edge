@@ -1511,6 +1511,10 @@ class ActionCard extends StatelessWidget {
   final Color color;
   final VoidCallback? onTap;
 
+  /// Replaces the [icon] tile, for a card whose subject has a picture of its
+  /// own (the athlete type emblem).
+  final Widget? leading;
+
   const ActionCard(
     this.title,
     this.meta,
@@ -1519,6 +1523,7 @@ class ActionCard extends StatelessWidget {
     this.color, {
     super.key,
     this.onTap,
+    this.leading,
   });
 
   @override
@@ -1538,13 +1543,15 @@ class ActionCard extends StatelessWidget {
     );
     final head = Row(
       children: [
-        Container(
-          width: S.tap,
-          height: S.tap,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.wash(color), borderRadius: R.rMd),
-          child: Icon(icon, size: 20, color: p.on(color)),
-        ),
+        leading ??
+            Container(
+              width: S.tap,
+              height: S.tap,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: p.wash(color), borderRadius: R.rMd),
+              child: Icon(icon, size: 20, color: p.on(color)),
+            ),
         const SizedBox(width: S.x3),
         Expanded(
           child: Column(
