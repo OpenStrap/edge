@@ -157,8 +157,10 @@ class ActivityStore {
   }
 
   Future<bool> mayNotifyNew(ActivitySuggestion suggestion, {int? nowTs}) async {
+    final meta = (await db.query('activity_review_meta')).single;
     // The row as it stands: a removed nap can come back under the same id with
-    // other times, and it is that one the prompt would open.
+    // other times, and it is that one the prompt would open. Read last, so
+    // no other read leaves time for a night to remove it.
     final s = await get(suggestion.id);
     if (s == null || s.status != ActivityReviewStatus.pending) return false;
     final age =
@@ -167,7 +169,6 @@ class ActivityStore {
     // DerivationEngine._openNightFrom), so its two hours start after that.
     final held = s.kind == ActivityKind.nap ? napNightContinuationSec : 0;
     if (age < 0 || age >= 2 * 3600 + held) return false;
-    final meta = (await db.query('activity_review_meta')).single;
     return s.endTs > (meta['alert_after_ts'] as int);
   }
 
