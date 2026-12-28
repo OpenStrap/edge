@@ -1180,6 +1180,27 @@
       }
     }
   },
+  "roughNightDrinkAsk": "Вы пили алкоголь вчера вечером?",
+  "roughNightDrinkYes": "Да",
+  "roughNightDrinkNo": "Нет",
+  "roughNightDrinkHeading": "Как это повлияло на вашу ночь",
+  "roughNightDrinkRow": "{name}: {value}, обычно {usual} ({delta})",
+  "@roughNightDrinkRow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Выше обычного для вас",
   "driverBreakdownLowerThanUsual": "Ниже обычного для вас",
   "driverBreakdownRightOnUsual": "{now} · на вашем обычном уровне",

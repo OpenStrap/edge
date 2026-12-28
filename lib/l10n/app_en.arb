@@ -2806,6 +2806,40 @@
       }
     }
   },
+  "roughNightDrinkAsk": "Had a drink last night?",
+  "@roughNightDrinkAsk": {
+    "description": "Rough Night card: question asked when the night moved without a skin temperature rise."
+  },
+  "roughNightDrinkYes": "Yes",
+  "@roughNightDrinkYes": {
+    "description": "Rough Night card: answer to the drink question, a drink was had."
+  },
+  "roughNightDrinkNo": "No",
+  "@roughNightDrinkNo": {
+    "description": "Rough Night card: answer to the drink question, no drink was had."
+  },
+  "roughNightDrinkHeading": "How it affected your night",
+  "@roughNightDrinkHeading": {
+    "description": "Rough Night card: heading over the measurements that moved, once the user said they had a drink."
+  },
+  "roughNightDrinkRow": "{name} {value}, usually {usual} ({delta})",
+  "@roughNightDrinkRow": {
+    "description": "Rough Night card: one measurement that moved, e.g. 'Resting heart rate 61, usually 54 (+7 bpm)'. {delta} is already signed and carries its unit.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Higher than your usual",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."

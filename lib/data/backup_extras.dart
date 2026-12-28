@@ -232,6 +232,7 @@ const Map<String, String> kPrefTypes = {
   'quit.kind': 'string',
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
+  'rough_night.no_drink': 'string',
   'share.map_tiles.carto': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
