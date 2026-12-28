@@ -67,6 +67,34 @@ Future<bool> saveArmedAlarmEpoch(
   return true;
 }
 
+/// Persists a confirmation pair — the flag (`alarm_epoch_confirmed`) and the
+/// epoch it belongs to (`alarm_confirmed_epoch`) — in the one order a stop
+/// between the two writes cannot turn into a false "confirmed": the epoch name
+/// first, the flag second. Unconfirmed is written as name 0 and flag false, so
+/// an interrupted write leaves the arm reading unconfirmed, never confirmed
+/// for a different arm.
+///
+/// [stillCurrent] is asked before each write: a newer arm or a clear that ran
+/// during the awaits owns the stored state now, and this older confirmation
+/// must not write over it (returns false, nothing more is written). Every
+/// write is checked; a failed write throws.
+Future<bool> saveAlarmConfirmation(
+  SharedPreferences prefs, {
+  required int epoch,
+  required bool confirmed,
+  bool Function()? stillCurrent,
+}) async {
+  if (stillCurrent != null && !stillCurrent()) return false;
+  if (!await prefs.setInt('alarm_confirmed_epoch', confirmed ? epoch : 0)) {
+    throw StateError('Could not record which arm the confirmation belongs to.');
+  }
+  if (stillCurrent != null && !stillCurrent()) return false;
+  if (!await prefs.setBool('alarm_epoch_confirmed', confirmed)) {
+    throw StateError('Could not save the alarm confirmation.');
+  }
+  return true;
+}
+
 /// SharedPreferences key for the one-time alarms: a JSON list of unix-second
 /// epochs, each one wake time on one calendar day that fires once and is then
 /// gone. They sit beside the weekly schedule rather than inside it: a weekday

@@ -81,14 +81,29 @@ Future<void> handleHeadlessAlarmEvent(
   final knownTs = tsSec != null && tsSec >= kMinPlausibleUnix;
   if (isSet) {
     final setAtMs = prefs.getInt('alarm_set_at_ms');
+    final armed = prefs.getInt('alarm_epoch');
     if (knownTs &&
         setAtMs != null &&
         tsSec < setAtMs ~/ 1000 - AlarmConfirmation.replaySlackSec) {
       return;
     }
+    if (armed == null) {
+      // No arm to name (the epoch write never landed or was cleared): the
+      // flag alone is all there is, as before the epoch name existed.
+      await prefs.setBool('alarm_epoch_confirmed', true);
+      return;
+    }
+    // Bind this 56 to the arm it was validated against, and write the name
+    // before the flag: a replacement arm that lands while the writes await
+    // must neither inherit this event's confirmation nor have its own name
+    // overwritten by it. A stop between the two writes leaves the arm
+    // unconfirmed, which is recoverable; a confirmed-for-the-wrong-epoch is
+    // not.
+    await prefs.setInt('alarm_confirmed_epoch', armed);
+    // Only confirm if the arm is still the one validated above.
+    await prefs.reload();
+    if (prefs.getInt('alarm_epoch') != armed) return;
     await prefs.setBool('alarm_epoch_confirmed', true);
-    final armed = prefs.getInt('alarm_epoch');
-    if (armed != null) await prefs.setInt('alarm_confirmed_epoch', armed);
     return;
   }
   // Event 57 (STRAP_DRIVEN_ALARM_EXECUTED): match against the armed wake slot
@@ -156,15 +171,18 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
         await awaitAlarmLatch(() => latchedSince(armedAtMs));
     // Drop any earlier arm's confirmation BEFORE writing this epoch: a stop
     // between the two writes must leave a new epoch with no confirmation,
-    // never the old arm's legacy flag (which the legacy revalidation would
-    // accept against the old arm's `alarm_set_at_ms`). The new values are
-    // written right below.
-    await prefs.remove('alarm_epoch_confirmed');
-    await prefs.remove('alarm_confirmed_epoch');
+    // never the old arm's flag (which the revalidation would accept against
+    // the old arm's `alarm_set_at_ms`). Both removals are checked: a failed
+    // one would leave exactly that flag standing.
+    final clearedFlag = await prefs.remove('alarm_epoch_confirmed');
+    final clearedName = await prefs.remove('alarm_confirmed_epoch');
+    if (!clearedFlag || !clearedName) {
+      throw StateError('Could not clear the previous alarm confirmation.');
+    }
     await saveArmedAlarmEpoch(prefs, result.epoch!, remoteId);
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
-    await prefs.setBool('alarm_epoch_confirmed', confirmed);
-    await prefs.setInt('alarm_confirmed_epoch', confirmed ? result.epoch! : 0);
+    await saveAlarmConfirmation(prefs,
+        epoch: result.epoch!, confirmed: confirmed);
     await prefs.remove('alarm_fired_for_epoch');
   }
 }
