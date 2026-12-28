@@ -157,19 +157,24 @@ class ActivityStore {
   }
 
   Future<bool> mayNotifyNew(ActivitySuggestion suggestion, {int? nowTs}) async {
-    final meta = (await db.query('activity_review_meta')).single;
     // The row as it stands: a removed nap can come back under the same id with
-    // other times, and it is that one the prompt would open. Read last, so
-    // no other read leaves time for a night to remove it.
-    final s = await get(suggestion.id);
-    if (s == null || s.status != ActivityReviewStatus.pending) return false;
+    // other times, and it is that one the prompt would open. Read together with
+    // the import cutoff, so nothing is stored between the two.
+    final rows = await db.rawQuery(
+      'SELECT s.*, m.alert_after_ts FROM activity_suggestions s, '
+      'activity_review_meta m WHERE s.id = ?',
+      [suggestion.id],
+    );
+    if (rows.isEmpty) return false;
+    final s = ActivitySuggestion.fromRow(rows.single);
+    if (s.status != ActivityReviewStatus.pending) return false;
     final age =
         (nowTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) - s.endTs;
     // A nap can be held back this long before it is first asked about (see
     // DerivationEngine._openNightFrom), so its two hours start after that.
     final held = s.kind == ActivityKind.nap ? napNightContinuationSec : 0;
     if (age < 0 || age >= 2 * 3600 + held) return false;
-    return s.endTs > (meta['alert_after_ts'] as int);
+    return s.endTs > (rows.single['alert_after_ts'] as int);
   }
 
   /// Returns only genuinely NEW pending proposals, for one-time notification.
@@ -699,11 +704,13 @@ class ActivityStore {
   }) => db.transaction((tx) async {
     // Storing a night removes a nap suggestion it covers, maybe while its
     // editor is open. Times the user moved are their own entry, so they are
-    // still saved if the checks below allow them.
+    // still saved if the checks below allow them. A row gone for any other
+    // reason, like an erased day, saves nothing.
     final removed = edited &&
         expected.kind == ActivityKind.nap &&
         (await tx.query('activity_suggestions',
-            where: 'id = ?', whereArgs: [expected.id])).isEmpty;
+            where: 'id = ?', whereArgs: [expected.id])).isEmpty &&
+        await overlapsMainSleep(tx, expected.startTs, expected.endTs);
     // With no row left to say so, the nap itself tells a repeated save.
     if (removed &&
         (await tx.query('sleep_nap',

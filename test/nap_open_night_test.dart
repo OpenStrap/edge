@@ -191,6 +191,16 @@ void main() {
           [_at(8, 0), _at(8, 40), 'manual']);
     });
 
+    test('moved times are not saved when no night removed the nap', () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      await db.delete('activity_suggestions'); // as erasing the day does
+      await expectLater(
+          store.confirm(nap,
+              startTs: _at(8, 0), endTs: _at(8, 40), edited: true),
+          throwsA(isA<ActivityReviewException>()));
+      expect(await db.query('sleep_nap'), isEmpty);
+    });
+
     test('a nap held back for the night can still remind', () async {
       final nap = await propose(_at(3, 42), _at(4, 59));
       expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isTrue);
