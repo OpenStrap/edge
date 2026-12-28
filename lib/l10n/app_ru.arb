@@ -6901,6 +6901,16 @@
   "supplementUnusualOvernightPhysiology69c322": "Необычные ночные показатели",
   "supplementUnusualTogether4ca5cd": "Совместные отклонения",
   "supplementVO2maxEst25e886": "VO2max (оценка)",
+  "activityStatCoreTemp": "Температура тела (оценка)",
+  "activityStatCriticalSpeed": "Критическая скорость",
+  "activityCriticalSpeedShare": "Средняя скорость этой пробежки: {pct}% от вашей критической скорости.",
+  "@activityCriticalSpeedShare": {
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "supplementViewData9a8de9": "Посмотреть данные",
   "supplementVitaminB12be7c1e": "Витамин B12",
   "supplementVitaminD25OHacb2ca": "Витамин D (25-OH)",

@@ -28,11 +28,12 @@ import '../../l10n/decimal_text.dart';
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:provider/provider.dart';
 
 import '../../data/db.dart';
 import 'routines.dart';
-import 'dart:async' show TimeoutException;
+import 'dart:async' show TimeoutException, unawaited;
 import 'dart:convert' show utf8;
 import 'dart:io' show IOException;
 import 'dart:typed_data' show Uint8List;
@@ -52,11 +53,14 @@ import '../charts.dart';
 import '../grammar.dart';
 import '../paint_activity.dart';
 import '../profile/profile.dart';
+import '../screens/detail_load.dart'
+    show About, DetailLoad, LoadCause, SectionValue;
 import '../screens/home_screen.dart' show unitsOf;
 import '../screens/log_workout.dart' show appOf, bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
 import 'conditions.dart';
+import 'critical_speed_read.dart';
 import 'live.dart' show counterButton;
 import 'picker.dart';
 // The share card and this screen describe the same session, so they draw its
@@ -767,6 +771,11 @@ class ActivityResult {
   /// number: null on almost every session, including every indoor one, and
   /// that absence is the honest answer, not a gap to fill with a guess.
   final double? vo2max;
+
+  /// The user's critical speed (m/s) as of this run, read from their stored
+  /// GPS runs after the summary opens. Null on anything but a run with a
+  /// route, and when those runs do not support an estimate.
+  final double? criticalSpeedMps;
   final double? strain;
   // Per-MINUTE mean heart rate, live (`LiveWorkoutState.perMinuteHr`) and
   // stored (`getWorkout()['hr']`) alike. Nothing on this screen has ever been
@@ -863,6 +872,7 @@ class ActivityResult {
     this.maxHr,
     this.hrr60,
     this.vo2max,
+    this.criticalSpeedMps,
     this.calories,
     this.strain,
     this.hr = const [],
@@ -905,6 +915,7 @@ class ActivityResult {
     int? maxHr,
     int? hrr60,
     double? vo2max,
+    double? criticalSpeedMps,
     List<double?>? hr,
     List<double>? zoneMinutes,
     String? zoneSource,
@@ -937,6 +948,7 @@ class ActivityResult {
         maxHr: maxHr ?? this.maxHr,
         hrr60: hrr60 ?? this.hrr60,
         vo2max: vo2max ?? this.vo2max,
+        criticalSpeedMps: criticalSpeedMps ?? this.criticalSpeedMps,
         calories: calories,
         strain: strain,
         hr: hr ?? this.hr,
@@ -1109,6 +1121,34 @@ String grouped(num v) => NumberFormat.decimalPattern(
 String elevationText(double meters, UnitsController? u) =>
     '${grouped(u?.elevationValue(meters) ?? meters)} ${u?.elevationUnit ?? 'm'}';
 
+/// "38.4 °C": the peak core temperature estimated from the session's heart
+/// rate, or null when the curve is too thin for one.
+String? coreTempText(ActivityResult r, UnitsController? u) {
+  // The method was fitted on people exercising. A sauna, a cold plunge or
+  // breathwork moves heart rate for other reasons, so there is no estimate.
+  if (r.activity.track == Track.stillness) return null;
+  // The curve is padded out to the session's length, and a long run of empty
+  // minutes makes the estimate absent, so cut the padding off both ends.
+  final from = r.hr.indexWhere((v) => v != null);
+  if (from < 0) return null;
+  final peak = ana
+      .coreTemperatureFromHr(
+          r.hr.sublist(from, r.hr.lastIndexWhere((v) => v != null) + 1))
+      .value
+      ?.peakC;
+  return peak == null
+      ? null
+      : '${displayFixed(u?.tempValue(peak) ?? peak, 1)} ${u?.tempUnit ?? '°C'}';
+}
+
+/// "4:12 /km": critical speed as a pace, or null without one.
+String? criticalSpeedText(ActivityResult r, UnitsController? u) {
+  final mps = r.criticalSpeedMps;
+  if (mps == null) return null;
+  final pace = UnitsController.formatPace((u?.distanceUnitMeters ?? 1000) / mps);
+  return pace == null ? null : '$pace /${u?.distanceUnit ?? 'km'}';
+}
+
 // ── THE SUPPORTING STATS ───────────────────────────────────────────────────
 
 /// The glyph for a stat name.
@@ -1218,6 +1258,8 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
               loadCarried.contains(r.activity.name)
           ? null
           : '${displayFixed(r.vo2max!, 1)} ml/kg/min');
+  add('Critical speed', criticalSpeedText(r, u));
+  add('Core temp (est.)', coreTempText(r, u));
   add('Calories', r.calories == null ? null : '${grouped(r.calories!)} kcal');
   add('Strain', r.strain == null || VitalsOnlyMode.instance.on
       ? null
@@ -1356,11 +1398,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_modeChanged);
+    _speed.addListener(_modeChanged);
   }
 
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_modeChanged);
+    _speed.dispose();
     super.dispose();
   }
 
@@ -1378,6 +1422,64 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       _routeByEffort = false;
     }
   }
+
+  /// Critical speed reads up to forty routes, so it loads after the first
+  /// frame and its row appears when it lands. Only the newest read publishes,
+  /// and a value is used only for the session it was read for. A failed read
+  /// shows nothing, the same as too few runs: neither is a number.
+  final _speed = DetailLoad<double?>('critical-speed');
+  String? _speedId;
+
+  About _speedAbout(String id) => About.undated(_speed.key, [id]);
+
+  void _bindSpeed() {
+    final id = isRunType(a.typeKey) ? r.sessionId : null;
+    if (id == _speedId) return;
+    _speedId = id;
+    if (id == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _speedId != id) return;
+      final repo = appOf(context)?.repo;
+      if (repo == null) return;
+      final start = r.start;
+      unawaited(_speed.refresh(
+          _speedAbout(id),
+          LoadCause.initial,
+          () => readCriticalSpeed(repo, id, start,
+              wanted: () => mounted && _speedId == id),
+          (_) => _speedAbout(id)));
+    });
+  }
+
+  /// [r] with the critical speed read for it, for the stats and share cards.
+  ActivityResult get _withSpeed {
+    final id = _speedId;
+    final s = _speed.section(_speed.key);
+    return id != null && s is SectionValue<double?> && s.about == _speedAbout(id)
+        ? r.copyWith(criticalSpeedMps: s.data)
+        : r;
+  }
+
+  /// How this run's average compares with critical speed, or nothing.
+  List<Widget> _speedNote(P p) {
+    final critical = _withSpeed.criticalSpeedMps;
+    final km = r.distanceKm;
+    final sec = r.duration.inSeconds;
+    if (critical == null || km == null || km <= 0 || sec <= 0) return const [];
+    final pct = (100 * km * 1000 / sec / critical).round();
+    return [
+      Surface(
+        elevation: 0,
+        color: p.card2,
+        child: Text(
+            AppLocalizations.of(context)?.activityCriticalSpeedShare(pct) ??
+                'This run averaged $pct% of your critical speed.',
+            style: F.cap.copyWith(color: p.ink3, height: 1.5)),
+      ),
+      const SizedBox(height: S.x3),
+    ];
+  }
+
   Activity get a => r.activity;
   Arch get arch => r.arch;
 
@@ -1961,6 +2063,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   Widget build(BuildContext c) {
     final p = P.of(c);
     _u = unitsOf(c);
+    _bindSpeed();
     // Only a saved session has an id to correct — a draft on screen because
     // the write threw has nowhere to put it. Reserving the two-icon width
     // for a row that only ever draws one icon would shove the title left on
@@ -2004,7 +2107,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                           ) ??
                           'Share this ${a.name.toLowerCase()}',
                   onTap: () => Navigator.of(c).push(MaterialPageRoute(
-                      builder: (_) => ShareSheet(r))),
+                      builder: (_) => ShareSheet(_withSpeed))),
                       child: Icon(LucideIcons.share2, size: 19, color: p.ink2),
                     ),
                   ],
@@ -2123,7 +2226,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       const SizedBox(height: S.x5),
       ..._definingObject(c, p),
       const SizedBox(height: S.x5),
-      SessionStats(r),
+      SessionStats(_withSpeed),
       if (loadCarried.contains(a.name) && r.sessionId != null) ...[
         const SizedBox(height: S.x3),
         _loadCard(p),
@@ -2144,6 +2247,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       // class have heart-rate zones too.
       ..._zoneSection(p),
       const SizedBox(height: S.x5),
+      ..._speedNote(p),
       ConditionsNote(r),
       _basisNote(p),
       ..._shareSection(c),
@@ -2189,7 +2293,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     if (_posting) return;
     _posting = true;
     try {
-      await shareCardDirect(rc, r);
+      await shareCardDirect(rc, _withSpeed);
     } finally {
       _posting = false;
     }
