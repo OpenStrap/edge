@@ -172,9 +172,8 @@ class ActivityStore {
   ) async {
     await migrateLegacy();
     return db.transaction((tx) async {
-      final cutoff =
-          (await tx.query('activity_review_meta')).single['activated_at']
-              as int;
+      final meta = (await tx.query('activity_review_meta')).single;
+      final cutoff = meta['activated_at'] as int;
       final created = <ActivitySuggestion>[];
       for (final c in candidates) {
         final start = ((c['start_ts'] ?? c['start']) as num).toInt();
@@ -237,7 +236,10 @@ class ActivityStore {
             'detection_end': end,
             'details_json': details,
             'status': 'pending',
-            'revision': 0,
+            // A proposal removed and made again keeps its id, and a screen
+            // still holding the old one must not match it: removing it put
+            // this above any revision it had.
+            'revision': meta['revision'],
             'created_at': now,
             'updated_at': now,
           };
@@ -424,13 +426,38 @@ class ActivityStore {
   /// nap is filed under the date it started on, which for a sleep begun before
   /// midnight is not the date the night is stored under. [previous] is the
   /// bundle this one replaces.
+  ///
+  /// Also removes the pending nap suggestions the night overlaps. They were made
+  /// from a sync while the night was still open; now that it holds them the
+  /// detector no longer finds them, so [reconcile] never reaches them, and
+  /// [confirm] could only refuse them (#1431). Removed rather than superseded:
+  /// nobody decided them, and a night later corrected off a nap must be able to
+  /// bring it back.
   static Future<void> queueNapsCoveredBy(
     DatabaseExecutor tx,
     String dayId,
     Map bundle, {
     Map? previous,
   }) async {
-    final windows = [?_storedWindow(bundle), ?_storedWindow(previous)];
+    final night = _storedWindow(bundle);
+    if (night != null) {
+      const covered =
+          "kind = 'nap' AND status = 'pending' AND start_ts < ? AND end_ts > ?";
+      final args = [night.offsetMs ~/ 1000, night.onsetMs ~/ 1000];
+      final last = (await tx.rawQuery(
+        'SELECT MAX(revision) AS r FROM activity_suggestions WHERE $covered',
+        args,
+      )).single['r'] as int?;
+      if (last != null) {
+        await _ensureMeta(tx);
+        await tx.rawUpdate(
+          'UPDATE activity_review_meta SET revision = MAX(revision, ?) + 1',
+          [last],
+        );
+        await tx.delete('activity_suggestions', where: covered, whereArgs: args);
+      }
+    }
+    final windows = [?night, ?_storedWindow(previous)];
     if (windows.isEmpty) return;
     final days = <String>{};
     for (final w in windows) {
