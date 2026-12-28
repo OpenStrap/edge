@@ -2134,7 +2134,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
                     style: coloured
-                        ? nameStyle.copyWith(color: ink[s])
+                        ? nameStyle.copyWith(
+                            color: p.dark
+                                ? ink[s]
+                                : p.on(Hypnogram.pigment[s]!))
                         : F.over.copyWith(color: p.ink2),
                   ),
                 ),

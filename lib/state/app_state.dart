@@ -26,6 +26,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app_lock.dart';
+import '../exercise3d/clip_store.dart';
+import '../exercise3d/exercise_clips.dart';
 import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
@@ -1675,6 +1677,7 @@ class AppState extends ChangeNotifier {
     // Read right before the merge, after the await: an overlapping update can
     // change the goal while this one waits.
     final goalBefore = user?['step_goal'];
+    final sexBefore = user?['sex'];
     final before = user;
     final merged = user = {...?user, ...fields};
     try {
@@ -1697,6 +1700,10 @@ class AppState extends ChangeNotifier {
     // steps detail screen one tap away already showed the new one.
     if (fields.containsKey('step_goal') && fields['step_goal'] != goalBefore) {
       bumpInsights();
+    }
+    // The exercise figures come in the body of the profile's sex.
+    if (fields.containsKey('sex') && fields['sex'] != sexBefore) {
+      unawaited(syncExerciseClips());
     }
     return user!;
   }
@@ -2160,6 +2167,13 @@ class AppState extends ChangeNotifier {
         await VoiceStore.instance.reset();
       } catch (e) {
         _log('[reset] voice reset failed: $e');
+      }
+      // Which figures are on the phone says which exercises were logged.
+      _alsoClips.clear();
+      try {
+        await ClipStore.instance.reset();
+      } catch (e) {
+        _log('[reset] exercise clips reset failed: $e');
       }
 
       // The alarm cache too: wipeAll emptied the table, and a re-pair in this
@@ -2837,6 +2851,7 @@ class AppState extends ChangeNotifier {
     _tapSub = NotificationService.instance.taps.listen(_handleTapRoute);
     unawaited(NotificationService.instance.consumeLaunchRoute());
     unawaited(checkPendingSiriRoute());
+    if (!isHeadless) unawaited(syncExerciseClips());
   }
 
   /// Build the object graph WITHOUT running [_init] and without touching a
@@ -2894,6 +2909,28 @@ class AppState extends ChangeNotifier {
     await _maybeEnableTomorrowAlarmFromSiri();
     final route = await WidgetService.consumePendingRoute();
     if (route != null) _handleTapRoute(route);
+  }
+
+  final Set<String> _alsoClips = {};
+
+  /// Keeps the 3D figures of the exercises logged in the last 30 days on the
+  /// phone and drops the rest. Silent: without a figure the drawing shows.
+  /// [also] is kept while the app runs (the component gallery's samples).
+  Future<void> syncExerciseClips({Iterable<String> also = const []}) async {
+    if (_resetting) return;
+    _alsoClips.addAll(also);
+    try {
+      if (_initDone != null) await _initDone;
+      final since = DateTime.now().subtract(const Duration(days: 30));
+      final logged = await LocalDb.exercisesLoggedSince(since.millisecondsSinceEpoch ~/ 1000);
+      final body = '${user?['sex'] ?? ''}'.toLowerCase() == 'f' ? 'female' : 'male';
+      await ClipStore.instance.sync({
+        for (final key in [...logged, ..._alsoClips])
+          if (exerciseClips[key] case (final name, _)?) '$name-$body',
+      });
+    } catch (e) {
+      _log('[clips] sync failed: $e');
+    }
   }
 
   /// Siri latches the request time even when the app resumes after midnight.

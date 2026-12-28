@@ -52,8 +52,6 @@ unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 121b06b49d03
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 267d9cccb8b1
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 2936e6c43152
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 59a50bccb4ae
-unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame 7edb72692aec
-unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame c330a61a104b
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame c956e057f920
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame d5abd6fbb908
 unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame d844fcdcd2f6
