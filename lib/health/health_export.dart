@@ -760,12 +760,18 @@ class HealthExporter {
   /// unreliable (see the gate comment above), so the UI sends the user to
   /// Health Connect's own permission screen instead of showing a possibly
   /// wrong list. Never throws; unreadable stays `unknown`.
+  /// [HealthPermType.hrvRmssd] is present only where the OS has that type.
   Future<Map<String, HealthWriteAuth>> permissionStatuses() async {
     final keys = [for (final t in healthPermTypesFor(_types)) t.key];
     if (!_apple || keys.isEmpty) {
       return {for (final k in keys) k: HealthWriteAuth.unknown};
     }
-    return _authReader.read(keys);
+    final out = await _authReader.read(keys);
+    final rmssd = await _appleRmssd.status();
+    if (rmssd != 'unsupported') {
+      out[HealthPermType.hrvRmssd.key] = healthWriteAuthFromNative(rmssd);
+    }
+    return out;
   }
 
   /// The plugin's HRV type: SDNN on HealthKit, RMSSD on Health Connect (both

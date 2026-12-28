@@ -73,6 +73,7 @@ import 'inputs/garmin_inputs.dart'
         kWearableFamilies,
         methodFamily;
 import 'inputs/oura_inputs.dart' show kOuraFamily, ouraStrapOwnsNight;
+import 'inputs/raw_inputs.dart' show rawNightBlock;
 import 'inputs/ultrahuman_inputs.dart' show ultrahumanDayBlock;
 import 'hr_max.dart'
     show
@@ -2383,7 +2384,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '4011a04b7d94e563f3143d8c5adf99896443f4e9';
+const String kAnalyticsPin = 'ae654f83d7bda65150b7dedf66b3b4a6d9fae4d5';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -2449,7 +2450,12 @@ const String kAnalyticsPin = '4011a04b7d94e563f3143d8c5adf99896443f4e9';
 // parseV24Status (the v24 tail) and the Polar Loop file protocol (#111), without
 // the huami start-date and gen5 type-gate changes that landed on main after it.
 // Gen4 skin temperature moves to its u16@72 in this bump: see kAlgoVersion 146.
-const String kProtocolPin = '32b5604cba7295aecb643c2d1105d50f0f89b8a6';
+// REPIN @ 4e16567: protocol feat/raw-wearables (#140), new parsers for what a
+// Polar Loop, a Helio Strap and a Garmin watch bank with detailed recording on.
+// On the way: v24 status docs and getters, a stricter Pebble packet window. NO
+// kAlgoVersion bump: no stored row came from these parsers before, and WHOOP
+// output is the same (freeze goldens).
+const String kProtocolPin = '4e16567d78d2b98c89a7b559b3cf49c6644be56c';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -5409,7 +5415,11 @@ class DerivationEngine {
             (searchSub.lastTs ?? -1) < _localDayLabelToSec(dayId)
         ? await wearableNight(range.$1, range.$2)
         : null;
-    if (ownNight != null) vendorNights = [...vendorNights, ownNight];
+    if (ownNight != null) {
+      vendorNights = ownNight.source == kRawNightSource
+          ? [ownNight, ...vendorNights]
+          : [...vendorNights, ownNight];
+    }
     String? stagingKey;
     if ((revisions != null && !debugDisableStagedSleepCache) || checkpointPlan != null) {
       try {
@@ -7853,6 +7863,14 @@ class DerivationEngine {
     // confirmed) — drives the Sleep screen's "is this right?" prompt + the
     // manual-edit affordance. Carried verbatim from the segmentation candidate.
     bundle['sleep_source'] = day.sleepSource;
+    // What of a wearable's day came off its own raw seconds
+    // (inputs/raw_inputs.dart). Never on a band's day.
+    if (isWearableFamily(daySub.deviceFamily) && daySub.deviceIds.length == 1) {
+      final raw = await rawNightBlock(
+          daySub.deviceFamily!, daySub.deviceIds.single,
+          sleepSource: day.sleepSource, window: day.sleepJson['window']);
+      if (raw != null) bundle['raw_night'] = raw;
+    }
     // A sparse watch's day (inputs/canonical.dart): our own HR-led night,
     // served beside the watch's. Never on a band's day.
     final hrNight = await sparseHrNight(daySub,
@@ -8192,6 +8210,8 @@ class DerivationEngine {
         dayStartSec: _localDayLabelToSec(day.date),
         dayEndSec: day.endSec,
         dataNowSec: dataNowSec,
+        // An import never gets more data, so nothing is worth waiting for.
+        napDataEdgeSec: forceFinalize ? null : dataNowSec,
         tonightSleepOnsetSec: day.tonightSleepOnsetSec,
         tonightSleepOffsetSec: day.tonightSleepOffsetSec,
         rejectedSleepSpans: await _rejectedSleepSpans(day.date),
@@ -8316,7 +8336,8 @@ class DerivationEngine {
       }
       // Method, family and class on each envelope of a wearable's day
       // (inputs/canonical.dart). A band's day is untouched.
-      tagEnvelopes(bundle['clinical'] as Map?, daySub.deviceFamily);
+      tagEnvelopes(bundle['clinical'] as Map?, daySub.deviceFamily,
+          rawNight: bundle['raw_night']);
 
       // DB writes + notification the pure compute deferred to us (DB-owning isolate).
       for (final w in blocks.sessionHrrWrites) {
@@ -8552,7 +8573,8 @@ class DerivationEngine {
           provisionalReadiness: ((bundle['clinical'] as Map?)?[
                   'readiness_composite'] as Map?)?['provisional'] ==
               true,
-          deviceHrvNight: deviceHrvNight(bundle)),
+          deviceHrvNight: deviceHrvNight(bundle),
+          rawNight: bundle['raw_night']),
       // Absent tonight means gone: an earlier pass's device night RMSSD
       // must not outlive the readings that made it.
       clearIfAbsent: const {'ln_rmssd_dev'},
@@ -9017,6 +9039,12 @@ class DerivationEngine {
     SleepSessionCandidate prev,
     SleepSessionCandidate next,
   ) {
+    // One device's night staged off its raw seconds, against its own hypnogram:
+    // ours either way round, whichever is longer.
+    if (prev.deviceId != null && prev.deviceId == next.deviceId) {
+      final had = prev.flags.contains(kRawNightFlag);
+      if (had != next.flags.contains(kRawNightFlag)) return had;
+    }
     final vendorWins = next.sleepSource == 'vendor_staged' &&
         prev.sleepSource != 'vendor_staged' &&
         vendorEdgesAgree(next.sleepOnsetSec, next.sleepOffsetSec,
@@ -12453,6 +12481,37 @@ class DerivationEngine {
     };
   }
 
+  /// The stretch `[from, to)` whose sleep bouts may still turn out to be the
+  /// night, or null when the night is over.
+  ///
+  /// The night detector joins sleep that resumes within
+  /// [ana.napNightContinuationSec] of waking, so a bout that close to the night
+  /// (or to a bout already chained to it) is not known to be a nap until the
+  /// data runs that long past its end without the night taking it in. With no
+  /// night found yet, the first bouts of the day may be the night itself.
+  /// Asking earlier is what listed pieces of the night as naps (#1431).
+  ///
+  // ponytail: sleep resumed just before the edge is not looked at, so a bout can
+  // be asked about shortly before the night absorbs it; storing that night
+  // retires the question (ActivityStore.queueNapsCoveredBy).
+  static (int, int)? _openNightFrom(
+    Iterable<(int, int)> bouts, {
+    required int? nightEndSec,
+    required int dataEdgeSec,
+  }) {
+    int? from, end = nightEndSec;
+    for (final (s, e) in bouts) {
+      if (nightEndSec != null && s < nightEndSec) continue;
+      if (end != null && s - end > ana.napNightContinuationSec) break;
+      from ??= s;
+      end = e;
+    }
+    if (from == null || dataEdgeSec - end! >= ana.napNightContinuationSec) {
+      return null;
+    }
+    return (from, end);
+  }
+
   static List<Map<String, dynamic>>? _attachNaps(
     Map<String, dynamic> bundle,
     Map<String, dynamic>? scMap,
@@ -12475,6 +12534,9 @@ class DerivationEngine {
     int tonightSleepOnsetSec = 0,
     int tonightSleepOffsetSec = 0,
     List<List<int>> rejectedSleep = const [],
+    // How far the band's data reaches. A candidate that may still be part of
+    // the night is held back until it does; null holds nothing.
+    int? dataEdgeSec,
   }) {
     try {
       final n = s.length;
@@ -12596,7 +12658,18 @@ class DerivationEngine {
       // manualNapWindowIsValid; stored edits are capped again at the merge
       // below so pre-cap rows cannot survive a re-derive.
       final capped = dropOversizedNaps(detected);
-      candidates?.addAll(capped.where((n) => !napEdits.any((e) =>
+      final openFrom = dataEdgeSec == null
+          ? null
+          // Every bout, not only this day's: one after midnight still chains.
+          : _openNightFrom(
+              [for (final b in m.value!) (t0 + b.startSec, t0 + b.endSec)],
+              nightEndSec: excludeEndSec > onsetSec ? excludeEndSec : null,
+              dataEdgeSec: dataEdgeSec);
+      candidates?.addAll(capped.where((n) =>
+        (openFrom == null ||
+            (n['start'] as int) < openFrom.$1 ||
+            (n['start'] as int) >= openFrom.$2) &&
+        !napEdits.any((e) =>
         e.overlaps(n['start'] as int, n['end'] as int))));
       // Cap stored edits too: a manual nap logged before the 3 h cap must not
       // survive a re-derive as a counted nap.
@@ -12887,6 +12960,7 @@ class DerivationEngine {
       tonightSleepOnsetSec: inp.tonightSleepOnsetSec,
       tonightSleepOffsetSec: inp.tonightSleepOffsetSec,
       rejectedSleep: inp.rejectedSleepSpans,
+      dataEdgeSec: inp.napDataEdgeSec,
     );
     bundlePatch['sleep_periods'] = _sleepPeriods(
       onset,
@@ -13558,6 +13632,7 @@ class DerivationEngine {
     int tonightSleepOnsetSec = 0,
     int tonightSleepOffsetSec = 0,
     List<List<int>> rejectedSleep = const [],
+    int? dataEdgeSec,
   }) =>
       _attachNaps(
         bundle,
@@ -13575,6 +13650,7 @@ class DerivationEngine {
         tonightSleepOnsetSec: tonightSleepOnsetSec,
         tonightSleepOffsetSec: tonightSleepOffsetSec,
         rejectedSleep: rejectedSleep,
+        dataEdgeSec: dataEdgeSec,
       );
 
   void _log(String m) {
@@ -13706,6 +13782,9 @@ class _DayBlocksInput {
   final int dayEndSec;
   final int dataNowSec;
 
+  /// [dataNowSec] while more data can still arrive, else null. See `_attachNaps`.
+  final int? napDataEdgeSec;
+
   /// See `PreparedDerivationDay.tonightSleepOnsetSec`. 0 = none.
   final int tonightSleepOnsetSec;
   final int tonightSleepOffsetSec;
@@ -13746,6 +13825,7 @@ class _DayBlocksInput {
     required this.dayStartSec,
     required this.dayEndSec,
     required this.dataNowSec,
+    this.napDataEdgeSec,
     this.tonightSleepOnsetSec = 0,
     this.tonightSleepOffsetSec = 0,
   });

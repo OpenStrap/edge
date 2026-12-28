@@ -680,6 +680,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementUnusualOvernightPhysiology69c322,
     "Unusual together" => l.supplementUnusualTogether4ca5cd,
     "VO2max (est.)" => l.supplementVO2maxEst25e886,
+    "Core temp (est.)" => l.activityStatCoreTemp,
+    "Critical speed" => l.activityStatCriticalSpeed,
     "View data" => l.supplementViewData9a8de9,
     "Vitamin B12" => l.supplementVitaminB12be7c1e,
     "Vitamin D (25-OH)" => l.supplementVitaminD25OHacb2ca,

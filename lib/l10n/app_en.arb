@@ -5036,13 +5036,13 @@
   "@investigateTimeDomain": {
     "description": "HRV table title: time-domain metrics"
   },
-  "investigateRmssd": "RMSSD",
-  "@investigateRmssd": {
-    "description": "HRV metric label: RMSSD (kept as scientific abbreviation)"
-  },
   "investigateRmssdNightly": "RMSSD, nightly (mean of 5-min windows)",
   "@investigateRmssdNightly": {
     "description": "HRV metric label: the nightly headline RMSSD, the mean of the RMSSDs of the sleep session's 5-minute windows (RMSSD kept as scientific abbreviation)"
+  },
+  "investigateRmssdWholeNight": "RMSSD, whole night (one pass)",
+  "@investigateRmssdWholeNight": {
+    "description": "Nerd stats, Time domain table: one RMSSD over the whole night's cleaned beats, without the 5-minute windows or per-window cleaning of the nightly figure. Labelled so it is not read as the nightly HRV, which it usually exceeds on a noisy night."
   },
   "investigateRmssdStored": "RMSSD, nightly (earlier estimate)",
   "@investigateRmssdStored": {
@@ -5886,6 +5886,22 @@
   "metricDetailHrvNeedsBeatsFix": "This chart needs beat-to-beat intervals recorded overnight, which only a device that records beats supplies. A chest strap records only during workouts, and many watches, rings and straps report their own HRV instead: it is on their device page",
   "@metricDetailHrvNeedsBeatsFix": {
     "description": "Empty HRV chart fix when no band is paired: the chart needs overnight beat intervals (only a device that records beats supplies them); a chest strap records only during workouts, and many wearables report their own HRV instead."
+  },
+  "metricDetailHrvRefusedTitle": "No HRV for last night",
+  "@metricDetailHrvRefusedTitle": {
+    "description": "Metric detail (HRV), Today tab: title of the card shown when last night's HRV was measured but refused as too noisy."
+  },
+  "metricDetailHrvRefusedBody": "Your band's beat readings were too uneven to tell your breathing apart from measurement noise, so we left it blank rather than guess.",
+  "@metricDetailHrvRefusedBody": {
+    "description": "Metric detail (HRV), Today tab: why last night's HRV is blank. The band's beat-to-beat readings looked like measurement noise rather than breathing, so the app left it empty instead of guessing."
+  },
+  "metricDetailHrvRefusedFix": "Wearing the band a little snugger, or a finger's width higher up your arm, usually helps.",
+  "@metricDetailHrvRefusedFix": {
+    "description": "Metric detail (HRV): what the wearer can do about a night refused as too noisy, i.e. wear the band snugger or a little higher up the arm."
+  },
+  "metricDetailHrvRefusedLatest": "No HRV for your latest night: your band's beat readings were too uneven to measure it.",
+  "@metricDetailHrvRefusedLatest": {
+    "description": "Metric detail (HRV), 7/30-day tabs: line under the latest reading saying the newest night has no HRV because the band's beat readings were too uneven."
   },
   "metricDetailBreakdownLinkTitle": "Breakdown",
   "@metricDetailBreakdownLinkTitle": {
@@ -6849,9 +6865,9 @@
   "@healthIllnessLastNightTitle": {
     "description": "Illness observation card title when the flagged night is last night"
   },
-  "healthIllnessDayTitle": "{day} sat outside your normal range",
+  "healthIllnessDayTitle": "The night ending {day} sat outside your normal range",
   "@healthIllnessDayTitle": {
-    "description": "Illness observation card title when the flagged night is an earlier day",
+    "description": "Illness observation card title when the flagged night is an earlier day. The {day} is the WAKE day the night ended on (the app's day label), not the evening it began.",
     "placeholders": {
       "day": {
         "type": "String"
@@ -8101,9 +8117,9 @@
   "@homeIllnessAmberSameNight": {
     "description": "Illness watch headline when last night sat outside the normal range (amber state, same night)."
   },
-  "homeIllnessAmberOtherNight": "{day} sat outside your normal range",
+  "homeIllnessAmberOtherNight": "The night ending {day} sat outside your normal range",
   "@homeIllnessAmberOtherNight": {
-    "description": "Illness watch headline naming a specific past night that sat outside the normal range.",
+    "description": "Illness watch headline naming a specific past night. The {day} is the WAKE day the night ended on (the app's day label), not the evening it began.",
     "placeholders": {
       "day": {
         "type": "String",
@@ -8519,6 +8535,130 @@
   "wellnessWhatYouLogTitle": "What you log, against your numbers",
   "@wellnessWhatYouLogTitle": {
     "description": "Action card title linking to journal findings analysis"
+  },
+  "quitTitle": "Quit tracker",
+  "@quitTitle": {
+    "description": "Quit tracker: screen title and the title of its card on the Habits tab"
+  },
+  "quitCardInvite": "Count the days since you stopped smoking, vaping or drinking",
+  "@quitCardInvite": {
+    "description": "Quit tracker card with no tracker set"
+  },
+  "quitDay": "Day {n}",
+  "@quitDay": {
+    "description": "Quit tracker day count; the quit date is day 1",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitSince": "{what}, quit {date}",
+  "@quitSince": {
+    "description": "Quit tracker: what was stopped and the quit date",
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "quitWhat": "What did you stop?",
+  "@quitWhat": {
+    "description": "Quit tracker: heading over the three choices"
+  },
+  "quitSmoking": "Smoking",
+  "@quitSmoking": {
+    "description": "Quit tracker choice: stopped smoking"
+  },
+  "quitVaping": "Vaping",
+  "@quitVaping": {
+    "description": "Quit tracker choice: stopped vaping"
+  },
+  "quitDateLabel": "Quit date",
+  "@quitDateLabel": {
+    "description": "Quit tracker: label of the date row"
+  },
+  "quitNights": "Before and now",
+  "@quitNights": {
+    "description": "Quit tracker: heading over the three nightly comparisons"
+  },
+  "quitBeforeNow": "Before {before}, now {now}",
+  "@quitBeforeNow": {
+    "description": "Quit tracker row: mean before the quit date and mean of the last 7 days",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "quitNowOnly": "Now {now}",
+  "@quitNowOnly": {
+    "description": "Quit tracker row: mean of the last 7 days when there is no before figure",
+    "placeholders": {
+      "now": {
+        "type": "String"
+      }
+    }
+  },
+  "quitNoBefore": "No data from the 14 days before you quit",
+  "@quitNoBefore": {
+    "description": "Quit tracker row: no nights recorded in the 14 days before the quit date"
+  },
+  "quitFewBefore": "Too few nights from before you quit: {have} of {need} needed",
+  "@quitFewBefore": {
+    "description": "Quit tracker row: some nights before the quit date, fewer than needed; this count cannot grow",
+    "placeholders": {
+      "have": {
+        "type": "int"
+      },
+      "need": {
+        "type": "int"
+      }
+    }
+  },
+  "quitNeedsMore": "{n, plural, one{Needs {n} more night} other{Needs {n} more nights}}",
+  "@quitNeedsMore": {
+    "description": "Quit tracker row: nights still to record before the comparison shows",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitOnlyImported": "For this metric, only imported readings in the 14 days before you quit, and those are not compared",
+  "@quitOnlyImported": {
+    "description": "Quit tracker row: every reading of this one metric in the 14 days before the quit date was imported from another service; other metrics may have their own"
+  },
+  "quitNowNeedsMore": "{n, plural, one{Now: needs {n} more night} other{Now: needs {n} more nights}}",
+  "@quitNowNeedsMore": {
+    "description": "Quit tracker row: nights still to record before the now figure shows, when there is no before figure",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "quitFootnote": "Your own nights before and after. Other things change these numbers too.",
+  "@quitFootnote": {
+    "description": "Quit tracker: line under the comparison"
+  },
+  "quitReset": "Stop tracking",
+  "@quitReset": {
+    "description": "Quit tracker: button that ends the tracker"
+  },
+  "quitResetTitle": "Stop tracking?",
+  "@quitResetTitle": {
+    "description": "Quit tracker: title of the confirm sheet for ending it"
+  },
+  "quitResetBody": "The day count and the quit date are removed. Your recorded nights stay.",
+  "@quitResetBody": {
+    "description": "Quit tracker: body of the confirm sheet for ending it"
   },
   "wellnessWhatYouLogSubtitle": "Dose, habit difference, and the day of the week",
   "@wellnessWhatYouLogSubtitle": {
@@ -9821,6 +9961,10 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "For a session the band missed",
+  "@workoutLogPastRowLine": {
+    "description": "Subtitle of the Log a past workout row under the History summary tiles, shown once any session exists"
+  },
   "workoutNoSessionsTitle": "No sessions recorded yet",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"
@@ -10249,6 +10393,43 @@
   "activityRoutineStart": "Start this routine",
   "@activityRoutineStart": {
     "description": "Row on the strength setup screen that starts a saved routine"
+  },
+  "activityRoutineHeader": "ROUTINE",
+  "@activityRoutineHeader": {
+    "description": "Header over the saved-routine choice on the strength setup screen"
+  },
+  "activityRoutineNone": "None",
+  "@activityRoutineNone": {
+    "description": "Choice on the strength setup screen: start without a saved routine"
+  },
+  "activityRoutineEdit": "Edit routine",
+  "@activityRoutineEdit": {
+    "description": "Link to, and title of, the sheet that edits a saved strength routine"
+  },
+  "activityRoutineExercisesHeader": "EXERCISES",
+  "@activityRoutineExercisesHeader": {
+    "description": "Header over the exercise list in the routine sheet"
+  },
+  "activityRoutineStartNamed": "Start {name}",
+  "@activityRoutineStartNamed": {
+    "description": "Start button on the strength setup screen when a named routine is chosen",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "activityRoutineDelete": "Delete routine",
+  "@activityRoutineDelete": {
+    "description": "Button in the routine sheet that deletes the routine"
+  },
+  "activityRoutineDeleteTitle": "Delete this routine?",
+  "@activityRoutineDeleteTitle": {
+    "description": "Title of the confirmation before deleting a strength routine"
+  },
+  "activityRoutineDeleteBody": "The workouts you did with it stay.",
+  "@activityRoutineDeleteBody": {
+    "description": "Body of the confirmation: past workouts are not deleted"
   },
   "activityPickerTitle": "Choose activity",
   "@activityPickerTitle": {
@@ -14970,6 +15151,23 @@
   "@supplementVO2maxEst25e886": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
+  "activityStatCoreTemp": "Core temp (est.)",
+  "@activityStatCoreTemp": {
+    "description": "Workout summary stat label: the highest core body temperature estimated from heart rate during the session."
+  },
+  "activityStatCriticalSpeed": "Critical speed",
+  "@activityStatCriticalSpeed": {
+    "description": "Workout summary stat label: the running speed estimated from the user's fastest recent efforts, shown as a pace."
+  },
+  "activityCriticalSpeedShare": "This run averaged {pct}% of your critical speed.",
+  "@activityCriticalSpeedShare": {
+    "description": "Line on a run's summary; pct is the run's average speed as a whole-number percentage of the user's critical speed.",
+    "placeholders": {
+      "pct": {
+        "type": "int"
+      }
+    }
+  },
   "supplementViewData9a8de9": "View data",
   "@supplementViewData9a8de9": {
     "description": "Presentation-only text for existing interface, exports or notifications."
@@ -15632,6 +15830,11 @@
   "@wearableMethodDeviceRmssd": {
     "description": "How HRV was computed: our night's mean of the wearable's own RMSSD readings."
   },
+  "wearableMethodRhrOwnBeats": "resting heart rate and its own beat-to-beat intervals",
+  "wearableMethodRawStages": "its movement and heart rate, every second",
+  "deviceDetailedTitle": "Detailed recording",
+  "deviceDetailedDeviceSub": "Records heart rate, beats and movement on the device, for sleep stages and HRV. Uses more of its battery. Starts and stops at the next sync.",
+  "deviceDetailedNightSub": "Stays connected from 9 PM to 10 AM to read movement and heart rate, for sleep stages. Keep your phone nearby and the app running. Uses more battery.",
   "wearableMethodRingBeats": "its own beat-to-beat intervals",
   "wearableUnlocksTitle": "What this wearable unlocks",
   "wearableUnlocksOurs": "Measured by us",
@@ -18542,7 +18745,7 @@
       }
     }
   },
-  "guideLogPastStep2": "Scroll to the bottom and tap **{log}**.",
+  "guideLogPastStep2": "Tap **{log}**.",
   "@guideLogPastStep2": {
     "description": "Step 2 caption. {log} is the Log a past workout button.",
     "placeholders": {
@@ -18584,7 +18787,7 @@
       }
     }
   },
-  "guideLogPastMissingBody": "It sits at the very bottom of **{history}**, below your sessions. Scroll all the way down.",
+  "guideLogPastMissingBody": "It is on **{history}**, below the totals and above your sessions. If you have no sessions yet, it is below the message that says so.",
   "@guideLogPastMissingBody": {
     "description": "Footer card body.",
     "placeholders": {
@@ -18993,6 +19196,107 @@
         "type": "String"
       }
     }
+  },
+  "activityConditionsAir": "Air quality was poor (AQI {aqi}). That can raise heart rate for the same effort.",
+  "@activityConditionsAir": {
+    "description": "Workout summary note for a session with a US AQI of 101 or more",
+    "placeholders": {
+      "aqi": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsTitle": "Air and your nights",
+  "@airNightsTitle": {
+    "description": "Title of the screen comparing nights after bad-air days with nights after clean days"
+  },
+  "airNightsEntryMeta": "Resting heart rate and HRV after bad-air days",
+  "@airNightsEntryMeta": {
+    "description": "Line under the title on the Health card that opens that screen"
+  },
+  "airNightsDefinition": "A bad-air day averaged more than {limit} µg/m³ of fine particles (PM2.5).",
+  "@airNightsDefinition": {
+    "description": "What counts as a bad-air day; limit is a PM2.5 concentration",
+    "placeholders": {
+      "limit": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsDays": "Days with an air reading: {days}. Bad-air days: {badDays}.",
+  "@airNightsDays": {
+    "description": "How many days had an air reading and how many of them were bad-air days",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "badDays": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsAfterBad": "After bad-air days",
+  "@airNightsAfterBad": {
+    "description": "Column label: average on nights after bad-air days"
+  },
+  "airNightsAfterClean": "After clean days",
+  "@airNightsAfterClean": {
+    "description": "Column label: average on nights after clean days"
+  },
+  "airNightsDifference": "Difference",
+  "@airNightsDifference": {
+    "description": "Column label: first average minus the second"
+  },
+  "airNightsCounts": "Nights after bad-air days: {bad}. After clean days: {clean}.",
+  "@airNightsCounts": {
+    "description": "How many nights are in each average",
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsThinTitle": "Not enough nights to compare yet",
+  "@airNightsThinTitle": {
+    "description": "Shown when either group has too few nights"
+  },
+  "airNightsThin": "Nights recorded after bad-air days: {bad}. After clean days: {clean}. Each needs {min}.",
+  "@airNightsThin": {
+    "description": "Nights found in each group and how many each needs",
+    "placeholders": {
+      "bad": {
+        "type": "String"
+      },
+      "clean": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "airNightsCaveat": "Air at your current location, so trips are not accounted for. Other things change these numbers too.",
+  "@airNightsCaveat": {
+    "description": "Limits of the comparison, under the numbers"
+  },
+  "airNightsErrorTitle": "Could not compare your nights",
+  "@airNightsErrorTitle": {
+    "description": "The air history or the stored nights could not be read"
+  },
+  "airNightsErrorBody": "The air quality for your location did not load. Check your connection and location access.",
+  "@airNightsErrorBody": {
+    "description": "Body of the error card; a Try again button follows"
+  },
+  "airNightsOffTitle": "Weather and air is off",
+  "@airNightsOffTitle": {
+    "description": "Shown when the Weather and air connection is switched off"
+  },
+  "airNightsOffBody": "Turn it on in Profile > Connections to compare your nights.",
+  "@airNightsOffBody": {
+    "description": "Where to switch Weather and air on"
   },
   "settingsGroupWrite": "Write",
   "@settingsGroupWrite": {

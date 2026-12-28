@@ -326,14 +326,16 @@ class LocalRepositoryImpl extends LocalRepository {
     if (b['date'] != today) return raw;
     final pin = await LocalDb.headlinePinFor(today);
     if (pin != null) return pin;
+    return await _nightHeld() ? null : raw;
+  }
+
+  /// Whether today's night is held back until the rest of its data is in (#448).
+  Future<bool> _nightHeld() async {
     final fresh = await _freshness('today');
     final recheckAt = (fresh?['overnight_recheck_at'] as num?)?.toInt();
-    if (recheckAt != null &&
+    return recheckAt != null &&
         _nowSec() < recheckAt &&
-        fresh?['today_day']?.toString() == today) {
-      return null;
-    }
-    return raw;
+        fresh?['today_day']?.toString() == _todayLocalLabel();
   }
 
   /// THE read seam for the compact curve format: every bundle this class serves
@@ -1086,6 +1088,13 @@ class LocalRepositoryImpl extends LocalRepository {
         // (detail_cards.dart HeartDayContent), so rounding at the source here
         // is safe.
         'lf_hf': _round2(_sub(b, 'clinical.hrv_freq.value')?['lf_hf'] as num?),
+        // Why this night has no HRV, when it is a reason the wearer can act
+        // on. Null otherwise; see [hrvRefusalReason].
+        // Also null beside a stored reading, and while today's night is held:
+        // the beats still to come can change it.
+        if (rmssd == null && !(served == _todayLocalLabel() && await _nightHeld()))
+          'refusal':
+              hrvRefusalReason(_sub(b, 'clinical.rmssd_sleep_session')),
       },
       // Poincaré irregular-beat screen (sd1/sd2/flag/confidence).
       'irregular': _sub(b, 'clinical')?['irregular'],

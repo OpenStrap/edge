@@ -5,11 +5,13 @@
 // file reuses that same real-crypto script, through `HelioStrapLink`'s real
 // `BandHost` and real sqlite instead of driving the adapter directly).
 
+import 'dart:io' show zlib;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
-import 'package:openstrap_edge/ble/adapters/helio_strap.dart' show kHelioFetchWindow;
+import 'package:openstrap_edge/ble/adapters/helio_strap.dart'
+    show kHelioFetchWindow, kHelioSecondHrCursor;
 import 'package:openstrap_edge/ble/helio_strap_link.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
@@ -369,5 +371,71 @@ void main() {
     final db = await LocalDb.instance;
     expect(await db.query('decoded_onehz'), isEmpty);
     expect(HelioStrapLink.instance.lastSyncFailed, isTrue);
+  });
+
+  test('detailed recording: the strap\'s heart rate of every second, then its '
+      'acceleration one mean a second, in runs', () async {
+    final base = _strapScript();
+    final sec = _nowSec() - 600;
+    // Newest type refused, so the packed one is asked for.
+    final packed = zlib.encode([..._le32(sec), 3, 0, 61, 0, 63]);
+    var type = 0, runs = 0, now = _nowSec();
+    final link = await HelioStrapLink.instance.ingestForTest(
+      _deviceId,
+      (index, char, value) {
+        if (char == kHuami2021FetchControlChar) {
+          if (value[0] == 0x01) type = value[1];
+          if (type == kHuami2021TypeSecondHr && value[0] == 0x01) {
+            return [(char, const [0x10, 0x01, 0x03])];
+          }
+          if (type == kHuami2021TypeSecondHrV2) {
+            if (value[0] == 0x01) {
+              return [
+                (char, [0x10, 0x01, 0x01, 9, 0, 0, 0, 0xEA, 0x07, 10, 4, 0, 0, 0]),
+              ];
+            }
+            if (value.length == 1 && value[0] == 0x02) {
+              return [
+                (kHuami2021FetchDataChar, [0, ...packed]),
+                (char, const [0x10, 0x02, 0x01]),
+              ];
+            }
+          }
+        }
+        if (char == kHuami2021RawControlChar && value.length == 1 && value[0] == 2) {
+          runs++;
+          now += 60;
+          // Two samples lying flat: 1 g on z.
+          return [
+            (kHuami2021RawDataChar, const [0, 1, 0, 0, 0, 0, 0x04, 0x10]),
+            (kHuami2021RawDataChar, const [0, 2, 0, 0, 0, 0, 0x04, 0x10]),
+          ];
+        }
+        return base(index, char, value);
+      },
+      nowSeconds: () => now,
+      authKeyReader: () async => _authKey,
+      detailed: true,
+      streamUntilSec: _nowSec() + 180,
+    );
+    expect(link.writes.where((w) => w.$1 == kHuami2021RawControlChar).last.$2,
+        kHuami2021RawStop);
+    expect(runs, 3);
+    final db = await LocalDb.instance;
+    expect([
+      for (final r in await db.query('decoded_onehz',
+          where: 'rec_ts BETWEEN $sec AND ${sec + 2}', orderBy: 'rec_ts'))
+        (r['rec_ts'], r['hr']),
+    ], [(sec, 61), (sec + 2, 63)]);
+    expect(await LocalDb.getCursor('$kHelioSecondHrCursor:$_deviceId'),
+        '${sec + 2}');
+    final still = await db.query('decoded_onehz', where: 'az IS NOT NULL');
+    expect([for (final r in still) r['az']], [1.0, 1.0, 1.0]);
+    expect(
+        (await db.query(LocalDb.rawArchiveTable))
+            .map((r) => r['frame'] as List<int>?)
+            .where((f) => f != null && f.length == 8 && f[0] == 0 && f[7] == 0x10),
+        isEmpty,
+        reason: 'a live packet is never archived');
   });
 }
