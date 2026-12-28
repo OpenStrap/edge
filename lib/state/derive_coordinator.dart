@@ -74,7 +74,7 @@ class DeriveCoordinator {
 
   late final DeriveScheduler scheduler = DeriveScheduler(
     run: ({required DeriveJobKind kind}) => kind == DeriveJobKind.rescan
-        ? _rescan()
+        ? _rescan(standalone: true)
         : afterDrain(heavy: kind == DeriveJobKind.heavy),
     log: _log,
     onChanged: _notify,
@@ -125,6 +125,7 @@ class DeriveCoordinator {
   Future<DeriveRunOutcome> afterDrain({bool heavy = false}) async {
     final mode = heavy ? 'heavy' : 'light';
     var outcome = DeriveRunOutcome.failed;
+    DeriveRunOutcome? completed;
     // A heavy pass ends with a rescan that needs the engine to itself, so no
     // review may start, by listener, retry timer or resume, until it is over.
     // Counted per pass, not a flag: a light drain overlapping a heavy one must
@@ -245,6 +246,9 @@ class DeriveCoordinator {
         // Only a successful sweep can resume at the rescan alone.
         if (outcome == DeriveRunOutcome.done) outcome = rescan;
       }
+      // Required writes and publication have returned. Later housekeeping
+      // cannot undo them or turn a held or failed pass into a success.
+      completed = outcome;
       // Raw-free, once: recompose the days that hold an auto-logged nap. After the
       // rescan, so the review it starts can't take the engine from it.
       if (heavy && !_background()) {
@@ -291,7 +295,7 @@ class DeriveCoordinator {
       // (derive/health-export/etc.) that Firebase never saw. Non-fatal, not
       // fatal: the app keeps running, but this is worth knowing about.
       TelemetryService.instance.recordNonFatal(e, st, reason: 'post_drain_failed');
-      return DeriveRunOutcome.failed;
+      return completed ?? DeriveRunOutcome.failed;
     } finally {
       // Through the listenable, so the card drops the finished count on a
       // throw too, not only when the next host notify happens along.
@@ -307,7 +311,7 @@ class DeriveCoordinator {
 
   // The rolling baseline can change the scalars of recent finalized days.
   // A held engine latch skips the callback, leaving only this work pending.
-  Future<DeriveRunOutcome> _rescan() async {
+  Future<DeriveRunOutcome> _rescan({bool standalone = false}) async {
     try {
       final hook = debugRescanRecent;
       var outcome = hook == null
@@ -317,10 +321,11 @@ class DeriveCoordinator {
           _derive().rescanRecent(
             _profile(),
             onDayDone: (day, index, total) => scheduler.dayDone(),
-            preserveFailedSignature: true,
             onOutcome: (failedDays, error) {
               if (error is RescanExhausted) {
                 outcome = DeriveRunOutcome.exhausted;
+              } else if (error is RescanTravelHeld) {
+                outcome = DeriveRunOutcome.travelHeld;
               } else {
                 outcome = failedDays == 0 && error == null
                     ? DeriveRunOutcome.done
@@ -328,7 +333,9 @@ class DeriveCoordinator {
               }
             },
           ));
-      if (outcome == DeriveRunOutcome.done && scheduler.savingManualSync) {
+      // A standalone retry runs after listeners have read the earlier sweep.
+      if (outcome == DeriveRunOutcome.done &&
+          (scheduler.savingManualSync || (standalone && n > 0))) {
         bumpInsights();
       }
       if (n > 0) _notify();

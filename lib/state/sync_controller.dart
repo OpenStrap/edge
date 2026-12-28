@@ -383,7 +383,7 @@ class SyncController {
     // real progress, so this only runs long when there's genuinely a lot to pull.
     int maxSessions = 20,
   }) async {
-    // Totals for the whole burst; `complete` is the final session's.
+    // A session can finish while the band still has more history to send.
     var total = SyncReport(0, 0, false);
     for (var i = 0; i < maxSessions && engine.isConnected; i++) {
       // Terminal `Stuck`: a burst failed validation
@@ -437,7 +437,7 @@ class SyncController {
       total = SyncReport(
         total.records + report.records,
         total.batches + report.batches,
-        report.complete,
+        report.complete && !backlogRemains,
       );
       // Diagnostic only: a busy/locked or full db here must not abort the
       // burst and skip the re-arm + heavy derive its caller runs after it.

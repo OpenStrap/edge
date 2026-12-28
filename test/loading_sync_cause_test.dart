@@ -33,6 +33,26 @@ Finder get _masked =>
     find.byWidgetPredicate((w) => w is PendingContent && w.pending);
 
 void main() {
+  testWidgets('Home tracks a wearable sync past the pull indicator timeout',
+      (t) async {
+    final app = await mountLoadingTab(t, LoadingTabsRepo(), const HomeScreen(hour: 9));
+    expect(app.isPaired, isFalse);
+    final model =
+        t.widget<ShownScope>(find.byType(ShownScope).first).source as HomeLoad;
+    final wearable = Completer<void>();
+    final task = syncTaskOf(
+      t.element(find.byType(HomeScreen)),
+      wearableSync: () => wearable.future,
+    )!;
+    final result = model.whileSyncing(task)..ignore();
+    await t.pump(const Duration(seconds: 91));
+    expect(model.section(HomeSection.sync), isA<SectionUnread>());
+    wearable.complete();
+    await result;
+    expect(model.section(HomeSection.sync), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
   // why: a read begun before Sync cannot answer the new request.
   // # catches: clearing Sync waiters for every accepted read.
   testWidgets('a pre-Sync read does not consume the Sync answer', (t) async {

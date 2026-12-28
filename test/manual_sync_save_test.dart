@@ -468,6 +468,51 @@ void main() {
     }),
   );
 
+  test(
+    'twenty completed sessions with a remaining backlog are incomplete',
+    syncCase((rig, timers) async {
+      rig.engine.link = true;
+      rig.engine.newestTs = 1800000000;
+      var frontier = rig.engine.newestTs! - 1000;
+      rig.engine.onRunSync = () async {
+        await LocalDb.setCursor('rec_ts_hw', '${++frontier}');
+      };
+      rig.engine.syncScript.addAll(List.filled(20, SyncReport(3, 1, true)));
+      final result = expectLater(
+        rig.app.syncNow(),
+        throwsA(isA<ManualSyncIncomplete>()
+            .having((e) => e.report.records, 'records', 60)
+            .having((e) => e.report.batches, 'batches', 20)),
+      );
+      await rig.jobQueued('derive_heavy');
+      await _startHeavy(rig, timers);
+      await result;
+      expect(rig.engine.count('runSync'), 20);
+      expect(rig.passes, [true]);
+    }),
+  );
+
+  test('a failed second half cannot report a saved sweep over an older row',
+      () async {
+    final day = await _seedRescanDay();
+    final engine = DerivationEngine();
+    await engine.run(const Profile(), heavy: true, force: true);
+    expect(await LocalDb.dayResult(day), isNotNull);
+    DerivationEngine.debugFailSecondHalfDays = {day};
+    try {
+      final failures = <int>[];
+      await engine.run(
+        const Profile(),
+        heavy: true,
+        force: true,
+        onOutcome: (failed, error) => failures.add(failed),
+      );
+      expect(failures, [1]);
+    } finally {
+      DerivationEngine.debugFailSecondHalfDays = {};
+    }
+  });
+
   for (final fault in ['transport', 'partial', 'refused']) {
     test(
       '$fault download preserves non-success after required calculation',
@@ -516,35 +561,12 @@ void main() {
     );
   }
 
-  // Why: an exhausted rescan retry limit can advance the
-  // signature on failure and make a real durable retry falsely no-op to Done.
   test(
-    'required rescan at retry cap retains durable job until real saved success',
+    'a legacy retry count cannot retire an unsaved manual rescan',
     syncCase((rig, timers) async {
       rig.engine.link = true;
-      final db = await LocalDb.instance;
-      final sec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      await db.insert('decoded_onehz', {
-        'device_id': LocalDb.kPrimaryDeviceId,
-        'rec_ts': sec,
-        'ts_ms': sec * 1000,
-        'counter': 37,
-        'hr': 63,
-      });
-      DerivationEngine.debugFailRescanDays = {todayLabel()};
+      DerivationEngine.debugFailRescanDays = {await _seedRescanDay()};
       try {
-        // Unrelated default callers retain their bounded retry behavior.
-        await LocalDb.setCursor('baseline_sig', 'standalone-stale');
-        await LocalDb.setCursor('baseline_sig_retries', '3');
-        final failures = <int>[];
-        await DerivationEngine().rescanRecent(
-          const Profile(),
-          onOutcome: (failed, error) => failures.add(failed),
-        );
-        expect(failures, [1]);
-        expect(await LocalDb.getCursor('baseline_sig'), isNot('standalone-stale'));
-        expect(await LocalDb.getCursor('baseline_sig_retries'), '0');
-
         await LocalDb.setCursor('baseline_sig', 'required-stale');
         await LocalDb.setCursor('baseline_sig_retries', '3');
         rig.app.debugRescanRecent = null; // exercise the real required rescan
@@ -654,25 +676,92 @@ void main() {
 
   // A background refresh can follow an exhausted manual sync.
   // # catches: charge the new baseline for failures on the old one.
-  test('background rescan counts retries against the current baseline', () async {
+  test(
+    'background exhaustion cannot certify a later manual save',
+    syncCase((rig, timers) async {
+      rig.engine.link = true;
+      final day = await _seedRescanDay();
+      await LocalDb.setCursor('baseline_sig', 'last-saved');
+      await LocalDb.setCursor('baseline_sig_failed', 'old-failure');
+      await LocalDb.setCursor('baseline_sig_retries', '3');
+      DerivationEngine.debugFailRescanDays = {day};
+      try {
+        for (var attempt = 1; attempt <= 3; attempt++) {
+          await DerivationEngine(background: true).rescanRecent(const Profile());
+          expect(await LocalDb.getCursorInt('baseline_sig_retries'), attempt);
+        }
+        await DerivationEngine(background: true).rescanRecent(const Profile());
+        final request = _Receipt(rig.app.syncNow());
+        await rig.jobQueued('derive_heavy');
+        await _startHeavy(rig, timers);
+        await request.settled;
+        expect(request.succeeded, isFalse);
+        expect(await LocalDb.getCursor('baseline_sig'), 'last-saved');
+        expect(await LocalDb.getCursorInt('baseline_sig_retries'), 3);
+        expect(await LocalDb.dayResult(day), isNull);
+        expect(await LocalDb.computeJobs(state: 'failed'), hasLength(1));
+      } finally {
+        DerivationEngine.debugFailRescanDays = {};
+      }
+    }),
+  );
+
+  test('a matching stamp with an outstanding failure still needs a save',
+      () async {
     final day = await _seedRescanDay();
-    await LocalDb.setCursor('baseline_sig', 'last-saved');
-    await LocalDb.setCursor('baseline_sig_failed', 'old-failure');
-    await LocalDb.setCursor('baseline_sig_retries', '3');
     DerivationEngine.debugFailRescanDays = {day};
     try {
-      for (var attempt = 1; attempt <= 3; attempt++) {
-        await DerivationEngine(background: true).rescanRecent(const Profile());
-        expect(await LocalDb.getCursor('baseline_sig'), 'last-saved');
-        expect(await LocalDb.getCursorInt('baseline_sig_retries'), attempt);
-      }
-      await DerivationEngine(background: true).rescanRecent(const Profile());
-      expect(await LocalDb.getCursor('baseline_sig'), isNot('last-saved'));
-      expect(await LocalDb.getCursorInt('baseline_sig_retries'), 0);
+      await DerivationEngine().rescanRecent(const Profile());
     } finally {
       DerivationEngine.debugFailRescanDays = {};
     }
+    // Older builds stamped the failed signature and reset its count.
+    final sig = (await LocalDb.getCursor('baseline_sig_failed'))!;
+    await LocalDb.setCursor('baseline_sig', sig);
+    await LocalDb.setCursor('baseline_sig_retries', '0');
+    final engine = DerivationEngine();
+    expect(await engine.rescanRecent(const Profile()), 1);
+    expect(await LocalDb.dayResult(day), isNotNull);
+    expect(await LocalDb.getCursor('baseline_sig_failed'), isNull);
+    expect(await engine.rescanRecent(const Profile()), 0);
   });
+
+  test(
+    'a travel hold cannot publish a manual save or spend rescan retries',
+    syncCase((rig, timers) async {
+      rig.engine.link = true;
+      final day = await _seedRescanDay();
+      final offset = DateTime.now().timeZoneOffset.inMinutes + 240;
+      await LocalDb.putBaseline('tz_travel_guard', '{"offset_min":$offset}');
+      final before = rig.app.insightsRevision.value;
+      final request = _Receipt(rig.app.syncNow());
+      await rig.jobQueued('derive_heavy');
+      await _startHeavy(rig, timers);
+      await rig.waitFor(() => rig.passes.isNotEmpty && !rig.app.deriving);
+      expect(request.ended, isTrue);
+      expect(request.succeeded, isFalse);
+      expect(rig.app.insightsRevision.value, before);
+      expect(await LocalDb.dayResult(day), isNull);
+      expect(await LocalDb.getCursor('baseline_sig'), isNull);
+      expect(await LocalDb.getCursor('baseline_sig_retries'), isNull);
+      expect(await LocalDb.computeJobs(state: 'failed'), hasLength(1));
+    }),
+  );
+
+  test(
+    'dispose releases manual sync while the radio is still blocked',
+    syncCase((rig, timers) async {
+      rig.engine.link = true;
+      final radio = rig.engine.syncGate = Completer<void>();
+      final request = _Receipt(rig.app.syncNow());
+      await rig.waitFor(() => rig.engine.count('runSync') == 1);
+      rig.app.dispose();
+      await Future<void>.delayed(Duration.zero);
+      expect(request.ended, isTrue);
+      expect(request.succeeded, isFalse);
+      expect(radio.isCompleted, isFalse);
+    }, dispose: false),
+  );
 
   test(
     'each saved day renews the idle wait without extending the hard deadline',
@@ -735,7 +824,7 @@ void main() {
   // fresh downloads into queued work with scope 'derive'.
   // # catches: an unknown job type or a rescan swallowing a new download.
   test(
-    'a queued rescan still schedules heavy work on downgrade',
+    'rescan rows retain the heavy type and exclude new downloads',
     syncCase((rig, timers) async {
       final id = await LocalDb.enqueueDeriveJob(
         type: 'derive_heavy',
@@ -753,6 +842,32 @@ void main() {
       );
       expect(next, isNot(id));
       expect(await LocalDb.computeJobs(state: 'queued'), hasLength(2));
+    }),
+  );
+
+  test(
+    'a standalone rescan dispatches and publishes its saved changes',
+    syncCase((rig, timers) async {
+      final id = await LocalDb.enqueueDeriveJob(
+        type: 'derive_heavy',
+        reason: 'capture_settled',
+      );
+      await LocalDb.takeNextComputeJob();
+      await LocalDb.requeueComputeJob(id, rescanOnly: true);
+      final before = rig.app.insightsRevision.value;
+      var rescans = 0;
+      rig.app.debugRescanRecent = (_) async {
+        rescans++;
+        await putTodayReadiness(readiness: 57);
+        return 1;
+      };
+      await rig.app.debugDeriveScheduler.init();
+      await _startHeavy(rig, timers);
+      await rig.waitFor(() => rescans == 1 && !rig.app.deriving);
+      expect(rig.passes, isEmpty);
+      expect(await LocalDb.computeJobs(), isEmpty);
+      expect((await LocalDb.dayResult(todayLabel()))!['readiness'], 57);
+      expect(rig.app.insightsRevision.value, before + 1);
     }),
   );
 

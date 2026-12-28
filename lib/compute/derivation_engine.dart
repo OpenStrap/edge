@@ -3595,6 +3595,11 @@ class RescanExhausted implements Exception {
   const RescanExhausted();
 }
 
+/// The travel guard protects finalized nights until the offset settles.
+class RescanTravelHeld implements Exception {
+  const RescanTravelHeld();
+}
+
 class DerivationEngine {
   DerivationEngine({this.log, this.background = false, this.offloadActive});
   final void Function(String)? log;
@@ -4597,7 +4602,7 @@ class DerivationEngine {
           );
         }
       }
-      lastRunFailedDays = failures;
+      lastRunFailedDays = failures + incomplete;
       return done;
     } catch (e, st) {
       _diag['last_error'] = '$e';
@@ -6798,7 +6803,6 @@ class DerivationEngine {
     Profile profile, {
     void Function(String day, int index, int total)? onDayDone,
     void Function(int failedDays, Object? error)? onOutcome,
-    bool preserveFailedSignature = false,
   }) async {
     if (_running) return 0;
     var failedDays = 0;
@@ -6808,26 +6812,20 @@ class DerivationEngine {
     beginWearableDayIndexPass();
     try {
       await refreshSessionSensorSources(); // as [run] does
-      // Baseline gate: compute the CURRENT signature and compare to the stored
-      // one. Unchanged → nothing to refresh; bail cheaply (no redundant writes).
       final sig = await _baselineSignature();
       final prev = await LocalDb.getCursor('baseline_sig');
-      if (sig == prev) {
+      // Older builds could stamp a failed signature at the retry cap.
+      // A partial pass may also have rewritten days before the baseline
+      // returned to its last saved value. Both need a full rescan.
+      final failedSig = await LocalDb.getCursor(_failedRescanCursor);
+      if (sig == prev && failedSig == null) {
         _log('baseline unchanged — rescan skipped');
         return 0;
       }
-
-      // A new job can carry the same baseline. Keep its failure separate
-      // from baseline_sig so a skipped retry never looks like a saved day.
-      final failedSig = await LocalDb.getCursor(_failedRescanCursor);
-      // Older standalone rescans stored only a count. Honor their cap
-      // without letting an unidentified failure retire a manual request.
-      final sameBaseline =
-          failedSig == sig || (failedSig == null && !preserveFailedSignature);
-      final retries = sameBaseline
+      final retries = failedSig == sig
           ? await LocalDb.getCursorInt(_rescanRetriesCursor) ?? 0
           : 0;
-      if (preserveFailedSignature && retries >= _rescanMaxRetries) {
+      if (retries >= _rescanMaxRetries) {
         passError = const RescanExhausted();
         return 0;
       }
@@ -6835,16 +6833,16 @@ class DerivationEngine {
       // Same hold `_deriveScope` installs, for the same reason. This re-derives
       // FINALIZED days by design, and `decodedRecTsMaxByDay` buckets them in
       // the CURRENT timezone — so after a real trip it relabels and overwrites
-      // (ConflictAlgorithm.replace) exactly the nights the hold was protecting,
-      // minutes after `run()` logged that it was protecting them. Wait for
-      // "Re-analyze data", which is what clears the guard.
+      // (ConflictAlgorithm.replace) exactly the nights the hold was protecting.
+      // Wait for a settled-zone restage or an explicit re-analysis.
       //
       // Deliberately BEFORE the `baseline_sig` cursor is stored: the baseline
       // change is still pending, so the rescan runs once the hold lifts.
       if (await _timezoneTravelSuspected()) {
         _log(
-          'rescan: possible timezone change — held until Re-analyze data runs',
+          'rescan: possible timezone change — waiting for the zone to settle',
         );
+        passError = const RescanTravelHeld();
         return 0;
       }
 
@@ -6877,7 +6875,7 @@ class DerivationEngine {
         // signature over an old quiet snapshot that narrows the next rescan
         // against the wrong levels.
         await _storeQuietEntries();
-        await LocalDb.setCursor('baseline_sig', sig);
+        await _saveRescanSignature(sig);
         return 0;
       }
       _log(
@@ -6892,7 +6890,8 @@ class DerivationEngine {
       // rows, which a re-derive would rewrite unchanged.
       final prevQuiet = await LocalDb.getCursor(_baselineQuietCursor);
       var rescanDays = todoDays;
-      if (prev != null &&
+      if (failedSig == null &&
+          prev != null &&
           prevQuiet != null &&
           _withoutQuietSignature(prev) == _withoutQuietSignature(sig)) {
         final changed = changedQuietDates(
@@ -6969,21 +6968,19 @@ class DerivationEngine {
       // a finalized day has no other path back. Leave the signature (and the
       // quiet snapshot) stale so the next tick rescans the same days, a few
       // times at most so a day that always fails can't rescan every tick.
-      if (failed > 0 &&
-          (preserveFailedSignature || retries < _rescanMaxRetries)) {
+      if (failed > 0) {
         final failures = retries + 1;
         final db = await LocalDb.instance;
         await db.transaction((txn) async {
           await LocalDb.setCursor(_failedRescanCursor, sig, txn: txn);
           await LocalDb.setCursor(_rescanRetriesCursor, '$failures', txn: txn);
         });
-        if (preserveFailedSignature && failures >= _rescanMaxRetries) {
+        if (failures >= _rescanMaxRetries) {
           passError = const RescanExhausted();
         } else {
           _log('rescan: $failed day(s) failed — signature left stale to retry');
         }
       } else {
-        await LocalDb.setCursor(_rescanRetriesCursor, '0');
         // Store the new signature so the next tick is a cheap no-op until it
         // moves. Quiet snapshot before the signature, for the reason above.
         // The levels this pass wrote can differ from the ones its later days
@@ -7000,10 +6997,10 @@ class DerivationEngine {
         if ((moved != null && moved.isNotEmpty) || nightsMoved) {
           await LocalDb.setCursor(_baselineQuietCursor,
               jsonEncode(history.quietWindowEntries()));
-          await LocalDb.setCursor('baseline_sig', sig);
+          await _saveRescanSignature(sig);
         } else {
           await _storeQuietEntries();
-          await LocalDb.setCursor('baseline_sig', await _baselineSignature());
+          await _saveRescanSignature(await _baselineSignature());
         }
       }
       await LocalDb.refreshComputeFreshness();
@@ -7023,6 +7020,16 @@ class DerivationEngine {
         onOutcome?.call(failedDays, passError);
       }
     }
+  }
+
+  // A restart must see either the outstanding failure or the saved baseline.
+  Future<void> _saveRescanSignature(String signature) async {
+    final db = await LocalDb.instance;
+    await db.transaction((txn) async {
+      await LocalDb.setCursor('baseline_sig', signature, txn: txn);
+      await LocalDb.setCursor(_rescanRetriesCursor, '0', txn: txn);
+      await LocalDb.deleteCursor(_failedRescanCursor, txn: txn);
+    });
   }
 
   /// Cursor holding [_BaselineHistoryCache.quietWindowEntries] as of the

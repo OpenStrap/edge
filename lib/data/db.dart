@@ -5746,8 +5746,8 @@ class LocalDb {
   /// Drop a sync-cursor row so a later [getCursor] sees it as unset again.
   /// Used when forgetting a device whose cursor must not outlive the row it
   /// was tracking — a re-paired device otherwise inherits stale progress.
-  static Future<void> deleteCursor(String name) async {
-    final db = await instance;
+  static Future<void> deleteCursor(String name, {DatabaseExecutor? txn}) async {
+    final db = txn ?? await instance;
     await db.delete('sync_cursor', where: 'name = ?', whereArgs: [name]);
   }
 

@@ -141,6 +141,17 @@ void main() {
     expect(finished, isTrue);
   });
 
+  test('cleanup failure cannot undo a saved and published calculation',
+      () async {
+    final coordinator = make(reclaim: () async => throw StateError('vacuum'));
+    addTearDown(coordinator.dispose);
+    coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 1;
+    coordinator.debugRescanRecent = (_) async => 1;
+    expect(await coordinator.afterDrain(heavy: true), DeriveRunOutcome.done);
+    expect(coordinator.insightsRevision.value, 1);
+    expect(logs.any((line) => line.contains('vacuum')), isTrue);
+  });
+
   test('a required rescan failure retries while best-effort exports carry on', () async {
     final coordinator = make(healthSync: true);
     addTearDown(coordinator.dispose);

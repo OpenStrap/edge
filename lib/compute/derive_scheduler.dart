@@ -8,8 +8,8 @@ enum DeriveJobKind { light, heavy, rescan }
 /// What a job's pass actually did. Only [done] retires the job: [busy] means
 /// another holder had the engine latch and nothing ran, [failed] means the
 /// pass hit an error. [exhausted] parks a failure whose retry budget was
-/// already spent across jobs.
-enum DeriveRunOutcome { done, busy, rescanBusy, failed, exhausted }
+/// already spent across jobs. [travelHeld] must wait for a timezone decision.
+enum DeriveRunOutcome { done, busy, rescanBusy, failed, exhausted, travelHeld }
 
 /// Serializes derive work behind the capture pipeline using durable queued jobs.
 ///
@@ -21,6 +21,7 @@ class DeriveScheduler {
     required this.run,
     required this.log,
     required this.onChanged,
+    this.readQueuedJobs = _readQueuedJobs,
     this.lightSettle = const Duration(seconds: 8),
     this.heavySettle = const Duration(seconds: 2),
     this.workoutHoldCap = const Duration(hours: 6),
@@ -32,6 +33,11 @@ class DeriveScheduler {
   final Future<DeriveRunOutcome> Function({required DeriveJobKind kind}) run;
   final void Function(String) log;
   final void Function() onChanged;
+  final Future<List<Map<String, dynamic>>> Function() readQueuedJobs;
+
+  static Future<List<Map<String, dynamic>>> _readQueuedJobs() =>
+      LocalDb.computeJobs(state: 'queued', limit: 50);
+
   final Duration lightSettle;
   final Duration heavySettle;
 
@@ -91,6 +97,7 @@ class DeriveScheduler {
   String? _runningId;
   bool _pendingLight = false;
   bool _pendingHeavy = false;
+  bool _snapshotUnavailable = false;
   Timer? _timer;
 
   // The in-flight snapshot refresh, and whether another was asked for while
@@ -333,14 +340,14 @@ class DeriveScheduler {
     if (_disposed || _running || _offloadActive || _background || _workoutHeld) {
       return;
     }
-    if (!_pendingLight && !_pendingHeavy) {
+    if (!_snapshotUnavailable && !_pendingLight && !_pendingHeavy) {
       unawaited(_refreshSnapshot().catchError(
         (Object e) => log('[derive-scheduler] snapshot failed: $e'),
       ));
       return;
     }
     _timer?.cancel();
-    _timer = Timer(_pendingHeavy ? heavySettle : lightSettle, () {
+    _timer = Timer(_pendingHeavy || _snapshotUnavailable ? heavySettle : lightSettle, () {
       unawaited(_drain());
     });
     onChanged();
@@ -385,9 +392,13 @@ class DeriveScheduler {
         case DeriveRunOutcome.rescanBusy:
           // Preserve the receipt, but a later download needs a fresh sweep.
           await LocalDb.requeueComputeJob(id, rescanOnly: true);
+        case DeriveRunOutcome.travelHeld:
         case DeriveRunOutcome.exhausted:
-          await LocalDb.failComputeJob(id, 'baseline rescan exhausted');
-          _settleJob(id, StateError('baseline rescan exhausted'));
+          final reason = outcome == DeriveRunOutcome.travelHeld
+              ? 'baseline rescan held for timezone change'
+              : 'baseline rescan exhausted';
+          await LocalDb.failComputeJob(id, reason);
+          _settleJob(id, StateError(reason));
         case DeriveRunOutcome.failed:
           if (attempts < maxFailedAttempts) {
             log('[derive-scheduler] pass failed — retrying '
@@ -417,7 +428,11 @@ class DeriveScheduler {
       _running = false;
       try {
         await _refreshSnapshot();
-        if (_pendingHeavy || _pendingLight) _arm();
+        // After a claim the queue may contain another job. An empty claim
+        // ends the fallback even if the display snapshot stays unreadable.
+        if (_snapshotUnavailable ? id != null : _pendingHeavy || _pendingLight) {
+          _arm();
+        }
       } catch (e) {
         log('[derive-scheduler] snapshot failed: $e');
       }
@@ -445,7 +460,17 @@ class DeriveScheduler {
     try {
       do {
         _refreshAgain = false;
-        final jobs = await LocalDb.computeJobs(state: 'queued', limit: 50);
+        // A snapshot drives the pending indicators. Only the transactional
+        // claim decides whether there is work and which job owns it.
+        final List<Map<String, dynamic>> jobs;
+        try {
+          jobs = await readQueuedJobs();
+          _snapshotUnavailable = false;
+        } catch (e) {
+          _snapshotUnavailable = true;
+          log('[derive-scheduler] snapshot failed: $e');
+          continue;
+        }
         _pendingLight = jobs.any(
           (job) =>
               job['type']?.toString() == 'derive_light',
