@@ -1094,7 +1094,7 @@ Map<String, Widget> extraCases() => {
             footnote: 'Against your own 14-day baseline, not a population.',
             child: CustomPaint(
                 size: Size.infinite,
-                painter: Ring(.72, p.on(C.green), p.track)),
+                painter: Ring(.72, p.mark(C.green), p.track)),
           ),
         );
       }),
@@ -1131,7 +1131,7 @@ Map<String, Widget> extraCases() => {
             height: 120,
             child: CustomPaint(
                 size: Size.infinite,
-                painter: Ring(1.5, p.on(C.purple), p.track,
+                painter: Ring(1.5, p.mark(C.purple), p.track,
                     solid: true, background: p.card)),
           ),
         );

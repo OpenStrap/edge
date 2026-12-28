@@ -44,16 +44,14 @@ internal object StrapWidgets {
         val card: Int,
     )
 
-    // `P.on(accent)` per brightness — ui2 nudges an accent toward the page ink
-    // until it clears WCAG AA 4.5:1 on the worst surface it can land on, and a
-    // ring spends that solved value for BOTH its arc and its number (see
-    // `_RingState.arc` / `.ink` in home_screen.dart). Recomputing these means
-    // running P.on's binary search, not eyeballing a hex.
+    // Accents are `P.mark(accent)`: the dark theme's `P.on(accent)` in both
+    // themes, for arcs and dials only. Numbers are set in ink. Recomputing these
+    // means running P.on's binary search, not eyeballing a hex.
     private val LIGHT = Pal(
         R.drawable.widget_bg_paper,
         0xFF0F172A.toInt(), 0xFF475569.toInt(), 0xFF627188.toInt(), 0xFFE2E8F0.toInt(),
-        0xFF1A7A48.toInt(), 0xFFA5521D.toInt(), 0xFFB9393E.toInt(),
-        0xFF2F66C0.toInt(), 0xFF734FCF.toInt(),
+        0xFF22C55E.toInt(), 0xFFF87E28.toInt(), 0xFFF07374.toInt(),
+        0xFF689EF7.toInt(), 0xFFA988F7.toInt(),
         0xFFFFFFFF.toInt(),
     )
     private val DARK = Pal(
@@ -104,7 +102,7 @@ internal object StrapWidgets {
     }
 
     /**
-     * Readiness tier -> its accent, arc and numeral alike. The THRESHOLDS are
+     * Readiness tier -> its accent, for the arc. The THRESHOLDS are
      * not here: Dart publishes `readiness_tier` (see `readinessBand` in
      * lib/ui2/screens/home_screen.dart) so the phone, the widget, the watch and
      * Siri cannot disagree about what a score of 65 means. Never re-derive a
