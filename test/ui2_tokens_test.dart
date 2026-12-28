@@ -26,12 +26,21 @@ const _tokenFile = 'lib/ui2/theme.dart';
 /// Where `Pressable` is defined — the one place a raw gesture is legal.
 const _gestureFile = 'lib/ui2/grammar.dart';
 
+/// The year wrap: a full-screen film over photographs, the same in both themes,
+/// with its own palette, sizes scaled to the screen, and tap and hold zones. It
+/// has its own reduced-motion form (still cards, real buttons), pinned by
+/// year_wrap_story_test.dart.
+const _yearWrap = {
+  'lib/ui2/yearwrap/year_cards.dart',
+  'lib/ui2/yearwrap/year_story.dart',
+};
+
 final _rules = <_Rule>[
   _Rule(
     'raw fontSize:',
     RegExp(r'\bfontSize\s*:'),
     'Type comes from F (F.body, F.cap, F.n34 …). Seven steps, no eighth.',
-    allow: {_tokenFile},
+    allow: {_tokenFile, ..._yearWrap},
   ),
   _Rule(
     'raw Color(0x…)',
@@ -40,12 +49,13 @@ final _rules = <_Rule>[
     RegExp(r'Color\(0x(?!00000000\))'),
     'Colour comes from C / P. If a new pigment is genuinely needed it is '
         'declared in theme.dart and swept by ui2_contrast_test.',
-    allow: {_tokenFile},
+    allow: {_tokenFile, ..._yearWrap},
   ),
   _Rule(
     'Colors.white / Colors.black',
     RegExp(r'\bColors\.(white|black)\b'),
     'Hard white is a hole in a dark card. Use p.card / p.ink / p.inkOnFill.',
+    allow: _yearWrap,
   ),
   _Rule(
     'numeric BorderRadius.circular',
@@ -71,7 +81,7 @@ final _rules = <_Rule>[
     // long a network round trip gets before the button gives up on it, and
     // `Timer` has no non-`Duration` constructor to dodge this the way
     // beats.dart's wall-clock math does.
-    allow: {_tokenFile, 'lib/ui2/screens/home_screen.dart'},
+    allow: {_tokenFile, 'lib/ui2/screens/home_screen.dart', ..._yearWrap},
   ),
   _Rule(
     'raw gesture detector',
@@ -86,7 +96,7 @@ final _rules = <_Rule>[
     // stopwatch.dart: Pressable has no double-tap, and the Start/Stop/Lap/Reset
     // buttons (Pressable via BigButton) carry the same actions for screen
     // readers, so the double-tap is a shortcut, not the only way in.
-    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart'},
+    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart', ..._yearWrap},
   ),
 ];
 
@@ -258,6 +268,10 @@ const _notComponents = {
   // sleep window through AppState and the database.
   // sleep_live_tap_widget_test.dart pumps it against a test store.
   'SleepLiveTap',
+  // The year wrap and its way in from Home: one reads the stored year, the
+  // other is a full-screen film. year_wrap_card_test.dart and
+  // year_wrap_story_test.dart pump them.
+  'YearWrapCard', 'YearStory',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',

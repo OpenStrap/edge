@@ -17,6 +17,7 @@ import '../../state/units_controller.dart';
 import '../activity/share.dart' show shareOrigin;
 import '../activity/summary.dart' show grouped;
 import '../screens/home_screen.dart' show unitsOf;
+import '../skeleton/guide_plot.dart' show GuidePlot;
 import '../ui2.dart';
 import 'year_cards.dart';
 import 'year_data.dart';
@@ -388,10 +389,13 @@ class _YearStoryState extends State<YearStory>
   }
 }
 
-class _CardPainter extends CustomPainter {
+class _CardPainter extends CustomPainter implements GuidePlot {
   final YearCard card;
   final double t;
   const _CardPainter(this.card, this.t);
+
+  @override
+  Color get guideLineColor => card.text;
 
   @override
   void paint(Canvas canvas, Size size) {
