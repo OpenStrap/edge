@@ -24,6 +24,8 @@ class GestureDispatcher {
   final Future<void> Function()? onMarkMoment;
   final Future<void> Function()? onWorkoutToggle;
   final Future<void> Function()? onLogWater;
+  final Future<void> Function()? onCameraShutter;
+  final Future<void> Function()? onCameraShutterBurst;
 
   GestureDispatcher({
     required this.settings,
@@ -31,6 +33,8 @@ class GestureDispatcher {
     this.onMarkMoment,
     this.onWorkoutToggle,
     this.onLogWater,
+    this.onCameraShutter,
+    this.onCameraShutterBurst,
   });
 
   static const int _doubleTapEventId = 14; // EventId.doubleTap
@@ -76,6 +80,12 @@ class GestureDispatcher {
           break;
         case DeviceAction.logWater:
           onLogWater?.call();
+          break;
+        case DeviceAction.cameraShutter:
+          onCameraShutter?.call();
+          break;
+        case DeviceAction.cameraShutterBurst:
+          onCameraShutterBurst?.call();
           break;
         default:
           // isInApp said yes and there is no case for it — an action that is

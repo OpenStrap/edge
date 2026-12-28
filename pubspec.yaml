@@ -616,6 +616,11 @@ dependencies:
   # `useUnbundled` Gradle property.
   mobile_scanner: ^7.3.1
 
+  # Camera capture for the double-tap → camera-shutter gesture.
+  # image_picker launches the system camera (handles permissions + save to gallery),
+  # which is the right fit for a wrist-triggered action with no in-app preview UI.
+  image_picker: ^1.1.2
+
   # State + small settings persistence.
   provider: ^6.1.2
   shared_preferences: ^2.3.3

@@ -10,12 +10,16 @@ class GestureController {
     required Future<void> Function() onMarkMoment,
     required Future<void> Function() onWorkoutToggle,
     required Future<void> Function() onLogWater,
+    required Future<void> Function() onCameraShutter,
+    required Future<void> Function() onCameraShutterBurst,
   }) : _dispatcher = GestureDispatcher(
           settings: settings,
           log: log,
           onMarkMoment: onMarkMoment,
           onWorkoutToggle: onWorkoutToggle,
           onLogWater: onLogWater,
+          onCameraShutter: onCameraShutter,
+          onCameraShutterBurst: onCameraShutterBurst,
         );
 
   /// Built with the controller, as AppState built it in its constructor.

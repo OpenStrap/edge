@@ -179,9 +179,52 @@ void main() {
     test('water is in-app, so it is offerable with no native at all', () {
       expect(DeviceAction.logWater.isInApp, isTrue);
       expect(DeviceAction.logWater.isNative, isFalse);
-      // Persisted. Changing it orphans everyone who already picked it.
       expect(DeviceAction.logWater.id, 'log_water');
       expect(DeviceActionX.fromId('log_water'), DeviceAction.logWater);
+    });
+
+    test('camera shutter is in-app and offerable with no native at all', () {
+      expect(DeviceAction.cameraShutter.isInApp, isTrue);
+      expect(DeviceAction.cameraShutter.isNative, isFalse);
+      expect(DeviceAction.cameraShutter.id, 'camera_shutter');
+      expect(DeviceActionX.fromId('camera_shutter'), DeviceAction.cameraShutter);
+    });
+
+    test('camera burst is in-app and offerable with no native at all', () {
+      expect(DeviceAction.cameraShutterBurst.isInApp, isTrue);
+      expect(DeviceAction.cameraShutterBurst.isNative, isFalse);
+      expect(DeviceAction.cameraShutterBurst.id, 'camera_shutter_burst');
+      expect(DeviceActionX.fromId('camera_shutter_burst'),
+          DeviceAction.cameraShutterBurst);
+    });
+  });
+
+  group('camera shutter dispatches', () {
+    GestureDispatcher build(DeviceAction mapped,
+        {required void Function() shutter,
+        required void Function() burst}) {
+      final s = GestureSettings()..doubleTap = mapped;
+      return GestureDispatcher(
+        settings: s,
+        onCameraShutter: () async => shutter(),
+        onCameraShutterBurst: () async => burst(),
+      );
+    }
+
+    int now() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    test('a live double-tap mapped to shutter calls the shutter handler', () {
+      var n = 0;
+      build(DeviceAction.cameraShutter, shutter: () => n++,
+          burst: () => {}).onEvent(14, now(), '');
+      expect(n, 1);
+    });
+
+    test('a live double-tap mapped to burst calls the burst handler', () {
+      var n = 0;
+      build(DeviceAction.cameraShutterBurst, shutter: () => {},
+          burst: () => n++).onEvent(14, now(), '');
+      expect(n, 1);
     });
   });
 }
