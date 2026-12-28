@@ -842,6 +842,15 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // show — the nutrients only the coach writes, the note —
                   // rather than dropping them as a side effect.
                   final o = _editing;
+                  // A new portion of the same food scales what it was logged
+                  // with; the pack only fills in what the entry never had.
+                  final was = o?.quantity ?? 0;
+                  final own = keep || !identical(scan, _reopened) || grams == null
+                      ? 1.0
+                      : was > 0 ? grams / was : null;
+                  double? scaled(double? v, [double? packed]) =>
+                      v == null || own == null ? packed : v * own;
+                  final same = identical(scan, _reopened);
                   _write(
                     FoodEntry(
                       id: o?.id ?? b.id,
@@ -855,11 +864,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       foodKey: scan?.barcode ?? o?.foodKey,
                       quantity: scan == null ? o?.quantity : _num(_portion),
                       unit: scan == null ? (o?.unit ?? 'g') : 'g',
-                      sugarG: keep ? o?.sugarG : pack?.sugarG,
-                      satFatG: keep ? o?.satFatG : pack?.satFatG,
-                      sodiumMg: keep ? o?.sodiumMg : pack?.sodiumMg,
-                      ironMg: o?.ironMg,
-                      calciumMg: o?.calciumMg,
+                      sugarG: keep ? o?.sugarG : same ? scaled(o?.sugarG, pack?.sugarG) : pack?.sugarG,
+                      satFatG: keep ? o?.satFatG : same ? scaled(o?.satFatG, pack?.satFatG) : pack?.satFatG,
+                      sodiumMg: keep ? o?.sodiumMg : same ? scaled(o?.sodiumMg, pack?.sodiumMg) : pack?.sodiumMg,
+                      ironMg: scaled(o?.ironMg, o?.ironMg),
+                      calciumMg: scaled(o?.calciumMg, o?.calciumMg),
                       note: o?.note ?? '',
                       source: scan == null
                           ? FoodSource.manual
