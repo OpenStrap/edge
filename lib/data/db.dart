@@ -6819,6 +6819,21 @@ class LocalDb {
     ''', [?exerciseKey, ?limit]);
   }
 
+  /// Exercises with a set logged since [since] (epoch seconds), newest first.
+  static Future<List<String>> exercisesLoggedSince(int since) async {
+    final db = await instance;
+    final rows = await db.rawQuery('''
+      SELECT s.exercise_key,
+             MAX(COALESCE(NULLIF(s.at_ts, 0), se.start_ts)) AS last_ts
+      FROM strength_set s
+      LEFT JOIN sessions se ON se.id = s.session_id
+      GROUP BY s.exercise_key
+      HAVING last_ts >= ?
+      ORDER BY last_ts DESC
+    ''', [since]);
+    return [for (final r in rows) r['exercise_key'] as String];
+  }
+
   /// Newest-set and heaviest-set candidates per logged exercise, in two
   /// queries. The caller keeps the first row per key (most reps wins a tie).
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.

@@ -8257,6 +8257,8 @@ class DerivationEngine {
         dayStartSec: _localDayLabelToSec(day.date),
         dayEndSec: day.endSec,
         dataNowSec: dataNowSec,
+        // An import never gets more data, so nothing is worth waiting for.
+        napDataEdgeSec: forceFinalize ? null : dataNowSec,
         tonightSleepOnsetSec: day.tonightSleepOnsetSec,
         tonightSleepOffsetSec: day.tonightSleepOffsetSec,
         rejectedSleepSpans: await _rejectedSleepSpans(day.date),
@@ -12602,6 +12604,37 @@ class DerivationEngine {
     };
   }
 
+  /// The stretch `[from, to)` whose sleep bouts may still turn out to be the
+  /// night, or null when the night is over.
+  ///
+  /// The night detector joins sleep that resumes within
+  /// [ana.napNightContinuationSec] of waking, so a bout that close to the night
+  /// (or to a bout already chained to it) is not known to be a nap until the
+  /// data runs that long past its end without the night taking it in. With no
+  /// night found yet, the first bouts of the day may be the night itself.
+  /// Asking earlier is what listed pieces of the night as naps (#1431).
+  ///
+  // ponytail: sleep resumed just before the edge is not looked at, so a bout can
+  // be asked about shortly before the night absorbs it; storing that night
+  // retires the question (ActivityStore.queueNapsCoveredBy).
+  static (int, int)? _openNightFrom(
+    Iterable<(int, int)> bouts, {
+    required int? nightEndSec,
+    required int dataEdgeSec,
+  }) {
+    int? from, end = nightEndSec;
+    for (final (s, e) in bouts) {
+      if (nightEndSec != null && s < nightEndSec) continue;
+      if (end != null && s - end > ana.napNightContinuationSec) break;
+      from ??= s;
+      end = e;
+    }
+    if (from == null || dataEdgeSec - end! >= ana.napNightContinuationSec) {
+      return null;
+    }
+    return (from, end);
+  }
+
   static List<Map<String, dynamic>>? _attachNaps(
     Map<String, dynamic> bundle,
     Map<String, dynamic>? scMap,
@@ -12624,6 +12657,9 @@ class DerivationEngine {
     int tonightSleepOnsetSec = 0,
     int tonightSleepOffsetSec = 0,
     List<List<int>> rejectedSleep = const [],
+    // How far the band's data reaches. A candidate that may still be part of
+    // the night is held back until it does; null holds nothing.
+    int? dataEdgeSec,
   }) {
     try {
       final n = s.length;
@@ -12745,7 +12781,18 @@ class DerivationEngine {
       // manualNapWindowIsValid; stored edits are capped again at the merge
       // below so pre-cap rows cannot survive a re-derive.
       final capped = dropOversizedNaps(detected);
-      candidates?.addAll(capped.where((n) => !napEdits.any((e) =>
+      final openFrom = dataEdgeSec == null
+          ? null
+          // Every bout, not only this day's: one after midnight still chains.
+          : _openNightFrom(
+              [for (final b in m.value!) (t0 + b.startSec, t0 + b.endSec)],
+              nightEndSec: excludeEndSec > onsetSec ? excludeEndSec : null,
+              dataEdgeSec: dataEdgeSec);
+      candidates?.addAll(capped.where((n) =>
+        (openFrom == null ||
+            (n['start'] as int) < openFrom.$1 ||
+            (n['start'] as int) >= openFrom.$2) &&
+        !napEdits.any((e) =>
         e.overlaps(n['start'] as int, n['end'] as int))));
       // Cap stored edits too: a manual nap logged before the 3 h cap must not
       // survive a re-derive as a counted nap.
@@ -13040,6 +13087,7 @@ class DerivationEngine {
       tonightSleepOnsetSec: inp.tonightSleepOnsetSec,
       tonightSleepOffsetSec: inp.tonightSleepOffsetSec,
       rejectedSleep: inp.rejectedSleepSpans,
+      dataEdgeSec: inp.napDataEdgeSec,
     );
     bundlePatch['sleep_periods'] = _sleepPeriods(
       onset,
@@ -13709,6 +13757,7 @@ class DerivationEngine {
     int tonightSleepOnsetSec = 0,
     int tonightSleepOffsetSec = 0,
     List<List<int>> rejectedSleep = const [],
+    int? dataEdgeSec,
   }) =>
       _attachNaps(
         bundle,
@@ -13726,6 +13775,7 @@ class DerivationEngine {
         tonightSleepOnsetSec: tonightSleepOnsetSec,
         tonightSleepOffsetSec: tonightSleepOffsetSec,
         rejectedSleep: rejectedSleep,
+        dataEdgeSec: dataEdgeSec,
       );
 
   void _log(String m) {
@@ -13857,6 +13907,9 @@ class _DayBlocksInput {
   final int dayEndSec;
   final int dataNowSec;
 
+  /// [dataNowSec] while more data can still arrive, else null. See `_attachNaps`.
+  final int? napDataEdgeSec;
+
   /// See `PreparedDerivationDay.tonightSleepOnsetSec`. 0 = none.
   final int tonightSleepOnsetSec;
   final int tonightSleepOffsetSec;
@@ -13897,6 +13950,7 @@ class _DayBlocksInput {
     required this.dayStartSec,
     required this.dayEndSec,
     required this.dataNowSec,
+    this.napDataEdgeSec,
     this.tonightSleepOnsetSec = 0,
     this.tonightSleepOffsetSec = 0,
   });

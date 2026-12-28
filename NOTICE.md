@@ -37,3 +37,33 @@ to its theme.
 
 These files, with those changes, stay under CC BY-SA 4.0, separate from the
 AGPL-licensed code. Refresh with `dart run tool/update_exercise_drawings.dart`.
+
+## 3D exercise figures
+
+The figures, motion clips and equipment that the app downloads for the exercises
+a person logs come from
+[talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises)
+at commit `f28f0b3`, and `lib/exercise3d/clip_model.dart` and
+`lib/exercise3d/clip_raster.dart` are ported from its player. The files are
+unchanged apart from gzip.
+
+MIT License, Copyright (c) 2026 Mustafa Cihat Aykaş. The gym machines
+(`equipment/gym-*`): MIT License, Copyright (c) 2026 devteamdrew.
+
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.

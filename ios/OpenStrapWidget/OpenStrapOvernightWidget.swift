@@ -103,7 +103,7 @@ private struct OvernightSmallView: View {
           symbol: "waveform.path.ecg", accent: p.good, size: 40, line: 6)
         Figure(label: "HRV", value: s.hrv, unit: "ms",
                against: s.hrvBaseline > 0 ? String(localized: "base \(s.hrvBaseline)") : "",
-               accent: p.good)
+               accent: p.ink)
         Spacer(minLength: 0)
       }
       Divider()

@@ -2208,6 +2208,7 @@ Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
   await LocalDb.replaceStrengthSets(id, _setRows(draft.strength.sets));
   // `stopWorkout` told open screens to re-read before that write landed.
   app.insightsRevision.value++;
+  if (draft.strength.sets.isNotEmpty) unawaited(app.syncExerciseClips());
 
   // The GPS tail is flushed by stopWorkout before it returns, so the route
   // read here is the whole route.

@@ -220,7 +220,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "การฟื้นตัว"
+            "value": "RECOVERY"
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ความหนัก"
+            "value": "STRAIN"
           }
         },
         "zh-Hans": {
