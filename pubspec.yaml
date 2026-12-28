@@ -567,7 +567,7 @@ dependencies:
       #
       # a4949bf is ae654f8 plus the rep counter (analytics #171) and nothing
       # else, so no stored number moves.
-      ref: d9740480244c730e1238fe4a2d390c8c9a19638b
+      ref: 1045727983b8d81460f4252fb2772f2abde0f3e7
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
