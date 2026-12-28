@@ -4589,7 +4589,9 @@
   "atypeDurability": "Resistenza",
   "atypeHigh": "Livello alto",
   "atypeLow": "Livello basso",
-  "atypeNotEnough": "Dati ancora insufficienti",
+  "atypeNeedsEngine": "Servono alcune corse all’aperto, e la tua età e il sesso nel Profilo",
+  "atypeNeedsRebound": "Servono 3 allenamenti con frequenza cardiaca dopo la fine",
+  "atypeNeedsDurability": "Servono 3 allenamenti costanti da 30 minuti o più",
   "atypeClosest": "Cambiamento più vicino: {axis}",
   "@atypeClosest": {
     "placeholders": {
@@ -4598,7 +4600,7 @@
       }
     }
   },
-  "atypeWindow": "Calcolato dai tuoi dati degli ultimi 90 giorni. Si adatta al tuo allenamento.",
+  "atypeWindow": "Stimato dai tuoi dati degli ultimi 90 giorni. Si adatta al tuo allenamento.",
   "atypeChangedTitle": "Il tuo tipo di atleta è cambiato",
   "atypeChangedBody": "Da {old} a {type}. {line}",
   "@atypeChangedBody": {

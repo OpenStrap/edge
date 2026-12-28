@@ -1,6 +1,8 @@
 // The athlete type over time: which type was last resolved, which one the user
 // was last told about, and the note when those differ. The rules are in
 // lib/compute/athlete_type.dart.
+import 'dart:async';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../compute/athlete_type.dart';
@@ -41,10 +43,10 @@ Future<AthleteReadings> loadAthleteReadings() async {
 }
 
 /// [checkAthleteTypeChange] is running. Derives can finish close together, and
-/// two checks reading the same stored type would both act on it. The one that
-/// is skipped loses nothing: the stored type still differs, so the check after
-/// the next derive finds the change.
+/// two checks reading the same stored type would both act on it. One asked for
+/// meanwhile runs right after, since this one may have read before it.
 bool _checking = false;
+Future<bool> Function()? _again;
 
 /// Store the current type and, when it is not the one the user was last told
 /// about, say so. Called after a derive, never by a screen. True iff a note was
@@ -52,11 +54,13 @@ bool _checking = false;
 /// nothing. [load] is for tests.
 Future<bool> checkAthleteTypeChange(
   Map<String, dynamic> profile, {
-  bool allowPermissionPrompt = true,
   void Function(String line)? log,
   Future<AthleteReadings> Function() load = loadAthleteReadings,
 }) async {
-  if (_checking) return false;
+  if (_checking) {
+    _again = () => checkAthleteTypeChange(profile, log: log, load: load);
+    return false;
+  }
   _checking = true;
   // A "delete everything" that starts while this waits must not get its wiped
   // store written to, or a note about the deleted data.
@@ -107,7 +111,8 @@ Future<bool> checkAthleteTypeChange(
         date: todayLabel(),
         route: kRouteAthleteType,
       ),
-      allowPermissionPrompt: allowPermissionPrompt,
+      // Never worth asking for: this can run with the app in the background.
+      allowPermissionPrompt: false,
       // Asked again just before it shows, and it cannot await: the stored
       // value, off the store read above.
       stillWanted: () =>
@@ -125,6 +130,10 @@ Future<bool> checkAthleteTypeChange(
     return false;
   } finally {
     _checking = false;
+    if (_again case final again?) {
+      _again = null;
+      unawaited(again());
+    }
   }
 }
 

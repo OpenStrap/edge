@@ -362,9 +362,8 @@ class AppState extends ChangeNotifier {
     refreshPhoneStepsToday: _refreshPhoneStepsToday,
     maybeNotifyRecoveryReady: () async {
       await _maybeNotifyRecoveryReady();
-      // Its own guards are inside; a headless run may not ask for permission.
-      await checkAthleteTypeChange(user ?? const {},
-          allowPermissionPrompt: !_background, log: _log);
+      // Its own guards are inside.
+      await checkAthleteTypeChange(user ?? const {}, log: _log);
     },
     runHealthExport: _runHealthExport,
     healthSyncEnabled: () => healthSyncEnabled,

@@ -3,6 +3,8 @@
 //
 // No sqlite factory is registered, so FiredKeyStore runs on its preferences
 // fallback, as in notification_dedupe_test.dart.
+import 'dart:async';
+
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/athlete_type.dart';
@@ -116,12 +118,32 @@ void main() {
     expect(await stored(kAthleteTypeToldKey), after);
   });
 
-  test('two checks at once: the second does nothing', () async {
+  test('two checks at once: one note', () async {
     await start({kAthleteTypeSidesKey: 'HHH', kAthleteTypeToldKey: 'HHH:1'});
     final both = await Future.wait([check(drift: 9), check(drift: 9)]);
     expect(both, [true, false]);
+    await pumpEventQueue(); // the second one's turn
     expect(shown, hasLength(1));
     expect(await check(), isTrue, reason: 'the next check runs again');
+  });
+
+  test('a change that lands during a check is told by the one after it',
+      () async {
+    await start();
+    await check();
+    final hold = Completer<void>();
+    final first = checkAthleteTypeChange(_man20, load: () async {
+      await hold.future;
+      return const AthleteReadings(
+          vo2max: 60, hrrBpm: 25, hrrCount: 3, driftPct: 2, driftCount: 3,
+          previous: AthleteType.gladiator);
+    });
+    // Asked for while the first still waits on what it read earlier.
+    expect(await check(drift: 9), isFalse);
+    hold.complete();
+    expect(await first, isFalse);
+    await pumpEventQueue();
+    expect(shown.single.body, startsWith('Gladiator to Raider'));
   });
 
   test('a reset during the check: nothing shown, nothing written', () async {

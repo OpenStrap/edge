@@ -135,7 +135,7 @@ List<Widget> _body(BuildContext c, AthleteResult r) {
     ],
     Text(
         l?.atypeWindow ??
-            'Calculated from your last 90 days of data. Adapts as you train.',
+            'Estimated from your last 90 days of data. Adapts as you train.',
         style: F.cap.copyWith(color: p.ink3, height: 1.5)),
   ];
 }
@@ -162,6 +162,15 @@ Widget _row(AppLocalizations? l, AthleteAxis a, AthleteResult r) {
       true => l?.atypeHigh ?? 'High',
       false => l?.atypeLow ?? 'Low',
     },
-    sub: high == null ? (l?.atypeNotEnough ?? 'Not enough data yet') : '',
+    sub: high != null
+        ? ''
+        : switch (a) {
+            AthleteAxis.engine => l?.atypeNeedsEngine ??
+                'Needs a few outdoor runs, and your age and sex in Profile',
+            AthleteAxis.rebound => l?.atypeNeedsRebound ??
+                'Needs 3 workouts with heart rate after they end',
+            AthleteAxis.durability => l?.atypeNeedsDurability ??
+                'Needs 3 steady workouts of 30 minutes or more',
+          },
   );
 }

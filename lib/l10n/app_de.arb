@@ -4491,7 +4491,9 @@
   "atypeDurability": "Ausdauer",
   "atypeHigh": "Hoch",
   "atypeLow": "Niedrig",
-  "atypeNotEnough": "Noch nicht genug Daten",
+  "atypeNeedsEngine": "Braucht ein paar Läufe im Freien sowie Alter und Geschlecht im Profil",
+  "atypeNeedsRebound": "Braucht 3 Workouts mit Herzfrequenz nach dem Ende",
+  "atypeNeedsDurability": "Braucht 3 gleichmäßige Workouts ab 30 Minuten",
   "atypeClosest": "Nächste mögliche Änderung: {axis}",
   "@atypeClosest": {
     "placeholders": {
@@ -4500,7 +4502,7 @@
       }
     }
   },
-  "atypeWindow": "Berechnet aus deinen Daten der letzten 90 Tage. Passt sich an dein Training an.",
+  "atypeWindow": "Geschätzt aus deinen Daten der letzten 90 Tage. Passt sich an dein Training an.",
   "atypeChangedTitle": "Dein Athletentyp hat sich geändert",
   "atypeChangedBody": "Von {old} zu {type}. {line}",
   "@atypeChangedBody": {

@@ -281,7 +281,7 @@ void main() {
       expect(find.text('18.5'), findsNothing);
       expect(find.text('Closest change: Regen'), findsOneWidget);
       expect(
-          find.text('Calculated from your last 90 days of data. '
+          find.text('Estimated from your last 90 days of data. '
               'Adapts as you train.'),
           findsOneWidget);
       expect(find.textContaining('estimates'), findsNothing);
@@ -295,12 +295,13 @@ void main() {
       expect(find.text('Low'), findsOneWidget);
     });
 
-    testWidgets('a missing axis: no name, and not enough data', (t) async {
+    testWidgets('a missing axis: no name, and what it needs', (t) async {
       await pump(t,
           AthleteTypeScreen(data: athleteTypeOf(_r(hrr: null), _man20)));
       expect(find.text('No type yet'), findsOneWidget);
       expect(find.textContaining('2 of 3 measured'), findsOneWidget);
-      expect(find.text('Not enough data yet'), findsOneWidget);
+      expect(find.text('Needs 3 workouts with heart rate after they end'),
+          findsOneWidget);
       expect(find.text('High'), findsNWidgets(2));
       expect(find.textContaining('Closest change'), findsNothing);
     });
@@ -308,7 +309,7 @@ void main() {
     testWidgets('nothing measured: all three say so', (t) async {
       await pump(t, const AthleteTypeScreen(data: AthleteResult({})));
       expect(find.textContaining('0 of 3 measured'), findsOneWidget);
-      expect(find.text('Not enough data yet'), findsNWidgets(3));
+      expect(find.textContaining('Needs '), findsNWidgets(3));
     });
 
     testWidgets('a failed read is an error with a retry, not an empty state',
