@@ -22,6 +22,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
 import '../../data/db.dart';
 import '../../data/day_label.dart';
+import '../../data/local_repository.dart';
 import '../../data/nutrition_store.dart';
 import '../../models/metric.dart';
 import '../../data/journal_fields.dart';
@@ -31,6 +32,25 @@ import '../onboarding/profile_setup.dart' show formatDay;
 import 'detail_load.dart';
 import 'journal_compose.dart' show OsTextField;
 import 'log_food.dart';
+
+/// One glass of water up or down on [date]; resolves to the day's new total,
+/// null once cleared. See [_NutritionScreenState._stepWater] for the ladder.
+Future<double?> stepWater(LocalRepository repo, String date, int dir) async {
+  final spec = kJournalFieldsByKey['water_ml']!;
+  double? next;
+  await repo.editJournalMetrics(date, (fields) {
+    final v = fields.remove('water_ml')?.value;
+    if (dir > 0) {
+      next = ((v ?? 0) + spec.step).clamp(0, spec.max).toDouble();
+    } else {
+      final down = (v ?? 0) - spec.step;
+      next = down <= 0 ? (v == null || v == 0 ? null : 0.0) : down;
+    }
+    final n = next;
+    if (n != null) fields['water_ml'] = JournalMetricValue(n);
+  });
+  return next;
+}
 
 class NutritionScreen extends StatefulWidget {
   /// Pushed from the Activity tab rather than shown as a tab: a page with a
@@ -176,19 +196,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
       // out is what "no answer today" looks like on disk — and spreading the
       // old map back in is exactly what made this un-clearable.
       final date = _date;
-      final spec = _waterSpec;
-      double? next;
-      await repo.editJournalMetrics(date, (fields) {
-        final v = fields.remove('water_ml')?.value;
-        if (dir > 0) {
-          next = ((v ?? 0) + spec.step).clamp(0, spec.max).toDouble();
-        } else {
-          final down = (v ?? 0) - spec.step;
-          next = down <= 0 ? (v == null || v == 0 ? null : 0.0) : down;
-        }
-        final n = next;
-        if (n != null) fields['water_ml'] = JournalMetricValue(n);
-      });
+      final next = await stepWater(repo, date, dir);
       if (!mounted) return;
       final current = _model.section(_model.key);
       if (current is SectionValue<_NutritionData> &&

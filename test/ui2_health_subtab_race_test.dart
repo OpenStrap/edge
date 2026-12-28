@@ -18,7 +18,7 @@ const _day = '2026-08-16';
 /// The Vitals read, with a hand on its clock.
 ///
 /// The calls `VitalsData.load` makes, plus the Overview's own reads so that
-/// load succeeds: a failed Overview read is reported on the Vitals tab too.
+/// load succeeds: a failed Overview read is reported there too.
 class _Repo extends LocalRepository {
   /// The respiratory rate the database holds. Changing it is "an import
   /// landed".
@@ -33,7 +33,7 @@ class _Repo extends LocalRepository {
       };
 
   @override
-  Future<List<String>> availableDays() async => const [_day];
+  Future<List<String>> availableDays() async => const [_day, '2026-08-15'];
 
   @override
   Future<Map<String, dynamic>> getDayTimeline(String date) async =>
@@ -81,7 +81,6 @@ Future<void> _settle(WidgetTester t) async {
 void main() {
   testWidgets('a read in flight when the revision lands does not win',
       (t) async {
-    // Wide enough that all five sub-tab chips are on screen to be tapped.
     t.view.physicalSize = const Size(800 * 3, 2400 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -100,13 +99,16 @@ void main() {
     ));
     await _settle(t);
 
-    // The user opens Vitals for the first time. Its read parks mid-flight.
+    // The user steps back to an earlier day. Its read parks mid-flight.
     final parked = Completer<void>();
-    repo.hold = parked;
-    await t.tap(find.text('Vitals'));
+    // The first step is the newest stored day, which today's read already has.
+    await t.tap(find.bySemanticsLabel('Previous day'));
     await _settle(t);
-    expect(find.bySemanticsLabel('Loading'), findsOneWidget,
-        reason: 'the sub-tab should still be loading — nothing to race yet');
+    repo.hold = parked;
+    await t.tap(find.bySemanticsLabel('Previous day'));
+    await _settle(t);
+    expect(find.bySemanticsLabel(RegExp(r'^(Loading|Updating)$')), findsOneWidget,
+        reason: 'the day should still be loading — nothing to race yet');
 
     final before = t.state(find.byType(HealthScreen));
 

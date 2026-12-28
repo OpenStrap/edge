@@ -12,6 +12,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../l10n/app_localizations.dart';
 import '../grammar.dart';
 import '../guides/guide_accordion.dart';
+import '../profile/profile.dart' show openProfile;
 import '../theme.dart';
 import 'catalogue.dart';
 import 'favorites.dart';
@@ -307,6 +308,19 @@ class _ActivityPickerState extends State<ActivityPicker> {
                       secondChild: const SizedBox(width: double.infinity),
                     ),
                     Divider(color: p.line, height: 1),
+                  ],
+                  // Without a weight there is no calorie estimate at all, and
+                  // this is the only place that says so and offers the fix.
+                  if (widget.weightKg == null && widget.host.onStart != null) ...[
+                    const SizedBox(height: S.x5),
+                    StatusCard(
+                      l?.workoutCalorieNeedWeightTitle ??
+                          'Calorie estimates need your weight',
+                      '',
+                      fix: l?.workoutAddWeightFix ?? 'Add weight in profile',
+                      onFix: () => openProfile(c),
+                      icon: LucideIcons.flame,
+                    ),
                   ],
                   if (widget.weightKg != null) ...[
                     const SizedBox(height: S.x5),

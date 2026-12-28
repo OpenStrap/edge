@@ -9821,6 +9821,10 @@
   "@workoutLogPastFix": {
     "description": "Fix action label on the log-a-past-workout card"
   },
+  "workoutLogPastRowLine": "For a session the band missed",
+  "@workoutLogPastRowLine": {
+    "description": "Subtitle of the Log a past workout row under the History summary tiles, shown once any session exists"
+  },
   "workoutNoSessionsTitle": "No sessions recorded yet",
   "@workoutNoSessionsTitle": {
     "description": "Empty-state title on History tab"
@@ -18542,7 +18546,7 @@
       }
     }
   },
-  "guideLogPastStep2": "Scroll to the bottom and tap **{log}**.",
+  "guideLogPastStep2": "Tap **{log}**.",
   "@guideLogPastStep2": {
     "description": "Step 2 caption. {log} is the Log a past workout button.",
     "placeholders": {
@@ -18584,7 +18588,7 @@
       }
     }
   },
-  "guideLogPastMissingBody": "It sits at the very bottom of **{history}**, below your sessions. Scroll all the way down.",
+  "guideLogPastMissingBody": "It is on **{history}**, below the totals and above your sessions. If you have no sessions yet, it is below the message that says so.",
   "@guideLogPastMissingBody": {
     "description": "Footer card body.",
     "placeholders": {
@@ -18798,7 +18802,7 @@
   "@profileConnectedApps": {
     "description": "Profile row that opens the screen for connecting other services"
   },
-  "profileConnectedAppsSub": "AI coach, health apps, intervals.icu, weather, calendar, Hue",
+  "profileConnectedAppsSub": "Health apps, intervals.icu, weather, calendar, Hue",
   "@profileConnectedAppsSub": {
     "description": "Subtitle of the Connections row in Profile"
   },
@@ -20896,5 +20900,63 @@
   "streakDaysCount": "{n, plural, one{{n} day} other{{n} days}}",
   "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}},
   "streakTopTier": "Top tier",
-  "@streakTopTier": {"description": "Share card line when the top tier is held."}
+  "@streakTopTier": {"description": "Share card line when the top tier is held."},
+  "logTitle": "Log",
+  "@logTitle": {"description": "Title of the sheet that logs or starts anything, and of the Home row that opens it. A verb."},
+  "logRowSub": "Food, water, journal, medication",
+  "@logRowSub": {"description": "What the Home log row opens."},
+  "logFood": "Food",
+  "@logFood": {"description": "Short label or question in the reorganised layout: Food"},
+  "logWater": "Water, {ml} ml",
+  "@logWater": {"description": "Short label or question in the reorganised layout: Water, {ml} ml", "placeholders": {"ml": {"type": "int"}}},
+  "logWaterAdded": "{ml} ml of water added",
+  "@logWaterAdded": {"description": "Shown after one tap added water.", "placeholders": {"ml": {"type": "int"}}},
+  "logJournalMood": "Journal and mood",
+  "@logJournalMood": {"description": "Short label or question in the reorganised layout: Journal and mood"},
+  "logPastWorkout": "Past workout",
+  "@logPastWorkout": {"description": "Short label or question in the reorganised layout: Past workout"},
+  "logStart": "Start",
+  "@logStart": {"description": "Heading over things the user can start now, such as a workout or a timer."},
+  "logWorkout": "Workout",
+  "@logWorkout": {"description": "Short label or question in the reorganised layout: Workout"},
+  "logEnterYourself": "Or enter it yourself",
+  "@logEnterYourself": {"description": "Short label or question in the reorganised layout: Or enter it yourself"},
+  "toolBreathe": "Breathe",
+  "@toolBreathe": {"description": "Short label or question in the reorganised layout: Breathe"},
+  "spottedTitle": "Spotted by your band",
+  "@spottedTitle": {"description": "Short label or question in the reorganised layout: Spotted by your band"},
+  "sleepLiveInBedSince": "In bed since",
+  "@sleepLiveInBedSince": {"description": "Label above a large clock time."},
+  "sleepLiveSavedNap": "Saved as a nap. The night stays as it was.",
+  "@sleepLiveSavedNap": {"description": "Short label or question in the reorganised layout: Saved as a nap. The night stays as it was."},
+  "sleepTurnInBy": "Turn in by",
+  "@sleepTurnInBy": {"description": "Label before a bedtime, such as 22:40."},
+  "askCoachSleep": "How was last night against my usual?",
+  "@askCoachSleep": {"description": "Short label or question in the reorganised layout: How was last night against my usual?"},
+  "askCoachDay": "How was {day} against my usual?",
+  "@askCoachDay": {"description": "Short label or question in the reorganised layout: How was {day} against my usual?", "placeholders": {"day": {"type": "String"}}},
+  "askCoachRecovery": "Why is my recovery {score}?",
+  "@askCoachRecovery": {"description": "Short label or question in the reorganised layout: Why is my recovery {score}?", "placeholders": {"score": {"type": "int"}}},
+  "askCoachNoRecovery": "Why is my recovery not scored?",
+  "@askCoachNoRecovery": {"description": "Short label or question in the reorganised layout: Why is my recovery not scored?"},
+  "askCoachStrain": "How much more should I do today?",
+  "@askCoachStrain": {"description": "Short label or question in the reorganised layout: How much more should I do today?"},
+  "askCoachWorkout": "How does my {activity} on {date} compare with my last few?",
+  "@askCoachWorkout": {"description": "A question the user sends to the AI coach, in the first person.", "placeholders": {"activity": {"type": "String"}, "date": {"type": "String"}}},
+  "healthTabAllMeasures": "All measures",
+  "@healthTabAllMeasures": {"description": "Short label or question in the reorganised layout: All measures"},
+  "healthYourDay": "Your day",
+  "@healthYourDay": {"description": "Short label or question in the reorganised layout: Your day"},
+  "healthTools": "Tools",
+  "@healthTools": {"description": "Short label or question in the reorganised layout: Tools"},
+  "healthCompare": "Compare",
+  "@healthCompare": {"description": "Short label or question in the reorganised layout: Compare"},
+  "healthLogsAndNumbers": "Your logs and your numbers",
+  "@healthLogsAndNumbers": {"description": "Short label or question in the reorganised layout: Your logs and your numbers"},
+  "healthWhatChangedSub": "Any day against your own usual",
+  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"},
+  "stayAwakeSub": "Buzzes the band if your heart rate stays low. Do not rely on it while driving.",
+  "@stayAwakeSub": {"description": "Short label or question in the reorganised layout: Buzzes the band if your heart rate stays low. Do not rely on it while driving."},
+  "stayAwakeOnSub": "Learning your awake level for the first 10 minutes. Do not rely on it while driving.",
+  "@stayAwakeOnSub": {"description": "Short label or question in the reorganised layout: Learning your awake level for the first 10 minutes. Do not rely on it while driving."}
 }

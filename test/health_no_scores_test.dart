@@ -1,7 +1,6 @@
-// Vitals only on the Health tab: no Stress row (nor its gap card), no "vs your need" line on the
-// sleep trend, no Strain or heart points in Explore, and no low readiness
-// finding under Observations. Off, all three are
-// back, live.
+// Vitals only on the Health tab: no Stress row (nor its gap card), no
+// Strain or heart points in All measures, and no low readiness finding under
+// Observations. Off, all three are back, live.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,7 +10,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/compute/findings.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
-import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/vitals_only.dart';
@@ -39,7 +37,6 @@ Future<void> _pump(WidgetTester t,
             charts: {
               'sleep': [(t: now, v: 420.0)],
             },
-            need: const Metric(value: 480),
             findings: findings,
           ),
           explore: const ExploreData(counts: {'strain': 5, 'trimp': 5}),
@@ -70,19 +67,7 @@ void main() {
     expect(find.text('No stress'), findsOneWidget);
   });
 
-  testWidgets('Trends drops the sleep need', (t) async {
-    VitalsOnlyMode.instance.set(true);
-    addTearDown(() => VitalsOnlyMode.instance.set(false));
-    await _pump(t, tab: 2);
-    expect(find.textContaining('need'), findsNothing);
-    expect(find.text('Days with data in the last 30 days'), findsOneWidget);
-
-    VitalsOnlyMode.instance.set(false);
-    await t.pump();
-    expect(find.textContaining('need'), findsWidgets);
-  });
-
-  testWidgets('Explore drops Strain and heart points', (t) async {
+  testWidgets('All measures drops Strain and heart points', (t) async {
     VitalsOnlyMode.instance.set(true);
     addTearDown(() => VitalsOnlyMode.instance.set(false));
     await _pump(t, tab: 1);

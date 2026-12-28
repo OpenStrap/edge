@@ -52,6 +52,7 @@ import '../charts.dart';
 import '../grammar.dart';
 import '../paint_activity.dart';
 import '../profile/profile.dart';
+import '../screens/coach.dart' show AskCoachRow;
 import '../screens/home_screen.dart' show unitsOf;
 import '../screens/log_workout.dart' show appOf, bumpInsights;
 import '../theme.dart';
@@ -2139,6 +2140,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         const SizedBox(height: S.x3),
         _rpePrompt(p),
       ],
+      // Not before it is saved: the coach reads the stored sessions.
+      if (!unsaved)
+        AskCoachRow(l?.askCoachWorkout(
+                a.displayName(c), displayDate(c, r.start)) ??
+            'How does my ${a.displayName(c)} on ${displayDate(c, r.start)} '
+                'compare with my last few?'),
       ..._body(c, p),
       // Zones belong to any session that banked a split — a lift and a yoga
       // class have heart-rate zones too.

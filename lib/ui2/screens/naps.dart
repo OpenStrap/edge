@@ -34,10 +34,12 @@ import '../../data/db.dart';
 import '../../data/local_repository.dart';
 import '../../health/health_nap_export.dart';
 import '../../l10n/app_localizations.dart';
+import '../../models/activity_suggestion.dart' show ActivityKind;
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
 import '../ui2.dart';
-import 'detected_activities.dart' show NapAutoLogRow;
+import 'detected_activities.dart'
+    show DetectedActivitiesScreen, NapAutoLogRow;
 import 'detail_load.dart';
 import 'home_screen.dart' show clockOfTs, hm;
 import 'metric_detail.dart' show dayNavRow, detailScaffold, pickDay;
@@ -319,6 +321,7 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData> {
       ]);
     }
     return detailScaffold(c, l?.napsTitle ?? 'Naps', [
+      const DetectedActivitiesScreen.inline(ActivityKind.nap),
       ...dayNavRow(requestedDay, model.last?.days ?? const [], showDay),
       detailBody(c, (d) {
         final day = d.day;

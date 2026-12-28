@@ -38,6 +38,7 @@ import 'ui2/screens/health_screen.dart';
 import 'ui2/screens/home_screen.dart';
 import 'ui2/screens/journal_compose.dart';
 import 'ui2/screens/log_workout.dart';
+import 'models/activity_suggestion.dart' show ActivityKind;
 import 'ui2/screens/detected_activities.dart';
 import 'ui2/screens/nutrition_screen.dart';
 import 'ui2/screens/sleep_tab.dart';
@@ -567,9 +568,9 @@ Widget? screenForRoute(String route) => switch (routePath(route)) {
       kRouteWater => const NutritionScreen(page: true),
       // The medication reminder lands on the checklist itself: Wellness is a
       // pushed page now, so the sub-tab is a constructor argument.
-      kRouteMeds => const WellnessScreen(initialTab: WellnessScreen.medsTab),
+      kRouteMeds => const WellnessScreen(tab: WellnessScreen.medsTab),
       kRouteHabits =>
-        const WellnessScreen(initialTab: WellnessScreen.habitsTab),
+        const WellnessScreen(tab: WellnessScreen.habitsTab),
       // The detected bout, with the three answers to it: log it, adjust the
       // times first, or say it never happened. PUSHED by `_consume`, so every
       // tap builds a fresh one and the id reaches it.
@@ -738,7 +739,8 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
     // SELECT, not watch: a bool that flips twice a workout, not the ~1 Hz
     // AppState tick.
     final live = context.select<AppState, bool>((a) => a.activeWorkout != null);
-    return AppShell(
+    return PendingReview(ActivityKind.workout, (context, n) => AppShell(
+      waiting: {if (n > 0) ShellDomain.activity: reviewText(context, n)},
       initial: _domain,
       selection: _selection,
       banner: live ? const _LiveSessionBar() : null,
@@ -756,7 +758,7 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
         ShellDomain.activity => const WorkoutScreen(),
         ShellDomain.health => const HealthScreen(),
       },
-    );
+    ));
   }
 }
 

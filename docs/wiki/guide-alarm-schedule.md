@@ -6,7 +6,7 @@ Start it from **Profile** > **Help**, under **Sleep**. See [Live guides](Guides.
 
 ## Steps
 
-1. On the **Sleep** tab, scroll down to **Alarm and body clock** and tap **Alarm**.
+1. On the **Sleep** tab, scroll down to **Tonight** and tap **Alarm**.
 2. Under **Weekly schedule**, tap a day to turn it on, for example **Tue**. Any of the seven days works.
 3. Then tap **Wake time** under that day and pick the time. Every day can have its own time.
 

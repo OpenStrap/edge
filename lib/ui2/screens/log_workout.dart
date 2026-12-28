@@ -455,6 +455,12 @@ class _LogWorkoutState extends State<LogWorkout> {
     }
   }
 
+  bool get _fresh =>
+      widget.sessionId == null &&
+      widget.suggestion == null &&
+      widget.importedUuid == null &&
+      widget.start == null;
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -479,6 +485,25 @@ class _LogWorkoutState extends State<LogWorkout> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
+                // Opened to log one from scratch: what the band spotted by
+                // itself comes first, and the form is for what it missed.
+                if (_fresh)
+                  ...[
+                  const DetectedActivitiesScreen.inline(ActivityKind.workout),
+                  PendingReview(
+                    ActivityKind.workout,
+                    (c, n) => n == 0
+                        ? const SizedBox.shrink()
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                                S.x1, S.x3, S.x1, 0),
+                            child: Text(
+                              l?.logEnterYourself ?? 'Or enter it yourself',
+                              style: F.head.copyWith(color: p.ink),
+                            ),
+                          ),
+                  ),
+                ],
                 settingsGroup(c, l?.logWorkoutWhenGroup ?? 'When', [
                   if (!retime)
                     SetRow(_activity.icon, _activity.color,

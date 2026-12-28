@@ -57,6 +57,30 @@ void main() {
     expect(await LocalDb.sleepOverrideDays(), contains('2026-12-05'));
   });
 
+  test('an afternoon tap is a nap and leaves the night alone', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async {
+      final db = await LocalDb.instance;
+      await db.delete('sleep_nap');
+      await db.delete('day_result');
+    });
+    await app.startSleepLive(bed);
+    await app.endSleepLive(wake);
+
+    final lie = DateTime(2026, 12, 5, 14), up = DateTime(2026, 12, 5, 14, 40);
+    await app.startSleepLive(lie);
+    final r = await app.endSleepLive(up);
+    expect(r?.nap, isTrue);
+    expect(app.sleepLiveStart, isNull);
+    final night = await LocalDb.getSleepOverride('2026-12-05');
+    expect(night?['onset_ts'], bed.millisecondsSinceEpoch ~/ 1000);
+    expect(night?['offset_ts'], wake.millisecondsSinceEpoch ~/ 1000);
+    final naps = await LocalDb.napEdits('2026-12-05');
+    expect(naps.single['start_ts'], lie.millisecondsSinceEpoch ~/ 1000);
+    expect(naps.single['end_ts'], up.millisecondsSinceEpoch ~/ 1000);
+  });
+
   test('a second start keeps the first; wake before start writes nothing',
       () async {
     final app = AppState.forTesting();

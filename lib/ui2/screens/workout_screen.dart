@@ -1,5 +1,4 @@
 import '../guides/guide_navigation.dart';
-import '../../l10n/display_text.dart';
 // WORKOUT — the interaction domain. Not "here are your numbers", but "what do
 // you want to do, and what did you do".
 //
@@ -47,13 +46,12 @@ import '../activity/live.dart';
 import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
-import '../activity/stopwatch.dart';
 import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
 import '../activity/zones.dart' show ZonesDetail;
 import 'slot_scrub.dart';
 import '../charts.dart';
-import '../profile/profile.dart' show ProfileAvatar, openProfile;
+import '../profile/profile.dart' show HeaderActions, SetRow;
 import '../grammar.dart';
 import '../guides/help_entry.dart';
 import '../revision.dart';
@@ -65,7 +63,9 @@ import '../streak/streak_logic.dart';
 import '../streak/streak_sheet.dart';
 import '../streak/streak_tile.dart';
 import '../streak/streak_unlock.dart';
+import '../../models/activity_suggestion.dart' show ActivityKind;
 import 'detail_load.dart';
+import 'detected_activities.dart' show PendingReview, reviewText;
 import 'home_screen.dart' show unitsOf;
 import 'log_workout.dart';
 import 'metric_detail.dart' show MetricDetail, detailLinkRow;
@@ -83,7 +83,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   int tab = 0;
   List<String> _tabs(AppLocalizations? loc) => [
         loc?.workoutTabForYou ?? 'For you',
-        loc?.workoutTabActivities ?? 'Activities',
         loc?.workoutTabHistory ?? 'History',
       ];
 
@@ -179,7 +178,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     return GuideLocation(
       node: [
         GuideNode.activityOverview,
-        GuideNode.activityActivities,
         GuideNode.activityHistory,
       ][tab],
       child: ShownScope(
@@ -189,7 +187,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
         final d = Shown.data<_WorkoutData>(c, _model.key);
         List<Widget> tabBody(_WorkoutData d) => switch (tab) {
           0 => _forYou(c, d),
-          1 => _activities(c, d),
           _ => _history(c, d),
         };
         // THE LIST DROPS ITS SIDE PADDING and hands it to each child instead,
@@ -204,7 +201,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           children: [
             for (final w in <Widget>[
               ScreenTitle(loc?.tabActivity ?? 'Activity',
-                  trailing: const ProfileAvatar(accent: C.domMove)),
+                  trailing: const HeaderActions(accent: C.domMove)),
               SubTabs(_tabs(loc), tab, (i) => setState(() => tab = i),
                   color: C.domMove),
               const SizedBox(height: S.x5),
@@ -292,6 +289,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           ],
         );
       }),
+      const SizedBox(height: S.x3),
+      _logPastRow(c),
       if (_streak != null) ...[
         const SizedBox(height: S.x3),
         StreakTile(_streak!, onTap: () => openStreak(c, _streak!)),
@@ -316,16 +315,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               loc?.activityNutritionSub ?? 'Log food and see today\'s protein',
               () => Navigator.of(c).push(MaterialPageRoute<void>(
                   builder: (_) => const NutritionScreen(page: true)))),
-          const SizedBox(height: S.x3),
-          // A plain stopwatch for the things structured workouts don't cover —
-          // laps, a plank hold, rest between sets.
-          detailLinkRow(
-              c,
-              LucideIcons.timer,
-              loc?.stopwatchTitle ?? 'Stopwatch',
-              loc?.stopwatchSub ?? 'Time laps, planks and rests',
-              () => Navigator.of(c).push(MaterialPageRoute<void>(
-                  builder: (_) => const StopwatchScreen()))),
         ]),
       ),
       Section(
@@ -344,8 +333,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
               ];
               final today = DateTime.now().weekday - 1;
               final done = d.weekDays.contains(i);
-              return Expanded(
-                child: Column(children: [
+              final start = i == today && !done;
+              final day = Column(children: [
                   Text(days[i], style: F.over.copyWith(color: p.ink3)),
                   const SizedBox(height: S.x2),
                   Container(
@@ -363,7 +352,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                         size: 14,
                         color: done ? p.on(C.green) : p.inkOnFill),
                   ),
-                ]),
+                ]);
+              return Expanded(
+                child: start
+                    ? Pressable(
+                        semanticLabel:
+                            loc?.workoutStartWorkoutFix ?? 'Start a workout',
+                        onTap: () => _openPicker(c, d),
+                        child: day)
+                    : day,
               );
             }),
           ),
@@ -809,113 +806,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                 : (loc?.workoutFormOverreaching ?? 'Overreaching');
   }
 
-  // ─────────────── ACTIVITIES ───────────────
-  List<Widget> _activities(BuildContext c, _WorkoutData d) {
-    final p = P.of(c);
-    final loc = AppLocalizations.of(c);
-    return [
-      Pressable(
-        onTap: () => _openPicker(c, d),
-        semanticLabel: loc?.workoutSearchActivitiesLabel ?? 'Search activities',
-        child: Container(
-          constraints: const BoxConstraints(minHeight: S.tap),
-          padding: const EdgeInsets.symmetric(horizontal: S.x4),
-          decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
-          child: Row(children: [
-            Icon(LucideIcons.search, size: 17, color: p.ink3),
-            const SizedBox(width: S.x2),
-            Text(
-                loc?.workoutSearchActivitiesCount(allActivities.length) ??
-                    'Search ${allActivities.length} activities',
-                style: F.body.copyWith(color: p.ink3)),
-          ]),
-        ),
-      ),
-      const SizedBox(height: S.x5),
-      ...() {
-        final favs = FavoriteActivities.instance.activities;
-        final favKeys = {for (final a in favs) a.typeKey};
-        final hasFavs = favs.isNotEmpty;
-        final tiles = hasFavs ? favs : quickStart;
-        final rows = (tiles.length + 2) ~/ 3;
-        return <Widget>[
-          Text(
-            hasFavs
-                ? (loc?.workoutFavoritesHeader ?? 'FAVORITES')
-                : (loc?.workoutQuickStartHeader ?? 'QUICK START'),
-            style: F.over.copyWith(color: p.ink3),
-          ),
-          const SizedBox(height: S.x3),
-          for (var row = 0; row < rows; row++) ...[
-            if (row > 0) const SizedBox(height: S.x3),
-            Row(
-              children: [
-                for (var col = 0; col < 3; col++) ...[
-                  if (col > 0) const SizedBox(width: S.x3),
-                  if (row * 3 + col < tiles.length)
-                    Expanded(
-                      child: WorkoutQuickTile(
-                        tiles[row * 3 + col],
-                        () => Navigator.of(c).push(MaterialPageRoute(
-                            builder: (_) => ActivitySetup(
-                                tiles[row * 3 + col],
-                                weightKg: d.weightKg,
-                                host: _host(d)))),
-                      ),
-                    )
-                  else
-                    const Expanded(child: SizedBox.shrink()),
-                ],
-              ],
-            ),
-          ],
-          for (final g in activityLibrary)
-            Section(
-              g.displayName(c),
-              Surface(
-                pad: const EdgeInsets.symmetric(horizontal: S.x4),
-                child: Column(children: [
-                  for (var i = 0; i < g.items.length; i++) ...[
-                    ActivityRow(
-                      g.items[i],
-                      weightKg: d.weightKg,
-                      favorite: favKeys.contains(g.items[i].typeKey),
-                      onToggleFavorite: () =>
-                          FavoriteActivities.instance.toggle(g.items[i]),
-                      onTap: () => Navigator.of(c).push(MaterialPageRoute(
-                          builder: (_) => ActivitySetup(g.items[i],
-                              weightKg: d.weightKg, host: _host(d)))),
-                    ),
-                    if (i < g.items.length - 1) Divider(color: p.line, height: 1),
-                  ],
-                ]),
-              ),
-            ),
-        ];
-      }(),
-      // Title and action, no body. Losing the prose is right; losing the door
-      // to the profile is not — without a weight there is no calorie estimate
-      // at all, and this is the only place that says so and offers the fix.
-      if (d.weightKg == null)
-        StatusCard(
-          loc?.workoutCalorieNeedWeightTitle ??
-              'Calorie estimates need your weight',
-          '',
-          fix: loc?.workoutAddWeightFix ?? 'Add weight in profile',
-          onFix: () => openProfile(c),
-          icon: LucideIcons.flame,
-        ),
-      if (d.weightKg != null) ...[
-        const SizedBox(height: S.x5),
-        StatusCard(
-          loc?.workoutCalorieEstimatesTitle ?? 'Calorie figures are estimates',
-          uiText(c, kCalorieWhy),
-          icon: LucideIcons.flame,
-        ),
-      ],
-    ];
-  }
-
   // ─────────────── HISTORY ───────────────
 
   /// Open a screen that can write a session, then re-read. Every write path on
@@ -926,38 +816,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     if (mounted) reload();
   }
 
-  /// The detector's unreviewed bouts, at the top of History where the sessions
-  /// they might become are listed.
-  ///
-  /// This is the surface that was missing, not a second copy of one: for the
-  /// whole time the notification was emitted on the `recovery` channel it was
-  /// dropped by `classOf` and never fired, so these rows accumulated unseen.
-  /// It fires now (reminders channel, NotifClass.prompt) and lands on the one
-  /// bout it is about — but only for a bout detected in the last ~2 h, so
-  /// everything drained later still has to be reviewable here.
-  List<Widget> _suggestionCards(BuildContext c, _WorkoutData d) {
-    if (d.suggestions.isEmpty) return const [];
-    final loc = AppLocalizations.of(c);
-    final n = d.suggestions.length;
-    return [
-      StatusCard(
-        loc?.workoutSuggestionsTitle(n) ??
-            (n == 1
-                ? '$n effort we spotted but did not log'
-                : '$n efforts we spotted but did not log'),
-        loc?.workoutSuggestionsBody ??
-            'The band saw sustained work and nothing was started for it. Nothing '
-                'is logged until you say so.',
-        fix: loc?.workoutReviewFix(n) ?? 'Review ${n == 1 ? 'it' : 'them'}',
-        icon: LucideIcons.radar,
-        onFix: () =>
-            _push(c, WorkoutSuggestionScreen()),
-      ),
-      const SizedBox(height: S.x5),
-    ];
-  }
-
-  /// Back-log a session the band never saw, or never saw the whole of.
+  /// Back-log a session the band never saw, or never saw the whole of. The
+  /// full card is for an empty History; with sessions it is [_logPastRow].
   Widget _logPastCard(BuildContext c) {
     final loc = AppLocalizations.of(c);
     return StatusCard(
@@ -974,6 +834,28 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       onFix: () => _push(c, const LogWorkout()),
     );
   }
+
+  /// The same entry as one row: under the numbers on History, where as the
+  /// full card it sat below a month of sessions (#1340), and on For you. The
+  /// band's own finds wait on the screen behind it, so it says when there are
+  /// any.
+  Widget _logPastRow(BuildContext c) => PendingReview(
+        ActivityKind.workout,
+        (c, n) {
+          final loc = AppLocalizations.of(c);
+          return Surface(
+            pad: const EdgeInsets.symmetric(horizontal: S.x4),
+            child: SetRow(LucideIcons.calendarPlus, C.domMove,
+                loc?.workoutLogPastFix ?? 'Log a past workout',
+                sub: n > 0
+                    ? reviewText(c, n)
+                    : (loc?.workoutLogPastRowLine ??
+                        'For a session the band missed'),
+                trailing: n > 0 ? const ReviewDot() : null,
+                onTap: () => _push(c, const LogWorkout())),
+          );
+        },
+      );
 
   /// The list under it holds a month of sessions; the sets go back further, so
   /// this shows after a longer break too.
@@ -997,7 +879,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     final loc = AppLocalizations.of(c);
     if (d.workouts.isEmpty) {
       return [
-        ..._suggestionCards(c, d),
         StatusCard(
           loc?.workoutNoSessionsTitle ?? 'No sessions recorded yet',
           loc?.workoutNoSessionsBody ?? 'Sessions appear here once you start one.',
@@ -1014,7 +895,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
     }
     final importedThisWeek = d.weekImported;
     return [
-      ..._suggestionCards(c, d),
       Row(children: [
         Expanded(child: _sum(p, '${d.workoutsTracked ?? d.workouts.length}',
             loc?.workoutTrackedLabel ?? 'Tracked')),
@@ -1056,6 +936,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
           style: F.cap.copyWith(color: p.ink3, height: 1.5),
         ),
       ],
+      const SizedBox(height: S.x3),
+      _logPastRow(c),
       // The import card lives UP HERE, under the numbers it feeds — at the
       // bottom of a long list nobody reached it without scrolling past every
       // session it exists to fill.
@@ -1101,8 +983,6 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
                 : null),
         const SizedBox(height: S.x3),
       ],
-      const SizedBox(height: S.x3),
-      _logPastCard(c),
     ];
   }
 
@@ -2590,7 +2470,6 @@ class _WorkoutData {
   /// and read by nothing, so a detected effort was invisible unless a
   /// notification happened to catch you — and until the emit moved off the
   /// dropped `recovery` channel, no notification ever did.
-  final List<Suggestion> suggestions;
 
   const _WorkoutData({
     this.weightKg,
@@ -2615,7 +2494,6 @@ class _WorkoutData {
     this.hasStrengthProgress = false,
     this.overreach,
     this.morningAfter = const [],
-    this.suggestions = const [],
   });
 
   const _WorkoutData.empty() : this();
@@ -2624,6 +2502,55 @@ class _WorkoutData {
 /// One pass over the repo. Every call is defensive: this screen must render on
 /// a device that has never synced, and a throw in any one of them must not
 /// take the whole tab down.
+Future<List<Activity>> _mostUsedActivities() async {
+  // The picker's quick row: the MOST-USED activities, not the most recent
+  // ones — hunting for an unusual activity is what the search and the
+  // collapsed groups are for. Counted over the last 90 days so a seasonal
+  // sport does not stay pinned at the top forever; newest use breaks ties.
+  //
+  // Band sessions only (`sessions` table), same reason the tiles used to
+  // skip imports: these tiles START a session, and most imported types land
+  // on the generic fallback activity — a row of "Workout" tiles that begin a
+  // five-MET nothing is worse than the six real ones.
+  final mostUsed = <Activity>[];
+  try {
+    final since90 = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 90 * 86400;
+    // Fetch far more than the six the row shows: unknown stored types are
+    // dropped below, and a small SQL-side LIMIT could hand back only those
+    // and leave the picker on quickStart despite usable history.
+    for (final r in await LocalDb.mostUsedActivityTypes(
+        sinceTs: since90, limit: 200)) {
+      final a = activityByName(r['type'] as String?);
+      if (a == null) continue;
+      mostUsed.add(a);
+      if (mostUsed.length == 6) break;
+    }
+  } catch (e, st) {
+    // An unreadable table must not take the screen down — record it, then
+    // fall back to quickStart under its own heading.
+    TelemetryService.instance
+        .recordNonFatal(e, st, reason: 'most_used_activities_failed');
+  }
+  return mostUsed;
+}
+
+/// Opens the picker from outside this tab, with what the tab would hand it.
+Future<void> startWorkout(BuildContext c) async {
+  final app = c.read<AppState>();
+  double? weight;
+  try {
+    weight = (await app.repo?.getProfile())?['weight_kg'] as double?;
+  } catch (_) {/* no calorie hints */}
+  final mostUsed = await _mostUsedActivities();
+  final history = await loadSetHistory();
+  if (!c.mounted) return;
+  await Navigator.of(c).push(MaterialPageRoute<void>(
+      builder: (_) => ActivityPicker(
+          weightKg: weight,
+          host: activityHost(app, history: history),
+          mostUsed: mostUsed)));
+}
+
 Future<_WorkoutData> _loadWorkoutData(AppState app) async {
     final repo = app.repo;
     if (repo == null) return const _WorkoutData.empty();
@@ -2838,34 +2765,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
         .where((w) => w.strain != null)
         .fold<double?>(null, (a, w) => (a ?? 0) + w.strain!);
 
-    // The picker's quick row: the MOST-USED activities, not the most recent
-    // ones — hunting for an unusual activity is what the search and the
-    // collapsed groups are for. Counted over the last 90 days so a seasonal
-    // sport does not stay pinned at the top forever; newest use breaks ties.
-    //
-    // Band sessions only (`sessions` table), same reason the tiles used to
-    // skip imports: these tiles START a session, and most imported types land
-    // on the generic fallback activity — a row of "Workout" tiles that begin a
-    // five-MET nothing is worse than the six real ones.
-    final mostUsed = <Activity>[];
-    try {
-      final since90 = now.millisecondsSinceEpoch ~/ 1000 - 90 * 86400;
-      // Fetch far more than the six the row shows: unknown stored types are
-      // dropped below, and a small SQL-side LIMIT could hand back only those
-      // and leave the picker on quickStart despite usable history.
-      for (final r in await LocalDb.mostUsedActivityTypes(
-          sinceTs: since90, limit: 200)) {
-        final a = activityByName(r['type'] as String?);
-        if (a == null) continue;
-        mostUsed.add(a);
-        if (mostUsed.length == 6) break;
-      }
-    } catch (e, st) {
-      // An unreadable table must not take the screen down — record it, then
-      // fall back to quickStart under its own heading.
-      TelemetryService.instance
-          .recordNonFatal(e, st, reason: 'most_used_activities_failed');
-    }
+    final mostUsed = await _mostUsedActivities();
 
     // The live screen has to have previous/best in hand before the first set;
     // "First time on this lift" was showing forever because nothing loaded
@@ -2905,6 +2805,5 @@ Future<_WorkoutData> _loadWorkoutData(AppState app) async {
       hasStrengthProgress: hasStrengthProgress,
       overreach: overreach,
       morningAfter: morningAfter,
-      suggestions: await activeSuggestions(repo),
     );
 }

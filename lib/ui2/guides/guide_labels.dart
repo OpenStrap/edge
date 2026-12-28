@@ -20,7 +20,6 @@ enum ScreenLabel implements GuideText {
   activityZonesSetYourOwnLink,
   activityZonesTitle,
   activityZonesYourZonesSection,
-  activityReviewTitle,
   wellnessTue,
   wellnessSun,
   wellnessSat,
@@ -54,7 +53,7 @@ enum ScreenLabel implements GuideText {
   homeProfileSettings,
   profileSettingsApp,
   profileConnectedApps,
-  connectedAppsAiCoach,
+  coachNavTitle,
   coachSetupNavTitle,
   coachOllama,
   coachLmStudio,
@@ -93,7 +92,6 @@ enum ScreenLabel implements GuideText {
         ScreenLabel.wellnessSat => l.wellnessSat,
         ScreenLabel.wellnessSun => l.wellnessSun,
         ScreenLabel.wellnessTue => l.wellnessTue,
-        ScreenLabel.activityReviewTitle => l.activityReviewTitle,
         ScreenLabel.napsNotANapLabel => l.napsNotANapLabel,
         ScreenLabel.activityNotAWorkout => l.activityNotAWorkout,
         ScreenLabel.dayStrainHowSet => l.dayStrainHowSet,
@@ -117,7 +115,7 @@ enum ScreenLabel implements GuideText {
         ScreenLabel.profileSettingsApp => l.profileSettingsApp,
         ScreenLabel.profileConnectedApps => l.profileConnectedApps,
         // Connections prints it through uiText, which maps it to this getter.
-        ScreenLabel.connectedAppsAiCoach => l.profileAiCoach,
+        ScreenLabel.coachNavTitle => l.coachNavTitle,
         ScreenLabel.coachSetupNavTitle => l.coachSetupNavTitle,
         // Provider names are brands the setup screen prints as literals.
         ScreenLabel.coachOllama => 'Ollama',

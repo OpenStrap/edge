@@ -23,7 +23,7 @@ legacy lib/ui2/screens/ecg.dart EcgCaptureBody.build LinearProgressIndicator 024
 legacy lib/ui2/screens/home_screen.dart _HomeScreenState._phaseStatusCard CircularProgressIndicator 65394ddef0e0
 legacy lib/ui2/screens/home_screen.dart _HomeScreenState._refreshable RefreshIndicator 780c511bb1c2
 legacy lib/ui2/screens/journal_compose.dart _JournalAiSheetState.build CircularProgressIndicator 7c91fed33c08
-legacy lib/ui2/screens/sleep_detail.dart _SleepDetailState._frame RefreshIndicator e7cbbf4e1d32
+legacy lib/ui2/screens/sleep_detail.dart _SleepDetailState._frame RefreshIndicator 5d1cf887b93b
 legacy lib/ui2/skeleton/async_section.dart AsyncSection.build PendingContent c5a2e60f4502
 legacy lib/ui2/skeleton/shown.dart Figure.build AcceptedText 864175957b6a
 legacy lib/ui2/skeleton/shown.dart Slow.build PendingContent 7b9129acb2c7
@@ -110,8 +110,6 @@ unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._overnight InlineMet
 unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._overnight InlineMetrics 8d3b1e9853da
 unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._stageRow Figure a3186769b0f9
 unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._stageRow Figure afb0ef30d5f8
-unkeyed lib/ui2/screens/wellness_screen.dart _WellnessScreenState._hrvLastNight SignalCard eb2c90a87b5e
-unkeyed lib/ui2/screens/wellness_screen.dart _WellnessScreenState._mind SignalCard 46f88ff6dfb1
 unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._loadCard ChartFrame c6c28ef9a116
 unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._loadCard InlineMetrics d0ac91887a1e
 unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._tonnageCard ChartFrame 07601efa89f8

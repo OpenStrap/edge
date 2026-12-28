@@ -1896,7 +1896,8 @@ class _Route {
 
   factory _Route.of(Element e, {required bool isTab}) {
     final w = e.widget;
-    final label = isTab && w is Pressable ? w.semanticLabel ?? onstageElements(e).map((c) => c.widget).whereType<Text>().map((t) => t.data).whereType<String>().firstOrNull : null;
+    // The printed name first: a tab's spoken label can add "1 to review".
+    final label = isTab && w is Pressable ? onstageElements(e).map((c) => c.widget).whereType<Text>().map((t) => t.data).whereType<String>().firstOrNull ?? w.semanticLabel : null;
     return _Route(laidOutBox(e), isTab, label);
   }
 }

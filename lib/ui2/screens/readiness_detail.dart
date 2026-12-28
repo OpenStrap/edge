@@ -20,6 +20,7 @@ import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../ui2.dart';
+import 'coach.dart' show AskCoachRow;
 import 'driver_breakdown.dart' show driverAbsenceCard;
 import 'detail_load.dart';
 import 'home_screen.dart';
@@ -347,6 +348,14 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
               ],
             ]),
           ),
+
+        AskCoachRow(d.day != null
+            ? (l?.askCoachDay(prettyDay(d.day, l)) ??
+                'How was ${prettyDay(d.day, l)} against my usual?')
+            : v == null
+                ? (l?.askCoachNoRecovery ?? 'Why is my recovery not scored?')
+                : (l?.askCoachRecovery(v.round()) ??
+                    'Why is my recovery ${v.round()}?')),
 
         if (d.breakdown.isNotEmpty) ...[
           Section(l?.readinessDetailWhatWentIntoIt ?? 'What went into it',

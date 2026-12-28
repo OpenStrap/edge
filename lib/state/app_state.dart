@@ -82,6 +82,7 @@ import '../compute/inputs/measurement_inputs.dart'
         profileWithWeighing,
         profileWithoutStaleWeighing;
 import '../compute/profile.dart';
+import '../health/health_nap_export.dart' show HealthNapExporter;
 import '../data/backup_extras.dart';
 import '../data/day_label.dart';
 import '../data/journal_fields.dart'
@@ -3976,7 +3977,17 @@ class AppState extends ChangeNotifier {
     final start = sleepLiveStart;
     if (start == null) return;
     final day = await LocalDb.sleepOverrideDayAt(start);
-    if (day == null || sleepLiveStart != start) return;
+    if (day == null) {
+      final naps = await LocalDb.napEdits(
+          dayLabelOf(DateTime.fromMillisecondsSinceEpoch(start * 1000)));
+      if (naps.any((n) => n['source'] == 'manual' && n['start_ts'] == start) &&
+          sleepLiveStart == start) {
+        cancelSleepLive();
+        await reanalyzeForNapEdit();
+      }
+      return;
+    }
+    if (sleepLiveStart != start) return;
     // The process may have died before the re-derive: apply the saved window
     // first, and keep the start pending if that does not land.
     if (await _reanalyzeForOverride(day) && sleepLiveStart == start) {
@@ -3996,6 +4007,13 @@ class AppState extends ChangeNotifier {
     final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
     final r = LiveSleepPolicy.resolve(start, nowSec);
     if (r.verdict != LiveSleepVerdict.ok) return r;
+    if (LiveSleepPolicy.isNap(r.onsetSec, r.wakeSec,
+        nightEndSec: await _nightEnd(r.dayId))) {
+      await _saveLiveNap(r);
+      if (sleepLiveStart == start) cancelSleepLive();
+      await reanalyzeForNapEdit();
+      return r.asNap();
+    }
     final rederived = await setSleepOverride(
       r.dayId,
       DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000),
@@ -4010,6 +4028,49 @@ class AppState extends ChangeNotifier {
       if (n?['has_sleep'] == true) return r.withScored();
     } catch (_) {}
     return r;
+  }
+
+  /// When [day]'s night ended: the user's own window first, else the derived
+  /// one. Null when it has no night.
+  Future<int?> _nightEnd(String day) async {
+    final own = await LocalDb.getSleepOverride(day);
+    if (own != null) {
+      return own['source'] == 'rejected'
+          ? null
+          : (own['offset_ts'] as num?)?.toInt();
+    }
+    try {
+      final n = await repo?.getDaySleep(day);
+      final wake = (n?['wake_ts'] as num?)?.toInt();
+      // An underived day is served the newest night there is; that is not it.
+      return wake != null &&
+              dayLabelOf(DateTime.fromMillisecondsSinceEpoch(wake * 1000)) == day
+          ? wake
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A nap already logged over the same time is left as it is.
+  Future<void> _saveLiveNap(LiveSleepResult r) async {
+    final logged = [
+      for (final n in await LocalDb.napEdits(r.dayId))
+        if (n['source'] == 'manual') n,
+    ];
+    if (logged.any((n) =>
+        (n['start_ts'] as num) < r.wakeSec && (n['end_ts'] as num) > r.onsetSec)) {
+      return;
+    }
+    await HealthNapExporter.shared.synchronized(() async {
+      await LocalDb.putNapEdit(
+          dayId: r.dayId,
+          startTs: r.onsetSec,
+          endTs: r.wakeSec,
+          source: 'manual');
+      await HealthNapExporter.exportConfirmedNap(
+          dayId: r.dayId, startTs: r.onsetSec, endTs: r.wakeSec);
+    });
   }
 
   /// Confirm the HR-led fallback's proposal for [date] (Approach 2): accept the

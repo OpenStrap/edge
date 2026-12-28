@@ -6,11 +6,23 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/live_sleep_policy.dart';
 import '../ui2.dart';
+import 'home_screen.dart' show clockOfTs;
 
-/// "Going to bed" / "I'm awake" on the Sleep tab. The wake tap stores the same
+/// "Going to bed" / "I'm awake", on the Sleep tab and on Home. The wake tap stores the same
 /// manual window the time pickers do; nothing here scores anything.
 class SleepLiveTap extends StatefulWidget {
-  const SleepLiveTap({super.key, required this.onSaved, required this.onTooLong});
+  const SleepLiveTap(
+      {super.key,
+      required this.onSaved,
+      required this.onTooLong,
+      this.idle,
+      this.onlyInBed = false});
+
+  /// Drawn above the button while not in bed: the target for tonight.
+  final Widget? idle;
+
+  /// Home's form: a card while in bed, nothing otherwise.
+  final bool onlyInBed;
 
   /// The window was written; the screen should reload.
   final VoidCallback onSaved;
@@ -51,7 +63,10 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
       if (r == null) return;
       switch (r.verdict) {
         case LiveSleepVerdict.ok:
-          note = r.reanalysisFailed
+          note = r.nap
+              ? l?.sleepLiveSavedNap ??
+                  'Saved as a nap. The night stays as it was.'
+              : r.reanalysisFailed
               ? l?.sleepDetailReanalyseFailed ??
                   'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Your data and tap Re-analyze everything.'
               : r.scored
@@ -80,38 +95,61 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     final start = c.select<AppState, int?>((a) => a.sleepLiveStart);
     final app = c.read<AppState>();
     final p = P.of(c);
-    final since = start == null
-        ? null
-        : MaterialLocalizations.of(c).formatTimeOfDay(TimeOfDay.fromDateTime(
-            DateTime.fromMillisecondsSinceEpoch(start * 1000)));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (start == null)
-        TextButton.icon(
-          onPressed: _busy ? null : () => _start(app, l),
-          icon: const Icon(LucideIcons.moon),
-          label: Text(l?.sleepLiveStart ?? 'Going to bed'),
-        )
-      else ...[
-        Text(l?.sleepLiveSince(since!) ?? 'In bed since $since',
-            style: F.cap.copyWith(color: p.ink3)),
-        Wrap(spacing: S.x2, children: [
-          TextButton.icon(
-            onPressed: _busy ? null : () => _wake(app, l),
-            icon: const Icon(LucideIcons.sunrise),
-            label: Text(l?.sleepLiveEnd ?? 'I’m awake'),
-          ),
-          TextButton(
-            onPressed: _busy ? null : app.cancelSleepLive,
-            child: Text(l?.sleepLiveCancel ?? 'Cancel'),
-          ),
-        ]),
-      ],
-      if (_note != null)
-        Semantics(
-          container: true,
-          liveRegion: true,
-          child: Text(_note!, style: F.cap.copyWith(color: p.ink3)),
-        ),
-    ]);
+    if (start == null && widget.onlyInBed && _note == null) {
+      return const SizedBox.shrink();
+    }
+    final body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (start == null) ...[
+            if (!widget.onlyInBed) ...[
+              ?widget.idle,
+              BigButton(
+                l?.sleepLiveStart ?? 'Going to bed',
+                icon: LucideIcons.bedDouble,
+                color: C.domSleep,
+                soft: !isEvening(DateTime.now()),
+                onTap: _busy ? null : () => _start(app, l),
+              ),
+            ],
+          ] else ...[
+            Text(l?.sleepLiveInBedSince ?? 'In bed since',
+                style: F.cap.copyWith(color: p.ink3)),
+            Text(clockOfTs(start), style: F.n34.copyWith(color: p.ink)),
+            const SizedBox(height: S.x3),
+            BigButton(
+              l?.sleepLiveEnd ?? 'I’m awake',
+              icon: LucideIcons.sunrise,
+              color: C.domSleep,
+              busy: _busy,
+              onTap: _busy ? null : () => _wake(app, l),
+            ),
+            Pressable(
+              onTap: _busy ? null : app.cancelSleepLive,
+              child: Center(
+                child: Text(l?.sleepLiveCancel ?? 'Cancel',
+                    style: F.body.copyWith(color: p.on(C.domSleep))),
+              ),
+            ),
+          ],
+          if (_note != null)
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Padding(
+                padding: const EdgeInsets.only(top: S.x2),
+                child: Text(_note!, style: F.cap.copyWith(color: p.ink3)),
+              ),
+            ),
+        ]);
+    return widget.onlyInBed
+        ? Padding(
+            padding: const EdgeInsets.only(bottom: S.x3),
+            child: Surface(child: body))
+        : body;
   }
 }
+
+/// When tonight matters more than last night: the Sleep tab leads with it and
+/// the bed button is filled. The button itself works at any hour.
+bool isEvening(DateTime now) => now.hour >= 19 || now.hour < 4;
