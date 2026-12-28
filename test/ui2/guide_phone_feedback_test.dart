@@ -63,5 +63,7 @@ void main() { TestWidgetsFlutterBinding.ensureInitialized(); setUpAll(() async {
     final own = t.getRect(ownFinder.last); expect(look(o, own), 'lit'); for (final title in ['Not sleep']) {
       expect(_over(o, t.getRect(find.text(title).first).deflate(1)), isEmpty, reason: '$title is in the target\'s card'); }
     // Tonight's card by day; in the evening that one moves to the top and the coach row is next.
-    final next = [for (final e in find.byWidgetPredicate((w) => w is Section || w is Surface || w is AskCoachRow).evaluate()) t.getRect(find.byElementPredicate((x) => x == e))]
+    final next = [for (final e in find.byWidgetPredicate((w) => w is Section || w is Surface || w is AskCoachRow).evaluate()) (e.widget is AskCoachRow
+          // The coach row's own top gap isn't part of its drawn box.
+          ? (Rect r) => Rect.fromLTRB(r.left, r.top + 12, r.right, r.bottom) : (Rect r) => r)(t.getRect(find.byElementPredicate((x) => x == e)))]
         .where((r) => r.top >= own.bottom).reduce((a, b) => a.top <= b.top ? a : b); expect(look(o, next), 'dim'); }); }
