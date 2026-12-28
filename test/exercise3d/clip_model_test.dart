@@ -92,19 +92,20 @@ void main() {
     final m = _model(bar: true);
     final r = ClipRaster(m, Uint8List(4)..fillRange(0, 4, 255), 1, 100, 100);
     m.pose(0);
-    // 4 m over 100 pixels, middle at y = 1: a point 0.3 m up is at row 67.
+    // The bar reaches 1.5 m out, plus 5 %, so 3.15 m over 100 pixels. All of it
+    // moves between y = 0 and 2.5, so a point 0.3 m up is at row 80.
     final rgba = Uint8List.fromList(r.draw(0));
     List<int> at(int x, int y) => rgba.sublist(4 * (y * 100 + x), 4 * (y * 100 + x) + 4);
     expect(at(5, 5), [0, 0, 0, 0]);
-    final [red, green, _, alpha] = at(50, 67);
+    final [red, green, _, alpha] = at(50, 80);
     expect(alpha, 255);
     expect(red, greaterThan(green + 60));
-    final [barRed, barGreen, _, _] = at(77, 72);
+    final [barRed, barGreen, _, _] = at(85, 86);
     expect(barGreen, greaterThan(barRed + 60));
     // From behind, a closed body shows nothing here; the bar is on the left.
     final back = r.draw(3.14159265);
-    expect(back[4 * (67 * 100 + 50) + 3], 0);
-    expect(back[4 * (72 * 100 + 22) + 3], 255);
+    expect(back[4 * (80 * 100 + 50) + 3], 0);
+    expect(back[4 * (86 * 100 + 15) + 3], 255);
   });
 
   test('a rested muscle keeps the colour of the skin', () {

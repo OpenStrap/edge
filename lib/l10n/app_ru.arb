@@ -5504,6 +5504,7 @@
   "activityLiveNextExercise": "Следующее упражнение",
   "activityLiveNextLabel": "ДАЛЕЕ",
   "activityLiveNextPose": "Следующая поза",
+  "activityLivePreviousPose": "Предыдущая поза",
   "activityLiveNextRest": "Отдых · {time}",
   "@activityLiveNextRest": {
     "placeholders": {
@@ -5578,7 +5579,7 @@
   "activityLivePoseTriangle": "Треугольник",
   "activityLivePoseWarriorTwo": "Воин II",
   "activityLivePreviousExercise": "Предыдущее упражнение",
-  "activityLivePreviousLabel": "Назад",
+  "activityLivePreviousLabel": "Прошлый",
   "activityLivePrivateSession": "Личная тренировка",
   "activityLiveRecordingRoute": "Запись маршрута",
   "activityLiveRepsBodyweightRow": "{n, plural, one{{n} повтор} few{{n} повтора} many{{n} повторов} other{{n} повтора}} · собственный вес",
@@ -5690,6 +5691,8 @@
       }
     }
   },
+  "activityLiveLogSetNumber": "Записать подход {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Записать подход",
   "activityLiveRestOverAnnounce": "Отдых завершён",
   "activityLiveSkipRest": "Пропустить отдых",
@@ -8926,7 +8929,7 @@
   "guideStartStep1": "На вкладке **{tab}** нажмите на карточку **{card}**.",
   "guideStartStep2": "Найдите свою активность: введите её в **{search}** или выберите из списка.",
   "guideStartStep3": "Проверьте детали и нажмите **{start}**.",
-  "guideStartStep4": "Чтобы остановить, нажмите красный квадрат (**{finish}**). Вы попадёте на итоги тренировки.",
+  "guideStartStep4": "Чтобы остановить, нажмите красный квадрат (**{finish}**). В силовой тренировке нажмите **{pause}**, затем **{finish}** и подтвердите. Вы попадёте на итоги тренировки.",
   "guideStartNoBandTitle": "Браслет не подключён?",
   "guideStartNoBandBody": "Тренировку всё равно можно начать. Отключённый браслет не передаёт пульс, но другой подключённый датчик пульса может его передавать.",
   "guideStartPauseTitle": "Нужен перерыв?",
@@ -9247,7 +9250,8 @@
       "finish": {
         "type": "String",
         "description": "Accessibility label of the finish button"
-      }
+      },
+      "pause": {"type": "String", "description": "Label of the pause button"}
     }
   },
   "@guideStartPauseBody": {

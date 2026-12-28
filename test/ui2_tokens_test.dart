@@ -409,6 +409,8 @@ const _notComponents = {
   // `IntervalOverlay` is the same: it owns a timer and reads/writes the live
   // draft, and only runs inside a measured session — the engine behind it is
   // pumped by interval_engine_test.dart.
+  // `Swipes` draws nothing: it is the sideways swipe on the strength screen.
+  'Swipes',
   'LiveShell', 'LiveTick', 'LiveMeasured', 'LiveStrength', 'LiveSwim',
   'LiveFlow', 'LiveMatch', 'LiveInterval', 'IntervalOverlay',
   // the activity flow: pick → set up → do → summarise → share

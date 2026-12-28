@@ -395,6 +395,34 @@ double? parseEnteredDistance(String text, UnitsController? u) {
   return m <= kMaxEnteredDistanceM ? m : null;
 }
 
+Future<bool> confirmDeleteSet(BuildContext context) async {
+  final p = P.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          backgroundColor: p.card,
+          title: Text(uiText(context, 'Delete set'),
+              style: F.head.copyWith(color: p.ink)),
+          content: Text(uiText(context, 'Delete this set?'),
+              style: F.body.copyWith(color: p.ink2)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: Text(AppLocalizations.of(context)?.actionCancel ?? 'Cancel',
+                  style: F.body.copyWith(color: p.ink2)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(true),
+              child: Text(uiText(context, 'Delete'),
+                  style: F.body.copyWith(
+                      color: p.on(C.red), fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
 Future<EditSetResult?> showEditSetDialog(
   BuildContext context, {
   required LoggedSet set,
@@ -616,40 +644,7 @@ Future<EditSetResult?> showEditSetDialog(
               children: [
                 Pressable(
                   onTap: () async {
-                    final confirm = await showDialog<bool>(
-                      context: ctx,
-                      builder: (confCtx) => AlertDialog(
-                        backgroundColor: p.card,
-                        title: Text(
-                          uiText(context, 'Delete set'),
-                          style: F.head.copyWith(color: p.ink),
-                        ),
-                        content: Text(
-                          uiText(context, 'Delete this set?'),
-                          style: F.body.copyWith(color: p.ink2),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(confCtx).pop(false),
-                            child: Text(
-                              l?.actionCancel ?? 'Cancel',
-                              style: F.body.copyWith(color: p.ink2),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.of(confCtx).pop(true),
-                            child: Text(
-                              uiText(context, 'Delete'),
-                              style: F.body.copyWith(
-                                color: p.on(C.red),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirm == true && dc.mounted) {
+                    if (await confirmDeleteSet(ctx) && dc.mounted) {
                       Navigator.of(dc).pop(const EditSetResult.delete());
                     }
                   },

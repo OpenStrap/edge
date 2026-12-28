@@ -19,6 +19,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:clock/clock.dart' as wall;
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:provider/provider.dart';
 
 // The permission enum only — a pure value type, no geolocator call from this
 // file. The rule this file keeps is no AppState and no LocalDb: the live
@@ -44,9 +46,11 @@ import '../../state/units_controller.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../charts.dart';
 import '../grammar.dart';
+import '../guides/guide_runner.dart' show GuideRunner;
 import '../paint_activity.dart';
 import '../theme.dart';
 import 'catalogue.dart';
+import 'exercise_figure.dart';
 import 'exercise_picker.dart';
 import 'ghost.dart';
 import 'live_map.dart';
@@ -218,6 +222,10 @@ class ActivityHost {
   /// widget state until the user pressed stop.
   final void Function(List<LoggedSet> sets)? onSets;
 
+  /// The exercises of the running session, whenever one joins: the app has
+  /// their figures ready by the time they are done.
+  final void Function(List<String> keys)? onPlan;
+
   /// Previous and best set per exercise key, from the user's own log.
   final Map<String, SetHistory> history;
 
@@ -243,6 +251,7 @@ class ActivityHost {
     this.onStart,
     this.onFinish,
     this.onSets,
+    this.onPlan,
     this.history = const {},
     this.bandConnected = false,
     this.bandPaired = true,
@@ -520,7 +529,8 @@ Widget liveFor(
         history: history,
         private: p,
         onFinish: onFinish,
-        onSets: host.onSets),
+        onSets: host.onSets,
+        onPlan: host.onPlan),
     Arch.laps => LiveSwim(a,
         feed: feed, weightKg: weightKg, private: p, onFinish: onFinish),
     // MT-08: heat and cold have no poses, so no pose screen either.
@@ -584,20 +594,13 @@ class LiveShell extends StatefulWidget {
   final bool private;
   final double? weightKg;
 
-  /// The archetype's middle. Rebuilt every tick with elapsed seconds, unless
-  /// [bodyFollowsClock] says it has nothing that changes with the clock.
-  final Widget Function(BuildContext c, int elapsed) body;
+  /// The archetype's middle. Rebuilt every tick with elapsed seconds.
+  final Widget Function(BuildContext c, int elapsed)? body;
 
-  /// Whether [body] shows anything that moves with the clock or the band.
-  /// False builds it once per rebuild of this shell and leaves the 1 Hz tick
-  /// alone: a strength session is entirely typed, so ticking redrew a set list
-  /// that cannot have changed, once a second, for the length of the workout.
-  final bool bodyFollowsClock;
-
-  /// Anything pinned above the transport controls — the strength logger's
-  /// "Log set", for instance. It gets no clock: it is rebuilt when the screen
-  /// that owns it changes, not on the tick.
-  final Widget Function(BuildContext c)? footer;
+  /// The whole screen in place of the header, [body] and transport, for an
+  /// archetype with a layout of its own. Built once per rebuild of this shell;
+  /// what follows the clock in it asks for the tick through [LiveTick].
+  final Widget Function(BuildContext c, LiveShellState shell)? frame;
 
   /// What this session became, built when the user stops it.
   final ActivityResult Function(int elapsed) result;
@@ -614,16 +617,15 @@ class LiveShell extends StatefulWidget {
   const LiveShell(
     this.a, {
     super.key,
-    required this.body,
+    this.body,
+    this.frame,
     required this.result,
-    this.bodyFollowsClock = true,
     this.subtitle = '',
     this.private = false,
     this.weightKg,
-    this.footer,
     this.onFinish,
     this.summaryExtra,
-  });
+  }) : assert((body == null) != (frame == null));
 
   @override
   State<LiveShell> createState() => LiveShellState();
@@ -707,6 +709,11 @@ class LiveShellState extends State<LiveShell> {
     // log twice; the second tap must do nothing at all.
     if (_finishing) return;
     _finishing = true;
+    // The guide's last step is done here, not on a tap that can be cancelled.
+    // On the next frame: the guide notes the tap just after this has run.
+    final guide = context.read<GuideRunner?>()?.activeRun;
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => guide?.lastActionSucceeded());
     _hold();
     _t?.cancel();
     // A rest cue still queued must not speak over the save; 'done' follows it.
@@ -790,6 +797,12 @@ class LiveShellState extends State<LiveShell> {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final a = widget.a;
+    if (widget.frame case final frame?) {
+      return Scaffold(
+        backgroundColor: p.bg,
+        body: _LiveClock(clock, child: Builder(builder: (bc) => frame(bc, this))),
+      );
+    }
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -836,32 +849,17 @@ class LiveShellState extends State<LiveShell> {
             ]),
           ),
           Expanded(
-            // The tick reaches the body and stops there. A body that does not
-            // follow the clock is handed through as `child`, which is the same
-            // widget instance on every tick — so its whole subtree is skipped
-            // rather than rebuilt — and the parts of it that DO move once a
-            // second ask for the tick themselves, through [LiveTick].
             child: _LiveClock(
               clock,
-              child: Builder(
-                builder: (bc) => ValueListenableBuilder<int>(
-                  valueListenable: clock,
-                  child: widget.bodyFollowsClock
-                      ? null
-                      : widget.body(bc, clock.value),
-                  builder: (bc2, e, child) => ListView(
-                    padding: const EdgeInsets.fromLTRB(S.x5, 0, S.x5, S.x4),
-                    children: [child ?? widget.body(bc2, e)],
-                  ),
+              child: ValueListenableBuilder<int>(
+                valueListenable: clock,
+                builder: (bc, e, _) => ListView(
+                  padding: const EdgeInsets.fromLTRB(S.x5, 0, S.x5, S.x4),
+                  children: [widget.body!(bc, e)],
                 ),
               ),
             ),
           ),
-          if (widget.footer != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: S.x5),
-              child: widget.footer!(c),
-            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(S.x5, S.x4, S.x5, S.x5),
             child: Row(children: [
@@ -875,12 +873,7 @@ class LiveShellState extends State<LiveShell> {
                   semanticLabel: paused
                       ? (l?.activityLiveResumeLabel ?? 'Resume')
                       : (l?.activityLivePauseLabel ?? 'Pause'),
-                  onTap: () => setState(() {
-                    paused = !paused;
-                    LiveDraft.current?.setPaused(paused);
-                    // A cue already queued must not speak into a pause.
-                    if (paused) VoiceCues.cancelPending();
-                  }),
+                  onTap: togglePause,
                   child: Container(
                     height: 60,
                     alignment: Alignment.center,
@@ -903,6 +896,13 @@ class LiveShellState extends State<LiveShell> {
       ),
     );
   }
+
+  void togglePause() => setState(() {
+        paused = !paused;
+        LiveDraft.current?.setPaused(paused);
+        // A cue already queued must not speak into a pause.
+        if (paused) VoiceCues.cancelPending();
+      });
 
   Widget _round(P p, IconData i, Color bg, Color fg, String label,
           VoidCallback? onTap) =>
@@ -1133,7 +1133,10 @@ class LiveHeart extends StatelessWidget {
 /// "You went straight to a hard effort." Open when it appears, folds itself
 /// away after a few seconds, and a tap opens it again. It is never pinned.
 class _WarmupNote extends StatefulWidget {
-  const _WarmupNote();
+  /// Called in place of folding to one line, by a screen that has another
+  /// place for it.
+  final VoidCallback? onFold;
+  const _WarmupNote({this.onFold});
 
   @override
   State<_WarmupNote> createState() => _WarmupNoteState();
@@ -1147,10 +1150,16 @@ class _WarmupNoteState extends State<_WarmupNote> {
   void initState() {
     super.initState();
     _fold = Timer(kWarmupNoteFold, () {
-      if (mounted && !MediaQuery.of(context).accessibleNavigation) {
-        setState(() => _open = false);
-      }
+      if (!mounted || MediaQuery.of(context).accessibleNavigation) return;
+      final fold = widget.onFold;
+      fold != null ? fold() : setState(() => _open = false);
     });
+  }
+
+  void _toggle() {
+    final fold = widget.onFold;
+    if (fold != null) return fold();
+    setState(() => _open = !_open);
   }
 
   @override
@@ -1169,7 +1178,7 @@ class _WarmupNoteState extends State<_WarmupNote> {
       child: Surface(
       color: p.card2,
       pad: const EdgeInsets.all(S.x3),
-      onTap: () => setState(() => _open = !_open),
+      onTap: _toggle,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(LucideIcons.flame, size: 16, color: p.ink3),
@@ -1651,6 +1660,9 @@ class LiveStrength extends StatefulWidget {
   /// Banks the log on every change. See [ActivityHost.onSets].
   final void Function(List<LoggedSet>)? onSets;
 
+  /// See [ActivityHost.onPlan].
+  final void Function(List<String>)? onPlan;
+
   const LiveStrength(this.a,
       {super.key,
       this.feed,
@@ -1658,7 +1670,8 @@ class LiveStrength extends StatefulWidget {
       this.private = false,
       this.history = const {},
       this.onFinish,
-      this.onSets});
+      this.onSets,
+      this.onPlan});
 
   @override
   State<LiveStrength> createState() => _LiveStrengthState();
@@ -1688,6 +1701,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// changes shape: the footer flips back to Log set and the body back to the
   /// entry pad.
   final restLeft = ValueNotifier<int>(0);
+
   Timer? _rest;
 
   /// When the rest ends (epoch ms), and how long it is in all (the ring's full
@@ -1702,12 +1716,14 @@ class _LiveStrengthState extends State<LiveStrength> {
     _restore();
     _restoreRest();
     _seedFromHistory();
+    _tellPlan();
   }
 
   @override
   void dispose() {
     _rest?.cancel();
     restLeft.dispose();
+    _sets.dispose();
     super.dispose();
   }
 
@@ -1778,7 +1794,27 @@ class _LiveStrengthState extends State<LiveStrength> {
   void _persistPlan() {
     LiveDraft.current?.put('exercise_plan', List<String>.of(plan));
     LiveDraft.current?.put('exercise_index', index);
+    _tellPlan();
   }
+
+  final _told = <String>{};
+  void _tellPlan() {
+    if (_told.containsAll(plan)) return;
+    _told.addAll(plan);
+    widget.onPlan?.call(List.of(plan));
+  }
+
+  /// Keeps the figure playing when the widgets around it change.
+  final _figure = GlobalKey();
+  final _sets = ScrollController();
+  bool _warmupFolded = false;
+
+  /// Bring the newest set into view.
+  void _showNewestSet() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _sets.hasClients) {
+          _sets.jumpTo(_sets.position.maxScrollExtent);
+        }
+      });
 
   String get key => plan[index];
   ExerciseDef? get def => exerciseByKey(key);
@@ -1824,6 +1860,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       // A self-report belongs to the set it was given for.
       rpe = null;
     });
+    _showNewestSet();
     // The set first, then its rest: a rest never outlives a set that was lost.
     _persist();
     final rest = restSecFor(key);
@@ -1912,6 +1949,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (i < 0 || i >= plan.length) return;
     _clearRest();
     setState(() => index = i);
+    _showNewestSet();
     _persistPlan();
     _seedFromHistory();
   }
@@ -1977,759 +2015,1230 @@ class _LiveStrengthState extends State<LiveStrength> {
   }
 
   @override
-  Widget build(BuildContext c) {
-    final volume = log.volumeKg;
+  Widget build(BuildContext c) => LiveShell(
+        widget.a,
+        private: widget.private,
+        weightKg: widget.weightKg,
+        onFinish: widget.onFinish,
+        result: (elapsed) => _baseResult(widget.a,
+            widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
+            widget.private,
+            strength: log),
+        frame: _frame,
+      );
+
+  LiveFeed get _feed => widget.feed?.call() ?? LiveFeed.none;
+
+  String _name(BuildContext c) =>
+      def?.labelFor(Localizations.localeOf(c).languageCode) ?? key;
+
+  /// The figure's stage above, the numbers below it, the one main button under
+  /// both. The stage takes the room that is left, and the page scrolls when a
+  /// small phone or large text leaves none.
+  Widget _frame(BuildContext c, LiveShellState shell) {
+    final p = P.of(c);
+    final empty = plan.isEmpty;
+    return Column(children: [
+      Expanded(
+        child: CustomScrollView(slivers: [
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(children: [
+              Expanded(child: _stage(c, p, shell)),
+              if (!empty)
+                ColoredBox(
+                  color: p.bg,
+                  child: IgnorePointer(
+                    ignoring: shell.paused,
+                    child: AnimatedOpacity(
+                      opacity: shell.paused ? .35 : 1,
+                      duration: motion(c, Motion.slow),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                            S.x4, S.x3, S.x4, 0),
+                        child: _dock(c, p),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ]),
+      ),
+      Padding(
+        padding: EdgeInsets.fromLTRB(S.x4, S.x3, S.x4,
+            math.max(S.x4, MediaQuery.paddingOf(c).bottom)),
+        child: _bar(c, shell),
+      ),
+    ]);
+  }
+
+  // ── the stage ──
+
+  Widget _stage(BuildContext c, P p, LiveShellState shell) {
     final l = AppLocalizations.of(c);
-    final u = unitsOf(c);
-    // Localized template bakes "KG" in — safe for metric (correct unit), but
-    // imperial bypasses it rather than mislabel a pound figure as kilos; see
-    // the same call at [_body] below.
-    return LiveShell(
-      widget.a,
-      subtitle: volume == null
-          ? (l?.activityLiveSetsCountSubtitle(log.setCount) ??
-              '${log.setCount} SETS')
-          : (u?.isImperial == true
-                ? '${grouped(u!.weightValue(volume))} ${uiText(c, u.weightUnit)} · '
-                      '${l?.activityLiveSetsCountSubtitle(log.setCount) ?? '${log.setCount} SETS'}'
-                : (l?.activityLiveVolumeSetsSubtitle(grouped(volume), log.setCount) ??
-                  '${grouped(volume)} KG · ${log.setCount} SETS')),
-      private: widget.private,
-      weightKg: widget.weightKg,
-      onFinish: widget.onFinish,
-      result: (elapsed) => _baseResult(widget.a,
-          widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
-          widget.private,
-          strength: log),
-      footer: (ctx) => plan.isEmpty
-          ? BigButton(
-              AppLocalizations.of(ctx)?.activityExercisePickerChooseTitle ??
-                  'Choose exercise',
-              icon: LucideIcons.search,
-              color: C.purple,
-              onTap: addExercise,
-            )
-          : restLeft.value > 0
-          ? Row(children: [
-              Expanded(
-                child: BigButton('+30s',
-                    color: C.teal,
-                    soft: true,
-                    // No `setState`: nothing on the shell changes shape while
-                    // the countdown stays above zero, and the ring listens.
-                    onTap: () {
-                      final end = _restEnd;
-                      if (end == null) return;
-                      _setRest(end + 30 * 1000, _restTotal + 30);
-                    }),
+    final empty = plan.isEmpty;
+    return ColoredBox(
+      color: p.stage,
+      child: Stack(fit: StackFit.passthrough, children: [
+        // Full when the rest starts, empty when it is over.
+        Positioned.fill(
+          child: ValueListenableBuilder<int>(
+            valueListenable: restLeft,
+            builder: (_, left, _) => Align(
+              alignment: Alignment.bottomCenter,
+              child: AnimatedFractionallySizedBox(
+                duration: motion(c, left == _restTotal ? Motion.slow : Motion.tick),
+                heightFactor: left <= 0 ? 0 : math.min(1, left / _restTotal),
+                widthFactor: 1,
+                child: ColoredBox(color: p.stageRest),
               ),
-              const SizedBox(width: S.x3),
-              Expanded(
-                child: BigButton(
-                    AppLocalizations.of(ctx)?.activityLiveSkipRest ??
-                        'Skip rest',
-                    icon: LucideIcons.skipForward,
-                    color: C.teal,
-                    onTap: () {
-                      _clearRest();
-                      setState(() {});
-                    }),
-              ),
-            ])
-          : BigButton(AppLocalizations.of(ctx)?.activityLiveLogSet ?? 'Log set',
-              icon: LucideIcons.plus, color: C.purple, onTap: logSet),
-      // Nothing here is measured: the sets, reps and load are typed, and the
-      // only things that follow the clock are the duration readout and the
-      // heart-rate block, which each ask for the tick through [LiveTick].
-      bodyFollowsClock: false,
-      body: (ctx, _) => _body(ctx),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(top: MediaQuery.paddingOf(c).top),
+          child: Column(children: [
+            _head(c, p, shell),
+            LiveTick((_, _) => _feed.warmupNudge && !_warmupFolded
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
+                    child: _WarmupNote(
+                        onFold: () => setState(() => _warmupFolded = true)),
+                  )
+                : const SizedBox.shrink()),
+            if (!empty) _title(c, p, shell),
+            Expanded(
+              child: Stack(fit: StackFit.passthrough, children: [
+                if (empty)
+                  _empty(c, p, shell)
+                else
+                  Swipes(
+                    onPrevious: () => goExercise(index - 1),
+                    onNext: () => goExercise(index + 1),
+                    child: _arena(c, p, shell),
+                  ),
+                if (shell.paused)
+                  Positioned.fill(
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: S.x6, vertical: S.x3),
+                        decoration:
+                            BoxDecoration(color: p.bg, borderRadius: R.rLg),
+                        child: Text(
+                            LiveDraft.current?.pausedByAuto == true
+                                ? (l?.activityLiveAutoPaused ?? 'Auto-paused')
+                                : (l?.activityLivePaused ?? 'Paused'),
+                            style: F.t1.copyWith(color: p.ink)),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
     );
   }
 
-  Widget _body(BuildContext c) {
-    final p = P.of(c);
+  /// Minimise, the session clock with the totals under it, pause.
+  Widget _head(BuildContext c, P p, LiveShellState shell) {
     final l = AppLocalizations.of(c);
-    final u = unitsOf(c);
-    // The running session clock. Strength is otherwise clock-free on purpose —
-    // the set list is typed and must not redraw once a second — so only this
-    // readout and the heart-rate block below follow the tick, through
-    // [LiveTick]. The duration was recorded all along but, unlike every other
-    // activity, never shown live here (#1147). The painted text is
-    // [ExcludeSemantics] for the same reason [bigNum] carries it: a 1 Hz
-    // readout left in the tree re-announces itself every second and makes a
-    // screen reader unusable for the whole session. The spoken value moves
-    // once a minute instead, so the duration stays readable.
-    final duration = LiveTick((_, elapsed) => _DurationSem(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(S.x1, S.x1, S.x3, 0),
+      child: Row(children: [
+        Pressable(
+          semanticLabel: l?.activityLiveMinimiseLabel ?? 'Minimise',
+          onTap: () => Navigator.maybePop(c),
+          child: Icon(LucideIcons.chevronDown, size: 24, color: p.ink),
+        ),
+        const SizedBox(width: S.x1),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              if (plan.isNotEmpty) Flexible(child: _clock(p, F.t1)),
+              if (widget.private) ...[
+                const SizedBox(width: S.x2),
+                Icon(LucideIcons.lock, size: 15, color: p.stageInk2),
+              ],
+            ]),
+            if (logged.isNotEmpty)
+              Text(_totals(c), style: F.cap.copyWith(color: p.stageInk2)),
+          ]),
+        ),
+        const SizedBox(width: S.x3),
+        Pressable(
+          semanticLabel: shell.paused
+              ? (l?.activityLiveResumeLabel ?? 'Resume')
+              : (l?.activityLivePauseLabel ?? 'Pause'),
+          onTap: shell.togglePause,
+          child: Container(
+            width: S.x12,
+            height: S.x12,
+            decoration: BoxDecoration(color: p.bg, shape: BoxShape.circle),
+            child: Icon(shell.paused ? LucideIcons.play : LucideIcons.pause,
+                size: 21, color: p.ink),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// The painted text is [ExcludeSemantics]: a 1 Hz readout left in the tree
+  /// re-announces itself every second. The spoken value moves once a minute.
+  Widget _clock(P p, TextStyle style) => LiveTick((c, elapsed) {
+        final l = AppLocalizations.of(c);
+        return _DurationSem(
           elapsed: elapsed,
           label: l?.activityLiveDurationHeader ?? 'DURATION',
           minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
               '${elapsed ~/ 60} min',
           child: ExcludeSemantics(
-            child: Column(children: [
-              Text(l?.activityLiveDurationHeader ?? 'DURATION',
-                  style: F.over.copyWith(color: p.ink3)),
-              const SizedBox(height: S.x1),
-              Text(clock(elapsed), style: F.n24.copyWith(color: p.ink)),
-            ]),
-          ),
-        ));
-    if (plan.isEmpty) {
-      return Column(children: [
-        duration,
-        const SizedBox(height: S.x5),
-        LiveTick((_, _) => LiveHeart(widget.feed?.call() ?? LiveFeed.none)),
-      ]);
-    }
-    final volume = log.volumeKg;
-    final hist = widget.history[key];
-    return Column(children: [
-      duration,
-      const SizedBox(height: S.x4),
-      // running totals — the numbers that actually matter here
-      Row(children: [
-        Expanded(
-            child: _total(
-                p,
-                volume == null
-                    ? (l?.activityLiveBwAbbrev ?? 'BW')
-                    : grouped(u?.weightValue(volume) ?? volume),
-                volume == null
-                    ? (l?.activityLiveBodyweightOnly ?? 'bodyweight only')
-                    : (u?.isImperial == true
-                          ? (l?.presentationVolumeUnit(
-                                  uiText(c, u!.weightUnit),
-                                ) ??
-                                '${u!.weightUnit} volume')
-                          : (l?.activityLiveKgVolumeUnit ?? 'kg volume')),
-              ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(_short(elapsed),
+                  textScaler: _numberScale(c),
+                  style: style.copyWith(
+                      color: p.ink,
+                      fontFeatures: const [FontFeature.tabularFigures()])),
             ),
-            Container(width: 1, height: 26, color: p.line),
-        Expanded(child: _total(p, '${log.setCount}', l?.activityLiveSetsUnit ?? 'sets')),
-        Container(width: 1, height: 26, color: p.line),
-        Expanded(child: _total(p, '${log.repCount}', l?.activityLiveRepsUnit ?? 'reps')),
-      ]),
-      const SizedBox(height: S.x5),
-
-      // exercise navigation
-      Row(children: [
-        Pressable(
-          semanticLabel: l?.activityLivePreviousExercise ?? 'Previous exercise',
-          onTap: index == 0 ? null : () => goExercise(index - 1),
-          child: Icon(LucideIcons.chevronLeft,
-              size: 20, color: index == 0 ? p.line : p.ink3),
-        ),
-        Expanded(
-          child: Pressable(
-            semanticLabel:
-                l?.activityLiveChangeExercise ?? 'Change exercise',
-            onTap: changeExercise,
-            child: Column(children: [
-              Text(
-                  l?.activityLiveExerciseOf(index + 1, plan.length) ??
-                      'EXERCISE ${index + 1} OF ${plan.length}',
-                  style: F.over.copyWith(color: p.ink3)),
-              const SizedBox(height: S.x1),
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(
-                  child: Text(
-                      def?.labelFor(
-                              Localizations.localeOf(c).languageCode) ??
-                          key,
-                      textAlign: TextAlign.center,
-                      style: F.t2.copyWith(color: p.ink)),
-                ),
-                const SizedBox(width: S.x2),
-                Icon(LucideIcons.chevronsUpDown, size: 15, color: p.ink3),
-              ]),
-            ]),
           ),
-        ),
-        Pressable(
-          semanticLabel: l?.activityLiveNextExercise ?? 'Next exercise',
-          onTap:
-              index == plan.length - 1 ? null : () => goExercise(index + 1),
-          child: Icon(LucideIcons.chevronRight,
-              size: 20, color: index == plan.length - 1 ? p.line : p.ink3),
-        ),
-      ]),
+        );
+      });
+
+  String _totals(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final u = unitsOf(c);
+    final volume = log.volumeKg;
+    final sets = log.setCount, reps = log.repCount;
+    return [
+      volume == null
+          ? uiText(c, 'Bodyweight')
+          : '${grouped(u?.weightValue(volume) ?? volume)} '
+              '${uiText(c, u?.weightUnit ?? 'kg')}',
+      '$sets ${l?.activitySummarySetUnit(sets) ?? 'sets'}',
+      l?.activityLiveRepsOnly(reps) ?? '$reps reps',
+    ].join(' · ');
+  }
+
+  /// Which exercise this is, and the heart rate.
+  Widget _title(BuildContext c, P p, LiveShellState shell) {
+    final l = AppLocalizations.of(c);
+    final name = _name(c);
+    Widget step(IconData icon, String label, int to) => Pressable(
+          semanticLabel: label,
+          onTap: to < 0 || to >= plan.length ? null : () => goExercise(to),
+          child: Icon(icon,
+              size: 21,
+              color: to < 0 || to >= plan.length
+                  ? p.ink.withValues(alpha: .28)
+                  : p.ink),
+        );
+    final exercise =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Pressable(
-        onTap: addExercise,
+        semanticLabel: l?.activityLiveChangeExercise ?? 'Change exercise',
+        onTap: changeExercise,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(LucideIcons.plus, size: 15, color: p.on(C.purple)),
-          const SizedBox(width: S.x1),
-          Text(l?.activityLiveAddExerciseTitle ?? 'Add exercise',
-              style: F.cap.copyWith(
-                  color: p.on(C.purple), fontWeight: FontWeight.w600)),
+          Flexible(
+            child: Text(name,
+                textScaler: _numberScale(c),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: (name.length > 18 ? F.t2 : F.t1).copyWith(color: p.ink)),
+          ),
+          const SizedBox(width: S.x2),
+          Icon(LucideIcons.chevronsUpDown, size: 18, color: p.stageInk2),
         ]),
       ),
-      const SizedBox(height: S.x4),
+      // The arrow lines up with the name, not its touch area.
+      Transform.translate(
+        offset: const Offset(-S.x3, 0),
+        child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center, children: [
+        step(LucideIcons.chevronLeft,
+            l?.activityLivePreviousExercise ?? 'Previous exercise', index - 1),
+        Text(
+            l?.streakTiersOf(index + 1, plan.length) ??
+                '${index + 1} of ${plan.length}',
+            style: F.body.copyWith(color: p.stageInk2)),
+        step(LucideIcons.chevronRight,
+            l?.activityLiveNextExercise ?? 'Next exercise', index + 1),
+        Pressable(
+          semanticLabel: l?.activityLiveAddExerciseTitle ?? 'Add exercise',
+          onTap: addExercise,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: S.x3),
+            // Its label says it in full.
+            child: ExcludeSemantics(
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(LucideIcons.plus, size: 16, color: p.ink),
+              const SizedBox(width: S.x1),
+              Text(l?.nutritionAddAction ?? 'Add',
+                  style: F.body
+                      .copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+            ])),
+          ),
+        ),
+      ])),
+    ]);
+    final heart = _heart(p, shell);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, 0),
+      child: bigText(c)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                exercise,
+                Align(alignment: Alignment.centerLeft, child: heart),
+              ])
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(child: exercise),
+              const SizedBox(width: S.x3),
+              ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 132),
+                  child: heart),
+            ]),
+    );
+  }
 
-      // set dots — one per set logged for this exercise, plus the one in hand
-      Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(setsHere.length + 1, (i) {
-          final filled = i < setsHere.length;
-          return Container(
-            margin: const EdgeInsets.symmetric(horizontal: S.x1),
-            width: filled ? 11 : 9,
-            height: filled ? 11 : 9,
-            decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: filled ? p.on(C.purple) : null,
-                border:
-                    filled ? null : Border.all(color: p.line, width: 1.6)),
-          );
-        }),
-      ),
-      const SizedBox(height: S.x2),
-      // Tabular: this counts up mid-lift, and proportional digits made the
-      // label shuffle sideways on every set.
-      Text(l?.activityLiveSetNumber(setsHere.length + 1) ??
-              'Set ${setsHere.length + 1}',
-          style: F.cap.copyWith(
-              color: p.ink3,
-              fontFeatures: const [FontFeature.tabularFigures()])),
-      const SizedBox(height: S.x6),
-
-      if (restLeft.value > 0)
-        ValueListenableBuilder<int>(
-          valueListenable: restLeft,
-          builder: (_, _, _) => _rest_(p, c),
-        )
-      else
-        ..._entry(p, c),
-
-      const SizedBox(height: S.x6),
-      if (setsHere.isNotEmpty) ...[
-        Align(
-            alignment: Alignment.centerLeft,
-            child: Text(l?.activityLiveThisExerciseLabel ?? 'THIS EXERCISE',
-                style: F.over.copyWith(color: p.ink3))),
-        const SizedBox(height: S.x3),
-        Surface(
-          pad: const EdgeInsets.symmetric(horizontal: S.x4),
-          child: Column(children: [
-            for (var i = 0; i < setsHere.length; i++) ...[
-              Pressable(
-                onTap: () => _editLoggedSet(c, setsHere[i], u, setNumber: i + 1),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: S.x3),
+  /// The heart rate and the time in each zone at a glance. All of it is one
+  /// tap away.
+  Widget _heart(P p, LiveShellState shell) => LiveTick((c, _) {
+        final l = AppLocalizations.of(c);
+        final feed = _feed;
+        final hr = feed.hr, zone = feed.zone;
+        final note = hr != null
+            ? (zone == null ? null : l?.activityLiveZoneLabel(zone) ?? 'Zone $zone')
+            : feed.bandConnected
+                ? (l?.activityLiveNoHrYetTitle ?? 'No heart rate yet')
+                : (l?.devicesNotConnected ?? 'Not connected');
+        final end = bigText(c) ? CrossAxisAlignment.start : CrossAxisAlignment.end;
+        final cols = ZoneRows.cols(p);
+        return Pressable(
+          onTap: () => _showHeart(c, shell),
+          child: Column(crossAxisAlignment: end, children: [
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              if (feed.warmupNudge && _warmupFolded) ...[
+                Icon(LucideIcons.flame, size: 18, color: p.ink),
+                const SizedBox(width: S.x1),
+              ],
+              Icon(hr == null ? LucideIcons.heartOff : LucideIcons.heart,
+                  size: 20, color: p.ink),
+              if (hr != null) ...[
+                const SizedBox(width: S.x1),
+                Text('$hr',
+                    textScaler: _numberScale(c),
+                    style: F.n34.copyWith(color: p.ink)),
+              ],
+            ]),
+            if (note != null)
+              Text(note,
+                  textAlign: bigText(c) ? TextAlign.start : TextAlign.end,
+                  style: F.cap.copyWith(color: p.stageInk2)),
+            if (feed.zoneMinutes.length == 5 && feed.zoneMinutes.any((m) => m > 0))
+              Padding(
+                padding: const EdgeInsets.only(top: S.x1),
+                child: SizedBox(
+                  width: 84,
+                  height: 5,
                   child: Row(children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                          color: p.wash(C.purple), borderRadius: R.rSm),
-                      child: Text('${i + 1}',
-                          style: F.over.copyWith(color: p.on(C.purple))),
-                    ),
-                    const SizedBox(width: S.x3),
-                    Expanded(
-                      child: Text(
-                        setsHere[i].loadKg == null
-                            ? (l?.activityLiveRepsBodyweightRow(
-                                    setsHere[i].reps) ??
-                                '${setsHere[i].reps} reps · bodyweight')
-                            : '${_fmt(setsHere[i].loadKg!, u)} '
-                                '${uiText(c, u?.weightUnit ?? 'kg')} × '
-                                '${setsHere[i].reps}',
-                        style: F.body.copyWith(color: p.ink),
-                      ),
-                    ),
-                    if (setsHere[i].rpe != null)
-                      Text(l?.activitySummaryRpeValue(setsHere[i].rpe!) ?? 'RPE ${setsHere[i].rpe}',
-                          style: F.cap.copyWith(color: p.ink3)),
-                    if (setsHere[i].volume != null) ...[
-                      const SizedBox(width: S.x3),
-                      Text(
-                        '${grouped(u?.weightValue(setsHere[i].volume!) ?? setsHere[i].volume!)} '
-                        '${uiText(c, u?.weightUnit ?? 'kg')}',
-                        style: F.cap.copyWith(
-                            color: p.ink2, fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                    const SizedBox(width: S.x2),
-                    Icon(LucideIcons.pencil, size: 13, color: p.ink3),
+                    for (var i = 0; i < 5; i++)
+                      if (feed.zoneMinutes[i] > 0)
+                        Expanded(
+                          flex: math.max(1, (feed.zoneMinutes[i] * 60).round()),
+                          child: Container(
+                            margin: const EdgeInsets.only(right: 2),
+                            decoration: BoxDecoration(
+                                color: cols[i], borderRadius: R.rSm),
+                          ),
+                        ),
                   ]),
                 ),
               ),
-              if (i < setsHere.length - 1) Divider(color: p.line, height: 1),
-            ],
           ]),
+        );
+      });
+
+  Future<void> _showHeart(BuildContext c, LiveShellState shell) => _liveSheet(
+        c,
+        (_) => ValueListenableBuilder<int>(
+          valueListenable: shell.clock,
+          builder: (_, _, _) => LiveHeart(_feed),
         ),
-        const SizedBox(height: S.x5),
-      ],
+      );
 
-      // references
-      if (hist?.previous != null || hist?.best != null) ...[
-        Row(children: [
-          Expanded(
-              child: _ref(c, p, l?.activityLivePreviousLabel ?? 'Previous',
-                  hist?.previous)),
-          const SizedBox(width: S.x3),
-          Expanded(
-              child: _ref(c, p, l?.activityLiveBestLabel ?? 'Best',
-                  hist?.best, gold: true)),
-        ]),
-        const SizedBox(height: S.x5),
-      ],
-      LiveTick((_, _) => LiveHeart(widget.feed?.call() ?? LiveFeed.none)),
-    ]);
-  }
-
-  List<Widget> _entry(P p, BuildContext c) {
-    final l = AppLocalizations.of(c);
-    final u = unitsOf(c);
-    final stepKg = u?.loadStepKg(def?.step ?? 2.5) ?? (def?.step ?? 2.5);
-    return [
-        _stepper(
-            c,
-            p,
-            l?.activityLiveWeightLabel ?? 'WEIGHT',
-            bodyweight ? (l?.activityLiveBwAbbrev ?? 'BW') : _fmt(kg, u),
-            bodyweight ? '' : (u?.weightUnit ?? 'kg'),
-            () => _stepLoad(c, -stepKg, u),
-            () => _stepLoad(c, stepKg, u),
-            onTapValue: () => _editWeight(c, u)),
-        const SizedBox(height: S.x3),
-        Row(
+  /// Nothing chosen yet: the clock and the heart rate already run.
+  Widget _empty(BuildContext c, P p, LiveShellState shell) => Padding(
+        padding: const EdgeInsets.all(S.x6),
+        child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (!bodyweight) ...[
-              Pressable(
-                onTap: () => _editWeight(c, u),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(LucideIcons.pencil, size: 13, color: p.on(C.purple)),
-                  const SizedBox(width: S.x1),
-                  Text(uiText(c, 'Custom weight'),
-                      style: F.cap.copyWith(color: p.on(C.purple))),
-                ]),
-              ),
-              const SizedBox(width: S.x3),
-              Text('·', style: F.cap.copyWith(color: p.ink3)),
-              const SizedBox(width: S.x3),
-            ],
-            Pressable(
-              onTap: () => setState(() => bodyweight = !bodyweight),
-              child: Text(
-                  bodyweight
-                      ? (l?.activityLiveBodyweightExcludedNote ??
-                          'Bodyweight — left out of volume')
-                      : (l?.activityLiveLogAsBodyweight ?? 'Log as bodyweight'),
-                  style: F.cap.copyWith(color: p.on(C.purple))),
-            ),
+            _clock(p, F.n120),
+            const SizedBox(height: S.x6),
+            LiveTick((_, _) => LiveHeart(_feed)),
           ],
         ),
-        const SizedBox(height: S.x5),
-        _stepper(
-            c,
-            p,
-            l?.activityLiveRepsLabel ?? 'REPS',
-            '$reps',
-            '',
-            () => _stepReps(c, -1),
-            () => _stepReps(c, 1),
-            onTapValue: () => _editReps(c)),
-        const SizedBox(height: S.x5),
-        _restStepper(p, l),
-        const SizedBox(height: S.x5),
-        Align(
-            alignment: Alignment.centerLeft,
-            child: Text(l?.activityLiveEffortRpeHeader ?? 'EFFORT (RPE)',
-                style: F.over.copyWith(color: p.ink3))),
-        const SizedBox(height: S.x3),
-        Row(
-          children: List.generate(5, (i) {
-            final v = i + 6; // Borg CR-10 reps-in-reserve range
-            final on = rpe == v;
-            const cols = [C.green, C.teal, C.blue, C.orange, C.red];
-            return Expanded(
-              child: Semantics(
-                selected: on,
-                child: Pressable(
-                semanticLabel:
-                    l?.activitySummaryRpeValue(v) ?? 'RPE $v',
-                onTap: () => setState(() => rpe = on ? null : v),
-                child: Container(
-                  margin: EdgeInsets.only(right: i == 4 ? 0 : S.x2),
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                      color: on ? p.fill(cols[i]) : p.wash(cols[i]),
-                      borderRadius: R.rMd),
-                  child: Text('$v',
-                      style: F.head.copyWith(
-                          color: on ? p.inkOnFill : p.on(cols[i]))),
-                ),
-              )),
-            );
-          }),
-        ),
-      ];
-  }
+      );
 
-  /// The rest that follows each set of this exercise, kept for next time. Laid
-  /// out like [_stepper], but the value shrinks to fit rather than being cut:
-  /// five characters are wider than any load at large text.
-  Widget _restStepper(P p, AppLocalizations? l) {
-    final label = l?.activityLiveRestWord ?? 'Rest';
-    final sec = restSecFor(key);
-    void step(int by) => setState(() => saveRestSec(key, restSecFor(key) + by));
-    return Column(children: [
-      Text(l?.activitySummaryRestHeader ?? 'REST',
-          style: F.over.copyWith(color: p.ink3)),
-      const SizedBox(height: S.x3),
-      Row(children: [
-        counterButton(
-            p,
-            LucideIcons.minus,
-            sec > kMinRestSec ? p.ink : p.ink3,
-            l?.activityLiveDecrease(label) ?? '$label down',
-            () => step(-kRestStepSec)),
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(clock(sec), style: F.n48.copyWith(color: p.ink)),
+  /// The figure moves while it is your turn and holds still while you rest.
+  Widget _arena(BuildContext c, P p, LiveShellState shell) {
+    final resting = restLeft.value > 0;
+    final beside = bigText(c);
+    final still = resting || shell.paused || !Motion.enabled(c);
+    final figure = KeyedSubtree(
+      key: _figure,
+      child: MediaQuery(
+        // Both the 3D figure and the drawing stand still for this.
+        data: MediaQuery.of(c).copyWith(disableAnimations: still),
+        child: LayoutBuilder(
+          builder: (_, box) =>
+              ExerciseFigure(key, color: p.stageInk2, height: box.maxHeight),
+        ),
+      ),
+    );
+    return Stack(fit: StackFit.passthrough, children: [
+      // Its height when the page has none to spare.
+      const SizedBox(height: 160, width: double.infinity),
+      AnimatedPositioned(
+        duration: motion(c, Motion.slow),
+        left: S.x3,
+        right: S.x3,
+        // Clear of the countdown above it, or next to it with large text.
+        top: resting && !beside ? 128 : S.x2,
+        bottom: S.x3,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: FractionallySizedBox(
+            widthFactor: resting && beside ? .5 : 1,
+            child: AnimatedOpacity(
+              opacity: shell.paused ? .3 : 1,
+              duration: motion(c, Motion.slow),
+              child: figure,
+            ),
           ),
         ),
-        counterButton(
-            p,
-            LucideIcons.plus,
-            sec < kMaxRestSec ? p.ink : p.ink3,
-            l?.activityLiveIncrease(label) ?? '$label up',
-            () => step(kRestStepSec)),
-      ]),
+      ),
+      if (resting)
+        Positioned.fill(
+          left: S.x4,
+          right: S.x4,
+          child: Align(
+            alignment: beside ? Alignment.centerLeft : Alignment.topCenter,
+            child: FractionallySizedBox(
+              widthFactor: beside ? .5 : 1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                // Silent every second; the end of the rest is announced.
+                child: ExcludeSemantics(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: restLeft,
+                    builder: (_, left, _) => Text(_short(math.max(0, left)),
+                        textScaler: TextScaler.noScaling,
+                        style: F.n120.copyWith(color: p.ink)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
     ]);
   }
 
-  Widget _rest_(P p, BuildContext c) {
-    final l = AppLocalizations.of(c);
+  // ── the numbers ──
+
+  Widget _dock(BuildContext c, P p) {
     final u = unitsOf(c);
-    return Column(children: [
-        Text(l?.activityLiveRestingHeader ?? 'RESTING',
-            style: F.over.copyWith(color: p.on(C.teal))),
-        const SizedBox(height: S.x3),
-        SizedBox(
-          width: 170,
-          height: 170,
-          child: Stack(alignment: Alignment.center, children: [
-            CustomPaint(
-                size: const Size(170, 170),
-                painter:
-                    Ring(restLeft.value / _restTotal, p.on(C.teal), p.track)),
-            Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(clock(restLeft.value), style: F.n34.copyWith(color: p.ink)),
-              if (logged.isNotEmpty)
-                Pressable(
-                  onTap: () => _editLoggedSet(c, logged.last, u,
-                      setNumber: setsHere.length),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: S.x2, vertical: S.x1),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            logged.last.loadKg == null
-                                ? (l?.activityLiveRepsLoggedBodyweight(
-                                        logged.last.reps) ??
-                                    '${logged.last.reps} reps logged')
-                                : (u?.isImperial == true
-                                    ? (l?.presentationWeightRepsLogged(
-                                            _fmt(logged.last.loadKg!, u),
-                                            uiText(c, u!.weightUnit),
-                                            logged.last.reps,
-                                          ) ??
-                                        '${_fmt(logged.last.loadKg!, u)} ${u!.weightUnit} × ${logged.last.reps} logged')
-                                    : (l?.activityLiveWeightRepsLogged(
-                                            _fmt(logged.last.loadKg!),
-                                            logged.last.reps) ??
-                                        '${_fmt(logged.last.loadKg!)} kg × '
-                                            '${logged.last.reps} logged')),
-                            style: F.cap.copyWith(color: p.ink3),
-                          ),
-                        ),
-                        const SizedBox(width: S.x1),
-                        Icon(LucideIcons.pencil, size: 12, color: p.on(C.teal)),
-                      ],
-                    ),
-                  ),
-                ),
-            ]),
-          ]),
-        ),
-      ]);
+    final rail = _rail(c, p, u);
+    final pad = _SetPad(
+      (kg: kg, bodyweight: bodyweight, reps: reps, rpe: rpe),
+      onChanged: (e) => setState(() {
+        kg = e.kg;
+        bodyweight = e.bodyweight;
+        reps = e.reps;
+        rpe = e.rpe;
+      }),
+      step: def?.step ?? 2.5,
+      // A set just logged can still get its effort: tap it.
+      showRpe: restLeft.value <= 0,
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!bigText(c)) ...[rail, const SizedBox(height: S.x3)],
+      pad,
+      if (restLeft.value <= 0) ...[const SizedBox(height: S.x3), _restRow(c, p)],
+      if (bigText(c)) ...[const SizedBox(height: S.x5), rail],
+    ]);
   }
 
-  Future<void> _editLoggedSet(
-      BuildContext c, LoggedSet targetSet, UnitsController? u,
-      {int setNumber = 1}) async {
-    final res = await showEditSetDialog(
+  /// The rest that follows each set of this exercise, kept for next time.
+  Widget _restRow(BuildContext c, P p) {
+    final l = AppLocalizations.of(c);
+    final label = l?.activityLiveRestWord ?? 'Rest';
+    final sec = restSecFor(key);
+    Widget button(int way) {
+      final can = way < 0 ? sec > kMinRestSec : sec < kMaxRestSec;
+      return Pressable(
+        semanticLabel: way < 0
+            ? (l?.activityLiveDecrease(label) ?? '$label down')
+            : (l?.activityLiveIncrease(label) ?? '$label up'),
+        onTap: () => setState(
+            () => saveRestSec(key, restSecFor(key) + way * kRestStepSec)),
+        child: Container(
+          width: S.x16,
+          height: 46,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: p.card2, borderRadius: R.rMd),
+          child: Icon(way < 0 ? LucideIcons.minus : LucideIcons.plus,
+              size: 21, color: can ? p.ink : p.ink3),
+        ),
+      );
+    }
+
+    return Row(children: [
+      Expanded(
+        child: Wrap(spacing: S.x3, children: [
+          Text(label,
+              style:
+                  F.body.copyWith(color: p.ink2, fontWeight: FontWeight.w600)),
+          Text(_short(sec),
+              style:
+                  F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+      button(-1),
+      const SizedBox(width: S.x2),
+      button(1),
+    ]);
+  }
+
+  /// What was done last time and at best, then the sets of this exercise.
+  Widget _rail(BuildContext c, P p, UnitsController? u) {
+    final l = AppLocalizations.of(c);
+    final hist = widget.history[key];
+    final sets = setsHere;
+    final big = bigText(c);
+    final known = hist?.previous != null || hist?.best != null;
+    Widget ref(String label, LoggedSet s) => Text.rich(
+          TextSpan(children: [
+            TextSpan(text: '$label  '),
+            TextSpan(
+                text: _load(c, s, u),
+                style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
+          ]),
+          style: F.cap.copyWith(color: p.ink2),
+        );
+    final refs = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (hist?.previous case final s?)
+          ref(l?.activityLivePreviousLabel ?? 'Previous', s),
+        if (hist?.best case final s?)
+          ref(l?.activityLiveBestLabel ?? 'Best', s),
+      ],
+    );
+    final chips = [
+      for (var i = 0; i < sets.length; i++) _chip(c, p, u, sets[i], i + 1),
+    ];
+    if (big) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        refs,
+        for (final chip in chips)
+          Padding(
+              padding: const EdgeInsets.only(top: S.x2),
+              child: Align(alignment: Alignment.centerLeft, child: chip)),
+      ]);
+    }
+    return ConstrainedBox(
+      // Kept when empty, so the stage is the same size for every exercise.
+      constraints: const BoxConstraints(minHeight: S.x12),
+      child: Row(children: [
+        refs,
+        Expanded(
+          // Sets scrolled past fade out next to the numbers before them.
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (r) => LinearGradient(
+              colors: [p.ink.withValues(alpha: known ? 0 : 1), p.ink],
+            ).createShader(Rect.fromLTWH(0, 0, S.x3, r.height)),
+            child: SingleChildScrollView(
+              controller: _sets,
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.only(left: known ? S.x3 : 0),
+              child: Row(children: [
+                for (final chip in chips)
+                  Padding(
+                      padding: const EdgeInsets.only(right: S.x2), child: chip),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _chip(BuildContext c, P p, UnitsController? u, LoggedSet s, int n) {
+    final l = AppLocalizations.of(c);
+    final fresh = restLeft.value > 0 && identical(s, logged.last);
+    return Pressable(
+      onTap: () => _editLoggedSet(c, s, n),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: S.x12),
+        padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x1),
+        decoration: BoxDecoration(
+            color: fresh ? p.wash(C.teal, strength: 2) : p.card2,
+            borderRadius: R.rMd),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('$n', style: F.cap.copyWith(color: p.ink2)),
+          const SizedBox(width: S.x2),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_load(c, s, u), style: F.head.copyWith(color: p.ink)),
+                Text(
+                  [
+                    if (s.volume case final v?)
+                      '${grouped(u?.weightValue(v) ?? v)} '
+                          '${uiText(c, u?.weightUnit ?? 'kg')}'
+                    else
+                      uiText(c, 'Bodyweight'),
+                    if (s.rpe case final r?)
+                      l?.activitySummaryRpeValue(r) ?? 'RPE $r',
+                  ].join(' · '),
+                  style: F.cap.copyWith(color: p.ink2),
+                ),
+              ],
+            ),
+          ),
+          if (fresh) ...[
+            const SizedBox(width: S.x2),
+            Icon(LucideIcons.pencil, size: 15, color: p.ink),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  String _load(BuildContext c, LoggedSet s, UnitsController? u) =>
+      s.loadKg == null
+          ? (AppLocalizations.of(c)?.activityLiveRepsOnly(s.reps) ??
+              '${s.reps} reps')
+          : '${_loadText(s.loadKg!, u)} × ${s.reps}';
+
+  Future<void> _editLoggedSet(BuildContext c, LoggedSet target, int n) async {
+    final title = '${_name(c)}, '
+        '${AppLocalizations.of(c)?.activityLiveSetNumber(n) ?? 'Set $n'}';
+    final step = def?.step ?? 2.5;
+    final res = await _liveSheet<EditSetResult>(
       c,
-      set: targetSet,
-      setIndex: setNumber,
-      units: u,
+      (_) => _EditSet(target, title: title, step: step),
     );
     if (!mounted || res == null) return;
+    final idx = logged.indexOf(target);
+    if (idx < 0) return;
+    final latest = idx == logged.length - 1;
     setState(() {
       if (res.deleted) {
-        logged.remove(targetSet);
-      } else {
-        final idx = logged.indexOf(targetSet);
-        final isLatest = idx >= 0 && idx == logged.length - 1;
-        if (idx >= 0) {
-          logged[idx] = targetSet.copyWith(
-            loadKg: res.loadKg,
-            clearLoadKg: res.loadKg == null,
-            reps: res.reps,
-            rpe: res.rpe,
-            clearRpe: res.rpe == null,
-          );
-        }
-        if (isLatest) {
-          if (res.loadKg != null) {
-            kg = res.loadKg!;
-            bodyweight = false;
-          } else {
-            bodyweight = true;
-          }
-          reps = res.reps;
-        }
+        logged.removeAt(idx);
+        if (latest) _clearRest();
+        return;
+      }
+      logged[idx] = target.copyWith(
+        loadKg: res.loadKg,
+        clearLoadKg: res.loadKg == null,
+        reps: res.reps,
+        rpe: res.rpe,
+        clearRpe: res.rpe == null,
+      );
+      if (latest) {
+        kg = res.loadKg ?? kg;
+        bodyweight = res.loadKg == null;
+        reps = res.reps;
       }
     });
     _persist();
   }
 
-  /// Clamped by [stepStrengthLoad]; says so when a press hits a limit.
-  void _stepLoad(BuildContext c, double delta, UnitsController? u) {
-    final next = stepStrengthLoad(kg, delta, u);
-    if (delta != 0 && (delta > 0 ? next <= kg : next >= kg)) {
-      _limitHint(c, strengthLoadRangeText(c, u));
+  // ── the main button ──
+
+  Widget _bar(BuildContext c, LiveShellState shell) {
+    final l = AppLocalizations.of(c);
+    Widget pair(Widget a, Widget b) => Row(children: [
+          Expanded(child: a),
+          const SizedBox(width: S.x3),
+          Expanded(child: b),
+        ]);
+    if (shell.paused) {
+      return pair(
+        BigButton(l?.activityLiveFinishSessionLabel ?? 'Finish session',
+            color: C.red,
+            soft: true,
+            height: S.x16,
+            onTap: () => _confirmFinish(c, shell)),
+        BigButton(l?.activityLiveResumeLabel ?? 'Resume',
+            icon: LucideIcons.play,
+            color: C.purple,
+            height: S.x16,
+            onTap: shell.togglePause),
+      );
     }
-    setState(() => kg = next);
+    if (plan.isEmpty) {
+      return BigButton(
+          l?.activityExercisePickerChooseTitle ?? 'Choose exercise',
+          color: C.purple, height: S.x16, onTap: addExercise);
+    }
+    if (restLeft.value > 0) {
+      return pair(
+        BigButton('+30 s',
+            color: C.teal,
+            soft: true,
+            height: S.x16,
+            // No `setState`: nothing changes shape, and the stage listens.
+            onTap: () {
+              final end = _restEnd;
+              if (end == null) return;
+              _setRest(end + 30 * 1000, _restTotal + 30);
+            }),
+        BigButton(l?.activityLiveSkipRest ?? 'Skip rest',
+            color: C.teal,
+            height: S.x16,
+            onTap: () => setState(_clearRest)),
+      );
+    }
+    final n = setsHere.length + 1;
+    return BigButton(l?.activityLiveLogSetNumber(n) ?? 'Log set $n',
+        color: C.purple, height: S.x16, onTap: logSet);
   }
 
-  void _stepReps(BuildContext c, int delta) {
-    final next = (reps + delta).clamp(1, kMaxStrengthReps);
-    if (next == reps) _limitHint(c, uiText(c, 'Must be 1–200 reps'));
-    setState(() => reps = next);
-  }
-
-  void _limitHint(BuildContext c, String msg) {
-    HapticFeedback.selectionClick();
-    ScaffoldMessenger.maybeOf(c)
-      ?..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  /// One text-field dialog for both weight and reps. [check] returns the value
-  /// to accept or an error to show under the field (never a silent clamp).
-  Future<T?> _numberDialog<T>(
-    BuildContext c, {
-    required String title,
-    required String initial,
-    required bool decimal,
-    String? suffix,
-    String? hint,
-    required ({T? value, String? error}) Function(String text) check,
-  }) async {
-    final ctrl = TextEditingController(text: initial);
+  Future<void> _confirmFinish(BuildContext c, LiveShellState shell) async {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    String? errorText;
-    final picked = await showDialog<T>(
-      context: c,
-      builder: (dc) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          void submit() {
-            final r = check(ctrl.text.trim());
-            if (r.error != null) {
-              setDialogState(() => errorText = r.error);
-              return;
-            }
-            Navigator.of(dc).pop(r.value);
-          }
+    final totals = logged.isEmpty ? null : _totals(c);
+    final yes = await _liveSheet<bool>(
+      c,
+      (s) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(_short(shell.elapsed), style: F.n48.copyWith(color: p.ink)),
+        if (totals != null) ...[
+          const SizedBox(height: S.x2),
+          Text(totals, style: F.body.copyWith(color: p.ink2)),
+        ],
+        const SizedBox(height: S.x6),
+        Row(children: [
+          Expanded(
+            child: BigButton(l?.actionCancel ?? 'Cancel',
+                color: C.purple,
+                soft: true,
+                onTap: () => Navigator.of(s).pop(false)),
+          ),
+          const SizedBox(width: S.x3),
+          Expanded(
+            child: BigButton(
+                l?.activityLiveFinishSessionLabel ?? 'Finish session',
+                color: C.purple,
+                onTap: () => Navigator.of(s).pop(true)),
+          ),
+        ]),
+      ]),
+    );
+    if (yes == true && shell.mounted) await shell.finish();
+  }
+}
 
-          return AlertDialog(
-            backgroundColor: p.card,
-            title: Text(title, style: F.head.copyWith(color: p.ink)),
-            content: TextField(
-              controller: ctrl,
-              autofocus: true,
-              keyboardType: decimal
-                  ? const TextInputType.numberWithOptions(decimal: true)
-                  : TextInputType.number,
-              style: F.body.copyWith(color: p.ink),
-              cursorColor: p.on(C.purple),
-              decoration: InputDecoration(
-                labelText: suffix == null ? title : '$title ($suffix)',
-                labelStyle: F.over.copyWith(color: p.ink3),
-                hintText: hint,
-                hintStyle: F.body.copyWith(color: p.ink3),
-                suffixText: suffix,
-                suffixStyle: F.body.copyWith(color: p.ink3),
-                errorText: errorText,
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: p.line),
-                ),
-                focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: p.on(C.purple)),
-                ),
-              ),
-              onSubmitted: (_) => submit(),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dc).pop(),
-                child: Text(
-                  l?.actionCancel ?? 'Cancel',
-                  style: F.body.copyWith(color: p.ink2),
-                ),
-              ),
-              TextButton(
-                onPressed: submit,
-                child: Text(
-                  l?.actionDone ?? 'Done',
-                  style: F.body.copyWith(
-                    color: p.on(C.purple),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          );
+/// [kg] in the user's unit, to the half pound: 40 kg reads 88 lb, not 88.18.
+String _loadText(double kg, UnitsController? u) => formatStrengthWeight(
+    u?.isImperial == true ? u!.weightToKg('${roundLbHalf(u.weightValue(kg))}')! : kg, u);
+
+/// "1:04", where the lists print "01:04": one digit less is one size larger.
+String _short(int seconds) => clock(seconds).replaceFirst(RegExp('^0'), '');
+
+/// The display numbers are large already; they grow a little with the text.
+TextScaler _numberScale(BuildContext c) =>
+    MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.3);
+
+Future<T?> _liveSheet<T>(BuildContext c, WidgetBuilder body) =>
+    showModalBottomSheet<T>(
+      context: c,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: sheetMotion(c),
+      backgroundColor: P.of(c).bg,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl))),
+      builder: (s) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(S.x4, S.x5, S.x4,
+            S.x5 + MediaQuery.viewPaddingOf(s).bottom),
+        child: body(s),
+      ),
+    );
+
+typedef _Entry = ({double kg, bool bodyweight, int reps, int? rpe});
+
+/// Weight and reps, each with a step down and up, and the effort.
+class _SetPad extends StatelessWidget {
+  final _Entry entry;
+  final ValueChanged<_Entry> onChanged;
+
+  /// Of the exercise, in kg.
+  final double step;
+  final bool showRpe;
+  const _SetPad(this.entry,
+      {required this.onChanged, required this.step, this.showRpe = true});
+
+  void _set({double? kg, bool? bodyweight, int? reps}) => onChanged((
+        kg: kg ?? entry.kg,
+        bodyweight: bodyweight ?? entry.bodyweight,
+        reps: reps ?? entry.reps,
+        rpe: entry.rpe,
+      ));
+
+  /// False at the limit, which is said once and ends a held press.
+  bool _stepLoad(BuildContext c, UnitsController? u, int way) {
+    // Touching the weight means there is one.
+    if (entry.bodyweight) {
+      _set(bodyweight: false);
+      return false;
+    }
+    final next =
+        stepStrengthLoad(entry.kg, way * (u?.loadStepKg(step) ?? step), u);
+    if (way > 0 ? next <= entry.kg : next >= entry.kg) {
+      _hint(c, strengthLoadRangeText(c, u));
+      return false;
+    }
+    _set(kg: next);
+    return true;
+  }
+
+  bool _stepReps(BuildContext c, int way) {
+    final next = (entry.reps + way).clamp(1, kMaxStrengthReps);
+    if (next == entry.reps) {
+      _hint(c, uiText(c, 'Must be 1–200 reps'));
+      return false;
+    }
+    _set(reps: next);
+    return true;
+  }
+
+  void _hint(BuildContext c, String msg) => ScaffoldMessenger.maybeOf(c)
+    ?..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(msg)));
+
+  Future<void> _typeWeight(BuildContext c, UnitsController? u) async {
+    final now = _loadText(entry.kg, u);
+    final typed = await _liveSheet<_Typed>(
+      c,
+      (s) => _NumberPad(
+        initial: now,
+        unit: uiText(s, u?.weightUnit ?? 'kg'),
+        bodyweight: entry.bodyweight,
+        check: (text) {
+          if (text.isEmpty) return (value: null, error: uiText(s, 'Enter a value'));
+          // Unchanged: keep the stored load, not its rounded print.
+          final kg = text == now
+              ? entry.kg
+              : u != null
+                  ? u.weightToKg(text)
+                  : parseTypedNumber(text);
+          if (kg == null) return (value: null, error: uiText(s, 'Invalid number'));
+          return strengthLoadInRange(kg, u)
+              ? (value: kg, error: null)
+              : (value: null, error: strengthLoadRangeText(s, u));
         },
       ),
     );
-    // Not disposed: the dialog's exit animation still builds the field after
-    // this returns, and a bare controller holds nothing once the field is gone.
-    return picked;
+    if (typed == null || !c.mounted) return;
+    _set(kg: typed.value, bodyweight: typed.value == null);
   }
 
-  Future<void> _editWeight(BuildContext c, UnitsController? u) async {
-    final currentText = bodyweight ? '' : _fmt(kg, u);
-    final picked = await _numberDialog<double>(
+  Future<void> _typeReps(BuildContext c) async {
+    final typed = await _liveSheet<_Typed>(
       c,
-      title: AppLocalizations.of(c)?.activityLiveWeightLabel ?? 'Weight',
-      initial: currentText,
-      decimal: true,
-      suffix: u?.weightUnit ?? 'kg',
-      hint: (u?.isImperial ?? false) ? '135' : '60',
-      check: (text) {
-        if (text.isEmpty) return (value: null, error: uiText(c, 'Enter a value'));
-        if (text == currentText) return (value: kg, error: null);
-        final parsed = u != null ? u.weightToKg(text) : parseTypedNumber(text);
-        if (parsed == null) {
-          return (value: null, error: uiText(c, 'Invalid number'));
-        }
-        if (!strengthLoadInRange(parsed, u)) {
-          return (value: null, error: strengthLoadRangeText(c, u));
-        }
-        return (value: parsed, error: null);
-      },
+      (s) => _NumberPad(
+        initial: '${entry.reps}',
+        unit: AppLocalizations.of(s)?.activityLiveRepsUnit ?? 'reps',
+        check: (text) {
+          final n = int.tryParse(text);
+          return n == null || n < 1 || n > kMaxStrengthReps
+              ? (value: null, error: uiText(s, 'Must be 1–200 reps'))
+              : (value: n.toDouble(), error: null);
+        },
+      ),
     );
-    if (!mounted || picked == null) return;
-    setState(() {
-      kg = picked;
-      bodyweight = false;
-    });
+    if (typed == null || !c.mounted) return;
+    _set(reps: typed.value!.round());
   }
 
-  Future<void> _editReps(BuildContext c) async {
-    final picked = await _numberDialog<int>(
-      c,
-      title: AppLocalizations.of(c)?.activityLiveRepsLabel ?? 'Reps',
-      initial: '$reps',
-      decimal: false,
-      check: (text) {
-        final n = int.tryParse(text);
-        if (n == null || n < 1 || n > kMaxStrengthReps) {
-          return (value: null, error: uiText(c, 'Must be 1–200 reps'));
-        }
-        return (value: n, error: null);
-      },
-    );
-    if (!mounted || picked == null) return;
-    setState(() => reps = picked);
-  }
-
-  Widget _stepper(BuildContext c, P p, String label, String value,
-          String unit, VoidCallback minus, VoidCallback plus,
-          {VoidCallback? onTapValue}) {
-    final l = AppLocalizations.of(c);
-    return Column(children: [
-        Text(label, style: F.over.copyWith(color: p.ink3)),
-        const SizedBox(height: S.x3),
-        Row(children: [
-          counterButton(p, LucideIcons.minus, p.ink,
-              l?.activityLiveDecrease(label) ?? '$label down', minus),
-          Expanded(
-            child: onTapValue == null
-                ? bigNum(p, value, unit)
-                : Pressable(
-                    semanticLabel: label,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      onTapValue();
-                    },
-                    child: bigNum(p, value, unit),
-                  ),
-          ),
-          counterButton(p, LucideIcons.plus, p.ink,
-              l?.activityLiveIncrease(label) ?? '$label up', plus),
-        ]),
-      ]);
-  }
-
-  Widget _total(P p, String v, String l) => Column(children: [
-        Text(v, style: F.n17.copyWith(color: p.ink)),
-        Text(l,
-            style: F.over.copyWith(color: p.ink3),
-            textAlign: TextAlign.center),
-      ]);
-
-  Widget _ref(BuildContext c, P p, String label, LoggedSet? s,
-      {bool gold = false}) {
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
     final l = AppLocalizations.of(c);
     final u = unitsOf(c);
-    return Surface(
-        pad: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x3),
-        child: Column(children: [
-          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            if (gold) ...[
-              Icon(LucideIcons.trophy, size: 12, color: p.on(C.yellow)),
-              const SizedBox(width: S.x1),
-            ],
-            Text(label.toUpperCase(),
-                style: F.over
-                    .copyWith(color: gold ? p.on(C.yellow) : p.ink3)),
-          ]),
-          const SizedBox(height: S.x2),
-          Text(
-            s == null
-                ? (l?.activityLiveNoneYet ?? 'None yet')
-                : s.loadKg == null
-                ? (l?.activityLiveRepsOnly(s.reps) ?? '${s.reps} reps')
-                : '${_fmt(s.loadKg!, u)} ${uiText(c, u?.weightUnit ?? 'kg')} × ${s.reps}',
-              style: F.cap
-                  .copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+    final big = bigText(c);
+    final weight = _column(
+      c,
+      p,
+      label: l?.activityLiveWeightLabel ?? 'WEIGHT',
+      value: entry.bodyweight
+          ? (l?.activityLiveBwAbbrev ?? 'BW')
+          : _loadText(entry.kg, u),
+      unit: entry.bodyweight ? '' : uiText(c, u?.weightUnit ?? 'kg'),
+      onType: () => _typeWeight(c, u),
+      onStep: (way) => _stepLoad(c, u, way),
+    );
+    final reps = _column(
+      c,
+      p,
+      label: l?.activityLiveRepsLabel ?? 'REPS',
+      value: '${entry.reps}',
+      unit: l?.activityLiveRepsUnit ?? 'reps',
+      onType: () => _typeReps(c),
+      onStep: (way) => _stepReps(c, way),
+    );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (big) ...[weight, const SizedBox(height: S.x4), reps]
+      else
+        Row(children: [
+          Expanded(child: weight),
+          const SizedBox(width: S.x3),
+          Expanded(child: reps),
         ]),
-      );
+      if (showRpe) ...[const SizedBox(height: S.x3), _effort(c, p, l, big)],
+    ]);
   }
 
-  /// [d] is always in kg (storage unit); [u] converts + rounds for display
-  /// the same way its edit-field does. Null [u] (a golden, or no unit
-  /// context) shows metric untouched.
-  String _fmt(double d, [UnitsController? u]) {
-    final imperial = u?.isImperial ?? false;
-    final v = imperial ? roundLbHalf(u!.weightValue(d)) : (u?.weightValue(d) ?? d);
-    final s = v.toStringAsFixed(2);
-    final r = double.parse(s);
-    if (r == r.roundToDouble()) return r.round().toString();
-    return s.endsWith('0') ? r.toStringAsFixed(1) : s;
+  Widget _column(BuildContext c, P p,
+      {required String label,
+      required String value,
+      required String unit,
+      required VoidCallback onType,
+      required bool Function(int way) onStep}) {
+    final l = AppLocalizations.of(c);
+    Widget button(int way) => Expanded(
+          child: Pressable(
+            semanticLabel: way < 0
+                ? (l?.activityLiveDecrease(label) ?? '$label down')
+                : (l?.activityLiveIncrease(label) ?? '$label up'),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onStep(way);
+            },
+            onHold: () => onStep(way),
+            child: Container(
+              height: 54,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                color: p.card2,
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(way < 0 ? R.lg : S.x1),
+                  right: Radius.circular(way > 0 ? R.lg : S.x1),
+                ),
+              ),
+              child: Icon(way < 0 ? LucideIcons.minus : LucideIcons.plus,
+                  size: 26, color: p.ink),
+            ),
+          ),
+        );
+    return Column(children: [
+      Pressable(
+        semanticLabel: '$label $value $unit'.trim(),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onType();
+        },
+        child: ExcludeSemantics(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(value,
+                    textScaler: _numberScale(c),
+                    style: F.n60.copyWith(color: p.ink)),
+                if (unit.isNotEmpty) ...[
+                  const SizedBox(width: S.x1),
+                  Text(unit, style: F.head.copyWith(color: p.ink2)),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: S.x1),
+      Row(children: [button(-1), const SizedBox(width: 3), button(1)]),
+    ]);
   }
+
+  /// Optional: nothing is chosen for you, and a second tap clears it.
+  Widget _effort(BuildContext c, P p, AppLocalizations? l, bool big) {
+    // Just "RPE", in the words of the language.
+    final word =
+        (l?.activitySummaryRpeValue(6) ?? 'RPE 6').replaceFirst('6', '').trim();
+    final label = Text(word,
+        style: F.body.copyWith(color: p.ink2, fontWeight: FontWeight.w600));
+    final row = Row(children: [
+      if (!big) ...[label, const SizedBox(width: S.x3)],
+      for (var v = 6; v <= 10; v++) ...[
+        if (v > 6) const SizedBox(width: S.x2),
+        Expanded(
+          child: Semantics(
+            selected: entry.rpe == v,
+            child: Pressable(
+              semanticLabel: l?.activitySummaryRpeValue(v) ?? 'RPE $v',
+              onTap: () => onChanged((
+                kg: entry.kg,
+                bodyweight: entry.bodyweight,
+                reps: entry.reps,
+                rpe: entry.rpe == v ? null : v,
+              )),
+              child: Container(
+                height: 46,
+                width: double.infinity,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: entry.rpe == v ? p.fill(C.purple) : p.card2,
+                    borderRadius: R.rMd),
+                child: ExcludeSemantics(
+                  child: Text('$v',
+                      textScaler: _numberScale(c),
+                      style: F.head.copyWith(
+                          color: entry.rpe == v ? p.inkOnFill : p.ink)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ]);
+    return big
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            label,
+            const SizedBox(height: S.x2),
+            row,
+          ])
+        : row;
+  }
+}
+
+/// A null value is bodyweight.
+typedef _Typed = ({double? value});
+
+/// Large keys for a typed number, and bodyweight where there is a weight.
+class _NumberPad extends StatefulWidget {
+  final String initial, unit;
+
+  /// Null when bodyweight is no answer here (reps).
+  final bool? bodyweight;
+
+  /// The value to accept, or what is wrong with the text.
+  final ({double? value, String? error}) Function(String text) check;
+  const _NumberPad(
+      {required this.initial,
+      required this.unit,
+      required this.check,
+      this.bodyweight});
+
+  @override
+  State<_NumberPad> createState() => _NumberPadState();
+}
+
+class _NumberPadState extends State<_NumberPad> {
+  late String text = widget.initial;
+  late bool bodyweight = widget.bodyweight ?? false;
+
+  /// The first key replaces the number that was there.
+  bool fresh = true;
+  String? error;
+
+  void _key(String k) => setState(() {
+        HapticFeedback.selectionClick();
+        error = null;
+        if (bodyweight) {
+          bodyweight = false;
+          fresh = true;
+        }
+        if (fresh) text = '';
+        fresh = false;
+        if (k.isEmpty) {
+          if (text.isNotEmpty) text = text.substring(0, text.length - 1);
+        } else if (text.length < 7 && !(k == '.' && text.contains('.'))) {
+          text += k;
+        }
+      });
+
+  void _done() {
+    if (bodyweight) return Navigator.of(context).pop((value: null));
+    final (:value, error: wrong) = widget.check(text);
+    if (value == null) return setState(() => error = wrong);
+    Navigator.of(context).pop((value: value));
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    Widget mode(String label, bool on, bool value) => Expanded(
+          child: Semantics(
+            selected: on,
+            child: Pressable(
+              onTap: () => setState(() {
+                bodyweight = value;
+                error = null;
+              }),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: S.tap),
+                width: double.infinity,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: on ? p.ink : p.card2, borderRadius: R.rMd),
+                child: Text(label,
+                    style: F.body.copyWith(
+                        color: on ? p.bg : p.ink,
+                        fontWeight: FontWeight.w600)),
+              ),
+            ),
+          ),
+        );
+    Widget key(String k) => Expanded(
+          child: k == '.' && widget.bodyweight == null
+              ? const SizedBox()
+              : Pressable(
+                  semanticLabel: k.isEmpty ? uiText(c, 'Delete') : k,
+                  onTap: () => _key(k),
+                  child: Container(
+                    height: 58,
+                    width: double.infinity,
+                    alignment: Alignment.center,
+                    decoration:
+                        BoxDecoration(color: p.card2, borderRadius: R.rMd),
+                    child: k.isEmpty
+                        ? Icon(LucideIcons.delete, size: 24, color: p.ink)
+                        : ExcludeSemantics(
+                            child: Text(k,
+                                textScaler: _numberScale(c),
+                                style: F.n24.copyWith(color: p.ink))),
+                  ),
+                ),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (widget.bodyweight != null)
+        Row(children: [
+          mode(widget.unit, !bodyweight, false),
+          const SizedBox(width: S.x2),
+          mode(uiText(c, 'Bodyweight'), bodyweight, true),
+        ]),
+      const SizedBox(height: S.x4),
+      Semantics(
+        liveRegion: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                  bodyweight
+                      ? (l?.activityLiveBwAbbrev ?? 'BW')
+                      : text.isEmpty
+                          ? '0'
+                          : text,
+                  textScaler: _numberScale(c),
+                  style: F.n60.copyWith(
+                      color: text.isEmpty && !bodyweight ? p.ink3 : p.ink)),
+              if (!bodyweight) ...[
+                const SizedBox(width: S.x2),
+                Text(widget.unit, style: F.head.copyWith(color: p.ink2)),
+              ],
+            ],
+          ),
+        ),
+      ),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: S.x6),
+        child: error == null
+            ? null
+            : Text(error!,
+                textAlign: TextAlign.center,
+                style: F.cap.copyWith(
+                    color: p.on(C.red), fontWeight: FontWeight.w600)),
+      ),
+      for (final row in const [
+        ['1', '2', '3'],
+        ['4', '5', '6'],
+        ['7', '8', '9'],
+        ['.', '0', ''],
+      ])
+        Padding(
+          padding: const EdgeInsets.only(bottom: S.x2),
+          child: Row(children: [
+            for (final (i, k) in row.indexed) ...[
+              if (i > 0) const SizedBox(width: S.x2),
+              key(k),
+            ],
+          ]),
+        ),
+      const SizedBox(height: S.x1),
+      BigButton(l?.actionDone ?? 'Done', color: C.purple, onTap: _done),
+    ]);
+  }
+}
+
+/// A set already logged, on the same pad it was logged with.
+class _EditSet extends StatefulWidget {
+  final LoggedSet set;
+  final String title;
+  final double step;
+  const _EditSet(this.set, {required this.title, required this.step});
+
+  @override
+  State<_EditSet> createState() => _EditSetState();
+}
+
+class _EditSetState extends State<_EditSet> {
+  late _Entry entry = (
+    kg: widget.set.loadKg ?? 40,
+    bodyweight: widget.set.loadKg == null,
+    reps: widget.set.reps,
+    rpe: widget.set.rpe,
+  );
+
+  @override
+  Widget build(BuildContext c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.title, style: F.t2.copyWith(color: P.of(c).ink)),
+          const SizedBox(height: S.x4),
+          _SetPad(entry,
+              step: widget.step, onChanged: (e) => setState(() => entry = e)),
+          const SizedBox(height: S.x5),
+          Row(children: [
+            Expanded(
+              child: BigButton(uiText(c, 'Delete'),
+                  icon: LucideIcons.trash2,
+                  color: C.red,
+                  soft: true, onTap: () async {
+                if (await confirmDeleteSet(c) && c.mounted) {
+                  Navigator.of(c).pop(const EditSetResult.delete());
+                }
+              }),
+            ),
+            const SizedBox(width: S.x3),
+            Expanded(
+              child: BigButton(AppLocalizations.of(c)?.actionSave ?? 'Save',
+                  color: C.purple,
+                  onTap: () => Navigator.of(c).pop(EditSetResult(
+                        loadKg: entry.bodyweight ? null : entry.kg,
+                        reps: entry.reps,
+                        rpe: entry.rpe,
+                      ))),
+            ),
+          ]),
+        ],
+      );
 }
 
 // ══════════════ SWIMMING — laps are counted, not measured ══════════════
@@ -3100,7 +3609,7 @@ class _LiveFlowState extends State<LiveFlow>
           const SizedBox(height: S.x4),
           Row(children: [
             Expanded(
-              child: BigButton(l?.activityLivePreviousLabel ?? 'Previous',
+              child: BigButton(l?.activityLivePreviousPose ?? 'Previous pose',
                   icon: LucideIcons.chevronLeft,
                   color: C.teal,
                   soft: true,

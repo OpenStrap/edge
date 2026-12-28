@@ -45,13 +45,25 @@ typedef _Picture = ({TransferableTypedData rgba, int width, int height});
 void _serve(_Job job) {
   final model = ClipModel.load(job.dir, job.clip, job.shares);
   final skin = job.skin.materialize().asUint8List();
-  var raster = ClipRaster(model, skin, _skinSize, job.width, job.height);
+  var size = (job.width, job.height);
+  var scale = 1.0;
+  ClipRaster fitted() {
+    final (width, height) = size;
+    final h = math.max(math.min(_minHeight, height), (height * scale).round());
+    return ClipRaster(model, skin, _skinSize, math.max(1, (width * h / height).round()), h);
+  }
+
+  var raster = fitted();
   var slow = 0;
   final asks = ReceivePort();
   job.to.send(asks.sendPort);
   final clock = Stopwatch();
   asks.listen((ask) {
-    final (time, yaw) = ask as (double, double);
+    final (time, yaw, wanted) = ask as (double, double, (int, int));
+    if (wanted != size) {
+      size = wanted;
+      raster = fitted();
+    }
     clock
       ..reset()
       ..start();
@@ -63,8 +75,8 @@ void _serve(_Job job) {
     slow = clock.elapsedMilliseconds > _slowMs ? slow + 1 : 0;
     if (slow > 4 && raster.height > _minHeight) {
       slow = 0;
-      final height = math.max(_minHeight, (raster.height * .75).round());
-      raster = ClipRaster(model, skin, _skinSize, (raster.width * height / raster.height).round(), height);
+      scale *= .75;
+      raster = fitted();
     }
   });
 }
@@ -107,6 +119,13 @@ class _ClipPlayerState extends State<ClipPlayer> with SingleTickerProviderStateM
   Duration _last = Duration.zero, _asked = Duration.zero;
   double _time = 0;
 
+  /// Pixels of the picture to ask for, and of the one last asked for.
+  (int, int)? _size, _askedSize;
+
+  /// The last one [_fit] was given.
+  (int, int)? _view;
+  Timer? _resize;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -131,6 +150,7 @@ class _ClipPlayerState extends State<ClipPlayer> with SingleTickerProviderStateM
   }
 
   void _stop() {
+    _resize?.cancel();
     _ticker.stop();
     _isolate?.kill(priority: Isolate.immediate);
     _port?.close();
@@ -148,7 +168,8 @@ class _ClipPlayerState extends State<ClipPlayer> with SingleTickerProviderStateM
     setState(() => _failed = true);
   }
 
-  Future<void> _start(int width, int height) async {
+  Future<void> _start() async {
+    final (width, height) = _size!;
     final port = _port = ReceivePort();
     // Another clip took over, or the page is gone.
     bool gone() => !mounted || !identical(port, _port);
@@ -219,8 +240,11 @@ class _ClipPlayerState extends State<ClipPlayer> with SingleTickerProviderStateM
 
   void _request() {
     if (_waiting) return;
+    final ask = _ask;
+    if (ask == null) return;
     _waiting = true;
-    _ask?.send((_time, _time * _turnPerSecond));
+    _askedSize = _size;
+    ask.send((_time, _time * _turnPerSecond, _size!));
   }
 
   Future<void> _show(_Picture picture, bool Function() gone) async {
@@ -239,9 +263,32 @@ class _ClipPlayerState extends State<ClipPlayer> with SingleTickerProviderStateM
       setState(() => _image = image);
       old?.dispose();
       _waiting = false;
+      // A figure that stands still asks for nothing more by itself.
+      if (_askedSize != _size) _request();
     } catch (_) {
       if (!gone()) _fail();
     }
+  }
+
+  /// The view has this many pixels. It can change on every frame of an
+  /// animation, and a new size is slow to set up, so it waits for the last one.
+  void _fit(int width, int height) {
+    if (width < 1 || height < 1) return;
+    final size = (width, height);
+    if (!_started) {
+      _started = true;
+      _size = _view = size;
+      unawaited(_start());
+      return;
+    }
+    // Every new picture lays this out again.
+    if (size == _view) return;
+    _view = size;
+    _resize?.cancel();
+    _resize = Timer(const Duration(milliseconds: 150), () {
+      _size = size;
+      _request();
+    });
   }
 
   @override
@@ -250,11 +297,10 @@ class _ClipPlayerState extends State<ClipPlayer> with SingleTickerProviderStateM
         child: _failed
             ? Center(child: widget.fallback)
             : LayoutBuilder(builder: (c, box) {
-                if (!_started && box.maxWidth.isFinite && box.maxWidth > 0) {
-                  _started = true;
-                  // Three pixels a point on every phone: the screen smooths the
-                  // edges where it has fewer.
-                  unawaited(_start((box.maxWidth * 3).round(), (widget.height * 3).round()));
+                // Three pixels a point on every phone: the screen smooths the
+                // edges where it has fewer.
+                if (box.maxWidth.isFinite) {
+                  _fit((box.maxWidth * 3).round(), (widget.height * 3).round());
                 }
                 return RepaintBoundary(
                   child: SizedBox.expand(
