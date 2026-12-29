@@ -3045,6 +3045,7 @@
   "activityConfirm": "Confirmer",
   "activityEdit": "Modifier",
   "activityDiscard": "Ignorer",
+  "activityLogAs": "Enregistrer comme",
   "activityChangeSport": "Changer de sport",
   "activityNotAWorkout": "Ce n’est pas une séance",
   "activityMerge": "Fusionner en une seule séance",

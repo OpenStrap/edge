@@ -12700,6 +12700,10 @@
   "activityConfirm": "Confirm",
   "activityEdit": "Edit",
   "activityDiscard": "Discard",
+  "activityLogAs": "Log as",
+  "@activityLogAs": {
+    "description": "Label above up to three sports; tapping one saves the detected workout as that sport"
+  },
   "activityChangeSport": "Change sport",
   "@activityChangeSport": {
     "description": "Action on a detected workout: open the editor to pick the right sport (and times)."
