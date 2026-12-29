@@ -2,6 +2,9 @@
 // Persisted on-device via SharedPreferences, mirroring ThemeController /
 // UnitsController. Null means follow the OS locale.
 
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/foundation.dart' show BindingBase;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,7 +30,11 @@ class LocaleController extends ChangeNotifier {
         .map((l) => l.languageCode).toSet();
     final override = _active?._code;
     if (override != null) return supported.contains(override) ? override : 'en';
-    for (final locale in WidgetsBinding.instance.platformDispatcher.locales) {
+    // No binding (plain unit tests, early isolates) still has the engine's list.
+    final dispatcher = BindingBase.debugBindingType() == null
+        ? PlatformDispatcher.instance
+        : WidgetsBinding.instance.platformDispatcher;
+    for (final locale in dispatcher.locales) {
       if (supported.contains(locale.languageCode)) return locale.languageCode;
     }
     return 'en';

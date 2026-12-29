@@ -196,7 +196,7 @@ void main() {
   });
 
   group('MoreSettingsView HR broadcast row', () {
-    testWidgets('shows Off/On and invokes onToggleHrBroadcast when tapped',
+    testWidgets('shows the switch state and invokes onToggleHrBroadcast when tapped',
         (tester) async {
       _tallPhone(tester);
       var taps = 0;
@@ -207,7 +207,7 @@ void main() {
       )));
       final rowOff =
           tester.widget<SetRow>(find.widgetWithText(SetRow, 'HR broadcast'));
-      expect(rowOff.value, 'Off');
+      expect(rowOff.toggle, isFalse);
       await tester.tap(find.text('HR broadcast'));
       expect(taps, 1);
 
@@ -218,7 +218,7 @@ void main() {
       )));
       final rowOn =
           tester.widget<SetRow>(find.widgetWithText(SetRow, 'HR broadcast'));
-      expect(rowOn.value, 'On');
+      expect(rowOn.toggle, isTrue);
     });
 
     testWidgets('shows ellipsis and disables tap while busy', (tester) async {

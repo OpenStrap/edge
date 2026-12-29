@@ -96,21 +96,6 @@ const List<HyroxStation> kHyroxStationOrder = [
   HyroxStation.wallBalls,
 ];
 
-/// Every round starts with a 1 km run. Fixed by the race format, so it is a
-/// constant of the domain and not a per-segment plan field.
-const double kHyroxRunPerRoundM = 1000;
-
-/// Preset keys. `hyrox` and `hyrox_doubles` are the fixed eight-station race
-/// (doubles only changes who does which round — a pairing concern, not a
-/// storage one, so the segments are identical); `hyrox_training` and `custom`
-/// are free-form ordered lists. No event-brand marks, see TRADEMARKS.md.
-const List<String> kHyroxPresets = [
-  'hyrox',
-  'hyrox_doubles',
-  'hyrox_training',
-  'custom',
-];
-
 /// True for the two fixed-race presets that must always be the canonical
 /// eight rounds in order.
 bool _isFixedRacePreset(String preset) =>

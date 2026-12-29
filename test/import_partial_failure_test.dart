@@ -68,7 +68,7 @@ void main() {
     }
     var asks = 0;
     await expectLater(
-      runImport(_Spy(), enc, askPassphrase: () async {
+      runImport(_Spy(), enc, askPassphrase: (_) async {
         if (++asks == 2) throw const FileSystemException('evicted');
         return 'pw';
       }),
@@ -76,6 +76,15 @@ void main() {
     );
     expect(asks, 2);
     expect(scratch.listSync(), isEmpty);
+  });
+
+  test('cancelling after a refused passphrase skips only that file', () async {
+    final plain = File('${tmp.path}/plain.db')..writeAsStringSync('history');
+    final f = File('${tmp.path}/a.osbak');
+    await encryptBackupFile(plain, f, 'pw', iterations: 1000);
+    final out = await runImport(_Spy(), [f.path],
+        askPassphrase: (wrong) async => wrong ? null : 'not it');
+    expect(out.files.single.problem, isTrue);
   });
 
   test('a raw file that throws keeps the counts and the later groups',

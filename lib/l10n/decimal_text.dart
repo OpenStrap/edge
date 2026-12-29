@@ -9,6 +9,7 @@ String displayFixed(num value, int places) => NumberFormat(
 ).format(value);
 
 final RegExp _commaDecimal = RegExp(r'^([+-]?)(\d+),(\d+)$');
+final RegExp _dotGroup = RegExp(r'^[+-]?[1-9]\d{0,2}\.\d{3}$');
 
 /// A number a person typed, or null when it cannot be read as one.
 ///
@@ -18,10 +19,19 @@ final RegExp _commaDecimal = RegExp(r'^([+-]?)(\d+),(\d+)$');
 /// fraction at all. "4,5" is never a thousands grouping (a group is always
 /// three digits), so it is 4.5. "1,200" is a grouping to half the world and a
 /// decimal to the other half, so it stays unreadable and the user is asked,
-/// never guessed for. Anything else falls through to [double.tryParse], minus
-/// the non-finite literals it accepts ("Infinity", "NaN", "1e400").
+/// never guessed for. "1.200" gets the same treatment when the display language
+/// groups with a dot (German, Spanish, Italian, Portuguese). Anything else falls
+/// through to [double.tryParse], minus the non-finite literals it accepts
+/// ("Infinity", "NaN", "1e400").
 double? parseTypedNumber(String text) {
   final s = text.trim();
+  if (_dotGroup.hasMatch(s) &&
+      NumberFormat.decimalPattern(LocaleController.displayLanguageCode)
+              .symbols
+              .GROUP_SEP ==
+          '.') {
+    return null;
+  }
   final direct = double.tryParse(s);
   if (direct != null) return direct.isFinite ? direct : null;
   final m = _commaDecimal.firstMatch(s);

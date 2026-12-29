@@ -757,10 +757,8 @@ class HrsLink {
       return 'Could not check whether your main band is paired yet, so the '
           'search is on hold. Try again in a moment.';
     }
-    return 'Your main band is not paired yet. Searching for a sensor now starts '
-        'Bluetooth in a way that hides the system pairing sheet until you '
-        'restart the app — so pair your main band first, or expect to restart '
-        'the app before you can.';
+    return 'If you search now, you will have to restart the app before you can '
+        'pair a WHOOP. No WHOOP? Search anyway.';
   }
 
   // ── pairing: the device row ───────────────────────────────────────────────
@@ -1093,12 +1091,10 @@ class HrsLink {
   /// the disarm still running behind it would tear that one down instead.
   Future<bool> arm() {
     final teardown = _disarming;
-    // Recursive rather than a single await: a second [disarm] can land while
-    // we wait, and the answer to "is anything armed" is only true after the
-    // LAST one has finished. Identity of the returned future is deliberately
-    // not preserved across a teardown — there is nothing yet to be identical
-    // to — but the no-teardown path below still hands back the same `_arming`
-    // to every caller, which is what dedupes the ordinary double-arm.
+    // Identity of the returned future is deliberately not preserved across a
+    // teardown — there is nothing yet to be identical to — but the no-teardown
+    // path below still hands back the same `_arming` to every caller, which is
+    // what dedupes the ordinary double-arm.
     if (teardown != null) return _armAfter(teardown);
     if (_armed) return Future.value(true);
     final existing = _arming;
@@ -1123,9 +1119,12 @@ class HrsLink {
   /// `arm()` would never run and a caller that only asked to be armed would
   /// get a thrown future instead of `false`.
   Future<bool> _armAfter(Future<void> teardown) async {
+    final disarmsAtStart = _disarms;
     try {
       await teardown;
     } catch (_) {/* the disarm caller's error, not ours */}
+    // A [disarm] asked for after this arm wins: the workout may be gone.
+    if (_disarms != disarmsAtStart) return false;
     return arm();
   }
 

@@ -256,8 +256,9 @@ void main() {
 
     testWidgets('every row is drawn, under the two column heads', (t) async {
       await pumpPair(t, table(slotComparisonFor(kWhoopGen5)));
-      expect(find.text('Every day'), findsOneWidget);
-      expect(find.text('Workouts only'), findsOneWidget);
+      // The heads break between the two words.
+      expect(find.text('Every\nday'), findsOneWidget);
+      expect(find.text('Workouts\nonly'), findsOneWidget);
       expect(find.byKey(const ValueKey('slot-head-everyDay')), findsOneWidget);
       expect(find.byKey(const ValueKey('slot-head-workoutsOnly')), findsOneWidget);
       for (final c in kTableRows) {
@@ -385,7 +386,7 @@ void main() {
       expect(colorOf('workoutsOnly'), isNull);
     });
 
-    testWidgets('dim fades only the other column (Opacity 0.28)', (t) async {
+    testWidgets('dim fades only the other column (Opacity 0.6)', (t) async {
       double opacityIn(String s) => t
           .widget<Opacity>(find.descendant(
                   of: find.byKey(ValueKey('slot-cell-$s')).first,
@@ -393,10 +394,10 @@ void main() {
               .first)
           .opacity;
       await pumpPair(t, table(slotComparisonFor(kBleHrs), dim: DeviceSlot.everyDay));
-      expect(opacityIn('everyDay'), 0.28);
+      expect(opacityIn('everyDay'), 0.6);
       expect(opacityIn('workoutsOnly'), 1);
       await pumpPair(t, table(slotComparisonFor(kOura), dim: DeviceSlot.workoutsOnly));
-      expect(opacityIn('workoutsOnly'), 0.28);
+      expect(opacityIn('workoutsOnly'), 0.6);
       expect(opacityIn('everyDay'), 1);
     });
 

@@ -421,9 +421,23 @@ Future<Set<String>> useDevice(String deviceId, String adapterId, bool on) =>
 /// A wearable just paired is the one device the scores come from (one main
 /// device at a time, shown as Beta until its signals meet real hardware).
 /// Best effort: the device is paired either way.
+///
+/// A replacement of the same brand (or the same watch under a new remote id)
+/// takes over from the active one and clears nothing, as forgetting the old
+/// one first does: the days it decided stay, most past re-deriving.
 Future<void> adoptPairedWearable(String deviceId, String adapterId) async {
   if (categoryOf(adapterId) != DeviceCategory.wearable) return;
   try {
+    final old = await activeWearable();
+    if (old != null && old.$2 == adapterId && old.$1 != deviceId) {
+      await LocalDb.setCursor(kActiveWearableCursor, deviceId);
+      await refreshSessionSensorSources();
+      _passDayIndex?.clear();
+      LocalDb.deviceRowChanged.add('');
+      final days = await _wearableDays();
+      if (days.isNotEmpty) await onWearableDaysChanged?.call(days);
+      return;
+    }
     await useDevice(deviceId, adapterId, true);
   } catch (e) {
     debugPrint('[pair] could not make $adapterId the active wearable: $e');
@@ -562,8 +576,13 @@ Future<Substrate> withStrapSessions(Substrate sub, int from, int to) async {
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
     'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
-    'AND d.rec_ts >= ? AND d.rec_ts <= ? ORDER BY d.rec_ts',
-    [from, to],
+    'AND d.rec_ts >= ? AND d.rec_ts <= ? '
+    // Implied by the two lines above; without it every session ever saved
+    // walks every strap row held.
+    'AND +s.start_ts <= ? '
+    'AND COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec >= ? '
+    'ORDER BY d.rec_ts',
+    [from, to, to, from],
   );
   return constructWearable(() => _overlayStrapSessions(sub, beats, all),
       unchanged: sub);
@@ -810,7 +829,9 @@ Future<Map<String, int>> _strapSessionRecTsMaxByDay() async {
     'SELECT MIN(d.rec_ts) AS lo, MAX(d.rec_ts) AS hi FROM sessions s '
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
-    'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
+    // `+` keeps each session on a rec_ts range; on the source the planner
+    // walks every strap row held once per session.
+    'WHERE d.hr > 0 AND +d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
     'GROUP BY s.id',
   )) {
     // A session over midnight is both days'.
@@ -855,7 +876,7 @@ Future<Map<String, Object?>?> sparseHrNight(
       dayStart - kNocturnalSearchLookbackSec, dayEnd - 1);
   if (sub.isEmpty) return null;
   final w = hrLedWindow(sub.tsSec, sub.hr, c,
-      maxGapSec: family == kPebbleFamily ? kPebbleHrMaxGapSec : 5 * 60);
+      maxGapSec: family == kPebbleFamily ? kPebbleHrMaxGapSec : null);
   if (w == null) return null;
   final (:onsetSec, :offsetSec, :thresholdBpm) = w;
   if (offsetSec < dayStart || offsetSec >= dayEnd) return null;
@@ -890,14 +911,17 @@ Future<Map<String, Object?>?> sparseHrNight(
 /// only in bed) keeps the 30th percentile, since it has no waking level.
 ///
 /// [maxGapSec] is the longest hole between samples that still counts as one
-/// run, for a device whose HR arrives less often than [c] says.
+/// run, for a device whose HR arrives less often than [c] says. By default 5
+/// minutes, or three samples' worth when that is longer: at 5-min HR a hole
+/// of 5 minutes is no hole at all, so one missed reading split the night.
 ({int onsetSec, int offsetSec, double thresholdBpm})? hrLedWindow(
   List<int> tsSec,
   List<int> hr,
   int c, {
-  int maxGapSec = 5 * 60,
+  int? maxGapSec,
 }) {
   if (tsSec.isEmpty) return null;
+  final gapSec = maxGapSec ?? math.max(5 * 60, 3 * c);
   final asDouble = [for (final h in hr) h.toDouble()];
   final ts = [for (final t in tsSec) t ~/ c];
   ana.HrLedWindow? run(List<double>? baseline) => ana.hrLedSleepWindow(
@@ -907,7 +931,7 @@ Future<Map<String, Object?>?> sparseHrNight(
     minDurationSec: 2 * 3600 ~/ c,
     bridgeGapSec: 30 * 60 ~/ c,
     smoothSec: 300 / c,
-    maxSampleGapSec: maxGapSec ~/ c,
+    maxSampleGapSec: gapSec ~/ c,
   );
   final sorted = [for (final h in asDouble) if (h > 0) h]..sort();
   final rough = run(sorted.sublist(sorted.length ~/ 2));
@@ -1661,7 +1685,8 @@ Future<Map> crossDayAsOf(String date) async {
     ];
     return days.length < 3
         ? const <String, dynamic>{}
-        : buildCrossDayBundle(days, const {}, asOfDay: date);
+        : buildCrossDayBundle(days, const {},
+            methodFamilies: kMethodFamily, asOfDay: date);
   });
 }
 

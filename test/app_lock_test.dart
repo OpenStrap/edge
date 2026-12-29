@@ -223,7 +223,25 @@ void main() {
     expect(e.stored, isFalse);
   });
 
-  test('prompt result arriving after a trip to the background is discarded',
+  test('the credential screen stopping the activity still unlocks', () async {
+    final e = _Env();
+    final l = await _enabled(e);
+    l.onBackground();
+    e.mono += const Duration(minutes: 5);
+    l.onResume();
+    e.authHook = () async {
+      l.onBackground(); // the PIN screen is its own activity
+      e.mono += const Duration(seconds: 10);
+      e.wall = e.wall.add(const Duration(seconds: 10));
+      return true;
+    };
+    await l.unlock('r');
+    expect(l.locked, isFalse);
+    l.onResume();
+    expect(l.locked, isFalse);
+  });
+
+  test('prompt result arriving after a long trip to the background is discarded',
       () async {
     final e = _Env();
     final l = await _enabled(e);
@@ -232,6 +250,7 @@ void main() {
     l.onResume();
     e.authHook = () async {
       l.onBackground(); // app hidden while the prompt was up
+      e.mono += const Duration(minutes: 2);
       return true;
     };
     await l.unlock('r');

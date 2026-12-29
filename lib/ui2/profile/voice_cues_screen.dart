@@ -22,6 +22,7 @@ const _langNames = {
   'es': 'Español',
   'fr': 'Français',
   'it': 'Italiano',
+  'pt': 'Português',
   'hi': 'हिन्दी',
   'ru': 'Русский',
   'zh': '中文',
@@ -71,6 +72,7 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
   bool _current = false;
   final _progress = <String, double>{};
   final _errors = <String>{};
+  final _sampleFailed = <String>{};
   String? _demoId;
 
   VoiceStore get _store => widget.store ?? VoiceStore.instance;
@@ -127,6 +129,12 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       _errors.remove(p.id);
     });
     try {
+      // The first voice turns cues on: downloading one asks for them. A later
+      // voice or an update leaves a switched-off switch alone. Read what is on
+      // disk first: a failed start has not, and would call any voice the first.
+      final choices = _store.enabledChoices;
+      await _store.init();
+      final first = _store.installedPacks.isEmpty;
       await _store.install(p, onProgress: (f) {
         final prev = _progress[p.id];
         if (!mounted ||
@@ -135,6 +143,13 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
         }
         setState(() => _progress[p.id] = f);
       });
+      // Still the only one, and the switch untouched since: neither a second
+      // first download nor this one undoes a switch turned off meanwhile.
+      if (first &&
+          _store.installedIds.length == 1 &&
+          _store.enabledChoices == choices) {
+        await _store.setEnabled(true);
+      }
     } catch (_) {
       // VoiceInstallException, or anything the store did not translate.
       if (mounted) _errors.add(p.id);
@@ -173,10 +188,15 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
       await (widget.stopDemo ?? VoiceCues.stop)();
       return;
     }
-    setState(() => _demoId = p.id);
+    setState(() {
+      _demoId = p.id;
+      _sampleFailed.remove(p.id);
+    });
     try {
       await (widget.playDemo ?? VoiceCues.playDemo)(p);
-    } catch (_) {}
+    } catch (_) {
+      if (mounted && _demoId == p.id) _sampleFailed.add(p.id);
+    }
     // Ended, failed, 404 or replaced: only reset if this row still owns it.
     if (mounted && _demoId == p.id) setState(() => _demoId = null);
   }
@@ -337,9 +357,15 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
                       _errors.contains(v.id)
                           ? (l?.voiceCuesInstallFailed ??
                               'The download failed. Try again.')
-                          : _size(l, v.bytes),
+                          : _sampleFailed.contains(v.id)
+                              ? (l?.voiceCuesSampleFailed ??
+                                  'Could not play the sample. Check your connection.')
+                              : _size(l, v.bytes),
                       style: F.cap.copyWith(
-                          color: _errors.contains(v.id) ? p.on(C.red) : p.ink3),
+                          color: _errors.contains(v.id) ||
+                                  _sampleFailed.contains(v.id)
+                              ? p.on(C.red)
+                              : p.ink3),
                     ),
                   ]),
             ),
@@ -372,7 +398,7 @@ class _VoiceCuesScreenState extends State<VoiceCuesScreen> {
                   style: F.cap.copyWith(
                       color: p.on(C.blue), fontWeight: FontWeight.w600)),
             ),
-          if (active)
+          if (active && _store.enabled)
             Text(l?.voiceCuesInUse ?? 'In use',
                 style: F.cap
                     .copyWith(color: p.on(C.green), fontWeight: FontWeight.w600)),

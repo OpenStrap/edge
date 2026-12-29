@@ -130,7 +130,6 @@ void main() { setUpAll(() async { await loadFonts(); await skLoadAppFonts(); awa
       'remove-detected/open-detected': (false, false), // one card
       'remove-detected/discard': (true, false), // "Every item has its own Discard"; the row is kept with its Discard
       'fix-sleep-times/change-times': (false, false), // anyLabel already covers both labels of ONE button
-      'fix-sleep-times/back-to-automatic': (false, false), // one button
       'delete-workout/open-history': (false, false), // one sub-tab
       'delete-workout/delete-session': (true, false), // "the bin at the end of the session's row": every session has one
     };
@@ -248,6 +247,6 @@ void main() { setUpAll(() async { await loadFonts(); await skLoadAppFonts(); awa
         // answered it. The sheet's own announced node answers it ("Keep it": nothing is deleted).
         final keep = find.semantics.byLabel(RegExp('^Keep it')); expect(keep, findsOneWidget, reason: 'the confirm sheet is announced');
         t.semantics.tap(keep); await settleLiveGuide(t, frames: 14);
-        expect(find.semantics.byLabel(r2Locale.guideDoneTitle), findsOneWidget, reason: 'Done is announced'); } finally {
+        expect(find.semantics.byLabel(r2Locale.guideEndTitle), findsOneWidget, reason: 'Done is announced'); } finally {
         handle.dispose(); // before the end-of-test check, which runs ahead of tear-downs
         app.runner.exit(); await t.pumpWidget(const SizedBox()); app.dispose(); await t.pump(); } }); }); }

@@ -108,5 +108,7 @@ Uint8List? encodeNightCheckpoint(NightRrState? night,
   };
   final body = utf8.encode(jsonEncode(payload));
   if (body.length + 32 > maxNightCheckpointBytes) return null;
-  return Uint8List.fromList([...sha256.convert(body).bytes, ...body]);
+  return Uint8List(32 + body.length)
+    ..setRange(0, 32, sha256.convert(body).bytes)
+    ..setRange(32, 32 + body.length, body);
 }

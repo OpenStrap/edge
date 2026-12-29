@@ -136,9 +136,12 @@ class PolarPmdLink {
   }
 
   Future<bool> _armAfter(Future<void> teardown) async {
+    final disarmsAtStart = _disarms;
     try {
       await teardown;
     } catch (_) {/* the disarm caller's error, not ours */}
+    // A [disarm] asked for after this arm wins: the workout may be gone.
+    if (_disarms != disarmsAtStart) return false;
     return arm();
   }
 

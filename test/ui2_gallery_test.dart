@@ -223,6 +223,18 @@ void main() {
     }
   });
 
+  test('cases that write the real journal or prefs cannot be tapped', () {
+    final cases = galleryCases();
+    for (final k in const [
+      'community_nudge',
+      'rough_night_invite',
+      'rough_night_asking',
+      'rough_night_declined',
+    ]) {
+      expect(cases[k], isA<IgnorePointer>(), reason: k);
+    }
+  });
+
   testWidgets('the keyboard cannot work the rough-night cards',
       (tester) async {
     SharedPreferences.setMockInitialValues({});

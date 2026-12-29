@@ -33,6 +33,20 @@ import '../data/local_repository.dart';
 import '../data/med_store.dart';
 import '../data/nutrition_store.dart';
 import '../health/health_export.dart';
+import '../ui2/activity/catalogue.dart' show activityByName;
+
+/// The catalogue key for what the model called a workout ("run" is 'running').
+/// Route recording and the activity's own screen only match those keys.
+String coachWorkoutType(String type) {
+  const aliases = {
+    'run': 'running', 'jog': 'running', 'walk': 'walking', 'hike': 'hiking',
+    'ride': 'cycling', 'bike': 'cycling', 'cycle': 'cycling', //
+    'swim': 'swimming', 'ski': 'skiing', 'row': 'rowing',
+    'strength': 'weight_training', 'weights': 'weight_training',
+  };
+  final t = type.trim().toLowerCase();
+  return activityByName(aliases[t] ?? t)?.typeKey ?? type;
+}
 
 /// Raised when the model's arguments cannot be honoured. The message goes back
 /// into the transcript so the model can correct itself rather than retrying the
@@ -285,6 +299,11 @@ class CoachActions {
             'carbs_g': e.carbsG,
             'fat_g': e.fatG,
             'fibre_g': e.fibreG,
+            if (e.sugarG != null) 'sugar_g': e.sugarG,
+            if (e.satFatG != null) 'sat_fat_g': e.satFatG,
+            if (e.sodiumMg != null) 'sodium_mg': e.sodiumMg,
+            if (e.ironMg != null) 'iron_mg': e.ironMg,
+            if (e.calciumMg != null) 'calcium_mg': e.calciumMg,
             if (e.note.isNotEmpty) 'note': e.note,
           },
       ],
@@ -490,7 +509,9 @@ class CoachActions {
     if (mins == null || mins <= 0) {
       throw CoachActionError('A completed workout needs a duration in minutes.');
     }
-    final type = str(a['type']).isEmpty ? 'other' : str(a['type']).toLowerCase();
+    final type = str(a['type']).isEmpty
+        ? 'other'
+        : coachWorkoutType(str(a['type']).toLowerCase());
     final startTs = epochOf(d, start);
     try {
       final r = await repo.logManualWorkout(
@@ -545,6 +566,19 @@ class CoachActions {
     });
   }
 
+  /// The stored med [addMedication] adds [name] onto, if any.
+  static Future<MedDef?> existingMed(Database db, String name) async {
+    final key = MedDb.keyFor(name);
+    // By label too: a med saved before the key kept non-ASCII letters has an
+    // older key ("Grüner Tee" was custom_gr_ner_tee), and must still be the
+    // one added to rather than duplicated.
+    return (await MedDb.defs(db, activeOnly: false))
+        .where((d) =>
+            d.key == key ||
+            d.label.trim().toLowerCase() == name.trim().toLowerCase())
+        .firstOrNull;
+  }
+
   /// Add (or replace) a medication schedule.
   ///
   /// [weekdays] are `DateTime.weekday` values, 1 = Monday. They are REQUIRED in
@@ -571,11 +605,7 @@ class CoachActions {
     // By label too: a med saved before the key kept non-ASCII letters has an
     // older key ("Grüner Tee" was custom_gr_ner_tee), and must still be the
     // one added to rather than duplicated.
-    final existing = (await MedDb.defs(db, activeOnly: false))
-        .where((d) =>
-            d.key == key ||
-            d.label.trim().toLowerCase() == name.trim().toLowerCase())
-        .firstOrNull;
+    final existing = await existingMed(db, name);
     key = existing?.key ?? key;
     final slot = MedSchedule(minute, days);
     // Same time of day twice is one entry, with the newer day-set winning —
@@ -628,40 +658,8 @@ class CoachActions {
     Database db,
     Map<String, dynamic> a,
   ) async {
-    final name = str(a['name']);
-    final defs = await MedDb.defs(db);
-    MedDef? def;
-    for (final x in defs) {
-      if (x.label.toLowerCase() == name.toLowerCase()) def = x;
-    }
-    if (def == null) {
-      throw CoachActionError(
-        'No medication called "$name". Known: '
-        '${defs.map((d) => d.label).join(', ')}.',
-      );
-    }
-    final d = day(a['date']);
-    // Doses are keyed by the SCHEDULED minute; a row at any other minute is
-    // never read back, so the slot must be one this day actually has.
-    final weekday =
-        DateTime.fromMillisecondsSinceEpoch(epochOf(d, 0) * 1000);
-    final slots = [
-      for (final s in def.schedule)
-        if (s.onDay(weekday)) s.minuteOfDay,
-    ]..sort();
-    if (slots.isEmpty) {
-      throw CoachActionError('"$name" has no scheduled dose on $d.');
-    }
-    final slot =
-        str(a['time']).isEmpty ? slots.first : minuteOfDay(a['time']);
-    if (!slots.contains(slot)) {
-      throw CoachActionError(
-        '"$name" has no dose scheduled at ${str(a['time'])} on $d. Scheduled: '
-        '${slots.map((m) => '${(m ~/ 60).toString().padLeft(2, '0')}:'
-            '${(m % 60).toString().padLeft(2, '0')}').join(', ')}. '
-        'Pass the scheduled slot time, not the time it was taken.',
-      );
-    }
+    final s = await doseSlot(db, a);
+    final def = s.def, d = s.date, slot = s.slot;
     final state = str(a['state']).toLowerCase();
     if (!const ['taken', 'skipped', 'not_taken'].contains(state)) {
       throw CoachActionError('State must be taken, skipped or not_taken.');
@@ -680,5 +678,74 @@ class CoachActions {
       'date': d,
       'state': state,
     });
+  }
+
+  static String clock(int minute) =>
+      '${(minute ~/ 60).toString().padLeft(2, '0')}:'
+      '${(minute % 60).toString().padLeft(2, '0')}';
+
+  /// Which scheduled dose a mark lands on. Resolved before the confirmation
+  /// too, so the user approves the slot that is written. With several doses
+  /// that day and no time given it refuses rather than picking one.
+  static Future<({MedDef def, String date, int slot})> doseSlot(
+    Database db,
+    Map<String, dynamic> a,
+  ) async {
+    final name = str(a['name']);
+    final defs = await MedDb.defs(db);
+    MedDef? def;
+    for (final x in defs) {
+      if (x.label.toLowerCase() == name.toLowerCase()) def = x;
+    }
+    if (def == null) {
+      throw CoachActionError(
+        'No medication called "$name". Known: '
+        '${defs.map((d) => d.label).join(', ')}.',
+      );
+    }
+    final d = day(a['date']);
+    // Doses are keyed by the SCHEDULED minute; a row at any other minute is
+    // never read back, so the slot must be one this day actually has.
+    final weekday =
+        DateTime.fromMillisecondsSinceEpoch(epochOf(d, 0) * 1000);
+    final onDay = [
+      for (final s in def.schedule)
+        if (s.onDay(weekday)) s,
+    ];
+    final slots = [for (final s in onDay) s.minuteOfDay]..sort();
+    if (slots.isEmpty) {
+      throw CoachActionError('"$name" has no scheduled dose on $d.');
+    }
+    final scheduled = slots.map(clock).join(', ');
+    final recorded = (await MedDb.dosesForDay(db, d))[def.key];
+    // With no time given, a time added after that day is not a candidate,
+    // unless a dose was recorded at it.
+    final then = [
+      for (final s in onDay)
+        if (s.since == null ||
+            recorded?[s.minuteOfDay]?['taken_ts'] != null ||
+            recorded?[s.minuteOfDay]?['skipped'] == 1 ||
+            dayLabelOf(DateTime.fromMillisecondsSinceEpoch(s.since!))
+                    .compareTo(d) <=
+                0)
+          s.minuteOfDay,
+    ]..sort();
+    final candidates = then.isEmpty ? slots : then;
+    if (str(a['time']).isEmpty && candidates.length > 1) {
+      throw CoachActionError(
+        '"$name" has more than one dose on $d: '
+        '${candidates.map(clock).join(', ')}. Ask the user which '
+        'one and pass it as time.',
+      );
+    }
+    final slot =
+        str(a['time']).isEmpty ? candidates.first : minuteOfDay(a['time']);
+    if (!slots.contains(slot)) {
+      throw CoachActionError(
+        '"$name" has no dose scheduled at ${str(a['time'])} on $d. Scheduled: '
+        '$scheduled. Pass the scheduled slot time, not the time it was taken.',
+      );
+    }
+    return (def: def, date: d, slot: slot);
   }
 }

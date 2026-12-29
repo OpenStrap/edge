@@ -185,6 +185,7 @@ class Rig {
   final phases = <EcgCapturePhase>[];
   bool failSave = false;
   Completer<void>? holdSave;
+  Completer<void>? holdScreenGate;
   String? busy;
   late final EcgController c;
   var now = 1787823754000;
@@ -199,7 +200,10 @@ class Rig {
         saved.add((r, p));
       },
       busyReason: () => busy,
-      holdScreen: (o) async => screen.add('hold:$o'),
+      holdScreen: (o) async {
+        screen.add('hold:$o');
+        if (holdScreenGate != null) await holdScreenGate!.future;
+      },
       releaseScreen: (o) async => screen.add('release:$o'),
       captureTimeout: timeout,
       nowMs: () => now,
@@ -435,6 +439,16 @@ void main() {
       expect(r.c.state.phase, EcgCapturePhase.failed);
       expect(r.c.state.reason, 'timeout');
       expect(r.t.calls.where((c) => c == 'cleanup'), hasLength(1));
+    });
+
+    test('cancel while the screen hold is pending never sends START', () async {
+      final r = Rig()..holdScreenGate = Completer<void>();
+      final begin = r.c.begin(EcgWrist.right);
+      await r.settle();
+      await r.c.cancel();
+      r.holdScreenGate!.complete();
+      await begin;
+      expect(r.t.calls, isNot(contains('start')));
     });
 
     test('cancel while the timeout cleanup is in flight waits for it', () async {

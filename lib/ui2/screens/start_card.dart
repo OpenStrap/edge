@@ -137,13 +137,13 @@ class StartCard extends StatelessWidget {
                         // Removing it keeps the shipped layout exactly.
                         Text('$count $noun',
                             style: F.t2.copyWith(color: C.white),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis),
                         const SizedBox(height: S.x1),
                         Text(subText,
                             style: F.cap.copyWith(
                                 color: C.white.withValues(alpha: .8)),
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis),
                         const SizedBox(height: S.x3),
                         Container(

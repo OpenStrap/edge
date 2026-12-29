@@ -68,6 +68,19 @@ List<Map<String, dynamic>> _synthDays(
 
 void main() {
   group('buildCrossDayBundle', () {
+    test('a wearable switch is not scored against the old device', () {
+      final days = _synthDays(30);
+      for (var i = 0; i < days.length; i++) {
+        days[i]['skin_temp_family'] = i < 26 ? 'gen4' : 'watch';
+        if (i >= 26) days[i]['rhr'] = 75.0;
+      }
+      final out = buildCrossDayBundle(days, const {},
+          methodFamilies: const {'gen4': 'hr_1hz', 'watch': 'hr_1min'});
+      final recent = (out['recent'] as List).cast<Map>();
+      expect(recent.skip(26).any((r) => r['illness'] == true), isFalse);
+      expect(recent.last['method'], 'hr_1min');
+    });
+
     test('returns a well-formed map with all family keys', () {
       final days = _synthDays(30);
       final out = buildCrossDayBundle(days, const {});
@@ -1173,6 +1186,20 @@ void _wiredFamilies() {
           methodFamilies: methods);
       expect(pct(b, 'rmssd')['n'], 49);
       expect(pct(b, 'rhr')['n'], 49);
+    });
+
+    test('a switch alone is no illness, a real rise on the ring still is', () {
+      List<bool> ill(List<Map<String, dynamic>> days) => [
+            for (final r in (buildCrossDayBundle(days, const {},
+                methodFamilies: methods)['recent'] as List))
+              (r as Map)['illness'] == true,
+          ];
+      expect(ill(switched('oura')), everyElement(isFalse));
+      final sick = switched('oura');
+      for (final d in sick.sublist(sick.length - 4)) {
+        d['rhr'] = 85.0;
+      }
+      expect(ill(sick), contains(isTrue));
     });
 
     test('an unstamped night counts as a band night', () {

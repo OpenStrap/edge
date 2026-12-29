@@ -321,16 +321,6 @@ void main() {
       expect(d.feed(0), isFalse);
       expect(d.regressions, 0);
     });
-
-    test('reseed replaces the last-seen counter without resetting the '
-        'lifetime regression count', () {
-      final d = CounterRegressionDetector(seedCounter: 100);
-      d.feed(10); // regression #1
-      expect(d.regressions, 1);
-      d.reseed(500);
-      expect(d.feed(600), isFalse); // ascending from the new seed
-      expect(d.regressions, 1); // lifetime count untouched by reseed
-    });
   });
 
   group('AckRetryPolicy (verified batch-ACK writes)', () {

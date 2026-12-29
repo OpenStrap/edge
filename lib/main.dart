@@ -127,19 +127,23 @@ Future<void> main() async {
   await _safeInit('IosBgTask', IosBgTask.init);
   // Android: headless auto-connect after reboot (no-op if a view is attached or iOS).
   await _safeInit('HeadlessBoot', maybeHeadlessBoot);
-  await _safeInit('WidgetService', WidgetService.init);
-  await _safeInit('NotificationService', NotificationService.instance.init);
-  // prefs + directory listing only; no network.
-  await _safeInit('VoiceStore', VoiceStore.instance.init);
+  // Independent of each other, so they run together: the first frame waits for
+  // the slowest one, and a hung plugin costs one timeout instead of four.
+  await Future.wait([
+    _safeInit('WidgetService', WidgetService.init),
+    _safeInit('NotificationService', NotificationService.instance.init),
+    // prefs + directory listing only; no network.
+    _safeInit('VoiceStore', VoiceStore.instance.init),
+    // Cache SharedPreferences so UI screens can synchronously RESTORE saved
+    // selections (tab, range toggles) in initState with no async flash.
+    _safeInit('Prefs', Prefs.ensureLoaded),
+  ]);
   // note: BackgroundDerivation.init() (compute/background_derivation.dart,
   // Android WorkManager periodic heavy-derive/sync) is intentionally NOT
   // called here anymore - it was deliberately removed to fix a real
   // background-sync/analyze isolate collision with AppState's own
   // persistent-connection background session. don't re-add this without
   // understanding why it was pulled first.
-  // Cache SharedPreferences so UI screens can synchronously RESTORE saved
-  // selections (tab, range toggles) in initState with no async flash.
-  await _safeInit('Prefs', Prefs.ensureLoaded);
 
   // Resolve appearance (persisted choice + OS brightness) BEFORE the first frame
   // so login/signup already paint in the right mode (Ember on Paper / Char).

@@ -24,6 +24,27 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
     return localizedText(l, raw);
   }
 
+  String extras() => CoachEngine.writtenExtras(
+    request.tool,
+    a,
+    label: (k) => switch (k) {
+      'protein' => l.nutritionLabelProtein,
+      'carbs' => l.nutritionLabelCarbs,
+      'fat' => l.nutritionLabelFat,
+      'fibre' => l.nutritionLabelFibre,
+      'sugar' => l.coachExtraSugar,
+      'sat fat' => l.coachExtraSatFat,
+      'sodium' => l.coachExtraSodium,
+      'iron' => l.coachExtraIron,
+      'calcium' => l.coachExtraCalcium,
+      'time' => l.logFoodTimeLabel,
+      'note' => l.coachExtraNote,
+      'medication' => l.wellnessTabMedication,
+      'supplement' => l.coachExtraSupplement,
+      _ => k,
+    },
+  );
+
   switch (request.tool) {
     case 'log_journal':
       final day = RegExp(
@@ -48,7 +69,7 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
     case 'end_workout':
       return localizedText(l, 'End the active workout.');
     case 'log_food':
-      final name = text(a['label']);
+      final name = '${text(a['label'])}${extras()}';
       final meal = localizedText(l, text(a['meal']));
       return a['kcal'] == null
           ? l.supplementCoachFood(name, meal, date())
@@ -97,13 +118,13 @@ String coachActionSummary(BuildContext context, ActionRequest request) {
           ? localizedText(l, 'every day')
           : days.map((d) => names[d - 1]).join(', ');
       return l.supplementCoachMedication(
-        text(a['name']),
+        '${text(a['name'])}${extras()}',
         text(a['time']),
         description,
       );
     case 'mark_medication':
       return l.supplementCoachDose(
-        text(a['name']),
+        '${text(a['name'])}${extras()}',
         date(),
         localizedText(l, text(a['state'])),
       );

@@ -123,6 +123,20 @@ void main() {
     expect(find.textContaining('1h 00m shorter than usual'), findsOneWidget);
   });
 
+  testWidgets('a dismissed rough night is not swapped for the high-HR card',
+      (t) async {
+    SharedPreferences.setMockInitialValues(
+        {'rough_night.dismissed': '2026-05-20'});
+    await Prefs.reload();
+    addTearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
+    });
+    await _pump(t,
+        SleepData(day: '2026-05-20', night: _night(elevated: true)));
+    expect(find.text('Sleeping heart rate ran high'), findsNothing);
+  });
+
   testWidgets('an extreme night and an elevated sleeping heart rate are called '
       'out; nothing else is', (t) async {
     await _pump(
@@ -379,14 +393,15 @@ void main() {
         unobservedMin: 106, // 486 in bed, 380 watched
       ),
     );
-    expect(find.text('WATCHED'), findsOneWidget);
+    expect(find.text('RECORDED'), findsOneWidget);
     expect(find.text('6h 20m'), findsOneWidget);
-    expect(find.textContaining('is not a measurement'), findsOneWidget);
+    expect(find.textContaining('Percentages use the recorded time'),
+        findsOneWidget);
   });
 
   testWidgets('a fully observed night says nothing about watching', (t) async {
     await _pump(t, SleepData(day: '2026-05-20', night: _night()));
-    expect(find.text('WATCHED'), findsNothing);
+    expect(find.text('RECORDED'), findsNothing);
     expect(find.text('ASLEEP OF THAT'), findsOneWidget);
   });
 
@@ -483,7 +498,7 @@ void main() {
     );
     expect(find.textContaining('At least 3 wake-ups of 5 minutes or more'),
         findsOneWidget);
-    expect(find.textContaining('invisible to a wrist'), findsOneWidget);
+    expect(find.textContaining('invisible to a wrist'), findsNothing);
     expect(
         find.textContaining('Longest unbroken stretch 2h 42m'), findsOneWidget);
   });

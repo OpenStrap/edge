@@ -580,7 +580,7 @@ void main() {
               height: 1600,
               child: PairSensorView(
                   entryLabel: 'Mi Band 2/3', adapterId: kMiBandFamily)));
-      expect(find.textContaining('Working out our numbers from it'),
+      expect(find.textContaining('your scores come from it'),
           findsOneWidget);
       expect(find.textContaining('feeds a score'), findsNothing);
       expect(find.textContaining('for workouts'), findsNothing);
@@ -594,7 +594,7 @@ void main() {
               child: PairSensorView(entryLabel: 'Strap', adapterId: 'ble_hrs')));
       expect(find.textContaining('for workouts'), findsOneWidget);
       // Flag off, it records nothing: the copy says so (rule R6).
-      expect(find.textContaining('until then it records nothing'),
+      expect(find.textContaining('“Use during workouts” is on'),
           findsOneWidget);
       // A workout arms the strap and nothing else does, so it never
       // records a night: the copy promises no overnight HRV.
@@ -647,13 +647,28 @@ void main() {
       }
     });
 
+    testWidgets('a paired strap with its switch off says where to turn it on',
+        (t) async {
+      await _pump(
+          t,
+          const SizedBox(
+              height: 1600,
+              child: PairSensorView(
+                  entryLabel: 'Strap',
+                  adapterId: 'ble_hrs',
+                  useOff: true,
+                  paired: (id: 'hrs-1', label: 'Strap'))));
+      expect(find.text('Turn on from its device page'), findsOneWidget);
+      expect(find.text('Used during workouts'), findsNothing);
+    });
+
     test('no locale still says nothing is calculated from a device', () {
       for (final loc in AppLocalizations.supportedLocales) {
         final l = lookupAppLocalizations(loc);
         for (final s in [
           l.devicesWhatItDoesStored,
           l.devicesWhatItDoesBeats,
-          l.pairSensorExplainerWearable,
+          l.pairSensorExplainerWearableMain,
         ]) {
           expect(s, isNot(contains('calculated from it yet')), reason: '$loc');
           if (loc.languageCode == 'en') {
@@ -662,9 +677,9 @@ void main() {
         }
         // The wearable's explainer is in the reader's language.
         if (loc.languageCode != 'en') {
-          expect(l.pairSensorExplainerWearable,
+          expect(l.pairSensorExplainerWearableMain,
               isNot(lookupAppLocalizations(const Locale('en'))
-                  .pairSensorExplainerWearable),
+                  .pairSensorExplainerWearableMain),
               reason: '$loc');
         }
       }
@@ -686,7 +701,7 @@ void main() {
       await _pump(
           t,
           const SizedBox(
-              height: 4000,
+              height: 8000,
               child: MoreSettingsView(version: '1', devMode: true)));
       expect(find.text('Wearable numbers'), findsOneWidget);
       expect(find.text('Garmin watch'), findsOneWidget);

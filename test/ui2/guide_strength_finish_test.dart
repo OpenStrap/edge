@@ -46,7 +46,7 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
-  testWidgets('a workout that ends on one tap finishes the guide too', (t) async {
+  testWidgets('a workout with its own finish button finishes the guide too', (t) async {
     final app = await pumpLiveGuideApp(t);
     final started = await app.runner.start(startStopWorkoutGuide, band: null);
     final run = (started as GuideStarted).run;
@@ -55,6 +55,9 @@ void main() {
     await settleLiveGuide(t, frames: 18);
     expect(run.currentStep?.id, 'finish');
     await t.tap(find.bySemanticsLabel(r2Locale.activityLiveFinishSessionLabel).first);
+    await settleLiveGuide(t, frames: 18);
+    expect(run.state, isNot(isA<GuideFinished>()));
+    await t.tap(find.text(r2Locale.activitySummaryFinish).last);
     await settleLiveGuide(t, frames: 30);
     expect(run.state, isA<GuideFinished>());
     await t.pumpWidget(const SizedBox());
