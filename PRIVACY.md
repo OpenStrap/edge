@@ -161,7 +161,8 @@ for a line on outdoor workout summaries, and for a screen in Health that
 compares your nights after bad-air days with your nights after clean ones.
 
 - **On by default**, and it needs location permission. The App asks for that the
-  first time a lookup needs your location, and nothing is sent if you say no.
+  first time a lookup needs your current location. Say no and those lookups
+  send nothing; a workout with a saved route still uses its own start point.
 - **Only three things start a lookup.** The AI Coach, during a conversation you
   are having with it, deciding it needs the weather; opening the summary of an
   outdoor workout that has a route and is less than 92 days old, which adds a

@@ -59,7 +59,9 @@ bool get mapTilesAllowed =>
     Prefs.loaded &&
     Prefs.getBool(kMapTilesConsent, Prefs.getBool('share.map_tiles', true));
 
-void setMapTilesAllowed(bool on) => Prefs.setBool(kMapTilesConsent, on);
+/// False when the phone refused the write.
+Future<bool> setMapTilesAllowed(bool on) =>
+    Prefs.setBoolAcked(kMapTilesConsent, on);
 
 /// Whether the live Route card shows the street map under the route, and
 /// independent of [kWorkoutMapPref], which only styles the summary. The tiles

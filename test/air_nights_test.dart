@@ -17,6 +17,8 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/screens/air_nights.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 /// Day [i] of the period, counted from 2026-12-01.
 String _day(int i) => dayLabelOf(DateTime(2026, 12, 1 + i));
@@ -55,6 +57,13 @@ Map<String, double> _nights(
       for (var i = 0; i < bad + clean; i++)
         _day(i + 1): i < bad ? afterBad : afterClean,
     };
+
+class _RefusingStore extends InMemorySharedPreferencesStore {
+  _RefusingStore() : super.empty();
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async =>
+      false;
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -204,6 +213,15 @@ void main() {
           });
       expect(r, isNull);
       expect(asked, isEmpty);
+    });
+
+    test('a refused off says so, and is off until the app closes', () async {
+      SharedPreferences.setMockInitialValues({});
+      await SharedPreferences.getInstance();
+      SharedPreferencesStorePlatform.instance = _RefusingStore();
+      expect(await setWeatherEnabled(false), isFalse);
+      expect(weatherSwitch.value, isFalse);
+      expect(await weatherEnabled(), isFalse);
     });
 
     test('no location is an error, and sends nothing', () async {

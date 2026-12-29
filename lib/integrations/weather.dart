@@ -22,9 +22,15 @@ ValueListenable<bool> get weatherSwitch => _on;
 Future<bool> weatherEnabled() async =>
     _on.value = (await SharedPreferences.getInstance()).getBool(_kOn) ?? true;
 
-Future<void> setWeatherEnabled(bool on) async {
-  await (await SharedPreferences.getInstance()).setBool(_kOn, on);
+/// False when the phone did not store it: it holds until the app closes, and
+/// an "off" is on again after that.
+Future<bool> setWeatherEnabled(bool on) async {
   _on.value = on;
+  try {
+    return await (await SharedPreferences.getInstance()).setBool(_kOn, on);
+  } catch (_) {
+    return false;
+  }
 }
 
 /// One decimal place: about 11 km, enough for weather, not enough to find a home.
