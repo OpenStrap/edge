@@ -1898,6 +1898,9 @@ Future<String?> _pairOuraRing(
             if (!installing) {
               // The winner, and only now — see the note above.
               await _keys.write(deviceId, key);
+              // The pending key is one this ring took on an earlier attempt,
+              // and it just proved it: a failure from here on keeps it.
+              if (install) keyInstalled = true;
             }
             if (steps.length > 1) {
               debugPrint('[oura pair] candidate ${i + 1} of ${steps.length} was '

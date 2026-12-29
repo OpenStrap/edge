@@ -506,6 +506,18 @@ void main() {
           'captured_at': ts * 1000, 'reason': 'test',
         });
       }
+      // A walk imported before the cutoff, its last GPS point after it, beside
+      // a walk of its own inside the window.
+      for (final (id, start) in [('old', old), ('new', recent)]) {
+        await db.insert('imported_workout', {
+          'uuid': id, 'start_ts': start, 'end_ts': recent, 'kind': 'walk',
+          'source': 'test',
+        });
+        await db.insert('workout_route', {
+          'session_id': id, 'seq': 0, 'ts_ms': recent * 1000,
+          'lat': 1.0, 'lng': 1.0,
+        });
+      }
       for (final day in ['2029-12-01', '2030-01-19']) {
         await db.insert('day_result', {
           'day_id': day, 'algo_version': 1, 'payload_json': '{}',
@@ -535,6 +547,9 @@ void main() {
         for (final r in await copy.query('raw_archive_frames'))
           r['captured_at']
       ], [recent * 1000]);
+      expect([
+        for (final r in await copy.query('workout_route')) r['session_id']
+      ], ['new'], reason: 'points go with their workout');
 
       // Fewer days of second-by-second data: only those tables shrink.
       final mid = nowSec - 5 * 86400;

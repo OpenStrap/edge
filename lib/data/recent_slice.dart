@@ -66,7 +66,10 @@ const Map<String, (SliceKeep, String?, String)> kSliceTables = {
   'vendor_sleep_epoch': (SliceKeep.recent, 'start_ts', 'per-epoch sleep stages from other wearables'),
   'live_coverage': (SliceKeep.recent, 'end_ts', 'live-stream coverage intervals'),
   'device_coverage': (SliceKeep.recent, 'end_ts', 'per-device coverage intervals'),
-  'workout_route': (SliceKeep.recent, 'ts_ms', 'GPS points'),
+  // With the workout they belong to, ours or imported.
+  'workout_route': (SliceKeep.recent,
+      '(COALESCE($_ofSession, (SELECT r.start_ts FROM src.imported_workout r '
+          'WHERE r.uuid = session_id), ts_ms))', 'GPS points'),
   'live_workout_tally': (SliceKeep.recent, 'updated_ts', 'per-workout live heart-rate curves'),
   'compute_jobs': (SliceKeep.recent, 'updated_at', 'compute queue history'),
   'ecg_reading': (SliceKeep.recent, 'start_ts', 'ECG readings'),

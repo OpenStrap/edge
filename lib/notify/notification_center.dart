@@ -1045,6 +1045,15 @@ class NotificationCenter {
     return due.isAfter(now) && dayLabelOf(due) == dayLabelOf(now);
   }
 
+  /// Whether a registration's time already came today. Yesterday's is stale;
+  /// one with no recorded time may be today's, so it counts.
+  @visibleForTesting
+  static bool firedToday(int? dueSec, DateTime now) {
+    if (dueSec == null) return true;
+    final due = DateTime.fromMillisecondsSinceEpoch(dueSec * 1000);
+    return !due.isAfter(now) && dayLabelOf(due) == dayLabelOf(now);
+  }
+
   /// Notification id to due epoch second: the medication band, the check-in
   /// and the evening sweep. Named for the first of them.
   static const String _armedPref = 'med_slot_armed';
@@ -1330,7 +1339,7 @@ class NotificationCenter {
     // alarm. Nothing below re-arms it, so cancelling would lose it.
     final sweepNow = DateTime.now();
     final sweepDue = (await _readArmed())[NotificationService.idEveningBrief];
-    final sweepPast = !dueLaterToday(sweepDue, sweepNow) &&
+    final sweepPast = firedToday(sweepDue, sweepNow) &&
         plan.any((s) =>
             s.id == NotificationService.idEveningBrief &&
             s.hour * 60 + s.minute <= sweepNow.hour * 60 + sweepNow.minute);

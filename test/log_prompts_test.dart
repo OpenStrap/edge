@@ -241,6 +241,14 @@ void main() {
       expect(later(DateTime(2026, 8, 21, 19, 30)), isFalse);
       expect(NotificationCenter.dueLaterToday(null, now), isFalse);
     });
+
+    test('one that fired today is kept, yesterday\'s is not', () {
+      bool fired(DateTime t) => NotificationCenter.firedToday(sec(t), now);
+      expect(fired(DateTime(2026, 8, 20, 19, 30)), isTrue);
+      expect(fired(DateTime(2026, 8, 19, 19, 30)), isFalse);
+      expect(fired(DateTime(2026, 8, 20, 20, 30)), isFalse);
+      expect(NotificationCenter.firedToday(null, now), isTrue);
+    });
   });
 
   group('a dose that came due is kept until it is answered', () {

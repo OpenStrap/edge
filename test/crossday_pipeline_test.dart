@@ -1188,6 +1188,20 @@ void _wiredFamilies() {
       expect(pct(b, 'rhr')['n'], 49);
     });
 
+    test('a switch alone is no illness, a real rise on the ring still is', () {
+      List<bool> ill(List<Map<String, dynamic>> days) => [
+            for (final r in (buildCrossDayBundle(days, const {},
+                methodFamilies: methods)['recent'] as List))
+              (r as Map)['illness'] == true,
+          ];
+      expect(ill(switched('oura')), everyElement(isFalse));
+      final sick = switched('oura');
+      for (final d in sick.sublist(sick.length - 4)) {
+        d['rhr'] = 85.0;
+      }
+      expect(ill(sick), contains(isTrue));
+    });
+
     test('an unstamped night counts as a band night', () {
       final days = switched('gen5');
       for (var i = 0; i < 20; i++) {
