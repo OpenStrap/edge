@@ -166,7 +166,8 @@ void main() {
     await loadingFrames(t);
     expect(find.byType(CircularProgressIndicator), findsWidgets);
     app.held = true;
-    app.syncing.completeError(TimeoutException('save'));
+    app.syncing.completeError(DeriveSaveTimeout(
+        const Duration(seconds: 90), Completer<bool>().future));
     await pull;
     await loadingFrames(t);
     expect(find.byType(CircularProgressIndicator), findsNothing);
@@ -181,6 +182,25 @@ void main() {
     await loadingFrames(t);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text(failure), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a workout on an empty day does not hide a failed Sync',
+      (t) async {
+    final app = _SyncingApp();
+    await mountLoadingTab(t, LoadingTabsRepo()..empty = true,
+        const HomeScreen(hour: 9, workoutLive: true),
+        providedApp: app);
+    expect(find.text('Try again'), findsNothing);
+    final pull =
+        t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
+    await loadingFrames(t);
+    app.syncing.completeError(DeriveSaveTimeout(
+        const Duration(seconds: 90), Completer<bool>().future));
+    await pull;
+    await loadingFrames(t);
+    expect(find.text('A workout is still running'), findsOneWidget);
+    expect(find.text('Try again'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 
