@@ -179,6 +179,20 @@ void main() {
     );
   });
 
+  // WHY: at first run the picker is the root page. Android's Back found
+  // nothing to pop and closed the app instead of returning to Welcome.
+  testWidgets("first-run: Android's Back does what the chevron does", (
+    t,
+  ) async {
+    final app = _App();
+    addTearDown(app.dispose);
+    var backs = 0;
+    await _screen(t, app, DevicePickerScreen(onBack: () => backs++));
+    expect(await t.binding.handlePopRoute(), isTrue,
+        reason: 'false leaves the app');
+    expect(backs, 1);
+  });
+
   // WHY: the host callbacks used by first-run must obey the same lock as
   // category and nearby taps, without losing the selected WHOOP model.
   // catches: pickBand forwarding straight to _openEntry without the guard.

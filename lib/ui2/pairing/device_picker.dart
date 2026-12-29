@@ -526,9 +526,17 @@ class _DevicePickerScreenState extends State<DevicePickerScreen>
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     if (widget.includeBand) {
-      return PairBandView(
-        entries: firstRunBandEntries(), host: this, onSkip: widget.onSkip,
-        onBack: widget.onBack, problem: _problem,
+      // With [onBack] there is no route underneath to pop, so Android's Back
+      // would leave the app. It does what the chevron does instead.
+      return PopScope<Object?>(
+        canPop: widget.onBack == null,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) widget.onBack?.call();
+        },
+        child: PairBandView(
+          entries: firstRunBandEntries(), host: this, onSkip: widget.onSkip,
+          onBack: widget.onBack, problem: _problem,
+        ),
       );
     }
     final entries = _notifyEntries;
