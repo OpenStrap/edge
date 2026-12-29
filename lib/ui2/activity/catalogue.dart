@@ -517,6 +517,7 @@ String searchFold(String s) {
 }
 
 final _searchGap = RegExp(r"[\s\-]+");
+final _beforeWord = RegExp(r'^[^\p{L}\p{N}]+', unicode: true);
 
 /// Whether [text] answers a search for [query]. "pullup", "pull up" and
 /// "pull-up" are one search: past a plain match, spaces and hyphens don't
@@ -527,7 +528,10 @@ bool searchHit(String text, String query) {
   if (t.contains(q)) return true;
   final joined = q.replaceAll(_searchGap, '');
   if (joined.isEmpty) return false;
-  final words = t.split(_searchGap);
+  // "(Single Arm)" starts a word at its S.
+  final words = [
+    for (final w in t.split(_searchGap)) w.replaceFirst(_beforeWord, ''),
+  ];
   return [
     for (var i = 0; i < words.length; i++) words.skip(i).join(),
   ].any((v) => v.startsWith(joined));
