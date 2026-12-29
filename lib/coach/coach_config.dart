@@ -219,6 +219,10 @@ class CoachConfig extends ChangeNotifier {
       _useApple && defaultTargetPlatform == TargetPlatform.iOS;
 
   String _baseUrl = defaultBaseUrl;
+
+  /// The preferences' cache may hold an endpoint the phone refused to store.
+  /// [load] keeps the one in memory then: the cached one belongs to no key.
+  bool _cachedUrlRefused = false;
   CoachApi _api = CoachApi.defaultFor(defaultBaseUrl);
   String _model = '';
   String? _key; // cached in-memory after load
@@ -356,7 +360,9 @@ class CoachConfig extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _useChatGpt = prefs.getBool(_kUseChatGpt) ?? false;
     _useApple = prefs.getBool(_kUseApple) ?? false;
-    _baseUrl = prefs.getString(_kBaseUrl) ?? defaultBaseUrl;
+    if (!_cachedUrlRefused) {
+      _baseUrl = prefs.getString(_kBaseUrl) ?? defaultBaseUrl;
+    }
     _api = switch (prefs.getString(_kApi)) {
       'responses' => CoachApi.responses,
       'chatCompletions' => CoachApi.chatCompletions,
@@ -540,6 +546,7 @@ class CoachConfig extends ChangeNotifier {
         if (!await prefs.setString(_kBaseUrl, _baseUrl)) {
           throw StateError('Couldn’t save the endpoint.');
         }
+        _cachedUrlRefused = false;
       } catch (_) {
         // The stored endpoint is still the old one: a new key left beside it
         // would be sent there. Back to the pair that was saved before.
@@ -548,10 +555,12 @@ class CoachConfig extends ChangeNotifier {
         final keyChanged = _key != previousKey;
         _baseUrl = previous;
         _key = previousKey;
+        _cachedUrlRefused = true;
         // A refused write still leaves the new endpoint in the preferences'
         // cache, where a later load would pair it with the old key.
         try {
           await prefs.reload();
+          _cachedUrlRefused = false;
         } catch (_) {/* the first failure is the one to report */}
         if (keyChanged) {
           try {
