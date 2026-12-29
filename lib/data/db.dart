@@ -5735,6 +5735,29 @@ class LocalDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  static const _heldSuggestion = 'held_suggestion:';
+
+  /// [day] has a workout that may still be going, as of data up to [edgeSec].
+  static Future<void> holdSuggestion(String day, int edgeSec) =>
+      setCursor('$_heldSuggestion$day', '$edgeSec');
+
+  /// Nothing on [day] waits any more, unless a pass with newer data than
+  /// [edgeSec] says so.
+  static Future<void> releaseSuggestion(String day, int edgeSec) async {
+    await (await instance).delete('sync_cursor',
+        where: 'name = ? AND CAST(value AS INTEGER) <= ?',
+        whereArgs: ['$_heldSuggestion$day', edgeSec]);
+  }
+
+  /// The days whose workout suggestion waits for the workout to be over.
+  static Future<Set<String>> heldSuggestionDays() async => {
+        for (final r in await (await instance).query('sync_cursor',
+            columns: ['name'],
+            where: 'name LIKE ?',
+            whereArgs: ['$_heldSuggestion%']))
+          (r['name'] as String).substring(_heldSuggestion.length),
+      };
+
   /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
   /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt. Value
   /// only: a day mean skewed by one bad byte but still in range is left, and
