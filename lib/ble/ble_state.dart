@@ -2170,6 +2170,10 @@ class LiveStreamOwners {
   /// background link is measured to sustain the pedometer's sample-rate floor.
   final bool foregroundGaitWorkout;
 
+  /// A strength session in the FOREGROUND is counting reps for the selected
+  /// exercise (IMU). Opt-in, and only for exercises the counter supports.
+  final bool repCounting;
+
   /// A guided-breathing session or its pre/post quiet window is open (HR:
   /// R-R for coherence and RMSSD).
   final bool breathing;
@@ -2200,6 +2204,7 @@ class LiveStreamOwners {
     this.visibleLiveHrView = false,
     this.activeWorkout = false,
     this.foregroundGaitWorkout = false,
+    this.repCounting = false,
     this.breathing = false,
     this.hrHold = false,
     this.movementSampling = false,
@@ -2212,7 +2217,7 @@ class LiveStreamOwners {
   @override
   String toString() => 'LiveStreamOwners('
       'hrView: $visibleLiveHrView, workout: $activeWorkout, '
-      'fgGait: $foregroundGaitWorkout, breathing: $breathing, '
+      'fgGait: $foregroundGaitWorkout, reps: $repCounting, breathing: $breathing, '
       'hrHold: $hrHold, '
       'movement: $movementSampling, '
       'passiveSteps: $passiveStrapSteps, foreground: $foreground)';
@@ -2221,7 +2226,8 @@ class LiveStreamOwners {
 /// The streams the current owners call for.
 ///
 ///   wantHr  = visibleLiveHrView || activeWorkout || breathing || hrHold
-///   wantImu = foregroundGaitWorkout || movementSampling || passiveStrapSteps
+///   wantImu = foregroundGaitWorkout || repCounting || movementSampling ||
+///             passiveStrapSteps
 ///
 /// plus, on gen4 only, `foreground` as an owner of both (see
 /// [LiveStreamOwners.foreground]). History sync is never an owner — it reads
@@ -2242,6 +2248,7 @@ LiveStreamIntent desiredLiveStreams(
       o.hrHold ||
       legacy;
   final imu = (o.foregroundGaitWorkout ||
+          o.repCounting ||
           o.movementSampling ||
           o.passiveStrapSteps ||
           legacy) &&

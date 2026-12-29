@@ -2474,11 +2474,6 @@
     "description": "Fallback clause when the Rough Night card has no named moved measurements."
   },
   "roughNightJoinLast": "{rest} และ{last}",
-  "roughNightDrinkAsk": "เมื่อคืนคุณดื่มแอลกอฮอล์ไหม",
-  "roughNightDrinkYes": "ดื่ม",
-  "roughNightDrinkNo": "ไม่ได้ดื่ม",
-  "roughNightDrinkHeading": "ผลต่อคืนของคุณ",
-  "roughNightDrinkRow": "{name} {value} ปกติ {usual} ({delta})",
   "driverBreakdownHigherThanUsual": "สูงกว่าปกติของคุณ",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."
@@ -11080,7 +11075,6 @@
     "description": "Live interval screen: 'NEXT' header before the upcoming work/rest phase."
   },
   "activityLiveNextPose": "ท่าถัดไป",
-  "activityLivePreviousPose": "ท่าก่อนหน้า",
   "@activityLiveNextPose": {
     "description": "Live flow (yoga) screen: button to advance to the next pose."
   },
@@ -11441,8 +11435,6 @@
       }
     }
   },
-  "activityLiveLogSetNumber": "บันทึกเซ็ต {n}",
-  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "บันทึกเซ็ต",
   "@activityLiveLogSet": {
     "description": "Live strength screen: button that banks the current set."
@@ -18133,65 +18125,6 @@
       }
     }
   },
-  "atypeTitle": "ประเภทนักกีฬา",
-  "atypeMeasured": "วัดแล้ว {count} จาก 3",
-  "@atypeMeasured": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeNoneTitle": "ยังไม่มีประเภท",
-  "atypeNoneBody": "ต้องมีค่าทั้งสามด้านล่างจึงจะระบุประเภทได้ วัดแล้ว {count} จาก 3",
-  "@atypeNoneBody": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "atypeReadings": "ค่าทั้งสามของคุณ",
-  "atypeEngine": "พลัง",
-  "atypeRebound": "รีเจน",
-  "atypeDurability": "ความทนทาน",
-  "atypeHigh": "สูง",
-  "atypeLow": "ต่ำ",
-  "atypeNeedsEngine": "ต้องมีการวิ่งกลางแจ้งที่มีเส้นทางและอัตราการเต้นหัวใจสองสามครั้ง และอายุกับเพศในโปรไฟล์",
-  "atypeNeedsRebound": "ต้องมีการออกกำลังกาย 3 ครั้งที่มีอัตราการเต้นหัวใจต่ออีกอย่างน้อย 1 นาทีหลังจบ",
-  "atypeNeedsDurability": "ต้องมีการวิ่ง เดิน ปั่นจักรยาน หรือพายที่ความหนักคงที่ 3 ครั้ง ครั้งละ 30 นาทีขึ้นไป พร้อมอัตราการเต้นหัวใจ",
-  "atypeClosest": "การเปลี่ยนแปลงที่ใกล้ที่สุด: {axis}",
-  "@atypeClosest": {
-    "placeholders": {
-      "axis": {
-        "type": "String"
-      }
-    }
-  },
-  "atypeWindow": "ประมาณจากข้อมูล 90 วันล่าสุดของคุณ และปรับตามการฝึกของคุณ",
-  "atypeChangedTitle": "ประเภทนักกีฬาของคุณเปลี่ยนแล้ว",
-  "atypeChangedBody": "จาก {old} เป็น {type} {line}",
-  "@atypeChangedBody": {
-    "placeholders": {
-      "old": {
-        "type": "String"
-      },
-      "type": {
-        "type": "String"
-      },
-      "line": {
-        "type": "String"
-      }
-    }
-  },
-  "atypeGladiator": "พลังสูง รีเจนเร็ว ความทนทานดี",
-  "atypeRaider": "พลังสูงและรีเจนเร็ว ความทนทานยังพัฒนาได้อีก",
-  "atypeKnight": "พลังสูงและความทนทานดี รีเจนยังพัฒนาได้อีก",
-  "atypeBerserker": "พลังสูง รีเจนและความทนทานยังพัฒนาได้อีก",
-  "atypeRanger": "รีเจนเร็วและความทนทานดี พลังยังพัฒนาได้อีก",
-  "atypeNinja": "รีเจนเร็ว พลังและความทนทานยังพัฒนาได้อีก",
-  "atypeGuardian": "ความทนทานดี พลังและรีเจนยังพัฒนาได้อีก",
-  "atypeAdventurer": "พลัง รีเจน และความทนทานยังพัฒนาได้อีกทั้งหมด",
   "focusTimerTitle": "ตัวจับเวลาโฟกัส",
   "focusTimerDone": "หมดเวลาแล้ว",
   "focusTimerMeta": "ส่งการแจ้งเตือนเมื่อหมดเวลาโดยประมาณ Android อาจเลื่อนการแจ้งเตือนเมื่อเปิดโหมดประหยัดแบตเตอรี่ สายรัดจะสั่นเฉพาะเมื่อแอปยังทำงานอยู่และสายรัดเชื่อมต่ออยู่",
@@ -18602,6 +18535,8 @@
   "streakDaysUnit": "{n, plural, other{วัน}}",
   "streakDaysCount": "{n, plural, other{{n} วัน}}",
   "streakTopTier": "ระดับสูงสุด",
+  "settingsCountRepsRowTitle": "นับจำนวนครั้ง",
+  "settingsCountRepsRowSub": "นับท่าเคิร์ลและไตรเซปส์ของแขนที่ใส่สายรัด และบันทึกทุกเซ็ตให้ อยู่ระหว่างทดลอง ตัวเลขอาจผิดพลาด",
   "historyPeriodToday": "วันนี้",
   "historyPeriod7d": "7 วัน",
   "historyPeriod30d": "30 วัน",
@@ -18612,5 +18547,72 @@
   "historyNothingInPeriod": "ไม่มีการออกกำลังกายในช่วงนี้",
   "historyNoMatch": "ไม่มีการออกกำลังกายที่ตรงกับตัวกรองนี้",
   "historyImportsPartial": "การออกกำลังกายจากแอปอื่นอาจไม่ครบ: แสดงเฉพาะที่ซิงค์แล้วเท่านั้น",
-  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้"
+  "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้",
+  "roughNightDrinkAsk": "เมื่อคืนคุณดื่มแอลกอฮอล์ไหม",
+  "roughNightDrinkYes": "ดื่ม",
+  "roughNightDrinkNo": "ไม่ได้ดื่ม",
+  "roughNightDrinkHeading": "ผลต่อคืนของคุณ",
+  "roughNightDrinkRow": "{name} {value} ปกติ {usual} ({delta})",
+  "activityLivePreviousPose": "ท่าก่อนหน้า",
+  "activityLiveLogSetNumber": "บันทึกเซ็ต {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "ประเภทนักกีฬา",
+  "atypeMeasured": "วัดแล้ว {count} จาก 3",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "ยังไม่มีประเภท",
+  "atypeNoneBody": "ต้องมีค่าทั้งสามด้านล่างจึงจะระบุประเภทได้ วัดแล้ว {count} จาก 3",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "ค่าทั้งสามของคุณ",
+  "atypeEngine": "พลัง",
+  "atypeRebound": "รีเจน",
+  "atypeDurability": "ความทนทาน",
+  "atypeHigh": "สูง",
+  "atypeLow": "ต่ำ",
+  "atypeNeedsEngine": "ต้องมีการวิ่งกลางแจ้งที่มีเส้นทางและอัตราการเต้นหัวใจสองสามครั้ง และอายุกับเพศในโปรไฟล์",
+  "atypeNeedsRebound": "ต้องมีการออกกำลังกาย 3 ครั้งที่มีอัตราการเต้นหัวใจต่ออีกอย่างน้อย 1 นาทีหลังจบ",
+  "atypeNeedsDurability": "ต้องมีการวิ่ง เดิน ปั่นจักรยาน หรือพายที่ความหนักคงที่ 3 ครั้ง ครั้งละ 30 นาทีขึ้นไป พร้อมอัตราการเต้นหัวใจ",
+  "atypeClosest": "การเปลี่ยนแปลงที่ใกล้ที่สุด: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "ประมาณจากข้อมูล 90 วันล่าสุดของคุณ และปรับตามการฝึกของคุณ",
+  "atypeChangedTitle": "ประเภทนักกีฬาของคุณเปลี่ยนแล้ว",
+  "atypeChangedBody": "จาก {old} เป็น {type} {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "พลังสูง รีเจนเร็ว ความทนทานดี",
+  "atypeRaider": "พลังสูงและรีเจนเร็ว ความทนทานยังพัฒนาได้อีก",
+  "atypeKnight": "พลังสูงและความทนทานดี รีเจนยังพัฒนาได้อีก",
+  "atypeBerserker": "พลังสูง รีเจนและความทนทานยังพัฒนาได้อีก",
+  "atypeRanger": "รีเจนเร็วและความทนทานดี พลังยังพัฒนาได้อีก",
+  "atypeNinja": "รีเจนเร็ว พลังและความทนทานยังพัฒนาได้อีก",
+  "atypeGuardian": "ความทนทานดี พลังและรีเจนยังพัฒนาได้อีก",
+  "atypeAdventurer": "พลัง รีเจน และความทนทานยังพัฒนาได้อีกทั้งหมด"
 }
