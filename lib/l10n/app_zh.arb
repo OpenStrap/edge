@@ -3209,6 +3209,10 @@
   "activityEnd": "结束",
   "activityCheckTimes": "请检查时间",
   "activityNapWindow": "请选择过去 5 分钟到 3 小时之间的时段。",
+  "activityPossibleSecondSleep": "可能的第二段睡眠",
+  "activityEditSecondSleep": "编辑第二段睡眠",
+  "activityDiscardSleepTitle": "不是睡眠？",
+  "activitySecondSleepWindow": "请选择过去 5 分钟到 6 小时之间的时段。",
   "activityEditNap": "编辑小睡",
   "activityEditWorkout": "编辑训练",
   "activityNapAlerts": "检测到的小睡",
@@ -5009,9 +5013,5 @@
   "healthTools": "工具",
   "healthCompare": "比较",
   "healthLogsAndNumbers": "你的记录和你的数据",
-  "healthWhatChangedSub": "任意一天与你平时对比",
-  "activityPossibleSecondSleep": "可能的第二段睡眠",
-  "activityEditSecondSleep": "编辑第二段睡眠",
-  "activityDiscardSleepTitle": "不是睡眠？",
-  "activitySecondSleepWindow": "请选择过去 5 分钟到 6 小时之间的时段。"
+  "healthWhatChangedSub": "任意一天与你平时对比"
 }

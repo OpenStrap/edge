@@ -3266,6 +3266,10 @@
   "activityEnd": "Fine",
   "activityCheckTimes": "Controlla gli orari",
   "activityNapWindow": "Scegli una finestra passata tra 5 minuti e 3 ore.",
+  "activityPossibleSecondSleep": "Possibile secondo sonno",
+  "activityEditSecondSleep": "Modifica secondo sonno",
+  "activityDiscardSleepTitle": "Non era sonno?",
+  "activitySecondSleepWindow": "Scegli una finestra passata tra 5 minuti e 6 ore.",
   "activityEditNap": "Modifica pisolino",
   "activityEditWorkout": "Modifica allenamento",
   "activityNapAlerts": "Pisolini rilevati",
@@ -5009,9 +5013,5 @@
   "healthTools": "Strumenti",
   "healthCompare": "Confronta",
   "healthLogsAndNumbers": "Le tue note e i tuoi numeri",
-  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito",
-  "activityPossibleSecondSleep": "Possibile secondo sonno",
-  "activityEditSecondSleep": "Modifica secondo sonno",
-  "activityDiscardSleepTitle": "Non era sonno?",
-  "activitySecondSleepWindow": "Scegli una finestra passata tra 5 minuti e 6 ore."
+  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito"
 }

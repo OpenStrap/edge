@@ -3211,6 +3211,10 @@
   "activityEnd": "अंत",
   "activityCheckTimes": "समय जाँचें",
   "activityNapWindow": "5 मिनट से 3 घंटे के बीच का कोई पिछला समय चुनें।",
+  "activityPossibleSecondSleep": "संभावित दूसरी नींद",
+  "activityEditSecondSleep": "दूसरी नींद बदलें",
+  "activityDiscardSleepTitle": "नींद नहीं थी?",
+  "activitySecondSleepWindow": "5 मिनट से 6 घंटे के बीच का कोई पिछला समय चुनें।",
   "activityEditNap": "झपकी बदलें",
   "activityEditWorkout": "वर्कआउट बदलें",
   "activityNapAlerts": "पहचानी गई झपकियाँ",
@@ -5009,9 +5013,5 @@
   "healthTools": "टूल",
   "healthCompare": "तुलना करें",
   "healthLogsAndNumbers": "आपकी एंट्री और आपके आँकड़े",
-  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले",
-  "activityPossibleSecondSleep": "संभावित दूसरी नींद",
-  "activityEditSecondSleep": "दूसरी नींद बदलें",
-  "activityDiscardSleepTitle": "नींद नहीं थी?",
-  "activitySecondSleepWindow": "5 मिनट से 6 घंटे के बीच का कोई पिछला समय चुनें।"
+  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले"
 }

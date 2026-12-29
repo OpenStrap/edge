@@ -5829,6 +5829,10 @@
   "activityEnd": "Конец",
   "activityCheckTimes": "Проверьте время",
   "activityNapWindow": "Выберите прошедший период от 5 минут до 3 часов.",
+  "activityPossibleSecondSleep": "Возможный второй сон",
+  "activityEditSecondSleep": "Изменить второй сон",
+  "activityDiscardSleepTitle": "Это был не сон?",
+  "activitySecondSleepWindow": "Выберите прошедший период от 5 минут до 6 часов.",
   "activityEditNap": "Изменить дневной сон",
   "activityEditWorkout": "Изменить тренировку",
   "activityNapAlerts": "Обнаруженный дневной сон",
@@ -10681,9 +10685,5 @@
   "healthTools": "Инструменты",
   "healthCompare": "Сравнение",
   "healthLogsAndNumbers": "Ваши записи и ваши цифры",
-  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным",
-  "activityPossibleSecondSleep": "Возможный второй сон",
-  "activityEditSecondSleep": "Изменить второй сон",
-  "activityDiscardSleepTitle": "Это был не сон?",
-  "activitySecondSleepWindow": "Выберите прошедший период от 5 минут до 6 часов."
+  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным"
 }

@@ -2658,6 +2658,10 @@
   "activityEnd": "Ende",
   "activityCheckTimes": "Zeiten prüfen",
   "activityNapWindow": "Wähle einen vergangenen Zeitraum zwischen 5 Minuten und 3 Stunden.",
+  "activityPossibleSecondSleep": "Möglicher zweiter Schlaf",
+  "activityEditSecondSleep": "Zweiten Schlaf bearbeiten",
+  "activityDiscardSleepTitle": "Kein Schlaf?",
+  "activitySecondSleepWindow": "Wähle einen vergangenen Zeitraum zwischen 5 Minuten und 6 Stunden.",
   "activityEditNap": "Nickerchen bearbeiten",
   "activityEditWorkout": "Training bearbeiten",
   "activityNapAlerts": "Erkannte Nickerchen",
@@ -5009,9 +5013,5 @@
   "healthTools": "Werkzeuge",
   "healthCompare": "Vergleichen",
   "healthLogsAndNumbers": "Deine Einträge und deine Werte",
-  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert",
-  "activityPossibleSecondSleep": "Möglicher zweiter Schlaf",
-  "activityEditSecondSleep": "Zweiten Schlaf bearbeiten",
-  "activityDiscardSleepTitle": "Kein Schlaf?",
-  "activitySecondSleepWindow": "Wähle einen vergangenen Zeitraum zwischen 5 Minuten und 6 Stunden."
+  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert"
 }

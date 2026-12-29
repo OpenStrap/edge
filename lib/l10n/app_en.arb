@@ -12792,6 +12792,22 @@
   "activityEnd": "End",
   "activityCheckTimes": "Check the times",
   "activityNapWindow": "Choose a past window between 5 minutes and 3 hours.",
+  "activityPossibleSecondSleep": "Possible second sleep",
+  "@activityPossibleSecondSleep": {
+    "description": "Title of a detected sleep outside the night that is longer than a nap, waiting for the user to confirm it"
+  },
+  "activityEditSecondSleep": "Edit second sleep",
+  "@activityEditSecondSleep": {
+    "description": "Title of the screen that edits the times of a detected second sleep"
+  },
+  "activityDiscardSleepTitle": "Not a sleep?",
+  "@activityDiscardSleepTitle": {
+    "description": "Title of the dialog that discards a detected second sleep"
+  },
+  "activitySecondSleepWindow": "Choose a past window between 5 minutes and 6 hours.",
+  "@activitySecondSleepWindow": {
+    "description": "Error when the edited times of a second sleep are out of range"
+  },
   "activityEditNap": "Edit nap",
   "activityEditWorkout": "Edit workout",
   "activityNapAlerts": "Detected naps",
@@ -20690,13 +20706,5 @@
   "healthLogsAndNumbers": "Your logs and your numbers",
   "@healthLogsAndNumbers": {"description": "Short label or question in the reorganised layout: Your logs and your numbers"},
   "healthWhatChangedSub": "Any day against your own usual",
-  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"},
-  "activityPossibleSecondSleep": "Possible second sleep",
-  "@activityPossibleSecondSleep": {"description": "Title of a detected sleep outside the night that is longer than a nap, waiting for the user to confirm it"},
-  "activityEditSecondSleep": "Edit second sleep",
-  "@activityEditSecondSleep": {"description": "Title of the screen that edits the times of a detected second sleep"},
-  "activityDiscardSleepTitle": "Not a sleep?",
-  "@activityDiscardSleepTitle": {"description": "Title of the dialog that discards a detected second sleep"},
-  "activitySecondSleepWindow": "Choose a past window between 5 minutes and 6 hours.",
-  "@activitySecondSleepWindow": {"description": "Error when the edited times of a second sleep are out of range"}
+  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"}
 }

@@ -3205,6 +3205,10 @@
   "activityEnd": "Fin",
   "activityCheckTimes": "Revisa las horas",
   "activityNapWindow": "Elige un intervalo pasado de entre 5 minutos y 3 horas.",
+  "activityPossibleSecondSleep": "Posible segundo sueño",
+  "activityEditSecondSleep": "Editar segundo sueño",
+  "activityDiscardSleepTitle": "¿No fue un sueño?",
+  "activitySecondSleepWindow": "Elige un intervalo pasado de entre 5 minutos y 6 horas.",
   "activityEditNap": "Editar siesta",
   "activityEditWorkout": "Editar entrenamiento",
   "activityNapAlerts": "Siestas detectadas",
@@ -5009,9 +5013,5 @@
   "healthTools": "Herramientas",
   "healthCompare": "Comparar",
   "healthLogsAndNumbers": "Tus registros y tus cifras",
-  "healthWhatChangedSub": "Cualquier día frente a lo habitual en ti",
-  "activityPossibleSecondSleep": "Posible segundo sueño",
-  "activityEditSecondSleep": "Editar segundo sueño",
-  "activityDiscardSleepTitle": "¿No fue un sueño?",
-  "activitySecondSleepWindow": "Elige un intervalo pasado de entre 5 minutos y 6 horas."
+  "healthWhatChangedSub": "Cualquier día frente a lo habitual en ti"
 }
