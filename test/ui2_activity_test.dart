@@ -420,7 +420,7 @@ void main() {
       expect(found('muscleup'), {'muscle_up'});
       expect(found('stepup', 'it'), contains('step_up'));
       expect(found('one arm pushup'), {'one_arm_push_up'});
-      for (final q in ['singlearm', 'single-arm']) {
+      for (final q in ['singlearm', 'single-arm', '(single-arm)']) {
         expect(searchHit('Bent Over Rows (Single Arm)', q), isTrue, reason: q);
       }
       // Joined words must not make new ones.

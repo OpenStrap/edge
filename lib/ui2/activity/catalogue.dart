@@ -526,7 +526,7 @@ bool searchHit(String text, String query) {
   final t = searchFold(text);
   final q = searchFold(query.trim());
   if (t.contains(q)) return true;
-  final joined = q.replaceAll(_searchGap, '');
+  final joined = q.replaceAll(_searchGap, '').replaceFirst(_beforeWord, '');
   if (joined.isEmpty) return false;
   // "(Single Arm)" starts a word at its S.
   final words = [
