@@ -80,6 +80,10 @@ final _sameOnPurpose = <String>{
   // the German brand name the feature carries in every German sentence
   'de:alarmSmartWakeRangeOnly',
   'it:dataExportFormatDb', // spelled the same in Italian
+  // Year wrap: units, and patterns whose words are in the arguments.
+  for (final code in ['de', 'es', 'fr', 'it', 'pt']) '$code:wrapHm',
+  for (final code in ['de', 'es', 'it', 'pt', 'ru']) '$code:wrapLiftBody',
+  'de:wrapYearHead',
 };
 
 Map<String, dynamic> _arb(String code) =>

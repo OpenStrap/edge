@@ -813,6 +813,11 @@ flutter:
   # SIL Open Font License (OFL.txt alongside the .ttf files, from
   # https://github.com/google/fonts).
   fonts:
+    # Headlines of the year wrap and its share card. SIL OFL 1.1 (OFL.txt).
+    - family: Barlow Condensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed/BarlowCondensed-ExtraBold.ttf
+          weight: 800
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope/Manrope-400.ttf

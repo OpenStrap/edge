@@ -50,6 +50,7 @@ import '../import/whoop_import.dart' show WhoopImporter;
 import 'journal_fields.dart';
 import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
+import 'year_wrap_rows.dart';
 import 'series_codec.dart';
 import '../gps/route_models.dart';
 import '../gps/route_math.dart' as rmath;
@@ -2265,6 +2266,20 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() =>
       LocalDb.workoutStartsForStreak();
+
+  @override
+  Future<YearWrapRows> yearWrapRows(int year) async {
+    final rows = await LocalDb.yearWrapRows(year);
+    for (final s in rows.sessions) {
+      // Splits are only stored for a workout that had a heart rate.
+      if (s['meters'] == null && s['routed'] == 1) {
+        final points = await _sessionRoutePoints(s['id'] as String);
+        if (points != null) s['meters'] = rmath.totalDistanceMeters(points);
+      }
+      s['meters'] ??= s['entered_distance_m'];
+    }
+    return rows;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> getSessions({

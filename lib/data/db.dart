@@ -74,6 +74,7 @@ import 'nutrition_store.dart';
 import 'observation.dart';
 import 'series_codec.dart';
 import 'substrate_archive.dart';
+import 'year_wrap_rows.dart';
 
 part 'db_input_revisions.dart';
 part 'db_session_ceiling_revisions.dart';
@@ -18430,6 +18431,72 @@ class LocalDb {
     }
     return out;
   }
+
+  /// Everything the year wrap adds up for [year], plus the first two weeks of
+  /// the next one. Days a wearable only estimated are left out, as trends do,
+  /// and so are private sessions.
+  static Future<YearWrapRows> yearWrapRows(int year) =>
+      withReadExecutor((db) async {
+        final from = '$year-01-01', to = '${year + 1}-01-14';
+        final fromTs = DateTime(year).millisecondsSinceEpoch ~/ 1000;
+        final toTs = DateTime(year + 1, 1, 15).millisecondsSinceEpoch ~/ 1000;
+        final series = <String, Map<String, double>>{};
+        for (final key in const [
+          'steps', 'tst_min', 'rhr', 'active_min', 'sleep_onset_sec', //
+          'midsleep_sec', 'readiness',
+        ]) {
+          final notOurs = await metricNotOursDates(key, executor: db);
+          series[key] = {
+            for (final r in await metricSeries(key, from: from, executor: db))
+              if ((r['date'] as String).compareTo(to) <= 0 &&
+                  !notOurs.contains(r['date']))
+                r['date'] as String: (r['value'] as num).toDouble(),
+          };
+        }
+        const mine = "se.status IS NOT 'live' AND se.private = 0 "
+            'AND se.start_ts >= ? AND se.start_ts < ?';
+        final span = [fromTs, toTs];
+        final before = await db.rawQuery(
+          "SELECT 1 FROM metric_series WHERE date < ? AND value IS NOT NULL "
+          'AND key IN (\'steps\', \'tst_min\', \'rhr\') '
+          'UNION ALL SELECT 1 FROM sessions WHERE start_ts < ? LIMIT 1',
+          [from, fromTs],
+        );
+        return (
+          hasEarlier: before.isNotEmpty,
+          series: series,
+          sessions: [
+            for (final s in await db.rawQuery(
+                'SELECT se.id, se.start_ts, se.end_ts, se.type, '
+                'se.duration_min, se.entered_distance_m, '
+                '(SELECT SUM(w.meters) FROM workout_split w '
+                'WHERE w.session_id = se.id) AS meters, '
+                'EXISTS (SELECT 1 FROM workout_route r '
+                'WHERE r.session_id = se.id) AS routed '
+                'FROM sessions se WHERE $mine ORDER BY se.start_ts',
+                span))
+              {...s},
+          ],
+          sets: await db.rawQuery(
+              'SELECT s.session_id, s.exercise_key, s.reps, s.load_kg, '
+              's.rest_sec FROM strength_set s '
+              'JOIN sessions se ON se.id = s.session_id '
+              'WHERE $mine ORDER BY se.start_ts, s.seq',
+              span),
+          naps: await db.rawQuery(
+              'SELECT start_ts, end_ts FROM sleep_nap '
+              "WHERE start_ts >= ? AND start_ts < ? AND source IS NOT 'rejected'",
+              span),
+          foods: await db.rawQuery(
+              'SELECT label, date, COUNT(*) AS n FROM food_entry '
+              'WHERE date >= ? AND date <= ? GROUP BY label, date',
+              [from, to]),
+          breathing: await db.rawQuery(
+              'SELECT started_at, seconds FROM breathing_session '
+              'WHERE started_at >= ? AND started_at < ?',
+              span),
+        );
+      });
 
   /// TS-03 — the highest heart rate the band has ever OBSERVED on this user,
   /// and the local day it was held on. Null when no day ever produced one.
