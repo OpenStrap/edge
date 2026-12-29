@@ -39,9 +39,8 @@ import '../data/db.dart';
 import 'derivation_engine.dart' show kAlgoVersion, rawRetentionDays, stripLegacyGen4Temp;
 import 'quiet_level.dart';
 
-/// `compute_freshness` key marking the rescale as already applied. Bumped with
-/// the algo version so a future rescale is a new one-shot rather than a no-op.
-const String kStrainRescaleKey = 'strain_rescale_v63';
+/// `compute_freshness` key marking the rescale as already applied.
+const String kStrainRescaleKey = LocalDb.kStrainRescaleKey;
 
 /// First algo version scored on the new strain scale. A row at or above it is
 /// already on that scale; the marker is local-only, so after a restore it is
@@ -52,7 +51,7 @@ class StrainBackfillResult {
   /// Days whose `metric_series` strain was rewritten (trends / v_daily).
   final int seriesDays;
 
-  /// Days that got a fresh `day_result` row at the current algo version.
+  /// Days that got a fresh `day_result` row at [kStrainRescaleAlgo].
   final int bundleDays;
 
   /// Days left exactly as they were because they could not be rescaled.
@@ -110,6 +109,7 @@ Future<StrainBackfillResult> backfillStrainScale({
   bool force = false,
 }) async {
   const none = StrainBackfillResult(seriesDays: 0, bundleDays: 0, skipped: 0);
+  final restores = LocalDb.dayRestores;
   if (!force && await LocalDb.computeFreshness(kStrainRescaleKey) != null) {
     return none;
   }
@@ -136,10 +136,8 @@ Future<StrainBackfillResult> backfillStrainScale({
   // The DATA EDGE is the newest day on disk, matching how the pruner measures
   // retention (never the wall clock — a multi-day flash backfill received in
   // one sync must not be treated as old). Days at or after the cutoff still
-  // have raw and are LEFT for a real re-derive: writing a patched row at
-  // kAlgoVersion here would satisfy the derive gate, which matches
-  // algo_version EXACTLY, and a partial patch would stand in for a full
-  // re-derivation of the day.
+  // have raw and are LEFT for a real re-derive: a partial patch must not stand
+  // in for a full re-derivation of the day.
   final days = <String>[
     for (final r in strainRows) ?(r['date'] as String?),
   ]..sort();
@@ -149,10 +147,10 @@ Future<StrainBackfillResult> backfillStrainScale({
   var bundleDays = 0;
   var skipped = 0;
 
-  // Days already complete at the current version were rescaled on a prior
-  // pass. Read as ONE query so the loop below does not open a `day_result` row
-  // just to close it again: this runs once per install-history, and the day
-  // this fires is the launch right after an update.
+  // Days already complete at the current version are on the new scale. Read as
+  // ONE query so the loop below does not open a `day_result` row just to close
+  // it again: this runs once per install-history, and the day this fires is the
+  // launch right after an update.
   final alreadyCurrent = await LocalDb.dayResultIds(kAlgoVersion);
 
   for (final day in days) {
@@ -224,9 +222,14 @@ Future<StrainBackfillResult> backfillStrainScale({
     if (series is Map) series.remove('strain_curve');
 
     final partial = (row['partial'] as num?)?.toInt() == 1;
+    // Stamped [kStrainRescaleAlgo], not the current version: the readiness
+    // re-score that runs next skips current-version days. The trend value
+    // goes in as `patchSeries`, in the bundle's transaction, so the day's
+    // metric_series_version / metric_method rows (its family stamp) are left
+    // untouched.
     await LocalDb.putDayResult(
       dayId: day,
-      algoVersion: kAlgoVersion,
+      algoVersion: kStrainRescaleAlgo,
       payloadJson: jsonEncode(payload),
       windowJson: (row['window_json'] as String?) ?? '{}',
       finalized: (row['finalized'] as num?)?.toInt() == 1,
@@ -235,29 +238,24 @@ Future<StrainBackfillResult> backfillStrainScale({
       rhr: (row['rhr'] as num?)?.toDouble(),
       rmssd: (row['rmssd'] as num?)?.toDouble(),
       readiness: (row['readiness'] as num?)?.toDouble(),
-      // Rewriting a band-derived day's strain from its own stored payload —
-      // same provenance it already had (see export-provenance).
-      source: 'band',
-      // `putDayResult` skips the series write for a partial row, so only count
-      // the trend as rewritten when it actually was.
-      series: {'strain': next},
       dropSeries:
           legacyTemp ? {'skin_temp_adc', 'skin_temp_z'} : const {},
+      patchSeries: {'strain': next},
     );
     bundleDays++;
+    // A partial row has no trend value of its own, so nothing was rewritten.
     if (!partial) seriesDays++;
   }
 
-  await _markDone();
+  await LocalDb.putComputeFreshness(
+      kStrainRescaleKey, jsonEncode({'done': true}),
+      ifRestores: restores);
   return StrainBackfillResult(
     seriesDays: seriesDays,
     bundleDays: bundleDays,
     skipped: skipped,
   );
 }
-
-Future<void> _markDone() =>
-    LocalDb.putComputeFreshness(kStrainRescaleKey, jsonEncode({'done': true}));
 
 Future<Map<String, double>> _byDate(String key) async {
   final out = <String, double>{};

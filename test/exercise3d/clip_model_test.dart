@@ -33,7 +33,12 @@ ClipAsset _asset(Map<String, dynamic> header, Map<String, TypedData> arrays) {
 List<double> _at(double y) => [1, 0, 0, 0, 0, 1, 0, y, 0, 0, 1, 0];
 
 /// A triangle one metre wide that looks at +z and climbs one metre.
-ClipModel _model({bool bar = false, List<double> shares = const [1]}) => ClipModel(
+ClipModel _model({
+  bool bar = false,
+  List<double> shares = const [1],
+  List<double> depth = const [0, .5, 1, .5],
+  List<double> path = const [0, 1],
+}) => ClipModel(
       _asset({
         'rig': 'body-grip-male',
         'fps': 2,
@@ -48,8 +53,8 @@ ClipModel _model({bool bar = false, List<double> shares = const [1]}) => ClipMod
         },
         if (bar) 'prop': 'bar',
       }, {
-        'depth': Float32List.fromList([0, .5, 1, .5]),
-        'good': Float32List.fromList([..._at(0), ..._at(1)]),
+        'depth': Float32List.fromList(depth),
+        'good': Float32List.fromList([for (final y in path) ..._at(y)]),
         'faces': Uint16List.fromList([0]),
         if (bar) 'goodBar': Float32List.fromList([0, 0, 0, 0, 2, 0]),
       }),
@@ -88,23 +93,35 @@ void main() {
     expect(m.points[7], 1);
   });
 
+  test('a round path runs into its start, not back through itself', () {
+    // Up and down again: the last frame is three quarters along.
+    final m = _model(depth: [0, .25, .5, .75], path: [0, 1, 0]);
+    m.pose(1.5);
+    expect(m.points[7], closeTo(1.5, 1e-6));
+    m.pose(1.75); // half way from the last frame to the first
+    expect(m.points[7], closeTo(1.25, 1e-6));
+    m.pose(1.9999);
+    expect(m.points[7], closeTo(1, 1e-3));
+  });
+
   test('draws where the figure stands, muscle in the muscle colour', () {
     final m = _model(bar: true);
     final r = ClipRaster(m, Uint8List(4)..fillRange(0, 4, 255), 1, 100, 100);
     m.pose(0);
-    // 4 m over 100 pixels, middle at y = 1: a point 0.3 m up is at row 67.
+    // The bar reaches 1.5 m out, plus 5 %, so 3.15 m over 100 pixels. All of it
+    // moves between y = 0 and 2.5, so a point 0.3 m up is at row 80.
     final rgba = Uint8List.fromList(r.draw(0));
     List<int> at(int x, int y) => rgba.sublist(4 * (y * 100 + x), 4 * (y * 100 + x) + 4);
     expect(at(5, 5), [0, 0, 0, 0]);
-    final [red, green, _, alpha] = at(50, 67);
+    final [red, green, _, alpha] = at(50, 80);
     expect(alpha, 255);
     expect(red, greaterThan(green + 60));
-    final [barRed, barGreen, _, _] = at(77, 72);
+    final [barRed, barGreen, _, _] = at(85, 86);
     expect(barGreen, greaterThan(barRed + 60));
     // From behind, a closed body shows nothing here; the bar is on the left.
     final back = r.draw(3.14159265);
-    expect(back[4 * (67 * 100 + 50) + 3], 0);
-    expect(back[4 * (72 * 100 + 22) + 3], 255);
+    expect(back[4 * (80 * 100 + 50) + 3], 0);
+    expect(back[4 * (86 * 100 + 15) + 3], 255);
   });
 
   test('a rested muscle keeps the colour of the skin', () {

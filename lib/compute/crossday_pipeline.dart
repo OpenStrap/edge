@@ -55,8 +55,9 @@ import 'onehz_pipeline.dart' show kSleepClockAnchorSec, needInputNote;
 /// which is also its state for the first ten sessions of any type.
 ///
 /// [methodFamilies] maps a device family to its method family (the
-/// engine's `kMethodFamily`). The breakdown's HRV, resting HR and breathing
-/// rate compare tonight only with prior nights of tonight's method family.
+/// engine's `kMethodFamily`). The illness, anomaly and overreaching flags and
+/// the breakdown's HRV, resting HR and breathing rate compare a night only with
+/// nights of its own method family.
 /// Empty ⇒ nights compare by their raw device family.
 ///
 /// [asOfDay] (`YYYY-MM-DD`) is the day the bundle is built for. The training
@@ -154,10 +155,33 @@ Map<String, dynamic> buildCrossDayBundle(
       days[i]['skin_temp_illness_ok'] == false ? null : tempRawList[i],
   ];
 
+  // A ring's vendor RMSSD or a 1-min watch's resting HR is not the same
+  // quantity as a band's 1 Hz one, and the headline readiness keeps a separate
+  // baseline per method family for exactly that reason. The alerts and the
+  // breakdown below have to split history the same way, or the first weeks on
+  // a new wearable read as illness, or "held you back", against the old one's
+  // numbers while the headline calls them normal.
+  // `skin_temp_family` is the day's device family (it is not temperature-
+  // specific); an unstamped day is a band's, as in the baseline cache.
+  String methodOf(int i) {
+    final device = (days[i]['skin_temp_family'] as String?) ?? 'gen4';
+    return methodFamilies[device] ?? device;
+  }
+
+  final methods = <String>[for (var i = 0; i < n; i++) methodOf(i)];
+  // One detector run per method family; each day takes its own family's
+  // output, so earlier nights keep their flags after a switch.
+  List<T> perMethod<T>(List<T> Function(bool Function(int i) own) run) {
+    final runs = {
+      for (final m in methods.toSet()) m: run((i) => methods[i] == m),
+    };
+    return [for (var i = 0; i < n; i++) runs[methods[i]]![i]];
+  }
+
   // ── illness CUSUM (NightSignal) on nightly RHR ─────────────────────────────
-  final illness = ana.illnessCusum(dates, [
-    for (var i = 0; i < n; i++) settled(i, rhrList[i]),
-  ]);
+  final illness = perMethod((own) => ana.illnessCusum(dates, [
+        for (var i = 0; i < n; i++) own(i) ? settled(i, rhrList[i]) : null,
+      ]));
 
   // ── multivariate anomaly {RHR↑,HRV↓,temp↑,resp↑} ───────────────────────────
   // Build one AnomalyFeatures per day (same length as dates). Days with all
@@ -169,16 +193,17 @@ Map<String, dynamic> buildCrossDayBundle(
   // the z had already been scored against a baseline holding the earlier fever
   // nights, so the temp term shrank night over night and a sustained rise
   // could fall out of the two-night persistence run.
-  final feats = <ana.AnomalyFeatures>[
-    for (var i = 0; i < n; i++)
-      ana.AnomalyFeatures(
-        rhr: settled(i, rhrList[i]),
-        hrv: settled(i, rmssdList[i]),
-        temp: settled(i, tempAlertList[i]),
-        resp: settled(i, respList[i]),
-      ),
-  ];
-  final anomaly = ana.multivariateAnomaly(dates, feats);
+  final anomaly = perMethod((own) => ana.multivariateAnomaly(dates, [
+        for (var i = 0; i < n; i++)
+          own(i)
+              ? ana.AnomalyFeatures(
+                  rhr: settled(i, rhrList[i]),
+                  hrv: settled(i, rmssdList[i]),
+                  temp: settled(i, tempAlertList[i]),
+                  resp: settled(i, respList[i]),
+                )
+              : const ana.AnomalyFeatures(),
+      ]));
 
   // ── CTL/ATL/TSB training load from the daily-TRIMP series ──────────────────
   // `ctlAtlTsb` is an EWMA that treats its input as ONE SAMPLE PER CALENDAR DAY
@@ -265,19 +290,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // above); free = free-day durations.
   final sleepDebt = ana.sleepDebt(recentDurH, freeDurH);
 
-  // A ring's vendor RMSSD or a 1-min watch's resting HR is not the same
-  // quantity as a band's 1 Hz one, and the headline readiness keeps a separate
-  // baseline per method family for exactly that reason. The breakdown below
-  // ranks tonight against its history, so that history has to be split the
-  // same way, or the first weeks on a new wearable read as "held you back"
-  // against the old one's numbers while the headline calls them normal.
-  // `skin_temp_family` is the day's device family (it is not temperature-
-  // specific); an unstamped day is a band's, as in the baseline cache.
-  String? methodOf(int i) {
-    final device = (days[i]['skin_temp_family'] as String?) ?? 'gen4';
-    return methodFamilies[device] ?? device;
-  }
-
+  // The breakdown ranks tonight against its own method family (`methodOf`).
   final tonightMethod = n == 0 ? null : methodOf(n - 1);
   List<double?> sameMethod(List<double?> series) => [
         for (var i = 0; i < n; i++)
@@ -399,15 +412,26 @@ Map<String, dynamic> buildCrossDayBundle(
   // produce the identical pair, and the copy has to name them.
   const recentNights = 5;
   // Calendar windows (a wear gap must not pull weeks-old rows into "recent").
+  // Only the method family of the newest settled night with a resting HR.
+  String? loadMethod;
+  for (var i = n - 1; i >= 0; i--) {
+    if (!unsettled[i] && rhrList[i] != null) {
+      loadMethod = methods[i];
+      break;
+    }
+  }
   final overreaching = ana.overreachingConjunction(
     load: load,
     rhrRecent: [
       for (var i = 0; i < n; i++)
-        if (ageDays(i) < recentNights) settled(i, rhrList[i]),
+        if (ageDays(i) < recentNights && methods[i] == loadMethod)
+          settled(i, rhrList[i]),
     ],
     rhrBaselineWindow: [
       for (var i = 0; i < n; i++)
-        if (ageDays(i) >= recentNights && ageDays(i) < recentNights + 28)
+        if (ageDays(i) >= recentNights &&
+            ageDays(i) < recentNights + 28 &&
+            methods[i] == loadMethod)
           ?rhrList[i],
     ],
   );
@@ -687,10 +711,14 @@ Map<String, dynamic> buildCrossDayBundle(
   // ALERT off the latest value can stand down on a half-drained night instead
   // of announcing a trend shift that corrects an hour later.
   final recent = <Map<String, dynamic>>[];
+  // Only a window spanning two method families says which each row is, so the
+  // trend-shift search can keep them apart.
+  final mixedMethods = methods.toSet().length > 1;
   for (var i = 0; i < n; i++) {
     recent.add({
       'date': dates[i],
       'rhr': rhrList[i],
+      if (mixedMethods) 'method': methods[i],
       'unsettled': unsettled[i],
       'illness': i < illness.length && illness[i].state == ana.IllnessState.red,
       'anomaly': i < anomaly.length && anomaly[i].flagged,
@@ -861,6 +889,14 @@ List<int> segmentClockMinutes(int startSec, int endSec, Map<String, dynamic> d) 
   if (endSec <= startSec) return const [];
   final base = startSec - (startSec % 60); // start of the first touched minute
   final n = math.min(((startSec % 60) + (endSec - startSec) + 59) ~/ 60, 1440);
+  Duration zone(int s) =>
+      DateTime.fromMillisecondsSinceEpoch(s * 1000).timeZoneOffset;
+  // Same offset at both ends: consecutive minutes are consecutive clock
+  // minutes, so only the first needs a zone conversion.
+  if (zone(base) == zone(base + (n - 1) * 60)) {
+    final first = _nightClockMin(base, d).floor();
+    return [for (var k = 0; k < n; k++) (first + k) % 1440];
+  }
   return [
     for (var k = 0; k < n; k++) _nightClockMin(base + k * 60, d).floor() % 1440,
   ];

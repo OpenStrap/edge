@@ -28,8 +28,8 @@ void main() {
         .setMockMethodCallHandler(AndroidBackupStorage.channel, null);
   });
 
-  Future<AppState> pump(WidgetTester t) async {
-    t.view.physicalSize = const Size(1170, 6000);
+  Future<AppState> pump(WidgetTester t, {double height = 6000}) async {
+    t.view.physicalSize = Size(1170, height);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     final app = AppState.forTesting();
@@ -122,6 +122,28 @@ void main() {
       await t.scrollUntilVisible(find.textContaining('No folder picker'), 200,
           scrollable: find.byType(Scrollable).first);
       expect(find.textContaining('No folder picker'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'a result is on screen after tapping a row far down the list',
+    (t) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(AndroidBackupStorage.channel, (call) async {
+            throw PlatformException(
+              code: 'picker_failed',
+              message: 'No folder picker',
+            );
+          });
+      await pump(t, height: 1800);
+      await t.scrollUntilVisible(find.text('Backup folder'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Backup folder'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('No folder picker').hitTestable(),
+          findsOneWidget);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );

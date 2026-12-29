@@ -69,25 +69,25 @@ void main() {
 
   testWidgets('a minimised session keeps its rest countdown', (tester) async {
     await _open(tester);
-    await tester.tap(find.text('Log set'));
+    await tester.tap(find.textContaining('Log set '));
     await tester.pump();
-    expect(find.text('01:30'), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
 
     await _reopenAfter(tester, const Duration(seconds: 20));
-    expect(find.text('01:10'), findsOneWidget);
+    expect(find.text('1:10'), findsOneWidget);
     expect(find.text('Skip rest'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 70));
     await tester.pump();
-    expect(find.text('Log set'), findsOneWidget);
+    expect(find.textContaining('Log set '), findsOneWidget);
   });
 
   testWidgets('a rest that ran out while minimised is over', (tester) async {
     await _open(tester);
-    await tester.tap(find.text('Log set'));
+    await tester.tap(find.textContaining('Log set '));
     await tester.pump();
     await _reopenAfter(tester, const Duration(minutes: 5));
-    expect(find.text('Log set'), findsOneWidget);
+    expect(find.textContaining('Log set '), findsOneWidget);
     expect(find.text('Skip rest'), findsNothing);
   });
 
@@ -103,14 +103,14 @@ void main() {
       LiveDraft.current!.put('rest', junk);
       await _reopenAfter(tester, Duration.zero);
       expect(tester.takeException(), isNull, reason: '$junk');
-      expect(find.text('Log set'), findsOneWidget, reason: '$junk');
+      expect(find.textContaining('Log set '), findsOneWidget, reason: '$junk');
     }
   });
 
   testWidgets('a finished rest is dropped from the draft on reopening',
       (tester) async {
     await _open(tester);
-    await tester.tap(find.text('Log set'));
+    await tester.tap(find.textContaining('Log set '));
     await tester.pump();
     expect(LiveDraft.current!.data['rest'], isNotNull);
     await _reopenAfter(tester, const Duration(minutes: 5));
@@ -142,29 +142,29 @@ void main() {
     testWidgets('set back mid-rest does not stretch it', (tester) async {
       await shifted((shift) async {
         await _open(tester);
-        await tester.tap(find.text('Log set'));
+        await tester.tap(find.textContaining('Log set '));
         for (var i = 0; i < 60; i++) {
           await tester.pump(const Duration(seconds: 1));
         }
-        expect(find.text('00:30'), findsOneWidget);
+        expect(find.text('0:30'), findsOneWidget);
         shift(const Duration(hours: -1));
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(seconds: 1));
         }
-        expect(find.text('00:20'), findsOneWidget);
+        expect(find.text('0:20'), findsOneWidget);
       });
     });
 
     testWidgets('a rest that ends on screen gives its cue', (tester) async {
       await shifted((shift) async {
         await _open(tester);
-        await tester.tap(find.text('Log set'));
+        await tester.tap(find.textContaining('Log set '));
         await tester.pump();
         final calls = haptics(tester);
         for (var i = 0; i < 90; i++) {
           await tester.pump(const Duration(seconds: 1));
         }
-        expect(find.text('Log set'), findsOneWidget);
+        expect(find.textContaining('Log set '), findsOneWidget);
         expect(calls, hasLength(1));
       });
     });
@@ -173,14 +173,14 @@ void main() {
         (tester) async {
       await shifted((shift) async {
         await _open(tester);
-        await tester.tap(find.text('Log set'));
+        await tester.tap(find.textContaining('Log set '));
         await tester.pump();
         final calls = haptics(tester);
         // Suspended: the clock moves on, the timer does not.
         shift(const Duration(minutes: 5));
         await tester.pump(const Duration(seconds: 1));
         await tester.pump();
-        expect(find.text('Log set'), findsOneWidget);
+        expect(find.textContaining('Log set '), findsOneWidget);
         expect(calls, isEmpty);
       });
     });
@@ -188,52 +188,49 @@ void main() {
 
   testWidgets('a skipped rest does not come back', (tester) async {
     await _open(tester);
-    await tester.tap(find.text('Log set'));
+    await tester.tap(find.textContaining('Log set '));
     await tester.pump();
     await tester.tap(find.text('Skip rest'));
     await tester.pump();
     await _reopenAfter(tester, const Duration(seconds: 5));
-    expect(find.text('Log set'), findsOneWidget);
+    expect(find.textContaining('Log set '), findsOneWidget);
   });
 
   testWidgets('each exercise keeps its own rest, in the next session too',
       (tester) async {
     await _open(tester, plan: ['bench_press', 'squat']);
-    expect(find.text('01:30'), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Rest up'));
     await tester.tap(find.bySemanticsLabel('Rest up'));
     await tester.pump();
     // Two taps in one frame are two steps, not one.
-    expect(find.text('02:00'), findsOneWidget);
+    expect(find.text('2:00'), findsOneWidget);
 
     await tester.tap(find.bySemanticsLabel('Next exercise'));
     await tester.pump();
-    expect(find.text('01:30'), findsOneWidget);
+    expect(find.text('1:30'), findsOneWidget);
 
     LiveDraft.clear();
     await tester.pumpWidget(_frame(const SizedBox()));
     await _open(tester);
-    expect(find.text('02:00'), findsOneWidget);
-    await tester.tap(find.text('Log set'));
+    expect(find.text('2:00'), findsOneWidget);
+    await tester.tap(find.textContaining('Log set '));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.text('01:59'), findsOneWidget);
+    expect(find.text('1:59'), findsOneWidget);
   });
 
-  testWidgets('+30s stretches this rest only, and the ring stays within a turn',
+  testWidgets('+30 s stretches this rest only, and the fill stays within the stage',
       (tester) async {
     await _open(tester);
-    await tester.tap(find.text('Log set'));
+    await tester.tap(find.textContaining('Log set '));
     await tester.pump();
-    await tester.tap(find.text('+30s'));
+    await tester.tap(find.text('+30 s'));
     await tester.pump();
-    expect(find.text('02:00'), findsOneWidget);
-    final rings = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((w) => w.painter)
-        .whereType<Ring>();
-    expect(rings, isNotEmpty);
-    expect(rings.every((r) => r.v <= 1), isTrue);
+    expect(find.text('2:00'), findsOneWidget);
+    final fill = tester.widget<AnimatedFractionallySizedBox>(
+        find.byType(AnimatedFractionallySizedBox));
+    expect(fill.heightFactor, inInclusiveRange(.9, 1));
     expect(restSecFor('bench_press'), kDefaultRestSec);
   });
 
@@ -242,10 +239,7 @@ void main() {
         (tester) async {
       await _open(tester,
           textScale: 2, width: 320, locale: Locale(code));
-      // The links under the weight already overflow at this size; this holds
-      // the rest alone.
-      tester.takeException();
-      final value = find.text('01:30');
+      final value = find.text('1:30');
       expect(value, findsOneWidget);
       final row = find.ancestor(of: value, matching: find.byType(Row)).first;
       final screen = Offset.zero & const Size(320, 2400);

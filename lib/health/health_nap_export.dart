@@ -133,13 +133,6 @@ bool napWindowExportable({
   return endTs <= nowSec;
 }
 
-/// Whether [startTs, endTs) overlaps a main-sleep window given in epoch ms.
-@visibleForTesting
-bool napOverlapsWindowMs(int startTs, int endTs, num? onsetMs, num? offsetMs) {
-  if (onsetMs == null || offsetMs == null) return false;
-  return startTs * 1000 < offsetMs && endTs * 1000 > onsetMs;
-}
-
 /// Zone key marking "inside [HealthNapExporter.synchronized]" — makes the
 /// nap lock reentrant so a call site can wrap a DB edit and a health call in
 /// one critical section without deadlocking on the inner health call.

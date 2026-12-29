@@ -37,6 +37,10 @@ const Map<String, String> kPrefsNotBackedUp = {
       'a non-default one is reported for re-entry',
   'companion_url': 'a server address a restored file must not be able to set; '
       'it redirects announcements, updates and uploads',
+  'med_slot_armed': 'which reminder ids this phone\'s OS holds and when each '
+      'is due; the new phone has armed none of them',
+  'db.health_ok': 'when this install\'s database last passed its check; a '
+      'restored stamp would skip checking the new one',
   'backup.folder': 'storage-access URI permission belongs to this phone',
   'backup.last_run_ms': 'status of this install\'s automatic backup',
   'backup.last_error': 'status of this install\'s automatic backup',
@@ -79,8 +83,6 @@ const Map<String, String> kPrefsNotBackedUp = {
       'which does not travel; connect again on the new phone',
   'hue_room': 'names a room on the bridge linked to this phone; link the '
       'bridge again on the new phone',
-  'integration_weather_on': 'needs location access granted on this phone; '
-      'turn it on again here',
   'integration_calendar_on': 'needs calendar access granted on this phone; '
       'turn it on again here',
   'app_lock': 'the lock is tied to the biometric or passcode set up on this '
@@ -170,6 +172,8 @@ const Map<String, String> kPrefTypes = {
   'ai_journal_min': 'int',
   'ai_morning_enabled': 'bool',
   'ai_morning_min': 'int',
+  'athlete_type.sides': 'string',
+  'athlete_type.told': 'string',
   'backup.cadence': 'string',
   'band.strap_name': 'string',
   'clock_format': 'string',
@@ -179,6 +183,7 @@ const Map<String, String> kPrefTypes = {
   'coach_timeout_seconds': 'int',
   'coach_use_apple': 'bool',
   'coach_use_chatgpt': 'bool',
+  'count_reps': 'bool',
   'cycle_tracking_enabled': 'bool',
   'dev.mode': 'bool',
   'device_alerts.charge_shown_day': 'int',
@@ -232,7 +237,10 @@ const Map<String, String> kPrefTypes = {
   'quit.kind': 'string',
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
+  'rough_night.no_drink': 'string',
+  'share.map_tiles': 'bool',
   'share.map_tiles.carto': 'bool',
+  'integration_weather_on': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',

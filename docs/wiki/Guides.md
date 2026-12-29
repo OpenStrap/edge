@@ -21,7 +21,6 @@ All eight guides work with WHOOP 4 and WHOOP 5.
 **Today**
 
 - [Where to find your heart-rate zones](guide-heart-rate-zones.md). Where do I see or change my heart-rate zones?
-- [Where to remove a nap or workout that wasn't real](guide-remove-detected.md). The band found a nap or workout that never happened. How do I get rid of it?
 
 **Sleep**
 
@@ -31,6 +30,7 @@ All eight guides work with WHOOP 4 and WHOOP 5.
 
 **Activity**
 
+- [Where to remove a nap or workout that wasn't real](guide-remove-detected.md). The band found a nap or workout that never happened. How do I get rid of it?
 - [Where to delete a workout](guide-delete-workout.md). How do I delete a workout I recorded?
 - [Where to start and stop a workout](guide-start-workout.md). How do I record a workout from the app?
 - [Where to log a workout you forgot to record](guide-log-past-workout.md). I did a workout and did not record it. How do I add it afterwards?

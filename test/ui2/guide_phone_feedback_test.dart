@@ -2,6 +2,7 @@
 // data (a drawn Day strain curve, not the fixture's trace-less day).
 //
 // Also an opt-in screenshot capture (GUIDE_RERENDER_DIR): 412x915, dpr 2.625, real fonts, dark, en. Not a golden.
+import 'package:openstrap_edge/ui2/screens/coach.dart' show AskCoachRow;
 import 'package:flutter/material.dart'; import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/grammar.dart' show Section, Surface; import 'package:openstrap_edge/ui2/guides/guide.dart';
 import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart'; import 'package:openstrap_edge/ui2/guides/guide_run.dart';
@@ -48,17 +49,21 @@ void main() { TestWidgetsFlutterBinding.ensureInitialized(); setUpAll(() async {
       expect(over.single.rect.left, r.left); expect(over.single.rect.right, r.right); expect(over.single.rect.top, r.top);
       expect(over.single.rect.bottom, lessThanOrEqualTo(r.bottom + .5), reason: 'the dim covers the drawn box down to the screen edge'); return 'dim'; } return 'placeholder'; }
   // WHY: the target's own card stays lit and the next main card dims as one unit.
-  // # catches: dimming the ring card or leaving the detected-activities card bright.
+  // # catches: dimming the ring card or leaving the log card bright.
   testWidgets('heart-rate-zones step 1 on Home: own card lit and next card dim', (t) async { final key = GlobalKey();
     await _start(t, 'heart-rate-zones', key); final o = _overlay(t); final ring = t.getRect(find.ancestor(of: find.text('STRAIN'), matching: find.byType(Surface)).last);
     expect(look(o, ring), 'lit', reason: 'the target\'s own card');
-    final review = t.getRect(find.ancestor(of: find.text('Detected activities'), matching: find.byType(Surface)).last); expect(look(o, review), 'dim'); });
-  // WHY: main's window-edit Surface is the target card; Stages is a later Section. They must use the same card-window rule as the other screens.
+    final review = t.getRect(find.ancestor(of: find.text('Log'), matching: find.byType(Surface)).last); expect(look(o, review), 'dim'); });
+  // WHY: main's window-edit Surface is the target card; the card after it is another unit. They must use the same card-window rule as the other screens.
   // # catches: dimming the edit action, nested dims or leaving the next section lit.
-  testWidgets('fix-sleep-times step 1 on Sleep: window card lit and Stages dimmed', (t) async { final key = GlobalKey();
+  testWidgets('fix-sleep-times step 1 on Sleep: window card lit and the next card dimmed', (t) async { final key = GlobalKey();
     await _start(t, 'fix-sleep-times', key); final o = _overlay(t); final targetText = find.text('Set the times myself');
     expect(targetText, findsOneWidget, reason: 'the window edit action is built'); final ownFinder = find.ancestor(of: targetText, matching: find.byType(Surface));
     expect(ownFinder, findsWidgets, reason: 'main renders the edit action inside its window Surface');
     final own = t.getRect(ownFinder.last); expect(look(o, own), 'lit'); for (final title in ['Not sleep']) {
       expect(_over(o, t.getRect(find.text(title).first).deflate(1)), isEmpty, reason: '$title is in the target\'s card'); }
-    final next = t.getRect(find.ancestor(of: find.text('Stages'), matching: find.byType(Section)).first); expect(look(o, next), 'dim'); }); }
+    // Tonight's card by day; in the evening that one moves to the top and the coach row is next.
+    final next = [for (final e in find.byWidgetPredicate((w) => w is Section || w is Surface || w is AskCoachRow).evaluate()) (e.widget is AskCoachRow
+          // The coach row's own top gap isn't part of its drawn box.
+          ? (Rect r) => Rect.fromLTRB(r.left, r.top + 12, r.right, r.bottom) : (Rect r) => r)(t.getRect(find.byElementPredicate((x) => x == e)))]
+        .where((r) => r.top >= own.bottom).reduce((a, b) => a.top <= b.top ? a : b); expect(look(o, next), 'dim'); }); }

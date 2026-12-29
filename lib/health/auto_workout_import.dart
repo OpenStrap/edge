@@ -58,6 +58,9 @@ enum AutoImportOutcome {
 
   /// A read ran; [workouts] says what came in.
   ran,
+
+  /// The pass threw before or during the read.
+  failed,
 }
 
 class AutoWorkoutImport {
@@ -118,7 +121,7 @@ class AutoWorkoutImport {
       // A read that threw is not a pass that ran. The stamp above still holds
       // it off for the interval, so a store refusing on quota is not hammered
       // on every foreground.
-      return AutoImportOutcome.skipped;
+      return AutoImportOutcome.failed;
     }
   }
 }

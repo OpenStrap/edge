@@ -1,6 +1,8 @@
 // The live "going to bed" / "I'm awake" taps write the existing manual
 // sleep_override row, before the band has synced anything.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,9 +11,25 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/health/health_nap_export.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/live_sleep_policy.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+
+/// Answers every day with the one detected night it holds.
+class _NightRepo extends LocalRepository {
+  _NightRepo(this.onset, this.wake);
+  final DateTime onset, wake;
+  @override
+  Future<Map<String, dynamic>> getDaySleep(String date) async => {
+        'has_sleep': true,
+        'onset_ts': onset.millisecondsSinceEpoch ~/ 1000,
+        'wake_ts': wake.millisecondsSinceEpoch ~/ 1000,
+      };
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,6 +73,74 @@ void main() {
     expect(row?['offset_ts'], wake.millisecondsSinceEpoch ~/ 1000);
     // the set the next derive pass force-includes
     expect(await LocalDb.sleepOverrideDays(), contains('2026-12-05'));
+  });
+
+  test('an afternoon tap is a nap and leaves the night alone', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async {
+      final db = await LocalDb.instance;
+      await db.delete('sleep_nap');
+      await db.delete('day_result');
+    });
+    await app.startSleepLive(bed);
+    await app.endSleepLive(wake);
+
+    final lie = DateTime(2026, 12, 5, 14), up = DateTime(2026, 12, 5, 14, 40);
+    await app.startSleepLive(lie);
+    final r = await app.endSleepLive(up);
+    expect(r?.nap, isTrue);
+    expect(app.sleepLiveStart, isNull);
+    final night = await LocalDb.getSleepOverride('2026-12-05');
+    expect(night?['onset_ts'], bed.millisecondsSinceEpoch ~/ 1000);
+    expect(night?['offset_ts'], wake.millisecondsSinceEpoch ~/ 1000);
+    final naps = await LocalDb.napEdits('2026-12-05');
+    expect(naps.single['start_ts'], lie.millisecondsSinceEpoch ~/ 1000);
+    expect(naps.single['end_ts'], up.millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('a nap over one the user confirmed is refused and stays pending',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(
+        () async => (await LocalDb.instance).delete('sleep_nap'));
+    int sec(int h, int m) =>
+        DateTime(2026, 12, 5, h, m).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-05',
+        startTs: sec(14, 5),
+        endTs: sec(14, 30),
+        source: 'confirmed');
+    await app.startSleepLive(DateTime(2026, 12, 5, 14));
+    final r = await app.endSleepLive(DateTime(2026, 12, 5, 14, 40));
+    expect(r?.verdict, LiveSleepVerdict.napOverlap);
+    expect(app.sleepLiveStart, sec(14, 0));
+    expect(await LocalDb.napEdits('2026-12-05'), hasLength(1));
+  });
+
+  test('a nap over a night stored meanwhile is refused and stays pending',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    int sec(int h, int m) =>
+        DateTime(2026, 12, 5, h, m).millisecondsSinceEpoch ~/ 1000;
+    await app.startSleepLive(DateTime(2026, 12, 5, 14));
+    // Hold the nap back until the night is in.
+    final night = Completer<void>();
+    final held = HealthNapExporter.shared.synchronized(() => night.future);
+    final wakeTap = app.endSleepLive(DateTime(2026, 12, 5, 14, 40));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await LocalDb.putSleepOverride(
+        dayId: '2026-12-05',
+        onsetTs: sec(13, 0),
+        offsetTs: sec(14, 20),
+        source: 'manual');
+    night.complete();
+    await held;
+    expect((await wakeTap)?.verdict, LiveSleepVerdict.nightOverlap);
+    expect(app.sleepLiveStart, sec(14, 0));
+    expect(await LocalDb.napEdits('2026-12-05'), isEmpty);
   });
 
   test('a second start keeps the first; wake before start writes nothing',
@@ -129,6 +215,117 @@ void main() {
     await app.startSleepLive(wake);
     await app.dropCommittedSleepLive();
     expect(app.sleepLiveStart, wake.millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('a stretch too long for a nap after a detected night asks and writes nothing', () async {
+    final app = AppState.forTesting()..repo = _NightRepo(bed, wake);
+    addTearDown(app.dispose);
+    await app.startSleepLive(DateTime(2026, 12, 5, 14));
+    final r = await app.endSleepLive(DateTime(2026, 12, 5, 18));
+    expect(r?.verdict, LiveSleepVerdict.dayHasNight);
+    expect(r?.savedOnsetSec, bed.millisecondsSinceEpoch ~/ 1000);
+    expect(r?.savedWakeSec, wake.millisecondsSinceEpoch ~/ 1000);
+    expect(await LocalDb.sleepOverrideDays(), isEmpty);
+    expect(app.sleepLiveStart, isNotNull);
+  });
+
+  test('the previous night served for an underived day does not ask', () async {
+    final app = AppState.forTesting()
+      ..repo = _NightRepo(DateTime(2026, 12, 3, 23), DateTime(2026, 12, 4, 7));
+    addTearDown(app.dispose);
+    await app.startSleepLive(bed);
+    expect((await app.endSleepLive(wake))?.verdict, LiveSleepVerdict.ok);
+    expect(await LocalDb.sleepOverrideDays(), contains('2026-12-05'));
+  });
+
+  test('the second half of a split night replaces the first only when told to',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    final up = DateTime(2026, 12, 5, 3), back = DateTime(2026, 12, 5, 3, 30);
+    await app.setSleepOverride('2026-12-05', bed, up, requireSubstrate: false);
+    await app.startSleepLive(back);
+    expect((await app.endSleepLive(wake))?.verdict,
+        LiveSleepVerdict.dayHasNight);
+    var row = await LocalDb.getSleepOverride('2026-12-05');
+    expect(row?['offset_ts'], up.millisecondsSinceEpoch ~/ 1000);
+
+    int sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+    // Agreed to another night than the one now saved: asks again.
+    expect((await app.endSleepLive(wake, (sec(bed), sec(up) - 60)))?.verdict,
+        LiveSleepVerdict.dayHasNight);
+    expect((await app.endSleepLive(wake, (sec(bed), sec(up))))?.verdict,
+        LiveSleepVerdict.ok);
+    row = await LocalDb.getSleepOverride('2026-12-05');
+    expect(row?['onset_ts'], back.millisecondsSinceEpoch ~/ 1000);
+    expect(app.sleepLiveStart, isNull);
+  });
+
+  test('a stretch overlapping the saved night corrects it without asking',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.setSleepOverride('2026-12-05', bed, wake,
+        requireSubstrate: false);
+    final later = bed.add(const Duration(minutes: 30));
+    await app.startSleepLive(later);
+    expect((await app.endSleepLive(wake))?.verdict, LiveSleepVerdict.ok);
+    final row = await LocalDb.getSleepOverride('2026-12-05');
+    expect(row?['onset_ts'], later.millisecondsSinceEpoch ~/ 1000);
+  });
+
+  test('a night over a logged nap is refused and stays pending', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async => (await LocalDb.instance).delete('sleep_nap'));
+    int sec(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    // On the day the night started, not the day it is filed under.
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-04',
+        startTs: sec(DateTime(2026, 12, 4, 23, 10)),
+        endTs: sec(DateTime(2026, 12, 4, 23, 40)),
+        source: 'manual');
+    await app.startSleepLive(bed);
+    final r = await app.endSleepLive(wake);
+    expect(r?.verdict, LiveSleepVerdict.napOverlap);
+    expect(app.sleepLiveStart, sec(bed));
+    expect(await LocalDb.getSleepOverride('2026-12-05'), isNull);
+  });
+
+  test('a corrected night over a logged nap is refused', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async => (await LocalDb.instance).delete('sleep_nap'));
+    int sec(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-04',
+        startTs: sec(DateTime(2026, 12, 4, 23, 10)),
+        endTs: sec(DateTime(2026, 12, 4, 23, 40)),
+        source: 'manual');
+    await expectLater(
+        app.setSleepOverride('2026-12-05', bed, wake, requireSubstrate: false),
+        throwsA(isA<SleepCorrectionUnavailable>()
+            .having((e) => e.napOverlap, 'napOverlap', isTrue)));
+    expect(await LocalDb.getSleepOverride('2026-12-05'), isNull);
+  });
+
+  test('a start already saved as a confirmed nap is dropped', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async {
+      final db = await LocalDb.instance;
+      await db.delete('sleep_nap');
+      await db.delete('day_result');
+    });
+    final lie = DateTime(2026, 12, 5, 14).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-05',
+        startTs: lie,
+        endTs: lie + 3600,
+        source: 'confirmed');
+    Prefs.setInt(AppState.kSleepLiveStartPref, lie);
+    await app.dropCommittedSleepLive();
+    expect(app.sleepLiveStart, isNull);
   });
 
   test('exactly 10 minutes is saved', () async {

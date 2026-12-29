@@ -80,7 +80,7 @@ enum AlarmArmState {
 /// event or the next connect clears it), so it says so instead of passing a
 /// spent alarm off as the next one.
 Widget alarmDoor(BuildContext c, DateTime? at, AlarmArmState state,
-        {DateTime? now}) =>
+        {DateTime? now, bool inCard = false}) =>
     _AlarmTick.wrap(at, now, (n) {
       final l = AppLocalizations.of(c);
       final String sub;
@@ -93,8 +93,12 @@ Widget alarmDoor(BuildContext c, DateTime? at, AlarmArmState state,
                 'In the past — it has already fired or been missed');
         sub = '${AlarmScreenView._dayAndTime(c, at)} · $what';
       }
-      return detailLinkRow(c, LucideIcons.alarmClock,
-          l?.alarmNavTitle ?? 'Alarm', sub, () => go(c, const AlarmScreen()));
+      final title = l?.alarmNavTitle ?? 'Alarm';
+      void open() => go(c, const AlarmScreen());
+      return inCard
+          ? SetRow(LucideIcons.alarmClock, C.domSleep, title,
+              sub: sub, onTap: open)
+          : detailLinkRow(c, LucideIcons.alarmClock, title, sub, open);
     });
 
 /// The same facts as [alarmDoor], as an "At a glance" tile: the armed time
@@ -377,6 +381,10 @@ class AlarmScreenView extends StatelessWidget {
     final anyEnabled = alarms.any((a) => a.enabled);
     final armedLabel = labelForArmedAlarm(at, alarms);
     final showSameDayNote = hasMultipleAlarmsSameDay(alarms, currentNow);
+    // Turned off, deleted or changed here, but the band was not told yet.
+    final stale = at != null &&
+        at.isAfter(currentNow) &&
+        !alarms.any((a) => a.enabled && a.matchesInstant(at));
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -438,7 +446,15 @@ class AlarmScreenView extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (_stateDetail(c, state) case final detail?) ...[
+                  if (stale) ...[
+                    const SizedBox(height: S.x3),
+                    StatusCard(
+                      l?.alarmStaleTitle ?? 'The band still has an old alarm',
+                      l?.alarmStaleBody ??
+                          'It is not in your list any more. It can still buzz unless the band gets your change before then.',
+                      icon: LucideIcons.triangleAlert,
+                    ),
+                  ] else if (_stateDetail(c, state) case final detail?) ...[
                     const SizedBox(height: S.x3),
                     StatusCard(
                       _stateHeadline(c, state),
@@ -565,11 +581,24 @@ class AlarmScreenView extends StatelessWidget {
                     icon: LucideIcons.bellOff,
                     color: C.red,
                     soft: true,
-                    onTap: () => _run(
-                      c,
-                      onDisableAll,
-                      l?.alarmAllTurnedOff ?? 'All alarms turned off',
-                    ),
+                    onTap: () async {
+                      // One stray tap under "Test the buzz" would otherwise
+                      // cost a wake-up, and there is no undo.
+                      final ok = await confirmRemove(c,
+                          title: l?.alarmTurnOffAllTitle ??
+                              'Turn off all alarms?',
+                          body: l?.alarmTurnOffAllBody ??
+                              'None of them will go off until you switch them back on. A band that is not connected can still buzz until it gets the change.',
+                          remove: l?.alarmTurnOffAllConfirm ?? 'Turn off all',
+                          keep: l?.alarmTurnOffAllKeep ?? 'Keep them',
+                          icon: LucideIcons.bellOff);
+                      if (!ok || !c.mounted) return;
+                      await _run(
+                        c,
+                        onDisableAll,
+                        l?.alarmAllTurnedOff ?? 'All alarms turned off',
+                      );
+                    },
                   ),
                 ],
               ],
@@ -616,7 +645,8 @@ class AlarmScreenView extends StatelessWidget {
     await _run(
       c,
       onSaveAlarm == null ? null : () => onSaveAlarm!(alarm),
-      l?.alarmSentToBand ?? 'Alarm sent to the band',
+      // An alarm that stays off sends nothing.
+      alarm.enabled ? l?.alarmSentToBand ?? 'Alarm sent to the band' : null,
     );
   }
 
@@ -751,8 +781,8 @@ class AlarmScreenView extends StatelessWidget {
   static String? _stateDetail(BuildContext c, AlarmArmState s) {
     final l = AppLocalizations.of(c);
     return switch (s) {
-      AlarmArmState.confirmed => l?.alarmDetailConfirmed ??
-          'The band reported that it latched the alarm.',
+      // The "Confirmed" pill already says it; a card would repeat it.
+      AlarmArmState.confirmed => null,
       AlarmArmState.pending => l?.alarmDetailPending ??
           'The write reached the band. Its confirmation usually arrives within '
               'a few seconds.',
@@ -921,6 +951,10 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
   late Set<int> _days;
   late DateTime _onceDate;
   bool _datePickedExplicitly = false;
+
+  /// Picked in this sheet, unlike [_datePickedExplicitly], which a stored
+  /// date also sets.
+  bool _dateChanged = false;
   late int _smartWindow;
   late final TextEditingController _labelCtrl;
   String? _error;
@@ -966,14 +1000,16 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
 
   void _onWheelTimeChanged(DateTime dt) {
     final now = widget.nowProvider();
+    _hour = dt.hour;
+    _minute = dt.minute;
+    final date = _datePickedExplicitly
+        ? _onceDate
+        : parseLocalDateLabel(nextOnceDateForTime(_hour, _minute, now))!;
+    // Only the date row and the error line are drawn from this.
+    if (date == _onceDate && _error == null) return;
     setState(() {
-      _hour = dt.hour;
-      _minute = dt.minute;
+      _onceDate = date;
       _error = null;
-      if (!_datePickedExplicitly) {
-        _onceDate =
-            parseLocalDateLabel(nextOnceDateForTime(_hour, _minute, now))!;
-      }
     });
   }
 
@@ -1016,8 +1052,10 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
       ),
     );
     if (picked == null || !mounted) return;
+    final day = DateTime(picked.year, picked.month, picked.day);
     setState(() {
-      _onceDate = DateTime(picked.year, picked.month, picked.day);
+      if (day != _onceDate) _dateChanged = true;
+      _onceDate = day;
       _datePickedExplicitly = true;
       _error = null;
     });
@@ -1025,7 +1063,18 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
 
   void _save() {
     final l = AppLocalizations.of(context);
-    final enabled = widget.existing?.enabled ?? true;
+    final e = widget.existing;
+    final mask = _isRecurring ? alarmMaskFromDays(_days) : kAlarmOneTime;
+    // A new time or day on an alarm that is off switches it on. A rename or
+    // another smart window leaves it off.
+    final enabled = e == null ||
+        e.enabled ||
+        e.hour != _hour ||
+        e.minute != _minute ||
+        e.weekdaysMask != mask ||
+        (_dateChanged &&
+            !_isRecurring &&
+            dayLabelOf(_onceDate) != e.onceDate);
     final now = widget.nowProvider();
     if (enabled && !_isRecurring) {
       final at = DateTime(
@@ -1042,7 +1091,6 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
         return;
       }
     }
-    final mask = _isRecurring ? alarmMaskFromDays(_days) : kAlarmOneTime;
     final saved = AlarmItem(
       id: widget.existing?.id ?? '',
       hour: _hour,
@@ -1208,14 +1256,18 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              l?.alarmTypeRecurring ?? 'Recurring',
+                              l?.alarmRepeatRow ?? 'Repeat',
                               style: F.body.copyWith(color: p.ink),
                             ),
-                            Text(
-                              repeatSummary,
-                              style: F.cap.copyWith(
-                                color: p.on(C.domSleep),
-                                fontWeight: FontWeight.w600,
+                            const SizedBox(width: S.x2),
+                            Expanded(
+                              child: Text(
+                                repeatSummary,
+                                textAlign: TextAlign.end,
+                                style: F.cap.copyWith(
+                                  color: p.on(C.domSleep),
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ],
@@ -1250,9 +1302,8 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                                                   : p.card2,
                                         ),
                                         child: Text(
-                                          weekdayShortName(d, l)
-                                              .characters
-                                              .first,
+                                          MaterialLocalizations.of(c)
+                                              .narrowWeekdays[d % 7],
                                           style: F.cap.copyWith(
                                             color: isRecurring &&
                                                     _days.contains(d)
@@ -1323,10 +1374,13 @@ class _AlarmEditorSheetState extends State<_AlarmEditorSheet> {
                               l?.alarmDateRowTitle ?? 'Date',
                               style: F.body.copyWith(color: p.ink),
                             ),
-                            const Spacer(),
-                            Text(
-                              onceLabel,
-                              style: F.body.copyWith(color: p.on(C.domSleep)),
+                            const SizedBox(width: S.x2),
+                            Expanded(
+                              child: Text(
+                                onceLabel,
+                                textAlign: TextAlign.end,
+                                style: F.body.copyWith(color: p.on(C.domSleep)),
+                              ),
                             ),
                             const SizedBox(width: S.x1),
                             Icon(LucideIcons.chevronRight,

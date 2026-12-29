@@ -302,6 +302,26 @@ void main() {
       }
     });
 
+    testWidgets('at big text the time goes over the title, nothing overflows',
+        (t) async {
+      t.view.physicalSize = const Size(360, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 3.1;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final m = dayMoments(timeline: {
+        'day_start': _day,
+        'events': [
+          {'event_id': 15, 'ts': _at(9)},
+        ],
+      }).single;
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(body: SingleChildScrollView(child: MomentRow(m)))));
+      expect(t.takeException(), isNull);
+      expect(t.getBottomLeft(find.text(clockOfTs(m.at)).first).dy,
+          lessThanOrEqualTo(t.getTopLeft(find.text(m.title)).dy));
+    });
+
     testWidgets('a lone event is not tappable', (t) async {
       final semantics = t.ensureSemantics();
       try {
