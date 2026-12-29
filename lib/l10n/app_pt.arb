@@ -2330,6 +2330,11 @@
   "settingsImportNoChange": "{fields} lidos. Seu perfil já dizia a mesma coisa, então nada mudou.",
   "settingsImportUpdated": "{fields} atualizados a partir do {store}.",
   "settingsImportFailed": "Falhou: {error}",
+  "settingsMaxHrFieldLabel": "FREQUÊNCIA CARDÍACA MÁXIMA (BPM)",
+  "settingsMaxHrFieldName": "Frequência cardíaca máxima",
+  "settingsMaxHrFieldHelp": "Só se você souber a sua, por exemplo por um teste. Ela substitui a estimativa pela idade no esforço, nas zonas, nas calorias e na detecção de treinos. Deixe em branco para manter a estimativa.",
+  "activityZonesAnchorEntered": "Os limites das zonas são porcentagens da frequência cardíaca máxima que você informou ({maxHr} bpm).",
+  "dayStrainInputsMaxHrEntered": "O esforço usa a frequência cardíaca máxima que você informou, {maxHr} bpm.",
   "settingsAgeFieldLabel": "Idade",
   "settingsEditProfileNavTitle": "Editar perfil",
   "settingsNameFieldLabel": "NOME",
@@ -4995,10 +5000,5 @@
   "healthTools": "Ferramentas",
   "healthCompare": "Comparar",
   "healthLogsAndNumbers": "Seus registros e seus números",
-  "healthWhatChangedSub": "Qualquer dia em relação ao seu normal",
-  "settingsMaxHrFieldLabel": "FREQUÊNCIA CARDÍACA MÁXIMA (BPM)",
-  "settingsMaxHrFieldName": "Frequência cardíaca máxima",
-  "settingsMaxHrFieldHelp": "Só se você souber a sua, por exemplo por um teste. Ela substitui a estimativa pela idade no esforço, nas zonas, nas calorias e na detecção de treinos. Deixe em branco para manter a estimativa.",
-  "activityZonesAnchorEntered": "Os limites das zonas são porcentagens da frequência cardíaca máxima que você informou ({maxHr} bpm).",
-  "dayStrainInputsMaxHrEntered": "O esforço usa a frequência cardíaca máxima que você informou, {maxHr} bpm."
+  "healthWhatChangedSub": "Qualquer dia em relação ao seu normal"
 }

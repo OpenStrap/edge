@@ -2323,6 +2323,11 @@
   "settingsImportNoChange": "{fields} पढ़ा गया। आपकी प्रोफ़ाइल पहले से ही वही बात कहती है, इसलिए कुछ नहीं बदला।",
   "settingsImportUpdated": "{store} से {fields} अपडेट किया गया।",
   "settingsImportFailed": "विफल: {error}",
+  "settingsMaxHrFieldLabel": "अधिकतम हृदय गति (BPM)",
+  "settingsMaxHrFieldName": "अधिकतम हृदय गति",
+  "settingsMaxHrFieldHelp": "केवल तभी भरें जब आपको अपनी पता हो, जैसे किसी टेस्ट से। यह स्ट्रेन, ज़ोन, कैलोरी और वर्कआउट पहचान में उम्र से लगाए गए अनुमान की जगह लेती है। अनुमान बनाए रखने के लिए खाली छोड़ें।",
+  "activityZonesAnchorEntered": "ज़ोन की सीमाएँ आपकी दर्ज की गई अधिकतम हृदय गति ({maxHr} bpm) के प्रतिशत हैं।",
+  "dayStrainInputsMaxHrEntered": "स्ट्रेन आपकी दर्ज की गई अधिकतम हृदय गति, {maxHr} bpm, का उपयोग करता है।",
   "settingsAgeFieldLabel": "आयु",
   "settingsEditProfileNavTitle": "प्रोफ़ाइल संपादित करें",
   "settingsNameFieldLabel": "नाम",
@@ -5009,10 +5014,5 @@
   "healthTools": "टूल",
   "healthCompare": "तुलना करें",
   "healthLogsAndNumbers": "आपकी एंट्री और आपके आँकड़े",
-  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले",
-  "settingsMaxHrFieldLabel": "अधिकतम हृदय गति (BPM)",
-  "settingsMaxHrFieldName": "अधिकतम हृदय गति",
-  "settingsMaxHrFieldHelp": "केवल तभी भरें जब आपको अपनी पता हो, जैसे किसी टेस्ट से। यह स्ट्रेन, ज़ोन, कैलोरी और वर्कआउट पहचान में उम्र से लगाए गए अनुमान की जगह लेती है। अनुमान बनाए रखने के लिए खाली छोड़ें।",
-  "activityZonesAnchorEntered": "ज़ोन की सीमाएँ आपकी दर्ज की गई अधिकतम हृदय गति ({maxHr} bpm) के प्रतिशत हैं।",
-  "dayStrainInputsMaxHrEntered": "स्ट्रेन आपकी दर्ज की गई अधिकतम हृदय गति, {maxHr} bpm, का उपयोग करता है।"
+  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले"
 }

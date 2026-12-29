@@ -2323,6 +2323,11 @@
   "settingsImportNoChange": "已读取 {fields}。你的资料已经是相同的数值，因此没有任何变化。",
   "settingsImportUpdated": "已从 {store} 更新 {fields}。",
   "settingsImportFailed": "失败：{error}",
+  "settingsMaxHrFieldLabel": "最大心率（BPM）",
+  "settingsMaxHrFieldName": "最大心率",
+  "settingsMaxHrFieldHelp": "仅在你知道自己的数值时填写，例如来自测试。它会在消耗、区间、卡路里和训练识别中取代按年龄的估算。留空则继续使用估算值。",
+  "activityZonesAnchorEntered": "区间边界是你输入的最大心率（{maxHr} bpm）的百分比。",
+  "dayStrainInputsMaxHrEntered": "消耗使用你输入的最大心率 {maxHr} bpm。",
   "settingsAgeFieldLabel": "年龄",
   "settingsEditProfileNavTitle": "编辑资料",
   "settingsNameFieldLabel": "姓名",
@@ -5009,10 +5014,5 @@
   "healthTools": "工具",
   "healthCompare": "比较",
   "healthLogsAndNumbers": "你的记录和你的数据",
-  "healthWhatChangedSub": "任意一天与你平时对比",
-  "settingsMaxHrFieldLabel": "最大心率（BPM）",
-  "settingsMaxHrFieldName": "最大心率",
-  "settingsMaxHrFieldHelp": "仅在你知道自己的数值时填写，例如来自测试。它会在消耗、区间、卡路里和训练识别中取代按年龄的估算。留空则继续使用估算值。",
-  "activityZonesAnchorEntered": "区间边界是你输入的最大心率（{maxHr} bpm）的百分比。",
-  "dayStrainInputsMaxHrEntered": "消耗使用你输入的最大心率 {maxHr} bpm。"
+  "healthWhatChangedSub": "任意一天与你平时对比"
 }

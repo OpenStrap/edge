@@ -2371,6 +2371,11 @@
   "settingsImportNoChange": "Letti: {fields}. Il tuo profilo riporta già gli stessi valori, quindi non è cambiato nulla.",
   "settingsImportUpdated": "Aggiornati {fields} da {store}.",
   "settingsImportFailed": "Non riuscito: {error}",
+  "settingsMaxHrFieldLabel": "FREQUENZA CARDIACA MASSIMA (BPM)",
+  "settingsMaxHrFieldName": "Frequenza cardiaca massima",
+  "settingsMaxHrFieldHelp": "Solo se conosci la tua, per esempio da un test. Sostituisce la stima basata sull’età per sforzo, zone, calorie e riconoscimento degli allenamenti. Lascia vuoto per mantenere la stima.",
+  "activityZonesAnchorEntered": "I limiti delle zone sono percentuali della frequenza cardiaca massima che hai inserito ({maxHr} bpm).",
+  "dayStrainInputsMaxHrEntered": "Lo sforzo usa la frequenza cardiaca massima che hai inserito, {maxHr} bpm.",
   "settingsAgeFieldLabel": "Età",
   "settingsEditProfileNavTitle": "Modifica profilo",
   "settingsNameFieldLabel": "NOME",
@@ -5009,10 +5014,5 @@
   "healthTools": "Strumenti",
   "healthCompare": "Confronta",
   "healthLogsAndNumbers": "Le tue note e i tuoi numeri",
-  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito",
-  "settingsMaxHrFieldLabel": "FREQUENZA CARDIACA MASSIMA (BPM)",
-  "settingsMaxHrFieldName": "Frequenza cardiaca massima",
-  "settingsMaxHrFieldHelp": "Solo se conosci la tua, per esempio da un test. Sostituisce la stima basata sull’età per sforzo, zone, calorie e riconoscimento degli allenamenti. Lascia vuoto per mantenere la stima.",
-  "activityZonesAnchorEntered": "I limiti delle zone sono percentuali della frequenza cardiaca massima che hai inserito ({maxHr} bpm).",
-  "dayStrainInputsMaxHrEntered": "Lo sforzo usa la frequenza cardiaca massima che hai inserito, {maxHr} bpm."
+  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito"
 }

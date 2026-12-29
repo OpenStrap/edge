@@ -11287,6 +11287,11 @@
       }
     }
   },
+  "settingsMaxHrFieldLabel": "อัตราการเต้นของหัวใจสูงสุด (BPM)",
+  "settingsMaxHrFieldName": "อัตราการเต้นของหัวใจสูงสุด",
+  "settingsMaxHrFieldHelp": "กรอกเฉพาะเมื่อทราบค่าของคุณ เช่น จากการทดสอบ ค่านี้จะใช้แทนค่าประมาณจากอายุใน Strain, Zone, แคลอรี และการตรวจจับการออกกำลังกาย เว้นว่างไว้เพื่อใช้ค่าประมาณเดิม",
+  "activityZonesAnchorEntered": "ขอบเขต Zone คิดเป็นเปอร์เซ็นต์ของอัตราการเต้นของหัวใจสูงสุดที่คุณกรอก ({maxHr} bpm)",
+  "dayStrainInputsMaxHrEntered": "Strain ใช้อัตราการเต้นของหัวใจสูงสุดที่คุณกรอก {maxHr} bpm",
   "settingsAgeFieldLabel": "อายุ",
   "@settingsAgeFieldLabel": {
     "description": "Label used in the invalid-field list when the age field cannot be read"
@@ -17909,10 +17914,5 @@
   "healthTools": "เครื่องมือ",
   "healthCompare": "เปรียบเทียบ",
   "healthLogsAndNumbers": "บันทึกของคุณและตัวเลขของคุณ",
-  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ",
-  "settingsMaxHrFieldLabel": "อัตราการเต้นของหัวใจสูงสุด (BPM)",
-  "settingsMaxHrFieldName": "อัตราการเต้นของหัวใจสูงสุด",
-  "settingsMaxHrFieldHelp": "กรอกเฉพาะเมื่อทราบค่าของคุณ เช่น จากการทดสอบ ค่านี้จะใช้แทนค่าประมาณจากอายุใน Strain, Zone, แคลอรี และการตรวจจับการออกกำลังกาย เว้นว่างไว้เพื่อใช้ค่าประมาณเดิม",
-  "activityZonesAnchorEntered": "ขอบเขต Zone คิดเป็นเปอร์เซ็นต์ของอัตราการเต้นของหัวใจสูงสุดที่คุณกรอก ({maxHr} bpm)",
-  "dayStrainInputsMaxHrEntered": "Strain ใช้อัตราการเต้นของหัวใจสูงสุดที่คุณกรอก {maxHr} bpm"
+  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ"
 }
