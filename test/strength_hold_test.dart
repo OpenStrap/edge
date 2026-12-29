@@ -84,6 +84,21 @@ void main() {
       expect(find.textContaining('0 reps'), findsNothing);
     });
 
+    testWidgets('a hold without a load step can still take weight', (t) async {
+      await _open(t, plan: const ['side_plank']);
+      await t.tap(find.bySemanticsLabel('WEIGHT up'));
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('WEIGHT up'));
+      await t.pump();
+      await t.tap(find.text('Start'));
+      await t.pump();
+      await _wait(t, 20);
+      await t.tap(find.text('Stop'));
+      await t.pump();
+      expect(_logged.single.loadKg, 5);
+      expect(find.text('+5 × 20 s'), findsWidgets);
+    });
+
     testWidgets('Cancel logs nothing', (t) async {
       await _open(t);
       await t.tap(find.text('Start'));

@@ -511,8 +511,7 @@ class ExerciseDef {
   }
 
   bool matches(String query, String languageCode) {
-    final q = searchFold(query.trim());
-    if (q.isEmpty) return true;
+    if (query.trim().isEmpty) return true;
     return <String>{
       labelFor(languageCode),
       label,
@@ -522,7 +521,7 @@ class ExerciseDef {
       ...secondaryMuscles,
       ...equipment,
       category,
-    }.any((v) => searchFold(v).contains(q));
+    }.any((v) => searchHit(v, query));
   }
 }
 
@@ -554,6 +553,27 @@ String searchFold(String s) {
     out.write(_searchFoldMap[ch] ?? ch);
   }
   return out.toString();
+}
+
+final _searchGap = RegExp(r"[\s\-]+");
+final _beforeWord = RegExp(r'^[^\p{L}\p{N}]+', unicode: true);
+
+/// Whether [text] answers a search for [query]. "pullup", "pull up" and
+/// "pull-up" are one search: past a plain match, spaces and hyphens don't
+/// count, as long as the match starts at a word ("dip" is not in "and ips").
+bool searchHit(String text, String query) {
+  final t = searchFold(text);
+  final q = searchFold(query.trim());
+  if (t.contains(q)) return true;
+  final joined = q.replaceAll(_searchGap, '').replaceFirst(_beforeWord, '');
+  if (joined.isEmpty) return false;
+  // "(Single Arm)" starts a word at its S.
+  final words = [
+    for (final w in t.split(_searchGap)) w.replaceFirst(_beforeWord, ''),
+  ];
+  return [
+    for (var i = 0; i < words.length; i++) words.skip(i).join(),
+  ].any((v) => v.startsWith(joined));
 }
 
 final _arbExerciseLocalizations = {
@@ -898,8 +918,8 @@ const _edgeExerciseLibrary = <ExerciseDef>[
     'Dip',
     ['chest', 'triceps', 'shoulders'],
     category: 'Chest',
-    equipment: ['none (bodyweight exercise)'],
-    aliases: ['dips', 'parallel bar dip', 'bar dip', 'chest dip'],
+    equipment: ['Parallel bars'],
+    aliases: ['dips', 'parallel bar dip', 'chest dip'],
     localizedLabels: {
       'de': 'Dips am Barren',
       'es': 'Fondos en paralelas',
@@ -1043,7 +1063,7 @@ const _calisthenicsExerciseLibrary = <ExerciseDef>[
     secondaryMuscles: ['shoulders'],
     category: 'Chest',
     equipment: ['Pull-up bar'],
-    aliases: ['straight-bar dip', 'bar dip'],
+    aliases: ['straight-bar dip'],
     localizedLabels: {
       'de': 'Dips an der geraden Stange',
       'es': 'Fondos en barra recta',
@@ -1593,6 +1613,59 @@ const _calisthenicsExerciseLibrary = <ExerciseDef>[
       'fr': 'Relevé de genoux suspendu',
       'it': 'Ginocchia al petto alla sbarra',
       'pt': 'Elevação de joelhos na barra',
+    },
+    bodyweight: true,
+  ),
+  ExerciseDef(
+    'one_arm_push_up',
+    'One-arm push-up',
+    ['chest', 'triceps'],
+    secondaryMuscles: ['shoulders', 'core'],
+    category: 'Chest',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['one arm push up', 'single-arm push-up'],
+    localizedLabels: {
+      'de': 'Einarmiger Liegestütz',
+      'es': 'Flexión a una mano',
+      'fr': 'Pompe à un bras',
+      'it': 'Piegamenti a un braccio',
+      'pt': 'Flexão com um braço',
+    },
+    bodyweight: true,
+  ),
+  ExerciseDef(
+    'burpee',
+    'Burpee',
+    ['legs', 'chest'],
+    secondaryMuscles: ['triceps', 'shoulders', 'core'],
+    category: 'Legs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['burpees'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Burpee',
+      'es': 'Burpee',
+      'fr': 'Burpee',
+      'it': 'Burpee',
+      'pt': 'Burpee',
+    },
+    bodyweight: true,
+  ),
+  ExerciseDef(
+    'mountain_climber',
+    'Mountain climber',
+    ['core'],
+    secondaryMuscles: ['shoulders', 'legs'],
+    category: 'Abs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['mountain climbers'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Bergsteiger',
+      'es': 'Escaladores',
+      'fr': 'Mountain climber',
+      'it': 'Mountain climber',
+      'pt': 'Escalador',
     },
     bodyweight: true,
   ),
