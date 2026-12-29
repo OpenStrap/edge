@@ -762,6 +762,8 @@ String localizedText(AppLocalizations? l, String text) {
     "Working…" => l.supplementWorking13b7bf,
     "You have no wake alarm armed for tonight." =>
       l.supplementYouHaveNoWakeAlarmaf3d5a,
+    "This chart needs a maximum heart rate the band has measured. Your zones use the one you entered." =>
+      l.activityZonesNeedsMeasuredMax,
     "This chart only works with the zones we calculate. Clear your own zones to use it." =>
       l.supplementYouHaveSetYourZones535d10,
     "You've been still for a couple of hours." =>

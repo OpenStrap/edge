@@ -11868,6 +11868,40 @@
       }
     }
   },
+  "settingsMaxHrFieldLabel": "MAXIMUM HEART RATE (BPM)",
+  "@settingsMaxHrFieldLabel": {
+    "description": "Field label for the optional maximum heart rate in Edit profile"
+  },
+  "settingsMaxHrFieldName": "Maximum heart rate",
+  "@settingsMaxHrFieldName": {
+    "description": "Name of the maximum heart rate field in a message that it could not be read or is out of range"
+  },
+  "settingsMaxHrFieldHelp": "Only if you know yours, for example from a test. It replaces the estimate from your age in strain, zones, calories and workout detection. Leave it blank to keep the estimate.",
+  "@settingsMaxHrFieldHelp": {
+    "description": "Help under the optional maximum heart rate field in Edit profile"
+  },
+  "activityZonesNeedsMeasuredMax": "This chart needs a maximum heart rate the band has measured. Your zones use the one you entered.",
+  "@activityZonesNeedsMeasuredMax": {
+    "description": "Zones screen: why the 28-day intensity chart is empty when the profile holds a typed maximum heart rate."
+  },
+  "activityZonesAnchorEntered": "Zone edges are percentages of the maximum heart rate you entered ({maxHr} bpm).",
+  "@activityZonesAnchorEntered": {
+    "description": "Where the zone edges come from when the user typed their maximum heart rate",
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
+  "dayStrainInputsMaxHrEntered": "Strain uses the maximum heart rate you entered, {maxHr} bpm.",
+  "@dayStrainInputsMaxHrEntered": {
+    "description": "Sentence naming the typed maximum heart rate the strain score was integrated against",
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAgeFieldLabel": "Age",
   "@settingsAgeFieldLabel": {
     "description": "Label used in the invalid-field list when the age field cannot be read"

@@ -478,6 +478,7 @@ class WorkoutController {
       hrMax: estimatedMaxHr(
         (_user()?['age'] as num?),
         _linkDeviceFamily(),
+        entered: enteredMaxHrFromProfile(_user()),
       ),
       // TS-04 — zones are banded on the MEASURED pair when both exist. The
       // anchors are read on the same refresh that loads the nightly resting HR
@@ -490,6 +491,7 @@ class WorkoutController {
         observedCeilingBpm: _observedCeilingBpm(),
         restingHrHistory: _rhr28(),
         manualZoneLowerBpm: manualZoneBoundsFromProfile(_user()),
+        enteredMaxHr: enteredMaxHrFromProfile(_user()),
       ),
       restingHr: _liveRestingHr(),
       // No quiet level yet: the refresh reads it fresh for this session's OWN

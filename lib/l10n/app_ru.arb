@@ -5509,6 +5509,26 @@
       }
     }
   },
+  "settingsMaxHrFieldLabel": "МАКСИМАЛЬНЫЙ ПУЛЬС (УД/МИН)",
+  "settingsMaxHrFieldName": "Максимальный пульс",
+  "settingsMaxHrFieldHelp": "Только если вы знаете свой, например по результатам теста. Он заменяет оценку по возрасту в нагрузке, зонах, калориях и распознавании тренировок. Оставьте пустым, чтобы использовать оценку.",
+  "activityZonesNeedsMeasuredMax": "Для этого графика нужен максимальный пульс, измеренный браслетом. Ваши зоны используют введённое вами значение.",
+  "activityZonesAnchorEntered": "Границы зон — это проценты от введённого вами максимального пульса ({maxHr} уд/мин).",
+  "@activityZonesAnchorEntered": {
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
+  "dayStrainInputsMaxHrEntered": "Нагрузка рассчитана по введённому вами максимальному пульсу, {maxHr} уд/мин.",
+  "@dayStrainInputsMaxHrEntered": {
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAgeFieldLabel": "Возраст",
   "settingsEditProfileNavTitle": "Изменить профиль",
   "settingsNameFieldLabel": "ИМЯ",

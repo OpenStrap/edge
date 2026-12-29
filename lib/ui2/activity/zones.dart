@@ -39,7 +39,7 @@ import '../screens/detail_load.dart';
 import '../screens/journal_compose.dart' show OsTextField;
 import '../screens/metric_detail.dart' show detailScaffold;
 import '../ui2.dart';
-import 'catalogue.dart' show activityByName;
+import 'catalogue.dart' show activityByName, zonesWhy;
 
 /// 'YYYY-MM-DD' → '3 Aug'. Returns the raw label if it does not parse — a date
 /// we cannot format is still better than dropping the attribution.
@@ -574,6 +574,8 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
       case 'tanaka':
         return l?.activityZonesAnchorTanaka(max ?? 0) ??
             'From $max bpm, estimated from your age, so it can be 20 bpm out. The zones move once the band sees a hard enough session.';
+      case 'entered':
+        return zonesWhy(d.source, max, l);
       case 'manual':
         return l?.activityZonesAnchorManual ??
             'Set by you, not computed — these five thresholds override '

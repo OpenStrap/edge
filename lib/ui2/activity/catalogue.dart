@@ -340,7 +340,7 @@ String zonesWhyFootnote([AppLocalizations? l]) => l?.catalogueZonesWhy ?? kZones
 
 /// THE sentence a zone chart carries, for the anchors THAT chart was banded on.
 ///
-/// [source] is the set's own stamp (`karvonen` · `observed` · `tanaka`) and
+/// [source] is the set's own stamp (`karvonen` · `observed` · `entered` · `tanaka`) and
 /// [maxHr] the ceiling it is 100 % of. One function because the day-strain
 /// detail and a session's summary card draw the same bands off the same
 /// `trainingZones` set, and only one of them was reading the stamp: the summary
@@ -373,6 +373,10 @@ String zonesWhy(String? source, num? maxHr, [AppLocalizations? l]) => source ==
           l?.dayStrainZoneFootnoteObserved(maxHr.round()) ??
               'Zone edges are percentages of the highest heart rate we have seen '
                   '(${maxHr.round()} bpm) — measured, not estimated.',
+        'entered' =>
+          l?.activityZonesAnchorEntered(maxHr.round()) ??
+              'Zone edges are percentages of the maximum heart rate you '
+                  'entered (${maxHr.round()} bpm).',
         _ => zonesWhyFootnote(l),
       };
 
