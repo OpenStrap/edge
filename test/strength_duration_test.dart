@@ -84,6 +84,7 @@ void main() {
         (w) => w is Pressable && w.semanticLabel == 'WEIGHT up'));
     await t.pump();
     expect(find.text('BW'), findsNothing);
-    expect(find.text('40'), findsOneWidget);
+    // On top of the body, so it starts from nothing.
+    expect(find.text('+2.5'), findsOneWidget);
   });
 }
