@@ -1816,6 +1816,10 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   double kg = 40;
   int reps = 8;
+
+  /// Seconds, for an exercise that is a hold.
+  int hold = 30;
+
   /// Null until the lifter picks one; a pre-selected default would be stored
   /// on every set as a self-report nobody gave.
   int? rpe;
@@ -1842,12 +1846,21 @@ class _LiveStrengthState extends State<LiveStrength> {
   int? _restEnd;
   int _restTotal = kDefaultRestSec;
 
+  /// When the running hold started (epoch ms), null when none is. Wall time and
+  /// in the draft, for the same reasons as [_restEnd].
+  int? _holdFrom;
+  Timer? _holdTick;
+
+  /// Its seconds so far, a listenable like [restLeft].
+  final held = ValueNotifier<int>(0);
+
   @override
   void initState() {
     super.initState();
     _restore();
     _restoreRest();
     _seedFromHistory();
+    _restoreHold();
     _tellPlan();
   }
 
@@ -1856,6 +1869,8 @@ class _LiveStrengthState extends State<LiveStrength> {
     widget.countReps?.call(null, null);
     _rest?.cancel();
     restLeft.dispose();
+    _holdTick?.cancel();
+    held.dispose();
     _sets.dispose();
     super.dispose();
   }
@@ -1951,7 +1966,9 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// mode from this session's sets, else from the exercise itself, so a first
   /// push-up after bench does not log the bench load.
   void _seedFromHistory() {
-    _armReps(); // every exercise change comes through here
+    // Every exercise change comes through here.
+    _armReps();
+    _setHold(null);
     if (plan.isEmpty) return;
     final prev = widget.history[key]?.previous;
     if (prev == null) {
@@ -1965,7 +1982,12 @@ class _LiveStrengthState extends State<LiveStrength> {
     setState(() {
       bodyweight = prev.loadKg == null;
       kg = prev.loadKg ?? kg;
-      reps = prev.reps;
+      // A plank from before holds has reps, and they are not seconds.
+      if (prev.isHold) {
+        hold = prev.holdSec!;
+      } else {
+        reps = prev.reps;
+      }
     });
   }
 
@@ -1977,7 +1999,8 @@ class _LiveStrengthState extends State<LiveStrength> {
     // what the timer counted down, the gap is what happened.
     final prior = logged.isEmpty ? null : logged.last.at;
     setState(() {
-      logged.add(LoggedSet(key, reps,
+      logged.add(LoggedSet(key, _isHold ? 0 : reps,
+          holdSec: _isHold ? hold : null,
           loadKg: bodyweight ? null : kg,
           rpe: rpe,
           restSec: prior == null ? null : now.difference(prior).inSeconds,
@@ -1993,6 +2016,57 @@ class _LiveStrengthState extends State<LiveStrength> {
     _setRest(_nowMs + rest * 1000, rest);
     if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
     _runRest();
+  }
+
+  bool get _isHold => def?.hold ?? false;
+
+  int _heldNow() => _holdFrom == null
+      ? 0
+      : ((_nowMs - _holdFrom!) ~/ 1000).clamp(0, kMaxHoldSec);
+
+  void _setHold(int? from) {
+    if (from == null && _holdFrom == null) return;
+    _holdTick?.cancel();
+    _holdFrom = from;
+    held.value = _heldNow();
+    LiveDraft.current?.put('hold_from', from);
+    if (from == null) return;
+    _holdTick = Timer.periodic(Motion.tick, (t) {
+      // Ended elsewhere: the draft now current is another session's.
+      if (_draft != null && !identical(LiveDraft.current, _draft)) {
+        t.cancel();
+        return;
+      }
+      // Time spent paused was not held.
+      if (LiveDraft.current?.pausedAt != null) {
+        setState(() => _setHold(null));
+        return;
+      }
+      held.value = _heldNow();
+    });
+  }
+
+  /// A hold still running after the screen was away carries on. One past the
+  /// longest there can be was left behind, not held.
+  void _restoreHold() {
+    final from = LiveDraft.current?.data['hold_from'];
+    if (plan.isEmpty || from is! int || !_isHold) return;
+    _setHold(from);
+    if (from > _nowMs || held.value >= kMaxHoldSec) _setHold(null);
+  }
+
+  void _startHold() {
+    HapticFeedback.mediumImpact();
+    setState(() => _setHold(_nowMs));
+  }
+
+  /// Logs what was held. A wrong time is fixed by tapping the logged set.
+  void _stopHold() {
+    final sec = _heldNow();
+    setState(() => _setHold(null));
+    if (sec < 1) return; // a double tap
+    hold = sec;
+    logSet();
   }
 
   /// A rest noticed this long after it ended gets no cue: the moment has gone.
@@ -2349,12 +2423,13 @@ class _LiveStrengthState extends State<LiveStrength> {
     final volume = log.volumeKg;
     final sets = log.setCount, reps = log.repCount;
     return [
-      volume == null
-          ? uiText(c, 'Bodyweight')
-          : '${grouped(u?.weightValue(volume) ?? volume)} '
-              '${uiText(c, u?.weightUnit ?? 'kg')}',
+      if (volume != null)
+        '${grouped(u?.weightValue(volume) ?? volume)} '
+            '${uiText(c, u?.weightUnit ?? 'kg')}'
+      else if (logged.every((s) => s.loadKg == null))
+        uiText(c, 'Bodyweight'),
       '$sets ${l?.activitySummarySetUnit(sets) ?? 'sets'}',
-      l?.activityLiveRepsOnly(reps) ?? '$reps reps',
+      if (reps > 0) l?.activityLiveRepsOnly(reps) ?? '$reps reps',
     ].join(' · ');
   }
 
@@ -2522,6 +2597,8 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// The figure moves while it is your turn and holds still while you rest.
   Widget _arena(BuildContext c, P p, LiveShellState shell) {
     final resting = restLeft.value > 0;
+    // The big number: the rest counting down, or a hold counting up.
+    final counting = resting || _holdFrom != null;
     final beside = bigText(c);
     final still = resting || shell.paused || !Motion.enabled(c);
     final figure = KeyedSubtree(
@@ -2543,12 +2620,12 @@ class _LiveStrengthState extends State<LiveStrength> {
         left: S.x3,
         right: S.x3,
         // Clear of the countdown above it, or next to it with large text.
-        top: resting && !beside ? 128 : S.x2,
+        top: counting && !beside ? 128 : S.x2,
         bottom: S.x3,
         child: Align(
           alignment: Alignment.centerRight,
           child: FractionallySizedBox(
-            widthFactor: resting && beside ? .5 : 1,
+            widthFactor: counting && beside ? .5 : 1,
             child: AnimatedOpacity(
               opacity: shell.paused ? .3 : 1,
               duration: motion(c, Motion.slow),
@@ -2557,7 +2634,7 @@ class _LiveStrengthState extends State<LiveStrength> {
           ),
         ),
       ),
-      if (resting)
+      if (counting)
         Positioned.fill(
           left: S.x4,
           right: S.x4,
@@ -2570,7 +2647,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                 // Silent every second; the end of the rest is announced.
                 child: ExcludeSemantics(
                   child: ValueListenableBuilder<int>(
-                    valueListenable: restLeft,
+                    valueListenable: resting ? restLeft : held,
                     builder: (_, left, _) => Text(_short(math.max(0, left)),
                         textScaler: TextScaler.noScaling,
                         style: F.n120.copyWith(color: p.ink)),
@@ -2589,11 +2666,18 @@ class _LiveStrengthState extends State<LiveStrength> {
     final u = unitsOf(c);
     final rail = _rail(c, p, u);
     final pad = _SetPad(
-      (kg: kg, bodyweight: bodyweight, reps: reps, rpe: rpe),
+      (
+        kg: kg,
+        bodyweight: bodyweight,
+        reps: reps,
+        hold: _isHold ? hold : null,
+        rpe: rpe,
+      ),
       onChanged: (e) => setState(() {
         kg = e.kg;
         bodyweight = e.bodyweight;
         reps = e.reps;
+        hold = e.hold ?? hold;
         rpe = e.rpe;
       }),
       step: def?.step ?? 2.5,
@@ -2740,7 +2824,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                     if (s.volume case final v?)
                       '${grouped(u?.weightValue(v) ?? v)} '
                           '${uiText(c, u?.weightUnit ?? 'kg')}'
-                    else
+                    else if (s.loadKg == null)
                       uiText(c, 'Bodyweight'),
                     if (s.rpe case final r?)
                       l?.activitySummaryRpeValue(r) ?? 'RPE $r',
@@ -2759,8 +2843,12 @@ class _LiveStrengthState extends State<LiveStrength> {
     );
   }
 
-  String _load(BuildContext c, LoggedSet s, UnitsController? u) =>
-      s.loadKg == null
+  String _load(BuildContext c, LoggedSet s, UnitsController? u) => s.isHold
+      ? [
+          if (s.loadKg != null) _loadText(s.loadKg!, u),
+          holdText(c, s.holdSec!),
+        ].join(' × ')
+      : s.loadKg == null
           ? (AppLocalizations.of(c)?.activityLiveRepsOnly(s.reps) ??
               '${s.reps} reps')
           : '${_loadText(s.loadKg!, u)} × ${s.reps}';
@@ -2787,13 +2875,18 @@ class _LiveStrengthState extends State<LiveStrength> {
         loadKg: res.loadKg,
         clearLoadKg: res.loadKg == null,
         reps: res.reps,
+        holdSec: res.holdSec,
         rpe: res.rpe,
         clearRpe: res.rpe == null,
       );
       if (latest) {
         kg = res.loadKg ?? kg;
         bodyweight = res.loadKg == null;
-        reps = res.reps;
+        if (res.holdSec case final sec?) {
+          hold = sec;
+        } else {
+          reps = res.reps;
+        }
       }
     });
     _persist();
@@ -2845,9 +2938,32 @@ class _LiveStrengthState extends State<LiveStrength> {
             onTap: () => setState(_clearRest)),
       );
     }
+    if (_holdFrom != null) {
+      return pair(
+        BigButton(l?.actionCancel ?? 'Cancel',
+            color: C.purple,
+            soft: true,
+            height: S.x16,
+            onTap: () => setState(() => _setHold(null))),
+        BigButton(l?.stopwatchStop ?? 'Stop',
+            icon: LucideIcons.square,
+            color: C.purple,
+            height: S.x16,
+            onTap: _stopHold),
+      );
+    }
     final n = setsHere.length + 1;
-    return BigButton(l?.activityLiveLogSetNumber(n) ?? 'Log set $n',
-        color: C.purple, height: S.x16, onTap: logSet);
+    final logIt = BigButton(l?.activityLiveLogSetNumber(n) ?? 'Log set $n',
+        color: C.purple, soft: _isHold, height: S.x16, onTap: logSet);
+    if (!_isHold) return logIt;
+    return pair(
+      logIt,
+      BigButton(l?.stopwatchStart ?? 'Start',
+          icon: LucideIcons.timer,
+          color: C.purple,
+          height: S.x16,
+          onTap: _startHold),
+    );
   }
 
   Future<void> _confirmFinish(BuildContext c, LiveShellState shell) async {
@@ -2911,9 +3027,16 @@ Future<T?> _liveSheet<T>(BuildContext c, WidgetBuilder body) =>
       ),
     );
 
-typedef _Entry = ({double kg, bool bodyweight, int reps, int? rpe});
+/// A set being entered: [hold] seconds where that is set, else [reps].
+typedef _Entry = ({
+  double kg,
+  bool bodyweight,
+  int reps,
+  int? hold,
+  int? rpe,
+});
 
-/// Weight and reps, each with a step down and up, and the effort.
+/// Weight and reps (or seconds held), each with a step down and up, and the effort.
 class _SetPad extends StatelessWidget {
   final _Entry entry;
   final ValueChanged<_Entry> onChanged;
@@ -2924,10 +3047,12 @@ class _SetPad extends StatelessWidget {
   const _SetPad(this.entry,
       {required this.onChanged, required this.step, this.showRpe = true});
 
-  void _set({double? kg, bool? bodyweight, int? reps}) => onChanged((
+  void _set({double? kg, bool? bodyweight, int? reps, int? hold}) =>
+      onChanged((
         kg: kg ?? entry.kg,
         bodyweight: bodyweight ?? entry.bodyweight,
         reps: reps ?? entry.reps,
+        hold: hold ?? entry.hold,
         rpe: entry.rpe,
       ));
 
@@ -2955,6 +3080,18 @@ class _SetPad extends StatelessWidget {
       return false;
     }
     _set(reps: next);
+    return true;
+  }
+
+  /// To the next multiple of five.
+  bool _stepHold(BuildContext c, int now, int way) {
+    final next = (way > 0 ? (now ~/ 5 + 1) * 5 : (now - 1) ~/ 5 * 5)
+        .clamp(1, kMaxHoldSec);
+    if (next == now) {
+      _hint(c, holdRangeText(c));
+      return false;
+    }
+    _set(hold: next);
     return true;
   }
 
@@ -2989,22 +3126,33 @@ class _SetPad extends StatelessWidget {
     _set(kg: typed.value, bodyweight: typed.value == null);
   }
 
-  Future<void> _typeReps(BuildContext c) async {
+  /// The reps, or the seconds of a hold.
+  Future<void> _typeCount(BuildContext c) async {
+    final hold = entry.hold;
     final typed = await _liveSheet<_Typed>(
       c,
       (s) => _NumberPad(
-        initial: '${entry.reps}',
-        unit: AppLocalizations.of(s)?.activityLiveRepsUnit ?? 'reps',
+        initial: '${hold ?? entry.reps}',
+        unit: hold != null
+            ? holdUnit(s)
+            : AppLocalizations.of(s)?.activityLiveRepsUnit ?? 'reps',
         check: (text) {
           final n = int.tryParse(text);
-          return n == null || n < 1 || n > kMaxStrengthReps
-              ? (value: null, error: uiText(s, 'Must be 1–200 reps'))
+          final max = hold != null ? kMaxHoldSec : kMaxStrengthReps;
+          return n == null || n < 1 || n > max
+              ? (
+                  value: null,
+                  error: hold != null
+                      ? holdRangeText(s)
+                      : uiText(s, 'Must be 1–200 reps')
+                )
               : (value: n.toDouble(), error: null);
         },
       ),
     );
     if (typed == null || !c.mounted) return;
-    _set(reps: typed.value!.round());
+    final n = typed.value!.round();
+    hold != null ? _set(hold: n) : _set(reps: n);
   }
 
   @override
@@ -3024,22 +3172,28 @@ class _SetPad extends StatelessWidget {
       onType: () => _typeWeight(c, u),
       onStep: (way) => _stepLoad(c, u, way),
     );
-    final reps = _column(
+    final hold = entry.hold;
+    final count = _column(
       c,
       p,
-      label: l?.activityLiveRepsLabel ?? 'REPS',
-      value: '${entry.reps}',
-      unit: l?.activityLiveRepsUnit ?? 'reps',
-      onType: () => _typeReps(c),
-      onStep: (way) => _stepReps(c, way),
+      label: hold != null
+          ? (l?.activityLiveHoldLabel ?? 'HOLD')
+          : (l?.activityLiveRepsLabel ?? 'REPS'),
+      value: '${hold ?? entry.reps}',
+      unit: hold != null
+          ? holdUnit(c)
+          : (l?.activityLiveRepsUnit ?? 'reps'),
+      onType: () => _typeCount(c),
+      onStep: (way) =>
+          hold != null ? _stepHold(c, hold, way) : _stepReps(c, way),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (big) ...[weight, const SizedBox(height: S.x4), reps]
+      if (big) ...[weight, const SizedBox(height: S.x4), count]
       else
         Row(children: [
           Expanded(child: weight),
           const SizedBox(width: S.x3),
-          Expanded(child: reps),
+          Expanded(child: count),
         ]),
       if (showRpe) ...[const SizedBox(height: S.x3), _effort(c, p, l, big)],
     ]);
@@ -3128,6 +3282,7 @@ class _SetPad extends StatelessWidget {
                 kg: entry.kg,
                 bodyweight: entry.bodyweight,
                 reps: entry.reps,
+                hold: entry.hold,
                 rpe: entry.rpe == v ? null : v,
               )),
               child: Container(
@@ -3338,6 +3493,7 @@ class _EditSetState extends State<_EditSet> {
     kg: widget.set.loadKg ?? 40,
     bodyweight: widget.set.loadKg == null,
     reps: widget.set.reps,
+    hold: widget.set.isHold ? widget.set.holdSec : null,
     rpe: widget.set.rpe,
   );
 
@@ -3368,6 +3524,7 @@ class _EditSetState extends State<_EditSet> {
                   onTap: () => Navigator.of(c).pop(EditSetResult(
                         loadKg: entry.bodyweight ? null : entry.kg,
                         reps: entry.reps,
+                        holdSec: entry.hold,
                         rpe: entry.rpe,
                       ))),
             ),
