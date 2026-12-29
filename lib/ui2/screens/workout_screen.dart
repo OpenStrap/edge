@@ -2113,6 +2113,9 @@ List<Map<String, Object?>> _setRows(List<LoggedSet> sets) =>
 Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
   final id = app.activeWorkout?.workoutId;
   if (id == null) return;
+  // The draft first: after a kill the stop writes the draft's sets over the
+  // row's, so the row must never hold one the stored draft does not.
+  await LiveDraft.stored;
   try {
     await LocalDb.replaceStrengthSets(id, _setRows(sets));
   } catch (_) {

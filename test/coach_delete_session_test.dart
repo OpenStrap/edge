@@ -123,6 +123,49 @@ void main() {
     expect(await _indexIds(dir), isEmpty);
   });
 
+  test('a save queued with the question does not pick up an unanswered tool '
+      'call', () async {
+    final dir = await _documents();
+    final release = Completer<void>();
+    CoachEngine.debugAfterSaveCheck = () => release.future;
+    addTearDown(() => CoachEngine.debugAfterSaveCheck = null);
+    final engine = await _engine(MockClient((_) async => http.Response(
+          jsonEncode({
+            'status': 'completed',
+            'output': [
+              {
+                'type': 'function_call',
+                'id': 'fc_1',
+                'call_id': 'call_1',
+                'status': 'completed',
+                'name': 'log_period',
+                'arguments': '{"date":"2026-01-01"}',
+              },
+            ],
+          }),
+          200,
+        )));
+    List? saved;
+    await engine.send(
+      'log it',
+      onItem: (_) {},
+      onStatus: (_) {},
+      confirm: (_) async {
+        // The tool call is in the history now, its result is not.
+        expect(engine.debugHistory, hasLength(greaterThan(1)));
+        release.complete();
+        while (_coachFiles(dir).where((n) => n.endsWith('.json')).isEmpty) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+        }
+        final f = _coachFiles(dir).firstWhere((n) => n.endsWith('.json'));
+        saved = (jsonDecode(File('${dir.path}/$f').readAsStringSync())
+            as Map)['history'] as List;
+        throw CoachScreenClosed();
+      },
+    );
+    expect([for (final m in saved!) (m as Map)['role']], ['user']);
+  });
+
   test('two screens on one chat do not save over each other', () async {
     final dir = await _documents();
     final a = await _engine(MockClient((_) async => _reply('first')));

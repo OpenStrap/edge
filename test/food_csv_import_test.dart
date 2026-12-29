@@ -306,5 +306,23 @@ void main() {
       expect(rows.length, 3);
       expect(rows.any((e) => e.id == 'mine'), isTrue);
     });
+
+    test('a day-first file replaces the rows it was once misdated under',
+        () async {
+      final db = await LocalDb.instance;
+      const row = '05/03/2026,Lunch,Apple';
+      final cells = row.split(',').join('\u001f');
+      await NutritionDb.put(
+          db,
+          FoodEntry(
+              id: '${importedFoodIdPrefix('2026-05-03')}'
+                  '_csv_2026-05-03|lunch|Apple|$cells#0',
+              date: '2026-05-03',
+              meal: 'lunch',
+              label: 'Apple'));
+      await importFoodCsv('Date,Meal,Name\n$row\n25/03/2026,Lunch,Pear\n');
+      expect(await NutritionDb.entriesForDay(db, '2026-05-03'), isEmpty);
+      expect(await NutritionDb.entriesForDay(db, '2026-03-05'), hasLength(1));
+    });
   });
 }

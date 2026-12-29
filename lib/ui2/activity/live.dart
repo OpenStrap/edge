@@ -491,11 +491,14 @@ class LiveDraft {
     _save();
   }
 
+  /// Completes once the newest write of the draft has reached storage.
+  static Future<void> stored = Future<void>.value();
+
   static void _save() {
     if (_readOnly) return;
     final d = _current;
     if (d == null) return Prefs.setString(_key, '');
-    Prefs.setString(
+    stored = Prefs.setStringAcked(
         _key,
         jsonEncode({
           'a': d.activityKey,

@@ -544,6 +544,11 @@ class CoachConfig extends ChangeNotifier {
         // The stored endpoint is still the old one: a new key left beside it
         // would be sent there. Back to the pair that was saved before.
         _baseUrl = previous;
+        // A refused write still leaves the new endpoint in the preferences'
+        // cache, where a later load would pair it with the old key.
+        try {
+          await prefs.reload();
+        } catch (_) {/* the first failure is the one to report */}
         if (_key != previousKey) {
           try {
             await save(apiKey: previousKey ?? '');

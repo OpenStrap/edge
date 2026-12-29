@@ -528,7 +528,7 @@ class NutritionDb {
     await db.update('food_entry', row, where: 'id = ?', whereArgs: [e.id]);
   }
 
-  static Future<void> delete(Database db, String id) =>
+  static Future<void> delete(DatabaseExecutor db, String id) =>
       db.delete('food_entry', where: 'id = ?', whereArgs: [id]);
 
   static Future<List<FoodEntry>> entriesForDay(Database db, String date) async {

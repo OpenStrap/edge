@@ -72,6 +72,10 @@ void main() {
         part('d3', HealthDataType.DISTANCE_DELTA, 5100, source: 'phone'),
         part('s1', HealthDataType.STEPS, 6000),
         part('s2', HealthDataType.STEPS, 6000, source: 'phone'),
+        // The next session's, inside the slack but not in this workout.
+        part('d4', HealthDataType.DISTANCE_DELTA, 100,
+            from: DateTime(2026, 8, 1, 10),
+            to: DateTime(2026, 8, 1, 10, 0, 30)),
         // The whole day's steps are not this workout's.
         part('s3', HealthDataType.STEPS, 15000,
             from: DateTime(2026, 8, 1), to: DateTime(2026, 8, 2)),

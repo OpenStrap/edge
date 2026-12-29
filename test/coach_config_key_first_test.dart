@@ -89,6 +89,10 @@ void main() {
       expect(cfg.apiBase, contains('a.example.com'));
       expect(cfg.apiKey, 'sk-a');
       expect(keychain.values, ['sk-a']);
+      // Same process: the refused endpoint must not come back from the cache.
+      final again = CoachConfig();
+      await again.load();
+      expect(again.apiBase, contains('a.example.com'));
     });
   }
 

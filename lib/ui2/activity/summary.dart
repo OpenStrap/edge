@@ -63,6 +63,7 @@ import '../screens/log_workout.dart' show appOf, bumpInsights;
 import '../theme.dart';
 import 'catalogue.dart';
 import '../../gps/route_models.dart' show WorkoutRoute;
+import '../skeleton/shown.dart' show Fast;
 import 'conditions.dart';
 import 'critical_speed_read.dart';
 import 'live.dart' show counterButton;
@@ -2738,7 +2739,19 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         ];
 
       case Arch.journey:
+        final climb = [
+          if (r.gainM != null)
+            (l?.activitySummaryGain ?? 'Gain',
+                '+${elevationText(r.gainM!, _u)}', C.green),
+          if (r.lossM != null)
+            (l?.activitySummaryLoss ?? 'Loss',
+                '−${elevationText(r.lossM!, _u)}', C.orange),
+        ];
         if (r.elevationM.length < 2) {
+          // Some points had no altitude: no profile, but the totals hold.
+          if (climb.isNotEmpty) {
+            return [Surface(child: Fast(child: InlineMetrics(climb)))];
+          }
           return [
             StatusCard(
               l?.activitySummaryNoElevationTitle ?? 'No elevation profile',
@@ -2770,16 +2783,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                         markerInk: p.card, axis: axis)),
               ),
               const SizedBox(height: S.x4),
-              InlineMetrics([
-                if (r.gainM != null)
-                  (l?.activitySummaryGain ?? 'Gain',
-                      '+${elevationText(r.gainM!, _u)}', C.green),
-                if (r.lossM != null)
-                  (l?.activitySummaryLoss ?? 'Loss',
-                      '−${elevationText(r.lossM!, _u)}', C.orange),
-                (l?.activitySummaryPeak ?? 'Peak', elevationText(peak, _u),
-                    C.n500),
-              ]),
+              Fast(
+                child: InlineMetrics([
+                  ...climb,
+                  (l?.activitySummaryPeak ?? 'Peak', elevationText(peak, _u),
+                      C.n500),
+                ]),
+              ),
             ]),
           ),
         ];

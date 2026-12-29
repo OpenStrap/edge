@@ -33,7 +33,6 @@ unkeyed lib/ui2/activity/summary.dart _ActivitySummaryState._definingObject Char
 unkeyed lib/ui2/activity/summary.dart _ActivitySummaryState._definingObject ChartFrame a85e6eedbcc3
 unkeyed lib/ui2/activity/summary.dart _ActivitySummaryState._definingObject ChartFrame dd6e0fcf734e
 unkeyed lib/ui2/activity/summary.dart _ActivitySummaryState._definingObject ChartFrame eab8ab0d51a5
-unkeyed lib/ui2/activity/summary.dart _ActivitySummaryState._definingObject InlineMetrics 5faf82133a15
 unkeyed lib/ui2/activity/summary.dart _ActivitySummaryState._graphs ChartFrame 522f04eb375e
 unkeyed lib/ui2/activity/summary.dart _ActivitySummaryState._hrFrame ChartFrame 9635424892eb
 unkeyed lib/ui2/activity/zones.dart _ZonesDetailState._ceiling Figure fb2152d0309e

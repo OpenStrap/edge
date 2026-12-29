@@ -1503,6 +1503,26 @@ void main() {
       expect(find.text('722 ft'), findsOneWidget);
     });
 
+    testWidgets('gain and loss stay when the route has no whole profile',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ActivityResult(_first(Arch.journey),
+              start: _start,
+              duration: const Duration(hours: 1),
+              distanceKm: 5.02,
+              gainM: 120,
+              lossM: 30)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('−30 m'), findsOneWidget);
+      expect(find.text('No elevation profile'), findsNothing);
+    });
+
     // ── MT-08 · heat and cold ────────────────────────────────────────────
     //
     // The card is built AROUND its no-signal state. Cold water closes the

@@ -717,10 +717,14 @@ class CoachActions {
       throw CoachActionError('"$name" has no scheduled dose on $d.');
     }
     final scheduled = slots.map(clock).join(', ');
-    // With no time given, a time added after that day is not a candidate.
+    final recorded = (await MedDb.dosesForDay(db, d))[def.key];
+    // With no time given, a time added after that day is not a candidate,
+    // unless a dose was recorded at it.
     final then = [
       for (final s in onDay)
         if (s.since == null ||
+            recorded?[s.minuteOfDay]?['taken_ts'] != null ||
+            recorded?[s.minuteOfDay]?['skipped'] == 1 ||
             dayLabelOf(DateTime.fromMillisecondsSinceEpoch(s.since!))
                     .compareTo(d) <=
                 0)

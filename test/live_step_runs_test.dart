@@ -445,6 +445,18 @@ void main() {
       expect(await db.query('live_coverage'), isNotEmpty);
     });
 
+    test('a checkpoint inside a banked walk counts as banked', () async {
+      final app = await walked();
+      await app.debugFinalizeLivePedometer();
+      final db = await LocalDb.instance;
+      final row = (await db.query('live_coverage')).first;
+      final start = row['start_ts'] as int, end = row['end_ts'] as int;
+      expect(await LocalDb.hasLiveCoverageWindow(start, end - 5,
+          source: kStepSourceStrap), isTrue);
+      expect(await LocalDb.hasLiveCoverageWindow(start, end + 5,
+          source: kStepSourceStrap), isFalse);
+    });
+
     test('control: without a reset the walk is checkpointed', () async {
       SharedPreferences.setMockInitialValues({});
       final app = AppState.forTesting();

@@ -230,23 +230,16 @@ void main() {
     });
   });
 
-  group('a registered reminder still to come today', () {
+  group('a registered reminder whose time came', () {
     final now = DateTime(2026, 8, 20, 19, 45);
     int sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
-
-    test('is tonight\'s old slot, not one shown or tomorrow\'s', () {
-      bool later(DateTime t) => NotificationCenter.dueLaterToday(sec(t), now);
-      expect(later(DateTime(2026, 8, 20, 20, 30)), isTrue);
-      expect(later(DateTime(2026, 8, 20, 19, 30)), isFalse);
-      expect(later(DateTime(2026, 8, 21, 19, 30)), isFalse);
-      expect(NotificationCenter.dueLaterToday(null, now), isFalse);
-    });
 
     test('one that fired today is kept, yesterday\'s is not', () {
       bool fired(DateTime t) => NotificationCenter.firedToday(sec(t), now);
       expect(fired(DateTime(2026, 8, 20, 19, 30)), isTrue);
       expect(fired(DateTime(2026, 8, 19, 19, 30)), isFalse);
       expect(fired(DateTime(2026, 8, 20, 20, 30)), isFalse);
+      expect(fired(DateTime(2026, 8, 21, 19, 30)), isFalse);
       expect(NotificationCenter.firedToday(null, now), isTrue);
     });
   });

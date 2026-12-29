@@ -54,6 +54,33 @@ void main() {
     expect(await MedDb.dosesForDay(db, '2026-10-17'), isEmpty);
   });
 
+  test('a dose recorded before its time was re-added is still a candidate',
+      () async {
+    final db = await open();
+    MedDef def(int? since) => MedDef(
+          key: 'custom_iron',
+          label: 'Iron',
+          schedule: [
+            MedSchedule(480, const [1, 2, 3, 4, 5], since: since),
+            MedSchedule(1320, const [1, 2, 3, 4, 5]),
+          ],
+          createdAt: DateTime(2026, 10, 1).millisecondsSinceEpoch,
+        );
+    await MedDb.putDef(db, def(null));
+    await CoachActions.markMedication(db, {
+      'name': 'Iron',
+      'date': '2026-10-19',
+      'time': '08:00',
+      'state': 'taken',
+    });
+    await MedDb.putDef(db, def(DateTime(2026, 10, 20).millisecondsSinceEpoch));
+    await expectLater(
+      CoachActions.markMedication(
+          db, {'name': 'Iron', 'date': '2026-10-19', 'state': 'taken'}),
+      throwsA(isA<CoachActionError>()),
+    );
+  });
+
   test('the scheduled slot is marked and reads back taken', () async {
     final db = await open();
     await CoachActions.markMedication(db, {
