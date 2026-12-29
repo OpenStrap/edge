@@ -1934,7 +1934,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   void _persist() {
     // Ended elsewhere while a set was being edited: finish writes the log, and
     // the draft and row now current are another session's.
-    if (_draft != null && !identical(LiveDraft.current, _draft)) return;
+    if (_draftGone) return;
     LiveDraft.current?.put('sets', loggedSetsToDraft(logged));
     _persistPlan();
     widget.onSets?.call(List.of(logged));
@@ -2038,10 +2038,15 @@ class _LiveStrengthState extends State<LiveStrength> {
       ? 0
       : ((_nowMs - _holdFrom!) ~/ 1000).clamp(0, kMaxHoldSec);
 
-  /// A pause took the running hold off the draft, maybe between two ticks.
+  /// Ended elsewhere: the draft now current, if any, is another session's.
+  bool get _draftGone =>
+      _draft != null && !identical(LiveDraft.current, _draft);
+
+  /// A pause took the running hold off the draft, or the session ended, maybe
+  /// between two ticks.
   bool get _holdLost {
     final d = LiveDraft.current;
-    return d != null && d.data['hold_from'] != _holdFrom;
+    return _draftGone || d != null && d.data['hold_from'] != _holdFrom;
   }
 
   void _setHold(int? from) {
@@ -2049,15 +2054,10 @@ class _LiveStrengthState extends State<LiveStrength> {
     _holdTick?.cancel();
     _holdFrom = from;
     held.value = _heldNow();
-    LiveDraft.current?.put('hold_from', from);
+    if (!_draftGone) LiveDraft.current?.put('hold_from', from);
     if (from == null) return;
     _saveHoldEntry();
-    _holdTick = Timer.periodic(Motion.tick, (t) {
-      // Ended elsewhere: the draft now current is another session's.
-      if (_draft != null && !identical(LiveDraft.current, _draft)) {
-        t.cancel();
-        return;
-      }
+    _holdTick = Timer.periodic(Motion.tick, (_) {
       if (_holdLost) {
         setState(() => _setHold(null));
         return;
@@ -2147,7 +2147,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       if (!mounted) return;
       // Ended elsewhere while a dialog holds the screen open: the rest is over
       // with it, and says nothing.
-      if (_draft != null && !identical(LiveDraft.current, _draft)) {
+      if (_draftGone) {
         t.cancel();
         return;
       }

@@ -177,6 +177,26 @@ void main() {
       await t.pumpWidget(const SizedBox());
     });
 
+    testWidgets('a hold ends with its session, never in the next one',
+        (t) async {
+      for (final next in [false, true]) {
+        await _open(t);
+        await t.tap(find.text('Start'));
+        await _wait(t, 5);
+        final stop = t.widget<BigButton>(find.widgetWithText(BigButton, 'Stop'));
+        LiveDraft.clear();
+        if (next) {
+          LiveDraft.begin(activityByName('weight_training')!);
+          LiveDraft.current!.put('hold_from', 7);
+        }
+        stop.onTap!();
+        await t.pump();
+        expect(find.text('Skip rest'), findsNothing, reason: 'nothing logged');
+        if (next) expect(LiveDraft.current!.data['hold_from'], 7);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('changing exercise drops a running hold', (t) async {
       await _open(t, plan: ['plank', 'bench_press']);
       await t.tap(find.text('Start'));
