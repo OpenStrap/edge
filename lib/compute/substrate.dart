@@ -447,6 +447,43 @@ class Substrate {
     return present / (b - a);
   }
 
+  /// The minutes (epoch seconds ~/ 60) the wrist was moving in: at least 20%
+  /// of their seconds turned it by more than 5°. Orientation, not |a| - 1 g:
+  /// the band's 1 Hz accel is a fused gravity vector whose length stays near
+  /// 1.03 g while the wrist moves. Seconds [skip] accepts are not looked at.
+  /// Null, not empty, when no second could be judged.
+  ///
+  /// [adjacentOnly] judges a turn only between two seconds in a row, neither
+  /// skipped: a new posture after a gap is not movement in that second.
+  Set<int>? movingMinutes(
+      {required bool Function(int sec) skip, bool adjacentOnly = false}) {
+    const moveDeg = 5.0;
+    const activeFrac = 0.20;
+    final moveSec = <int, int>{};
+    final totSec = <int, int>{};
+    for (var i = 1; i < length; i++) {
+      // A second with no gravity vector contributes to NEITHER count: it has a
+      // z-angle of exactly 0.0°, so counting it as denominator would read as
+      // stillness and the fraction below would be diluted by missing data.
+      if (!accelPresentAt(i) || !accelPresentAt(i - 1)) continue;
+      if (skip(tsSec[i])) continue;
+      if (adjacentOnly &&
+          (tsSec[i] - tsSec[i - 1] > 1 || skip(tsSec[i - 1]))) {
+        continue;
+      }
+      final m = tsSec[i] ~/ 60;
+      totSec[m] = (totSec[m] ?? 0) + 1;
+      final turn = ana.zAngle(ax[i], ay[i], az[i]) -
+          ana.zAngle(ax[i - 1], ay[i - 1], az[i - 1]);
+      if (turn.abs() > moveDeg) moveSec[m] = (moveSec[m] ?? 0) + 1;
+    }
+    if (totSec.isEmpty) return null;
+    return {
+      for (final e in moveSec.entries)
+        if (e.value / totSec[e.key]! >= activeFrac) e.key,
+    };
+  }
+
   /// 1 Hz HR as doubles (0 = off-skin). Parallel to [tsSec] / [accelSamples].
   List<double> hr1hz() => [for (final h in hr) h.toDouble()];
 
