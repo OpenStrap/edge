@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 
 void main() {
@@ -96,6 +98,33 @@ void main() {
     });
   }
 
+  for (final fails in [true, false]) {
+    test('a load ${fails ? 'after a failed' : 'during the'} undo keeps the saved endpoint',
+        () async {
+      final store = _RefusesEndpoint()..on = false;
+      SharedPreferences.resetStatic();
+      SharedPreferencesStorePlatform.instance = store;
+      final cfg = CoachConfig();
+      await cfg.save(baseUrl: 'https://a.example.com/v1', apiKey: 'sk-a');
+      var during = '';
+      store
+        ..on = true
+        ..onRead = () async {
+          await cfg.load();
+          during = cfg.apiBase;
+          if (fails) throw StateError('unreadable');
+        };
+      await expectLater(
+        cfg.save(baseUrl: 'https://b.example.com/v1'),
+        throwsA(isA<StateError>()),
+      );
+      await cfg.load();
+      expect(during, contains('a.example.com'));
+      expect(cfg.apiBase, contains('a.example.com'));
+      expect(cfg.apiKey, 'sk-a');
+    });
+  }
+
   test('a new key the keychain will not give back is not used', () async {
     final store = _RefusesEndpoint()..on = false;
     SharedPreferences.resetStatic();
@@ -118,6 +147,16 @@ class _RefusesEndpoint extends InMemorySharedPreferencesStore {
   _RefusesEndpoint() : super.empty();
   bool on = true;
   void Function()? onRefuse;
+
+  /// Runs before the preferences are read again.
+  Future<void> Function()? onRead;
+  @override
+  Future<Map<String, Object>> getAllWithParameters(
+      GetAllParameters parameters) async {
+    await onRead?.call();
+    return super.getAllWithParameters(parameters);
+  }
+
   @override
   Future<bool> setValue(String valueType, String key, Object value) async {
     if (on && key.endsWith('coach_base_url')) {
