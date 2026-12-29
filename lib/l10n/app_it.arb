@@ -4973,5 +4973,7 @@
   "atypeRanger": "Rigenerazione rapida e forte resistenza; la potenza può crescere.",
   "atypeNinja": "Rigenerazione rapida; potenza e resistenza possono crescere.",
   "atypeGuardian": "Forte resistenza; potenza e rigenerazione possono crescere.",
-  "atypeAdventurer": "Potenza, rigenerazione e resistenza possono tutte crescere."
+  "atypeAdventurer": "Potenza, rigenerazione e resistenza possono tutte crescere.",
+  "settingsCountRepsRowTitle": "Conta ripetizioni",
+  "settingsCountRepsRowSub": "Conta curl e tricipiti del braccio con la fascia e registra ogni serie. Sperimentale, i numeri possono essere errati"
 }

@@ -4973,5 +4973,7 @@
   "atypeRanger": "Schnelle Regeneration und starke Ausdauer; die Leistung kann noch wachsen.",
   "atypeNinja": "Schnelle Regeneration; Leistung und Ausdauer können noch wachsen.",
   "atypeGuardian": "Starke Ausdauer; Leistung und Regeneration können noch wachsen.",
-  "atypeAdventurer": "Leistung, Regeneration und Ausdauer können alle noch wachsen."
+  "atypeAdventurer": "Leistung, Regeneration und Ausdauer können alle noch wachsen.",
+  "settingsCountRepsRowTitle": "Wiederholungen zählen",
+  "settingsCountRepsRowSub": "Zählt Curls und Trizeps am Arm mit dem Band und trägt jeden Satz ein. Experimentell, Zahlen können falsch sein"
 }

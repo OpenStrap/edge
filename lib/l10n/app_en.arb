@@ -20628,5 +20628,7 @@
   "atypeAdventurer": "Power, regen and endurance all have room to grow.",
   "@atypeAdventurer": {
     "description": "One-line description of the type Adventurer."
-  }
+  },
+  "settingsCountRepsRowTitle": "Count reps",
+  "settingsCountRepsRowSub": "Counts curls and triceps on the band arm and logs each set. Experimental, numbers may be wrong"
 }

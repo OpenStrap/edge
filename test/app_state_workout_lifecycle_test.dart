@@ -761,6 +761,30 @@ void main() {
   });
 
   group('a stop whose write fails', () {
+    test('goes on counting reps; a stop that saves ends the count', () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        final app = AppState.forTesting()..countRepsEnabled = true;
+        app.startWorkout(workoutId: 'w4-reps', type: 'weight_training');
+        await sessionLanded('w4-reps');
+        backdate(app, const Duration(minutes: 5));
+        app.countReps('barbell_curl', (_) {});
+        expect(app.debugCountingReps, isTrue);
+        final restore = await breakSessionWrites();
+        final stop = app.stopWorkout();
+        await expectLater(stop, throwsA(anything));
+        expect(app.debugCountingReps, isTrue, reason: 'same workout, resumed');
+
+        await restore();
+        await app.stopWorkout();
+        expect(app.activeWorkout, isNull);
+        expect(app.debugCountingReps, isFalse);
+        app.startWorkout(workoutId: 'w4-reps2', type: 'weight_training');
+        expect(app.debugCountingReps, isFalse, reason: 'not the next workout');
+        await finish(app);
+      });
+    });
+
     test('stays live and rethrows, with the teardown undone: tick, display and '
         'route recorder resumed, the Live Activity left running, nothing '
         'exported or bumped',
