@@ -1,6 +1,7 @@
 // Strength progress: which rows count, whose record is whose, and that the
 // screen says what it could not read instead of showing "nothing logged".
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -10,7 +11,7 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart'
-    show activityByName, exerciseLibrary;
+    show activityByName, exerciseByKey, exerciseLibrary;
 import 'package:openstrap_edge/ui2/activity/exercise_icon.dart';
 import 'package:openstrap_edge/ui2/activity/strength_progress.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart'
@@ -127,6 +128,16 @@ void main() {
       expect(all.first.heaviest!.heaviest!.loadKg, 102.5);
       expect(all, hasLength(3));
     });
+  });
+
+  test('added weight on a bodyweight lift is a record, but not a 1RM', () {
+    final e = strengthProgressFrom([
+      _row(1, 8, null, key: 'pull_up'),
+      _row(8, 5, 20, key: 'pull_up'),
+    ]).single;
+    expect(e.heaviest!.heaviest!.loadKg, 20);
+    expect(e.mostReps!.mostReps!.reps, 8);
+    expect(e.bestOneRepMax, isNull);
   });
 
   test('a pictogram matches the movement, not a word inside another', () {
@@ -371,6 +382,15 @@ void main() {
     expect(find.text('100 kg × 5'), findsWidgets);
   });
 
+  testWidgets('weight added to the body is written with a plus', (t) async {
+    await _pump(
+        t,
+        ExerciseProgressScreen('pull_up',
+            loader: _rows([_row(1, 5, 20, key: 'pull_up')])));
+    expect(find.text('+20 kg × 5'), findsWidgets);
+    expect(find.textContaining('1RM'), findsNothing);
+  });
+
   testWidgets('the list opens an exercise', (t) async {
     await _pump(
         t,
@@ -406,6 +426,79 @@ void main() {
     await t.pump();
     await t.pump();
     expect(find.text('1 session · best 100 kg × 5'), findsOneWidget);
+  });
+
+  group('sets per muscle', () {
+    test('1 for the main muscle, half for the helpers', () {
+      expect(setShares(exerciseByKey('pull_up')!),
+          {'back': 1, 'biceps': .5, 'core': .5});
+      // wger: Glutes and Quads both direct, Hamstrings already in legs.
+      expect(
+          setShares(exerciseByKey('wger:e9f3446f-ca98-4bf2-817c-0dacd123cecd')!),
+          {'glutes': 1, 'legs': 1});
+    });
+
+    test('every lift counts for something, forearm work aside', () {
+      expect([
+        for (final e in exerciseLibrary)
+          if (setShares(e).isEmpty) e.label
+      ], everyElement(contains('Wrist')));
+    });
+
+    test('only the sessions of the week', () {
+      final all = strengthProgressFrom([
+        _row(8, 5, 60),
+        _row(9, 5, 60),
+        _row(9, 5, 60),
+        _row(16, 5, 60),
+      ]);
+      expect(weeklySets(all, DateTime(2026, 11, 9), DateTime(2026, 11, 16)),
+          {'chest': 2, 'triceps': 1, 'shoulders': 1});
+    });
+
+    testWidgets('coming back in another week moves them along', (t) async {
+      var now = DateTime(2026, 11, 15, 23, 50); // Sunday
+      await withClock(Clock(() => now), () async {
+        await _pump(t, StrengthProgressScreen(loader: _rows([_row(10, 5, 60)])));
+        expect(
+            find.text('1 · last week 0', findRichText: true), findsOneWidget);
+        now = DateTime(2026, 11, 16, 7);
+        for (final s in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(s);
+        }
+        await t.pump();
+        expect(
+            find.text('0 · last week 1', findRichText: true), findsOneWidget);
+      });
+    });
+
+    testWidgets('the list opens with them, and drops an empty fortnight',
+        (t) async {
+      Map<String, Object?> at(DateTime d) => {
+            ..._row(1, 5, 60),
+            'session_ts': d.millisecondsSinceEpoch ~/ 1000,
+          };
+      final now = DateTime.now();
+      await _pump(
+          t, StrengthProgressScreen(key: UniqueKey(), loader: _rows([at(now)])));
+      expect(find.text('Sets per muscle this week'), findsOneWidget);
+      expect(find.text('1 · last week 0', findRichText: true), findsOneWidget);
+      expect(find.text('0.5 · last week 0', findRichText: true),
+          findsNWidgets(2));
+      await _pump(
+          t,
+          StrengthProgressScreen(
+              key: UniqueKey(),
+              loader: _rows([at(now.subtract(const Duration(days: 30)))])));
+      expect(find.text('Sets per muscle this week'), findsNothing);
+    });
   });
 
   group('1RM of a lift that moves the body', () {

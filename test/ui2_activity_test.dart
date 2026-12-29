@@ -606,6 +606,8 @@ void main() {
       final s = LoggedSet('bench_press', 6, loadKg: 100, at: _start);
       expect(oneRepMax(s), closeTo(120, .001)); // 100 × (1 + 6/30)
       expect(oneRepMax(LoggedSet('pull_up', 6, at: _start)), isNull);
+      expect(oneRepMax(LoggedSet('pull_up', 5, loadKg: 20, at: _start)), isNull,
+          reason: 'the belt is not the whole load, and the body is not known');
       expect(oneRepMax(null), isNull);
     });
 
@@ -3346,6 +3348,109 @@ void main() {
       expect(find.text('12'), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('12'), findsOneWidget);
+    });
+
+    testWidgets('weight on a bodyweight lift is added to the body, from zero',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final activity = activityByName('weight_training')!;
+      LiveDraft.begin(activity);
+      LiveDraft.current!
+          .put('exercise_plan', ['pull_up', 'hanging_leg_raise', 'bench_press']);
+
+      var sets = <LoggedSet>[];
+      await tester.pumpWidget(_frame(
+          LiveStrength(activity, onSets: (s) => sets = s),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      Future<void> press(String label) async {
+        await tester.tap(find.bySemanticsLabel(label));
+        await tester.pump();
+      }
+
+      Future<void> log() async {
+        await tester.tap(find.textContaining('Log set'));
+        await tester.pump();
+        await tester.tap(find.text('Skip rest'));
+        await tester.pump();
+      }
+
+      // The first plus is the first step, on screen.
+      expect(find.text('BW'), findsOneWidget);
+      await press('WEIGHT up');
+      expect(find.text('+2.5'), findsOneWidget);
+      await press('WEIGHT up');
+      await log();
+      expect(sets.last.loadKg, 5);
+      expect(find.text('+5 × 8'), findsWidgets);
+
+      // Down to nothing is bodyweight again, not a 0 kg load.
+      await press('WEIGHT down');
+      await press('WEIGHT down');
+      expect(find.text('BW'), findsOneWidget);
+      await log();
+      expect(sets.last.loadKg, isNull);
+
+      // Nor is a typed zero.
+      await tester.tap(find.text('BW'));
+      await tester.pumpAndSettle();
+      await press('0');
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('BW'), findsOneWidget);
+
+      // Editing a bodyweight set starts from nothing too.
+      await tester.tap(find.text('8 reps').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('WEIGHT up').last);
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(sets.last.loadKg, 2.5);
+
+      // A lift with no step of its own still moves, and inherits nothing.
+      await press('Next exercise');
+      expect(find.text('BW'), findsOneWidget);
+      await press('WEIGHT up');
+      await press('WEIGHT up');
+      await log();
+      expect(sets.last.exerciseKey, 'hanging_leg_raise');
+      expect(sets.last.loadKg, 5);
+
+      // The bar keeps its own load.
+      await press('Next exercise');
+      expect(find.text('40'), findsOneWidget);
+      await log();
+      expect(sets.last.exerciseKey, 'bench_press');
+      expect(sets.last.loadKg, 40);
+    });
+
+    testWidgets('a weighted pull-up as top set shows what was added and no 1RM',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 4000 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ActivityResult(activityByName('weight_training')!,
+              start: _start,
+              duration: const Duration(minutes: 30),
+              strength: StrengthLog(
+                  [LoggedSet('pull_up', 5, loadKg: 20, at: _start)]))),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.text('+20 kg × 5'), findsOneWidget);
+      expect(find.textContaining('1RM'), findsNothing);
+
+      await tester.tap(find.text('Splits'));
+      await tester.pumpAndSettle();
+      expect(find.text('+20 kg × 5'), findsOneWidget);
+      expect(find.text('20 kg × 5'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('custom weight and reps entry updates set values',

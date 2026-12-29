@@ -1816,7 +1816,15 @@ class _LiveStrengthState extends State<LiveStrength> {
   final plan = <String>[];
   int index = 0;
 
-  double kg = 40;
+  /// The load on the pad. A bodyweight lift has its own, what is added to the
+  /// body, so a dip never opens on the bench press's kilos, nor the bench on
+  /// the dip belt's.
+  double get kg => _added ? _addedKg : _barKg;
+  set kg(double v) => _added ? _addedKg = v : _barKg = v;
+  double _barKg = 40;
+  double _addedKg = 0;
+  bool get _added => plan.isNotEmpty && isAddedLoad(key);
+
   int reps = 8;
 
   /// Seconds, for an exercise that is a hold.
@@ -1966,7 +1974,8 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// Open each exercise at what the user did last time. Nothing to go on →
   /// leave the stepper where it is rather than guessing a load, but take the
   /// mode from this session's sets, else from the exercise itself, so a first
-  /// push-up after bench does not log the bench load.
+  /// push-up after bench does not log the bench load. A bodyweight lift with
+  /// nothing to go on has nothing added.
   void _seedFromHistory() {
     // Every exercise change comes through here.
     _armReps();
@@ -1978,12 +1987,15 @@ class _LiveStrengthState extends State<LiveStrength> {
       final bw = here.isNotEmpty
           ? here.last.loadKg == null
           : def?.bodyweight ?? false;
-      if (bw != bodyweight) setState(() => bodyweight = bw);
+      setState(() {
+        bodyweight = bw;
+        if (_added) kg = here.isEmpty ? 0 : here.last.loadKg ?? 0;
+      });
       return;
     }
     setState(() {
       bodyweight = prev.loadKg == null;
-      kg = prev.loadKg ?? kg;
+      kg = prev.loadKg ?? (_added ? 0 : kg);
       // A plank from before holds has reps, and they are not seconds.
       if (prev.isHold) {
         hold = prev.holdSec!;
@@ -2700,6 +2712,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         rpe = e.rpe;
       }),
       step: def?.step ?? 2.5,
+      added: _added,
       // A set just logged can still get its effort: tap it.
       showRpe: restLeft.value <= 0,
     );
@@ -2864,13 +2877,14 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   String _load(BuildContext c, LoggedSet s, UnitsController? u) => s.isHold
       ? [
-          if (s.loadKg != null) _loadText(s.loadKg!, u),
+          if (s.loadKg != null)
+            '${loadSign(s.exerciseKey)}${_loadText(s.loadKg!, u)}',
           holdText(c, s.holdSec!),
         ].join(' × ')
       : s.loadKg == null
           ? (AppLocalizations.of(c)?.activityLiveRepsOnly(s.reps) ??
               '${s.reps} reps')
-          : '${_loadText(s.loadKg!, u)} × ${s.reps}';
+          : '${loadSign(s.exerciseKey)}${_loadText(s.loadKg!, u)} × ${s.reps}';
 
   Future<void> _editLoggedSet(BuildContext c, LoggedSet target, int n) async {
     final title = '${_name(c)}, '
@@ -3062,9 +3076,16 @@ class _SetPad extends StatelessWidget {
 
   /// Of the exercise, in kg.
   final double step;
+
+  /// The weight comes on top of the body: it starts from nothing, and nothing
+  /// is bodyweight.
+  final bool added;
   final bool showRpe;
   const _SetPad(this.entry,
-      {required this.onChanged, required this.step, this.showRpe = true});
+      {required this.onChanged,
+      required this.step,
+      required this.added,
+      this.showRpe = true});
 
   void _set({double? kg, bool? bodyweight, int? reps, int? hold}) =>
       onChanged((
@@ -3077,19 +3098,29 @@ class _SetPad extends StatelessWidget {
 
   /// False at the limit, which is said once and ends a held press.
   bool _stepLoad(BuildContext c, UnitsController? u, int way) {
-    // Touching the weight means there is one.
+    // A lift with no step of its own (a leg raise) moves in 2.5 kg once it is
+    // loaded; a zero step would leave the buttons dead.
+    final own = step > 0 ? step : 2.5;
+    final by = u?.loadStepKg(own) ?? own;
     if (entry.bodyweight) {
-      _set(bodyweight: false);
+      if (added && way < 0) {
+        _hint(c, strengthLoadRangeText(c, u));
+        return false;
+      }
+      // Touching the weight means there is one.
+      _set(
+          kg: added && entry.kg == 0 ? stepStrengthLoad(0, by, u) : null,
+          bodyweight: false);
       return false;
     }
-    final next =
-        stepStrengthLoad(entry.kg, way * (u?.loadStepKg(step) ?? step), u);
+    final next = stepStrengthLoad(entry.kg, way * by, u);
     if (way > 0 ? next <= entry.kg : next >= entry.kg) {
       _hint(c, strengthLoadRangeText(c, u));
       return false;
     }
-    _set(kg: next);
-    return true;
+    final none = added && next == 0;
+    _set(kg: next, bodyweight: none);
+    return !none;
   }
 
   bool _stepReps(BuildContext c, int way) {
@@ -3142,7 +3173,9 @@ class _SetPad extends StatelessWidget {
       ),
     );
     if (typed == null || !c.mounted) return;
-    _set(kg: typed.value, bodyweight: typed.value == null);
+    _set(
+        kg: typed.value,
+        bodyweight: typed.value == null || (added && typed.value == 0));
   }
 
   /// The reps, or the seconds of a hold.
@@ -3186,7 +3219,7 @@ class _SetPad extends StatelessWidget {
       label: l?.activityLiveWeightLabel ?? 'WEIGHT',
       value: entry.bodyweight
           ? (l?.activityLiveBwAbbrev ?? 'BW')
-          : _loadText(entry.kg, u),
+          : '${added ? '+' : ''}${_loadText(entry.kg, u)}',
       unit: entry.bodyweight ? '' : uiText(c, u?.weightUnit ?? 'kg'),
       onType: () => _typeWeight(c, u),
       onStep: (way) => _stepLoad(c, u, way),
@@ -3508,8 +3541,9 @@ class _EditSet extends StatefulWidget {
 }
 
 class _EditSetState extends State<_EditSet> {
+  late final _added = isAddedLoad(widget.set.exerciseKey);
   late _Entry entry = (
-    kg: widget.set.loadKg ?? 40,
+    kg: widget.set.loadKg ?? (_added ? 0 : 40),
     bodyweight: widget.set.loadKg == null,
     reps: widget.set.reps,
     hold: widget.set.isHold ? widget.set.holdSec : null,
@@ -3523,7 +3557,9 @@ class _EditSetState extends State<_EditSet> {
           Text(widget.title, style: F.t2.copyWith(color: P.of(c).ink)),
           const SizedBox(height: S.x4),
           _SetPad(entry,
-              step: widget.step, onChanged: (e) => setState(() => entry = e)),
+              step: widget.step,
+              added: _added,
+              onChanged: (e) => setState(() => entry = e)),
           const SizedBox(height: S.x5),
           Row(children: [
             Expanded(

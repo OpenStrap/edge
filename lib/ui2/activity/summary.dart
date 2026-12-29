@@ -507,7 +507,11 @@ Future<EditSetResult?> showEditSetDialog(
           }
 
           Navigator.of(dc).pop(EditSetResult(
-            loadKg: isBodyweight ? null : parsedKg,
+            // nothing added to the body is a bodyweight set
+            loadKg: isBodyweight ||
+                    (parsedKg == 0 && isAddedLoad(set.exerciseKey))
+                ? null
+                : parsedKg,
             reps: set.isHold ? 0 : parsedReps,
             holdSec: set.isHold ? parsedReps : null,
             rpe: selectedRpe,
@@ -748,6 +752,14 @@ double? oneRepMax(LoggedSet? s, {double? bodyKg}) {
   }
   return (load + bodyKg!) * factor - bodyKg;
 }
+
+/// Whether a load on this lift comes on top of the body.
+bool isAddedLoad(String exerciseKey) =>
+    exerciseByKey(exerciseKey)?.bodyweight ?? false;
+
+/// "+" before a load that comes on top of the body: "+20 kg" on a pull-up is
+/// not a 20 kg pull-up.
+String loadSign(String exerciseKey) => isAddedLoad(exerciseKey) ? '+' : '';
 
 /// One HIIT round.
 class IntervalRound {
@@ -3099,7 +3111,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                     // The row rule: the name gives way, the measurement keeps
                     // its natural width and sits flush at the card edge.
                     Text(
-                      '${_kg(c, top.loadKg!)} × ${top.reps}',
+                      '${loadSign(top.exerciseKey)}${_kg(c, top.loadKg!)} × ${top.reps}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: F.n17.copyWith(color: p.ink)),
@@ -3610,11 +3622,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
             child: Text(
               s.isHold
                   ? '${holdText(context, s.holdSec!)} · '
-                      '${s.loadKg == null ? uiText(context, 'Bodyweight') : _kg(context, s.loadKg!)}'
+                      '${s.loadKg == null ? uiText(context, 'Bodyweight') : '${loadSign(s.exerciseKey)}${_kg(context, s.loadKg!)}'}'
                   : s.loadKg == null
                       ? (l?.activitySummaryBodyweightReps(s.reps) ??
                           '${s.reps} reps · bodyweight')
-                      : '${_kg(context, s.loadKg!)} × ${s.reps}',
+                      : '${loadSign(s.exerciseKey)}${_kg(context, s.loadKg!)} × ${s.reps}',
               style: F.body.copyWith(color: p.ink),
             ),
           ),
