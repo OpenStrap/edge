@@ -344,6 +344,10 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
     final r = widget.reading, old = _drawn;
     final to = r.hasArc ? r.frac! : 0.0;
     final fresh = _blank || old.day != r.day;
+    // Read before the target moves: the ghost keeps the shades it was drawn in.
+    final shades = fresh || !old.hasArc
+        ? null
+        : _sections(context, P.of(context), _swept(context));
     _landPlan(fresh);
     if (!fresh && to == _to && old.sameHue(r) && old.hasArc == r.hasArc &&
         old.sameNight(r)) {
@@ -365,7 +369,7 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
       _fromInk = _hue(context, p, text: true);
       // In the colours it was drawn in, a tail too short for its own included.
       _was = shortTail(_stageArcs(old, p, _onOneLap(night)) ??
-          _sections(context, p, at) ?? [RingArc(_fromHue!, at)]);
+          shades ?? [RingArc(_fromHue!, at)]);
       _fromNight = {
         if (old.staged)
           for (final a in night!) a.kind: a.fraction

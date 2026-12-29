@@ -203,4 +203,47 @@ void main() {
     expect(frames, isEmpty);
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets('a shrink that also loses its target keeps the target shades',
+      (t) async {
+    Future<void> show(double value, RingPlan? plan) => mountRingSurface(
+          t,
+          RingDial(
+            RingReading(color: C.purple, frac: value, plan: plan),
+            section: null,
+            placeholder: C.green,
+            stroke: 14,
+            size: 150,
+          ),
+        );
+    await show(.8, (at: .5, low: .4, high: .6));
+    await t.pumpAndSettle();
+    final shades = rings(t).single.sections!.map((a) => a.color).toList();
+    expect(shades.length, greaterThan(1));
+    await show(.5, null);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(rings(t).single.trace!.was!.map((a) => a.color), shades);
+  });
+
+  testWidgets('a reading that changes as the Sync starts is still handed over',
+      (t) async {
+    final frames = <LoadMotionFrame>[];
+    Widget page(int reading, bool syncing) => MaterialApp(
+          home: PendingContent(
+            pending: false,
+            query: 'night',
+            child: LoadMotionRegion(
+              motion: RingLoadMotion(
+                  onFrame: frames.add, reading: reading, syncing: syncing),
+              child: const SizedBox(width: 96, height: 96),
+            ),
+          ),
+        );
+    await t.pumpWidget(page(1, false));
+    await t.pumpWidget(page(2, true));
+    await t.pump(const Duration(seconds: 1));
+    expect(frames.where((f) => f.phase == LoadMotionPhase.reveal || f.revealed),
+        hasLength(1));
+    await t.pumpWidget(const SizedBox());
+  });
 }

@@ -409,6 +409,11 @@ class _PendingContentState extends State<PendingContent>
     } else if (!_presenting && old.motion.syncing != widget.motion.syncing) {
       if (widget.motion.syncing) {
         _holdRing();
+        // A new reading in the same rebuild still moves the ring, under the dim.
+        if (old.motion.reading != widget.motion.reading &&
+            widget.motion.reading != null) {
+          _startExit();
+        }
       } else if (_ring) {
         _tellResolved(revealed: false);
         _startExit();
