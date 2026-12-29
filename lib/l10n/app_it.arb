@@ -5009,5 +5009,9 @@
   "healthTools": "Strumenti",
   "healthCompare": "Confronta",
   "healthLogsAndNumbers": "Le tue note e i tuoi numeri",
-  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito"
+  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito",
+  "activityPossibleSecondSleep": "Possibile secondo sonno",
+  "activityEditSecondSleep": "Modifica secondo sonno",
+  "activityDiscardSleepTitle": "Non era sonno?",
+  "activitySecondSleepWindow": "Scegli una finestra passata tra 5 minuti e 6 ore."
 }

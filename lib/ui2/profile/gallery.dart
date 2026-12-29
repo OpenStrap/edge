@@ -957,6 +957,11 @@ Map<String, Widget> extraCases() => {
           startTs: 1787157000, endTs: 1787160600, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
         highlighted: true, onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+      'activity_proposal_second_sleep': ActivityProposalCard(
+        suggestion: ActivitySuggestion(id: 'second-sleep-fixture', kind: ActivityKind.nap,
+          startTs: 1787157000, endTs: 1787171400, revision: 0,
+          status: ActivityReviewStatus.pending, details: const {}),
+        onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
       'activity_proposal_workout': ActivityProposalCard(
         suggestion: ActivitySuggestion(id: 'workout-fixture', kind: ActivityKind.workout,
           startTs: 1787157000, endTs: 1787164200, revision: 0,

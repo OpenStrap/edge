@@ -179,10 +179,10 @@ class ActivityStore {
         final start = ((c['start_ts'] ?? c['start']) as num).toInt();
         final end = ((c['end_ts'] ?? c['end']) as num).toInt();
         if (end <= start) continue;
-        // A nap candidate over kMaxNapSec (3 h) is a sleep fragment, not a
-        // nap: never offer it for review — retire any pending rows it
-        // overlaps instead of keeping or re-creating them.
-        if (kind == ActivityKind.nap && end - start > kMaxNapSec) {
+        // Longer than a confirmation could save: never offer it for review —
+        // retire any pending rows it overlaps instead of keeping or
+        // re-creating them.
+        if (kind == ActivityKind.nap && end - start > kMaxSecondSleepSec) {
           await tx.rawUpdate(
             "UPDATE activity_suggestions SET status = 'superseded' "
             "WHERE kind = ? AND status = 'pending' AND start_ts < ? AND end_ts > ?",
@@ -811,11 +811,15 @@ class ActivityStore {
         // (_overlapsSleep counts sessions); retire it as re-detection would.
         ..addAll(await supersede(tx, ActivityKind.nap, startTs, endTs));
     } else {
-      if (!manualNapWindowIsValid(startTs, endTs)) {
-        throw const ActivityReviewException(
-          'A nap must last between 5 minutes and 3 hours.',
+      if (!manualNapWindowIsValid(startTs, endTs,
+          secondSleep: expected.isSecondSleep)) {
+        throw ActivityReviewException(
+          expected.isSecondSleep
+              ? 'A second sleep must last between 5 minutes and 6 hours.'
+              : 'A nap must last between 5 minutes and 3 hours.',
         );
       }
+      final secondSleep = endTs - startTs > kMaxNapSec;
       if (await _overlapsSleep(tx, startTs, endTs)) {
         throw const ActivityReviewException(
           'That overlaps sleep or a workout already in your history.',
@@ -829,12 +833,24 @@ class ActivityStore {
         'source': edited ? 'manual' : 'confirmed',
         'created_at': now ~/ 1000,
         'payload_json': edited
-            ? null
+            // As for a logged nap: the user's own window, no measured split.
+            ? (secondSleep
+                ? jsonEncode({
+                    'start': startTs,
+                    'end': endTs,
+                    'duration_min': ((endTs - startTs) / 60).round(),
+                    'in_bed_min': ((endTs - startTs) / 60).round(),
+                    'source': 'manual',
+                    'confidence': null,
+                    'second_sleep': true,
+                  })
+                : null)
             : jsonEncode({
                 ...expected.details,
                 'start': startTs,
                 'end': endTs,
                 'source': 'confirmed',
+                if (secondSleep) 'second_sleep': true,
                 // Logged by the opt-in setting, not by a tap (#625).
                 if (auto) 'auto_logged': true,
               }),
@@ -867,6 +883,8 @@ class ActivityStore {
     final c = s.details['confidence'];
     return sinceSec != null &&
         s.kind == ActivityKind.nap &&
+        // A clear nap, never hours of sleep: that one is always asked.
+        !s.isSecondSleep &&
         s.status == ActivityReviewStatus.pending &&
         c is num &&
         c >= napAutoLogMinConfidence &&
@@ -1001,14 +1019,14 @@ class ActivityStore {
             : NapEditKind.added,
         startSec: row['start_ts'] as int,
         endSec: row['end_ts'] as int,
-        snapshot: _snapshotOf(row['payload_json']),
+        snapshot: snapshotOf(row['payload_json']),
       ),
   ];
 
   /// The stored nap snapshot, or null for an absent or unreadable one. A restored
   /// row can carry JSON that will not parse; the nap keeps its window and the
   /// review batch it sits in still completes.
-  static Map<String, dynamic>? _snapshotOf(Object? payload) {
+  static Map<String, dynamic>? snapshotOf(Object? payload) {
     if (payload is! String) return null;
     try {
       final m = jsonDecode(payload);

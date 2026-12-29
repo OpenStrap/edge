@@ -63,10 +63,19 @@ const int kMaxNapSec = 3 * 60 * 60;
 /// Maximum for a manually logged nap — the same cap as detected naps.
 const int kMaxManualNapSec = kMaxNapSec;
 
-/// Whether a window can be logged as a nap.
-bool manualNapWindowIsValid(int startSec, int endSec) {
+/// Longest detected sleep outside the night: the nap detector's own ceiling
+/// (`maxNapSec` in analytics). Past [kMaxNapSec] a bout is a second sleep (split
+/// nights, shift work). The day has one main window, so it can only be kept
+/// here, and only once the user confirmed it.
+const int kMaxSecondSleepSec = 6 * 60 * 60;
+
+/// Whether a window can be logged as a nap, or, with [secondSleep], confirmed
+/// from a detected second sleep.
+bool manualNapWindowIsValid(int startSec, int endSec,
+    {bool secondSleep = false}) {
   final d = endSec - startSec;
-  return d >= kMinManualNapSec && d <= kMaxManualNapSec;
+  return d >= kMinManualNapSec &&
+      d <= (secondSleep ? kMaxSecondSleepSec : kMaxManualNapSec);
 }
 
 /// Whether a logged nap has already finished at [nowSec]. A window that ends
@@ -134,13 +143,13 @@ List<NapMap> applyNapEdits(List<NapMap> detected, List<NapEdit> edits) {
   return out;
 }
 
-/// Drops every nap whose window exceeds [kMaxNapSec]. A detected bout longer
-/// than 3 h is a sleep fragment the detector misfiled as a nap; crediting it
-/// into `nap_min` would count a night's sleep as daytime rest. The filter is
-/// pure so the rule is testable without a derivation run.
+/// Drops every nap whose window exceeds [kMaxNapSec], unless the user confirmed
+/// it as a second sleep (`second_sleep`, set by `ActivityStore.confirm`). The
+/// filter is pure so the rule is testable without a derivation run.
 List<NapMap> dropOversizedNaps(List<NapMap> naps) => [
       for (final n in naps)
-        if ((n['end'] as num).toInt() - (n['start'] as num).toInt() <= kMaxNapSec)
+        if ((n['end'] as num).toInt() - (n['start'] as num).toInt() <=
+            (n['second_sleep'] == true ? kMaxSecondSleepSec : kMaxNapSec))
           n,
     ];
 

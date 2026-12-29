@@ -20690,5 +20690,13 @@
   "healthLogsAndNumbers": "Your logs and your numbers",
   "@healthLogsAndNumbers": {"description": "Short label or question in the reorganised layout: Your logs and your numbers"},
   "healthWhatChangedSub": "Any day against your own usual",
-  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"}
+  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"},
+  "activityPossibleSecondSleep": "Possible second sleep",
+  "@activityPossibleSecondSleep": {"description": "Title of a detected sleep outside the night that is longer than a nap, waiting for the user to confirm it"},
+  "activityEditSecondSleep": "Edit second sleep",
+  "@activityEditSecondSleep": {"description": "Title of the screen that edits the times of a detected second sleep"},
+  "activityDiscardSleepTitle": "Not a sleep?",
+  "@activityDiscardSleepTitle": {"description": "Title of the dialog that discards a detected second sleep"},
+  "activitySecondSleepWindow": "Choose a past window between 5 minutes and 6 hours.",
+  "@activitySecondSleepWindow": {"description": "Error when the edited times of a second sleep are out of range"}
 }

@@ -17909,5 +17909,9 @@
   "healthTools": "เครื่องมือ",
   "healthCompare": "เปรียบเทียบ",
   "healthLogsAndNumbers": "บันทึกของคุณและตัวเลขของคุณ",
-  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ"
+  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ",
+  "activityPossibleSecondSleep": "อาจเป็นการนอนรอบที่สอง",
+  "activityEditSecondSleep": "แก้ไขการนอนรอบที่สอง",
+  "activityDiscardSleepTitle": "ไม่ใช่การนอนหลับ?",
+  "activitySecondSleepWindow": "เลือกช่วงเวลาที่ผ่านมา ความยาว 5 นาทีถึง 6 ชั่วโมง"
 }
