@@ -6550,10 +6550,14 @@ class DerivationEngine {
     // A pending day carrying the user's sleep window is derived with the
     // light pick too: a sync that backfills several nights would otherwise
     // leave a window typed before the band synced waiting for a heavy pass.
+    // So is the day a workout suggestion is waiting on: past midnight the light
+    // pick is the new day alone, and yesterday's workout would never be asked
+    // about.
     final overridden = await LocalDb.sleepOverrideDays();
+    final held = await LocalDb.heldSuggestionDays();
     final days = {
       ...light.days,
-      ...pending.where(overridden.contains),
+      ...pending.where((d) => held.contains(d) || overridden.contains(d)),
     }.toList()
       ..sort();
     return _scopeForDays(days, reason: light.reason, rawDays: rawDays);
@@ -8454,11 +8458,23 @@ class DerivationEngine {
       for (final w in blocks.sessionHrrWrites) {
         await LocalDb.setSessionHrr(w.$1, w.$2);
       }
+      if (blocks.suggestionHeld == true) {
+        await LocalDb.holdSuggestion(day.date, dataNowSec);
+      }
       final activityStore = ActivityStore(await LocalDb.instance);
       final newSuggestions = [
         ...await activityStore.reconcile(ActivityKind.workout, blocks.suggestionsToPersist),
         ...await activityStore.reconcile(ActivityKind.nap, blocks.napSuggestions),
       ];
+      // Only once its suggestion is stored: a failure above tries again.
+      if (blocks.suggestionHeld == false) {
+        try {
+          await LocalDb.releaseSuggestion(day.date, dataNowSec);
+        } catch (e) {
+          // Looked at once more than needed; the prompts below still go out.
+          _log('held suggestion not released for ${day.date}: $e');
+        }
+      }
       // Opt-in (#625): a clear, settled nap is logged without asking. Never
       // on an import pass, which has no user at the other end of "just now".
       // Inside its own try, like the prompts below: an optional convenience
@@ -13177,6 +13193,7 @@ class DerivationEngine {
       date: inp.date,
       dayEndSec: inp.dayEndSec,
       dataNowSec: inp.dataNowSec,
+      askEdgeSec: inp.napDataEdgeSec,
     );
     // [] means "ran, found nothing" (the 1-min columns read it as a measured
     // 0). When detection was skipped write an explicit null, not an absent key:
@@ -13227,6 +13244,7 @@ class DerivationEngine {
       scalarPatch: scMap,
       wake: wake,
       suggestionsToPersist: wc.suggestionsToPersist,
+      suggestionHeld: wc.detectionRan ? wc.suggestionHeld : null,
       napSuggestions: napSuggestions,
       sessionHrrWrites: wc.sessionHrrWrites,
     );
@@ -13264,6 +13282,8 @@ class DerivationEngine {
     required String date,
     required int dayEndSec,
     required int dataNowSec,
+    // How far the data reaches while more can still arrive; null holds nothing.
+    int? askEdgeSec,
   }) {
     try {
       final n = s.length;
@@ -13369,12 +13389,21 @@ class DerivationEngine {
 
       // The DB-owning layer applies the activation cutoff and alert policy.
       final toPersist = <Map<String, dynamic>>[];
+      var held = false;
       // ONE definition of the row id. The notification checks the table by it
       // and opens the screen on it, so a second copy of the format here would
       // drift into a prompt that silently never fires again.
       String sugId(int startSec) => '$date:$startSec';
       if (bouts.isNotEmpty) {
         for (final b in bouts) {
+          // The detector joins effort that resumes within restBridgeMaxS, so a
+          // bout this fresh may still be going. Asked now, "yes" saves a cut
+          // workout and the rest of it is never offered.
+          if (askEdgeSec != null &&
+              askEdgeSec - b.endSec <= ana.AutoWorkoutDetector.restBridgeMaxS) {
+            held = true;
+            continue;
+          }
           toPersist.add({
             'id': sugId(b.startSec),
             'date': date,
@@ -13396,6 +13425,7 @@ class DerivationEngine {
         hrrTauS: hrrTauS,
         sessionHrrWrites: sessionHrr,
         suggestionsToPersist: toPersist,
+        suggestionHeld: held,
       );
     } catch (e) {
       if (kDebugMode) debugPrint('[derive] auto-workout/HRR FAILED/skipped: $e');
@@ -13960,7 +13990,8 @@ class _DayBlocksInput {
   final int dayEndSec;
   final int dataNowSec;
 
-  /// [dataNowSec] while more data can still arrive, else null. See `_attachNaps`.
+  /// [dataNowSec] while more data can still arrive, else null. See `_attachNaps`
+  /// and `_computeWorkouts`.
   final int? napDataEdgeSec;
 
   /// See `PreparedDerivationDay.tonightSleepOnsetSec`. 0 = none.
@@ -14022,6 +14053,10 @@ class _DayBlocksOutput {
   final Map<String, dynamic> scalarPatch;
   final Map<String, dynamic> wake;
   final List<Map<String, dynamic>> suggestionsToPersist;
+
+  /// A bout was found that may still be going, so it is not asked about yet.
+  /// Null when detection did not run.
+  final bool? suggestionHeld;
   final List<(String, double)> sessionHrrWrites;
   const _DayBlocksOutput({
     this.ceilingComputed = const {},
@@ -14032,6 +14067,7 @@ class _DayBlocksOutput {
     required this.scalarPatch,
     required this.wake,
     required this.suggestionsToPersist,
+    required this.suggestionHeld,
     required this.sessionHrrWrites,
   });
 }
@@ -14043,6 +14079,9 @@ class _WorkoutCompute {
   final double? hrrTauS;
   final List<(String, double)> sessionHrrWrites;
   final List<Map<String, dynamic>> suggestionsToPersist;
+
+  /// A bout was found that may still be going, so it is not asked about yet.
+  final bool suggestionHeld;
   final bool detectionRan;
   const _WorkoutCompute({
     required this.detectionRan,
@@ -14051,6 +14090,7 @@ class _WorkoutCompute {
     required this.hrrTauS,
     required this.sessionHrrWrites,
     required this.suggestionsToPersist,
+    required this.suggestionHeld,
   });
   const _WorkoutCompute.empty()
       : boutJson = const [],
@@ -14058,6 +14098,7 @@ class _WorkoutCompute {
       hrrTauS = null,
         sessionHrrWrites = const [],
         suggestionsToPersist = const [],
+        suggestionHeld = false,
         detectionRan = false;
 }
 
