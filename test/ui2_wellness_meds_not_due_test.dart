@@ -67,8 +67,6 @@ void main() {
 
     // The deep link the dose reminder uses, which is what makes an invisible
     // tracker reachable from the lock screen.
-    WellnessScreen.tabRequest.value = WellnessScreen.medsTab;
-    addTearDown(() => WellnessScreen.tabRequest.value = -1);
 
     await t.pumpWidget(
       MaterialApp(
@@ -78,7 +76,7 @@ void main() {
           child: Builder(
             builder: (c) => Scaffold(
               backgroundColor: P.of(c).bg,
-              body: const WellnessScreen(),
+              body: const WellnessScreen(tab: WellnessScreen.medsTab),
             ),
           ),
         ),
@@ -127,7 +125,7 @@ void main() {
 
   testWidgets('stay awake with no band does not claim to be learning',
       (t) async {
-    // Tall, so the card below the mood picker is built.
+    // Tall, so the tools at the foot of Health are built.
     t.view.physicalSize = const Size(390 * 3, 2400 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -140,7 +138,7 @@ void main() {
         theme: buildTheme(Brightness.light),
         home: ChangeNotifierProvider<AppState>.value(
           value: app,
-          child: const Scaffold(body: WellnessScreen()),
+          child: const Scaffold(body: HealthScreen(data: HealthData())),
         ),
       ),
     );

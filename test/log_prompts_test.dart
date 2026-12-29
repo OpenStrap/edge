@@ -468,10 +468,7 @@ void main() {
       // Medication rather than asking a kept-alive tab to switch.
       final screen = screenForRoute(kRouteMeds);
       expect(screen, isA<WellnessScreen>());
-      expect((screen! as WellnessScreen).initialTab, WellnessScreen.medsTab);
-      // The number that deep link hands over. It is an index into a private
-      // list, so a reorder would silently land the tap on Habits.
-      expect(WellnessScreen.tabs[WellnessScreen.medsTab], 'Medication');
+      expect((screen! as WellnessScreen).tab, WellnessScreen.medsTab);
     });
 
     test('an unknown route still falls back to Home rather than crashing', () {

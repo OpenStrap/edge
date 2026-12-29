@@ -17,13 +17,10 @@ enum GuideNode {
   sleep,
   activity,
   activityOverview,
-  activityActivities,
   activityHistory,
   health,
   healthOverview,
   healthExplore,
-  healthTrends,
-  healthVitals,
   healthLabs,
   settings,
   dayStrain,
@@ -96,13 +93,10 @@ const guideNavigationTree = <GuideNode, GuideDestination>{
   GuideNode.sleep: GuideDestination(null, ['SleepTab', 'SleepDetail']),
   GuideNode.activity: GuideDestination(null, ['WorkoutScreen']),
   GuideNode.activityOverview: GuideDestination(GuideNode.activity),
-  GuideNode.activityActivities: GuideDestination(GuideNode.activity),
   GuideNode.activityHistory: GuideDestination(GuideNode.activity),
   GuideNode.health: GuideDestination(null, ['HealthScreen']),
   GuideNode.healthOverview: GuideDestination(GuideNode.health),
   GuideNode.healthExplore: GuideDestination(GuideNode.health),
-  GuideNode.healthTrends: GuideDestination(GuideNode.health),
-  GuideNode.healthVitals: GuideDestination(GuideNode.health),
   GuideNode.healthLabs: GuideDestination(GuideNode.health),
   GuideNode.settings: GuideDestination(null, ['MoreSettings']),
   GuideNode.dayStrain: GuideDestination(GuideNode.today, ['DayStrainDetail']),
@@ -111,6 +105,8 @@ const guideNavigationTree = <GuideNode, GuideDestination>{
   GuideNode.dayTimeline: GuideDestination(GuideNode.today, [
     'DayTimelineScreen',
   ]),
+  // Opened by its notification; the same list also sits in LogWorkout and
+  // NapsScreen, which are nodes of their own.
   GuideNode.review: GuideDestination(GuideNode.today, ['DetectedActivitiesScreen']),
   GuideNode.recovery: GuideDestination(GuideNode.today, ['ReadinessDetail']),
   GuideNode.stress: GuideDestination(GuideNode.today, []),
@@ -121,12 +117,12 @@ const guideNavigationTree = <GuideNode, GuideDestination>{
   ]),
   GuideNode.coach: GuideDestination(GuideNode.today, ['CoachScreen']),
   // The settings door (coach.dart keeps it out of the chat's own menu):
-  // the avatar on any tab -> Profile -> Connections -> AI coach.
+  // the avatar on any tab -> Profile -> Coach.
   GuideNode.profileHome: GuideDestination(GuideNode.today, ['ProfileHome']),
   // Connections is a row in Profile's Settings group, beside the section pages.
   GuideNode.appSettings: GuideDestination(GuideNode.profileHome),
   GuideNode.connectedApps: GuideDestination(GuideNode.profileHome, ['ConnectedApps']),
-  GuideNode.coachSetup: GuideDestination(GuideNode.connectedApps, ['CoachSetup']),
+  GuideNode.coachSetup: GuideDestination(GuideNode.profileHome, ['CoachSetup']),
   GuideNode.month: GuideDestination(GuideNode.today, ['MonthGrid']),
   GuideNode.whatChanged: GuideDestination(GuideNode.today, [
     'WhatChangedScreen',
@@ -290,7 +286,6 @@ class GuideNavigation {
       if (w is SubTabs && inActivity) {
         return [
           GuideNode.activityOverview,
-          GuideNode.activityActivities,
           GuideNode.activityHistory,
         ][w.index];
       }
@@ -298,8 +293,6 @@ class GuideNavigation {
         return [
           GuideNode.healthOverview,
           GuideNode.healthExplore,
-          GuideNode.healthTrends,
-          GuideNode.healthVitals,
           GuideNode.healthLabs,
         ][w.index];
       }
@@ -372,20 +365,17 @@ class GuideNavigation {
   };
   static int? subTabIndex(GuideNode node) => switch (node) {
     GuideNode.activityOverview => 0,
-    GuideNode.activityActivities => 1,
-    GuideNode.activityHistory => 2,
+    GuideNode.activityHistory => 1,
     GuideNode.healthOverview => 0,
     GuideNode.healthExplore => 1,
-    GuideNode.healthTrends => 2,
-    GuideNode.healthVitals => 3,
-    GuideNode.healthLabs => 4,
+    GuideNode.healthLabs => 2,
     _ => null,
   };
 
   static TargetFound? entry(Element page, GuideHop hop, AppLocalizations l) {
     if (hop.node == GuideNode.settings || hop.node == GuideNode.profileHome) {
       final avatar = onstageElements(page)
-          .where((e) => _typeName(e.widget.runtimeType) == 'ProfileAvatar')
+          .where((e) => _typeName(e.widget.runtimeType) == 'ProfileButton')
           .firstOrNull;
       final root = laidOutBox(page),
           box = avatar == null ? null : laidOutBox(avatar);
@@ -398,12 +388,11 @@ class GuideNavigation {
       GuideNode.zones => ScreenLabel.dayStrainHowSet,
       GuideNode.naps => ScreenLabel.sleepDetailEditNaps,
       GuideNode.alarm => ScreenLabel.settingsAlarmRowTitle,
-      GuideNode.review => ScreenLabel.activityReviewTitle,
       GuideNode.picker => ScreenLabel.workoutStartSessionLabel,
       GuideNode.logWorkout => ScreenLabel.workoutLogPastFix,
       GuideNode.appSettings => ScreenLabel.profileSettingsApp,
       GuideNode.connectedApps => ScreenLabel.profileConnectedApps,
-      GuideNode.coachSetup => ScreenLabel.connectedAppsAiCoach,
+      GuideNode.coachSetup => ScreenLabel.coachNavTitle,
       _ => null,
     };
     if (label == null) return null;

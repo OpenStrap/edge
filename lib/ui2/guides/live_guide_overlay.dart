@@ -1923,8 +1923,10 @@ class _Route {
     String? name;
     if (isTab || isPage) {
       final widgets = onstageElements(e).map((c) => c.widget);
-      name = widgets.whereType<Pressable>().map((w) => w.semanticLabel).whereType<String>().firstOrNull ??
-          widgets.whereType<Text>().map((t) => t.data).whereType<String>().firstOrNull;
+      final spoken = widgets.whereType<Pressable>().map((w) => w.semanticLabel).whereType<String>().firstOrNull;
+      final printed = widgets.whereType<Text>().map((t) => t.data).whereType<String>().firstOrNull;
+      // A tab by its printed name: its spoken label can add "1 to review".
+      name = isTab ? printed ?? spoken : spoken ?? printed;
     }
     return _Route(laidOutBox(e), isTab, isPage, name);
   }

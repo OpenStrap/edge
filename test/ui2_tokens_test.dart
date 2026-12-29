@@ -268,6 +268,12 @@ const _notComponents = {
   // sleep window through AppState and the database.
   // sleep_live_tap_widget_test.dart pumps it against a test store.
   'SleepLiveTap',
+  // The coach's three ways in and the tab header they sit in: each reads
+  // CoachConfig and opens a route. ui2_wiring_r2_test.dart and
+  // ui2/coach_flow_test.dart pump them.
+  'CoachButton', 'AskCoachRow', 'ProfileAvatar',
+  // A loader with no look of its own; layout_access_test.dart pumps it.
+  'PendingReview',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',

@@ -7,20 +7,25 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/coach/coach_config.dart';
+import 'package:openstrap_edge/theme/theme_controller.dart';
 import 'package:openstrap_edge/ui2/screens/coach.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
-Future<void> _mount(WidgetTester tester, CoachConfig config) async {
+Future<void> _mount(WidgetTester tester, CoachConfig config,
+    {String? ask}) async {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    ChangeNotifierProvider<CoachConfig>.value(
-      value: config,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<CoachConfig>.value(value: config),
+        ChangeNotifierProvider(create: (_) => ThemeController.seed(AppThemeChoice.dark, Brightness.dark)),
+      ],
       child: MaterialApp(
         theme: buildTheme(Brightness.dark),
-        home: CoachSetup(key: UniqueKey()),
+        home: CoachSetup(key: UniqueKey(), ask: ask),
       ),
     ),
   );
@@ -89,6 +94,26 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+  });
+
+  testWidgets('the question that opened the setup is asked after saving', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await _mount(tester, config, ask: 'How was last night?');
+    await _preset(tester, 'Ollama');
+    await _enter(tester, 'Model', 'llama');
+    tester.testTextInput.hide();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CoachSetup), findsNothing);
+    final coach = tester.widget<CoachScreen>(find.byType(CoachScreen));
+    expect(coach.initialMessage, 'How was last night?');
+    expect(coach.startNewSession, isTrue);
   });
 
   testWidgets('every preset chooses its API without inspecting the model', (

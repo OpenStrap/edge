@@ -50,6 +50,7 @@ import '../../models/metric.dart';
 import '../../state/app_state.dart' show AppState;
 import '../../models/activity_suggestion.dart';
 import '../screens/detected_activities.dart';
+import '../screens/log_sheet.dart' show LogSheet;
 import '../guides/help_entry.dart';
 import '../pairing/pair_help.dart';
 import '../screens/slot_scrub.dart';
@@ -418,7 +419,7 @@ Map<String, Widget> componentCases() => {
       'nav_bar': const NavBar('Last night', sub: 'MON 14 AUG'),
       // The way into Profile from every tab's header. No AppState here, so
       // it draws the plain glyph rather than an initial.
-      'profile_avatar': const ProfileAvatar(),
+      'profile_avatar': const ProfileButton(),
       // The same circle at Edit profile's size, and the picker around it.
       // No AppState: the glyph and "Add photo", never a stored photo.
       'avatar_circle': const AvatarCircle(size: 88),
@@ -948,8 +949,9 @@ Map<String, Widget> extraCases() => {
       // read as one: a day with naps, a judged day that had none (a MEASURED
       // zero, so it says None rather than a dash), and a day nothing could be
       // said about at all.
-      'activity_review_empty': const DetectedActivitiesCard(pendingCount: 0),
-      'activity_review_pending': const DetectedActivitiesCard(pendingCount: 12),
+      'review_dot': const ReviewDot(),
+      'log_sheet': IgnorePointer(
+          child: Builder(builder: (c) => LogSheet(home: c))),
       'activity_proposal_nap': ActivityProposalCard(
         suggestion: ActivitySuggestion(id: 'nap-fixture', kind: ActivityKind.nap,
           startTs: 1787157000, endTs: 1787160600, revision: 0,

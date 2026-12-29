@@ -63,12 +63,12 @@ void main() { setUpAll(() => r2OpenDb('guide_r6.db')); tearDownAll(LocalDb.close
     testWidgets('R6-rd: the step\'s targets resolve to both correction controls in page order', (t) async {
       final m = await pumpR2Scene(t, scene, singlePending: false, size: const Size(412, 1500)); try { await settleLiveGuide(t, frames: 14);
         final page = m.app.runner.routes.page!; final multi = _step('remove-detected', 'discard').multi; expect(multi, isNotNull);
-        final found = multi!.targets.resolve(page, r2Locale); expect(found, hasLength(2), reason: 'main offers Not a nap and Not a workout on separate items');
+        final found = multi!.targets.resolve(page, r2Locale); expect(found, hasLength(2), reason: 'each waiting workout has its own Not a workout');
         expect(found[0].rect.top, lessThan(found[1].rect.top)); final texts = _step('remove-detected', 'discard').caption.of(r2Locale);
-        expect(texts, contains('Not a nap'), reason: 'the caption keeps its Discard-focused text'); } finally { await disposeR2(t, m); } }); for (final which in [0, 1]) {
+        expect(texts, contains('Not a workout'), reason: 'the caption keeps its Discard-focused text'); } finally { await disposeR2(t, m); } }); for (final which in [0, 1]) {
       // WHY: "any of the targets advances": Keep and Discard each stage the item and bring up Save, which is
       // what the next step anchors on. catches: only the first target advancing.
-      testWidgets('R6-rd: tapping ${which == 0 ? 'Not a nap' : 'Not a workout'} completes the immediate correction guide', (t) async {
+      testWidgets('R6-rd: tapping item ${which + 1}\'s Not a workout completes the immediate correction guide', (t) async {
         final m = await pumpR2Scene(t, scene, singlePending: false, size: const Size(412, 1500)); try { await settleLiveGuide(t, frames: 14);
           final page = m.app.runner.routes.page!; final found = _step('remove-detected', 'discard').multi!.targets.resolve(page, r2Locale);
           await t.tapAt(found[which].rect.center); await settleLiveGuide(t, frames: 18);

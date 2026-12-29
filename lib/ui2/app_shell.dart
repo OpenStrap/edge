@@ -77,6 +77,10 @@ class AppShell extends StatefulWidget {
   /// position included — alive in the [IndexedStack].
   final ValueNotifier<ShellDomain>? selection;
 
+  /// Tabs with something waiting for an answer: a dot, and the words a screen
+  /// reader says for it.
+  final Map<ShellDomain, String> waiting;
+
   const AppShell({
     super.key,
     required this.builder,
@@ -84,6 +88,7 @@ class AppShell extends StatefulWidget {
     this.onSelect,
     this.banner,
     this.selection,
+    this.waiting = const {},
   });
 
   @override
@@ -231,7 +236,8 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
         ),
-        bottomNavigationBar: _TabBar(current: _current, onTap: _tap),
+        bottomNavigationBar: _TabBar(
+            current: _current, onTap: _tap, waiting: widget.waiting),
         ),
       ),
     );
@@ -242,7 +248,10 @@ class _TabBar extends StatelessWidget {
   final ShellDomain current;
   final ValueChanged<ShellDomain> onTap;
 
-  const _TabBar({required this.current, required this.onTap});
+  final Map<ShellDomain, String> waiting;
+
+  const _TabBar(
+      {required this.current, required this.onTap, required this.waiting});
 
   @override
   Widget build(BuildContext c) {
@@ -263,6 +272,7 @@ class _TabBar extends StatelessWidget {
                   child: _Tab(
                     domain: d,
                     on: d == current,
+                    waiting: waiting[d],
                     onTap: () => onTap(d),
                   ),
                 ),
@@ -277,9 +287,11 @@ class _TabBar extends StatelessWidget {
 class _Tab extends StatelessWidget {
   final ShellDomain domain;
   final bool on;
+  final String? waiting;
   final VoidCallback onTap;
 
-  const _Tab({required this.domain, required this.on, required this.onTap});
+  const _Tab(
+      {required this.domain, required this.on, this.waiting, required this.onTap});
 
   @override
   Widget build(BuildContext c) {
@@ -290,7 +302,7 @@ class _Tab extends StatelessWidget {
       selected: on,
       child: Pressable(
         onTap: onTap,
-        semanticLabel: label,
+        semanticLabel: waiting == null ? label : '$label, $waiting',
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Column(
@@ -306,7 +318,12 @@ class _Tab extends StatelessWidget {
                 color: on ? p.wash(domain.accent) : const Color(0x00000000),
                 borderRadius: R.rPill,
               ),
-              child: Icon(domain.icon, size: 20, color: ink),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Icon(domain.icon, size: 20, color: ink),
+                if (waiting != null)
+                  const PositionedDirectional(
+                      top: -2, end: -5, child: ReviewDot()),
+              ]),
             ),
               const SizedBox(height: 3),
               // Shrinks rather than splitting one long word across two lines.

@@ -460,11 +460,11 @@ enum ShellDomain { today, sleep, activity, health }
 
 Tabs build lazily and are kept alive after first visit. **There is no fifth
 tab.** Anything that feels like one is a section or a pushed screen inside
-the domain that owns it: Nutrition is pushed from Activity, Wellness (mind,
-habits, medication, cycle) from Health. Profile is `ProfileAvatar` in every
+the domain that owns it: Nutrition is pushed from Activity; habits,
+medication and cycle each from their own row on Health. Profile is `ProfileAvatar` in every
 tab's header.
 
-### The catalogue — Health › Explore
+### The catalogue — Health › All measures
 
 Progressive disclosure hid the app from its own owner: 25 written `MetricSpec`s
 existed and `MetricDetail` was constructed with **seven** keys anywhere in the

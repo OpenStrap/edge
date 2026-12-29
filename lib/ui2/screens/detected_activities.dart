@@ -82,9 +82,23 @@ bool canMergeWorkouts(
 }
 
 class DetectedActivitiesScreen extends StatefulWidget {
-  const DetectedActivitiesScreen({super.key, this.focusId, this.preloaded});
+  const DetectedActivitiesScreen({super.key, this.focusId, this.preloaded})
+      : only = null,
+        onChanged = null;
+
+  /// The same list with no page around it, for one [kind], inside the screen
+  /// that logs that kind by hand. Draws nothing while nothing waits.
+  const DetectedActivitiesScreen.inline(ActivityKind kind,
+      {super.key, this.preloaded, this.onChanged})
+      : only = kind,
+        focusId = null;
+
   final String? focusId;
   final List<ActivitySuggestion>? preloaded;
+  final ActivityKind? only;
+
+  /// A row was answered, so what the screen around this list read is stale.
+  final VoidCallback? onChanged;
   @override
   State<DetectedActivitiesScreen> createState() =>
       _DetectedActivitiesScreenState();
@@ -237,6 +251,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     if (!mounted) return;
     setState(() => _busy = false);
     bumpInsights(context);
+    widget.onChanged?.call();
     await _load(LoadCause.background);
     // A snackbar, not the card at the top of the list: the tapped row can be
     // scrolled far below it.
@@ -261,6 +276,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
           ),
         ),
       );
+      if (mounted) widget.onChanged?.call();
       if (mounted) await _load(LoadCause.background);
     } else {
       final result = await Navigator.of(
@@ -288,7 +304,8 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
       if (items[top + i].id != _run[i]) return null;
     }
     final r = (top, top + _run.length - 1);
-    return canMergeWorkouts(_slice(items, r), pending: items, saved: _saved)
+    return canMergeWorkouts(_slice(items, r),
+            pending: _model.items ?? items, saved: _saved)
         ? r
         : null;
   }
@@ -322,6 +339,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
         ),
       ),
     );
+    if (mounted) widget.onChanged?.call();
     if (mounted) await _load(LoadCause.background);
   }
 
@@ -332,11 +350,104 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
 
   Widget _build(BuildContext c) {
     final l = AppLocalizations.of(c);
-    final items = Shown.data<List<ActivitySuggestion>>(c, _DetectedLoad.key);
+    final all = Shown.data<List<ActivitySuggestion>>(c, _DetectedLoad.key);
+    final only = widget.only;
+    final items = only == null
+        ? all
+        : all?.where((s) => s.kind == only).toList();
     final joined = items == null ? null : _joined(items);
     final error = Shown.failed(c, _DetectedLoad.key)
         ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
         : null;
+    Widget merge(List<ActivitySuggestion> items, (int, int) joined) =>
+        BigButton(
+          l?.activityMergeCount(joined.$2 - joined.$1 + 1) ??
+              'Merge ${joined.$2 - joined.$1 + 1} workouts',
+          icon: LucideIcons.merge,
+          color: C.domMove,
+          onTap: _busy ? null : () => _merge(_slice(items, joined)),
+        );
+    final rows = <Widget>[
+      if (items != null)
+        for (final (i, s) in items.indexed) ...[
+          // The joined run shows as one card where it starts;
+          // its other rows are inside it.
+          if (joined != null && i == joined.$1)
+            Padding(
+              key: _slice(items, joined)
+                      .any((x) => x.id == widget.focusId)
+                  ? _focusKey
+                  : const ValueKey('merge-group'),
+              padding: const EdgeInsets.only(bottom: S.x3),
+              child: MergeGroupCard(
+                workouts: items.sublist(joined.$1, joined.$2 + 1),
+                onSplit: _busy
+                    ? null
+                    : (k) => _join(items, joinedAfterTap(
+                          joined.$1 + k, joined)),
+              ),
+            )
+          else if (joined == null || i < joined.$1 || i > joined.$2)
+            Padding(
+              key: widget.focusId == s.id
+                  ? _focusKey
+                  : ValueKey(s.id),
+              padding: const EdgeInsets.only(bottom: S.x3),
+              child: ActivityProposalCard(
+                suggestion: s,
+                highlighted: widget.focusId == s.id,
+                onConfirm: _busy ? null : () => _act(s),
+                onEdit: _busy ? null : () => _edit(s),
+                onDiscard: _busy
+                    ? null
+                    : () => _act(s, discard: true),
+              ),
+            ),
+          // Newest first, so the next item is the one before
+          // this. Offered only between neighbours, and not
+          // inside the joined run (its stops are in the card).
+          if (i + 1 < items.length &&
+              !(joined != null &&
+                  joined.$1 <= i &&
+                  i + 1 <= joined.$2) &&
+              canMergeWorkouts([items[i + 1], s],
+                  pending: all ?? items, saved: _saved))
+            Padding(
+              padding: const EdgeInsets.only(bottom: S.x3),
+              child: Builder(builder: (_) {
+                final after = joinedAfterTap(i, joined);
+                // An extension that would no longer save (past
+                // the longest workout) is shown but not offered.
+                final ok = after == null ||
+                    canMergeWorkouts(_slice(items, after),
+                        pending: all ?? items, saved: _saved);
+                return MergeWorkoutsLink(
+                  gapMin: ((s.startTs - items[i + 1].endTs) / 60)
+                      .round(),
+                  onTap: _busy || !ok
+                      ? null
+                      : () => _join(items, after),
+                );
+              }),
+            ),
+        ],
+    ];
+    if (only != null) {
+      if (rows.isEmpty && error == null) return const SizedBox.shrink();
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (error != null)
+          StatusCard(
+            l?.activityReviewProblem ?? 'Could not finish',
+            error,
+            fix: l?.homeTryAgain ?? 'Try again',
+            onFix: () => _load(LoadCause.retry),
+          ),
+        if (rows.isNotEmpty)
+          Section(
+              l?.spottedTitle ?? 'Spotted by your band', Column(children: rows)),
+        if (joined != null && items != null) merge(items, joined),
+      ]);
+    }
     return Scaffold(
       backgroundColor: P.of(c).bg,
       body: SafeArea(
@@ -367,69 +478,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                       l?.activityEmptyBody ??
                           'Possible naps and workouts will appear here.',
                     ),
-                  if (items != null)
-                    for (final (i, s) in items.indexed) ...[
-                      // The joined run shows as one card where it starts;
-                      // its other rows are inside it.
-                      if (joined != null && i == joined.$1)
-                        Padding(
-                          key: _slice(items, joined)
-                                  .any((x) => x.id == widget.focusId)
-                              ? _focusKey
-                              : const ValueKey('merge-group'),
-                          padding: const EdgeInsets.only(bottom: S.x3),
-                          child: MergeGroupCard(
-                            workouts: items.sublist(joined.$1, joined.$2 + 1),
-                            onSplit: _busy
-                                ? null
-                                : (k) => _join(items, joinedAfterTap(
-                                      joined.$1 + k, joined)),
-                          ),
-                        )
-                      else if (joined == null || i < joined.$1 || i > joined.$2)
-                        Padding(
-                          key: widget.focusId == s.id
-                              ? _focusKey
-                              : ValueKey(s.id),
-                          padding: const EdgeInsets.only(bottom: S.x3),
-                          child: ActivityProposalCard(
-                            suggestion: s,
-                            highlighted: widget.focusId == s.id,
-                            onConfirm: _busy ? null : () => _act(s),
-                            onEdit: _busy ? null : () => _edit(s),
-                            onDiscard: _busy
-                                ? null
-                                : () => _act(s, discard: true),
-                          ),
-                        ),
-                      // Newest first, so the next item is the one before
-                      // this. Offered only between neighbours, and not
-                      // inside the joined run (its stops are in the card).
-                      if (i + 1 < items.length &&
-                          !(joined != null &&
-                              joined.$1 <= i &&
-                              i + 1 <= joined.$2) &&
-                          canMergeWorkouts([items[i + 1], s],
-                              pending: items, saved: _saved))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: S.x3),
-                          child: Builder(builder: (_) {
-                            final after = joinedAfterTap(i, joined);
-                            // An extension that would no longer save (past
-                            // the longest workout) is shown but not offered.
-                            final ok = after == null ||
-                                canMergeWorkouts(_slice(items, after),
-                                    pending: items, saved: _saved);
-                            return MergeWorkoutsLink(
-                              gapMin: ((s.startTs - items[i + 1].endTs) / 60)
-                                  .round(),
-                              onTap: _busy || !ok
-                                  ? null
-                                  : () => _join(items, after),
-                            );
-                          }),
-                        ),
-                    ],
+                  ...rows,
                   const NapAutoLogRow(),
                 ],
               ),
@@ -444,15 +493,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
                   : Padding(
                       padding: const EdgeInsets.fromLTRB(
                           S.x4, S.x2, S.x4, S.x3),
-                      child: BigButton(
-                        l?.activityMergeCount(joined.$2 - joined.$1 + 1) ??
-                            'Merge ${joined.$2 - joined.$1 + 1} workouts',
-                        icon: LucideIcons.merge,
-                        color: C.domMove,
-                        onTap: _busy
-                            ? null
-                            : () => _merge(_slice(items, joined)),
-                      ),
+                      child: merge(items, joined),
                     ),
             ),
           ],
@@ -798,68 +839,45 @@ class ActivityProposalCard extends StatelessWidget {
   );
 }
 
-class DetectedActivitiesCard extends StatefulWidget {
-  const DetectedActivitiesCard({super.key, this.pendingCount});
-  final int? pendingCount;
+/// How many detected [kind]s wait for an answer, kept current. The screens that
+/// lead to them show it; the answers themselves are on the screen that logs
+/// that kind. A failed read counts as none: the list itself says it failed.
+class PendingReview extends StatefulWidget {
+  const PendingReview(this.kind, this.builder, {super.key});
+  final ActivityKind kind;
+  final Widget Function(BuildContext c, int n) builder;
   @override
-  State<DetectedActivitiesCard> createState() => _DetectedActivitiesCardState();
+  State<PendingReview> createState() => _PendingReviewState();
 }
 
-class _DetectedActivitiesCardState extends State<DetectedActivitiesCard>
-    with RevisionReload {
-  int? _count;
-  bool _failed = false;
+class _PendingReviewState extends State<PendingReview> with RevisionReload {
+  int _n = 0;
+
   @override
   void initState() {
     super.initState();
-    _count = widget.pendingCount;
     reload();
   }
 
   @override
-  void reload() {
-    _load();
-  }
-
-  Future<void> _load() async {
+  Future<void> reload() async {
+    final t = beginRead(#pending);
+    var n = 0;
     try {
-      if (widget.pendingCount != null) return;
-      final repo = repoOf(context);
-      if (repo == null) return;
-      final count = await repo.pendingActivityCount();
-      if (mounted) {
-        setState(() {
-          _count = count;
-          _failed = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    }
+      final items = await repoOf(context)?.pendingActivities();
+      n = items?.where((s) => s.kind == widget.kind).length ?? 0;
+    } catch (_) {/* none to show */}
+    if (stillNewest(#pending, t) && n != _n) setState(() => _n = n);
   }
 
   @override
-  Widget build(BuildContext c) {
-    // nothing pending (or not loaded yet) = no card on home. a failed load
-    // isn't "nothing", so that still shows with the retry text.
-    final n = _count;
-    if (!_failed && (n == null || n <= 0)) return const SizedBox.shrink();
-    final l = AppLocalizations.of(c);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: S.x3),
-      child: ActionCard(
-        l?.activityReviewTitle ?? 'Detected activities',
-        _failed
-            ? (l?.activityLoadFailed ?? 'Could not load activities. Try again.')
-            : (l?.activityPending(n!) ?? '$n to review'),
-        l?.activityReview ?? 'Review',
-        LucideIcons.radar,
-        C.domHome,
-        onTap: () => go(c, const DetectedActivitiesScreen()),
-      ),
-    );
-  }
+  Widget build(BuildContext c) => widget.builder(c, _n);
 }
+
+/// "1 to review", or nothing.
+String reviewText(BuildContext c, int n) => n <= 0
+    ? ''
+    : (AppLocalizations.of(c)?.activityPending(n) ?? '$n to review');
 
 class NapProposalEditor extends StatefulWidget {
   const NapProposalEditor({super.key, required this.suggestion});
