@@ -3235,6 +3235,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _bandComingTimer?.cancel();
     VitalsOnlyMode.instance.removeListener(_onNoScores);
     _lifecycle?.dispose();
     _model.dispose();
