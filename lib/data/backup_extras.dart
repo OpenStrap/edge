@@ -83,8 +83,6 @@ const Map<String, String> kPrefsNotBackedUp = {
       'which does not travel; connect again on the new phone',
   'hue_room': 'names a room on the bridge linked to this phone; link the '
       'bridge again on the new phone',
-  'integration_weather_on': 'needs location access granted on this phone; '
-      'turn it on again here',
   'integration_calendar_on': 'needs calendar access granted on this phone; '
       'turn it on again here',
   'app_lock': 'the lock is tied to the biometric or passcode set up on this '
@@ -240,7 +238,9 @@ const Map<String, String> kPrefTypes = {
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
   'rough_night.no_drink': 'string',
+  'share.map_tiles': 'bool',
   'share.map_tiles.carto': 'bool',
+  'integration_weather_on': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
   'theme_choice': 'string',

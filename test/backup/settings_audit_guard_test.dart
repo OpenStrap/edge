@@ -16,7 +16,8 @@ const _mustTravel = {
   'local_profile_json', 'onboarding_choice',
   'backup.cadence', 'gesture_double_tap', 'band.strap_name',
   'health_sync', 'phone_steps', 'cycle_tracking_enabled', 'update_checks_enabled',
-  'nutrition.barcode_lookup', 'share.map_tiles.carto', 'dev.mode',
+  'nutrition.barcode_lookup', 'share.map_tiles.carto',
+  'integration_weather_on', 'dev.mode',
   // The user's opt-in, with when it was given. Restored imports are fenced by
   // alert_after_ts, so a restored timestamp cannot log old naps.
   'activity.nap_auto_log_since_sec',
@@ -113,7 +114,7 @@ const _mustStay = {
   'health_weight_perm_asked', 'health_weight_grant_seen',
   // Tied to a sign-in, bridge or permission that is per install.
   'intervals_icu_auto_push', 'hue_room',
-  'integration_weather_on', 'integration_calendar_on',
+  'integration_calendar_on',
   // Tied to this phone's biometric or passcode enrolment.
   'app_lock',
   // Voice packs are installed per phone; the catalog is a cache.

@@ -16,6 +16,7 @@
 // Nothing on the card is invented. If a session has no distance, "Distance"
 // is not printed, so it cannot be shared.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data' show ByteData;
@@ -175,7 +176,7 @@ class _ShareSheetState extends State<ShareSheet> {
   /// cannot store its mosaic or clear a newer fetch's loading marker.
   int _mapGen = 0;
 
-  /// Whether the tile fetch is allowed at all. Persisted, default off — see
+  /// Whether the tile fetch is allowed at all. Persisted, default on — see
   /// [mapTilesAllowed].
   late bool _mapConsent = mapTilesAllowed;
 
@@ -251,9 +252,9 @@ class _ShareSheetState extends State<ShareSheet> {
   /// Off drops the tiles already on the card as well as the consent — leaving
   /// a fetched map on screen after the user said no would make the switch a
   /// label rather than a control.
-  void _toggleMap() {
+  Future<void> _toggleMap() async {
     final on = !_mapConsent;
-    setMapTilesAllowed(on);
+    final saved = setMapTilesAllowed(on);
     setState(() {
       _mapConsent = on;
       if (!on) {
@@ -266,7 +267,12 @@ class _ShareSheetState extends State<ShareSheet> {
         _mapGen++;
       }
     });
-    if (on) _ensureMap();
+    if (on) unawaited(_ensureMap());
+    if (await saved || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(context)?.settingsBarcodeSaveFailed ??
+            'That could not be saved — it may be back next time you '
+                'open the app.')));
   }
 
   /// Fetch the basemap once, for a session that went somewhere — and only

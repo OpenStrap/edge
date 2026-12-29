@@ -50,11 +50,8 @@ void main() {
     setMapTilesAllowed(true);
   });
 
-  group('the tile fetch is consented, not assumed', () {
-    // The app's whole positioning is that nothing leaves the device, and a
-    // tile request is addressed BY WHERE THE ROUTE IS — so opening the share
-    // sheet used to tell openstreetmap.org roughly where the session was,
-    // before the user had touched anything.
+  group('the tile fetch obeys its switch', () {
+    // A tile request is addressed BY WHERE THE ROUTE IS.
     test('no consent, no request — and the card still draws', () async {
       setMapTilesAllowed(false);
       expect(
@@ -69,15 +66,14 @@ void main() {
       );
     });
 
-    // The default is the `false` fallback in [mapTilesAllowed] — a key that
-    // was never written reads off, which is what a fresh install is. It cannot
-    // be asserted here because `Prefs` caches its store for the process.
-    test('a yes given for the old openstreetmap.org prompt is not consent',
-        () {
-      setMapTilesAllowed(false);
-      Prefs.setBool('share.map_tiles', true);
-      expect(mapTilesAllowed, isFalse);
+    test('on until switched off, and an old no still holds', () async {
+      SharedPreferences.setMockInitialValues(const {});
+      await Prefs.reload();
+      expect(mapTilesAllowed, isTrue);
       Prefs.setBool('share.map_tiles', false);
+      expect(mapTilesAllowed, isFalse);
+      setMapTilesAllowed(true);
+      expect(mapTilesAllowed, isTrue);
     });
 
     test('the switch is persisted, and off means off', () {

@@ -36,7 +36,7 @@ edit, and GPX export. Interval workouts come with quick plans (Tabata and friend
 the last plan you ran, and buzz your band at every work and rest change.
 A finished outdoor workout gets a one-line note when it was hot,
 high up or the air quality was poor, since each can raise heart rate for the same effort. It only explains the numbers, it
-never changes them (the heat and air parts need the weather integration turned on).
+never changes them (the heat and air parts need the weather integration, on by default).
 
 Strength progress: every exercise you log sets for gets its own history, with the heaviest
 set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from
