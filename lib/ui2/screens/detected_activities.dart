@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -174,14 +176,11 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   void initState() {
     super.initState();
     _load(LoadCause.initial);
-    if (widget.only != ActivityKind.nap) _loadSports();
   }
 
   Future<void> _loadSports() async {
     final used = await mostUsedActivities();
-    if (mounted && used.isNotEmpty) {
-      setState(() => _sports = used.take(3).toList());
-    }
+    if (mounted) setState(() => _sports = used.take(3).toList());
   }
 
   @override
@@ -196,6 +195,8 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   }
 
   Future<void> _load(LoadCause cause) async {
+    // With every reload: a workout just saved changes what is used most.
+    if (widget.only != ActivityKind.nap) unawaited(_loadSports());
     final repo = repoOf(context);
     await _model.refresh(cause,
         widget.preloaded == null ? repo : null, widget.preloaded);

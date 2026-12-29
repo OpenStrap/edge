@@ -133,6 +133,29 @@ void main() {
     expect(repo.savedType, 'other');
   });
 
+  testWidgets('a sport used meanwhile is offered on the next read', (t) async {
+    await pump(t, [_found(ActivityKind.workout)], {});
+    expect(find.text('Log as'), findsNothing);
+    await t.runAsync(() async {
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await (await LocalDb.instance).insert('sessions', {
+        'id': 'new',
+        'type': 'running',
+        'status': 'done',
+        'source': 'manual',
+        'start_ts': now - 3600,
+        'end_ts': now - 1800,
+        'created_at': now,
+      });
+      t
+          .state<RevisionReload>(find.byType(DetectedActivitiesScreen))
+          .reload();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await t.pumpAndSettle();
+    expect(find.text('Running'), findsOneWidget);
+  });
+
   testWidgets('nothing to offer: no history, a nap, or a sport already named',
       (t) async {
     await pump(t, [_found(ActivityKind.workout)], {});
