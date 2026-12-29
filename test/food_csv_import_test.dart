@@ -310,19 +310,25 @@ void main() {
     test('a day-first file replaces the rows it was once misdated under',
         () async {
       final db = await LocalDb.instance;
-      const row = '05/03/2026,Lunch,Apple';
-      final cells = row.split(',').join('\u001f');
-      await NutritionDb.put(
-          db,
-          FoodEntry(
-              id: '${importedFoodIdPrefix('2026-05-03')}'
-                  '_csv_2026-05-03|lunch|Apple|$cells#0',
-              date: '2026-05-03',
-              meal: 'lunch',
-              label: 'Apple'));
-      await importFoodCsv('Date,Meal,Name\n$row\n25/03/2026,Lunch,Pear\n');
+      const row = '05/03/2026,Lunch,Apple', proof = '25/03/2026,Lunch,Pear';
+      // Each row in a file of its own reads as it did before.
+      await importFoodCsv('Date,Meal,Name\n$row\n');
+      await importFoodCsv('Date,Meal,Name\n$proof\n');
+      expect(await NutritionDb.entriesForDay(db, '2026-05-03'), hasLength(1));
+      await importFoodCsv('Date,Meal,Name\n$row\n$proof\n');
       expect(await NutritionDb.entriesForDay(db, '2026-05-03'), isEmpty);
       expect(await NutritionDb.entriesForDay(db, '2026-03-05'), hasLength(1));
+      expect(await NutritionDb.entriesForDay(db, '2026-03-25'), hasLength(1));
+    });
+
+    test('a day-first file leaves the same row of a month-first file alone',
+        () async {
+      final db = await LocalDb.instance;
+      await importFoodCsv('Date,Meal,Name\n03/04/2026,Lunch,Bread\n');
+      await importFoodCsv('Date,Meal,Name\n'
+          '25/03/2026,Lunch,Apple\n03/04/2026,Lunch,Bread\n');
+      expect(await NutritionDb.entriesForDay(db, '2026-03-04'), hasLength(1));
+      expect(await NutritionDb.entriesForDay(db, '2026-04-03'), hasLength(1));
     });
   });
 }
