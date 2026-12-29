@@ -3375,6 +3375,16 @@ void main() {
       expect(find.text('12'), findsOneWidget);
     });
 
+    test('a stored 0 kg on a bodyweight lift is a bodyweight set', () {
+      double? load(String key, num? kg) => strengthLogFrom([
+            {'exercise_key': key, 'reps': 5, 'load_kg': kg}
+          ]).sets.single.loadKg;
+      expect(load('pull_up', 0), isNull);
+      expect(load('pull_up', 20), 20);
+      expect(load('bench_press', 0), 0);
+      expect(load('bench_press', null), isNull);
+    });
+
     testWidgets('weight on a bodyweight lift is added to the body, from zero',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
