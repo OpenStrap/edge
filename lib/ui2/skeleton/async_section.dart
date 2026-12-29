@@ -653,6 +653,11 @@ class _RenderPending extends RenderProxyBox {
     _visibility.layer = layer;
   }
   final _visibility = LayerHandle<OffsetLayer>();
+
+  /// [paint] always pushes a layer. Without this an ancestor that scales or
+  /// clips does it on a canvas the layer does not inherit, and it is lost.
+  @override
+  bool get alwaysNeedsCompositing => true;
   late final VoidCallback _removeComposition;
 
   bool _pulseActive, _listening = false;
