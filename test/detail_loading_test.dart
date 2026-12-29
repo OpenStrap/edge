@@ -25,6 +25,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/models/activity_suggestion.dart';
 import 'package:path/path.dart' as p;
 
 class _Held extends LocalRepository implements CustomChartSource {
@@ -62,6 +63,9 @@ class _Held extends LocalRepository implements CustomChartSource {
     int? to,
     Set<String> signals = const {},
   }) => _read();
+  // The spotted list on Naps loads on its own.
+  @override
+  Future<List<ActivitySuggestion>> pendingActivities() async => const [];
 }
 
 void main() {
@@ -123,7 +127,8 @@ void main() {
           ),
         );
         await t.pump(const Duration(seconds: 1));
-        expect(repo.reads, 1);
+        // Health's Overview is two reads: the night's and the day's.
+        expect(repo.reads, screen is HealthScreen ? 2 : 1);
         expect(find.bySemanticsLabel('Loading'), findsOneWidget);
         expect(find.text('Try again'), findsNothing);
         repo.gate.complete();

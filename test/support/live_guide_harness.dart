@@ -28,14 +28,16 @@ class GuideFakeRepo extends LocalRepository {
   final bool withWorkout;
   /// Two auto-detected bouts waiting for an answer (guide #4's Today card).
   final bool withPending;
-  /// With [withPending], only the nap waits (one row to review, so "Discard" is unambiguous).
+  /// With [withPending], only one workout waits (one row to review, so "Discard" is unambiguous).
   final bool singlePending; GuideFakeRepo({this.sleepSource = 'auto', this.withWorkout = true, this.withPending = true, this.singlePending = false});
   static int _at(int hour, int minute, {int daysAgo = 0}) { final n = DateTime.now();
     return DateTime(n.year, n.month, n.day - daysAgo, hour, minute).millisecondsSinceEpoch ~/ 1000; }
   @override Future<List<ActivitySuggestion>> pendingActivities() async => withPending ? [
           ActivitySuggestion(id: 'n1', kind: ActivityKind.nap, startTs: _at(13, 5, daysAgo: 1), endTs: _at(13, 45, daysAgo: 1), revision: 0),
           ActivitySuggestion( id: 'w1', kind: ActivityKind.workout, startTs: _at(17, 30, daysAgo: 1), endTs: _at(18, 10, daysAgo: 1),
-            revision: 0, details: const {'sport': 'running', 'peak_bpm': 168, 'avg_bpm': 141}, ), ].take(singlePending ? 1 : 2).toList() : const []; @override
+            revision: 0, details: const {'sport': 'running', 'peak_bpm': 168, 'avg_bpm': 141}, ),
+          ActivitySuggestion(id: 'w2', kind: ActivityKind.workout, startTs: _at(8, 0, daysAgo: 2), endTs: _at(8, 40, daysAgo: 2),
+            revision: 0, details: const {'sport': 'running', 'peak_bpm': 160, 'avg_bpm': 138}), ].skip(singlePending ? 1 : 0).take(singlePending ? 1 : 3).toList() : const []; @override
   Future<Map<String, dynamic>> getChart(String metric, {int? from, int? to, Set<String> signals = const {}}) async => const {'points': []};
   // Read by For you's Time in zones card under Settings › Vitals only.
   @override Future<List<int>?> getDayZoneMinutes(String date) async => null;

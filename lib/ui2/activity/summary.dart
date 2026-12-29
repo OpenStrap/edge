@@ -55,6 +55,7 @@ import '../charts.dart';
 import '../grammar.dart';
 import '../paint_activity.dart';
 import '../profile/profile.dart';
+import '../screens/coach.dart' show AskCoachRow;
 import '../screens/detail_load.dart'
     show About, DetailLoad, LoadCause, SectionValue;
 import '../screens/home_screen.dart' show unitsOf;
@@ -395,6 +396,34 @@ double? parseEnteredDistance(String text, UnitsController? u) {
   return m <= kMaxEnteredDistanceM ? m : null;
 }
 
+Future<bool> confirmDeleteSet(BuildContext context) async {
+  final p = P.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          backgroundColor: p.card,
+          title: Text(uiText(context, 'Delete set'),
+              style: F.head.copyWith(color: p.ink)),
+          content: Text(uiText(context, 'Delete this set?'),
+              style: F.body.copyWith(color: p.ink2)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(false),
+              child: Text(AppLocalizations.of(context)?.actionCancel ?? 'Cancel',
+                  style: F.body.copyWith(color: p.ink2)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(c).pop(true),
+              child: Text(uiText(context, 'Delete'),
+                  style: F.body.copyWith(
+                      color: p.on(C.red), fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+}
+
 Future<EditSetResult?> showEditSetDialog(
   BuildContext context, {
   required LoggedSet set,
@@ -620,40 +649,7 @@ Future<EditSetResult?> showEditSetDialog(
               children: [
                 Pressable(
                   onTap: () async {
-                    final confirm = await showDialog<bool>(
-                      context: ctx,
-                      builder: (confCtx) => AlertDialog(
-                        backgroundColor: p.card,
-                        title: Text(
-                          uiText(context, 'Delete set'),
-                          style: F.head.copyWith(color: p.ink),
-                        ),
-                        content: Text(
-                          uiText(context, 'Delete this set?'),
-                          style: F.body.copyWith(color: p.ink2),
-                        ),
-                        actions: [
-                          TextButton(
-                            onPressed: () => Navigator.of(confCtx).pop(false),
-                            child: Text(
-                              l?.actionCancel ?? 'Cancel',
-                              style: F.body.copyWith(color: p.ink2),
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => Navigator.of(confCtx).pop(true),
-                            child: Text(
-                              uiText(context, 'Delete'),
-                              style: F.body.copyWith(
-                                color: p.on(C.red),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                    if (confirm == true && dc.mounted) {
+                    if (await confirmDeleteSet(ctx) && dc.mounted) {
                       Navigator.of(dc).pop(const EditSetResult.delete());
                     }
                   },
@@ -2216,6 +2212,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   List<Widget> _overview(BuildContext c, P p) {
     final hero = _hero();
     final l = AppLocalizations.of(c);
+    final startedAt = '${displayDate(c, r.start)}, '
+        '${MaterialLocalizations.of(c).formatTimeOfDay(TimeOfDay.fromDateTime(r.start), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(c))}';
     return [
       if (widget.ghost != null) ...[widget.ghost!, const SizedBox(height: S.x5)],
       if (unsaved) ...[
@@ -2281,6 +2279,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         const SizedBox(height: S.x3),
         _rpePrompt(p),
       ],
+      // Not before it is saved, nor a private one: the coach reads the stored
+      // sessions that are not private.
+      if (!unsaved && !r.private)
+        // With its start time: a day can hold two of the same activity.
+        AskCoachRow(l?.askCoachWorkout(a.displayName(c), startedAt) ??
+            'How does my ${a.displayName(c)} on $startedAt '
+                'compare with my last few?'),
       ..._body(c, p),
       // Zones belong to any session that banked a split — a lift and a yoga
       // class have heart-rate zones too.

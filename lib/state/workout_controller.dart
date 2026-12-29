@@ -996,6 +996,12 @@ class WorkoutController {
   /// what accrues in that wait would be saved beside the earlier end time.
   final Expando<DateTime> _stopBoundary = Expando<DateTime>();
 
+  /// A stop has taken its end time and not failed: nothing after it counts.
+  bool get stopping {
+    final w = activeWorkout;
+    return w != null && _stopBoundary[w] != null;
+  }
+
   /// The last session a stop dropped as too short (B7), so Finish can tell a
   /// drop from a save without reading the row back.
   String? droppedSessionId;

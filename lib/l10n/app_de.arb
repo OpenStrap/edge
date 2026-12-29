@@ -588,6 +588,11 @@
   "roughNightDoNotAskAgain": "Nicht erneut fragen",
   "roughNightSeveralMoved": "Mehrere nächtliche Werte haben sich gleichzeitig verändert",
   "roughNightJoinLast": "{rest} und {last}",
+  "roughNightDrinkAsk": "Hast du gestern Abend Alkohol getrunken?",
+  "roughNightDrinkYes": "Ja",
+  "roughNightDrinkNo": "Nein",
+  "roughNightDrinkHeading": "So hat es deine Nacht beeinflusst",
+  "roughNightDrinkRow": "{name} {value}, sonst {usual} ({delta})",
   "driverBreakdownHigherThanUsual": "Höher als sonst",
   "driverBreakdownLowerThanUsual": "Niedriger als sonst",
   "driverBreakdownRightOnUsual": "{now} · genau wie sonst",
@@ -2387,6 +2392,7 @@
   "activityLiveNextExercise": "Nächste Übung",
   "activityLiveNextLabel": "ALS NÄCHSTES",
   "activityLiveNextPose": "Nächste Haltung",
+  "activityLivePreviousPose": "Vorherige Haltung",
   "activityLiveNextRest": "Pause · {time}",
   "activityLiveNextWork": "Arbeit · {time}",
   "activityLiveNoHrBody": "Das Band ist nicht verbunden, daher kommen für dieses Training keine Werte an.",
@@ -2456,6 +2462,8 @@
   "activityLiveWorkWord": "Arbeit",
   "activityLiveYouLabel": "DU",
   "activityLiveZoneLabel": "Zone {z}",
+  "activityLiveLogSetNumber": "Satz {n} erfassen",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Satz erfassen",
   "activityLiveRestOverAnnounce": "Pause vorbei",
   "activityLiveSkipRest": "Pause überspringen",
@@ -2578,9 +2586,12 @@
   "settingsAlarmNightCheckRowTitle": "Hinweis ohne Wecker",
   "settingsAlarmNightCheckRowSub": "Um 19 Uhr ein Hinweis an Abenden, an denen kein Wecker gestellt ist – sonst still",
   "settingsAlertMeAtRowTitle": "Warnen bei",
-  "settingsAlertMeAtRowSub": "Warnt, wenn der Akku des Bands unter diesen Stand fällt",
+  "settingsBatteryLevelsRowSub": "Eine Warnung bei jeder Stufe, während das Band sich entlädt",
+  "settingsBatteryLevelsOff": "Aus",
+  "settingsBatteryLevelsSheetTitle": "Warnungen bei niedrigem Akku",
+  "settingsBatteryLevelsSheetNote": "Jede aktivierte Stufe warnt einmal, wenn der Akku des Bands darunter fällt. Sie warnt erneut nach dem Laden oder wenn der Akku wieder 10 Punkte darüber liegt.",
   "settingsRecoveryReadyRowTitle": "Erholung verfügbar",
-  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist",
+  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist oder sich dein Athletentyp ändert",
   "settingsWeeklyLookbackRowTitle": "Wochenrückblick",
   "settingsWeeklyLookbackRowSub": "Sonntagabend – aber nur, wenn es in der Woche wirklich etwas Auffälliges gab. Die meisten Wochen sind ruhig",
   "settingsDetectedWorkoutsRowTitle": "Erkannte Trainings",
@@ -3971,7 +3982,7 @@
   "healthWearNotUpdatedSince": "nicht aktualisiert seit {time}",
   "dayStrainWornAsOf": "Getragen, Stand {time}",
   "bandStatusFirmwareLockedTitle": "Die Firmware des Bands hält wahrscheinlich seine Daten zurück",
-  "bandStatusFirmwareLockedReason": "Dieses Band läuft mit WHOOP-Firmware 50.43. Sie kann sich verbinden und der App antworten, aber keine Aufzeichnungen und keine Live-Herzfrequenz senden, solange kein von WHOOP signiertes Mitgliedschafts-Token auf dem Band ist. Das ist ein möglicher Grund, warum keine Daten ankommen. OpenStrap kann dieses Token nicht ausstellen. Alles, was hier schon gespeichert ist, bleibt erhalten.",
+  "bandStatusFirmwareLockedReason": "Dieses Band läuft mit WHOOP-Firmware 50.43/50.44. Sie kann sich verbinden und der App antworten, aber keine Aufzeichnungen und keine Live-Herzfrequenz senden, solange kein von WHOOP signiertes Mitgliedschafts-Token auf dem Band ist. Das ist ein möglicher Grund, warum keine Daten ankommen. OpenStrap kann dieses Token nicht ausstellen. Alles, was hier schon gespeichert ist, bleibt erhalten.",
   "bandStatusFirmwareLockedFix": "Liegt es an der Firmware, lässt sich das in der App nicht ändern, und der Hinweis verschwindet, sobald das Band wieder Aufzeichnungen sendet",
   "guideTapMarker": "tippen",
   "guideScrollMarker": "scrollen",
@@ -4085,7 +4096,7 @@
   "guideRemoveSavedTitle": "Schon gespeichert?",
   "guideRemoveSavedBody": "Öffne den Tab **{sleep}** und tippe auf **{naps}**. Tippe bei einem vom Band erkannten Nickerchen auf **{notNap}**, bei einem selbst eingetragenen auf **{delete}**.",
   "guideRemoveMissingTitle": "„{card}“ nicht zu sehen?",
-  "guideRemoveMissingBody": "Die Karte erscheint nur, solange etwas auf deine Antwort wartet. Ist sie beantwortet, findest du Nickerchen unter **{sleep}** > **{naps}** und Trainings unter **{activity}** > **{history}**.",
+  "guideRemoveMissingBody": "Hier warten nur Trainings, und nur bis du antwortest. Nickerchen, erkannt oder gespeichert, findest du unter **{sleep}** > **{naps}**. Gespeicherte Trainings stehen unter **{activity}** > **{history}**.",
   "guideFixTimesTitle": "So korrigierst du deine Schlafzeiten",
   "guideFixTimesStep1": "Tippe im Tab **{tab}** unter deiner letzten Nacht auf **{change}**. Dort steht **{set}**, bis du die Zeiten selbst festgelegt hast. Du wirst gefragt, wann du ins Bett gegangen bist und dann, wann du aufgestanden bist.",
   "guideFixTimesStep2": "Zum Rückgängigmachen tippe auf **{back}**. Die Nacht bekommt wieder die Zeiten, die die App erkannt hat.",
@@ -4104,7 +4115,7 @@
   "guideStartStep1": "Tippe im Tab **{tab}** auf die Karte **{card}**.",
   "guideStartStep2": "Such dir deine Aktivität: Tippe in **{search}** etwas ein oder wähle eine aus der Liste.",
   "guideStartStep3": "Prüfe die Angaben und tippe dann auf **{start}**.",
-  "guideStartStep4": "Zum Beenden tippe auf das rote Quadrat (**{finish}**). Du landest in der Zusammenfassung deines Trainings.",
+  "guideStartStep4": "Zum Beenden tippe auf das rote Quadrat (**{finish}**). Beim Krafttraining tippe auf **{pause}**, dann auf **{finish}** und bestätige. Du landest in der Zusammenfassung deines Trainings.",
   "guideStartNoBandTitle": "Kein Band verbunden?",
   "guideStartNoBandBody": "Du kannst trotzdem ein Training starten. Ein nicht verbundenes Band liefert keine Herzfrequenz, ein anderer verbundener Herzfrequenzsensor kann sie aber liefern.",
   "guideStartPauseTitle": "Pause nötig?",
@@ -4178,7 +4189,7 @@
   "coachSignInOpenRouter": "Mit OpenRouter anmelden",
   "healthShareDoctorReport": "Bericht für deinen Arzt teilen",
   "profileConnectedApps": "Verbindungen",
-  "profileConnectedAppsSub": "KI-Coach, Gesundheits-Apps, intervals.icu, Wetter, Kalender, Hue",
+  "profileConnectedAppsSub": "Gesundheits-Apps, intervals.icu, Wetter, Kalender, Hue",
   "connectedAppsSendLast7": "Die letzten 7 Tage jetzt senden",
   "connectedAppsDisconnect": "Trennen",
   "connectedAppsConnectIntervals": "intervals.icu verbinden",
@@ -4464,6 +4475,65 @@
       }
     }
   },
+  "atypeTitle": "Athletentyp",
+  "atypeMeasured": "{count} von 3 gemessen",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Noch kein Typ",
+  "atypeNoneBody": "Ein Typ braucht alle drei Werte unten. {count} von 3 gemessen.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Deine drei Werte",
+  "atypeEngine": "Leistung",
+  "atypeRebound": "Regeneration",
+  "atypeDurability": "Ausdauer",
+  "atypeHigh": "Hoch",
+  "atypeLow": "Niedrig",
+  "atypeNeedsEngine": "Braucht ein paar Läufe im Freien mit Route und Herzfrequenz sowie Alter und Geschlecht im Profil",
+  "atypeNeedsRebound": "Braucht 3 Workouts mit Herzfrequenz für mindestens eine Minute nach dem Ende",
+  "atypeNeedsDurability": "Braucht 3 gleichmäßige Einheiten ab 30 Minuten mit Herzfrequenz: Laufen, Gehen, Radfahren oder Rudern",
+  "atypeClosest": "Nächste mögliche Änderung: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Geschätzt aus deinen Daten der letzten 90 Tage. Passt sich an dein Training an.",
+  "atypeChangedTitle": "Dein Athletentyp hat sich geändert",
+  "atypeChangedBody": "Von {old} zu {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Hohe Leistung, schnelle Regeneration, starke Ausdauer.",
+  "atypeRaider": "Hohe Leistung und schnelle Regeneration; die Ausdauer kann noch wachsen.",
+  "atypeKnight": "Hohe Leistung und starke Ausdauer; die Regeneration kann noch besser werden.",
+  "atypeBerserker": "Hohe Leistung; Regeneration und Ausdauer können noch wachsen.",
+  "atypeRanger": "Schnelle Regeneration und starke Ausdauer; die Leistung kann noch wachsen.",
+  "atypeNinja": "Schnelle Regeneration; Leistung und Ausdauer können noch wachsen.",
+  "atypeGuardian": "Starke Ausdauer; Leistung und Regeneration können noch wachsen.",
+  "atypeAdventurer": "Leistung, Regeneration und Ausdauer können alle noch wachsen.",
   "focusTimerTitle": "Fokus-Timer",
   "focusTimerDone": "Die Zeit ist um.",
   "focusTimerMeta": "Sendet etwa zur Endzeit eine Benachrichtigung; Android kann sie im Energiesparmodus verzögern. Dein Band vibriert nur, solange die App noch läuft und das Band verbunden ist.",
@@ -4822,6 +4892,16 @@
   "alarmNotConnectedOfflineBody": "Änderungen werden gespeichert und beim nächsten Verbinden an das Band gesendet. Der Vibrationstest braucht eine Verbindung.",
   "alarmSameDayNote": "Das Band speichert jeweils nur einen Wecker. Für aufeinanderfolgende Wecker muss das Telefon dazwischen verbunden sein.",
   "guideAlarmAddStep": "Tippe unter **{group}** auf **{add}**, um die Zeit zu wählen, einmalig oder wiederkehrend festzulegen und zu speichern.",
+  "historyPeriodToday": "Heute",
+  "historyPeriod7d": "7 Tage",
+  "historyPeriod30d": "30 Tage",
+  "historyPeriod12m": "12 Monate",
+  "historyTypeAll": "Alle",
+  "historySessionCount": "{count, plural, one{1 Einheit} other{{count} Einheiten}}",
+  "historySessionCountType": "{count, plural, one{1 Einheit} other{{count} Einheiten}} · {type}",
+  "historyNothingInPeriod": "Keine Einheiten in diesem Zeitraum",
+  "historyNoMatch": "Keine Einheiten passen zu diesen Filtern",
+  "historyImportsPartial": "Workouts aus anderen Apps sind evtl. unvollständig: Hier erscheint nur, was synchronisiert wurde",
   "strengthProgressTitle": "Kraftfortschritt",
   "strengthProgressSub": "Verlauf, Volumen und Rekorde für jede Übung",
   "strengthProgressAction": "Fortschritt",
@@ -4873,5 +4953,42 @@
   "streakTierPhoenix": "Phönix",
   "streakDaysUnit": "{n, plural, one{Tag} other{Tage}}",
   "streakDaysCount": "{n, plural, one{{n} Tag} other{{n} Tage}}",
-  "streakTopTier": "Höchste Stufe"
+  "streakTopTier": "Höchste Stufe",
+  "logTitle": "Protokollieren",
+  "logRowSub": "Essen, Wasser, Tagebuch, Medikamente",
+  "logFood": "Essen",
+  "logWater": "Wasser, {ml} ml",
+  "logWaterAdded": "{ml} ml Wasser hinzugefügt",
+  "logJournalMood": "Tagebuch und Stimmung",
+  "logPastWorkout": "Früheres Training",
+  "logStart": "Starten",
+  "logWorkout": "Training",
+  "logEnterYourself": "Oder selbst eingeben",
+  "toolBreathe": "Atmen",
+  "spottedTitle": "Von deinem Band erkannt",
+  "sleepLiveInBedSince": "Im Bett seit",
+  "sleepLiveSavedNap": "Als Nickerchen gespeichert. Die Nacht bleibt unverändert.",
+  "sleepTurnInBy": "Schlafen gehen bis",
+  "askCoachSleep": "Wie war letzte Nacht im Vergleich zu sonst?",
+  "askCoachSleepDay": "Wie war mein Schlaf am {day} im Vergleich zu sonst?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Wie war mein Strain am {day} im Vergleich zu sonst?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachRecovery": "Warum ist meine Erholung {score}?",
+  "askCoachNoRecovery": "Warum wurde meine Erholung nicht bewertet?",
+  "askCoachRecoveryDay": "Warum war meine Erholung am {day} bei {score}?",
+  "@askCoachRecoveryDay": {"placeholders": {"score": {"type": "int"}, "day": {"type": "String"}}},
+  "askCoachNoRecoveryDay": "Warum wurde meine Erholung am {day} nicht bewertet?",
+  "@askCoachNoRecoveryDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrain": "Wie viel sollte ich heute noch machen?",
+  "askCoachWorkout": "Wie schneidet mein Training ({activity}, {date}) im Vergleich zu den letzten ab?",
+  "healthTabAllMeasures": "Alle Messwerte",
+  "healthYourDay": "Dein Tag",
+  "healthTools": "Werkzeuge",
+  "healthCompare": "Vergleichen",
+  "healthLogsAndNumbers": "Deine Einträge und deine Werte",
+  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert",
+  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen.",
+  "settingsCountRepsRowTitle": "Wiederholungen zählen",
+  "settingsCountRepsRowSub": "Zählt Curls und Trizeps am Arm mit dem Band und trägt jeden Satz ein. Experimentell, Zahlen können falsch sein"
 }

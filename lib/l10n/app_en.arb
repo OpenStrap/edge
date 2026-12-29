@@ -2806,6 +2806,40 @@
       }
     }
   },
+  "roughNightDrinkAsk": "Had a drink last night?",
+  "@roughNightDrinkAsk": {
+    "description": "Rough Night card: question asked when the night moved without a skin temperature rise."
+  },
+  "roughNightDrinkYes": "Yes",
+  "@roughNightDrinkYes": {
+    "description": "Rough Night card: answer to the drink question, a drink was had."
+  },
+  "roughNightDrinkNo": "No",
+  "@roughNightDrinkNo": {
+    "description": "Rough Night card: answer to the drink question, no drink was had."
+  },
+  "roughNightDrinkHeading": "How it affected your night",
+  "@roughNightDrinkHeading": {
+    "description": "Rough Night card: heading over the measurements that moved, once the user said they had a drink."
+  },
+  "roughNightDrinkRow": "{name} {value}, usually {usual} ({delta})",
+  "@roughNightDrinkRow": {
+    "description": "Rough Night card: one measurement that moved, e.g. 'Resting heart rate 61, usually 54 (+7 bpm)'. {delta} is already signed and carries its unit.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Higher than your usual",
   "@driverBreakdownHigherThanUsual": {
     "description": "Driver breakdown: non-numeric input (e.g. skin temp) moved up vs usual."
@@ -11737,6 +11771,10 @@
   "@activityLiveNextPose": {
     "description": "Live flow (yoga) screen: button to advance to the next pose."
   },
+  "activityLivePreviousPose": "Previous pose",
+  "@activityLivePreviousPose": {
+    "description": "Live flow (yoga) screen: button back to the pose before."
+  },
   "activityLiveNextRest": "Rest · {time}",
   "@activityLiveNextRest": {
     "description": "Live interval screen: 'Rest · {time}' preview of the upcoming rest phase.",
@@ -12100,6 +12138,8 @@
       }
     }
   },
+  "activityLiveLogSetNumber": "Log set {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Log set",
   "@activityLiveLogSet": {
     "description": "Live strength screen: button that banks the current set."
@@ -12666,15 +12706,27 @@
   "@settingsAlertMeAtRowTitle": {
     "description": "Notification row title for the low-battery threshold"
   },
-  "settingsAlertMeAtRowSub": "Warn when the band drops under this charge level",
-  "@settingsAlertMeAtRowSub": {
-    "description": "Notification row subtitle for the low-battery threshold"
+  "settingsBatteryLevelsRowSub": "One warning at each level as the band drains",
+  "@settingsBatteryLevelsRowSub": {
+    "description": "Notification row subtitle for the low-battery alert levels"
+  },
+  "settingsBatteryLevelsOff": "Off",
+  "@settingsBatteryLevelsOff": {
+    "description": "Value shown on the low-battery row when every level is turned off"
+  },
+  "settingsBatteryLevelsSheetTitle": "Low battery alerts",
+  "@settingsBatteryLevelsSheetTitle": {
+    "description": "Title of the sheet that turns low-battery alert levels on and off"
+  },
+  "settingsBatteryLevelsSheetNote": "Each level you turn on warns once as the band drains past it. It warns again after the band is charged, or after the battery climbs 10 points above it.",
+  "@settingsBatteryLevelsSheetNote": {
+    "description": "Explanation at the top of the low-battery levels sheet"
   },
   "settingsRecoveryReadyRowTitle": "Recovery ready",
   "@settingsRecoveryReadyRowTitle": {
     "description": "Notification row title for the morning recovery-ready alert"
   },
-  "settingsRecoveryReadyRowSub": "One note when your morning recovery score lands",
+  "settingsRecoveryReadyRowSub": "A note when your morning recovery score lands or your athlete type changes",
   "@settingsRecoveryReadyRowSub": {
     "description": "Notification row subtitle for the recovery-ready alert"
   },
@@ -18032,7 +18084,7 @@
   "@bandStatusFirmwareLockedTitle": {
     "description": "BandStatus card title: band firmware 50.43 withholds all data until a WHOOP membership token is on it"
   },
-  "bandStatusFirmwareLockedReason": "This band runs WHOOP firmware 50.43, which can connect and answer the app but send no recordings or live heart rate until a WHOOP-signed membership token is on it. That is one possible reason no data is arriving. OpenStrap cannot issue that token. Everything already saved here is safe.",
+  "bandStatusFirmwareLockedReason": "This band runs WHOOP firmware 50.43/50.44, which can connect and answer the app but send no recordings or live heart rate until a WHOOP-signed membership token is on it. That is one possible reason no data is arriving. OpenStrap cannot issue that token. Everything already saved here is safe.",
   "@bandStatusFirmwareLockedReason": {
     "description": "BandStatus card body: band firmware 50.43 withholds all data until a WHOOP membership token is on it"
   },
@@ -18513,7 +18565,7 @@
       }
     }
   },
-  "guideRemoveMissingBody": "The card is only there while something is waiting for your answer. Once it has been answered, look under **{sleep}** > **{naps}** for naps, or **{activity}** > **{history}** for workouts.",
+  "guideRemoveMissingBody": "Only workouts wait here, and only until you answer. Naps, spotted or saved, are under **{sleep}** > **{naps}**. Saved workouts are under **{activity}** > **{history}**.",
   "@guideRemoveMissingBody": {
     "description": "Footer card body. Bold words are in-app labels; > separates the taps.",
     "placeholders": {
@@ -18691,14 +18743,15 @@
       }
     }
   },
-  "guideStartStep4": "To stop, tap the red square (**{finish}**). You land on the summary of your session.",
+  "guideStartStep4": "To stop, tap the red square (**{finish}**). In a strength workout, tap **{pause}**, then **{finish}**, and confirm. You land on the summary of your session.",
   "@guideStartStep4": {
-    "description": "Step 4 caption. {finish} is the accessibility label of the red stop button.",
+    "description": "Step 4 caption. {finish} is the label of the finish button: a red square, or the button a paused strength workout shows.",
     "placeholders": {
       "finish": {
         "type": "String",
         "description": "Accessibility label of the finish button"
-      }
+      },
+      "pause": {"type": "String", "description": "Label of the pause button"}
     }
   },
   "guideStartNoBandTitle": "No band connected?",
@@ -19001,7 +19054,7 @@
   "@profileConnectedApps": {
     "description": "Profile row that opens the screen for connecting other services"
   },
-  "profileConnectedAppsSub": "AI coach, health apps, intervals.icu, weather, calendar, Hue",
+  "profileConnectedAppsSub": "Health apps, intervals.icu, weather, calendar, Hue",
   "@profileConnectedAppsSub": {
     "description": "Subtitle of the Connections row in Profile"
   },
@@ -20311,6 +20364,123 @@
       }
     }
   },
+  "atypeTitle": "Athlete type",
+  "@atypeTitle": {
+    "description": "Athlete type: Health card and screen title."
+  },
+  "atypeMeasured": "{count} of 3 measured",
+  "@atypeMeasured": {
+    "description": "Health card line while some of the three axes are unknown.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "No type yet",
+  "@atypeNoneTitle": {
+    "description": "Status card title when no type can be given."
+  },
+  "atypeNoneBody": "A type needs all three readings below. {count} of 3 measured.",
+  "@atypeNoneBody": {
+    "description": "Status card body when no type can be given.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Your three readings",
+  "@atypeReadings": {
+    "description": "Section title over the three axes."
+  },
+  "atypeEngine": "Power",
+  "@atypeEngine": {
+    "description": "Axis name, a game stat: aerobic power (VO2max)."
+  },
+  "atypeRebound": "Regen",
+  "@atypeRebound": {
+    "description": "Axis name, a game stat: how fast heart rate falls after effort. Not the app's daily Recovery score: do not use that word."
+  },
+  "atypeDurability": "Endurance",
+  "@atypeDurability": {
+    "description": "Axis name, a game stat: heart rate holding steady over a long effort."
+  },
+  "atypeHigh": "High",
+  "@atypeHigh": {
+    "description": "The axis is on its high side."
+  },
+  "atypeLow": "Low",
+  "@atypeLow": {
+    "description": "The axis is on its low side."
+  },
+  "atypeNeedsEngine": "Needs a few outdoor runs with a route and heart rate, and your age and sex in Profile",
+  "atypeNeedsRebound": "Needs 3 workouts with heart rate for at least a minute after they end",
+  "atypeNeedsDurability": "Needs 3 steady runs, walks, rides or rows of 30 minutes or more, with heart rate",
+  "atypeClosest": "Closest change: {axis}",
+  "@atypeClosest": {
+    "description": "The axis nearest its threshold; axis is one of the axis names.",
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Estimated from your last 90 days of data. Adapts as you train.",
+  "@atypeWindow": {
+    "description": "Closing line."
+  },
+  "atypeChangedTitle": "Your athlete type changed",
+  "@atypeChangedTitle": {
+    "description": "Notification title when the athlete type changes."
+  },
+  "atypeChangedBody": "{old} to {type}. {line}",
+  "@atypeChangedBody": {
+    "description": "Notification body: the old type, the new type, and the new type's one-line description.",
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "High power, fast regen, strong endurance.",
+  "@atypeGladiator": {
+    "description": "One-line description of the type Gladiator."
+  },
+  "atypeRaider": "High power and fast regen; endurance has room to grow.",
+  "@atypeRaider": {
+    "description": "One-line description of the type Raider."
+  },
+  "atypeKnight": "High power and strong endurance; regen has room to grow.",
+  "@atypeKnight": {
+    "description": "One-line description of the type Knight."
+  },
+  "atypeBerserker": "High power; regen and endurance have room to grow.",
+  "@atypeBerserker": {
+    "description": "One-line description of the type Berserker."
+  },
+  "atypeRanger": "Fast regen and strong endurance; power has room to grow.",
+  "@atypeRanger": {
+    "description": "One-line description of the type Ranger."
+  },
+  "atypeNinja": "Fast regen; power and endurance have room to grow.",
+  "@atypeNinja": {
+    "description": "One-line description of the type Ninja."
+  },
+  "atypeGuardian": "Strong endurance; power and regen have room to grow.",
+  "@atypeGuardian": {
+    "description": "One-line description of the type Guardian."
+  },
+  "atypeAdventurer": "Power, regen and endurance all have room to grow.",
+  "@atypeAdventurer": {
+    "description": "One-line description of the type Adventurer."
+  },
   "focusTimerTitle": "Focus timer",
   "@focusTimerTitle": {
     "description": "Focus timer: focusTimerTitle"
@@ -21097,6 +21267,26 @@
   "@alarmSameDayNote": {"description": "Honesty note shown when multiple alarms are enabled on the same day."},
   "guideAlarmAddStep": "Under **{group}**, tap **{add}** to pick the time, choose one-time or recurring days, and save.",
   "@guideAlarmAddStep": {"description": "Step 2 of the alarm live guide.", "placeholders": {"group": {"type": "String"}, "add": {"type": "String"}}},
+  "historyPeriodToday": "Today",
+  "@historyPeriodToday": {"description": "History period chip: sessions from today only."},
+  "historyPeriod7d": "7 days",
+  "@historyPeriod7d": {"description": "History period chip: today and the previous 6 days."},
+  "historyPeriod30d": "30 days",
+  "@historyPeriod30d": {"description": "History period chip: today and the previous 29 days."},
+  "historyPeriod12m": "12 months",
+  "@historyPeriod12m": {"description": "History period chip: the same date one year ago through today."},
+  "historyTypeAll": "All",
+  "@historyTypeAll": {"description": "History activity-type chip that shows every activity type."},
+  "historySessionCount": "{count, plural, =1{1 session} other{{count} sessions}}",
+  "@historySessionCount": {"description": "Count line under the History chips when all types are shown.", "placeholders": {"count": {"type": "int"}}},
+  "historySessionCountType": "{count, plural, =1{1 session} other{{count} sessions}} · {type}",
+  "@historySessionCountType": {"description": "Count line under the History chips for one activity type; {type} is the activity's display name.", "placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
+  "historyNothingInPeriod": "No sessions in this period",
+  "@historyNothingInPeriod": {"description": "Shown on History when the chosen period and activity type have no sessions."},
+  "historyNoMatch": "No sessions match these filters",
+  "@historyNoMatch": {"description": "Shown on History when an activity-type filter is on and nothing in the period matches."},
+  "historyImportsPartial": "Workouts from other apps may be incomplete: only what has been synced shows here",
+  "@historyImportsPartial": {"description": "Muted note on History when 12 months is selected: imported workouts may be incomplete, since only what has been synced from the health store shows."},
   "strengthProgressTitle": "Strength progress",
   "@strengthProgressTitle": {"description": "Title of the per-exercise strength history screen, and of the row that opens it."},
   "strengthProgressSub": "History, volume and records for each exercise",
@@ -21200,5 +21390,71 @@
   "streakDaysCount": "{n, plural, one{{n} day} other{{n} days}}",
   "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}},
   "streakTopTier": "Top tier",
-  "@streakTopTier": {"description": "Share card line when the top tier is held."}
+  "@streakTopTier": {"description": "Share card line when the top tier is held."},
+  "logTitle": "Log",
+  "@logTitle": {"description": "Title of the sheet that logs or starts anything, and of the Home row that opens it. A verb."},
+  "logRowSub": "Food, water, journal, medication",
+  "@logRowSub": {"description": "What the Home log row opens."},
+  "logFood": "Food",
+  "@logFood": {"description": "Short label or question in the reorganised layout: Food"},
+  "logWater": "Water, {ml} ml",
+  "@logWater": {"description": "Short label or question in the reorganised layout: Water, {ml} ml", "placeholders": {"ml": {"type": "int"}}},
+  "logWaterAdded": "{ml} ml of water added",
+  "@logWaterAdded": {"description": "Shown after one tap added water.", "placeholders": {"ml": {"type": "int"}}},
+  "logJournalMood": "Journal and mood",
+  "@logJournalMood": {"description": "Short label or question in the reorganised layout: Journal and mood"},
+  "logPastWorkout": "Past workout",
+  "@logPastWorkout": {"description": "Short label or question in the reorganised layout: Past workout"},
+  "logStart": "Start",
+  "@logStart": {"description": "Heading over things the user can start now, such as a workout or a timer."},
+  "logWorkout": "Workout",
+  "@logWorkout": {"description": "Short label or question in the reorganised layout: Workout"},
+  "logEnterYourself": "Or enter it yourself",
+  "@logEnterYourself": {"description": "Short label or question in the reorganised layout: Or enter it yourself"},
+  "toolBreathe": "Breathe",
+  "@toolBreathe": {"description": "Short label or question in the reorganised layout: Breathe"},
+  "spottedTitle": "Spotted by your band",
+  "@spottedTitle": {"description": "Short label or question in the reorganised layout: Spotted by your band"},
+  "sleepLiveInBedSince": "In bed since",
+  "@sleepLiveInBedSince": {"description": "Label above a large clock time."},
+  "sleepLiveSavedNap": "Saved as a nap. The night stays as it was.",
+  "@sleepLiveSavedNap": {"description": "Short label or question in the reorganised layout: Saved as a nap. The night stays as it was."},
+  "sleepTurnInBy": "Turn in by",
+  "@sleepTurnInBy": {"description": "Label before a bedtime, such as 22:40."},
+  "askCoachSleep": "How was last night against my usual?",
+  "@askCoachSleep": {"description": "Short label or question in the reorganised layout: How was last night against my usual?"},
+  "askCoachSleepDay": "How was my sleep on {day} against my usual?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "How was my strain on {day} against my usual?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachRecovery": "Why is my recovery {score}?",
+  "@askCoachRecovery": {"description": "Short label or question in the reorganised layout: Why is my recovery {score}?", "placeholders": {"score": {"type": "int"}}},
+  "askCoachNoRecovery": "Why is my recovery not scored?",
+  "askCoachRecoveryDay": "Why was my recovery {score} on {day}?",
+  "@askCoachRecoveryDay": {"placeholders": {"score": {"type": "int"}, "day": {"type": "String"}}},
+  "askCoachNoRecoveryDay": "Why was my recovery not scored on {day}?",
+  "@askCoachNoRecoveryDay": {"placeholders": {"day": {"type": "String"}}},
+  "@askCoachNoRecovery": {"description": "Short label or question in the reorganised layout: Why is my recovery not scored?"},
+  "askCoachStrain": "How much more should I do today?",
+  "@askCoachStrain": {"description": "Short label or question in the reorganised layout: How much more should I do today?"},
+  "askCoachWorkout": "How does my {activity} on {date} compare with my last few?",
+  "@askCoachWorkout": {"description": "A question the user sends to the AI coach, in the first person.", "placeholders": {"activity": {"type": "String"}, "date": {"type": "String"}}},
+  "healthTabAllMeasures": "All measures",
+  "@healthTabAllMeasures": {"description": "Short label or question in the reorganised layout: All measures"},
+  "healthYourDay": "Your day",
+  "@healthYourDay": {"description": "Short label or question in the reorganised layout: Your day"},
+  "healthTools": "Tools",
+  "@healthTools": {"description": "Short label or question in the reorganised layout: Tools"},
+  "healthCompare": "Compare",
+  "@healthCompare": {"description": "Short label or question in the reorganised layout: Compare"},
+  "healthLogsAndNumbers": "Your logs and your numbers",
+  "@healthLogsAndNumbers": {"description": "Short label or question in the reorganised layout: Your logs and your numbers"},
+  "healthWhatChangedSub": "Any day against your own usual",
+  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"},
+  "whyHrvTooNoisy": "Beat timing was too noisy to measure HRV for this night.",
+  "@whyHrvTooNoisy": {
+    "description": "Why a night has no HRV: the beat-to-beat intervals were too noisy"
+  },
+  "settingsCountRepsRowTitle": "Count reps",
+  "settingsCountRepsRowSub": "Counts curls and triceps on the band arm and logs each set. Experimental, numbers may be wrong"
 }

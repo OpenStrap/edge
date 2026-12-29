@@ -26,6 +26,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
 
 import 'app_lock.dart';
+import '../exercise3d/clip_store.dart';
+import '../exercise3d/exercise_clips.dart';
 import '../voice/voice_store.dart';
 import '../ai/ai_prefs.dart';
 import 'locale_controller.dart';
@@ -64,6 +66,8 @@ import '../cloud/companion_client.dart';
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
+import '../compute/rep_exercises.dart';
+import '../compute/rep_session.dart';
 import '../compute/inputs/canonical.dart'
     show
         activeWearable,
@@ -82,6 +86,7 @@ import '../compute/inputs/measurement_inputs.dart'
         profileWithWeighing,
         profileWithoutStaleWeighing;
 import '../compute/profile.dart';
+import '../health/health_nap_export.dart' show HealthNapExporter;
 import '../data/backup_extras.dart';
 import '../data/day_label.dart';
 import '../data/journal_fields.dart'
@@ -103,6 +108,7 @@ import 'sync_controller.dart';
 import 'stay_awake.dart';
 import 'bedtime_guard.dart';
 import 'back_to_sleep.dart';
+import '../ui2/activity/live.dart' show LiveDraft;
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'live_sleep_policy.dart';
@@ -128,6 +134,7 @@ import '../gps/route_tracker.dart';
 import '../gps/screen_wake.dart';
 import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
+import '../notify/athlete_type_watch.dart' show checkAthleteTypeChange;
 import '../notify/battery_forecast.dart';
 import '../notify/hr_threshold_alert.dart';
 import '../notify/habit_reminders.dart';
@@ -357,7 +364,11 @@ class AppState extends ChangeNotifier {
     log: _log,
     notify: notifyListeners,
     refreshPhoneStepsToday: _refreshPhoneStepsToday,
-    maybeNotifyRecoveryReady: _maybeNotifyRecoveryReady,
+    maybeNotifyRecoveryReady: () async {
+      await _maybeNotifyRecoveryReady();
+      // Its own guards are inside.
+      await checkAthleteTypeChange(user ?? const {}, log: _log);
+    },
     runHealthExport: _runHealthExport,
     healthSyncEnabled: () => healthSyncEnabled,
     telemetryConsent: () => telemetryConsent,
@@ -382,7 +393,20 @@ class AppState extends ChangeNotifier {
     nudgeLive: _liveStreamController.nudge,
     retainHrHold: _liveStreamController.retainHrHold,
     releaseHrHold: _liveStreamController.releaseHrHold,
-    setWorkoutActive: (active) => _deriveScheduler.setWorkoutActive(active),
+    setWorkoutActive: (active) {
+      // Every way a workout ends stops the count, a band double tap too. A
+      // stop that failed resumes the same workout, so its count starts again.
+      final w = activeWorkout;
+      final held = _repsHeld;
+      if (!active) {
+        final key = _repKey, onReps = _onReps;
+        countReps(null, null);
+        if (w != null && key != null) _repsHeld = (w, key, onReps);
+      } else if (held != null && identical(held.$1, w)) {
+        countReps(held.$2, held.$3);
+      }
+      _deriveScheduler.setWorkoutActive(active);
+    },
     notify: notifyListeners,
     log: _log,
     liveHr: () => liveHr,
@@ -677,6 +701,7 @@ class AppState extends ChangeNotifier {
     healthSyncEnabled = prefs.getBool(_kHealthSync) ?? false;
     phoneStepsEnabled = prefs.getBool(_kPhoneSteps) ?? false;
     sleepHmmStagesEnabled = prefs.getBool(kSleepHmmStagesPref) ?? false;
+    countRepsEnabled = prefs.getBool(_kCountReps) ?? false;
     // Pull early without delaying launch. syncPhoneSteps queues a fresh light
     // derive AFTER the sensor rows land, including when an earlier band pass
     // already finished. The screen must not wait for another BLE drain.
@@ -1003,10 +1028,30 @@ class AppState extends ChangeNotifier {
   // Shared with `HealthExporter.exportWorkoutId`, which has to honour this
   // switch from callers that never see this class.
   static const String _kHealthSync = kHealthSyncPref;
+  static const String _kCountReps = 'count_reps';
 
   /// EXPERIMENTAL, default off: the derivation engine re-stages the sleep
   /// window with the HMM classifier (it reads the pref itself on every pass).
   bool sleepHmmStagesEnabled = false;
+
+  /// EXPERIMENTAL, default off: count reps from the band in strength sessions.
+  bool countRepsEnabled = false;
+
+  /// The field moves only once the pref write is accepted.
+  Future<bool> setCountReps(bool on) async {
+    bool saved;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      saved = await prefs.setBool(_kCountReps, on);
+    } catch (e) {
+      _log('[settings] count reps switch not saved: $e');
+      saved = false;
+    }
+    if (!saved) return false;
+    countRepsEnabled = on;
+    notifyListeners();
+    return true;
+  }
 
   /// Toggle the experimental HMM sleep staging. The field moves only once the
   /// pref write is accepted, since the engine reads the pref: a failed write
@@ -1674,6 +1719,7 @@ class AppState extends ChangeNotifier {
     // Read right before the merge, after the await: an overlapping update can
     // change the goal while this one waits.
     final goalBefore = user?['step_goal'];
+    final sexBefore = user?['sex'];
     final before = user;
     final merged = user = {...?user, ...fields};
     try {
@@ -1696,6 +1742,10 @@ class AppState extends ChangeNotifier {
     // steps detail screen one tap away already showed the new one.
     if (fields.containsKey('step_goal') && fields['step_goal'] != goalBefore) {
       bumpInsights();
+    }
+    // The exercise figures come in the body of the profile's sex.
+    if (fields.containsKey('sex') && fields['sex'] != sexBefore) {
+      unawaited(syncExerciseClips());
     }
     return user!;
   }
@@ -2054,6 +2104,7 @@ class AppState extends ChangeNotifier {
       healthShareConsent = false;
       consentChosen = false;
       sleepHmmStagesEnabled = false;
+      countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
       deviceId = '';
@@ -2159,6 +2210,13 @@ class AppState extends ChangeNotifier {
         await VoiceStore.instance.reset();
       } catch (e) {
         _log('[reset] voice reset failed: $e');
+      }
+      // Which figures are on the phone says which exercises were logged.
+      _alsoClips.clear();
+      try {
+        await ClipStore.instance.reset();
+      } catch (e) {
+        _log('[reset] exercise clips reset failed: $e');
       }
 
       // The alarm cache too: wipeAll emptied the table, and a re-pair in this
@@ -2836,6 +2894,7 @@ class AppState extends ChangeNotifier {
     _tapSub = NotificationService.instance.taps.listen(_handleTapRoute);
     unawaited(NotificationService.instance.consumeLaunchRoute());
     unawaited(checkPendingSiriRoute());
+    if (!isHeadless) unawaited(syncExerciseClips());
   }
 
   /// Build the object graph WITHOUT running [_init] and without touching a
@@ -2893,6 +2952,29 @@ class AppState extends ChangeNotifier {
     await _maybeEnableTomorrowAlarmFromSiri();
     final route = await WidgetService.consumePendingRoute();
     if (route != null) _handleTapRoute(route);
+  }
+
+  final Set<String> _alsoClips = {};
+
+  /// Keeps the 3D figures of the exercises logged in the last 30 days on the
+  /// phone and drops the rest. Silent: without a figure the drawing shows.
+  /// [also] is kept while the app runs (the running workout, the gallery's
+  /// samples).
+  Future<void> syncExerciseClips({Iterable<String> also = const []}) async {
+    if (_resetting) return;
+    _alsoClips.addAll(also);
+    try {
+      if (_initDone != null) await _initDone;
+      final since = DateTime.now().subtract(const Duration(days: 30));
+      final logged = await LocalDb.exercisesLoggedSince(since.millisecondsSinceEpoch ~/ 1000);
+      final body = '${user?['sex'] ?? ''}'.toLowerCase() == 'f' ? 'female' : 'male';
+      await ClipStore.instance.sync({
+        for (final key in [...logged, ..._alsoClips])
+          if (exerciseClips[key] case (final name, _)?) '$name-$body',
+      });
+    } catch (e) {
+      _log('[clips] sync failed: $e');
+    }
   }
 
   /// Siri latches the request time even when the app resumes after midnight.
@@ -3940,6 +4022,20 @@ class AppState extends ChangeNotifier {
     final onsetSec = onset.millisecondsSinceEpoch ~/ 1000;
     final offsetSec = offset.millisecondsSinceEpoch ~/ 1000;
     if (offsetSec <= onsetSec) return false;
+    // Under the nap lock, like the live tap: an hour counts as a nap or as the
+    // night, never both.
+    await HealthNapExporter.shared.synchronized(() async {
+      if (await _overlapsNap(onsetSec, offsetSec)) {
+        throw SleepCorrectionUnavailable(date, napOverlap: true);
+      }
+      await _storeSleepOverride(date, onsetSec, offsetSec,
+          source: source, requireSubstrate: requireSubstrate);
+    });
+    return _reanalyzeForOverride(date);
+  }
+
+  Future<void> _storeSleepOverride(String date, int onsetSec, int offsetSec,
+      {String source = 'manual', bool requireSubstrate = true}) async {
     await _requireSleepSubstrate(date,
         sleepSource: source,
         onsetSec: onsetSec,
@@ -3950,7 +4046,6 @@ class AppState extends ChangeNotifier {
       offsetTs: offsetSec,
       source: source,
     );
-    return _reanalyzeForOverride(date);
   }
 
   /// Pending "going to bed" tap, epoch seconds, or null. A pref, not a table:
@@ -3993,7 +4088,17 @@ class AppState extends ChangeNotifier {
     final start = sleepLiveStart;
     if (start == null) return;
     final day = await LocalDb.sleepOverrideDayAt(start);
-    if (day == null || sleepLiveStart != start) return;
+    if (day == null) {
+      final naps = await LocalDb.napEdits(
+          dayLabelOf(DateTime.fromMillisecondsSinceEpoch(start * 1000)));
+      if (naps.any((n) => _isKeptNap(n) && n['start_ts'] == start) &&
+          sleepLiveStart == start) {
+        cancelSleepLive();
+        await reanalyzeForNapEdit();
+      }
+      return;
+    }
+    if (sleepLiveStart != start) return;
     // The process may have died before the re-derive: apply the saved window
     // first, and keep the start pending if that does not land.
     if (await _reanalyzeForOverride(day) && sleepLiveStart == start) {
@@ -4013,12 +4118,30 @@ class AppState extends ChangeNotifier {
     final nowSec = (now ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
     final r = LiveSleepPolicy.resolve(start, nowSec);
     if (r.verdict != LiveSleepVerdict.ok) return r;
-    final rederived = await setSleepOverride(
-      r.dayId,
-      DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000),
-      DateTime.fromMillisecondsSinceEpoch(r.wakeSec * 1000),
-      requireSubstrate: false,
-    );
+    if (LiveSleepPolicy.isNap(r.onsetSec, r.wakeSec,
+        nightEndSec: await _nightEnd(r.dayId))) {
+      // The start stays pending until the user removes the other one or cancels.
+      final verdict = await _saveLiveNap(r);
+      if (verdict != LiveSleepVerdict.ok) return r.refused(verdict);
+      if (sleepLiveStart == start) cancelSleepLive();
+      try {
+        await reanalyzeForNapEdit();
+      } catch (e) {
+        _log('[sleep] nap saved, refresh failed: $e');
+        return r.asNap().withReanalysisFailed();
+      }
+      return r.asNap();
+    }
+    // Under the nap lock, so a nap being saved right now is seen. The
+    // re-derive stays outside it.
+    final stored = await HealthNapExporter.shared.synchronized(() async {
+      if (await _overlapsNap(r.onsetSec, r.wakeSec)) return false;
+      await _storeSleepOverride(r.dayId, r.onsetSec, r.wakeSec,
+          requireSubstrate: false);
+      return true;
+    });
+    if (!stored) return r.refused(LiveSleepVerdict.napOverlap);
+    final rederived = await _reanalyzeForOverride(r.dayId);
     // A new bedtime recorded while the write was in flight stays.
     if (sleepLiveStart == start) cancelSleepLive();
     if (!rederived) return r.withReanalysisFailed();
@@ -4027,6 +4150,92 @@ class AppState extends ChangeNotifier {
       if (n?['has_sleep'] == true) return r.withScored();
     } catch (_) {}
     return r;
+  }
+
+  /// When [day]'s night ended: the user's own window first, else the derived
+  /// one. Null when it has no night.
+  Future<int?> _nightEnd(String day) async {
+    final own = await LocalDb.getSleepOverride(day);
+    if (own != null) {
+      return own['source'] == 'rejected'
+          ? null
+          : (own['offset_ts'] as num?)?.toInt();
+    }
+    try {
+      final n = await repo?.getDaySleep(day);
+      final wake = (n?['wake_ts'] as num?)?.toInt();
+      // An underived day is served the newest night there is; that is not it.
+      return wake != null &&
+              dayLabelOf(DateTime.fromMillisecondsSinceEpoch(wake * 1000)) == day
+          ? wake
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// A nap the user logged or confirmed, not one they removed.
+  static bool _isKeptNap(Map<String, dynamic> n) =>
+      n['source'] == 'manual' || n['source'] == 'confirmed';
+
+  /// Whether a kept nap on any day the stretch touches covers part of it.
+  Future<bool> _overlapsNap(int startSec, int endSec) async {
+    for (final day in {
+      for (final t in [startSec, endSec])
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000)),
+    }) {
+      for (final n in await LocalDb.napEdits(day)) {
+        if (_isKeptNap(n) &&
+            (n['start_ts'] as num) < endSec &&
+            (n['end_ts'] as num) > startSec) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Whether a night the user stored on either day [r] touches, or a scored
+  /// one, covers part of its time.
+  Future<bool> _overlapsNight(LiveSleepResult r) async {
+    final startDay =
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000));
+    for (final day in {startDay, r.dayId}) {
+      final n = await LocalDb.getSleepOverride(day);
+      if (n != null &&
+          n['source'] != 'rejected' &&
+          (n['onset_ts'] as num) < r.wakeSec &&
+          (n['offset_ts'] as num) > r.onsetSec) {
+        return true;
+      }
+    }
+    return LocalDb.napOverlapsMainSleep(r.onsetSec, r.wakeSec);
+  }
+
+  /// Not ok when another logged or confirmed nap, or the night, covers part of
+  /// the same time, and nothing is written. The very same window is already
+  /// saved.
+  Future<LiveSleepVerdict> _saveLiveNap(LiveSleepResult r) async {
+    return HealthNapExporter.shared.synchronized(() async {
+      for (final n in await LocalDb.napEdits(r.dayId)) {
+        if (_isKeptNap(n) &&
+            n['start_ts'] == r.onsetSec &&
+            n['end_ts'] == r.wakeSec) {
+          return LiveSleepVerdict.ok;
+        }
+      }
+      if (await _overlapsNap(r.onsetSec, r.wakeSec)) return LiveSleepVerdict.napOverlap;
+      // A night can be stored while the nap was being told apart from one.
+      if (await _overlapsNight(r)) return LiveSleepVerdict.nightOverlap;
+      await LocalDb.putNapEdit(
+          dayId: r.dayId,
+          startTs: r.onsetSec,
+          endTs: r.wakeSec,
+          source: 'manual');
+      await HealthNapExporter.exportConfirmedNap(
+          dayId: r.dayId, startTs: r.onsetSec, endTs: r.wakeSec);
+      return LiveSleepVerdict.ok;
+    });
   }
 
   /// Confirm the HR-led fallback's proposal for [date] (Approach 2): accept the
@@ -4941,6 +5150,7 @@ class AppState extends ChangeNotifier {
       if (f != null) {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
+        _feedReps(f);
       }
     } else if (pt == 0x2B && !_imuStreamSeen) {
       // Gen5 Maverick live IMU is 0x2B (100 Hz planar), not top-level 0x33.
@@ -4948,8 +5158,50 @@ class AppState extends ChangeNotifier {
       if (f != null) {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
+        _feedReps(f);
       }
     }
+  }
+
+  // ── rep counting (strength sessions, opt-in) ────────────────────────────────
+  RepSession? _repSession; // non-null only while the strength screen counts
+  void Function(int reps)? _onReps;
+  String? _repKey;
+
+  @visibleForTesting
+  bool get debugCountingReps => _repSession != null;
+
+  /// What was being counted when a stop tore the workout down.
+  (LiveWorkoutState, String, void Function(int reps)?)? _repsHeld;
+
+  /// Start a fresh count for [exerciseKey], reporting each finished set to
+  /// [onReps]. Stops counting when the key is null or unsupported, or the
+  /// setting is off. Any half-received set is dropped either way.
+  void countReps(String? exerciseKey, void Function(int reps)? onReps) {
+    final on = countRepsEnabled &&
+        onReps != null &&
+        kRepCountExercises.contains(exerciseKey);
+    _repsHeld = null;
+    _onReps = on ? onReps : null;
+    _repKey = on ? exerciseKey : null;
+    _repSession = on ? RepSession() : null;
+    _liveStreamController.setRepCounting(on);
+  }
+
+  void _feedReps(proto.ImuFrame f) {
+    final session = _repSession;
+    final xs = f.xs, ys = f.ys, zs = f.zs;
+    if (session == null || xs == null || ys == null || zs == null) return;
+    // Nothing done while paused counts, not even once it is resumed.
+    // The same once a stop has begun: the end time is already taken.
+    if (LiveDraft.current?.pausedAt != null || _workoutController.stopping) {
+      return session.reset();
+    }
+    // Raw counts to g.
+    List<double> g(List<double> raw) => [for (final v in raw) v / 4096];
+    final set = session.add(g(xs), g(ys), g(zs),
+        nowMs: DateTime.now().millisecondsSinceEpoch);
+    if (set != null) _onReps?.call(set.reps);
   }
 
   proto.ImuFrame? _safeFrameAccel(String hex) {
@@ -6058,6 +6310,7 @@ class AppState extends ChangeNotifier {
       // THIS device only — a second device's trace is a separate session.
       _clearLiveHrTrace(deviceId);
       _sync.onLinkDropped();
+      _repSession?.reset(); // half a set, however soon the band is back
     }
     if (_prevConn != 'connected' && s.connection == 'connected') {
       // A Tasker BUZZ_STRAP that arrived while disconnected/dead only gets a
@@ -8666,11 +8919,17 @@ class AppState extends ChangeNotifier {
 /// day's substrate has been pruned, or ([eveningPruned]) the day is the oldest
 /// one kept and the night asked for starts before the midnight prune cut.
 class SleepCorrectionUnavailable implements Exception {
-  SleepCorrectionUnavailable(this.day, {this.eveningPruned = false});
+  SleepCorrectionUnavailable(this.day,
+      {this.eveningPruned = false, this.napOverlap = false});
   final String day;
+
+  /// A nap the user logged or confirmed covers part of the window.
+  final bool napOverlap;
   final bool eveningPruned;
   @override
-  String toString() => eveningPruned
+  String toString() => napOverlap
+      ? 'a nap on $day covers part of that window'
+      : eveningPruned
       ? 'the evening before $day is no longer recorded'
       : 'no recordings left to re-analyse $day';
 }

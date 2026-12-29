@@ -66,8 +66,6 @@ void main() {
 
     // The deep link the dose reminder uses, which is what makes an invisible
     // tracker reachable from the lock screen.
-    WellnessScreen.tabRequest.value = WellnessScreen.medsTab;
-    addTearDown(() => WellnessScreen.tabRequest.value = -1);
 
     await t.pumpWidget(
       MaterialApp(
@@ -77,7 +75,7 @@ void main() {
           child: Builder(
             builder: (c) => Scaffold(
               backgroundColor: P.of(c).bg,
-              body: const WellnessScreen(),
+              body: const WellnessScreen(tab: WellnessScreen.medsTab),
             ),
           ),
         ),

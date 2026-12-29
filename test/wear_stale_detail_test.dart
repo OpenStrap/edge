@@ -34,6 +34,17 @@ class _Repo extends LocalRepository {
     'status': {'today_day': day},
   };
   @override
+  Future<Map<String, dynamic>> getInsights() async => const {};
+  @override
+  Future<Map<String, dynamic>> getProfile() async => const {};
+  @override
+  Future<Map<String, dynamic>> getChart(
+    String metric, {
+    int? from,
+    int? to,
+    Set<String> signals = const {},
+  }) async => const {};
+  @override
   Future<List<String>> availableDays() async => const [day];
   @override
   Future<Map<String, dynamic>> getDayTimeline(String date) async => {
@@ -62,10 +73,6 @@ Future<void> _vitals(WidgetTester t, Map<String, dynamic> wear) async {
       ),
     ),
   );
-  for (var i = 0; i < 20; i++) {
-    await t.pump();
-  }
-  await t.tap(find.text('Vitals'));
   for (var i = 0; i < 20; i++) {
     await t.pump();
   }

@@ -22,7 +22,7 @@
   <main>
 
     <h1>Privacy Policy — Edge / OpenStrap</h1>
-    <p class="updated">Last updated: December 24, 2026</p>
+    <p class="updated">Last updated: December 26, 2026</p>
 
     <p>Edge ("the App") is an independent, open-source project. It is not affiliated
       with, sponsored by, or endorsed by WHOOP, Inc.</p>
@@ -55,7 +55,8 @@
       Store, the App does not send your health data off your device. The only
       thing the App sends off your device <em>automatically</em> — aside from the
       optional, user-initiated integrations described next and the live workout
-      map's tile requests to CARTO (described below) — is basic crash/error
+      map's tile requests to CARTO and the exercise figure downloads (both described
+      below) — is basic crash/error
       and performance monitoring, via Firebase (Google) — Crashlytics,
       Performance Monitoring, and Analytics. This is <strong>off by default</strong>:
       nothing is collected until you turn it on in Settings › Privacy › “Crash
@@ -95,6 +96,17 @@
       can track it, and that record is deleted after 90 days. You can delete a report sooner at any time from “My
       reports” on the same screen. “Share locally” hands the report to your
       phone’s share sheet and uploads nothing; that ZIP is not encrypted.</p>
+
+    <h2>Exercise figures</h2>
+    <p>When you log strength sets, the App downloads the 3D figure of those
+      exercises from exercises.openstrap.org, our file host on Cloudflare, and
+      deletes the figure of an exercise you have not logged for 30 days. The
+      request names the file, so it shows which exercise and which of the two
+      bodies (male or female) is asked for. It carries no account, no
+      identifier, and none of your sets, weights or dates. Like any network
+      request it discloses your IP address. Opening the component gallery also
+      downloads its three sample figures, even if you never logged a set. They
+      stay while the App is running.</p>
 
     <h2>Barcode lookup for food logging</h2>
     <p>The food log can read a barcode with the camera and fill in the nutrition

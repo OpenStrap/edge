@@ -547,6 +547,11 @@
   "roughNightDoNotAskAgain": "不再询问",
   "roughNightSeveralMoved": "多项夜间指标同时发生了变化",
   "roughNightJoinLast": "{rest}，并且{last}",
+  "roughNightDrinkAsk": "昨晚喝酒了吗？",
+  "roughNightDrinkYes": "喝了",
+  "roughNightDrinkNo": "没喝",
+  "roughNightDrinkHeading": "对你这一晚的影响",
+  "roughNightDrinkRow": "{name} {value}，平时为 {usual}（{delta}）",
   "driverBreakdownHigherThanUsual": "高于你的通常水平",
   "driverBreakdownLowerThanUsual": "低于你的通常水平",
   "driverBreakdownRightOnUsual": "{now} · 正好处于你的通常水平",
@@ -2298,6 +2303,7 @@
   "activityLiveNextExercise": "下一个动作",
   "activityLiveNextLabel": "下一阶段",
   "activityLiveNextPose": "下一体式",
+  "activityLivePreviousPose": "上一体式",
   "activityLiveNextRest": "休息 · {time}",
   "activityLiveNextWork": "训练 · {time}",
   "activityLiveNoHrBody": "手环未连接，因此本次训练没有数据传入。",
@@ -2367,6 +2373,8 @@
   "activityLiveWorkWord": "训练",
   "activityLiveYouLabel": "你",
   "activityLiveZoneLabel": "心率区间 {z}",
+  "activityLiveLogSetNumber": "记录第 {n} 组",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "记录本组",
   "activityLiveRestOverAnnounce": "休息结束",
   "activityLiveSkipRest": "跳过休息",
@@ -2479,9 +2487,12 @@
   "settingsBandAlertsRowTitle": "手环提醒",
   "settingsBandAlertsRowSub": "电量耗尽、正在充电、失去响应",
   "settingsAlertMeAtRowTitle": "在此电量提醒我",
-  "settingsAlertMeAtRowSub": "当手环电量低于此水平时发出提醒",
+  "settingsBatteryLevelsRowSub": "手环电量下降时，每个档位提醒一次",
+  "settingsBatteryLevelsOff": "关闭",
+  "settingsBatteryLevelsSheetTitle": "低电量提醒",
+  "settingsBatteryLevelsSheetNote": "每个开启的档位在手环电量降到其以下时提醒一次。充电后，或电量回升到该档位以上 10 个百分点后，才会再次提醒。",
   "settingsRecoveryReadyRowTitle": "恢复值已就绪",
-  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成时会收到一条提醒",
+  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成或你的运动员类型变化时会收到一条提醒",
   "settingsWeeklyLookbackRowTitle": "每周回顾",
   "settingsWeeklyLookbackRowSub": "周日晚上发送，但仅限于确实发现了问题的那一周，大多数周都不会有提醒",
   "settingsDetectedWorkoutsRowTitle": "检测到的锻炼",
@@ -3654,7 +3665,7 @@
   "healthWearNotUpdatedSince": "自 {time} 起未更新",
   "dayStrainWornAsOf": "佩戴（截至 {time} 的数据）",
   "bandStatusFirmwareLockedTitle": "手环固件可能正在扣留它的数据",
-  "bandStatusFirmwareLockedReason": "这个手环运行的是 WHOOP 固件 50.43：它可以连接并响应应用，但在手环上没有 WHOOP 签名的会员令牌之前，可能不会发送任何记录或实时心率。这可能是收不到数据的原因之一。OpenStrap 无法签发这个令牌。已保存在这里的所有数据都是安全的。",
+  "bandStatusFirmwareLockedReason": "这个手环运行的是 WHOOP 固件 50.43/50.44：它可以连接并响应应用，但在手环上没有 WHOOP 签名的会员令牌之前，可能不会发送任何记录或实时心率。这可能是收不到数据的原因之一。OpenStrap 无法签发这个令牌。已保存在这里的所有数据都是安全的。",
   "bandStatusFirmwareLockedFix": "如果是固件的原因，应用无法更改，手环重新发送记录后此提示会自动消失",
   "settingsSleepHmmRowTitle": "实验性睡眠分期 (HMM)",
   "@settingsSleepHmmRowTitle": {
@@ -4082,7 +4093,7 @@
   "guideRemoveSavedTitle": "已经保存了？",
   "guideRemoveSavedBody": "打开**{sleep}**标签页并点按**{naps}**。对手环发现的小睡点按**{notNap}**，对自己记录的小睡点按**{delete}**。",
   "guideRemoveMissingTitle": "没有看到“{card}”？",
-  "guideRemoveMissingBody": "只有在有内容等你回应时才会出现这张卡片。回应之后，小睡请到**{sleep}** > **{naps}**查看，训练请到**{activity}** > **{history}**查看。",
+  "guideRemoveMissingBody": "这里只有等你回应的训练。小睡无论是检测到的还是已保存的，都在**{sleep}** > **{naps}**。已保存的训练在**{activity}** > **{history}**。",
   "guideFixTimesTitle": "在哪里修正你的睡眠时间",
   "guideFixTimesStep1": "在**{tab}**标签页，点按上一晚下方的**{change}**。在你自己设置时间之前，它显示为**{set}**。系统会先问你几点上床，再问几点起床。",
   "guideFixTimesStep2": "想撤销修改，点按**{back}**。这一晚会恢复为应用检测到的时间。",
@@ -4101,7 +4112,7 @@
   "guideStartStep1": "在**{tab}**标签页，点按**{card}**卡片。",
   "guideStartStep2": "找到你的活动：在**{search}**中输入，或从列表里点选。",
   "guideStartStep3": "确认详情，然后点按**{start}**。",
-  "guideStartStep4": "要结束时，点按红色方块（**{finish}**）。你会进入这次训练的总结页。",
+  "guideStartStep4": "要结束时，点按红色方块（**{finish}**）。力量训练中，请先点按**{pause}**，再点按**{finish}**并确认。你会进入这次训练的总结页。",
   "guideStartNoBandTitle": "没有连接手环？",
   "guideStartNoBandBody": "你仍然可以开始训练。未连接的手环不会提供心率，但其他已连接的心率传感器可以。",
   "guideStartPauseTitle": "需要休息一下？",
@@ -4178,7 +4189,7 @@
   "coachSignInOpenRouter": "使用 OpenRouter 登录",
   "healthShareDoctorReport": "分享给医生的报告",
   "profileConnectedApps": "连接",
-  "profileConnectedAppsSub": "AI 教练、健康应用、intervals.icu、天气、日历、Hue",
+  "profileConnectedAppsSub": "健康应用、intervals.icu、天气、日历、Hue",
   "connectedAppsSendLast7": "立即发送最近 7 天",
   "connectedAppsDisconnect": "断开连接",
   "connectedAppsConnectIntervals": "连接 intervals.icu",
@@ -4464,6 +4475,65 @@
       }
     }
   },
+  "atypeTitle": "运动员类型",
+  "atypeMeasured": "已测得 3 项中的 {count} 项",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "暂无类型",
+  "atypeNoneBody": "需要下面三项数据才能得出类型。已测得 3 项中的 {count} 项。",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "你的三项数据",
+  "atypeEngine": "动力",
+  "atypeRebound": "回血",
+  "atypeDurability": "耐力",
+  "atypeHigh": "高",
+  "atypeLow": "低",
+  "atypeNeedsEngine": "需要几次有路线和心率的户外跑步，并在个人资料中填写年龄和性别",
+  "atypeNeedsRebound": "需要 3 次结束后至少一分钟仍有心率的训练",
+  "atypeNeedsDurability": "需要 3 次 30 分钟以上、有心率的匀速跑步、步行、骑行或划船",
+  "atypeClosest": "最接近的变化：{axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "根据你最近 90 天的数据估算，会随训练而变化。",
+  "atypeChangedTitle": "你的运动员类型变了",
+  "atypeChangedBody": "从 {old} 变为 {type}。{line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "动力强，回血快，耐力好。",
+  "atypeRaider": "动力强，回血快；耐力还有提升空间。",
+  "atypeKnight": "动力强，耐力好；回血还有提升空间。",
+  "atypeBerserker": "动力强；回血和耐力还有提升空间。",
+  "atypeRanger": "回血快，耐力好；动力还有提升空间。",
+  "atypeNinja": "回血快；动力和耐力还有提升空间。",
+  "atypeGuardian": "耐力好；动力和回血还有提升空间。",
+  "atypeAdventurer": "动力、回血和耐力都还有提升空间。",
   "focusTimerTitle": "专注计时",
   "focusTimerDone": "时间到了。",
   "focusTimerMeta": "会在接近结束时间时发送一条通知；开启省电模式时，Android 可能会延迟通知。只有应用仍在运行且手环已连接时，手环才会震动。",
@@ -4822,6 +4892,16 @@
   "alarmNotConnectedOfflineBody": "更改会先保存，并在手环重新连接时自动同步。测试震动需要保持连接。",
   "alarmSameDayNote": "手环一次只保存一个闹钟。连续闹钟之间需要手机连接手环才能设定下一个。",
   "guideAlarmAddStep": "在 **{group}** 下点击 **{add}**，选择时间、一次性或重复日期并保存。",
+  "historyPeriodToday": "今天",
+  "historyPeriod7d": "7 天",
+  "historyPeriod30d": "30 天",
+  "historyPeriod12m": "12 个月",
+  "historyTypeAll": "全部",
+  "historySessionCount": "{count, plural, other{{count} 次训练}}",
+  "historySessionCountType": "{count, plural, other{{count} 次训练}} · {type}",
+  "historyNothingInPeriod": "这段时间没有训练",
+  "historyNoMatch": "没有符合这些筛选条件的训练",
+  "historyImportsPartial": "来自其他应用的训练可能不完整：这里只显示已同步的内容",
   "strengthProgressTitle": "力量进展",
   "strengthProgressSub": "每个动作的历史、训练量和纪录",
   "strengthProgressAction": "进展",
@@ -4873,5 +4953,42 @@
   "streakTierPhoenix": "凤凰",
   "streakDaysUnit": "{n, plural, other{天}}",
   "streakDaysCount": "{n, plural, other{{n} 天}}",
-  "streakTopTier": "最高等级"
+  "streakTopTier": "最高等级",
+  "logTitle": "记录",
+  "logRowSub": "饮食、饮水、日记、用药",
+  "logFood": "饮食",
+  "logWater": "饮水 {ml} 毫升",
+  "logWaterAdded": "已添加 {ml} 毫升水",
+  "logJournalMood": "日记和心情",
+  "logPastWorkout": "过去的训练",
+  "logStart": "开始",
+  "logWorkout": "训练",
+  "logEnterYourself": "或自行输入",
+  "toolBreathe": "呼吸",
+  "spottedTitle": "手环检测到的",
+  "sleepLiveInBedSince": "上床时间",
+  "sleepLiveSavedNap": "已保存为小睡，夜间睡眠保持不变。",
+  "sleepTurnInBy": "最晚就寝",
+  "askCoachSleep": "昨晚和我平时相比怎么样？",
+  "askCoachSleepDay": "{day} 我的睡眠和平时相比怎么样？",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "{day} 我的运动负荷和平时相比怎么样？",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachRecovery": "为什么我的恢复是 {score}？",
+  "askCoachNoRecovery": "为什么我的恢复没有评分？",
+  "askCoachRecoveryDay": "为什么我 {day} 的恢复是 {score}？",
+  "@askCoachRecoveryDay": {"placeholders": {"score": {"type": "int"}, "day": {"type": "String"}}},
+  "askCoachNoRecoveryDay": "为什么我 {day} 的恢复没有评分？",
+  "@askCoachNoRecoveryDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrain": "我今天还应该做多少？",
+  "askCoachWorkout": "我的训练（{activity}，{date}）和最近几次相比怎么样？",
+  "healthTabAllMeasures": "全部指标",
+  "healthYourDay": "你的一天",
+  "healthTools": "工具",
+  "healthCompare": "比较",
+  "healthLogsAndNumbers": "你的记录和你的数据",
+  "healthWhatChangedSub": "任意一天与你平时对比",
+  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。",
+  "settingsCountRepsRowTitle": "计算次数",
+  "settingsCountRepsRowSub": "统计佩戴手环手臂的弯举和三头肌动作，并自动记录每一组。实验功能，数字可能有误"
 }

@@ -4719,10 +4719,13 @@ class LocalDb {
   /// Imported workouts, newest first.
   static Future<List<Map<String, dynamic>>> importedWorkouts({
     int limit = 200,
+    int? sinceTs,
   }) async {
     final db = await instance;
     return db.query(
       'imported_workout',
+      where: sinceTs == null ? null : 'start_ts >= ?',
+      whereArgs: sinceTs == null ? null : [sinceTs],
       orderBy: 'start_ts DESC',
       limit: limit,
     );
@@ -6832,6 +6835,21 @@ class LocalDb {
       ORDER BY session_ts ASC, s.session_id ASC, s.seq ASC
       ${limit == null ? '' : 'LIMIT ?'}
     ''', [?exerciseKey, ?limit]);
+  }
+
+  /// Exercises with a set logged since [since] (epoch seconds), newest first.
+  static Future<List<String>> exercisesLoggedSince(int since) async {
+    final db = await instance;
+    final rows = await db.rawQuery('''
+      SELECT s.exercise_key,
+             MAX(COALESCE(NULLIF(s.at_ts, 0), se.start_ts)) AS last_ts
+      FROM strength_set s
+      LEFT JOIN sessions se ON se.id = s.session_id
+      GROUP BY s.exercise_key
+      HAVING last_ts >= ?
+      ORDER BY last_ts DESC
+    ''', [since]);
+    return [for (final r in rows) r['exercise_key'] as String];
   }
 
   /// Newest-set and heaviest-set candidates per logged exercise, in two

@@ -586,6 +586,11 @@
   "roughNightDoNotAskAgain": "Non chiedere più",
   "roughNightSeveralMoved": "Diverse misurazioni notturne si sono mosse insieme",
   "roughNightJoinLast": "{rest} e {last}",
+  "roughNightDrinkAsk": "Hai bevuto alcolici ieri sera?",
+  "roughNightDrinkYes": "Sì",
+  "roughNightDrinkNo": "No",
+  "roughNightDrinkHeading": "Come ha influito sulla tua notte",
+  "roughNightDrinkRow": "{name}: {value}, di solito {usual} ({delta})",
   "driverBreakdownHigherThanUsual": "Più alto del solito",
   "driverBreakdownLowerThanUsual": "Più basso del solito",
   "driverBreakdownRightOnUsual": "{now} · esattamente nella norma",
@@ -2347,6 +2352,7 @@
   "activityLiveNextExercise": "Esercizio successivo",
   "activityLiveNextLabel": "SUCCESSIVO",
   "activityLiveNextPose": "Posizione successiva",
+  "activityLivePreviousPose": "Posizione precedente",
   "activityLiveNextRest": "Recupero · {time}",
   "activityLiveNextWork": "Lavoro · {time}",
   "activityLiveNoHrBody": "La fascia non è connessa, quindi per questa sessione non arriva nulla.",
@@ -2416,6 +2422,8 @@
   "activityLiveWorkWord": "Lavoro",
   "activityLiveYouLabel": "TU",
   "activityLiveZoneLabel": "Zona {z}",
+  "activityLiveLogSetNumber": "Registra serie {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Registra serie",
   "activityLiveRestOverAnnounce": "Recupero terminato",
   "activityLiveSkipRest": "Salta recupero",
@@ -2528,9 +2536,12 @@
   "settingsBandAlertsRowTitle": "Avvisi della fascia",
   "settingsBandAlertsRowSub": "Batteria scarica, sul caricatore, silenziosa",
   "settingsAlertMeAtRowTitle": "Avvisami al",
-  "settingsAlertMeAtRowSub": "Avvisa quando la fascia scende sotto questo livello di carica",
+  "settingsBatteryLevelsRowSub": "Un avviso a ogni livello mentre la fascia si scarica",
+  "settingsBatteryLevelsOff": "Disattivato",
+  "settingsBatteryLevelsSheetTitle": "Avvisi di batteria scarica",
+  "settingsBatteryLevelsSheetNote": "Ogni livello attivo avvisa una volta quando la batteria della fascia scende sotto di esso. Avvisa di nuovo dopo una ricarica, o se la batteria risale di 10 punti sopra di esso.",
   "settingsRecoveryReadyRowTitle": "Recupero pronto",
-  "settingsRecoveryReadyRowSub": "Una notifica quando arriva il punteggio di recupero del mattino",
+  "settingsRecoveryReadyRowSub": "Una notifica quando arriva il punteggio di recupero del mattino o cambia il tuo tipo di atleta",
   "settingsWeeklyLookbackRowTitle": "Bilancio settimanale",
   "settingsWeeklyLookbackRowSub": "Domenica sera, ma solo per una settimana in cui è emerso davvero qualcosa. La maggior parte delle settimane è tranquilla",
   "settingsDetectedWorkoutsRowTitle": "Allenamenti rilevati",
@@ -3722,7 +3733,7 @@
   "healthWearNotUpdatedSince": "non aggiornato dalle {time}",
   "dayStrainWornAsOf": "Indossata alle {time}",
   "bandStatusFirmwareLockedTitle": "Probabilmente il firmware della fascia sta trattenendo i dati",
-  "bandStatusFirmwareLockedReason": "Questa fascia usa il firmware WHOOP 50.43, che può connettersi e rispondere all'app ma non inviare registrazioni né frequenza cardiaca in tempo reale finché non riceve un token di abbonamento firmato da WHOOP. È un possibile motivo per cui non arrivano dati. OpenStrap non può emettere quel token. Tutto ciò che è già salvato qui è al sicuro.",
+  "bandStatusFirmwareLockedReason": "Questa fascia usa il firmware WHOOP 50.43/50.44, che può connettersi e rispondere all'app ma non inviare registrazioni né frequenza cardiaca in tempo reale finché non riceve un token di abbonamento firmato da WHOOP. È un possibile motivo per cui non arrivano dati. OpenStrap non può emettere quel token. Tutto ciò che è già salvato qui è al sicuro.",
   "bandStatusFirmwareLockedFix": "Se è il firmware, nulla nell'app può cambiarlo, e questo avviso scompare quando la fascia torna a inviare registrazioni",
   "settingsSleepHmmRowTitle": "Fasi del sonno sperimentali (HMM)",
   "@settingsSleepHmmRowTitle": {
@@ -4160,7 +4171,7 @@
   "guideRemoveSavedTitle": "Già salvato?",
   "guideRemoveSavedBody": "Apri la scheda **{sleep}** e tocca **{naps}**. Tocca **{notNap}** su un pisolino trovato dalla fascia, oppure **{delete}** su uno che hai registrato tu.",
   "guideRemoveMissingTitle": "Non vedi «{card}»?",
-  "guideRemoveMissingBody": "La scheda c'è solo mentre qualcosa attende la tua risposta. Dopo aver risposto, cerca in **{sleep}** > **{naps}** per i pisolini, oppure in **{activity}** > **{history}** per gli allenamenti.",
+  "guideRemoveMissingBody": "Qui aspettano solo gli allenamenti, e solo finché non rispondi. I pisolini, rilevati o salvati, sono in **{sleep}** > **{naps}**. Gli allenamenti salvati sono in **{activity}** > **{history}**.",
   "guideFixTimesTitle": "Dove correggere gli orari del sonno",
   "guideFixTimesStep1": "Nella scheda **{tab}**, tocca **{change}** sotto la notte scorsa. Riporta **{set}** finché non imposti tu gli orari. Ti viene chiesto quando sei andato a letto, poi quando ti sei alzato.",
   "guideFixTimesStep2": "Per annullare le modifiche, tocca **{back}**. La notte torna agli orari rilevati dall'app.",
@@ -4179,7 +4190,7 @@
   "guideStartStep1": "Nella scheda **{tab}**, tocca la scheda **{card}**.",
   "guideStartStep2": "Trova la tua attività: digita in **{search}**, oppure toccane una nell'elenco.",
   "guideStartStep3": "Controlla i dettagli, poi tocca **{start}**.",
-  "guideStartStep4": "Per fermare, tocca il quadrato rosso (**{finish}**). Arrivi al riepilogo della sessione.",
+  "guideStartStep4": "Per fermare, tocca il quadrato rosso (**{finish}**). In un allenamento di forza, tocca **{pause}**, poi **{finish}** e conferma. Arrivi al riepilogo della sessione.",
   "guideStartNoBandTitle": "Nessuna fascia connessa?",
   "guideStartNoBandBody": "Puoi comunque avviare una sessione. Una fascia disconnessa non fornisce frequenza cardiaca, ma un altro sensore di frequenza cardiaca connesso sì.",
   "guideStartPauseTitle": "Serve una pausa?",
@@ -4276,7 +4287,7 @@
   "coachSignInOpenRouter": "Accedi con OpenRouter",
   "healthShareDoctorReport": "Condividi un rapporto per il tuo medico",
   "profileConnectedApps": "Connessioni",
-  "profileConnectedAppsSub": "Coach IA, app salute, intervals.icu, meteo, calendario, Hue",
+  "profileConnectedAppsSub": "App salute, intervals.icu, meteo, calendario, Hue",
   "connectedAppsSendLast7": "Invia ora gli ultimi 7 giorni",
   "connectedAppsDisconnect": "Scollega",
   "connectedAppsConnectIntervals": "Collega intervals.icu",
@@ -4562,6 +4573,65 @@
       }
     }
   },
+  "atypeTitle": "Tipo di atleta",
+  "atypeMeasured": "{count} su 3 misurati",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Ancora nessun tipo",
+  "atypeNoneBody": "Un tipo richiede tutte e tre le misure qui sotto. {count} su 3 disponibili.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Le tue tre misure",
+  "atypeEngine": "Potenza",
+  "atypeRebound": "Rigenerazione",
+  "atypeDurability": "Resistenza",
+  "atypeHigh": "Livello alto",
+  "atypeLow": "Livello basso",
+  "atypeNeedsEngine": "Servono alcune corse all’aperto con percorso e frequenza cardiaca, e la tua età e il sesso nel Profilo",
+  "atypeNeedsRebound": "Servono 3 allenamenti con frequenza cardiaca per almeno un minuto dopo la fine",
+  "atypeNeedsDurability": "Servono 3 sessioni costanti da 30 minuti o più con frequenza cardiaca: corsa, camminata, bici o vogatore",
+  "atypeClosest": "Cambiamento più vicino: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Stimato dai tuoi dati degli ultimi 90 giorni. Si adatta al tuo allenamento.",
+  "atypeChangedTitle": "Il tuo tipo di atleta è cambiato",
+  "atypeChangedBody": "Da {old} a {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Grande potenza, rigenerazione rapida, forte resistenza.",
+  "atypeRaider": "Grande potenza e rigenerazione rapida; la resistenza può crescere.",
+  "atypeKnight": "Grande potenza e forte resistenza; la rigenerazione può migliorare.",
+  "atypeBerserker": "Grande potenza; rigenerazione e resistenza possono crescere.",
+  "atypeRanger": "Rigenerazione rapida e forte resistenza; la potenza può crescere.",
+  "atypeNinja": "Rigenerazione rapida; potenza e resistenza possono crescere.",
+  "atypeGuardian": "Forte resistenza; potenza e rigenerazione possono crescere.",
+  "atypeAdventurer": "Potenza, rigenerazione e resistenza possono tutte crescere.",
   "focusTimerTitle": "Timer di concentrazione",
   "focusTimerDone": "Tempo scaduto.",
   "focusTimerMeta": "Invia una notifica verso l'ora di fine; Android potrebbe ritardarla con il risparmio energetico. La fascia vibra solo se l'app è ancora in esecuzione e la fascia è connessa.",
@@ -4824,6 +4894,16 @@
   "bpUnit": "mmHg",
   "bpLoadFailed": "Impossibile leggere le misure della pressione.",
   "bpLoadFailedWhy": "Sono ancora salvate. Prova a leggerle di nuovo.",
+  "historyPeriodToday": "Oggi",
+  "historyPeriod7d": "7 giorni",
+  "historyPeriod30d": "30 giorni",
+  "historyPeriod12m": "12 mesi",
+  "historyTypeAll": "Tutte",
+  "historySessionCount": "{count, plural, one{1 sessione} other{{count} sessioni}}",
+  "historySessionCountType": "{count, plural, one{1 sessione} other{{count} sessioni}} · {type}",
+  "historyNothingInPeriod": "Nessuna sessione in questo periodo",
+  "historyNoMatch": "Nessuna sessione corrisponde a questi filtri",
+  "historyImportsPartial": "Gli allenamenti di altre app potrebbero essere incompleti: qui compare solo ciò che è stato sincronizzato",
   "strengthProgressTitle": "Progressi di forza",
   "strengthProgressSub": "Cronologia, volume e record di ogni esercizio",
   "strengthProgressAction": "Progressi",
@@ -4875,5 +4955,42 @@
   "streakTierPhoenix": "Fenice",
   "streakDaysUnit": "{n, plural, one{giorno} other{giorni}}",
   "streakDaysCount": "{n, plural, one{{n} giorno} other{{n} giorni}}",
-  "streakTopTier": "Livello massimo"
+  "streakTopTier": "Livello massimo",
+  "logTitle": "Registra",
+  "logRowSub": "Cibo, acqua, diario, farmaci",
+  "logFood": "Cibo",
+  "logWater": "Acqua, {ml} ml",
+  "logWaterAdded": "{ml} ml di acqua aggiunti",
+  "logJournalMood": "Diario e umore",
+  "logPastWorkout": "Allenamento passato",
+  "logStart": "Inizia",
+  "logWorkout": "Allenamento",
+  "logEnterYourself": "Oppure inseriscilo tu",
+  "toolBreathe": "Respira",
+  "spottedTitle": "Rilevato dalla fascia",
+  "sleepLiveInBedSince": "A letto dalle",
+  "sleepLiveSavedNap": "Salvato come pisolino. La notte resta invariata.",
+  "sleepTurnInBy": "A letto entro le",
+  "askCoachSleep": "Com’è andata stanotte rispetto al solito?",
+  "askCoachSleepDay": "Com’è stato il mio sonno il {day} rispetto al solito?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Com’è stato il mio sforzo il {day} rispetto al solito?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachRecovery": "Perché il mio recupero è {score}?",
+  "askCoachNoRecovery": "Perché il mio recupero non ha un punteggio?",
+  "askCoachRecoveryDay": "Perché il mio recupero era {score} il {day}?",
+  "@askCoachRecoveryDay": {"placeholders": {"score": {"type": "int"}, "day": {"type": "String"}}},
+  "askCoachNoRecoveryDay": "Perché il mio recupero non aveva un punteggio il {day}?",
+  "@askCoachNoRecoveryDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrain": "Quanto dovrei fare ancora oggi?",
+  "askCoachWorkout": "Com’è il mio allenamento ({activity}, {date}) rispetto agli ultimi?",
+  "healthTabAllMeasures": "Tutte le misure",
+  "healthYourDay": "La tua giornata",
+  "healthTools": "Strumenti",
+  "healthCompare": "Confronta",
+  "healthLogsAndNumbers": "Le tue note e i tuoi numeri",
+  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito",
+  "whyHrvTooNoisy": "I tempi tra i battiti erano troppo disturbati per misurare l’HRV di quella notte.",
+  "settingsCountRepsRowTitle": "Conta ripetizioni",
+  "settingsCountRepsRowSub": "Conta curl e tricipiti del braccio con la fascia e registra ogni serie. Sperimentale, i numeri possono essere errati"
 }

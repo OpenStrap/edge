@@ -564,7 +564,10 @@ dependencies:
       # (#122), the low-hr rmssd second look (#114), and the vo2max standing
       # figure, fitness age and running-pace-only estimate (#124-#126), which
       # were pinned alone at 7541a54 until the sleep changes shipped with them.
-      ref: ae654f83d7bda65150b7dedf66b3b4a6d9fae4d5
+      #
+      # a4949bf is ae654f8 plus the rep counter (analytics #171) and nothing
+      # else, so no stored number moves.
+      ref: bf56d67e812cf63e5395a1445ec42af1fdf2a63a
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
@@ -795,6 +798,8 @@ flutter:
     - assets/icons/
     # One blurred motion texture for the streak share card, turned to each tier's colour.
     - assets/streak/
+    # Athlete type emblems: packed tone and depth maps the app draws the dots from.
+    - assets/athlete/
     # Exercise drawings, CC BY-SA 4.0 (NOTICE.md). Written by
     # tool/update_exercise_drawings.dart.
     - assets/exercise_drawings/

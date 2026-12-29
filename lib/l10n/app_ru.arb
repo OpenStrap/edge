@@ -1180,6 +1180,27 @@
       }
     }
   },
+  "roughNightDrinkAsk": "Вы пили алкоголь вчера вечером?",
+  "roughNightDrinkYes": "Да",
+  "roughNightDrinkNo": "Нет",
+  "roughNightDrinkHeading": "Как это повлияло на вашу ночь",
+  "roughNightDrinkRow": "{name}: {value}, обычно {usual} ({delta})",
+  "@roughNightDrinkRow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "usual": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      }
+    }
+  },
   "driverBreakdownHigherThanUsual": "Выше обычного для вас",
   "driverBreakdownLowerThanUsual": "Ниже обычного для вас",
   "driverBreakdownRightOnUsual": "{now} · на вашем обычном уровне",
@@ -5483,6 +5504,7 @@
   "activityLiveNextExercise": "Следующее упражнение",
   "activityLiveNextLabel": "ДАЛЕЕ",
   "activityLiveNextPose": "Следующая поза",
+  "activityLivePreviousPose": "Предыдущая поза",
   "activityLiveNextRest": "Отдых · {time}",
   "@activityLiveNextRest": {
     "placeholders": {
@@ -5557,7 +5579,7 @@
   "activityLivePoseTriangle": "Треугольник",
   "activityLivePoseWarriorTwo": "Воин II",
   "activityLivePreviousExercise": "Предыдущее упражнение",
-  "activityLivePreviousLabel": "Назад",
+  "activityLivePreviousLabel": "Прошлый",
   "activityLivePrivateSession": "Личная тренировка",
   "activityLiveRecordingRoute": "Запись маршрута",
   "activityLiveRepsBodyweightRow": "{n, plural, one{{n} повтор} few{{n} повтора} many{{n} повторов} other{{n} повтора}} · собственный вес",
@@ -5669,6 +5691,8 @@
       }
     }
   },
+  "activityLiveLogSetNumber": "Записать подход {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
   "activityLiveLogSet": "Записать подход",
   "activityLiveRestOverAnnounce": "Отдых завершён",
   "activityLiveSkipRest": "Пропустить отдых",
@@ -5844,9 +5868,12 @@
   "settingsAlarmNightCheckRowTitle": "Проверка будильника на ночь",
   "settingsAlarmNightCheckRowSub": "В 19:00 предупреждает, если будильник для пробуждения не установлен. В остальных случаях молчит",
   "settingsAlertMeAtRowTitle": "Порог заряда",
-  "settingsAlertMeAtRowSub": "Предупреждать, когда заряд браслета ниже этого уровня",
+  "settingsBatteryLevelsRowSub": "Одно предупреждение на каждом уровне по мере разряда браслета",
+  "settingsBatteryLevelsOff": "Выкл.",
+  "settingsBatteryLevelsSheetTitle": "Предупреждения о низком заряде",
+  "settingsBatteryLevelsSheetNote": "Каждый включённый уровень предупреждает один раз, когда заряд браслета опускается ниже него. Снова он предупредит после зарядки или если заряд поднимется на 10 пунктов выше.",
   "settingsRecoveryReadyRowTitle": "Восстановление рассчитано",
-  "settingsRecoveryReadyRowSub": "Одно уведомление после расчёта утренней оценки восстановления",
+  "settingsRecoveryReadyRowSub": "Уведомление после расчёта утренней оценки восстановления или при смене типа атлета",
   "settingsWeeklyLookbackRowTitle": "Итоги недели",
   "settingsWeeklyLookbackRowSub": "Вечером в воскресенье и только при наличии наблюдений за неделю. Большинство недель проходят без уведомления",
   "settingsDetectedWorkoutsRowTitle": "Обнаруженные тренировки",
@@ -8454,7 +8481,7 @@
     }
   },
   "bandStatusFirmwareLockedTitle": "Прошивка браслета, вероятно, удерживает его данные",
-  "bandStatusFirmwareLockedReason": "На этом браслете прошивка WHOOP 50.43: он может подключаться и отвечать приложению, но не передавать ни записи, ни пульс в реальном времени, пока на нём нет подписанного WHOOP токена подписки. Возможно, данные не приходят именно поэтому. OpenStrap не может выпустить такой токен. Всё, что уже сохранено здесь, в безопасности.",
+  "bandStatusFirmwareLockedReason": "На этом браслете прошивка WHOOP 50.43/50.44: он может подключаться и отвечать приложению, но не передавать ни записи, ни пульс в реальном времени, пока на нём нет подписанного WHOOP токена подписки. Возможно, данные не приходят именно поэтому. OpenStrap не может выпустить такой токен. Всё, что уже сохранено здесь, в безопасности.",
   "bandStatusFirmwareLockedFix": "Если дело в прошивке, приложение изменить это не может, и сообщение исчезнет, как только браслет снова начнёт передавать записи",
   "pairResetWhoop5Step1": "Снимите браслет с руки и подождите, пока погаснут зелёные огоньки.",
   "pairResetWhoop5Step2": "Держите браслет за боковые стороны и сильно постукивайте двумя пальцами по верхней части, пока не будет мигать только синий. Если горят синий и белый вместе, продолжайте стучать, пока не останется только синий.",
@@ -8883,7 +8910,7 @@
   "guideRemoveSavedTitle": "Уже сохранено?",
   "guideRemoveSavedBody": "Откройте вкладку **{sleep}** и нажмите **{naps}**. Нажмите **{notNap}** у сна, найденного браслетом, или **{delete}** у записанного вами.",
   "guideRemoveMissingTitle": "Не видите «{card}»?",
-  "guideRemoveMissingBody": "Карточка есть, только пока что-то ждёт вашего ответа. После ответа ищите дневной сон в **{sleep}** > **{naps}**, а тренировки в **{activity}** > **{history}**.",
+  "guideRemoveMissingBody": "Здесь ждут только тренировки, и только пока вы не ответите. Дневной сон, найденный или сохранённый, находится в **{sleep}** > **{naps}**. Сохранённые тренировки находятся в **{activity}** > **{history}**.",
   "guideFixTimesTitle": "Где исправить время сна",
   "guideFixTimesStep1": "На вкладке **{tab}** нажмите **{change}** под последней ночью. Там написано **{set}**, пока вы сами не задали время. Вас спросят, когда вы легли, а затем когда встали.",
   "guideFixTimesStep2": "Чтобы отменить изменения, нажмите **{back}**. Ночь вернётся ко времени, которое определило приложение.",
@@ -8902,7 +8929,7 @@
   "guideStartStep1": "На вкладке **{tab}** нажмите на карточку **{card}**.",
   "guideStartStep2": "Найдите свою активность: введите её в **{search}** или выберите из списка.",
   "guideStartStep3": "Проверьте детали и нажмите **{start}**.",
-  "guideStartStep4": "Чтобы остановить, нажмите красный квадрат (**{finish}**). Вы попадёте на итоги тренировки.",
+  "guideStartStep4": "Чтобы остановить, нажмите красный квадрат (**{finish}**). В силовой тренировке нажмите **{pause}**, затем **{finish}** и подтвердите. Вы попадёте на итоги тренировки.",
   "guideStartNoBandTitle": "Браслет не подключён?",
   "guideStartNoBandBody": "Тренировку всё равно можно начать. Отключённый браслет не передаёт пульс, но другой подключённый датчик пульса может его передавать.",
   "guideStartPauseTitle": "Нужен перерыв?",
@@ -9223,7 +9250,8 @@
       "finish": {
         "type": "String",
         "description": "Accessibility label of the finish button"
-      }
+      },
+      "pause": {"type": "String", "description": "Label of the pause button"}
     }
   },
   "@guideStartPauseBody": {
@@ -9450,7 +9478,7 @@
   "coachSignInOpenRouter": "Войти через OpenRouter",
   "healthShareDoctorReport": "Поделиться отчётом для врача",
   "profileConnectedApps": "Подключения",
-  "profileConnectedAppsSub": "ИИ-тренер, приложения здоровья, intervals.icu, погода, календарь, Hue",
+  "profileConnectedAppsSub": "Приложения здоровья, intervals.icu, погода, календарь, Hue",
   "connectedAppsSendLast7": "Отправить последние 7 дней сейчас",
   "connectedAppsDisconnect": "Отключить",
   "connectedAppsConnectIntervals": "Подключить intervals.icu",
@@ -10285,6 +10313,65 @@
       }
     }
   },
+  "atypeTitle": "Тип атлета",
+  "atypeMeasured": "Измерено {count} из 3",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Типа пока нет",
+  "atypeNoneBody": "Для типа нужны все три показателя ниже. Измерено {count} из 3.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Ваши три показателя",
+  "atypeEngine": "Мощность",
+  "atypeRebound": "Реген",
+  "atypeDurability": "Выносливость",
+  "atypeHigh": "Высокий уровень",
+  "atypeLow": "Низкий уровень",
+  "atypeNeedsEngine": "Нужно несколько пробежек на улице с маршрутом и пульсом, а также возраст и пол в профиле",
+  "atypeNeedsRebound": "Нужны 3 тренировки, где пульс записан ещё хотя бы минуту после завершения",
+  "atypeNeedsDurability": "Нужны 3 ровные тренировки от 30 минут с пульсом: бег, ходьба, велосипед или гребля",
+  "atypeClosest": "Ближайшее изменение: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Оценка по вашим данным за последние 90 дней. Меняется вместе с тренировками.",
+  "atypeChangedTitle": "Ваш тип атлета изменился",
+  "atypeChangedBody": "Было: {old}, стало: {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Высокая мощность, быстрый реген, крепкая выносливость.",
+  "atypeRaider": "Высокая мощность и быстрый реген; выносливости есть куда расти.",
+  "atypeKnight": "Высокая мощность и крепкая выносливость; регену есть куда расти.",
+  "atypeBerserker": "Высокая мощность; регену и выносливости есть куда расти.",
+  "atypeRanger": "Быстрый реген и крепкая выносливость; мощности есть куда расти.",
+  "atypeNinja": "Быстрый реген; мощности и выносливости есть куда расти.",
+  "atypeGuardian": "Крепкая выносливость; мощности и регену есть куда расти.",
+  "atypeAdventurer": "Мощности, регену и выносливости есть куда расти.",
   "focusTimerTitle": "Таймер фокуса",
   "focusTimerDone": "Время вышло.",
   "focusTimerMeta": "Около времени окончания придёт уведомление; в режиме экономии заряда Android может задержать его. Браслет завибрирует, только если приложение ещё работает и браслет подключён.",
@@ -10681,6 +10768,18 @@
       }
     }
   },
+  "historyPeriodToday": "Сегодня",
+  "historyPeriod7d": "7 дней",
+  "historyPeriod30d": "30 дней",
+  "historyPeriod12m": "12 месяцев",
+  "historyTypeAll": "Все",
+  "historySessionCount": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}}",
+  "historySessionCountType": "{count, plural, one{{count} тренировка} few{{count} тренировки} many{{count} тренировок} other{{count} тренировки}} · {type}",
+  "@historySessionCount": {"placeholders": {"count": {"type": "int"}}},
+  "@historySessionCountType": {"placeholders": {"count": {"type": "int"}, "type": {"type": "String"}}},
+  "historyNothingInPeriod": "За этот период тренировок нет",
+  "historyNoMatch": "Нет тренировок по этим фильтрам",
+  "historyImportsPartial": "Тренировки из других приложений могут быть неполными: здесь видно только то, что синхронизировано",
   "strengthProgressTitle": "Прогресс в силовых",
   "strengthProgressSub": "История, объём и рекорды по каждому упражнению",
   "strengthProgressAction": "Прогресс",
@@ -10762,5 +10861,46 @@
   "@streakUnlockNext": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
   "@streakA11y": {"placeholders": {"tier": {"type": "String"}, "n": {"type": "int"}}},
   "@streakDaysCount": {"placeholders": {"n": {"type": "int"}}},
-  "streakTopTier": "Высший уровень"
+  "streakTopTier": "Высший уровень",
+  "logTitle": "Записать",
+  "logRowSub": "Еда, вода, дневник, лекарства",
+  "logFood": "Еда",
+  "logWater": "Вода, {ml} мл",
+  "@logWater": {"placeholders": {"ml": {"type": "int"}}},
+  "logWaterAdded": "Добавлено {ml} мл воды",
+  "@logWaterAdded": {"placeholders": {"ml": {"type": "int"}}},
+  "logJournalMood": "Дневник и настроение",
+  "logPastWorkout": "Прошедшая тренировка",
+  "logStart": "Начать",
+  "logWorkout": "Тренировка",
+  "logEnterYourself": "Или введите сами",
+  "toolBreathe": "Дыхание",
+  "spottedTitle": "Замечено браслетом",
+  "sleepLiveInBedSince": "В постели с",
+  "sleepLiveSavedNap": "Сохранено как дневной сон. Ночь не изменилась.",
+  "sleepTurnInBy": "Лечь до",
+  "askCoachSleep": "Как прошла ночь по сравнению с обычными?",
+  "askCoachSleepDay": "Каким был мой сон {day} по сравнению с обычным?",
+  "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrainDay": "Какой была моя нагрузка {day} по сравнению с обычной?",
+  "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachRecovery": "Почему моё восстановление {score}?",
+  "@askCoachRecovery": {"placeholders": {"score": {"type": "int"}}},
+  "askCoachNoRecovery": "Почему восстановление не оценено?",
+  "askCoachRecoveryDay": "Почему {day} моё восстановление было {score}?",
+  "@askCoachRecoveryDay": {"placeholders": {"score": {"type": "int"}, "day": {"type": "String"}}},
+  "askCoachNoRecoveryDay": "Почему {day} восстановление не оценено?",
+  "@askCoachNoRecoveryDay": {"placeholders": {"day": {"type": "String"}}},
+  "askCoachStrain": "Сколько ещё мне сделать сегодня?",
+  "askCoachWorkout": "Как моя тренировка ({activity}, {date}) по сравнению с последними?",
+  "@askCoachWorkout": {"placeholders": {"activity": {"type": "String"}, "date": {"type": "String"}}},
+  "healthTabAllMeasures": "Все показатели",
+  "healthYourDay": "Ваш день",
+  "healthTools": "Инструменты",
+  "healthCompare": "Сравнение",
+  "healthLogsAndNumbers": "Ваши записи и ваши цифры",
+  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным",
+  "whyHrvTooNoisy": "Интервалы между ударами слишком зашумлены, чтобы измерить ВСР за эту ночь.",
+  "settingsCountRepsRowTitle": "Считать повторы",
+  "settingsCountRepsRowSub": "Считает сгибания и трицепс на руке с браслетом и записывает каждый подход. Эксперимент, цифры могут быть неверны"
 }

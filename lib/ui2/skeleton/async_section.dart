@@ -86,6 +86,15 @@ class PendingContent extends StatefulWidget {
   @visibleForTesting
   static void resetMemoryForTesting() => LoadMemory.reset();
 
+  /// Whether a placeholder still covers [context]. It does for a moment after
+  /// the value lands: the minimum hold, then the fade out. Motion that starts
+  /// under it plays out of sight.
+  static bool covers(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_PendingScope>()
+          ?.covered ??
+      false;
+
   final String? memoryId, memoryScope, pendingLabel;
   final bool knownShape, userInitiated;
   final Object? query;
@@ -135,7 +144,7 @@ class _PendingContentState extends State<PendingContent>
   bool _presenting = false;
   final _positions = <ScrollPosition>[];
   bool _ink = false, _enabled = false, _reduced = false, _pulsing = false;
-  bool _visibilityQueued = false, _nested = false;
+  bool _visibilityQueued = false, _nested = false, _outerCovers = false;
   bool _dependenciesReady = false, _warmStarted = false;
 
   @override
@@ -255,9 +264,9 @@ class _PendingContentState extends State<PendingContent>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _nested =
-        context.dependOnInheritedWidgetOfExactType<_PendingScope>()?.active ??
-        false;
+    final outer = context.dependOnInheritedWidgetOfExactType<_PendingScope>();
+    _nested = outer?.active ?? false;
+    _outerCovers = outer?.covered ?? false;
     _dependenciesReady = true;
     _enabled = TickerMode.valuesOf(context).enabled;
     _reduced = !Motion.enabled(context);
@@ -360,6 +369,7 @@ class _PendingContentState extends State<PendingContent>
             );
       final body = _PendingScope(
         active: _nested || _presenting || _fade.isAnimating,
+        covered: _outerCovers || _presenting,
         child: Semantics(
           label: _presenting && !_nested && widget.pendingLabel == null
               ? (widget.refreshing ? 'Updating' : 'Loading')
@@ -401,11 +411,15 @@ class _PendingContentState extends State<PendingContent>
 
 // The outer active boundary owns painting and announcements for nested values.
 class _PendingScope extends InheritedWidget {
-  const _PendingScope({required this.active, required super.child});
-  final bool active;
+  const _PendingScope({
+    required this.active,
+    required this.covered,
+    required super.child,
+  });
+  final bool active, covered;
   @override
   bool updateShouldNotify(_PendingScope oldWidget) =>
-      active != oldWidget.active;
+      active != oldWidget.active || covered != oldWidget.covered;
 }
 
 class _PendingMask extends SingleChildRenderObjectWidget {

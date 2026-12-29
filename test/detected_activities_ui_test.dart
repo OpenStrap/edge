@@ -605,13 +605,14 @@ void main() {
     expect(find.text('Merge into one workout'), findsNothing);
   });
 
-  testWidgets('home card stays up when the count fails to load', (t) async {
+  testWidgets('the list inside a logging screen says when it fails', (t) async {
     await pump(
       t,
       fail: true,
-      home: const Scaffold(body: DetectedActivitiesCard()),
+      home: const Scaffold(
+          body: SingleChildScrollView(
+              child: DetectedActivitiesScreen.inline(ActivityKind.workout))),
     );
-    expect(find.text('Detected activities'), findsOneWidget);
     expect(find.text('Could not load activities. Try again.'), findsOneWidget);
   });
 }

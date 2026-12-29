@@ -326,7 +326,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('History'));
       await t.pumpAndSettle();
-      expect(find.text('No sessions recorded yet'), findsOneWidget);
+      // On History: the card that sits below the (empty) list.
+      expect(find.text('Log a past workout'), findsOneWidget);
     }
 
     testWidgets('the link stays after a month without a workout', (t) async {

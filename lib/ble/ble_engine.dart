@@ -1613,7 +1613,9 @@ class BleEngine {
     try {
       final adapter = await FlutterBluePlus.adapterState.first
           .timeout(const Duration(seconds: 5));
-      if (adapter != BluetoothAdapterState.on) {
+      // `unknown` falls through and arms, as in connect (edge#1367).
+      if (adapter != BluetoothAdapterState.on &&
+          adapter != BluetoothAdapterState.unknown) {
         _log('OS autoConnect: adapter is ${adapter.name} — waiting for it to '
             'come back (event-driven, max ${wait.inMinutes} min) instead of '
             'arming a connect that cannot succeed.');
@@ -3120,7 +3122,10 @@ class BleEngine {
       // connect immediately makes Darwin reject it with generic "Bluetooth
       // must be turned on" text, forcing an unnecessary user retry.
       final adapter = await _readAdapterState();
-      if (adapter != 'on') {
+      // Still `unknown` after the wait is not proof the radio is off: connect
+      // anyway and let CoreBluetooth answer, or every retry stops here for as
+      // long as the cached state stays unknown (edge#1367).
+      if (adapter != 'on' && adapter != 'unknown') {
         final blocker = classifyBleBlocker(adapterState: adapter);
         if (blocker != null) {
           _noteBlocker(blocker);
@@ -9303,7 +9308,9 @@ class BleEngine {
   /// `allowDangerous: true`.
   Future<bool> setHrBroadcast(
     bool enabled, {
-    Duration timeout = CommandAwaiter.defaultTimeout,
+    // Longer than the default: mid-offload the reply can land after 5 s, and a
+    // dropped "off" leaves the switch showing on.
+    Duration timeout = const Duration(seconds: 15),
   }) async {
     final session = _session;
     if (session == null || !session.connected || session.closing) return false;
@@ -9311,23 +9318,34 @@ class BleEngine {
       return false;
     }
     final seq = _seq.nextLive();
-    final pending = _awaiter.register(
-      seq,
-      Cmd.setGenericHrProfile,
-      timeout: timeout,
-    );
     final frame = buildCommand(
       seq,
       Cmd.setGenericHrProfile,
       [enabled ? 0x01 : 0x00],
       session.band,
     );
-    if (!await _write(frame, owner: session, allowDangerous: true)) {
-      pending.cancel();
+    // Registered as the write leaves the queue, so time spent queued behind
+    // other writes does not count against the reply.
+    PendingCommand? pending;
+    final wrote = await _write(
+      frame,
+      owner: session,
+      allowDangerous: true,
+      beforeTransport: () {
+        pending = _awaiter.register(
+          seq,
+          Cmd.setGenericHrProfile,
+          timeout: timeout,
+        );
+        return true;
+      },
+    );
+    if (!wrote) {
+      pending?.cancel();
       _log('SET_GENERIC_HR_PROFILE($enabled) write failed.');
       return false;
     }
-    final resp = await pending.response;
+    final resp = await pending!.response;
     if (resp == null || resp.status != CommandAwaiter.statusSuccess) {
       _log('SET_GENERIC_HR_PROFILE($enabled) not confirmed '
           '(status=${resp?.status ?? 'timeout'}).');

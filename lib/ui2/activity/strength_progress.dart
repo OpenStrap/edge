@@ -17,7 +17,7 @@ import '../screens/metric_detail.dart' show detailScaffold;
 import '../screens/slot_scrub.dart';
 import '../ui2.dart';
 import 'catalogue.dart' show exerciseByKey;
-import 'exercise_drawing.dart';
+import 'exercise_figure.dart';
 import 'exercise_icon.dart';
 import 'summary.dart';
 
@@ -345,7 +345,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
   final partial = e.loaded && all.any((s) => s.log.hasUnloadedSets);
 
   return [
-    Center(child: ExerciseDrawing(e.key, color: p.on(C.purple), size: 200)),
+    ExerciseFigure(e.key, color: p.on(C.purple)),
     Section(
       l?.strengthProgressRecords ?? 'Records',
       Surface(

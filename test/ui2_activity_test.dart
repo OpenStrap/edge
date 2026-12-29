@@ -123,6 +123,16 @@ ActivityResult _result(Arch arch) {
   );
 }
 
+/// A strength session finishes from its pause, and asks once.
+Future<void> _finishStrength(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Pause'));
+  await tester.pump();
+  await tester.tap(find.widgetWithText(BigButton, 'Finish session'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.widgetWithText(BigButton, 'Finish session').last);
+}
+
 Widget _frame(Widget child, Brightness b, double scale) => MediaQuery(
       data: MediaQueryData(textScaler: TextScaler.linear(scale)),
       child: MaterialApp(
@@ -1749,9 +1759,9 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _finishStrength(tester);
       await tester.pumpAndSettle();
 
       expect(handed, isNotNull, reason: 'the app has to be told, or the '
@@ -1824,7 +1834,7 @@ void main() {
         await tester.pump();
       }
       for (var i = 0; i < 2; i++) {
-        await tester.tap(find.text('Previous'));
+        await tester.tap(find.text('Previous pose'));
         await tester.pump();
       }
       await tester.tap(find.bySemanticsLabel('Finish session'));
@@ -1908,9 +1918,9 @@ void main() {
       await tester.pumpWidget(
           _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      expect(find.text('40 kg × 8'), findsWidgets);
+      expect(find.text('40 × 8'), findsWidgets);
 
       // Minimise: the route is gone and every widget with it. The set was
       // held in `_LiveStrengthState` and died here — silently, while
@@ -1921,9 +1931,10 @@ void main() {
       await tester.pumpWidget(
           _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      expect(find.text('40 kg × 8'), findsWidgets,
+      expect(find.text('40 × 8'), findsWidgets,
           reason: 'a typed set is the one thing nothing can recompute');
-      expect(find.text('320'), findsOneWidget, reason: 'volume, restored');
+      expect(find.textContaining('320 kg · '), findsOneWidget,
+          reason: 'volume, restored');
       expect(tester.takeException(), isNull);
     });
 
@@ -1969,7 +1980,7 @@ void main() {
 
       // Once a set exists, changing exercises switches/adds instead of
       // relabelling what the user already logged.
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       await tester.tap(find.text('Back squat'));
       await tester.pumpAndSettle();
@@ -2131,7 +2142,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _finishStrength(tester);
       await tester.pumpAndSettle();
 
       expect(LiveDraft.current, isNotNull,
@@ -2208,9 +2219,9 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _finishStrength(tester);
       await tester.pumpAndSettle();
       expect(handed!.strength.sets.first.rpe, isNull);
     });
@@ -3042,9 +3053,9 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      expect(find.text('01:30'), findsOneWidget);
+      expect(find.text('1:30'), findsOneWidget);
 
       // The countdown used to be a field behind setState, so every one of the
       // ninety ticks rebuilt this state — and with it a whole new LiveShell,
@@ -3053,7 +3064,7 @@ void main() {
       final shell = tester.widget<LiveShell>(find.byType(LiveShell));
       await tester.pump(const Duration(seconds: 1));
 
-      expect(find.text('01:29'), findsOneWidget,
+      expect(find.text('1:29'), findsOneWidget,
           reason: 'the ring still counts down');
       expect(identical(tester.widget<LiveShell>(find.byType(LiveShell)), shell),
           isTrue,
@@ -3077,20 +3088,119 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.single.loadKg, 40, reason: 'bench keeps its stepper load');
 
-      await tester.tap(find.text('Add exercise'));
+      await tester.tap(find.bySemanticsLabel('Add exercise'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Push-up'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.last.exerciseKey, 'push_up');
       expect(sets.last.loadKg, isNull,
           reason: 'no history for push-ups must not invent a 40 kg load');
       expect(StrengthLog(sets).volumeKg, 40 * 8);
+    });
+
+    testWidgets('the strength screen fits a small phone at every text size',
+        (tester) async {
+      tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final now = DateTime.now();
+      final history = {
+        for (final k in ['bench_press', 'clean'])
+          k: SetHistory(
+              previous: LoggedSet(k, 12, loadKg: 102.5, at: now),
+              best: LoggedSet(k, 10, loadKg: 112.5, at: now)),
+      };
+      for (final scale in [1.0, 1.3, 2.0, 3.1]) {
+        for (final plan in [
+          <String>[],
+          ['bench_press', 'clean'],
+        ]) {
+          LiveDraft.begin(activityByName('weight_training')!);
+          LiveDraft.current!.put('exercise_plan', plan);
+          await tester.pumpWidget(_frame(
+              LiveStrength(activityByName('weight_training')!,
+                  key: UniqueKey(),
+                  private: true,
+                  history: history,
+                  feed: () => const LiveFeed(
+                      hr: 142,
+                      zone: 3,
+                      zoneMinutes: [1, 2, 3, 0, 0],
+                      warmupNudge: true,
+                      bandConnected: true)),
+              Brightness.dark,
+              scale));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$scale $plan');
+          if (plan.isEmpty) continue;
+          for (var i = 0; i < 2; i++) {
+            await tester.tap(find.textContaining('Log set'));
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: 'resting at $scale');
+            await tester.tap(find.text('Skip rest'));
+            await tester.pump();
+          }
+          await tester.tap(find.bySemanticsLabel('Pause'));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: 'paused at $scale');
+        }
+      }
+    });
+
+    testWidgets('the app hears of an exercise when it joins the session',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('weight_training')!;
+      LiveDraft.begin(a);
+      LiveDraft.current!.put('exercise_plan', ['bench_press']);
+      final told = <List<String>>[];
+      await tester.pumpWidget(
+          _frame(LiveStrength(a, onPlan: told.add), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Log set'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Add exercise'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Push-up'));
+      await tester.pumpAndSettle();
+      expect(told, [
+        ['bench_press'],
+        ['bench_press', 'push_up'],
+      ]);
+    });
+
+    testWidgets('holding a step keeps stepping until the finger lifts',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('weight_training')!;
+      LiveDraft.begin(a);
+      LiveDraft.current!.put('exercise_plan', ['bench_press']);
+      await tester.pumpWidget(_frame(LiveStrength(a), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      final finger = await tester
+          .startGesture(tester.getCenter(find.bySemanticsLabel('REPS up')));
+      await tester.pump(const Duration(milliseconds: 600));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.text('12'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('12'), findsOneWidget);
     });
 
     testWidgets('weight on a bodyweight lift is added to the body, from zero',
@@ -3111,47 +3221,63 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
       Future<void> press(String label) async {
-        await tester.tap(find.byWidgetPredicate(
-            (w) => w is Pressable && w.semanticLabel == label));
+        await tester.tap(find.bySemanticsLabel(label));
+        await tester.pump();
+      }
+
+      Future<void> log() async {
+        await tester.tap(find.textContaining('Log set'));
+        await tester.pump();
+        await tester.tap(find.text('Skip rest'));
         await tester.pump();
       }
 
       // The first plus is the first step, on screen.
+      expect(find.text('BW'), findsOneWidget);
       await press('WEIGHT up');
-      expect(find.text('+2.5', findRichText: true), findsOneWidget);
+      expect(find.text('+2.5'), findsOneWidget);
       await press('WEIGHT up');
-      await tester.tap(find.text('Log set'));
-      await tester.pump();
+      await log();
       expect(sets.last.loadKg, 5);
-      expect(find.textContaining('+5 kg × 8'), findsWidgets);
+      expect(find.text('+5 × 8'), findsWidgets);
 
       // Down to nothing is bodyweight again, not a 0 kg load.
-      await tester.tap(find.text('Skip rest'));
-      await tester.pump();
       await press('WEIGHT down');
       await press('WEIGHT down');
-      expect(find.text('Bodyweight — left out of volume'), findsOneWidget);
-      await tester.tap(find.text('Log set'));
-      await tester.pump();
+      expect(find.text('BW'), findsOneWidget);
+      await log();
       expect(sets.last.loadKg, isNull);
+
+      // Nor is a typed zero.
+      await tester.tap(find.text('BW'));
+      await tester.pumpAndSettle();
+      await press('0');
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text('BW'), findsOneWidget);
+
+      // Editing a bodyweight set starts from nothing too.
+      await tester.tap(find.text('8 reps').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('WEIGHT up').last);
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(sets.last.loadKg, 2.5);
 
       // A lift with no step of its own still moves, and inherits nothing.
       await press('Next exercise');
-      await tester.tap(find.text('Bodyweight — left out of volume'));
-      await tester.pump();
+      expect(find.text('BW'), findsOneWidget);
       await press('WEIGHT up');
-      await tester.tap(find.text('Log set'));
-      await tester.pump();
+      await press('WEIGHT up');
+      await log();
       expect(sets.last.exerciseKey, 'hanging_leg_raise');
       expect(sets.last.loadKg, 5);
 
-      // The bar keeps its own load, and a plus from bodyweight shows it.
+      // The bar keeps its own load.
       await press('Next exercise');
-      await tester.tap(find.text('Log as bodyweight'));
-      await tester.pump();
-      await press('WEIGHT up');
-      await tester.tap(find.text('Log set'));
-      await tester.pump();
+      expect(find.text('40'), findsOneWidget);
+      await log();
       expect(sets.last.exerciseKey, 'bench_press');
       expect(sets.last.loadKg, 40);
     });
@@ -3196,11 +3322,14 @@ void main() {
       await tester.tap(find.text('40'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), '47.5');
+      for (final k in ['4', '7', '.', '5']) {
+        await tester.tap(find.bySemanticsLabel(k));
+        await tester.pump();
+      }
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.single.loadKg, 47.5);
     });
@@ -3223,24 +3352,35 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.length, 1);
       expect(sets.single.loadKg, 40.0);
       expect(sets.single.reps, 8);
 
-      await tester.tap(find.textContaining('logged'));
+      await tester.tap(find.text('40 × 8'));
       await tester.pumpAndSettle();
-
-      final textFields = find.byType(TextField);
-      await tester.enterText(textFields.first, '55');
-      await tester.enterText(textFields.last, '10');
+      // The sheet has the same pad as the screen under it.
+      await tester.tap(find.bySemanticsLabel('WEIGHT up').last);
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('REPS up').last);
+      await tester.pump();
 
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      expect(sets.single.loadKg, 55.0);
-      expect(sets.single.reps, 10);
+      expect(sets.single.loadKg, 42.5);
+      expect(sets.single.reps, 9);
+
+      // A deleted set takes its rest with it.
+      await tester.tap(find.text('42.5 × 9'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(BigButton, 'Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(sets, isEmpty);
+      expect(find.text('Skip rest'), findsNothing);
     });
 
     testWidgets('editing a set in ActivitySummary updates strength log',
@@ -3518,12 +3658,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Default entry is 40 kg × 8 = 320 kg of volume for one set.
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
 
-      expect(find.text('320'), findsOneWidget); // volume
-      expect(find.text('40 kg × 8'), findsWidgets);
-      expect(find.textContaining('RESTING'), findsOneWidget);
+      expect(find.textContaining('320 kg · '), findsOneWidget);
+      expect(find.text('40 × 8'), findsWidgets);
+      expect(find.text('1:30'), findsOneWidget);
+      expect(find.text('Skip rest'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -3557,13 +3698,14 @@ void main() {
       await tester.pump();
       expect(find.text('93'), findsOneWidget);
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      expect(find.text('93 lb × 8'), findsWidgets);
+      expect(find.text('93 × 8'), findsWidgets);
       // Volume = 93 lb × 8 reps, shown in lb.
       final u = UnitsController.seed(UnitSystem.imperial);
       final loggedKg = u.weightToKg('93')!;
-      expect(find.text(u.weightValue(loggedKg * 8).round().toString()),
+      expect(find.textContaining(
+              '${u.weightValue(loggedKg * 8).round()} lb · '),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });

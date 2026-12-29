@@ -7,18 +7,22 @@ class FailingPreferencesStore extends SharedPreferencesStorePlatform {
     this.delegate, {
     required this.key,
     this.throws = true,
+    this.lands = true,
   });
 
   final SharedPreferencesStorePlatform delegate;
   final String key;
   final bool throws;
+
+  /// Whether the failed write changed the stored value all the same.
+  final bool lands;
   var _failed = false;
 
   Future<bool> _write(String key, Future<bool> Function() write) async {
     if (!_failed && key == 'flutter.${this.key}') {
       _failed = true;
       // A platform failure can arrive after the value has already changed.
-      await write();
+      if (lands) await write();
       if (throws) throw StateError('preferences write failed');
       return false;
     }

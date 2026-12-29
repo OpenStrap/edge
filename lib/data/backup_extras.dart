@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../coach/coach_config.dart' show CoachConfig;
+import '../notify/notification_prefs.dart' show NotificationPrefs;
 
 const Map<String, String> kPrefsNotBackedUp = {
   'ui.load_memory.v1': 'anonymous presentation estimates belong to this install',
@@ -49,6 +50,8 @@ const Map<String, String> kPrefsNotBackedUp = {
       'restoring it silences the first alert here',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
+  'device_alerts.low_armed_mask': 'low-battery level latches belong to the '
+      'old band; the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '
       'import cannot bring a cancelled alarm back',
   'alarm_epoch': 'arm belongs to the old band; the restored schedule must arm again',
@@ -167,6 +170,8 @@ const Map<String, String> kPrefTypes = {
   'ai_journal_min': 'int',
   'ai_morning_enabled': 'bool',
   'ai_morning_min': 'int',
+  'athlete_type.sides': 'string',
+  'athlete_type.told': 'string',
   'backup.cadence': 'string',
   'band.strap_name': 'string',
   'clock_format': 'string',
@@ -176,6 +181,7 @@ const Map<String, String> kPrefTypes = {
   'coach_timeout_seconds': 'int',
   'coach_use_apple': 'bool',
   'coach_use_chatgpt': 'bool',
+  'count_reps': 'bool',
   'cycle_tracking_enabled': 'bool',
   'dev.mode': 'bool',
   'device_alerts.charge_shown_day': 'int',
@@ -199,6 +205,7 @@ const Map<String, String> kPrefTypes = {
   'notif_alarm_latch_failed': 'bool',
   'notif_alarm_night_check': 'bool',
   'notif_auto_detect': 'bool',
+  'notif_battery_levels': 'int',
   'notif_battery_pct': 'int',
   'notif_checkin': 'bool',
   'notif_critical_override': 'bool',
@@ -228,6 +235,7 @@ const Map<String, String> kPrefTypes = {
   'quit.kind': 'string',
   'rough_night.ask': 'string',
   'rough_night.dismissed': 'string',
+  'rough_night.no_drink': 'string',
   'share.map_tiles.carto': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
@@ -238,6 +246,7 @@ const Map<String, String> kPrefTypes = {
   'ui.wearable_show_estimates': 'bool',
   'ui.wearable_side_by_side': 'bool',
   'ui.vitals_only': 'bool',
+  'ui.workouts_range': 'string',
   'units_system': 'string',
   'update_checks_enabled': 'bool',
   'whoop_import_deleted_workouts': 'stringList',
@@ -409,9 +418,27 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
     if (await _hasTable(src, 'backup_prefs')) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
+      // Read BEFORE the loop: the rows come back in no defined order, so a
+      // backup's own old threshold restored first must not count as this
+      // phone's choice when its level mask comes up next.
+      // The old build stored its default on every save, so only another value
+      // is a choice.
+      final legacyPct = prefs.get('notif_battery_pct');
+      final hadLegacyBatteryPct = legacyPct != null &&
+          legacyPct != NotificationPrefs.batteryPctDefault;
       for (final row in await src.query('backup_prefs')) {
         final key = row['key'] as String;
         if (!_backedUp(key) || (!freshInstall && prefs.containsKey(key))) {
+          continue;
+        }
+        // The low-battery levels replaced a single threshold. On an install
+        // that still holds only the old key, that IS this phone's choice
+        // (NotificationPrefs.resolveBatteryLevels reads it), so a backup's
+        // levels must not override it, the same way the old key would have
+        // been kept.
+        if (!freshInstall &&
+            key == 'notif_battery_levels' &&
+            hadLegacyBatteryPct) {
           continue;
         }
         // What was sent to ONE phone's health store is not portable: carried
