@@ -550,6 +550,19 @@ void main() {
       });
     }
 
+    testWidgets('the times sit under the bars, not under the stage names',
+        (t) async {
+      await pump(t);
+      final bars = t.getRect(plot('Hypnogram'));
+      final frame =
+          find.ancestor(of: plot('Hypnogram'), matching: find.byType(ChartFrame));
+      Rect time(String s) =>
+          t.getRect(find.descendant(of: frame, matching: find.text(s)));
+      expect(time('23:00').left, moreOrLessEquals(bars.left));
+      expect(time('03:00').center.dx, moreOrLessEquals(bars.center.dx));
+      expect(time('07:00').right, moreOrLessEquals(bars.right));
+    });
+
     testWidgets('SELECTED shows the stage and EVERY signal at that instant, '
         'and a dash where one was not recorded', (t) async {
       await pump(t);
