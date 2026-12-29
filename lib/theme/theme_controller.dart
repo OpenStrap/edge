@@ -6,6 +6,8 @@
 // First launch follows the OS. The choice is persisted
 // and editable later from onboarding and Profile; UI updates live on change.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -25,6 +27,10 @@ extension AppThemeChoiceLabel on AppThemeChoice {
 
 class ThemeController extends ChangeNotifier {
   static const String _kChoice = 'theme_choice'; // 'system' | 'light' | 'dark'
+
+  /// Android: `MainActivity` attached a new window to this running Dart side.
+  @visibleForTesting
+  static const window = MethodChannel('openstrap/window');
 
   AppThemeChoice _choice;
   Brightness _platform;
@@ -47,6 +53,7 @@ class ThemeController extends ChangeNotifier {
         WidgetsBinding.instance.platformDispatcher.platformBrightness;
     final c = ThemeController._(choice, platform);
     c._applySystemChrome();
+    window.setMethodCallHandler((_) async => c._resendSystemChrome());
     return c;
   }
 
@@ -121,5 +128,12 @@ class ThemeController extends ChangeNotifier {
       systemNavigationBarIconBrightness:
           isDark ? Brightness.light : Brightness.dark,
     ));
+  }
+
+  /// A new window starts with white status icons. [SystemChrome] drops a style
+  /// equal to the last one it sent, so an empty one goes first.
+  void _resendSystemChrome() {
+    SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle());
+    scheduleMicrotask(_applySystemChrome);
   }
 }
