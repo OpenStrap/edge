@@ -452,7 +452,11 @@ class Substrate {
   /// the band's 1 Hz accel is a fused gravity vector whose length stays near
   /// 1.03 g while the wrist moves. Seconds [skip] accepts are not looked at.
   /// Null, not empty, when no second could be judged.
-  Set<int>? movingMinutes({required bool Function(int sec) skip}) {
+  ///
+  /// [adjacentOnly] judges a turn only between two seconds in a row, neither
+  /// skipped: a new posture after a gap is not movement in that second.
+  Set<int>? movingMinutes(
+      {required bool Function(int sec) skip, bool adjacentOnly = false}) {
     const moveDeg = 5.0;
     const activeFrac = 0.20;
     final moveSec = <int, int>{};
@@ -463,6 +467,10 @@ class Substrate {
       // stillness and the fraction below would be diluted by missing data.
       if (!accelPresentAt(i) || !accelPresentAt(i - 1)) continue;
       if (skip(tsSec[i])) continue;
+      if (adjacentOnly &&
+          (tsSec[i] - tsSec[i - 1] > 1 || skip(tsSec[i - 1]))) {
+        continue;
+      }
       final m = tsSec[i] ~/ 60;
       totSec[m] = (totSec[m] ?? 0) + 1;
       final turn = ana.zAngle(ax[i], ay[i], az[i]) -

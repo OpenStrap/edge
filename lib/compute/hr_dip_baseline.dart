@@ -6,6 +6,8 @@ import 'substrate.dart';
 
 /// Fewer still waking minutes than this are not a waking day. Without it a
 /// band put on in the evening is judged on the last minutes lying in bed.
+/// Minutes with any kept HR, not seconds of it: a device that reports HR every
+/// few seconds has a waking day too.
 // ponytail: an hour is a judgement, not a published cut; revisit if real days
 // lose their dip to it.
 const int kDipMinStillMinutes = 60;
@@ -29,7 +31,7 @@ const int kDipMinStillMinutes = 60;
 /// On-skin HR samples of [s] inside `[from, to)`, minus saved workouts
 /// ([workouts], `(start, end)`) and moving minutes ([Substrate.movingMinutes]).
 /// A second with no usable accelerometer reading does not count as movement.
-/// Empty when they cover under [kDipMinStillMinutes] minutes.
+/// Empty when they fall in under [kDipMinStillMinutes] different minutes.
 List<int> dipBaselineHr(
   Substrate s,
   (int, int) window,
@@ -37,7 +39,9 @@ List<int> dipBaselineHr(
 ) {
   final (from, to) = window;
   final moving =
-      s.movingMinutes(skip: (t) => t < from || t >= to) ?? const <int>{};
+      s.movingMinutes(
+              skip: (t) => t < from || t >= to, adjacentOnly: true) ??
+          const <int>{};
   final kept = [
     for (var i = 0; i < s.tsSec.length; i++)
       if (s.hr[i] > 0 &&
