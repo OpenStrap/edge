@@ -1,7 +1,6 @@
 // The date on the day control has to be readable in full at every text size: a
 // date cut off after "28 De" can name the wrong day.
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
