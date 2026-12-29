@@ -1,6 +1,6 @@
 // telemetry_service.dart — OPT-IN crash/error + device telemetry, captured locally
 // and flushed in coalesced batches (NEVER a fixed timer). See the cadence design:
-//   • capture: FlutterError.onError + PlatformDispatcher.onError + runZonedGuarded
+//   • capture: FlutterError.onError + PlatformDispatcher.onError
 //     enqueue into a small persisted outbox (survives a crash → sent next launch);
 //   • flush:   on app foreground/background, after a successful BLE drain, when the
 //     outbox passes a threshold, and once at launch;
@@ -317,10 +317,6 @@ class TelemetryService {
       }
     });
   }
-
-  /// Record an uncaught zone error (called from runZonedGuarded in main).
-  void recordZoneError(Object error, StackTrace stack) =>
-      record(kind: 'crash', level: 'error', message: '$error', stack: '$stack');
 
   /// Enqueue one record. Cheap + local; persists so a crash survives to next run.
   void record({

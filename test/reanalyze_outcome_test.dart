@@ -41,9 +41,11 @@ void main() {
   test('reanalyzeAll hands a failed pass back as an error', () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);
+    app.importRollupError = 'boom';
     final out = await app.reanalyzeAll();
     expect(out.days, 0);
     expect(out.error, isNotNull);
+    expect(app.importRollupError, 'boom');
     expect(app.reanalyzing, isFalse);
   });
 
@@ -81,5 +83,23 @@ void main() {
     expect(called, isTrue);
     expect(failed, 0);
     expect(error, isNull);
+  });
+
+  test('a clean re-analysis clears the failed-summaries notice', () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDb.dbName = 'openstrap_reanalyze_rollup_test.db';
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+    final app = AppState.forTesting();
+    addTearDown(() async {
+      app.dispose();
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+    });
+    app.importRollupError = 'boom';
+    final out = await app.reanalyzeAll();
+    expect(out.error, isNull);
+    expect(app.importRollupError, isNull);
   });
 }

@@ -51,7 +51,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        // Required by ota_update 7.x (desugars java.time/java.nio APIs on older API levels).
+        // Required by flutter_local_notifications (desugars java.time on older API levels).
         isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -152,7 +152,7 @@ flutter {
 }
 
 dependencies {
-    // Backs isCoreLibraryDesugaringEnabled (required by ota_update 7.x).
+    // Backs isCoreLibraryDesugaringEnabled (required by flutter_local_notifications).
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // Native sleep-session writer. Match health 11.1.1's AndroidX version so
     // the app and plugin compile against one Health Connect API surface.

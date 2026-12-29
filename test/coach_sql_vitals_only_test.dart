@@ -11,8 +11,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/coach/coach_db.dart';
 import 'package:openstrap_edge/data/db.dart';
 
-Future<Map<String, dynamic>> _q(String sql, {required bool scores}) async =>
-    jsonDecode(await CoachDb.runCoachSql(sql, scores: scores))
+Future<Map<String, dynamic>> _q(String sql,
+        {required bool scores,
+        ({String day, num? readiness, bool pending})? today}) async =>
+    jsonDecode(await CoachDb.runCoachSql(sql, scores: scores, today: today))
         as Map<String, dynamic>;
 
 void main() {
@@ -69,6 +71,71 @@ void main() {
     for (final v in ['v_series', 'v_sessions', 'v_baselines', 'v_insights']) {
       final out = await _q('SELECT * FROM $v', scores: false);
       expect(out['error'], isNull, reason: '$v: $out');
+    }
+  });
+
+  test("a night still settling is held back from today's rows", () async {
+    final db = await LocalDb.instance;
+    final added = [
+      ('2026-12-01', 'tst_min', 440.0),
+      ('2026-12-02', 'tst_min', 120.0),
+      ('2026-12-02', 'rmssd', 55.0),
+      ('2026-12-02', 'steps', 900.0),
+    ];
+    for (final (d, k, v) in added) {
+      await db.insert('metric_series', {'date': d, 'key': k, 'value': v});
+    }
+    await db.insert('day_result', {
+      'day_id': '2026-12-02',
+      'algo_version': 1,
+      'window_json': '{}',
+      'computed_at': 0,
+      'finalized': 0,
+      'payload_json': jsonEncode({
+        'series': {
+          'hypnogram': [
+            {'start': 1, 'end': 61, 'stage': 'deep'}
+          ],
+          'resp_day': [
+            {'t': 1, 'v': 14.0}
+          ],
+          'hr_curve': [
+            {'t': 1, 'v': 60.0}
+          ],
+        }
+      }),
+    });
+    try {
+      Future<List> rows(String sql, bool pending) async {
+        final out = await _q(sql,
+            scores: false,
+            today: (day: '2026-12-02', readiness: null, pending: pending));
+        expect(out['error'], isNull, reason: '$out');
+        return out['rows'] as List;
+      }
+
+      const daily = "SELECT sleep_min, hrv, steps FROM v_daily "
+          "WHERE date >= '2026-12-01' ORDER BY date";
+      final held = await rows(daily, true);
+      expect(held.first['sleep_min'], 440.0, reason: 'the day before is final');
+      expect(held.last, {'sleep_min': null, 'hrv': null, 'steps': 900.0});
+      expect((await rows(daily, false)).last,
+          {'sleep_min': 120.0, 'hrv': 55.0, 'steps': 900.0});
+      const metric = "SELECT value FROM v_metric WHERE date = '2026-12-02' "
+          "AND key = 'tst_min'";
+      expect((await rows(metric, true)).single['value'], isNull);
+      expect((await rows(metric, false)).single['value'], 120.0);
+      const stages = "SELECT stage FROM v_hypnogram WHERE date = '2026-12-02'";
+      expect(await rows(stages, true), isEmpty);
+      expect(await rows(stages, false), hasLength(1));
+      const series = "SELECT series FROM v_series WHERE date = '2026-12-02'";
+      expect((await rows(series, true)).map((r) => r['series']), ['hr_curve']);
+      expect(await rows(series, false), hasLength(2));
+    } finally {
+      await db.delete('metric_series',
+          where: 'date >= ?', whereArgs: ['2026-12-01']);
+      await db.delete('day_result',
+          where: 'day_id = ?', whereArgs: ['2026-12-02']);
     }
   });
 

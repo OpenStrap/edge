@@ -37,6 +37,7 @@ import '../../state/app_state.dart';
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../models/metric.dart' show whyFromNote;
+import '../../state/clock_format.dart' show dayAxisLabels;
 import '../activity/catalogue.dart' show activityByName;
 import '../profile/devices.dart' show bandLabelFor;
 import '../ui2.dart';
@@ -121,6 +122,10 @@ class DayStepsData {
   final bool bandHasNoCounter;
 
   bool get mixed => strap > 0 && phone > 0;
+
+  /// The day's count is one device's own whole-day total, not the ladder's.
+  bool get wholeDayCount =>
+      daySource == 'strap_counter' || daySource == 'wearable';
 
   static Future<DayStepsData> load(
     LocalRepository repo, {
@@ -305,8 +310,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
               : (l?.homeDayLoadFailedTitle(prettyDay(requestedDay, l)) ??
                   '${prettyDay(requestedDay, l)} could not be read'),
           l?.homeLoadFailedBody ??
-              'The stored day failed to load. Nothing was deleted — this is a '
-                  'read that went wrong, not missing data.',
+              'Nothing was deleted.',
           fix: l?.homeTryAgain ?? 'Try again',
           icon: LucideIcons.databaseZap,
           onFix: () => load(LoadCause.retry),
@@ -329,7 +333,8 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
     // day derived before the counter's hourly spans were stored kept only the
     // total. Saying "no steps" over the tile's 6,000 would be false, so the
     // absence this card names is the one that is real — the times.
-    final chip = d.daySource == 'strap_counter' && (d.dayTotal ?? 0) > 0;
+    // A wearable's daily total never has times at all.
+    final chip = d.wholeDayCount && (d.dayTotal ?? 0) > 0;
     // The day this card is about, named. It used to say "today" on a screen
     // that could only ever be today; now it can be any day on disk.
     final when = dayNavLabel(d.day) == 'Today'
@@ -339,7 +344,12 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
       chip
           ? (l?.dayStepsNoTimesTitle(when) ?? 'No times behind the count $when')
           : (l?.dayStepsNoStepsTitle(when) ?? 'No steps counted $when'),
-      chip
+      chip && d.daySource == 'wearable'
+          ? (l?.dayStepsWearableTotalBody(thousands(d.dayTotal), when) ??
+                'The ${thousands(d.dayTotal)} steps $when are your '
+                    'wearable’s own daily total, which has no times, so they '
+                    'can’t go on a clock.')
+          : chip
           ? (l?.dayStepsStrapCounterBody(thousands(d.dayTotal), when) ??
                 'The ${thousands(d.dayTotal)} steps $when came from the '
                     'strap’s own counter, which didn’t keep times for this day, '
@@ -365,18 +375,19 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
       child: Column(
         children: [
           ChartFrame(
+            section: model.key,
             title: l?.dayStepsChartTitle ?? 'When they were counted',
             unit: l?.dayStepsUnit ?? 'steps',
             height: 150,
             yAxis: axis,
-            xLabels: const ['00:00', '12:00', '24:00'],
+            xLabels: dayAxisLabels(),
             series: totals,
             // ONE colour, one key — a day with a single sensor has nothing to
             // tell apart, and a legend of one is noise.
             legend: d.mixed
                 ? [
                     (d.bandLabel, p.on(C.green)),
-                    (l?.dayStepsYourPhone ?? 'Your phone', p.on(C.teal)),
+                    (l?.dayStepsYourPhone ?? 'Your phone', p.on(C.blue)),
                   ]
                 : const [],
             footnote: _honesty(c, d),
@@ -396,7 +407,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
                   size: Size.infinite,
                   painter: Bars(
                     phone,
-                    p.on(C.teal),
+                    p.on(C.blue),
                     axis: axis,
                     t: animate(c, 1),
                   ),
@@ -410,7 +421,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
                 ? [
                     (l?.dayStepsCounted ?? 'Counted', thousands(d.total), C.green),
                     (d.bandLabel, thousands(d.strap), C.green),
-                    (l?.dayStepsYourPhone ?? 'Your phone', thousands(d.phone), C.teal),
+                    (l?.dayStepsYourPhone ?? 'Your phone', thousands(d.phone), C.blue),
                   ]
                 : [
                     (
@@ -418,33 +429,25 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
                           ? d.bandLabel
                           : (l?.dayStepsYourPhone ?? 'Your phone'),
                       thousands(d.total),
-                      d.strap > 0 ? C.green : C.teal,
+                      d.strap > 0 ? C.green : C.blue,
                     ),
                   ],
+            section: model.key,
           ),
         ],
       ),
     );
   }
 
-  /// THE line. One sentence, once, about why these two counts are not the same
-  /// kind of number — and only about the sensors that actually counted today.
-  ///
-  /// It states each counter's own failure and no figure. Both halves are
-  /// measured (OXWALK_VALIDATION §1, §5): at the wrist the error runs both ways
-  /// — a real walk under-counts, and rhythmic arm work with still feet can
-  /// over-count — while a trunk-carried counter's error is one-sided, so the
-  /// phone's honest caveat is the steps it never saw rather than the ones it
-  /// invented.
-  String _honesty(BuildContext c, DayStepsData d) {
+  /// What the wearer can act on: the phone only counts while carried. A day
+  /// the band alone counted gets no line.
+  String? _honesty(BuildContext c, DayStepsData d) {
     final l = AppLocalizations.of(c);
     return d.mixed
         ? (l?.dayStepsHonestyMixed ??
-              'Counted by your wrist and your phone. A wrist can read a walk low and hand work as walking; a phone only counts steps while you carry it.')
+              'Your phone only counts steps while you carry it.')
         : d.strap > 0
-        ? (l?.dayStepsHonestyStrap ??
-              'Counted at your wrist, where a real walk tends to read low and '
-                  'rhythmic hand work can read as walking.')
+        ? null
         : _withNoCounterHint(
             c,
             d,
@@ -463,7 +466,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
     // The band can be unpaired or swapped after the day was loaded, so the
     // live answer wins whenever the app state is reachable.
     if (!bandStillHasNoCounter(d.bandHasNoCounter, liveBandHasNoCounter(c)) ||
-        d.daySource == 'strap_counter') {
+        d.wholeDayCount) {
       return text;
     }
     final hint = AppLocalizations.of(c)?.dayStepsWhoop4NoCounter ??
@@ -483,7 +486,7 @@ class _DayStepsDetailState extends DetailState<DayStepsDetail, DayStepsData> {
               // The device is the icon and the colour, and it is said in words
               // on the line below — the same three channels the chart uses.
               s.fromBand ? LucideIcons.watch : LucideIcons.smartphone,
-              s.fromBand ? C.green : C.teal,
+              s.fromBand ? C.green : C.blue,
               '${clockOfTs(s.startTs)} – ${clockOfTs(s.endTs)}',
               // No `steps` unit on the row. A clock range is already a long
               // name, and at 3× text the unit pushed the measurement out of

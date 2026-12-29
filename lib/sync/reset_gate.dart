@@ -32,6 +32,8 @@
 // batch). Said here rather than discovered later.
 library;
 
+import 'package:flutter/foundation.dart';
+
 /// Process-wide: is "delete everything" running right now?
 ///
 /// Every path that writes band data consults this before it writes. Refusing
@@ -66,6 +68,10 @@ class ResetGate {
   static int _generation = 0;
   static int get generation => _generation;
 
+  /// Observes retirement at reset entry even if the gate closes before the
+  /// waiting operation next resumes. Subscribers detach when their request ends.
+  static final generationChanges = ValueNotifier<int>(0);
+
   /// True while a reset runs, or if one ran at any point after [generation]
   /// was read as [gen].
   static bool changedSince(int gen) => active || _generation != gen;
@@ -76,6 +82,7 @@ class ResetGate {
   static void enter() {
     _depth++;
     _generation++;
+    generationChanges.value = _generation;
   }
 
   /// Clamped at zero rather than allowed to go negative: an unbalanced [leave]

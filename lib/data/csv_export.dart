@@ -17,6 +17,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -518,8 +519,17 @@ Future<CsvExportResult> exportCsvFiles(
       if (read.containsKey(set.name) || failed.contains(set.name)) continue;
       try {
         final add = set.addColumns;
+        var sql = set.sql;
+        var args = const <Object?>[];
+        // The hypnogram view parses a whole day bundle per day, so the range
+        // has to reach SQL. The Dart filter below still applies.
+        if (set.name == 'sleep' && (from != null || to != null)) {
+          sql = 'SELECT date, start_ts, end_ts, stage FROM v_hypnogram '
+              'WHERE date >= ? AND date <= ? ORDER BY date ASC, start_ts ASC';
+          args = [from ?? '', to ?? '9999-99-99'];
+        }
         read[set.name] = [
-          for (final r in await tx.rawQuery(set.sql))
+          for (final r in await tx.rawQuery(sql, args))
             add == null ? r : {...r, ...add(r)},
         ];
       } catch (_) {
@@ -647,6 +657,20 @@ String? heartRateCsvFromPayloads(List<(Object?, String?)> days) {
   return rows.isEmpty ? null : renderCsv(kHeartRateCsvColumns, rows);
 }
 
+const _heartRateDaysPerSlice = 20;
+
+/// One slice of the heart-rate file, rendered off the UI isolate. Only the
+/// [first] slice with rows carries the BOM and header. Top level so the
+/// isolate closure captures nothing but the slice.
+Future<List<int>?> _renderHeartRateSlice(List<(Object?, String?)> days,
+        {required bool first}) =>
+    Isolate.run(() {
+      final csv = heartRateCsvFromPayloads(days);
+      if (csv == null) return null;
+      return utf8.encode(
+          first ? '\uFEFF$csv' : csv.substring(csv.indexOf('\n') + 1));
+    });
+
 /// Write minute-by-minute heart rate for derived days [from]..[to]
 /// (inclusive, `yyyy-MM-dd`) to one CSV. Null when there was nothing in the
 /// range — no header-only file, same rule as [exportCsvFiles].
@@ -672,19 +696,21 @@ Future<String?> exportHeartRateCsv(String from, String to,
       (r['date'] as String, (r['algo_version'] as num?)?.toInt()):
           r['source'] as String?,
   };
-  final bundles = <(Object?, String?)>[];
-  for (final day in days) {
-    final res = await LocalDb.dayResult(day);
-    final v = (res?['algo_version'] as num?)?.toInt();
-    bundles.add((res?['payload_json'], source[(day, v)]));
+  // A long range is hundreds of day bundles: read and render a slice at a
+  // time so only one slice of payloads is in memory.
+  final out = BytesBuilder(copy: false);
+  for (var i = 0; i < days.length; i += _heartRateDaysPerSlice) {
+    final bundles = <(Object?, String?)>[];
+    for (final day in days.skip(i).take(_heartRateDaysPerSlice)) {
+      final res = await LocalDb.dayResult(day);
+      final v = (res?['algo_version'] as num?)?.toInt();
+      bundles.add((res?['payload_json'], source[(day, v)]));
+    }
+    final part = await _renderHeartRateSlice(bundles, first: out.isEmpty);
+    if (part != null) out.add(part);
   }
-  // A long range is hundreds of day bundles and hundreds of thousands of
-  // rows: decode and render off the UI isolate.
-  final bytes = await Isolate.run(() {
-    final csv = heartRateCsvFromPayloads(bundles);
-    return csv == null ? null : utf8.encode('\uFEFF$csv');
-  });
-  if (bytes == null) return null;
+  if (out.isEmpty) return null;
+  final bytes = out.takeBytes();
   final (dir, stamp) = into == null
       ? await _newRunDir(now)
       : (into, (now ?? DateTime.now()).millisecondsSinceEpoch);

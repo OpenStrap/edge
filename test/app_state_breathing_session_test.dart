@@ -68,6 +68,16 @@ void main() {
       await finish(app);
     });
 
+    test('a refused start drops the previous result', () async {
+      final app = AppState.forTesting();
+      app.breathingResult = {'ok': true, 'score': 72.0};
+      final box = kBreathPatternsByKey['box']!;
+      await app.startBreathingSession(pattern: box);
+      expect(app.breathingResult, isNull);
+      expect(app.breathingPattern, same(box));
+      await finish(app);
+    });
+
     test('a window without a band is the same refusal', () async {
       final app = AppState.forTesting();
       final ticks = TickCounter(app);
@@ -135,7 +145,10 @@ void main() {
         expect(app.breathingTarget, const Duration(minutes: 2));
         expect(ticks.ticks, 0);
         expect(spies.breathingMethods, ['start']);
-        expect(probe.periodics, hasLength(1));
+        // The coherence recompute and the lock screen stop poll, once each.
+        expect(probe.active(kBreathRecompute), hasLength(1));
+        expect(probe.active(kTick), hasLength(1));
+        expect(probe.periodics, hasLength(2));
         ticks.stop();
         await finish(app);
       });

@@ -160,27 +160,23 @@ void main() {
   group('legacy payloads are discarded, not trusted', () {
     test('a pre-tracking profile is legacy and yields a cold start', () {
       final legacy = _payload(nights: 1348); // no folded_days key
-      expect(SleepProfilePolicy.isLegacy(legacy), isTrue);
       expect(SleepProfilePolicy.usableProfileJson(legacy), isNull);
     });
 
     test('a tracked profile survives unchanged', () {
       final tracked = _payload(foldedDays: ['2026-07-30'], nights: 1);
-      expect(SleepProfilePolicy.isLegacy(tracked), isFalse);
       expect(SleepProfilePolicy.usableProfileJson(tracked), tracked);
     });
 
     test('null and corrupt payloads are cold starts but not "legacy"', () {
       for (final bad in [null, '', 'not json', '[1,2,3]']) {
         expect(SleepProfilePolicy.usableProfileJson(bad), isNull);
-        expect(SleepProfilePolicy.isLegacy(bad), isFalse);
         expect(SleepProfilePolicy.foldedDays(bad), isEmpty);
       }
     });
 
     test('a tracked-but-empty profile is usable (mid-rebuild, not legacy)', () {
       final rebuilding = _payload(foldedDays: const [], nights: 0);
-      expect(SleepProfilePolicy.isLegacy(rebuilding), isFalse);
       expect(SleepProfilePolicy.usableProfileJson(rebuilding), rebuilding);
     });
   });

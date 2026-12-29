@@ -326,41 +326,6 @@ void main() {
     });
   });
 
-  group('applyWakeTimeToAllDays', () {
-    test('sets every day to the one time, preserving order and length', () {
-      final out = applyWakeTimeToAllDays(
-          fillDefaultAlarmSchedule(const []), 6, 30);
-      expect(out.length, 7);
-      for (var w = 0; w < 7; w++) {
-        expect(out[w].weekday, w);
-        expect(out[w].hour, 6);
-        expect(out[w].minute, 30);
-      }
-    });
-
-    test("leaves each day's enabled state and smart window untouched", () {
-      // Mon–Fri on (one with a 15-min smart window), Sat/Sun off — a
-      // weekdays-only schedule must stay weekdays-only after a bulk time set.
-      final schedule = fillDefaultAlarmSchedule([
-        for (var w = 0; w < 5; w++)
-          AlarmScheduleEntry(
-              weekday: w,
-              hour: 7,
-              minute: 0,
-              enabled: true,
-              smartWindowMinutes: w == 0 ? 15 : 0),
-      ]);
-      final out = applyWakeTimeToAllDays(schedule, 6, 45);
-      for (var w = 0; w < 7; w++) {
-        expect(out[w].hour, 6);
-        expect(out[w].minute, 45);
-        expect(out[w].enabled, w < 5, reason: 'enabled flipped on day $w');
-        expect(out[w].smartWindowMinutes, w == 0 ? 15 : 0,
-            reason: 'smart window changed on day $w');
-      }
-    });
-  });
-
   group('seedEntryFromLegacyEpoch', () {
     test('maps a legacy epoch onto its local weekday/hour/minute, enabled', () {
       // 2026-08-19 06:30 LOCAL is a Wednesday → DateTime.weekday 3 → column 2.
@@ -371,39 +336,6 @@ void main() {
       expect(seed.hour, 6);
       expect(seed.minute, 30);
       expect(seed.enabled, isTrue);
-    });
-  });
-
-  group('armedSmartWakeWindow', () {
-    test('null epoch → null', () {
-      expect(
-        armedSmartWakeWindow(epoch: null, schedule: fillDefaultAlarmSchedule(const [])),
-        isNull,
-      );
-    });
-
-    test('weekday entry with smartWindowMinutes 0 (the default) → null', () {
-      // 2026-08-19 is a Wednesday → DateTime.weekday 3 → column 2.
-      final at = DateTime(2026, 8, 19, 6, 30);
-      final epoch = at.millisecondsSinceEpoch ~/ 1000;
-      expect(
-        armedSmartWakeWindow(
-            epoch: epoch, schedule: fillDefaultAlarmSchedule(const [])),
-        isNull,
-      );
-    });
-
-    test('configured weekday returns its windowEnd + smartWindowMinutes', () {
-      final at = DateTime(2026, 8, 19, 6, 30);
-      final epoch = at.millisecondsSinceEpoch ~/ 1000;
-      final schedule = fillDefaultAlarmSchedule(const [
-        AlarmScheduleEntry(
-            weekday: 2, hour: 6, minute: 30, enabled: true, smartWindowMinutes: 20),
-      ]);
-      final result = armedSmartWakeWindow(epoch: epoch, schedule: schedule);
-      expect(result, isNotNull);
-      expect(result!.windowEnd, at);
-      expect(result.minutes, 20);
     });
   });
 
@@ -470,30 +402,6 @@ void main() {
       expect(parseOnceAlarms('not json', now), isEmpty);
       expect(parseOnceAlarms('{"a":1}', now), isEmpty);
       expect(parseOnceAlarms(null, now), isEmpty);
-    });
-
-    test('adding keeps the list ascending and without duplicates', () {
-      expect(withOnceAlarm([30, 10], 20), [10, 20, 30]);
-      expect(withOnceAlarm([10, 20], 20), [10, 20]);
-    });
-
-    test('a one-time alarm never inherits the weekday smart window', () {
-      final smart = [
-        for (var w = 0; w < 7; w++)
-          AlarmScheduleEntry(
-              weekday: w,
-              hour: 7,
-              minute: 0,
-              enabled: true,
-              smartWindowMinutes: 30),
-      ];
-      final at = DateTime(2026, 12, 15, 5, 30);
-      expect(armedSmartWakeWindow(epoch: epochOf(at), schedule: smart),
-          isNotNull);
-      expect(
-          armedSmartWakeWindow(
-              epoch: epochOf(at), schedule: smart, once: [epochOf(at)]),
-          isNull);
     });
 
     test('tonight check sees a one-time alarm when no weekday is on', () {
@@ -588,8 +496,6 @@ void main() {
         armedSmartWakeWindowForAlarms(epoch: epochOf(at), alarms: alarms),
         isNull,
       );
-      expect(spentOneTimeAlarmIds(alarms, mon), isEmpty);
-      expect(spentOneTimeAlarmIds(alarms, at), ['flight']);
       expect(alarmsExpectTonight(alarms, mon), isTrue);
     });
 

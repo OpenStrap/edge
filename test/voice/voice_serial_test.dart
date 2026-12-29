@@ -45,6 +45,7 @@ class _Port implements VoicePlayerPort {
   final done = StreamController<void>.broadcast(sync: true);
   Completer<void>? holdFirstStop;
   Completer<void>? holdPlay;
+  var failPlay = false;
   var _stops = 0;
   @override
   Stream<void> get onComplete => done.stream;
@@ -60,6 +61,7 @@ class _Port implements VoicePlayerPort {
   Future<void> play(String path) async {
     calls.add('play:${path.split('/').last}');
     if (holdPlay != null) await holdPlay!.future;
+    if (failPlay) throw StateError('no player');
   }
 }
 
@@ -289,6 +291,18 @@ void main() {
       await Future.wait([a, s]);
       expect(port.calls.last, 'stop');
       expect(port.calls.where((c) => c.startsWith('play')), hasLength(1));
+    });
+
+    test('a clip that cannot start reports it, and the next one plays',
+        () async {
+      port.failPlay = true;
+      await expectLater(VoiceCues.playFile(f1), throwsStateError);
+      port.failPlay = false;
+      final b = VoiceCues.playFile(f2);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(port.calls.last, 'play:b.m4a');
+      port.done.add(null);
+      await b;
     });
 
     test('cancelPending drops a cue still queued behind another', () async {

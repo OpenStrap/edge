@@ -200,21 +200,6 @@ void main() {
     });
   });
 
-  test('provenance, not popularity: only a manufacturer panel is verified', () {
-    expect(isVerified(FoodSource.verified), isTrue);
-    for (final s in [
-      FoodSource.manual,
-      FoodSource.photo,
-      FoodSource.repeat,
-      // A crowd-sourced barcode record is not a manufacturer panel. Ranking
-      // it as one would promote the 6% of Open Food Facts products carrying a
-      // physically impossible value above numbers the user typed themselves.
-      FoodSource.barcode,
-    ]) {
-      expect(isVerified(s), isFalse, reason: '$s must not read as verified');
-    }
-  });
-
   group('medication adherence states its window and forgives the future', () {
     final def = MedDef(
       key: 'custom_d',

@@ -22,7 +22,7 @@ class _R4Page extends StatelessWidget { final StageTaps taps; final double gap; 
   /// until the reveal search scrolls near it, and there is room to scroll past it.
   final bool lazy; const _R4Page(this.taps, {this.gap = 1400, this.lazy = false, this.controller, this.targetKey = stageFinish, this.titleKey = stageDetailsTitle, this.onBuild});
   @override Widget build(BuildContext context) { onBuild?.call(); return Scaffold( body: SafeArea( child: Column(children: [
-          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ScreenTitle('Stage details', key: titleKey)), Expanded(
+          Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: ScreenTitle('Details', key: titleKey)), Expanded(
             child: lazy ? ListView.builder( controller: controller, itemCount: 120, itemBuilder: (_, i) => i == 60
                         ? Pressable(key: targetKey, onTap: () => taps.finish++, child: const Surface(child: Text('Finish')))
                         : SizedBox(height: 60, child: Surface(child: Text('Row $i'))), ) : SingleChildScrollView( controller: controller,

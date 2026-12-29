@@ -164,7 +164,7 @@ void main() {
       ].reduce((a, b) => a + b);
       expect(find.text('$total min'), findsOneWidget);
       expect(find.text('in zones, last 7 days'), findsOneWidget);
-      expect(find.textContaining('6 of the last seven days'), findsOneWidget);
+      expect(find.textContaining('6 of the last 7 days'), findsOneWidget);
     });
 
     testWidgets('breakdown is the selected day: today at rest, then the tap',

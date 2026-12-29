@@ -23,8 +23,10 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../l10n/decimal_text.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
+import '../screens/coach.dart' show CoachButton, CoachSetup, coachSubtitle;
 import '../screens/detail_load.dart';
 import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../ui2.dart';
@@ -32,6 +34,7 @@ import '../guides/help_entry.dart' show helpScreenFor;
 import '../screens/home_screen.dart' show deviceBatteryOf;
 import 'connected_apps.dart';
 import 'devices.dart';
+import 'report_issue.dart';
 import 'settings.dart';
 
 // ══════════════════ shared list furniture ══════════════════
@@ -128,7 +131,7 @@ class SetRow extends StatelessWidget {
                   style: F.body.copyWith(color: danger ? p.on(C.red) : p.ink)),
               if (value.isNotEmpty && toggle == null && large) rendered,
               if (sub.isNotEmpty)
-                Text(sub, style: F.over.copyWith(color: p.ink3)),
+                Text(sub, style: F.cap.copyWith(color: p.ink3)),
             ]),
           ),
           // THE ROW RULE (see MetricRow): the title is the only flexible part,
@@ -237,18 +240,18 @@ Widget settingsGroup(BuildContext c, String title, List<Widget> rows) {
 Future<void> goto(BuildContext c, Widget w) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => w));
 
-/// The one way into the profile stack. [ProfileAvatar] calls this — profile
+/// The one way into the profile stack. [ProfileButton] calls this — profile
 /// is a pushed route, never a tab.
-void openProfile(BuildContext c) => goto(c, const ProfileHome());
+Future<void> openProfile(BuildContext c) => goto(c, const ProfileHome());
 
 /// The way into Profile, in the top-right of every tab. It used to be a gear
 /// on Home only, so four tabs out of five had no road to devices, battery,
 /// export or settings.
-class ProfileAvatar extends StatelessWidget {
+class ProfileButton extends StatelessWidget {
   /// The tab's own accent, so the avatar reads as part of the header it sits
   /// in.
   final Color accent;
-  const ProfileAvatar({super.key, this.accent = C.domHome});
+  const ProfileButton({super.key, this.accent = C.domHome});
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -257,6 +260,19 @@ class ProfileAvatar extends StatelessWidget {
     onTap: () => openProfile(c),
     child: AvatarCircle(size: 40, accent: accent),
   );
+}
+
+/// The end of every tab's header: the coach, then the profile.
+class ProfileAvatar extends StatelessWidget {
+  final Color accent;
+  const ProfileAvatar({super.key, required this.accent});
+
+  @override
+  Widget build(BuildContext c) => Row(mainAxisSize: MainAxisSize.min, children: [
+        const Flexible(child: CoachButton()),
+        const SizedBox(width: S.x2),
+        ProfileButton(accent: accent),
+      ]);
 }
 
 /// Where the photo sits in its circle, from the stored `photo_align` pair.
@@ -286,16 +302,10 @@ class AvatarCircle extends StatelessWidget {
   final double size;
   final Color accent;
 
-  /// Override the stored position and zoom — the picker's live values
-  /// mid-gesture.
-  final Alignment? align;
-  final double? zoom;
   const AvatarCircle({
     super.key,
     required this.size,
     this.accent = C.domHome,
-    this.align,
-    this.zoom,
   });
 
   @override
@@ -332,8 +342,8 @@ class AvatarCircle extends StatelessWidget {
             ),
     );
     if (photo == null) return glyph();
-    final a = align ?? photoAlignOf(storedAlign);
-    final z = zoom ?? photoZoomOf(storedZoom);
+    final a = photoAlignOf(storedAlign);
+    final z = photoZoomOf(storedZoom);
     // Decoded to fit a box 1.5× the shown size (zoom included), so it stays
     // sharp without holding a 12 MP camera photo at full resolution on every
     // tab.
@@ -520,9 +530,19 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     }
   }
 
-  void _say(String message) => ScaffoldMessenger.of(
-    context,
-  ).showSnackBar(SnackBar(content: Text(message)));
+  /// Shown in the sheet: a SnackBar would be drawn behind it.
+  String? _error;
+
+  final _errorKey = GlobalKey();
+
+  void _say(String message) {
+    setState(() => _error = message);
+    // The sheet may be scrolled up to the photo, with the message below it.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final at = _errorKey.currentContext;
+      if (at != null) Scrollable.ensureVisible(at, alignment: .5);
+    });
+  }
 
   /// The picked file itself is unusable: choosing another one helps.
   void _sayUnusable() => _say(
@@ -533,6 +553,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
   Future<void> _choose() async {
     // The pick this call owns, once the picker has answered.
     int? mine;
+    setState(() => _error = null);
     try {
       final picked = await FilePicker.platform.pickFiles(
         type: FileType.image,
@@ -582,11 +603,15 @@ class _PhotoSheetState extends State<_PhotoSheet> {
     _picked = false;
     _changed = true;
     _image = null;
+    _error = null;
   });
 
   Future<void> _save() async {
     if (_saving) return;
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     final app = context.read<AppState>();
     final framing = (align: [_align.x, _align.y], zoom: _zoom);
     try {
@@ -881,12 +906,19 @@ class _PhotoSheetState extends State<_PhotoSheet> {
               ),
             ),
             const SizedBox(height: S.x5),
+            if (_error != null) ...[
+              Semantics(
+                key: _errorKey,
+                liveRegion: true,
+                child: Text(_error!, style: F.cap.copyWith(color: p.on(C.red))),
+              ),
+              const SizedBox(height: S.x3),
+            ],
             BigButton(
               l?.actionSave ?? 'Save',
               icon: LucideIcons.check,
               busy: _saving,
-              // Nothing changed is still a Save that closes: BigButton has
-              // no disabled look, so a dead one would read as broken.
+              // Nothing changed is still a Save that closes, not a dead one.
               onTap: _saving || _validating
                   ? null
                   : _changed
@@ -955,6 +987,7 @@ Future<void> pickLanguage(BuildContext c) async {
   final options = <String?>[null, ...AppLocalizations.supportedLocales.map((l) => l.languageCode)];
   await showModalBottomSheet<void>(
     context: c,
+    sheetAnimationStyle: sheetMotion(c),
     backgroundColor: p.card,
     showDragHandle: true,
     // The default sheet is capped at 9/16 of the screen; with seven languages
@@ -968,6 +1001,7 @@ Future<void> pickLanguage(BuildContext c) async {
           children: [
             for (final code in options)
               ListTile(
+                selected: ctrl.code == code,
                 title: Text(languageLabel(sheet, code), style: F.body.copyWith(color: p.ink)),
                 trailing: ctrl.code == code
                     ? Icon(LucideIcons.check, size: 18, color: p.on(C.blue))
@@ -994,7 +1028,7 @@ String formatBytes(int b) {
     v /= 1024;
     i++;
   }
-  return '${v < 10 ? v.toStringAsFixed(1) : v.round()} ${units[i]}';
+  return '${v < 10 ? displayFixed(v, 1) : v.round()} ${units[i]}';
 }
 
 // ══════════════════ 1 · PROFILE HOME ══════════════════
@@ -1173,6 +1207,10 @@ class ProfileHomeView extends StatelessWidget {
                 settingsGroup(c, l?.profileSettingsRow ?? 'Settings', [
                   // Always shown: Heart rate alert (any HR sensor) lives in
                   // this section even without a paired band.
+                  SetRow(LucideIcons.sparkles, C.purple,
+                      l?.coachNavTitle ?? 'Coach',
+                      sub: coachSubtitle(c) ?? l?.coachNotSetUp ?? 'Not set up',
+                      onTap: () => goto(c, const CoachSetup())),
                   SetRow(LucideIcons.watch, C.blue,
                         settingsSectionTitle(c, SettingsSection.band),
                         sub: hasBand
@@ -1192,8 +1230,8 @@ class ProfileHomeView extends StatelessWidget {
                   SetRow(LucideIcons.plug, C.purple,
                       l?.profileConnectedApps ?? 'Connections',
                       sub: l?.profileConnectedAppsSub ??
-                          'AI coach, health apps, intervals.icu, weather, '
-                              'calendar, Hue',
+                          'Health apps, intervals.icu, weather, calendar, '
+                              'Hue',
                       onTap: onConnections),
                   SetRow(LucideIcons.chartLine, C.teal,
                       settingsSectionTitle(c, SettingsSection.analytics),
@@ -1224,29 +1262,25 @@ class ProfileHomeView extends StatelessWidget {
                   SetRow.brand(brandGlyph('assets/icons/github.svg'), C.n500,
                       l?.profileGithubTitle ?? 'GitHub',
                       sub: l?.profileGithubSub ??
-                          'Please star and show your support — it helps '
-                              'the project grow',
+                          'Source code. A star helps.',
                       external: true,
                       onTap: () => open3rdPartyLink(kGithubUrl)),
                   SetRow.brand(brandGlyph('assets/icons/reddit.svg'), C.orange,
                       l?.profileRedditTitle ?? 'Reddit',
                       sub: l?.profileRedditSub ??
-                          'Join r/OpenStrap — post your achievements, '
-                              'questions, anything',
+                          'r/OpenStrap',
                       external: true,
                       onTap: () => open3rdPartyLink(kRedditUrl)),
                   SetRow.brand(brandGlyph('assets/icons/discord.svg'),
                       C.indigo, l?.profileDiscordTitle ?? 'Discord',
                       sub: l?.profileDiscordSub ??
-                          'Hang out with other users and the people '
-                              'building this',
+                          'Chat with users and builders',
                       external: true,
                       onTap: () => open3rdPartyLink(kDiscordUrl)),
                   SetRow(LucideIcons.heartHandshake, C.pink,
                       l?.profileSponsorTitle ?? 'Sponsor',
                       sub: l?.profileSponsorSub ??
-                          'This is a free, open-source project — '
-                              'sponsoring keeps it going',
+                          'Help fund the project',
                       external: true,
                       onTap: () => open3rdPartyLink(kSponsorUrl)),
                 ]),
@@ -1260,11 +1294,14 @@ class ProfileHomeView extends StatelessWidget {
                   SetRow(LucideIcons.circleHelp, C.blue,
                       l?.profileHelpRow ?? 'Help',
                       onTap: onHelp),
+                  SetRow(LucideIcons.messageSquareWarning, C.orange,
+                      l?.settingsReportIssueRowTitle ?? 'Report an issue',
+                      onTap: () => goto(c, const ReportIssueScreen())),
                   SetRow(LucideIcons.scale, C.n500,
                       l?.settingsNoticesLicencesRowTitle ??
                           'Notices and licences',
                       sub: l?.settingsNoticesLicencesRowSub ??
-                          'Who this app is not, and whose data it uses',
+                          'Trademarks, data sources, open-source licences',
                       external: true,
                       onTap: () => launchUrl(
                           Uri.parse(

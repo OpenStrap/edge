@@ -8,7 +8,7 @@
 import 'package:flutter/material.dart'; import 'package:flutter/rendering.dart'; import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart'; import 'package:openstrap_edge/ui2/app_shell.dart' show ShellDomain;
 import 'package:openstrap_edge/ui2/grammar.dart' show NavBar, Pressable;
-import 'package:openstrap_edge/ui2/screens/detected_activities.dart'; import 'package:openstrap_edge/ui2/guides/guide.dart';
+import 'package:openstrap_edge/ui2/guides/guide.dart';
 import 'package:openstrap_edge/ui2/guides/guide_content.dart' show PressableRows; import 'package:openstrap_edge/ui2/guides/guide_dim.dart';
 import 'package:openstrap_edge/ui2/guides/guide_run.dart' show GuideOffPath, GuideRun;
 import 'package:openstrap_edge/ui2/guides/guide_runner.dart'; import 'package:openstrap_edge/ui2/guides/guide_target.dart';
@@ -61,8 +61,7 @@ GuideUnitLook? _look(Element e) => GuideDimScope.controllerOf(e)?.looks?.lookOf(
           await t.tap(r2Tab(ShellDomain.values.byName(guide.start.name).index)); await settleLiveGuide(t); final entry = OverlayEntry(builder: (_) => LiveGuideOverlay(run: run,
             navigatorKey: app.navigatorKey, routes: app.runner.routes, onExit: run.exit, onBackToGuide: () {}));
           app.navigator.overlay!.insert(entry); addTearDown(() { if (entry.mounted) entry.remove(); }); await t.pump();
-          final page = scene.guide == 'remove-detected' ? DetectedActivitiesScreen(preloaded: await repo.pendingActivities())
-              : scene.page!(); app.navigator.push(MaterialPageRoute<void>(builder: (_) => page)); final bad = <String>[]; var sampled = 0;
+          final page = scene.page!(); app.navigator.push(MaterialPageRoute<void>(builder: (_) => page)); final bad = <String>[]; var sampled = 0;
           for (var i = 0; i < 90; i++) { await t.pump(const Duration(milliseconds: 16));
             if (i % 10 == 0) await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
             final current = app.runner.routes.page; final back = current == null ? null : _backArrow(current); if (back == null) continue;
@@ -80,8 +79,7 @@ GuideUnitLook? _look(Element e) => GuideDimScope.controllerOf(e)?.looks?.lookOf(
         final run = GuideRun(guide: guide, variant: (guide.variantFor(null) as GuideVariantFound).variant); try {
           final entry = OverlayEntry(builder: (_) => LiveGuideOverlay(run: run, navigatorKey: app.navigatorKey, routes: app.runner.routes, onExit: run.exit, onBackToGuide: () {}));
           app.navigator.overlay!.insert(entry); addTearDown(() { if (entry.mounted) entry.remove(); });
-          final page = scene.guide == 'remove-detected' ? DetectedActivitiesScreen(preloaded: await repo.pendingActivities())
-              : scene.page!(); app.navigator.push(MaterialPageRoute<void>(builder: (_) => page)); await settleLiveGuide(t, frames: 18);
+          final page = scene.page!(); app.navigator.push(MaterialPageRoute<void>(builder: (_) => page)); await settleLiveGuide(t, frames: 18);
           expect(run.state, isA<GuideOffPath>(), reason: 'fixture: the page is off path for this guide'); final back = _backArrow(app.runner.routes.page!);
           expect(back, isNotNull, reason: '${scene.id}: the page has an app bar with a back arrow');
           expect(_look(back!), isNull, reason: '${scene.id}: off path, the back arrow is dimmed or a placeholder');
@@ -116,6 +114,9 @@ GuideUnitLook? _look(Element e) => GuideDimScope.controllerOf(e)?.looks?.lookOf(
       final m = await pumpR2Scene(t, scene, singlePending: false, size: const Size(412, 1500)); try { await settleLiveGuide(t, frames: 18);
         final steps = m.run.variant.steps; final page0 = m.app.runner.routes.page!;
         final first = steps[1].target.resolve(page0, r2Locale) as TargetFound; await t.tapAt(first.rect.center); final bad = <String>[];
+        // Discarding asks first.
+        await settleLiveGuide(t, frames: 18);
+        await t.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Discard'))); await t.pump();
         var checked = 0; for (var i = 0; i < 60; i++) { await t.pump(const Duration(milliseconds: 16));
           final page = m.app.runner.routes.page; if (page == null) continue; for (final step in [steps[1]]) {
             // Save is step 3's target: real once the run is there (the frame the bar appears in, the guide card may still sit over it for a frame while the run moves on).

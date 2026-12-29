@@ -1,6 +1,6 @@
 # Privacy Policy — Edge / OpenStrap
 
-_Last updated: December 26, 2026_
+_Last updated: December 29, 2026_
 
 Edge ("the App") is an independent, open-source project. It is not affiliated
 with, sponsored by, or endorsed by WHOOP, Inc.
@@ -88,7 +88,8 @@ App. It runs when the App starts and when you bring it back to the foreground.
 
 You can turn it off in Settings › Privacy › "Check for updates", and then the
 App makes no network request of its own accord at all, apart from the live
-workout map below if you leave it on and the exercise figures if you log
+workout map, the share card's map and the weather lookup below if you leave
+them on, and the exercise figures if you log
 strength sets or open the component gallery. This check is on by default
 because a sideloaded app has no store to tell you a security fix exists.
 
@@ -152,14 +153,16 @@ downloaded until you ask.
   when you remove a voice. The last list is kept on the phone so the screen
   still opens offline.
 
-**Weather and air (optional)**
-If you turn on "Weather and air" in Profile › Connections, the AI Coach can
+**Weather and air**
+With "Weather and air" on in Profile › Connections, the AI Coach can
 look up the weather, air quality and pollen around your days, to check whether
 something outside might explain a rough night or a low HRV. The App also uses it
 for a line on outdoor workout summaries, and for a screen in Health that
 compares your nights after bad-air days with your nights after clean ones.
 
-- **Off by default**, and it needs location permission.
+- **On by default**, and it needs location permission. The App asks for that the
+  first time a lookup needs your current location. Say no and those lookups
+  send nothing; a workout with a saved route still uses its own start point.
 - **Only three things start a lookup.** The AI Coach, during a conversation you
   are having with it, deciding it needs the weather; opening the summary of an
   outdoor workout that has a route and is less than 92 days old, which adds a
@@ -196,10 +199,10 @@ If you record a run, ride or walk, the App uses your device's location to draw
 that workout's route. This is the most sensitive permission the App asks for,
 so to be specific about it:
 
-- **Only during a workout, or for a weather lookup you switched on.** Location
+- **Only during a workout, or for a weather lookup.** Location
   is read while a run, ride or walk is actively recording, and it stops the
   moment you finish. The one other read is the weather lookup described under
-  "Weather and air" above: off by default, one coarse reading, only while you
+  "Weather and air" above: on by default, one coarse reading, only while you
   are using the AI Coach or when you open "Air and your nights". The heat and
   air line on a workout summary reads no new location, it uses the start point
   already saved in that workout's route. The App never reads your location in the background at any other time.
@@ -215,7 +218,7 @@ so to be specific about it:
 - **The App never sends your routes anywhere.** A route is written to a local
   database table on your phone and nowhere else. One thing taken from it is
   the start point, rounded to about 11 km, which goes to the weather service
-  when you have turned on "Weather and air" and open that workout. The live
+  when "Weather and air" is on and you open that workout. The live
   map and the share card's map also ask a tile host for the tiles covering the
   map view, which shows roughly where the route is; the route itself is not
   sent. We do not upload it, it is not
@@ -231,11 +234,12 @@ so to be specific about it:
   and the details every web request carries: your IP address and the App's
   user-agent. Your route is not sent. Turn off "Live map" and the live screen
   draws the route on its own with no request.
-- **The share card's real map asks the same host, once you opt in.** The "Draw
+- **The share card's real map asks the same host.** The "Draw
   the real map" option on the share card asks CARTO for the tiles covering the
   route you are sharing, with the same tile coordinates, IP address and
-  user-agent visible to it. It is off until you turn it on, and the route
-  itself is not sent. Elsewhere a route is drawn on your phone from your own
+  user-agent visible to it. It is on by default, and the tiles are fetched
+  when you open the share screen. Switch it off there and the card draws the
+  route on its own with no request. The route itself is not sent. Elsewhere a route is drawn on your phone from your own
   points, against no basemap.
 - **The exceptions are the ones you start.** If you tap Share on a workout, the
   image you are shown includes a picture of your route, and whatever you send it
@@ -309,8 +313,8 @@ use the App. We do not operate a backend that stores your health data, except an
 report you choose to send with your database attached (see Issue reports).
 
 **Your controls**
-Every one of these is a row in Settings (Live map is under App, the rest are
-under Privacy), and each takes effect the moment you tap it:
+These are rows in Settings (Live map is under App, the rest are under Privacy)
+unless another place is named, and each takes effect the moment you tap it:
 - **Crash reports** — off by default; turning it off stops any further
   collection immediately.
 - **Contribute my health data** — off by default; turning it off stops any
@@ -319,6 +323,10 @@ under Privacy), and each takes effect the moment you tap it:
   live workout map is separate, see "Live map".
 - **Live map** (Settings › App) — on by default; turning it off stops the live screen asking
   for map tiles, and it draws the route on its own.
+- **Weather and air** (Profile › Connections) — on by default; turning it off
+  stops every weather and air request.
+- **The share card's map** ("Draw the real map", on the share screen) — on by
+  default; turning it off stops the card asking for map tiles.
 - **Look barcodes up online** — on by default; turning it off stops any
   further lookup immediately, and the food log keeps working by hand.
 

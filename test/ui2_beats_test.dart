@@ -229,7 +229,7 @@ void main() {
       },
     ));
     final text = _allText(t);
-    expect(text, contains('Last night was not screened: artifact fraction 41%'));
+    expect(text, contains('This day was not screened: artifact fraction 41%'));
   });
 
   testWidgets('never screened is a different MARK from screened and quiet', (
@@ -351,5 +351,13 @@ void main() {
         .firstWhere((f) => f.title == 'HRV in half-hour blocks');
     expect(frame.series, hasLength(17));
     expect(frame.series[11], isNull);
+  });
+
+  testWidgets('a night with no sign of beats does not claim they were deleted',
+      (t) async {
+    await _pump(t, BeatsData(day: '2026-08-15'));
+    final text = _allText(t);
+    expect(text, contains('No beat intervals for this night'));
+    expect(text, isNot(contains('no longer on this phone')));
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/state/sync_controller.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/skeleton/async_section.dart';
 import 'support/loading_tabs_repo.dart';
@@ -10,7 +11,17 @@ import 'support/loading_tabs_repo.dart';
 // Pull-to-refresh remains a requested read that can show placeholders.
 
 class _SyncingApp extends LoadingTabsApp {
-  final syncing = Completer<void>();
+  var syncing = Completer<void>();
+  bool held = false;
+  bool calculating = false;
+  bool downloading = false;
+  @override
+  bool get deriving => calculating;
+  @override
+  bool get syncingNow => downloading;
+  void refreshStatus() => notifyListeners();
+  @override
+  bool get derivePending => held;
   @override
   bool get isPaired => true;
   @override
@@ -21,6 +32,26 @@ Finder get _masked =>
     find.byWidgetPredicate((w) => w is PendingContent && w.pending);
 
 void main() {
+  testWidgets('Home tracks a wearable sync past the pull indicator timeout',
+      (t) async {
+    final app = await mountLoadingTab(t, LoadingTabsRepo(), const HomeScreen(hour: 9));
+    expect(app.isPaired, isFalse);
+    final model =
+        t.widget<ShownScope>(find.byType(ShownScope).first).source as HomeLoad;
+    final wearable = Completer<void>();
+    final task = syncTaskOf(
+      t.element(find.byType(HomeScreen)),
+      wearableSync: () => wearable.future,
+    )!;
+    final result = model.whileSyncing(task)..ignore();
+    await t.pump(const Duration(seconds: 91));
+    expect(model.section(HomeSection.sync), isA<SectionUnread>());
+    wearable.complete();
+    await result;
+    expect(model.section(HomeSection.sync), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+
   // why: a read begun before Sync cannot answer the new request.
   // # catches: clearing Sync waiters for every accepted read.
   testWidgets('a pre-Sync read does not consume the Sync answer', (t) async {
@@ -96,6 +127,10 @@ void main() {
     final pull =
         t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
     await loadingFrames(t);
+    // A quiet link or a held calculation can outlast the old tap timer.
+    // # catches: dropping the pending card after twenty seconds.
+    await t.pump(const Duration(seconds: 21));
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
     final duringSync = repo.hold('today');
     app.bumpInsights(); // the revision the Sync's derive fires
     await loadingFrames(t);
@@ -117,6 +152,67 @@ void main() {
         reason: 'once the Sync has ended a revision is background again');
     afterSync.complete(repo.today());
     await loadingFrames(t);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  // # catches: a failed request still showing the queued calculation spinner.
+  testWidgets('a failed Sync releases the wait and retry can finish', (t) async {
+    final app = _SyncingApp();
+    await mountLoadingTab(t, LoadingTabsRepo(), const HomeScreen(hour: 9),
+        providedApp: app);
+    final pull =
+        t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
+    await loadingFrames(t);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    app.held = true;
+    app.syncing.completeError(TimeoutException('save'));
+    await pull;
+    await loadingFrames(t);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    const failure = 'The sync could not be completed. Please try syncing again.';
+    expect(find.text(failure), findsOneWidget);
+    app.held = false;
+    app.syncing = Completer<void>();
+    await t.tap(find.text('Try again'));
+    await loadingFrames(t);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    app.syncing.complete();
+    await loadingFrames(t);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.text(failure), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('active work takes precedence over a timed-out Sync', (t) async {
+    final app = _SyncingApp();
+    await mountLoadingTab(t, LoadingTabsRepo(), const HomeScreen(hour: 9),
+        providedApp: app);
+    final pull =
+        t.widget<RefreshIndicator>(find.byType(RefreshIndicator)).onRefresh();
+    await loadingFrames(t);
+    app.downloading = true;
+    final saved = Completer<bool>();
+    app.syncing.completeError(
+      DeriveSaveTimeout(const Duration(seconds: 90), saved.future),
+    );
+    await pull;
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    app.downloading = false;
+    app.calculating = true;
+    app.refreshStatus();
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    app.calculating = false;
+    app.refreshStatus();
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsOneWidget);
+    saved.complete(true);
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 

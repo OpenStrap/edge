@@ -73,8 +73,9 @@ class DeriveCoordinator {
   bool get _disposed => _closed || _hostDisposed();
 
   late final DeriveScheduler scheduler = DeriveScheduler(
-    run: ({required DeriveJobKind kind}) =>
-        afterDrain(heavy: kind == DeriveJobKind.heavy),
+    run: ({required DeriveJobKind kind}) => kind == DeriveJobKind.rescan
+        ? _rescan(standalone: true)
+        : afterDrain(heavy: kind == DeriveJobKind.heavy),
     log: _log,
     onChanged: _notify,
   );
@@ -124,6 +125,7 @@ class DeriveCoordinator {
   Future<DeriveRunOutcome> afterDrain({bool heavy = false}) async {
     final mode = heavy ? 'heavy' : 'light';
     var outcome = DeriveRunOutcome.failed;
+    DeriveRunOutcome? completed;
     // A heavy pass ends with a rescan that needs the engine to itself, so no
     // review may start, by listener, retry timer or resume, until it is over.
     // Counted per pass, not a flag: a light drain overlapping a heavy one must
@@ -157,6 +159,7 @@ class DeriveCoordinator {
       }
 
       void onDayDone(String day, int index, int total) {
+        scheduler.dayDone();
         _dayProgressPass = pass;
         _setDayProgress((done: index, total: total));
         if (index == total || index == 1 || index % 3 == 0) {
@@ -226,7 +229,10 @@ class DeriveCoordinator {
       // is free now. A heavy pass resumes after its rescan instead: a review
       // started here would take the engine and the rescan would no-op.
       if (!heavy) resumeWantedNapReviews();
-      bumpInsights();
+      // Publish a manual sweep once, after the rescan has had its chance to
+      // revise the values. A failed rescan cannot undo the saved sweep.
+      final publishAfterRescan = heavy && scheduler.savingManualSync;
+      if (!publishAfterRescan) bumpInsights();
       _notify(); // screens re-fetch from the derived store
       // Same signal, for the surfaces that can't listen: home/lock-screen
       // widget, Watch mirror, Siri intents (WidgetService.refresh).
@@ -237,23 +243,14 @@ class DeriveCoordinator {
       // wake, only light drains are left to see it settle.
       unawaited(_maybeNotifyRecoveryReady());
       if (heavy) {
-        // Baseline-dirty rescan: new data may have shifted the rolling baseline,
-        // so refresh baseline-dependent scalars (readiness/illness/stress) on
-        // recent FINALIZED days. Cheap when the baseline is unchanged (a single
-        // signature read). Best-effort — never throws into the BLE path.
-        // Awaited: it holds the engine's run latch, so a light job drained
-        // while it ran would no-op and be marked done. Keeping this job
-        // running holds the next one in the queue until the rescan is over.
-        try {
-          final n = await (debugRescanRecent?.call(_profile()) ??
-              _derive().rescanRecent(_profile()));
-          if (n > 0) {
-            _notify(); // screens re-read the refreshed scalars
-          }
-        } catch (e) {
-          _log('[derive] rescan failed: $e');
-        }
+        final rescan = await _rescan();
+        if (publishAfterRescan) bumpInsights();
+        // Only a successful sweep can resume at the rescan alone.
+        if (outcome == DeriveRunOutcome.done) outcome = rescan;
       }
+      // Required writes and publication have returned. Later housekeeping
+      // cannot undo them or turn a held or failed pass into a success.
+      completed = outcome;
       // Raw-free, once: recompose the days that hold an auto-logged nap. After the
       // rescan, so the review it starts can't take the engine from it.
       if (heavy && !_background()) {
@@ -287,7 +284,7 @@ class DeriveCoordinator {
       // .db upload (itself gated on Wi-Fi + charging + >24h). Both best-effort.
       if (_telemetryConsent()) unawaited(TelemetryService.instance.flush());
       if (heavy && _healthShareConsent()) {
-        unawaited(HealthUploader.instance.maybeUpload(consented: true));
+        unawaited(HealthUploader.instance.maybeUpload(consented: _healthShareConsent));
       }
       // Awaited, so the scheduler's next job starts only once it is done:
       // the vacuum holds the derive latch, and a job whose run() found it
@@ -300,9 +297,7 @@ class DeriveCoordinator {
       // (derive/health-export/etc.) that Firebase never saw. Non-fatal, not
       // fatal: the app keeps running, but this is worth knowing about.
       TelemetryService.instance.recordNonFatal(e, st, reason: 'post_drain_failed');
-      // `outcome` is still `failed` if the pass itself threw; if the throw
-      // came from the post-pass work, the derive already landed.
-      return outcome;
+      return completed ?? DeriveRunOutcome.failed;
     } finally {
       // Through the listenable, so the card drops the finished count on a
       // throw too, not only when the next host notify happens along.
@@ -311,6 +306,49 @@ class DeriveCoordinator {
       if (holdingDeferral) {
         // An early exit: nothing is holding the engine for a rescan any more.
         releaseDeferral();
+        resumeWantedNapReviews();
+      }
+    }
+  }
+
+  // The rolling baseline can change the scalars of recent finalized days.
+  // A held engine latch skips the callback, leaving only this work pending.
+  Future<DeriveRunOutcome> _rescan({bool standalone = false}) async {
+    // An inline rescan already shares its heavy pass's nap-review hold.
+    if (standalone) _heavyPassesOpen++;
+    try {
+      final hook = debugRescanRecent;
+      var outcome = hook == null
+          ? DeriveRunOutcome.rescanBusy
+          : DeriveRunOutcome.done;
+      final n = await (hook?.call(_profile()) ??
+          _derive().rescanRecent(
+            _profile(),
+            onDayDone: (day, index, total) => scheduler.dayDone(),
+            onOutcome: (failedDays, error) {
+              if (error is RescanExhausted) {
+                outcome = DeriveRunOutcome.exhausted;
+              } else if (error is RescanTravelHeld) {
+                outcome = DeriveRunOutcome.travelHeld;
+              } else {
+                outcome = failedDays == 0 && error == null
+                    ? DeriveRunOutcome.done
+                    : DeriveRunOutcome.failed;
+              }
+            },
+          ));
+      // A standalone retry runs after listeners have read the earlier sweep.
+      if (standalone && n > 0 && outcome == DeriveRunOutcome.done) {
+        bumpInsights();
+      }
+      if (n > 0) _notify();
+      return outcome;
+    } catch (e) {
+      _log('[derive] rescan failed: $e');
+      return DeriveRunOutcome.failed;
+    } finally {
+      if (standalone) {
+        _heavyPassesOpen--;
         resumeWantedNapReviews();
       }
     }
