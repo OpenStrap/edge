@@ -139,6 +139,29 @@ void main() {
           );
       expect(plan(120).preSyncAt, DateTime(2026, 10, 26, 4, 15));
       expect(plan(45).preSyncAt, DateTime(2026, 10, 26, 5, 30));
+      // The 60-minute option offered by the alarm editor: the pre-sync lead
+      // (45 min) runs on top of the window itself, so 07:00 − 60 − 45 = 05:15.
+      expect(plan(60).preSyncAt, DateTime(2026, 10, 26, 5, 15));
+      expect(plan(60).effectiveLease, const Duration(minutes: 105));
+    });
+
+    test('a 60-minute window covers its whole interval before the wake time',
+        () {
+      final end = DateTime(2026, 10, 26, 7, 0);
+      final plan = HighFreqWakeWindow.planFromRows(
+        [],
+        end.subtract(const Duration(minutes: 30)),
+        scheduledWindowEnd: end,
+        scheduledWindowMinutes: 60,
+      );
+      expect(plan.shouldEnable, isTrue);
+      expect(plan.preSyncAt, DateTime(2026, 10, 26, 5, 15));
+      // 06:30 is inside the 60-minute window, so the lease is still live.
+      expect(plan.leaseFrom(DateTime(2026, 10, 26, 6, 30)),
+          const Duration(minutes: 30));
+      // 05:15 is the very start of the pre-sync lead, not the window start.
+      expect(plan.leaseFrom(DateTime(2026, 10, 26, 5, 15)),
+          const Duration(minutes: 105));
     });
 
     test('leaseFrom never runs past the wake time', () {

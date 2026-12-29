@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart'
-    show DiagnosticPropertiesBuilder, DoubleProperty, ValueListenable;
+    show
+        DiagnosticPropertiesBuilder,
+        DoubleProperty,
+        ValueListenable;
 import '../skeleton/load_memory.dart';
 import '../skeleton/reading_actions.dart';
 import 'home_load.dart';
@@ -79,6 +82,7 @@ import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../notify/notification_prefs.dart' show NotificationPrefs;
 import '../../compute/inputs/pebble_inputs.dart' show kPebbleFamily;
 import '../../state/app_state.dart';
+import '../../state/sync_controller.dart' show DeriveSaveTimeout;
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
@@ -96,6 +100,7 @@ import '../profile/wearable_numbers.dart'
 import '../ui2.dart';
 import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
+import '../yearwrap/wrap_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'health_screen.dart' show skinTempText;
@@ -156,14 +161,18 @@ UnitsController? unitsOf(BuildContext c) {
 /// paired it syncs the paired wearables instead ([syncPairedSensors]).
 VoidCallback? syncOf(BuildContext c) {
   final sync = syncTaskOf(c);
-  return sync == null ? null : () => unawaited(sync());
+  return sync == null ? null : () => sync().ignore();
 }
 
 /// [syncOf], with the Sync's future, for a caller that tracks when it ends.
-Future<void> Function()? syncTaskOf(BuildContext c) {
+Future<void> Function()? syncTaskOf(
+  BuildContext c, {
+  Future<void> Function() wearableSync = syncPairedSensors,
+}) {
   try {
     final app = c.read<AppState>();
-    return app.isPaired ? app.syncNow : syncPairedSensors;
+    // The pull indicator has its own deadline. Home tracks the actual sync.
+    return app.isPaired ? app.syncNow : wearableSync;
   } catch (_) {
     return null;
   }
@@ -1594,7 +1603,7 @@ String strainMetTitle(AppLocalizations? l, Map<String, dynamic> target) {
 
 /// The day's strain target as fractions of the 0–21 ring, or null when there
 /// is none to draw (no plan). The zone needs both of its ends.
-({double at, double? low, double? high})? _strainAim(Map<String, dynamic>? t) {
+RingPlan? _strainAim(Map<String, dynamic>? t) {
   final at = t?['value'];
   if (at is! num || !at.isFinite) return null;
   double? lap(Object? v) =>
@@ -1740,7 +1749,7 @@ class _RingState {
 
   /// The strain ring's target as fractions of the lap ([_strainAim]). Null for
   /// every other ring, and on a day with no plan.
-  final ({double at, double? low, double? high})? aim;
+  final RingPlan? aim;
 
   const _RingState(
     this.kind,
@@ -1773,7 +1782,7 @@ class _RingState {
   final bool reading;
 
   /// Where today sits against the usual range (see [usualZ]): set only for a
-  /// measured no-scores gauge, which [_Dial] then draws as [BaselineGauge].
+  /// measured no-scores gauge, which is then drawn as [BaselineGauge].
   final double? z;
 
   /// The gauge turns red on both sides (HRV), or only above (resting HR).
@@ -1785,14 +1794,6 @@ class _RingState {
   /// A number the ring is actually reporting. Calibration is progress, not a
   /// reading, so it is not one.
   bool get measured => why == null && !calibrating;
-
-  Color arc(P p) => calibrating || provisional ? p.ink3 : p.mark(color);
-  Color ink(P p) => measured && !provisional ? p.on(color) : p.ink3;
-
-  RingTarget? target(P p) => switch (aim) {
-        final a? => RingTarget.of(p, a.at, low: a.low, high: a.high),
-        null => null,
-      };
 
   String get spoken => [
         label,
@@ -1825,7 +1826,7 @@ _RingState _ringOf(HomeRingKind k, HomeData d, AppLocalizations? l,
             value: '${v.round()}',
             sub: l?.homeRecoveryFinishingUp ?? 'Finishing up',
             // Recovery is a bounded 0-100 score: out of range is bad data,
-            // not overflow, so it never spirals.
+            // not overflow, so it never carries the plus.
             frac: (v / 100).clamp(0.0, 1.0),
             provisional: true,
         );
@@ -2057,7 +2058,7 @@ _RingState _gaugeRing(HomeRingKind k, String label, IconData icon, Color color,
 _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
     Metric m, String word, AppLocalizations? l,
     {String unit = 'nights', String fallbackWhy = '',
-    ({double at, double? low, double? high})? aim,
+    RingPlan? aim,
 }) {
   final counts = baselineCountsFromNote(m.note);
   if (counts != null) {
@@ -2088,153 +2089,58 @@ _RingState _gap(HomeRingKind k, String label, IconData icon, Color color,
   );
 }
 
-/// The scored night split by stage, in the hypnogram's own colours — or null
-/// when the night is one solid arc (stage totals absent) or not a night.
-List<RingArc>? _stageArcs(_RingState r, P p) {
-  final arcs = r.arcs;
-  if (arcs == null || arcs.every((a) => a.kind == SleepArcKind.solid)) {
-    return null;
-  }
-  final cols = Hypnogram.cols(p);
-  return [
-    for (final a in arcs)
-      RingArc(
-          // A provisional night is a figure that can still move, so its stage
-          // arcs wear the same muted ink as the solid provisional arc and as
-          // the recovery ring in the same state. The FRACTIONS are the night's
-          // own and stay put: only the colour says "not settled yet".
-          r.provisional
-              ? p.ink3
-              : cols[switch (a.kind) {
-                  SleepArcKind.deep => SleepStage.deep,
-                  SleepArcKind.rem => SleepStage.rem,
-                  SleepArcKind.light => SleepStage.light,
-                  _ => SleepStage.awake,
-                }]!,
-          a.fraction,
+/// [r] as the shared dial draws it. The blank ring of a read wears the ring's own
+/// hue, never a band's: nothing about the day is known yet.
+Widget _dial(BuildContext c, _RingState r,
+        {required String? day,
+        required double stroke,
+        required Widget Function(Color ink) centre}) =>
+    RingDial(
+      RingReading(
+        day: day,
+        color: r.color,
+        frac: r.frac,
+        muted: r.provisional,
+        solid: r.measured,
+        arcs: r.arcs,
+        plan: r.aim,
+        instead: _notARing(r),
       ),
-  ];
-}
-
-/// The dial itself. An empty [frac] draws the track and nothing else — which is
-/// exactly what [Ring] already does with a zero sweep.
-class _Dial extends StatefulWidget {
-  final _RingState r;
-  final double stroke;
-
-  /// The day [r] was read for.
-  final String? day;
-
-  /// The section is being read again and [r] is the blank ring.
-  final bool waiting;
-
-  const _Dial(this.r,
-      {super.key, required this.stroke, this.day, this.waiting = false});
-
-  @override
-  State<_Dial> createState() => _DialState();
-}
-
-class _DialState extends State<_Dial> {
-  /// The sweep of the last reading that showed. Kept while a refresh waits, so
-  /// the ring does not empty and fill again when the same value comes back.
-  double _to = 0;
-
-  /// Where a new tween starts: empty, or the value reduced motion landed on.
-  double _from = 0;
-
-  /// What [_to] is a reading of: its day, and whether there is one at all.
-  (String?, bool) _of = (null, false);
-
-  /// The arc moves from what it drew to what is true: from empty the first
-  /// time the ring shows a day's value (Home opening, a placeholder resolving,
-  /// a step to another day), and from the old value, not from zero, when a
-  /// sync changes it. A value that goes away takes its arc with it at once. A
-  /// rebuild with the same value does not move; reduced motion lands at once.
-  /// The sweep is animated, not `t`: `t` scales up from zero and stops at 1,
-  /// so it can draw a ring in but not take one down to a lower value.
-  @override
-  Widget build(BuildContext c) {
-    final r = widget.r;
-    // The placeholder outlasts the read. An arc that moved under it would be
-    // most of the way there by the time the ring shows.
-    final hidden = widget.waiting || PendingContent.covers(c);
-    if (!hidden) {
-      // Calibrating dashes count nights, not a reading.
-      final read = r.calibrating ? null : r.frac;
-      final of = (widget.day, read != null);
-      // Another day, or no reading on one side: nothing to move from.
-      if (of != _of) _from = 0;
-      _of = of;
-      _to = read ?? 0;
-    }
-    // No tween here: a zero duration does not stop one that is running.
-    if (!Motion.enabled(c)) {
-      _from = _to;
-      return _paint(c, hidden ? 0 : _to);
-    }
-    return TweenAnimationBuilder<double>(
-      key: ValueKey(_of),
-      tween: Tween(begin: _from, end: _to),
-      duration: Motion.reveal,
-      curve: Curves.easeOutCubic,
-      builder: (c, swept, _) => _paint(c, hidden ? 0 : swept),
+      key: ValueKey(r.kind),
+      section: r.kind,
+      memoryId: 'home-ring-${r.kind.name}',
+      placeholder: _ringOf(r.kind, const HomeData(), null).color,
+      stroke: stroke,
+      centre: centre,
     );
-  }
 
-  Widget _paint(BuildContext c, double swept) {
-    final p = P.of(c);
-    final r = widget.r, stroke = widget.stroke;
-    final stages = r.z == null && !r.calibrating ? _stageArcs(r, p) : null;
-    // The stage arcs keep their split while the night's sweep moves. At rest
-    // [swept] is exactly the sweep, so they are the night's own fractions.
-    final to = r.frac ?? 0, k = to > 0 ? swept / to : 1.0;
-    return CustomPaint(
-        size: Size.infinite,
-        // Calibrating draws as discrete dashes filling in night by night;
-        // a finished (or absent-but-not-calibrating) ring draws the
-        // continuous arc, solid only once it is an actual measurement.
-        painter: r.z != null
-            ? BaselineGauge(r.z!,
-                twoSided: r.twoSided,
-                // The sleep ring's own shading, at its main (Light) arc's
-                // lightness, so the three rings read as one set.
-                // A reading still settling is drawn grey, as the provisional
-                // sleep ring's arcs are.
-                good: r.provisional
-                    ? p.ink3
-                    : Hypnogram.shadeAs(p, C.green, SleepStage.light),
-                mid: r.provisional
-                    ? p.ink3
-                    : Hypnogram.shadeAs(p, C.orange, SleepStage.light),
-                bad: r.provisional
-                    ? p.ink3
-                    : Hypnogram.shadeAs(p, C.red, SleepStage.light),
-                dot: p.card,
-                stroke: stroke,
-                range: r.range,
-                labelStyle: F.over.copyWith(color: p.ink3),
-                )
-            : r.calibrating
-            // One dash per night the baseline needs, not a fixed count —
-            // "6 of 14" draws as 14 divisions with 6 filled.
-            ? DashedRing(r.frac ?? 0, r.arc(p), p.track,
-                stroke: stroke, segments: r.need ?? 24,
-                )
-            : stages != null
-            ? StageRing(
-                [for (final a in stages) RingArc(a.color, a.fraction * k)],
-                p.track,
-                stroke: stroke, background: p.card,
-                )
-            : Ring(swept, r.arc(p), p.track,
-                stroke: stroke,
-                solid: r.measured,
-                background: p.card,
-                target: r.target(p),
-                ),
-      );
+/// The dials with no sweep to move, or null for a ring.
+CustomPainter Function(P p, Color track, double stroke)? _notARing(
+    _RingState r) {
+  if (r.calibrating) {
+    // One dash per night the baseline needs, not a fixed count: "6 of 14" draws
+    // as 14 divisions with 6 filled.
+    return (p, track, stroke) => DashedRing(r.frac ?? 0, p.ink3, track,
+        stroke: stroke, segments: r.need ?? 24);
   }
+  final z = r.z;
+  if (z == null) return null;
+  return (p, track, stroke) {
+    // The sleep ring's own shading, at its main (Light) arc's lightness, so the
+    // three rings read as one set. A reading still settling is drawn grey, as the
+    // provisional sleep ring's arcs are.
+    Color shade(Color hue) =>
+        r.provisional ? p.ink3 : Hypnogram.shadeAs(p, hue, SleepStage.light);
+    return BaselineGauge(z,
+        twoSided: r.twoSided,
+        good: shade(C.green),
+        mid: shade(C.orange),
+        bad: shade(C.red),
+        dot: p.card,
+        stroke: stroke,
+        range: r.range,
+        labelStyle: F.over.copyWith(color: p.ink3));
+  };
 }
 
 /// The default: three across, the number under the ring rather than inside it.
@@ -2255,15 +2161,10 @@ class _RingColumn extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 96),
             child: AspectRatio(
               aspectRatio: 1,
-              child: Stack(alignment: Alignment.center, children: [
-                Positioned.fill(child: Slow(section: r.kind,
-                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
-                    key: ValueKey(r.kind), stroke: 7, day: day,
-                    waiting: Shown.waiting(c, r.kind)),
-                )),
-                Icon(r.icon, size: 20, color: r.ink(P.of(c))),
-              ]),
+              child: _dial(c, r,
+                  day: day,
+                  stroke: 7,
+                  centre: (ink) => Icon(r.icon, size: 20, color: ink)),
             ),
           ),
           const SizedBox(height: S.x3),
@@ -2290,15 +2191,10 @@ class _RingRow extends StatelessWidget {
             SizedBox(
               width: 56,
               height: 56,
-              child: Stack(alignment: Alignment.center, children: [
-                Positioned.fill(child: Slow(section: r.kind,
-                  memoryId: 'home-ring-${r.kind.name}', child: _Dial(Shown.waiting(c, r.kind)
-                    ? _ringOf(r.kind, const HomeData(), AppLocalizations.of(c)) : r,
-                    key: ValueKey(r.kind), stroke: 5, day: day,
-                    waiting: Shown.waiting(c, r.kind)),
-                )),
-                Icon(r.icon, size: 15, color: r.ink(P.of(c))),
-              ]),
+              child: _dial(c, r,
+                  day: day,
+                  stroke: 5,
+                  centre: (ink) => Icon(r.icon, size: 15, color: ink)),
             ),
             const SizedBox(width: S.x3),
             Expanded(child: _RingText(r, align: TextAlign.start)),
@@ -3107,6 +3003,11 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  /// The Steps card sits left or right by which other cards have a reading, and
+  /// can cross the grid as a read lands. Its ring and figures keep their loading
+  /// state only if the card is the same one on both sides.
+  final _stepsCard = GlobalKey();
+
   // Home's reads. Event handlers call it; the display reads its sections.
   late final _model = HomeLoad(
     repo: () => repoOf(context),
@@ -3153,13 +3054,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// deriving must see it show up without a relaunch.
   List<String> get _days => _model.days;
 
-  /// Set the moment "Sync the band" is tapped, cleared once real progress has
-  /// a signal of its own (`syncingNow`) or after [_tapGrace] with nothing —
-  /// the bridge over the gap between the tap and the first record landing,
-  /// where neither `busy` (skipped entirely on the common fast-reclaim path)
-  /// nor `syncingNow` has moved yet and the button would otherwise look inert.
-  bool _syncTapped = false;
-  Timer? _syncTapTimer;
+  /// The tapped Sync joined a connection that is still coming up. Set when it
+  /// ends, until records land or [_tapGrace] runs out.
+  bool _bandComing = false;
+  Timer? _bandComingTimer;
 
   /// The last tapped Sync ended without reaching the band.
   bool _syncMissed = false;
@@ -3173,25 +3071,21 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _tapSync(Future<void> Function() sync) async {
-    setState(() {
-      _syncTapped = true;
-      _syncMissed = false;
-    });
-    _syncTapTimer?.cancel();
-    _syncTapTimer = Timer(_tapGrace, () {
-      if (mounted) setState(() => _syncTapped = false);
-    });
+    _bandComingTimer?.cancel();
+    setState(() => _bandComing = _syncMissed = false);
     try {
       await _model.whileSyncing(sync);
+    } on DeriveSaveTimeout {
+      // The save, not the band: the status card offers another try.
+      return;
     } catch (_) {
-      // The band card says why; a revision re-reads what did land.
+      // The status card says so; a revision re-reads what did land.
     }
     if (!mounted) return;
-    _syncTapTimer?.cancel();
-    // It joined a connection that is still coming up: keep saying so until
-    // records land, or the grace runs out.
+    _bandComingTimer?.cancel();
     if (_bandPending(context)) {
-      _syncTapTimer = Timer(_tapGrace, _settleTap);
+      setState(() => _bandComing = true);
+      _bandComingTimer = Timer(_tapGrace, _settleTap);
     } else {
       _settleTap();
     }
@@ -3201,7 +3095,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) return;
     final missed = _bandFault(context) != null;
     setState(() {
-      _syncTapped = false;
+      _bandComing = false;
       _syncMissed = missed;
     });
   }
@@ -3238,8 +3132,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _bandComingTimer?.cancel();
     VitalsOnlyMode.instance.removeListener(_onNoScores);
-    _syncTapTimer?.cancel();
     _lifecycle?.dispose();
     _model.dispose();
     super.dispose();
@@ -3339,36 +3233,19 @@ class _HomeScreenState extends State<HomeScreen>
   /// already restricts the arrows to [_days] — so this just re-loads for it.
   void _goDay(String day) => _model.showDay(day);
 
-  /// The "nothing derived yet" card, upgraded with the one thing it used to
-  /// withhold: whether anything is actually happening right now. Tapping Sync
-  /// used to leave this card looking identical whether the band was mid-drain
-  /// or the tap had silently gone nowhere — "I am not sure if it is actually
-  /// syncing or not, no progress, no cue" was exactly that gap. `syncingNow` is
-  /// the one signal that is honest across BOTH session paths (a fresh connect
-  /// sets `busy`; the common fast-reclaim-from-background path never does), so
-  /// it is what ends "connecting", not `busy`. `deriving`/`derivePending` catch
-  /// the LAST mile — the backlog landed, `syncingNow` has gone quiet again, but
-  /// this screen is still bare because the heavy derive it depends on hasn't
-  /// finished. Without that phase the card would flash back to a bare "Nothing
-  /// derived yet" for the minute or so a full sleep-stage + spectra pass takes.
-  /// The syncing / analyzing / connecting phase card — valid whether or not
-  /// [HomeData] itself has loaded yet, which is why it does not take one.
-  /// Shared by the fully-bare first-run path (`d == null`) and the
-  /// derived-but-empty bare-day path, so a first-run tap of "Sync the band"
-  /// gets the same connecting/syncing feedback as every other one. Returns
-  /// null when none of the three phases apply, so the caller falls through
-  /// to its own "nothing yet" copy.
+  /// A timed-out request can leave durable work queued behind a workout.
+  /// Offer retry even while the scheduler is still holding that work.
   Widget? _phaseStatusCard(BuildContext c, AppLocalizations? l) {
     final syncing = syncingNowOf(c);
     final deriving = derivingOf(c);
-    // The tap latch is otherwise cleared only by its 20s grace timer — if
-    // real progress lands before that timer fires, clear it here too so the
-    // UI does not bounce back to "Connecting" once syncing/deriving goes
-    // quiet again.
-    if ((syncing || deriving) && _syncTapped) {
-      _syncTapped = false;
-      _syncTapTimer?.cancel();
-    }
+    final failed = Shown.failed(c, HomeSection.sync);
+    // Queued work can be held for hours. Only active computation takes
+    // precedence over retry once the caller has stopped waiting.
+    final showCalculation = deriving &&
+        (!failed || c.select<AppState, bool>((app) => app.deriving));
+    // It came: when these cards go, connecting is not what comes next. The timer
+    // stays, to say why if the band is lost after all.
+    if (syncing || showCalculation) _bandComing = false;
     final spinner = SizedBox(
       width: 16,
       height: 16,
@@ -3389,7 +3266,7 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       );
     }
-    if (deriving) {
+    if (showCalculation) {
       Widget card(({int done, int total})? days) => StatusCard(
             l?.homeAnalyzingTitle ?? 'Crunching last night\'s numbers',
             VitalsOnlyMode.instance.on
@@ -3407,7 +3284,7 @@ class _HomeScreenState extends State<HomeScreen>
         builder: (_, v, _) => card(v),
       );
     }
-    if (_syncTapped) {
+    if (_bandComing || Shown.waiting(c, HomeSection.sync)) {
       var band = false;
       try {
         band = c.read<AppState>().isPaired;
@@ -3428,6 +3305,16 @@ class _HomeScreenState extends State<HomeScreen>
         s.fix == null ? s.reason : '${s.reason}\n\n${s.fix}.',
         fix: l?.homeSyncBand ?? 'Sync your device',
         icon: LucideIcons.bluetoothOff,
+        onFix: _syncOf(c),
+      );
+    }
+    // After the band's own reason, which says more.
+    if (failed) {
+      return StatusCard(
+        l?.homeSyncBand ?? 'Sync your device',
+        l?.devicesOuraCheckpointUnconfirmed ??
+            'The sync could not be completed. Please try syncing again.',
+        fix: l?.homeTryAgain ?? 'Try again',
         onFix: _syncOf(c),
       );
     }
@@ -3521,6 +3408,7 @@ class _HomeScreenState extends State<HomeScreen>
         // Stepping to a neighbouring day keeps the stepper on screen.
         ...dayNavRow(_day, _days, _goDay),
         const _RecoveryStallCard(),
+        const YearWrapCard(),
         if (_day == null || _day == todayLabel()) ..._logging(c),
         const TelemetryNotice(),
         Builder(builder: (c) {
@@ -3566,8 +3454,11 @@ class _HomeScreenState extends State<HomeScreen>
     // them apart: whether this install has ever scored a night. "No band
     // recordings processed yet" said to someone with three months of history is
     // the first-run answer to a gap, and it is wrong.
+    // The core stage can land before any ring has been read. Until they all have,
+    // an empty day is a day still being read, not one with nothing on it.
+    final reading = mask || d.pendingRings.isNotEmpty;
     final bare =
-        !mask && d.failedRings.isEmpty && d.readiness.isEmpty &&
+        !reading && d.failedRings.isEmpty && d.readiness.isEmpty &&
         d.sleepMin.isEmpty &&
         d.strain.isEmpty &&
         d.rhr.isEmpty &&
@@ -3661,6 +3552,7 @@ class _HomeScreenState extends State<HomeScreen>
 
       if (bare) ...[
         const _RecoveryStallCard(),
+        const YearWrapCard(),
       ],
       ...dayNavRow(_day ?? (mask ? todayLabel() : d.dayId), _days, _goDay),
       _readActions(c),
@@ -3721,6 +3613,14 @@ class _HomeScreenState extends State<HomeScreen>
         isToday && (widget.workoutLive ?? workoutLiveOf(c))
             ? workoutHoldCard(l)
             : _bareStatusCard(c, d, l, pastDay: !isToday),
+        // The hold explains the day, not a Sync that ended without an answer.
+        if (isToday &&
+            (widget.workoutLive ?? workoutLiveOf(c)) &&
+            Shown.failed(c, HomeSection.sync))
+          if (_phaseStatusCard(c, l) case final phase?) ...[
+            const SizedBox(height: S.x3),
+            phase,
+          ],
         // The first morning is exactly when "when do I get numbers?" is
         // loudest.
         if (firstWeeks) ...[
@@ -3748,7 +3648,7 @@ class _HomeScreenState extends State<HomeScreen>
         // diagnostic used to go nowhere but a Firebase breadcrumb. It belongs
         // one tap away, on the Readiness screen: a wall of per-input
         // diagnostics on Home makes the app read as broken.
-        if (mask || d.failedRings.isNotEmpty || RingTrio.has(d, noScores: VitalsOnlyMode.instance.on))
+        if (reading || d.failedRings.isNotEmpty || RingTrio.has(d, noScores: VitalsOnlyMode.instance.on))
           RingTrio(
             key: const ValueKey('home-rings'),
             d: d,
@@ -3832,6 +3732,7 @@ class _HomeScreenState extends State<HomeScreen>
       ],
       if (!bare) ...[
         const _RecoveryStallCard(),
+        const YearWrapCard(),
       ],
       if (isToday) ..._logging(c),
       if (!bare) const CommunityNudge(),
@@ -4020,7 +3921,7 @@ class _HomeScreenState extends State<HomeScreen>
         // A timeout still re-reads what did land.
       }
     }
-    await _model.refresh(LoadCause.pullToRefresh);
+    if (mounted) await _model.refresh(LoadCause.pullToRefresh);
     if (mounted && widget.data == null) _loadStreak();
   }
 
@@ -4109,6 +4010,7 @@ class _HomeScreenState extends State<HomeScreen>
     // rather than the whole card being replaced by a paragraph about wrist
     // motion: the answer to "how many steps" is short either way.
     cards.add(SignalCard(
+      key: _stepsCard,
       LucideIcons.footprints,
       C.green,
       l?.homeSteps ?? 'Steps',
@@ -4134,21 +4036,22 @@ class _HomeScreenState extends State<HomeScreen>
         section: HomeRingKind.strain, onTap: d.failedRings.contains(HomeRingKind.strain)
             ? null
             : () => go(c, detail('steps')),
-      trailing: d.failedRings.contains(HomeRingKind.strain) ||
-                activity.steps.value == null ||
-                activity.stepGoal <= 0
-          ? null
-          : SizedBox(
-              width: 20,
-              height: 20,
-              child: CustomPaint(
-                painter: Ring(
-                    activity.steps.value! / activity.stepGoal, C.green,
-                    P.of(c).track,
-                    stroke: 3, solid: true,
-                  ),
-              ),
-            ),
+      // Read with the strain section, as the count beside it is.
+      trailing: RingDial(
+        RingReading(
+          color: C.green,
+          frac: d.failedRings.contains(HomeRingKind.strain) ||
+                  activity.steps.value == null ||
+                  activity.stepGoal <= 0
+              ? null
+              : activity.steps.value! / activity.stepGoal,
+        ),
+        section: HomeRingKind.strain,
+        placeholder: C.green,
+        stroke: 3,
+        size: 20,
+        keepsTrack: false,
+      ),
     ),
     );
     add(

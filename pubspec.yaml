@@ -567,7 +567,12 @@ dependencies:
       #
       # a4949bf is ae654f8 plus the rep counter (analytics #171) and nothing
       # else, so no stored number moves.
-      ref: bf56d67e812cf63e5395a1445ec42af1fdf2a63a
+      #
+      # analytics main @ #171 merge (12fbd0e): the rep counter and the cool-down
+      # fixes above are now in main. Adds long workouts kept when the wrist
+      # moves (#162), and brings #145, #151 and #159, which do move stored
+      # numbers: see kAlgoVersion 160.
+      ref: 12fbd0e54565ac365106a3528da03f4e13d78d13
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
@@ -808,6 +813,11 @@ flutter:
   # SIL Open Font License (OFL.txt alongside the .ttf files, from
   # https://github.com/google/fonts).
   fonts:
+    # Headlines of the year wrap and its share card. SIL OFL 1.1 (OFL.txt).
+    - family: Barlow Condensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed/BarlowCondensed-ExtraBold.ttf
+          weight: 800
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope/Manrope-400.ttf

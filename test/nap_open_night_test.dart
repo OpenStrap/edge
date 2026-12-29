@@ -172,6 +172,77 @@ void main() {
           isTrue);
     });
 
+    test('times moved off the night are saved though it removed the nap',
+        () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      await storeNight(_at(0, 30), _at(7, 30));
+      Future<bool> save(int s, int e, {required bool edited}) =>
+          store.confirm(nap, startTs: s, endTs: e, edited: edited);
+      final refused = throwsA(isA<ActivityReviewException>());
+      await expectLater(
+          save(nap.startTs, nap.endTs, edited: false), refused);
+      await expectLater(save(_at(4, 0), _at(5, 0), edited: true), refused);
+      expect(await save(_at(8, 0), _at(8, 40), edited: true), isTrue);
+      // The same save again is a no-op; another over that nap is refused.
+      expect(await save(_at(8, 0), _at(8, 40), edited: true), isFalse);
+      await expectLater(save(_at(8, 0), _at(8, 50), edited: true), refused);
+      final saved = (await db.query('sleep_nap')).single;
+      expect([saved['start_ts'], saved['end_ts'], saved['source']],
+          [_at(8, 0), _at(8, 40), 'manual']);
+      // Still a no-op once the night no longer covers the old times.
+      await storeNight(_at(0, 30), _at(3, 15));
+      expect(await save(_at(8, 0), _at(8, 40), edited: true), isFalse);
+    });
+
+    test('moved times are not saved when no night removed the nap', () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      await db.delete('activity_suggestions'); // as erasing the day does
+      await expectLater(
+          store.confirm(nap,
+              startTs: _at(8, 0), endTs: _at(8, 40), edited: true),
+          throwsA(isA<ActivityReviewException>()));
+      expect(await db.query('sleep_nap'), isEmpty);
+    });
+
+    test("an erased day stays empty though the next day's night covers the nap",
+        () async {
+      Future<void> keep(String day, Map<String, dynamic> payload) =>
+          LocalDb.putDayResult(
+            dayId: day,
+            algoVersion: kAlgoVersion,
+            payloadJson: jsonEncode(payload),
+            windowJson: '{}',
+            source: 'band',
+            series: const {},
+          );
+      final before = dayLabelOf(_midnight.subtract(const Duration(hours: 12)));
+      await keep(before, const {});
+      final nap = await propose(_at(0, 0) - 3600, _at(0, 0) - 1200);
+      await storeNight(_at(0, 0) - 5400, _at(7, 30));
+      expect(await store.get(nap.id), isNull);
+      await LocalDb.deleteDays({before});
+      await expectLater(
+          store.confirm(nap,
+              startTs: _at(0, 0) - 36000,
+              endTs: _at(0, 0) - 33600,
+              edited: true),
+          throwsA(isA<ActivityReviewException>()));
+      expect(await db.query('sleep_nap'), isEmpty);
+    });
+
+    test('a nap held back for the night can still remind', () async {
+      final nap = await propose(_at(3, 42), _at(4, 59));
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isTrue);
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 29)), isFalse);
+      await storeNight(_at(0, 30), _at(7, 30));
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isFalse);
+      // Back under the same id but shorter: its own end decides.
+      await storeNight(_at(0, 30), _at(3, 15));
+      expect((await propose(_at(3, 42), _at(4, 30))).id, nap.id);
+      expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isFalse);
+      expect(await store.mayNotifyNew(nap, nowTs: _at(7, 50)), isTrue);
+    });
+
     test('a nap the user turned down stays turned down', () async {
       final nap = await propose(_at(3, 42), _at(4, 59));
       await store.discard(nap);

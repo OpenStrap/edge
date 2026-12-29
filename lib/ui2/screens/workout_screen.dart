@@ -2137,7 +2137,7 @@ Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
 Future<void> fillDraftSets(LiveDraft? d, String? id) async {
   if (d == null || id == null || d.data.containsKey('sets')) return;
   if (!identical(LiveDraft.current, d)) return;
-  final sets = _logFrom(await LocalDb.strengthSets(id)).sets;
+  final sets = strengthLogFrom(await LocalDb.strengthSets(id)).sets;
   if (sets.isEmpty ||
       !identical(LiveDraft.current, d) ||
       d.data.containsKey('sets')) {
@@ -2229,12 +2229,12 @@ Future<Map<String, SetHistory>> loadSetHistory() async {
     for (final row in candidates.previous) {
       final key = row['exercise_key'] as String?;
       if (key == null || previous.containsKey(key)) continue;
-      previous[key] = _logFrom([row]).sets.single;
+      previous[key] = strengthLogFrom([row]).sets.single;
     }
     for (final row in candidates.best) {
       final key = row['exercise_key'] as String?;
       if (key == null || best.containsKey(key)) continue;
-      best[key] = _logFrom([row]).sets.single;
+      best[key] = strengthLogFrom([row]).sets.single;
     }
     for (final key in {...previous.keys, ...best.keys}) {
       history[key] = SetHistory(previous: previous[key], best: best[key]);
@@ -2561,7 +2561,7 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
   }
   try {
     final sets = await LocalDb.strengthSets(w.id);
-    if (sets.isNotEmpty) out = out.copyWith(strength: _logFrom(sets));
+    if (sets.isNotEmpty) out = out.copyWith(strength: strengthLogFrom(sets));
   } catch (_) {
     /* no sets is a normal session */
   }
@@ -2588,13 +2588,19 @@ String _parseNote(Object? val) {
 }
 
 /// `strength_set` rows → the log the summary renders. `load_kg` stays null
-/// when it was null: a bodyweight set is not a zero-kilo set.
-StrengthLog _logFrom(List<Map<String, Object?>> rows) => StrengthLog([
+/// when it was null: a bodyweight set is not a zero-kilo set. On a lift where the
+/// load comes on top of the body a stored zero is one too, as in the progress
+/// screen.
+@visibleForTesting
+StrengthLog strengthLogFrom(List<Map<String, Object?>> rows) => StrengthLog([
       for (final r in rows)
         LoggedSet(
           (r['exercise_key'] as String?) ?? '',
           (r['reps'] as num?)?.toInt() ?? 0,
-          loadKg: (r['load_kg'] as num?)?.toDouble(),
+          loadKg: switch ((r['load_kg'] as num?)?.toDouble()) {
+            0 when isAddedLoad((r['exercise_key'] as String?) ?? '') => null,
+            final kg => kg,
+          },
           rpe: (r['rpe'] as num?)?.toInt(),
           restSec: (r['rest_sec'] as num?)?.toInt(),
           holdSec: (r['hold_sec'] as num?)?.toInt(),
@@ -2915,7 +2921,7 @@ class _WorkoutData {
 /// One pass over the repo. Every call is defensive: this screen must render on
 /// a device that has never synced, and a throw in any one of them must not
 /// take the whole tab down.
-Future<List<Activity>> _mostUsedActivities() async {
+Future<List<Activity>> mostUsedActivities() async {
   // The picker's quick row: the MOST-USED activities, not the most recent
   // ones — hunting for an unusual activity is what the search and the
   // collapsed groups are for. Counted over the last 90 days so a seasonal
@@ -2954,7 +2960,7 @@ Future<void> startWorkout(BuildContext c) async {
   try {
     weight = (await app.repo?.getProfile())?['weight_kg'] as double?;
   } catch (_) {/* no calorie hints */}
-  final mostUsed = await _mostUsedActivities();
+  final mostUsed = await mostUsedActivities();
   final history = await loadSetHistory();
   if (!c.mounted) return;
   await Navigator.of(c).push(MaterialPageRoute<void>(
@@ -3178,7 +3184,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
       if (slot == null || w.id.isEmpty || w.importedFrom != null) continue;
       tonnageJobs.add(LocalDb.strengthSets(w.id).then((rows) {
         if (rows.isEmpty) return;
-        final log = _logFrom(rows);
+        final log = strengthLogFrom(rows);
         if (log.hasUnloadedSets) tonnagePartial = true;
         final v = log.volumeKg;
         if (v == null) return; // bodyweight-only session: no kilos to add
@@ -3209,7 +3215,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
         .where((w) => w.strain != null)
         .fold<double?>(null, (a, w) => (a ?? 0) + w.strain!);
 
-    final mostUsed = await _mostUsedActivities();
+    final mostUsed = await mostUsedActivities();
 
     // The live screen has to have previous/best in hand before the first set;
     // "First time on this lift" was showing forever because nothing loaded

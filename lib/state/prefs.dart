@@ -229,4 +229,7 @@ class Prefs {
   /// on a fresh install (so a brand-new user is never shown a changelog) and
   /// before this shipped. Advanced on every launch so the sheet is one-time.
   static const String whatsNewSeenVersion = 'ui.whats_new_seen_version';
+
+  /// The finished year whose wrap was watched, so its card leaves Home.
+  static const String yearWrapWatched = 'ui.year_wrap_watched';
 }

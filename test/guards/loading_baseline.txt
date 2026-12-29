@@ -75,7 +75,6 @@ unkeyed lib/ui2/screens/journal_compose.dart _WeightTrendState._chart ChartFrame
 unkeyed lib/ui2/screens/metric_detail.dart _MetricDetailState._hero ChartFrame c88b0817fa71
 unkeyed lib/ui2/screens/metric_detail.dart _MetricDetailState._hero Figure 3450f7434c78
 unkeyed lib/ui2/screens/nutrition_screen.dart _NutritionScreenState._weekChart ChartFrame 1964cd522246
-unkeyed lib/ui2/screens/readiness_detail.dart _ReadinessDetailState.detail Figure f4caff3e360a
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure 7fc6d1cca050
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure abdd2b104db0
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure d37e2cca8794

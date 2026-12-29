@@ -42,8 +42,17 @@ class SleepRingModel {
     required this.pct,
   });
 
-  /// Total sweep of the ring in laps, at most 1.0 (a full circle).
+  /// Minutes asleep against the target, in laps: 1.5 for 150%.
   double get sweep => arcs.fold(0.0, (a, e) => a + e.fraction);
+
+  /// [arcs] on one lap: past it, every stage at its share of the night. For a
+  /// surface that has no sign for "over", such as the home-screen widgets.
+  List<SleepArc> get oneLap {
+    final over = sweep;
+    return over <= 1
+        ? arcs
+        : [for (final a in arcs) SleepArc(a.kind, a.fraction / over)];
+  }
 }
 
 /// The scored night as a ring: the target (learned need, else the flagged 8 h
@@ -63,10 +72,9 @@ SleepRingModel _slept(
   final asleep = durationMin.round();
   final asleepFrac = asleep / target;
   final pct = (asleepFrac * 100).round();
-  // The ring stops at one lap: a second lap drawn on the first hid Deep and
-  // REM. [SleepRingModel.pct] keeps the real percent, so "138% of 6h 56m"
-  // still says the excess.
-  final sweep = asleepFrac < 1 ? asleepFrac : 1.0;
+  // Not capped at one lap: the painter draws one lap whatever the sweep is, and
+  // needs the real one to say that the night went past the target.
+  final sweep = asleepFrac;
 
   final d = stages?.deep, r = stages?.rem, l = stages?.light;
   final split = d != null && r != null && l != null && d >= 0 && r >= 0 && l >= 0
@@ -89,8 +97,8 @@ SleepRingModel _slept(
       arcs.add(SleepArc(SleepArcKind.awake, awakeMin * k));
     }
     // Summed in floating point, the stage arcs can land a hair past [sweep]
-    // (1.0000000000000002 for 512/108/119 and 182 awake), which `lapsFor`
-    // rounds up to a second lap. Take any excess off the last arc.
+    // (512/108/119 and 182 awake), which would be progress nobody slept. Take
+    // any excess off the last arc.
     for (var i = 0; i < 4; i++) {
       final total = arcs.fold(0.0, (a, e) => a + e.fraction);
       if (total <= sweep) break;
@@ -127,8 +135,7 @@ double? sleepAverageMin(List<double> nights, {required int minNights}) {
 }
 
 /// The night as a ring against your [averageMin]: a full lap is an average
-/// night, with the same stage split and the same one-lap stop as against a
-/// need. [SleepRingModel.pct] keeps the real percent, so "112% of your 7h 40m
+/// night, with the same stage split as against a need. [SleepRingModel.pct] keeps the real percent, so "112% of your 7h 40m
 /// average" still says the excess.
 SleepRingModel sleepRingVsAverage({
   required num durationMin,

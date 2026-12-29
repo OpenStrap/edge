@@ -74,6 +74,7 @@ import 'nutrition_store.dart';
 import 'observation.dart';
 import 'series_codec.dart';
 import 'substrate_archive.dart';
+import 'year_wrap_rows.dart';
 
 part 'db_input_revisions.dart';
 part 'db_session_ceiling_revisions.dart';
@@ -5756,8 +5757,8 @@ class LocalDb {
   /// Drop a sync-cursor row so a later [getCursor] sees it as unset again.
   /// Used when forgetting a device whose cursor must not outlive the row it
   /// was tracking — a re-paired device otherwise inherits stale progress.
-  static Future<void> deleteCursor(String name) async {
-    final db = await instance;
+  static Future<void> deleteCursor(String name, {DatabaseExecutor? txn}) async {
+    final db = txn ?? await instance;
     await db.delete('sync_cursor', where: 'name = ?', whereArgs: [name]);
   }
 
@@ -6816,7 +6817,8 @@ class LocalDb {
       {String? exerciseKey, int? limit}) async {
     final db = await instance;
     return db.rawQuery('''
-      SELECT s.*, COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
+      SELECT s.*, se.body_kg,
+             COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
       FROM strength_set s
       LEFT JOIN sessions se ON se.id = s.session_id
       WHERE se.status IS NOT 'live'
@@ -7089,6 +7091,9 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'trace_samples', 'INTEGER');
   }
 
+  /// `body_kg` is also kept by strength sessions, for the 1RM of a pull-up or
+  /// dip, see `keepsBodyWeight`.
+  ///
   /// The weight carried on a ruck (v63), and the body weight it was carried
   /// at, both in kg and both typed by the user: `load_kg` on the setup screen,
   /// `body_kg` in the profile, as the setup screen read it when the session
@@ -14093,6 +14098,9 @@ class LocalDb {
     // backup's old schedule would leave every dose logged since at a minute
     // no slot reads, and bring the old reminder back. No edit stamp: local wins.
     'med_def': (['key'], null),
+    // A signal's device order is a SET, rewritten whole by [setSignalPriority]:
+    // a row-by-row merge brings back old ranks or two devices at rank 0.
+    'signal_priority': (['signal'], null),
     // Edited in place from the food log; `update` restamps `updated_at`.
     'food_entry': (['id'], 'updated_at'),
     // Refit from every admissible finalized day, so an older backup's profile
@@ -17309,13 +17317,13 @@ class LocalDb {
     );
   }
 
-  static Future<void> enqueueDeriveJob({
+  static Future<String> enqueueDeriveJob({
     required String type,
     required String reason,
   }) async {
     final db = await instance;
     final now = DateTime.now().millisecondsSinceEpoch;
-    await db.transaction((txn) async {
+    return db.transaction((txn) async {
       // Only a QUEUED job covers a new request. A running pass may have
       // loaded its substrate before the batch behind this request landed, so
       // it queues behind it and drains when the pass finishes.
@@ -17325,22 +17333,24 @@ class LocalDb {
         where: 'scope = ? AND state = ?',
         whereArgs: ['derive', 'queued'],
       );
-      bool hasType(String t) =>
-          active.any((row) => row['type']?.toString() == t);
-      if (type == 'derive_light') {
-        if (hasType('derive_light') || hasType('derive_heavy')) return;
-      } else if (type == 'derive_heavy') {
-        if (hasType('derive_heavy')) return;
+      for (final row in active) {
+        if (row['type'] == type ||
+            (type == 'derive_light' && row['type'] == 'derive_heavy')) {
+          return row['id'] as String;
+        }
+      }
+      if (type == 'derive_heavy') {
         await txn.delete(
           'compute_jobs',
           where: 'scope = ? AND state = ? AND type = ?',
           whereArgs: ['derive', 'queued', 'derive_light'],
         );
       }
+      final id = 'derive_${type}_${DateTime.now().microsecondsSinceEpoch}';
       await txn.insert('compute_jobs', {
         // Microseconds: the running job this one may queue behind can share
         // its millisecond, and a PK collision would throw.
-        'id': 'derive_${type}_${DateTime.now().microsecondsSinceEpoch}',
+        'id': id,
         'type': type,
         'scope': 'derive',
         'priority': type == 'derive_heavy' ? 200 : 100,
@@ -17355,6 +17365,7 @@ class LocalDb {
         'created_at': now,
         'updated_at': now,
       });
+      return id;
     });
   }
 
@@ -17385,6 +17396,10 @@ class LocalDb {
     });
   }
 
+  // Older schedulers dispatch by type but merge fresh downloads by scope.
+  // A heavy job in its own scope safely repeats the sweep on downgrade.
+  static const rescanScope = 'baseline_rescan';
+
   /// Put a claimed job back on the queue without counting it as an attempt.
   ///
   /// Used when a gate closes DURING acquisition: `_drain()` clears the gate,
@@ -17392,17 +17407,21 @@ class LocalDb {
   /// have started. The job is already marked `running`, so it has to be handed
   /// back explicitly or it sits claimed until the next [recoverComputeJobs].
   /// The attempt increment is undone too — being deferred is not a failure.
-  /// [countAttempt] keeps it, for a pass that ran and failed.
+  /// [countAttempt] keeps it, for a pass that ran and failed. A completed
+  /// sweep awaiting only its rescan cannot cover newly arrived data, so
+  /// [rescanOnly] changes the scope in the same write that reopens the job.
   static Future<void> requeueComputeJob(
     String id, {
     bool countAttempt = false,
+    bool rescanOnly = false,
   }) async {
     final db = await instance;
     await db.rawUpdate(
-      'UPDATE compute_jobs SET state = ?, '
+      'UPDATE compute_jobs SET state = ?, scope = COALESCE(?, scope), '
       'attempts = MAX(attempts - ?, 0), updated_at = ? WHERE id = ?',
       [
         'queued',
+        rescanOnly ? rescanScope : null,
         countAttempt ? 0 : 1,
         DateTime.now().millisecondsSinceEpoch,
         id,
@@ -17412,7 +17431,12 @@ class LocalDb {
 
   static Future<void> completeComputeJob(String id) async {
     final db = await instance;
-    await db.delete('compute_jobs', where: 'id = ?', whereArgs: [id]);
+    final removed = await db.delete(
+      'compute_jobs',
+      where: 'id = ? AND state = ?',
+      whereArgs: [id, 'running'],
+    );
+    if (removed != 1) throw StateError('compute job $id was not retired');
   }
 
   static Future<void> failComputeJob(String id, String error) async {
@@ -18407,6 +18431,72 @@ class LocalDb {
     }
     return out;
   }
+
+  /// Everything the year wrap adds up for [year], plus the first two weeks of
+  /// the next one. Days a wearable only estimated are left out, as trends do,
+  /// and so are private sessions.
+  static Future<YearWrapRows> yearWrapRows(int year) =>
+      withReadExecutor((db) async {
+        final from = '$year-01-01', to = '${year + 1}-01-14';
+        final fromTs = DateTime(year).millisecondsSinceEpoch ~/ 1000;
+        final toTs = DateTime(year + 1, 1, 15).millisecondsSinceEpoch ~/ 1000;
+        final series = <String, Map<String, double>>{};
+        for (final key in const [
+          'steps', 'tst_min', 'rhr', 'active_min', 'sleep_onset_sec', //
+          'midsleep_sec', 'readiness',
+        ]) {
+          final notOurs = await metricNotOursDates(key, executor: db);
+          series[key] = {
+            for (final r in await metricSeries(key, from: from, executor: db))
+              if ((r['date'] as String).compareTo(to) <= 0 &&
+                  !notOurs.contains(r['date']))
+                r['date'] as String: (r['value'] as num).toDouble(),
+          };
+        }
+        const mine = "se.status IS NOT 'live' AND se.private = 0 "
+            'AND se.start_ts >= ? AND se.start_ts < ?';
+        final span = [fromTs, toTs];
+        final before = await db.rawQuery(
+          "SELECT 1 FROM metric_series WHERE date < ? AND value IS NOT NULL "
+          'AND key IN (\'steps\', \'tst_min\', \'rhr\') '
+          'UNION ALL SELECT 1 FROM sessions WHERE start_ts < ? LIMIT 1',
+          [from, fromTs],
+        );
+        return (
+          hasEarlier: before.isNotEmpty,
+          series: series,
+          sessions: [
+            for (final s in await db.rawQuery(
+                'SELECT se.id, se.start_ts, se.end_ts, se.type, '
+                'se.duration_min, se.entered_distance_m, '
+                '(SELECT SUM(w.meters) FROM workout_split w '
+                'WHERE w.session_id = se.id) AS meters, '
+                'EXISTS (SELECT 1 FROM workout_route r '
+                'WHERE r.session_id = se.id) AS routed '
+                'FROM sessions se WHERE $mine ORDER BY se.start_ts',
+                span))
+              {...s},
+          ],
+          sets: await db.rawQuery(
+              'SELECT s.session_id, s.exercise_key, s.reps, s.load_kg, '
+              's.rest_sec FROM strength_set s '
+              'JOIN sessions se ON se.id = s.session_id '
+              'WHERE $mine ORDER BY se.start_ts, s.seq',
+              span),
+          naps: await db.rawQuery(
+              'SELECT start_ts, end_ts FROM sleep_nap '
+              "WHERE start_ts >= ? AND start_ts < ? AND source IS NOT 'rejected'",
+              span),
+          foods: await db.rawQuery(
+              'SELECT label, date, COUNT(*) AS n FROM food_entry '
+              'WHERE date >= ? AND date <= ? GROUP BY label, date',
+              [from, to]),
+          breathing: await db.rawQuery(
+              'SELECT started_at, seconds FROM breathing_session '
+              'WHERE started_at >= ? AND started_at < ?',
+              span),
+        );
+      });
 
   /// TS-03 — the highest heart rate the band has ever OBSERVED on this user,
   /// and the local day it was held on. Null when no day ever produced one.

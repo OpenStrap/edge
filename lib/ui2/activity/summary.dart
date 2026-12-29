@@ -480,7 +480,11 @@ Future<EditSetResult?> showEditSetDialog(
           }
 
           Navigator.of(dc).pop(EditSetResult(
-            loadKg: isBodyweight ? null : parsedKg,
+            // nothing added to the body is a bodyweight set
+            loadKg: isBodyweight ||
+                    (parsedKg == 0 && isAddedLoad(set.exerciseKey))
+                ? null
+                : parsedKg,
             reps: parsedReps,
             rpe: selectedRpe,
           ));
@@ -698,8 +702,33 @@ Future<EditSetResult?> showEditSetDialog(
 /// Epley 1RM estimate — ALWAYS an estimate, never shown without saying so.
 /// Epley B. (1985), Poundage Chart. Boone's/Brzycki disagree by a few kg; at
 /// six reps or fewer they are all within noise of each other.
-double? oneRepMax(LoggedSet? s) =>
-    s?.loadKg == null || s!.reps < 1 ? null : s.loadKg! * (1 + s.reps / 30);
+///
+/// Always in the unit of [LoggedSet.loadKg], the weight on the bar or belt. A
+/// pull-up or dip lifts the body too, so for [wholeBodyLifts] the equation runs
+/// on body weight plus load, as their 1RM is tested (Coyne et al. 2015,
+/// "Reliability of pull up and dip maximal strength tests"), and [bodyKg] is
+/// taken off again. Null without a body weight, and for the other bodyweight
+/// lifts: the plate alone is not the load.
+double? oneRepMax(LoggedSet? s, {double? bodyKg}) {
+  final load = s?.loadKg;
+  if (load == null || s!.reps < 1) return null;
+  final factor = 1 + s.reps / 30;
+  final def = exerciseByKey(s.exerciseKey);
+  if (def == null || !movesBody(def)) return load * factor;
+  // 0 kg added is a bodyweight set, as in the progress screen.
+  if (!wholeBodyLifts.contains(def.key) || load <= 0 || (bodyKg ?? 0) <= 0) {
+    return null;
+  }
+  return (load + bodyKg!) * factor - bodyKg;
+}
+
+/// Whether a load on this lift comes on top of the body.
+bool isAddedLoad(String exerciseKey) =>
+    exerciseByKey(exerciseKey)?.bodyweight ?? false;
+
+/// "+" before a load that comes on top of the body: "+20 kg" on a pull-up is
+/// not a 20 kg pull-up.
+String loadSign(String exerciseKey) => isAddedLoad(exerciseKey) ? '+' : '';
 
 /// One HIIT round.
 class IntervalRound {
@@ -2994,7 +3023,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     switch (arch) {
       case Arch.strength:
         final top = r.strength.topSet;
-        final rm = oneRepMax(top);
+        final rm = oneRepMax(top, bodyKg: r.bodyKg);
         return [
           if (top != null)
             Section(
@@ -3020,16 +3049,22 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                   top.exerciseKey,
                               style: F.body.copyWith(
                                   color: p.ink, fontWeight: FontWeight.w600)),
-                          Row(children: [
+                          if (rm != null) Row(children: [
                             Flexible(
                                 child: Text(
                                     () {
                                       final imp = _u?.isImperial == true;
                                       final n = (imp
-                                              ? _u!.weightValue(rm!)
-                                              : rm!)
+                                              ? _u!.weightValue(rm)
+                                              : rm)
                                           .round();
                                       final unit = imp ? 'lb' : 'kg';
+                                      if (wholeBodyLifts
+                                          .contains(top.exerciseKey)) {
+                                        return l?.activitySummaryOneRepMaxAdded(
+                                                n, unit) ??
+                                            '1RM estimate +$n $unit';
+                                      }
                                       return l?.activitySummaryOneRepMax(
                                               n, unit) ??
                                           '1RM estimate $n $unit';
@@ -3044,7 +3079,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                     // The row rule: the name gives way, the measurement keeps
                     // its natural width and sits flush at the card edge.
                     Text(
-                      '${_kg(c, top.loadKg!)} × ${top.reps}',
+                      '${loadSign(top.exerciseKey)}${_kg(c, top.loadKg!)} × ${top.reps}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: F.n17.copyWith(color: p.ink)),
@@ -3555,7 +3590,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               s.loadKg == null
                   ? (l?.activitySummaryBodyweightReps(s.reps) ??
                       '${s.reps} reps · bodyweight')
-                  : '${_kg(context, s.loadKg!)} × ${s.reps}',
+                  : '${loadSign(s.exerciseKey)}${_kg(context, s.loadKg!)} × ${s.reps}',
               style: F.body.copyWith(color: p.ink),
             ),
           ),

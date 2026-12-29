@@ -536,7 +536,7 @@ void main() {
       rig.engine.events.clear();
       final gate = Completer<void>();
       rig.engine.syncGate = gate;
-      final burst = rig.app.syncNow();
+      final burst = expectLater(rig.app.syncNow(), throwsStateError);
       await rig.waitFor(() => rig.engine.events.any((e) => e.startsWith('runSync')));
       final replacing = rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
       await settleMs(60);
@@ -609,7 +609,7 @@ void main() {
       rig.engine.events.clear();
       final gate = Completer<void>();
       rig.engine.syncGate = gate;
-      final burst = rig.app.syncNow();
+      final burst = expectLater(rig.app.syncNow(), throwsStateError);
       await rig.waitFor(() => rig.engine.events.any((e) => e.startsWith('runSync')));
       final replacing = rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
       final failed = expectLater(replacing, throwsA(isA<Exception>()));
