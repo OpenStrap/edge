@@ -9917,6 +9917,7 @@
   "@activitySummaryTopSet": {
     "description": "Section title above the heaviest logged set on a strength session"
   },
+  "activitySummaryOneRepMaxAdded": "ประมาณ 1RM +{value} {unit, select, lb{ปอนด์} other{กก.}}",
   "activitySummaryOneRepMax": "ประมาณ 1RM {value} {unit, select, lb{ปอนด์} other{กก.}}",
   "@activitySummaryOneRepMax": {
     "description": "Estimated one-rep-max caption under the top set exercise name",
@@ -10121,7 +10122,7 @@
       }
     }
   },
-  "activityExerciseEquipment": "{key, select, Barbell{Barbell} Bench{ม้านั่ง} Cablemachine{Cable machine} Dumbbell{Dumbbell} Gymmat{เสื่อออกกำลังกาย} Inclinebench{ม้านั่งเอียง} Kettlebell{Kettlebell} nonebodyweightexercise{น้ำหนักตัว} Pullupbar{บาร์โหน} SZBar{SZ-Bar} other{{name}}}",
+  "activityExerciseEquipment": "{key, select, Barbell{Barbell} Bench{ม้านั่ง} Cablemachine{Cable machine} Dumbbell{Dumbbell} Gymmat{เสื่อออกกำลังกาย} Inclinebench{ม้านั่งเอียง} Kettlebell{Kettlebell} nonebodyweightexercise{น้ำหนักตัว} Parallelbars{Parallel bars} Pullupbar{บาร์โหน} SZBar{SZ-Bar} other{{name}}}",
   "@activityExerciseEquipment": {
     "description": "Strength exercise equipment name in the picker row detail. key is the English name with non-letters removed; name is the English name, shown when there is no translation.",
     "placeholders": {
@@ -17392,6 +17393,7 @@
   "strengthProgressRecords": "สถิติ",
   "strengthProgressHeaviest": "เซ็ตที่หนักที่สุด",
   "strengthProgressOneRepMax": "ประมาณ 1RM",
+  "strengthProgressOneRepMaxAddedNote": "คิดรวมน้ำหนักตัวของคุณในตอนนั้น และแสดงน้ำหนักที่คุณเพิ่มได้",
   "strengthProgressOneRepMaxNote": "1RM เป็นค่าประมาณ (Epley) จากเซ็ตที่ไม่เกิน {n} ครั้ง ไม่ใช่น้ำหนักที่คุณยกจริง",
   "strengthProgressMostVolume": "ปริมาณการฝึกสูงสุดในหนึ่งครั้งที่ฝึก",
   "strengthProgressMostReps": "จำนวนครั้งมากที่สุดด้วยน้ำหนักตัว",
