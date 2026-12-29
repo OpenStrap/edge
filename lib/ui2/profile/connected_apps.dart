@@ -12,7 +12,6 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../state/app_state.dart';
 import '../../state/vitals_only.dart';
-import '../screens/coach.dart' show CoachSetup, coachSubtitle;
 import '../ui2.dart';
 import 'health_store.dart';
 import 'profile.dart' show SetRow, settingsGroup, goto;
@@ -354,11 +353,6 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                         value: app.healthSyncEnabled ? on : off,
                         onTap: () => goto(c, const HealthStoreScreen())),
                   ]),
-                settingsGroup(c, t('AI'), [
-                  SetRow(LucideIcons.sparkles, C.purple, t('AI coach'),
-                      sub: coachSubtitle(c) ?? t('Not set up'),
-                      onTap: () => goto(c, const CoachSetup())),
-                ]),
                 settingsGroup(c, t('Training'), [
                   SetRow(LucideIcons.chartLine, C.blue, 'intervals.icu',
                       sub: _intervals.authFailed
@@ -378,7 +372,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                 ]),
                 settingsGroup(c, t('Coach context'), [
                   SetRow(LucideIcons.cloudSun, C.teal, t('Weather and air'),
-                      sub: t('Lets the coach check weather, air quality and pollen, and adds a heat note to outdoor workouts. $kWeatherAttribution'),
+                      sub: t('Lets the coach check weather, air quality and pollen, adds a heat or air note to outdoor workouts, and compares your nights after bad-air days in Health. $kWeatherAttribution'),
                       value: _weather ? on : off,
                       chevron: false,
                       onTap: _tapWeather),

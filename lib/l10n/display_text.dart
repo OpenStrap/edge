@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'app_localizations.dart';
+import 'athlete_type_text.dart';
 import 'sweep_text.dart';
 
 String uiText(BuildContext context, String text) =>
@@ -146,6 +147,7 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (stale != null) {
     return l.notifSyncStaleBody(int.parse(stale[1]!));
   }
+  if (localizedAthleteTypeChange(l, text) case final changed?) return changed;
   // The evening sweep notification's body is the finding line itself.
   final sweep = sweepText(l, text);
   if (sweep != text) return sweep;
@@ -653,6 +655,8 @@ String localizedText(AppLocalizations? l, String text) {
     "Time is up." => l.focusTimerDone,
     "Today has not produced any activity to read yet — nothing has reached the app for it." =>
       l.supplementTodayHasNotProducedAnyf103a0,
+    "Beat timing was too noisy to measure HRV for this night." =>
+      l.whyHrvTooNoisy,
     "Too few clean beat-to-beat intervals to work this out." =>
       l.supplementTooFewCleanBeatTo5c2edf,
     "Too few half-hour stretches of clean breathing through the night to compare against each other." =>
@@ -680,6 +684,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementUnusualOvernightPhysiology69c322,
     "Unusual together" => l.supplementUnusualTogether4ca5cd,
     "VO2max (est.)" => l.supplementVO2maxEst25e886,
+    "Core temp (est.)" => l.activityStatCoreTemp,
+    "Critical speed" => l.activityStatCriticalSpeed,
     "View data" => l.supplementViewData9a8de9,
     "Vitamin B12" => l.supplementVitaminB12be7c1e,
     "Vitamin D (25-OH)" => l.supplementVitaminD25OHacb2ca,
@@ -709,6 +715,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Your band" => l.dayStepsYourBand,
     "Your band hasn't synced in a while" =>
       l.supplementYourBandHasnTSynced0a4dfd,
+    "Your athlete type changed" => l.atypeChangedTitle,
     "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
       l.supplementYourBeatToBeatPatternfed8f0,
     "Your height is not on file, and this is worked out from it." =>

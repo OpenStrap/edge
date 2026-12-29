@@ -1,4 +1,4 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: Protocol / byte-level finding
     url: https://github.com/OpenStrap/protocol/issues/new

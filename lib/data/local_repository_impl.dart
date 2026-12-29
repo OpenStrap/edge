@@ -326,14 +326,16 @@ class LocalRepositoryImpl extends LocalRepository {
     if (b['date'] != today) return raw;
     final pin = await LocalDb.headlinePinFor(today);
     if (pin != null) return pin;
+    return await _nightHeld() ? null : raw;
+  }
+
+  /// Whether today's night is held back until the rest of its data is in (#448).
+  Future<bool> _nightHeld() async {
     final fresh = await _freshness('today');
     final recheckAt = (fresh?['overnight_recheck_at'] as num?)?.toInt();
-    if (recheckAt != null &&
+    return recheckAt != null &&
         _nowSec() < recheckAt &&
-        fresh?['today_day']?.toString() == today) {
-      return null;
-    }
-    return raw;
+        fresh?['today_day']?.toString() == _todayLocalLabel();
   }
 
   /// THE read seam for the compact curve format: every bundle this class serves
@@ -572,6 +574,10 @@ class LocalRepositoryImpl extends LocalRepository {
         : null;
 
     final rmssd = showOvernight ? _scalar(sleepBundle, 'rmssd') : null;
+    // A night whose beats were refused says so, or the tile is blank with no
+    // reason. Note only, no value.
+    final hrvSession = clinical['rmssd_sleep_session'];
+    final hrvNote = hrvSession is Map ? '${hrvSession['note']}' : '';
     // Readiness/recovery: when the composite abstains for lack of baseline, the
     // envelope carries a `need_baseline:have=H,need=N` note. Pass that note
     // through so the hero can render "Need N more nights" instead of a number.
@@ -713,7 +719,7 @@ class LocalRepositoryImpl extends LocalRepository {
 
     final hrv = rmssd == null
         ? null
-        : {
+        : <String, dynamic>{
             'rmssd': rmssd,
             'sdnn': _scalar(b, 'sdnn'),
             // Same baseline getDayHeart emits: the 28 nights before this
@@ -754,7 +760,10 @@ class LocalRepositoryImpl extends LocalRepository {
       if (provisionalSkin?['value'] != null ||
           provisionalSkin?['dev_c'] != null)
         'skin_temp_provisional': provisionalSkin,
-      'hrv': hrv,
+      'hrv': hrv ??
+          (showOvernight && hrvNote.startsWith('rmssd_refused:')
+              ? {'note': hrvNote}
+              : null),
       'skin_temp': sleepBundle != null
           ? await _skinTempBlock(sleepBundle)
           : const {'value': null},
@@ -1086,6 +1095,13 @@ class LocalRepositoryImpl extends LocalRepository {
         // (detail_cards.dart HeartDayContent), so rounding at the source here
         // is safe.
         'lf_hf': _round2(_sub(b, 'clinical.hrv_freq.value')?['lf_hf'] as num?),
+        // Why this night has no HRV, when it is a reason the wearer can act
+        // on. Null otherwise; see [hrvRefusalReason].
+        // Also null beside a stored reading, and while today's night is held:
+        // the beats still to come can change it.
+        if (rmssd == null && !(served == _todayLocalLabel() && await _nightHeld()))
+          'refusal':
+              hrvRefusalReason(_sub(b, 'clinical.rmssd_sleep_session')),
       },
       // Poincaré irregular-beat screen (sd1/sd2/flag/confidence).
       'irregular': _sub(b, 'clinical')?['irregular'],
@@ -2774,6 +2790,13 @@ class LocalRepositoryImpl extends LocalRepository {
         return 0;
       case 'week':
         return now.subtract(const Duration(days: 7)).millisecondsSinceEpoch ~/
+            1000;
+      // Imports are never pruned by age (only by source, user delete, or a
+      // health-store window read), but ingest reads just 90d (Apple) / 30d
+      // (Android) back, so older imports exist only if synced earlier.
+      case 'year':
+        return DateTime(now.year - 1, now.month, now.day)
+                .millisecondsSinceEpoch ~/
             1000;
       case 'quarter':
       case '3m':

@@ -47,7 +47,8 @@ List<int> _local(int y, int mo, int d, int h, int mi, int s, int tz) => [
       ..._v(4, tz),
     ];
 
-List<int> _dirEntry(String name) => _m(1, [..._m(1, name.codeUnits)]);
+List<int> _dirEntry(String name) =>
+    _m(1, [..._m(1, name.codeUnits), ..._v(2, name.endsWith('/') ? 0 : 100)]);
 List<int> _dir(List<String> names) =>
     [for (final n in names) ..._dirEntry(n)];
 
@@ -82,7 +83,37 @@ class FakeLoop {
 
   final List<int> _acc = [];
 
+  /// Paths the host deleted, in order.
+  final List<String> removed = [];
+
+  /// Runs before a delete is honoured.
+  Future<void> Function(String path)? onRemove;
+
+  /// Recording types running on the device, and every start it was sent.
+  final Set<int> recording = {};
+  final List<List<int>> starts = [];
+
+  void _onPmd(List<int> v) {
+    var params = <int>[];
+    switch (v[0]) {
+      case 5:
+        params = [for (final t in recording) 0x80 | t];
+      case 3:
+        recording.remove(v[1]);
+      case 1:
+        // Rates 1, 10 and 50 Hz, 16 bit, 8 g, 3 channels.
+        params = [0, 3, 1, 0, 10, 0, 50, 0, 1, 1, 16, 0, 2, 1, 8, 0, 4, 1, 3];
+      case 2:
+        starts.add(v);
+        recording.add(v[1] & 0x3F);
+    }
+    final reply = [0xF0, v[0], v.length > 1 ? v[1] : 0, 0, 0, ...params];
+    scheduleMicrotask(
+        () => link.feed(kPolarPmdControlChar, reply, atSec: 1800000000));
+  }
+
   void _onWrite(String uuid, List<int> value) {
+    if (uuid == kPolarPmdControlChar) return _onPmd(value);
     if (uuid == kPolarPftpHostChar) {
       // A notification: one id byte after the packet header.
       notifications.add(value[1]);
@@ -115,6 +146,17 @@ class FakeLoop {
       _send([0, 0, 0]);
       return;
     }
+    if (cmd == kPftpCmdRemove) {
+      Future<void> go() async {
+        await onRemove?.call(path);
+        removed.add(path);
+        files.remove(path);
+        _send([0, 0, 0]);
+      }
+
+      unawaited(go());
+      return;
+    }
     gets.add(path);
     if (refuse.containsKey(path)) {
       _send([0, refuse[path]!, 0]);
@@ -135,6 +177,35 @@ class FakeLoop {
   void _send(List<int> packet) =>
       link.feed(kPolarPftpRequestChar, packet, atSec: 1800000000);
 }
+
+// ── a recording on the device ───────────────────────────────────────────────
+
+List<int> _le(int v, int n) => [for (var i = 0; i < n; i++) (v >> (8 * i)) & 0xFF];
+
+/// Nanoseconds since 2000 of a Unix second.
+int _ns(int sec) => (sec - 946684800) * 1000000000;
+
+/// One recording file started at Unix second [start] on the device's own clock.
+List<int> _rec(int type, int start, List<(int ns, List<int> data, int frameType)> frames,
+    {List<int> settings = const []}) {
+  final at = DateTime.fromMillisecondsSinceEpoch(start * 1000, isUtc: true);
+  String two(int v) => v.toString().padLeft(2, '0');
+  final stamp = '${at.year}-${two(at.month)}-${two(at.day)} '
+      '${two(at.hour)}:${two(at.minute)}:${two(at.second)}';
+  final out = <int>[
+    0, ..._le(0x3D7C4C2B, 4), ..._le(1, 4), ..._le(0, 4), ..._le(0, 4), //
+    ...stamp.codeUnits, 0,
+    settings.length, ...settings, 0,
+  ];
+  for (final (ns, data, ft) in frames) {
+    final f = [type, ..._le(ns, 8), ft, ...data];
+    out.addAll([..._le(f.length, 2), ...f]);
+  }
+  return out;
+}
+
+List<int> _ppi(int hr, int ms, {int flags = 0x06}) =>
+    [hr, ..._le(ms, 2), ..._le(5, 2), flags];
 
 // ── fixtures ────────────────────────────────────────────────────────────────
 
@@ -646,6 +717,139 @@ void main() {
           greaterThan(0));
       expect(await LocalDb.getCursor('$kPolarLoopCursor:loop-test'),
           '20261204');
+    });
+
+    // The recording started 22:00:03 local by its own clock (the device keeps
+    // local time), 2 s after we asked for it.
+    const dir = '/U/0/20261204/R/220003/';
+    final began = _epoch(2026, 12, 4, 22, 0) + 1;
+    final own = began + 2 + _tz * 60; // the device's clock
+    Map<String, List<int>> recorded() => {
+          kPftpUserIdPath: _userIdDone,
+          kPolarUserRoot: _dir(['20261204/']),
+          '/U/0/20261204/R/': _dir(['220003/']),
+          dir: _dir(['PPI0.REC', 'ACC0.REC', 'HR0.REC']),
+          '${dir}HR0.REC': _rec(14, own, [
+            (0, [60, 0, 61], 0),
+          ]),
+          '${dir}ACC0.REC': _rec(2, own, [
+            (_ns(own + 1), [for (var i = 0; i < 10; i++) ...[..._le(0, 2), ..._le(500, 2), ..._le(1000, 2)]], 1),
+          ], settings: [0, 1, 10, 0]),
+          '${dir}PPI0.REC': _rec(3, own, [
+            // The middle beat is marked invalid.
+            (_ns(own + 2), [..._ppi(60, 1000), ..._ppi(60, 900, flags: 0x07), ..._ppi(61, 980)], 0),
+          ]),
+        };
+    PolarLoopAdapter recorder({bool record = true, int? since}) =>
+        PolarLoopAdapter(
+          nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+          tzOffsetMinutes: _tz,
+          packetTimeout: const Duration(seconds: 2),
+          retryDelay: const Duration(milliseconds: 5),
+          record: record,
+          recordingSince: since,
+        );
+    Future<List<Map<String, Object?>>> stored() async =>
+        (await LocalDb.instance).query('decoded_onehz',
+            where: "device_id = 'loop-test' AND rec_ts BETWEEN $began AND "
+                '${began + 60}',
+            orderBy: 'rec_ts');
+
+    test('a recording is stored on our clock, then deleted, and the next one '
+        'is running before the download', () async {
+      late FakeLoop dev;
+      final atDelete = <int>[];
+      await PolarLoopLink.instance.ingestForTest('loop-test',
+          nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+          adapter: recorder(since: began),
+          script: (link) {
+            link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+            dev = FakeLoop(link, files: recorded())
+              ..recording.addAll([2, 3, 14])
+              ..onRemove = (_) async => atDelete.add((await stored()).length);
+          });
+      expect(PolarLoopLink.instance.lastSyncFailed, isFalse);
+      expect([for (final s in dev.starts) s[1]], [0x8E, 0x82, 0x83, 0x87]);
+      expect(dev.starts[1],
+          [2, 0x82, 0, 1, 10, 0, 1, 1, 16, 0, 2, 1, 8, 0, 4, 1, 3]);
+      expect(dev.recording, {2, 3, 7, 14});
+      expect(dev.removed,
+          ['${dir}HR0.REC', '${dir}ACC0.REC', '${dir}PPI0.REC', dir]);
+      expect(atDelete.first, greaterThan(0), reason: 'stored before deleted');
+      expect(await LocalDb.getCursor('$kPolarLoopRecCursor:loop-test'),
+          '${_epoch(2026, 12, 5, 9, 30)}');
+
+      final rows = {for (final r in await stored()) r['rec_ts']: r};
+      expect(rows[began + 2]!['hr'], 60);
+      expect(rows[began + 4]!['hr'], 61, reason: 'a zero second between them');
+      expect(rows[began + 3]!['ay'], closeTo(0.5, 1e-9));
+      expect(rows[began + 3]!['az'], closeTo(1.0, 1e-9));
+      final beats = await (await LocalDb.instance).query('decoded_rr',
+          where: "device_id = 'loop-test'", orderBy: 'beat_ts_ms');
+      expect([for (final b in beats) (b['rr_ms'], b['beat_ts_ms'])], [
+        (1000, (began + 4) * 1000 - 980 - 900),
+        (980, (began + 4) * 1000),
+      ]);
+    });
+
+    test('a recording whose clock is unknown stays on the device', () async {
+      late FakeLoop dev;
+      await PolarLoopLink.instance.ingestForTest('loop-test',
+          adapter: recorder(since: began - 7200), script: (link) {
+        link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+        dev = FakeLoop(link, files: recorded());
+      });
+      expect(dev.removed, isEmpty);
+    });
+
+    test('switched off mid-download, the rest is collected at the next sync; '
+        'what did not read is kept as sent', () async {
+      final files = recorded();
+      // Its last frame is cut short.
+      final hr = files['${dir}HR0.REC'] = [
+        ..._rec(14, own, [(0, [60, 0, 61], 0)]), 90, 0, 14,
+      ];
+      late FakeLoop dev;
+      Future<String?> go({String? breakOn}) async {
+        await PolarLoopLink.instance.ingestForTest('loop-test',
+            nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+            adapter: recorder(record: false, since: began), script: (link) {
+          link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+          dev = FakeLoop(link, files: files);
+          if (breakOn != null) dev.breakOn.add(breakOn);
+        });
+        return LocalDb.getCursor('$kPolarLoopRecCursor:loop-test');
+      }
+
+      await LocalDb.setCursor('$kPolarLoopRecCursor:loop-test', '$began');
+      expect(await go(breakOn: '${dir}ACC0.REC'), '$began');
+      expect(dev.removed, ['${dir}HR0.REC']);
+      final kept = await (await LocalDb.instance)
+          .query(LocalDb.rawArchiveTable, columns: ['frame']);
+      expect(kept.map((r) => r['frame']), contains(equals(hr)));
+      files.remove('${dir}HR0.REC');
+      expect(await go(), '');
+      expect(dev.removed, contains('${dir}PPI0.REC'));
+    });
+
+    test('switched off, the last recording is collected and none started; '
+        'never on, the controls are not touched', () async {
+      late FakeLoop dev;
+      Future<void> go(int? since) => PolarLoopLink.instance.ingestForTest(
+              'loop-test',
+              nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+              adapter: recorder(record: false, since: since), script: (link) {
+            link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+            dev = FakeLoop(link, files: recorded())..recording.add(14);
+          });
+      await go(began);
+      expect(dev.starts, isEmpty);
+      expect(dev.recording, isEmpty);
+      expect(dev.removed, isNotEmpty);
+      expect(await LocalDb.getCursor('$kPolarLoopRecCursor:loop-test'), '');
+      await go(null);
+      expect(dev.recording, {14});
+      expect(dev.removed, isEmpty);
     });
   });
 }

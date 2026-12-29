@@ -57,6 +57,7 @@ import '../models/activity_suggestion.dart';
 import '../compute/accepted_naps.dart';
 import '../compute/nap_edits.dart' show NapEditKind;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
+import '../compute/inputs/raw_inputs.dart' show kRawFamilies;
 import '../compute/manual_session.dart' show sampleSpansSec;
 import '../compute/vendor_sleep.dart' show VendorEpoch, VendorNight;
 import 'journal_fields.dart';
@@ -4718,10 +4719,13 @@ class LocalDb {
   /// Imported workouts, newest first.
   static Future<List<Map<String, dynamic>>> importedWorkouts({
     int limit = 200,
+    int? sinceTs,
   }) async {
     final db = await instance;
     return db.query(
       'imported_workout',
+      where: sinceTs == null ? null : 'start_ts >= ?',
+      whereArgs: sinceTs == null ? null : [sinceTs],
       orderBy: 'start_ts DESC',
       limit: limit,
     );
@@ -6833,6 +6837,21 @@ class LocalDb {
     ''', [?exerciseKey, ?limit]);
   }
 
+  /// Exercises with a set logged since [since] (epoch seconds), newest first.
+  static Future<List<String>> exercisesLoggedSince(int since) async {
+    final db = await instance;
+    final rows = await db.rawQuery('''
+      SELECT s.exercise_key,
+             MAX(COALESCE(NULLIF(s.at_ts, 0), se.start_ts)) AS last_ts
+      FROM strength_set s
+      LEFT JOIN sessions se ON se.id = s.session_id
+      GROUP BY s.exercise_key
+      HAVING last_ts >= ?
+      ORDER BY last_ts DESC
+    ''', [since]);
+    return [for (final r in rows) r['exercise_key'] as String];
+  }
+
   /// Newest-set and heaviest-set candidates per logged exercise, in two
   /// queries. The caller keeps the first row per key (most reps wins a tie).
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.
@@ -8919,6 +8938,9 @@ class LocalDb {
         'skin_temp_c': n.skinTempC,
         'dev_rmssd_ms': n.deviceRmssdMs,
         'dev_resp_brpm': n.deviceRespBrpm,
+        'ax': n.accelG?.$1,
+        'ay': n.accelG?.$2,
+        'az': n.accelG?.$3,
         'device_family': deviceFamily,
         'source': deviceFamily,
       },
@@ -8928,15 +8950,23 @@ class LocalDb {
       'UPDATE decoded_onehz SET hr = COALESCE(?, hr), '
       'skin_temp_c = COALESCE(?, skin_temp_c), '
       'dev_rmssd_ms = COALESCE(?, dev_rmssd_ms), '
-      'dev_resp_brpm = COALESCE(?, dev_resp_brpm), rec_ts = ?, counter = 0, '
+      'dev_resp_brpm = COALESCE(?, dev_resp_brpm), '
+      'ax = COALESCE(?, ax), ay = COALESCE(?, ay), az = COALESCE(?, az), '
+      'rec_ts = ?, counter = 0, '
       'device_family = ?, source = ? WHERE device_id = ? AND ts_ms = ?',
-      [n.hr, n.skinTempC, n.deviceRmssdMs, n.deviceRespBrpm, recTs,
-          deviceFamily, deviceFamily, deviceId, recTs * 1000],
+      [n.hr, n.skinTempC, n.deviceRmssdMs, n.deviceRespBrpm,
+          n.accelG?.$1, n.accelG?.$2, n.accelG?.$3,
+          recTs, deviceFamily, deviceFamily, deviceId, recTs * 1000],
     );
     var ops = 2;
     // A sample with no heart side (a temperature record) leaves the second's
     // beats alone: they belong to the HR sample it merged with.
-    if (n.hr == null && n.rrMs.isEmpty) return ops;
+    // Neither does a heart rate alone from a wearable whose beats arrive by
+    // themselves: its history is read again long after them.
+    if (n.rrMs.isEmpty &&
+        (n.hr == null || kRawFamilies.contains(deviceFamily))) {
+      return ops;
+    }
     // SCOPED TO THE WRITING DEVICE. Clear the second before reinserting so a
     // shrinking beat count can't strand stale high-index beats — same
     // reasoning as _queueRrBeats, and it must run even when this sample

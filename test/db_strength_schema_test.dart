@@ -306,6 +306,23 @@ void main() {
         reason: 'bodyweight history has no fabricated zero-kilo best');
   });
 
+  test('exercises logged since a day, newest first', () async {
+    final db = await LocalDb.instance;
+    await db.delete('strength_set');
+    await db.insert('sessions', {'id': 'untimed', 'start_ts': 1500, 'type': 'strength', 'status': 'done', 'created_at': 1500},
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    await LocalDb.saveStrengthSets('timed', [
+      {'exercise_key': 'bench_press', 'set_index': 1, 'reps': 5, 'at_ts': 100},
+      {'exercise_key': 'bench_press', 'set_index': 2, 'reps': 5, 'at_ts': 2000},
+      {'exercise_key': 'pull_up', 'set_index': 1, 'reps': 5, 'at_ts': 999},
+    ]);
+    // A set without its own time counts from its session.
+    await LocalDb.saveStrengthSets('untimed', [
+      {'exercise_key': 'back_squat', 'set_index': 1, 'reps': 5},
+    ]);
+    expect(await LocalDb.exercisesLoggedSince(1000), ['bench_press', 'back_squat']);
+  });
+
   test('sessions carries the private flag, defaulting to not-private',
       () async {
     final db = await upgradeFrom(39, 'sessions_private_from_39.db');

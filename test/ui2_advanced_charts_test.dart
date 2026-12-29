@@ -30,13 +30,13 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('Health vitals opens the Advanced screen, and it opens both '
+  testWidgets('Health all measures opens the Advanced screen, and it opens both '
       'research views', (t) async {
     t.view.physicalSize = const Size(390 * 3, 4000 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(_nav(const HealthScreen(
-        data: HealthData(daysWithData: 2), vitals: VitalsData(), tab: 3)));
+        data: HealthData(daysWithData: 2), explore: ExploreData(), tab: 1)));
     await t.pumpAndSettle();
     await tapLink(t, 'Advanced charts');
     expect(find.byType(AdvancedScreen), findsOneWidget);

@@ -86,7 +86,11 @@ final _rules = <_Rule>[
     // stopwatch.dart: Pressable has no double-tap, and the Start/Stop/Lap/Reset
     // buttons (Pressable via BigButton) carry the same actions for screen
     // readers, so the double-tap is a shortcut, not the only way in.
-    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart'},
+    // athlete_emblem.dart: turning the emblem is decoration, not a control. It
+    // carries no information and no action, so there is nothing for a slider
+    // role or a 44 pt target to give access to.
+    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart',
+      'lib/ui2/athlete/athlete_emblem.dart'},
   ),
 ];
 
@@ -230,6 +234,9 @@ const _notComponents = {
   'StrengthProgressScreen', 'ExerciseProgressScreen',
   // Focus timer: a screen wired to AppState's timer and the band, reached from Wellness.
   'FocusTimerScreen',
+  // Quit tracker: a screen that reads the database, reached from Wellness.
+  // quit_tracker_screen_test.dart pumps it.
+  'QuitTracker',
   // stopwatch screen: a full screen, pumped by test/stopwatch_format_test.dart
   'StopwatchScreen',
   // Trends custom chart: a full screen that reads the database; its math is
@@ -243,14 +250,30 @@ const _notComponents = {
   'ProfileSetupScreen', 'ProfileSetupView',
   // Connections: a settings screen that signs in to and reads each service.
   'ConnectedApps',
-  // The summary's heat and altitude line: it reads the stored route and, with
+  // The Health card reads the weather switch, and the screen behind it reads
+  // stored nights and asks the network. air_nights_test.dart pumps both with a
+  // fake fetch.
+  'AirNightsEntryCard', 'AirNightsScreen',
+  // The summary's heat, altitude and air line: it reads the stored route and, with
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',
+  // Athlete type: a full screen that reads the stored sessions;
+  // athlete_type_test.dart pumps every state.
+  'AthleteTypeScreen',
+  // Its share screen: a full screen around AthleteCard, which the gallery
+  // holds; pumped by test/ui2/athlete_share_test.dart.
+  'AthleteShareScreen',
   // The Sleep tab's bedtime/wake taps: they write the pending start and the
   // sleep window through AppState and the database.
   // sleep_live_tap_widget_test.dart pumps it against a test store.
   'SleepLiveTap',
+  // The coach's three ways in and the tab header they sit in: each reads
+  // CoachConfig and opens a route. ui2_wiring_r2_test.dart and
+  // ui2/coach_flow_test.dart pump them.
+  'CoachButton', 'AskCoachRow', 'ProfileAvatar',
+  // A loader with no look of its own; layout_access_test.dart pumps it.
+  'PendingReview',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',
@@ -392,6 +415,8 @@ const _notComponents = {
   // `IntervalOverlay` is the same: it owns a timer and reads/writes the live
   // draft, and only runs inside a measured session — the engine behind it is
   // pumped by interval_engine_test.dart.
+  // `Swipes` draws nothing: it is the sideways swipe on the strength screen.
+  'Swipes',
   'LiveShell', 'LiveTick', 'LiveMeasured', 'LiveStrength', 'LiveSwim',
   'LiveFlow', 'LiveMatch', 'LiveInterval', 'IntervalOverlay',
   // the activity flow: pick → set up → do → summarise → share

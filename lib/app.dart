@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import 'ai/briefing.dart' show BriefingPeriod;
 import 'coach/coach_config.dart';
+import 'ble/garmin_link.dart' show GarminLink;
+import 'ble/helio_strap_link.dart' show HelioStrapLink;
 import 'data/db.dart';
 import 'data/backup_extras.dart' show settingsRestoredSignal;
 import 'l10n/app_localizations.dart';
@@ -32,12 +34,14 @@ import 'ui2/onboarding/welcome.dart';
 import 'ui2/profile/alarm.dart';
 import 'ui2/profile/profile.dart';
 import 'ui2/screens/ai_briefing.dart';
+import 'ui2/screens/athlete_type.dart';
 import 'ui2/screens/calm_breathing.dart';
 import 'ui2/screens/what_changed.dart';
 import 'ui2/screens/health_screen.dart';
 import 'ui2/screens/home_screen.dart';
 import 'ui2/screens/journal_compose.dart';
 import 'ui2/screens/log_workout.dart';
+import 'models/activity_suggestion.dart' show ActivityKind;
 import 'ui2/screens/detected_activities.dart';
 import 'ui2/screens/nutrition_screen.dart';
 import 'ui2/screens/sleep_tab.dart';
@@ -63,6 +67,14 @@ bool screenReadsForeground(AppLifecycleState? state) =>
     state != AppLifecycleState.hidden &&
     state != AppLifecycleState.paused &&
     state != AppLifecycleState.detached;
+
+/// A wearable that sends its detail only live has its night recorded from here
+/// (`ble/night_stream.dart`), at launch and on every return to the app. A no-op
+/// unless its switch is on.
+void armNights() {
+  unawaited(GarminLink.instance.armNight());
+  unawaited(HelioStrapLink.instance.armNight());
+}
 
 class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
@@ -147,6 +159,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
     if (state == AppLifecycleState.resumed) {
       AppLock.instance.onResume();
       unawaited(LocalDb.setForeground(true));
+      armNights();
       app.resumeDerivationRetention();
       // The user may have flipped our notification switch either way in OS
       // Settings while we were backgrounded. Drop the cached authorization
@@ -177,6 +190,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // already-running process (openAppWhenRun doesn't guarantee a fresh
       // launch) — the constructor-time check alone would miss that case.
       unawaited(app.checkPendingSiriRoute());
+      unawaited(app.syncExerciseClips());
       // Backups run on foreground, when due — there is no background scheduler
       // that works on both platforms, and a schedule that claims "daily" while
       // delivering whenever the OS feels like it is worse than one that is
@@ -533,7 +547,7 @@ ShellDomain domainForRoute(String route) => switch (routePath(route)) {
       // The alarm safety notifications and the alarm-fired note: the alarm
       // lives on the Sleep tab now.
       kRouteAlarm => ShellDomain.sleep,
-      kRouteRecap => ShellDomain.health,
+      kRouteRecap || kRouteAthleteType => ShellDomain.health,
       _ => ShellDomain.today,
     };
 
@@ -567,9 +581,9 @@ Widget? screenForRoute(String route) => switch (routePath(route)) {
       kRouteWater => const NutritionScreen(page: true),
       // The medication reminder lands on the checklist itself: Wellness is a
       // pushed page now, so the sub-tab is a constructor argument.
-      kRouteMeds => const WellnessScreen(initialTab: WellnessScreen.medsTab),
+      kRouteMeds => const WellnessScreen(tab: WellnessScreen.medsTab),
       kRouteHabits =>
-        const WellnessScreen(initialTab: WellnessScreen.habitsTab),
+        const WellnessScreen(tab: WellnessScreen.habitsTab),
       // The detected bout, with the three answers to it: log it, adjust the
       // times first, or say it never happened. PUSHED by `_consume`, so every
       // tap builds a fresh one and the id reaches it.
@@ -586,6 +600,7 @@ Widget? screenForRoute(String route) => switch (routePath(route)) {
       // findings, which the app has been computing every night and delivering
       // only as a notification you could dismiss into nothing.
       kRouteRecap => const WhatChangedScreen(),
+      kRouteAthleteType => const AthleteTypeScreen(),
       _ => null,
     };
 
@@ -738,7 +753,8 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
     // SELECT, not watch: a bool that flips twice a workout, not the ~1 Hz
     // AppState tick.
     final live = context.select<AppState, bool>((a) => a.activeWorkout != null);
-    return AppShell(
+    return PendingReview(ActivityKind.workout, (context, n) => AppShell(
+      waiting: {if (n > 0) ShellDomain.activity: reviewText(context, n)},
       initial: _domain,
       selection: _selection,
       banner: live ? const _LiveSessionBar() : null,
@@ -756,7 +772,7 @@ class _ShellState extends State<AppMainShell> implements GuideShellLink {
         ShellDomain.activity => const WorkoutScreen(),
         ShellDomain.health => const HealthScreen(),
       },
-    );
+    ));
   }
 }
 
@@ -785,7 +801,12 @@ class _LiveSessionBar extends StatelessWidget {
   static Activity? _activityFor(AppState app) => activityByName(
       LiveDraft.current?.activityKey ?? app.activeWorkout?.type);
 
+  /// One live screen at a time: a second tap while the history loads would
+  /// open another over it.
+  static bool _opening = false;
+
   Future<void> _resume(BuildContext c) async {
+    if (_opening) return;
     final app = c.read<AppState>();
     final draft = LiveDraft.current;
     final a = _activityFor(app);
@@ -793,7 +814,13 @@ class _LiveSessionBar extends StatelessWidget {
     final nav = Navigator.of(c);
     // The lifter's previous and best. Absent renders as "First time on this
     // lift", which would be a false claim on a resumed session.
-    final history = await loadSetHistory();
+    _opening = true;
+    final Map<String, SetHistory> history;
+    try {
+      history = await loadSetHistory();
+    } finally {
+      _opening = false;
+    }
     await nav.push(MaterialPageRoute<void>(
       builder: (_) => liveFor(a,
           private: draft?.private,

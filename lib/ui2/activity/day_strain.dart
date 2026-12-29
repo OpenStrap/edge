@@ -27,6 +27,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
 import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart' show whyFromNote;
+import '../screens/coach.dart' show AskCoachRow;
 import '../screens/detail_load.dart';
 import '../screens/home_screen.dart' show asOfText;
 import '../screens/metric_detail.dart' show dayNavRow, detailScaffold;
@@ -300,6 +301,7 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
         else
           detailBody(c, (d) => [
             ..._trace(p, l, d),
+            _askCoach(l, d),
             ..._zones(p, l, d),
             Section(l?.dayStrainInputsSection ?? 'What this is made of',
                 _inputs(p, l, d)),
@@ -307,6 +309,19 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
       ],
       sub: sub,
     );
+  }
+
+  /// A picked day with no curve is still that day, not today.
+  Widget _askCoach(AppLocalizations? l, DayStrainData d) {
+    final day = d.day == null ? requestedDay ?? todayLabel() : dayLabelOf(d.day!);
+    if (day == todayLabel()) {
+      return AskCoachRow(
+          l?.askCoachStrain ?? 'How much more should I do today?');
+    }
+    final on = displayDay(day, l);
+    return AskCoachRow(
+        l?.askCoachStrainDay(on) ??
+            'How was my strain on $on against my usual?');
   }
 
   // ── the curve, and only then the number ────────────────────────────────────

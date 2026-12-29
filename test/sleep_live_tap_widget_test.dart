@@ -47,7 +47,7 @@ void main() {
     await t.pump();
     expect(app.sleepLiveStart, isNotNull);
     expect(find.text('Going to bed'), findsNothing);
-    expect(find.textContaining('In bed since'), findsOneWidget);
+    expect(find.text('In bed since'), findsOneWidget);
 
     await t.tap(find.text('I’m awake'));
     await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));

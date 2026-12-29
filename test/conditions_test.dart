@@ -1,4 +1,4 @@
-// Heat and altitude on a finished workout: a line of context, never a number
+// Heat, altitude and air on a finished workout: a line of context, never a number
 // that changes. These hold the thresholds, the weather parsing, the rule that
 // nothing leaves the phone unless the weather integration is already on, and
 // that the summary draws the note only when there is something to say.
@@ -75,19 +75,31 @@ void main() {
         for (var i = 0; i < 10; i++) _pt(i, alt: i < 5 ? 1490.0 : 1500.0),
       ];
       expect(medianAltitudeM(even), 1495);
-      expect(conditionFlags((altitudeM: medianAltitudeM(even), feelsLikeC: null))
+      expect(
+          conditionFlags(
+              (altitudeM: medianAltitudeM(even), feelsLikeC: null, aqi: null))
           .high, isFalse);
     });
   });
 
   group('thresholds', () {
     test('heat from 28 °C feels-like, altitude from 1500 m', () {
-      ({bool hot, bool high}) f(double? a, double? t) =>
-          conditionFlags((altitudeM: a, feelsLikeC: t));
-      expect(f(null, null), (hot: false, high: false));
-      expect(f(1499.9, 27.9), (hot: false, high: false));
-      expect(f(1500, 28), (hot: true, high: true));
-      expect(f(null, 35), (hot: true, high: false));
+      ({bool hot, bool high, bool poorAir}) f(double? a, double? t) =>
+          conditionFlags((altitudeM: a, feelsLikeC: t, aqi: null));
+      expect(f(null, null), (hot: false, high: false, poorAir: false));
+      expect(f(1499.9, 27.9), (hot: false, high: false, poorAir: false));
+      expect(f(1500, 28), (hot: true, high: true, poorAir: false));
+      expect(f(null, 35), (hot: true, high: false, poorAir: false));
+    });
+
+    test('poor air from AQI 101, and a missing reading is not clean or poor',
+        () {
+      bool poor(double? aqi) =>
+          conditionFlags((altitudeM: null, feelsLikeC: null, aqi: aqi)).poorAir;
+      expect(poor(100), isFalse);
+      expect(poor(101), isTrue);
+      expect(poor(156), isTrue);
+      expect(poor(null), isFalse);
     });
   });
 
@@ -154,6 +166,46 @@ void main() {
     });
   });
 
+  group('air quality from the weather service', () {
+    final when = DateTime.utc(2026, 7, 14, 17, 40);
+    final now = DateTime.utc(2026, 7, 15, 9);
+
+    test('one request, for the workout\'s UTC hour', () async {
+      final asked = <Uri>[];
+      final client = MockClient((req) async {
+        asked.add(req.url);
+        return http.Response(
+            jsonEncode({
+              'hourly': {
+                'time': ['2026-07-14T16:00', '2026-07-14T17:00'],
+                'us_aqi': [90, 156],
+              },
+            }),
+            200);
+      });
+      expect(await aqiAt(when, 46.1, 8.5, client: client, now: now), 156);
+      expect(asked, hasLength(1));
+      expect(asked.single.host, 'air-quality-api.open-meteo.com');
+      expect(asked.single.queryParameters['hourly'], 'us_aqi');
+      expect(asked.single.queryParameters['past_days'], '1');
+      expect(asked.single.queryParameters['timezone'], 'GMT');
+    });
+
+    test('no reading for the hour, or a failure, is null', () async {
+      final gap = MockClient((_) async => http.Response(
+          jsonEncode({
+            'hourly': {
+              'time': ['2026-07-14T17:00'],
+              'us_aqi': [null],
+            },
+          }),
+          200));
+      expect(await aqiAt(when, 46.1, 8.5, client: gap, now: now), isNull);
+      final bad = MockClient((_) async => http.Response('no', 500));
+      expect(await aqiAt(when, 46.1, 8.5, client: bad, now: now), isNull);
+    });
+  });
+
   group('workoutConditions', () {
     final start = DateTime.utc(2026, 7, 14, 17, 40);
     final route = _route([for (var i = 0; i < 12; i++) _pt(i, alt: 1850)]);
@@ -166,6 +218,10 @@ void main() {
           feelsLike: (_, _, _) async {
             asked = true;
             return 40;
+          },
+          airQuality: (_, _, _) async {
+            asked = true;
+            return 156;
           });
       expect(c, kNoConditions);
       expect(asked, isFalse);
@@ -178,9 +234,14 @@ void main() {
           feelsLike: (_, _, _) async {
             asked = true;
             return 40;
+          },
+          airQuality: (_, _, _) async {
+            asked = true;
+            return 156;
           });
       expect(asked, isFalse);
       expect(c.feelsLikeC, isNull);
+      expect(c.aqi, isNull);
       expect(c.altitudeM, 1850); // altitude is already on the phone
     });
 
@@ -188,6 +249,7 @@ void main() {
         () async {
       DateTime? at;
       double? lat, lon;
+      final air = <(DateTime, double, double)>[];
       final c = await workoutConditions(route, start,
           weatherOn: () async => true,
           feelsLike: (w, a, o) async {
@@ -195,9 +257,14 @@ void main() {
             lat = a;
             lon = o;
             return 31.0;
+          },
+          airQuality: (w, a, o) async {
+            air.add((w, a, o));
+            return 156;
           });
       expect((at, lat, lon), (start, 46.1, 8.5)); // ~11 km, not the doorstep
-      expect(c, (altitudeM: 1850.0, feelsLikeC: 31.0));
+      expect(air, [(start, 46.1, 8.5)]); // the same, once
+      expect(c, (altitudeM: 1850.0, feelsLikeC: 31.0, aqi: 156.0));
     });
   });
 
@@ -236,6 +303,41 @@ void main() {
       await pumpNote(t, _RouteRepo(high));
       expect(find.textContaining('thinner air'), findsOneWidget);
       expect(find.textContaining('1,850'), findsOneWidget);
+    });
+
+    testWidgets('heat, altitude and air share one note; clean air adds nothing',
+        (t) async {
+      Future<void> pumpAir(double aqi) async {
+        final app = AppState.forTesting()..repo = _RouteRepo(high);
+        addTearDown(app.dispose);
+        await t.pumpWidget(MaterialApp(
+          key: ValueKey(aqi),
+          theme: buildTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ChangeNotifierProvider<AppState>.value(
+              value: app,
+              child: Scaffold(
+                  body: ConditionsNote(
+                      ActivityResult(allActivities.first,
+                          start: DateTime.utc(2026, 7, 14, 17, 40),
+                          duration: const Duration(minutes: 45),
+                          sessionId: 's1'),
+                      read: (_, _) async =>
+                          (altitudeM: 1850.0, feelsLikeC: 31.0, aqi: aqi)))),
+        ));
+        await t.pumpAndSettle();
+      }
+
+      await pumpAir(156);
+      expect(find.byType(Text), findsOneWidget);
+      expect(find.textContaining('Hot out'), findsOneWidget);
+      expect(find.textContaining('thinner air'), findsOneWidget);
+      expect(find.textContaining('Air quality was poor (AQI 156).'),
+          findsOneWidget);
+      await pumpAir(100);
+      expect(find.textContaining('thinner air'), findsOneWidget);
+      expect(find.textContaining('Air quality'), findsNothing);
     });
 
     testWidgets('and says it in the user\'s language', (t) async {

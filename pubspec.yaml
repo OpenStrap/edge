@@ -289,7 +289,10 @@ dependencies:
       # protocol d05b4df (feat/polar-pftp tip, contained in main): the Polar Loop
       # file protocol and parsers (#111) plus #90's opt-in parseV24Status (the v24
       # tail, incl. the u16@72 temperature candidate). R24.toMap() unchanged.
-      ref: 32b5604cba7295aecb643c2d1105d50f0f89b8a6
+      # protocol feat/raw-wearables (PR #140): the Polar recording files, the
+      # Helio's per-second heart rate and live acceleration, Garmin's live
+      # services. Re-point at the merge commit once it lands.
+      ref: 4e16567d78d2b98c89a7b559b3cf49c6644be56c
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -561,7 +564,10 @@ dependencies:
       # (#122), the low-hr rmssd second look (#114), and the vo2max standing
       # figure, fitness age and running-pace-only estimate (#124-#126), which
       # were pinned alone at 7541a54 until the sleep changes shipped with them.
-      ref: 4011a04b7d94e563f3143d8c5adf99896443f4e9
+      #
+      # a4949bf is ae654f8 plus the rep counter (analytics #171) and nothing
+      # else, so no stored number moves.
+      ref: bf56d67e812cf63e5395a1445ec42af1fdf2a63a
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
@@ -792,6 +798,8 @@ flutter:
     - assets/icons/
     # One blurred motion texture for the streak share card, turned to each tier's colour.
     - assets/streak/
+    # Athlete type emblems: packed tone and depth maps the app draws the dots from.
+    - assets/athlete/
     # Exercise drawings, CC BY-SA 4.0 (NOTICE.md). Written by
     # tool/update_exercise_drawings.dart.
     - assets/exercise_drawings/
