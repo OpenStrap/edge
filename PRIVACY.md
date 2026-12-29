@@ -350,10 +350,9 @@ covers. It is not reversible and the band cannot re-send history it has already
 handed over, so export first if you want a copy.
 
 Uninstalling the App deletes all of your locally stored data immediately.
-That's the whole picture *unless* you had separately enabled one of the
-optional integrations above — in that case, uninstalling stops the App from
-sending anything further, but does not reach back and delete data already
-sent:
+Uninstalling also stops the App from sending anything further, but it does not
+reach back and delete data already sent, by crash reports (on by default) or by
+an optional integration you enabled:
 - Anonymous diagnostics already sent to Firebase are retained and governed by
   Firebase's own practices (linked above), not by us.
 - Data already sent to your configured AI Coach provider (e.g. OpenAI) is
