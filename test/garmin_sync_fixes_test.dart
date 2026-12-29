@@ -36,13 +36,24 @@ const String _day = '2026-10-04';
 int _sec(DateTime t) => SyntheticDay.sec(t);
 
 /// A sleep file: each (start, level) begins a stage; [end] closes the last.
-Uint8List _sleepFile(List<(DateTime, int)> levels, DateTime end) {
+/// On the wire that is a sleep-start event, then each level at its end.
+Uint8List _sleepFile(List<(DateTime, int)> levels, DateTime end) =>
+    _levelFile([
+      for (var i = 0; i < levels.length; i++)
+        (i + 1 < levels.length ? levels[i + 1].$1 : end, levels[i].$2),
+    ], start: levels.first.$1);
+
+/// The raw sleep level records (time, level), after a sleep-start event at
+/// [start] when given.
+Uint8List _levelFile(List<(DateTime, int)> records, {DateTime? start}) {
   final w = FitWriter()
-    ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)]);
-  for (final (t, level) in levels) {
+    ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)])
+    ..define(1, kFitMsgEvent, [(253, 4, 0x86), (0, 1, 0x00), (1, 1, 0x00)]);
+  if (start != null) w.data(1, [...u32le(fitSec(_sec(start))), 74, 0]);
+  for (final (t, level) in records) {
     w.data(0, [...u32le(fitSec(_sec(t))), level]);
   }
-  return (w..data(0, [...u32le(fitSec(_sec(end))), 0xff])).build();
+  return w.build();
 }
 
 /// A monitoring file carrying one SpO2 and one respiration sample at [t].
@@ -267,21 +278,24 @@ void main() {
     await _watch(id);
     await _sync(id, {
       2: (kGarminFitSleep, 2,
-          _sleepFile([(DateTime(2026, 10, 4, 1), 3)], DateTime(2026, 10, 5, 5))),
+          _levelFile([
+            (DateTime(2026, 10, 4, 1), 3),
+            (DateTime(2026, 10, 5, 5), 2),
+          ])),
     });
     expect(await _served('sleep_stages'), 1);
   });
 
-  test('a bad stamp between two stages does not stretch the first', () async {
+  test('a bad stamp between two stages does not stretch the second', () async {
     const id = 'garmin-sleep-badmid';
     await _watch(id);
     await _sync(id, {
       2: (kGarminFitSleep, 2,
-          _sleepFile([
+          _levelFile([
             (DateTime(2026, 10, 4, 1), 3),
             (DateTime(2026, 10, 7, 1), 2),
             (DateTime(2026, 10, 4, 3), 3),
-          ], DateTime(2026, 10, 4, 3, 1))),
+          ])),
     });
     expect(await _served('sleep_stages'), 2);
   });

@@ -291,8 +291,12 @@ dependencies:
       # tail, incl. the u16@72 temperature candidate). R24.toMap() unchanged.
       # protocol feat/raw-wearables (PR #140): the Polar recording files, the
       # Helio's per-second heart rate and live acceleration, Garmin's live
-      # services. Re-point at the merge commit once it lands.
-      ref: 4e16567d78d2b98c89a7b559b3cf49c6644be56c
+      # services.
+      # protocol main @ #137 merge: a Garmin sleep record marks the END of its
+      # stage (needs the sleep-start event passed in, see garmin.dart), Garmin
+      # minutes count on from the last monitoring record, faster Zepp OS key
+      # exchange with the same results.
+      ref: 497fa693421a306754ca8d3d0fad6222752ecc3c
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
