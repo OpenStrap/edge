@@ -673,6 +673,32 @@ void main() {
     await finish(app);
   });
 
+  test('a set write held up past the finish leaves the finished log alone',
+      () async {
+    await Prefs.ensureLoaded();
+    addTearDown(LiveDraft.clear);
+    addTearDown(() => LiveDraft.stored = Future<void>.value());
+    LoggedSet set(int reps) =>
+        LoggedSet('bench_press', reps, loadKg: 40, at: DateTime.now());
+    final app = AppState.forTesting();
+    app.startWorkout(workoutId: 'w4-sets', type: 'weight_training');
+    await sessionLanded('w4-sets');
+    backdate(app, const Duration(minutes: 2));
+    final host = activityHost(app);
+    final slow = Completer<void>();
+    LiveDraft.stored = slow.future;
+    host.onSets!([set(8)]);
+    await host.onFinish!(ActivityResult(activityByName('weight_training')!,
+        start: DateTime.now(),
+        duration: const Duration(minutes: 2),
+        strength: StrengthLog([set(8), set(6)])));
+    slow.complete();
+    await settleMs(300);
+    expect([for (final r in await LocalDb.strengthSets('w4-sets')) r['reps']],
+        [8, 6]);
+    await finish(app);
+  });
+
   // B7: a session finished under a minute with nothing typed is not stored,
   // so the finish has no row to write against and the summary none to rate.
   test('a session finished under a minute hands back no session id and '

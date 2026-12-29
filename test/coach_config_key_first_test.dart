@@ -125,6 +125,50 @@ void main() {
     });
   }
 
+  test('a save made during an undo wins, key and endpoint', () async {
+    final store = _RefusesEndpoint()..on = false;
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = store;
+    final cfg = CoachConfig();
+    await cfg.save(baseUrl: 'https://a.example.com/v1', apiKey: 'sk-a');
+    late Future<void> newer;
+    store
+      ..on = true
+      ..onRead = () async {
+        store
+          ..on = false
+          ..onRead = null;
+        newer = cfg.save(baseUrl: 'https://c.example.com/v1', apiKey: 'sk-c');
+        await pumpEventQueue();
+      };
+    await expectLater(
+      cfg.save(baseUrl: 'https://b.example.com/v1', apiKey: 'sk-b'),
+      throwsA(isA<StateError>()),
+    );
+    await newer;
+    expect(cfg.apiBase, contains('c.example.com'));
+    expect(cfg.apiKey, 'sk-c');
+    expect(keychain.values, ['sk-c']);
+  });
+
+  test('a refused endpoint leaves a key read meanwhile alone', () async {
+    final store = _RefusesEndpoint()..on = false;
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = store;
+    await CoachConfig()
+        .save(baseUrl: 'https://a.example.com/v1', apiKey: 'sk-a');
+    final cfg = CoachConfig();
+    store
+      ..on = true
+      ..beforeRefuse = cfg.load;
+    await expectLater(
+      cfg.save(baseUrl: 'https://b.example.com/v1'),
+      throwsA(isA<StateError>()),
+    );
+    expect(cfg.apiKey, 'sk-a');
+    expect(keychain.values, ['sk-a']);
+  });
+
   test('a new key the keychain will not give back is not used', () async {
     final store = _RefusesEndpoint()..on = false;
     SharedPreferences.resetStatic();
@@ -147,6 +191,7 @@ class _RefusesEndpoint extends InMemorySharedPreferencesStore {
   _RefusesEndpoint() : super.empty();
   bool on = true;
   void Function()? onRefuse;
+  Future<void> Function()? beforeRefuse;
 
   /// Runs before the preferences are read again.
   Future<void> Function()? onRead;
@@ -161,6 +206,7 @@ class _RefusesEndpoint extends InMemorySharedPreferencesStore {
   Future<bool> setValue(String valueType, String key, Object value) async {
     if (on && key.endsWith('coach_base_url')) {
       onRefuse?.call();
+      await beforeRefuse?.call();
       return false;
     }
     return super.setValue(valueType, key, value);

@@ -2107,6 +2107,8 @@ Future<bool> _startSession(AppState app, Activity a) async {
 List<Map<String, Object?>> _setRows(List<LoggedSet> sets) =>
     strengthSetsToRows(sets);
 
+List<LoggedSet>? _newestSets;
+
 /// Bank the sets logged so far against the OPEN session. Called on every set,
 /// because a typed set is the one thing in a session no sensor can reproduce
 /// and it used to live in widget state until the user pressed stop.
@@ -2115,7 +2117,12 @@ Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
   if (id == null) return;
   // The draft first: after a kill the stop writes the draft's sets over the
   // row's, so the row must never hold one the stored draft does not.
+  _newestSets = sets;
   await LiveDraft.stored;
+  // A newer log is on its way, or the stop has written the whole one.
+  if (!identical(_newestSets, sets) || app.activeWorkout?.workoutId != id) {
+    return;
+  }
   try {
     await LocalDb.replaceStrengthSets(id, _setRows(sets));
   } catch (_) {
