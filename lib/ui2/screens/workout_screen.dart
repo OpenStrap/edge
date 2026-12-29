@@ -2274,7 +2274,8 @@ const double _kClimbStepM = 3;
 
 /// The route's altitudes with the metres climbed and descended, or null with
 /// fewer than two. A fix that carried no altitude is skipped: one of them must
-/// not hide the climb of the whole route.
+/// not hide the climb of the whole route. The chart spreads the altitudes evenly
+/// along the route, so there [alt] is empty: they would land in the wrong place.
 @visibleForTesting
 ({List<double> alt, double up, double down})? routeClimb(
     List<RoutePoint> pts) {
@@ -2294,7 +2295,11 @@ const double _kClimbStepM = 3;
     }
     ref = a;
   }
-  return (alt: alt, up: up, down: down);
+  return (
+    alt: alt.length == pts.length ? alt : const [],
+    up: up,
+    down: down,
+  );
 }
 
 /// Latitude/longitude → the 0…1 box `RouteMap` draws in, origin top-left.
