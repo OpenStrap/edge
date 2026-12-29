@@ -4,7 +4,11 @@
 // stored. Exercises are never added together or ranked against each other: a
 // kilo on a squat and a kilo on a curl are not the same kilo.
 
+import 'dart:math' show max;
+
+import 'package:clock/clock.dart' as time;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../data/db.dart';
@@ -16,7 +20,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../screens/metric_detail.dart' show detailScaffold;
 import '../screens/slot_scrub.dart';
 import '../ui2.dart';
-import 'catalogue.dart' show exerciseByKey;
+import 'catalogue.dart' show ExerciseDef, exerciseByKey, wholeBodyLifts;
 import 'exercise_figure.dart';
 import 'exercise_icon.dart';
 import 'summary.dart';
@@ -34,7 +38,10 @@ const kProgressChartSessions = 30;
 class ExerciseSession {
   final DateTime at;
   final StrengthLog log;
-  const ExerciseSession(this.at, this.log);
+
+  /// Body weight on file when the session began; null when it was not kept.
+  final double? bodyKg;
+  const ExerciseSession(this.at, this.log, {this.bodyKg});
 
   /// Heaviest set that carried a load; null for a bodyweight session.
   LoggedSet? get heaviest => log.topSet;
@@ -42,7 +49,9 @@ class ExerciseSession {
   /// Best 1RM estimate over the sets short enough to estimate one from.
   LoggedSet? get bestOneRepMax => _best(
       log.sets.where((s) => s.loadKg != null && s.reps <= kOneRepMaxReps),
-      oneRepMax);
+      (s) => oneRepMax(s, bodyKg: bodyKg));
+
+  double? get oneRepMaxKg => oneRepMax(bestOneRepMax, bodyKg: bodyKg);
 
   /// Most reps in a set with no load on it.
   LoggedSet? get mostReps => _best(
@@ -92,7 +101,7 @@ class ExerciseProgress {
   }
 
   ExerciseSession? get bestOneRepMax =>
-      _best(sessions, (s) => oneRepMax(s.bestOneRepMax));
+      _best(sessions, (s) => s.oneRepMaxKg);
   ExerciseSession? get mostVolume => _best(sessions, (s) => s.volumeKg);
   ExerciseSession? get mostReps =>
       _best(sessions, (s) => s.mostReps?.reps.toDouble());
@@ -103,6 +112,7 @@ class ExerciseProgress {
 List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
   final byKey = <String, Map<Object?, List<LoggedSet>>>{};
   final starts = <Object?, DateTime>{};
+  final bodies = <Object?, double?>{};
   for (final r in rows) {
     final key = r['exercise_key'] as String?;
     final ts = (r['session_ts'] as num?)?.toInt();
@@ -111,6 +121,7 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
     final id = r['session_id'];
     final at = starts.putIfAbsent(
         id, () => DateTime.fromMillisecondsSinceEpoch(ts * 1000));
+    bodies[id] = (r['body_kg'] as num?)?.toDouble();
     // The set editor accepts 0 kg. Nothing on the bar is a bodyweight set, and
     // one null here keeps the records, the wording and the volume note agreeing.
     final kg = (r['load_kg'] as num?)?.toDouble();
@@ -123,9 +134,78 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
     for (final e in byKey.entries)
       ExerciseProgress(e.key, [
         for (final s in e.value.entries)
-          ExerciseSession(starts[s.key]!, StrengthLog(s.value)),
+          ExerciseSession(starts[s.key]!, StrengthLog(s.value),
+              bodyKg: bodies[s.key]),
       ]),
   ]..sort((a, b) => b.sessions.last.at.compareTo(a.sessions.last.at));
+}
+
+/// The groups [weeklySets] counts, in the order they are listed.
+const muscleGroups = [
+  'chest', 'back', 'shoulders', 'biceps', 'triceps', 'core', 'glutes', 'legs',
+];
+
+/// Catalogue muscle or category name to group. wger is finer than the
+/// hand-written lifts, so its names fold into theirs. Forearm work ("Arms"
+/// with no main muscle) belongs to none of them.
+const _groupOf = {
+  'lats': 'back',
+  'trapezius': 'back',
+  'brachialis': 'biceps',
+  'abs': 'core',
+  'obliquus externus abdominis': 'core',
+  'quads': 'legs',
+  'hamstrings': 'legs',
+  'calves': 'legs',
+  'soleus': 'legs',
+};
+
+/// What one set of [e] counts for each group: 1 where it works directly, 0.5
+/// where it helps, the "fractional" count of Pelland et al. 2024 (SportRxiv,
+/// doi 10.51224/SRXIV.460). The hand-written lifts name the main muscle first
+/// and the helpers after it; wger keeps the two apart, and a few of its rows
+/// have only a category.
+Map<String, double> setShares(ExerciseDef e) {
+  final named = e.primaryMuscles;
+  // Wrist curls: some list the biceps as a helper, which still trains no group.
+  if (named.isEmpty && e.category == 'Arms') return const {};
+  final main = !e.fromWger
+      ? named.take(1)
+      : named.isEmpty
+          ? [e.category]
+          : named;
+  final out = <String, double>{};
+  void add(String name, double share) {
+    final n = name.toLowerCase();
+    final group = _groupOf[n] ?? n;
+    if (muscleGroups.contains(group)) out.putIfAbsent(group, () => share);
+  }
+
+  for (final m in main) {
+    add(m, 1);
+  }
+  for (final m in [...named, ...e.secondaryMuscles]) {
+    add(m, .5);
+  }
+  return out;
+}
+
+/// Sets per group over the sessions that began in [from, to).
+Map<String, double> weeklySets(
+    List<ExerciseProgress> all, DateTime from, DateTime to) {
+  final out = <String, double>{};
+  for (final e in all) {
+    final def = exerciseByKey(e.key);
+    if (def == null) continue;
+    var sets = 0;
+    for (final s in e.sessions) {
+      if (!s.at.isBefore(from) && s.at.isBefore(to)) sets += s.log.sets.length;
+    }
+    if (sets == 0) continue;
+    setShares(def)
+        .forEach((group, share) => out[group] = (out[group] ?? 0) + sets * share);
+  }
+  return out;
 }
 
 typedef StrengthRowsLoader = Future<List<Map<String, Object?>>> Function(
@@ -229,6 +309,22 @@ class StrengthProgressScreen extends StatefulWidget {
 
 class _StrengthProgressScreenState
     extends _ProgressState<StrengthProgressScreen> {
+  // Left open in the background, the screen can come back in another week.
+  late final _lifecycle =
+      AppLifecycleListener(onResume: () => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   Future<List<Map<String, Object?>>> read() => widget.loader();
 
@@ -241,6 +337,7 @@ class _StrengthProgressScreenState
       l?.strengthProgressTitle ?? 'Strength progress',
       placeholder(c) ??
           [
+            ..._weekCard(c, data!),
             for (final e in data!) ...[
               _exerciseRow(c, e.key, () {
                 final n = e.sessions.length;
@@ -259,6 +356,71 @@ class _StrengthProgressScreenState
           ],
     );
   }
+}
+
+/// This week's sets per muscle group, beside last week's. Empty when neither
+/// week has any. A group left out all week shows its 0: that is the point.
+List<Widget> _weekCard(BuildContext c, List<ExerciseProgress> all) {
+  final now = time.clock.now();
+  // Calendar arithmetic, not 7 x 24 h: a DST week is an hour off.
+  DateTime monday(int weeksAgo) =>
+      DateTime(now.year, now.month, now.day - (now.weekday - 1) - 7 * weeksAgo);
+  final week = weeklySets(all, monday(0), monday(-1));
+  final last = weeklySets(all, monday(1), monday(0));
+  if (week.isEmpty && last.isEmpty) return const [];
+  final top = [...week.values, ...last.values].reduce(max);
+  final p = P.of(c);
+  final l = AppLocalizations.of(c);
+  final fmt = NumberFormat('0.#', Localizations.localeOf(c).toString());
+  return [
+    Section(
+      l?.strengthWeekSets ?? 'Sets per muscle this week',
+      Surface(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, g) in muscleGroups.indexed) ...[
+            if (i > 0) const SizedBox(height: S.x3),
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: S.x3,
+                    children: [
+                      Text(l?.strengthMuscleGroup(g) ?? g,
+                          style: F.body.copyWith(color: p.ink)),
+                      Text.rich(TextSpan(children: [
+                        TextSpan(
+                            text: fmt.format(week[g] ?? 0),
+                            style: F.body.copyWith(
+                                color: p.ink, fontWeight: FontWeight.w600)),
+                        TextSpan(
+                            text: ' · ${l?.strengthLastWeek(fmt.format(last[g] ?? 0)) ?? 'last week ${fmt.format(last[g] ?? 0)}'}',
+                            style: F.cap.copyWith(color: p.ink3)),
+                      ])),
+                    ],
+                  ),
+                  const SizedBox(height: S.x1),
+                  ExcludeSemantics(
+                      child: progressBar(
+                          frac: (week[g] ?? 0) / top, color: C.purple)),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: S.x3),
+          Text(
+            l?.strengthWeekSetsNote ??
+                'A set counts 1 for the main muscle and ½ for the ones that '
+                    'help. Weeks start on Monday.',
+            style: F.cap.copyWith(color: p.ink3),
+          ),
+        ]),
+      ),
+    ),
+    const SizedBox(height: S.x5),
+  ];
 }
 
 Widget _exerciseRow(
@@ -341,6 +503,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
       'Reps × load over the sets you logged with a weight. ';
   // Said under the records, not on the chart: one session draws no chart, and
   // the record or the history below may hold a floor the chart does not reach.
+  final added = wholeBodyLifts.contains(e.key);
   final partial = e.loaded && all.any((s) => s.log.hasUnloadedSets);
 
   return [
@@ -360,7 +523,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
             if (e.bestOneRepMax case final s?)
               (
                 l?.strengthProgressOneRepMax ?? '1RM estimate',
-                _whole(c, oneRepMax(s.bestOneRepMax)!, u),
+                '${added ? '+' : ''}${_whole(c, s.oneRepMaxKg!, u)}',
                 '${_setText(c, s.bestOneRepMax!, u)} · ${displayDate(c, s.at)}',
               ),
             if (e.mostVolume case final s?)
@@ -390,6 +553,15 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
                 'fewer, not a lift you did.',
         style: F.cap.copyWith(color: p.ink3),
       ),
+      if (added) ...[
+        const SizedBox(height: S.x2),
+        Text(
+          l?.strengthProgressOneRepMaxAddedNote ??
+              'It counts your body weight at the time and shows the weight '
+                  'you could add.',
+          style: F.cap.copyWith(color: p.ink3),
+        ),
+      ],
     ],
     if (partial) ...[
       const SizedBox(height: S.x2),
