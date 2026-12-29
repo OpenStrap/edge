@@ -439,6 +439,12 @@ void main() {
         for (final e in exerciseLibrary)
           if (setShares(e).isEmpty) e.label
       ], everyElement(contains('Wrist')));
+      // Two of them list the biceps as a helper.
+      for (final e in exerciseLibrary) {
+        if (e.label.toLowerCase().contains('wrist curl')) {
+          expect(setShares(e), isEmpty, reason: e.label);
+        }
+      }
     });
 
     test('only the sessions of the week', () {
