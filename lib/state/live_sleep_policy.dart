@@ -1,3 +1,4 @@
+import '../compute/nap_edits.dart' show manualNapWindowIsValid;
 import '../data/day_label.dart';
 
 /// What a "going to bed" / "I'm awake" pair of taps means. Pure: no clock, no
@@ -14,16 +15,24 @@ enum LiveSleepVerdict {
   /// closed. Nothing is written; the UI hands over to the two time pickers.
   tooLong,
 
-  /// The day already has a night this stretch does not touch (a nap, a false
-  /// start, the second half of a split night). A day holds one window, so
+  /// The day already has a night this stretch does not touch and it is too long
+  /// to be a nap (the second half of a split night). A day holds one window, so
   /// saving would replace it. Nothing is written; the UI asks first.
   dayHasNight,
+
+  /// Another nap the user logged or confirmed covers part of it. Nothing is
+  /// written and the start stays pending.
+  napOverlap,
+
+  /// The same for a nap over the night stored for that time.
+  nightOverlap,
 }
 
 class LiveSleepResult {
   const LiveSleepResult(this.verdict, this.onsetSec, this.wakeSec, this.dayId,
       {this.reanalysisFailed = false,
       this.scored = false,
+      this.nap = false,
       this.savedOnsetSec,
       this.savedWakeSec});
   final LiveSleepVerdict verdict;
@@ -50,9 +59,19 @@ class LiveSleepResult {
       LiveSleepVerdict.dayHasNight, onsetSec, wakeSec, dayId,
       savedOnsetSec: onset, savedWakeSec: wake);
 
+  /// Stored as a nap beside the day's night, not as the night itself.
+  final bool nap;
+
   LiveSleepResult withReanalysisFailed() =>
       LiveSleepResult(verdict, onsetSec, wakeSec, dayId,
-          reanalysisFailed: true);
+          reanalysisFailed: true, nap: nap);
+
+  LiveSleepResult asNap() =>
+      LiveSleepResult(verdict, onsetSec, wakeSec, dayId, nap: true);
+
+  /// Something else already covers part of it, so nothing was written.
+  LiveSleepResult refused(LiveSleepVerdict why) =>
+      LiveSleepResult(why, onsetSec, wakeSec, dayId);
 
   LiveSleepResult withScored() => LiveSleepResult(
       verdict, onsetSec, wakeSec, dayId,
@@ -64,6 +83,18 @@ class LiveSleepPolicy {
 
   static const minSeconds = 10 * 60;
   static const maxSeconds = 16 * 3600;
+
+  /// Whether the stretch is a nap. A day holds one night, so a short sleep
+  /// written as the night would replace the real one. [nightEndSec] is when
+  /// that day's night ended, null when it has none yet; then only a stretch
+  /// inside the daytime counts, so a short night is still a night.
+  static bool isNap(int startSec, int endSec, {int? nightEndSec}) {
+    if (!manualNapWindowIsValid(startSec, endSec)) return false;
+    if (nightEndSec != null) return nightEndSec <= startSec;
+    final s = DateTime.fromMillisecondsSinceEpoch(startSec * 1000);
+    final e = DateTime.fromMillisecondsSinceEpoch(endSec * 1000);
+    return s.hour >= 10 && s.hour < 20 && dayLabelOf(s) == dayLabelOf(e);
+  }
 
   /// [startSec] and [nowSec] are absolute epoch seconds. The day label comes
   /// from the device-local calendar at the wake instant, so a DST change

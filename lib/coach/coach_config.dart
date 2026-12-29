@@ -474,6 +474,7 @@ class CoachConfig extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     // The key goes first: if the keychain refuses it, nothing else is applied,
     // so the old key never ends up bound to a new endpoint.
+    final previousKey = _key;
     if (apiKey != null) {
       _generation++;
       final k = apiKey.trim();
@@ -541,12 +542,18 @@ class CoachConfig extends ChangeNotifier {
         }
       } catch (_) {
         // The stored endpoint is still the old one: a new key left beside it
-        // would be sent there after a relaunch. No key is the safe pair.
+        // would be sent there. Back to the pair that was saved before.
         _baseUrl = previous;
-        if (apiKey != null) {
+        if (_key != previousKey) {
           try {
-            await save(apiKey: '');
-          } catch (_) {/* the first failure is the one to report */}
+            await save(apiKey: previousKey ?? '');
+          } catch (_) {
+            // The first failure is the one to report. No key is the safe pair.
+            _key = null;
+            try {
+              await save(apiKey: '');
+            } catch (_) {/* the keychain refuses everything */}
+          }
         }
         rethrow;
       }

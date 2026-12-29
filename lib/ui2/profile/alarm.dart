@@ -80,7 +80,7 @@ enum AlarmArmState {
 /// event or the next connect clears it), so it says so instead of passing a
 /// spent alarm off as the next one.
 Widget alarmDoor(BuildContext c, DateTime? at, AlarmArmState state,
-        {DateTime? now}) =>
+        {DateTime? now, bool inCard = false}) =>
     _AlarmTick.wrap(at, now, (n) {
       final l = AppLocalizations.of(c);
       final String sub;
@@ -93,8 +93,12 @@ Widget alarmDoor(BuildContext c, DateTime? at, AlarmArmState state,
                 'In the past — it has already fired or been missed');
         sub = '${AlarmScreenView._dayAndTime(c, at)} · $what';
       }
-      return detailLinkRow(c, LucideIcons.alarmClock,
-          l?.alarmNavTitle ?? 'Alarm', sub, () => go(c, const AlarmScreen()));
+      final title = l?.alarmNavTitle ?? 'Alarm';
+      void open() => go(c, const AlarmScreen());
+      return inCard
+          ? SetRow(LucideIcons.alarmClock, C.domSleep, title,
+              sub: sub, onTap: open)
+          : detailLinkRow(c, LucideIcons.alarmClock, title, sub, open);
     });
 
 /// The same facts as [alarmDoor], as an "At a glance" tile: the armed time

@@ -92,13 +92,13 @@ import '../ui2.dart';
 import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
-import 'coach.dart';
-import 'detected_activities.dart';
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'health_screen.dart' show skinTempText;
+import 'log_sheet.dart' show logRow;
 import 'metric_detail.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
+import 'sleep_live_tap.dart' show SleepLiveTap;
 
 // ═══════════════════ shared plumbing ═══════════════════
 
@@ -3375,7 +3375,7 @@ class _HomeScreenState extends State<HomeScreen>
         // Stepping to a neighbouring day keeps the stepper on screen.
         ...dayNavRow(_day, _days, _goDay),
         const _RecoveryStallCard(),
-        const DetectedActivitiesCard(),
+        if (_day == null || _day == todayLabel()) ..._logging(c),
         const TelemetryNotice(),
         if (failed)
           StatusCard(
@@ -3479,9 +3479,7 @@ class _HomeScreenState extends State<HomeScreen>
       // ── greeting ──
       Padding(
         padding: const EdgeInsets.only(top: S.x3, bottom: S.x5),
-        child: Row(children: [
-          Expanded(
-            child:
+        child: _headerRow(c,
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Flexible(
@@ -3525,17 +3523,10 @@ class _HomeScreenState extends State<HomeScreen>
             ],
                   ),
           ),
-          const SizedBox(width: S.x3),
-          // The coach moved to its own chip under the plan, and Profile is the
-          // same avatar every tab carries.
-          const ProfileAvatar(accent: C.domHome),
-        ],
-            ),
       ),
 
       if (bare) ...[
         const _RecoveryStallCard(),
-        const DetectedActivitiesCard(),
       ],
       ...dayNavRow(_day ?? (mask ? todayLabel() : d.dayId), _days, _goDay),
       _readActions(c),
@@ -3673,9 +3664,9 @@ class _HomeScreenState extends State<HomeScreen>
       ],
       if (!bare) ...[
         const _RecoveryStallCard(),
-        const DetectedActivitiesCard(),
-        const CommunityNudge(),
       ],
+      if (isToday) ..._logging(c),
+      if (!bare) const CommunityNudge(),
       if (!bare) ...[
 
         // ── the rollup was withheld, not absent ──
@@ -3746,10 +3737,6 @@ class _HomeScreenState extends State<HomeScreen>
           const SizedBox(height: S.x3),
           alarmDoor(c, a.$1, a.$2),
         ],
-      // The coach, set up or not, on every ordinary or bare today.
-      if (isToday) ...[
-        const SizedBox(height: S.x4),
-        coachChip(c)],
       // The Today guide starts on the strain ring, which a bare past day does not draw.
       if (isToday) const HelpEntry(topic: GuideTopic.today),
     ],
@@ -4122,6 +4109,39 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
 
+  /// The greeting beside the header buttons, or under them at large text,
+  /// where side by side it broke a name over four lines.
+  Widget _headerRow(BuildContext c, Widget greeting) {
+    const actions = ProfileAvatar(accent: C.domHome);
+    return bigText(c)
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+            const SizedBox(height: S.x2),
+            greeting,
+          ])
+        : Row(children: [
+            Expanded(child: greeting),
+            const SizedBox(width: S.x3),
+            actions,
+          ]);
+  }
+
+  /// In bed, and what the user can log or start. Today only: both are about
+  /// now.
+  List<Widget> _logging(BuildContext c) {
+    if (repoOf(c) == null) return const [];
+    return [
+      SleepLiveTap(
+        onlyInBed: true,
+        onSaved: reload,
+        // The two time pickers live on the night itself.
+        onTooLong: (r) => go(c, SleepDetail(fixWindow: r)),
+      ),
+      logRow(c),
+      const SizedBox(height: S.x3),
+    ];
+  }
+
   Widget _plan(BuildContext c, P p, HomeData d) {
     final l = AppLocalizations.of(c);
     final rows = <Widget>[];
@@ -4131,19 +4151,21 @@ class _HomeScreenState extends State<HomeScreen>
         : (d.stepGoal - d.steps.value!).round();
     if (stepsLeft != null && stepsLeft > 0) {
       rows.add(_row(
-          p,
+          c, p,
           LucideIcons.footprints,
           C.green,
           l?.homeStepsLeft(thousands(stepsLeft)) ?? '${thousands(stepsLeft)} steps left',
           l?.homeMovement ?? 'Movement',
           l?.homeGoalSteps(thousands(d.stepGoal)) ?? 'Goal ${thousands(d.stepGoal)}',
           false,
+          () => go(c, const MetricDetail('steps')),
         ),
       );
     } else if (stepsLeft != null) {
-      rows.add(_row(p, LucideIcons.footprints, C.green,
+      rows.add(_row(c, p, LucideIcons.footprints, C.green,
           l?.homeStepGoalMet ?? 'Step goal met',
           l?.homeMovement ?? 'Movement', l?.actionDone ?? 'Done', true,
+          () => go(c, const MetricDetail('steps')),
         ),
       );
     }
@@ -4156,7 +4178,7 @@ class _HomeScreenState extends State<HomeScreen>
       // Same shape the step goal above it has always had.
       final met = (d.strain.value ?? -1) >= aim;
       rows.add(_row(
-          p,
+          c, p,
           LucideIcons.zap,
           C.purple,
           met
@@ -4173,6 +4195,7 @@ class _HomeScreenState extends State<HomeScreen>
               : '${_fixed1OrEmpty(target['low'])}–'
                   '${_fixed1OrEmpty(target['high'])}',
           met,
+          () => go(c, const DayStrainDetail()),
         ),
       );
     }
@@ -4180,7 +4203,7 @@ class _HomeScreenState extends State<HomeScreen>
     final need = d.sleepNeedMin.value;
     if (need != null) {
       rows.add(_row(
-          p,
+          c, p,
           LucideIcons.bedDouble,
           C.blue,
           l?.homeSleepNeedRow(hm(need)) ?? '${hm(need)} of sleep',
@@ -4189,6 +4212,7 @@ class _HomeScreenState extends State<HomeScreen>
               ? (l?.homeNeed ?? 'Need')
               : (l?.homeBedTime(clock(d.bedtime.value)) ?? 'Bed ${clock(d.bedtime.value)}'),
           false,
+          () => go(c, const SleepDetail()),
         ),
       );
     }
@@ -4275,10 +4299,17 @@ class _HomeScreenState extends State<HomeScreen>
     );
   }
 
-  Widget _row(P p, IconData i, Color col, String title, String kind,
-          String meta, bool done,
-  ) =>
-      Padding(
+  Widget _row(BuildContext c, P p, IconData i, Color col, String title, String kind,
+          String meta, bool done, VoidCallback onTap,
+  ) {
+    final big = bigText(c);
+    final metaStyle = F.cap.copyWith(
+        color: done ? p.on(C.green) : p.ink3,
+        fontWeight: done ? FontWeight.w600 : FontWeight.w400);
+    return Pressable(
+        onTap: onTap,
+        semanticLabel: '$kind. $title. $meta',
+        child: Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
           Container(
@@ -4296,20 +4327,21 @@ class _HomeScreenState extends State<HomeScreen>
                   Text(kind, style: F.over.copyWith(color: p.ink3)),
                   const SizedBox(height: 2),
                   Text(title, style: F.body.copyWith(color: p.ink)),
+                  // At large text it has a line of its own.
+                  if (big) Text(meta, style: metaStyle),
                 ],
           ),
           ),
-          const SizedBox(width: S.x2),
-          Text(meta,
-              textAlign: TextAlign.right,
-              style: F.cap.copyWith(
-                  color: done ? p.on(C.green) : p.ink3,
-                  fontWeight: done ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
+          if (!big) ...[
+            const SizedBox(width: S.x2),
+            Text(meta, textAlign: TextAlign.right, style: metaStyle),
+          ],
+        const SizedBox(width: S.x1),
+        Icon(LucideIcons.chevronRight, size: 17, color: p.ink3),
         ],
     ),
-      );
+      ));
+  }
 }
 
 /// What happens in the first weeks, with the counts the pipeline actually
@@ -4394,43 +4426,6 @@ Widget firstWeekCard(BuildContext c,
           style: F.cap.copyWith(color: p.ink3),
         ),
     ],
-    ),
-  );
-}
-
-/// The coach's one door on Today. It used to be an icon that appeared only
-/// once a model was configured, so a new user never learned there was a
-/// coach. Not set up, the chip says what it is for and opens the setup.
-Widget coachChip(BuildContext c) {
-  final p = P.of(c);
-  final l = AppLocalizations.of(c);
-  final ready = coachReady(c);
-  final text = ready
-      ? (l?.homeAskCoach ?? 'Ask the coach')
-      : (l?.homeCoachSetUpChip ?? 'Set up the coach');
-  return Align(
-    alignment: Alignment.centerLeft,
-    child: Pressable(
-      semanticLabel: text,
-      onTap: () => go(c, ready ? const CoachScreen() : const CoachSetup()),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-        decoration:
-            BoxDecoration(color: p.wash(kCoachAccent), borderRadius: R.rPill,
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(LucideIcons.sparkles, size: 16, color: p.on(kCoachAccent)),
-          const SizedBox(width: S.x2),
-          Flexible(
-            child: Text(text,
-                style: F.cap.copyWith(
-                    color: p.on(kCoachAccent), fontWeight: FontWeight.w600,
-                ),
-              ),
-          ),
-        ],
-        ),
-      ),
     ),
   );
 }
