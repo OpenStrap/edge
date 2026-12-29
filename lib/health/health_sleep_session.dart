@@ -266,24 +266,34 @@ HealthSleepStage? healthSleepStageOf(String? stage) {
 /// noon-to-noon span, and the overlap delete took its whole in-bed envelope
 /// and last stages with it. That day is behind the export cursor, so nothing
 /// wrote them back. The clamp never reaches past this night's own onset.
+///
+/// A night that itself woke after noon has the mirror problem: its window runs
+/// to the next noon, over the next day's night. [nextOnset] ends it just before
+/// that one starts (the delete matches on overlap, hence the second).
 ({DateTime start, DateTime end})? sleepCleanupWindow({
   required DateTime dayStart,
   HealthSleepSession? night,
   DateTime? previousWake,
+  DateTime? nextOnset,
 }) {
   if (night == null) {
     return noNightCleanupRange(dayStart: dayStart, previousWake: previousWake);
   }
   final range = sleepSessionCleanupRange(night);
+  final end = nextOnset != null &&
+          !nextOnset.isBefore(night.end) &&
+          nextOnset.isBefore(range.end)
+      ? nextOnset.subtract(const Duration(seconds: 1))
+      : range.end;
   if (previousWake != null &&
       !previousWake.isBefore(range.start) &&
       previousWake.isBefore(night.start)) {
     return (
       start: previousWake.add(const Duration(seconds: 1)),
-      end: range.end,
+      end: end,
     );
   }
-  return range;
+  return (start: range.start, end: end);
 }
 
 /// What a day with no night clears: the noon-to-noon window its night would
@@ -311,8 +321,13 @@ HealthSleepStage? healthSleepStageOf(String? stage) {
 
 abstract interface class HealthConnectSleepSessionWriter {
   /// [previousWake] keeps the native cleanup off yesterday's night when it
-  /// woke after noon (see [sleepCleanupWindow]).
-  Future<bool> replace(HealthSleepSession session, {DateTime? previousWake});
+  /// woke after noon, [nextOnset] off tomorrow's when this one did (see
+  /// [sleepCleanupWindow]).
+  Future<bool> replace(
+    HealthSleepSession session, {
+    DateTime? previousWake,
+    DateTime? nextOnset,
+  });
 
   /// Delete our own SleepSessionRecords overlapping [start, end).
   Future<bool> clear(DateTime start, DateTime end);
@@ -328,11 +343,16 @@ class MethodChannelHealthConnectSleepSessionWriter
   Future<void> _pending = Future<void>.value();
 
   @override
-  Future<bool> replace(HealthSleepSession session, {DateTime? previousWake}) =>
+  Future<bool> replace(
+    HealthSleepSession session, {
+    DateTime? previousWake,
+    DateTime? nextOnset,
+  }) =>
       _invoke('replaceSleepSession', {
         ...session.toMap(),
         if (previousWake != null)
           'previousWake': previousWake.millisecondsSinceEpoch,
+        if (nextOnset != null) 'nextOnset': nextOnset.millisecondsSinceEpoch,
       });
 
   @override
@@ -364,6 +384,7 @@ class HealthConnectSleepSessionExporter {
     Map<String, dynamic> bundle, {
     DateTime? dayStart,
     DateTime? previousWake,
+    DateTime? nextOnset,
   }) async {
     final session = normalizeHealthSleepSession(bundle);
     // No sleep window at all — nothing to write, and that is not a failure.
@@ -403,7 +424,11 @@ class HealthConnectSleepSessionExporter {
     // Health Connect handles a stage-less record and belongs in its own change,
     // verified on a device.
     if (session.stages.isEmpty) return true;
-    return writer.replace(session, previousWake: previousWake);
+    return writer.replace(
+      session,
+      previousWake: previousWake,
+      nextOnset: nextOnset,
+    );
   }
 }
 
@@ -474,12 +499,14 @@ class HealthKitSleepSessionExporter {
     required Map<String, dynamic> bundle,
     required DateTime dayStart,
     DateTime? previousWake,
+    DateTime? nextOnset,
   }) async {
     final session = normalizeHealthSleepSession(bundle);
     final window = sleepCleanupWindow(
       dayStart: dayStart,
       night: session,
       previousWake: previousWake,
+      nextOnset: nextOnset,
     );
     // No night and an empty window: nothing to write or delete. The native
     // side rejects an empty cleanup range as a failure.

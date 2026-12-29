@@ -52,6 +52,15 @@ class MethodChannelHealthConnectHeartRateWriter
   }
 }
 
+/// iOS: all of a day's samples in one HealthKit save. The caller clears first.
+Future<bool> saveHealthKitHeartRate(List<HealthHeartRateSample> samples) async {
+  final wrote = await const MethodChannel('openstrap/healthkit_heart_rate')
+      .invokeMethod<bool>('saveHeartRateSamples', {
+        'samples': samples.map((sample) => sample.toMap()).toList(),
+      });
+  return wrote == true;
+}
+
 List<HealthHeartRateSample> normalizeHealthHeartRateSamples(
   List<Map<String, Object?>> rows,
   DateTime start,
@@ -94,8 +103,8 @@ Future<bool> exportContinuousHeartRateDay({
   required DateTime end,
   required bool useAndroidBatch,
   required HealthConnectHeartRateWriter androidWriter,
-  required Future<bool> Function(HealthHeartRateSample sample, DateTime end)
-  writeGeneric,
+  required Future<bool> Function(List<HealthHeartRateSample> samples)
+  writeApple,
   required Future<bool> Function(DateTime from, DateTime to) clearGeneric,
 }) async {
   final samples = normalizeHealthHeartRateSamples(rows, start, end);
@@ -119,18 +128,9 @@ Future<bool> exportContinuousHeartRateDay({
   }
 
   if (!await clearGeneric(from, end)) return false;
-  var success = true;
-  for (final sample in samples) {
-    try {
-      if (!await writeGeneric(
-        sample,
-        sample.time.add(const Duration(minutes: 1)),
-      )) {
-        success = false;
-      }
-    } catch (_) {
-      success = false;
-    }
+  try {
+    return await writeApple(samples);
+  } catch (_) {
+    return false;
   }
-  return success;
 }

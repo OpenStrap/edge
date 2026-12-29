@@ -119,21 +119,6 @@ void main() {
     });
   });
 
-  group('maxColumns', () {
-    test('bars aggregate to the column peak, never the mean', () {
-      final d = List<double>.filled(1000, 1.0);
-      d[500] = 50.0;
-      final out = maxColumns(d, 10);
-      expect(out, hasLength(10));
-      expect(out.reduce((a, b) => a > b ? a : b), 50.0);
-    });
-
-    test('a series that already fits is untouched', () {
-      final d = [1.0, 2.0, 3.0];
-      expect(identical(maxColumns(d, 10), d), isTrue);
-    });
-  });
-
   group('painters refuse to invent data', () {
     // Every painter here used to seed its own Random. An empty input must draw
     // nothing so the screen falls through to a StatusCard.
@@ -643,8 +628,9 @@ void main() {
       expect(find.textContaining('115–133 bpm'), findsOneWidget);
       expect(find.textContaining('171+ bpm'), findsOneWidget);
       expect(find.text('22 min'), findsOneWidget);
-      // A non-finite minute count is drawn as nothing, not as a crash.
-      expect(find.text('0 min'), findsOneWidget);
+      // A non-finite minute count is a dash, not a crash and not "0 min".
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('0 min'), findsNothing);
       // One spoken row per zone: name, range and minutes together.
       expect(
           find.bySemanticsLabel(

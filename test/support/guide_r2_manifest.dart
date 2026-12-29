@@ -57,10 +57,10 @@ Map<String, Object?> r2Manifest(WidgetTester t, R2Mounted mounted, R2Scene scene
     'alarm-schedule/open-alarm' => r2Locale.settingsAlarmRowTitle,
     'alarm-schedule/add-alarm' => r2Locale.alarmAdd,
     'add-nap/open-naps' => r2Locale.sleepDetailEditNaps, 'add-nap/log-nap' => r2Locale.napsLogANap,
-    'remove-detected/open-detected' => r2Locale.activityReviewTitle, 'remove-detected/discard' => r2Locale.napsNotANapLabel,
+    'remove-detected/open-detected' => r2Locale.workoutLogPastFix, 'remove-detected/discard' => r2Locale.activityNotAWorkout,
     // The demo night is automatic, so the button reads "Set the times myself".
     'fix-sleep-times/change-times' => r2Locale.sleepDetailSetTimesMyself,
-    'fix-sleep-times/back-to-automatic' => r2Locale.sleepDetailBackToAutomatic, 'delete-workout/open-history' => r2Locale.workoutTabHistory,
+    'delete-workout/open-history' => r2Locale.workoutTabHistory,
     'delete-workout/delete-session' => r2Locale.workoutDeleteSessionLabel, 'start-workout/start-card' => r2Locale.workoutStartSessionLabel,
     'start-workout/choose-activity' => r2Locale.activityPickerSearchLabel, 'start-workout/start' => r2Locale.activitySetupStart,
     'start-workout/finish' => r2Locale.activityLiveFinishSessionLabel, 'log-past-workout/open-history' => r2Locale.workoutTabHistory,
@@ -76,7 +76,7 @@ Map<String, Object?> r2Manifest(WidgetTester t, R2Mounted mounted, R2Scene scene
     // Caption obligations are an independent oracle, not conditional on the new declarations being populated (an empty declaration must go red).
     final offeredListChoice = scene.step == 'choose-activity' && u.control;
     // The five newly covered guides: caption-offered choices, from the printed text and the screen's own keys, never from the declarations under test.
-    final offeredHere = (scene.id == 'remove-detected/discard' && u.text.contains(r2Locale.napsNotANapLabel)) ||
+    final offeredHere = (scene.id == 'remove-detected/discard' && u.text.contains(r2Locale.activityNotAWorkout)) ||
       (scene.id == 'delete-workout/delete-session' && u.text.contains(r2Locale.workoutDeleteSessionLabel)); final namedDetails = scene.guide == 'start-workout' && scene.step == 'start' &&
       [r2Locale.activitySetupRouteLabel, r2Locale.activitySetupHeartRateLabel, r2Locale.activitySetupPrivateLabel].any(u.text.contains);
     final keep = offeredListChoice || offeredHere || namedDetails || kept.any((r) => r.overlaps(u.rect));

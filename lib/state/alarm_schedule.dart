@@ -95,10 +95,6 @@ List<int> parseOnceAlarms(String? raw, DateTime now) {
   }
 }
 
-/// [once] with [epoch] added (kept ascending, no duplicates).
-List<int> withOnceAlarm(List<int> once, int epoch) =>
-    {...once, epoch}.toList()..sort();
-
 /// Persist the one-time alarms. Returns false when the write did not land, so
 /// a caller never tells the user an alarm is set that nothing stored.
 Future<bool> saveOnceAlarms(SharedPreferences prefs, List<int> once) =>
@@ -189,33 +185,6 @@ bool inSmartWakeWindow({
   return !now.isBefore(start) && now.isBefore(windowEnd);
 }
 
-/// The currently-armed alarm's smart-wake window, or null when there's no
-/// armed [epoch] or that weekday's slot has smart wake off
-/// (`smartWindowMinutes <= 0`) — both cases mean "no window" to every caller,
-/// same as [inSmartWakeWindow] returning false for `minutes <= 0`.
-///
-/// Extracted so `AppState._checkSmartWake` and
-/// `HighFreqWakeWindow`'s callers share one lookup instead of each doing
-/// their own weekday-entry matching.
-({DateTime windowEnd, int minutes})? armedSmartWakeWindow({
-  required int? epoch,
-  required List<AlarmScheduleEntry> schedule,
-  List<int> once = const [],
-}) {
-  // A one-time alarm is a plain fixed-time wake: the smart window belongs to
-  // a weekday's slot, and the weekday the one-time alarm happens to land on
-  // must not lend it its own.
-  if (epoch == null || once.contains(epoch)) return null;
-  final windowEnd = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
-  final entry = schedule.firstWhere(
-    (e) => e.weekday == windowEnd.weekday - 1,
-    orElse: () =>
-        AlarmScheduleEntry(weekday: 0, hour: 0, minute: 0, enabled: false),
-  );
-  if (entry.smartWindowMinutes <= 0) return null;
-  return (windowEnd: windowEnd, minutes: entry.smartWindowMinutes);
-}
-
 /// The default slot for a weekday nobody has configured yet: 07:00, off. A
 /// made-up ON default would arm a wake alarm nobody asked for; the honest
 /// default is silence with a sensible time already dialled in.
@@ -242,19 +211,6 @@ List<AlarmScheduleEntry> fillDefaultAlarmSchedule(
           ),
   ];
 }
-
-/// Every weekday's row with [hour]:[minute] as its wake time, leaving each
-/// day's enabled state and smart-wake window exactly as they were (so a
-/// weekdays-only schedule stays weekdays-only). Backs the "copy this time to
-/// every day" shortcut (AppState.setWakeTimeAllDays): most people wake at one
-/// time, and the weekly UI otherwise makes them set it a day at a time.
-/// Order and length (always 7) are preserved.
-List<AlarmScheduleEntry> applyWakeTimeToAllDays(
-  List<AlarmScheduleEntry> schedule,
-  int hour,
-  int minute,
-) =>
-    [for (final e in schedule) e.copyWith(hour: hour, minute: minute)];
 
 /// The next enabled occurrence strictly after [now], or null when every
 /// weekday is disabled (or [schedule] is empty). Wraps to next week when this
@@ -290,39 +246,6 @@ DateTime? nextAlarmOccurrence(
     if (best == null || candidate.isBefore(best)) best = candidate;
   }
   return best;
-}
-
-/// The schedule column (0=Mon..6=Sun) a Siri "enable tomorrow's alarm"
-/// request made at [requestedAt] (local time) means.
-///
-/// Normally the next calendar day's. The exception is a request made before
-/// local noon while today's slot is still ahead: asked at 00:40 on a Tuesday
-/// with a 07:00 Tuesday slot, the user is going to bed and the morning they
-/// mean is Tuesday's. Once today's slot time has passed (09:00, already up),
-/// "tomorrow" is the next calendar day again. A fixed hour cut-off gets one of
-/// those two windows wrong; the slot time itself is the boundary. Noon still
-/// bounds it so an evening slot ahead (asked at 15:00 about a 22:00 one) never
-/// reads as "tomorrow". A weekday with no row uses the same default time
-/// [setScheduleDay] would give it.
-int siriTomorrowAlarmWeekday(
-    List<AlarmScheduleEntry> schedule, DateTime requestedAt) {
-  final todayCol = requestedAt.weekday - 1;
-  if (requestedAt.hour < 12) {
-    final today = schedule.firstWhere(
-      (e) => e.weekday == todayCol,
-      orElse: () => AlarmScheduleEntry(
-          weekday: todayCol,
-          hour: defaultAlarmHour,
-          minute: defaultAlarmMinute,
-          enabled: false),
-    );
-    final slot = DateTime(requestedAt.year, requestedAt.month,
-        requestedAt.day, today.hour, today.minute);
-    if (slot.isAfter(requestedAt)) return todayCol;
-  }
-  return DateTime(requestedAt.year, requestedAt.month, requestedAt.day + 1)
-          .weekday -
-      1;
 }
 
 /// The instant to compute the re-arm from right after the alarm armed for
@@ -920,18 +843,6 @@ bool hasMultipleAlarmsSameDay(List<AlarmItem> alarms, DateTime now) {
   return false;
 }
 
-/// IDs of enabled one-time alarms whose scheduled time is at or before [now]
-/// (so the store can auto-disable them cleanly after they fire or pass).
-List<String> spentOneTimeAlarmIds(List<AlarmItem> alarms, DateTime now) {
-  final ids = <String>[];
-  for (final a in alarms) {
-    if (!a.enabled || !a.isOneTime) continue;
-    final at = a.onceDateTime();
-    if (at == null || !at.isAfter(now)) ids.add(a.id);
-  }
-  return ids;
-}
-
 /// Pure one-time conversion from legacy 7-weekday `alarm_schedule` rows +
 /// SharedPreferences `alarm_once` epochs into unified [AlarmItem]s.
 ///
@@ -1034,10 +945,11 @@ Future<AlarmArmResult> armNextAlarm({
 }
 
 /// Target local date for a Siri "enable tomorrow's alarm" request made at
-/// [requestedAt], mirroring [siriTomorrowAlarmWeekday]'s pre-noon rule against
-/// [alarms]: before noon, if any morning alarm (repeating on today's weekday or
-/// one-time for today, or default 07:00 when none match) is still ahead today,
-/// return today; otherwise return tomorrow.
+/// [requestedAt] (local time) against [alarms]. Asked at 00:40 the user means
+/// the morning still ahead, not the next calendar day's: before noon, if any
+/// morning alarm (repeating on today's weekday or one-time for today, or
+/// default 07:00 when none match) is still ahead today, return today;
+/// otherwise return tomorrow.
 DateTime siriTomorrowDateForAlarms(
   List<AlarmItem> alarms,
   DateTime requestedAt,

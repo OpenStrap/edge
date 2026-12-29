@@ -195,7 +195,9 @@ void main() {
       expect(repo.reads, contains(nextKey));
       failed.completeError(StateError('database locked'));
       await loadingFrames(t);
-      expect(find.textContaining('could not be read'), findsNothing);
+      // Sleep says the night could not be read; the other tab only marks it.
+      expect(find.textContaining('could not be read'),
+          sleep ? findsOneWidget : findsNothing);
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('?'), sleep ? findsOneWidget : findsNWidgets(2));
       expect(

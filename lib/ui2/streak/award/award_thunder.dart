@@ -133,9 +133,6 @@ final AwardTrack _thunder = AwardTrack(
   ],
 );
 
-/// Strike time on the track clock (the strike lands 600 ms into the unlock).
-const double kThunderStrikeMs = 600;
-
 /// The tremor: 2 px, 19 Hz across and 15 Hz down, ramped in over 10 ms, damped
 /// with a 295 ms time constant (negligible by 1.3 s).
 Offset thunderShake(AwardSample s) {

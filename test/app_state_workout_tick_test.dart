@@ -381,7 +381,10 @@ void main() {
         expect(w.zoneSeconds.reduce((a, b) => a + b), 1,
             reason: 'nothing is billed while paused');
         expect(w.currentHr, 150, reason: 'the held reading is left as it was');
-        expect(spies.liveActivity.length, pushes);
+        expect(spies.liveActivity.length, pushes + 1,
+            reason: 'one push per pause, to hold the lock-screen clock');
+        expect((spies.liveActivity.last.args as Map)['pausedSec'],
+            w.elapsed.inSeconds);
         expect(await LocalDb.liveWorkoutTally('w4-paused'), isNull);
 
         draft.setPaused(false);
@@ -389,6 +392,9 @@ void main() {
         expect(ticks.ticks, 1, reason: 'resuming is an ordinary tick again');
         expect(w.zoneSeconds.reduce((a, b) => a + b), 2);
         ticks.stop();
+        await settleMs(60);
+        expect((spies.liveActivity.last.args as Map)['pausedSec'], isNull,
+            reason: 'the lock-screen clock runs again');
         await finish(app);
       });
     });

@@ -86,7 +86,11 @@ final _rules = <_Rule>[
     // stopwatch.dart: Pressable has no double-tap, and the Start/Stop/Lap/Reset
     // buttons (Pressable via BigButton) carry the same actions for screen
     // readers, so the double-tap is a shortcut, not the only way in.
-    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart'},
+    // athlete_emblem.dart: turning the emblem is decoration, not a control. It
+    // carries no information and no action, so there is nothing for a slider
+    // role or a 44 pt target to give access to.
+    allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart',
+      'lib/ui2/athlete/athlete_emblem.dart'},
   ),
 ];
 
@@ -254,10 +258,22 @@ const _notComponents = {
   // the weather integration on, asks the network. conditions_test.dart pumps
   // it against a fake repository.
   'ConditionsNote',
+  // Athlete type: a full screen that reads the stored sessions;
+  // athlete_type_test.dart pumps every state.
+  'AthleteTypeScreen',
+  // Its share screen: a full screen around AthleteCard, which the gallery
+  // holds; pumped by test/ui2/athlete_share_test.dart.
+  'AthleteShareScreen',
   // The Sleep tab's bedtime/wake taps: they write the pending start and the
   // sleep window through AppState and the database.
   // sleep_live_tap_widget_test.dart pumps it against a test store.
   'SleepLiveTap',
+  // The coach's three ways in and the tab header they sit in: each reads
+  // CoachConfig and opens a route. ui2_wiring_r2_test.dart and
+  // ui2/coach_flow_test.dart pump them.
+  'CoachButton', 'AskCoachRow', 'ProfileAvatar',
+  // A loader with no look of its own; layout_access_test.dart pumps it.
+  'PendingReview',
   // profile routes
   'ProfileHome', 'ProfileHomeView', 'MoreSettings', 'MoreSettingsView',
   'NotificationSettings', 'NotificationSettingsView', 'EditProfile',
@@ -334,14 +350,13 @@ const _notComponents = {
   'StartCard',
   // The skeleton overlay (lib/ui2/skeleton). Its gallery cases wait for the Help
   // list (gallery.dart is not edited in phases 1-2); until then
-  // test/ui2/skeleton_*_test.dart pump them. SkeletonBar/SkeletonBlock would fit
-  // a cell; they wait only because gallery.dart is not edited in these phases.
+  // test/ui2/skeleton_*_test.dart pump them.
   // (The guide review views GuideStepView/GuideView are test tooling, not in lib.)
   // GuideMarkerPill and GuideFooterCard (lib/ui2/guides/guide_markers.dart) are
   // parts of a guide step drawn by the live overlay and the review views; they are
   // pumped by test/ui2/guide_view_test.dart and the live-guide tests, and a gallery
   // cell would show a yellow pill / a footer card with nothing to point at.
-  'SkeletonBar', 'SkeletonBlock', 'Skeletonize', 'GuideMarkerPill', 'GuideFooterCard',
+  'Skeletonize', 'GuideMarkerPill', 'GuideFooterCard',
   // Live guides: the card and the overlay exist only while a guide runs over the
   // user's own screens (a cell cannot hold a full-screen overlay; the card needs a
   // GuideRun). HelpScreen is a screen. Pumped by test/ui2/guide_step_card_test.dart,
@@ -399,6 +414,8 @@ const _notComponents = {
   // `IntervalOverlay` is the same: it owns a timer and reads/writes the live
   // draft, and only runs inside a measured session — the engine behind it is
   // pumped by interval_engine_test.dart.
+  // `Swipes` draws nothing: it is the sideways swipe on the strength screen.
+  'Swipes',
   'LiveShell', 'LiveTick', 'LiveMeasured', 'LiveStrength', 'LiveSwim',
   'LiveFlow', 'LiveMatch', 'LiveInterval', 'IntervalOverlay',
   // the activity flow: pick → set up → do → summarise → share

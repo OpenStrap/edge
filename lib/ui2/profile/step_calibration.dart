@@ -39,7 +39,6 @@ import 'package:provider/provider.dart';
 import '../../compute/step_calibration_fit.dart';
 import '../../data/db.dart';
 import '../../health/phone_pedometer.dart';
-import '../../l10n/decimal_text.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../screens/metric_detail.dart' show detailLinkRow, detailScaffold;
@@ -173,46 +172,19 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     s.observe(
       bandTotal: app.liveStrapRawSteps,
       nowMs: DateTime.now().millisecondsSinceEpoch,
+      linked: app.isConnected,
     );
-    // The household family's reference is the phone. Read it as the routine
-    // runs rather than only at the end, so a permission failure surfaces while
-    // the wearer is still standing there instead of after three minutes.
-    if (s.category.referenceIsPhone) unawaited(_readPhone(s));
     setState(() {});
   }
 
 
-  /// Sequence of phone reads started. Only the MOST RECENTLY STARTED read may
-  /// write a value: on Android a query can outlive the next tick, and without
-  /// this the older interval lands last and replaces the newer count.
-  int _phoneReadSeq = 0;
-
-  Future<void> _readPhone(CalibrationSession s) async {
-    final start = _routineStart;
-    if (start == null) return;
-    final seq = ++_phoneReadSeq;
-    try {
-      final steps = await _pedometer.stepsBetween(start, DateTime.now());
-      // A read that a later read has already superseded must not land.
-      if (seq != _phoneReadSeq) return;
-      // A null or -1 answer is the phone saying "I did not cover that interval",
-      // which is not a zero. Leaving the reference absent makes `finish()` refuse
-      // the run rather than fit a 0.0 gain from a phone on a table.
-      if (steps != null && steps >= 0) s.setPhoneSteps(steps);
-    } catch (_) {
-      // Absent reference, not a fabricated one. finish() reports it.
-    }
-  }
-
   /// The household routine's reference through its END, or false when it
-  /// cannot be had — in which case an earlier partial read must not stand in.
+  /// cannot be had — in which case nothing stands in.
   ///
   /// Android: the sensor's running total at end minus at start, each after a
   /// flush. Exact, where a range query prorates 5-minute bins. Elsewhere (iOS
   /// has no running total, and its interval query is exact) one final query.
   Future<bool> _finalPhoneRead(CalibrationSession s) async {
-    // A periodic read still in flight must not land on top of this one.
-    ++_phoneReadSeq;
     final start = _routineStart;
     if (start == null) return false;
     final app = context.read<AppState>();
@@ -234,7 +206,18 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     return true;
   }
 
-  void _cancel() {
+  /// A routine is minutes of walking or chores with the phone in a pocket:
+  /// a stray Cancel or back swipe asks first.
+  Future<void> _cancel() async {
+    final s = _session;
+    if (s == null || _busy) return;
+    final l = AppLocalizations.of(context);
+    final ok = await confirmRemove(context,
+        title: l?.stepCalStopTitle ?? 'Stop this routine?',
+        body: l?.stepCalStopBody ?? 'What it has measured so far is not saved.',
+        remove: l?.stepCalStopConfirm ?? 'Stop',
+        keep: l?.stepCalStopKeep ?? 'Keep going');
+    if (!ok || !mounted || _session != s) return;
     _ticker?.cancel();
     _releaseImuWindow();
     setState(() {
@@ -251,6 +234,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     final ctrl = TextEditingController();
     final out = await showDialog<int>(
       context: context,
+      animationStyle: sheetMotion(context),
       builder: (c) => AlertDialog(
         title: Text(l?.stepCalHowManyCounted ?? 'How many steps did you count?'),
         content: TextField(
@@ -391,7 +375,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
         StepRunRejection.rawTooSmall =>
           l?.stepCalBandQuiet ??
               'The band saw almost no movement. It is worth checking the strap is '
-                  'worn snugly and streaming.',
+                  'worn snugly and connected.',
         StepRunRejection.expectedTooSmall =>
           l?.stepCalTooShort ??
               'That routine was too short to measure against. Walk the full '
@@ -401,9 +385,9 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
               'The band counted far more than you did. Something other than '
                   'walking was being picked up.',
         StepRunRejection.referenceWrongSource =>
-          l?.stepCalWrongSource ?? 'That routine used the wrong reference.',
+          l?.stepCalWrongSource ?? 'That routine could not be used. Try it again.',
         StepRunRejection.nonFiniteFeature =>
-          l?.stepCalBadData ?? 'That routine produced unreadable sensor data.',
+          l?.stepCalBadData ?? 'The band\u2019s readings from that routine could not be used. Try it again.',
         StepRunRejection.ratioOutsideGainRange =>
           l?.stepCalRatioOutOfRange ??
               'Your count and the band\u2019s are too far apart to use. Repeat '
@@ -412,6 +396,10 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
           l?.stepCalCadenceOutOfRange ??
               'The band could not find a walking rhythm in that routine. Start '
                   'walking right after you press start and keep a steady pace.',
+        StepRunRejection.linkDropped =>
+          l?.stepCalLinkDropped ??
+              'The band disconnected during that routine, so some steps were '
+                  'missed. Start it again.',
         StepRunRejection.routineTooShort =>
           l?.stepCalRoutineTooShort ??
               'That routine ended before the timer finished. Keep going until '
@@ -431,24 +419,26 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
               '${run.rawSteps}. From now on this kind of walking is corrected '
               'by $pct%.';
     }
-    return l?.stepCalDoneHousehold(
-          run.expectedSteps,
-          run.rawSteps,
-          displayFixed(profile.gain, 2),
-        ) ??
-        'Saved. Your phone counted ${run.expectedSteps} steps of the '
-            '${run.rawSteps} the band saw. Household movement is now scaled to '
-            '${profile.gain.toStringAsFixed(2)}.';
+    return l?.stepCalDoneAroundHouse(run.expectedSteps, run.rawSteps, pct) ??
+        'Saved. Your phone counted ${run.expectedSteps} steps where the band '
+            'counted ${run.rawSteps}. Around-the-house steps are now adjusted '
+            'by $pct%.';
   }
 
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
     final s = _session;
-    return detailScaffold(
-      c,
-      l?.stepCalTitle ?? 'Step calibration',
-      s == null ? _overview(c, l) : _running(c, l, s),
+    return PopScope(
+      canPop: s == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _cancel();
+      },
+      child: detailScaffold(
+        c,
+        l?.stepCalTitle ?? 'Step calibration',
+        s == null ? _overview(c, l) : _running(c, l, s),
+      ),
     );
   }
 
@@ -458,8 +448,7 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
       Text(
         l?.stepCalIntro ??
             'Your strap counts steps off its own motion sensor, and how far off '
-                'it is depends on you. These routines measure that. Nothing '
-                'leaves your phone.',
+                'it is depends on you. These routines measure that.',
         style: F.cap.copyWith(color: p.ink2, height: 1.5),
       ),
       if (_outcome != null) ...[
@@ -519,7 +508,8 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
       const SizedBox(height: S.x2),
       Text(
         isHousehold
-            ? (l?.stepCalElapsed ?? 'Keep going — this one is timed.')
+            ? '${l?.stepCalElapsed ?? 'Keep going — this one is timed.'} '
+                '${_timeLeft(s.targetSeconds - s.bandSeconds)}'
             : (l?.stepCalCountYourself(s.targetSteps) ??
                 'Count your own steps. Stop when you reach ${s.targetSteps}.'),
         style: F.cap.copyWith(color: p.ink2),
@@ -542,7 +532,9 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
           ),
         ],
       ),
-      if (!s.canFinish) ...[
+      // Not canFinish: the timed routine stays unfinishable for three minutes
+      // however much it has recorded.
+      if (s.bandRawSteps <= 0) ...[
         const SizedBox(height: S.x2),
         Text(
           isHousehold
@@ -554,6 +546,11 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
         ),
       ],
     ];
+  }
+
+  static String _timeLeft(int seconds) {
+    final s = seconds < 0 ? 0 : seconds;
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
   }
 
   Widget _feedback(BuildContext c, String text) {

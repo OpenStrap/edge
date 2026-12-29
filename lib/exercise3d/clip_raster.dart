@@ -32,20 +32,18 @@ class ClipRaster {
     _cx = c[0];
     _cy = c[1];
     _cz = c[2];
-    // The clip frames the body. Machines reach further, and the figure turns,
-    // so the circle each point draws around the middle has to fit as well.
+    // Everything has to fit, all the way around: each point draws a circle
+    // around the middle while the figure turns.
     final v = _vec(camera['from']);
     final flat = math.sqrt(v[0] * v[0] + v[2] * v[2]) / math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     final tilt = math.sqrt(math.max(0, 1 - flat * flat));
-    final tall = (camera['height'] as num) / 2;
-    var wide = (camera['width'] as num) / 2, top = _cy * flat + tall, bottom = _cy * flat - tall;
-    for (var i = 0; i < 4; i++) {
-      model.pose(model.seconds * i / 4);
-      for (final m in model.meshes) {
-        if (!m.visible) continue;
-        for (var k = 0; k < m.points.length; k += 3) {
-          final x = m.points[k] - _cx, y = m.points[k + 1] * flat, z = m.points[k + 2] - _cz;
-          final r = 1.02 * math.sqrt(x * x + z * z);
+    var wide = 0.0, top = double.negativeInfinity, bottom = double.infinity;
+    for (var i = 0; i < 8; i++) {
+      model.pose(model.seconds * i / 8);
+      for (final points in [model.points, for (final m in model.meshes) if (m.visible) m.points]) {
+        for (var k = 0; k < points.length; k += 3) {
+          final x = points[k] - _cx, y = points[k + 1] * flat, z = points[k + 2] - _cz;
+          final r = 1.05 * math.sqrt(x * x + z * z);
           wide = math.max(wide, r);
           top = math.max(top, y + r * tilt);
           bottom = math.min(bottom, y - r * tilt);

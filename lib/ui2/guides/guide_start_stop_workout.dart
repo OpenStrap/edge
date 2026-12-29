@@ -20,7 +20,10 @@ import 'guide_target.dart';
 final _startCard = GuideTarget.label(ScreenLabel.workoutStartSessionLabel);
 final _search = GuideTarget.label(ScreenLabel.activityPickerSearchLabel);
 final _start = GuideTarget.label(ScreenLabel.activitySetupStart);
-final _finish = GuideTarget.label(ScreenLabel.activityLiveFinishSessionLabel);
+// A strength session shows Finish once it is paused.
+final _finish = GuideTarget.either(
+    GuideTarget.label(ScreenLabel.activityLiveFinishSessionLabel),
+    GuideTarget.label(ScreenLabel.activityLivePauseLabel));
 
 /// A fictional 70 kg user, so the picker and setup show calorie hints.
 Guide get startStopWorkoutGuide => Guide(
@@ -78,6 +81,8 @@ Guide get startStopWorkoutGuide => Guide(
             target: _finish,
             anchor: _finish,
             action: GuideAction.tap,
+            // Pause and a cancelled Finish leave the session running.
+            finishOnLeave: true,
             caption: GuideCopy.startWorkoutCaptionFinish,
           ),
         ]),
