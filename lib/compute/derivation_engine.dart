@@ -8486,7 +8486,17 @@ class DerivationEngine {
             title: nap ? 'Did you nap?' : 'Did you work out?',
             body: 'A possible ${nap ? 'nap' : 'workout'} is ready to review.',
             date: day.date, route: activitySuggestionRoute(suggestion.id, suggestion.kind.name),
-          ), allowPermissionPrompt: false);
+          ), allowPermissionPrompt: false,
+              // Again right before presenting: a night stored in the meantime
+              // can remove the nap. A read that fails says nothing new, and
+              // the prompt is not sent again, so it goes ahead.
+              stillWanted: () async {
+                try {
+                  return await activityStore.mayNotifyNew(suggestion);
+                } catch (_) {
+                  return true;
+                }
+              });
         } catch (e) {
           _log('activity prompt failed for ${suggestion.id}: $e');
         }

@@ -339,6 +339,7 @@ void main() {
 
       // withdrawn before the claim
       expect(await center.emit(e, stillWanted: () => false), isFalse);
+      expect(await center.emit(e, stillWanted: () async => false), isFalse);
       // withdrawn after the claim was taken (second call to the hook)
       var calls = 0;
       expect(await center.emit(e, stillWanted: () => ++calls < 2), isFalse);
