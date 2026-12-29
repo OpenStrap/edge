@@ -40,9 +40,9 @@ responsibility; it is not covered by this policy.
 Aside from the optional, user-initiated things described here and the live
 workout map's tile requests to CARTO (described below), the App sends
 basic crash/error and performance monitoring off your device, via Firebase
-(Google) — Crashlytics, Performance Monitoring, and Analytics. This is **off by
-default**: nothing is collected until you turn it on in Settings › Privacy ›
-"Crash reports", and turning it back off stops any further collection
+(Google) — Crashlytics, Performance Monitoring, and Analytics. This is **on by
+default**. Home tells you so once, and you can turn it off any time in
+Settings › Privacy › "Crash reports", which stops any further collection
 immediately. It never includes your health data — only crash reports, basic
 device info (OS/model/app version), your phone's and band's battery level,
 whether the band is connected, and coarse performance timing. It does not
@@ -315,7 +315,7 @@ report you choose to send with your database attached (see Issue reports).
 **Your controls**
 These are rows in Settings (Live map is under App, the rest are under Privacy)
 unless another place is named, and each takes effect the moment you tap it:
-- **Crash reports** — off by default; turning it off stops any further
+- **Crash reports** — on by default; turning it off stops any further
   collection immediately.
 - **Contribute my health data** — off by default; turning it off stops any
   further upload immediately, and the App tells you when the last one was.
