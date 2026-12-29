@@ -96,25 +96,42 @@ void main() {
     expect(asked.single['end_ts'], closeTo(_at(11, 0), 120));
   });
 
-  test('a wait that would cross midnight is not made', () async {
-    // After midnight a light pass derives only the new day.
-    final batch = (await LocalDb.instance).batch();
-    for (var t = _at(23, 0); t < _at(23, 59); t++) {
-      final rad = (t % 9) * 10.0 * math.pi / 180.0;
-      batch.insert('decoded_onehz', {
-        'device_id': LocalDb.kPrimaryDeviceId,
-        'ts_ms': t * 1000,
-        'rec_ts': t,
-        'counter': t - _at(6, 0),
-        'hr': t >= _at(23, 20) && t < _at(23, 55) ? 150 : 75,
-        'ax': math.cos(rad),
-        'ay': 0.0,
-        'az': math.sin(rad),
-        'device_family': 'gen5',
-      });
+  test('still asked about when the next sync comes after midnight', () async {
+    // 23:00 to 23:44 with a run from 23:05 to 23:40, then a sync at 00:10.
+    Future<void> late(int from, int to) async {
+      final batch = (await LocalDb.instance).batch();
+      for (var t = from; t < to; t++) {
+        final rad = (t % 9) * 10.0 * math.pi / 180.0;
+        batch.insert('decoded_onehz', {
+          'device_id': LocalDb.kPrimaryDeviceId,
+          'ts_ms': t * 1000,
+          'rec_ts': t,
+          'counter': t - _at(6, 0),
+          'hr': t >= _at(23, 5) && t < _at(23, 40) ? 150 : 75,
+          'ax': math.cos(rad),
+          'ay': 0.0,
+          'az': math.sin(rad),
+          'device_family': 'gen5',
+        });
+      }
+      await batch.commit(noResult: true);
     }
-    await batch.commit(noResult: true);
-    final (_, asked) = await _derive();
-    expect(asked.map((a) => a['end_ts']), contains(closeTo(_at(23, 55), 120)));
+
+    Future<List<Object?>> asked() async => [
+          for (final r in await (await LocalDb.instance).query(
+              'activity_suggestions',
+              where: "kind = 'workout' AND start_ts > ?",
+              whereArgs: [_at(22, 0)]))
+            r['end_ts'],
+        ];
+
+    await late(_at(23, 0), _at(23, 44));
+    await DerivationEngine().run(_profile);
+    expect(await asked(), isEmpty, reason: 'it may still be going');
+
+    // The light pass picks the new day; the held one has to come with it.
+    await late(_at(23, 44), _at(24, 10));
+    await DerivationEngine().run(_profile);
+    expect(await asked(), [closeTo(_at(23, 40), 120)]);
   });
 }

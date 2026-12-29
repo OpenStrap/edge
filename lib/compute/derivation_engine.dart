@@ -6521,10 +6521,14 @@ class DerivationEngine {
     // A pending day carrying the user's sleep window is derived with the
     // light pick too: a sync that backfills several nights would otherwise
     // leave a window typed before the band synced waiting for a heavy pass.
+    // So is the day a workout suggestion is waiting on: past midnight the light
+    // pick is the new day alone, and yesterday's workout would never be asked
+    // about.
     final overridden = await LocalDb.sleepOverrideDays();
+    final held = await LocalDb.getCursor(_heldSuggestionDayCursor);
     final days = {
       ...light.days,
-      ...pending.where(overridden.contains),
+      ...pending.where((d) => d == held || overridden.contains(d)),
     }.toList()
       ..sort();
     return _scopeForDays(days, reason: light.reason, rawDays: rawDays);
@@ -7257,6 +7261,9 @@ class DerivationEngine {
   // Dates whose derive declined and kept the stored row (not a failure).
   final Set<String> _keptExistingDay = {};
   static const _rescanRetriesCursor = 'baseline_sig_retries';
+
+  /// The day whose workout suggestion waits for the workout to be over.
+  static const _heldSuggestionDayCursor = 'held_suggestion_day';
   static const _rescanMaxRetries = 3;
 
   /// [runWithConcurrency] over [days], tracking which are still unfinished so
@@ -8389,6 +8396,12 @@ class DerivationEngine {
       // DB writes + notification the pure compute deferred to us (DB-owning isolate).
       for (final w in blocks.sessionHrrWrites) {
         await LocalDb.setSessionHrr(w.$1, w.$2);
+      }
+      if (blocks.suggestionHeld) {
+        await LocalDb.setCursor(_heldSuggestionDayCursor, day.date);
+      } else if (await LocalDb.getCursor(_heldSuggestionDayCursor) ==
+          day.date) {
+        await LocalDb.setCursor(_heldSuggestionDayCursor, '');
       }
       final activityStore = ActivityStore(await LocalDb.instance);
       final newSuggestions = [
@@ -13175,6 +13188,7 @@ class DerivationEngine {
       scalarPatch: scMap,
       wake: wake,
       suggestionsToPersist: wc.suggestionsToPersist,
+      suggestionHeld: wc.suggestionHeld,
       napSuggestions: napSuggestions,
       sessionHrrWrites: wc.sessionHrrWrites,
     );
@@ -13319,21 +13333,19 @@ class DerivationEngine {
 
       // The DB-owning layer applies the activation cutoff and alert policy.
       final toPersist = <Map<String, dynamic>>[];
+      var held = false;
       // ONE definition of the row id. The notification checks the table by it
       // and opens the screen on it, so a second copy of the format here would
       // drift into a prompt that silently never fires again.
       String sugId(int startSec) => '$date:$startSec';
       if (bouts.isNotEmpty) {
-        final midnight = localNextMidnightSecForDayLabel(date);
         for (final b in bouts) {
           // The detector joins effort that resumes within restBridgeMaxS, so a
           // bout this fresh may still be going. Asked now, "yes" saves a cut
-          // workout and the rest of it is never offered. Not held past midnight:
-          // a light pass then derives only the new day, and nobody would ask.
-          final askFrom = b.endSec + ana.AutoWorkoutDetector.restBridgeMaxS;
+          // workout and the rest of it is never offered.
           if (askEdgeSec != null &&
-              askEdgeSec <= askFrom &&
-              askFrom < midnight) {
+              askEdgeSec - b.endSec <= ana.AutoWorkoutDetector.restBridgeMaxS) {
+            held = true;
             continue;
           }
           toPersist.add({
@@ -13357,6 +13369,7 @@ class DerivationEngine {
         hrrTauS: hrrTauS,
         sessionHrrWrites: sessionHrr,
         suggestionsToPersist: toPersist,
+        suggestionHeld: held,
       );
     } catch (e) {
       if (kDebugMode) debugPrint('[derive] auto-workout/HRR FAILED/skipped: $e');
@@ -13984,6 +13997,9 @@ class _DayBlocksOutput {
   final Map<String, dynamic> scalarPatch;
   final Map<String, dynamic> wake;
   final List<Map<String, dynamic>> suggestionsToPersist;
+
+  /// A bout was found that may still be going, so it is not asked about yet.
+  final bool suggestionHeld;
   final List<(String, double)> sessionHrrWrites;
   const _DayBlocksOutput({
     this.ceilingComputed = const {},
@@ -13994,6 +14010,7 @@ class _DayBlocksOutput {
     required this.scalarPatch,
     required this.wake,
     required this.suggestionsToPersist,
+    required this.suggestionHeld,
     required this.sessionHrrWrites,
   });
 }
@@ -14005,6 +14022,9 @@ class _WorkoutCompute {
   final double? hrrTauS;
   final List<(String, double)> sessionHrrWrites;
   final List<Map<String, dynamic>> suggestionsToPersist;
+
+  /// A bout was found that may still be going, so it is not asked about yet.
+  final bool suggestionHeld;
   final bool detectionRan;
   const _WorkoutCompute({
     required this.detectionRan,
@@ -14013,6 +14033,7 @@ class _WorkoutCompute {
     required this.hrrTauS,
     required this.sessionHrrWrites,
     required this.suggestionsToPersist,
+    required this.suggestionHeld,
   });
   const _WorkoutCompute.empty()
       : boutJson = const [],
@@ -14020,6 +14041,7 @@ class _WorkoutCompute {
       hrrTauS = null,
         sessionHrrWrites = const [],
         suggestionsToPersist = const [],
+        suggestionHeld = false,
         detectionRan = false;
 }
 
