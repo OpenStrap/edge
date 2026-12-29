@@ -33,7 +33,12 @@ ClipAsset _asset(Map<String, dynamic> header, Map<String, TypedData> arrays) {
 List<double> _at(double y) => [1, 0, 0, 0, 0, 1, 0, y, 0, 0, 1, 0];
 
 /// A triangle one metre wide that looks at +z and climbs one metre.
-ClipModel _model({bool bar = false, List<double> shares = const [1]}) => ClipModel(
+ClipModel _model({
+  bool bar = false,
+  List<double> shares = const [1],
+  List<double> depth = const [0, .5, 1, .5],
+  List<double> path = const [0, 1],
+}) => ClipModel(
       _asset({
         'rig': 'body-grip-male',
         'fps': 2,
@@ -48,8 +53,8 @@ ClipModel _model({bool bar = false, List<double> shares = const [1]}) => ClipMod
         },
         if (bar) 'prop': 'bar',
       }, {
-        'depth': Float32List.fromList([0, .5, 1, .5]),
-        'good': Float32List.fromList([..._at(0), ..._at(1)]),
+        'depth': Float32List.fromList(depth),
+        'good': Float32List.fromList([for (final y in path) ..._at(y)]),
         'faces': Uint16List.fromList([0]),
         if (bar) 'goodBar': Float32List.fromList([0, 0, 0, 0, 2, 0]),
       }),
@@ -86,6 +91,17 @@ void main() {
     expect(m.points[7], closeTo(1.25, 1e-6));
     m.pose(2); // round again
     expect(m.points[7], 1);
+  });
+
+  test('a round path runs into its start, not back through itself', () {
+    // Up and down again: the last frame is three quarters along.
+    final m = _model(depth: [0, .25, .5, .75], path: [0, 1, 0]);
+    m.pose(1.5);
+    expect(m.points[7], closeTo(1.5, 1e-6));
+    m.pose(1.75); // half way from the last frame to the first
+    expect(m.points[7], closeTo(1.25, 1e-6));
+    m.pose(1.9999);
+    expect(m.points[7], closeTo(1, 1e-3));
   });
 
   test('draws where the figure stands, muscle in the muscle colour', () {
