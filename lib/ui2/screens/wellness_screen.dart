@@ -636,6 +636,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                       ),
                       Semantics(
                         toggled: _habitReminders.containsKey(h.key),
+                        // iOS dims a switch that leaves this out.
+                        enabled: true,
                         child: Pressable(
                           semanticLabel:
                               '${h.label}, ${l?.wellnessRemindMe ?? 'Remind me'}',

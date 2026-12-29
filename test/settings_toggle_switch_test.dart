@@ -72,4 +72,20 @@ void main() {
     expect(n.label, contains('Map on workouts'));
     h.dispose();
   });
+
+  // iOS calls a switch "dimmed" unless it says that it can be used.
+  for (final usable in [true, false]) {
+    testWidgets('a toggle row says whether it can be used ($usable)',
+        (t) async {
+      final h = t.ensureSemantics();
+      await _pump(
+        t,
+        SetRow(LucideIcons.map, Colors.green, 'Map on workouts',
+            toggle: true, onTap: usable ? () {} : null),
+      );
+      expect(t.getSemantics(find.byType(Pressable)),
+          isSemantics(hasEnabledState: true, isEnabled: usable));
+      h.dispose();
+    });
+  }
 }

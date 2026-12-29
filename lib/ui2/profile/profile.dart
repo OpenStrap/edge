@@ -147,7 +147,7 @@ class SetRow extends StatelessWidget {
           // boolean setting.
           if (trailing == null && toggle != null) ...[
             const SizedBox(width: S.x2),
-            OnOffSwitch(on: toggle!),
+            OnOffSwitch(on: toggle!, enabled: onTap != null),
           ],
           if (trailing != null) ...[
             const SizedBox(width: S.x2),
@@ -179,14 +179,19 @@ class SetRow extends StatelessWidget {
 /// visual — the row's own [Pressable] carries the tap, so this takes no
 /// `onTap`. Same look as the inline toggles on the workout-setup screen.
 class OnOffSwitch extends StatelessWidget {
-  const OnOffSwitch({super.key, required this.on});
+  const OnOffSwitch({super.key, required this.on, this.enabled = true});
   final bool on;
+
+  /// Whether the row can be tapped. For a screen reader only: iOS calls a
+  /// switch that leaves this out "dimmed".
+  final bool enabled;
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
     return Semantics(
       toggled: on,
+      enabled: enabled,
       child: AnimatedContainer(
         duration: motion(c, Motion.base),
         width: 44,
