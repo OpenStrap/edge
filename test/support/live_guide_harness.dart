@@ -88,7 +88,9 @@ bool isKnownNextOverflow(FlutterErrorDetails details) { final text = details.toS
 Future<LiveGuideApp> pumpLiveGuideApp( WidgetTester t, { Widget? home, Locale locale = const Locale('en'), double textScale = 1,
   Size size = const Size(390, 844), GuideRunner? runner, LocalRepository? repo, BleEngine? engine, Brightness brightness = Brightness.light,
   PairedDevice? paired,
-  double devicePixelRatio = 1, GlobalKey? captureKey, CoachConfig? coachConfig, }) async { SharedPreferences.setMockInitialValues(const {}); await Prefs.ensureLoaded();
+  double devicePixelRatio = 1, GlobalKey? captureKey, CoachConfig? coachConfig, }) async { 
+  // Off, so Health stays short: its Air card would push a card under the tab bar.
+  SharedPreferences.setMockInitialValues(const {'integration_weather_on': false}); await Prefs.ensureLoaded();
   // Prefs caches its own instance across tests, while setMockInitialValues replaces the plugin singleton. Seed its synchronous tab read explicitly.
   Prefs.setInt(Prefs.shellTabV2, 0); t.view.physicalSize = size * devicePixelRatio; t.view.devicePixelRatio = devicePixelRatio; addTearDown(t.view.reset);
   // Sleep correction controls require retained input. Seed only a test DB row; the repository's published night alone does not establish correctability.

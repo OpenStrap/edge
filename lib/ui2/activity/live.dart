@@ -21,6 +21,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:clock/clock.dart' as wall;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -48,6 +49,7 @@ import '../charts.dart';
 import '../grammar.dart';
 import '../guides/guide_runner.dart' show GuideRunner;
 import '../paint_activity.dart';
+import '../skeleton/shown.dart';
 import '../theme.dart';
 import 'catalogue.dart';
 import 'exercise_figure.dart';
@@ -241,6 +243,21 @@ class ActivityHost {
   /// answer; without one, there is no live heart rate to wait for.
   final bool bandPaired;
 
+  /// Changes when the band connects or drops, and the reading to take then.
+  /// [bandConnected] is only as old as this host.
+  final Listenable? connection;
+  final bool Function()? connectedNow;
+
+  /// The running session's stored type, draft or no draft; null when none.
+  final String? Function()? runningType;
+
+  /// When the running session started, for reopening one that has no draft.
+  final DateTime? Function()? runningStart;
+
+  /// Awaited before the running session is reopened: puts what it already
+  /// stored on its draft when that lacks it.
+  final Future<void> Function(LiveDraft? draft)? prepareResume;
+
   /// One buzz on the band, best effort (silent with no band connected).
   final Future<void> Function()? buzz;
 
@@ -261,6 +278,11 @@ class ActivityHost {
     this.countReps,
     this.bandConnected = false,
     this.bandPaired = true,
+    this.connection,
+    this.connectedNow,
+    this.runningType,
+    this.runningStart,
+    this.prepareResume,
     this.buzz,
     this.ghostCandidates,
     this.ghostRoute,
@@ -357,10 +379,11 @@ class LiveDraft {
       double? weightKg,
       int? workSec,
       int? restSec,
-      int? rounds}) {
+      int? rounds,
+      DateTime? startedAt}) {
     _loaded = true;
     _current = LiveDraft._(a.typeKey,
-        startedAt: DateTime.now(),
+        startedAt: startedAt ?? DateTime.now(),
         private: private,
         weightKg: weightKg,
         workSec: workSec,
@@ -370,6 +393,15 @@ class LiveDraft {
     return _current!;
   }
 
+  /// The draft, opened on [startedAt] when the running session has none (a
+  /// band gesture, a restore): without it the screen counts from zero and its
+  /// Pause does not reach the session. Null when nothing is running.
+  static LiveDraft? currentOrOpen(Activity a, DateTime? startedAt) =>
+      current ??
+      (startedAt == null
+          ? null
+          : begin(a, private: a.private, startedAt: startedAt));
+
   /// Drop the in-memory copy WITHOUT touching what was written. The next read
   /// comes off Prefs again — which is what a relaunch after a kill does, and
   /// the only way to test that the entries actually survive one.
@@ -377,6 +409,25 @@ class LiveDraft {
   static void debugForget() {
     _loaded = false;
     _current = null;
+  }
+
+  /// True while [readAs] shows a draft that is no longer the live one: saving
+  /// then would write an ended session back over the stored draft.
+  static bool _readOnly = false;
+
+  /// Run [f] with an already cleared draft readable again, in memory only:
+  /// a session ended elsewhere still builds its summary from what it held.
+  static T readAs<T>(LiveDraft ended, T Function() f) {
+    final before = current;
+    final wasReadOnly = _readOnly;
+    _current = ended;
+    _readOnly = !identical(before, ended);
+    try {
+      return f();
+    } finally {
+      _current = before;
+      _readOnly = wasReadOnly;
+    }
   }
 
   /// The session is over (or was never really there).
@@ -440,10 +491,14 @@ class LiveDraft {
     _save();
   }
 
+  /// Completes once the newest write of the draft has reached storage.
+  static Future<void> stored = Future<void>.value();
+
   static void _save() {
+    if (_readOnly) return;
     final d = _current;
     if (d == null) return Prefs.setString(_key, '');
-    Prefs.setString(
+    stored = Prefs.setStringAcked(
         _key,
         jsonEncode({
           'a': d.activityKey,
@@ -653,9 +708,14 @@ class LiveShellState extends State<LiveShell> {
   late bool paused = LiveDraft.current?.pausedAt != null;
   Timer? _t;
 
+  /// The draft this screen opened on; null without one (tests, previews).
+  LiveDraft? _mine;
+  bool _endedElsewhere = false;
+
   @override
   void initState() {
     super.initState();
+    _mine = LiveDraft.current;
     // The session clock is real time, not motion: it runs whether or not the
     // platform wants animation, and it stops in dispose so nothing outlives
     // the screen. With a draft it is READ from wall time rather than counted
@@ -664,6 +724,19 @@ class LiveShellState extends State<LiveShell> {
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
       final d = LiveDraft.current;
+      // Ended somewhere else (lock screen, band double-tap): finish here too,
+      // so what was typed is saved and the screen does not count on.
+      if (_mine != null && !identical(d, _mine)) {
+        if (!_endedElsewhere) {
+          _endedElsewhere = true;
+          clock.value = _mine!.elapsedSec;
+        }
+        // A set being edited on top is kept or dropped by the user first:
+        // finishing would take its dialog down with it.
+        if (ModalRoute.of(context)?.isCurrent == false) return;
+        finish();
+        return;
+      }
       if (d != null) {
         clock.value = d.elapsedSec;
         // The draft owns the pause: an auto-pause from the workout tick has to
@@ -709,7 +782,6 @@ class LiveShellState extends State<LiveShell> {
 
   bool _saving = false;
   bool _finishing = false;
-  bool get finishing => _finishing;
 
   Future<void> finish() async {
     // Stopping twice would stop the app's session twice and save the strength
@@ -725,9 +797,13 @@ class LiveShellState extends State<LiveShell> {
     _t?.cancel();
     // A rest cue still queued must not speak over the save; 'done' follows it.
     VoiceCues.cancelPending();
-    final draft = widget.result(elapsed);
+    final ended = _mine;
+    final draft = ended == null
+        ? widget.result(elapsed)
+        : LiveDraft.readAs(ended, () => widget.result(elapsed));
     // Read now: the draft is cleared before the summary is built.
-    final pausedMs = LiveDraft.current?.pauseSpansMs ?? const <(int, int)>[];
+    final mine = _mine ?? LiveDraft.current;
+    final pausedMs = mine?.pauseSpansMs ?? const <(int, int)>[];
     // The app writes the session, flushes the GPS tail and hands back what it
     // could add. A failure here must still land the user on their summary —
     // losing the screen is worse than losing the enrichment.
@@ -736,8 +812,12 @@ class LiveShellState extends State<LiveShell> {
     // the session is NOT in the database. The summary still opens, because
     // losing the screen is worse — but it is told, so it can say so and offer
     // the retry instead of drawing a plausible summary of nothing.
-    final onFinish = widget.onFinish;
-    final mine = LiveDraft.current;
+    final hostFinish = widget.onFinish;
+    // The host reads the draft as it is called: hand it this screen's own,
+    // never a newer session's.
+    final SessionFinish? onFinish = hostFinish == null || ended == null
+        ? hostFinish
+        : (d) => LiveDraft.readAs(ended, () => hostFinish(d));
     Future<ActivityResult> Function()? retrySave;
     try {
       _saving = true;
@@ -764,7 +844,10 @@ class LiveShellState extends State<LiveShell> {
       if (!mounted) _release();
     }
     // Saved: the session is over, no draft to reopen and no resume bar.
-    if (retrySave == null) LiveDraft.clear();
+    // A newer session's draft stays.
+    if (retrySave == null && identical(LiveDraft.current, mine)) {
+      LiveDraft.clear();
+    }
     if (!mounted) return;
     // Dropped as too short: nothing is stored, so a notice, not a summary.
     // The stop decides, not this screen's clock: each truncates its own
@@ -896,12 +979,26 @@ class LiveShellState extends State<LiveShell> {
               const SizedBox(width: S.x4),
               _round(p, LucideIcons.square, p.card2, p.on(C.red),
                   l?.activityLiveFinishSessionLabel ?? 'Finish session',
-                  finish),
+                  () => _confirmFinish(c)),
             ]),
           ),
         ]),
       ),
     );
+  }
+
+  /// One stray tap on the stop square must not end the session. It keeps
+  /// recording while the sheet is open.
+  Future<void> _confirmFinish(BuildContext c) async {
+    final l = AppLocalizations.of(c);
+    final ok = await confirmRemove(c,
+        title: l?.activityLiveFinishConfirmTitle ?? 'Finish session?',
+        body: l?.activityLiveFinishConfirmBody ??
+            'Recording stops and this session cannot be resumed.',
+        remove: l?.activitySummaryFinish ?? 'Finish',
+        keep: l?.activityLiveKeepGoing ?? 'Keep going',
+        icon: LucideIcons.square);
+    if (ok && mounted) await finish();
   }
 
   void togglePause() => setState(() {
@@ -977,6 +1074,7 @@ class _DurationSemState extends State<_DurationSem> {
 
   @override
   Widget build(BuildContext c) => Semantics(
+        container: true,
         label: widget.label,
         value: _exact ?? widget.minutes,
         onDidGainAccessibilityFocus: () =>
@@ -985,6 +1083,15 @@ class _DurationSemState extends State<_DurationSem> {
         child: widget.child,
       );
 }
+
+/// The big clock is excluded from the tree (1 Hz), so it speaks through this.
+Widget _spokenTime(AppLocalizations? l, int elapsed, Widget child) =>
+    _DurationSem(
+        elapsed: elapsed,
+        label: l?.activityLiveDurationHeader ?? 'Duration',
+        minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
+            '${elapsed ~/ 60} min',
+        child: ExcludeSemantics(child: child));
 
 // ══════════════ SHARED PIECES ══════════════
 
@@ -1002,23 +1109,22 @@ void say(BuildContext c, String what) =>
 /// screen reader unusable for exactly as long as the session lasts. The
 /// elapsed time is on the shell's own label; the moments worth hearing are
 /// announced explicitly (see [say]).
+/// Large text shrinks it to fit: the number being logged is never cut to "…".
 Widget bigNum(P p, String v, String unit) => ExcludeSemantics(
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
-      children: [
-        Flexible(
-            child: Text(v,
-                style: F.n48.copyWith(color: p.ink),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis)),
-        if (unit.isNotEmpty) ...[
-          const SizedBox(width: S.x2),
-          Text(unit, style: F.t2.copyWith(color: p.ink3)),
-        ],
-      ],
-    ));
+    child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(v, style: F.n48.copyWith(color: p.ink), maxLines: 1),
+            if (unit.isNotEmpty) ...[
+              const SizedBox(width: S.x2),
+              Text(unit, style: F.t2.copyWith(color: p.ink3)),
+            ],
+          ],
+        )));
 
 /// Up to three supporting numbers. A stat with nothing behind it is omitted,
 /// never rendered as a dash — and an entirely empty row is no row.
@@ -1074,15 +1180,13 @@ class LiveHeart extends StatelessWidget {
           ? StatusCard(
               l?.activityLiveNoHrYetTitle ?? 'No heart rate yet',
               l?.activityLiveNoHrYetBody ??
-                  'The band is connected but has not reported a beat, so it '
-                      'needs to be snug, a finger-width above the wrist bone.',
+                  'Wear the band snug, a finger-width above the wrist bone.',
               icon: LucideIcons.heartPulse,
             )
           : StatusCard(
               l?.activityLiveNoHrTitle ?? 'No heart rate',
               l?.activityLiveNoHrBody ??
-                  'The band is not connected, so nothing is arriving for '
-                      'this session.',
+                  'The band is not connected.',
               icon: LucideIcons.heartPulse,
             );
       // The latched note outlives a gap in the heart rate, in the same slot
@@ -1230,8 +1334,7 @@ Widget? _routeIssueCard(
     GpsPermissionStatus.serviceOff => StatusCard(
         l?.activityLiveNoRouteOffTitle ?? 'No route: location is off',
         l?.activityLiveNoRouteOffBody ??
-            'Location services are off on this phone, so no fixes are '
-                'arriving.',
+            'Turn on location to record your route.',
         fix: l?.activityLiveTurnOnLocation ?? 'Turn on location',
         onFix: onFix,
         icon: LucideIcons.mapPin,
@@ -1250,7 +1353,7 @@ Widget? _routeIssueCard(
     _ => StatusCard(
         l?.activityLiveNoRouteFailedTitle ?? 'No route: location failed',
         l?.activityLiveNoRouteFailedBody ??
-            'The phone returned an error when asked for a fix.',
+            'Your phone could not get your location.',
         fix: l?.activityLiveTryAgain ?? 'Try again',
         onFix: onFix,
         icon: LucideIcons.mapPin,
@@ -1298,6 +1401,32 @@ double _unitMeters(BuildContext c) {
   return u == null ? 1000 : 1000 / u.distanceValue(1000);
 }
 
+(RoutePoint, RoutePoint, int, double, List<(int, int)>)? _splitsKey;
+LiveSplitView _splits = LiveSplitView.empty;
+
+/// [liveSplits] walks the whole route, so it runs per fix, not per tick:
+/// walking, standing and pausing leave most seconds without a new fix. Fixes
+/// are only ever appended, so the ends and the count identify the list.
+LiveSplitView _splitsOf(
+    List<RoutePoint> pts, double unitMeters, List<(int, int)> pausedMs) {
+  if (pts.length < 2) return LiveSplitView.empty;
+  // A pause reaching past the last fix changes nothing by reaching further,
+  // so the open one's moving end is cut there.
+  final cut = pts.last.tsMs + 1;
+  final spans = [for (final (a, b) in pausedMs) (a, math.min(b, cut))];
+  final k = _splitsKey;
+  if (k == null ||
+      !identical(k.$1, pts.first) ||
+      !identical(k.$2, pts.last) ||
+      k.$3 != pts.length ||
+      k.$4 != unitMeters ||
+      !listEquals(k.$5, spans)) {
+    _splitsKey = (pts.first, pts.last, pts.length, unitMeters, spans);
+    _splits = liveSplits(pts, unitMeters: unitMeters, pausedMs: pausedMs);
+  }
+  return _splits;
+}
+
 /// Avg HR since the start and the pace of the split in progress. Each tile is
 /// left out when there is nothing real to show, never a placeholder.
 List<Widget> _liveTiles(BuildContext c, P p, LiveFeed f, LiveSplitView sp) {
@@ -1336,7 +1465,7 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
       '${displayFixed(u == null ? sp.currentMeters / 1000 : u.distanceValue(sp.currentMeters), 2)} $unit';
   return [
     const SizedBox(height: S.x4),
-    Text(l?.activityLiveSplitsTitle ?? 'SPLITS', style: style),
+    Text(l?.activityLiveSplitsTitle ?? 'Splits', style: style),
     const SizedBox(height: S.x2),
     for (var i = all.length - shown.length; i < all.length; i++)
       Text(
@@ -1354,14 +1483,6 @@ List<Widget> _splitList(BuildContext c, P p, LiveSplitView sp) {
               'Current split: $dist in ${clock(sp.currentSec)}',
           style: style),
   ];
-}
-
-/// "5.24 km" / "3.25 mi" for a distance already known to exist.
-String _distanceText(BuildContext c, double km) {
-  final u = unitsOf(c);
-  return u == null
-      ? '${displayFixed(km, 2)} km'
-      : '${displayFixed(u.distanceValue(km * 1000), 2)} ${u.distanceUnit}';
 }
 
 String _distanceUnit(BuildContext c) => unitsOf(c)?.distanceUnit ?? 'km';
@@ -1546,17 +1667,19 @@ class LiveMeasured extends StatelessWidget {
         final plan = _intervalPlan;
         // Only with a real path to draw it on; otherwise the painted route.
         final showMap = liveMapOn && hasMappableRoute(f.vertices);
-        // ponytail: recomputed each second, O(fixes). Cache on the fix count
-        // if a multi-hour ride shows it in a profile.
-        final sp = liveSplits(f.points,
-            unitMeters: _unitMeters(ctx),
-            pausedMs: LiveDraft.current?.pauseSpansMs ?? const []);
+        final sp = _splitsOf(f.points, _unitMeters(ctx),
+            LiveDraft.current?.pauseSpansMs ?? const []);
         return Column(children: [
           const SizedBox(height: S.x6),
-          Text(l?.activityLiveDurationHeader ?? 'DURATION',
-              style: F.over.copyWith(color: p.ink3)),
-          const SizedBox(height: S.x3),
-          bigNum(p, clock(elapsed), ''),
+          _spokenTime(
+              l,
+              elapsed,
+              Column(children: [
+                Text(l?.activityLiveDurationHeader ?? 'Duration',
+                    style: F.over.copyWith(color: p.ink3)),
+                const SizedBox(height: S.x3),
+                bigNum(p, clock(elapsed), ''),
+              ])),
           // Only once fixes are actually arriving. The catalogue's `gps` flag
           // says a route is WORTH recording, not that one is being recorded —
           // it claimed "GPS ACTIVE" with location denied.
@@ -1604,17 +1727,15 @@ class LiveMeasured extends StatelessWidget {
           ..._liveTiles(ctx, p, f, sp),
           if (f.route.length > 1) ...[
             const SizedBox(height: S.x5),
-            ChartFrame(
+            // The live GPS feed, not a load model.
+            Fast(child: ChartFrame(
               title: l?.activityLiveRouteSoFarTitle ?? 'Route so far',
               unit: _distanceUnit(ctx),
               height: showMap || (liveMapOn && f.gpsActive) ? 240 : 150,
               footnote: f.distanceKm == null
                   ? (l?.activityLiveRouteFootnoteNoDistance ??
-                      'Start pinned; distance appears once the fixes settle.')
-                  : (l?.activityLiveRouteFootnoteWithDistance(
-                          _distanceText(ctx, f.distanceKm!)) ??
-                      '${_distanceText(ctx, f.distanceKm!)} from the fixes '
-                          'recorded so far.'),
+                      'Distance appears once GPS settles.')
+                  : null,
               child: RepaintBoundary(child: ClipRRect(
                 borderRadius: R.rLg,
                 child: Container(
@@ -1636,7 +1757,7 @@ class LiveMeasured extends StatelessWidget {
                           gaps: f.routeGaps)),
                 ),
               )),
-            ),
+            )),
             ..._splitList(ctx, p, sp),
           ],
           if (private) ...[
@@ -1747,6 +1868,9 @@ class _LiveStrengthState extends State<LiveStrength> {
     super.dispose();
   }
 
+  /// The draft this screen opened on.
+  LiveDraft? _draft;
+
   /// A fresh count for the current exercise; drops any half-received set.
   void _armReps() =>
       widget.countReps?.call(plan.isEmpty ? null : key, _onCounted);
@@ -1763,7 +1887,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// Plan and sets written before this screen was rebuilt — the session was
   /// minimised, or the process was killed and relaunched.
   void _restore() {
-    final draft = LiveDraft.current;
+    final draft = _draft = LiveDraft.current;
     if (draft == null) return;
     final savedPlan = draft.data['exercise_plan'];
     if (savedPlan is List) {
@@ -1773,25 +1897,9 @@ class _LiveStrengthState extends State<LiveStrength> {
         }
       }
     }
-    final saved = draft.data['sets'];
-    if (saved is List) {
-      for (final e in saved) {
-        if (e is! Map) continue;
-        final k = e['k'];
-        if (k is! String) continue;
-        logged.add(LoggedSet(
-          k,
-          (e['reps'] as num?)?.toInt() ?? 0,
-          loadKg: (e['kg'] as num?)?.toDouble(),
-          rpe: (e['rpe'] as num?)?.toInt(),
-          restSec: (e['rest'] as num?)?.toInt(),
-          holdSec: (e['hold'] as num?)?.toInt(),
-          note: (e['note'] as String?) ?? '',
-          at: DateTime.fromMillisecondsSinceEpoch(
-              (e['at'] as num?)?.toInt() ?? 0),
-        ));
-        if (!plan.contains(k)) plan.add(k);
-      }
+    for (final e in loggedSetsFromDraft(draft.data['sets'])) {
+      logged.add(e);
+      if (!plan.contains(e.exerciseKey)) plan.add(e.exerciseKey);
     }
     if (plan.isEmpty) return;
     final savedIndex = (draft.data['exercise_index'] as num?)?.toInt();
@@ -1807,19 +1915,10 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// change rather than at finish: `saveStrengthSets` replaces by sequence, so
   /// re-sending the whole log is the same rows every time.
   void _persist() {
-    LiveDraft.current?.put('sets', [
-      for (final s in logged)
-        {
-          'k': s.exerciseKey,
-          'reps': s.reps,
-          'kg': s.loadKg,
-          'rpe': s.rpe,
-          'rest': s.restSec,
-          'hold': s.holdSec,
-          'note': s.note,
-          'at': s.at.millisecondsSinceEpoch,
-        },
-    ]);
+    // Ended elsewhere while a set was being edited: finish writes the log, and
+    // the draft and row now current are another session's.
+    if (_draft != null && !identical(LiveDraft.current, _draft)) return;
+    LiveDraft.current?.put('sets', loggedSetsToDraft(logged));
     _persistPlan();
     widget.onSets?.call(List.of(logged));
   }
@@ -1954,6 +2053,12 @@ class _LiveStrengthState extends State<LiveStrength> {
     _rest?.cancel();
     _rest = Timer.periodic(Motion.tick, (t) {
       if (!mounted) return;
+      // Ended elsewhere while a dialog holds the screen open: the rest is over
+      // with it, and says nothing.
+      if (_draft != null && !identical(LiveDraft.current, _draft)) {
+        t.cancel();
+        return;
+      }
       final left = _restLeftNow();
       if (left >= restLeft.value) {
         // A second went by and the rest did not get shorter: the phone clock
@@ -1986,7 +2091,6 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   void goExercise(int i) {
     if (i < 0 || i >= plan.length) return;
-    _clearRest();
     setState(() => index = i);
     _showNewestSet();
     _persistPlan();
@@ -2001,7 +2105,6 @@ class _LiveStrengthState extends State<LiveStrength> {
       recentKeys: _recentKeys,
     );
     if (!mounted || picked == null) return;
-    _clearRest();
     setState(() {
       if (!plan.contains(picked)) plan.add(picked);
       index = plan.indexOf(picked);
@@ -2024,7 +2127,6 @@ class _LiveStrengthState extends State<LiveStrength> {
     if (!mounted || picked == null || picked == plan[oldIndex]) return;
     // Read now: the band can log a set while the picker is open.
     final mayReplace = setsHere.isEmpty;
-    _clearRest();
     setState(() {
       final existing = plan.indexOf(picked);
       if (mayReplace) {
@@ -2236,7 +2338,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         final l = AppLocalizations.of(c);
         return _DurationSem(
           elapsed: elapsed,
-          label: l?.activityLiveDurationHeader ?? 'DURATION',
+          label: l?.activityLiveDurationHeader ?? 'Duration',
           minutes: l?.activityLengthMinutes(elapsed ~/ 60) ??
               '${elapsed ~/ 60} min',
           child: ExcludeSemantics(
@@ -3332,6 +3434,8 @@ class _LiveSwimState extends State<LiveSwim> {
   int poolLen = 25;
   int stroke = 0;
   final lapAt = <int>[]; // elapsed seconds at each lap
+  // Same instance until the laps change, so the clock tick skips the rows.
+  LapRows? _rows;
   static const strokes = ['Free', 'Back', 'Breast', 'Fly'];
   static const pools = [20, 25, 33, 50];
 
@@ -3415,7 +3519,10 @@ class _LiveSwimState extends State<LiveSwim> {
             counterButton(p, LucideIcons.minus, p.ink,
                 l?.activityLiveOneLapFewer ?? 'One lap fewer', () {
               if (lapAt.isEmpty) return;
-              setState(() => lapAt.removeLast());
+              setState(() {
+                lapAt.removeLast();
+                _rows = null;
+              });
               _persist();
             }),
             const SizedBox(width: S.x6),
@@ -3423,7 +3530,10 @@ class _LiveSwimState extends State<LiveSwim> {
               semanticLabel: l?.activityLiveAddALap ?? 'Add a lap',
               onTap: () {
                 HapticFeedback.mediumImpact();
-                setState(() => lapAt.add(elapsed));
+                setState(() {
+                  lapAt.add(elapsed);
+                  _rows = null;
+                });
                 _persist();
               },
               child: Container(
@@ -3452,7 +3562,10 @@ class _LiveSwimState extends State<LiveSwim> {
               alignment: WrapAlignment.center,
               children: [
                 for (final len in pools) ...[
-                  Pressable(
+                  Semantics(
+                    selected: poolLen == len,
+                    inMutuallyExclusiveGroup: true,
+                    child: Pressable(
                     semanticLabel:
                         l?.activityLiveMetrePoolLabel(len) ?? '$len metre pool',
                     // locked once a lap is in: it rescales every counted lap
@@ -3470,6 +3583,9 @@ class _LiveSwimState extends State<LiveSwim> {
                       decoration: BoxDecoration(
                           color:
                               poolLen == len ? p.wash(C.blue) : p.card2,
+                          border: poolLen == len
+                              ? Border.all(color: p.on(C.blue))
+                              : null,
                           borderRadius: R.rPill),
                       child: Text(
                         '$len ${uiText(context, 'm')}',
@@ -3478,7 +3594,7 @@ class _LiveSwimState extends State<LiveSwim> {
                                   ? p.on(C.blue)
                                   : p.ink2)),
                     ),
-                  ),
+                  )),
                 ],
               ]),
           const SizedBox(height: S.x5),
@@ -3497,7 +3613,7 @@ class _LiveSwimState extends State<LiveSwim> {
                         color: p.ink, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(height: S.x3),
-              LapRows(secs, C.blue),
+              _rows ??= LapRows(secs, C.blue),
               if (fastest != null) ...[
                 const SizedBox(height: S.x3),
                 Text(
@@ -3642,7 +3758,7 @@ class _LiveFlowState extends State<LiveFlow>
         final f = widget.feed?.call() ?? LiveFeed.none;
         return Column(children: [
           const SizedBox(height: S.x4),
-          bigNum(p, clock(elapsed), ''),
+          _spokenTime(l, elapsed, bigNum(p, clock(elapsed), '')),
           const SizedBox(height: S.x6),
           Container(
             height: 210,
@@ -3790,7 +3906,7 @@ class _LiveMatchState extends State<LiveMatch> {
         final f = widget.feed?.call() ?? LiveFeed.none;
         return Column(children: [
           const SizedBox(height: S.x4),
-          bigNum(p, clock(elapsed), ''),
+          _spokenTime(l, elapsed, bigNum(p, clock(elapsed), '')),
           const SizedBox(height: S.x6),
           Row(children: [
             Expanded(
@@ -3809,11 +3925,26 @@ class _LiveMatchState extends State<LiveMatch> {
           BigButton(l?.activityLiveEndSet ?? 'End set',
               color: widget.a.color,
               soft: true,
-              onTap: () => _score(() {
-                    sets.add((me, them));
-                    me = 0;
-                    them = 0;
-                  })),
+              // An empty board has no set in it.
+              onTap: me == 0 && them == 0
+                  ? null
+                  : () => _score(() {
+                        sets.add((me, them));
+                        me = 0;
+                        them = 0;
+                      })),
+          if (sets.isNotEmpty && me == 0 && them == 0) ...[
+            const SizedBox(height: S.x3),
+            BigButton(l?.activityLiveReopenSet ?? 'Reopen last set',
+                icon: LucideIcons.undo2,
+                color: widget.a.color,
+                soft: true,
+                onTap: () => _score(() {
+                      final last = sets.removeLast();
+                      me = last.$1;
+                      them = last.$2;
+                    })),
+          ],
           const SizedBox(height: S.x5),
           if (sets.isNotEmpty) ...[
             Align(
@@ -3892,6 +4023,40 @@ bool intervalOverlayAvailable(Activity a) => switch (archOf(a)) {
       _ => false, // strength, laps, match, interval
     };
 
+/// The strength log as [LiveDraft.data] keeps it; [loggedSetsFromDraft] reads
+/// it back.
+List<Map<String, Object?>> loggedSetsToDraft(List<LoggedSet> sets) => [
+      for (final s in sets)
+        {
+          'k': s.exerciseKey,
+          'reps': s.reps,
+          'kg': s.loadKg,
+          'rpe': s.rpe,
+          'rest': s.restSec,
+          'hold': s.holdSec,
+          'note': s.note,
+          'at': s.at.millisecondsSinceEpoch,
+        },
+    ];
+
+/// The strength log as the live screen wrote it to [LiveDraft.data].
+List<LoggedSet> loggedSetsFromDraft(Object? saved) => [
+      if (saved is List)
+        for (final e in saved)
+          if (e is Map && e['k'] is String)
+            LoggedSet(
+              e['k'] as String,
+              (e['reps'] as num?)?.toInt() ?? 0,
+              loadKg: (e['kg'] as num?)?.toDouble(),
+              rpe: (e['rpe'] as num?)?.toInt(),
+              restSec: (e['rest'] as num?)?.toInt(),
+              holdSec: (e['hold'] as num?)?.toInt(),
+              note: (e['note'] as String?) ?? '',
+              at: DateTime.fromMillisecondsSinceEpoch(
+                  (e['at'] as num?)?.toInt() ?? 0),
+            ),
+    ];
+
 /// The work/rest state machine behind interval sessions, shared by the
 /// full-screen [LiveInterval] and the [IntervalOverlay] that rides on a
 /// measured/route session. ONE engine so a run's intervals and a dedicated
@@ -3916,9 +4081,15 @@ class IntervalEngine {
   /// carries a real mean rather than the reading on screen when it ended.
   final _roundHr = <int>[];
 
+  /// The session second this engine has run up to. Trails the session clock
+  /// when ticks were delayed, and a restore makes up the difference.
+  int? _at;
+
   /// Restore mid-session state from the blob [toDraft] wrote (a resume or a
-  /// relaunch after a kill).
-  void restore(Object? saved) {
+  /// relaunch after a kill). [elapsed] is the session clock now: the seconds
+  /// that passed with no screen to tick them are run here, without cues.
+  void restore(Object? saved, {int? elapsed}) {
+    _at = elapsed;
     if (saved is! Map) return;
     round = (saved['round'] as num?)?.toInt() ?? round;
     work = saved['work'] != false;
@@ -3927,6 +4098,12 @@ class IntervalEngine {
       if (h is num) _roundHr.add(h.toInt());
     }
     done.addAll(roundsFromDraft(saved));
+    final at = (saved['at'] as num?)?.toInt();
+    if (at == null || elapsed == null) return;
+    _at = at;
+    for (var i = at; i < elapsed; i++) {
+      tick(null);
+    }
   }
 
   /// One second of the running clock. [hr] is this tick's reading, added to the
@@ -3934,6 +4111,8 @@ class IntervalEngine {
   /// caller then buzzes, gives haptic feedback and announces the new phase.
   /// Callers MUST NOT tick while the session is paused.
   bool tick(int? hr) {
+    final at = _at;
+    if (at != null) _at = at + 1;
     if (hr != null && hr > 0) _roundHr.add(hr);
     // Flip on the tick that reaches zero: a 45 s phase is 45 ticks, not 45 plus
     // a second parked on 00:00.
@@ -3959,7 +4138,9 @@ class IntervalEngine {
   /// Pips to draw: at least [rounds], more once the session has done more.
   int get pips => round > rounds ? round : rounds;
 
-  Map<String, Object?> toDraft() => {
+  /// [elapsed] stamps an engine that was never restored.
+  Map<String, Object?> toDraft({int? elapsed}) => {
+        'at': ?(_at ?? elapsed),
         'round': round,
         'work': work,
         'left': left,
@@ -3990,20 +4171,43 @@ class IntervalEngine {
 void _onFlip(IntervalEngine engine, BuildContext context,
     Future<void> Function()? buzz, bool? buzzOn) {
   HapticFeedback.mediumImpact();
+  // The planned rounds are done; the timer keeps going.
+  final planDone = engine.work && engine.round == engine.rounds + 1;
   // The phone is in a pocket mid-interval: the band is the cue that reaches you.
   if (buzz != null && (buzzOn ?? Prefs.getBool(Prefs.intervalBuzz, true))) {
     unawaited(buzz().catchError((_) {}));
+    // A second buzz, far enough from the first to be felt as two.
+    if (planDone) {
+      final d = LiveDraft.current;
+      unawaited(Future.delayed(Motion.secondBuzz, () async {
+        // Paused, finishing or finished since: nothing left to signal.
+        if (!identical(LiveDraft.current, d) ||
+            d?.pausedAt != null ||
+            LiveShellState._finishers > 0) {
+          return;
+        }
+        await buzz();
+      }).catchError((_) {}));
+    }
   }
-  if (liveCueAllowed()) {
+  // No "rest over" clip on that flip: it would say carry on.
+  if (!planDone && liveCueAllowed()) {
     unawaited(VoiceCues.say(engine.work ? 'rest_over' : 'rest'));
   }
   final l = AppLocalizations.of(context);
   say(
       context,
-      engine.work
-          ? (l?.activityLiveWorkWord ?? 'Work')
-          : (l?.activityLiveRestWord ?? 'Rest'));
+      planDone
+          ? (l?.activityLiveAllRoundsDone ?? 'All rounds done')
+          : engine.work
+              ? (l?.activityLiveWorkWord ?? 'Work')
+              : (l?.activityLiveRestWord ?? 'Rest'));
 }
+
+String _roundLabel(AppLocalizations? l, IntervalEngine e) => e.round > e.rounds
+    ? (l?.activityLiveRoundLabel(e.round) ?? 'ROUND ${e.round}')
+    : (l?.activityLiveRoundOfLabel(e.round, e.rounds) ??
+        'ROUND ${e.round} OF ${e.rounds}');
 
 class LiveInterval extends StatefulWidget {
   final Activity a;
@@ -4041,20 +4245,27 @@ class LiveInterval extends StatefulWidget {
 }
 
 class _LiveIntervalState extends State<LiveInterval> {
-  // ponytail: the round position lives on the draft (written on every phase
-  // flip and on dispose), so a minimise resumes where it left off. The
-  // countdown does not run while the screen is gone; derive it from the
-  // draft's clock if that ever matters.
+  // The round position lives on the draft with the session clock it was
+  // written at, so a minimise is caught up on return. No cues while away.
   late final _engine = IntervalEngine(
       workSec: widget.workSec, restSec: widget.restSec, rounds: widget.rounds);
   Timer? _t;
+  // Bumped per engine tick: only the body follows it, not the whole screen.
+  final _ticked = ValueNotifier<int>(0);
+  // The session these rounds belong to. It can end elsewhere while a dialog
+  // holds the screen open, and the rounds end with it.
+  final _host = LiveDraft.current;
 
   @override
   void initState() {
     super.initState();
-    _engine.restore(LiveDraft.current?.data['interval']);
+    _engine.restore(_host?.data['interval'], elapsed: _host?.elapsedSec);
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
+      if (_host != null && !identical(LiveDraft.current, _host)) {
+        _t?.cancel();
+        return;
+      }
       // PAUSE STOPS THE INTERVAL ENGINE. Without this the countdown kept
       // running while the session was paused: it buzzed and announced
       // "Work"/"Rest" at a phone in your pocket, advanced the round pips, and
@@ -4069,7 +4280,7 @@ class _LiveIntervalState extends State<LiveInterval> {
       if (_engine.tick(widget.feed?.call().hr)) {
         _onFlip(_engine, context, widget.buzz, widget.buzzOn);
       }
-      setState(() {});
+      _ticked.value++;
       // Phase flips and every fifth second: a kill replays at most 4 s, and
       // the whole draft is not re-encoded and written on every tick.
       if (_engine.left % 5 == 0 ||
@@ -4079,12 +4290,14 @@ class _LiveIntervalState extends State<LiveInterval> {
     });
   }
 
-  void _persist() => LiveDraft.current?.put('interval', _engine.toDraft());
+  void _persist() =>
+      _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
 
   @override
   void dispose() {
     _t?.cancel();
     _persist();
+    _ticked.dispose();
     super.dispose();
   }
 
@@ -4102,7 +4315,9 @@ class _LiveIntervalState extends State<LiveInterval> {
           widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
           widget.private,
           rounds: _engine.done),
-      body: (ctx, elapsed) {
+      body: (_, elapsed) => ValueListenableBuilder<int>(
+          valueListenable: _ticked,
+          builder: (ctx, _, _) {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
         final f = widget.feed?.call() ?? LiveFeed.none;
@@ -4113,7 +4328,7 @@ class _LiveIntervalState extends State<LiveInterval> {
         final pips = _engine.pips;
         return Column(children: [
           const SizedBox(height: S.x5),
-          Text(l?.activityLiveRoundLabel(round) ?? 'ROUND $round',
+          Text(_roundLabel(l, _engine),
               style: F.over.copyWith(color: p.ink3)),
           const SizedBox(height: S.x4),
           Text(clock(left), style: F.n48.copyWith(color: p.on(col))),
@@ -4169,7 +4384,7 @@ class _LiveIntervalState extends State<LiveInterval> {
           const SizedBox(height: S.x6),
           LiveHeart(f),
         ]);
-      },
+      }),
     );
   }
 }
@@ -4213,7 +4428,10 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
   @override
   void initState() {
     super.initState();
-    _engine.restore(_host?.data['interval']);
+    _engine.restore(_host?.data['interval'], elapsed: _host?.elapsedSec);
+    // Written back at once: Finish reads the draft, and a paused overlay
+    // never ticks to save the rounds it just caught up.
+    _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
     _t = Timer.periodic(Motion.tick, (_) {
       if (!mounted) return;
       if (_host != null && !identical(LiveDraft.current, _host)) {
@@ -4229,7 +4447,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
       setState(() {});
       if (_engine.left % 5 == 0 ||
           _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
-        _host?.put('interval', _engine.toDraft());
+        _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
       }
     });
   }
@@ -4237,7 +4455,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
   @override
   void dispose() {
     _t?.cancel();
-    _host?.put('interval', _engine.toDraft());
+    _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
     super.dispose();
   }
 
@@ -4250,7 +4468,7 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
     return Surface(
       child: Column(children: [
         Row(children: [
-          Text(l?.activityLiveRoundLabel(_engine.round) ?? 'ROUND ${_engine.round}',
+          Text(_roundLabel(l, _engine),
               style: F.over.copyWith(color: p.ink3)),
           const Spacer(),
           Text(

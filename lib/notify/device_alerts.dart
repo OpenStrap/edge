@@ -146,6 +146,8 @@ class DeviceAlerts {
   }
 
   int _armedMask = _allArmed; // which levels may still raise an alert
+  int? _lowDroppedSec; // when the gate last refused the low alert
+  static const int _lowRetrySec = 60; // then leave it alone this long
   bool? _wasCharging; // previous charging state (null = not seen yet)
   bool? _onChargerForLow; // last fresh charging state, for the low-battery gate
   bool _cancelledForOff = false; // already cleared the card for this off-state
@@ -183,9 +185,15 @@ class DeviceAlerts {
   /// smaller time scale.
   Future<void> _queue = Future<void>.value();
 
-  DeviceAlerts({DeviceAlertSink? sink, DeviceAlertStore? store})
+  final DateTime Function() _now;
+
+  DeviceAlerts(
+      {DeviceAlertSink? sink,
+      DeviceAlertStore? store,
+      @visibleForTesting DateTime Function()? now})
       : _notes = sink ?? const _NotificationCenterSink(),
-        _store = store ?? const _PrefsDeviceAlertStore();
+        _store = store ?? const _PrefsDeviceAlertStore(),
+        _now = now ?? DateTime.now;
 
   /// Completes when all queued alert work has settled. Tests only.
   @visibleForTesting
@@ -248,6 +256,7 @@ class DeviceAlerts {
   /// the mutation can't interleave an in-flight decision.
   void refreshThreshold() {
     _queue = _queue.then((_) async {
+      _lowDroppedSec = null; // settings changed: ask the gate again now
       _levels = await _readLevels();
     }).catchError((_) {
       // A stale threshold for one drain beats breaking the state pipeline.
@@ -262,6 +271,7 @@ class DeviceAlerts {
     _queue = _queue.then((_) async {
       _wasCharging = null;
       _onChargerForLow = null;
+      _lowDroppedSec = null;
       _armedMask = _allArmed;
       await _io(() => _store.writeInt(_kLowArmedMask, _allArmed));
     }).catchError((_) {});
@@ -273,7 +283,7 @@ class DeviceAlerts {
   /// (see DeviceState.chargingTs) — the signal that separates a live plug-in
   /// from a replayed one.
   void onDeviceState({double? batteryPct, bool? charging, int? chargingTs}) {
-    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final nowSec = _now().millisecondsSinceEpoch ~/ 1000;
     _queue = _queue.then((_) async {
       _restored ??= _restore();
       await _restored;
@@ -388,7 +398,11 @@ class DeviceAlerts {
     // spent by ONE alert: a drain the app only saw at 12% has crossed 30% and
     // 15% together, and two notes about one reading is noise.
     var crossedMask = 0;
-    if (batteryPct != null && onCharger != true) {
+    // A level the gate just refused waits [_lowRetrySec] before it asks again.
+    // abs: a wall clock set backwards must not stall the retry.
+    final retryDue = _lowDroppedSec == null ||
+        (nowSec - _lowDroppedSec!).abs() >= _lowRetrySec;
+    if (batteryPct != null && onCharger != true && retryDue) {
       for (final level in _levels) {
         final i = choices.indexOf(level);
         if (i < 0) continue;
@@ -480,7 +494,10 @@ class DeviceAlerts {
         // present this alert later. Spending the once-per-drain latch on it
         // means the user is never told the band is flat for the rest of this
         // drain (re-arming needs a recovery past the level or a charger), so
-        // put the levels back and let the next state update try again.
+        // put the levels back and try again on a later state update, spaced
+        // out: these arrive about once a second and each attempt costs two
+        // disk writes.
+        _lowDroppedSec = nowSec;
         armedMask |= crossedMask;
         _armedMask = armedMask;
         await _io(() => _store.writeInt(_kLowArmedMask, armedMask));

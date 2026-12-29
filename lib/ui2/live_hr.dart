@@ -149,12 +149,19 @@ class LiveHrCard extends StatelessWidget {
                     final source = id == null ? null
                         : ranked.firstWhereOrNull((s) => deviceIdOf(s) == id);
                     final label = source?.displayName(c) ?? (l?.devicesLive ?? 'LIVE');
-                    return Pressable(
-                onTap: () => app.showLiveHrFrom(_nextDevice(app, ranked, id)),
-                      semanticLabel:
-                          l?.liveHrShowingDeviceSemantics(label) ??
-                          'Showing $label. Tap to switch device.',
-                      child: Pill(label, C.red, icon: LucideIcons.radio),
+                    // A device name is any length: cap it so the pill's
+                    // ellipsis applies and the number keeps its room.
+                    return ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxWidth: MediaQuery.sizeOf(c).width * .4),
+                      child: Pressable(
+                        onTap: () =>
+                            app.showLiveHrFrom(_nextDevice(app, ranked, id)),
+                        semanticLabel:
+                            l?.liveHrShowingDeviceSemantics(label) ??
+                            'Showing $label. Tap to switch device.',
+                        child: Pill(label, C.red, icon: LucideIcons.radio),
+                      ),
                     );
                   },
                 )

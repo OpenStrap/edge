@@ -150,7 +150,15 @@ class RouteMap extends CustomPainter implements GuidePlot {
 
   @override
   bool shouldRepaint(covariant RouteMap o) =>
-      o.pts != pts || o.pace != pace || o.live != live || o.gaps != gaps;
+      o.pts != pts ||
+      o.pace != pace ||
+      o.live != live ||
+      o.gaps != gaps ||
+      o.slow != slow ||
+      o.fast != fast ||
+      o.pinStart != pinStart ||
+      o.pinEnd != pinEnd ||
+      o.pinInk != pinInk;
 }
 
 /// ════════ ELEVATION ── the defining object for hiking

@@ -80,7 +80,7 @@ void main() {
       final pill = find.byKey(const ValueKey('device-slot-pill'));
       expect(find.descendant(of: pill, matching: find.text('Workouts only')), findsOneWidget);
       expect(find.descendant(of: pill, matching: find.text('Every day')), findsNothing);
-      expect(_opacityOf(t, 'everyDay'), 0.28);
+      expect(_opacityOf(t, 'everyDay'), 0.6);
       expect(_opacityOf(t, 'workoutsOnly'), 1);
     });
 
@@ -117,9 +117,9 @@ void main() {
       await pumpPair(t, _card(kOura, DeviceSlot.everyDay), size: const Size(412, 1400));
       final pill = find.byKey(const ValueKey('device-slot-pill'));
       expect(find.descendant(of: pill, matching: find.text('Every day')), findsOneWidget);
-      expect(_opacityOf(t, 'workoutsOnly'), 0.28);
+      expect(_opacityOf(t, 'workoutsOnly'), 0.6);
       expect(_opacityOf(t, 'everyDay'), 1);
-      const note = 'Fills days without your WHOOP. Experimental, so switch it on below.';
+      const note = 'Experimental. While it is your active wearable, it fills days that have no band data.';
       expect(find.text(note), findsOneWidget);
       expect(find.text('Turn on “Use during workouts” to record heart rate while you work out.'), findsNothing);
       // Orange, not the grey of the strap's note.
@@ -230,6 +230,29 @@ void main() {
       expect(find.byKey(const ValueKey('device-slot-card')), findsOneWidget);
       expect(find.byType(DeviceUseSwitch), findsOneWidget);
       expect(find.textContaining('Tier'), findsNothing);
+    });
+
+    // catches: a stored sensor battery that no row shows, and a device that
+    // reads its history back labelled as a live listen.
+    testWidgets('a sensor’s page shows its stored battery and says what a sync does',
+        (t) async {
+      HealthSource src(String family, {double? battery}) => HealthSource(
+          name: 'Device',
+          kind: 'Device',
+          tier: SourceTier.wristOptical,
+          icon: Icons.watch,
+          batteryPct: battery,
+          deviceId: '$family-0a1b2c3d',
+          family: family);
+      await pumpPair(t, DeviceDetailView(src('garmin', battery: 64), onSync: () {}),
+          size: const Size(412, 2400));
+      expect(find.text('Battery'), findsOneWidget);
+      expect(find.text('64%'), findsOneWidget);
+      expect(find.text('Fetch whatever it has been holding'), findsOneWidget);
+      await pumpPair(t, DeviceDetailView(src('coros'), onSync: () {}),
+          size: const Size(412, 2400));
+      expect(find.text('Battery'), findsNothing);
+      expect(find.text('Listen for whatever it sends right now'), findsOneWidget);
     });
 
     testWidgets('a band’s page does not get the card', (t) async {

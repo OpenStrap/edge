@@ -27,7 +27,6 @@ void main() {
   BatteryForecast forecast({required DateTime empty, double? atWake}) =>
       BatteryForecast(
         samplesUsed: 6,
-        spanUsed: const Duration(hours: 3),
         drainPctPerHour: 4.1,
         currentPct: 20,
         predictedPctAtWake: atWake,

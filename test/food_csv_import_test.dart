@@ -196,6 +196,20 @@ void main() {
     expect(r.entries[1].date, '2026-05-06');
   });
 
+  test('one day-first date settles the order for the whole file', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name\n05/03/2026,Lunch,A\n25/03/2026,Lunch,B\n');
+    expect(r.entries[0].date, '2026-03-05');
+    expect(r.entries[1].date, '2026-03-25');
+  });
+
+  test('a row that is no date does not settle the order', () {
+    final r = parseFoodCsv(
+        'Date,Meal,Name\n03/04/2026,Lunch,A\n31/02/2026,Lunch,B\n');
+    expect(r.entries.single.date, '2026-03-04');
+    expect(r.skipped, 1);
+  });
+
   test('a semicolon-separated file is refused, not mis-parsed', () {
     final r = parseFoodCsv('Date;Name;Calories\n2026-03-05;Oats;300\n');
     expect(r.ok, isFalse);
@@ -291,6 +305,30 @@ void main() {
       final rows = await NutritionDb.entriesForDay(db, '2026-03-05');
       expect(rows.length, 3);
       expect(rows.any((e) => e.id == 'mine'), isTrue);
+    });
+
+    test('a day-first file replaces the rows it was once misdated under',
+        () async {
+      final db = await LocalDb.instance;
+      const row = '05/03/2026,Lunch,Apple', proof = '25/03/2026,Lunch,Pear';
+      // Each row in a file of its own reads as it did before.
+      await importFoodCsv('Date,Meal,Name\n$row\n');
+      await importFoodCsv('Date,Meal,Name\n$proof\n');
+      expect(await NutritionDb.entriesForDay(db, '2026-05-03'), hasLength(1));
+      await importFoodCsv('Date,Meal,Name\n$row\n$proof\n');
+      expect(await NutritionDb.entriesForDay(db, '2026-05-03'), isEmpty);
+      expect(await NutritionDb.entriesForDay(db, '2026-03-05'), hasLength(1));
+      expect(await NutritionDb.entriesForDay(db, '2026-03-25'), hasLength(1));
+    });
+
+    test('a day-first file leaves the same row of a month-first file alone',
+        () async {
+      final db = await LocalDb.instance;
+      await importFoodCsv('Date,Meal,Name\n03/04/2026,Lunch,Bread\n');
+      await importFoodCsv('Date,Meal,Name\n'
+          '25/03/2026,Lunch,Apple\n03/04/2026,Lunch,Bread\n');
+      expect(await NutritionDb.entriesForDay(db, '2026-03-04'), hasLength(1));
+      expect(await NutritionDb.entriesForDay(db, '2026-04-03'), hasLength(1));
     });
   });
 }

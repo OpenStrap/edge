@@ -9,6 +9,7 @@
 // by the profile goldens.
 
 import 'package:clock/clock.dart';
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -76,6 +77,40 @@ void main() {
               state: AlarmArmState.confirmed,
               now: DateTime(2026, 8, 22, 9))));
       expect(find.text('Later today'), findsOneWidget);
+    });
+  });
+
+  group('a band alarm the list no longer has', () {
+    setUp(() => ClockFormatController.seed(ClockFormat.h24));
+    tearDown(ClockFormatController.debugReset);
+
+    Future<void> pump(WidgetTester t, {required bool enabled}) =>
+        t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                armedAt: DateTime(2026, 8, 22, 21),
+                state: AlarmArmState.confirmed,
+                now: DateTime(2026, 8, 22, 9),
+                alarms: [
+              AlarmItem(
+                  id: 'a',
+                  hour: 21,
+                  minute: 0,
+                  weekdaysMask: kAlarmWeekendsMask,
+                  enabled: enabled)
+            ])));
+
+    testWidgets('is called old once it is turned off', (t) async {
+      await pump(t, enabled: false);
+      expect(find.text('The band still has an old alarm'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
+    });
+
+    testWidgets('is not while it is on', (t) async {
+      await pump(t, enabled: true);
+      expect(find.text('The band still has an old alarm'), findsNothing);
+      // Confirmed is said once, by the pill; no card repeats it.
+      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
     });
   });
 
@@ -229,6 +264,30 @@ void main() {
       // a second queued message would still be showing here.
       await step(6000);
       expect(find.text('Buzz sent to the band'), findsNothing);
+    });
+
+    testWidgets('turning every alarm off asks first', (t) async {
+      var offs = 0;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              armedAt: DateTime(2026, 8, 23, 6, 30),
+              state: AlarmArmState.confirmed,
+              connected: true,
+              now: DateTime(2026, 8, 22, 9),
+              onDisableAll: () async => offs++)));
+      final button = find.text('Turn off all alarms');
+      await t.ensureVisible(button);
+      await t.pumpAndSettle();
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep them'));
+      await t.pumpAndSettle();
+      expect(offs, 0);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Turn off all'));
+      await t.pumpAndSettle();
+      expect(offs, 1);
     });
 
     testWidgets('the fall-back-asleep row shows only with an alarm on',
@@ -422,7 +481,82 @@ void main() {
       expect(saved, isNotNull);
       expect(saved!.label, 'Renamed');
       expect(saved!.enabled, isFalse);
+      expect(find.text('Alarm sent to the band'), findsNothing);
     });
+
+    testWidgets('a new time on a disabled alarm switches it on', (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'spent',
+                  hour: 7,
+                  minute: 0,
+                  weekdaysMask: kAlarmOneTime,
+                  onceDate: '2026-12-14',
+                  enabled: false,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('07:00'));
+      await t.pumpAndSettle();
+      t
+          .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+          .onDateTimeChanged(DateTime(2000, 1, 15, 6, 30));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved!.enabled, isTrue);
+      expect(saved!.minute, 30);
+      expect(saved!.onceDate, '2026-12-15');
+      expect(find.text('Alarm sent to the band'), findsOneWidget);
+    });
+
+    // A spent alarm shows its next day, not the stored one.
+    for (final (stored, shown) in [
+      ('2026-12-16', '2026-12-16'),
+      ('2026-12-10', '2026-12-15'),
+    ]) {
+      testWidgets('confirming the shown date leaves an off alarm off ($stored)',
+          (t) async {
+        AlarmItem? saved;
+        await t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                connected: true,
+                now: DateTime(2026, 12, 14, 9),
+                alarms: [
+                  AlarmItem(
+                    id: 'off',
+                    hour: 7,
+                    minute: 0,
+                    weekdaysMask: kAlarmOneTime,
+                    onceDate: stored,
+                    enabled: false,
+                  ),
+                ],
+                onSaveAlarm: (a) async => saved = a)));
+
+        await t.tap(find.text('07:00'));
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('Date'));
+        await t.tap(find.text('Date'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('OK'));
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('Save'));
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+
+        expect(saved!.onceDate, shown);
+        expect(saved!.enabled, isFalse);
+      });
+    }
 
     testWidgets('failed swipe-to-delete keeps row intact without crashing',
         (t) async {

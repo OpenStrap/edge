@@ -68,7 +68,7 @@ bool _hasArea(List<LatLng> pts) {
 /// The card picks the map or the painted route on this, so a path of NaN
 /// fixes falls back to the painter instead of an empty box.
 bool hasMappableRoute(List<RouteVertex> v) =>
-    v.where((x) => _finite(x.pos)).length > 1;
+    v.where((x) => _finite(x.pos)).skip(1).isNotEmpty;
 
 class LiveRouteMap extends StatefulWidget {
   const LiveRouteMap({super.key, required this.vertices, this.current});
@@ -91,7 +91,9 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
 
   List<RouteVertex>? _builtFrom;
   bool? _builtDark;
-  List<Polyline> _lines = const [];
+  // The layer itself, not just its lines: flutter_map drops its projected and
+  // simplified points whenever it gets a new PolylineLayer widget.
+  Widget _lines = const SizedBox.shrink();
   // Unrolled points, cached on the same identity as _lines: the 1 Hz parent
   // rebuild must not re-walk the whole route when no fix arrived.
   List<RouteVertex>? _ptsFrom;
@@ -103,6 +105,11 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
   // one is made on each mount. `silenceExceptions` turns a failed fetch into a
   // transparent tile instead of an error in the zone handler.
   NetworkTileProvider? _tiles;
+
+  // The whole map, kept while nothing it draws changed. The parent rebuilds at
+  // 1 Hz, and new MapOptions make flutter_map rebuild every layer, tiles too.
+  Widget? _mapW;
+  (List<RouteVertex>, LatLng?, bool, bool)? _mapKey;
 
   @override
   void dispose() {
@@ -202,6 +209,73 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
     });
   }
 
+  Widget _buildMap(P p, bool retina) {
+    final w = _w, pts = _pts;
+    final tiles = _tiles ??= NetworkTileProvider(
+      silenceExceptions: true,
+      headers: {'User-Agent': kTileUserAgent},
+    );
+    final area = _area;
+    final cur = widget.current == null ? null : w(widget.current!);
+    Widget layer = TileLayer(
+      urlTemplate: _tileUrl,
+      subdomains: const ['a', 'b', 'c', 'd'],
+      userAgentPackageName: 'wtf.openstrap.openstrap_edge',
+      tileProvider: tiles,
+      maxNativeZoom: _maxNativeZoom,
+      retinaMode: retina,
+    );
+    if (p.dark) {
+      layer = ColorFiltered(
+        colorFilter: mapTileFilter(C.mapFloor, C.mapCeil),
+        child: layer,
+      );
+    }
+    return FlutterMap(
+      mapController: _map,
+      options: MapOptions(
+        initialCameraFit: area
+            ? CameraFit.coordinates(
+                coordinates: pts,
+                padding: const EdgeInsets.all(28),
+                maxZoom: _maxAutoZoom,
+              )
+            : null,
+        initialCenter: pts.first,
+        initialZoom: 15,
+        minZoom: 3,
+        interactionOptions: const InteractionOptions(
+          // Two fingers only: a one-finger swipe scrolls the page, not the map.
+          flags: InteractiveFlag.pinchZoom | InteractiveFlag.pinchMove,
+        ),
+        onPositionChanged: (_, gesture) {
+          if (gesture && !_userPanned) setState(() => _userPanned = true);
+        },
+      ),
+      children: [
+        layer,
+        _lines,
+        if (cur != null && _finite(cur))
+          MarkerLayer(
+            markers: [
+              Marker(
+                point: cur,
+                width: 22,
+                height: 22,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: C.red,
+                    border: Border.all(color: p.card, width: 3),
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = P.of(context);
@@ -216,10 +290,10 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
       _area = _hasArea(_pts);
       _ptsFrom = widget.vertices;
     }
-    final w = _w, pts = _pts;
     // A NaN coordinate crashes the tile layer at build, so it never gets one.
-    if (pts.length < 2) {
+    if (_pts.length < 2) {
       _tiles = null;
+      _mapW = null;
       return const SizedBox.shrink();
     }
     // A theme flip remounts the TileLayer (ColorFiltered wrap), which disposes
@@ -228,75 +302,22 @@ class _LiveRouteMapState extends State<LiveRouteMap> {
     if (!identical(_builtFrom, widget.vertices) || _builtDark != p.dark) {
       _builtFrom = widget.vertices;
       _builtDark = p.dark;
-      _lines = _build(widget.vertices, p, w);
+      // unrolled longitudes pass 180, which default culling would drop
+      _lines = PolylineLayer(
+        polylines: _build(widget.vertices, p, _w),
+        cullingMargin: null,
+      );
     }
     _follow();
-    final tiles = _tiles ??= NetworkTileProvider(
-      silenceExceptions: true,
-      headers: {'User-Agent': kTileUserAgent},
-    );
-    final area = _area;
-    final cur = widget.current == null ? null : w(widget.current!);
-    Widget layer = TileLayer(
-      urlTemplate: _tileUrl,
-      subdomains: const ['a', 'b', 'c', 'd'],
-      userAgentPackageName: 'wtf.openstrap.openstrap_edge',
-      tileProvider: tiles,
-      maxNativeZoom: _maxNativeZoom,
-      retinaMode: RetinaMode.isHighDensity(context),
-    );
-    if (p.dark) {
-      layer = ColorFiltered(
-        colorFilter: mapTileFilter(C.mapFloor, C.mapCeil),
-        child: layer,
-      );
+    final retina = RetinaMode.isHighDensity(context);
+    final key = (widget.vertices, widget.current, p.dark, retina);
+    if (_mapW == null || _mapKey != key) {
+      _mapKey = key;
+      _mapW = _buildMap(p, retina);
     }
     return Stack(
       children: [
-        FlutterMap(
-          mapController: _map,
-          options: MapOptions(
-            initialCameraFit: area
-                ? CameraFit.coordinates(
-                    coordinates: pts,
-                    padding: const EdgeInsets.all(28),
-                    maxZoom: _maxAutoZoom,
-                  )
-                : null,
-            initialCenter: pts.first,
-            initialZoom: 15,
-            minZoom: 3,
-            interactionOptions: const InteractionOptions(
-              // Two fingers only: a one-finger swipe scrolls the page, not the map.
-              flags: InteractiveFlag.pinchZoom | InteractiveFlag.pinchMove,
-            ),
-            onPositionChanged: (_, gesture) {
-              if (gesture && !_userPanned) setState(() => _userPanned = true);
-            },
-          ),
-          children: [
-            layer,
-            // unrolled longitudes pass 180, which default culling would drop
-            PolylineLayer(polylines: _lines, cullingMargin: null),
-            if (cur != null && _finite(cur))
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: cur,
-                    width: 22,
-                    height: 22,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: C.red,
-                        border: Border.all(color: p.card, width: 3),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-          ],
-        ),
+        _mapW!,
         Positioned(
           right: 6,
           bottom: 4,

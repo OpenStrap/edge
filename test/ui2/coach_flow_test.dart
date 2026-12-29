@@ -89,7 +89,7 @@ Finder _row(String title) =>
     find.byWidgetPredicate((w) => w is SetRow && w.title == title);
 Finder _field(String label) => find.descendant(
   of: find.ancestor(
-    of: find.text(label.toUpperCase()),
+    of: find.text(label),
     matching: find.byType(OsTextField),
   ),
   matching: find.byType(TextField),
@@ -302,6 +302,10 @@ void main() {
       expect(
         find.textContaining('Test provider unavailable', findRichText: true),
         findsOneWidget,
+      );
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller?.text,
+        'Please try again',
       );
       await _send(t, 'Is the provider back?');
       expect(

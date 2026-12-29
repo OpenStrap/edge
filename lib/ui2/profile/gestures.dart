@@ -95,7 +95,7 @@ class BandGesturesView extends StatelessWidget {
                     ),
                   ),
                 ),
-                settingsGroup(c, l?.gesturesItDoesTitle ?? 'It does', [
+                settingsGroup(c, l?.gesturesItDoesTitle ?? 'Action', [
                   for (final a in offered)
                     _ActionRow(
                       action: a,
@@ -162,7 +162,7 @@ class _ActionRow extends StatelessWidget {
           ),
           const SizedBox(width: S.x2),
           Icon(selected ? LucideIcons.check : LucideIcons.circle,
-              size: 17, color: selected ? p.on(C.indigo) : p.line),
+              size: 17, color: selected ? p.on(C.indigo) : p.ink3),
         ]),
       ),
     );

@@ -56,6 +56,7 @@ class ScrollHint extends StatefulWidget {
 
 class _ScrollHintState extends State<ScrollHint> {
   double _after = 0;
+  final _childKey = GlobalKey();
 
   // Both notifications are needed and neither substitutes for the other.
   // `ScrollNotification` covers the finger; `ScrollMetricsNotification` covers
@@ -86,23 +87,17 @@ class _ScrollHintState extends State<ScrollHint> {
         child: TweenAnimationBuilder<double>(
           tween: Tween<double>(end: (_after / _tail).clamp(0.0, 1.0)),
           duration: motion(c, Motion.fast),
-          child: widget.child,
+          child: KeyedSubtree(key: _childKey, child: widget.child),
           builder: (c, t, child) {
-            // The mask stays MOUNTED at rest, drawing a fully opaque gradient
-            // over the row, rather than being lifted off when there is nothing
-            // to say. Returning the bare child at t == 0 was the first version
-            // and it is a trap: it moves the scrollable to a different slot in
-            // the tree, so Flutter remounts it, the fresh ScrollPosition
-            // starts at offset 0, and the row you had just scrolled to the end
-            // of springs back to the start — which reports content off the
-            // edge again, which brings the mask back, which remounts it again.
-            // The hint has to be able to vanish without the row moving under
-            // it, so what varies is the gradient, never the shape of the tree.
+            // No mask at rest: a ShaderMask is a saveLayer even when its
+            // gradient is opaque. Lifting it moves the scrollable to another
+            // slot, so [_childKey] carries its State across; without that it
+            // remounts at offset 0 and the row springs back to the start.
             // Covered by 'keeps its place when the hint goes away'.
             return Stack(
               fit: StackFit.passthrough,
               children: [
-                ShaderMask(
+                if (t == 0) child! else ShaderMask(
                   blendMode: BlendMode.dstIn,
                   shaderCallback: (r) => LinearGradient(
                     begin: Alignment.centerLeft,

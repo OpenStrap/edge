@@ -7,7 +7,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
-import 'package:intl/intl.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
@@ -73,16 +72,6 @@ String streakLocaleOf(BuildContext c) =>
 /// [localizedDate], which loads the date symbols on first use.
 String streakMonthName(String code, DateTime d) =>
     localizedDate(d, code, pattern: 'MMM');
-
-/// "22 Jun - 19 Dec 2026". The year is printed once, at the end, when both
-/// dates fall in the same year; otherwise each date carries its own.
-String streakDateRange(BuildContext c, DateTime a, DateTime b) {
-  final end = displayDate(c, b); // also loads the date symbols
-  if (a.year != b.year) return '${displayDate(c, a)} \u2013 $end';
-  final code = streakLocaleOf(c);
-  final locale = DateFormat.localeExists(code) ? code : 'en';
-  return '${DateFormat.MMMd(locale).format(a)} \u2013 $end';
-}
 
 /// A numeral style held to the owner's letter-spacing floor of -0.02em. The
 /// shipped F.n* numerals track tighter than that at the larger steps.

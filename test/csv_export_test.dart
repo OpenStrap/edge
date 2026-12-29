@@ -626,5 +626,49 @@ void main() {
         LocalDb.debugJson1 = null;
       }
     });
+
+    test('a ranged sleep and heart-rate export match the full one', () async {
+      // Newest stamps: see the test above. 25 days crosses a slice boundary.
+      final days = [
+        for (var i = 1; i <= 25; i++) '2026-04-${'$i'.padLeft(2, '0')}',
+      ];
+      for (var i = 0; i < days.length; i++) {
+        await LocalDb.putDayResult(
+          dayId: days[i],
+          algoVersion: kAlgoVersion,
+          payloadJson: jsonEncode({
+            'series': {
+              'hypnogram': [
+                {'start': i, 'end': i + 1, 'stage': 'rem'},
+              ],
+              'hr_curve': [
+                {'t': 1775000000 + i * 86400, 'v': 60},
+              ],
+            },
+          }),
+          windowJson: '{}',
+        );
+      }
+      final sleep = kCsvExportSets.firstWhere((s) => s.name == 'sleep');
+      final ranged = await exportCsvFiles([sleep],
+          now: DateTime(2028, 1, 1), from: days[2], to: days[4]);
+      final dates = (await File(ranged.paths.single).readAsString())
+          .trim()
+          .split('\n')
+          .skip(1)
+          .map((l) => l.split(',').first);
+      expect(dates, days.sublist(2, 5));
+
+      final path = await exportHeartRateCsv(days.first, days.last,
+          now: DateTime(2028, 1, 2));
+      final bytes = await File(path!).readAsBytes();
+      expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
+      final lines = utf8.decode(bytes).trim().split('\n');
+      expect(lines, hasLength(26), reason: 'one header, one row per day');
+      expect(lines.where((l) => l.startsWith('timestamp,')), hasLength(1),
+          reason: 'only the first slice carries the header');
+      expect(lines.skip(1).map((l) => int.parse(l.split(',').first)),
+          [for (var i = 0; i < 25; i++) 1775000000 + i * 86400]);
+    });
   });
 }

@@ -35,6 +35,49 @@ Future<AppState> _fresh() async {
 }
 
 void main() {
+  testWidgets('a failed retry sits above the reports of what landed',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 6000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        home: WelcomeView(
+            onNew: () {},
+            onImport: () {},
+            onContinue: () {},
+            outcome: const ImportOutcome(
+                source: 'Journal CSV', rejectedRows: ['line 2: bad date']),
+            landed: const [
+          ImportOutcome(source: 'Backup', days: 3),
+          ImportOutcome(source: 'Vendor CSV export', days: 30),
+        ])));
+    expect(find.byType(ImportReport), findsNWidgets(3));
+    expect(find.textContaining('line 2: bad date'), findsOneWidget);
+    expect(find.text('3 days imported'), findsOneWidget);
+    expect(find.text('30 days imported'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
+  });
+
+  testWidgets('a later import that rebuilt the trends clears the old warning',
+      (tester) async {
+    tester.view.physicalSize = const Size(1200, 6000);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    const failed = ImportOutcome(source: 'Backup', days: 3, rollupError: 'boom');
+    Future<void> show(ImportOutcome later) => tester.pumpWidget(MaterialApp(
+        home: WelcomeView(
+            onNew: () {},
+            onImport: () {},
+            onContinue: () {},
+            landed: [later, failed])));
+
+    await show(const ImportOutcome(source: 'Journal CSV', journalRows: 2));
+    expect(find.textContaining('Re-analyze everything'), findsOneWidget);
+    await show(const ImportOutcome(source: 'Backup', days: 5));
+    expect(find.textContaining('Re-analyze everything'), findsNothing);
+    expect(find.text('3 days imported'), findsOneWidget);
+  });
+
   testWidgets('a lossy onboarding import stays on its report until Continue',
       (tester) async {
     final app = await _fresh();
@@ -46,6 +89,10 @@ void main() {
         rollupError: 'boom');
     final hold = await settleOnboardImport(app, o);
     expect(hold, isTrue);
+    // On record already, so a restart before Continue does not start over.
+    expect(
+        (await SharedPreferences.getInstance()).getString('onboarding_choice'),
+        'imported');
     await tester.pumpWidget(ChangeNotifierProvider<AppState>.value(
         value: app, child: MaterialApp(home: _Gate(o, holding: hold))));
     await tester.pump();
@@ -62,13 +109,13 @@ void main() {
     expect(find.text('PAIRING:pairing'), findsOneWidget);
   });
 
-  testWidgets('a clean onboarding import moves straight on to pairing',
+  testWidgets('a clean onboarding import is confirmed before pairing',
       (tester) async {
     final app = await _fresh();
     addTearDown(app.dispose);
     const o = ImportOutcome(source: 'OpenStrap backup', days: 30);
-    expect(await settleOnboardImport(app, o), isFalse);
-    expect(app.route, AppRoute.pairing);
+    expect(await settleOnboardImport(app, o), isTrue);
+    expect(app.route, AppRoute.welcome);
   });
 
   testWidgets('an import that landed nothing leaves onboarding open',
