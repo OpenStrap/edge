@@ -22,6 +22,12 @@ import 'ui2.dart';
 ///
 /// MAINTAINERS: add the current release here when it ships. No entry = no sheet.
 const Map<String, List<String>> kWhatsNew = {
+  '0.15.0': [
+    'Your year in OpenStrap: a short story from your own data, with a card to share.',
+    'Strength workouts show each exercise in 3D and time your holds. Rep counting for curls and triceps is experimental, turn it on in Settings.',
+    'Several alarms, an activity streak, a quit tracker and your athlete type.',
+    'Log food, water, medication or a past workout from Home.',
+  ],
   '0.14.0': [
     'One-time alarms, plus reminders for medication and habits.',
     'Optional app lock with Face ID, fingerprint or your passcode.',
