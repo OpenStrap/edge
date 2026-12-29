@@ -703,13 +703,24 @@ Future<EditSetResult?> showEditSetDialog(
 /// Epley B. (1985), Poundage Chart. Boone's/Brzycki disagree by a few kg; at
 /// six reps or fewer they are all within noise of each other.
 ///
-/// Null for a bodyweight lift: its load is only what was added, and the rest of
-/// what moved, the body, is not in the set. Epley on the belt alone would call
-/// five pull-ups with 20 kg a 23 kg max.
-double? oneRepMax(LoggedSet? s) =>
-    s?.loadKg == null || s!.reps < 1 || isAddedLoad(s.exerciseKey)
-        ? null
-        : s.loadKg! * (1 + s.reps / 30);
+/// Always in the unit of [LoggedSet.loadKg], the weight on the bar or belt. A
+/// pull-up or dip lifts the body too, so for [wholeBodyLifts] the equation runs
+/// on body weight plus load, as their 1RM is tested (Coyne et al. 2015,
+/// "Reliability of pull up and dip maximal strength tests"), and [bodyKg] is
+/// taken off again. Null without a body weight, and for the other bodyweight
+/// lifts: the plate alone is not the load.
+double? oneRepMax(LoggedSet? s, {double? bodyKg}) {
+  final load = s?.loadKg;
+  if (load == null || s!.reps < 1) return null;
+  final factor = 1 + s.reps / 30;
+  final def = exerciseByKey(s.exerciseKey);
+  if (def == null || !movesBody(def)) return load * factor;
+  // 0 kg added is a bodyweight set, as in the progress screen.
+  if (!wholeBodyLifts.contains(def.key) || load <= 0 || (bodyKg ?? 0) <= 0) {
+    return null;
+  }
+  return (load + bodyKg!) * factor - bodyKg;
+}
 
 /// Whether a load on this lift comes on top of the body.
 bool isAddedLoad(String exerciseKey) =>
@@ -3012,7 +3023,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     switch (arch) {
       case Arch.strength:
         final top = r.strength.topSet;
-        final rm = oneRepMax(top);
+        final rm = oneRepMax(top, bodyKg: r.bodyKg);
         return [
           if (top != null)
             Section(
@@ -3048,6 +3059,12 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                               : rm)
                                           .round();
                                       final unit = imp ? 'lb' : 'kg';
+                                      if (wholeBodyLifts
+                                          .contains(top.exerciseKey)) {
+                                        return l?.activitySummaryOneRepMaxAdded(
+                                                n, unit) ??
+                                            '1RM estimate +$n $unit';
+                                      }
                                       return l?.activitySummaryOneRepMax(
                                               n, unit) ??
                                           '1RM estimate $n $unit';
