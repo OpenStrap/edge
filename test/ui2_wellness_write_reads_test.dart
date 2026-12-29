@@ -49,14 +49,23 @@ class _Repo extends LocalRepository {
       {};
 
   @override
-  Future<List<JournalFieldSpec>> getJournalFields() async => const [];
+  Future<List<JournalFieldSpec>> getJournalFields() async => const [
+        JournalFieldSpec(
+            key: 'custom_read',
+            label: 'Read',
+            kind: JournalFieldKind.dose,
+            unit: '',
+            max: 1,
+            step: 1,
+            custom: true),
+      ];
 
   @override
   Future<void> editJournalMetrics(String date,
       void Function(Map<String, JournalMetricValue> day) edit) async {
     final day = <String, JournalMetricValue>{};
     edit(day);
-    writes.add(day['mood']?.value);
+    writes.add(day['custom_read']?.value);
   }
 }
 
@@ -76,7 +85,7 @@ void main() {
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('a mood shows before the re-read ends', (t) async {
+  testWidgets('a habit tick shows before the re-read ends', (t) async {
     t.view.physicalSize = const Size(390 * 3, 844 * 3);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -88,7 +97,7 @@ void main() {
       theme: buildTheme(Brightness.light),
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const Scaffold(body: WellnessScreen()),
+        child: const Scaffold(body: WellnessScreen(tab: WellnessScreen.habitsTab)),
       ),
     ));
     Future<void> settle() async {
@@ -99,9 +108,9 @@ void main() {
       }
     }
 
-    int? mood() => t.widget<MoodPicker>(find.byType(MoodPicker)).value;
-    void pick(int v) =>
-        t.widget<MoodPicker>(find.byType(MoodPicker)).onChanged(v);
+    Finder check(String state) => find.byWidgetPredicate(
+        (w) => w is Pressable && w.semanticLabel == 'Read, $state');
+    void tick(String state) => t.widget<Pressable>(check(state)).onTap!();
 
     // The first database open can be slow under a full parallel run.
     for (var i = 0;
@@ -114,15 +123,15 @@ void main() {
     final reads = repo.stressReads;
     repo.held = Completer();
 
-    pick(4);
+    tick('Mark done');
     await settle();
     expect(repo.stressReads, greaterThan(reads), reason: 'no re-read started');
-    expect(mood(), 4);
+    expect(check('Done'), findsOneWidget);
 
     // The re-read is still running: a second tap is written too.
-    pick(2);
+    tick('Done');
     await settle();
-    expect(repo.writes, [4.0, 2.0]);
-    expect(mood(), 2);
+    expect(repo.writes, [1.0, null]);
+    expect(check('Mark done'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

@@ -301,6 +301,18 @@ void main() {
       expect(await acquireSecondaryLinkSlot(), isTrue);
     }
 
+    /// Until the arm has read its row. That is a real database read, so a
+    /// fixed number of event-loop turns is not enough on a slow machine.
+    Future<void> parked() async {
+      for (var i = 0;
+          i < 500 && HrsLink.instance.armingDeviceIdForTest == null;
+          i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(HrsLink.instance.armingDeviceIdForTest, isNotNull);
+      await pumpEventQueue();
+    }
+
     /// Two acquires only BOTH succeed against a cap of two if the attempts
     /// under test released everything they took.
     Future<void> expectNoSlotLeak() async {
@@ -316,7 +328,7 @@ void main() {
         () async {
       await takeBothSlots();
       final a = HrsLink.instance.arm();
-      await pumpEventQueue();
+      await parked();
       // Parked on the slot: the row is read but nothing is published, so
       // `deviceId` is still null. Gating forget on `deviceId` alone let this
       // attempt finish and write under the row it had just deleted.
@@ -383,7 +395,7 @@ void main() {
       );
       await takeBothSlots();
       final a = HrsLink.instance.arm();
-      await pumpEventQueue();
+      await parked();
       final armingFor = HrsLink.instance.armingDeviceIdForTest;
       expect(armingFor, isNotNull);
       final other =
@@ -417,7 +429,7 @@ void main() {
       await takeBothSlots();
       final a = HrsLink.instance.arm();
       // Let it get as far as the acquire, where it now cannot proceed.
-      await pumpEventQueue();
+      await parked();
       await HrsLink.instance.disarm();
       final b = HrsLink.instance.arm();
 
@@ -453,7 +465,7 @@ void main() {
       // which proves the fake.
       await takeBothSlots();
       final a = HrsLink.instance.arm();
-      await pumpEventQueue();
+      await parked();
       await HrsLink.instance.disarm();
       final b = HrsLink.instance.arm();
       releaseSecondaryLinkSlot();
