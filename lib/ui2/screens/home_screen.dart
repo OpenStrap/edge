@@ -3340,16 +3340,14 @@ class _HomeScreenState extends State<HomeScreen>
   Widget? _phaseStatusCard(BuildContext c, AppLocalizations? l) {
     final syncing = syncingNowOf(c);
     final deriving = derivingOf(c);
-    if (syncing || deriving) {
-      // It came: when these cards go, connecting is not what comes next.
-      _bandComingTimer?.cancel();
-      _bandComing = false;
-    }
     final failed = Shown.failed(c, HomeSection.sync);
     // Queued work can be held for hours. Only active computation takes
     // precedence over retry once the caller has stopped waiting.
     final showCalculation = deriving &&
         (!failed || c.select<AppState, bool>((app) => app.deriving));
+    // It came: when these cards go, connecting is not what comes next. The timer
+    // stays, to say why if the band is lost after all.
+    if (syncing || showCalculation) _bandComing = false;
     final spinner = SizedBox(
       width: 16,
       height: 16,
