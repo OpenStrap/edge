@@ -1922,29 +1922,26 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // Sleep cycles — Rosenblum 2024 "fractal cycles", HRV-adapted: peak-to-peak of
   // the smoothed per-minute RMSSD series (REM peaks / NREM troughs), NOT
   // categorical REM-episode counting. Over the sleep window's RR.
-  final cyc = detectSleepCycles(
+  final cycMetric = sleepCyclesMetric(
     d.sleepRrMs,
     d.sleepRrTsMs,
     d.sleepOnsetSec,
     d.sleepOffsetSec,
   );
-  sleep['cycles'] = [for (final c in cyc.cycles) c.toJson()];
-  sleep['cycle_count'] = cyc.n;
-  sleep['cycles_mean_min'] = cyc.meanDurationMin;
+  // Absent only when no series was built: no cycles, no mean.
+  final cyc = cycMetric.value;
+  sleep['cycles'] = [...?cyc?.cycles.map((c) => c.toJson())];
+  sleep['cycle_count'] = cyc?.n ?? 0;
+  sleep['cycles_mean_min'] = cyc?.meanDurationMin;
   // The SAME detection, in its published Metric envelope. `detectSleepCycles`
   // is the bare algorithm and returns n=0 both for "no cycles" and for "not
   // enough RR to look" — indistinguishable downstream, and the raw keys above
   // carry no tier or confidence, so the UI had to assert its own. This is the
   // honest wrapper: ESTIMATE tier, HRV-derived, absent with a reason when the
   // window cannot support detection. The raw keys stay for existing readers.
-  sleep['cycles_metric'] = sleepCyclesMetric(
-    d.sleepRrMs,
-    d.sleepRrTsMs,
-    d.sleepOnsetSec,
-    d.sleepOffsetSec,
-  ).toJson((v) => v.toJson());
+  sleep['cycles_metric'] = cycMetric.toJson((v) => v.toJson());
   // The continuous z-RMSSD wave the cycle GRAPH plots ({t: epochSec, z}).
-  sleep['cycle_series'] = cyc.series;
+  sleep['cycle_series'] = cyc?.series ?? const <Map<String, dynamic>>[];
 
   // ── PERSONAL BASELINES (Winsorized-EWMA) ───────────────────────────────────
   // Robust, recency-weighted personal centers + spread for the metrics whose

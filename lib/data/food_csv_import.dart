@@ -135,6 +135,20 @@ FoodCsvParse parseFoodCsv(String csv) {
         entries: [], skipped: 0, error: 'no food-name column');
   }
 
+  // Day/month order belongs to the FILE, not the row: one "25/03" proves every
+  // slashed date in it is D/M. No proof either way (or both) stays US M/D.
+  var dayFirst = false, monthFirst = false;
+  for (final (_, row) in rows.skip(1)) {
+    if (iDate >= row.length) continue;
+    final m = _dayMonthYear.firstMatch(row[iDate].trim());
+    if (m == null || m.group(0)!.contains('.')) continue;
+    final a = int.parse(m.group(1)!), b = int.parse(m.group(2)!);
+    // A row that is no date either way ("31/02") is skipped, so it proves nothing.
+    if (_normDate(row[iDate], dayFirst: false) == null) continue;
+    if (a > 12) dayFirst = true;
+    if (b > 12) monthFirst = true;
+  }
+
   final out = <FoodEntry>[];
   final skippedRows = <String>[];
   // How many identical rows we've already emitted, so a food logged twice the
@@ -146,7 +160,7 @@ FoodCsvParse parseFoodCsv(String csv) {
     final (rowNo, row) = rows[r];
     String cell(int i) => (i >= 0 && i < row.length) ? row[i].trim() : '';
     final rawDate = cell(iDate);
-    final date = _normDate(rawDate);
+    final date = _normDate(rawDate, dayFirst: dayFirst && !monthFirst);
     final label = cell(iName);
     if (date == null || label.isEmpty) {
       skippedRows.add('row $rowNo: ${rawDate.isEmpty ? 'no date' : date == null ? '"$rawDate" is not a date' : 'no food name'}');
@@ -258,12 +272,14 @@ String _normMeal(String s) {
   return 'snack';
 }
 
+final _dayMonthYear = RegExp(r'^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$');
+
 /// 'YYYY-MM-DD' from the LITERAL date fields of an ISO date/datetime or a US
-/// `M/D/Y` (also `D.M.Y`). Reads the day as WRITTEN — an ISO timestamp's zone
-/// offset never shifts it onto another calendar day. Rejects an impossible date
+/// `M/D/Y` (`D/M/Y` when [dayFirst]; also `D.M.Y`). Reads the day as WRITTEN —
+/// an ISO timestamp's zone offset never shifts it onto another calendar day. Rejects an impossible date
 /// (Feb 31) rather than letting DateTime roll it into the next month. Null if it
 /// is not a date we recognise.
-String? _normDate(String s) {
+String? _normDate(String s, {required bool dayFirst}) {
   final t = s.trim();
   if (t.isEmpty) return null;
   (int, int, int)? ymd;
@@ -275,16 +291,16 @@ String? _normDate(String s) {
       int.parse(iso.group(3)!)
     );
   } else {
-    final m = RegExp(r'^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$').firstMatch(t);
+    final m = _dayMonthYear.firstMatch(t);
     if (m != null) {
       var y = int.parse(m.group(3)!);
       if (y < 100) y += 2000;
       final a = int.parse(m.group(1)!);
       final b = int.parse(m.group(2)!);
-      // Dotted is D.M.Y. Slashed is ambiguous; assume US M/D unless the first
-      // can't be a month.
+      // Dotted is D.M.Y. Slashed is ambiguous; assume US M/D unless the file
+      // proved D/M or the first can't be a month.
       final dotted = t.contains('.');
-      final (mo, da) = (dotted || a > 12) ? (b, a) : (a, b);
+      final (mo, da) = (dotted || dayFirst || a > 12) ? (b, a) : (a, b);
       ymd = (y, mo, da);
     }
   }

@@ -95,9 +95,7 @@ enum FoodSource {
   ///
   /// NOT [verified], and the difference is load-bearing. OFF is crowd-sourced:
   /// about 6% of its products carrying nutrition data hold a physically
-  /// impossible value, ~20% among the most-scanned. [isVerified] gates search
-  /// ranking, so calling this verified would promote exactly that data above
-  /// numbers the user read off the pack themselves. It is input, never a
+  /// impossible value, ~20% among the most-scanned. It is input, never a
   /// measurement — their own terms say the data is not for medical use.
   barcode,
 
@@ -116,11 +114,6 @@ FoodSource _sourceOf(String s) => switch (s) {
   'photo' => FoodSource.photo,
   _ => FoodSource.manual,
 };
-
-/// Whether a source counts as manufacturer/USDA-backed. Search ranks on this,
-/// never on how often something was picked — popularity ranking quietly
-/// promotes whichever wrong entry got tapped first.
-bool isVerified(FoodSource s) => s == FoodSource.verified;
 
 const kMeals = <String>['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -593,25 +586,6 @@ class NutritionDb {
       ],
     );
     return [for (final r in rows) FoodEntry.fromRow(r)];
-  }
-
-  /// Search the dictionary, VERIFIED entries first. Ranking is provenance then
-  /// alphabetical — never popularity.
-  static Future<List<Map<String, Object?>>> searchFoods(
-    Database db,
-    String query, {
-    int limit = 25,
-  }) async {
-    final q = query.trim();
-    if (q.isEmpty) return const [];
-    final like =
-        '%${q.replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
-    return db.rawQuery(
-      r"SELECT * FROM food_def WHERE label LIKE ? ESCAPE '\' "
-      r"OR brand LIKE ? ESCAPE '\' "
-      "ORDER BY (source = 'verified') DESC, label ASC LIMIT ?",
-      [like, like, limit],
-    );
   }
 
   /// One dictionary entry by key. The key for a scanned product is its
