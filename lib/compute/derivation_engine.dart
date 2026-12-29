@@ -8399,15 +8399,16 @@ class DerivationEngine {
       }
       if (blocks.suggestionHeld) {
         await LocalDb.setCursor(_heldSuggestionDayCursor, day.date);
-      } else if (await LocalDb.getCursor(_heldSuggestionDayCursor) ==
-          day.date) {
-        await LocalDb.setCursor(_heldSuggestionDayCursor, '');
       }
       final activityStore = ActivityStore(await LocalDb.instance);
       final newSuggestions = [
         ...await activityStore.reconcile(ActivityKind.workout, blocks.suggestionsToPersist),
         ...await activityStore.reconcile(ActivityKind.nap, blocks.napSuggestions),
       ];
+      // Only once its suggestion is stored: a failure above tries again.
+      if (!blocks.suggestionHeld) {
+        await LocalDb.clearCursorIf(_heldSuggestionDayCursor, day.date);
+      }
       // Opt-in (#625): a clear, settled nap is logged without asking. Never
       // on an import pass, which has no user at the other end of "just now".
       // Inside its own try, like the prompts below: an optional convenience

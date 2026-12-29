@@ -96,6 +96,14 @@ void main() {
     expect(asked.single['end_ts'], closeTo(_at(11, 0), 120));
   });
 
+  test('clearing the held day leaves another day alone', () async {
+    await LocalDb.setCursor('t', '2025-06-17');
+    await LocalDb.clearCursorIf('t', '2025-06-16');
+    expect(await LocalDb.getCursor('t'), '2025-06-17');
+    await LocalDb.clearCursorIf('t', '2025-06-17');
+    expect(await LocalDb.getCursor('t'), '');
+  });
+
   test('still asked about when the next sync comes after midnight', () async {
     // 23:00 to 23:44 with a run from 23:05 to 23:40, then a sync at 00:10.
     Future<void> late(int from, int to) async {

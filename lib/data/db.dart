@@ -5734,6 +5734,18 @@ class LocalDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// Empties cursor [name] if it still holds [value], in one statement: days
+  /// derive side by side, and another may just have written its own.
+  static Future<void> clearCursorIf(String name, String value) async {
+    final db = await instance;
+    await db.update(
+      'sync_cursor',
+      {'value': '', 'updated_at': DateTime.now().millisecondsSinceEpoch},
+      where: 'name = ? AND value = ?',
+      whereArgs: [name, value],
+    );
+  }
+
   /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
   /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt. Value
   /// only: a day mean skewed by one bad byte but still in range is left, and
