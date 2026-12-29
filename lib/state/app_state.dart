@@ -5931,7 +5931,10 @@ class AppState extends ChangeNotifier {
         // already banked — and `live_coverage` has no uniqueness on the window,
         // so replaying it would silently inflate the day. Skip what is already
         // recorded.
-        if (await LocalDb.hasLiveCoverageWindow(s[0], s[1])) continue;
+        if (await LocalDb.hasLiveCoverageWindow(s[0], s[1],
+            source: kStepSourceStrap)) {
+          continue;
+        }
         final day = dayLabelOf(
           DateTime.fromMillisecondsSinceEpoch(s[0] * 1000),
         );

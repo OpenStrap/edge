@@ -10226,7 +10226,7 @@
   "chronotypeEvening": "поздний тип",
   "breathingEffectNone": "По две спокойные минуты до и после, чтобы было что сравнить. Вывод появится, когда и то и другое наберётся примерно в {needed} сеансах.",
   "@breathingEffectNone": {"placeholders": {"needed": {"type": "int"}}},
-  "breathingEffectSoFar": "Пока измерено в {n, plural, one{{n} сеансе} other{{n} сеансах}}. Для сравнения нужно ещё примерно {left}.",
+  "breathingEffectSoFar": "Пока измерено в {n, plural, one{{n} сеансе} few{{n} сеансах} many{{n} сеансах} other{{n} сеансах}}. Для сравнения нужно ещё примерно {left}.",
   "@breathingEffectSoFar": {"placeholders": {"n": {"type": "int"}, "left": {"type": "int"}}},
   "breathingEffectNoChange": "За {n, plural, one{{n} сеанс} few{{n} сеанса} many{{n} сеансов} other{{n} сеанса}} заметных изменений вариабельности в покое нет.",
   "@breathingEffectNoChange": {"placeholders": {"n": {"type": "int"}}},

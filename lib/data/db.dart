@@ -5400,18 +5400,24 @@ class LocalDb {
     });
   }
 
-  /// True when a coverage row for exactly this window already exists.
+  /// True when a [source] coverage row already covers this window. Contained, not
+  /// equal: the run a checkpoint caught half-way is banked at its full length.
   ///
   /// `live_coverage` is an append-only SUM (no uniqueness on the window), so a
   /// replayed write double-counts the day's real steps. The orphaned-session
   /// recovery uses this to stay idempotent: a process killed AFTER
   /// `_finalizeLivePedometer` wrote coverage but BEFORE it cleared the
   /// checkpoint would otherwise re-add the same bout on the next launch.
-  static Future<bool> hasLiveCoverageWindow(int startTs, int endTs) async {
+  static Future<bool> hasLiveCoverageWindow(
+    int startTs,
+    int endTs, {
+    required String source,
+  }) async {
     final db = await instance;
     final r = await db.rawQuery(
-      'SELECT 1 FROM live_coverage WHERE start_ts = ? AND end_ts = ? LIMIT 1',
-      [startTs, endTs],
+      'SELECT 1 FROM live_coverage WHERE start_ts <= ? AND end_ts >= ? '
+      'AND source = ? AND device_id = ? LIMIT 1',
+      [startTs, endTs, source, kPrimaryDeviceId],
     );
     return r.isNotEmpty;
   }

@@ -589,10 +589,14 @@ class CoachEngine {
   /// Persist the current session (caps history, updates the index).
   /// [trim] false caps only what is written: a mid-turn save must not cut the
   /// history the request in flight is about to be built from.
-  Future<void> persist({bool trim = true}) =>
-      _serialFiles(() => _persist(trim));
+  /// It also writes the history as it is now: by the time the file queue gets
+  /// to it, the turn may hold a tool call whose result is not in yet.
+  Future<void> persist({bool trim = true}) {
+    final asOfNow = trim ? null : List.of(_history);
+    return _serialFiles(() => _persist(asOfNow));
+  }
 
-  Future<void> _persist(bool trim) async {
+  Future<void> _persist(List<Map<String, dynamic>>? asOfNow) async {
     // Checked inside the queue: a reset that started while this waited has
     // swept the files by now, and this must not write the chat back.
     if (transcript.isEmpty || ResetGate.changedSince(_resetGen)) return;
@@ -607,19 +611,19 @@ class CoachEngine {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (_createdAt == 0) _createdAt = now;
     if (_title.isEmpty) _title = _deriveTitle();
-    var history = _history;
-    if (_history.length > 60) {
+    var history = asOfNow ?? _history;
+    if (history.length > 60) {
       // A message-count cut can orphan function results or reasoning state.
       // Advance to a complete user turn; keep an oversized current turn intact.
-      final cut = _history.indexWhere(
+      final cut = history.indexWhere(
         (m) => m['role'] == 'user',
-        _history.length - 60,
+        history.length - 60,
       );
       if (cut > 0) {
-        if (trim) {
+        if (asOfNow == null) {
           _history.removeRange(0, cut);
         } else {
-          history = _history.sublist(cut);
+          history = asOfNow.sublist(cut);
         }
       }
     }

@@ -108,6 +108,11 @@ class ImportedWorkoutRow {
 /// it. A whole-day total never fits, so it is never counted as one workout.
 const Duration _kPartSlack = Duration(minutes: 1);
 
+/// Whether [q] covers any of [w]. The slack alone would also take a short
+/// record belonging to the session right before or after it.
+bool _overlaps(HealthDataPoint q, HealthDataPoint w) =>
+    q.dateTo.isAfter(w.dateFrom) && q.dateFrom.isBefore(w.dateTo);
+
 // An empty id would match every Health Connect point (its sourceId is always
 // ""), so it never counts as ours.
 bool _isOwn(HealthDataPoint p, String? ownApp) =>
@@ -155,6 +160,7 @@ List<ImportedWorkoutRow> workoutsFrom(List<HealthDataPoint> points,
         if (q.type != type ||
             q.sourceName != p.sourceName ||
             n is! NumericHealthValue ||
+            !_overlaps(q, p) ||
             q.dateFrom.isBefore(p.dateFrom.subtract(_kPartSlack)) ||
             q.dateTo.isAfter(p.dateTo.add(_kPartSlack))) {
           continue;
@@ -506,7 +512,10 @@ class HealthWorkoutImporter {
       for (final p in got) {
         out[p.uuid] = p;
       }
-      final read = {for (final p in got) p.type};
+      final read = {
+        for (final p in got)
+          if (_overlaps(p, w)) p.type,
+      };
       unread[w.uuid] = {
         if (!read.contains(HealthDataType.TOTAL_CALORIES_BURNED)) 'energy_kcal',
         if (!read.contains(HealthDataType.DISTANCE_DELTA)) 'distance_m',

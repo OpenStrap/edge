@@ -290,13 +290,12 @@ class NotificationCenter {
     final checkInMin = checkInMinute(prefs, bedtimeMinOfDay);
     // The one registered can be for another minute than the plan's: moved
     // earlier by new quiet hours, tonight's old one is still ahead and must go.
+    // Yesterday's is stale and must not hold up tomorrow's.
     final checkInDue = (await _readArmed())[NotificationService.idCheckIn];
     final checkInPast = checkInDoneToday == false &&
         checkInMin != null &&
         checkInMin <= passMin &&
-        !dueLaterToday(checkInDue, passNow);
-    final checkInAhead = checkInDue != null &&
-        checkInDue > passNow.millisecondsSinceEpoch ~/ 1000;
+        firedToday(checkInDue, passNow);
     // Both re-arm for a later day under the same id, which would replace one
     // that is still pending. An unreadable list counts as pending.
     final pending = weeklyPast || checkInPast ? await svc.pendingIds() : null;
@@ -402,9 +401,7 @@ class NotificationCenter {
         !(weeklyPast && stillPending(NotificationService.idWeeklyRecap));
     final now = DateTime.now();
     final checkIn = checkInDoneToday == null ||
-            (checkInPast &&
-                !checkInAhead &&
-                stillPending(NotificationService.idCheckIn))
+            (checkInPast && stillPending(NotificationService.idCheckIn))
         ? null
         : checkInSlot(prefs, bedtimeMinOfDay,
             doneToday: checkInDoneToday, now: now);
@@ -1035,14 +1032,6 @@ class NotificationCenter {
     ];
     return (keep: keep, arm: Map.fromIterables(
         free.take(upcoming.length), upcoming.take(free.length)));
-  }
-
-  /// Whether a reminder registered for [dueSec] is still to come today.
-  @visibleForTesting
-  static bool dueLaterToday(int? dueSec, DateTime now) {
-    if (dueSec == null) return false;
-    final due = DateTime.fromMillisecondsSinceEpoch(dueSec * 1000);
-    return due.isAfter(now) && dayLabelOf(due) == dayLabelOf(now);
   }
 
   /// Whether a registration's time already came today. Yesterday's is stale;

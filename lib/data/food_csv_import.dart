@@ -27,8 +27,13 @@ class FoodCsvParse {
       {required this.entries,
       required this.skipped,
       this.skippedRows = const [],
+      this.misdatedIds = const [],
       this.error});
   final List<FoodEntry> entries;
+
+  /// Ids these rows were stored under when every slashed date was read as
+  /// M/D. An import removes them, or a corrected row would be there twice.
+  final List<String> misdatedIds;
   final int skipped;
 
   /// Why each skipped row was skipped ("row 12: no date"), counting rows the
@@ -151,6 +156,7 @@ FoodCsvParse parseFoodCsv(String csv) {
 
   final out = <FoodEntry>[];
   final skippedRows = <String>[];
+  final misdatedIds = <String>[];
   // How many identical rows we've already emitted, so a food logged twice the
   // same day stays TWO entries rather than collapsing onto one id — while a
   // re-import of the same file still lands on the same ids (same order → same
@@ -171,8 +177,14 @@ FoodCsvParse parseFoodCsv(String csv) {
     // The id carries the whole row, not a hash of part of it: a 31-bit hash
     // collides, and a collision replaces another row. Date leads so
     // NutritionDb.recent's MAX(id) per label picks the newest date.
-    final content = '$date|$meal|$label|${row.map((c) => c.trim()).join('\u001f')}';
+    final rest = '$meal|$label|${row.map((c) => c.trim()).join('\u001f')}';
+    final content = '$date|$rest';
     final occ = seen[content] = (seen[content] ?? -1) + 1;
+    final monthDay = _normDate(rawDate, dayFirst: false);
+    if (monthDay != null && monthDay != date) {
+      misdatedIds.add(
+          '${importedFoodIdPrefix(monthDay)}_csv_$monthDay|$rest#$occ');
+    }
     out.add(FoodEntry(
       id: '${importedFoodIdPrefix(date)}_csv_$content#$occ',
       date: date,
@@ -189,7 +201,10 @@ FoodCsvParse parseFoodCsv(String csv) {
     ));
   }
   return FoodCsvParse(
-      entries: out, skipped: skippedRows.length, skippedRows: skippedRows);
+      entries: out,
+      skipped: skippedRows.length,
+      skippedRows: skippedRows,
+      misdatedIds: misdatedIds);
 }
 
 /// Parse [csv] and write every entry. Idempotent — a re-import of the same file
@@ -207,6 +222,10 @@ Future<FoodCsvImport> importFoodCsv(String csv) async {
   // One transaction: a failure part-way leaves the log as it was, not half
   // imported.
   await db.transaction((txn) async {
+    for (final id in parsed.misdatedIds) {
+      if (ResetGate.changedSince(gen)) throw StateError('a reset is running');
+      await NutritionDb.delete(txn, id);
+    }
     for (final e in parsed.entries) {
       // A reset that started while this ran: throw, so the transaction rolls
       // back and nothing is written after the wipe.
