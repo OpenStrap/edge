@@ -118,8 +118,11 @@ List<YearDigit> yearBlock(
   double tall = 1.32,
 }) {
   final long = lines.map((l) => _width(l, 50)).reduce(math.max);
-  final h = math.min(_cap * width / long * tall,
-      (maxHeight - gap * (lines.length - 1)) / lines.length);
+  // Never flat or upside down, however little room there is.
+  final h = math.max(
+      12.0,
+      math.min(_cap * width / long * tall,
+          (maxHeight - gap * (lines.length - 1)) / lines.length));
   final out = <YearDigit>[];
   for (final (j, line) in lines.indexed) {
     var lo = 50.0, hi = 150.0;

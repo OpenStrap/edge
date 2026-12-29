@@ -25,10 +25,20 @@ class YearWrapCard extends StatefulWidget {
 class _YearWrapCardState extends State<YearWrapCard> with RevisionReload {
   YearWrap? _wrap;
 
+  /// The card comes and goes by the date, which can pass with the app away.
+  late final AppLifecycleListener _life;
+
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(onResume: reload);
     reload();
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
   }
 
   @override

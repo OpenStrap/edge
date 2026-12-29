@@ -72,6 +72,44 @@ void main() {
     expect(find.text('3 days to go'), findsOneWidget);
   });
 
+  testWidgets('a tap right on the last card stays there', (t) async {
+    await _pump(t, _wrap(), still: true);
+    for (var i = 0; i < 8; i++) {
+      await t.tapAt(const Offset(300, 420));
+      await t.pump();
+    }
+    expect(find.text('Share'), findsOneWidget);
+  });
+
+  testWidgets('a new text size does not restart a held card', (t) async {
+    await _pump(t, _wrap());
+    await t.pump(const Duration(seconds: 4));
+    final g = await t.startGesture(const Offset(300, 420));
+    await t.pump(const Duration(seconds: 1));
+    t.platformDispatcher.textScaleFactorTestValue = 1.2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.pump(const Duration(seconds: 20));
+    expect(find.text('3 days to go'), findsOneWidget);
+    await g.up();
+    await t.pump();
+    // Under a second was left when it was held; a restart would need five.
+    await t.pump(const Duration(milliseconds: 1500));
+    await t.pump();
+    expect(find.text('steps'), findsOneWidget);
+  });
+
+  testWidgets('on its side the card keeps its shape', (t) async {
+    for (final size in const [Size(844, 390), Size(667, 375)]) {
+      await _pump(t, _wrap(), size: size, still: true);
+      for (var i = 0; i < 5; i++) {
+        expect(t.takeException(), isNull, reason: '$size card $i');
+        await t.tapAt(Offset(size.width / 2 + 40, size.height / 2));
+        await t.pump();
+      }
+      expect(find.text('Share'), findsOneWidget);
+    }
+  });
+
   testWidgets('holding stops the clock', (t) async {
     await _pump(t, _wrap());
     final g = await t.startGesture(const Offset(300, 420));

@@ -122,6 +122,34 @@ void main() {
       expect(find.text('Your 2026'), findsOneWidget);
     });
 
+    testWidgets('coming back on another day shows and changes it', (t) async {
+      var now = DateTime(2026, 12, 25, 20);
+      await t.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: YearWrapCard(now: () => now, repo: _Repo())),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('Your 2026'), findsNothing);
+      Future<void> backOn(DateTime day) async {
+        for (final s in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(s);
+        }
+        now = day;
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pumpAndSettle();
+      }
+
+      await backOn(DateTime(2026, 12, 26, 9));
+      expect(find.text('Steps, sleep and lifting so far.'), findsOneWidget);
+      await backOn(DateTime(2027, 1, 1, 9));
+      expect(find.text('Steps, sleep and lifting.'), findsOneWidget);
+    });
+
     testWidgets('January: last year, until it was watched', (t) async {
       await pump(t, DateTime(2027, 1, 2));
       expect(find.text('Your 2026'), findsOneWidget);

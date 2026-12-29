@@ -1064,11 +1064,13 @@ class _ProfileHomeState extends State<ProfileHome> {
   }
 
   YearWrap? _year;
+  int _yearRead = 0;
 
   Future<void> _readYear() async {
+    final read = ++_yearRead;
     final app = context.read<AppState>();
     final wrap = await loadYearWrap(app.repo, yearInProfile(DateTime.now()));
-    if (mounted) setState(() => _year = wrap);
+    if (mounted && read == _yearRead) setState(() => _year = wrap);
   }
 
   Future<void> _readVersion() async {
@@ -1088,7 +1090,9 @@ class _ProfileHomeState extends State<ProfileHome> {
   Future<void> _open(BuildContext c, Widget w) async {
     await goto(c, w);
     // Import and reset can change the file while this route is covered.
-    if (mounted) _load(_storage.section(_storage.key)!.about, LoadCause.lifecycle);
+    if (!mounted) return;
+    _load(_storage.section(_storage.key)!.about, LoadCause.lifecycle);
+    _readYear();
   }
 
   @override

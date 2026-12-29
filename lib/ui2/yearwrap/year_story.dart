@@ -107,7 +107,7 @@ List<YearCard> yearCardsOf(YearWrap w, YearArt art, AppLocalizations l,
     cards.add(YearSteps(grouped(steps), art['steps'],
         label: l.yearWrapSteps,
         best: best,
-        spoken: '${grouped(steps)} ${l.yearWrapSteps}. $best'));
+        spoken: '${l.yearWrapStepsSpoken(steps, grouped(steps))}. $best'));
   }
   if (w.liftedKg case final kg?) {
     final n = grouped(units?.weightValue(kg) ?? kg);
@@ -120,14 +120,14 @@ List<YearCard> yearCardsOf(YearWrap w, YearArt art, AppLocalizations l,
     cards.add(YearRun(w.run,
         label: l.yearWrapRun,
         fact: fact,
-        spoken: '${w.run} ${l.yearWrapRun}. $fact'));
+        spoken: '${l.yearWrapRunSpoken(w.run)}. $fact'));
   }
   if (w.sleepHours case final hours?) {
     final fact = w.sleepDays < 1 ? '' : l.yearWrapSleepDays(w.sleepDays);
     cards.add(YearSleep(grouped(hours), art['sleep'], art.glass,
         label: l.yearWrapSleep,
         fact: fact,
-        spoken: '${grouped(hours)} ${l.yearWrapSleep}. $fact'));
+        spoken: '${l.yearWrapSleepSpoken(hours, grouped(hours))}. $fact'));
   }
   return cards..add(_final(w, art, code));
 }
@@ -153,8 +153,9 @@ class _YearStoryState extends State<YearStory>
   YearArt? _art;
   var _cards = <YearCard>[];
   var _at = 0;
-  Size? _laid;
-  bool _still = false, _sharing = false;
+  (Size, EdgeInsets, TextScaler)? _laid;
+  UnitsController? _units;
+  bool _still = false, _sharing = false, _held = false;
 
   @override
   void initState() {
@@ -179,8 +180,11 @@ class _YearStoryState extends State<YearStory>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final m = MediaQuery.of(context);
-    _still = m.disableAnimations || m.accessibleNavigation;
+    // Only these two: any other change there would start the card again.
+    _still = MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
+    // Read here: the pictures land outside a build, where it can't be watched.
+    _units = unitsOf(context);
     _build();
   }
 
@@ -190,7 +194,7 @@ class _YearStoryState extends State<YearStory>
     if (art == null || l == null) return;
     _drop();
     _cards = yearCardsOf(widget.wrap, art, l,
-        Localizations.localeOf(context).languageCode, unitsOf(context));
+        Localizations.localeOf(context).languageCode, _units);
     _laid = null;
     _at = math.min(_at, _cards.length - 1);
     _play();
@@ -222,16 +226,19 @@ class _YearStoryState extends State<YearStory>
       _clock.value = 0;
     } else {
       _clock.forward(from: 0);
+      if (_held) _clock.stop();
     }
   }
 
   void _go(int by) {
-    if (_cards.isEmpty) return;
-    setState(() => _at = math.max(0, _at + by) % _cards.length);
+    // The last card stays: a tap beside its button must not lose it.
+    if (_cards.isEmpty || _at + by >= _cards.length) return;
+    setState(() => _at = math.max(0, _at + by));
     _play();
   }
 
   void _hold(bool on) {
+    _held = on;
     if (_still || _cards.isEmpty) return;
     on ? _clock.stop() : _clock.forward();
   }
@@ -275,14 +282,19 @@ class _YearStoryState extends State<YearStory>
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: const Color(0xFF0E0B14),
-        body: LayoutBuilder(builder: (c, box) {
+        // The cards are portrait: on a wide screen they keep that shape in the
+        // middle.
+        body: LayoutBuilder(builder: (_, page) => Center(child: SizedBox(
+          width: math.min(page.maxWidth, page.maxHeight * .62),
+          height: page.maxHeight,
+          child: LayoutBuilder(builder: (c, box) {
           final size = box.biggest;
           final safe = MediaQuery.paddingOf(c);
           final s = size.width / 390;
           final scale =
               MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.3);
-          if (_laid != size) {
-            _laid = size;
+          if (_laid != (size, safe, scale)) {
+            _laid = (size, safe, scale);
             for (final k in _cards) {
               final button = k is YearFinal ? 64.0 : 0.0;
               k.layout(
@@ -383,7 +395,8 @@ class _YearStoryState extends State<YearStory>
                       button: true, label: label, onTap: () => _go(by)),
                 ),
           ]);
-        }),
+          }),
+        ))),
       ),
     );
   }
