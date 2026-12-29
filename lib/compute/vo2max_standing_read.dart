@@ -31,5 +31,19 @@ double? fitnessAgeFor(double vo2max, Map<String, dynamic> profile) => fitnessAge
       sex: (profile['sex'] as String?)?.toLowerCase(),
     ).value?.ageYears;
 
+/// The average VO2max for the age and sex in [profile], from the same table
+/// [fitnessAgeFor] uses, or null when that has no answer. Analytics does not
+/// export the table, but the fitness age is a straight line in VO2max that
+/// crosses the real age at the average, so two points on it give the crossing.
+/// 1 and 2 mL/kg/min are far too low to meet the age floor. Rounded so a
+/// VO2max exactly on the average is not put under it by the last float bit.
+double? vo2maxAverageFor(Map<String, dynamic> profile) {
+  final age = (profile['age'] as num?)?.round();
+  final at1 = fitnessAgeFor(1, profile);
+  final at2 = fitnessAgeFor(2, profile);
+  if (age == null || at1 == null || at2 == null) return null;
+  return double.parse((1 + (at1 - age) / (at1 - at2)).toStringAsFixed(6));
+}
+
 /// How far back the caller reads sessions for [readVo2maxStanding].
 const int kVo2maxStandingWindowSec = vo2maxStandingWindowDays * 86400;

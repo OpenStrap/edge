@@ -49,6 +49,24 @@ class HealthConnectSleepWriterTest {
     }
 
     @Test
+    fun cleanupRangeEndsAtNextNightWhenThisOneWokeAfterNoon() {
+        val sessionStart = localInstant(2026, 8, 9, 3, 0)
+        val sessionEnd = localInstant(2026, 8, 9, 12, 30)
+        val nextOnset = localInstant(2026, 8, 9, 23, 30)
+
+        val range = sleepCleanupRange(sessionStart, sessionEnd, berlin, nextOnset = nextOnset)
+
+        assertEquals(sessionStart, range.start)
+        // Exclusive end: the next night's record starts exactly here.
+        assertEquals(nextOnset, range.end)
+        // An onset inside this night is not a separate night.
+        val overlapping = sleepCleanupRange(
+            sessionStart, sessionEnd, berlin, nextOnset = localInstant(2026, 8, 9, 12, 0),
+        )
+        assertEquals(localInstant(2026, 8, 10, 12, 0), overlapping.end)
+    }
+
+    @Test
     fun cleanupRangeUsesLocalNoonAcrossDstTransition() {
         val sessionStart = localInstant(2026, 10, 25, 1, 30)
         val sessionEnd = localInstant(2026, 10, 25, 9, 0)

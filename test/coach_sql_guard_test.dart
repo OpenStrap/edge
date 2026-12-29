@@ -25,6 +25,15 @@ void main() {
       expect(out.toLowerCase(), startsWith('with'));
     });
 
+    // The prompt tells the coach to match a session's start time this way.
+    test('accepts a local start time on v_sessions', () {
+      expect(
+          CoachDb.guardAndPrepare(
+              "SELECT id, strftime('%H:%M', start_ts, 'unixepoch', "
+              "'localtime') t FROM v_sessions WHERE date='2026-12-05'"),
+          contains('v_sessions'));
+    });
+
     for (final bad in <String>[
       'SELECT * FROM raw_records',
       'SELECT * FROM decoded_onehz',

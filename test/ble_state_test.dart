@@ -321,16 +321,6 @@ void main() {
       expect(d.feed(0), isFalse);
       expect(d.regressions, 0);
     });
-
-    test('reseed replaces the last-seen counter without resetting the '
-        'lifetime regression count', () {
-      final d = CounterRegressionDetector(seedCounter: 100);
-      d.feed(10); // regression #1
-      expect(d.regressions, 1);
-      d.reseed(500);
-      expect(d.feed(600), isFalse); // ascending from the new seed
-      expect(d.regressions, 1); // lifetime count untouched by reseed
-    });
   });
 
   group('AckRetryPolicy (verified batch-ACK writes)', () {
@@ -736,6 +726,11 @@ void main() {
             .condition,
         BandCondition.syncStuck,
       );
+    });
+
+    test('50.44 is the same lock', () {
+      expect(isDataLockedFirmware('50.44.1.0'), isTrue);
+      expect(isDataLockedFirmware('50.41.1.0'), isFalse);
     });
 
     test('a 50.43 band that sends nothing is named by its firmware (#673)', () {

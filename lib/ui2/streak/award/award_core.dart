@@ -18,12 +18,6 @@ const int kAwardIdleMs = 6480;
 /// One pose cycle (Phoenix: one flap, 1620).
 const int kAwardPeriodMs = 3240;
 
-/// The shared unlock choreography, shield to buttons (real ms).
-const int kAwardUnlockMs = 3685;
-
-/// Thunder's own clock starts 1340 ms into the shared timeline.
-const int kAwardThunderUnlockMs = 2670;
-
 /// Follow-through per unit of lag weight.
 const double kAwardLagMs = 140;
 
@@ -37,7 +31,6 @@ double cl(double x) => x < 0 ? 0 : (x > 1 ? 1 : x);
 double sg(double t, double a, double b) => cl((t - a) / (b - a));
 double sq(double x) => x * x * (3 - 2 * x);
 double eo(double x) => 1 - math.pow(1 - x, 3).toDouble();
-double eo4(double x) => 1 - math.pow(1 - x, 4).toDouble();
 double eb(double x) {
   const c1 = 1.70158;
   return 1 + (c1 + 1) * math.pow(x - 1, 3) + c1 * math.pow(x - 1, 2);

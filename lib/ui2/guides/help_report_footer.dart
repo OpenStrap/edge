@@ -20,6 +20,13 @@ class HelpReportFooter extends StatelessWidget {
   final ReportCategory reportCategory;
   final VoidCallback? onHelp;
 
+  // The same quiet link as HelpEntry on the tabs.
+  ButtonStyle _style(BuildContext context) => TextButton.styleFrom(
+    foregroundColor: P.of(context).ink3,
+    minimumSize: const Size(0, 48),
+    textStyle: F.cap,
+  );
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: S.x4),
@@ -28,6 +35,7 @@ class HelpReportFooter extends StatelessWidget {
       children: [
         if (onHelp != null)
           TextButton(
+            style: _style(context),
             onPressed: onHelp,
             child: Text(
               AppLocalizations.of(context)?.helpLookingForSomething ??
@@ -35,6 +43,7 @@ class HelpReportFooter extends StatelessWidget {
             ),
           ),
         TextButton(
+          style: _style(context),
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) =>

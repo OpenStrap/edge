@@ -322,6 +322,7 @@ void main() {
       expect(v.kcal, closeTo(227, 0.001));
       expect(v.carbsG, closeTo(38.65, 0.001));
       expect(v.fibreG, isNull, reason: 'scaling nothing is not zero');
+      expect(v.sodiumMg, closeTo(140, 0.001));
     });
 
     test('the form opens at the pack serving when there is a plausible one',

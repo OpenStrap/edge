@@ -346,6 +346,9 @@ const Map<String,
 /// of one are not comparable, and a version bump reported as "the lowest in 60
 /// days" would be a finding about us, not about the user.
 ///
+/// Imported days are another vendor's numbers, so a day is only read against
+/// days of its own kind: band against band, imported against imported.
+///
 /// [wallNow] is the real clock (defaults to now). When the day being read has
 /// not ended by it, cumulative metrics are marked partial.
 ///
@@ -361,6 +364,7 @@ Future<List<SweepSeries>> collectSweepSeries(
   DateTime? wallNow,
   bool scores = true,
   Set<String>? only,
+  Future<Map<String, dynamic>> Function(String)? chart,
 }) async {
   final today = todayLabel(now);
   final inProgress =
@@ -369,11 +373,11 @@ Future<List<SweepSeries>> collectSweepSeries(
   for (final e in kSweepMetrics.entries) {
     if (!scores && isScoreKey(e.key)) continue;
     if (only != null && !only.contains(e.key)) continue;
-    final chart = await repo.getChart(e.key);
-    final points = chart['points'];
+    final data = await (chart ?? repo.getChart)(e.key);
+    final points = data['points'];
     if (points is! List) continue;
     var cutoff = 0;
-    final breaks = chart['algo_breaks'];
+    final breaks = data['algo_breaks'];
     if (breaks is List) {
       for (final b in breaks) {
         final t = b is Map ? _num(b['t'])?.toInt() : null;
@@ -385,6 +389,10 @@ Future<List<SweepSeries>> collectSweepSeries(
         if (day.compareTo(today) <= 0) cutoff = t;
       }
     }
+    final importedDates = data['imported_dates'];
+    final imported =
+        importedDates is List ? importedDates.toSet() : const <dynamic>{};
+    final todayImported = imported.contains(today);
     double? todayValue;
     final history = <double>[];
     for (final p in points) {
@@ -395,7 +403,9 @@ Future<List<SweepSeries>> collectSweepSeries(
       final day = todayLabel(DateTime.fromMillisecondsSinceEpoch(t * 1000));
       if (day == today) {
         todayValue = v;
-      } else if (day.compareTo(today) < 0 && t >= cutoff) {
+      } else if (day.compareTo(today) < 0 &&
+          t >= cutoff &&
+          imported.contains(day) == todayImported) {
         history.add(v);
       }
     }

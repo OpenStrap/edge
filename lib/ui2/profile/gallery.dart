@@ -50,6 +50,7 @@ import '../../models/metric.dart';
 import '../../state/app_state.dart' show AppState;
 import '../../models/activity_suggestion.dart';
 import '../screens/detected_activities.dart';
+import '../screens/log_sheet.dart' show LogSheet;
 import '../guides/help_entry.dart';
 import '../pairing/pair_help.dart';
 import '../screens/slot_scrub.dart';
@@ -80,6 +81,9 @@ import '../ui2.dart';
 import 'devices.dart';
 import 'profile.dart';
 import 'wearable_numbers.dart';
+import '../../compute/athlete_type.dart' show AthleteType;
+import '../athlete/athlete_emblem.dart';
+import '../athlete/athlete_share.dart' show AthleteCard;
 import '../streak/streak_gallery_award.dart';
 import '../streak/streak_gallery_screens.dart';
 
@@ -175,7 +179,11 @@ class _GalleryReadings extends ChangeNotifier implements SectionSource {
       key == 'activities' ? _activities : null;
 }
 
+// Gallery buttons are shown live; a null onTap draws the disabled look.
+void _noop() {}
+
 /// Everything, in the order the gallery lists it.
+
 Map<String, Widget> galleryCases() => {...componentCases(), ...extraCases()};
 
 /// The components. Listed separately from [extraCases], the primitives and
@@ -271,7 +279,7 @@ Map<String, Widget> componentCases() => {
         action: 'See the night',
       ),
       'action': const ActionCard('Charge the strap', '18% remaining',
-          'Remind me', LucideIcons.batteryLow, C.orange),
+          'Remind me', LucideIcons.batteryLow, C.orange, onTap: _noop),
       'reading_pending': const TickerMode(
         enabled: false,
         child: PendingContent(
@@ -377,9 +385,10 @@ Map<String, Widget> componentCases() => {
         Pill('Relative', C.purple),
       ]),
       'big_button': const Column(children: [
-        BigButton('Start workout', icon: LucideIcons.play, color: C.domMove),
+        BigButton('Start workout',
+            icon: LucideIcons.play, color: C.domMove, onTap: _noop),
         SizedBox(height: S.x3),
-        BigButton('Not now', color: C.domMove, soft: true),
+        BigButton('Not now', color: C.domMove, soft: true, onTap: _noop),
       ]),
       'sub_tabs': SubTabs(
           const ['Today', 'Sleep', 'Recovery', 'Strain'], 1, (_) {},
@@ -410,7 +419,7 @@ Map<String, Widget> componentCases() => {
       'nav_bar': const NavBar('Last night', sub: 'MON 14 AUG'),
       // The way into Profile from every tab's header. No AppState here, so
       // it draws the plain glyph rather than an initial.
-      'profile_avatar': const ProfileAvatar(),
+      'profile_avatar': const ProfileButton(),
       // The same circle at Edit profile's size, and the picker around it.
       // No AppState: the glyph and "Add photo", never a stored photo.
       'avatar_circle': const AvatarCircle(size: 88),
@@ -823,6 +832,18 @@ Map<String, Widget> extraCases() => {
       // StreakSheetBody (and StreakUnlockSheet, once it joins).
       ...awardGalleryCases(),
       ...streakScreensGalleryCases(),
+      // The athlete type emblem at its three drawn sizes, and its share card.
+      'athlete emblem': Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          for (final s in const [72.0, 40.0, 24.0])
+            AthleteEmblem(AthleteType.raider, size: s, turns: s == 72),
+        ],
+      ),
+      'athlete card, post': const AthleteCard(AthleteType.gladiator,
+          format: PosterFormat.post, core: C.orange),
+      'athlete card, story': const AthleteCard(AthleteType.adventurer,
+          format: PosterFormat.story, core: C.purple),
       // The edge treatment that tells a horizontal row it continues. Swept
       // rather than photographed because the state worth seeing is the one a
       // still cannot hold: it is ABSENT when the content fits, present when it
@@ -928,8 +949,9 @@ Map<String, Widget> extraCases() => {
       // read as one: a day with naps, a judged day that had none (a MEASURED
       // zero, so it says None rather than a dash), and a day nothing could be
       // said about at all.
-      'activity_review_empty': const DetectedActivitiesCard(pendingCount: 0),
-      'activity_review_pending': const DetectedActivitiesCard(pendingCount: 12),
+      'review_dot': const ReviewDot(),
+      'log_sheet': IgnorePointer(
+          child: Builder(builder: (c) => LogSheet(home: c))),
       'activity_proposal_nap': ActivityProposalCard(
         suggestion: ActivitySuggestion(id: 'nap-fixture', kind: ActivityKind.nap,
           startTs: 1787157000, endTs: 1787160600, revision: 0,
@@ -957,8 +979,7 @@ Map<String, Widget> extraCases() => {
           sub: 'None detected · Sunday, 16 August'),
       'nap_unjudged': const StatusCard(
         'No nap reading for Sunday, 16 August',
-        'Naps come off the same 1 Hz recording the rest of the day does, and '
-            'this day does not have enough of it.',
+        'There is not enough band data on this day to look for naps.',
         icon: LucideIcons.sun,
       ),
       // A health watch in the log. Two accents across six detectors, not six:
@@ -974,7 +995,8 @@ Map<String, Widget> extraCases() => {
       // Both asks stacked, default (unloaded) Prefs state — the same state
       // an actual first run starts from, since an unset dismissed/last-shown
       // key reads as "eligible, never shown yet".
-      'community_nudge': const CommunityNudge(),
+      // IgnorePointer: dismissing writes the real nudge keys.
+      'community_nudge': const IgnorePointer(child: CommunityNudge()),
       // IgnorePointer: its buttons write real consent and the real dismissal key.
       'telemetry_notice': const IgnorePointer(child: TelemetryNotice(always: true)),
       'surface': Builder(
@@ -1388,7 +1410,7 @@ Map<String, Widget> extraCases() => {
             PosterStatRow(
                 icon: statIcon('Calories'),
                 label: 'Calories',
-                value: 'Not costed',
+                value: 'Not calculated',
                 accent: P.of(c).on(C.domMove)),
             Divider(color: P.of(c).line, height: S.x5),
             PosterStatRow(
@@ -1439,21 +1461,29 @@ Map<String, Widget> extraCases() => {
         ]),
       ),
 
-      // The rough-night card in all three states it can be in. Swept rather
+      // The rough-night card in every state it can be in. Swept rather
       // than photographed because what can break here is length: four moved
       // measurements, four knowns and fourteen tag chips is the longest this
       // card ever gets, and it is the 3.1x sweep that catches it.
       //
       // Not photographed for a second reason. A PNG of a card offering
       // "alcohol" is a file in the repo that a reviewer meets out of context,
-      // and the whole design of this card is that nobody meets that vocabulary
-      // without asking for it.
-      'rough_night_invite': const RoughNightCard(night: _roughFull),
+      // and nobody should meet that vocabulary without a night behind it.
+      //
+      // Inert: its buttons write the real journal and the real answers.
+      'rough_night_invite': _inert(const RoughNightCard(night: _roughFull)),
+      'rough_night_drink_ask':
+          _inert(const RoughNightCard(night: _roughDrinkAsk, ask: 'unset')),
+      'rough_night_drink_yes': _inert(const RoughNightCard(night: _roughDrank)),
       'rough_night_asking':
-          const RoughNightCard(night: _roughBare, ask: 'on'),
+          _inert(const RoughNightCard(night: _roughBare, ask: 'on')),
       'rough_night_declined':
-          const RoughNightCard(night: _roughTwoSign, ask: 'never'),
+          _inert(const RoughNightCard(night: _roughTwoSign, ask: 'never')),
     };
+
+/// Out of reach of a tap and of the keyboard, which IgnorePointer alone lets in.
+Widget _inert(Widget child) =>
+    IgnorePointer(child: ExcludeFocus(child: child));
 
 /// The longest realistic night: every sign fired and every knowable known.
 const _roughFull = RoughNight(
@@ -1487,6 +1517,35 @@ const _roughBare = RoughNight(
       'overnight',
   moved: ['your resting heart rate ran higher', 'your HRV ran lower'],
   knows: [],
+);
+
+/// The night that gets the drink question, and the same night after a yes.
+const _roughDrinkAsk = RoughNight(
+  day: '2026-08-15',
+  signs: 2,
+  descriptor: 'a rougher night than usual for you — your body worked harder '
+      'overnight',
+  moved: ['your resting heart rate ran higher', 'your HRV ran lower'],
+  knows: [],
+  drink: RoughNightDrink.ask,
+);
+const _roughDrank = RoughNight(
+  day: '2026-08-15',
+  signs: 3,
+  descriptor: 'a rougher night than usual for you — your body worked harder '
+      'overnight',
+  moved: [
+    'your resting heart rate ran higher',
+    'your HRV ran lower',
+    'your heart rate dropped less overnight than it usually does',
+  ],
+  knows: ['You trained until 10:15 PM, which often does this on its own.'],
+  shifts: [
+    (key: 'rhr', value: 61.2, usual: 54.1),
+    (key: 'rmssd', value: 38, usual: 62),
+    (key: 'dip_pct', value: 11, usual: 19),
+  ],
+  drink: RoughNightDrink.yes,
 );
 
 /// Two signs, one knowable. The card's floor — below two signs there is no
@@ -1628,7 +1687,8 @@ Map<String, Widget> _stateCases() => {
         Pill('Needs attention', C.orange),
         Pill('Not scored', C.red),
       ]),
-      'big_button_no_icon': const BigButton('Save the night', color: C.domHealth),
+      'big_button_no_icon': const BigButton('Save the night',
+          color: C.domHealth, onTap: _noop),
       'sub_tabs_five': SubTabs(
           const ['Today', '7 days', '30 days', '6 months', 'Year'], 0, (_) {},
           color: C.domHealth),

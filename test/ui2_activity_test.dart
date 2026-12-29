@@ -123,6 +123,16 @@ ActivityResult _result(Arch arch) {
   );
 }
 
+/// A strength session finishes from its pause, and asks once.
+Future<void> _finishStrength(WidgetTester tester) async {
+  await tester.tap(find.bySemanticsLabel('Pause'));
+  await tester.pump();
+  await tester.tap(find.widgetWithText(BigButton, 'Finish session'));
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.widgetWithText(BigButton, 'Finish session').last);
+}
+
 Widget _frame(Widget child, Brightness b, double scale) => MediaQuery(
       data: MediaQueryData(textScaler: TextScaler.linear(scale)),
       child: MaterialApp(
@@ -320,9 +330,15 @@ void main() {
 
     test('the core lifts are named and searchable in the shipped languages',
         () {
-      for (final e in exerciseLibrary
-          .take(coreExerciseCount + calisthenicsExerciseCount)) {
-        for (final code in ['de', 'es', 'fr', 'it', 'pt']) {
+      for (final (i, e) in exerciseLibrary
+          .take(coreExerciseCount + calisthenicsExerciseCount)
+          .indexed) {
+        // Thai keeps the English names; the calisthenics lifts have none in
+        // hi or zh yet.
+        for (final code in [
+          ...['de', 'es', 'fr', 'it', 'pt'],
+          if (i < coreExerciseCount) ...['hi', 'zh'],
+        ]) {
           expect(e.localizedLabels[code], isNotEmpty,
               reason: '${e.key} has no $code name');
         }
@@ -341,6 +357,9 @@ void main() {
       expect(searchFold('Elevação Pélvica'), 'elevacao pelvica');
       // The same accents typed as separate combining marks.
       expect(searchFold('Eleva\u0063\u0327a\u0303o'), 'elevacao');
+      expect(bench.labelFor('zh'), '卧推');
+      // Russian ё is usually typed as е.
+      expect(bench.matches('жим лежа', 'ru'), isTrue);
     });
 
     test('calisthenics lifts are bodyweight, searchable and off the short list',
@@ -530,6 +549,20 @@ void main() {
       final hero = shareHero(r, u);
       expect(hero.$2, 'lb');
       expect(hero.$1, grouped(volumeLb));
+    });
+
+    test('an imported session without a route keeps its distance', () {
+      ActivityResult run({double? distanceKm}) =>
+          ActivityResult(_first(Arch.route),
+              start: _start,
+              duration: const Duration(minutes: 30),
+              distanceKm: distanceKm,
+              enteredKm: 5);
+      expect(sessionStats(run(), UnitsController.seed(UnitSystem.metric)),
+          contains(('Distance', '5.00 km')));
+      // A measured one is the hero, so it is not listed twice.
+      expect(sessionStats(run(distanceKm: 5.02), null).map((s) => s.$1),
+          isNot(contains('Distance')));
     });
 
     test('a climb follows the unit setting: feet next to miles, never a '
@@ -908,7 +941,7 @@ void main() {
           _frame(ActivitySummary(belt(id: 'b1')), Brightness.light, 1.0));
       await tester.pumpAndSettle();
       expect(find.text('Distance'), findsOneWidget);
-      expect(find.text('Read off the treadmill, entered by you'),
+      expect(find.text('Tap to add what the treadmill showed'),
           findsOneWidget);
       // Nothing typed: no distance, and no pace worked out from nothing.
       expect(find.text('Pace'), findsNothing);
@@ -928,7 +961,7 @@ void main() {
       await tester.pumpWidget(
           _frame(ActivitySummary(belt(id: 'b3')), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Read off the treadmill, entered by you'));
+      await tester.tap(find.text('Tap to add what the treadmill showed'));
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'abc');
@@ -948,7 +981,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('Read off the treadmill, entered by you'),
+      expect(find.text('Tap to add what the treadmill showed'),
           findsNothing);
     });
 
@@ -1321,7 +1354,7 @@ void main() {
           reason: 'the night WAS scored — a cause nobody gave this screen');
       expect(find.textContaining('Wear your device through the day'), findsNothing,
           reason: 'an action that cannot change the outcome is worse than none');
-      expect(find.textContaining('Nothing recorded says why'), findsOneWidget);
+      expect(find.textContaining('There is no strain for this day'), findsOneWidget);
 
       // The same absence WITH the pipeline's reason attached renders that
       // reason, and still offers nothing to tap — no button can fix it.
@@ -1330,7 +1363,7 @@ void main() {
           coveragePct: 89,
           note: 'unknown_device_family:id=none'));
       expect(find.textContaining('which strap'), findsOneWidget);
-      expect(find.textContaining('Nothing recorded says why'), findsNothing);
+      expect(find.textContaining('There is no strain for this day'), findsNothing);
 
       // A day the band genuinely never saw is the ONE state where "wear the
       // band" is an instruction rather than an insult, so it survives there.
@@ -1470,6 +1503,26 @@ void main() {
       expect(find.text('722 ft'), findsOneWidget);
     });
 
+    testWidgets('gain and loss stay when the route has no whole profile',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ActivityResult(_first(Arch.journey),
+              start: _start,
+              duration: const Duration(hours: 1),
+              distanceKm: 5.02,
+              gainM: 120,
+              lossM: 30)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('−30 m'), findsOneWidget);
+      expect(find.text('No elevation profile'), findsNothing);
+    });
+
     // ── MT-08 · heat and cold ────────────────────────────────────────────
     //
     // The card is built AROUND its no-signal state. Cold water closes the
@@ -1549,7 +1602,7 @@ void main() {
       await tester.pumpWidget(
           _frame(ActivitySummary(saved, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
 
       // Written, and just finished → asked.
       await tester.pumpWidget(_frame(
@@ -1557,7 +1610,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsOneWidget);
+      expect(find.text('How hard did that feel?'), findsOneWidget);
       // Ten choices, and NOT ONE of them is lit: the answer is the tap. The
       // set-level picker's default of 7 is the garbage-data mechanism this
       // field exists to avoid.
@@ -1568,7 +1621,7 @@ void main() {
       // Skipping counts, and the count is what retires the prompt.
       await tester.tap(find.text('Not now'));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
       expect(Prefs.getInt('workout.rpe_skips', 0), 1);
 
       // iOS reaches 3.1x effective. Five choices across a row is the shape on
@@ -1590,7 +1643,7 @@ void main() {
           Brightness.dark,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
     });
 
     testWidgets('a session that never reached the database is not asked',
@@ -1608,7 +1661,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('HOW HARD DID THAT FEEL?'), findsNothing);
+      expect(find.text('How hard did that feel?'), findsNothing);
     });
 
     testWidgets('a match shows heart rate, not a court map', (tester) async {
@@ -1747,9 +1800,9 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _finishStrength(tester);
       await tester.pumpAndSettle();
 
       expect(handed, isNotNull, reason: 'the app has to be told, or the '
@@ -1786,6 +1839,9 @@ void main() {
       expect(find.text('2 laps · Free'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
 
       // And the summary agrees. `lapSecs` used to hold the GAPS between taps,
@@ -1822,10 +1878,13 @@ void main() {
         await tester.pump();
       }
       for (var i = 0; i < 2; i++) {
-        await tester.tap(find.text('Previous'));
+        await tester.tap(find.text('Previous pose'));
         await tester.pump();
       }
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
@@ -1890,6 +1949,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a miles reader gets the splits cut at each mile',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      final r = ActivityResult(_first(Arch.route),
+          start: _start,
+          duration: const Duration(minutes: 20),
+          distanceKm: 3.3,
+          splits: const [KmSplit(1, 360), KmSplit(1, 360), KmSplit(1, 360)],
+          splitsMi: const [KmSplit(1, 579), KmSplit(1, 581)]);
+      await tester.pumpWidget(_frame(
+          ChangeNotifierProvider<UnitsController>.value(
+              value: UnitsController.seed(UnitSystem.imperial),
+              child: ActivitySummary(r, weightKg: 72.4)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Splits'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('MI'), findsOneWidget);
+      expect(find.text('9:39'), findsOneWidget);
+      expect(find.text('9:41'), findsOneWidget);
+      expect(find.text('6:00'), findsNothing);
+      expect(find.textContaining('per kilometre'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a minimised session keeps the sets that were typed into it',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
@@ -1906,9 +1995,9 @@ void main() {
       await tester.pumpWidget(
           _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      expect(find.text('40 kg × 8'), findsWidgets);
+      expect(find.text('40 × 8'), findsWidgets);
 
       // Minimise: the route is gone and every widget with it. The set was
       // held in `_LiveStrengthState` and died here — silently, while
@@ -1919,9 +2008,10 @@ void main() {
       await tester.pumpWidget(
           _frame(liveFor(a, weightKg: 72.4), Brightness.light, 1.0));
       await tester.pumpAndSettle();
-      expect(find.text('40 kg × 8'), findsWidgets,
+      expect(find.text('40 × 8'), findsWidgets,
           reason: 'a typed set is the one thing nothing can recompute');
-      expect(find.text('320'), findsOneWidget, reason: 'volume, restored');
+      expect(find.textContaining('320 kg · '), findsOneWidget,
+          reason: 'volume, restored');
       expect(tester.takeException(), isNull);
     });
 
@@ -1967,7 +2057,7 @@ void main() {
 
       // Once a set exists, changing exercises switches/adds instead of
       // relabelling what the user already logged.
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       await tester.tap(find.text('Back squat'));
       await tester.pumpAndSettle();
@@ -2103,6 +2193,9 @@ void main() {
           1.0));
       await tester.pump();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
 
       expect(handed!.rounds.length, 1);
@@ -2129,7 +2222,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _finishStrength(tester);
       await tester.pumpAndSettle();
 
       expect(LiveDraft.current, isNotNull,
@@ -2140,6 +2233,31 @@ void main() {
       expect(calls, 2);
       expect(LiveDraft.current, isNull,
           reason: 'a retry that lands clears the draft');
+    });
+
+    testWidgets('a session ended elsewhere finishes the screen', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('weight_training')!;
+      var finished = 0;
+      LiveDraft.begin(a, weightKg: 72.4);
+      await tester.pumpWidget(_frame(
+          liveFor(a,
+              host: ActivityHost(onFinish: (draft) async {
+                finished++;
+                return draft;
+              })),
+          Brightness.light,
+          1.0));
+      await tester.pump(const Duration(seconds: 1));
+      expect(finished, 0);
+      LiveDraft.clear(); // what a lock-screen or band stop leaves behind
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(finished, 1);
+      expect(find.byType(ActivitySummary), findsOneWidget);
     });
 
     testWidgets('private off on setup wins over a private-by-default activity',
@@ -2156,6 +2274,9 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
       expect(handed!.private, isFalse);
     });
@@ -2180,6 +2301,9 @@ void main() {
           1.0));
       await tester.pump();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(handed!.poses, isEmpty);
@@ -2206,9 +2330,9 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await _finishStrength(tester);
       await tester.pumpAndSettle();
       expect(handed!.strength.sets.first.rpe, isNull);
     });
@@ -2250,6 +2374,9 @@ void main() {
       await tester.tap(find.text('Start'));
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
       await tester.pumpAndSettle();
     }
 
@@ -2530,7 +2657,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.text('SPLITS'), findsNothing);
+      expect(find.text('Splits'), findsNothing);
       expect(find.textContaining('avg bpm'), findsNothing);
       expect(find.textContaining('this split'), findsNothing);
       expect(find.text('Route so far'), findsNothing);
@@ -2577,7 +2704,7 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
       expect(find.text('Route so far'), findsOneWidget);
-      expect(find.text('SPLITS'), findsOneWidget);
+      expect(find.text('Splits'), findsOneWidget);
       // The value sits in the same tile as the label, and is the curve's mean,
       // not the current 150.
       Finder tile(String label, String value) => find.descendant(
@@ -2618,6 +2745,13 @@ void main() {
       expect(f.points, hasLength(3));
       expect(f.route, hasLength(3));
       expect(f.position, isNotNull);
+      // No new fix: same lists. A new fix: rebuilt.
+      expect(routeFeedOf(t).route, same(f.route));
+      expect(routeFeedOf(t).gaps, same(f.gaps));
+      ctrl.add(GpsSample(lat: 0, lng: 60 / 111319.49, tsMs: 3000));
+      await pumpEventQueue();
+      expect(routeFeedOf(t).route, hasLength(4));
+      expect(routeFeedOf(t).gaps, hasLength(4));
       await t.stop();
       await ctrl.close();
     });
@@ -2760,14 +2894,14 @@ void main() {
                 version: '1', liveMap: on, onToggleLiveMap: () => taps++));
         await t.pumpWidget(row(false));
         expect(
-            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
-            'Off');
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).toggle,
+            isFalse);
         await t.tap(find.text('Live map'));
         expect(taps, 1);
         await t.pumpWidget(row(true));
         expect(
-            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).value,
-            'On');
+            t.widget<SetRow>(find.widgetWithText(SetRow, 'Live map')).toggle,
+            isTrue);
       });
 
       testWidgets('the map takes two-finger gestures only, so a swipe scrolls',
@@ -2833,6 +2967,27 @@ void main() {
           await t.pump();
           expect(t.takeException(), isNull);
         }
+      });
+
+      testWidgets('a rebuild with no new fix keeps the same line layer',
+          (t) async {
+        SharedPreferences.setMockInitialValues({});
+        await Prefs.ensureLoaded();
+        PolylineLayer layer() => t.widget(find.byType(PolylineLayer));
+        Future<void> show(List<RouteVertex> v) => t.pumpWidget(_frame(
+            SizedBox(width: 300, height: 300, child: LiveRouteMap(vertices: v)),
+            Brightness.light,
+            1.0));
+        await show(verts);
+        FlutterMap map() => t.widget(find.byType(FlutterMap));
+        final first = layer();
+        final firstMap = map();
+        await show(verts);
+        expect(layer(), same(first));
+        expect(map(), same(firstMap));
+        await show([...verts]);
+        expect(layer(), isNot(same(first)));
+        expect(map(), isNot(same(firstMap)));
       });
 
       testWidgets('a theme flip keeps the map building', (t) async {
@@ -3040,9 +3195,9 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      expect(find.text('01:30'), findsOneWidget);
+      expect(find.text('1:30'), findsOneWidget);
 
       // The countdown used to be a field behind setState, so every one of the
       // ninety ticks rebuilt this state — and with it a whole new LiveShell,
@@ -3051,7 +3206,7 @@ void main() {
       final shell = tester.widget<LiveShell>(find.byType(LiveShell));
       await tester.pump(const Duration(seconds: 1));
 
-      expect(find.text('01:29'), findsOneWidget,
+      expect(find.text('1:29'), findsOneWidget,
           reason: 'the ring still counts down');
       expect(identical(tester.widget<LiveShell>(find.byType(LiveShell)), shell),
           isTrue,
@@ -3075,20 +3230,122 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.single.loadKg, 40, reason: 'bench keeps its stepper load');
+      // The rest timer owns the footer until it is skipped.
+      await tester.tap(find.text('Skip rest'));
+      await tester.pump();
 
-      await tester.tap(find.text('Add exercise'));
+      await tester.tap(find.bySemanticsLabel('Add exercise'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Push-up'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.last.exerciseKey, 'push_up');
       expect(sets.last.loadKg, isNull,
           reason: 'no history for push-ups must not invent a 40 kg load');
       expect(StrengthLog(sets).volumeKg, 40 * 8);
+    });
+
+    testWidgets('the strength screen fits a small phone at every text size',
+        (tester) async {
+      tester.view.physicalSize = const Size(360 * 3, 640 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final now = DateTime.now();
+      final history = {
+        for (final k in ['bench_press', 'clean'])
+          k: SetHistory(
+              previous: LoggedSet(k, 12, loadKg: 102.5, at: now),
+              best: LoggedSet(k, 10, loadKg: 112.5, at: now)),
+      };
+      for (final scale in [1.0, 1.3, 2.0, 3.1]) {
+        for (final plan in [
+          <String>[],
+          ['bench_press', 'clean'],
+        ]) {
+          LiveDraft.begin(activityByName('weight_training')!);
+          LiveDraft.current!.put('exercise_plan', plan);
+          await tester.pumpWidget(_frame(
+              LiveStrength(activityByName('weight_training')!,
+                  key: UniqueKey(),
+                  private: true,
+                  history: history,
+                  feed: () => const LiveFeed(
+                      hr: 142,
+                      zone: 3,
+                      zoneMinutes: [1, 2, 3, 0, 0],
+                      warmupNudge: true,
+                      bandConnected: true)),
+              Brightness.dark,
+              scale));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$scale $plan');
+          if (plan.isEmpty) continue;
+          for (var i = 0; i < 2; i++) {
+            await tester.tap(find.textContaining('Log set'));
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: 'resting at $scale');
+            await tester.tap(find.text('Skip rest'));
+            await tester.pump();
+          }
+          await tester.tap(find.bySemanticsLabel('Pause'));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: 'paused at $scale');
+        }
+      }
+    });
+
+    testWidgets('the app hears of an exercise when it joins the session',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('weight_training')!;
+      LiveDraft.begin(a);
+      LiveDraft.current!.put('exercise_plan', ['bench_press']);
+      final told = <List<String>>[];
+      await tester.pumpWidget(
+          _frame(LiveStrength(a, onPlan: told.add), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('Log set'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Add exercise'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Push-up'));
+      await tester.pumpAndSettle();
+      expect(told, [
+        ['bench_press'],
+        ['bench_press', 'push_up'],
+      ]);
+    });
+
+    testWidgets('holding a step keeps stepping until the finger lifts',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('weight_training')!;
+      LiveDraft.begin(a);
+      LiveDraft.current!.put('exercise_plan', ['bench_press']);
+      await tester.pumpWidget(_frame(LiveStrength(a), Brightness.light, 1.0));
+      await tester.pumpAndSettle();
+      final finger = await tester
+          .startGesture(tester.getCenter(find.bySemanticsLabel('REPS up')));
+      await tester.pump(const Duration(milliseconds: 600));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 120));
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(find.text('12'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('12'), findsOneWidget);
     });
 
     testWidgets('custom weight and reps entry updates set values',
@@ -3112,11 +3369,14 @@ void main() {
       await tester.tap(find.text('40'));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byType(TextField), '47.5');
+      for (final k in ['4', '7', '.', '5']) {
+        await tester.tap(find.bySemanticsLabel(k));
+        await tester.pump();
+      }
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.single.loadKg, 47.5);
     });
@@ -3139,24 +3399,35 @@ void main() {
           1.0));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
       expect(sets.length, 1);
       expect(sets.single.loadKg, 40.0);
       expect(sets.single.reps, 8);
 
-      await tester.tap(find.textContaining('logged'));
+      await tester.tap(find.text('40 × 8'));
       await tester.pumpAndSettle();
-
-      final textFields = find.byType(TextField);
-      await tester.enterText(textFields.first, '55');
-      await tester.enterText(textFields.last, '10');
+      // The sheet has the same pad as the screen under it.
+      await tester.tap(find.bySemanticsLabel('WEIGHT up').last);
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('REPS up').last);
+      await tester.pump();
 
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      expect(sets.single.loadKg, 55.0);
-      expect(sets.single.reps, 10);
+      expect(sets.single.loadKg, 42.5);
+      expect(sets.single.reps, 9);
+
+      // A deleted set takes its rest with it.
+      await tester.tap(find.text('42.5 × 9'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(BigButton, 'Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+      expect(sets, isEmpty);
+      expect(find.text('Skip rest'), findsNothing);
     });
 
     testWidgets('editing a set in ActivitySummary updates strength log',
@@ -3334,7 +3605,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('the unpriced session still explains a measured figure',
+    testWidgets('the unpriced session explains only a missing figure',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
@@ -3361,7 +3632,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('MET,'), findsNothing);
       expect(find.textContaining('MET and your weight'), findsNothing);
-      expect(find.textContaining('no published effort level'), findsOneWidget);
+      // A figure needs no method note under it.
+      expect(find.textContaining('Estimated from your'), findsNothing);
 
       // WITHOUT calories: the missing-anchors explanation is the one that
       // applies, and it is about heart rate, not about a MET either.
@@ -3383,7 +3655,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('padel has no MET but was named, and the copy says so',
+    testWidgets('padel has no MET but was named, and no copy says otherwise',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
       tester.view.devicePixelRatio = 3;
@@ -3411,7 +3683,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pumpAndSettle();
-      expect(find.textContaining('no published effort level'), findsOneWidget);
+      expect(find.textContaining('Estimated from your'), findsNothing);
       expect(find.textContaining('named no activity'), findsNothing);
       expect(tester.takeException(), isNull);
     });
@@ -3434,12 +3706,13 @@ void main() {
       await tester.pumpAndSettle();
 
       // Default entry is 40 kg × 8 = 320 kg of volume for one set.
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
 
-      expect(find.text('320'), findsOneWidget); // volume
-      expect(find.text('40 kg × 8'), findsWidgets);
-      expect(find.textContaining('RESTING'), findsOneWidget);
+      expect(find.textContaining('320 kg · '), findsOneWidget);
+      expect(find.text('40 × 8'), findsWidgets);
+      expect(find.text('1:30'), findsOneWidget);
+      expect(find.text('Skip rest'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -3473,13 +3746,14 @@ void main() {
       await tester.pump();
       expect(find.text('93'), findsOneWidget);
 
-      await tester.tap(find.text('Log set'));
+      await tester.tap(find.textContaining('Log set'));
       await tester.pump();
-      expect(find.text('93 lb × 8'), findsWidgets);
+      expect(find.text('93 × 8'), findsWidgets);
       // Volume = 93 lb × 8 reps, shown in lb.
       final u = UnitsController.seed(UnitSystem.imperial);
       final loggedKg = u.weightToKg('93')!;
-      expect(find.text(u.weightValue(loggedKg * 8).round().toString()),
+      expect(find.textContaining(
+              '${u.weightValue(loggedKg * 8).round()} lb · '),
           findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -3500,7 +3774,7 @@ void main() {
       expect(find.text('INCLUDE'), findsNothing);
       expect(find.text('Minimal'), findsNothing);
       expect(find.text('Muscle map'), findsNothing);
-      expect(find.text('YOUR PHOTO'), findsOneWidget);
+      expect(find.text('Add a photo'), findsOneWidget);
       // A lift has no distance, so no card of it can carry one.
       expect(find.text('DISTANCE'), findsNothing);
 

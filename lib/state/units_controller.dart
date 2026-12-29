@@ -6,7 +6,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../l10n/decimal_text.dart' show parseTypedNumber;
+import '../l10n/decimal_text.dart' show displayFixed, parseTypedNumber;
 
 enum UnitSystem { metric, imperial }
 
@@ -94,7 +94,7 @@ class UnitsController extends ChangeNotifier {
   /// on why this is not a dash.
   String? distance(double? meters, {int decimals = 2}) {
     if (meters == null) return null;
-    return '${distanceValue(meters).toStringAsFixed(decimals)} $distanceUnit';
+    return '${displayFixed(distanceValue(meters), decimals)} $distanceUnit';
   }
 
   /// "/km" / "/mi".
@@ -158,18 +158,6 @@ class UnitsController extends ChangeNotifier {
     }
     final perHour = metersPerSec * 3600 / distanceUnitMeters;
     return '${perHour.toStringAsFixed(decimals)} $speedUnit';
-  }
-
-  /// Instantaneous pace from a live speed (m/s) → "5:30 /km" — the LIVE
-  /// counterpart to [pace] (which needs a whole distance+duration). Used for
-  /// a live "current pace" readout that updates every fix instead of only
-  /// reflecting the run's average so far.
-  String? paceFromSpeed(double? metersPerSec) {
-    if (metersPerSec == null || !metersPerSec.isFinite || metersPerSec <= 0) {
-      return null;
-    }
-    final formatted = formatPace(distanceUnitMeters / metersPerSec);
-    return formatted == null ? null : '$formatted $paceUnit';
   }
 
   // ── edit-field helpers (display ↔ metric for storage) ──────────────────────

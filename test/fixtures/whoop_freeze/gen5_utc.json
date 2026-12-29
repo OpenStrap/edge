@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 159,
+   "algo_version": 160,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -26137,11 +26137,11 @@
    "readiness": 72.97413162187452,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "8a9fcccecec93cc21537569ee4149300eb4b2491d0ed1795e902afb5df1fe540"
+   "payload_sha256": "ad28d778c6c3b5111016996f60566ea717ed8fca2e7ea0c1ae5557c4af7f6052"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 159,
+   "algo_version": 160,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -51951,11 +51951,11 @@
    "readiness": 72.97413162187452,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "ed6d6f61fb0231b41524aaf34b3643cb90ce53b33064e8689141a38456ee2049"
+   "payload_sha256": "28b2e8fc574872f8856ace50b4e8b2ea33801c368b40a1b5646498f30947ceff"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 159,
+   "algo_version": 160,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -76355,7 +76355,7 @@
    "readiness": 61.812062156869864,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "bb04394f5b6631701018feaa19247685c9666179ebf7a056aeb369fc8539767b"
+   "payload_sha256": "022e951d59b542b212086f54c81f1509df7bea4075abff56954ef3de3e6116a1"
   }
  ],
  "metric_series": [
@@ -76993,7 +76993,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 159,
+   "algo_version": 160,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77001,7 +77001,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 159,
+   "algo_version": 160,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77009,7 +77009,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 159,
+   "algo_version": 160,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77019,7 +77019,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 159,
+   "algo_version": 160,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -78227,7 +78227,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 159,
+   "algo_version": 160,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 239,
@@ -79435,7 +79435,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 159,
+   "algo_version": 160,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,

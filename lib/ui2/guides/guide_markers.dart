@@ -31,10 +31,9 @@ const kGuideMarkerColor = C.yellow;
 /// [leading] sits before the text (the live "tap" label's pointing hand).
 class GuideMarkerPill extends StatelessWidget {
   final String text;
-  final bool arrow;
   final Widget? leading;
   final Color color;
-  const GuideMarkerPill(this.text, {super.key, this.arrow = false, this.leading, this.color = C.yellow});
+  const GuideMarkerPill(this.text, {super.key, this.leading, this.color = C.yellow});
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
@@ -46,10 +45,6 @@ class GuideMarkerPill extends StatelessWidget {
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: S.x1)],
               Flexible(child: Text(text, style: F.cap.copyWith(color: C.n900, fontWeight: FontWeight.w700))),
-              if (arrow) ...[
-                const SizedBox(width: S.x1),
-                const Icon(LucideIcons.arrowRight, size: 14, color: C.n900),
-              ],
             ],
           ),
         ),
@@ -219,10 +214,10 @@ class _RenderGuideNudge extends RenderTransform {
 ///
 /// [textOut], when given, receives the text rects alone (paragraphs; icon glyphs only inside what is
 /// kept): the label slides clear of those while it may lie over a plain background.
-List<Rect> legibleContent(Element root, {required List<Rect> keep, List<Rect>? textOut}) {
+List<Rect> legibleContent(Element root, {required List<Rect> keep, List<Rect>? textOut, List<Rect>? chrome}) {
   final rootBox = laidOutBox(root);
   if (rootBox == null) return const [];
-  final plan = skeletonPlan(root, keep: keep, chrome: defaultSkeletonChrome(root));
+  final plan = skeletonPlan(root, keep: keep, chrome: chrome ?? defaultSkeletonChrome(root));
   final found = <Rect>[], text = <Rect>[];
   for (final e in onstageElements(root)) {
     final ro = e is RenderObjectElement ? e.renderObject : null;
@@ -403,7 +398,7 @@ List<Rect> liveStatusRects(Element root) {
       final w = a.widget;
       card |= isGuideCard(w);
       scrolling |= w is Scrollable;
-      header = header || w is ScreenTitle || w is NavBar || w.runtimeType.toString() == 'HeaderRows';
+      header = header || w is ScreenTitle || w is NavBar;
       return !identical(a, root) && !(card && scrolling && header);
     });
     final visible = visibleBoundsInRoot(ro, rootBox);

@@ -376,7 +376,7 @@ void main() {
     final app = _RoutingSpy();
 
     final out = await runImport(app, [encrypted.path, blocked],
-        askPassphrase: () async => 'pw');
+        askPassphrase: (_) async => 'pw');
 
     expect(app.backup, hasLength(1));
     expect(app.vendor, isEmpty);
@@ -404,7 +404,7 @@ void main() {
 
     var asked = 0;
     await expectLater(
-      runImport(_RoutingSpy(), [a.path, b.path], askPassphrase: () async {
+      runImport(_RoutingSpy(), [a.path, b.path], askPassphrase: (_) async {
         if (asked++ == 0) return 'pw';
         throw StateError('no Navigator');
       }),

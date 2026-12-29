@@ -30,14 +30,7 @@ cp .env.example .env
 flutter pub get
 ```
 
-Edit `.env` and set your backend URL:
-
-```text
-BACKEND_URL=https://your-backend.example
-```
-
-The app can ask for a backend URL during onboarding if no value is provided, but
-using `.env` keeps local builds repeatable.
+`.env` is optional: the app works without it. The file says what each value does.
 
 ## Local iOS Signing Config
 

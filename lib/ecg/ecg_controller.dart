@@ -288,6 +288,8 @@ class EcgController extends ChangeNotifier {
       _set(_state.copyWith(phase: EcgCapturePhase.starting));
       _screenHeld = true;
       await holdScreen(screenOwner);
+      // A cancel or a failure may have started cleanup during that await.
+      if (_stale(epoch) || _finishing != null) return;
       final st = await transport.start(lease);
       if (_stale(epoch)) return;
       if (!st.allSucceeded) {

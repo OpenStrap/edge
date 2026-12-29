@@ -25,6 +25,10 @@ struct OpenStrapWidgetAttributes: ActivityAttributes {
     var calories: Int?
     var maxHr: Int
     var rhr: Int
+    // Where the timer counts from, pauses removed; nil = `startedAt`.
+    var clockStart: Date?
+    // Set while paused: the clock holds here.
+    var pausedSec: Int?
   }
   var sessionName: String
   var startedAt: Date
@@ -92,7 +96,9 @@ enum LiveActivityBridge {
   @available(iOS 16.2, *)
   private static func state(_ a: [String: Any]) -> OpenStrapWidgetAttributes.ContentState {
     .init(hr: i(a, "hr"), zone: i(a, "zone"), strain: dblOpt(a, "strain"),
-          calories: iOpt(a, "calories"), maxHr: i(a, "maxHr", 190), rhr: i(a, "rhr", 60))
+          calories: iOpt(a, "calories"), maxHr: i(a, "maxHr", 190), rhr: i(a, "rhr", 60),
+          clockStart: dblOpt(a, "clockStartMs").map { Date(timeIntervalSince1970: $0 / 1000.0) },
+          pausedSec: iOpt(a, "pausedSec"))
   }
 
   // How long a frame counts as live. The app pushes about every 4 s while the

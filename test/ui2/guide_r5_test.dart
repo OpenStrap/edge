@@ -50,7 +50,7 @@ class _RekeyPage extends StatelessWidget { final StageTaps taps; final ValueNoti
 const _navKeyStable = stageDetailsTitle;
 /// A page with the target [gap] pixels down a scrolling body (for the scroll indicator).
 class _FarPage extends StatelessWidget { final StageTaps taps; const _FarPage(this.taps);
-  @override Widget build(BuildContext context) => Scaffold( body: SafeArea(child: Column(children: [ const NavBar('Stage details', key: _navKey),
+  @override Widget build(BuildContext context) => Scaffold( body: SafeArea(child: Column(children: [ const NavBar('Details', key: _navKey),
       Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(children: [ const SizedBox(height: 1400),
         Pressable(key: stageFinish, onTap: () => taps.finish++, child: const Surface(child: Text('Finish'))), const SizedBox(height: 1600), ]))), ])), ); }
 Future<void> _settle(WidgetTester t) async { await t.pump(); await t.pump(); await t.pump(kGuideRevealDuration + const Duration(milliseconds: 50)); await t.pump(); }

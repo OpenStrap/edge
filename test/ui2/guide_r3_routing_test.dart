@@ -14,22 +14,15 @@ LiveGuideOverlayState _overlay(WidgetTester t) => t.state(find.byType(LiveGuideO
           expect(step.node, isNotNull, reason: '${entry.guide.id}/${step.id}'); expect(guideNavigationTree.containsKey(step.node), isTrue); } } } });
   // WHY: after reaching History, another Activity branch needs the History sub-tab as the route back, rather than a redundant Activity tab tap.
   // # catches: a correct policy disconnected from the overlay and progress rewinding.
-  testWidgets('A: leaving History highlights History and the recovery button selects it', (t) async { final app = await pumpLiveGuideApp(t);
-    try { await app.runner.start(r2Guide('log-past-workout'), band: null); await settleLiveGuide(t, frames: 18); final focus = _overlay(t).targetRect!;
-      // Structural diagnostics distinguish a swallowed tap from an offscreen target and remain useful if this contract fails again.
-      expect(focus.center.dx, inInclusiveRange(0, 390), reason: '$focus');
-      expect(focus.overlaps(t.getRect(find.byKey(GuideStepCard.cardKey))), isFalse, reason: 'target/card $focus'); final overlay = _overlay(t);
-      // Sub-tabs can be horizontally clipped. Tap the visible part, computed from the real viewport, independently of the overlay's input holes.
-      final point = focus.intersect(t.getRect(find.byType(SubTabs))).center;
-      expect(overlay.layerHoles.any((r) => r.contains(point)), isTrue); await t.tapAt(point); await settleLiveGuide(t, frames: 18);
-      expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityHistory); expect(app.runner.activeRun!.currentStep!.id, 'log-past');
-      // History reveals its target at the bottom of a lazy page. Scroll back to the navigation row before choosing another sub-tab, as a user does.
+  testWidgets('A: leaving For you highlights For you and the recovery button selects it', (t) async { final app = await pumpLiveGuideApp(t);
+    try { await app.runner.start(r2Guide('start-workout'), band: null); await settleLiveGuide(t, frames: 18);
+      expect(app.runner.activeRun!.currentStep!.id, 'start-card'); final tabs = find.byType(SubTabs).first; final subTabs = t.widget<SubTabs>(tabs);
       final pageScroll = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
-      t.state<ScrollableState>(pageScroll).position.jumpTo(0); await settleLiveGuide(t, frames: 18); final tabs = find.byType(SubTabs); final subTabs = t.widget<SubTabs>(tabs);
-      final activities = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, subTabs.items[1])).first;
-      await t.tapAt(t.getRect(activities).intersect(t.getRect(tabs)).center); await settleLiveGuide(t, frames: 18); expect(app.runner.activeRun!.state, isA<GuideOffPath>());
-      final history = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, subTabs.items[2]));
-      expect(t.getRect(liveGuideFocus).contains(t.getRect(history.first).intersect(t.getRect(tabs)).center), isTrue); expect(find.text('1 tap back'), findsOneWidget);
+      t.state<ScrollableState>(pageScroll).position.jumpTo(0); await settleLiveGuide(t, frames: 18);
+      final history = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, subTabs.items[1])).first;
+      await t.tapAt(t.getRect(history).intersect(t.getRect(tabs)).center); await settleLiveGuide(t, frames: 18); expect(app.runner.activeRun!.state, isA<GuideOffPath>());
+      final forYou = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, subTabs.items[0]));
+      expect(t.getRect(liveGuideFocus).contains(t.getRect(forYou.first).intersect(t.getRect(tabs)).center), isTrue); expect(find.text('1 tap back'), findsOneWidget);
       // WHY: P1c / CLAIM(marker-repaint-isolation): the off-path hand still nudges, and a tick builds/paints only inside its own boundary.
       final handFinder = find.byType(GuideHandCursor); expect(handFinder, findsOneWidget); final boundaries = find.ancestor(of: handFinder, matching: find.byType(RepaintBoundary));
       expect(boundaries, findsWidgets, reason: 'the animated hand owns a repaint boundary');
@@ -62,8 +55,8 @@ LiveGuideOverlayState _overlay(WidgetTester t) => t.state(find.byType(LiveGuideO
       expect(below, isNotEmpty, reason: 'the page has cards under the sub-tabs'); for (final card in cards) {
         expect(looks.lookOf(card.element), GuideUnitLook.dim, reason: 'every content card dims, also the one next to the route back'); }
       await t.tap(find.byKey(GuideStepCard.backToGuideKey)); await settleLiveGuide(t, frames: 18);
-      expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityHistory);
-      expect(app.runner.activeRun!.currentStep!.id, 'log-past'); } finally { app.runner.exit(); await t.pumpWidget(const SizedBox()); app.dispose(); await t.pump(); } });
+      expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityOverview);
+      expect(app.runner.activeRun!.currentStep!.id, 'start-card'); } finally { app.runner.exit(); await t.pumpWidget(const SizedBox()); app.dispose(); await t.pump(); } });
   // WHY: switching tabs restores a parked sub-tab; the route cannot count a second History tap when History will already be selected on return.
   // # catches: canonical default-entry paths overstating the actual hop count.
   testWidgets('A: returning to a parked History sub-tab is one tab hop', (t) async { final app = await pumpLiveGuideApp(t); try {
@@ -75,13 +68,23 @@ LiveGuideOverlayState _overlay(WidgetTester t) => t.state(find.byType(LiveGuideO
       expect(t.getRect(liveGuideFocus).contains(t.getRect(r2Tab(2)).center), isTrue); await t.tapAt(t.getRect(r2Tab(2)).center);
       await settleLiveGuide(t, frames: 18); expect(app.runner.activeRun!.currentStep!.id, 'log-past'); } finally { app.runner.exit();
       await t.pumpWidget(const SizedBox()); app.dispose(); await t.pump(); } });
+  // WHY: Activity keeps its sub-tab; a guide started while History is parked must not open off the path.
+  testWidgets('start with History parked walks to Overview by itself', (t) async {
+    final app = await pumpLiveGuideApp(t); try { await t.tapAt(t.getRect(r2Tab(2)).center); await settleLiveGuide(t, frames: 18);
+      final tabs = find.byType(SubTabs); final items = t.widget<SubTabs>(tabs).items;
+      // History sits partly past the edge of the strip: tap the part on screen.
+      await t.tapAt(t.getRect(find.descendant(of: tabs, matching: find.widgetWithText(Pressable, items[1])).first).intersect(t.getRect(tabs)).center); await settleLiveGuide(t, frames: 18);
+      expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityHistory);
+      await app.runner.start(r2Guide('start-workout'), band: null); await settleLiveGuide(t, frames: 30);
+      expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityOverview);
+      expect(app.runner.activeRun!.currentStep?.id, 'start-card'); } finally { app.runner.exit(); await t.pumpWidget(const SizedBox()); app.dispose(); await t.pump(); } });
   // WHY: owner review R2. The card counts every hop of the way back, so one press of "Back to the guide" must take all of them, also the sub-tab still selected from an
   // earlier visit (History stays selected on Activity while the user is elsewhere).
   // # catches: a walk that selects the tab and stops, leaving a second press to the user.
   testWidgets('R2: one Back to the guide press from Today reaches Activity > Overview with History parked', (t) async {
     final app = await pumpLiveGuideApp(t); try { await app.runner.start(r2Guide('start-workout'), band: null);
       await settleLiveGuide(t, frames: 18); expect(app.runner.activeRun!.currentStep!.id, 'start-card'); final tabs = find.byType(SubTabs);
-      final items = t.widget<SubTabs>(tabs).items; final history = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, items[2])).first;
+      final items = t.widget<SubTabs>(tabs).items; final history = find.descendant(of: tabs, matching: find.widgetWithText(Pressable, items[1])).first;
       await t.tapAt(t.getRect(history).intersect(t.getRect(tabs)).center); await settleLiveGuide(t, frames: 18);
       expect(GuideNavigation.location(app.runner.routes.page!), GuideNode.activityHistory);
       expect(app.runner.activeRun!.state, isA<GuideOffPath>(), reason: 'History is not on this guide\'s path');
