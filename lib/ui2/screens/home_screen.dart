@@ -79,6 +79,7 @@ import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../notify/notification_prefs.dart' show NotificationPrefs;
 import '../../compute/inputs/pebble_inputs.dart' show kPebbleFamily;
 import '../../state/app_state.dart';
+import '../../state/sync_controller.dart' show DeriveSaveTimeout;
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
@@ -156,14 +157,18 @@ UnitsController? unitsOf(BuildContext c) {
 /// paired it syncs the paired wearables instead ([syncPairedSensors]).
 VoidCallback? syncOf(BuildContext c) {
   final sync = syncTaskOf(c);
-  return sync == null ? null : () => unawaited(sync());
+  return sync == null ? null : () => sync().ignore();
 }
 
 /// [syncOf], with the Sync's future, for a caller that tracks when it ends.
-Future<void> Function()? syncTaskOf(BuildContext c) {
+Future<void> Function()? syncTaskOf(
+  BuildContext c, {
+  Future<void> Function() wearableSync = syncPairedSensors,
+}) {
   try {
     final app = c.read<AppState>();
-    return app.isPaired ? app.syncNow : syncPairedSensors;
+    // The pull indicator has its own deadline. Home tracks the actual sync.
+    return app.isPaired ? app.syncNow : wearableSync;
   } catch (_) {
     return null;
   }
@@ -3153,13 +3158,10 @@ class _HomeScreenState extends State<HomeScreen>
   /// deriving must see it show up without a relaunch.
   List<String> get _days => _model.days;
 
-  /// Set the moment "Sync the band" is tapped, cleared once real progress has
-  /// a signal of its own (`syncingNow`) or after [_tapGrace] with nothing —
-  /// the bridge over the gap between the tap and the first record landing,
-  /// where neither `busy` (skipped entirely on the common fast-reclaim path)
-  /// nor `syncingNow` has moved yet and the button would otherwise look inert.
-  bool _syncTapped = false;
-  Timer? _syncTapTimer;
+  /// The tapped Sync joined a connection that is still coming up. Set when it
+  /// ends, until records land or [_tapGrace] runs out.
+  bool _bandComing = false;
+  Timer? _bandComingTimer;
 
   /// The last tapped Sync ended without reaching the band.
   bool _syncMissed = false;
@@ -3173,25 +3175,21 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _tapSync(Future<void> Function() sync) async {
-    setState(() {
-      _syncTapped = true;
-      _syncMissed = false;
-    });
-    _syncTapTimer?.cancel();
-    _syncTapTimer = Timer(_tapGrace, () {
-      if (mounted) setState(() => _syncTapped = false);
-    });
+    _bandComingTimer?.cancel();
+    setState(() => _bandComing = _syncMissed = false);
     try {
       await _model.whileSyncing(sync);
+    } on DeriveSaveTimeout {
+      // The save, not the band: the status card offers another try.
+      return;
     } catch (_) {
-      // The band card says why; a revision re-reads what did land.
+      // The status card says so; a revision re-reads what did land.
     }
     if (!mounted) return;
-    _syncTapTimer?.cancel();
-    // It joined a connection that is still coming up: keep saying so until
-    // records land, or the grace runs out.
+    _bandComingTimer?.cancel();
     if (_bandPending(context)) {
-      _syncTapTimer = Timer(_tapGrace, _settleTap);
+      setState(() => _bandComing = true);
+      _bandComingTimer = Timer(_tapGrace, _settleTap);
     } else {
       _settleTap();
     }
@@ -3201,7 +3199,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (!mounted) return;
     final missed = _bandFault(context) != null;
     setState(() {
-      _syncTapped = false;
+      _bandComing = false;
       _syncMissed = missed;
     });
   }
@@ -3238,8 +3236,8 @@ class _HomeScreenState extends State<HomeScreen>
 
   @override
   void dispose() {
+    _bandComingTimer?.cancel();
     VitalsOnlyMode.instance.removeListener(_onNoScores);
-    _syncTapTimer?.cancel();
     _lifecycle?.dispose();
     _model.dispose();
     super.dispose();
@@ -3339,36 +3337,19 @@ class _HomeScreenState extends State<HomeScreen>
   /// already restricts the arrows to [_days] — so this just re-loads for it.
   void _goDay(String day) => _model.showDay(day);
 
-  /// The "nothing derived yet" card, upgraded with the one thing it used to
-  /// withhold: whether anything is actually happening right now. Tapping Sync
-  /// used to leave this card looking identical whether the band was mid-drain
-  /// or the tap had silently gone nowhere — "I am not sure if it is actually
-  /// syncing or not, no progress, no cue" was exactly that gap. `syncingNow` is
-  /// the one signal that is honest across BOTH session paths (a fresh connect
-  /// sets `busy`; the common fast-reclaim-from-background path never does), so
-  /// it is what ends "connecting", not `busy`. `deriving`/`derivePending` catch
-  /// the LAST mile — the backlog landed, `syncingNow` has gone quiet again, but
-  /// this screen is still bare because the heavy derive it depends on hasn't
-  /// finished. Without that phase the card would flash back to a bare "Nothing
-  /// derived yet" for the minute or so a full sleep-stage + spectra pass takes.
-  /// The syncing / analyzing / connecting phase card — valid whether or not
-  /// [HomeData] itself has loaded yet, which is why it does not take one.
-  /// Shared by the fully-bare first-run path (`d == null`) and the
-  /// derived-but-empty bare-day path, so a first-run tap of "Sync the band"
-  /// gets the same connecting/syncing feedback as every other one. Returns
-  /// null when none of the three phases apply, so the caller falls through
-  /// to its own "nothing yet" copy.
+  /// A timed-out request can leave durable work queued behind a workout.
+  /// Offer retry even while the scheduler is still holding that work.
   Widget? _phaseStatusCard(BuildContext c, AppLocalizations? l) {
     final syncing = syncingNowOf(c);
     final deriving = derivingOf(c);
-    // The tap latch is otherwise cleared only by its 20s grace timer — if
-    // real progress lands before that timer fires, clear it here too so the
-    // UI does not bounce back to "Connecting" once syncing/deriving goes
-    // quiet again.
-    if ((syncing || deriving) && _syncTapped) {
-      _syncTapped = false;
-      _syncTapTimer?.cancel();
-    }
+    final failed = Shown.failed(c, HomeSection.sync);
+    // Queued work can be held for hours. Only active computation takes
+    // precedence over retry once the caller has stopped waiting.
+    final showCalculation = deriving &&
+        (!failed || c.select<AppState, bool>((app) => app.deriving));
+    // It came: when these cards go, connecting is not what comes next. The timer
+    // stays, to say why if the band is lost after all.
+    if (syncing || showCalculation) _bandComing = false;
     final spinner = SizedBox(
       width: 16,
       height: 16,
@@ -3389,7 +3370,7 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       );
     }
-    if (deriving) {
+    if (showCalculation) {
       Widget card(({int done, int total})? days) => StatusCard(
             l?.homeAnalyzingTitle ?? 'Crunching last night\'s numbers',
             VitalsOnlyMode.instance.on
@@ -3407,7 +3388,7 @@ class _HomeScreenState extends State<HomeScreen>
         builder: (_, v, _) => card(v),
       );
     }
-    if (_syncTapped) {
+    if (_bandComing || Shown.waiting(c, HomeSection.sync)) {
       var band = false;
       try {
         band = c.read<AppState>().isPaired;
@@ -3428,6 +3409,16 @@ class _HomeScreenState extends State<HomeScreen>
         s.fix == null ? s.reason : '${s.reason}\n\n${s.fix}.',
         fix: l?.homeSyncBand ?? 'Sync your device',
         icon: LucideIcons.bluetoothOff,
+        onFix: _syncOf(c),
+      );
+    }
+    // After the band's own reason, which says more.
+    if (failed) {
+      return StatusCard(
+        l?.homeSyncBand ?? 'Sync your device',
+        l?.devicesOuraCheckpointUnconfirmed ??
+            'The sync could not be completed. Please try syncing again.',
+        fix: l?.homeTryAgain ?? 'Try again',
         onFix: _syncOf(c),
       );
     }
@@ -3721,6 +3712,14 @@ class _HomeScreenState extends State<HomeScreen>
         isToday && (widget.workoutLive ?? workoutLiveOf(c))
             ? workoutHoldCard(l)
             : _bareStatusCard(c, d, l, pastDay: !isToday),
+        // The hold explains the day, not a Sync that ended without an answer.
+        if (isToday &&
+            (widget.workoutLive ?? workoutLiveOf(c)) &&
+            Shown.failed(c, HomeSection.sync))
+          if (_phaseStatusCard(c, l) case final phase?) ...[
+            const SizedBox(height: S.x3),
+            phase,
+          ],
         // The first morning is exactly when "when do I get numbers?" is
         // loudest.
         if (firstWeeks) ...[
@@ -4020,7 +4019,7 @@ class _HomeScreenState extends State<HomeScreen>
         // A timeout still re-reads what did land.
       }
     }
-    await _model.refresh(LoadCause.pullToRefresh);
+    if (mounted) await _model.refresh(LoadCause.pullToRefresh);
     if (mounted && widget.data == null) _loadStreak();
   }
 
