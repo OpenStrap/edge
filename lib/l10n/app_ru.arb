@@ -4861,6 +4861,17 @@
   },
   "activitySummaryTimeInZonesTitle": "Время в зонах",
   "activitySummaryTopSet": "Лучший подход",
+  "activitySummaryOneRepMaxAdded": "Оценка 1RM: +{value} {unit, select, lb{фунт.} other{кг}}",
+  "@activitySummaryOneRepMaxAdded": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "activitySummaryOneRepMax": "Оценка 1RM: {value} {unit, select, lb{фунт.} other{кг}}",
   "@activitySummaryOneRepMax": {
     "placeholders": {
@@ -10036,6 +10047,7 @@
   "strengthProgressRecords": "Рекорды",
   "strengthProgressHeaviest": "Самый тяжёлый подход",
   "strengthProgressOneRepMax": "Оценка 1RM",
+  "strengthProgressOneRepMaxAddedNote": "Она учитывает ваш вес тела на тот момент и показывает, сколько веса можно добавить.",
   "strengthProgressOneRepMaxNote": "1RM — это оценка (по Эпли) по подходам не более чем из {n} повторов, а не вес, который вы подняли.",
   "@strengthProgressOneRepMaxNote": {
     "placeholders": {

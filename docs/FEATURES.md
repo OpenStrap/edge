@@ -39,7 +39,8 @@ high up or the air quality was poor, since each can raise heart rate for the sam
 never changes them (the heat and air parts need the weather integration, on by default).
 
 Strength progress: every exercise you log sets for gets its own history, with the heaviest
-set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from
+set, the best 1RM estimate, volume per session and most bodyweight reps. For pull-ups, dips and
+muscle-ups the estimate counts your body weight and shows the weight you could add. Open it from
 **Activity** > **History**, or from an exercise on a finished session.
 
 Holds: planks, L-sits, levers and the like are logged in seconds. Time one with **Start** and

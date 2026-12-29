@@ -1564,7 +1564,7 @@ ActivityResult _baseResult(
       private: private,
       // What the setup screen was told, and the body weight it was told beside.
       loadKg: (LiveDraft.current?.data['load_kg'] as num?)?.toDouble(),
-      bodyKg: loadCarried.contains(a.name) ? weightKg : null,
+      bodyKg: keepsBodyWeight(a) ? weightKg : null,
       // The AVERAGE, from the per-minute curve. This used to be `feed.hr` —
       // the single instantaneous sample that happened to be on screen when
       // the user pressed stop, labelled "Avg HR" on the summary.
