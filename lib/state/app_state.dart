@@ -961,7 +961,8 @@ class AppState extends ChangeNotifier {
       // Table rows can arrive without settings, including from older backups.
       // Reload even after a partial merge, then use normal arm/dedupe handling.
       try {
-        await _loadAlarmSchedule();
+        await _loadAlarmSchedule(rethrowOnError: true);
+        // Not armed here is not a failed restore: the next connect arms it.
         if (isConnected) await _syncArmNextAlarmOccurrence();
       } catch (e) {
         importRollupError ??= '$e';

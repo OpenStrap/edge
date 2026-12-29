@@ -529,12 +529,27 @@ class CoachConfig extends ChangeNotifier {
     // Right behind the key: a later write that fails must not leave the new
     // key bound to the old endpoint.
     if (baseUrl != null) {
-      final previousOrigin = coachEndpointOrigin(_baseUrl);
+      final previous = _baseUrl;
+      final previousOrigin = coachEndpointOrigin(previous);
       _baseUrl = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
       if (api == null && coachEndpointOrigin(_baseUrl) != previousOrigin) {
         api = CoachApi.defaultFor(_baseUrl);
       }
-      await prefs.setString(_kBaseUrl, _baseUrl);
+      try {
+        if (!await prefs.setString(_kBaseUrl, _baseUrl)) {
+          throw StateError('Couldn’t save the endpoint.');
+        }
+      } catch (_) {
+        // The stored endpoint is still the old one: a new key left beside it
+        // would be sent there after a relaunch. No key is the safe pair.
+        _baseUrl = previous;
+        if (apiKey != null) {
+          try {
+            await save(apiKey: '');
+          } catch (_) {/* the first failure is the one to report */}
+        }
+        rethrow;
+      }
     }
     if (api != null) {
       _api = api;

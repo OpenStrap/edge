@@ -1410,7 +1410,7 @@ class CoachEngine {
                 '${_daysSummary(args['weekdays'])}. '
                 'This app does not check interactions.',
             args: med,
-          ), () async => CoachActions.addMedication(await LocalDb.instance, args));
+          ), () async => CoachActions.addMedication(await LocalDb.instance, med));
         case 'mark_medication':
           final dose =
               await CoachActions.doseSlot(await LocalDb.instance, args);
