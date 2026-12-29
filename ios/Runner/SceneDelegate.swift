@@ -7,8 +7,12 @@ class SceneDelegate: FlutterSceneDelegate {
     guard let scene = scene as? UIWindowScene,
           let delegate = UIApplication.shared.delegate as? AppDelegate else { return }
     let window = UIWindow(windowScene: scene)
-    window.rootViewController = FlutterViewController(
+    let controller = FlutterViewController(
       engine: delegate.sharedEngine, nibName: nil, bundle: nil)
+    // Flutter only does this by itself when it makes the engine. Without it the
+    // screen is black from the launch screen to the first frame.
+    controller.loadDefaultSplashScreenView()
+    window.rootViewController = controller
     self.window = window
     window.makeKeyAndVisible()
     super.scene(scene, willConnectTo: session, options: connectionOptions)
