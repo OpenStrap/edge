@@ -14097,6 +14097,9 @@ class LocalDb {
     // backup's old schedule would leave every dose logged since at a minute
     // no slot reads, and bring the old reminder back. No edit stamp: local wins.
     'med_def': (['key'], null),
+    // A signal's device order is a SET, rewritten whole by [setSignalPriority]:
+    // a row-by-row merge brings back old ranks or two devices at rank 0.
+    'signal_priority': (['signal'], null),
     // Edited in place from the food log; `update` restamps `updated_at`.
     'food_entry': (['id'], 'updated_at'),
     // Refit from every admissible finalized day, so an older backup's profile
