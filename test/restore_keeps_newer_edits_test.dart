@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/ble/adapters/signals.dart' show InputSignal;
 import 'package:openstrap_edge/data/db.dart';
 
 const _day = '2026-10-12';
@@ -36,6 +37,7 @@ Future<void> _clear() async {
     'med_def',
     'food_entry',
     'step_calibration',
+    'signal_priority',
   ]) {
     await db.delete(t);
   }
@@ -78,6 +80,7 @@ void main() {
       'schedule.db',
       'calib.db',
       'calib_new.db',
+      'priority.db',
     ]) {
       try {
         File(p.join(dir, f)).deleteSync();
@@ -216,6 +219,25 @@ void main() {
 
     expect((await db.query('med_def')).single['schedule_json'], '[540]');
     expect((await db.query('food_entry')).single['kcal'], 450.0);
+  });
+
+  test('an older backup does not undo or splice a device order', () async {
+    await _clear();
+    await LocalDb.setSignalPriority(InputSignal.hr1Hz, ['band', 'old', 'strap']);
+    await LocalDb.setSignalPriority(InputSignal.rrIntervals, ['strap', 'band']);
+    final backup = await _snapshot('priority.db');
+
+    // Since the backup: the strap goes first, one device leaves the order, and
+    // the other signal's order is lost.
+    await LocalDb.setSignalPriority(InputSignal.hr1Hz, ['strap', 'band']);
+    await LocalDb.clearSignalPriority(InputSignal.rrIntervals);
+
+    await LocalDb.importFromDbFile(backup);
+
+    expect(await LocalDb.signalPriorities(), {
+      'hr1Hz': ['strap', 'band'],
+      'rrIntervals': ['strap', 'band'],
+    });
   });
 
   test('an older backup does not roll back a refit step calibration',

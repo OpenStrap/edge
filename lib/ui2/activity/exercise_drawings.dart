@@ -78,6 +78,7 @@ const exerciseDrawings = <String, String>{
   'bicycle_crunch': 'bicycle-crunch',
   'lying_leg_raise': 'lying-leg-raise',
   'hanging_knee_raise': 'hanging-knee-raise',
+  'burpee': 'burpee',
   // 2 Handed Kettlebell Swing
   'wger:1b020b3a-3732-4c7e-92fd-a0cec90ed69b': 'kettlebell-swing',
   // Belt Squat

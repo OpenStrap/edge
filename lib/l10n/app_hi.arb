@@ -2087,7 +2087,7 @@
   "activityLiveAddExerciseTitle": "व्यायाम जोड़ें",
   "activityLiveChangeExercise": "व्यायाम बदलें",
   "activityExerciseCategory": "{category, select, Abs{पेट} Arms{बाहें} Back{पीठ} Calves{पिंडलियाँ} Chest{छाती} Legs{पैर} Shoulders{कंधे} other{{category}}}",
-  "activityExerciseEquipment": "{key, select, Barbell{बारबेल} Bench{बेंच} Cablemachine{केबल मशीन} Dumbbell{डम्बल} Gymmat{मैट} Inclinebench{इनक्लाइन बेंच} Kettlebell{केटलबेल} nonebodyweightexercise{बॉडीवेट} Pullupbar{पुल-अप बार} SZBar{EZ बार} other{{name}}}",
+  "activityExerciseEquipment": "{key, select, Barbell{बारबेल} Bench{बेंच} Cablemachine{केबल मशीन} Dumbbell{डम्बल} Gymmat{मैट} Inclinebench{इनक्लाइन बेंच} Kettlebell{केटलबेल} nonebodyweightexercise{बॉडीवेट} Parallelbars{पैरेलल बार} Pullupbar{पुल-अप बार} SZBar{EZ बार} other{{name}}}",
   "activityLiveAllowLocation": "लोकेशन की अनुमति दें",
   "activityLiveBestLabel": "सर्वश्रेष्ठ",
   "activityLiveBodyweightOnly": "केवल बॉडीवेट",

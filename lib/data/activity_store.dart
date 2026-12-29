@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:openstrap_analytics/onehz.dart' show napNightContinuationSec;
 import 'package:sqflite/sqflite.dart';
 
 import '../compute/manual_session.dart';
@@ -156,13 +157,24 @@ class ActivityStore {
   }
 
   Future<bool> mayNotifyNew(ActivitySuggestion suggestion, {int? nowTs}) async {
+    // The row as it stands: a removed nap can come back under the same id with
+    // other times, and it is that one the prompt would open. Read together with
+    // the import cutoff, so nothing is stored between the two.
+    final rows = await db.rawQuery(
+      'SELECT s.*, m.alert_after_ts FROM activity_suggestions s, '
+      'activity_review_meta m WHERE s.id = ?',
+      [suggestion.id],
+    );
+    if (rows.isEmpty) return false;
+    final s = ActivitySuggestion.fromRow(rows.single);
+    if (s.status != ActivityReviewStatus.pending) return false;
     final age =
-        (nowTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) -
-        suggestion.endTs;
-    if (age < 0 || age >= 2 * 3600) return false;
-    final meta = (await db.query('activity_review_meta')).single;
-    if (suggestion.endTs <= (meta['alert_after_ts'] as int)) return false;
-    return (await get(suggestion.id))?.status == ActivityReviewStatus.pending;
+        (nowTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) - s.endTs;
+    // A nap can be held back this long before it is first asked about (see
+    // DerivationEngine._openNightFrom), so its two hours start after that.
+    final held = s.kind == ActivityKind.nap ? napNightContinuationSec : 0;
+    if (age < 0 || age >= 2 * 3600 + held) return false;
+    return s.endTs > (rows.single['alert_after_ts'] as int);
   }
 
   /// Returns only genuinely NEW pending proposals, for one-time notification.
@@ -689,7 +701,37 @@ class ActivityStore {
     // saved could retire a detection that has since grown past it.
     List<ActivitySuggestion> mergeWith = const [],
   }) => db.transaction((tx) async {
-    final row = await _check(tx, expected, 'confirmed');
+    // Storing a night removes a nap suggestion it covers, maybe while its
+    // editor is open. Times the user moved are their own entry, so they are
+    // still saved if the checks below allow them. A row gone for any other
+    // reason, like an erased day, saves nothing.
+    final gone = edited &&
+        expected.kind == ActivityKind.nap &&
+        (await tx.query('activity_suggestions',
+            where: 'id = ?', whereArgs: [expected.id])).isEmpty;
+    // With no row left to say so, the nap itself tells a repeated save, also
+    // after the night has moved off it.
+    if (gone &&
+        (await tx.query('sleep_nap',
+            where: "start_ts = ? AND end_ts = ? AND source = 'manual'",
+            whereArgs: [startTs, endTs])).isNotEmpty) {
+      return false;
+    }
+    final napDay = dayLabelOf(
+      DateTime.fromMillisecondsSinceEpoch(expected.startTs * 1000),
+    );
+    // The night can be the next day's, so it alone does not say the nap's own
+    // day is still there: an erased day has no result left.
+    final removed = gone &&
+        (await tx.query('day_result',
+            columns: ['day_id'],
+            where: 'day_id = ?',
+            whereArgs: [napDay],
+            limit: 1)).isNotEmpty &&
+        await overlapsMainSleep(tx, expected.startTs, expected.endTs);
+    final row = removed
+        ? <String, dynamic>{'day_id': napDay}
+        : await _check(tx, expected, 'confirmed');
     if (row == null) {
       // A repeated tap on a single confirm is a no-op. A merge may only repeat
       // itself exactly (a retry after the follow-up work failed). Any other
