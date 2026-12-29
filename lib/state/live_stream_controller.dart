@@ -100,6 +100,15 @@ class LiveStreamController {
 
   bool _movementSampling = false;
 
+  /// The strength screen is counting reps (see `LiveStreamOwners.repCounting`).
+  void setRepCounting(bool active) {
+    if (_repCounting == active) return;
+    _repCounting = active;
+    nudge();
+  }
+
+  bool _repCounting = false;
+
   /// Passive strap-step collection: OFF by default on gen5 (#287 decision 1).
   /// A future explicit opt-in requests IMU through this same owner.
   static const bool _passiveStrapSteps = false;
@@ -114,6 +123,7 @@ class LiveStreamController {
       foregroundGaitWorkout: workoutType != null &&
           !_background() &&
           isGaitStepType(workoutType),
+      repCounting: _repCounting && workoutType != null && !_background(),
       breathing: _breathing(),
       hrHold: _hrHolds > 0,
       movementSampling: _movementSampling,

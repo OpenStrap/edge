@@ -66,6 +66,8 @@ import '../cloud/companion_client.dart';
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
+import '../compute/rep_exercises.dart';
+import '../compute/rep_session.dart';
 import '../compute/inputs/canonical.dart'
     show
         activeWearable,
@@ -106,6 +108,7 @@ import 'sync_controller.dart';
 import 'stay_awake.dart';
 import 'bedtime_guard.dart';
 import 'back_to_sleep.dart';
+import '../ui2/activity/live.dart' show LiveDraft;
 import 'workout_controller.dart';
 import 'smart_wake.dart';
 import 'live_sleep_policy.dart';
@@ -390,7 +393,20 @@ class AppState extends ChangeNotifier {
     nudgeLive: _liveStreamController.nudge,
     retainHrHold: _liveStreamController.retainHrHold,
     releaseHrHold: _liveStreamController.releaseHrHold,
-    setWorkoutActive: (active) => _deriveScheduler.setWorkoutActive(active),
+    setWorkoutActive: (active) {
+      // Every way a workout ends stops the count, a band double tap too. A
+      // stop that failed resumes the same workout, so its count starts again.
+      final w = activeWorkout;
+      final held = _repsHeld;
+      if (!active) {
+        final key = _repKey, onReps = _onReps;
+        countReps(null, null);
+        if (w != null && key != null) _repsHeld = (w, key, onReps);
+      } else if (held != null && identical(held.$1, w)) {
+        countReps(held.$2, held.$3);
+      }
+      _deriveScheduler.setWorkoutActive(active);
+    },
     notify: notifyListeners,
     log: _log,
     liveHr: () => liveHr,
@@ -685,6 +701,7 @@ class AppState extends ChangeNotifier {
     healthSyncEnabled = prefs.getBool(_kHealthSync) ?? false;
     phoneStepsEnabled = prefs.getBool(_kPhoneSteps) ?? false;
     sleepHmmStagesEnabled = prefs.getBool(kSleepHmmStagesPref) ?? false;
+    countRepsEnabled = prefs.getBool(_kCountReps) ?? false;
     // Pull early without delaying launch. syncPhoneSteps queues a fresh light
     // derive AFTER the sensor rows land, including when an earlier band pass
     // already finished. The screen must not wait for another BLE drain.
@@ -1011,10 +1028,30 @@ class AppState extends ChangeNotifier {
   // Shared with `HealthExporter.exportWorkoutId`, which has to honour this
   // switch from callers that never see this class.
   static const String _kHealthSync = kHealthSyncPref;
+  static const String _kCountReps = 'count_reps';
 
   /// EXPERIMENTAL, default off: the derivation engine re-stages the sleep
   /// window with the HMM classifier (it reads the pref itself on every pass).
   bool sleepHmmStagesEnabled = false;
+
+  /// EXPERIMENTAL, default off: count reps from the band in strength sessions.
+  bool countRepsEnabled = false;
+
+  /// The field moves only once the pref write is accepted.
+  Future<bool> setCountReps(bool on) async {
+    bool saved;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      saved = await prefs.setBool(_kCountReps, on);
+    } catch (e) {
+      _log('[settings] count reps switch not saved: $e');
+      saved = false;
+    }
+    if (!saved) return false;
+    countRepsEnabled = on;
+    notifyListeners();
+    return true;
+  }
 
   /// Toggle the experimental HMM sleep staging. The field moves only once the
   /// pref write is accepted, since the engine reads the pref: a failed write
@@ -2067,6 +2104,7 @@ class AppState extends ChangeNotifier {
       healthShareConsent = false;
       consentChosen = false;
       sleepHmmStagesEnabled = false;
+      countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
       deviceId = '';
@@ -5112,6 +5150,7 @@ class AppState extends ChangeNotifier {
       if (f != null) {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
+        _feedReps(f);
       }
     } else if (pt == 0x2B && !_imuStreamSeen) {
       // Gen5 Maverick live IMU is 0x2B (100 Hz planar), not top-level 0x33.
@@ -5119,8 +5158,50 @@ class AppState extends ChangeNotifier {
       if (f != null) {
         _ingestLiveMags(f);
         _trackCoverage(recTs);
+        _feedReps(f);
       }
     }
+  }
+
+  // ── rep counting (strength sessions, opt-in) ────────────────────────────────
+  RepSession? _repSession; // non-null only while the strength screen counts
+  void Function(int reps)? _onReps;
+  String? _repKey;
+
+  @visibleForTesting
+  bool get debugCountingReps => _repSession != null;
+
+  /// What was being counted when a stop tore the workout down.
+  (LiveWorkoutState, String, void Function(int reps)?)? _repsHeld;
+
+  /// Start a fresh count for [exerciseKey], reporting each finished set to
+  /// [onReps]. Stops counting when the key is null or unsupported, or the
+  /// setting is off. Any half-received set is dropped either way.
+  void countReps(String? exerciseKey, void Function(int reps)? onReps) {
+    final on = countRepsEnabled &&
+        onReps != null &&
+        kRepCountExercises.contains(exerciseKey);
+    _repsHeld = null;
+    _onReps = on ? onReps : null;
+    _repKey = on ? exerciseKey : null;
+    _repSession = on ? RepSession() : null;
+    _liveStreamController.setRepCounting(on);
+  }
+
+  void _feedReps(proto.ImuFrame f) {
+    final session = _repSession;
+    final xs = f.xs, ys = f.ys, zs = f.zs;
+    if (session == null || xs == null || ys == null || zs == null) return;
+    // Nothing done while paused counts, not even once it is resumed.
+    // The same once a stop has begun: the end time is already taken.
+    if (LiveDraft.current?.pausedAt != null || _workoutController.stopping) {
+      return session.reset();
+    }
+    // Raw counts to g.
+    List<double> g(List<double> raw) => [for (final v in raw) v / 4096];
+    final set = session.add(g(xs), g(ys), g(zs),
+        nowMs: DateTime.now().millisecondsSinceEpoch);
+    if (set != null) _onReps?.call(set.reps);
   }
 
   proto.ImuFrame? _safeFrameAccel(String hex) {
@@ -6229,6 +6310,7 @@ class AppState extends ChangeNotifier {
       // THIS device only — a second device's trace is a separate session.
       _clearLiveHrTrace(deviceId);
       _sync.onLinkDropped();
+      _repSession?.reset(); // half a set, however soon the band is back
     }
     if (_prevConn != 'connected' && s.connection == 'connected') {
       // A Tasker BUZZ_STRAP that arrived while disconnected/dead only gets a

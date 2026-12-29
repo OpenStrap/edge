@@ -4988,5 +4988,7 @@
   "healthCompare": "比较",
   "healthLogsAndNumbers": "你的记录和你的数据",
   "healthWhatChangedSub": "任意一天与你平时对比",
-  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。"
+  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。",
+  "settingsCountRepsRowTitle": "计算次数",
+  "settingsCountRepsRowSub": "统计佩戴手环手臂的弯举和三头肌动作，并自动记录每一组。实验功能，数字可能有误"
 }

@@ -4988,5 +4988,7 @@
   "healthCompare": "Comparar",
   "healthLogsAndNumbers": "Tus registros y tus cifras",
   "healthWhatChangedSub": "Cualquier día frente a lo habitual en ti",
-  "whyHrvTooNoisy": "La señal entre latidos tenía demasiado ruido para medir la VFC de esa noche."
+  "whyHrvTooNoisy": "La señal entre latidos tenía demasiado ruido para medir la VFC de esa noche.",
+  "settingsCountRepsRowTitle": "Contar repeticiones",
+  "settingsCountRepsRowSub": "Cuenta curls y tríceps en el brazo con la banda y registra cada serie. Experimental, los números pueden fallar"
 }

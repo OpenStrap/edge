@@ -348,6 +348,8 @@ class _MoreSettingsState extends State<MoreSettings>
       onOpenOemAutostart: app.openOemAutostartSettings,
       phoneSteps: app.phoneStepsEnabled,
       sleepHmm: app.sleepHmmStagesEnabled,
+      countReps: app.countRepsEnabled,
+      showCountReps: !app.isConnected || app.engine.isWhoopLink,
       telemetry: app.telemetryConsent,
       barcodeLookup: offLookupAllowed,
       // Shown when the build has the feature OR when this install already
@@ -416,6 +418,7 @@ class _MoreSettingsState extends State<MoreSettings>
       },
       onToggleSleepHmm: () =>
           app.setSleepHmmStages(!app.sleepHmmStagesEnabled),
+      onToggleCountReps: () => app.setCountReps(!app.countRepsEnabled),
       onToggleTelemetry: () async {
         final messenger = ScaffoldMessenger.of(c);
         final saveFailed = AppLocalizations.of(c)?.settingsBarcodeSaveFailed;
@@ -920,6 +923,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
+  final bool countReps, showCountReps;
 
   /// The live-workout HR-zone-crossing haptic. Off by default; [zoneAlertZone]
   /// (1..5) is only meaningful — and only drawn — while this is on.
@@ -1000,6 +1004,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleVitalsOnly,
       onTogglePhoneSteps,
       onToggleSleepHmm,
+      onToggleCountReps,
       onToggleTelemetry,
       onToggleBarcodeLookup,
       onToggleAppLock,
@@ -1034,6 +1039,8 @@ class MoreSettingsView extends StatelessWidget {
     this.onOpenOemAutostart,
     this.phoneSteps = false,
     this.sleepHmm = false,
+    this.countReps = false,
+    this.showCountReps = true,
     this.telemetry = false,
     this.barcodeLookup = true,
     this.cycleTracking = false,
@@ -1073,6 +1080,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleVitalsOnly,
     this.onTogglePhoneSteps,
     this.onToggleSleepHmm,
+    this.onToggleCountReps,
     this.onToggleTelemetry,
     this.onToggleBarcodeLookup,
     this.onToggleAppLock,
@@ -1166,6 +1174,17 @@ class MoreSettingsView extends StatelessWidget {
                                   ?.settingsDoubleTapRowSub ??
                               'What a double-tap on the band does',
                           onTap: () => goto(c, const BandGestures()))),
+                  if (showCountReps)
+                    SetRow(
+                      LucideIcons.repeat2,
+                      C.purple,
+                      l?.settingsCountRepsRowTitle ?? 'Count reps',
+                      sub: l?.settingsCountRepsRowSub ??
+                          'Curls and triceps, band arm only. Experimental, numbers may be wrong',
+                      value: countReps ? on : off,
+                      chevron: false,
+                      onTap: onToggleCountReps,
+                    ),
                   if (showHrBroadcast)
                     SetRow(
                       LucideIcons.radio,

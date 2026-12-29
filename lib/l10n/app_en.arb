@@ -21454,5 +21454,7 @@
   "whyHrvTooNoisy": "Beat timing was too noisy to measure HRV for this night.",
   "@whyHrvTooNoisy": {
     "description": "Why a night has no HRV: the beat-to-beat intervals were too noisy"
-  }
+  },
+  "settingsCountRepsRowTitle": "Count reps",
+  "settingsCountRepsRowSub": "Counts curls and triceps on the band arm and logs each set. Experimental, numbers may be wrong"
 }

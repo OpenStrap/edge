@@ -4974,5 +4974,7 @@
   "healthCompare": "Comparar",
   "healthLogsAndNumbers": "Seus registros e seus números",
   "healthWhatChangedSub": "Qualquer dia em relação ao seu normal",
-  "whyHrvTooNoisy": "O intervalo entre batimentos tinha ruído demais para medir a VFC dessa noite."
+  "whyHrvTooNoisy": "O intervalo entre batimentos tinha ruído demais para medir a VFC dessa noite.",
+  "settingsCountRepsRowTitle": "Contar repetições",
+  "settingsCountRepsRowSub": "Conta roscas e tríceps no braço com a pulseira e registra cada série. Experimental, os números podem estar errados"
 }

@@ -801,7 +801,12 @@ class _LiveSessionBar extends StatelessWidget {
   static Activity? _activityFor(AppState app) => activityByName(
       LiveDraft.current?.activityKey ?? app.activeWorkout?.type);
 
+  /// One live screen at a time: a second tap while the history loads would
+  /// open another over it.
+  static bool _opening = false;
+
   Future<void> _resume(BuildContext c) async {
+    if (_opening) return;
     final app = c.read<AppState>();
     final draft = LiveDraft.current;
     final a = _activityFor(app);
@@ -809,7 +814,13 @@ class _LiveSessionBar extends StatelessWidget {
     final nav = Navigator.of(c);
     // The lifter's previous and best. Absent renders as "First time on this
     // lift", which would be a false claim on a resumed session.
-    final history = await loadSetHistory();
+    _opening = true;
+    final Map<String, SetHistory> history;
+    try {
+      history = await loadSetHistory();
+    } finally {
+      _opening = false;
+    }
     await nav.push(MaterialPageRoute<void>(
       builder: (_) => liveFor(a,
           private: draft?.private,
