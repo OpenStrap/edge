@@ -1907,6 +1907,7 @@ ActivityHost activityHost(AppState app,
       return _finishSession(app, draft, sessionId);
     },
     onSets: (sets) => _bankSets(app, sets),
+    countReps: app.countReps,
     onPlan: (keys) => app.syncExerciseClips(also: keys),
     history: history,
     bandConnected: app.isConnected,

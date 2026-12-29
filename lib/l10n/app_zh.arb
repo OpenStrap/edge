@@ -4973,5 +4973,7 @@
   "atypeRanger": "回血快，耐力好；动力还有提升空间。",
   "atypeNinja": "回血快；动力和耐力还有提升空间。",
   "atypeGuardian": "耐力好；动力和回血还有提升空间。",
-  "atypeAdventurer": "动力、回血和耐力都还有提升空间。"
+  "atypeAdventurer": "动力、回血和耐力都还有提升空间。",
+  "settingsCountRepsRowTitle": "计算次数",
+  "settingsCountRepsRowSub": "统计佩戴手环手臂的弯举和三头肌动作，并自动记录每一组。实验功能，数字可能有误"
 }

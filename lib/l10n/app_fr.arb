@@ -4973,5 +4973,7 @@
   "atypeRanger": "Régén rapide et solide endurance ; la puissance peut encore progresser.",
   "atypeNinja": "Régén rapide ; la puissance et l’endurance peuvent encore progresser.",
   "atypeGuardian": "Solide endurance ; la puissance et la régén peuvent encore progresser.",
-  "atypeAdventurer": "Puissance, régén et endurance peuvent toutes encore progresser."
+  "atypeAdventurer": "Puissance, régén et endurance peuvent toutes encore progresser.",
+  "settingsCountRepsRowTitle": "Compter les répétitions",
+  "settingsCountRepsRowSub": "Compte les curls et triceps du bras portant le bracelet et enregistre chaque série. Expérimental, les chiffres peuvent être faux"
 }
