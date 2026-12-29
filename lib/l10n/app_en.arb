@@ -1101,6 +1101,33 @@
       }
     }
   },
+  "devicesBatteryCallBuzzLeft": "With call alerts on: {left}",
+  "@devicesBatteryCallBuzzLeft": {
+    "description": "Band page battery row while the band buzzes on incoming calls. left is devicesBatteryDaysLeft or devicesBatteryHoursLeft.",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesBatteryFullChargeDays": "a full charge lasts about {days} days",
+  "@devicesBatteryFullChargeDays": {
+    "description": "Band page battery row, after devicesBatteryCallBuzzLeft: what a full charge lasts at the same drain.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesBatteryCallBuzzMeasuring": "Battery life with call alerts on: needs about {hours} h of readings",
+  "@devicesBatteryCallBuzzMeasuring": {
+    "description": "Band page battery row while there are too few readings to estimate battery life with call alerts on.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "devicesBatteryDaysLeft": "about {days} days left",
   "@devicesBatteryDaysLeft": {
     "description": "Band page battery/calibration row sub-line.",

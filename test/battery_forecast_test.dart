@@ -353,4 +353,32 @@ void main() {
     expect(body, contains('Charge it now'));
     expect(body, contains('3% left'));
   });
+
+  test('since drops readings from before a change in use', () {
+    // 2 %/h until six hours ago, 0.5 %/h after.
+    final samples = [
+      ...run(endPct: 80, ratePctPerHour: 0.5, hours: 6),
+      for (var h = 7; h <= 30; h++)
+        BatterySample(
+            tsSec: secOf(now.subtract(Duration(hours: h))),
+            pct: 83 + 2.0 * (h - 6),
+            charging: false),
+    ];
+    final r = f.forecast(
+        samples: samples,
+        now: now,
+        wakeAt: wake,
+        since: now.subtract(const Duration(hours: 6)));
+    expect(r.drainPctPerHour, closeTo(0.5, 0.01));
+    expect(BatteryForecaster.fullChargeLife(r)!.inHours, closeTo(200, 1));
+    expect(
+        f
+            .forecast(
+                samples: samples,
+                now: now,
+                wakeAt: wake,
+                since: now.subtract(const Duration(hours: 1)))
+            .isUsable,
+        isFalse);
+  });
 }

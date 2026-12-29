@@ -9396,6 +9396,11 @@ class BleEngine {
   /// Shortcut) needs this instead of treating "no exception" as delivered.
   Future<bool> buzzDelivered() => _sendBuzz(hapticShortPulse);
 
+  /// [buzz], dropped if [stillWanted] says no when its turn in the write queue
+  /// comes: the queue can hold it for seconds behind other commands.
+  Future<void> buzzIf(bool Function() stillWanted) =>
+      _sendBuzz(hapticShortPulse, beforeTransport: stillWanted);
+
   /// Play a haptic buzz. gen5 ("Maverick") has a DIFFERENT buzz opcode and
   /// payload shape than gen4 (`Cmd.runHapticPatternMaverick`, 12-byte body —
   /// see `cmdBuzzGen5Maverick` in protocol/commands.dart) — [pattern] is
@@ -9407,14 +9412,16 @@ class BleEngine {
   /// [buzzDelivered]); a queued Tasker buzz stays queued until this is true.
   Future<bool> buzzPatternDelivered(int pattern) => _sendBuzz(pattern);
 
-  Future<bool> _sendBuzz(int pattern) {
+  Future<bool> _sendBuzz(int pattern, {bool Function()? beforeTransport}) {
     if (_session?.band.isGen5 ?? false) {
       return _send(
         Cmd.runHapticPatternMaverick,
         AlarmPayloads.gen5MaverickBuzz(),
+        beforeTransport: beforeTransport,
       );
     }
-    return _send(Cmd.runHapticsPattern, [pattern, 0, 0, 0, 0]);
+    return _send(Cmd.runHapticsPattern, [pattern, 0, 0, 0, 0],
+        beforeTransport: beforeTransport);
   }
 
   // ── live HR / IMU ownership reconciler (#287) ───────────────────────────────

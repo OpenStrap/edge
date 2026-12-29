@@ -88,6 +88,7 @@ const _mustTravel = {
 };
 
 const _mustStay = {
+  'call_buzz_since_sec',
   // Layout estimates depend on this phone's display.
   'ui.load_memory.v1',
   'onboard.completed', 'onboard.skipped_pairing', 'onboard.saw_profile_setup',

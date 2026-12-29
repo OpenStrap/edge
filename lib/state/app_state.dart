@@ -467,7 +467,7 @@ class AppState extends ChangeNotifier {
 
   /// Buzzes the strap while an incoming call rings (iOS only, off by default).
   late final CallBuzzer callBuzzer = CallBuzzer(
-    buzz: () => engine.buzz(),
+    buzz: engine.buzzIf,
     isConnected: () => engine.isConnected,
     retainWake: () => _liveStreamController.retainHrHold(),
     releaseWake: () => _liveStreamController.releaseHrHold(),
@@ -902,7 +902,7 @@ class AppState extends ChangeNotifier {
     CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
     await gestureSettings.bootstrap();
     await notificationRelay.reloadFromPrefs();
-    await callBuzzer.reloadFromPrefs();
+    await callBuzzer.reloadFromPrefs(restored: true);
     _deviceAlerts.refreshThreshold();
     await armWaterReminder();
     // Restored reminder choices take effect now; the coach and locale
@@ -2235,6 +2235,9 @@ class AppState extends ChangeNotifier {
       _schedule = fillDefaultAlarmSchedule(const []);
       _alarms = const [];
       _onceAlarms = const []; // before the settings signal: its locale reload runs a reminder pass
+
+      // Its switch and HR hold live in memory, which the clear below misses.
+      await callBuzzer.stopForReset();
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
@@ -5931,7 +5934,11 @@ class AppState extends ChangeNotifier {
 
       const forecaster = BatteryForecaster();
       final wakeAt = BatteryForecaster.nextWakeTime(now, prefs.quietEndMin);
-      final f = forecaster.forecast(samples: samples, now: now, wakeAt: wakeAt);
+      final f = forecaster.forecast(
+          samples: samples,
+          now: now,
+          wakeAt: wakeAt,
+          since: callBuzzer.since);
       if (!forecaster.willNotSurvive(f)) return;
 
       final day = todayLabel(
@@ -6623,6 +6630,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> unpair() async {
     _pairingEpoch++;
+    // No band to buzz, and its switch is hidden until one is paired again.
+    if (callBuzzer.enabled) await callBuzzer.setEnabled(false);
     await _sync.unpairSession();
     // CLAIM(alarm-band-ownership): the armed alarm belonged to the band being
     // forgotten. An upgraded install can hold an epoch with no owner tag, which

@@ -1641,8 +1641,16 @@ class _NotificationSettingsState extends State<NotificationSettings>
   }
 
   Future<void> _setCallBuzz(bool on) async {
-    await context.read<AppState>().callBuzzer.setEnabled(on);
-    if (mounted) setState(() {});
+    final ok = await context.read<AppState>().callBuzzer.setEnabled(on);
+    if (!mounted) return;
+    setState(() {});
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(
+              AppLocalizations.of(context)?.settingsBarcodeSaveFailed ??
+                  'That could not be saved — it may be back next time you '
+                      'open the app.')));
+    }
   }
 
   Future<void> _apply(NotificationPrefs next) async {
@@ -1742,16 +1750,8 @@ class NotificationSettingsView extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x10),
               children: [
-                if (loaded && !granted)
-                  StatusCard(
-                    l?.settingsNotificationsOffSystemTitle ??
-                        'Notifications are off at the system level',
-                    l?.settingsNotificationsOffSystemBody ??
-                        'Nothing below can reach you until the OS lets it.',
-                    fix: l?.settingsTurnThemOn ?? 'Turn them on',
-                    icon: LucideIcons.bellOff,
-                    onFix: onRequestPermission,
-                  ),
+                // Above the banner: it needs no notification permission, so
+                // "nothing below can reach you" is not about it.
                 if (loaded) ...[
                   if (callBuzz case final on?) ...[
                     settingsGroup(c, l?.settingsGroupTheStrap ?? 'The strap', [
@@ -1774,6 +1774,18 @@ class NotificationSettingsView extends StatelessWidget {
                       icon: LucideIcons.triangleAlert,
                     ),
                   ],
+                ],
+                if (loaded && !granted)
+                  StatusCard(
+                    l?.settingsNotificationsOffSystemTitle ??
+                        'Notifications are off at the system level',
+                    l?.settingsNotificationsOffSystemBody ??
+                        'Nothing below can reach you until the OS lets it.',
+                    fix: l?.settingsTurnThemOn ?? 'Turn them on',
+                    icon: LucideIcons.bellOff,
+                    onFix: onRequestPermission,
+                  ),
+                if (loaded) ...[
                   settingsGroup(
                       c,
                       l?.settingsGroupManageNotifications ??
