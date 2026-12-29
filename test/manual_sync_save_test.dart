@@ -26,9 +26,11 @@ class _Receipt {
       },
       onError: (Object error, StackTrace stack) {
         ended = true;
+        this.error = error;
       },
     );
   }
+  Object? error;
   late final Future<void> settled;
   bool ended = false;
   bool succeeded = false;
@@ -249,6 +251,9 @@ void main() {
           isFalse,
           reason: 'no calculation ran and no result was saved',
         );
+        // Only a dropped link leaves a save that can still finish.
+        expect(request.error,
+            retirement == 'link' ? isA<DeriveSaveTimeout>() : isA<StateError>());
         expect(controlEndedWhileHeld, isFalse);
         expect(endedBeforeRetirement, isFalse);
       }, dispose: retirement != 'dispose'),
