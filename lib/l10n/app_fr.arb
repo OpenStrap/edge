@@ -5009,5 +5009,6 @@
   "healthTools": "Outils",
   "healthCompare": "Comparer",
   "healthLogsAndNumbers": "Tes notes et tes chiffres",
-  "healthWhatChangedSub": "N’importe quel jour face à ton habitude"
+  "healthWhatChangedSub": "N’importe quel jour face à ton habitude",
+  "activityLogAs": "Enregistrer comme"
 }

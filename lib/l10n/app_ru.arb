@@ -10681,5 +10681,6 @@
   "healthTools": "Инструменты",
   "healthCompare": "Сравнение",
   "healthLogsAndNumbers": "Ваши записи и ваши цифры",
-  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным"
+  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным",
+  "activityLogAs": "Записать как"
 }

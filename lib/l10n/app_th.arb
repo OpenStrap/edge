@@ -17909,5 +17909,6 @@
   "healthTools": "เครื่องมือ",
   "healthCompare": "เปรียบเทียบ",
   "healthLogsAndNumbers": "บันทึกของคุณและตัวเลขของคุณ",
-  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ"
+  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ",
+  "activityLogAs": "บันทึกเป็น"
 }

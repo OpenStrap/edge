@@ -4995,5 +4995,6 @@
   "healthTools": "Ferramentas",
   "healthCompare": "Comparar",
   "healthLogsAndNumbers": "Seus registros e seus números",
-  "healthWhatChangedSub": "Qualquer dia em relação ao seu normal"
+  "healthWhatChangedSub": "Qualquer dia em relação ao seu normal",
+  "activityLogAs": "Registrar como"
 }

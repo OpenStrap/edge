@@ -18,6 +18,7 @@ import '../skeleton/shown.dart';
 import '../ui2.dart';
 import 'home_screen.dart';
 import 'log_workout.dart';
+import 'workout_screen.dart' show mostUsedActivities;
 
 /// Whether [run] (oldest first, two or more) can be joined into one workout
 /// from the review list: all workouts, each starting at or after the one before
@@ -167,10 +168,20 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
   List<String> _run = const [];
   final _focusKey = GlobalKey();
   bool _focused = false;
+  // What this user does most, offered on a workout with no known sport.
+  List<Activity> _sports = const [];
   @override
   void initState() {
     super.initState();
     _load(LoadCause.initial);
+    if (widget.only != ActivityKind.nap) _loadSports();
+  }
+
+  Future<void> _loadSports() async {
+    final used = await mostUsedActivities();
+    if (mounted && used.isNotEmpty) {
+      setState(() => _sports = used.take(3).toList());
+    }
   }
 
   @override
@@ -211,6 +222,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     bool discard = false,
     int? start,
     int? end,
+    Activity? sport,
   }) async {
     if (_busy) return;
     final repo = repoOf(context);
@@ -236,7 +248,7 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
           s,
           startTs: start,
           endTs: end,
-          workoutType: activityByName(s.sport)?.typeKey ?? 'other',
+          workoutType: (sport ?? activityByName(s.sport))?.typeKey ?? 'other',
         );
       }
     } on ActivityReviewException catch (e) {
@@ -396,6 +408,8 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
               child: ActivityProposalCard(
                 suggestion: s,
                 highlighted: widget.focusId == s.id,
+                sports: _sports,
+                onSport: _busy ? null : (a) => _act(s, sport: a),
                 onConfirm: _busy ? null : () => _act(s),
                 onEdit: _busy ? null : () => _edit(s),
                 onDiscard: _busy
@@ -730,12 +744,18 @@ class ActivityProposalCard extends StatelessWidget {
     super.key,
     required this.suggestion,
     this.highlighted = false,
+    this.sports = const [],
+    this.onSport,
     this.onConfirm,
     this.onEdit,
     this.onDiscard,
   });
   final ActivitySuggestion suggestion;
   final bool highlighted;
+
+  /// Sports to log a workout as in one tap, when the detector named none.
+  final List<Activity> sports;
+  final void Function(Activity)? onSport;
   final VoidCallback? onConfirm, onEdit, onDiscard;
 
   @override
@@ -785,6 +805,27 @@ class ActivityProposalCard extends StatelessWidget {
                 '${suggestion.durationMin} min',
             style: F.cap.copyWith(color: p.ink3),
           ),
+          if (!nap &&
+              sports.isNotEmpty &&
+              activityByName(suggestion.sport) == null) ...[
+            const SizedBox(height: S.x3),
+            Text(
+              l?.activityLogAs ?? 'Log as',
+              style: F.cap.copyWith(color: p.ink3),
+            ),
+            Wrap(
+              spacing: S.x4,
+              children: [
+                for (final a in sports)
+                  _action(
+                    c,
+                    a.displayName(c),
+                    onSport == null ? null : () => onSport!(a),
+                    accent,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: S.x3),
           Wrap(
             spacing: S.x4,

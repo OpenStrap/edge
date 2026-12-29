@@ -5009,5 +5009,6 @@
   "healthTools": "Werkzeuge",
   "healthCompare": "Vergleichen",
   "healthLogsAndNumbers": "Deine Einträge und deine Werte",
-  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert"
+  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert",
+  "activityLogAs": "Eintragen als"
 }

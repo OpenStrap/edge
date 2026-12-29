@@ -5009,5 +5009,6 @@
   "healthTools": "टूल",
   "healthCompare": "तुलना करें",
   "healthLogsAndNumbers": "आपकी एंट्री और आपके आँकड़े",
-  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले"
+  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले",
+  "activityLogAs": "इस रूप में दर्ज करें"
 }

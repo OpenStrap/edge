@@ -5009,5 +5009,6 @@
   "healthTools": "工具",
   "healthCompare": "比较",
   "healthLogsAndNumbers": "你的记录和你的数据",
-  "healthWhatChangedSub": "任意一天与你平时对比"
+  "healthWhatChangedSub": "任意一天与你平时对比",
+  "activityLogAs": "记录为"
 }
