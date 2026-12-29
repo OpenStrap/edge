@@ -160,10 +160,12 @@ abstract class LocalRepository {
   Future<bool?> zonesConfigured() async => null;
 
   /// The two headline figures Home reads that no other day getter carries:
-  /// bare `readiness` and `resting_hr` (bpm, rounded) off [date]'s bundle, or
-  /// an empty map when nothing derived for that day. Backs the Home day
-  /// switcher — everything else it shows (strain/calories/steps, sleep
-  /// minutes) already has a date-parameterized getter below.
+  /// `readiness` as a metric envelope (`value`, plus the `note` that says why
+  /// when it is absent, as [getToday]'s is) and bare `resting_hr` (bpm,
+  /// rounded) off [date]'s bundle, or an empty map when nothing derived for
+  /// that day. Backs the Home day switcher — everything else it shows
+  /// (strain/calories/steps, sleep minutes) already has a date-parameterized
+  /// getter below.
   Future<Map<String, dynamic>> getDayOverview(String date) =>
       throw UnimplementedError('re-layer: getDayOverview');
 

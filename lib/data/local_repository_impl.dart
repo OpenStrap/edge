@@ -2048,8 +2048,21 @@ class LocalRepositoryImpl extends LocalRepository {
   Future<Map<String, dynamic>> getDayOverview(String date) async {
     final b = await _bundleForDate(date);
     if (b == null) return const {};
+    // An envelope like [getToday]'s, so a past day's absent readiness keeps
+    // the reason the derive gave. A bare null lost `need_baseline:`, and a
+    // past day at night 12 of 14 said "No reason recorded" where today says
+    // "Learning your usual". The stored diagnostic goes first: on a z-capped
+    // day the composite is present and its own note is the prose edge#305
+    // moved away from.
     return {
-      'readiness': await _dayReadiness(b),
+      'readiness': _scalarMetric(
+        await _dayReadiness(b),
+        'HIGH',
+        note: _scalar(b, 'readiness') == null
+            ? ((_sub(b, 'readiness_absent_diag')?['note'])?.toString() ??
+                  _needNote(b, 'clinical.readiness_composite'))
+            : null,
+      ),
       'resting_hr': _scalar(b, 'rhr')?.round(),
     };
   }

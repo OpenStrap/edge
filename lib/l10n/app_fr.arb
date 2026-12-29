@@ -3111,7 +3111,7 @@
   "presentationColmiRing": "Bague Colmi",
   "presentationNoSleepWasScoredForThisDayRestingHR": "aucun sommeil n’a été évalué pour ce jour — la FC au repos n’est mesurée que sur une période de sommeil, jamais pendant les heures d’éveil.",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "Indice de stress de Baevsky → 0–100 ; tension autonome au repos (VPP).",
-  "presentationNoReadinessInputsPresentNeverImputed": "aucune donnée de disponibilité présente — « — » (jamais imputé).",
+  "presentationNoReadinessInputsPresentNeverImputed": "Aucune mesure nocturne.",
   "presentationMETValueYourWeightRefinedByHeartRateOr": "Les calories sont des estimations basées sur votre poids et sur l’activité, votre fréquence cardiaque ou les deux.",
   "presentationMood": "Humeur",
   "presentationSleepQuality": "Qualité du sommeil",

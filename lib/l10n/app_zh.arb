@@ -3242,7 +3242,7 @@
   "presentationColmiRing": "Colmi 戒指",
   "presentationNoSleepWasScoredForThisDayRestingHR": "当天没有评分的睡眠——静息心率只在睡眠时段内测量，从不在清醒时段测量。",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "Baevsky 压力指数 → 0–100；静息自主神经紧张度（PRV）。",
-  "presentationNoReadinessInputsPresentNeverImputed": "没有任何准备度输入——显示“—”（从不插补）。",
+  "presentationNoReadinessInputsPresentNeverImputed": "无夜间读数。",
   "presentationMETValueYourWeightRefinedByHeartRateOr": "热量是根据体重以及活动、心率或两者得出的估算值。",
   "presentationMood": "情绪",
   "presentationSleepQuality": "睡眠质量",
