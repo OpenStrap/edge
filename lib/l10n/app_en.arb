@@ -11878,6 +11878,10 @@
   "@settingsMaxHrFieldHelp": {
     "description": "Help under the optional maximum heart rate field in Edit profile"
   },
+  "activityZonesNeedsMeasuredMax": "This chart needs a maximum heart rate the band has measured. Your zones use the one you entered.",
+  "@activityZonesNeedsMeasuredMax": {
+    "description": "Zones screen: why the 28-day intensity chart is empty when the profile holds a typed maximum heart rate."
+  },
   "activityZonesAnchorEntered": "Zone edges are percentages of the maximum heart rate you entered ({maxHr} bpm).",
   "@activityZonesAnchorEntered": {
     "description": "Where the zone edges come from when the user typed their maximum heart rate",

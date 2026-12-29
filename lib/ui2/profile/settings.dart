@@ -2253,6 +2253,7 @@ class EditProfile extends StatelessWidget {
             'age',
             'height_cm',
             'weight_kg',
+            'max_hr',
           ])
             k: fields[k],
         });

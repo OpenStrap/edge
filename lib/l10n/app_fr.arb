@@ -2326,6 +2326,7 @@
   "settingsMaxHrFieldLabel": "FRÉQUENCE CARDIAQUE MAXIMALE (BPM)",
   "settingsMaxHrFieldName": "Fréquence cardiaque maximale",
   "settingsMaxHrFieldHelp": "Seulement si vous connaissez la vôtre, par exemple grâce à un test. Elle remplace l’estimation selon l’âge pour l’effort, les zones, les calories et la détection des séances. Laissez vide pour garder l’estimation.",
+  "activityZonesNeedsMeasuredMax": "Ce graphique a besoin d’une fréquence cardiaque maximale mesurée par le bracelet. Vos zones utilisent celle que vous avez saisie.",
   "activityZonesAnchorEntered": "Les limites des zones sont des pourcentages de la fréquence cardiaque maximale que vous avez saisie ({maxHr} bpm).",
   "dayStrainInputsMaxHrEntered": "L’effort utilise la fréquence cardiaque maximale que vous avez saisie, {maxHr} bpm.",
   "settingsAgeFieldLabel": "Âge",

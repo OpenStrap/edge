@@ -2420,6 +2420,7 @@
   "settingsMaxHrFieldLabel": "MAXIMALPULS (BPM)",
   "settingsMaxHrFieldName": "Maximalpuls",
   "settingsMaxHrFieldHelp": "Nur wenn du deinen kennst, zum Beispiel aus einem Test. Er ersetzt die Schätzung aus deinem Alter bei Strain, Zonen, Kalorien und Trainingserkennung. Leer lassen, um die Schätzung zu behalten.",
+  "activityZonesNeedsMeasuredMax": "Dieses Diagramm braucht eine maximale Herzfrequenz, die das Band gemessen hat. Deine Zonen nutzen die von dir eingegebene.",
   "activityZonesAnchorEntered": "Die Zonengrenzen sind Prozentsätze des von dir eingegebenen Maximalpulses ({maxHr} bpm).",
   "dayStrainInputsMaxHrEntered": "Strain nutzt den von dir eingegebenen Maximalpuls, {maxHr} bpm.",
   "settingsAgeFieldLabel": "Alter",

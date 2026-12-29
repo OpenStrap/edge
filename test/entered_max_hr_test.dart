@@ -8,11 +8,16 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/hr_max.dart';
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/local_repository_impl.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart' show zonesWhy;
 import 'package:openstrap_edge/ui2/profile/settings.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -120,6 +125,14 @@ void main() {
       await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
     });
 
+    test('the intensity chart says why it is empty', () async {
+      final zones = await LocalRepositoryImpl(
+          getProfileMap: () => {'age': 30, 'max_hr': 200}).getZones();
+      expect(zones['source'], 'entered');
+      expect(((zones['absent'] as Map)['distribution'] as Map)['note'],
+          contains('entered_max_hr'));
+    });
+
     test('strain, zones and detection move with it', () async {
       final byAge = await _derive(_profile());
       expect(byAge['max_hr_used'], 187);
@@ -147,6 +160,30 @@ void main() {
       await t.pumpWidget(MaterialApp(theme: buildTheme(Brightness.light), home: w));
       await t.pumpAndSettle();
     }
+
+    testWidgets('reaches the stored profile, and so does clearing it',
+        (t) async {
+      SharedPreferences.setMockInitialValues({});
+      final app = AppState.forTesting();
+      addTearDown(app.dispose);
+      app.user = {'sex': 'm', 'age': 34, 'max_hr': 191};
+      Widget screen() => MultiProvider(providers: [
+            ChangeNotifierProvider<AppState>.value(value: app),
+            ChangeNotifierProvider<UnitsController>.value(
+                value: UnitsController.seed(UnitSystem.metric)),
+          ], child: EditProfile(key: UniqueKey()));
+      await pump(t, screen());
+      await t.enterText(find.widgetWithText(TextField, '191'), '186');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(app.user!['max_hr'], 186);
+
+      await pump(t, screen());
+      await t.enterText(find.widgetWithText(TextField, '186'), '');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(app.user!['max_hr'], isNull);
+    });
 
     testWidgets('saves it, and clearing the field removes it', (t) async {
       Map<String, dynamic>? saved;

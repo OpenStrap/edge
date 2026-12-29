@@ -5258,7 +5258,7 @@ class LocalRepositoryImpl extends LocalRepository {
     final distributionNote = distribution != null
         ? null
         : zonesNote ??
-              (set!.source == 'tanaka' || set.source == 'entered'
+              (set!.source == 'tanaka'
                   // The ceiling's OWN reason outranks "no hard session yet" —
                   // on all three real databases it refused for an unstamped
                   // strap, which a hard session cannot fix.
@@ -5278,6 +5278,8 @@ class LocalRepositoryImpl extends LocalRepository {
                   // contradicts itself the moment the user has a full history.
                   : set.source == 'manual'
                   ? needInputNote('manual_zones')
+                  : set.source == 'entered'
+                  ? needInputNote('entered_max_hr')
                   : !measured
                   ? needInputNote(
                       'resting_hr_days',
