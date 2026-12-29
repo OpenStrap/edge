@@ -268,9 +268,11 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
         }
         return const Locale('en');
       },
-      builder: (context, child) => _ClockScope(
-          child: AppLockScope(
-              child: ThemeSwitchOverlay(key: themeSwitchKey, child: child!))),
+      builder: (context, child) => ReducedMotionScope(
+          child: _ClockScope(
+              child: AppLockScope(
+                  child: ThemeSwitchOverlay(
+                      key: themeSwitchKey, child: child!)))),
       navigatorObservers: [TelemetryNavigatorObserver(), _guideRunner.routes],
       home: const _Gate(),
     )));

@@ -322,6 +322,9 @@ const _notComponents = {
   // the pure half and is what `pair_sensor_test.dart` pumps, at a real phone
   // width, in each of its states.
   'PairSensorScreen', 'PairSensorView',
+  // Listens for the phone's motion setting and draws nothing; pumped by
+  // reduce_motion_test.dart.
+  'ReducedMotionScope',
   // The unified device picker — first pair, re-pair, and add-a-sensor now
   // all reach this one screen. Same reason as PairSensorScreen above (owns a
   // live BLE scan across every notify-class registry entry at once, reads

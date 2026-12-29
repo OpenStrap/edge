@@ -15,8 +15,8 @@
 //      platform asks for reduced motion. No call site can opt out, and the
 //      tokens test forbids `.repeat(` anywhere in lib/ui2 so an infinite loop
 //      can never survive the gate. That gate reaches the NAVIGATOR too:
-//      `buildTheme` installs a `pageTransitionsTheme` that returns the page
-//      unanimated (22 routes were sliding at full duration under Reduce
+//      `buildTheme` installs a `pageTransitionsTheme` that takes no time
+//      then (22 routes were sliding at full duration under Reduce
 //      Motion), and `sheetMotion()` does the same for the four modal sheets,
 //      which do not consult a theme at all. Dialogs still use Flutter's own
 //      fade-and-scale — small, centred, and the least nauseogenic of the
@@ -713,6 +713,9 @@ bool bigText(BuildContext c) => MediaQuery.textScalerOf(c).scale(1) > 1.3;
 /// slid at full duration for exactly the people who turned the setting on —
 /// and a full-screen slide is the most nauseogenic thing the app does.
 ///
+/// Only the time changes. The transition itself stays, because on iOS it also
+/// carries the swipe back, which follows the finger rather than a clock.
+///
 /// Sheets and dialogs do not consult a theme at all; those pass
 /// `AnimationStyle.noAnimation` at their call sites.
 class _Gated extends PageTransitionsBuilder {
@@ -723,10 +726,56 @@ class _Gated extends PageTransitionsBuilder {
   const _Gated(this.inner);
 
   @override
+  Duration get transitionDuration =>
+      systemReducesMotion() ? Duration.zero : super.transitionDuration;
+
+  @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext c,
-      Animation<double> animation, Animation<double> secondary, Widget child) {
-    if (!Motion.enabled(c)) return child;
-    return inner.buildTransitions(route, c, animation, secondary, child);
+          Animation<double> animation, Animation<double> secondary, Widget child) =>
+      inner.buildTransitions(route, c, animation, secondary, child);
+}
+
+/// Android says "remove animations", iOS says "Reduce Motion", and Flutter
+/// reports them as two different things. Only the first reaches [MediaQuery].
+bool systemReducesMotion() {
+  final f = WidgetsBinding.instance.platformDispatcher.accessibilityFeatures;
+  return f.disableAnimations || f.reduceMotion;
+}
+
+/// Puts [systemReducesMotion] where [Motion.enabled] reads it, so Reduce Motion
+/// on an iPhone stills the whole app.
+class ReducedMotionScope extends StatefulWidget {
+  final Widget child;
+  const ReducedMotionScope({super.key, required this.child});
+
+  @override
+  State<ReducedMotionScope> createState() => _ReducedMotionScopeState();
+}
+
+class _ReducedMotionScopeState extends State<ReducedMotionScope>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAccessibilityFeatures() => setState(() {});
+
+  @override
+  Widget build(BuildContext c) {
+    final m = MediaQuery.of(c);
+    return MediaQuery(
+        data: m.copyWith(
+            disableAnimations: m.disableAnimations || systemReducesMotion()),
+        child: widget.child);
   }
 }
 
