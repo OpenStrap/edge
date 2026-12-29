@@ -17,9 +17,11 @@ import '../../data/db.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/decimal_text.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/date_text.dart' show displayDay;
 import '../../models/metric.dart';
 import '../../models/payloads.dart' show todayHeadlineOf;
 import '../ui2.dart';
+import 'coach.dart' show AskCoachRow;
 import 'driver_breakdown.dart' show driverAbsenceCard;
 import 'detail_load.dart';
 import 'home_screen.dart';
@@ -357,6 +359,17 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
               ],
             ]),
           ),
+
+        AskCoachRow(d.day != null
+            ? v == null
+                ? (l?.askCoachNoRecoveryDay(displayDay(d.day, l)) ??
+                    'Why was my recovery not scored on ${displayDay(d.day, l)}?')
+                : (l?.askCoachRecoveryDay(v.round(), displayDay(d.day, l)) ??
+                    'Why was my recovery ${v.round()} on ${displayDay(d.day, l)}?')
+            : v == null
+                ? (l?.askCoachNoRecovery ?? 'Why is my recovery not scored?')
+                : (l?.askCoachRecovery(v.round()) ??
+                    'Why is my recovery ${v.round()}?')),
 
         if (d.breakdown.isNotEmpty) ...[
           Section(l?.readinessDetailWhatWentIntoIt ?? 'What went into it',

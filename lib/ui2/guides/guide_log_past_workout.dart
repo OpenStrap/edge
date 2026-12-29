@@ -4,8 +4,8 @@
 //   form: activity, date, started, ended, length (the "When" group)  ->
 //   "Log it".
 //
-// "Log a past workout" is on History only, not on "For you": a row under the
-// summary tiles, or the full card when there are no sessions. Both carry the
+// "Log a past workout" is on History as a row under the summary tiles, or the
+// full card when there are no sessions (and on "For you"). Both carry the
 // same label, so one 'any' variant. Step 3 is the form; it keeps the "When"
 // group readable.
 

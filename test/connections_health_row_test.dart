@@ -48,11 +48,6 @@ void main() {
     expect(find.text('Health Connect'), findsOneWidget);
     expect(find.text('Off. Nothing is written to Health Connect'),
         findsOneWidget);
-    // It sits above the AI coach, under its own group.
-    expect(
-        t.getTopLeft(find.text('Health Connect')).dy,
-        lessThan(t.getTopLeft(find.text('AI coach')).dy));
-
     await t.tap(find.text('Health Connect'));
     await t.pumpAndSettle();
     expect(find.byType(HealthStoreScreen), findsOneWidget);
@@ -61,7 +56,7 @@ void main() {
   testWidgets('a host without app state draws Connections without the row',
       (t) async {
     await pump(t);
-    expect(find.text('AI coach'), findsOneWidget);
+    expect(find.byType(ConnectedApps), findsOneWidget);
     expect(find.text('Health Connect'), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

@@ -1,6 +1,5 @@
-// The Vitals tab draws skin temperature and the HRV preview from the Health
-// read, not from its own. When that read fails the tab must say so and offer
-// a retry rather than drop those rows without a word.
+// Health's Overview is two reads, the night's and the day's. When they fail the
+// page must say so once, and its one retry must bring both back.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +25,20 @@ class _HealthRepo extends LocalRepository {
   Future<List<String>> availableDays() async => const ['2026-05-22'];
 
   @override
+  Future<Map<String, dynamic>> getDayLungs(String date) async => const {
+        'resp': {'value': 17.3}
+      };
+
+  @override
+  Future<Map<String, dynamic>> getDayTimeline(String date) async => const {};
+
+  @override
+  Future<Map<String, dynamic>> getDayWear(String date) async => const {};
+
+  @override
+  Future<Map<String, dynamic>> getDayHrv(String date) async => const {};
+
+  @override
   Future<Map<String, dynamic>> getInsights() async => const {};
 
   @override
@@ -40,10 +53,7 @@ class _HealthRepo extends LocalRepository {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  // why: Fable on #1213: a failed Health re-read left the Vitals tab without
-  // its skin temperature row and HRV preview, and nothing said why.
-  // catches: the Vitals tab ignoring a failed Health read.
-  testWidgets('a failed Health read is reported on the Vitals tab and retried',
+  testWidgets('a failed read is one card on Overview, and one tap retries it all',
       (t) async {
     t.view.physicalSize = const Size(390 * 3, 2400 * 3);
     t.view.devicePixelRatio = 3;
@@ -58,28 +68,27 @@ void main() {
       home: ChangeNotifierProvider<AppState>.value(
         value: app,
         child: const Scaffold(
-          body: HealthScreen(
-            vitals: VitalsData(
-              day: '2026-05-22',
-              days: ['2026-05-22'],
-              lungs: {'resp': {'value': 17.3}},
-            ),
-            tab: 3,
-          ),
+          body: HealthScreen(),
         ),
       ),
     ));
     await t.pumpAndSettle();
 
-    expect(find.text('17.3'), findsOneWidget, reason: 'the tab\'s own read still shows');
+    // Both of the page's reads failed: one card says so, and one tap brings
+    // both back.
     expect(find.text('Could not read your vitals'), findsOneWidget);
+    expect(find.text('17.3'), findsNothing);
+    expect(find.text('Tools'), findsOneWidget, reason: 'not a stored reading');
 
     repo.fail = false;
     final before = repo.reads;
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
-    expect(repo.reads, greaterThan(before));
+    expect(repo.reads, before + 2);
     expect(find.text('Could not read your vitals'), findsNothing);
+
+    await t.tap(find.bySemanticsLabel('Previous day'));
+    await t.pumpAndSettle();
     expect(find.text('17.3'), findsOneWidget);
   });
 }
