@@ -55,7 +55,11 @@ class ExerciseSession {
 
   /// Most reps in a set with no load on it.
   LoggedSet? get mostReps => _best(
-      log.sets.where((s) => s.loadKg == null), (s) => s.reps.toDouble());
+      log.sets.where((s) => s.loadKg == null && !s.isHold),
+      (s) => s.reps.toDouble());
+
+  LoggedSet? get longestHold =>
+      _best(log.sets.where((s) => s.isHold), (s) => s.holdSec!.toDouble());
 
   double? get volumeKg => log.volumeKg;
 }
@@ -105,6 +109,8 @@ class ExerciseProgress {
   ExerciseSession? get mostVolume => _best(sessions, (s) => s.volumeKg);
   ExerciseSession? get mostReps =>
       _best(sessions, (s) => s.mostReps?.reps.toDouble());
+  ExerciseSession? get longestHold =>
+      _best(sessions, (s) => s.longestHold?.holdSec?.toDouble());
 }
 
 /// [LocalDb.strengthProgressRows] grouped by exercise, the most recently
@@ -117,7 +123,10 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
     final key = r['exercise_key'] as String?;
     final ts = (r['session_ts'] as num?)?.toInt();
     final reps = (r['reps'] as num?)?.toInt() ?? 0;
-    if (key == null || key.isEmpty || ts == null || reps < 1) continue;
+    final hold = (r['hold_sec'] as num?)?.toInt() ?? 0;
+    if (key == null || key.isEmpty || ts == null || (reps < 1 && hold < 1)) {
+      continue;
+    }
     final id = r['session_id'];
     final at = starts.putIfAbsent(
         id, () => DateTime.fromMillisecondsSinceEpoch(ts * 1000));
@@ -128,6 +137,7 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
     ((byKey[key] ??= {})[id] ??= []).add(LoggedSet(key, reps,
         loadKg: kg == null || kg <= 0 ? null : kg,
         rpe: (r['rpe'] as num?)?.toInt(),
+        holdSec: hold < 1 ? null : hold,
         at: at));
   }
   return [
@@ -218,10 +228,15 @@ String _name(BuildContext c, String key) =>
 String _reps(AppLocalizations? l, int n) =>
     l?.activityLiveRepsOnly(n) ?? '$n reps';
 
-String _setText(BuildContext c, LoggedSet s, UnitsController? u) =>
-    s.loadKg == null
-        ? _reps(AppLocalizations.of(c), s.reps)
-        : '${loadSign(s.exerciseKey)}${loadText(c, s.loadKg!, u)} × ${s.reps}';
+String _setText(BuildContext c, LoggedSet s, UnitsController? u) {
+  final load = s.loadKg == null
+      ? null
+      : '${loadSign(s.exerciseKey)}${loadText(c, s.loadKg!, u)}';
+  if (s.isHold) return [?load, holdText(c, s.holdSec!)].join(' × ');
+  return load == null
+      ? _reps(AppLocalizations.of(c), s.reps)
+      : '$load × ${s.reps}';
+}
 
 /// A volume or an estimate: whole units, grouped.
 String _whole(BuildContext c, double kg, UnitsController? u) =>
@@ -341,10 +356,14 @@ class _StrengthProgressScreenState
             for (final e in data!) ...[
               _exerciseRow(c, e.key, () {
                 final n = e.sessions.length;
-                // Every set either carries a load or does not, so one of the
-                // two exists.
+                // Every set is a hold, carries a load or does not, so one of
+                // the three exists.
                 final best = _setText(
-                    c, (e.heaviest?.heaviest ?? e.mostReps?.mostReps)!, u);
+                    c,
+                    (e.longestHold?.longestHold ??
+                        e.heaviest?.heaviest ??
+                        e.mostReps?.mostReps)!,
+                    u);
                 return l?.strengthProgressRow(n, best) ??
                     '$n ${n == 1 ? 'session' : 'sessions'} · best $best';
               }(),
@@ -514,6 +533,12 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
         pad: const EdgeInsets.symmetric(vertical: S.x1),
         child: Column(children: [
           for (final (i, r) in [
+            if (e.longestHold case final s?)
+              (
+                l?.strengthProgressLongestHold ?? 'Longest hold',
+                _setText(c, s.longestHold!, u),
+                displayDate(c, s.at),
+              ),
             if (e.heaviest case final s?)
               (
                 l?.strengthProgressHeaviest ?? 'Heaviest set',
@@ -575,6 +600,17 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
     // One session is a point, not a trend.
     if (shown.length < 2)
       const SizedBox.shrink()
+    // Seconds only, even when older sets of it were logged in reps: those stay
+    // in the records and the history.
+    else if (e.longestHold != null)
+      _chart(c, shown,
+          title: l?.strengthProgressLongestHold ?? 'Longest hold',
+          unit: holdUnit(c),
+          color: C.purple,
+          bars: true,
+          footnote: spacing,
+          value: (s) => s.longestHold?.holdSec?.toDouble(),
+          say: (s) => holdText(c, s.longestHold!.holdSec!))
     else if (e.loaded) ...[
       _chart(c, shown,
           title: l?.strengthProgressHeaviest ?? 'Heaviest set',

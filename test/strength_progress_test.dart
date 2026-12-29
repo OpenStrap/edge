@@ -145,9 +145,13 @@ void main() {
       for (final e in exerciseLibrary)
         if (movementOf(e.key) == null) e.label,
     }, {
+      'Back lever',
       'Cable glute extension',
+      'Front lever',
       'Glute Kickback (Machine)',
+      'Handstand hold',
       'Machine Hip Abduction',
+      'Planche',
       'Standing Adduction (Cable)',
       'Superman',
       'Turkish Get-Up',

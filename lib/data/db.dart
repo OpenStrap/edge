@@ -6822,7 +6822,7 @@ class LocalDb {
       FROM strength_set s
       LEFT JOIN sessions se ON se.id = s.session_id
       WHERE se.status IS NOT 'live'
-        AND s.reps > 0
+        AND (s.reps > 0 OR s.hold_sec > 0)
         AND COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) IS NOT NULL
         ${exerciseKey == null ? '' : 'AND s.exercise_key = ?'}
       ORDER BY session_ts ASC, s.session_id ASC, s.seq ASC
@@ -6845,8 +6845,9 @@ class LocalDb {
     return [for (final r in rows) r['exercise_key'] as String];
   }
 
-  /// Newest-set and heaviest-set candidates per logged exercise, in two
-  /// queries. The caller keeps the first row per key (most reps wins a tie).
+  /// Newest-set and best-set candidates per logged exercise. The best is the
+  /// longest hold where there is one, else the heaviest set. The caller keeps
+  /// the first row per key (most reps wins a tie).
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.
   static Future<({
     List<Map<String, Object?>> previous,
@@ -6880,7 +6881,21 @@ class LocalDb {
       ORDER BY s.exercise_key ASC, COALESCE(s.reps, 0) DESC,
                COALESCE(s.at_ts, 0) DESC, s.session_id DESC, s.seq DESC
     ''');
-    return (previous: previous, best: best);
+    final holds = await db.rawQuery('''
+      SELECT s.*
+      FROM strength_set s
+      JOIN (
+        SELECT exercise_key, MAX(hold_sec) AS longest_sec
+        FROM strength_set
+        WHERE hold_sec > 0
+        GROUP BY exercise_key
+      ) longest
+        ON longest.exercise_key = s.exercise_key
+       AND longest.longest_sec = s.hold_sec
+      ORDER BY s.exercise_key ASC, COALESCE(s.load_kg, 0) DESC,
+               COALESCE(s.at_ts, 0) DESC, s.session_id DESC, s.seq DESC
+    ''');
+    return (previous: previous, best: [...holds, ...best]);
   }
 
   // ── USER-DATA STORE (journal / cycle / workouts / notifications) ────────────

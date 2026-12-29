@@ -45,6 +45,9 @@ muscle-ups the estimate counts your body weight and shows the weight you could a
 opens with this week's sets per muscle group beside last week's: a set counts 1 for the main
 muscle and ½ for the ones that help.
 
+Holds: planks, L-sits, levers and the like are logged in seconds. Time one with **Start** and
+**Stop**, which logs the set, or type the seconds. Each keeps its longest hold as a record.
+
 Rest between sets: pick it for each exercise, from 15 seconds to 10 minutes. It is remembered for
 next time, and the countdown keeps going while the workout is minimised.
 
