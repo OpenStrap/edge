@@ -2292,7 +2292,7 @@
   "settingsBatteryLevelsSheetTitle": "Alertes de batterie faible",
   "settingsBatteryLevelsSheetNote": "Chaque palier activé prévient une fois quand la batterie du bracelet passe en dessous. Il prévient de nouveau après une recharge, ou si la batterie remonte de 10 points au-dessus.",
   "settingsRecoveryReadyRowTitle": "Récupération prête",
-  "settingsRecoveryReadyRowSub": "Une note lorsque votre score de récupération matinal arrive",
+  "settingsRecoveryReadyRowSub": "Une note lorsque votre score de récupération matinal arrive ou que votre type d’athlète change",
   "settingsWeeklyLookbackRowTitle": "Rétrospective hebdomadaire",
   "settingsWeeklyLookbackRowSub": "Le dimanche soir, mais seulement pour une semaine où quelque chose a réellement été trouvé. La plupart des semaines sont calmes",
   "settingsDetectedWorkoutsRowTitle": "Séances détectées",
@@ -4629,7 +4629,7 @@
   "voiceCuesSampleFailed": "Impossible de lire l’extrait. Vérifiez votre connexion.",
   "reportMyReportsCopySub": "Touchez pour copier l’identifiant. Supprimé le {date}",
   "guideEndTitle": "Fin du guide",
-  "guideStartStep4Short": "Pour arrêter, touchez le carré rouge (**{finish}**) et confirmez. Une séance de moins d’une minute est supprimée, sauf si vous avez noté une série. Pour les autres, le résumé s’affiche.",
+  "guideStartStep4Short": "Pour arrêter, touchez le carré rouge (**{finish}**) et confirmez. En musculation, touchez **{pause}**, puis **{finish}** et confirmez. Une séance de moins d’une minute est supprimée, sauf si vous avez noté une série. Pour les autres, le résumé s’affiche.",
   "guideAlarmNoRowTitle": "Vous ne voyez pas « {row} » ?",
   "guideAlarmNoRowBody": "**{row}** apparaît une fois un bracelet appairé. Appairez votre bracelet, puis relancez ce guide.",
   "guideFixTimesNoButtonTitle": "Vous ne voyez ni « {change} » ni « {set} » ?",
@@ -4911,5 +4911,67 @@
   "airNightsErrorBody": "La qualité de l'air à ta position n'a pas été chargée. Vérifie ta connexion et l'accès à la position.",
   "airNightsOffTitle": "Météo et air est désactivé",
   "airNightsOffBody": "Active-le dans Profil > Connexions pour comparer tes nuits.",
-  "whyHrvTooNoisy": "Le rythme des battements était trop bruité pour mesurer la VFC de cette nuit."
+  "whyHrvTooNoisy": "Le rythme des battements était trop bruité pour mesurer la VFC de cette nuit.",
+  "activityLivePreviousPose": "Posture précédente",
+  "activityLiveLogSetNumber": "Enregistrer le set {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "Type d’athlète",
+  "atypeMeasured": "{count} sur 3 mesurés",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Pas encore de type",
+  "atypeNoneBody": "Un type demande les trois mesures ci-dessous. {count} sur 3 disponibles.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Tes trois mesures",
+  "atypeEngine": "Puissance",
+  "atypeRebound": "Régén",
+  "atypeDurability": "Endurance",
+  "atypeHigh": "Niveau élevé",
+  "atypeLow": "Niveau bas",
+  "atypeNeedsEngine": "Il faut quelques courses en extérieur avec parcours et fréquence cardiaque, ainsi que ton âge et ton sexe dans Profil",
+  "atypeNeedsRebound": "Il faut 3 séances avec la fréquence cardiaque pendant au moins une minute après la fin",
+  "atypeNeedsDurability": "Il faut 3 séances régulières de 30 minutes ou plus avec fréquence cardiaque : course, marche, vélo ou rameur",
+  "atypeClosest": "Changement le plus proche : {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Estimé à partir de tes données des 90 derniers jours. S’adapte à ton entraînement.",
+  "atypeChangedTitle": "Ton type d’athlète a changé",
+  "atypeChangedBody": "De {old} à {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Grande puissance, régén rapide, solide endurance.",
+  "atypeRaider": "Grande puissance et régén rapide ; l’endurance peut encore progresser.",
+  "atypeKnight": "Grande puissance et solide endurance ; la régén peut encore progresser.",
+  "atypeBerserker": "Grande puissance ; la régén et l’endurance peuvent encore progresser.",
+  "atypeRanger": "Régén rapide et solide endurance ; la puissance peut encore progresser.",
+  "atypeNinja": "Régén rapide ; la puissance et l’endurance peuvent encore progresser.",
+  "atypeGuardian": "Solide endurance ; la puissance et la régén peuvent encore progresser.",
+  "atypeAdventurer": "Puissance, régén et endurance peuvent toutes encore progresser."
 }

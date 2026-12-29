@@ -160,7 +160,7 @@ enum GuideCopy implements GuideText {
         GuideCopy.tapOneOfLabel => l.guideTapOneOf,
         GuideCopy.searchOrPickLabel => l.guideSearchOrPick,
         GuideCopy.startWorkoutCaptionStart => l.guideStartStep3(l.activitySetupStart),
-        GuideCopy.startWorkoutCaptionFinish => l.guideStartStep4Short(l.activityLiveFinishSessionLabel),
+        GuideCopy.startWorkoutCaptionFinish => l.guideStartStep4Short(l.activityLiveFinishSessionLabel, l.activityLivePauseLabel),
         GuideCopy.startWorkoutFooter0Title => l.guideStartNoBandTitle,
         GuideCopy.startWorkoutFooter0Body => l.guideStartNoBandBody,
         GuideCopy.startWorkoutFooter1Title => l.guideStartPauseTitle,

@@ -892,7 +892,11 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
       _glide!.cancel();
     }
     final layer = _layerKey.currentContext?.findRenderObject();
-    if (layer is! RenderBox || !layer.hasSize || !layer.attached || _yieldNow) return;
+    if (layer is! RenderBox || !layer.hasSize || !layer.attached) return;
+    // The control has already run by the time its tap ends here: a sheet it
+    // opened (Finish asks first) must not swallow the tap that opened it. The
+    // page under it takes no more hits, so the press alone is the proof.
+    if (_yieldNow && !(event is PointerUpEvent && _downs.containsKey(event.pointer))) return;
     final point = layer.globalToLocal(event.position);
     if (event is PointerDownEvent) {
       final target = _hitTarget(event.position, point);
@@ -906,7 +910,7 @@ class LiveGuideOverlayState extends State<LiveGuideOverlay> with TickerProviderS
     if (event is PointerUpEvent) {
       final down = _downs.remove(event.pointer);
       final target = _downControls.remove(event.pointer);
-      if (_accordionHop == null && down != null && (point - down).distance <= kTouchSlop && identical(target, _hitTarget(event.position, point))) {
+      if (_accordionHop == null && down != null && (point - down).distance <= kTouchSlop && (_yieldNow || identical(target, _hitTarget(event.position, point)))) {
         // Let the real gesture recognizer handle the tap before completing the run.
         scheduleMicrotask(() { if (mounted) widget.run.targetTapped(); });
       }

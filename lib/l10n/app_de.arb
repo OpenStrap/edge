@@ -2386,7 +2386,7 @@
   "settingsBatteryLevelsSheetTitle": "Warnungen bei niedrigem Akku",
   "settingsBatteryLevelsSheetNote": "Jede aktivierte Stufe warnt einmal, wenn der Akku des Bands darunter fällt. Sie warnt erneut nach dem Laden oder wenn der Akku wieder 10 Punkte darüber liegt.",
   "settingsRecoveryReadyRowTitle": "Erholung verfügbar",
-  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist",
+  "settingsRecoveryReadyRowSub": "Ein Hinweis, sobald dein morgendlicher Erholungswert da ist oder sich dein Athletentyp ändert",
   "settingsWeeklyLookbackRowTitle": "Wochenrückblick",
   "settingsWeeklyLookbackRowSub": "Sonntagabend – aber nur, wenn es in der Woche wirklich etwas Auffälliges gab. Die meisten Wochen sind ruhig",
   "settingsDetectedWorkoutsRowTitle": "Erkannte Trainings",
@@ -4629,7 +4629,7 @@
   "voiceCuesSampleFailed": "Die Hörprobe konnte nicht abgespielt werden. Prüfe deine Verbindung.",
   "reportMyReportsCopySub": "Zum Kopieren der ID tippen. Wird am {date} gelöscht",
   "guideEndTitle": "Ende der Anleitung",
-  "guideStartStep4Short": "Zum Beenden tippe auf das rote Quadrat (**{finish}**) und bestätige. Ein Training unter einer Minute wird verworfen, außer du hast einen Satz eingetragen. Bei jedem anderen siehst du die Zusammenfassung.",
+  "guideStartStep4Short": "Zum Beenden tippe auf das rote Quadrat (**{finish}**) und bestätige. Beim Krafttraining tippe auf **{pause}**, dann auf **{finish}** und bestätige. Ein Training unter einer Minute wird verworfen, außer du hast einen Satz eingetragen. Bei jedem anderen siehst du die Zusammenfassung.",
   "guideAlarmNoRowTitle": "„{row}“ nicht zu sehen?",
   "guideAlarmNoRowBody": "**{row}** erscheint erst, wenn ein Band gekoppelt ist. Kopple dein Band und starte diese Anleitung dann erneut.",
   "guideFixTimesNoButtonTitle": "„{change}“ oder „{set}“ nicht zu sehen?",
@@ -4911,5 +4911,67 @@
   "airNightsErrorBody": "Die Luftqualität für deinen Standort wurde nicht geladen. Prüfe deine Verbindung und den Standortzugriff.",
   "airNightsOffTitle": "Wetter und Luft ist aus",
   "airNightsOffBody": "Schalte es unter Profil > Verbindungen ein, um deine Nächte zu vergleichen.",
-  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen."
+  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen.",
+  "activityLivePreviousPose": "Vorherige Haltung",
+  "activityLiveLogSetNumber": "Satz {n} erfassen",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "Athletentyp",
+  "atypeMeasured": "{count} von 3 gemessen",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Noch kein Typ",
+  "atypeNoneBody": "Ein Typ braucht alle drei Werte unten. {count} von 3 gemessen.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Deine drei Werte",
+  "atypeEngine": "Leistung",
+  "atypeRebound": "Regeneration",
+  "atypeDurability": "Ausdauer",
+  "atypeHigh": "Hoch",
+  "atypeLow": "Niedrig",
+  "atypeNeedsEngine": "Braucht ein paar Läufe im Freien mit Route und Herzfrequenz sowie Alter und Geschlecht im Profil",
+  "atypeNeedsRebound": "Braucht 3 Workouts mit Herzfrequenz für mindestens eine Minute nach dem Ende",
+  "atypeNeedsDurability": "Braucht 3 gleichmäßige Einheiten ab 30 Minuten mit Herzfrequenz: Laufen, Gehen, Radfahren oder Rudern",
+  "atypeClosest": "Nächste mögliche Änderung: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Geschätzt aus deinen Daten der letzten 90 Tage. Passt sich an dein Training an.",
+  "atypeChangedTitle": "Dein Athletentyp hat sich geändert",
+  "atypeChangedBody": "Von {old} zu {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Hohe Leistung, schnelle Regeneration, starke Ausdauer.",
+  "atypeRaider": "Hohe Leistung und schnelle Regeneration; die Ausdauer kann noch wachsen.",
+  "atypeKnight": "Hohe Leistung und starke Ausdauer; die Regeneration kann noch besser werden.",
+  "atypeBerserker": "Hohe Leistung; Regeneration und Ausdauer können noch wachsen.",
+  "atypeRanger": "Schnelle Regeneration und starke Ausdauer; die Leistung kann noch wachsen.",
+  "atypeNinja": "Schnelle Regeneration; Leistung und Ausdauer können noch wachsen.",
+  "atypeGuardian": "Starke Ausdauer; Leistung und Regeneration können noch wachsen.",
+  "atypeAdventurer": "Leistung, Regeneration und Ausdauer können alle noch wachsen."
 }

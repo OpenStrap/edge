@@ -2305,7 +2305,7 @@
   "settingsBatteryLevelsSheetTitle": "Avisos de batería baja",
   "settingsBatteryLevelsSheetNote": "Cada nivel activado avisa una vez cuando la batería de la banda baja de él. Vuelve a avisar después de cargarla o si la batería sube 10 puntos por encima.",
   "settingsRecoveryReadyRowTitle": "Recuperación lista",
-  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina",
+  "settingsRecoveryReadyRowSub": "Un aviso cuando llega tu puntuación de recuperación matutina o cambia tu tipo de atleta",
   "settingsWeeklyLookbackRowTitle": "Resumen semanal",
   "settingsWeeklyLookbackRowSub": "El domingo por la noche, pero solo para una semana en la que realmente se encontró algo. La mayoría de las semanas son silenciosas",
   "settingsDetectedWorkoutsRowTitle": "Entrenamientos detectados",
@@ -4629,7 +4629,7 @@
   "voiceCuesSampleFailed": "No se pudo reproducir la muestra. Revisa tu conexión.",
   "reportMyReportsCopySub": "Toca para copiar el ID. Se borra el {date}",
   "guideEndTitle": "Fin de la guía",
-  "guideStartStep4Short": "Para detenerla, toca el cuadrado rojo (**{finish}**) y confirma. Una sesión de menos de un minuto se descarta, salvo que hayas registrado una serie. En las demás verás el resumen.",
+  "guideStartStep4Short": "Para detenerla, toca el cuadrado rojo (**{finish}**) y confirma. En un entrenamiento de fuerza, toca **{pause}**, luego **{finish}** y confirma. Una sesión de menos de un minuto se descarta, salvo que hayas registrado una serie. En las demás verás el resumen.",
   "guideAlarmNoRowTitle": "¿No ves «{row}»?",
   "guideAlarmNoRowBody": "**{row}** aparece cuando hay una banda vinculada. Vincula tu banda y vuelve a iniciar esta guía.",
   "guideFixTimesNoButtonTitle": "¿No ves «{change}» ni «{set}»?",
@@ -4911,5 +4911,67 @@
   "airNightsErrorBody": "No se cargó la calidad del aire de tu ubicación. Revisa la conexión y el acceso a la ubicación.",
   "airNightsOffTitle": "Tiempo y aire está desactivado",
   "airNightsOffBody": "Actívalo en Perfil > Conexiones para comparar tus noches.",
-  "whyHrvTooNoisy": "La señal entre latidos tenía demasiado ruido para medir la VFC de esa noche."
+  "whyHrvTooNoisy": "La señal entre latidos tenía demasiado ruido para medir la VFC de esa noche.",
+  "activityLivePreviousPose": "Postura anterior",
+  "activityLiveLogSetNumber": "Registrar serie {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "Tipo de atleta",
+  "atypeMeasured": "{count} de 3 medidos",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Aún sin tipo",
+  "atypeNoneBody": "Un tipo necesita las tres lecturas de abajo. {count} de 3 medidas.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Tus tres lecturas",
+  "atypeEngine": "Potencia",
+  "atypeRebound": "Regeneración",
+  "atypeDurability": "Resistencia",
+  "atypeHigh": "Nivel alto",
+  "atypeLow": "Nivel bajo",
+  "atypeNeedsEngine": "Necesita algunas carreras al aire libre con ruta y frecuencia cardíaca, y tu edad y sexo en Perfil",
+  "atypeNeedsRebound": "Necesita 3 entrenamientos con frecuencia cardíaca durante al menos un minuto tras terminar",
+  "atypeNeedsDurability": "Necesita 3 sesiones constantes de 30 minutos o más con frecuencia cardíaca: correr, caminar, bici o remo",
+  "atypeClosest": "Cambio más cercano: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Estimado con tus datos de los últimos 90 días. Se adapta a tu entrenamiento.",
+  "atypeChangedTitle": "Tu tipo de atleta ha cambiado",
+  "atypeChangedBody": "De {old} a {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Mucha potencia, regeneración rápida, gran resistencia.",
+  "atypeRaider": "Mucha potencia y regeneración rápida; la resistencia puede crecer.",
+  "atypeKnight": "Mucha potencia y gran resistencia; la regeneración puede mejorar.",
+  "atypeBerserker": "Mucha potencia; la regeneración y la resistencia pueden crecer.",
+  "atypeRanger": "Regeneración rápida y gran resistencia; la potencia puede crecer.",
+  "atypeNinja": "Regeneración rápida; la potencia y la resistencia pueden crecer.",
+  "atypeGuardian": "Gran resistencia; la potencia y la regeneración pueden crecer.",
+  "atypeAdventurer": "La potencia, la regeneración y la resistencia pueden crecer."
 }

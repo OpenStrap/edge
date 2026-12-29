@@ -5147,7 +5147,7 @@
   "activityLivePoseTriangle": "Треугольник",
   "activityLivePoseWarriorTwo": "Воин II",
   "activityLivePreviousExercise": "Предыдущее упражнение",
-  "activityLivePreviousLabel": "Назад",
+  "activityLivePreviousLabel": "Прошлый",
   "activityLivePrivateSession": "Личная тренировка",
   "activityLiveRepsBodyweightRow": "{n, plural, one{{n} повтор} few{{n} повтора} many{{n} повторов} other{{n} повтора}} · собственный вес",
   "@activityLiveRepsBodyweightRow": {
@@ -5422,7 +5422,7 @@
   "settingsBatteryLevelsSheetTitle": "Предупреждения о низком заряде",
   "settingsBatteryLevelsSheetNote": "Каждый включённый уровень предупреждает один раз, когда заряд браслета опускается ниже него. Снова он предупредит после зарядки или если заряд поднимется на 10 пунктов выше.",
   "settingsRecoveryReadyRowTitle": "Восстановление рассчитано",
-  "settingsRecoveryReadyRowSub": "Одно уведомление после расчёта утренней оценки восстановления",
+  "settingsRecoveryReadyRowSub": "Уведомление после расчёта утренней оценки восстановления или при смене типа атлета",
   "settingsWeeklyLookbackRowTitle": "Итоги недели",
   "settingsWeeklyLookbackRowSub": "Вечером в воскресенье и только при наличии наблюдений за неделю. Большинство недель проходят без уведомления",
   "settingsDetectedWorkoutsRowTitle": "Обнаруженные тренировки",
@@ -10124,8 +10124,8 @@
   "reportMyReportsCopySub": "Нажмите, чтобы скопировать ID. Будет удалён {date}",
   "@reportMyReportsCopySub": {"placeholders": {"date": {"type": "String"}}},
   "guideEndTitle": "Конец инструкции",
-  "guideStartStep4Short": "Чтобы остановить, нажмите красный квадрат (**{finish}**) и подтвердите. Тренировка короче минуты удаляется, если вы не записали ни одного подхода. Для остальных откроются итоги.",
-  "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}}},
+  "guideStartStep4Short": "Чтобы остановить, нажмите красный квадрат (**{finish}**) и подтвердите. В силовой тренировке нажмите **{pause}**, затем **{finish}** и подтвердите. Тренировка короче минуты удаляется, если вы не записали ни одного подхода. Для остальных откроются итоги.",
+  "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}, "pause": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Не видите «{row}»?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},
   "guideAlarmNoRowBody": "**{row}** появляется после сопряжения с браслетом. Подключите браслет и запустите эту инструкцию снова.",
@@ -10579,5 +10579,67 @@
   "airNightsErrorBody": "Данные о качестве воздуха для вашего места не загрузились. Проверьте подключение и доступ к геопозиции.",
   "airNightsOffTitle": "«Погода и воздух» выключено",
   "airNightsOffBody": "Включите в разделе «Профиль > Подключения», чтобы сравнить ночи.",
-  "whyHrvTooNoisy": "Интервалы между ударами слишком зашумлены, чтобы измерить ВСР за эту ночь."
+  "whyHrvTooNoisy": "Интервалы между ударами слишком зашумлены, чтобы измерить ВСР за эту ночь.",
+  "activityLivePreviousPose": "Предыдущая поза",
+  "activityLiveLogSetNumber": "Записать подход {n}",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "Тип атлета",
+  "atypeMeasured": "Измерено {count} из 3",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "Типа пока нет",
+  "atypeNoneBody": "Для типа нужны все три показателя ниже. Измерено {count} из 3.",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "Ваши три показателя",
+  "atypeEngine": "Мощность",
+  "atypeRebound": "Реген",
+  "atypeDurability": "Выносливость",
+  "atypeHigh": "Высокий уровень",
+  "atypeLow": "Низкий уровень",
+  "atypeNeedsEngine": "Нужно несколько пробежек на улице с маршрутом и пульсом, а также возраст и пол в профиле",
+  "atypeNeedsRebound": "Нужны 3 тренировки, где пульс записан ещё хотя бы минуту после завершения",
+  "atypeNeedsDurability": "Нужны 3 ровные тренировки от 30 минут с пульсом: бег, ходьба, велосипед или гребля",
+  "atypeClosest": "Ближайшее изменение: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "Оценка по вашим данным за последние 90 дней. Меняется вместе с тренировками.",
+  "atypeChangedTitle": "Ваш тип атлета изменился",
+  "atypeChangedBody": "Было: {old}, стало: {type}. {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "Высокая мощность, быстрый реген, крепкая выносливость.",
+  "atypeRaider": "Высокая мощность и быстрый реген; выносливости есть куда расти.",
+  "atypeKnight": "Высокая мощность и крепкая выносливость; регену есть куда расти.",
+  "atypeBerserker": "Высокая мощность; регену и выносливости есть куда расти.",
+  "atypeRanger": "Быстрый реген и крепкая выносливость; мощности есть куда расти.",
+  "atypeNinja": "Быстрый реген; мощности и выносливости есть куда расти.",
+  "atypeGuardian": "Крепкая выносливость; мощности и регену есть куда расти.",
+  "atypeAdventurer": "Мощности, регену и выносливости есть куда расти."
 }

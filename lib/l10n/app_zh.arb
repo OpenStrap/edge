@@ -2292,7 +2292,7 @@
   "settingsBatteryLevelsSheetTitle": "低电量提醒",
   "settingsBatteryLevelsSheetNote": "每个开启的档位在手环电量降到其以下时提醒一次。充电后，或电量回升到该档位以上 10 个百分点后，才会再次提醒。",
   "settingsRecoveryReadyRowTitle": "恢复值已就绪",
-  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成时会收到一条提醒",
+  "settingsRecoveryReadyRowSub": "当早晨的恢复分数生成或你的运动员类型变化时会收到一条提醒",
   "settingsWeeklyLookbackRowTitle": "每周回顾",
   "settingsWeeklyLookbackRowSub": "周日晚上发送，但仅限于确实发现了问题的那一周，大多数周都不会有提醒",
   "settingsDetectedWorkoutsRowTitle": "检测到的锻炼",
@@ -4629,7 +4629,7 @@
   "voiceCuesSampleFailed": "无法播放试听。请检查网络连接。",
   "reportMyReportsCopySub": "点按复制 ID。将于 {date} 删除",
   "guideEndTitle": "指南结束",
-  "guideStartStep4Short": "要结束时，点按红色方块（**{finish}**）并确认。不足一分钟的训练会被丢弃，除非你记录了一组；其他训练会打开总结页。",
+  "guideStartStep4Short": "要结束时，点按红色方块（**{finish}**）并确认。力量训练中，请先点按**{pause}**，再点按**{finish}**并确认。不足一分钟的训练会被丢弃，除非你记录了一组；其他训练会打开总结页。",
   "guideAlarmNoRowTitle": "没有看到“{row}”？",
   "guideAlarmNoRowBody": "配对手环后才会显示**{row}**。请先配对手环，再重新开始本指南。",
   "guideFixTimesNoButtonTitle": "没有看到“{change}”或“{set}”？",
@@ -4911,5 +4911,67 @@
   "airNightsErrorBody": "未能加载你所在位置的空气质量。请检查网络连接和位置权限。",
   "airNightsOffTitle": "“天气和空气”已关闭",
   "airNightsOffBody": "在“个人资料 > 连接”中开启，即可比较你的夜晚。",
-  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。"
+  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。",
+  "activityLivePreviousPose": "上一体式",
+  "activityLiveLogSetNumber": "记录第 {n} 组",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "运动员类型",
+  "atypeMeasured": "已测得 3 项中的 {count} 项",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "暂无类型",
+  "atypeNoneBody": "需要下面三项数据才能得出类型。已测得 3 项中的 {count} 项。",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "你的三项数据",
+  "atypeEngine": "动力",
+  "atypeRebound": "回血",
+  "atypeDurability": "耐力",
+  "atypeHigh": "高",
+  "atypeLow": "低",
+  "atypeNeedsEngine": "需要几次有路线和心率的户外跑步，并在个人资料中填写年龄和性别",
+  "atypeNeedsRebound": "需要 3 次结束后至少一分钟仍有心率的训练",
+  "atypeNeedsDurability": "需要 3 次 30 分钟以上、有心率的匀速跑步、步行、骑行或划船",
+  "atypeClosest": "最接近的变化：{axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "根据你最近 90 天的数据估算，会随训练而变化。",
+  "atypeChangedTitle": "你的运动员类型变了",
+  "atypeChangedBody": "从 {old} 变为 {type}。{line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "动力强，回血快，耐力好。",
+  "atypeRaider": "动力强，回血快；耐力还有提升空间。",
+  "atypeKnight": "动力强，耐力好；回血还有提升空间。",
+  "atypeBerserker": "动力强；回血和耐力还有提升空间。",
+  "atypeRanger": "回血快，耐力好；动力还有提升空间。",
+  "atypeNinja": "回血快；动力和耐力还有提升空间。",
+  "atypeGuardian": "耐力好；动力和回血还有提升空间。",
+  "atypeAdventurer": "动力、回血和耐力都还有提升空间。"
 }

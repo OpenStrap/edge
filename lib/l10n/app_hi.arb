@@ -2292,7 +2292,7 @@
   "settingsBatteryLevelsSheetTitle": "कम बैटरी की चेतावनियाँ",
   "settingsBatteryLevelsSheetNote": "चालू किया गया हर स्तर बैटरी के उससे नीचे जाने पर एक बार चेतावनी देता है। चार्ज करने के बाद, या बैटरी के उससे 10 अंक ऊपर जाने पर, यह फिर से चेतावनी देता है।",
   "settingsRecoveryReadyRowTitle": "रिकवरी तैयार",
-  "settingsRecoveryReadyRowSub": "जब आपका सुबह का रिकवरी स्कोर आता है तो एक नोट",
+  "settingsRecoveryReadyRowSub": "जब आपका सुबह का रिकवरी स्कोर आए या आपका एथलीट प्रकार बदले तो एक नोट",
   "settingsWeeklyLookbackRowTitle": "साप्ताहिक लुकबैक",
   "settingsWeeklyLookbackRowSub": "रविवार शाम, लेकिन केवल उस सप्ताह के लिए जिसमें वास्तव में कुछ मिला हो। ज़्यादातर सप्ताह शांत रहते हैं",
   "settingsDetectedWorkoutsRowTitle": "पहचाने गए वर्कआउट",
@@ -4629,7 +4629,7 @@
   "voiceCuesSampleFailed": "नमूना नहीं चल सका। अपना कनेक्शन जाँचें।",
   "reportMyReportsCopySub": "ID कॉपी करने के लिए टैप करें। यह {date} को हटा दी जाएगी",
   "guideEndTitle": "गाइड समाप्त",
-  "guideStartStep4Short": "रोकने के लिए लाल चौकोर (**{finish}**) पर टैप करें और पुष्टि करें। एक मिनट से छोटा सेशन हटा दिया जाता है, जब तक आपने कोई सेट दर्ज न किया हो। बाकी सेशन का सारांश दिखेगा।",
+  "guideStartStep4Short": "रोकने के लिए लाल चौकोर (**{finish}**) पर टैप करें और पुष्टि करें। स्ट्रेंथ वर्कआउट में **{pause}** पर, फिर **{finish}** पर टैप करें और पुष्टि करें। एक मिनट से छोटा सेशन हटा दिया जाता है, जब तक आपने कोई सेट दर्ज न किया हो। बाकी सेशन का सारांश दिखेगा।",
   "guideAlarmNoRowTitle": "\"{row}\" नहीं दिख रहा?",
   "guideAlarmNoRowBody": "**{row}** बैंड पेयर होने के बाद दिखता है। अपना बैंड पेयर करें, फिर यह गाइड दोबारा शुरू करें।",
   "guideFixTimesNoButtonTitle": "\"{change}\" या \"{set}\" नहीं दिख रहा?",
@@ -4911,5 +4911,67 @@
   "airNightsErrorBody": "आपकी जगह की हवा की गुणवत्ता लोड नहीं हुई। अपना कनेक्शन और लोकेशन की अनुमति जाँचें।",
   "airNightsOffTitle": "मौसम और हवा बंद है",
   "airNightsOffBody": "अपनी रातों की तुलना के लिए इसे प्रोफ़ाइल > कनेक्शन में चालू करें।",
-  "whyHrvTooNoisy": "इस रात का HRV मापने के लिए धड़कनों के समय में बहुत ज़्यादा शोर था।"
+  "whyHrvTooNoisy": "इस रात का HRV मापने के लिए धड़कनों के समय में बहुत ज़्यादा शोर था।",
+  "activityLivePreviousPose": "पिछला आसन",
+  "activityLiveLogSetNumber": "सेट {n} दर्ज करें",
+  "@activityLiveLogSetNumber": {"description": "Main button of a live strength session: logs set number n.", "placeholders": {"n": {"type": "int"}}},
+  "atypeTitle": "एथलीट प्रकार",
+  "atypeMeasured": "3 में से {count} मापे गए",
+  "@atypeMeasured": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeNoneTitle": "अभी कोई प्रकार नहीं",
+  "atypeNoneBody": "प्रकार के लिए नीचे की तीनों रीडिंग चाहिए। 3 में से {count} मापी गईं।",
+  "@atypeNoneBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "atypeReadings": "आपकी तीन रीडिंग",
+  "atypeEngine": "पावर",
+  "atypeRebound": "रीजेनरेशन",
+  "atypeDurability": "सहनशक्ति",
+  "atypeHigh": "उच्च",
+  "atypeLow": "कम",
+  "atypeNeedsEngine": "रूट और हृदय गति के साथ कुछ आउटडोर दौड़ और प्रोफ़ाइल में आपकी उम्र व लिंग चाहिए",
+  "atypeNeedsRebound": "3 वर्कआउट चाहिए जिनमें खत्म होने के बाद कम से कम एक मिनट की हृदय गति हो",
+  "atypeNeedsDurability": "हृदय गति के साथ 30 मिनट या ज़्यादा के 3 एक समान गति वाले सेशन चाहिए: दौड़, पैदल, साइकिल या रोइंग",
+  "atypeClosest": "सबसे नज़दीकी बदलाव: {axis}",
+  "@atypeClosest": {
+    "placeholders": {
+      "axis": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeWindow": "आपके पिछले 90 दिनों के डेटा से अनुमानित। ट्रेनिंग के साथ बदलता है।",
+  "atypeChangedTitle": "आपका एथलीट प्रकार बदल गया",
+  "atypeChangedBody": "{old} से {type}। {line}",
+  "@atypeChangedBody": {
+    "placeholders": {
+      "old": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      },
+      "line": {
+        "type": "String"
+      }
+    }
+  },
+  "atypeGladiator": "ज़्यादा पावर, तेज़ रीजेनरेशन, मज़बूत सहनशक्ति।",
+  "atypeRaider": "ज़्यादा पावर और तेज़ रीजेनरेशन; सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeKnight": "ज़्यादा पावर और मज़बूत सहनशक्ति; रीजेनरेशन में बढ़ने की गुंजाइश है।",
+  "atypeBerserker": "ज़्यादा पावर; रीजेनरेशन और सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeRanger": "तेज़ रीजेनरेशन और मज़बूत सहनशक्ति; पावर में बढ़ने की गुंजाइश है।",
+  "atypeNinja": "तेज़ रीजेनरेशन; पावर और सहनशक्ति में बढ़ने की गुंजाइश है।",
+  "atypeGuardian": "मज़बूत सहनशक्ति; पावर और रीजेनरेशन में बढ़ने की गुंजाइश है।",
+  "atypeAdventurer": "पावर, रीजेनरेशन और सहनशक्ति, तीनों में बढ़ने की गुंजाइश है।"
 }

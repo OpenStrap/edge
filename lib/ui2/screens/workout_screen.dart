@@ -2069,6 +2069,7 @@ ActivityHost activityHost(AppState app,
           opened?.workoutId == sessionId ? opened : null);
     },
     onSets: (sets) => _bankSets(app, sets),
+    onPlan: (keys) => app.syncExerciseClips(also: keys),
     history: history,
     bandConnected: app.isConnected,
     bandPaired: app.isPaired,

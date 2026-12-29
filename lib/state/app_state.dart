@@ -130,6 +130,7 @@ import '../gps/route_tracker.dart';
 import '../gps/screen_wake.dart';
 import '../data/local_repository_impl.dart';
 import '../data/series_codec.dart';
+import '../notify/athlete_type_watch.dart' show checkAthleteTypeChange;
 import '../notify/battery_forecast.dart';
 import '../notify/hr_threshold_alert.dart';
 import '../notify/habit_reminders.dart';
@@ -359,7 +360,11 @@ class AppState extends ChangeNotifier {
     log: _log,
     notify: notifyListeners,
     refreshPhoneStepsToday: _refreshPhoneStepsToday,
-    maybeNotifyRecoveryReady: _maybeNotifyRecoveryReady,
+    maybeNotifyRecoveryReady: () async {
+      await _maybeNotifyRecoveryReady();
+      // Its own guards are inside.
+      await checkAthleteTypeChange(user ?? const {}, log: _log);
+    },
     runHealthExport: _runHealthExport,
     healthSyncEnabled: () => healthSyncEnabled,
     telemetryConsent: () => telemetryConsent,
@@ -2925,7 +2930,8 @@ class AppState extends ChangeNotifier {
 
   /// Keeps the 3D figures of the exercises logged in the last 30 days on the
   /// phone and drops the rest. Silent: without a figure the drawing shows.
-  /// [also] is kept while the app runs (the component gallery's samples).
+  /// [also] is kept while the app runs (the running workout, the gallery's
+  /// samples).
   Future<void> syncExerciseClips({Iterable<String> also = const []}) async {
     if (_resetting) return;
     _alsoClips.addAll(also);
