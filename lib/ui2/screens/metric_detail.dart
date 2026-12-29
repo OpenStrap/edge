@@ -2297,7 +2297,8 @@ class DayNav extends StatelessWidget {
               child: Text(
                 dayNavLabel(day, l),
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                // The date is the point of the control: wrap it, never cut it.
+                maxLines: bigText(c) ? 4 : 1,
                 overflow: TextOverflow.ellipsis,
               style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600),
               ),
