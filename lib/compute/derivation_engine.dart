@@ -10796,7 +10796,7 @@ class DerivationEngine {
         'note': 'total daily energy: Mifflin BMR floor over the covered day + '
             'active Keytel surplus over the wake span (HR-flex)'
             '${walking > 0 ? ' + measured-cadence walking term '
-                '(CADENCE-Adults, ${walking.round()} kcal)' : ''}'
+                '(Moore 2021, ${walking.round()} kcal)' : ''}'
             '${sessionCredit > 0 ? ' + workout-gap session calories '
                 '(PPG lost the window, ${sessionCredit.round()} kcal)' : ''}',
       };

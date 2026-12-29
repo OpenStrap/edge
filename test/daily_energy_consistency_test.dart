@@ -100,8 +100,9 @@ void main() {
         () {
       // One hour of walking at 95 bpm — below the flex gate, so HR-flex bills
       // nothing for it. With the hour's measured cadence passed alongside, the
-      // walk finally prices: 110 spm is 4 METs (CADENCE-Adults), a surplus of
-      // (4−1) basal-minutes per minute.
+      // walk finally prices: 110 spm is 3.718 METs (Moore 2021:
+      // (1.811 + 0.02014 c + 7.427e-4 c²) / 3.5), so 2.718 basal-minutes of
+      // surplus per minute.
       final walkHr = <double>[
         for (var i = 0; i < 60; i++) 95.0,
         for (var i = 0; i < 1380; i++) 55.0,
@@ -122,7 +123,7 @@ void main() {
             restingHr: 55,
             deviceFamily: 'gen4',
             cadenceSpmPerMin: walkCad)!;
-        expect(e.active, closeTo(60 * 3 * _basalPerMin, 0.5));
+        expect(e.active, closeTo(60 * 2.718 * _basalPerMin, 0.5));
         expect(e.walking, closeTo(e.active, 1e-9));
       });
 
@@ -148,7 +149,7 @@ void main() {
             restingHr: 55,
             deviceFamily: 'gen4',
             cadenceSpmPerMin: cad)!;
-        expect(e.walking, closeTo(60 * 3 * _basalPerMin, 0.5));
+        expect(e.walking, closeTo(60 * 2.718 * _basalPerMin, 0.5));
       });
     });
 
