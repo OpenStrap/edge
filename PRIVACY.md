@@ -87,10 +87,11 @@ address (and therefore your approximate location) and the time you opened the
 App. It runs when the App starts and when you bring it back to the foreground.
 
 You can turn it off in Settings › Privacy › "Check for updates", and then the
-App makes no network request of its own accord at all, apart from the live
-workout map, the share card's map and the weather lookup below if you leave
-them on, and the exercise figures if you log
-strength sets or open the component gallery. This check is on by default
+App makes no network request of its own accord at all, apart from crash reports
+(which have their own switch, "Crash reports"), the live workout map, the share
+card's map and the weather lookup below if you leave them on, the exercise
+figures if you log strength sets or open the component gallery, and anything
+you turned on yourself, such as contributing your health data. This check is on by default
 because a sideloaded app has no store to tell you a security fix exists.
 
 **Exercise figures**
