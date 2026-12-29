@@ -459,6 +459,8 @@ class LiveDraft {
         data.remove('pause_auto');
       }
       pausedAt ??= DateTime.now();
+      // Time spent paused was not held, however short the pause.
+      data.remove('hold_from');
     } else if (pausedAt != null) {
       data.remove('pause_auto');
       final now = DateTime.now();
@@ -2024,6 +2026,12 @@ class _LiveStrengthState extends State<LiveStrength> {
       ? 0
       : ((_nowMs - _holdFrom!) ~/ 1000).clamp(0, kMaxHoldSec);
 
+  /// A pause took the running hold off the draft, maybe between two ticks.
+  bool get _holdLost {
+    final d = LiveDraft.current;
+    return d != null && d.data['hold_from'] != _holdFrom;
+  }
+
   void _setHold(int? from) {
     if (from == null && _holdFrom == null) return;
     _holdTick?.cancel();
@@ -2037,8 +2045,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         t.cancel();
         return;
       }
-      // Time spent paused was not held.
-      if (LiveDraft.current?.pausedAt != null) {
+      if (_holdLost) {
         setState(() => _setHold(null));
         return;
       }
@@ -2062,9 +2069,9 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   /// Logs what was held. A wrong time is fixed by tapping the logged set.
   void _stopHold() {
-    final sec = _heldNow();
+    final sec = _holdLost ? 0 : _heldNow();
     setState(() => _setHold(null));
-    if (sec < 1) return; // a double tap
+    if (sec < 1) return; // a double tap, or paused
     hold = sec;
     logSet();
   }
@@ -2644,14 +2651,26 @@ class _LiveStrengthState extends State<LiveStrength> {
               widthFactor: beside ? .5 : 1,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                // Silent every second; the end of the rest is announced.
-                child: ExcludeSemantics(
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: resting ? restLeft : held,
-                    builder: (_, left, _) => Text(_short(math.max(0, left)),
-                        textScaler: TextScaler.noScaling,
-                        style: F.n120.copyWith(color: p.ink)),
-                  ),
+                // Silent every second; the end of the rest is announced, and
+                // a hold says its time when it is focused.
+                child: ValueListenableBuilder<int>(
+                  valueListenable: resting ? restLeft : held,
+                  builder: (_, left, _) {
+                    final number = ExcludeSemantics(
+                      child: Text(_short(math.max(0, left)),
+                          textScaler: TextScaler.noScaling,
+                          style: F.n120.copyWith(color: p.ink)),
+                    );
+                    return resting
+                        ? number
+                        : _DurationSem(
+                            elapsed: left,
+                            label: AppLocalizations.of(c)
+                                    ?.activityLiveHoldLabel ??
+                                'HOLD',
+                            minutes: '',
+                            child: number);
+                  },
                 ),
               ),
             ),

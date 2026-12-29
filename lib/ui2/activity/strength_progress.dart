@@ -436,7 +436,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
           bars: true,
           footnote: spacing,
           value: (s) => s.longestHold?.holdSec?.toDouble(),
-          say: (s) => _setText(c, s.longestHold!, u))
+          say: (s) => holdText(c, s.longestHold!.holdSec!))
     else if (e.loaded) ...[
       _chart(c, shown,
           title: l?.strengthProgressHeaviest ?? 'Heaviest set',

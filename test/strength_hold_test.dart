@@ -107,6 +107,20 @@ void main() {
       expect(_logged, isEmpty);
     });
 
+    testWidgets('a pause shorter than a tick still drops the hold', (t) async {
+      await _open(t);
+      await t.tap(find.text('Start'));
+      await t.pump();
+      await _wait(t, 5);
+      LiveDraft.current!
+        ..setPaused(true)
+        ..setPaused(false);
+      await t.tap(find.text('Stop'));
+      await t.pump();
+      expect(_logged, isEmpty);
+      expect(LiveDraft.current!.data['hold_from'], isNull);
+    });
+
     testWidgets('a hold keeps running while the screen is minimised',
         (t) async {
       await _open(t);
