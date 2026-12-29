@@ -202,9 +202,14 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           _say('Weather needs location access. Allow it in the phone settings.');
           return;
         }
-        await setWeatherEnabled(!_weather);
+        final saved = await setWeatherEnabled(!_weather);
         if (!mounted) return;
         setState(() => _weather = !_weather);
+        if (!saved) {
+          _say(AppLocalizations.of(context)?.settingsBarcodeSaveFailed ??
+              'That could not be saved — it may be back next time you '
+                  'open the app.');
+        }
       });
 
   Future<void> _tapCalendar() => _run(() async {
