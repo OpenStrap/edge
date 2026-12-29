@@ -196,10 +196,8 @@ class _Card {
       {int align = -1, double until = double.infinity}) {
     const small = 15.5, step = small * 1.22;
     final lines = _wrap(m.small, w, small).take(3).toList();
-    final z = math.max(
-        22.0,
-        [size, w / math.max(.01, p.wide(m.big)), (until - y - lines.length * step) / .72]
-            .reduce(math.min));
+    final z = math.min(w / math.max(.01, p.wide(m.big)),
+        math.max(22.0, math.min(size, (until - y - lines.length * step) / .72)));
     p.word(m.big, x, y + z * .72, z, color, align: align);
     var base = y + z * .72;
     for (final line in lines) {

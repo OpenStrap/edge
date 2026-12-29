@@ -18465,12 +18465,18 @@ class LocalDb {
         return (
           hasEarlier: before.isNotEmpty,
           series: series,
-          sessions: await db.rawQuery(
-              'SELECT se.id, se.start_ts, se.end_ts, se.type, se.duration_min, '
-              'COALESCE((SELECT SUM(w.meters) FROM workout_split w '
-              'WHERE w.session_id = se.id), se.entered_distance_m) AS meters '
-              'FROM sessions se WHERE $mine ORDER BY se.start_ts',
-              span),
+          sessions: [
+            for (final s in await db.rawQuery(
+                'SELECT se.id, se.start_ts, se.end_ts, se.type, '
+                'se.duration_min, se.entered_distance_m, '
+                '(SELECT SUM(w.meters) FROM workout_split w '
+                'WHERE w.session_id = se.id) AS meters, '
+                'EXISTS (SELECT 1 FROM workout_route r '
+                'WHERE r.session_id = se.id) AS routed '
+                'FROM sessions se WHERE $mine ORDER BY se.start_ts',
+                span))
+              {...s},
+          ],
           sets: await db.rawQuery(
               'SELECT s.session_id, s.exercise_key, s.reps, s.load_kg, '
               's.rest_sec FROM strength_set s '
@@ -18479,7 +18485,7 @@ class LocalDb {
               span),
           naps: await db.rawQuery(
               'SELECT start_ts, end_ts FROM sleep_nap '
-              'WHERE start_ts >= ? AND start_ts < ?',
+              "WHERE start_ts >= ? AND start_ts < ? AND source IS NOT 'rejected'",
               span),
           foods: await db.rawQuery(
               'SELECT label, date, COUNT(*) AS n FROM food_entry '

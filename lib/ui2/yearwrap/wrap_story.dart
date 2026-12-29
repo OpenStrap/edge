@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
 import '../../state/units_controller.dart';
+import '../../state/vitals_only.dart';
 import '../activity/catalogue.dart';
 import 'wrap_pen.dart';
 import 'wrap_pictures.dart';
@@ -831,7 +832,7 @@ class WrapWriter {
 
   _Draft? _bestMorning() {
     final b = y.bestMorning;
-    if (b == null) return null;
+    if (b == null || VitalsOnlyMode.instance.hides('readiness')) return null;
     return _Draft('morning', W.pink, l.wrapBestMorning(_day(b.day)),
         (_) => sunrise(cols: ramp(const [W.red, W.orange, W.yellow]), ws: _ws, say: '${b.score}'),
         body: [

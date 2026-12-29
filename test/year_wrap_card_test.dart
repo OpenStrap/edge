@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/data/year_wrap_rows.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
@@ -19,12 +20,15 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'year_wrap_fixture.dart';
 
 class _Repo extends LocalRepository {
+  final FakeYear Function(int year)? of;
+  _Repo([this.of]);
   var reads = 0;
   Future<void>? wait;
   @override
   Future<YearWrapRows> yearWrapRows(int year) async {
     reads++;
     await wait;
+    if (of != null) return of!(year).rows;
     return (FakeYear(year)
           ..body(DateTime(year, 9, 1), DateTime(year, 12, 25)))
         .rows;
@@ -103,6 +107,27 @@ void main() {
       {'label': 'Eggs', 'date': '2026-05-01', 'n': 2},
     ]);
     expect((await LocalDb.yearWrapRows(2025)).hasEarlier, isFalse);
+
+    // A route without a heart rate has no splits; it still has a distance.
+    final ts = DateTime(2026, 3, 2, 9).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.appendRoutePoints('a', [
+      for (var i = 0; i < 3; i++)
+        {'session_id': 'a', 'seq': i, 'ts_ms': (ts + i * 300) * 1000, 'lat': 0.0, 'lng': i * .005},
+    ]);
+    await db.update('sessions', {'entered_distance_m': 5000.0}, where: "id = 'b'");
+    for (final (at, source) in [(1, 'confirmed'), (2, 'rejected')]) {
+      await db.insert('sleep_nap', {
+        'start_ts': ts + at * 7200,
+        'end_ts': ts + at * 7200 + 1800,
+        'day_id': '2026-03-02',
+        'source': source,
+        'created_at': ts,
+      });
+    }
+    final full = await LocalRepositoryImpl(getProfileMap: () => const {}).yearWrapRows(2026);
+    expect(full.sessions[0]['meters'], closeTo(1113, 5));
+    expect(full.sessions[1]['meters'], 5000);
+    expect(full.naps, hasLength(1));
   });
 
   group('the Home card', () {
@@ -180,6 +205,26 @@ void main() {
       expect(find.text('Your 2026'), findsNothing);
       await pump(t, DateTime(2027, 1, 3));
       expect(find.text('Your 2026'), findsNothing);
+    });
+
+    testWidgets('watched from Profile, it leaves Home too', (t) async {
+      await pump(t, DateTime(2027, 1, 2));
+      final c = t.element(find.byType(YearWrapCard));
+      final year = (await loadWrap(repo, (year: 2026, open: false), now: DateTime(2027, 1, 2)))!;
+      unawaited(openWrap(c, year));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      t.state<NavigatorState>(find.byType(Navigator)).pop();
+      await t.pumpAndSettle();
+      expect(find.text('Your 2026'), findsNothing);
+    });
+
+    test('a year with nothing to tell is not offered', () async {
+      final two = _Repo((year) => FakeYear(year)
+        ..hasEarlier = false
+        ..workout('running', DateTime(year, 12, 27, 9))
+        ..workout('running', DateTime(year, 12, 28, 9)));
+      expect(await loadWrap(two, (year: 2026, open: true), now: DateTime(2026, 12, 29)), isNull);
     });
 
     testWidgets('a read still out when it was watched does not bring it back',

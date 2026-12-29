@@ -32,12 +32,14 @@ class _YearWrapCardState extends State<YearWrapCard> with RevisionReload {
   void initState() {
     super.initState();
     _life = AppLifecycleListener(onResume: reload);
+    yearWrapOpened.addListener(_opened);
     reload();
   }
 
   @override
   void dispose() {
     _life.dispose();
+    yearWrapOpened.removeListener(_opened);
     super.dispose();
   }
 
@@ -57,13 +59,8 @@ class _YearWrapCardState extends State<YearWrapCard> with RevisionReload {
   bool _watched(YearWindow w) =>
       !w.open && Prefs.getInt(Prefs.yearWrapWatched, 0) == w.year;
 
-  Future<void> _open(WrapSource wrap) async {
-    if (!wrap.year.window.open) {
-      Prefs.setInt(Prefs.yearWrapWatched, wrap.year.window.year);
-    }
-    await openWrap(context, wrap);
-    if (mounted && _watched(wrap.year.window)) setState(() => _wrap = null);
-  }
+  /// Here or from Profile.
+  void _opened() => setState(() {});
 
   @override
   Widget build(BuildContext c) {
@@ -85,7 +82,7 @@ class _YearWrapCardState extends State<YearWrapCard> with RevisionReload {
         l.wrapWatch,
         LucideIcons.calendar,
         C.domHome,
-        onTap: () => _open(wrap),
+        onTap: () => openWrap(c, wrap),
       ),
     );
   }

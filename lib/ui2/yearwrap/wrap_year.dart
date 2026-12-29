@@ -47,7 +47,11 @@ const _notSports = {
   'custom_activity', 'breathwork', 'meditation', 'mobility', 'stretching',
 };
 
-String _keyOf(String type) => type.toLowerCase().replaceAll(' ', '_');
+/// 'Football' and 'Soccer' are one.
+String _keyOf(String type) {
+  final k = type.toLowerCase().replaceAll(' ', '_');
+  return k == 'soccer' ? 'football' : k;
+}
 
 class Workout {
   final String id, type;
@@ -252,13 +256,12 @@ class WrapYear {
   late final List<double> workoutsByMonth =
       _byMonth(workouts, (w) => w.start, (_) => 1);
 
-  /// Sports with how often, most first. 'Football' and 'Soccer' are one.
+  /// Sports with how often, most first.
   late final List<({String key, Activity activity, int n})> sports = () {
     final n = <String, int>{};
     for (final w in workouts) {
       if (w.sport) {
-        final k = w.key == 'soccer' ? 'football' : w.key;
-        n[k] = (n[k] ?? 0) + 1;
+        n[w.key] = (n[w.key] ?? 0) + 1;
       }
     }
     return [
@@ -430,11 +433,13 @@ class WrapYear {
   Night _night(String day) {
     final on = _s('sleep_onset_sec')[day], mid = _s('midsleep_sec')[day];
     final from = on == null ? null : _clock(on);
+    // Each wraps by itself, so a night can have its middle a day behind.
+    final half = on == null || mid == null ? null : (mid - on) % 86400;
     return (
       day: dayOf(day),
       minutes: sleep[day]!,
       from: from,
-      to: from == null || mid == null ? null : from + ((mid - on!) / 30).round(),
+      to: from == null || half == null || half > 43200 ? null : from + (half / 30).round(),
     );
   }
 
@@ -525,7 +530,7 @@ class WrapYear {
 
   /// Never said back to anyone, however often it was logged.
   static final _drink = RegExp(
-      r'\b(beer|wine|vodka|whisk|gin|rum|bier|wein|vino|cerveza|cerveja|birra|vin|bière)\b',
+      r'\b(beer|wine|vodka|whiske?y|gin|rum|bier|wein|vino|cerveza|cerveja|birra|vin|bière)\b',
       caseSensitive: false);
 
   late final Food? food = () {

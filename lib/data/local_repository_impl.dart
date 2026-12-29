@@ -2268,7 +2268,18 @@ class LocalRepositoryImpl extends LocalRepository {
       LocalDb.workoutStartsForStreak();
 
   @override
-  Future<YearWrapRows> yearWrapRows(int year) => LocalDb.yearWrapRows(year);
+  Future<YearWrapRows> yearWrapRows(int year) async {
+    final rows = await LocalDb.yearWrapRows(year);
+    for (final s in rows.sessions) {
+      // Splits are only stored for a workout that had a heart rate.
+      if (s['meters'] == null && s['routed'] == 1) {
+        final points = await _sessionRoutePoints(s['id'] as String);
+        if (points != null) s['meters'] = rmath.totalDistanceMeters(points);
+      }
+      s['meters'] ??= s['entered_distance_m'];
+    }
+    return rows;
+  }
 
   @override
   Future<List<Map<String, dynamic>>> getSessions({

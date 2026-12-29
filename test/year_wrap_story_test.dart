@@ -3,12 +3,17 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_card.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_screen.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_story.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_year.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'year_wrap_fixture.dart';
 
@@ -147,6 +152,52 @@ void main() {
     ];
     expect(routeShape(square).length, inInclusiveRange(4, 7));
     expect(routeShape([for (var i = 0; i < 9; i++) at(i, 1, 1)]), isEmpty);
+    // Out and back on one road: the far end stays.
+    final back = routeShape([for (final (i, x) in [0.0, .01, .02, .01, .001].indexed) at(i, 0, x)]);
+    expect(back.map((p) => p.dx), [0, .02, .001]);
+  });
+
+  test('football and soccer are one sport everywhere', () {
+    final f = FakeYear()
+      ..workout('soccer', DateTime(2026, 5, 1, 9))
+      ..workout('football', DateTime(2026, 5, 1, 12))
+      ..workout('running', DateTime(2026, 5, 1, 15));
+    expect(yearOf(f).busiest, isNull);
+    expect(yearOf(FakeYear()..workout('soccer', DateTime(2026, 5, 1))).once, isNotNull);
+  });
+
+  test('a sleep from 15:00 to 23:00 goes forward', () {
+    final f = FakeYear();
+    f.series['tst_min']!['2026-05-01'] = 480;
+    f.series['sleep_onset_sec']!['2026-05-01'] = 39600;
+    f.series['midsleep_sec']!['2026-05-01'] = -32400;
+    final n = yearOf(f).firstNight!;
+    expect((n.from, n.to), (900, 1380));
+  });
+
+  test('a drink is never the food of the year', () {
+    for (final drink in ['Whisky', 'whiskey', 'Beer']) {
+      final f = FakeYear();
+      for (final d in FakeYear.days(DateTime(2026), DateTime(2026, 4, 30))) {
+        f.foods.add({'label': drink, 'date': dayLabelOf(d), 'n': 1});
+      }
+      expect(yearOf(f).food, isNull, reason: drink);
+    }
+  });
+
+  test('with vitals only on, no recovery score', () async {
+    SharedPreferences.setMockInitialValues({Prefs.vitalsOnly: true});
+    await Prefs.reload();
+    addTearDown(() async {
+      SharedPreferences.setMockInitialValues({});
+      await Prefs.reload();
+    });
+    expect(VitalsOnlyMode.instance.on, isTrue);
+    for (final f in fakePeople().values) {
+      for (final s in tell(yearOf(f))!.scenes) {
+        expect('${s.headline} ${s.body}', isNot(contains('recovery')));
+      }
+    }
   });
 
   testWidgets('every screen and card, in every language and at 200% text', (t) async {
@@ -182,6 +233,21 @@ void main() {
     await t.tapAt(Offset(size.width * .34, size.height * .5));
     await t.pump(const Duration(seconds: 5));
     expect(find.text('Hi,'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('holding stops the drawing and stays on the screen', (t) async {
+    final story = tell(yearOf(fakePeople()['runner']!))!;
+    await t.pumpWidget(player(story, at: 2, still: false));
+    final hold = await t.startGesture(t.getCenter(find.byType(WrapPlayer)));
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pump(const Duration(seconds: 5));
+    expect(t.hasRunningAnimations, isFalse);
+    expect(find.text(story.scenes[2].headline), findsNothing);
+    await hold.up();
+    await t.pump();
+    await t.pump(const Duration(seconds: 5));
+    expect(find.text(story.scenes[2].headline), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

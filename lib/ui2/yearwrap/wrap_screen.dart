@@ -1,5 +1,5 @@
 // wrap_screen.dart: the story, one screen at a time. Nothing runs on a timer:
-// tap the right side to go on, the left to go back.
+// tap the right side to go on, the left to go back, hold to stop the drawing.
 
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -14,6 +14,7 @@ import '../../data/local_repository.dart';
 import '../../gps/route_models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/prefs.dart';
 import '../activity/share.dart' show shareOrigin;
 import '../screens/home_screen.dart' show unitsOf;
 import '../skeleton/guide_plot.dart' show GuideDecoration;
@@ -35,6 +36,12 @@ Future<WrapSource?> loadWrap(LocalRepository? repo, YearWindow window,
         window: window, now: now ?? DateTime.now());
     final kind = storyKindOf(year);
     if (kind == null) return null;
+    // Only a year that can be told is offered; the language makes no difference.
+    if (WrapWriter(year, lookupAppLocalizations(const Locale('en')),
+            units: null, time: (m) => '$m').write() ==
+        null) {
+      return null;
+    }
     final routes = <String, List<Offset>>{};
     if (kind == StoryKind.distance) {
       if (year.longestOf(year.topKind!) case final w?) {
@@ -63,15 +70,18 @@ List<Offset> routeShape(List<RoutePoint> route) {
   if (slack == 0) return const [];
   final keep = <int>{0, all.length - 1};
   final open = [(0, all.length - 1)];
+  double dot(Offset a, Offset b) => a.dx * b.dx + a.dy * b.dy;
   while (open.isNotEmpty) {
     final (a, b) = open.removeLast();
     var far = 0.0, at = -1;
     final d = all[b] - all[a];
     for (var i = a + 1; i < b; i++) {
       final q = all[i] - all[a];
-      final off = d.distance == 0
+      // From the piece between the two, not the line through them: a way back
+      // along the same road goes past its end.
+      final off = d == Offset.zero
           ? q.distance
-          : (q.dx * d.dy - q.dy * d.dx).abs() / d.distance;
+          : (q - d * clamp(dot(q, d) / d.distanceSquared, 0, 1)).distance;
       if (off > far) (far, at) = (off, i);
     }
     if (far > slack) {
@@ -98,9 +108,14 @@ WrapStory? writeWrap(BuildContext c, WrapSource source, {String? name}) {
   return writer.write();
 }
 
+/// Counts the times a story was opened, so Home can drop its card.
+final yearWrapOpened = ValueNotifier(0);
+
 Future<void> openWrap(BuildContext c, WrapSource source) async {
   final story = writeWrap(c, source, name: c.read<AppState?>()?.user?['name'] as String?);
   if (story == null) return;
+  if (!source.year.window.open) Prefs.setInt(Prefs.yearWrapWatched, source.year.year);
+  yearWrapOpened.value++;
   await Navigator.of(c, rootNavigator: true).push(MaterialPageRoute<void>(
       fullscreenDialog: true, builder: (_) => WrapPlayer(story)));
 }
@@ -151,6 +166,11 @@ class _WrapPlayerState extends State<WrapPlayer> with SingleTickerProviderStateM
   void _play() {
     _clock.duration = Duration(milliseconds: (_length * 1000).round());
     _still ? _clock.value = 1 : _clock.forward(from: 0);
+  }
+
+  void _hold(bool on) {
+    if (_still) return;
+    on ? _clock.stop() : _clock.forward();
   }
 
   void _show(int i) {
@@ -231,11 +251,11 @@ class _WrapPlayerState extends State<WrapPlayer> with SingleTickerProviderStateM
                     Expanded(
                         flex: 3,
                         child: _Zone(m.previousPageTooltip,
-                            _at == 0 ? null : () => _show(_at - 1))),
+                            _at == 0 ? null : () => _show(_at - 1), _hold)),
                     Expanded(
                         flex: 7,
                         child: _Zone(m.nextPageTooltip,
-                            _last ? null : () => _show(_at + 1))),
+                            _last ? null : () => _show(_at + 1), _hold)),
                   ]),
                 ),
                 Positioned(
@@ -397,7 +417,8 @@ class _WrapPlayerState extends State<WrapPlayer> with SingleTickerProviderStateM
 class _Zone extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
-  const _Zone(this.label, this.onTap);
+  final ValueChanged<bool> onHold;
+  const _Zone(this.label, this.onTap, this.onHold);
   @override
   Widget build(BuildContext c) => Semantics(
         button: onTap != null,
@@ -407,6 +428,8 @@ class _Zone extends StatelessWidget {
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
             onTap: onTap,
+            onLongPressStart: (_) => onHold(true),
+            onLongPressEnd: (_) => onHold(false),
             child: const SizedBox.expand()),
       );
 }
