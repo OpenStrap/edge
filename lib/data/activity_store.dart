@@ -718,14 +718,20 @@ class ActivityStore {
             whereArgs: [startTs, endTs])).isNotEmpty) {
       return false;
     }
-    final removed =
-        gone && await overlapsMainSleep(tx, expected.startTs, expected.endTs);
+    final napDay = dayLabelOf(
+      DateTime.fromMillisecondsSinceEpoch(expected.startTs * 1000),
+    );
+    // The night can be the next day's, so it alone does not say the nap's own
+    // day is still there: an erased day has no result left.
+    final removed = gone &&
+        (await tx.query('day_result',
+            columns: ['day_id'],
+            where: 'day_id = ?',
+            whereArgs: [napDay],
+            limit: 1)).isNotEmpty &&
+        await overlapsMainSleep(tx, expected.startTs, expected.endTs);
     final row = removed
-        ? <String, dynamic>{
-            'day_id': dayLabelOf(
-              DateTime.fromMillisecondsSinceEpoch(expected.startTs * 1000),
-            ),
-          }
+        ? <String, dynamic>{'day_id': napDay}
         : await _check(tx, expected, 'confirmed');
     if (row == null) {
       // A repeated tap on a single confirm is a no-op. A merge may only repeat

@@ -204,6 +204,32 @@ void main() {
       expect(await db.query('sleep_nap'), isEmpty);
     });
 
+    test("an erased day stays empty though the next day's night covers the nap",
+        () async {
+      Future<void> keep(String day, Map<String, dynamic> payload) =>
+          LocalDb.putDayResult(
+            dayId: day,
+            algoVersion: kAlgoVersion,
+            payloadJson: jsonEncode(payload),
+            windowJson: '{}',
+            source: 'band',
+            series: const {},
+          );
+      final before = dayLabelOf(_midnight.subtract(const Duration(hours: 12)));
+      await keep(before, const {});
+      final nap = await propose(_at(0, 0) - 3600, _at(0, 0) - 1200);
+      await storeNight(_at(0, 0) - 5400, _at(7, 30));
+      expect(await store.get(nap.id), isNull);
+      await LocalDb.deleteDays({before});
+      await expectLater(
+          store.confirm(nap,
+              startTs: _at(0, 0) - 36000,
+              endTs: _at(0, 0) - 33600,
+              edited: true),
+          throwsA(isA<ActivityReviewException>()));
+      expect(await db.query('sleep_nap'), isEmpty);
+    });
+
     test('a nap held back for the night can still remind', () async {
       final nap = await propose(_at(3, 42), _at(4, 59));
       expect(await store.mayNotifyNew(nap, nowTs: _at(8, 20)), isTrue);
