@@ -18,7 +18,37 @@ class _OutOfRange extends LoadingTabsApp {
       throw const ManualSyncRefused('the band is not connected');
 }
 
+/// The Sync is dropped while the band is still being connected.
+class _StillConnecting extends LoadingTabsApp {
+  bool downloading = false;
+  @override
+  bool get syncingNow => downloading;
+  @override
+  Future<void> syncNow() async => throw StateError('sync request retired');
+  void refreshStatus() => notifyListeners();
+}
+
 void main() {
+  testWidgets('connecting does not come back once records have landed',
+      (t) async {
+    final app = _StillConnecting()
+      ..paired = PairedDevice('AA:BB:CC:DD:EE:FF', 'SER1');
+    app.engine.state.connection = 'connecting';
+    await mountLoadingTab(
+        t, LoadingTabsRepo()..empty = true, const HomeScreen(hour: 9),
+        providedApp: app);
+    await t.tap(find.text('Sync your device'));
+    await loadingFrames(t);
+    expect(find.text('Connecting to your band'), findsOneWidget);
+    for (final on in [true, false]) {
+      app.downloading = on;
+      app.refreshStatus();
+      await loadingFrames(t);
+    }
+    expect(find.text('Connecting to your band'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a sync that ends unconnected says why, with no spinner',
       (t) async {
     final app = _OutOfRange()
