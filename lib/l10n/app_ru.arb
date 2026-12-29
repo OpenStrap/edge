@@ -9993,8 +9993,32 @@
   "alarmSmartWakeTitle": "Умный будильник",
   "alarmSmartWakeOnceOnly": "Умный будильник доступен только для повторяющихся будильников. Разовые будильники срабатывают в заданное время.",
   "alarmSmartWakeRange": "{start} – {end}",
+  "@alarmSmartWakeRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
   "alarmSmartWakeWindowNote": "Умный будильник · {range} · может вибрировать раньше в лёгком сне и всё равно разбудит в назначенное время подъёма.",
+  "@alarmSmartWakeWindowNote": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "alarmSmartWakeRangeOnly": "Умный будильник · {range}",
+  "@alarmSmartWakeRangeOnly": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "alarmTurnOffAll": "Выключить все будильники",
   "alarmAllTurnedOff": "Все будильники выключены",
   "alarmNotConnectedOfflineBody": "Изменения сохранятся сейчас и отправятся при следующем подключении браслета. Проверка вибрации требует связи.",
