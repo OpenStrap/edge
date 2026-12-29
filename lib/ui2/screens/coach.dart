@@ -43,9 +43,11 @@ import '../../integrations/oauth_loopback.dart';
 import '../../integrations/openrouter.dart';
 import '../guides/guide_runner.dart' show GuideRunner;
 import '../../state/vitals_only.dart';
+import '../../theme/theme_switcher.dart' show themedRoute;
 import 'coach_figures.dart';
 import 'detail_load.dart';
 import 'home_screen.dart' show go, pad, repoOf;
+import 'metric_detail.dart' show detailLinkRow;
 import 'journal_compose.dart' show OsTextField;
 
 /// The coach's accent. Not a domain colour: the coach reads across all five.
@@ -54,10 +56,8 @@ const Color kCoachAccent = C.purple;
 /// Whether the coach has a model behind it — false when there is no
 /// [CoachConfig] above us, which is every golden.
 ///
-/// Home shows its sparkles button only when this is true. An icon that opens a
-/// setup form nobody asked for is clutter on a screen built around three rings,
-/// and the place to go and set the thing up is Profile, with the other
-/// settings. [keyUnreadable] counts as configured: the key IS saved, this
+/// The header button shows either way: with no model it opens the setup, so a
+/// new user can find out there is a coach. [keyUnreadable] counts as configured: the key IS saved, this
 /// process just could not read it through a locked keychain, and hiding the
 /// button there would tell a configured user their coach had vanished.
 bool coachReady(BuildContext c) {
@@ -81,6 +81,65 @@ bool coachReadyNow(BuildContext c) {
   } catch (_) {
     return false;
   }
+}
+
+/// Opens the coach, asking [ask] straight away when there is one. With no model
+/// behind it yet, the setup opens instead.
+void openCoach(BuildContext c, {String? ask}) => go(
+    c,
+    coachReadyNow(c)
+        ? CoachScreen(initialMessage: ask, startNewSession: ask != null)
+        : CoachSetup(ask: ask));
+
+/// The coach's place in every tab's header, beside the avatar.
+class CoachButton extends StatelessWidget {
+  const CoachButton({super.key});
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final ink = p.on(kCoachAccent);
+    return Pressable(
+      semanticLabel: coachReady(c)
+          ? (l?.homeAskCoach ?? 'Ask the coach')
+          : (l?.homeCoachSetUpChip ?? 'Set up the coach'),
+      onTap: () => openCoach(c),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
+        decoration: BoxDecoration(color: p.card, borderRadius: R.rPill),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(LucideIcons.sparkles, size: 16, color: ink),
+          const SizedBox(width: S.x2),
+          Flexible(
+            // Spoken once, by the label above.
+            child: ExcludeSemantics(
+              child: Text(l?.coachNavTitle ?? 'Coach',
+                  style:
+                      F.cap.copyWith(color: ink, fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A question about the screen it sits on, sent to the coach on tap.
+class AskCoachRow extends StatelessWidget {
+  final String question;
+  const AskCoachRow(this.question, {super.key});
+
+  @override
+  Widget build(BuildContext c) => Padding(
+        padding: const EdgeInsets.only(top: S.x3),
+        child: detailLinkRow(
+            c,
+            LucideIcons.sparkles,
+            AppLocalizations.of(c)?.homeAskCoach ?? 'Ask the coach',
+            question,
+            () => openCoach(c, ask: question)),
+      );
 }
 
 /// What the Profile row should say under "AI coach", or null when there is no
@@ -1044,7 +1103,10 @@ List<_Preset> _presets(BuildContext c) {
 class CoachSetup extends StatefulWidget {
   static const providerDetailsDivider = ValueKey('coach-provider-details');
 
-  const CoachSetup({super.key});
+  const CoachSetup({super.key, this.ask});
+
+  /// The question that led here: asked once the setup is saved.
+  final String? ask;
 
   /// The fields Help's coach-setup guide points at (guide_coach_setup.dart).
   static const baseUrlKey = ValueKey('coach-setup-base-url');
@@ -1309,7 +1371,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       // The BYOK fields are left exactly as they were, for switching back.
       await cfg.save(useChatGpt: true, model: chosen);
       guide?.lastActionSucceeded();
-      if (mounted && nav.canPop()) nav.pop();
+      if (mounted) _leave(nav);
       return;
     }
     try {
@@ -1334,7 +1396,17 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     }
     _pendingKeyDelete = false;
     guide?.lastActionSucceeded();
-    if (mounted && nav.canPop()) nav.pop();
+    if (mounted) _leave(nav);
+  }
+
+  void _leave(NavigatorState nav) {
+    if (widget.ask case final ask?) {
+      nav.pushReplacement(themedRoute(
+          (_) => CoachScreen(initialMessage: ask, startNewSession: true),
+          name: 'CoachScreen'));
+    } else if (nav.canPop()) {
+      nav.pop();
+    }
   }
 
   Future<void> _closeBrowser() async {

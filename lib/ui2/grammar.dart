@@ -2893,21 +2893,34 @@ class ScreenTitle extends StatelessWidget {
     final p = P.of(c);
     return Padding(
       padding: const EdgeInsets.fromLTRB(S.x1, S.x2, S.x1, S.x3),
-      child: Row(
+      // A Wrap, so the buttons drop under a title that needs the line: a long
+      // translation or large text pushed 'Aktivit…' off beside two of them.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: S.x3,
+        runSpacing: S.x1,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: F.t1.copyWith(color: p.ink),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          Text(title, style: F.t1.copyWith(color: p.ink)),
           ?trailing,
         ],
       ),
     );
   }
+}
+
+/// Something waits for an answer behind this control. The words are on the
+/// control itself; this is only the mark.
+class ReviewDot extends StatelessWidget {
+  const ReviewDot({super.key});
+
+  @override
+  Widget build(BuildContext c) => Container(
+        width: 8,
+        height: 8,
+        decoration:
+            BoxDecoration(color: P.of(c).fill(C.red), shape: BoxShape.circle),
+      );
 }
 
 /// A small labelled chip. Status, tag, category.

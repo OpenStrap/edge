@@ -511,7 +511,7 @@ void main() {
 
   testWidgets('tonight is one takeaway, not six numbers', (t) async {
     await _pump(t, planned(todayLabel()));
-    expect(find.text('lights out'), findsOneWidget);
+    expect(find.text('Turn in by'), findsOneWidget);
     expect(find.textContaining('Your need is 7h 42m'), findsOneWidget);
     expect(find.textContaining('22m down'), findsOneWidget);
   });
@@ -519,7 +519,7 @@ void main() {
   // Need, debt and bedtime are today's rollup whichever night is selected.
   testWidgets('a past night carries no plan for tonight', (t) async {
     await _pump(t, planned('2026-05-20'));
-    expect(find.text('lights out'), findsNothing);
+    expect(find.text('Turn in by'), findsNothing);
     expect(find.textContaining('Your need is'), findsNothing);
   });
 
@@ -528,13 +528,13 @@ void main() {
   testWidgets('a held-over night the screen opened on keeps tonight',
       (t) async {
     await _pump(t, planned('2026-05-20', latest: '2026-05-20'));
-    expect(find.text('lights out'), findsOneWidget);
+    expect(find.text('Turn in by'), findsOneWidget);
   });
 
   testWidgets('a night older than the held-over one carries no plan',
       (t) async {
     await _pump(t, planned('2026-05-18', latest: '2026-05-20'));
-    expect(find.text('lights out'), findsNothing);
+    expect(find.text('Turn in by'), findsNothing);
   });
 
   group('SleepData.load', () {
@@ -687,10 +687,10 @@ void main() {
       await t.pumpAndSettle();
     }
 
-    testWidgets('leaves tonight to the plan below instead of saying it twice',
+    testWidgets('says when to turn in once, with the plan below it',
         (t) async {
       await tab(t, todayLabel());
-      expect(find.text('lights out'), findsNothing);
+      expect(find.text('Turn in by'), findsOneWidget);
       expect(find.text('the sleep plan'), findsOneWidget);
       expect(find.text('alarm and body clock'), findsOneWidget);
     });

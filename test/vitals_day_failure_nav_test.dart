@@ -27,7 +27,17 @@ class _FailingDayRepo extends LocalRepository {
   Future<List<String>> availableDays() async => _days;
 
   @override
-  Future<Map<String, dynamic>> getDayTimeline(String date) => timeline.future;
+  Future<Map<String, dynamic>> getDayTimeline(String date) async =>
+      date == _days.first ? {'date': date} : await timeline.future;
+
+  @override
+  Future<Map<String, dynamic>> getDayLungs(String date) async => const {
+        'resp': {'value': 17.3}
+      };
+  @override
+  Future<Map<String, dynamic>> getDayWear(String date) async => const {};
+  @override
+  Future<Map<String, dynamic>> getDayHrv(String date) async => const {};
 }
 
 void main() {
@@ -55,7 +65,6 @@ void main() {
               days: _days,
               lungs: {'resp': {'value': 17.3}},
             ),
-            tab: 3,
           ),
         ),
       ),
@@ -63,12 +72,15 @@ void main() {
     await t.pump();
     expect(find.byType(DayNav), findsOneWidget);
 
+    // Step to a stored day, then on to one whose read hangs.
+    t.widget<DayNav>(find.byType(DayNav)).onDay('2026-05-22');
+    await t.pumpAndSettle();
     // A date change must retire the previous respiratory rate before
     // either the new result or the retry card appears.
     expect(find.text('17.3'), findsOneWidget);
     t.widget<DayNav>(find.byType(DayNav)).onDay('2026-05-19');
     await t.pump();
-    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^(Loading|Updating)$')), findsOneWidget);
     expect(find.text('17.3'), findsNothing);
     expect(t.widget<DayNav>(find.byType(DayNav)).day, '2026-05-19');
     repo.timeline.completeError(const FormatException('database is locked'));

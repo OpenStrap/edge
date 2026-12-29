@@ -38,7 +38,7 @@ class StagePages { final StageTaps taps; final double detailsGap; StagePages(thi
                 onTap: () => nav.push(MaterialPageRoute<void>(builder: (_) => other())), child: const Surface(child: Text('Go elsewhere')),
               ), ]), ), ); });
   Widget details() => Scaffold( body: SafeArea( child: ListView(padding: const EdgeInsets.all(16), children: [
-            const ScreenTitle('Stage details', key: stageDetailsTitle), const Surface(child: Text('Details card text')),
+            const ScreenTitle('Details', key: stageDetailsTitle), const Surface(child: Text('Details card text')),
             SizedBox(height: detailsGap), Pressable( key: stageFinish, onTap: () => taps.finish++,
               child: const Surface(child: Text('Finish')), ), ]), ), );
   Widget other() => Scaffold( body: SafeArea( child: ListView(padding: const EdgeInsets.all(16), children: [

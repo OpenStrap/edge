@@ -44,7 +44,7 @@ List<GuideEntry> get kGuideCatalogue => [
           heartRateZonesGuide),
       GuideEntry(GuideTopic.sleep, alarmScheduleGuide),
       GuideEntry(GuideTopic.sleep, addNapGuide),
-      GuideEntry(GuideTopic.today, removeDetectedGuide),
+      GuideEntry(GuideTopic.activity, removeDetectedGuide),
       GuideEntry(GuideTopic.sleep, fixSleepTimesGuide),
       GuideEntry(GuideTopic.activity, deleteWorkoutGuide),
       GuideEntry(GuideTopic.activity, startStopWorkoutGuide),

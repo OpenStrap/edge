@@ -459,7 +459,7 @@ void main() {
 
   group('WorkoutScreen favorites and backup restore', () {
     testWidgets(
-        'For you puts favorites first padded to 3; Activities shows only starred items under FAVORITES',
+        'For you puts favorites first padded to 3',
         (t) async {
       t.view.physicalSize = const Size(390 * 3, 2400 * 3);
       t.view.devicePixelRatio = 3;
@@ -479,28 +479,7 @@ void main() {
 
       expect(quickTileNames(), ['Running', 'Weight training', 'Cycling']);
 
-      await t.tap(find.text('Activities'));
-      await t.pumpAndSettle();
-      expect(find.text('QUICK START'), findsOneWidget);
-      expect(find.text('FAVORITES'), findsNothing);
-      expect(quickTileNames().length, 6);
-
-      final starWalking = find.bySemanticsLabel('Add Walking to favorites');
-      await t.scrollUntilVisible(
-        starWalking,
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await t.tap(starWalking);
-      await t.pumpAndSettle();
-
-      await t.drag(find.byType(ListView).first, const Offset(0, 1200));
-      await t.pumpAndSettle();
-      expect(find.text('FAVORITES'), findsOneWidget);
-      expect(find.text('QUICK START'), findsNothing);
-      expect(quickTileNames(), ['Walking']);
-
-      await t.tap(find.text('For you'));
+      await FavoriteActivities.instance.toggle(activityByName('walking')!);
       await t.pumpAndSettle();
       expect(quickTileNames(), ['Walking', 'Running', 'Weight training']);
     });

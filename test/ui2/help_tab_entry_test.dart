@@ -11,9 +11,14 @@ import '../support/guide_r2_scenes.dart' show r2OpenDb, r2Tab;
 import '../support/live_guide_harness.dart';
 
 const _ids = {
-  GuideTopic.today: ['heart-rate-zones', 'remove-detected'],
+  GuideTopic.today: ['heart-rate-zones'],
   GuideTopic.sleep: ['alarm-schedule', 'add-nap', 'fix-sleep-times'],
-  GuideTopic.activity: ['delete-workout', 'start-workout', 'log-past-workout'],
+  GuideTopic.activity: [
+    'remove-detected',
+    'delete-workout',
+    'start-workout',
+    'log-past-workout',
+  ],
   GuideTopic.health: <String>[],
 };
 void main() {

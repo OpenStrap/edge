@@ -25,6 +25,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
+import '../screens/coach.dart' show CoachButton, CoachSetup, coachSubtitle;
 import '../screens/detail_load.dart';
 import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../ui2.dart';
@@ -34,6 +35,7 @@ import '../yearwrap/year_data.dart';
 import '../yearwrap/year_story.dart';
 import 'connected_apps.dart';
 import 'devices.dart';
+import 'report_issue.dart';
 import 'settings.dart';
 
 // ══════════════════ shared list furniture ══════════════════
@@ -239,18 +241,18 @@ Widget settingsGroup(BuildContext c, String title, List<Widget> rows) {
 Future<void> goto(BuildContext c, Widget w) =>
     Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => w));
 
-/// The one way into the profile stack. [ProfileAvatar] calls this — profile
+/// The one way into the profile stack. [ProfileButton] calls this — profile
 /// is a pushed route, never a tab.
-void openProfile(BuildContext c) => goto(c, const ProfileHome());
+Future<void> openProfile(BuildContext c) => goto(c, const ProfileHome());
 
 /// The way into Profile, in the top-right of every tab. It used to be a gear
 /// on Home only, so four tabs out of five had no road to devices, battery,
 /// export or settings.
-class ProfileAvatar extends StatelessWidget {
+class ProfileButton extends StatelessWidget {
   /// The tab's own accent, so the avatar reads as part of the header it sits
   /// in.
   final Color accent;
-  const ProfileAvatar({super.key, this.accent = C.domHome});
+  const ProfileButton({super.key, this.accent = C.domHome});
 
   @override
   Widget build(BuildContext c) => Pressable(
@@ -259,6 +261,19 @@ class ProfileAvatar extends StatelessWidget {
     onTap: () => openProfile(c),
     child: AvatarCircle(size: 40, accent: accent),
   );
+}
+
+/// The end of every tab's header: the coach, then the profile.
+class ProfileAvatar extends StatelessWidget {
+  final Color accent;
+  const ProfileAvatar({super.key, required this.accent});
+
+  @override
+  Widget build(BuildContext c) => Row(mainAxisSize: MainAxisSize.min, children: [
+        const Flexible(child: CoachButton()),
+        const SizedBox(width: S.x2),
+        ProfileButton(accent: accent),
+      ]);
 }
 
 /// Where the photo sits in its circle, from the stored `photo_align` pair.
@@ -1203,6 +1218,10 @@ class ProfileHomeView extends StatelessWidget {
                 settingsGroup(c, l?.profileSettingsRow ?? 'Settings', [
                   // Always shown: Heart rate alert (any HR sensor) lives in
                   // this section even without a paired band.
+                  SetRow(LucideIcons.sparkles, C.purple,
+                      l?.coachNavTitle ?? 'Coach',
+                      sub: coachSubtitle(c) ?? l?.coachNotSetUp ?? 'Not set up',
+                      onTap: () => goto(c, const CoachSetup())),
                   SetRow(LucideIcons.watch, C.blue,
                         settingsSectionTitle(c, SettingsSection.band),
                         sub: hasBand
@@ -1222,8 +1241,8 @@ class ProfileHomeView extends StatelessWidget {
                   SetRow(LucideIcons.plug, C.purple,
                       l?.profileConnectedApps ?? 'Connections',
                       sub: l?.profileConnectedAppsSub ??
-                          'AI coach, health apps, intervals.icu, weather, '
-                              'calendar, Hue',
+                          'Health apps, intervals.icu, weather, calendar, '
+                              'Hue',
                       onTap: onConnections),
                   SetRow(LucideIcons.chartLine, C.teal,
                       settingsSectionTitle(c, SettingsSection.analytics),
@@ -1290,6 +1309,9 @@ class ProfileHomeView extends StatelessWidget {
                   SetRow(LucideIcons.circleHelp, C.blue,
                       l?.profileHelpRow ?? 'Help',
                       onTap: onHelp),
+                  SetRow(LucideIcons.messageSquareWarning, C.orange,
+                      l?.settingsReportIssueRowTitle ?? 'Report an issue',
+                      onTap: () => goto(c, const ReportIssueScreen())),
                   SetRow(LucideIcons.scale, C.n500,
                       l?.settingsNoticesLicencesRowTitle ??
                           'Notices and licences',
