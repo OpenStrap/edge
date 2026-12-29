@@ -468,7 +468,34 @@ class CoachConfig extends ChangeNotifier {
   /// Throws if the keychain refuses the write or delete — a caller that reports
   /// "saved" on a key that never reached storage is the same silent loss this
   /// class exists to stop.
+  ///
+  /// One save at a time, its undo included: an undo that ends after a newer
+  /// save would put the old key beside the new endpoint.
   Future<void> save({
+    String? baseUrl,
+    CoachApi? api,
+    String? model,
+    String? apiKey,
+    int? timeoutSeconds,
+    bool? useChatGpt,
+    bool? useApple,
+  }) {
+    final done = _saving.then((_) => _save(
+          baseUrl: baseUrl,
+          api: api,
+          model: model,
+          apiKey: apiKey,
+          timeoutSeconds: timeoutSeconds,
+          useChatGpt: useChatGpt,
+          useApple: useApple,
+        ));
+    _saving = done.catchError((_) {});
+    return done;
+  }
+
+  Future<void> _saving = Future.value();
+
+  Future<void> _save({
     String? baseUrl,
     CoachApi? api,
     String? model,
@@ -552,9 +579,11 @@ class CoachConfig extends ChangeNotifier {
         // would be sent there. Back to the pair that was saved before.
         // Both at once, before anything is awaited: a request sent meanwhile
         // reads the pair from here.
-        final keyChanged = _key != previousKey;
+        // Only a key this save wrote: a load may have read the stored one
+        // meanwhile.
+        final keyChanged = apiKey != null && _key != previousKey;
         _baseUrl = previous;
-        _key = previousKey;
+        if (keyChanged) _key = previousKey;
         _cachedUrlRefused = true;
         // A refused write still leaves the new endpoint in the preferences'
         // cache, where a later load would pair it with the old key.
@@ -564,12 +593,12 @@ class CoachConfig extends ChangeNotifier {
         } catch (_) {/* the first failure is the one to report */}
         if (keyChanged) {
           try {
-            await save(apiKey: previousKey ?? '');
+            await _save(apiKey: previousKey ?? '');
           } catch (_) {
             // The first failure is the one to report. No key is the safe pair.
             _key = null;
             try {
-              await save(apiKey: '');
+              await _save(apiKey: '');
             } catch (_) {/* the keychain refuses everything */}
           }
         }
