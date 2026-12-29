@@ -175,8 +175,13 @@ void main() {
       expect(asked.single.queryParameters['latitude'], '28.6');
     });
 
-    test('off: no location read and no request', () async {
+    test('never chosen: on', () async {
       SharedPreferences.setMockInitialValues({});
+      expect(await weatherEnabled(), isTrue);
+    });
+
+    test('off: no location read and no request', () async {
+      SharedPreferences.setMockInitialValues({'integration_weather_on': false});
       var located = false;
       final r = await pm25History(
           client: client,

@@ -174,7 +174,7 @@ class _ShareSheetState extends State<ShareSheet> {
   /// cannot store its mosaic or clear a newer fetch's loading marker.
   int _mapGen = 0;
 
-  /// Whether the tile fetch is allowed at all. Persisted, default off — see
+  /// Whether the tile fetch is allowed at all. Persisted, default on — see
   /// [mapTilesAllowed].
   late bool _mapConsent = mapTilesAllowed;
 
