@@ -6525,10 +6525,10 @@ class DerivationEngine {
     // pick is the new day alone, and yesterday's workout would never be asked
     // about.
     final overridden = await LocalDb.sleepOverrideDays();
-    final held = await LocalDb.getCursor(_heldSuggestionDayCursor);
+    final held = await LocalDb.heldSuggestionDays();
     final days = {
       ...light.days,
-      ...pending.where((d) => d == held || overridden.contains(d)),
+      ...pending.where((d) => held.contains(d) || overridden.contains(d)),
     }.toList()
       ..sort();
     return _scopeForDays(days, reason: light.reason, rawDays: rawDays);
@@ -7261,9 +7261,6 @@ class DerivationEngine {
   // Dates whose derive declined and kept the stored row (not a failure).
   final Set<String> _keptExistingDay = {};
   static const _rescanRetriesCursor = 'baseline_sig_retries';
-
-  /// The day whose workout suggestion waits for the workout to be over.
-  static const _heldSuggestionDayCursor = 'held_suggestion_day';
   static const _rescanMaxRetries = 3;
 
   /// [runWithConcurrency] over [days], tracking which are still unfinished so
@@ -8397,8 +8394,8 @@ class DerivationEngine {
       for (final w in blocks.sessionHrrWrites) {
         await LocalDb.setSessionHrr(w.$1, w.$2);
       }
-      if (blocks.suggestionHeld) {
-        await LocalDb.setCursor(_heldSuggestionDayCursor, day.date);
+      if (blocks.suggestionHeld == true) {
+        await LocalDb.holdSuggestion(day.date, dataNowSec);
       }
       final activityStore = ActivityStore(await LocalDb.instance);
       final newSuggestions = [
@@ -8406,8 +8403,13 @@ class DerivationEngine {
         ...await activityStore.reconcile(ActivityKind.nap, blocks.napSuggestions),
       ];
       // Only once its suggestion is stored: a failure above tries again.
-      if (!blocks.suggestionHeld) {
-        await LocalDb.clearCursorIf(_heldSuggestionDayCursor, day.date);
+      if (blocks.suggestionHeld == false) {
+        try {
+          await LocalDb.releaseSuggestion(day.date, dataNowSec);
+        } catch (e) {
+          // Looked at once more than needed; the prompts below still go out.
+          _log('held suggestion not released for ${day.date}: $e');
+        }
       }
       // Opt-in (#625): a clear, settled nap is logged without asking. Never
       // on an import pass, which has no user at the other end of "just now".
@@ -13189,7 +13191,7 @@ class DerivationEngine {
       scalarPatch: scMap,
       wake: wake,
       suggestionsToPersist: wc.suggestionsToPersist,
-      suggestionHeld: wc.suggestionHeld,
+      suggestionHeld: wc.detectionRan ? wc.suggestionHeld : null,
       napSuggestions: napSuggestions,
       sessionHrrWrites: wc.sessionHrrWrites,
     );
@@ -14000,7 +14002,8 @@ class _DayBlocksOutput {
   final List<Map<String, dynamic>> suggestionsToPersist;
 
   /// A bout was found that may still be going, so it is not asked about yet.
-  final bool suggestionHeld;
+  /// Null when detection did not run.
+  final bool? suggestionHeld;
   final List<(String, double)> sessionHrrWrites;
   const _DayBlocksOutput({
     this.ceilingComputed = const {},

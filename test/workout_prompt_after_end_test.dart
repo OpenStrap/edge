@@ -96,12 +96,15 @@ void main() {
     expect(asked.single['end_ts'], closeTo(_at(11, 0), 120));
   });
 
-  test('clearing the held day leaves another day alone', () async {
-    await LocalDb.setCursor('t', '2025-06-17');
-    await LocalDb.clearCursorIf('t', '2025-06-16');
-    expect(await LocalDb.getCursor('t'), '2025-06-17');
-    await LocalDb.clearCursorIf('t', '2025-06-17');
-    expect(await LocalDb.getCursor('t'), '');
+  test('each held day waits by itself, until data as new lets it go', () async {
+    await LocalDb.holdSuggestion('2025-07-01', 100);
+    await LocalDb.holdSuggestion('2025-07-02', 200);
+    await LocalDb.releaseSuggestion('2025-07-02', 150);
+    expect(await LocalDb.heldSuggestionDays(), {'2025-07-01', '2025-07-02'});
+    await LocalDb.releaseSuggestion('2025-07-02', 200);
+    expect(await LocalDb.heldSuggestionDays(), {'2025-07-01'});
+    await LocalDb.releaseSuggestion('2025-07-01', 300);
+    expect(await LocalDb.heldSuggestionDays(), isEmpty);
   });
 
   test('still asked about when the next sync comes after midnight', () async {
@@ -136,10 +139,12 @@ void main() {
     await late(_at(23, 0), _at(23, 44));
     await DerivationEngine().run(_profile);
     expect(await asked(), isEmpty, reason: 'it may still be going');
+    expect(await LocalDb.heldSuggestionDays(), {_dayId});
 
     // The light pass picks the new day; the held one has to come with it.
     await late(_at(23, 44), _at(24, 10));
     await DerivationEngine().run(_profile);
     expect(await asked(), [closeTo(_at(23, 40), 120)]);
+    expect(await LocalDb.heldSuggestionDays(), isEmpty);
   });
 }

@@ -5734,17 +5734,28 @@ class LocalDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  /// Empties cursor [name] if it still holds [value], in one statement: days
-  /// derive side by side, and another may just have written its own.
-  static Future<void> clearCursorIf(String name, String value) async {
-    final db = await instance;
-    await db.update(
-      'sync_cursor',
-      {'value': '', 'updated_at': DateTime.now().millisecondsSinceEpoch},
-      where: 'name = ? AND value = ?',
-      whereArgs: [name, value],
-    );
+  static const _heldSuggestion = 'held_suggestion:';
+
+  /// [day] has a workout that may still be going, as of data up to [edgeSec].
+  static Future<void> holdSuggestion(String day, int edgeSec) =>
+      setCursor('$_heldSuggestion$day', '$edgeSec');
+
+  /// Nothing on [day] waits any more, unless a pass with newer data than
+  /// [edgeSec] says so.
+  static Future<void> releaseSuggestion(String day, int edgeSec) async {
+    await (await instance).delete('sync_cursor',
+        where: 'name = ? AND CAST(value AS INTEGER) <= ?',
+        whereArgs: ['$_heldSuggestion$day', edgeSec]);
   }
+
+  /// The days whose workout suggestion waits for the workout to be over.
+  static Future<Set<String>> heldSuggestionDays() async => {
+        for (final r in await (await instance).query('sync_cursor',
+            columns: ['name'],
+            where: 'name LIKE ?',
+            whereArgs: ['$_heldSuggestion%']))
+          (r['name'] as String).substring(_heldSuggestion.length),
+      };
 
   /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
   /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt. Value
