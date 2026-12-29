@@ -706,18 +706,20 @@ class ActivityStore {
     // editor is open. Times the user moved are their own entry, so they are
     // still saved if the checks below allow them. A row gone for any other
     // reason, like an erased day, saves nothing.
-    final removed = edited &&
+    final gone = edited &&
         expected.kind == ActivityKind.nap &&
         (await tx.query('activity_suggestions',
-            where: 'id = ?', whereArgs: [expected.id])).isEmpty &&
-        await overlapsMainSleep(tx, expected.startTs, expected.endTs);
-    // With no row left to say so, the nap itself tells a repeated save.
-    if (removed &&
+            where: 'id = ?', whereArgs: [expected.id])).isEmpty;
+    // With no row left to say so, the nap itself tells a repeated save, also
+    // after the night has moved off it.
+    if (gone &&
         (await tx.query('sleep_nap',
             where: "start_ts = ? AND end_ts = ? AND source = 'manual'",
             whereArgs: [startTs, endTs])).isNotEmpty) {
       return false;
     }
+    final removed =
+        gone && await overlapsMainSleep(tx, expected.startTs, expected.endTs);
     final row = removed
         ? <String, dynamic>{
             'day_id': dayLabelOf(

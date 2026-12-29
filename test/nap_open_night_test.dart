@@ -189,6 +189,9 @@ void main() {
       final saved = (await db.query('sleep_nap')).single;
       expect([saved['start_ts'], saved['end_ts'], saved['source']],
           [_at(8, 0), _at(8, 40), 'manual']);
+      // Still a no-op once the night no longer covers the old times.
+      await storeNight(_at(0, 30), _at(3, 15));
+      expect(await save(_at(8, 0), _at(8, 40), edited: true), isFalse);
     });
 
     test('moved times are not saved when no night removed the nap', () async {
