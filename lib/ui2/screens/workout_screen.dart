@@ -2915,7 +2915,7 @@ class _WorkoutData {
 /// One pass over the repo. Every call is defensive: this screen must render on
 /// a device that has never synced, and a throw in any one of them must not
 /// take the whole tab down.
-Future<List<Activity>> _mostUsedActivities() async {
+Future<List<Activity>> mostUsedActivities() async {
   // The picker's quick row: the MOST-USED activities, not the most recent
   // ones — hunting for an unusual activity is what the search and the
   // collapsed groups are for. Counted over the last 90 days so a seasonal
@@ -2954,7 +2954,7 @@ Future<void> startWorkout(BuildContext c) async {
   try {
     weight = (await app.repo?.getProfile())?['weight_kg'] as double?;
   } catch (_) {/* no calorie hints */}
-  final mostUsed = await _mostUsedActivities();
+  final mostUsed = await mostUsedActivities();
   final history = await loadSetHistory();
   if (!c.mounted) return;
   await Navigator.of(c).push(MaterialPageRoute<void>(
@@ -3209,7 +3209,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
         .where((w) => w.strain != null)
         .fold<double?>(null, (a, w) => (a ?? 0) + w.strain!);
 
-    final mostUsed = await _mostUsedActivities();
+    final mostUsed = await mostUsedActivities();
 
     // The live screen has to have previous/best in hand before the first set;
     // "First time on this lift" was showing forever because nothing loaded
