@@ -69,8 +69,12 @@ class _YearWrapCardState extends State<YearWrapCard> with RevisionReload {
   Widget build(BuildContext c) {
     final wrap = _wrap;
     final l = AppLocalizations.of(c);
-    // Left open past New Year or into February: the day decides, not the read.
-    if (wrap == null || l == null || wrap.window != yearWindowOf(widget.now())) {
+    // Left open past New Year or into February, or watched while a read was
+    // out: today decides, not the read.
+    if (wrap == null ||
+        l == null ||
+        wrap.window != yearWindowOf(widget.now()) ||
+        _watched(wrap.window)) {
       return const SizedBox.shrink();
     }
     return Padding(

@@ -1,6 +1,8 @@
 // The way in to the year wrap: the rows it is built from, and when Home shows
 // its card.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -15,6 +17,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _Repo extends LocalRepository {
   var reads = 0;
+  Future<void>? wait;
   @override
   Future<
       ({
@@ -22,6 +25,7 @@ class _Repo extends LocalRepository {
         Map<String, double> lifted,
       })> yearWrapRows(int year) async {
     reads++;
+    await wait;
     return (
       days: [
         for (var d = 1; d <= 28; d++)
@@ -160,6 +164,26 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Your 2026'), findsNothing);
       await pump(t, DateTime(2027, 1, 3));
+      expect(find.text('Your 2026'), findsNothing);
+    });
+
+    testWidgets('a read still out when it was watched does not bring it back',
+        (t) async {
+      await pump(t, DateTime(2027, 1, 2));
+      final gate = Completer<void>();
+      repo.wait = gate.future;
+      t.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pump();
+      expect(repo.reads, 2);
+      await t.tap(find.text('Watch'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      t.state<NavigatorState>(find.byType(Navigator)).pop();
+      await t.pumpAndSettle();
+      gate.complete();
+      await t.pumpAndSettle();
       expect(find.text('Your 2026'), findsNothing);
     });
   });
