@@ -2135,7 +2135,14 @@ import 'vendor_sleep.dart';
 // activity that was not a saved workout still read as a deeper dip. `hr_dip` /
 // `dip_pct` move, and are absent when under an hour of still waking HR is left
 // ([kDipMinStillMinutes]). `active_min` and everything else do not move.
-const int kAlgoVersion = 160;
+// 160 → 161: analytics repin to its main @ 12fbd0e. A detected workout past
+// 120 min is kept when wrist motion confirms it (analytics#162), so
+// `workout_suggestions` can gain long bouts; none is lost. Coming with the pin:
+// walking calories priced by cadence use Moore 2021's equation (#151); staging
+// keeps sub-second beat times (#159), so sleep stages and the session HRV can
+// move; two equal beats in a row no longer count as an acceleration anchor
+// (#145), so `prsa_ac` moves. On the freeze fixtures only `prsa_ac` moves.
+const int kAlgoVersion = 161;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2396,7 +2403,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = 'bf56d67e812cf63e5395a1445ec42af1fdf2a63a';
+const String kAnalyticsPin = '12fbd0e54565ac365106a3528da03f4e13d78d13';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -10803,7 +10810,7 @@ class DerivationEngine {
         'note': 'total daily energy: Mifflin BMR floor over the covered day + '
             'active Keytel surplus over the wake span (HR-flex)'
             '${walking > 0 ? ' + measured-cadence walking term '
-                '(CADENCE-Adults, ${walking.round()} kcal)' : ''}'
+                '(Moore 2021, ${walking.round()} kcal)' : ''}'
             '${sessionCredit > 0 ? ' + workout-gap session calories '
                 '(PPG lost the window, ${sessionCredit.round()} kcal)' : ''}',
       };
