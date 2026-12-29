@@ -82,6 +82,7 @@ import '../../models/payloads.dart' show todayHeadlineOf;
 import '../../notify/notification_prefs.dart' show NotificationPrefs;
 import '../../compute/inputs/pebble_inputs.dart' show kPebbleFamily;
 import '../../state/app_state.dart';
+import '../../state/sync_controller.dart' show DeriveSaveTimeout;
 import '../../state/clock_format.dart' show formatClockOf;
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
@@ -3073,7 +3074,7 @@ class _HomeScreenState extends State<HomeScreen>
     setState(() => _bandComing = _syncMissed = false);
     try {
       await _model.whileSyncing(sync);
-    } on TimeoutException {
+    } on DeriveSaveTimeout {
       // The save, not the band: the status card offers another try.
       return;
     } catch (_) {
@@ -3609,6 +3610,14 @@ class _HomeScreenState extends State<HomeScreen>
         isToday && (widget.workoutLive ?? workoutLiveOf(c))
             ? workoutHoldCard(l)
             : _bareStatusCard(c, d, l, pastDay: !isToday),
+        // The hold explains the day, not a Sync that ended without an answer.
+        if (isToday &&
+            (widget.workoutLive ?? workoutLiveOf(c)) &&
+            Shown.failed(c, HomeSection.sync))
+          if (_phaseStatusCard(c, l) case final phase?) ...[
+            const SizedBox(height: S.x3),
+            phase,
+          ],
         // The first morning is exactly when "when do I get numbers?" is
         // loudest.
         if (firstWeeks) ...[

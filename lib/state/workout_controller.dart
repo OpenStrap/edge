@@ -57,7 +57,8 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
-import '../ui2/activity/catalogue.dart' show Activity, activityByName, loadCarried;
+import '../ui2/activity/catalogue.dart'
+    show Activity, activityByName, keepsBodyWeight, loadCarried, wholeBodyLifts;
 import '../ui2/activity/live.dart' show LiveDraft, loggedSetsFromDraft;
 import '../ui2/activity/summary.dart' show LoggedSet, strengthSetsToRows;
 import 'auto_pause_policy.dart';
@@ -1200,7 +1201,7 @@ class WorkoutController {
 
   /// The pack weight and body weight the setup screen put on the live draft,
   /// when that draft is for the session of [type] that started at [startMs];
-  /// null otherwise (not a weight-carrying activity, no draft, or a draft for
+  /// null otherwise (an activity that keeps neither, no draft, or a draft for
   /// something else). [startWorkout] clears the draft and setup opens the
   /// session's own right after, so a matching one began within moments of the
   /// session: the minute allowed is slack, and a leftover from another
@@ -1208,9 +1209,15 @@ class WorkoutController {
   ({double? loadKg, double? bodyKg})? _carriedFromDraft(
       String? type, int startMs) {
     final a = activityByName(type);
-    if (a == null || !loadCarried.contains(a.name)) return null;
+    if (a == null || !keepsBodyWeight(a)) return null;
     final d = _draftFor(a, startMs);
     if (d == null) return null;
+    // A strength session without a pull-up or dip has no use for it.
+    if (!loadCarried.contains(a.name) &&
+        !loggedSetsFromDraft(d.data['sets'])
+            .any((s) => wholeBodyLifts.contains(s.exerciseKey))) {
+      return null;
+    }
     final kg = (d.data['load_kg'] as num?)?.toDouble();
     return (loadKg: kg != null && kg > 0 ? kg : null, bodyKg: d.weightKg);
   }

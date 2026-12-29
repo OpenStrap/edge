@@ -6816,7 +6816,8 @@ class LocalDb {
       {String? exerciseKey, int? limit}) async {
     final db = await instance;
     return db.rawQuery('''
-      SELECT s.*, COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
+      SELECT s.*, se.body_kg,
+             COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
       FROM strength_set s
       LEFT JOIN sessions se ON se.id = s.session_id
       WHERE se.status IS NOT 'live'
@@ -7089,6 +7090,9 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'trace_samples', 'INTEGER');
   }
 
+  /// `body_kg` is also kept by strength sessions, for the 1RM of a pull-up or
+  /// dip, see `keepsBodyWeight`.
+  ///
   /// The weight carried on a ruck (v63), and the body weight it was carried
   /// at, both in kg and both typed by the user: `load_kg` on the setup screen,
   /// `body_kg` in the profile, as the setup screen read it when the session
@@ -14093,6 +14097,9 @@ class LocalDb {
     // backup's old schedule would leave every dose logged since at a minute
     // no slot reads, and bring the old reminder back. No edit stamp: local wins.
     'med_def': (['key'], null),
+    // A signal's device order is a SET, rewritten whole by [setSignalPriority]:
+    // a row-by-row merge brings back old ranks or two devices at rank 0.
+    'signal_priority': (['signal'], null),
     // Edited in place from the food log; `update` restamps `updated_at`.
     'food_entry': (['id'], 'updated_at'),
     // Refit from every admissible finalized day, so an older backup's profile

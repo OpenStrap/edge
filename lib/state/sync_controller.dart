@@ -1144,13 +1144,25 @@ class SyncController {
     }
     final existing = _manualSync;
     if (existing != null) return existing;
+    final resetGeneration = ResetGate.generation;
     final retired = _manualRetired = Completer<void>();
     ResetGate.generationChanges.addListener(_retireManualSync);
     // Install the shared future before a synchronous host callback can reenter.
     Future<bool>? saved;
     final request = Future.any<void>([
       Future.microtask(() => _runManualSync(retired, (outcome) => saved = outcome)),
-      retired.future.then<void>((_) => throw StateError('sync request retired')),
+      retired.future.then<void>((_) {
+        // A dropped link does not undo a queued save: it can still finish, and
+        // whoever shows the failure waits for it. A reset does undo it.
+        final outcome = saved;
+        if (outcome != null &&
+            !_isDisposed &&
+            !ResetGate.active &&
+            !ResetGate.changedSince(resetGeneration)) {
+          throw DeriveSaveTimeout(Duration.zero, outcome);
+        }
+        throw StateError('sync request retired');
+      }),
     ]).timeout(manualSyncTimeout).onError<TimeoutException>((error, stack) {
       // Both the idle and overall deadlines can expire during the save.
       final outcome = saved;
