@@ -232,7 +232,9 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
     if (discard) {
       // A discard wins over every re-detection and nothing restores it.
       final ok = await confirmRemove(context,
-          title: s.kind == ActivityKind.nap
+          title: s.isSecondSleep
+              ? (l?.activityDiscardSleepTitle ?? 'Not a sleep?')
+              : s.kind == ActivityKind.nap
               ? (l?.activityDiscardNapTitle ?? 'Not a nap?')
               : (l?.activityDiscardWorkoutTitle ?? 'Not a workout?'),
           body: l?.activityDiscardBody ?? 'It will not be suggested again.',
@@ -786,7 +788,10 @@ class ActivityProposalCard extends StatelessWidget {
               const SizedBox(width: S.x2),
               Expanded(
                 child: Text(
-                  nap
+                  suggestion.isSecondSleep
+                      ? (l?.activityPossibleSecondSleep ??
+                          'Possible second sleep')
+                      : nap
                       ? (l?.activityPossibleNap ?? 'Possible nap')
                       : (l?.activityPossibleWorkout ?? 'Possible workout'),
                   style: F.head.copyWith(color: p.ink),
@@ -848,7 +853,9 @@ class ActivityProposalCard extends StatelessWidget {
               // A discard is kept by window and wins over every re-detection.
               _action(
                 c,
-                nap
+                suggestion.isSecondSleep
+                    ? (l?.sleepDetailNotSleep ?? 'Not sleep')
+                    : nap
                     ? (l?.napsNotANapLabel ?? 'Not a nap')
                     : (l?.activityNotAWorkout ?? 'Not a workout'),
                 onDiscard,
@@ -972,10 +979,12 @@ class _NapProposalEditorState extends State<NapProposalEditor> {
   @override
   Widget build(BuildContext c) {
     final l = AppLocalizations.of(c);
+    final second = widget.suggestion.isSecondSleep;
     final valid =
         manualNapWindowIsValid(
           _start.millisecondsSinceEpoch ~/ 1000,
           _end.millisecondsSinceEpoch ~/ 1000,
+          secondSleep: second,
         ) &&
         !_end.isAfter(DateTime.now());
     final material = MaterialLocalizations.of(c);
@@ -987,7 +996,9 @@ class _NapProposalEditorState extends State<NapProposalEditor> {
         child: ListView(
           padding: pad,
           children: [
-            NavBar(l?.activityEditNap ?? 'Edit nap'),
+            NavBar(second
+                ? (l?.activityEditSecondSleep ?? 'Edit second sleep')
+                : (l?.activityEditNap ?? 'Edit nap')),
             ActionCard(
               l?.activityStart ?? 'Start',
               label(_start),
@@ -1009,8 +1020,11 @@ class _NapProposalEditorState extends State<NapProposalEditor> {
             if (!valid)
               StatusCard(
                 l?.activityCheckTimes ?? 'Check the times',
-                l?.activityNapWindow ??
-                    'Choose a past window between 5 minutes and 3 hours.',
+                second
+                    ? (l?.activitySecondSleepWindow ??
+                        'Choose a past window between 5 minutes and 6 hours.')
+                    : (l?.activityNapWindow ??
+                        'Choose a past window between 5 minutes and 3 hours.'),
               ),
             BigButton(
               l?.activitySaveConfirm ?? 'Save and confirm',

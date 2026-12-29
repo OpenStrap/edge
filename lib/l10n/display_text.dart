@@ -441,6 +441,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementAMinuteOfNotesTonightac2cf6,
     "A possible nap is ready to review." =>
       l.supplementAPossibleNapIsReady84b3cf,
+    "A possible second sleep is ready to review." =>
+      l.activitySecondSleepNotificationBody,
     "A possible workout is ready to review." =>
       l.supplementAPossibleWorkoutIsReady2861bb,
     "A step goal of 500–100,000 is a real one. Nothing was saved." =>
@@ -491,6 +493,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Deep sleep" => l.sleepDetailStageDeep,
     "Device alerts" => l.supplementDeviceAlerts608f4f,
     "Did you nap?" => l.supplementDidYouNapccbced,
+    "Did you sleep again?" => l.activitySecondSleepNotificationTitle,
     "Did you work out?" => l.supplementDidYouWorkOut9601b8,
     "Distance" => l.workoutDistanceStatLabel,
     "ENMO over a personal dynamic-range floor" =>

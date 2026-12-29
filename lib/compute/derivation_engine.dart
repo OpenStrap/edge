@@ -8479,12 +8479,16 @@ class DerivationEngine {
           // A nap logged just above is no longer pending, so [mayNotifyNew]
           // already declines it. One that could not be logged yet still asks.
           if (forceFinalize || !await activityStore.mayNotifyNew(suggestion)) continue;
-          final nap = suggestion.kind == ActivityKind.nap;
+          final (title, what) = suggestion.isSecondSleep
+              ? ('Did you sleep again?', 'second sleep')
+              : suggestion.kind == ActivityKind.nap
+                  ? ('Did you nap?', 'nap')
+                  : ('Did you work out?', 'workout');
           await NotificationCenter.instance.emit(NotificationEvent(
             dedupeKey: '${day.date}:activity:${suggestion.id}',
             category: NotifCategory.reminders, priority: NotifPriority.normal,
-            title: nap ? 'Did you nap?' : 'Did you work out?',
-            body: 'A possible ${nap ? 'nap' : 'workout'} is ready to review.',
+            title: title,
+            body: 'A possible $what is ready to review.',
             date: day.date, route: activitySuggestionRoute(suggestion.id, suggestion.kind.name),
           ), allowPermissionPrompt: false,
               // Again right before presenting: a night stored in the meantime
@@ -12817,12 +12821,6 @@ class DerivationEngine {
             'confidence': nap.confidence,
           },
       ];
-      // A nap longer than kMaxNapSec (3 h) is a sleep, not a nap — drop it
-      // before it can reach the suggestions, `nap_min`, sleep need or the
-      // timeline. Entry-time paths share the same constant via
-      // manualNapWindowIsValid; stored edits are capped again at the merge
-      // below so pre-cap rows cannot survive a re-derive.
-      final capped = dropOversizedNaps(detected);
       final openFrom = dataEdgeSec == null
           ? null
           // Every bout, not only this day's: one after midnight still chains.
@@ -12830,7 +12828,7 @@ class DerivationEngine {
               [for (final b in m.value!) (t0 + b.startSec, t0 + b.endSec)],
               nightEndSec: excludeEndSec > onsetSec ? excludeEndSec : null,
               dataEdgeSec: dataEdgeSec);
-      candidates?.addAll(capped.where((n) =>
+      candidates?.addAll(detected.where((n) =>
         (openFrom == null ||
             (n['start'] as int) < openFrom.$1 ||
             (n['start'] as int) >= openFrom.$2) &&
