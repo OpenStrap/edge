@@ -2474,7 +2474,11 @@ const String kAnalyticsPin = '12fbd0e54565ac365106a3528da03f4e13d78d13';
 // On the way: v24 status docs and getters, a stricter Pebble packet window. NO
 // kAlgoVersion bump: no stored row came from these parsers before, and WHOOP
 // output is the same (freeze goldens).
-const String kProtocolPin = '4e16567d78d2b98c89a7b559b3cf49c6644be56c';
+// REPIN @ 497fa69: protocol main (#137 merge). Garmin sleep and minute times,
+// and a faster Zepp OS key exchange with the same keys. NO kAlgoVersion bump:
+// both act when a file is read, so what a sync stored stays as it is, and
+// nothing a WHOOP record goes through changed.
+const String kProtocolPin = '497fa693421a306754ca8d3d0fad6222752ecc3c';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
