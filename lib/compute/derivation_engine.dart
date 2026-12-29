@@ -9071,7 +9071,10 @@ class DerivationEngine {
       if (e.key == 'data_edge_sec' ||
           e.key == 'wear_edge_sec' ||
           e.key == 'import_snapshot' ||
-          e.key == 'import_incomplete') {
+          e.key == 'import_incomplete' ||
+          // Written beside `max_hr_used`, which is always fresh: absent there
+          // says that one is the age estimate.
+          e.key == 'max_hr_source') {
         continue;
       }
       if (!carrySleep && kSleepOwnedDetailKeys.contains(e.key)) continue;

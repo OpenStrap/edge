@@ -3831,11 +3831,15 @@ class LocalRepositoryImpl extends LocalRepository {
               ? (storedTrace['trace_seconds'] as num?)?.toInt()
               : null) ??
           (row['trace_samples'] as num?)?.toInt();
-      final needsTrace = storedSec == null || stats.coveredSec > storedSec;
       // `identical`, not `==`: `reconcileSessionScore` returns one of the two
       // vectors it was handed, so identity IS the answer to which side won —
       // the same test its own `changed` flag is built on.
       final rebinned = identical(merged.zoneMinutes, stats.zoneMinutes);
+      // As full as the stored one also counts when the zone minutes are being
+      // replaced: the trace carries the edges they were cut at.
+      final needsTrace = storedSec == null ||
+          stats.coveredSec > storedSec ||
+          (stats.coveredSec == storedSec && merged.changed && rebinned);
       // A missing VO2max estimate is backfilled on its own account: enough
       // heart rate can remain for a qualifying km while every score is
       // unchanged, and the estimate would otherwise never be banked (or

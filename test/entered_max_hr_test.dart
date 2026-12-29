@@ -49,7 +49,7 @@ void main() {
     });
 
     test('a typo is not a maximum', () {
-      for (final bad in [0, 60, 99, 221, 1990]) {
+      for (final bad in [0, 60, 99, 99.6, 220.4, 221, 1990]) {
         expect(enteredMaxHrFromProfile({'max_hr': bad}), isNull, reason: '$bad');
         expect(estimatedMaxHr(30, 'gen4', entered: bad), 187, reason: '$bad');
       }
@@ -149,6 +149,36 @@ void main() {
 
       num strain(Map b) => (b['scalars'] as Map)['strain'] as num;
       expect(strain(entered), lessThan(strain(byAge)));
+    });
+
+    test('a finished workout keeps the edges its minutes were cut at',
+        () async {
+      final db = await LocalDb.instance;
+      const from = 4 * 3600, to = from + 2400;
+      await db.insert('sessions', {
+        'id': 'run',
+        'start_ts': _start + from,
+        'end_ts': _start + to,
+        'type': 'running',
+        'status': 'done',
+        'source': 'manual',
+        'device_family': 'gen5',
+        'created_at': _start,
+      });
+      Future<Map> open([int? maxHr]) => LocalRepositoryImpl(
+          getProfileMap: () => _profile(maxHr).toMap()).getWorkout('run');
+      Object? source(Map w) => ((w['zone_bands'] as List).last as Map)['source'];
+
+      expect(source(await open()), 'tanaka');
+      final entered = await open(200);
+      expect(source(entered), 'entered');
+      // The recording ages out; what was stored is all there is.
+      await db.delete('decoded_onehz',
+          where: 'rec_ts BETWEEN ? AND ?',
+          whereArgs: [_start + from, _start + to]);
+      final later = await open(200);
+      expect(source(later), 'entered');
+      expect(later['zone_min'], entered['zone_min']);
     });
   });
 

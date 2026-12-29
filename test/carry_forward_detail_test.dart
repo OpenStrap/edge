@@ -94,6 +94,13 @@ void main() {
     expect(() => jsonEncode(next), returnsNormally);
   });
 
+  test('an entered maximum that was cleared is not carried', () {
+    final next = _freshBundle();
+    DerivationEngine.carryForwardDetail(
+        {..._freshBundle(), 'max_hr_source': 'entered'}, next);
+    expect(next.containsKey('max_hr_source'), isFalse);
+  });
+
   test('nothing to carry leaves the fresh maps untouched', () {
     final next = _freshBundle();
     final scalars = next['scalars'];

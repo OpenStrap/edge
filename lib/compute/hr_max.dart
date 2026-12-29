@@ -77,7 +77,7 @@ double? estimatedMaxHr(num? age, String? deviceFamily, {num? entered}) {
 }
 
 /// A typed maximum outside this is a typo or a resting rate, not a ceiling.
-bool plausibleMaxHr(num v) => v.round() >= 100 && v.round() <= kHrHardCeilBpm;
+bool plausibleMaxHr(num v) => v >= 100 && v <= kHrHardCeilBpm;
 
 /// The user's own maximum heart rate off a profile map (`max_hr`), or null when
 /// it is unset or implausible.
