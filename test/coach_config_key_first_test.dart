@@ -5,6 +5,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 
 void main() {
@@ -54,4 +56,28 @@ void main() {
       expect(cfg.apiKey, 'sk-a');
     });
   }
+
+  test('an endpoint that cannot be stored leaves no key beside the old one',
+      () async {
+    await CoachConfig().save(
+        baseUrl: 'https://a.example.com/v1', apiKey: 'sk-a');
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = _RefusesEndpoint();
+    final cfg = CoachConfig();
+    await expectLater(
+      cfg.save(baseUrl: 'https://b.example.com/v1', apiKey: 'sk-b'),
+      throwsA(isA<StateError>()),
+    );
+    expect(cfg.apiBase, isNot(contains('b.example.com')));
+    expect(cfg.apiKey, isNull);
+    expect(keychain.values, isEmpty);
+  });
+}
+
+class _RefusesEndpoint extends InMemorySharedPreferencesStore {
+  _RefusesEndpoint() : super.empty();
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async =>
+      !key.endsWith('coach_base_url') &&
+      await super.setValue(valueType, key, value);
 }

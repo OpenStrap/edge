@@ -296,6 +296,7 @@ class _MoreSettingsState extends State<MoreSettings>
           a.hrBroadcastBusy,
           a.phoneStepsEnabled,
           a.sleepHmmStagesEnabled,
+          a.countRepsEnabled,
           a.telemetryConsent,
           a.healthShareConsent,
           a.updateChecksAvailable,

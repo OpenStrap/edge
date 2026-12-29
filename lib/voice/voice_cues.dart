@@ -180,7 +180,8 @@ class VoiceCues {
     try {
       final bytes = await voiceGetBytes(c, p.demoUrl,
           maxBytes: 512 * 1024, timeout: const Duration(seconds: 15));
-      if (bytes.isEmpty || gen != _gen) return;
+      if (gen != _gen) return;
+      if (bytes.isEmpty) throw const HttpException('empty sample');
       final f = File('${(await getTemporaryDirectory()).path}/voice_demo_${p.id}.m4a');
       await f.writeAsBytes(bytes, flush: true);
       if (gen != _gen) return;
