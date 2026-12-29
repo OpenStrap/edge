@@ -1,6 +1,7 @@
 // Strength progress: which rows count, whose record is whose, and that the
 // screen says what it could not read instead of showing "nothing logged".
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/db.dart';
@@ -428,6 +429,29 @@ void main() {
       ]);
       expect(weeklySets(all, DateTime(2026, 11, 9), DateTime(2026, 11, 16)),
           {'chest': 2, 'triceps': 1, 'shoulders': 1});
+    });
+
+    testWidgets('coming back in another week moves them along', (t) async {
+      var now = DateTime(2026, 11, 15, 23, 50); // Sunday
+      await withClock(Clock(() => now), () async {
+        await _pump(t, StrengthProgressScreen(loader: _rows([_row(10, 5, 60)])));
+        expect(
+            find.text('1 · last week 0', findRichText: true), findsOneWidget);
+        now = DateTime(2026, 11, 16, 7);
+        for (final s in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(s);
+        }
+        await t.pump();
+        expect(
+            find.text('0 · last week 1', findRichText: true), findsOneWidget);
+      });
     });
 
     testWidgets('the list opens with them, and drops an empty fortnight',

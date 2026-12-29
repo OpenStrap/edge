@@ -6,6 +6,7 @@
 
 import 'dart:math' show max;
 
+import 'package:clock/clock.dart' as time;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -298,6 +299,22 @@ class StrengthProgressScreen extends StatefulWidget {
 
 class _StrengthProgressScreenState
     extends _ProgressState<StrengthProgressScreen> {
+  // Left open in the background, the screen can come back in another week.
+  late final _lifecycle =
+      AppLifecycleListener(onResume: () => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   Future<List<Map<String, Object?>>> read() => widget.loader();
 
@@ -334,7 +351,7 @@ class _StrengthProgressScreenState
 /// This week's sets per muscle group, beside last week's. Empty when neither
 /// week has any. A group left out all week shows its 0: that is the point.
 List<Widget> _weekCard(BuildContext c, List<ExerciseProgress> all) {
-  final now = DateTime.now();
+  final now = time.clock.now();
   // Calendar arithmetic, not 7 x 24 h: a DST week is an hour off.
   DateTime monday(int weeksAgo) =>
       DateTime(now.year, now.month, now.day - (now.weekday - 1) - 7 * weeksAgo);
