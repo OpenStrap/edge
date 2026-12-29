@@ -299,13 +299,13 @@ void main() {
         await rig.jobQueued('derive_heavy');
         await _startHeavy(rig, timers);
         await rescanStarted.future;
-        expect((await repo.getDayOverview(todayLabel()))['readiness'], 31);
+        expect((await repo.getDayOverview(todayLabel()))['readiness']['value'], 31);
         expect(reads, isEmpty);
         expect(request.ended, isFalse);
         rescan.complete();
         await request.settled;
         expect(request.succeeded, isTrue);
-        expect((await reads.single)['readiness'], 79);
+        expect((await reads.single)['readiness']['value'], 79);
         expect(pendingAtSignal, [true]);
       } finally {
         if (!rescan.isCompleted) rescan.complete();
