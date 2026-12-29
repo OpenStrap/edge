@@ -100,7 +100,7 @@ class NotificationCenter {
   Future<bool> emit(
     NotificationEvent e, {
     bool allowPermissionPrompt = true,
-    bool Function()? stillWanted,
+    FutureOr<bool> Function()? stillWanted,
   }) async {
     var presented = false;
     try {
@@ -127,12 +127,12 @@ class NotificationCenter {
       await _synchronized(() async {
         // A caller whose event waited on the lock above can withdraw it here,
         // right before the claim, if what justified it has changed.
-        if (stillWanted != null && !stillWanted()) return;
+        if (stillWanted != null && !await stillWanted()) return;
         if (!await _fired.claim(e.dedupeKey)) return;
         var shown = false;
         try {
           // Withdrawn while the claim was taken: the finally releases it.
-          if (stillWanted != null && !stillWanted()) return;
+          if (stillWanted != null && !await stillWanted()) return;
           shown = await presentSink(
             e,
             allowPermissionPrompt: allowPermissionPrompt,
@@ -171,7 +171,7 @@ class NotificationCenter {
     required String dayId,
     required NotificationEvent e,
     bool allowPermissionPrompt = true,
-    bool Function()? stillWanted,
+    FutureOr<bool> Function()? stillWanted,
   }) async {
     if (dayId.compareTo(todayLabel()) < 0) return false;
     SharedPreferences? prefs;

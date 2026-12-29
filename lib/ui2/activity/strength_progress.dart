@@ -177,6 +177,8 @@ const _groupOf = {
 /// have only a category.
 Map<String, double> setShares(ExerciseDef e) {
   final named = e.primaryMuscles;
+  // Wrist curls: some list the biceps as a helper, which still trains no group.
+  if (named.isEmpty && e.category == 'Arms') return const {};
   final main = !e.fromWger
       ? named.take(1)
       : named.isEmpty
