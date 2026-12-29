@@ -192,7 +192,13 @@ void main() {
         stop.onTap!();
         await t.pump();
         expect(find.text('Skip rest'), findsNothing, reason: 'nothing logged');
-        if (next) expect(LiveDraft.current!.data['hold_from'], 7);
+        await t.tap(find.text('Start'));
+        await t.pump();
+        expect(find.text('Stop'), findsNothing, reason: 'the workout is over');
+        if (next) {
+          expect(LiveDraft.current!.data['hold_from'], 7);
+          expect(LiveDraft.current!.data['hold_entry'], isNull);
+        }
         await t.pumpWidget(const SizedBox());
       }
     });

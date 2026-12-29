@@ -2067,8 +2067,10 @@ class _LiveStrengthState extends State<LiveStrength> {
   }
 
   /// The load and effort the running hold will be logged with.
-  void _saveHoldEntry() =>
-      LiveDraft.current?.put('hold_entry', [kg, bodyweight, rpe]);
+  void _saveHoldEntry() {
+    if (_draftGone) return;
+    LiveDraft.current?.put('hold_entry', [kg, bodyweight, rpe]);
+  }
 
   /// A hold still running after the screen was away carries on. One past the
   /// longest there can be was left behind, not held.
@@ -2086,6 +2088,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   }
 
   void _startHold() {
+    if (_draftGone) return;
     HapticFeedback.mediumImpact();
     setState(() => _setHold(_nowMs));
   }
