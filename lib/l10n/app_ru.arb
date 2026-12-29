@@ -10761,6 +10761,23 @@
   "healthCompare": "Сравнение",
   "healthLogsAndNumbers": "Ваши записи и ваши цифры",
   "healthWhatChangedSub": "Любой день по сравнению с вашим обычным",
+  "homeKeepStrainUnder": "Держите нагрузку ниже {high}",
+  "@homeKeepStrainUnder": {
+    "placeholders": {
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "homeStrainNow": "Сейчас {value}",
+  "@homeStrainNow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeOptionalToday": "Сегодня по желанию",
   "wrapTitle": "Твой {year}",
   "@wrapTitle": {"placeholders": {"year": {"type": "String"}}},
   "wrapBody": "Посмотри, что было у тебя в {year}.",

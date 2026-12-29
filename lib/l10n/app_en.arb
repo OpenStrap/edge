@@ -21061,5 +21061,27 @@
   "wrapCountIn": "{kind, select, run{{n, plural, one{run in\n{span}} other{runs in\n{span}}}} ride{{n, plural, one{ride in\n{span}} other{rides in\n{span}}}} swim{{n, plural, one{swim in\n{span}} other{swims in\n{span}}}} walk{{n, plural, one{walk in\n{span}} other{walks in\n{span}}}} dog{{n, plural, one{dog walk in\n{span}} other{dog walks in\n{span}}}} other{{n, plural, one{workout in\n{span}} other{workouts in\n{span}}}}}",
   "@wrapCountIn": {"description": "Year wrap: {kind, select, run{{n, plural, one{run in {span}} other{runs in {span}}}} ride{{n, plural,", "placeholders": {"kind": {"type": "String"}, "n": {"type": "int"}, "span": {"type": "String"}}},
   "wrapYearHead": "{x} in {year}",
-  "@wrapYearHead": {"description": "Year wrap: {x} in {year}", "placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}}
+  "@wrapYearHead": {"description": "Year wrap: {x} in {year}", "placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}},
+  "homeKeepStrainUnder": "Keep strain under {high}",
+  "@homeKeepStrainUnder": {
+    "description": "Today's plan on a day Recovery says to rest: the upper end of the strain range, as a limit.",
+    "placeholders": {
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "homeStrainNow": "Now {value}",
+  "@homeStrainNow": {
+    "description": "Beside the strain limit on a rest day: the day's strain so far.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeOptionalToday": "Optional today",
+  "@homeOptionalToday": {
+    "description": "Beside the step goal on a day Recovery says to rest."
+  }
 }
