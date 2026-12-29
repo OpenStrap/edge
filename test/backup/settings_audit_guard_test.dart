@@ -16,7 +16,8 @@ const _mustTravel = {
   'local_profile_json', 'onboarding_choice',
   'backup.cadence', 'gesture_double_tap', 'band.strap_name',
   'health_sync', 'phone_steps', 'cycle_tracking_enabled', 'update_checks_enabled',
-  'nutrition.barcode_lookup', 'share.map_tiles.carto', 'dev.mode',
+  'nutrition.barcode_lookup', 'share.map_tiles.carto',
+  'integration_weather_on', 'dev.mode',
   // The user's opt-in, with when it was given. Restored imports are fenced by
   // alert_after_ts, so a restored timestamp cannot log old naps.
   'activity.nap_auto_log_since_sec',
@@ -100,6 +101,9 @@ const _mustStay = {
   'coach_api_key_present', 'coach_chatgpt_present', 'coach_chatgpt_client_id',
   'coach_chatgpt_host_id', 'coach_chatgpt_welcomed', 'coach_base_url', 'companion_url',
   'backup.folder', 'backup.last_run_ms', 'backup.last_error', 'health_upload_last_ts',
+  'db.health_ok',
+  // OS notification ids armed on this phone.
+  'med_slot_armed',
   'alarm_schedule_cleared', 'alarm_epoch', 'alarm_once', 'alarm_epoch_confirmed', 'alarm_set_at_ms',
   'alarm_remote_id',
   'alarm_pending_until', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
@@ -111,7 +115,7 @@ const _mustStay = {
   'health_weight_perm_asked', 'health_weight_grant_seen',
   // Tied to a sign-in, bridge or permission that is per install.
   'intervals_icu_auto_push', 'hue_room',
-  'integration_weather_on', 'integration_calendar_on',
+  'integration_calendar_on',
   // Tied to this phone's biometric or passcode enrolment.
   'app_lock',
   // Voice packs are installed per phone; the catalog is a cache.
@@ -120,8 +124,7 @@ const _mustStay = {
 
 // Interpolated keys, including ones hidden behind key-building helpers.
 // Notification dedupe/allocation survives to avoid replaying alerts; UI choices
-// and community-ask dismissal/cooldown are user preferences. metricTab has no
-// current writer, but its public key builder is covered for future callers.
+// and community-ask dismissal/cooldown are user preferences.
 const _dynamicExamples = {
   r'ai.briefing.${p.id}': 'ai.briefing.morning',
   r'ecg.guard.$serial': 'ecg.guard.MG123',
@@ -132,7 +135,6 @@ const _dynamicExamples = {
   r'$_kSlot$cat:${e.dedupeKey}': 'notif_osid:health:2026-09-21:low_read',
   r'$_kOwner$cat:$slot': 'notif_osslot:health:0',
   r'$_kNext$cat': 'notif_osnext:health',
-  r'ui.metric_tab.$metric': 'ui.metric_tab.sleep',
   r'nudge.${a.name}.dismissed': 'nudge.discord.dismissed',
   r'nudge.${a.name}.last_shown_ms': 'nudge.discord.last_shown_ms',
 };

@@ -79,13 +79,17 @@ class CallBuzzer extends ChangeNotifier {
   /// here moved now, whatever time this phone had stored for it.
   Future<void> reloadFromPrefs({bool restored = false}) async {
     if (!supported) return;
+    final change = ++_change;
     final prefs = await SharedPreferences.getInstance();
+    // A reset or a tap that came in during a wait is newer than this read.
+    if (change != _change) return;
     final on = prefs.getBool(prefKey) ?? false;
     final sec = prefs.getInt(sinceKey);
     _since =
         sec == null ? null : DateTime.fromMillisecondsSinceEpoch(sec * 1000);
     if ((restored && on != _enabled) || (on && _since == null)) {
       await _stampSince(prefs, DateTime.now());
+      if (change != _change) return;
     }
     await _apply(on);
   }
@@ -104,14 +108,19 @@ class CallBuzzer extends ChangeNotifier {
     var saved = false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (moved) await _stampSince(prefs, DateTime.now());
+      final stamped = !moved || await _stampSince(prefs, DateTime.now());
       if (change != _change) return true;
-      saved = await prefs.setBool(prefKey, on);
+      saved = await prefs.setBool(prefKey, on) && stamped;
     } catch (_) {/* reported as not saved */}
     if (change != _change) return true;
     if (!saved && on) {
       _since = before;
       await _apply(false);
+      // The switch may have been written even though its time was not.
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        if (change == _change) await prefs.setBool(prefKey, false);
+      } catch (_) {/* already reported as not saved */}
     }
     return saved;
   }
@@ -123,9 +132,9 @@ class CallBuzzer extends ChangeNotifier {
     await _apply(false);
   }
 
-  Future<void> _stampSince(SharedPreferences prefs, DateTime at) async {
+  Future<bool> _stampSince(SharedPreferences prefs, DateTime at) {
     _since = at;
-    await prefs.setInt(sinceKey, at.millisecondsSinceEpoch ~/ 1000);
+    return prefs.setInt(sinceKey, at.millisecondsSinceEpoch ~/ 1000);
   }
 
   /// False only when switching on and the native half did not start.

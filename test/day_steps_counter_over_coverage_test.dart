@@ -168,6 +168,39 @@ void main() {
     });
   }
 
+  for (final (day, phoneHours) in [('2026-03-14', 3), ('2026-03-15', 0)]) {
+    test('a wearable day with $phoneHours phone hours publishes the wearable',
+        () async {
+      final midnight = localDayStartSec(day)!;
+      await LocalDb.putDayResult(
+        dayId: day,
+        algoVersion: kAlgoVersion,
+        payloadJson: jsonEncode({
+          'steps': {'value': 8000, 'source': 'wearable'},
+        }),
+        windowJson: '{}',
+        finalized: true,
+      );
+      await LocalDb.replacePhoneCoverageForDay(day, [
+        for (var h = 9; h < 9 + phoneHours; h++)
+          (
+            startTs: midnight + h * 3600,
+            endTs: midnight + (h + 1) * 3600 - 1,
+            steps: 1000,
+          ),
+      ]);
+
+      final out = await LocalRepositoryImpl(getProfileMap: () => null)
+          .getDaySteps(day);
+
+      expect(out['day_source'], 'wearable');
+      expect(out['day_total'], 8000);
+      expect(out['total'], 8000);
+      expect(out['phone'], 0);
+      expect(out['spans'], isEmpty);
+    });
+  }
+
   // The screen half: `DayStepsData.load` must not re-resolve a day's total.
   // It did for one revision — `total = day_total ?? ladder` for EVERY day — and
   // a mixed phone + strap day whose phone rows landed after the last derive

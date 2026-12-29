@@ -40,6 +40,7 @@ class DetailLoad<T> extends ChangeNotifier implements SectionSource {
   bool _disposed = false;
   T? get last => _last?.data;
   String? get lastDay => _last?.about.day;
+  About? get lastAbout => _last?.about;
 
   @override
   SectionState<T>? section(Object key) => key == this.key ? _state : null;

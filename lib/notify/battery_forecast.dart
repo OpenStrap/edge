@@ -23,7 +23,7 @@
 // noticeably; the median of slopes ignores it. It also degrades honestly — with
 // too few points the median is simply not computed and we abstain.
 
-import 'dart:math' as math;
+import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -69,7 +69,6 @@ class ForecastNote {
 class BatteryForecast {
   const BatteryForecast({
     required this.samplesUsed,
-    required this.spanUsed,
     this.drainPctPerHour,
     this.currentPct,
     this.predictedPctAtWake,
@@ -81,7 +80,6 @@ class BatteryForecast {
   const BatteryForecast.abstain(
     String reason, {
     this.samplesUsed = 0,
-    this.spanUsed = Duration.zero,
   })  : drainPctPerHour = null,
         currentPct = null,
         predictedPctAtWake = null,
@@ -90,9 +88,6 @@ class BatteryForecast {
 
   /// Points in the discharge run the estimate was built from.
   final int samplesUsed;
-
-  /// Wall-clock covered by that run.
-  final Duration spanUsed;
 
   /// Percentage points lost per hour. Always > 0 when present.
   final double? drainPctPerHour;
@@ -170,7 +165,7 @@ class BatteryForecaster {
     }
 
     final nowSec = now.millisecondsSinceEpoch ~/ 1000;
-    final oldestAllowed = math.max(nowSec - maxSampleAge.inSeconds,
+    final oldestAllowed = max(nowSec - maxSampleAge.inSeconds,
         since == null ? 0 : since.millisecondsSinceEpoch ~/ 1000);
 
     // Newest first, recent only.
@@ -218,7 +213,6 @@ class BatteryForecaster {
       return BatteryForecast.abstain(
         ForecastNote.needSpan(span, minSpan),
         samplesUsed: run.length,
-        spanUsed: span,
       );
     }
 
@@ -227,14 +221,12 @@ class BatteryForecaster {
       return BatteryForecast.abstain(
         ForecastNote.notDraining,
         samplesUsed: run.length,
-        spanUsed: span,
       );
     }
     if (rate > maxPlausibleDrainPctPerHour) {
       return BatteryForecast.abstain(
         ForecastNote.rateImplausible,
         samplesUsed: run.length,
-        spanUsed: span,
       );
     }
 
@@ -250,7 +242,6 @@ class BatteryForecaster {
 
     return BatteryForecast(
       samplesUsed: run.length,
-      spanUsed: span,
       drainPctPerHour: rate,
       currentPct: currentPct,
       predictedPctAtWake: predicted,
@@ -446,13 +437,5 @@ class BatteryForecaster {
   static Duration? fullChargeLife(BatteryForecast f) {
     final rate = f.drainPctPerHour;
     return rate == null ? null : Duration(minutes: (6000 / rate).round());
-  }
-
-  /// Whole hours remaining at the current rate, for compact UI. Null when the
-  /// forecast abstained.
-  static int? hoursRemaining(BatteryForecast f, DateTime now) {
-    final empty = f.predictedEmptyAt;
-    if (empty == null) return null;
-    return math.max(0, empty.difference(now).inMinutes) ~/ 60;
   }
 }

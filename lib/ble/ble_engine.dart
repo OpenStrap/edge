@@ -589,17 +589,11 @@ enum _HpsTerminalKind {
 class _HpsTerminal {
   final _HpsTerminalKind kind;
   final String? reason;
-  final int successfulBursts;
-  final int records;
-  final int batches;
   final String? gapSummary;
 
   const _HpsTerminal({
     required this.kind,
     this.reason,
-    required this.successfulBursts,
-    required this.records,
-    required this.batches,
     this.gapSummary,
   });
 }
@@ -1166,19 +1160,6 @@ class BleEngine {
   /// — and every call site here just passes `'rec_ts_hw'` / `'counter_hw'`.
   final Future<int?> Function(String name)? cursorReader;
 
-  /// Which device's cursor namespace this engine reads and writes. Always
-  /// [LocalDb.kPrimaryDeviceId] until M2 gives every session its own id, and
-  /// it is a field rather than a literal so that change is a constructor
-  /// argument and not a hunt through the file. (`LocalDb.kPrimaryDeviceId` is
-  /// `''`, spelled out here rather than imported — see [cursorReader].)
-  ///
-  /// Unused in M0 on purpose: this engine drives one device and
-  /// `cursorReader`'s two call sites still pass the bare base name (the
-  /// caller composes the key — see [cursorReader]'s doc). M2's `DeviceSession`
-  /// seam is what reads this.
-  // ignore: unused_field
-  final String _cursorDeviceId = '';
-
   final DeviceState state = DeviceState();
 
   /// The device family every row this link produces is stamped with — `'gen4'`
@@ -1330,8 +1311,14 @@ class BleEngine {
   /// CLEANUP: 124 STOP, 139 OFF, 125 OFF — every member attempted, in order,
   /// whatever an earlier one answered. The caller clears its durable guard
   /// only when all three succeeded.
-  Future<List<EcgCommandOutcome>> ecgCleanup(EcgLease lease) =>
-      _runEcgList(lease, _ecgCleanupMembers);
+  Future<List<EcgCommandOutcome>> ecgCleanup(EcgLease lease) {
+    _ecgCleanups++;
+    return _runEcgList(lease, _ecgCleanupMembers);
+  }
+
+  // A PREPARE/START/RESTART list still running when a cleanup begins must
+  // write nothing more, or generation START lands after the STOP.
+  int _ecgCleanups = 0;
 
   /// The cleanup triplet under the READY recovery lease — callable only from
   /// inside [onReadyEcgRecovery]. Empty (nothing written) otherwise.
@@ -1350,8 +1337,11 @@ class BleEngine {
     List<_EcgMember> members,
   ) async {
     final out = <EcgCommandOutcome>[];
+    final cleanups = _ecgCleanups;
     for (final (label, opcode, build) in members) {
-      if (!ecgLeaseValid(lease)) {
+      final superseded = !identical(members, _ecgCleanupMembers) &&
+          cleanups != _ecgCleanups;
+      if (superseded || !ecgLeaseValid(lease)) {
         out.add(EcgCommandOutcome(label, opcode,
             written: false, succeeded: false));
         continue;
@@ -1795,10 +1785,6 @@ class BleEngine {
   @visibleForTesting
   LiveStreamIntent get debugLiveApplied => _liveApplied;
 
-  /// What the current owners call for on this link. Tests only.
-  @visibleForTesting
-  LiveStreamIntent get debugLiveDesired => _desiredLive();
-
   /// Whether any owner still wants the IMU stream. False once the last one has
   /// let go, i.e. the stream is about to stop.
   bool get imuStreamWanted => _desiredLive().imu;
@@ -2194,9 +2180,10 @@ class BleEngine {
   // handler can hold the queue while the next request goes out. A record
   // that arrived while no task of ours was open belongs to another client's
   // transfer whatever claim happens before the drainer reaches it.
-  final List<({Frame frame, int taskGen, bool owned})> _offloadFrames = [];
+  final List<({Frame frame, int taskGen, bool owned, int crc})> _offloadFrames =
+      [];
   // The drainer's current batch and how far it got (see _drainOffloadFrames).
-  List<({Frame frame, int taskGen, bool owned})>? _drainBatch;
+  List<({Frame frame, int taskGen, bool owned, int crc})>? _drainBatch;
   int _drainBatchNext = 0;
   bool _drainingOffloadFrames = false;
 
@@ -5704,6 +5691,23 @@ class BleEngine {
     }
   }
 
+  /// `decodeRecord(hex)?.ts` for a live frame, read off [inner] where the
+  /// layout is fixed: decodeRecord re-parses the hex and, for an R10, runs the
+  /// motion and step search over its IMU window only for it to be thrown away.
+  static int? _liveFrameTs(Uint8List inner, String hex) {
+    switch (inner[0]) {
+      case PacketType.realtimeImuStream:
+        return null; // raw-only, never a sample
+      case PacketType.realtimeData:
+        return inner.length >= 9 ? u32(inner, 2) : null;
+      case PacketType.realtimeRawData:
+        if (inner.length < 18) return null;
+        if (inner[1] == Record.r10) return u32(inner, 7);
+        if (!kKnownRecordVersions.contains(inner[1])) return null;
+    }
+    return decodeRecord(hex)?.ts;
+  }
+
   void _processImmediateFrame(Frame frame) {
     final pt = frame.packetType;
     // NOTE: metadata never reaches here — [FrameRoutePolicy] routes every
@@ -5718,15 +5722,19 @@ class BleEngine {
     if (pt == PacketType.realtimeData ||
         pt == PacketType.realtimeRawData ||
         pt == PacketType.realtimeImuStream) {
-      final liveHex = _innerHex(frame.inner);
-      // recTs = the frame's REAL device time (epoch sec) — cheap decode, for the
-      // ephemeral sink (e.g. spot-check buffering). Null if undecodable.
-      final liveTs = decodeRecord(liveHex)?.ts;
-      onLiveFrame?.call(
-        pt,
-        liveHex,
-        (liveTs != null && liveTs > 0) ? liveTs : null,
-      );
+      // The headless engine wires no live sink, so it skips the hex entirely.
+      final liveSink = onLiveFrame;
+      if (liveSink != null) {
+        final liveHex = _innerHex(frame.inner);
+        // recTs = the frame's REAL device time (epoch sec), for the ephemeral
+        // sink (e.g. spot-check buffering). Null if undecodable.
+        final liveTs = _liveFrameTs(frame.inner, liveHex);
+        liveSink(
+          pt,
+          liveHex,
+          (liveTs != null && liveTs > 0) ? liveTs : null,
+        );
+      }
       // WHOOP MG live filtered ECG (type 43, data revision 17). Parsed here,
       // delivered synchronously, never persisted by the engine — the ECG
       // owner keeps only the accepted window (RAM otherwise). A frame that
@@ -5829,7 +5837,14 @@ class BleEngine {
       return; // stale or closing session
     }
     final owned = _arrivesOwned(session);
-    _offloadFrames.add((frame: frame, taskGen: _historyTaskGen, owned: owned));
+    // `crc` is read NOW: the drainer can reach a HISTORY_START after later
+    // frames of its burst have already failed CRC.
+    _offloadFrames.add((
+      frame: frame,
+      taskGen: _historyTaskGen,
+      owned: owned,
+      crc: _crcFailuresData,
+    ));
     if (owned) {
       if (frame.packetType == PacketType.metadata &&
           parseMetadata(frame.inner)?.sub == SyncMeta.historyComplete) {
@@ -5932,7 +5947,12 @@ class BleEngine {
           if (frame.packetType == PacketType.metadata) {
             // Published while awaited so a task start can wait out a handler
             // parked mid-commit — see _awaitHistoryLifecycleQuiescence.
-            final handling = _handleSyncMarker(frame, session, ours: ours);
+            final handling = _handleSyncMarker(
+              frame,
+              session,
+              ours: ours,
+              crcAtArrival: entry.crc,
+            );
             _historyMarkerInFlight = handling;
             try {
               await handling;
@@ -7594,6 +7614,7 @@ class BleEngine {
     Frame frame,
     _Session session, {
     required bool ours,
+    required int crcAtArrival,
   }) async {
     if (_sessionIsStale(session)) return;
     // The task this marker belongs to. Re-checked after every await below: a
@@ -7682,7 +7703,7 @@ class BleEngine {
       // live traffic from here.
       _historyAwaitingFirstStart = false;
       _burstDroppedAtStart = _recordGate.dropped;
-      _burstCrcAtStart = _crcFailuresData;
+      _burstCrcAtStart = crcAtArrival;
       _burstDroppedBelowFloorAtStart = _recordGate.droppedBelowFloor;
       _burstSerial++;
       d?.rearm();
@@ -7768,7 +7789,7 @@ class BleEngine {
       // through the same bounded path (15 failures -> stuck, data kept). The
       // baseline moves only at HISTORY_START, so a bare END re-offer stays
       // refused until the band re-sends the burst.
-      final crcLoss = !gateEnforced && _crcFailuresData > _burstCrcAtStart;
+      final crcLoss = !gateEnforced && crcAtArrival > _burstCrcAtStart;
       if (crcLoss) {
         d.consecutiveValidationFailures++;
       } else if (!gateEnforced) {
@@ -9078,7 +9099,7 @@ class BleEngine {
   /// auto-disable 59) while the rich 0x04 form previously armed here latched
   /// (event 56) without executing. Execution of the rich form is
   /// firmware-dependent — at least one other WHOOP 4 executes it (see
-  /// [AlarmPayloads]). The 7-byte short form ([setAlarmSimple]) is rev-1
+  /// [AlarmPayloads]). The 7-byte short form ([AlarmPayloads.simple]) is rev-1
   /// minus the haptic-mode u16 — the same bytes on the wire once padded, not
   /// a distinct form.
   ///
@@ -9203,18 +9224,6 @@ class BleEngine {
           'treating the reply as a confirmation.');
     }
     return (armed: when, echoed: echoed);
-  }
-
-  /// Time-only alarm (SET_ALARM_TIME = 0x42), SHORT 7-byte form:
-  /// `[0x01][u32 epoch-sec LE][u16 subsec LE]`. Kept for diagnostics/parity —
-  /// it is the rev-1 form minus the trailing haptic-mode u16 and pads to the
-  /// identical frame when that u16 is 0, so it is not a distinct wire form.
-  /// Use [setAlarm], which also converts to the strap's RTC frame; this sends
-  /// the raw epoch.
-  Future<void> setAlarmSimple(DateTime when) async {
-    await _send(Cmd.setAlarmTime, AlarmPayloads.simple(when));
-    _log('SET_ALARM_TIME (simple 7B) → '
-        'sec=${when.millisecondsSinceEpoch ~/ 1000}');
   }
 
   /// Read the armed alarm back. Body is band-specific (see
@@ -9974,9 +9983,6 @@ class BleEngine {
     _lastHpsTerminal = _HpsTerminal(
       kind: kind,
       reason: reason,
-      successfulBursts: _successfulBursts,
-      records: d?.records ?? 0,
-      batches: d?.batches ?? 0,
       gapSummary: d?.currentBurstBreakdown,
     );
   }
@@ -10473,11 +10479,6 @@ class DrainController {
   /// tick, which would otherwise reset the completion/terminal state under
   /// the old waiter and leave it parked against the replacement task.
   int _taskGeneration = 0;
-
-  /// The current task's generation — so a caller holding a waiter's own
-  /// generation (captured before [awaitComplete]) can tell whether the task
-  /// it waited on is still the live one before acting on the outcome.
-  int get taskGeneration => _taskGeneration;
 
   /// Outcome of each superseded task, by its generation: its own record and
   /// batch counts, and complete=true when it had reached HISTORY_COMPLETE when
@@ -11014,8 +11015,6 @@ class BurstStats {
   void onEvent() => _eventCount++;
 
   void onConsole() => _consoleCount++;
-
-  void onUnknown() => _unknownCount++;
 
   BurstStats snapshot() {
     final c = BurstStats()

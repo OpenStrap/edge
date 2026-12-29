@@ -1,6 +1,7 @@
 // The stopwatch display and lap splits are pure; pin them so the readout and
 // the per-lap times can't quietly drift.
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
@@ -70,6 +71,27 @@ void main() {
     ));
     await t.pump();
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('time the phone spent asleep counts', (t) async {
+    var now = DateTime(2026, 12, 14, 9);
+    await withClock(Clock(() => now), () async {
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const StopwatchScreen(),
+      ));
+      await t.tap(find.text('Start'));
+      await t.pump(const Duration(milliseconds: 400));
+      now = now.add(const Duration(minutes: 20));
+      await t.tap(find.text('Stop'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('20:00.00'), findsOneWidget);
+      now = now.add(const Duration(minutes: 5));
+      await t.pump();
+      expect(find.text('20:00.00'), findsOneWidget);
+    });
   });
 
   testWidgets('start ticks the clock; leaving the screen stops the ticker',

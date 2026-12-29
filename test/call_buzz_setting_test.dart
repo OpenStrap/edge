@@ -46,7 +46,6 @@ void main() {
             home: DeviceDetailView(band, forecast: f, callBuzz: on)));
     BatteryForecast usable() => BatteryForecast(
         samplesUsed: 40,
-        spanUsed: const Duration(hours: 10),
         drainPctPerHour: 0.5,
         currentPct: 60,
         predictedEmptyAt: DateTime.now().add(const Duration(hours: 120)));

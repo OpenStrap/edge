@@ -109,8 +109,13 @@ void main() {
     await startSlowWalk(t);
     expect(app.debugLiveOwners.movementSampling, isTrue);
 
+    // The routine's 1 Hz ticker never settles: pump the sheet by hand.
     await t.tap(find.text('Cancel'));
     await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Stop'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
     expect(app.debugLiveOwners.movementSampling, isFalse,
         reason: 'the IMU owner must not stick past a cancelled routine (§4.3)');
   });

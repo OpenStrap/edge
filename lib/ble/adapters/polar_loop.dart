@@ -1064,9 +1064,6 @@ class _Pmd {
   Future<void> close() => _sub.cancel();
 }
 
-/// A session with nothing carried forward: tests and first syncs.
-final PolarLoopAdapter kPolarLoopAdapter = PolarLoopAdapter();
-
 /// What a file looks like without what it says: its size and, when it is a
 /// protobuf, the field numbers and wire types at the top level. Enough to see
 /// a layout that differs from the one decoded; no value from the file. The

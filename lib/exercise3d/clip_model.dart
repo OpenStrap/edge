@@ -439,7 +439,11 @@ class ClipModel {
   void pose(double time) {
     final f = (time / seconds % 1) * _depth.length;
     final i = f.floor() % _depth.length;
-    final from = _depth[i], to = _depth[(i + 1) % _depth.length];
+    final from = _depth[i];
+    var to = _depth[(i + 1) % _depth.length];
+    // A path that ends in the pose it began with goes on to its end. Back to 0
+    // from there would play the whole movement backwards in one frame.
+    if (i == _depth.length - 1 && from - to > .5) to = 1;
     final x = (from + (f - f.floor()) * (to - from)).clamp(0.0, 1.0) * (_keys - 1);
     final key = math.min(x.floor(), _keys - 2);
     final t = x - key;

@@ -61,6 +61,22 @@ void main() {
     expect(rows.single['value'], 82.0);
   });
 
+  test('a day total written after an eastward zone change is served', () async {
+    // The later total sits at an earlier timestamp: the new zone's midnight.
+    Observation steps(DateTime at, int n) => Observation(
+          at: at,
+          sourceKind: ObservationSource.vendor,
+          key: 'steps',
+          value: n,
+          attribution: 'Pebble',
+        );
+    await LocalDb.putObservations([steps(DateTime(2026, 9, 1, 2), 6000)],
+        deviceId: 'pebble-1');
+    await LocalDb.putObservations([steps(DateTime(2026, 9, 1, 1), 6500)],
+        deviceId: 'pebble-1');
+    expect(await LocalDb.deviceDaySteps('pebble-1', '2026-09-01'), 6500);
+  });
+
   test('an empty day returns no rows', () async {
     expect(await LocalDb.observationsForDay('2026-09-02'), isEmpty);
   });

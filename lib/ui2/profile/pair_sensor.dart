@@ -66,7 +66,8 @@ import '../../ble/ios_ble_restore.dart';
 import '../../ble/helio_strap_link.dart' show pairHelioStrapWithTypedKey;
 import '../../ble/oura_link.dart' show pairOuraRingWithTypedKey;
 import '../../data/db.dart' show LocalDb;
-import '../../compute/inputs/canonical.dart' show heldByMainDevice;
+import '../../compute/inputs/canonical.dart'
+    show heldByMainDevice, kWorkoutArmedSensors, wearableEnabled;
 import '../../l10n/app_localizations.dart';
 import '../onboarding/pairing.dart' show PairingScreen;
 import '../pairing/add_device_flow.dart';
@@ -74,7 +75,8 @@ import '../pairing/pair_dispatch.dart';
 import '../pairing/pair_outcome_text.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
-import 'devices.dart' show kPairableSensors, refuseIfSensorCapReached;
+import 'devices.dart'
+    show forgetSensorBody, kPairableSensors, refuseIfSensorCapReached;
 import 'profile.dart';
 import 'wearable_numbers.dart' show WearableUnlocks;
 
@@ -139,6 +141,10 @@ class _PairSensorScreenState extends State<PairSensorScreen>
   List<BandCandidate> _found = const [];
   bool _scanning = false;
 
+  /// A scan has run since the screen opened or since the last pair; only then
+  /// is an empty list "nothing found".
+  bool _searched = false;
+
   /// Why a scan should not start yet (the iOS gate), or null. Cleared — not
   /// re-checked — once the user has chosen to scan anyway: it is their call to
   /// make once, not a question to re-ask every time the list refreshes.
@@ -152,6 +158,7 @@ class _PairSensorScreenState extends State<PairSensorScreen>
   String? _busy;
 
   PairedSensor? _paired;
+  bool _useOff = false;
 
   /// True when this sensor pairs through the iOS ASK picker instead of a scan
   /// (iOS 18+ and [kAskPickerSensors]). Decided once, in [_load].
@@ -207,8 +214,12 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     // Kept on the picker path too: no scan runs there, but pairing the ring
     // connects through flutter_blue_plus, which creates the same central.
     final held = await HrsLink.scanHeldBackReason();
+    // A strap is not armed until its switch is on.
+    final useOff = kWorkoutArmedSensors.contains(widget.entry.id) &&
+        !await wearableEnabled(widget.entry.id);
     if (!mounted) return;
     setState(() {
+      _useOff = useOff;
       _viaPicker = viaPicker;
       _unreachable = askOn && !viaPicker;
       _paired = row == null
@@ -264,7 +275,12 @@ class _PairSensorScreenState extends State<PairSensorScreen>
           : (AppLocalizations.of(context)?.pairSensorScanDidNotRun(e.toString()) ??
               'The scan did not run: $e'));
     } finally {
-      if (mounted) setState(() => _scanning = false);
+      if (mounted) {
+        setState(() {
+          _scanning = false;
+          _searched = true;
+        });
+      }
     }
   }
 
@@ -394,7 +410,10 @@ class _PairSensorScreenState extends State<PairSensorScreen>
       _problem = failure;
       // On success the list has done its job; keeping it would invite a second
       // pair of a device that is now the paired one.
-      if (failure == null) _found = const [];
+      if (failure == null) {
+        _found = const [];
+        _searched = false;
+      }
     });
     // The key belonged to the device just paired; a second pair from this
     // screen must not silently reuse it.
@@ -521,7 +540,17 @@ class _PairSensorScreenState extends State<PairSensorScreen>
   }
 
   Future<void> _forget(String id) async {
-    await HrsLink.forgetDevice(id);
+    final l = AppLocalizations.of(context);
+    if (_problem != null) setState(() => _problem = null);
+    try {
+      await HrsLink.forgetDevice(id);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _problem = l?.devicesCouldNotForget(e.toString()) ??
+            'Could not forget the sensor: $e');
+      }
+      return;
+    }
     if (!mounted) return;
     // `_load()` refreshes only THIS screen's own `_paired` field.
     // `AppState.sensors` is a separate, shared copy of the same device rows
@@ -539,9 +568,11 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     adapterId: widget.entry.id,
     candidates: _found,
     scanning: _scanning,
+    searched: _searched,
     heldBack: _heldBack,
     problem: _problem,
     paired: _paired,
+    useOff: _useOff,
     busyRemoteId: _busy,
     keyController: widget.onPickedWithKey == null ? null : _key,
     keyRequired: widget.onPickedWithKey != null && widget.onPicked == null,
@@ -556,11 +587,17 @@ class _PairSensorScreenState extends State<PairSensorScreen>
 class PairSensorView extends StatelessWidget {
   final String entryLabel;
 
+  /// The paired workout sensor's "Use during workouts" switch is off.
+  final bool useOff;
+
   /// The entry's adapter, for "what this wearable unlocks"; null, or one
   /// with no column in the metric x device table, draws nothing extra.
   final String? adapterId;
   final List<BandCandidate> candidates;
   final bool scanning;
+
+  /// A search has run, so an empty list means nothing answered.
+  final bool searched;
 
   /// The iOS gate's sentence, or null when a scan may just run.
   final String? heldBack;
@@ -586,6 +623,7 @@ class PairSensorView extends StatelessWidget {
     this.adapterId,
     this.candidates = const [],
     this.scanning = false,
+    this.searched = false,
     this.heldBack,
     this.problem,
     this.paired,
@@ -595,6 +633,7 @@ class PairSensorView extends StatelessWidget {
     this.onScan,
     this.onPick,
     this.onForget,
+    this.useOff = false,
   });
 
   @override
@@ -632,16 +671,20 @@ class PairSensorView extends StatelessWidget {
                           l?.pairSensorExplainerCoros ??
                               'A sports watch. Each sync reads battery and a few seconds of heart rate. No workout uses it, and its readings never feed a score.',
                         DeviceCategory.wearable =>
-                          l?.pairSensorExplainerWearable ??
-                              'Its own records are saved and labelled as its own. Working out our numbers from it (sleep, resting heart rate, strain) is experimental and off for now.',
+                          l?.pairSensorExplainerWearableMain ??
+                              'While it is your active wearable, your scores come from it on days without band data. Its numbers are experimental.',
+                        // No use switch on a thermometer's page.
+                        _ when adapterId == kThermometer.id =>
+                          l?.pairSensorExplainerThermometer ??
+                              'Its readings are saved under its name.',
                         DeviceCategory.healthMeasurement =>
-                          l?.pairSensorExplainerMeasurement ??
-                              'Its readings are saved under its name. Using them in your profile is experimental and off until it’s been checked against the hardware.',
-                        _ => l?.pairSensorExplainerWorkout ??
+                          l?.pairSensorExplainerMeasurementSwitch ??
+                              'Its readings are saved under its name. Using them in your profile is experimental; turn it on from its page.',
+                        _ => l?.pairSensorExplainerWorkoutSwitch ??
                             'Heart rate for workouts; it doesn’t replace your '
-                                'band. It records while a workout runs, once '
-                                'checked against the hardware; until then it '
-                                'records nothing.',
+                                'band. It records while a workout runs once '
+                                '“Use during workouts” is on, on its page '
+                                '(experimental).',
                       }),
                       style: F.cap.copyWith(color: p.ink3, height: 1.5),
                     ),
@@ -669,7 +712,7 @@ class PairSensorView extends StatelessWidget {
                   const SizedBox(height: S.x4),
                   StatusCard(
                     l?.pairSensorSearchWouldHideSheet ??
-                        'Searching would hide the system pairing sheet',
+                        'Have a WHOOP? Pair it first',
                     heldBack!,
                     fix: l?.pairSensorSearchAnyway ?? 'Search anyway',
                     icon: LucideIcons.triangleAlert,
@@ -690,7 +733,7 @@ class PairSensorView extends StatelessWidget {
                   const SizedBox(height: S.x4),
                   StatusCard(
                     l?.pairSensorThatDidNotWork ?? 'That did not work',
-                    problem!,
+                    pairErrorText(l, problem!),
                     icon: LucideIcons.circleAlert,
                   ),
                 ],
@@ -717,7 +760,7 @@ class PairSensorView extends StatelessWidget {
                               'Listening for sensors…'),
                     ),
                   )
-                else if (heldBack == null && problem == null)
+                else if (searched && heldBack == null && problem == null)
                   Padding(
                     padding: const EdgeInsets.only(top: S.x6),
                     child: StatusCard(
@@ -815,6 +858,8 @@ class PairSensorView extends StatelessWidget {
                 DeviceCategory.healthMeasurement =>
                   l?.pairSensorStoredOnReading ??
                       'Readings stored as it takes them',
+                _ when useOff =>
+                  l?.pairSensorTurnOnFromPage ?? 'Turn on from its device page',
                 _ => l?.pairSensorUsedDuringWorkouts ?? 'Used during workouts',
               },
               chevron: false,
@@ -848,11 +893,11 @@ class PairSensorView extends StatelessWidget {
     final name = s.label ?? entryLabel;
     final ok = await showDialog<bool>(
       context: c,
+      animationStyle: sheetMotion(c),
       builder: (d) => AlertDialog(
         title: Text(l?.devicesForgetSensor(name) ?? 'Forget $name?'),
         content: Text(
-          withIosUninstallWarning(c, l?.devicesForgetSensorBody ??
-              'It stops being used in workouts and has to be paired again. Everything already saved on this phone stays.'),
+          withIosUninstallWarning(c, forgetSensorBody(l, adapterId)),
         ),
         actions: [
           TextButton(

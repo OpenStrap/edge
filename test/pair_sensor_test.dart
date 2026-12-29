@@ -186,6 +186,10 @@ void main() {
         (t) async {
       await _pump(t, const PairSensorView(entryLabel: 'Bluetooth heart rate '
           'sensor'));
+      expect(find.text('Nothing found yet'), findsNothing,
+          reason: 'no search has run yet');
+      await _pump(t, const PairSensorView(entryLabel: 'Bluetooth heart rate '
+          'sensor', searched: true));
       expect(layoutFaults, isEmpty);
       expect(find.text('Search for sensors'), findsOneWidget);
       expect(find.text('Nothing found yet'), findsOneWidget);

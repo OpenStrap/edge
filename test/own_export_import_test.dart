@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -347,6 +348,20 @@ void main() {
     expect(app.vendor, isEmpty);
     expect(out.files.single.problem, isTrue);
     expect(out.journalRows, 0);
+  });
+
+  test('a deflated entry far larger than one read chunk comes out unchanged',
+      () async {
+    final random = Random(1);
+    final body = [
+      for (var i = 0; i < 20000; i++)
+        '2026-11-20,,${random.nextInt(1 << 32)} ${random.nextInt(1 << 32)}',
+    ].join('\n');
+    final zip = _zipOf({'openstrap_journal_1.csv': body});
+    expect(zip.length, greaterThan(2 * 65536));
+    final path = await write('openstrap_export_2026-12-17.zip', zip);
+    final out = await unpackOwnExportZip(path, tmp);
+    expect(await File(out!.single).readAsBytes(), utf8.encode(body));
   });
 
   test('a settings row cut short is refused with its line, not dropped',

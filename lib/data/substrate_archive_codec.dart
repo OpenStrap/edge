@@ -365,9 +365,11 @@ abstract final class SubstrateArchiveCodec {
   /// beats there would resurrect beats the live table deliberately cleared;
   /// taking some of each would splice two beat series.
   static ArchiveBucket merge(ArchiveBucket winner, ArchiveBucket loser) {
+    // Only loser beats are looked up against it.
     final winnerSeconds = <Object?>{
-      for (final t in [winner.onehz, winner.rr])
-        for (var i = 0; i < t.rowCount; i++) t.valueAt('ts_ms', i),
+      if (loser.rr.rowCount > 0)
+        for (final t in [winner.onehz, winner.rr])
+          for (var i = 0; i < t.rowCount; i++) t.valueAt('ts_ms', i),
     };
     return ArchiveBucket(
       _mergeTable(winner.onehz, loser.onehz, onehzOrder, null),
@@ -852,6 +854,18 @@ int _compareValues(Object? a, Object? b) {
   return 0;
 }
 
+bool _isSorted(ArchiveTable t, List<String> order) {
+  final cols = [for (final k in order) t.columns[k]];
+  for (var i = 1; i < t.rowCount; i++) {
+    for (final col in cols) {
+      final c = _compareValues(col?.valueAt(i - 1), col?.valueAt(i));
+      if (c < 0) break;
+      if (c > 0) return false;
+    }
+  }
+  return true;
+}
+
 /// [winnerKeys] null ⇒ the winner's own `ts_ms` values. Both tables are keyed
 /// by their second, `ts_ms` (one device per bucket): a winner second removes
 /// every loser row at it.
@@ -861,6 +875,9 @@ ArchiveTable _mergeTable(
   List<String> order,
   Set<Object?>? winnerKeys,
 ) {
+  // A first archival has nothing to merge and its pages arrive in order. This
+  // runs inside the prune's write transaction, so skip the sort and rebuild.
+  if (loser.rowCount == 0 && _isSorted(winner, order)) return winner;
   winnerKeys ??= <Object?>{
     for (var i = 0; i < winner.rowCount; i++) winner.valueAt('ts_ms', i),
   };

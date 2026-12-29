@@ -139,10 +139,10 @@ void main() {
         EditProfileView(
             initial: const {'sex': 'm'}, onSave: (_) async {}));
     expect(find.byType(ChoiceTiles<String>), findsOneWidget);
-    expect(find.textContaining('Calories use the mean'), findsNothing);
+    expect(find.textContaining('Calories use an average'), findsNothing);
     await t.tap(find.text('Prefer not to say'));
     await t.pump();
-    expect(find.textContaining('Calories use the mean'), findsOneWidget);
+    expect(find.textContaining('Calories use an average'), findsOneWidget);
   });
 
   testWidgets('the sex picker is one row of equal tiles', (t) async {

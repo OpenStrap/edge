@@ -8,6 +8,14 @@ Future<void> _pump(WidgetTester tester, ImportOutcome o) => tester.pumpWidget(
     );
 
 void main() {
+  testWidgets('a damaged file that landed nothing says it is damaged',
+      (tester) async {
+    await _pump(tester,
+        const ImportOutcome(source: 'x', corruptTables: {'hrSample'}));
+    expect(find.text('Part of that file could not be used'), findsOneWidget);
+    expect(find.textContaining('already measured'), findsNothing);
+  });
+
   // A vendor export with only a workouts.csv selected lands 0 days, 0
   // journal rows and 0 lab rows — the headline used to fall all the way
   // through to "0 journal days written" (and, once labs existed, "0 lab
@@ -82,7 +90,7 @@ void main() {
       const ImportOutcome(source: 'Settings CSV', rollupError: 'boom'),
     );
     expect(find.textContaining('Nothing was imported'), findsOneWidget);
-    expect(find.textContaining('updating your trends failed (boom)'),
+    expect(find.textContaining('trends couldn’t be updated (boom)'),
         findsOneWidget);
   });
 

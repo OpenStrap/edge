@@ -172,6 +172,29 @@ void main() {
     b.dispose();
   });
 
+  test('a reset during a reload wins', () async {
+    SharedPreferences.setMockInitialValues({CallBuzzer.prefKey: true});
+    final b = make();
+    final reload = b.reloadFromPrefs();
+    await b.stopForReset();
+    await reload;
+    expect(b.enabled, isFalse);
+    expect(holds, 0);
+    b.dispose();
+  });
+
+  test('a refused time stamp counts as not saved', () async {
+    SharedPreferencesStorePlatform.instance =
+        _Refusing(only: CallBuzzer.sinceKey);
+    SharedPreferences.resetStatic();
+    final b = make();
+    expect(await b.setEnabled(true), isFalse);
+    expect(b.enabled, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(CallBuzzer.prefKey), isFalse);
+    b.dispose();
+  });
+
   test('remembers when the switch last moved, across a restart', () async {
     final a = make();
     await a.setEnabled(true);
@@ -195,10 +218,15 @@ void main() {
 }
 
 class _Refusing extends InMemorySharedPreferencesStore {
-  _Refusing() : super.empty();
+  _Refusing({this.only}) : super.empty();
+
+  /// Refuse this key alone; null refuses every key.
+  final String? only;
   bool refuse = true;
 
   @override
   Future<bool> setValue(String type, String key, Object value) async =>
-      refuse ? false : super.setValue(type, key, value);
+      refuse && (only == null || key.endsWith(only!))
+          ? false
+          : super.setValue(type, key, value);
 }

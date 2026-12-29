@@ -2146,6 +2146,26 @@ void main() {
       expect(await OuraLink.pairedRingRow(), isNull);
     });
 
+    test('drops the key a failed re-pair left for the ring, and no other',
+        () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'oura_pairing_key:$_deviceId': '00112233445566778899aabbccddeeff',
+        'oura_pairing_key:pending-AA:BB:CC:DD:EE:FF':
+            '00112233445566778899aabbccddeeff',
+        'oura_pairing_key:pending-11:22:33:44:55:66':
+            '00112233445566778899aabbccddeeff',
+      });
+      await LocalDb.upsertDevice(
+        id: _deviceId,
+        adapterId: kOura.id,
+        remoteId: 'AA:BB:CC:DD:EE:FF',
+        label: 'Ring',
+      );
+      await OuraLink.forgetRing(_deviceId);
+      expect((await const FlutterSecureStorage().readAll()).keys,
+          ['oura_pairing_key:pending-11:22:33:44:55:66']);
+    });
+
     test('refuses the primary device id outright', () async {
       final ok = await OuraLink.forgetRing(LocalDb.kPrimaryDeviceId);
       expect(ok, isFalse);

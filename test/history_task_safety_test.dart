@@ -1277,6 +1277,30 @@ void main() {
     });
   });
 
+  group('T10e — gen4 CRC baseline is taken when HISTORY_START arrives', () {
+    test('a frame lost while the START is still queued refuses the burst',
+        () async {
+      final r = _Rig(band: BandProfile.gen4);
+      r.claim();
+      r.rx(_historyStart());
+      r.rx(_gen4V24Inner(ts: ts, counter: 1000));
+      final held = r.holdCommit = Completer<void>();
+      r.rx(_historyEnd(expected: 1, token: 0xA100));
+      await pumpEventQueue();
+      r.rx(_historyStart());
+      final bad = buildFrame(_gen4V24Inner(ts: ts + 1, counter: 1001),
+          profile: BandProfile.gen4);
+      bad[bad.length - 1] ^= 0xFF;
+      r.engine.debugReceiveChunk(bad);
+      r.rx(_gen4V24Inner(ts: ts + 2, counter: 1002));
+      r.rx(_historyEnd(expected: 2, token: 0xA200));
+      held.complete();
+      await pumpEventQueue();
+      expect(r.successResults, hasLength(1));
+      expect(r.failureResults, hasLength(1));
+    });
+  });
+
   group('T10d — gen4 CRC refusal survives a bare END re-offer', () {
     test('the same END without a new START is refused again', () async {
       final r = _Rig(band: BandProfile.gen4);

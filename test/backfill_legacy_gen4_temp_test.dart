@@ -98,7 +98,7 @@ void main() {
     final r = await backfillStrainScale(female: false);
     expect(r.bundleDays, 1);
     final row = (await LocalDb.dayResult('2026-07-09'))!;
-    expect(row['algo_version'], kAlgoVersion);
+    expect(row['algo_version'], kStrainRescaleAlgo);
     expect(scalarsOf(row).containsKey('skin_temp_z'), isFalse);
     expect(scalarsOf(row).containsKey('skin_temp_adc'), isFalse);
     expect(await hasTemp('2026-07-09'), isFalse);

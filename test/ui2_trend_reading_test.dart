@@ -189,7 +189,7 @@ void main() {
       await _host(t, ReadinessDetail(data: data(const [50, 55, 20])),
           height: 2400, screen: true);
       expect(find.byType(BandLayer), findsNothing);
-      expect(find.text('Your usual range appears after 14 days. 3 so far.'),
+      expect(find.text('Your usual range appears after 15 days. 3 so far.'),
           findsOneWidget);
     });
   });

@@ -219,6 +219,10 @@ class CoachConfig extends ChangeNotifier {
       _useApple && defaultTargetPlatform == TargetPlatform.iOS;
 
   String _baseUrl = defaultBaseUrl;
+
+  /// The preferences' cache may hold an endpoint the phone refused to store.
+  /// [load] keeps the one in memory then: the cached one belongs to no key.
+  bool _cachedUrlRefused = false;
   CoachApi _api = CoachApi.defaultFor(defaultBaseUrl);
   String _model = '';
   String? _key; // cached in-memory after load
@@ -356,7 +360,9 @@ class CoachConfig extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _useChatGpt = prefs.getBool(_kUseChatGpt) ?? false;
     _useApple = prefs.getBool(_kUseApple) ?? false;
-    _baseUrl = prefs.getString(_kBaseUrl) ?? defaultBaseUrl;
+    if (!_cachedUrlRefused) {
+      _baseUrl = prefs.getString(_kBaseUrl) ?? defaultBaseUrl;
+    }
     _api = switch (prefs.getString(_kApi)) {
       'responses' => CoachApi.responses,
       'chatCompletions' => CoachApi.chatCompletions,
@@ -462,7 +468,34 @@ class CoachConfig extends ChangeNotifier {
   /// Throws if the keychain refuses the write or delete — a caller that reports
   /// "saved" on a key that never reached storage is the same silent loss this
   /// class exists to stop.
+  ///
+  /// One save at a time, its undo included: an undo that ends after a newer
+  /// save would put the old key beside the new endpoint.
   Future<void> save({
+    String? baseUrl,
+    CoachApi? api,
+    String? model,
+    String? apiKey,
+    int? timeoutSeconds,
+    bool? useChatGpt,
+    bool? useApple,
+  }) {
+    final done = _saving.then((_) => _save(
+          baseUrl: baseUrl,
+          api: api,
+          model: model,
+          apiKey: apiKey,
+          timeoutSeconds: timeoutSeconds,
+          useChatGpt: useChatGpt,
+          useApple: useApple,
+        ));
+    _saving = done.catchError((_) {});
+    return done;
+  }
+
+  Future<void> _saving = Future.value();
+
+  Future<void> _save({
     String? baseUrl,
     CoachApi? api,
     String? model,
@@ -474,6 +507,7 @@ class CoachConfig extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     // The key goes first: if the keychain refuses it, nothing else is applied,
     // so the old key never ends up bound to a new endpoint.
+    final previousKey = _key;
     if (apiKey != null) {
       _generation++;
       final k = apiKey.trim();
@@ -526,6 +560,55 @@ class CoachConfig extends ChangeNotifier {
       _keyUnreadable = false;
       _keyUndetermined = false;
     }
+    // Right behind the key: a later write that fails must not leave the new
+    // key bound to the old endpoint.
+    if (baseUrl != null) {
+      final previous = _baseUrl;
+      final previousOrigin = coachEndpointOrigin(previous);
+      _baseUrl = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
+      if (api == null && coachEndpointOrigin(_baseUrl) != previousOrigin) {
+        api = CoachApi.defaultFor(_baseUrl);
+      }
+      try {
+        if (!await prefs.setString(_kBaseUrl, _baseUrl)) {
+          throw StateError('Couldn’t save the endpoint.');
+        }
+        _cachedUrlRefused = false;
+      } catch (_) {
+        // The stored endpoint is still the old one: a new key left beside it
+        // would be sent there. Back to the pair that was saved before.
+        // Both at once, before anything is awaited: a request sent meanwhile
+        // reads the pair from here.
+        // Only a key this save wrote: a load may have read the stored one
+        // meanwhile.
+        final keyChanged = apiKey != null && _key != previousKey;
+        _baseUrl = previous;
+        if (keyChanged) _key = previousKey;
+        _cachedUrlRefused = true;
+        // A refused write still leaves the new endpoint in the preferences'
+        // cache, where a later load would pair it with the old key.
+        try {
+          await prefs.reload();
+          _cachedUrlRefused = false;
+        } catch (_) {/* the first failure is the one to report */}
+        if (keyChanged) {
+          try {
+            await _save(apiKey: previousKey ?? '');
+          } catch (_) {
+            // The first failure is the one to report. No key is the safe pair.
+            _key = null;
+            try {
+              await _save(apiKey: '');
+            } catch (_) {/* the keychain refuses everything */}
+          }
+        }
+        rethrow;
+      }
+    }
+    if (api != null) {
+      _api = api;
+      await prefs.setString(_kApi, api.name);
+    }
     if (useApple != null) {
       // Stored first, and in memory only once that landed: a failed write
       // must not leave this run on Apple while the saved choice says off.
@@ -537,18 +620,6 @@ class CoachConfig extends ChangeNotifier {
     if (useChatGpt != null) {
       _useChatGpt = useChatGpt;
       await prefs.setBool(_kUseChatGpt, useChatGpt);
-    }
-    if (baseUrl != null) {
-      final previousOrigin = coachEndpointOrigin(_baseUrl);
-      _baseUrl = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
-      if (api == null && coachEndpointOrigin(_baseUrl) != previousOrigin) {
-        api = CoachApi.defaultFor(_baseUrl);
-      }
-      await prefs.setString(_kBaseUrl, _baseUrl);
-    }
-    if (api != null) {
-      _api = api;
-      await prefs.setString(_kApi, api.name);
     }
     if (model != null) {
       _model = model.trim();
