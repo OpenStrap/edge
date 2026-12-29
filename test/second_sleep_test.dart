@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -14,6 +15,8 @@ import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/data/activity_store.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/health/health_nap_export.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/l10n/display_text.dart';
 import 'package:openstrap_edge/models/activity_suggestion.dart';
 
 const _day = '2025-06-16';
@@ -124,6 +127,20 @@ void main() {
         store.confirm(n,
             startTs: _at(19, 11), endTs: _at(19, 15), edited: true),
         throwsA(isA<ActivityReviewException>()));
+  });
+
+  test('the notification is translated', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      if (locale.languageCode == 'en') continue;
+      final l = lookupAppLocalizations(Locale(locale.languageCode));
+      for (final text in [
+        'Did you sleep again?',
+        'A possible second sleep is ready to review.',
+      ]) {
+        expect(localizedNotificationText(l, text), isNot(text),
+            reason: locale.languageCode);
+      }
+    }
   });
 
   test('only a confirmed second sleep gets past the 3 h cap', () {

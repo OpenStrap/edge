@@ -5830,6 +5830,8 @@
   "activityCheckTimes": "Проверьте время",
   "activityNapWindow": "Выберите прошедший период от 5 минут до 3 часов.",
   "activityPossibleSecondSleep": "Возможный второй сон",
+  "activitySecondSleepNotificationTitle": "Вы спали ещё раз?",
+  "activitySecondSleepNotificationBody": "Можно проверить возможный второй сон.",
   "activityEditSecondSleep": "Изменить второй сон",
   "activityDiscardSleepTitle": "Это был не сон?",
   "activitySecondSleepWindow": "Выберите прошедший период от 5 минут до 6 часов.",

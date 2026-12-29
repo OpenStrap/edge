@@ -12796,6 +12796,14 @@
   "@activityPossibleSecondSleep": {
     "description": "Title of a detected sleep outside the night that is longer than a nap, waiting for the user to confirm it"
   },
+  "activitySecondSleepNotificationTitle": "Did you sleep again?",
+  "@activitySecondSleepNotificationTitle": {
+    "description": "Notification shown when a sleep of over 3 hours outside the main night was detected."
+  },
+  "activitySecondSleepNotificationBody": "A possible second sleep is ready to review.",
+  "@activitySecondSleepNotificationBody": {
+    "description": "Notification shown when a sleep of over 3 hours outside the main night was detected."
+  },
   "activityEditSecondSleep": "Edit second sleep",
   "@activityEditSecondSleep": {
     "description": "Title of the screen that edits the times of a detected second sleep"

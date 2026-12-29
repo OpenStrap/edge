@@ -12166,6 +12166,8 @@
   "activityCheckTimes": "ตรวจสอบเวลา",
   "activityNapWindow": "เลือกช่วงเวลาที่ผ่านมา ความยาว 5 นาทีถึง 3 ชั่วโมง",
   "activityPossibleSecondSleep": "อาจเป็นการนอนรอบที่สอง",
+  "activitySecondSleepNotificationTitle": "คุณนอนอีกรอบหรือไม่?",
+  "activitySecondSleepNotificationBody": "มีช่วงที่อาจเป็นการนอนรอบที่สองให้ตรวจสอบ",
   "activityEditSecondSleep": "แก้ไขการนอนรอบที่สอง",
   "activityDiscardSleepTitle": "ไม่ใช่การนอนหลับ?",
   "activitySecondSleepWindow": "เลือกช่วงเวลาที่ผ่านมา ความยาว 5 นาทีถึง 6 ชั่วโมง",

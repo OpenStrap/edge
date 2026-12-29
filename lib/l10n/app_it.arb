@@ -3267,6 +3267,8 @@
   "activityCheckTimes": "Controlla gli orari",
   "activityNapWindow": "Scegli una finestra passata tra 5 minuti e 3 ore.",
   "activityPossibleSecondSleep": "Possibile secondo sonno",
+  "activitySecondSleepNotificationTitle": "Hai dormito di nuovo?",
+  "activitySecondSleepNotificationBody": "Un possibile secondo sonno è pronto da rivedere.",
   "activityEditSecondSleep": "Modifica secondo sonno",
   "activityDiscardSleepTitle": "Non era sonno?",
   "activitySecondSleepWindow": "Scegli una finestra passata tra 5 minuti e 6 ore.",

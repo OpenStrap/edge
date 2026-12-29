@@ -2659,6 +2659,8 @@
   "activityCheckTimes": "Zeiten prüfen",
   "activityNapWindow": "Wähle einen vergangenen Zeitraum zwischen 5 Minuten und 3 Stunden.",
   "activityPossibleSecondSleep": "Möglicher zweiter Schlaf",
+  "activitySecondSleepNotificationTitle": "Hast du noch einmal geschlafen?",
+  "activitySecondSleepNotificationBody": "Ein möglicher zweiter Schlaf kann geprüft werden.",
   "activityEditSecondSleep": "Zweiten Schlaf bearbeiten",
   "activityDiscardSleepTitle": "Kein Schlaf?",
   "activitySecondSleepWindow": "Wähle einen vergangenen Zeitraum zwischen 5 Minuten und 6 Stunden.",

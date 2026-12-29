@@ -3200,6 +3200,8 @@
   "activityCheckTimes": "Confira os horários",
   "activityNapWindow": "Escolha um período passado entre 5 minutos e 3 horas.",
   "activityPossibleSecondSleep": "Possível segundo sono",
+  "activitySecondSleepNotificationTitle": "Você dormiu de novo?",
+  "activitySecondSleepNotificationBody": "Um possível segundo sono está pronto para revisão.",
   "activityEditSecondSleep": "Editar segundo sono",
   "activityDiscardSleepTitle": "Não foi sono?",
   "activitySecondSleepWindow": "Escolha um período passado entre 5 minutos e 6 horas.",
