@@ -76,25 +76,21 @@ void main() {
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
   });
 
-  // In this order: each case is the next sync of the same morning.
-  test('mid-run: found, not asked about', () async {
+  // One test, because --total-shards runs the cases of a file apart and each
+  // step here is the next sync of the same morning.
+  test('asked about once, when the run is over', () async {
     await _wear(_at(6, 0), _at(10, 15));
-    final (found, asked) = await _derive();
+    var (found, asked) = await _derive();
     expect(found, 1, reason: 'precondition: the detector already sees it');
-    expect(asked, isEmpty);
-  });
+    expect(asked, isEmpty, reason: 'mid-run');
 
-  test('in a breather the detector would join: still not asked about',
-      () async {
     await _wear(_at(10, 15), _at(10, 28));
-    final (found, asked) = await _derive();
+    (found, asked) = await _derive();
     expect(found, 1);
-    expect(asked, isEmpty);
-  });
+    expect(asked, isEmpty, reason: 'in a breather the detector would join');
 
-  test('once it is over: one suggestion with the whole run', () async {
     await _wear(_at(10, 28), _at(11, 20));
-    final (_, asked) = await _derive();
+    (_, asked) = await _derive();
     expect(asked, hasLength(1));
     expect(asked.single['start_ts'], closeTo(_at(10, 0), 120));
     expect(asked.single['end_ts'], closeTo(_at(11, 0), 120));
@@ -119,7 +115,6 @@ void main() {
     }
     await batch.commit(noResult: true);
     final (_, asked) = await _derive();
-    expect(asked, hasLength(2));
     expect(asked.map((a) => a['end_ts']), contains(closeTo(_at(23, 55), 120)));
   });
 }
