@@ -3177,6 +3177,7 @@
   "activityConfirm": "पुष्टि करें",
   "activityEdit": "बदलें",
   "activityDiscard": "हटाएँ",
+  "activityLogAs": "इस रूप में दर्ज करें",
   "activityChangeSport": "खेल बदलें",
   "activityNotAWorkout": "यह वर्कआउट नहीं है",
   "activityMerge": "एक वर्कआउट में मिलाएँ",
@@ -5009,6 +5010,5 @@
   "healthTools": "टूल",
   "healthCompare": "तुलना करें",
   "healthLogsAndNumbers": "आपकी एंट्री और आपके आँकड़े",
-  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले",
-  "activityLogAs": "इस रूप में दर्ज करें"
+  "healthWhatChangedSub": "कोई भी दिन, आपके सामान्य के मुकाबले"
 }

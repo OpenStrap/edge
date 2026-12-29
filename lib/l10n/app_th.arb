@@ -12111,6 +12111,7 @@
   "activityConfirm": "ยืนยัน",
   "activityEdit": "แก้ไข",
   "activityDiscard": "ไม่เก็บ",
+  "activityLogAs": "บันทึกเป็น",
   "activityChangeSport": "เปลี่ยนกีฬา",
   "@activityChangeSport": {
     "description": "Action on a detected workout: open the editor to pick the right sport (and times)."
@@ -17909,6 +17910,5 @@
   "healthTools": "เครื่องมือ",
   "healthCompare": "เปรียบเทียบ",
   "healthLogsAndNumbers": "บันทึกของคุณและตัวเลขของคุณ",
-  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ",
-  "activityLogAs": "บันทึกเป็น"
+  "healthWhatChangedSub": "วันใดก็ได้เทียบกับปกติของคุณ"
 }

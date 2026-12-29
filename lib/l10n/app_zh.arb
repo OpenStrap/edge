@@ -3175,6 +3175,7 @@
   "activityConfirm": "确认",
   "activityEdit": "编辑",
   "activityDiscard": "舍弃",
+  "activityLogAs": "记录为",
   "activityChangeSport": "更改运动类型",
   "activityNotAWorkout": "不是训练",
   "activityMerge": "合并为一次锻炼",
@@ -5009,6 +5010,5 @@
   "healthTools": "工具",
   "healthCompare": "比较",
   "healthLogsAndNumbers": "你的记录和你的数据",
-  "healthWhatChangedSub": "任意一天与你平时对比",
-  "activityLogAs": "记录为"
+  "healthWhatChangedSub": "任意一天与你平时对比"
 }

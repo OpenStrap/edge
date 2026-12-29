@@ -3232,6 +3232,7 @@
   "activityConfirm": "Conferma",
   "activityEdit": "Modifica",
   "activityDiscard": "Scarta",
+  "activityLogAs": "Registra come",
   "activityChangeSport": "Cambia sport",
   "activityNotAWorkout": "Non è un allenamento",
   "activityMerge": "Unisci in un solo allenamento",
@@ -5009,6 +5010,5 @@
   "healthTools": "Strumenti",
   "healthCompare": "Confronta",
   "healthLogsAndNumbers": "Le tue note e i tuoi numeri",
-  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito",
-  "activityLogAs": "Registra come"
+  "healthWhatChangedSub": "Qualsiasi giorno rispetto al tuo solito"
 }

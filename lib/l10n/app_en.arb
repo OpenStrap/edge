@@ -12698,6 +12698,10 @@
   "activityConfirm": "Confirm",
   "activityEdit": "Edit",
   "activityDiscard": "Discard",
+  "activityLogAs": "Log as",
+  "@activityLogAs": {
+    "description": "Label above up to three sports; tapping one saves the detected workout as that sport"
+  },
   "activityChangeSport": "Change sport",
   "@activityChangeSport": {
     "description": "Action on a detected workout: open the editor to pick the right sport (and times)."
@@ -20690,7 +20694,5 @@
   "healthLogsAndNumbers": "Your logs and your numbers",
   "@healthLogsAndNumbers": {"description": "Short label or question in the reorganised layout: Your logs and your numbers"},
   "healthWhatChangedSub": "Any day against your own usual",
-  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"},
-  "activityLogAs": "Log as",
-  "@activityLogAs": {"description": "Label above up to three sports; tapping one saves the detected workout as that sport"}
+  "@healthWhatChangedSub": {"description": "Short label or question in the reorganised layout: Any day against your own usual"}
 }
