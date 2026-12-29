@@ -996,7 +996,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // whichever night is selected, so on a past night they are not that
       // night's numbers.
       if (d.isLatestNight && !tonightFirst) _tonight(c, p, history),
-      _values(AskCoachRow(d.isLatestNight
+      // A held-over night is the latest one, and still not last night.
+      _values(AskCoachRow(d.day == null || d.day == todayLabel()
           ? (l?.askCoachSleep ?? 'How was last night against my usual?')
           : (l?.askCoachSleepDay(displayDay(d.day, l)) ??
               'How was my sleep on ${displayDay(d.day, l)} against my usual?'))),

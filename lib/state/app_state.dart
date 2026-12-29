@@ -4075,8 +4075,9 @@ class AppState extends ChangeNotifier {
     if (r.verdict != LiveSleepVerdict.ok) return r;
     if (LiveSleepPolicy.isNap(r.onsetSec, r.wakeSec,
         nightEndSec: await _nightEnd(r.dayId))) {
-      // The start stays pending until the user removes the other nap or cancels.
-      if (!await _saveLiveNap(r)) return r.asNapOverlap();
+      // The start stays pending until the user removes the other one or cancels.
+      final verdict = await _saveLiveNap(r);
+      if (verdict != LiveSleepVerdict.ok) return r.refused(verdict);
       if (sleepLiveStart == start) cancelSleepLive();
       try {
         await reanalyzeForNapEdit();
@@ -4094,7 +4095,7 @@ class AppState extends ChangeNotifier {
           requireSubstrate: false);
       return true;
     });
-    if (!stored) return r.asNapOverlap();
+    if (!stored) return r.refused(LiveSleepVerdict.napOverlap);
     final rederived = await _reanalyzeForOverride(r.dayId);
     // A new bedtime recorded while the write was in flight stays.
     if (sleepLiveStart == start) cancelSleepLive();
@@ -4148,18 +4149,38 @@ class AppState extends ChangeNotifier {
     return false;
   }
 
-  /// False when another logged or confirmed nap covers part of the same time,
-  /// and nothing is written. The very same window is already saved.
-  Future<bool> _saveLiveNap(LiveSleepResult r) async {
+  /// Whether a night the user stored on either day [r] touches, or a scored
+  /// one, covers part of its time.
+  Future<bool> _overlapsNight(LiveSleepResult r) async {
+    final startDay =
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000));
+    for (final day in {startDay, r.dayId}) {
+      final n = await LocalDb.getSleepOverride(day);
+      if (n != null &&
+          n['source'] != 'rejected' &&
+          (n['onset_ts'] as num) < r.wakeSec &&
+          (n['offset_ts'] as num) > r.onsetSec) {
+        return true;
+      }
+    }
+    return LocalDb.napOverlapsMainSleep(r.onsetSec, r.wakeSec);
+  }
+
+  /// Not ok when another logged or confirmed nap, or the night, covers part of
+  /// the same time, and nothing is written. The very same window is already
+  /// saved.
+  Future<LiveSleepVerdict> _saveLiveNap(LiveSleepResult r) async {
     return HealthNapExporter.shared.synchronized(() async {
       for (final n in await LocalDb.napEdits(r.dayId)) {
         if (_isKeptNap(n) &&
             n['start_ts'] == r.onsetSec &&
             n['end_ts'] == r.wakeSec) {
-          return true;
+          return LiveSleepVerdict.ok;
         }
       }
-      if (await _overlapsNap(r)) return false;
+      if (await _overlapsNap(r)) return LiveSleepVerdict.napOverlap;
+      // A night can be stored while the nap was being told apart from one.
+      if (await _overlapsNight(r)) return LiveSleepVerdict.nightOverlap;
       await LocalDb.putNapEdit(
           dayId: r.dayId,
           startTs: r.onsetSec,
@@ -4167,7 +4188,7 @@ class AppState extends ChangeNotifier {
           source: 'manual');
       await HealthNapExporter.exportConfirmedNap(
           dayId: r.dayId, startTs: r.onsetSec, endTs: r.wakeSec);
-      return true;
+      return LiveSleepVerdict.ok;
     });
   }
 

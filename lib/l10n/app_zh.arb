@@ -4972,7 +4972,7 @@
   "askCoachSleep": "昨晚和我平时相比怎么样？",
   "askCoachSleepDay": "{day} 我的睡眠和平时相比怎么样？",
   "@askCoachSleepDay": {"placeholders": {"day": {"type": "String"}}},
-  "askCoachStrainDay": "{day} 我的应力和平时相比怎么样？",
+  "askCoachStrainDay": "{day} 我的运动负荷和平时相比怎么样？",
   "@askCoachStrainDay": {"placeholders": {"day": {"type": "String"}}},
   "askCoachRecovery": "为什么我的恢复是 {score}？",
   "askCoachNoRecovery": "为什么我的恢复没有评分？",

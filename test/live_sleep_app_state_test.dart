@@ -1,6 +1,8 @@
 // The live "going to bed" / "I'm awake" taps write the existing manual
 // sleep_override row, before the band has synced anything.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +11,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/health/health_nap_export.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/live_sleep_policy.dart';
 import 'package:openstrap_edge/state/prefs.dart';
@@ -99,6 +102,30 @@ void main() {
     expect(r?.verdict, LiveSleepVerdict.napOverlap);
     expect(app.sleepLiveStart, sec(14, 0));
     expect(await LocalDb.napEdits('2026-12-05'), hasLength(1));
+  });
+
+  test('a nap over a night stored meanwhile is refused and stays pending',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    int sec(int h, int m) =>
+        DateTime(2026, 12, 5, h, m).millisecondsSinceEpoch ~/ 1000;
+    await app.startSleepLive(DateTime(2026, 12, 5, 14));
+    // Hold the nap back until the night is in.
+    final night = Completer<void>();
+    final held = HealthNapExporter.shared.synchronized(() => night.future);
+    final wakeTap = app.endSleepLive(DateTime(2026, 12, 5, 14, 40));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await LocalDb.putSleepOverride(
+        dayId: '2026-12-05',
+        onsetTs: sec(13, 0),
+        offsetTs: sec(14, 20),
+        source: 'manual');
+    night.complete();
+    await held;
+    expect((await wakeTap)?.verdict, LiveSleepVerdict.nightOverlap);
+    expect(app.sleepLiveStart, sec(14, 0));
+    expect(await LocalDb.napEdits('2026-12-05'), isEmpty);
   });
 
   test('a second start keeps the first; wake before start writes nothing',

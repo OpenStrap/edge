@@ -2194,6 +2194,8 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   List<Widget> _overview(BuildContext c, P p) {
     final hero = _hero();
     final l = AppLocalizations.of(c);
+    final startedAt = '${displayDate(c, r.start)}, '
+        '${MaterialLocalizations.of(c).formatTimeOfDay(TimeOfDay.fromDateTime(r.start), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(c))}';
     return [
       if (widget.ghost != null) ...[widget.ghost!, const SizedBox(height: S.x5)],
       if (unsaved) ...[
@@ -2261,9 +2263,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
       ],
       // Not before it is saved: the coach reads the stored sessions.
       if (!unsaved)
-        AskCoachRow(l?.askCoachWorkout(
-                a.displayName(c), displayDate(c, r.start)) ??
-            'How does my ${a.displayName(c)} on ${displayDate(c, r.start)} '
+        // With its start time: a day can hold two of the same activity.
+        AskCoachRow(l?.askCoachWorkout(a.displayName(c), startedAt) ??
+            'How does my ${a.displayName(c)} on $startedAt '
                 'compare with my last few?'),
       ..._body(c, p),
       // Zones belong to any session that banked a split — a lift and a yoga

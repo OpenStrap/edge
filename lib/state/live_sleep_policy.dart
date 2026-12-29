@@ -18,6 +18,9 @@ enum LiveSleepVerdict {
   /// Another nap the user logged or confirmed covers part of it. Nothing is
   /// written and the start stays pending.
   napOverlap,
+
+  /// The same for a nap over the night stored for that time.
+  nightOverlap,
 }
 
 class LiveSleepResult {
@@ -48,9 +51,9 @@ class LiveSleepResult {
   LiveSleepResult asNap() =>
       LiveSleepResult(verdict, onsetSec, wakeSec, dayId, nap: true);
 
-  /// Another nap already covers part of it, so nothing was written.
-  LiveSleepResult asNapOverlap() => LiveSleepResult(
-      LiveSleepVerdict.napOverlap, onsetSec, wakeSec, dayId);
+  /// Something else already covers part of it, so nothing was written.
+  LiveSleepResult refused(LiveSleepVerdict why) =>
+      LiveSleepResult(why, onsetSec, wakeSec, dayId);
 
   LiveSleepResult withScored() => LiveSleepResult(
       verdict, onsetSec, wakeSec, dayId,

@@ -78,6 +78,10 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
           note = l?.napsOverlap ??
               'That overlaps a nap already on this day. '
                   'Remove that one first, rather than counting the same hour twice.';
+        case LiveSleepVerdict.nightOverlap:
+          note = l?.napsOverlapsSleep ??
+              'That overlaps your main sleep, which already counts that time. '
+                  'Log only the part after you got up, or correct the night instead.';
         case LiveSleepVerdict.tooShort:
           note = l?.sleepLiveTooShort ??
               'That was under 10 minutes, so nothing was saved. Cancel it, or keep going.';
