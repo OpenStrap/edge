@@ -15,16 +15,22 @@ const _kOn = 'integration_weather_on';
 
 final _on = ValueNotifier<bool>(false);
 
-/// The switch as last read or set, for a card that comes and goes with it.
+/// The switch, on until the user turns it off, as last read or set, for a card that comes and goes with it.
 /// Call [weatherEnabled] once to fill it in.
 ValueListenable<bool> get weatherSwitch => _on;
 
 Future<bool> weatherEnabled() async =>
-    _on.value = (await SharedPreferences.getInstance()).getBool(_kOn) ?? false;
+    _on.value = (await SharedPreferences.getInstance()).getBool(_kOn) ?? true;
 
-Future<void> setWeatherEnabled(bool on) async {
-  await (await SharedPreferences.getInstance()).setBool(_kOn, on);
+/// False when the phone did not store it: it holds until the app closes, and
+/// an "off" is on again after that.
+Future<bool> setWeatherEnabled(bool on) async {
   _on.value = on;
+  try {
+    return await (await SharedPreferences.getInstance()).setBool(_kOn, on);
+  } catch (_) {
+    return false;
+  }
 }
 
 /// One decimal place: about 11 km, enough for weather, not enough to find a home.
@@ -180,9 +186,13 @@ List<Map<String, Object?>> summarizeWeather(Map forecast, Map? air) {
 }
 
 /// One coarse reading of where the phone is, already rounded, or null without
-/// location permission. Never asks for the permission itself.
+/// location permission. Asks for it when it was never answered: the switch is
+/// on by default, and both callers run because of something the user just did.
 Future<({double lat, double lon})?> _roundedHere() async {
-  final perm = await Geolocator.checkPermission();
+  var perm = await Geolocator.checkPermission();
+  if (perm == LocationPermission.denied) {
+    perm = await Geolocator.requestPermission();
+  }
   if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) {
     return null;
   }

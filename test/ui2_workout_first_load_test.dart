@@ -2,7 +2,7 @@
 //
 // The bug this pins: the builder drew the EMPTY dataset while the load was
 // still running, so a user with sessions and a weight on file was told "No
-// sessions recorded yet" on History and asked to add a weight on Activities,
+// sessions recorded yet" on History,
 // and a start tile tapped in that window opened setup with a null weight.
 
 import 'dart:async';
@@ -71,11 +71,6 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     // No start tiles to tap with a weight that has not been read yet.
     expect(find.byType(StartCard).hitTestable(), findsNothing);
-
-    await t.tap(find.text('Activities'));
-    await t.pump();
-    expect(find.text('Calorie estimates need your weight').hitTestable(),
-        findsNothing);
 
     await t.tap(find.text('History'));
     await t.pump();

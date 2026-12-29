@@ -41,6 +41,7 @@ final _sameOnPurpose = <String>{
   'fr:investigateStressScore',
   'fr:calmBreathingMinutesSemantic',
   'fr:sleepDetailSolRange',
+  'fr:sleepDetailCycleCount',
   // Portuguese: a product name, placeholder-only patterns and units.
   'pt:logFoodPillOpenFoodFacts',
   'pt:metricDetailSlotWithValue',
@@ -70,6 +71,7 @@ final _sameOnPurpose = <String>{
   // the unit's symbol, the same in these languages
   for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh'])
     '$code:bpUnit',
+  'th:bpBandRecovery', // Thai keeps metric names in English
   'it:dataExportFormatDb', // spelled the same in Italian
 };
 

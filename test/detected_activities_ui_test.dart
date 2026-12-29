@@ -142,6 +142,13 @@ void main() {
     expect(repo.items.single.id, 'workout');
     await t.tap(find.text('Not a workout'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
+    expect(repo.items, hasLength(1));
+    await t.tap(find.text('Not a workout'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Discard'));
+    await t.pumpAndSettle();
     expect(repo.items, isEmpty);
     expect(find.text('Nothing to review'), findsOneWidget);
   });
@@ -605,13 +612,14 @@ void main() {
     expect(find.text('Merge into one workout'), findsNothing);
   });
 
-  testWidgets('home card stays up when the count fails to load', (t) async {
+  testWidgets('the list inside a logging screen says when it fails', (t) async {
     await pump(
       t,
       fail: true,
-      home: const Scaffold(body: DetectedActivitiesCard()),
+      home: const Scaffold(
+          body: SingleChildScrollView(
+              child: DetectedActivitiesScreen.inline(ActivityKind.workout))),
     );
-    expect(find.text('Detected activities'), findsOneWidget);
     expect(find.text('Could not load activities. Try again.'), findsOneWidget);
   });
 }

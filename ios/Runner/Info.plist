@@ -183,7 +183,7 @@
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>OpenStrap connects to your wearables and sensors over Bluetooth to sync your health data.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>OpenStrap records your route during a run, ride or walk so you can see it, colored by heart-rate zone, when the workout ends. Recording continues while your screen is locked or you switch apps, but only while a workout is running — it stops the moment you finish. Your route stays on this device unless you send a workout to intervals.icu or export it. If you turn on weather for the coach, your location rounded to about 11 km is used to look it up.</string>
+	<string>OpenStrap records your route during a run, ride or walk so you can see it, colored by heart-rate zone, when the workout ends. Recording continues while your screen is locked or you switch apps, but only while a workout is running — it stops the moment you finish. Your route stays on this device unless you send a workout to intervals.icu or export it. Unless you turn off Weather and air, your location rounded to about 11 km is used to look up the weather.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>When you turn on Calendar in Connected apps, the AI coach can read your upcoming events to plan training and rest around them, and add events you approve.</string>
 	<key>NSCalendarsUsageDescription</key>

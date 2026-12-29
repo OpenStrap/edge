@@ -1,14 +1,17 @@
 // SCRUB + PANEL ON THE HEALTH HRV CHART (Graphs PR phase 5, red tests).
 //
-// The Vitals tab's "Heart rate variability" deep-dive card draws thirty nights
+// An earlier day's "Heart rate variability" deep-dive card draws thirty nights
 // of RMSSD as a line, with no scrub at all on upstream, and the whole card is a
 // tap target that opens Investigate. The fork made this chart scroll-first
 // scrubbable (87f9654f). The chart must read a night under the finger without
 // the card navigating, and the page must still scroll from the chart.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:provider/provider.dart';
 
 import 'support/scrub_surface_laws.dart';
 
@@ -32,16 +35,33 @@ HealthData _data() {
   });
 }
 
+/// One earlier day, so Health can step back to it.
+class _Repo extends LocalRepository {
+  @override
+  Future<Map<String, dynamic>> getToday() async => const {};
+  @override
+  Future<List<String>> availableDays() async => const ['2026-01-01'];
+  @override
+  Future<Map<String, dynamic>> getDayTimeline(String date) async => const {};
+  @override
+  Future<Map<String, dynamic>> getDayLungs(String date) async => const {};
+  @override
+  Future<Map<String, dynamic>> getDayWear(String date) async => const {};
+  @override
+  Future<Map<String, dynamic>> getDayHrv(String date) async =>
+      const {'rmssd': 80};
+}
+
 Future<void> _mount(WidgetTester t, double scale) async {
   phone(t, 390, 640);
-  await t.pumpWidget(scaledApp(
-      scale,
-      Scaffold(
-          body: HealthScreen(
-        data: _data(),
-        vitals: const VitalsData(day: '2026-01-01', days: ['2026-01-01'], hrv: {'rmssd': 80}),
-        tab: 3,
-      ))));
+  final app = AppState.forTesting()..repo = _Repo();
+  addTearDown(app.dispose);
+  await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+      value: app,
+      child: scaledApp(
+          scale, Scaffold(body: HealthScreen(data: _data(), vitals: const VitalsData(day: '2026-01-01', days: ['2026-01-01']))))));
+  await t.pumpAndSettle();
+  await t.tap(find.bySemanticsLabel('Previous day'));
   await t.pumpAndSettle();
   // Controls: the card and its chart frame are on screen.
   expect(find.text('Heart rate variability'), findsWidgets);

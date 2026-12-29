@@ -19,7 +19,7 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft, liveFor;
 import 'package:openstrap_edge/ui2/activity/summary.dart'
-    show ActivityResult, ActivitySummary;
+    show ActivityResult, ActivitySummary, LoggedSet, StrengthLog;
 import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
     show activityHost;
 
@@ -518,6 +518,30 @@ void main() {
       await finish(app);
     });
 
+    test('a strength session keeps the body weight for a dip, not a bench',
+        () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final a = allActivities.firstWhere((a) => a.track == Track.sets);
+      for (final (key, kept) in [('dip', 72.5), ('bench_press', null)]) {
+        final app = AppState.forTesting();
+        final id = 'w4-lift-$key';
+        app.startWorkout(workoutId: id, type: a.typeKey);
+        LiveDraft.begin(a, weightKg: 72.5).put('sets', [
+          {'k': key, 'reps': 5, 'kg': 20.0}
+        ]);
+        await sessionLanded(id);
+        backdate(app, const Duration(minutes: 1));
+        await app.stopWorkout();
+        await settleMs(300);
+        final row = (await sessionRow(id))!;
+        expect(row['load_kg'], isNull);
+        expect(row['body_kg'], kept);
+        await finish(app);
+        LiveDraft.clear();
+      }
+    });
+
     test('a retried stop keeps what the row already holds', () async {
       await Prefs.ensureLoaded();
       addTearDown(LiveDraft.clear);
@@ -673,6 +697,32 @@ void main() {
     await finish(app);
   });
 
+  test('a set write held up past the finish leaves the finished log alone',
+      () async {
+    await Prefs.ensureLoaded();
+    addTearDown(LiveDraft.clear);
+    addTearDown(() => LiveDraft.stored = Future<void>.value());
+    LoggedSet set(int reps) =>
+        LoggedSet('bench_press', reps, loadKg: 40, at: DateTime.now());
+    final app = AppState.forTesting();
+    app.startWorkout(workoutId: 'w4-sets', type: 'weight_training');
+    await sessionLanded('w4-sets');
+    backdate(app, const Duration(minutes: 2));
+    final host = activityHost(app);
+    final slow = Completer<void>();
+    LiveDraft.stored = slow.future;
+    host.onSets!([set(8)]);
+    await host.onFinish!(ActivityResult(activityByName('weight_training')!,
+        start: DateTime.now(),
+        duration: const Duration(minutes: 2),
+        strength: StrengthLog([set(8), set(6)])));
+    slow.complete();
+    await settleMs(300);
+    expect([for (final r in await LocalDb.strengthSets('w4-sets')) r['reps']],
+        [8, 6]);
+    await finish(app);
+  });
+
   // B7: a session finished under a minute with nothing typed is not stored,
   // so the finish has no row to write against and the summary none to rate.
   test('a session finished under a minute hands back no session id and '
@@ -745,6 +795,9 @@ void main() {
       reason: 'the screen is past a minute',
     );
     await t.tap(find.bySemanticsLabel('Finish session'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.text('Finish'));
     for (var i = 0; i < 12; i++) {
       await t.runAsync(() => settleMs(100));
       await t.pump(const Duration(milliseconds: 50));
@@ -758,6 +811,30 @@ void main() {
   });
 
   group('a stop whose write fails', () {
+    test('goes on counting reps; a stop that saves ends the count', () async {
+      final probe = TimerProbe();
+      await probe.run(() async {
+        final app = AppState.forTesting()..countRepsEnabled = true;
+        app.startWorkout(workoutId: 'w4-reps', type: 'weight_training');
+        await sessionLanded('w4-reps');
+        backdate(app, const Duration(minutes: 5));
+        app.countReps('barbell_curl', (_) {});
+        expect(app.debugCountingReps, isTrue);
+        final restore = await breakSessionWrites();
+        final stop = app.stopWorkout();
+        await expectLater(stop, throwsA(anything));
+        expect(app.debugCountingReps, isTrue, reason: 'same workout, resumed');
+
+        await restore();
+        await app.stopWorkout();
+        expect(app.activeWorkout, isNull);
+        expect(app.debugCountingReps, isFalse);
+        app.startWorkout(workoutId: 'w4-reps2', type: 'weight_training');
+        expect(app.debugCountingReps, isFalse, reason: 'not the next workout');
+        await finish(app);
+      });
+    });
+
     test('stays live and rethrows, with the teardown undone: tick, display and '
         'route recorder resumed, the Live Activity left running, nothing '
         'exported or bumped',
@@ -1038,4 +1115,99 @@ void main() {
       await finish(app);
     });
   });
+
+  group('ended away from the live screen', () {
+    Future<Object?> privateAfterStop(String type, {bool? draft}) async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-priv', type: type);
+      await sessionLanded('w4-priv');
+      backdate(app, const Duration(minutes: 2));
+      if (draft != null) {
+        // The draft has to belong to the backdated start: move it back.
+        app.activeWorkout = backdated(app.activeWorkout!, Duration.zero);
+        LiveDraft.begin(activityByName(type)!, private: draft).put('sets', [1]);
+      }
+      await app.stopWorkout();
+      await settleMs(300);
+      final v = (await sessionRow('w4-priv'))!['private'];
+      await finish(app);
+      return v;
+    }
+
+    test('a private-by-default session with no draft is stored private',
+        () async => expect(await privateAfterStop('intimacy'), 1));
+    test('setup\'s private toggle is stored with the row',
+        () async => expect(await privateAfterStop('walking', draft: true), 1));
+    test('private switched off on setup stays off',
+        () async => expect(await privateAfterStop('intimacy', draft: false), 0));
+
+    test('Finish on a screen whose session already ended saves its sets',
+        () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      final a = activityByName('weight_training')!;
+      app.startWorkout(workoutId: 'w4-ext', type: a.typeKey);
+      await sessionLanded('w4-ext');
+      backdate(app, const Duration(minutes: 2));
+      final draft = LiveDraft.begin(a);
+      app.activeWorkout!.maxHrSeen = 150;
+      final host = activityHost(app);
+      await app.stopWorkout();
+      // A session started since must not be stopped by it.
+      app.startWorkout(workoutId: 'w4-next', type: 'walking');
+      await sessionLanded('w4-next');
+      final next = LiveDraft.begin(activityByName('walking')!);
+      expect(LiveDraft.readAs(draft, () => host.feed!()).maxHr, 150,
+          reason: 'the old screen keeps its own tallies');
+      final result = ActivityResult(a,
+          start: DateTime.now(),
+          duration: const Duration(minutes: 9),
+          strength: StrengthLog(
+              [LoggedSet('bench_press', 5, loadKg: 60, at: DateTime.now())]));
+      final saved =
+          await LiveDraft.readAs(draft, () => host.onFinish!(result));
+      expect(next.data['session_id'], isNull,
+          reason: 'the old id stays off the newer draft');
+      expect(LiveDraft.current, same(next));
+      expect(saved.sessionId, 'w4-ext');
+      expect(saved.duration.inMinutes, 2, reason: 'the stop\'s clock');
+      expect(await LocalDb.strengthSets('w4-ext'), hasLength(1));
+      expect(app.activeWorkout?.workoutId, 'w4-next');
+      await finish(app);
+    });
+
+    test('one host used for two sessions finishes the second as itself',
+        () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      final a = activityByName('walking')!;
+      final host = activityHost(app);
+      Future<(String, String?)> run() async {
+        expect(await host.onStart!(a), isTrue);
+        final id = app.activeWorkout!.workoutId!;
+        await sessionLanded(id);
+        backdate(app, const Duration(minutes: 2));
+        final draft = LiveDraft.begin(a);
+        final saved = await LiveDraft.readAs(
+            draft,
+            () => host.onFinish!(ActivityResult(a,
+                start: DateTime.now(), duration: const Duration(minutes: 2))));
+        LiveDraft.clear();
+        return (id, saved.sessionId);
+      }
+
+      final (first, firstSaved) = await run();
+      expect(firstSaved, first);
+      final (second, secondSaved) = await run();
+      expect(second, isNot(first));
+      expect(secondSaved, second);
+      expect(app.activeWorkout, isNull);
+      await finish(app);
+    });
+  });
 }
+

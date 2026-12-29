@@ -20,7 +20,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../screens/metric_detail.dart' show detailScaffold;
 import '../screens/slot_scrub.dart';
 import '../ui2.dart';
-import 'catalogue.dart' show ExerciseDef, exerciseByKey;
+import 'catalogue.dart' show ExerciseDef, exerciseByKey, wholeBodyLifts;
 import 'exercise_figure.dart';
 import 'exercise_icon.dart';
 import 'summary.dart';
@@ -38,7 +38,10 @@ const kProgressChartSessions = 30;
 class ExerciseSession {
   final DateTime at;
   final StrengthLog log;
-  const ExerciseSession(this.at, this.log);
+
+  /// Body weight on file when the session began; null when it was not kept.
+  final double? bodyKg;
+  const ExerciseSession(this.at, this.log, {this.bodyKg});
 
   /// Heaviest set that carried a load; null for a bodyweight session.
   LoggedSet? get heaviest => log.topSet;
@@ -46,7 +49,9 @@ class ExerciseSession {
   /// Best 1RM estimate over the sets short enough to estimate one from.
   LoggedSet? get bestOneRepMax => _best(
       log.sets.where((s) => s.loadKg != null && s.reps <= kOneRepMaxReps),
-      oneRepMax);
+      (s) => oneRepMax(s, bodyKg: bodyKg));
+
+  double? get oneRepMaxKg => oneRepMax(bestOneRepMax, bodyKg: bodyKg);
 
   /// Most reps in a set with no load on it.
   LoggedSet? get mostReps => _best(
@@ -96,7 +101,7 @@ class ExerciseProgress {
   }
 
   ExerciseSession? get bestOneRepMax =>
-      _best(sessions, (s) => oneRepMax(s.bestOneRepMax));
+      _best(sessions, (s) => s.oneRepMaxKg);
   ExerciseSession? get mostVolume => _best(sessions, (s) => s.volumeKg);
   ExerciseSession? get mostReps =>
       _best(sessions, (s) => s.mostReps?.reps.toDouble());
@@ -107,6 +112,7 @@ class ExerciseProgress {
 List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
   final byKey = <String, Map<Object?, List<LoggedSet>>>{};
   final starts = <Object?, DateTime>{};
+  final bodies = <Object?, double?>{};
   for (final r in rows) {
     final key = r['exercise_key'] as String?;
     final ts = (r['session_ts'] as num?)?.toInt();
@@ -115,6 +121,7 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
     final id = r['session_id'];
     final at = starts.putIfAbsent(
         id, () => DateTime.fromMillisecondsSinceEpoch(ts * 1000));
+    bodies[id] = (r['body_kg'] as num?)?.toDouble();
     // The set editor accepts 0 kg. Nothing on the bar is a bodyweight set, and
     // one null here keeps the records, the wording and the volume note agreeing.
     final kg = (r['load_kg'] as num?)?.toDouble();
@@ -127,7 +134,8 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
     for (final e in byKey.entries)
       ExerciseProgress(e.key, [
         for (final s in e.value.entries)
-          ExerciseSession(starts[s.key]!, StrengthLog(s.value)),
+          ExerciseSession(starts[s.key]!, StrengthLog(s.value),
+              bodyKg: bodies[s.key]),
       ]),
   ]..sort((a, b) => b.sessions.last.at.compareTo(a.sessions.last.at));
 }
@@ -438,7 +446,7 @@ Widget _exerciseRow(
             Text(name,
                 style:
                     F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
-            Text(sub, style: F.over.copyWith(color: p.ink3)),
+            Text(sub, style: F.cap.copyWith(color: p.ink3)),
           ]),
         ),
         Icon(LucideIcons.chevronRight, size: 18, color: p.ink3),
@@ -488,12 +496,12 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
   double display(double kg) => u?.weightValue(kg) ?? kg;
 
   final spacing = l?.strengthProgressSpacing ??
-      'One slot per session, evenly spaced, however many days lie between '
-          'them.';
+      'One per session, not per day.';
   final volumeNote = l?.workoutTonnageFootnoteIntro ??
       'Reps × load over the sets you logged with a weight. ';
   // Said under the records, not on the chart: one session draws no chart, and
   // the record or the history below may hold a floor the chart does not reach.
+  final added = wholeBodyLifts.contains(e.key);
   final partial = e.loaded && all.any((s) => s.log.hasUnloadedSets);
 
   return [
@@ -513,7 +521,7 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
             if (e.bestOneRepMax case final s?)
               (
                 l?.strengthProgressOneRepMax ?? '1RM estimate',
-                _whole(c, oneRepMax(s.bestOneRepMax)!, u),
+                '${added ? '+' : ''}${_whole(c, s.oneRepMaxKg!, u)}',
                 '${_setText(c, s.bestOneRepMax!, u)} · ${displayDate(c, s.at)}',
               ),
             if (e.mostVolume case final s?)
@@ -543,11 +551,20 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
                 'fewer, not a lift you did.',
         style: F.cap.copyWith(color: p.ink3),
       ),
+      if (added) ...[
+        const SizedBox(height: S.x2),
+        Text(
+          l?.strengthProgressOneRepMaxAddedNote ??
+              'It counts your body weight at the time and shows the weight '
+                  'you could add.',
+          style: F.cap.copyWith(color: p.ink3),
+        ),
+      ],
     ],
     if (partial) ...[
       const SizedBox(height: S.x2),
       Text(
-        '$volumeNote${l?.workoutTonnageFootnotePartial ?? 'Sets logged without one are not in it, so this is a floor rather than a total. '}'
+        '$volumeNote${l?.workoutTonnageFootnotePartial ?? 'Sets logged without a weight are not counted, so the real total may be higher. '}'
             .trimRight(),
         style: F.cap.copyWith(color: p.ink3),
       ),

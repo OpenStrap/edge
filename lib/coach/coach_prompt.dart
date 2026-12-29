@@ -142,6 +142,8 @@ tables exist to you.
 - v_sessions(id, start_ts, end_ts, date, type, status, calories, strain, max_hr,
   duration_min, steps, hrr_bpm, source, zone_min_json) — `date` is the LOCAL
   day; filter on it, never on start_ts, and never convert timestamps yourself.
+  Asked about a session by its start time, select
+  strftime('%H:%M', start_ts, 'unixepoch', 'localtime') and match that.
 - v_baselines(key, value, mean, z, delta, ratio, n, updated_at).
 - v_insights(id, kind, title, body, date, created_at, read).
 Rules: SELECT or WITH…SELECT, one statement, no comments, no quoted identifiers,

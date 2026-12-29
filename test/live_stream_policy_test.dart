@@ -79,6 +79,12 @@ void main() {
     test('background gait workout: HR stays, IMU off pending measurement', () {
       expect(_gen5(const LiveStreamOwners(activeWorkout: true)), _hrOnly);
     });
+    test('rep counting adds IMU, and the marginal-radio fallback masks it', () {
+      const o = LiveStreamOwners(activeWorkout: true, repCounting: true);
+      expect(_gen5(o), _both);
+      expect(_gen5(o, fallback: true), _hrOnly);
+    });
+
     test('an hr hold owns HR only, background too', () {
       expect(
         _gen5(const LiveStreamOwners(hrHold: true)),

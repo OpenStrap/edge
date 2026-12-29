@@ -120,6 +120,10 @@ import FoundationModels
     if let registrar = registry.registrar(forPlugin: "HealthKitSleepWriter") {
       HealthKitSleepWriter.register(messenger: registrar.messenger())
     }
+    // HealthKit minute heart-rate batch save. See HealthKitHeartRateWriter.swift.
+    if let registrar = registry.registrar(forPlugin: "HealthKitHeartRateWriter") {
+      HealthKitHeartRateWriter.register(messenger: registrar.messenger())
+    }
     // HealthKit RMSSD replace (iOS 27+). See HealthKitRmssdWriter.swift.
     if let registrar = registry.registrar(forPlugin: "HealthKitRmssdWriter") {
       HealthKitRmssdWriter.register(messenger: registrar.messenger())
