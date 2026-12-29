@@ -98,7 +98,8 @@ void main() {
         RoutePoint(seq: i, tsMs: t0 + i * 1000, lat: 0, lng: i * 1e-4, alt: alt);
     final c = routeClimb(
         [at(0, null), at(1, 900), at(2, 910), at(3, null), at(4, 905)])!;
-    expect(c.alt, [900, 910, 905]);
+    // Unplaceable on a chart that spreads them evenly.
+    expect(c.alt, isEmpty);
     expect(c.up, 10);
     expect(c.down, 5);
     expect(routeClimb([at(0, 900), at(1, null)]), isNull);

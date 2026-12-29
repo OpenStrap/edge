@@ -173,7 +173,11 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
     if (e.isEmpty) {
       _logFood();
     } else {
-      e.sort((a, b) => (a.atTs ?? 0).compareTo(b.atTs ?? 0));
+      // By day first: an imported entry has a day but no time.
+      e.sort((a, b) => switch (a.date.compareTo(b.date)) {
+            0 => (a.atTs ?? 0).compareTo(b.atTs ?? 0),
+            final d => d,
+          });
       _editFood(e.last);
     }
   }
