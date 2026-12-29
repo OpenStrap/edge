@@ -13124,6 +13124,7 @@ class DerivationEngine {
       date: inp.date,
       dayEndSec: inp.dayEndSec,
       dataNowSec: inp.dataNowSec,
+      askEdgeSec: inp.napDataEdgeSec,
     );
     // [] means "ran, found nothing" (the 1-min columns read it as a measured
     // 0). When detection was skipped write an explicit null, not an absent key:
@@ -13211,6 +13212,8 @@ class DerivationEngine {
     required String date,
     required int dayEndSec,
     required int dataNowSec,
+    // How far the data reaches while more can still arrive; null holds nothing.
+    int? askEdgeSec,
   }) {
     try {
       final n = s.length;
@@ -13322,6 +13325,13 @@ class DerivationEngine {
       String sugId(int startSec) => '$date:$startSec';
       if (bouts.isNotEmpty) {
         for (final b in bouts) {
+          // The detector joins effort that resumes within restBridgeMaxS, so a
+          // bout this fresh may still be going. Asked now, "yes" saves a cut
+          // workout and the rest of it is never offered.
+          if (askEdgeSec != null &&
+              askEdgeSec - b.endSec <= ana.AutoWorkoutDetector.restBridgeMaxS) {
+            continue;
+          }
           toPersist.add({
             'id': sugId(b.startSec),
             'date': date,
@@ -13907,7 +13917,8 @@ class _DayBlocksInput {
   final int dayEndSec;
   final int dataNowSec;
 
-  /// [dataNowSec] while more data can still arrive, else null. See `_attachNaps`.
+  /// [dataNowSec] while more data can still arrive, else null. See `_attachNaps`
+  /// and `_computeWorkouts`.
   final int? napDataEdgeSec;
 
   /// See `PreparedDerivationDay.tonightSleepOnsetSec`. 0 = none.
