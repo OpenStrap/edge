@@ -130,6 +130,16 @@ void main() {
     });
   });
 
+  test('added weight on a bodyweight lift is a record, but not a 1RM', () {
+    final e = strengthProgressFrom([
+      _row(1, 8, null, key: 'pull_up'),
+      _row(8, 5, 20, key: 'pull_up'),
+    ]).single;
+    expect(e.heaviest!.heaviest!.loadKg, 20);
+    expect(e.mostReps!.mostReps!.reps, 8);
+    expect(e.bestOneRepMax, isNull);
+  });
+
   test('a pictogram matches the movement, not a word inside another', () {
     expect({
       for (final e in exerciseLibrary)
@@ -366,6 +376,15 @@ void main() {
             loader: _rows([_row(1, 5, 100)])));
     expect(find.byType(ChartFrame), findsNothing);
     expect(find.text('100 kg × 5'), findsWidgets);
+  });
+
+  testWidgets('weight added to the body is written with a plus', (t) async {
+    await _pump(
+        t,
+        ExerciseProgressScreen('pull_up',
+            loader: _rows([_row(1, 5, 20, key: 'pull_up')])));
+    expect(find.text('+20 kg × 5'), findsWidgets);
+    expect(find.textContaining('1RM'), findsNothing);
   });
 
   testWidgets('the list opens an exercise', (t) async {

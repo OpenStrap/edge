@@ -221,7 +221,7 @@ String _reps(AppLocalizations? l, int n) =>
 String _setText(BuildContext c, LoggedSet s, UnitsController? u) =>
     s.loadKg == null
         ? _reps(AppLocalizations.of(c), s.reps)
-        : '${loadText(c, s.loadKg!, u)} × ${s.reps}';
+        : '${loadSign(s.exerciseKey)}${loadText(c, s.loadKg!, u)} × ${s.reps}';
 
 /// A volume or an estimate: whole units, grouped.
 String _whole(BuildContext c, double kg, UnitsController? u) =>
@@ -583,7 +583,8 @@ List<Widget> exerciseProgressBody(BuildContext c, ExerciseProgress e) {
           bars: false,
           footnote: spacing,
           value: (s) => s.heaviest == null ? null : display(s.heaviest!.loadKg!),
-          say: (s) => loadText(c, s.heaviest!.loadKg!, u)),
+          say: (s) =>
+              '${loadSign(e.key)}${loadText(c, s.heaviest!.loadKg!, u)}'),
       const SizedBox(height: S.x3),
       _chart(c, shown,
           title: l?.strengthProgressVolume ?? 'Volume',
