@@ -2848,8 +2848,11 @@ class DeviceDetailView extends StatelessWidget {
                             chevron: false),
                         Divider(color: p.line, height: 1),
                       ],
-                      // The every-day card above already describes wearables.
-                      if (slotDeviceOf(s)?.slot != DeviceSlot.everyDay) ...[
+                      // The every-day card above already describes wearables,
+                      // and a scale's switch says what its weight does.
+                      if (slotDeviceOf(s)?.slot != DeviceSlot.everyDay &&
+                          s.family != kMiScale2.id &&
+                          s.family != kMiScaleComposition.id) ...[
                         SetRow(LucideIcons.database, C.teal,
                             l?.devicesWhatItDoes ?? 'What it does',
                             sub: s.tier == null
