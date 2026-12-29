@@ -190,10 +190,10 @@ enum Movement {
 /// "leg curl" above "curl", "calf press" above "press".
 final _byName = <(RegExp, Movement)>[
   for (final (pattern, movement) in const [
-    (r'push-?ups?', Movement.pushUp),
+    (r'push-?ups?|burpee', Movement.pushUp),
     (r'(pull|chin|muscle)[- ]?ups?', Movement.pullUp),
     (r'\bdips?\b', Movement.dip),
-    (r'plank', Movement.plank),
+    (r'plank|mountain climber', Movement.plank),
     (r'hanging (leg|knee) raise|toes-to-bar', Movement.legRaise),
     (r'calf', Movement.calfRaise),
     (r'crunch|sit-up|twist|leg raise|woodchop|rotation|rotary|pallof|side bend|dragon flag|\bv-up',
