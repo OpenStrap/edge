@@ -711,7 +711,8 @@ class WrapWriter {
     final lift = b.exercise.labelFor(l.localeName);
     return _Draft('lift', W.blue, l.wrapLiftedX(_load(b.kg)),
         (_) => plates(rows: [row(b.firstDay, b.firstKg), row(b.day, b.kg)]),
-        body: l.wrapLiftBody(lift, _day(b.day), _cap(_month(b.firstDay.month)), _load(b.firstKg)),
+        body: l.wrapLiftBody(lift, _day(b.day), _cap(_month(b.firstDay.month)),
+            _load(b.firstKg).replaceAll(' ', '\u00a0')),
         wipe: Wipe.down,
         moment: Moment(_load(b.kg), lift, (_) => plates(rows: [row(b.day, b.kg)])));
   }

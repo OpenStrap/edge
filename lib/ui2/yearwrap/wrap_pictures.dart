@@ -292,7 +292,7 @@ Picture plates({required List<BarRow> rows}) => (p, o) {
         final y0 = (big ? .66 : .2) * o.h;
         final full = big ? math.min(o.h * .5, 240.0) : math.min(o.h * .26, 125.0);
         final k = easeOut(seg(o.t, .1 + r * .5, .7 + r * .5));
-        final sag = big ? 16.0 : 4.0, y = lerp(-160, y0, k);
+        final sag = big ? 16.0 : 4.0, y = lerp(r == 0 ? -160 : o.h + 160, y0, k);
         double f(double x) => y + sag * (math.pow((x - 195) / 195, 2) - .4);
         p.ribbon(curveTrack((s) {
           final x = lerp(big ? -10 : 52, big ? 400 : 338, s);
