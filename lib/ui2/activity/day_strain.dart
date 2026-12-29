@@ -63,6 +63,9 @@ class DayStrainData {
   /// number the maths saw.
   final num? maxHrUsed;
 
+  /// Whether [maxHrUsed] is the maximum the user typed, not the age estimate.
+  final bool maxHrEntered;
+
   /// TS-04 — which anchors THIS day's zone bars were binned on: 'karvonen'
   /// (observed ceiling + measured resting HR), 'observed' (measured ceiling
   /// only) or 'tanaka' (the age estimate). The bar's footnote states what the
@@ -95,6 +98,7 @@ class DayStrainData {
     this.strain,
     this.zoneMin,
     this.maxHrUsed,
+    this.maxHrEntered = false,
     this.zoneSource,
     this.zoneMaxHr,
     this.zoneLowerBpm,
@@ -200,6 +204,7 @@ class DayStrainData {
       strain: (s['strain'] as num?)?.toDouble(),
       zoneMin: zoneMin,
       maxHrUsed: s['max_hr_used'] as num?,
+      maxHrEntered: s['max_hr_source'] == 'entered',
       zoneSource: s['zone_source'] as String?,
       zoneMaxHr: s['zone_max_hr'] as num?,
       zoneLowerBpm: switch (s['zone_lower_bpm']) {
@@ -472,7 +477,11 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
         [
           l?.dayStrainInputsBase ??
               'How hard your heart worked while awake, by minutes in each heart-rate zone, on a 0–21 scale.',
-          if (max != null)
+          if (max != null && d.maxHrEntered)
+            l?.dayStrainInputsMaxHrEntered(max.round()) ??
+                'Strain uses the maximum heart rate you entered, '
+                    '${max.round()} bpm.'
+          else if (max != null)
             l?.dayStrainInputsMaxHr(max.round()) ??
                 'It assumes a maximum of ${max.round()} bpm, estimated '
                     'from your age, not measured.',
@@ -481,6 +490,7 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
           // two different ceilings on one screen with nothing saying so is
           // exactly the defect TS-03a removed.
           if (max != null &&
+              !d.maxHrEntered &&
               (d.zoneSource == 'karvonen' || d.zoneSource == 'observed'))
             l?.dayStrainInputsMeasuredCeilingNote ??
                 'The zone bar uses your measured maximum. Strain uses the estimate.',

@@ -1997,6 +1997,7 @@ class LocalRepositoryImpl extends LocalRepository {
         'min': (hrStats?['min'] as num?)?.toInt(),
       },
       'max_hr_used': maxHrUsed,
+      'max_hr_source': b['max_hr_source'],
       // TS-04 — which two numbers THIS day's zone bars were binned on:
       // 'karvonen' (observed ceiling + measured resting HR), 'observed'
       // (measured ceiling, resting-HR history still too short) or 'tanaka'
@@ -3089,6 +3090,7 @@ class LocalRepositoryImpl extends LocalRepository {
         observedCeilingBpm: a.observedCeilingBpm,
         restingHrHistory: a.restingHrHistory,
         manualZoneLowerBpm: manualZoneBoundsFromProfile(getProfileMap()),
+        enteredMaxHr: enteredMaxHrFromProfile(getProfileMap()),
       );
 
   /// The two anchors [trainingZones] needs, read once per call chain.
@@ -3213,6 +3215,7 @@ class LocalRepositoryImpl extends LocalRepository {
   int? _profileMaxHr(String? deviceFamily) => estimatedMaxHr(
         (getProfileMap()?['age'] as num?),
         deviceFamily,
+        entered: enteredMaxHrFromProfile(getProfileMap()),
       )?.round();
 
   /// Which strap measured [startTs, endTs] — the `device_family` the ingest
@@ -5230,6 +5233,7 @@ class LocalRepositoryImpl extends LocalRepository {
       observedCeilingBpm: ceiling?.bpm,
       restingHrHistory: rhrHistory,
       manualZoneLowerBpm: manualZoneBpm,
+      enteredMaxHr: enteredMaxHrFromProfile(getProfileMap()),
     );
     final measured = zonesAreMeasured(set?.source);
     // WHY there are no edges. This screen printed "Without your age or a strap
@@ -5254,7 +5258,7 @@ class LocalRepositoryImpl extends LocalRepository {
     final distributionNote = distribution != null
         ? null
         : zonesNote ??
-              (set!.source == 'tanaka'
+              (set!.source == 'tanaka' || set.source == 'entered'
                   // The ceiling's OWN reason outranks "no hard session yet" —
                   // on all three real databases it refused for an unstamped
                   // strap, which a hard session cannot fix.

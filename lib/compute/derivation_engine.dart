@@ -4290,6 +4290,7 @@ class DerivationEngine {
       try {
         seeded = await seedQuietHrrHistoryOnce(
           ageYears: profile.ageYears,
+          enteredMaxHr: profile.enteredMaxHr,
           manualRestingHr: profile.restingHrManual?.toDouble(),
         );
         if (seeded > 0) _log('[derive] quiet_hrr seed: $seeded day(s)');
@@ -10393,7 +10394,8 @@ class DerivationEngine {
     // `dailyEnergy`'s flex gate is a fraction of HRmax, so an absent ceiling is
     // an absent gate — the whole triple abstains rather than bill a day against
     // some other strap's number. See hr_max.dart.
-    final hrmax = estimatedMaxHr(profile.ageYears, deviceFamily);
+    final hrmax = estimatedMaxHr(profile.ageYears, deviceFamily,
+        entered: profile.enteredMaxHr);
     if (hrmax == null) return null;
     final heightCm = profile.heightCm;
     if (heightCm == null) return null;
@@ -11316,7 +11318,8 @@ class DerivationEngine {
     final sex = profile.sex?.toLowerCase();
     // ONE definition (hr_max.dart): null when the age is unknown or not a
     // plausible age.
-    final hrMax = estimatedMaxHr(profile.ageYears, daySub.deviceFamily);
+    final hrMax = estimatedMaxHr(profile.ageYears, daySub.deviceFamily,
+        entered: profile.enteredMaxHr);
     final rhrForTrimp = restingHr ?? profile.restingHrManual?.toDouble();
     // THIS user's quiet-waking level, from PRIOR days only — the same list the
     // pure pipeline got, through the same analytics call, so both halves price

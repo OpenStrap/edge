@@ -36,6 +36,7 @@ import 'ed2b_stream_diagnostics.dart';
 import 'night_rr_state.dart';
 import 'hr_max.dart'
     show
+        enteredMaxHrFromProfile,
         estimatedMaxHr,
         manualZoneBoundsFromProfile,
         smoothedMaxHr,
@@ -1317,7 +1318,8 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final sex = (prof['sex'] as String?)?.toLowerCase();
   // ONE definition (hr_max.dart). Null without an age, which takes
   // TRIMP/strain/calories with it. Zones do not need it (`zoneSet` below).
-  final hrMax = estimatedMaxHr(age, d.deviceFamily);
+  final enteredMaxHr = enteredMaxHrFromProfile(prof);
+  final hrMax = estimatedMaxHr(age, d.deviceFamily, entered: enteredMaxHr);
   // TS-04 — THE zone set (hr_max.dart). Karvonen %HRR between the OBSERVED
   // ceiling and the 28-day median resting HR once both exist; %HRmax off the
   // age estimate until then, which is exactly what this line used to do alone.
@@ -1330,6 +1332,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     observedCeilingBpm: d.observedHrCeilingBpm,
     restingHrHistory: d.rhrHistory,
     manualZoneLowerBpm: manualZoneBoundsFromProfile(prof),
+    enteredMaxHr: enteredMaxHr,
   );
   // No night of its own: the user's typed resting HR, then the median of
   // their own recent nights, so a band worn all day still gets a strain.
@@ -2036,6 +2039,8 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     'sleep': sleep,
     'zones': hrZones,
     'max_hr_used': hrMax,
+    // Only when it is the user's own figure: absent means the age estimate.
+    if (enteredMaxHr != null) 'max_hr_source': 'entered',
     // TS-04 — WHICH ANCHORS the `zones` block above was binned on, stored with
     // the bins so a later reader can never present them as something they are
     // not. 'karvonen' = observed ceiling + measured resting HR, 'observed' =

@@ -24,6 +24,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../compute/hr_max.dart' show plausibleMaxHr;
 import '../../compute/profile.dart'
     show plausibleAgeYears, plausibleHeightCm, plausibleWeightKg;
 import '../../data/off_lookup.dart';
@@ -2308,6 +2309,8 @@ class _EditProfileViewState extends State<EditProfileView> {
       TextEditingController(text: _u.heightField(widget.initial['height_cm'] as num?));
   late final _weight =
       TextEditingController(text: _u.weightField(widget.initial['weight_kg'] as num?));
+  late final _maxHr =
+      TextEditingController(text: _s(widget.initial['max_hr']));
   late String? _sex = (widget.initial['sex'] as String?)?.toLowerCase();
 
   /// The metric values the height/weight fields were last filled from, so an
@@ -2329,14 +2332,14 @@ class _EditProfileViewState extends State<EditProfileView> {
   /// What the form was last filled from, to tell an edit apart on the way out.
   late final List<String?> _clean;
   List<String?> get _fields =>
-      [_name.text, _age.text, _height.text, _weight.text, _sex];
+      [_name.text, _age.text, _height.text, _weight.text, _sex, _maxHr.text];
   bool get _dirty => !listEquals(_fields, _clean);
 
   @override
   void initState() {
     super.initState();
     _clean = _fields;
-    for (final t in [_name, _age, _height, _weight]) {
+    for (final t in [_name, _age, _height, _weight, _maxHr]) {
       t.addListener(() => setState(() {}));
     }
     if (widget.onImport == null) return;
@@ -2408,6 +2411,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     _age.dispose();
     _height.dispose();
     _weight.dispose();
+    _maxHr.dispose();
     super.dispose();
   }
 
@@ -2425,10 +2429,13 @@ class _EditProfileViewState extends State<EditProfileView> {
     final age = Typed.of(_age.text);
     final height = Typed.of(_height.text);
     final weight = Typed.of(_weight.text);
+    final maxHr = Typed.of(_maxHr.text);
+    final maxHrName = l?.settingsMaxHrFieldName ?? 'Maximum heart rate';
     final bad = [
       if (age.bad) (l?.settingsAgeFieldLabel ?? 'Age'),
       if (height.bad) uiText(context, _u.heightLabel),
       if (weight.bad) uiText(context, _u.weightLabel),
+      if (maxHr.bad) maxHrName,
     ];
     if (bad.isNotEmpty) {
       sayUnreadable(context, bad);
@@ -2453,6 +2460,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         uiText(context, _u.heightLabel),
       if (weightKg != null && !plausibleWeightKg(weightKg))
         uiText(context, _u.weightLabel),
+      if (maxHr.value case final m? when !plausibleMaxHr(m)) maxHrName,
     ];
     if (off.isNotEmpty) {
       sayImplausible(context, off);
@@ -2469,6 +2477,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         // Typed in the units on the label, stored in metric.
         'height_cm': heightCm,
         'weight_kg': weightKg,
+        'max_hr': maxHr.value?.round(),
       });
     } catch (e) {
       if (mounted) {
@@ -2587,6 +2596,20 @@ class _EditProfileViewState extends State<EditProfileView> {
                           'unavailable.',
                   icon: LucideIcons.info,
                 ),
+                const SizedBox(height: S.x6),
+                _text(
+                    c,
+                    _maxHr,
+                    l?.settingsMaxHrFieldLabel ?? 'MAXIMUM HEART RATE (BPM)',
+                    TextInputType.number),
+                const SizedBox(height: S.x2),
+                Text(
+                    l?.settingsMaxHrFieldHelp ??
+                        'Only if you know yours, for example from a test. It '
+                            'replaces the estimate from your age in strain, '
+                            'zones, calories and workout detection. Leave it '
+                            'blank to keep the estimate.',
+                    style: F.cap.copyWith(color: p.ink3, height: 1.45)),
                 ],
               ),
             ),

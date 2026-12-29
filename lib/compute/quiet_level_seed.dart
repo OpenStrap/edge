@@ -39,6 +39,7 @@ const String kQuietHrrSeedKey = 'quiet_hrr_seed_v1';
 double? quietHrrFromStoredBundle(
   Map<String, dynamic> payload, {
   required num? ageYears,
+  int? enteredMaxHr,
   double? manualRestingHr,
 }) {
   final scalars = payload['scalars'] is Map
@@ -48,7 +49,8 @@ double? quietHrrFromStoredBundle(
       ? payload['series'] as Map
       : const <String, dynamic>{};
   final rhr = (scalars['rhr_nocturnal'] as num?)?.toDouble() ?? manualRestingHr;
-  final hrMax = estimatedMaxHr(ageYears, payload['device_family'] as String?);
+  final hrMax = estimatedMaxHr(ageYears, payload['device_family'] as String?,
+      entered: enteredMaxHr);
   final wake = <int>{
     for (final p in (series['strain_curve'] as List? ?? const []))
       if (p is Map && p['t'] is num) (p['t'] as num).toInt(),
@@ -77,14 +79,15 @@ double? quietHrrFromStoredBundle(
 /// value — a derive's own measurement is never overwritten. Decoding and the
 /// median run off the UI isolate. Returns the number of days written.
 ///
-/// Without [ageYears] there is no ceiling to price on: nothing is seeded and
+/// Without [ageYears] or [enteredMaxHr] there is no ceiling to price on: nothing is seeded and
 /// the seed stays armed for a pass that has one.
 Future<int> seedQuietHrrHistoryOnce({
   required num? ageYears,
+  int? enteredMaxHr,
   double? manualRestingHr,
 }) async {
   if (await LocalDb.computeFreshness(kQuietHrrSeedKey) != null) return 0;
-  if (ageYears == null) return 0;
+  if (ageYears == null && enteredMaxHr == null) return 0;
   final imported = await LocalDb.importedDates();
   final have = {
     for (final r in await LocalDb.metricSeries('quiet_hrr'))
@@ -115,7 +118,9 @@ Future<int> seedQuietHrrHistoryOnce({
             for (final (date, json) in todo)
               if (SeriesCodec.decodePayloadJson(json) case final p?)
                 if (quietHrrFromStoredBundle(p,
-                        ageYears: ageYears, manualRestingHr: manualRestingHr)
+                        ageYears: ageYears,
+                        enteredMaxHr: enteredMaxHr,
+                        manualRestingHr: manualRestingHr)
                     case final q?)
                   (date, q),
           ]);

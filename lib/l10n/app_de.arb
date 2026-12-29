@@ -5009,5 +5009,10 @@
   "healthTools": "Werkzeuge",
   "healthCompare": "Vergleichen",
   "healthLogsAndNumbers": "Deine Einträge und deine Werte",
-  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert"
+  "healthWhatChangedSub": "Jeder Tag im Vergleich zu deinem Normalwert",
+  "settingsMaxHrFieldLabel": "MAXIMALPULS (BPM)",
+  "settingsMaxHrFieldName": "Maximalpuls",
+  "settingsMaxHrFieldHelp": "Nur wenn du deinen kennst, zum Beispiel aus einem Test. Er ersetzt die Schätzung aus deinem Alter bei Strain, Zonen, Kalorien und Trainingserkennung. Leer lassen, um die Schätzung zu behalten.",
+  "activityZonesAnchorEntered": "Die Zonengrenzen sind Prozentsätze des von dir eingegebenen Maximalpulses ({maxHr} bpm).",
+  "dayStrainInputsMaxHrEntered": "Strain nutzt den von dir eingegebenen Maximalpuls, {maxHr} bpm."
 }
