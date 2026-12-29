@@ -4971,5 +4971,7 @@
   "yearWrapNext": "Suivant",
   "yearWrapBack": "Retour",
   "yearWrapClose": "Fermer",
-  "whyHrvTooNoisy": "Le rythme des battements était trop bruité pour mesurer la VFC de cette nuit."
+  "whyHrvTooNoisy": "Le rythme des battements était trop bruité pour mesurer la VFC de cette nuit.",
+  "settingsCountRepsRowTitle": "Compter les répétitions",
+  "settingsCountRepsRowSub": "Compte les curls et triceps du bras portant le bracelet et enregistre chaque série. Expérimental, les chiffres peuvent être faux"
 }

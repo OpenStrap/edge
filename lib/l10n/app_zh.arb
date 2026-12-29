@@ -4971,5 +4971,7 @@
   "yearWrapNext": "下一页",
   "yearWrapBack": "上一页",
   "yearWrapClose": "关闭",
-  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。"
+  "whyHrvTooNoisy": "这一晚的心跳间隔噪声过大，无法测量 HRV。",
+  "settingsCountRepsRowTitle": "计算次数",
+  "settingsCountRepsRowSub": "统计佩戴手环手臂的弯举和三头肌动作，并自动记录每一组。实验功能，数字可能有误"
 }

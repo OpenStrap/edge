@@ -4973,5 +4973,7 @@
   "yearWrapNext": "Avanti",
   "yearWrapBack": "Indietro",
   "yearWrapClose": "Chiudi",
-  "whyHrvTooNoisy": "I tempi tra i battiti erano troppo disturbati per misurare l’HRV di quella notte."
+  "whyHrvTooNoisy": "I tempi tra i battiti erano troppo disturbati per misurare l’HRV di quella notte.",
+  "settingsCountRepsRowTitle": "Conta ripetizioni",
+  "settingsCountRepsRowSub": "Conta curl e tricipiti del braccio con la fascia e registra ogni serie. Sperimentale, i numeri possono essere errati"
 }

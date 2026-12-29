@@ -43,6 +43,7 @@ const _mustTravel = {
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',
   'notif_critical_override', 'notif_water', 'notif_water_interval',
   'notif_auto_detect', 'notif_nap_detect', 'notif_movement', 'notif_meds',
+  'count_reps',
   'notif_checkin', 'notif_battery_pct', 'notif_battery_levels',
   'notif_stepgoal', 'notif_winddown',
   'notif_alarm_latch_failed', 'notif_alarm_night_check',

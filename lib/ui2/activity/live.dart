@@ -229,6 +229,11 @@ class ActivityHost {
   /// Previous and best set per exercise key, from the user's own log.
   final Map<String, SetHistory> history;
 
+  /// Starts (or, with nulls, stops) the band's rep count for one exercise.
+  /// See `AppState.countReps`. Absent means nothing counts.
+  final void Function(String? exerciseKey, void Function(int reps)? onReps)?
+      countReps;
+
   /// Whether the band is connected right now.
   final bool bandConnected;
 
@@ -253,6 +258,7 @@ class ActivityHost {
     this.onSets,
     this.onPlan,
     this.history = const {},
+    this.countReps,
     this.bandConnected = false,
     this.bandPaired = true,
     this.buzz,
@@ -530,7 +536,8 @@ Widget liveFor(
         private: p,
         onFinish: onFinish,
         onSets: host.onSets,
-        onPlan: host.onPlan),
+        onPlan: host.onPlan,
+        countReps: host.countReps),
     Arch.laps => LiveSwim(a,
         feed: feed, weightKg: weightKg, private: p, onFinish: onFinish),
     // MT-08: heat and cold have no poses, so no pose screen either.
@@ -1663,6 +1670,9 @@ class LiveStrength extends StatefulWidget {
   /// See [ActivityHost.onPlan].
   final void Function(List<String>)? onPlan;
 
+  /// See [ActivityHost.countReps].
+  final void Function(String?, void Function(int)?)? countReps;
+
   const LiveStrength(this.a,
       {super.key,
       this.feed,
@@ -1671,7 +1681,8 @@ class LiveStrength extends StatefulWidget {
       this.history = const {},
       this.onFinish,
       this.onSets,
-      this.onPlan});
+      this.onPlan,
+      this.countReps});
 
   @override
   State<LiveStrength> createState() => _LiveStrengthState();
@@ -1721,10 +1732,24 @@ class _LiveStrengthState extends State<LiveStrength> {
 
   @override
   void dispose() {
+    widget.countReps?.call(null, null);
     _rest?.cancel();
     restLeft.dispose();
     _sets.dispose();
     super.dispose();
+  }
+
+  /// A fresh count for the current exercise; drops any half-received set.
+  void _armReps() =>
+      widget.countReps?.call(plan.isEmpty ? null : key, _onCounted);
+
+  /// A set the band counted is logged as it lands, at the load on screen. A
+  /// wrong one is fixed by tapping the logged set.
+  void _onCounted(int n) {
+    final draft = LiveDraft.current;
+    if (!mounted || draft == null || draft.pausedAt != null) return;
+    reps = n.clamp(1, kMaxStrengthReps);
+    logSet();
   }
 
   /// Plan and sets written before this screen was rebuilt — the session was
@@ -1827,6 +1852,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// mode from this session's sets, else from the exercise itself, so a first
   /// push-up after bench does not log the bench load.
   void _seedFromHistory() {
+    _armReps(); // every exercise change comes through here
     if (plan.isEmpty) return;
     final prev = widget.history[key]?.previous;
     if (prev == null) {
@@ -1860,6 +1886,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       // A self-report belongs to the set it was given for.
       rpe = null;
     });
+    _armReps();
     _showNewestSet();
     // The set first, then its rest: a rest never outlives a set that was lost.
     _persist();
@@ -1976,7 +2003,6 @@ class _LiveStrengthState extends State<LiveStrength> {
   Future<void> changeExercise() async {
     if (plan.isEmpty) return addExercise();
     final oldIndex = index;
-    final mayReplace = setsHere.isEmpty;
     final picked = await showExercisePicker(
       context,
       mode: ExercisePickMode.change,
@@ -1984,6 +2010,8 @@ class _LiveStrengthState extends State<LiveStrength> {
       recentKeys: _recentKeys,
     );
     if (!mounted || picked == null || picked == plan[oldIndex]) return;
+    // Read now: the band can log a set while the picker is open.
+    final mayReplace = setsHere.isEmpty;
     _clearRest();
     setState(() {
       final existing = plan.indexOf(picked);
@@ -2020,10 +2048,15 @@ class _LiveStrengthState extends State<LiveStrength> {
         private: widget.private,
         weightKg: widget.weightKg,
         onFinish: widget.onFinish,
-        result: (elapsed) => _baseResult(widget.a,
-            widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
-            widget.private,
-            strength: log),
+        result: (elapsed) {
+          // Counting ends here: a set landing during the save would be in the
+          // summary and not in the database.
+          widget.countReps?.call(null, null);
+          return _baseResult(widget.a,
+              widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
+              widget.private,
+              strength: log);
+        },
         frame: _frame,
       );
 

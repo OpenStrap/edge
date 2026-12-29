@@ -4971,5 +4971,7 @@
   "yearWrapNext": "Siguiente",
   "yearWrapBack": "Atrás",
   "yearWrapClose": "Cerrar",
-  "whyHrvTooNoisy": "La señal entre latidos tenía demasiado ruido para medir la VFC de esa noche."
+  "whyHrvTooNoisy": "La señal entre latidos tenía demasiado ruido para medir la VFC de esa noche.",
+  "settingsCountRepsRowTitle": "Contar repeticiones",
+  "settingsCountRepsRowSub": "Cuenta curls y tríceps en el brazo con la banda y registra cada serie. Experimental, los números pueden fallar"
 }

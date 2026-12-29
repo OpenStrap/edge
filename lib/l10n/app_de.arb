@@ -4971,5 +4971,7 @@
   "yearWrapNext": "Weiter",
   "yearWrapBack": "Zurück",
   "yearWrapClose": "Schließen",
-  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen."
+  "whyHrvTooNoisy": "Das Schlag-Timing war zu unruhig, um die HRV für diese Nacht zu messen.",
+  "settingsCountRepsRowTitle": "Wiederholungen zählen",
+  "settingsCountRepsRowSub": "Zählt Curls und Trizeps am Arm mit dem Band und trägt jeden Satz ein. Experimentell, Zahlen können falsch sein"
 }
