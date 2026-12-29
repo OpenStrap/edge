@@ -1,12 +1,12 @@
 // GUIDE #9: connect the AI coach to a model.
 //
 //   any tab: the avatar ("Profile and settings")  ->  Profile: Settings ->
-//   "Connections"  ->  "AI coach"  ->  AI settings: pick where the model runs  ->  the
-//   provider's own step  ->  "List models"  ->  pick a model  ->  "Save".
+//   "Coach"  ->  AI settings: pick where the model runs  ->  the provider's own
+//   step  ->  "List models"  ->  pick a model  ->  "Save".
 //
-// The settings door, not Today's chip: the chip opens setup only while the
-// coach is NOT set up (home_screen.dart coachChip), and the chat's own menu has
-// no door to the form on purpose (coach.dart _menu). The chip is footer 0.
+// The settings door, not the header's Coach button: that one opens setup only
+// while the coach is NOT set up (coach.dart openCoach), and the chat's own menu
+// has no door to the form on purpose (coach.dart _menu). It is footer 0.
 //
 // One screen whatever the provider: the AI settings form keeps "List models",
 // "Model" and "Save" for every choice and changes only its middle. Each middle
@@ -36,8 +36,7 @@ import 'guide_target.dart';
 import '../screens/coach.dart' show CoachSetup;
 
 final _avatar = GuideTarget.label(ScreenLabel.homeProfileSettings);
-final _connectedApps = GuideTarget.label(ScreenLabel.profileConnectedApps);
-final _aiCoach = GuideTarget.label(ScreenLabel.connectedAppsAiCoach);
+final _aiCoach = GuideTarget.label(ScreenLabel.coachNavTitle);
 // The form's title sits above its list, so it is built at any scroll and text
 // size; "List models" and "Model" can start below the fold.
 final _aiSettings = GuideTarget.label(ScreenLabel.coachSetupNavTitle);
@@ -87,19 +86,11 @@ Guide get coachSetupGuide => Guide(
             caption: GuideCopy.coachCaptionOpenProfile,
           ),
           GuideStep(
-            id: 'coach-open-connected-apps',
-            node: GuideNode.profileHome,
-            target: _connectedApps,
-            anchor: _connectedApps,
-            action: GuideAction.scrollThenTap,
-            caption: GuideCopy.coachCaptionOpenConnectedApps,
-          ),
-          GuideStep(
             id: 'coach-open-ai-coach',
-            node: GuideNode.connectedApps,
+            node: GuideNode.profileHome,
             target: _aiCoach,
             anchor: _aiCoach,
-            action: GuideAction.tap,
+            action: GuideAction.scrollThenTap,
             caption: GuideCopy.coachCaptionOpenAiCoach,
           ),
           GuideStep(

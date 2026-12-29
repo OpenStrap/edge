@@ -54,4 +54,29 @@ void main() {
     expect(r.wakeSec - r.onsetSec, wake.difference(bed).inSeconds);
     expect(r.dayId, '2026-11-01');
   });
+
+  group('a nap or the night', () {
+    bool nap(DateTime a, DateTime b, {DateTime? night}) =>
+        LiveSleepPolicy.isNap(_s(a), _s(b),
+            nightEndSec: night == null ? null : _s(night));
+    final day = DateTime(2026, 12, 5);
+    DateTime at(int h, [int m = 0]) => DateTime(day.year, day.month, day.day, h, m);
+
+    test('after that day\'s night ended, up to three hours is a nap', () {
+      expect(nap(at(8), at(9), night: at(6)), isTrue);
+      expect(nap(at(14), at(17), night: at(6)), isTrue);
+      expect(nap(at(14), at(17, 1), night: at(6)), isFalse);
+    });
+
+    test('a stretch the night runs into is the night', () {
+      expect(nap(at(4), at(6), night: at(6)), isFalse);
+    });
+
+    test('with no night on record only daytime counts', () {
+      expect(nap(at(13), at(14)), isTrue);
+      expect(nap(at(3), at(5)), isFalse);
+      expect(nap(at(21), at(22)), isFalse);
+      expect(nap(at(19, 30), at(20, 30)), isTrue);
+    });
+  });
 }

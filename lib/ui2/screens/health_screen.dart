@@ -4,6 +4,7 @@ import '../../state/clock_format.dart' show use24HourClock;
 import '../profile/devices.dart' show bandLabelFor;
 import '../../sync/reset_gate.dart';
 import '../activity/share.dart' show shareOrigin;
+import '../activity/stopwatch.dart';
 import '../../l10n/display_text.dart';
 // HEALTH — observation-oriented. "What is happening, what is changing, is
 // anything unusual?"
@@ -35,7 +36,7 @@ import '../../notify/athlete_type_watch.dart' show loadAthleteReadings;
 import '../../state/app_state.dart';
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
-import '../profile/profile.dart' show ProfileAvatar;
+import '../profile/profile.dart' show ProfileAvatar, SetRow, settingsGroup;
 import '../profile/wearable_numbers.dart'
     show WearableCells, kHealthWearableRows;
 import '../athlete/athlete_emblem.dart';
@@ -47,14 +48,18 @@ import 'air_nights.dart' show AirNightsEntryCard;
 import 'athlete_type.dart';
 import 'blood_pressure.dart' show CuffBpEntryCard;
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
+import 'calm_breathing.dart';
 import 'compare_days.dart';
 import 'findings_log.dart';
+import 'focus_timer.dart';
 import 'slot_scrub.dart';
 import 'custom_chart.dart';
 import 'home_screen.dart';
 import 'investigate.dart';
+import 'journal_compose.dart';
 import 'metric_detail.dart';
 import 'wellness_screen.dart';
+import 'what_changed.dart';
 
 /// A read this screen can live without. The wear block and the nap block are
 /// ADDITIONS to the repository interface, so an implementation written before
@@ -85,7 +90,6 @@ class HealthData {
 
   /// Derived days INSIDE THE LAST 30 CALENDAR DAYS — see [load].
   final int daysWithData;
-  final Metric need;
 
   /// Non-null when the cross-day rollup was withheld — see [staleInsightsCard].
   final Map<String, dynamic>? insightsStale;
@@ -108,10 +112,6 @@ class HealthData {
   /// history is there from the first run instead of starting empty today.
   final List<Finding> findings;
 
-  /// The newest day bundle's personal `baselines` block — the usual range the
-  /// trend cards draw for resting HR and HRV. Null when it could not be read.
-  final Map<String, dynamic>? baselines;
-
   /// mL/kg/min; null until enough recent runs carry a VO2max estimate.
   final double? vo2max;
 
@@ -125,13 +125,11 @@ class HealthData {
     this.profile = const {},
     this.charts = const {},
     this.daysWithData = 0,
-    this.need = Metric.empty,
     this.insightsStale,
     this.nightGap,
     this.napMin,
     this.napDay = '',
     this.findings = const [],
-    this.baselines,
     this.vo2max,
     this.athlete,
   });
@@ -193,10 +191,6 @@ class HealthData {
       charts[k] = pointsOf(await repo.getChart(k));
     }
 
-    final coach = cd['sleep_coach'];
-    final needEnv = coach is Map ? coach['need'] : null;
-    final needSec = envValue(needEnv)?['need_sec'] as num?;
-
     // The last 30 CALENDAR days, not the newest 30 rows. `availableDays()` is
     // unbounded — every derived day since install — so `daysWithData` was the
     // whole history and `.clamp(0, 30)` painted "30 of 30" for anyone past
@@ -250,7 +244,6 @@ class HealthData {
     // today has usually not derived yet.
     final napDay = days.isEmpty ? todayLabel() : days.first;
     final naps = await _soft(() => repo.getDayNaps(napDay));
-    final heart = await _soft(() => repo.getDayHeart(todayLabel()));
 
     // A failed read leaves the VO2max row and the athlete type out; the rest of
     // the screen is unaffected.
@@ -265,17 +258,12 @@ class HealthData {
       profile: profile,
       charts: charts,
       daysWithData: days.where((d) => d.compareTo(from) >= 0).length,
-      need: envMetric(needEnv, needSec == null ? null : needSec / 60,
-          unit: 'min'),
       insightsStale: staleReasonOf(cd),
       nightGap: gap,
       napMin: (naps['nap_min'] as num?)?.round(),
       napDay: napDay,
       findings:
           findingsHistory(cd, readiness: ready, irregularDays: irregular),
-      baselines: heart['baselines'] is Map
-          ? (heart['baselines'] as Map).cast<String, dynamic>()
-          : null,
       vo2max: athlete?.vo2max,
       athlete: athlete,
     );
@@ -539,14 +527,34 @@ class ExploreData {
   /// "N of M measures" header, where the aggregate is honest because it is
   /// about the DEVICE and not about any one metric.
   final Map<String, int> counts;
-  const ExploreData({this.counts = const {}});
 
-  static Future<ExploreData> load() async => ExploreData(
-        counts: await LocalDb.metricSeriesCounts([
-          for (final f in _catalogue)
-            for (final r in f.rows) r.series,
-        ]),
-      );
+  /// The newest reading of the last 30 days per series, and its day.
+  final Map<String, ({double value, String day})> latest;
+  const ExploreData({this.counts = const {}, this.latest = const {}});
+
+  static Future<ExploreData> load() async {
+    final keys = [
+      for (final f in _catalogue)
+        for (final r in f.rows) r.series,
+    ];
+    final n = DateTime.now();
+    final from = dayLabelOf(DateTime(n.year, n.month, n.day - 29));
+    final latest = <String, ({double value, String day})>{};
+    for (final k in keys) {
+      final rows = await LocalDb.metricSeries(k, from: from);
+      if (rows.isEmpty) continue;
+      // The detail behind the row leaves these days out, so the row does too.
+      final notOurs = await LocalDb.metricNotOursDates(k);
+      for (final r in rows.reversed) {
+        final day = r['date'].toString(), v = r['value'];
+        if (v is! num || notOurs.contains(day)) continue;
+        latest[k] = (value: v.toDouble(), day: day);
+        break;
+      }
+    }
+    return ExploreData(
+        counts: await LocalDb.metricSeriesCounts(keys), latest: latest);
+  }
 }
 
 class HealthScreen extends StatefulWidget {
@@ -555,7 +563,7 @@ class HealthScreen extends StatefulWidget {
   final LabsData? labs;
   final ExploreData? explore;
 
-  /// Which sub-tab to open on. Goldens use it; production always starts at 0.
+  /// Which sub-tab to open on. Goldens use it; production starts at 0.
   final int tab;
 
   /// The wall clock, injected only by tests. The illness watch ages by the
@@ -576,16 +584,9 @@ class HealthScreen extends StatefulWidget {
 }
 
 class _HealthScreenState extends State<HealthScreen> with RevisionReload {
-  // EXPLORE SITS SECOND, not last. Five chips do not fit a 390 pt frame at 1×:
-  // the fifth is clipped by the edge, and a half-visible chip is exactly the
-  // discoverability failure this tab exists to fix. Labs takes the clip instead
-  // — it is the manual-entry tab, the one a user goes looking for on purpose,
-  // and the only one here that holds numbers this app did not measure.
   List<String> _tabsOf(AppLocalizations? l) => [
         l?.healthTabOverview ?? 'Overview',
-        l?.healthTabExplore ?? 'Explore',
-        l?.healthTabTrends ?? 'Trends',
-        l?.healthTabVitals ?? 'Vitals',
+        l?.healthTabAllMeasures ?? 'All measures',
         l?.healthTabLabs ?? 'Labs',
       ];
   late int _tab = widget.tab;
@@ -690,8 +691,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
   void _open(int i) {
     if (i == 1 && _model.section(_catalog.key) == null) _loadExplore(LoadCause.initial);
-    if (i == 3 && _model.section(_vitalSigns.key) == null) _loadVitals(LoadCause.initial);
-    if (i == 4 && _model.section(_results.key) == null) _loadLabs(LoadCause.initial);
+    // Handed its data by a test: nothing to read from.
+    if (i == 0 && widget.data == null && _model.section(_vitalSigns.key) == null) {
+      _loadVitals(LoadCause.initial);
+    }
+    if (i == 2 && _model.section(_results.key) == null) _loadLabs(LoadCause.initial);
   }
 
   void _select(int i) {
@@ -716,29 +720,25 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       SubTabs(_tabsOf(l), _tab, _select, color: C.blue),
       const SizedBox(height: S.x5),
       switch (_tab) {
-        1 => _explore(c),
-        3 => _vitals(c, d),
-        4 => _labs(c, d),
-        _ when Shown.failed(c, _day.key) => _readFailed(
-            l?.healthWhatVitals ?? 'vitals', () => _load(LoadCause.retry)),
-        // Each region's shape is its data class with nothing read: the
-        // tab's own cards, each saying absent, under the mask.
-        _ => detailRegion<HealthData>(c, _day.key,
-            value: d,
-            shape: () => const HealthData(athlete: AthleteReadings()),
-            body: (d) => _tab == 0 ? _overview(c, d) : _trends(c, d)),
+        1 => _explore(c, d),
+        2 => _labs(c, d),
+        _ => _overviewTab(c, d),
       },
       // The active wearable's heart rows, each with its class, source line and
       // reason; nothing on a WHOOP-only install, nor when handed data. They
       // have their own store, so they stand outside the Health region: one
       // instance, readable while Health is pending, loaded or failed, where
       // inside the region a retry would mask them with it.
-      if (_tab == 0 && widget.data == null)
+      if (_tab == 0 && _vDay == null && widget.data == null)
         const Fast(child: WearableCells(kHealthWearableRows)),
-      const SizedBox(height: S.x4),
-      BigButton(uiText(c, 'Share a report for your doctor'),
-          icon: LucideIcons.fileText, color: C.blue, soft: true,
-          busy: _sharingReport, onTap: () => _shareReport(c)),
+      if (_tab == 0) ...[
+        ..._yourDay(c),
+        ..._tools(c),
+        const SizedBox(height: S.x5),
+        BigButton(uiText(c, 'Share a report for your doctor'),
+            icon: LucideIcons.fileText, color: C.blue, soft: true,
+            busy: _sharingReport, onTap: () => _shareReport(c)),
+      ],
       const HelpEntry(topic: GuideTopic.health),
     ]));
   }
@@ -809,7 +809,129 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   }
 
   // ─────────────── OVERVIEW ───────────────
-  Widget _overview(BuildContext c, HealthData d) {
+  /// Today's card, or one stored day once the user steps back.
+  Widget _overviewTab(BuildContext c, HealthData? d) {
+    final l = AppLocalizations.of(c);
+    final v = Shown.data<VitalsData>(c, _vitalSigns.key);
+    final vitalsFailed = Shown.failed(c, _vitalSigns.key)
+        ? _readFailed(l?.healthWhatVitals ?? 'vitals',
+            () => _loadVitals(LoadCause.retry))
+        : null;
+    final healthFailed = Shown.failed(c, _day.key)
+        ? _readFailed(l?.healthWhatVitals ?? 'vitals', () {
+            _load(LoadCause.retry);
+            // One card stands for both reads, so it retries both.
+            if (vitalsFailed != null) _loadVitals(LoadCause.retry);
+          })
+        : null;
+    final today = todayLabel(widget.now);
+    final stored = v?.days ?? _vitalSigns.last?.days ?? const <String>[];
+    final days = stored.contains(today) ? stored : [today, ...stored];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      // Its own node, or a greyed-out arrow's label runs into "Loading".
+      if (dayNavRow(_vDay ?? today, days, _goVitalsDay) case final nav
+          when nav.isNotEmpty)
+        Semantics(container: true, child: Column(children: nav)),
+      if (_vDay == null) ...[
+        healthFailed ??
+            // The region's shape is its data class with nothing read: the
+            // tab's own cards, each saying absent, under the mask.
+            detailRegion<HealthData>(c, _day.key,
+                value: d,
+                shape: () => const HealthData(athlete: AthleteReadings()),
+                body: (d) => _overview(c, d, v)),
+        // The heart and wear rows have their own read, and it can have worked.
+        if (healthFailed != null && vitalsFailed == null) ...[
+          const SizedBox(height: S.x3),
+          detailRegion<VitalsData>(c, _vitalSigns.key,
+              value: v,
+              shape: () => const VitalsData(),
+              body: (v) =>
+                  _rowList(P.of(c), _dayRows(c, null, v, breathing: false))),
+        ],
+        // One card is enough when both reads failed.
+        if (healthFailed == null && vitalsFailed != null) ...[
+          const SizedBox(height: S.x3),
+          vitalsFailed,
+        ],
+      ] else ...[
+        // Skin temperature comes from the Health read, not the day's own.
+        ?healthFailed,
+        vitalsFailed ??
+            detailRegion<VitalsData>(c, _vitalSigns.key,
+                value: v,
+                shape: () => const VitalsData(),
+                body: (v) => _vitalsBody(c, d, v)),
+      ],
+    ]);
+  }
+
+  /// What the user tells the app back, each behind its own row.
+  List<Widget> _yourDay(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    return [
+      const SizedBox(height: S.x5),
+      settingsGroup(c, l?.healthYourDay ?? 'Your day', [
+        SetRow(LucideIcons.notebookPen, C.domMind,
+            l?.logJournalMood ?? 'Journal and mood',
+            onTap: () => go(c, const JournalCompose())),
+        SetRow(LucideIcons.pill, C.domMind,
+            l?.wellnessTabMedication ?? 'Medication',
+            onTap: () => go(c, const WellnessScreen())),
+        SetRow(LucideIcons.repeat, C.blue, l?.wellnessTabHabits ?? 'Habits',
+            onTap: () =>
+                go(c, const WellnessScreen(tab: WellnessScreen.habitsTab))),
+        if (_cycleTrackingOn(c))
+          SetRow(LucideIcons.calendarHeart, C.red,
+              l?.wellnessTabCycle ?? 'Cycle',
+              onTap: () =>
+                  go(c, const WellnessScreen(tab: WellnessScreen.cycleTab))),
+        SetRow(LucideIcons.chartLine, C.domMind,
+            l?.healthLogsAndNumbers ?? 'Your logs and your numbers',
+            onTap: () => go(c, const JournalFindings())),
+      ]),
+    ];
+  }
+
+  List<Widget> _tools(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    // No AppState above this screen in a golden: the switch is then off.
+    bool on;
+    try {
+      on = c.select<AppState, bool>((a) => a.stayAwakeOn);
+    } catch (_) {
+      on = false;
+    }
+    // Armed with no band hears nothing and cannot buzz: say so.
+    final unlinked = on && !c.select<AppState, bool>((a) => a.isConnected);
+    return [
+      const SizedBox(height: S.x5),
+      settingsGroup(c, l?.healthTools ?? 'Tools', [
+        SetRow(LucideIcons.wind, C.domMind, l?.toolBreathe ?? 'Breathe',
+            onTap: () => go(c, const CalmBreathing())),
+        SetRow(LucideIcons.timer, C.domMind,
+            l?.focusTimerTitle ?? 'Focus timer',
+            onTap: () => go(c, const FocusTimerScreen())),
+        SetRow(LucideIcons.clock, C.domMove, l?.stopwatchTitle ?? 'Stopwatch',
+            sub: l?.stopwatchSub ?? 'Time laps, planks and rests',
+            onTap: () => go(c, const StopwatchScreen())),
+        SetRow(LucideIcons.eye, C.orange,
+            l?.wellnessStayAwakeTitle ?? 'Stay awake',
+            sub: unlinked
+                ? (l?.wellnessStayAwakeNoBand ??
+                    'On, but the band is not connected. It cannot buzz until it reconnects.')
+                : on
+                ? (l?.wellnessStayAwakeOnMeta ??
+                    'On. Learning your awake level for 10 minutes. After that the band buzzes if your heart rate stays well below it, close to your resting rate when that is known.')
+                : (l?.wellnessStayAwakeMeta ??
+                    'Start it while you are awake. The band buzzes if your heart rate drops and stays low, close to your resting rate when that is known. It cannot tell if you are actually sleepy, so do not rely on it while driving.'),
+            toggle: on,
+            onTap: () => c.read<AppState>().setStayAwake(!on)),
+      ]),
+    ];
+  }
+
+  Widget _overview(BuildContext c, HealthData d, VitalsData? v) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final rows = <Widget>[];
@@ -919,6 +1041,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               : (l?.healthVo2maxFitnessAge('${fa.round()}') ??
                   'Fitness age ${fa.round()} · from your recent runs')));
     }
+    // Under the overnight rows: what the day itself has.
+    final dayRows =
+        v == null ? const <Widget>[] : _dayRows(c, d, v, breathing: false);
 
     final vitalsOnly = VitalsOnlyMode.instance.on;
     // Low readiness is a finding about a score: Vitals only leaves it out.
@@ -1053,16 +1178,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             style: F.cap.copyWith(color: p.ink3)),
         const SizedBox(height: S.x2),
       ],
-      if (rows.isNotEmpty)
-        Surface(
-          pad: const EdgeInsets.symmetric(horizontal: S.x4),
-          child: Column(children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Divider(color: p.line, height: 1),
-              rows[i],
-            ],
-          ]),
-        ),
+      _rowList(p, [...rows, ...dayRows]),
       // A name read off three numbers, not a measurement: Vitals only drops it.
       if (d.athlete case final a? when !vitalsOnly) ...[
         const SizedBox(height: S.x3),
@@ -1074,14 +1190,14 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       // OBSERVATIONS — the illness watch, wrapped, plus a door to the other
       // three detectors.
       //
-      // The illness card is unchanged and stays first: it is the one finding
+      // The illness card stays first: it is the one finding
       // with copy specific enough to be worth a card of its own. What it gains
       // is a title over it and a way through to the anomaly, skin temperature
       // and resting-HR findings, which fired for months and reached no screen
       // at all. NOT a feed — see findings_log.dart. Nothing here is unread,
       // badged or dismissible, and it does not appear on Home.
+      const SizedBox(height: S.x4),
       if (illnessCard != null || findings.isNotEmpty) ...[
-        const SizedBox(height: S.x4),
         Section(
           l?.healthObservationsTitle ?? 'Observations',
           illnessCard ??
@@ -1098,26 +1214,13 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         ),
       ],
 
-      // Naps moved to the Sleep tab, beside the night (the Naps door there).
-
-      // What used to be the Wellness tab: the things you tell the app back.
-      // ONE door now, not one per tab: in the contributed data breathing,
-      // medication and cycle were each used by a handful of people, so they
-      // share a row and the screen behind it keeps its own tabs.
-      Section(
-        l?.healthWellbeingTitle ?? 'Mind, habits and medication',
-        detailLinkRow(
-            c,
-            LucideIcons.wind,
-            l?.wellnessTabMind ?? 'Mind',
-            // Cycle is a tab there only while cycle tracking is on.
-            _cycleTrackingOn(c)
-                ? (l?.healthWellbeingAllSubCycle ??
-                    'Breathing, mood, the journal, habits, medication and cycle')
-                : (l?.healthWellbeingAllSub ??
-                    'Breathing, mood, the journal, habits and medication'),
-            () => go(c, const WellnessScreen(initialTab: 0))),
-      ),
+      const SizedBox(height: S.x3),
+      detailLinkRow(
+          c,
+          LucideIcons.calendarDays,
+          l?.whatChangedTitle ?? 'What changed',
+          l?.healthWhatChangedSub ?? 'Any day against your own usual',
+          () => go(c, const WhatChangedScreen())),
 
       // THERE IS NO "BODY COMPOSITION" SECTION, AND THE NEXT PERSON SHOULD NOT
       // BUILD ONE. It used to print the onboarding weight scalar, and the ask
@@ -1159,160 +1262,71 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     ]);
   }
 
-  // ─────────────── TRENDS ───────────────
-  Widget _trends(BuildContext c, HealthData d) {
+  /// The two ways of putting numbers side by side, and the charts for the
+  /// curious, under the list they are about.
+  List<Widget> _compare(BuildContext c, HealthData? d) {
     final l = AppLocalizations.of(c);
-
-    /// [against] is the number the card compares the latest reading TO. Pass it
-    /// and the delta is measured against that; leave it null and the delta is
-    /// measured against the trailing mean of what is stored.
-    ///
-    /// It exists because the sleep card used to caption itself "vs your 7h 45m
-    /// need" while still subtracting the 28-day AVERAGE — so the arrow and the
-    /// figure under it read as sleep debt and were not. One of the two had to
-    /// become true; the debt is the more useful of the pair.
-    // No `Metric` argument: this card is drawn entirely from the stored
-    // series, so taking the envelope only implied a cross-check that was
-    // never made.
-    Widget trend(String key, String label, String unit, Color col,
-        {bool higherBetter = true, double? against, String? againstLabel}) {
-      final pts = d.points(key);
-      // Statistics off the STORED values; the painter gets the dense window.
-      final s = valuesOf(pts);
-      if (s.isEmpty) {
-        // Mid-sentence, like healthNoMetric: "No resting heart rate trend
-        // yet", not "No Resting…"; German keeps its noun case.
-        final noun = nounInSentence(l, label);
-        return StatusCard(
-          l?.healthNoTrendYet(noun) ?? 'No $noun trend yet',
-          l?.healthZeroDaysStored ?? 'No readings yet.',
-          icon: LucideIcons.chartLine,
-        );
-      }
-      String fmt(double v) => key == 'sleep' ? hm(v) : metricValue(unit, v);
-      // Your usual range, or nothing. Under two weeks of history the card
-      // abstains: no band, no arrow, one short line saying when it arrives.
-      final band = usualRangeFor(key, s, d.baselines);
-      final prior = s.length - 1;
-      final abstain = prior < kUsualMinDays
-          ? usualNeedsDaysText(l, s.length)
-          : (l?.healthNoBaseline ?? 'no usual range yet');
-      final win = denseDays(pts, 30);
-      final metricKey = key == 'sleep' ? 'sleep' : key;
-      // The hero number is the newest STORED point, which after a sync gap is
-      // not today's. Say when it is from rather than let the card imply now.
-      final behind = daysBehind(pts.last.t) ?? 0;
-      final asOf = behind <= 0
-          ? ''
-          : (l?.healthAsOf(axisDay(pts.last.t)) ?? ' · as of ${axisDay(pts.last.t)}');
-      // [against] is the sleep need. It is a different question from "is this
-      // usual for you" and stays as the small print: the debt is the more
-      // useful of the two numbers on a sleep card.
-      final toNeed = against == null ? null : s.last - against;
-      final needLine = toNeed == null
-          ? null
-          : '${signed(toNeed, fmt(toNeed.abs()))} ${againstLabel ?? ''}'.trim();
-      final small = needLine ?? (band == null ? abstain : '');
-      final window = small.isEmpty && asOf.startsWith(' · ')
-          ? asOf.substring(3)
-          : '$small$asOf';
-      final n = DateTime.now();
-      return TrendCard(
-        label,
-        fmt(s.last),
-        key == 'sleep' ? '' : unit,
-        band != null || toNeed == null ? '' : fmt(toNeed.abs()),
-        band == null && toNeed != null ? '${againstLabel ?? ''}$asOf' : window,
-        win,
-        col,
-        up: (toNeed ?? 0) >= 0,
-        // Null with no comparison: an arrow and a good/bad hue about a
-        // comparison the card has just said it cannot make.
-        good: toNeed == null ? null : (toNeed >= 0) == higherBetter,
-        band: band,
-        latest: s.last,
-        higherBetter: higherBetter,
-        format: fmt,
-        dayOf: (i) => prettyDay(
-            dayLabelOf(DateTime(n.year, n.month, n.day - (win.length - 1 - i))),
-            l),
-        onTap: () => go(c, MetricDetail(metricKey)),
-      );
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      trend('resting_hr', l?.healthRowRestingHr ?? 'Resting heart rate', 'bpm',
-          C.red, higherBetter: false),
-      const SizedBox(height: S.x3),
-      trend('hrv', l?.healthRowHrv ?? 'HRV', 'ms', C.green),
-      const SizedBox(height: S.x3),
-      // Sleep need is a target; Vitals only shows the time asleep alone.
-      if (d.need.value == null || VitalsOnlyMode.instance.on)
-        trend('sleep', l?.healthTimeAsleep ?? 'Time asleep', '', C.blue)
-      else
-        // `need` here is `crossday.sleep_coach.need` — the COMPUTED need. It is
-        // never `sleep.need_min`, which is a hardcoded 480.
-        trend('sleep', l?.healthTimeAsleep ?? 'Time asleep', '', C.blue,
-            against: d.need.value!.toDouble(),
-            againstLabel: l?.healthVsNeed(hm(d.need.value)) ??
-                'vs your ${hm(d.need.value)} need'),
-
-      // Body clock (natural bedtime, weekend shift, consistency) moved to
-      // the Sleep tab, beside the night it is about.
-
-      customChartEntry(c),
-      const SizedBox(height: S.x3),
-      Section(
-        l?.healthConsistencyTitle ?? 'Consistency',
-        Surface(
-          child: Consistency(
-            // Already windowed to the last 30 calendar days by `HealthData.load`
-            // — the clamp is a floor for a bad count, not the window.
-            d.daysWithData.clamp(0, 30),
-            30,
-            VitalsOnlyMode.instance.on
-                ? (l?.healthDaysWithDataVitals ??
-                    'Days with data in the last 30 days')
-                : (l?.healthDaysWithRecord ??
-                    'Days with a score in the last 30 days'),
+    return [
+      const SizedBox(height: S.x5),
+      settingsGroup(c, l?.healthCompare ?? 'Compare', [
+        SetRow(LucideIcons.columns2, C.blue,
+            l?.compareDaysTitle ?? 'Compare days',
+            sub: l?.compareDaysSub ?? 'Two days side by side',
+            onTap: () => go(c, const CompareDays())),
+        SetRow(LucideIcons.chartSpline, C.blue,
+            l?.customChartTitle ?? 'Compare two metrics',
+            sub: l?.customChartEntrySub ?? 'Put any two on one chart',
+            onTap: () => go(c, const CustomChartScreen())),
+        SetRow(LucideIcons.activity, C.green,
+            l?.healthHeartRateVariability ?? 'Heart rate variability',
+            sub: l?.healthTimeFrequencyNonLinear ??
+                'Time, frequency and non-linear',
+            onTap: () => go(c, const Investigate('hrv'))),
+        SetRow(LucideIcons.flaskConical, C.blue,
+            l?.healthAdvancedLinkTitle ?? 'Advanced charts',
+            sub: l?.healthAdvancedLinkSub ??
+                'Beat-to-beat detail and sleep timing, for the curious',
+            onTap: () => go(c, const AdvancedScreen())),
+      ]),
+      if (d != null)
+        Section(
+          l?.healthConsistencyTitle ?? 'Consistency',
+          Surface(
+            child: Consistency(
+              // Already windowed to the last 30 calendar days by
+              // `HealthData.load` — the clamp is a floor for a bad count, not
+              // the window.
+              d.daysWithData.clamp(0, 30),
+              30,
+              VitalsOnlyMode.instance.on
+                  ? (l?.healthDaysWithDataVitals ??
+                      'Days with data in the last 30 days')
+                  : (l?.healthDaysWithRecord ??
+                      'Days with a score in the last 30 days'),
               C.domHealth,
             ),
           ),
         ),
-        const SizedBox(height: S.x3),
-        detailLinkRow(c, LucideIcons.columns2, l?.compareDaysTitle ?? 'Compare days',
-            l?.compareDaysSub ?? 'Two days side by side',
-            () => go(c, const CompareDays())),
-      ],
-    );
+    ];
   }
-
 
   // ─────────────── VITALS ───────────────
-  Widget _vitals(BuildContext c, HealthData? d) {
-    final v = Shown.data<VitalsData>(c, _vitalSigns.key);
-    final days = _vitalSigns.last?.days ?? const <String>[];
-    final day = v?.day ?? _vDay ?? days.firstOrNull;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ...dayNavRow(day, days, _goVitalsDay),
-      // Skin temperature and the HRV preview come from the Health read, not
-      // this tab's own; without this card they would just be missing.
-      if (Shown.failed(c, _day.key))
-        _readFailed(AppLocalizations.of(c)?.healthWhatVitals ?? 'vitals',
-            () => _load(LoadCause.retry)),
-      if (Shown.failed(c, _vitalSigns.key))
-        _readFailed(AppLocalizations.of(c)?.healthWhatVitals ?? 'vitals',
-            () => _loadVitals(LoadCause.retry))
-      else
-        detailRegion<VitalsData>(c, _vitalSigns.key,
-            value: v,
-            shape: () => const VitalsData(),
-            body: (v) => _vitalsBody(c, d, v)),
-    ]);
-  }
+  Widget _rowList(P p, List<Widget> rows) => rows.isEmpty
+      ? const SizedBox.shrink()
+      : Surface(
+          pad: const EdgeInsets.symmetric(horizontal: S.x4),
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Divider(color: p.line, height: 1),
+              rows[i],
+            ],
+          ]),
+        );
 
-  Widget _vitalsBody(BuildContext c, HealthData? d, VitalsData v) {
-    final p = P.of(c);
+  /// The rows one day carries itself. Today's list already has breathing from
+  /// the night, so it leaves that one out.
+  List<Widget> _dayRows(BuildContext c, HealthData? d, VitalsData v,
+      {bool breathing = true}) {
     final l = AppLocalizations.of(c);
     // WHICH DAY this tab is showing. Every row here used to say "Today" for a
     // day the loader had fallen back to, which after a sync gap is days ago.
@@ -1352,19 +1366,18 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         night: tempNight,
         units: unitsOf(c),
         l: l);
-    final rmssd = v.hrv['rmssd'] as num?;
     // MetricRow, not a private copy of it. The one this screen used to grow
     // stacked the value over its qualifier in a shrink-wrapped column, so
     // 'bpm today' and 'SD from your own nights' set each row's width and no
     // two values landed on the same x. The qualifier is not a unit and does
     // not belong beside the number: it goes under the name, where every other
     // list in the app already puts it.
-    final rows = <Widget>[
+    return [
       if (lo != null && hi != null)
         MetricRow(LucideIcons.heart, C.red, l?.healthRowHeartRate ?? 'Heart rate',
             '${lo.round()} – ${hi.round()}',
             sub: dayWord, unit: 'bpm'),
-      if (resp != null)
+      if (breathing && resp != null)
         MetricRow(LucideIcons.wind, C.teal, l?.healthRowRespRate ?? 'Respiratory rate',
             resp.toStringAsFixed(1),
             sub: l?.healthSubAsleep ?? 'Asleep', unit: 'br/min'),
@@ -1403,6 +1416,13 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ].join(' · '),
             onTap: () => go(c, const MetricDetail('wear'))),
     ];
+  }
+
+  Widget _vitalsBody(BuildContext c, HealthData? d, VitalsData v) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final rows = _dayRows(c, d, v);
+    final rmssd = v.hrv['rmssd'] as num?;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (rows.isEmpty) ...[
@@ -1425,15 +1445,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             ),
           ),
       ] else
-        Surface(
-          pad: const EdgeInsets.symmetric(horizontal: S.x4),
-          child: Column(children: [
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Divider(color: p.line, height: 1),
-              rows[i],
-            ],
-          ]),
-        ),
+        _rowList(p, rows),
 
       // No skin-temperature caveat card here. The row's own unit already says
       // the reading is relative, and `metric_detail` carries the method for
@@ -1460,16 +1472,6 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         const SizedBox(height: S.x3),
         Surface(child: _hrvPreview(c, d)),
       ],
-
-      // The research charts, all behind one door.
-      const SizedBox(height: S.x3),
-      detailLinkRow(
-          c,
-          LucideIcons.flaskConical,
-          l?.healthAdvancedLinkTitle ?? 'Advanced charts',
-          l?.healthAdvancedLinkSub ??
-              'Beat-to-beat detail and sleep timing, for the curious',
-          () => go(c, const AdvancedScreen())),
     ]);
   }
 
@@ -1536,7 +1538,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   }
 
   // ─────────────── EXPLORE ───────────────
-  Widget _explore(BuildContext c) {
+  Widget _explore(BuildContext c, HealthData? d) {
     if (Shown.failed(c, _catalog.key)) {
       return _readFailed(AppLocalizations.of(c)?.healthMeasuresUnit ?? 'measures',
           () => _loadExplore(LoadCause.retry));
@@ -1545,10 +1547,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     return detailRegion<ExploreData>(c, _catalog.key,
         value: e,
         shape: () => const ExploreData(),
-        body: (e) => _exploreBody(c, e));
+        body: (e) => _exploreBody(c, e, d));
   }
 
-  Widget _exploreBody(BuildContext c, ExploreData e) {
+  Widget _exploreBody(BuildContext c, ExploreData e, HealthData? d) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     var have = 0, total = 0;
@@ -1577,11 +1579,13 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
           l?.healthEachOneOpens ??
               'Each one opens its chart, your own range, and how it is worked out.',
           style: F.over.copyWith(color: p.ink3, height: 1.6)),
-      for (final f in _catalogue) _family(c, p, f, e.counts),
+      for (final f in _catalogue) _family(c, p, f, e),
+      ..._compare(c, d),
     ]);
   }
 
-  Widget _family(BuildContext c, P p, _Cat f, Map<String, int> counts) {
+  Widget _family(BuildContext c, P p, _Cat f, ExploreData e) {
+    final counts = e.counts;
     final l = AppLocalizations.of(c);
     final have = [
       for (final r in f.rows)
@@ -1608,28 +1612,25 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                       builder: (c) {
                         final r = have[i];
                         final s = specOf(r.key);
-                        // NO NUMBER IN THE VALUE SLOT, on purpose.
-                        //
-                        // This used to print the day count. It read as a score: nine
-                        // days of breathing rate beside seventeen of resting HR looks
-                        // like the app is worse at breathing, when what it means is
-                        // that the estimator abstains more — which is the behaviour
-                        // we want. It also collapsed three different causes into one
-                        // number: genuinely rare, key shipped last week, substrate
-                        // pruned. `midsleep_sec` is forward-only and can never be
-                        // backfilled, so it would sit at 1 next to everything else's
-                        // 17 and mean nothing of the sort.
-                        //
-                        // And it was redundant. Rows with history sort above rows
-                        // without, and the empty ones are named in the StatusCard
-                        // below. Has / hasn't is the only thing an index owes you,
-                        // and the layout already says it.
+                        // The newest reading, never the day count: nine
+                        // days of breathing rate beside seventeen of resting
+                        // HR reads as a score of the app. Skin temperature
+                        // stays blank: whether it is degrees or a deviation is
+                        // decided on its own screen.
+                        final at =
+                            r.key == 'skin_temp' ? null : e.latest[r.series];
+                        final behind = at == null ? null : _behind(at.day);
+                        final blurb = _rowBlurb(l, r.key, r.blurb);
                         return MetricRow(
                           s.icon,
                           s.color,
                           uiText(c, s.title),
-                          '',
-                          sub: _rowBlurb(l, r.key, r.blurb),
+                          at == null ? '' : metricValue(s.unit, at.value),
+                          unit: at == null ? '' : unitBeside(s.unit),
+                          // Today's and last night's go undated.
+                          sub: behind == null || behind <= 1
+                              ? blurb
+                              : '$blurb · ${prettyDay(at!.day, l)}',
                           onTap: () => go(c, MetricDetail(r.key)),
                         );
                       },

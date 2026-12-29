@@ -55,7 +55,6 @@ import 'gallery.dart';
 import 'gestures.dart';
 import 'health_store.dart';
 import 'profile.dart';
-import 'report_issue.dart';
 import 'wearable_numbers.dart' show WearableDisplay, wearableSettingsGroup;
 import '../activity/tiles.dart'
     show liveMapOn, setLiveMapOn, setWorkoutMapOn, workoutMapOn;
@@ -1488,11 +1487,6 @@ class MoreSettingsView extends StatelessWidget {
                           'Crash reports and usage counts, tied to a random install ID. No health data',
                       toggle: telemetry,
                       onTap: onToggleTelemetry),
-                  SetRow(LucideIcons.messageSquareWarning, C.orange,
-                      l?.settingsReportIssueRowTitle ?? 'Report an issue',
-                      sub: l?.settingsReportIssueRowSub ??
-                          'Sends what you choose to the maintainers, encrypted',
-                      onTap: () => goto(c, const ReportIssueScreen())),
                   // The food log's one outbound call. Named by what it sends,
                   // not by the feature it powers — a scan is the only thing
                   // that triggers it and the barcode is the whole payload.

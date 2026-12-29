@@ -14,7 +14,6 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/display_text.dart';
 import '../../state/app_state.dart';
 import '../../state/vitals_only.dart';
-import '../screens/coach.dart' show CoachSetup, coachSubtitle;
 import '../ui2.dart';
 import 'health_store.dart';
 import 'profile.dart' show SetRow, settingsGroup, goto;
@@ -449,11 +448,6 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                         value: health.$2 ? on : off,
                         onTap: () => goto(c, const HealthStoreScreen())),
                   ]),
-                settingsGroup(c, l?.connectedAppsAiGroup ?? 'AI', [
-                  SetRow(LucideIcons.sparkles, C.purple, t('AI coach'),
-                      sub: coachSubtitle(c) ?? l?.coachNotSetUp ?? 'Not set up',
-                      onTap: () => goto(c, const CoachSetup())),
-                ]),
                 settingsGroup(c, l?.homeTraining ?? 'Training', [
                   SetRow(LucideIcons.chartLine, C.blue, 'intervals.icu',
                       sub: _intervals.authFailed

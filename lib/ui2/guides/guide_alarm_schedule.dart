@@ -1,11 +1,11 @@
 // GUIDE #2: set an alarm, or a different time each day.
 //
-//   Sleep tab, scroll to "Alarm and body clock"  ->  "Alarm"  ->  Alarm screen
+//   Sleep tab, the "Tonight" card  ->  "Alarm"  ->  Alarm screen
 //   "Alarms": tap "Add alarm" to pick time, recurring days or one-time date.
 //
 // Also: Profile -> Settings -> "The band" -> "Alarm" (footer 0).
 //
-// One path serves both band generations: alarm.dart and sleep_tab.dart never
+// One path serves both band generations: alarm.dart and sleep_detail.dart never
 // branch on generation, so ONE 'any' variant.
 
 import 'guide.dart';
