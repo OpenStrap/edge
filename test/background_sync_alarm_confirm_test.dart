@@ -11,6 +11,8 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'package:openstrap_edge/sync/background_sync.dart';
 
@@ -141,6 +143,61 @@ void main() {
     });
   });
 
+  test('a 56 persisted after the latch wait is not overwritten by the arm',
+      () {
+    // The 56 can land just after the last one-second poll and before the arm
+    // writes its confirmation pair: its handler persists true/epoch for this
+    // arm, and the arm's own "not confirmed" decision (from before the event)
+    // must not erase it.
+    SharedPreferences.setMockInitialValues({});
+    final store = SharedPreferencesStorePlatform.instance;
+    final late = _LateConfirmingStore(store, epoch: 1750000000);
+    SharedPreferencesStorePlatform.instance = late;
+    addTearDown(() => SharedPreferencesStorePlatform.instance = store);
+    fakeAsync((fa) {
+      headlessArmAndConfirm(
+        () async =>
+            (epoch: 1750000000, disabled: false, failed: false, echoed: false),
+        (sinceMs) async => false,
+      );
+      fa.elapse(const Duration(seconds: 40));
+    });
+    return SharedPreferences.getInstance().then((prefs) async {
+      // The injection wrote straight to the store; the instance cache needs a
+      // reload to see it (a relaunch would read the store the same way).
+      await prefs.reload();
+      expect(late.injected, isTrue);
+      expect(prefs.getBool('alarm_epoch_confirmed'), isTrue,
+          reason: 'the late confirmation must survive the arm write');
+      expect(prefs.getInt('alarm_confirmed_epoch'), 1750000000,
+          reason: 'the name must match the flag, not be 0');
+    });
+  });
+
+  test('an unconfirmed headless arm leaves no stale confirmation pair', () {
+    // Unconfirmed is the cleared pair the arm wrote before the epoch moved;
+    // there is no later false write to collide with a late 56.
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch_confirmed': true,
+      'alarm_confirmed_epoch': 1700000000,
+    });
+    fakeAsync((fa) {
+      headlessArmAndConfirm(
+        () async =>
+            (epoch: 1750000000, disabled: false, failed: false, echoed: false),
+        (sinceMs) async => false,
+      );
+      fa.elapse(const Duration(seconds: 40));
+    });
+    return SharedPreferences.getInstance().then((prefs) async {
+      await prefs.reload();
+      expect(prefs.getInt('alarm_epoch'), 1750000000);
+      expect(prefs.getBool('alarm_epoch_confirmed'), isNull,
+          reason: 'the stale flag is gone and no false pair is written');
+      expect(prefs.getInt('alarm_confirmed_epoch'), isNull);
+    });
+  });
+
   test('a reply that echoed the wake time confirms without the latch wait',
       () async {
     SharedPreferences.setMockInitialValues({});
@@ -152,4 +209,35 @@ void main() {
     expect(prefs.getInt('alarm_epoch'), 1750000000);
     expect(prefs.getBool('alarm_epoch_confirmed'), isTrue);
   });
+}
+
+/// Stands in for an event 56 whose handler persisted the confirmed pair for
+/// [epoch] right after the latch wait ended: the injection happens when the
+/// arm writes its SET stamp, the step just before the pair write.
+// ignore: depend_on_referenced_packages
+class _LateConfirmingStore extends SharedPreferencesStorePlatform {
+  _LateConfirmingStore(this.delegate, {required this.epoch});
+  final SharedPreferencesStorePlatform delegate;
+  final int epoch;
+  bool injected = false;
+
+  @override
+  Future<Map<String, Object>> getAll() => delegate.getAll();
+
+  @override
+  Future<bool> clear() => delegate.clear();
+
+  @override
+  Future<bool> remove(String key) => delegate.remove(key);
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    final ok = await delegate.setValue(valueType, key, value);
+    if (!injected && key == 'flutter.alarm_set_at_ms') {
+      injected = true;
+      await delegate.setValue('Int', 'flutter.alarm_confirmed_epoch', epoch);
+      await delegate.setValue('Bool', 'flutter.alarm_epoch_confirmed', true);
+    }
+    return ok;
+  }
 }

@@ -14,6 +14,8 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_analytics/onehz.dart' as ana;
@@ -499,6 +501,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('alarm_epoch', headless);
       await prefs.setBool('alarm_epoch_confirmed', true);
+      await prefs.setInt('alarm_confirmed_epoch', headless);
       app.device.alarmEpoch = 1785000000;
       app.device.connection = 'connected';
 
@@ -664,6 +667,224 @@ void main() {
 
     app.debugHandleAlarmEvent(56, tsSec: armMs ~/ 1000);
 
+    expect(app.alarmConfirmed, isTrue);
+  });
+
+  test('a name for an older epoch (rollback) is revalidated, not rejected',
+      () async {
+    // `alarm_confirmed_epoch` is this build's key. A build from before it
+    // confirmed this arm and left the older name in place: the flag is the
+    // older build's valid confirmation, so it is revalidated on the arm's own
+    // SET stamp instead of being thrown away.
+    const epoch = 1785000000;
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': epoch,
+      'alarm_epoch_confirmed': true,
+      'alarm_confirmed_epoch': epoch - 86400,
+      'alarm_set_at_ms': (epoch - 3600) * 1000,
+    });
+    final app = AppState.forTesting();
+    await app.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
+    expect(app.alarmConfirmed, isTrue);
+  });
+
+  test('a mismatched name confirms nothing when the stamp is not its own',
+      () async {
+    // The name points at another epoch and the stamp lands after the wake
+    // time it claims to arm — the revalidation cannot tie the flag to this
+    // arm, so it reads unconfirmed.
+    final armMs = DateTime.now().millisecondsSinceEpoch;
+    final old = 1785000000;
+    final current = old + 86400;
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': current,
+      'alarm_epoch_confirmed': true,
+      'alarm_confirmed_epoch': old,
+      'alarm_set_at_ms': armMs,
+    });
+    final app = AppState.forTesting();
+    await app.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
+    expect(app.alarmConfirmed, isFalse);
+  });
+
+  test('a fired arm is not confirmed even with a matching name', () async {
+    // A headless drain recorded the fire (alarm_fired_for_epoch) before the
+    // re-arm landed: the confirmed pair of that arm is spent, not live.
+    const epoch = 1785000000;
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': epoch,
+      'alarm_epoch_confirmed': true,
+      'alarm_confirmed_epoch': epoch,
+      'alarm_set_at_ms': (epoch - 3600) * 1000,
+      'alarm_fired_for_epoch': epoch,
+    });
+    final app = AppState.forTesting();
+    await app.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
+    expect(app.alarmConfirmed, isFalse);
+  });
+
+  test('a legacy flag (no epoch name) is revalidated, not trusted blindly',
+      () async {
+    // Installs from before alarm_confirmed_epoch: the flag is there, the name
+    // is not. With the arm's own SET stamp and no recorded fire it keeps the
+    // confirmation and records the name; without the stamp it reads
+    // unconfirmed (an interrupted replacement leaves no matching evidence).
+    // An arm made an hour ago for a wake a few hours ahead: the SET stamp
+    // predates its own wake time (the epoch) as any real arm does.
+    const epoch = 1785000000;
+    final armMs = (epoch - 3600) * 1000;
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': epoch,
+      'alarm_epoch_confirmed': true,
+      'alarm_set_at_ms': armMs,
+    });
+    final withStamp = AppState.forTesting();
+    await withStamp.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      withStamp.dispose();
+    });
+    expect(withStamp.alarmConfirmed, isTrue);
+    // The seed writes nothing: the next launch revalidates the same way (no
+    // asynchronous adoption that could outlive the arm it was written for).
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    expect(prefs.getInt('alarm_confirmed_epoch'), isNull);
+
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': epoch,
+      'alarm_epoch_confirmed': true,
+    });
+    final withoutStamp = AppState.forTesting();
+    await withoutStamp.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      withoutStamp.dispose();
+    });
+    expect(withoutStamp.alarmConfirmed, isFalse);
+  });
+
+  test('a legacy flag with a stamp after its wake time is not confirmed',
+      () async {
+    // The previous arm's stamp is older than the new epoch; a stamp after the
+    // epoch cannot be the SET that armed it. Either way the flag is not this
+    // arm's evidence.
+    const epoch = 1785000000;
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': epoch,
+      'alarm_epoch_confirmed': true,
+      'alarm_set_at_ms': (epoch + 600) * 1000,
+    });
+    final app = AppState.forTesting();
+    await app.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
+    expect(app.alarmConfirmed, isFalse);
+  });
+
+  test('a legacy flag with a recorded fire is not confirmed', () async {
+    // alarm_fired_for_epoch == epoch means the band already executed this
+    // arm; a leftover legacy flag must not bring it back as confirmed.
+    const epoch = 1785000000;
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': epoch,
+      'alarm_epoch_confirmed': true,
+      'alarm_set_at_ms': (epoch - 3600) * 1000,
+      'alarm_fired_for_epoch': epoch,
+    });
+    final app = AppState.forTesting();
+    await app.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
+    expect(app.alarmConfirmed, isFalse);
+  });
+
+  test('an event 56 names the epoch on its own (flag and name agree)',
+      () async {
+    const epoch = 1785000000;
+    SharedPreferences.setMockInitialValues({'alarm_epoch': epoch});
+    final app = AppState.forTesting();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
+    app.device.alarmEpoch = epoch;
+    app.debugHandleAlarmEvent(56);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('alarm_epoch_confirmed'), isTrue);
+    expect(prefs.getInt('alarm_confirmed_epoch'), epoch,
+        reason: 'the name must match the flag, not be 0');
+  });
+
+  test('a SET arriving during the arm write is not undone by it', () async {
+    // Event 56 can land while _onArmed is awaiting its confirmation-pair
+    // write (same arm, same generation). The arm has already captured
+    // "unconfirmed" before that write: without re-reading the machine after
+    // it, the stale false + name 0 lands over the event's true/epoch pair,
+    // and the next launch rejects the confirmed arm (the scheduler skips an
+    // unchanged epoch, so nothing repairs it).
+    SharedPreferences.setMockInitialValues({});
+    final sink = NotificationCenter.instance.presentSink;
+    NotificationCenter.instance.presentSink =
+        (NotificationEvent e, {bool allowPermissionPrompt = true}) async => true;
+    addTearDown(() => NotificationCenter.instance.presentSink = sink);
+
+    final app = AppState.forTesting(engine: _ArmRecordingEngine());
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
+    app.device.connection = 'connected';
+
+    final store = SharedPreferencesStorePlatform.instance;
+    final interleaver = _SetDuringConfirmWrite(
+        store, () => app.debugHandleAlarmEvent(56));
+    SharedPreferencesStorePlatform.instance = interleaver;
+    addTearDown(() => SharedPreferencesStorePlatform.instance = store);
+
+    await app.setScheduleDay(weekday: 2, enabled: true);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+
+    expect(interleaver.fired, isTrue,
+        reason: 'the event must have landed during the pair write');
+    expect(app.alarmConfirmed, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    expect(prefs.getBool('alarm_epoch_confirmed'), isTrue);
+    expect(prefs.getInt('alarm_confirmed_epoch'), app.alarmEpoch,
+        reason: 'the name must match the flag, not be 0');
+  });
+
+  test('a confirmation naming the armed epoch survives a relaunch', () async {
+    SharedPreferences.setMockInitialValues({
+      'alarm_epoch': 1785000000,
+      'alarm_epoch_confirmed': true,
+      'alarm_confirmed_epoch': 1785000000,
+      'alarm_set_at_ms': DateTime.now().millisecondsSinceEpoch,
+    });
+    final app = AppState.forTesting();
+    await app.debugInit();
+    addTearDown(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      app.dispose();
+    });
     expect(app.alarmConfirmed, isTrue);
   });
 
@@ -1401,4 +1622,35 @@ class _RejectingArmEngine extends BleEngine {
 class _DeleteRepo extends LocalRepository {
   @override
   Future<void> deleteWorkout(String id) => LocalDb.deleteSession(id);
+}
+
+/// Delivers an alarm event (56) while an arm's confirmation-pair write is in
+/// flight, then lets the event handler finish before that write returns: the
+/// arm's own stale write then lands last, which is the race being tested.
+// ignore: depend_on_referenced_packages
+class _SetDuringConfirmWrite extends SharedPreferencesStorePlatform {
+  _SetDuringConfirmWrite(this.delegate, this.onWrite);
+  final SharedPreferencesStorePlatform delegate;
+  final void Function() onWrite;
+  bool fired = false;
+
+  @override
+  Future<Map<String, Object>> getAll() => delegate.getAll();
+
+  @override
+  Future<bool> clear() => delegate.clear();
+
+  @override
+  Future<bool> remove(String key) => delegate.remove(key);
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    final ok = await delegate.setValue(valueType, key, value);
+    if (!fired && key == 'flutter.alarm_epoch_confirmed' && value == false) {
+      fired = true;
+      onWrite();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return ok;
+  }
 }
