@@ -25959,7 +25959,7 @@
    "readiness": 27.047576879618653,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "0dfa88b1a0baca20e31bc59cbda902aa63ee51e1ec0af3752d13bbd981d9b0f5"
+   "payload_sha256": "ae6097411b4b61c875707af0aa7bcd2f7cb936e4d957bd3ea96fb3814f459bed"
   },
   {
    "day_id": "2026-07-14",
@@ -51600,7 +51600,7 @@
    "readiness": 27.047355375951813,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "a8e873a71181895fac589f393c587f05435f84d3d35d12efd4a9ffabbd4d51c2"
+   "payload_sha256": "10d02eb1fb24a47a9580852193699c85e0219e3fc3af945fb1f3df3a3e787e92"
   },
   {
    "day_id": "2026-07-15",
@@ -75842,7 +75842,7 @@
    "readiness": 66.13116970969507,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "8d0ba8d2a2132de64d480c98e5a3c18f8606783eae1e363786fb43fc36e2addd"
+   "payload_sha256": "3c3d88261bff35fa00f9b4fdbfa8f02a5690a5ae0103e89f6c36582414abcd7d"
   }
  ],
  "metric_series": [
