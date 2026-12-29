@@ -363,8 +363,9 @@ class _RingDialState extends State<RingDial> with TickerProviderStateMixin {
       final at = _swept(context), night = _night(context);
       _fromHue = _hue(context, p);
       _fromInk = _hue(context, p, text: true);
-      _was = _stageArcs(old, p, _onOneLap(night)) ??
-          _sections(context, p, at) ?? [RingArc(_fromHue!, at)];
+      // In the colours it was drawn in, a tail too short for its own included.
+      _was = shortTail(_stageArcs(old, p, _onOneLap(night)) ??
+          _sections(context, p, at) ?? [RingArc(_fromHue!, at)]);
       _fromNight = {
         if (old.staged)
           for (final a in night!) a.kind: a.fraction

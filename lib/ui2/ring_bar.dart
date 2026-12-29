@@ -62,6 +62,8 @@ void paintRingBar(Canvas canvas, Size size,
   if (!total.isFinite || total <= 0) return;
 
   final over = track != null && total > kFullLap;
+  // Stages that make up a whole night can add up to a hair under it.
+  final short = total < 2 - kFullLap;
   final pull = over ? ringPull(stroke, r0) * plus : 0.0;
   final scale = (1 - 2 * pull) / max(1.0, total);
   final segs = <({Color color, double from, double to})>[];
@@ -145,7 +147,7 @@ void paintRingBar(Canvas canvas, Size size,
       canvas.drawPath(band(a, p.to), paint);
     }
     // The start cap goes under the end caps: at 100% the last one closes the ring.
-    if (from <= start && (total < 1 || over)) {
+    if (from <= start && (short || over)) {
       disc(colourAt(segs.first.color, start), start);
     }
     for (final p in shown) {
@@ -162,7 +164,7 @@ void paintRingBar(Canvas canvas, Size size,
   final theme = P((background ?? track).computeLuminance() < .5);
   // Less than a stroke and a half from the start, the two caps are half a stroke
   // apart or touching.
-  if (total < 1 && 1 - tip < 1.5 * stroke / (2 * pi * r0)) {
+  if (short && 1 - tip < 1.5 * stroke / (2 * pi * r0)) {
     final border = max(1.2, .24 * stroke);
     disc(background ?? theme.card, tip, border);
     bar(max(0, tip - 1.1 * (half + border) / (2 * pi * r0)));

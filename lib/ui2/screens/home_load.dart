@@ -104,16 +104,26 @@ class HomeLoad extends ChangeNotifier implements SyncingSource {
 
   final _awaitingSync = <Object>{};
 
+  // Every sync still out, oldest first. One tapped during another can return at
+  // once, and Home is syncing until the first is done too.
+  final _syncs = <SectionState<Object?>>[];
+
   Future<void> whileSyncing(Future<void> Function() sync) async {
     final about = About.undated('home-sync');
     _awaitingSync.addAll([..._keys, HomeSection.wearable]);
-    final pending = _sync = SectionUnread<Object?>(about, LoadCause.sync);
+    final pending = SectionUnread<Object?>(about, LoadCause.sync);
+    _sync = pending;
+    _syncs.add(pending);
     notifyListeners();
     try {
       await sync();
-      if (identical(_sync, pending)) _sync = null;
+      _syncs.remove(pending);
+      if (identical(_sync, pending)) _sync = _syncs.lastOrNull;
     } catch (error) {
-      if (identical(_sync, pending)) {
+      _syncs.remove(pending);
+      if (identical(_sync, pending) && _syncs.isNotEmpty) {
+        _sync = _syncs.last;
+      } else if (identical(_sync, pending)) {
         final failed = _sync = SectionFailed<Object?>(about, LoadCause.sync);
         if (error is DeriveSaveTimeout) {
           error.saved.then((saved) {
