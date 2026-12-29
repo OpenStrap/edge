@@ -1066,8 +1066,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "497fa693421a306754ca8d3d0fad6222752ecc3c"
-      resolved-ref: "497fa693421a306754ca8d3d0fad6222752ecc3c"
+      ref: "3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8"
+      resolved-ref: "3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8"
       url: "https://github.com/OpenStrap/protocol.git"
     source: git
     version: "1.0.0"

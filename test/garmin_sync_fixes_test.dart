@@ -222,6 +222,33 @@ void main() {
     expect(await _served('sleep_stages'), 90);
   });
 
+  test('a first stage whose start moves as the file grows is not added twice',
+      () async {
+    const id = 'garmin-sleep-regrow-invalid';
+    await _watch(id);
+    final start = DateTime(2026, 10, 4, 1);
+    final first = [
+      (DateTime(2026, 10, 4, 1, 1), 0),
+      (DateTime(2026, 10, 4, 1, 40), 3),
+    ];
+    // Records a minute apart so far: the stage reaches back 5 at most.
+    await _sync(id, {
+      2: (kGarminFitSleep, _sec(DateTime(2026, 10, 4, 2)),
+          _levelFile(first, start: start)),
+    });
+    expect(await _served('sleep_stages'), 5);
+    // Longer spacing later in the night: now it reaches the record before it.
+    await _sync(id, {
+      2: (kGarminFitSleep, _sec(DateTime(2026, 10, 4, 7)),
+          _levelFile([
+            ...first,
+            for (var i = 1; i <= 5; i++)
+              (DateTime(2026, 10, 4, 1, 40 + 30 * i), 2),
+          ], start: start)),
+    });
+    expect(await _served('sleep_stages'), 39);
+  });
+
   test('a file stamped with device uptime stores nothing at 1990', () async {
     const id = 'garmin-uptime-stamp';
     await _watch(id);

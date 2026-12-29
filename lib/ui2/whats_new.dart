@@ -24,7 +24,7 @@ import 'ui2.dart';
 const Map<String, List<String>> kWhatsNew = {
   '0.15.0': [
     'Your year in OpenStrap: a short story from your own data, with a card to share.',
-    'Strength workouts show each exercise in 3D and time your holds. On WHOOP straps, rep counting for curls and triceps is experimental, turn it on in Settings.',
+    'Strength workouts show many exercises in 3D and time your holds. On WHOOP straps, rep counting for curls and triceps is experimental, turn it on in Settings.',
     'Several alarms, an activity streak, a quit tracker and your athlete type.',
     'Log food, water, medication or a past workout from Home.',
   ],

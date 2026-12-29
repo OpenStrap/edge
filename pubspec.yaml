@@ -292,11 +292,11 @@ dependencies:
       # protocol feat/raw-wearables (PR #140): the Polar recording files, the
       # Helio's per-second heart rate and live acceleration, Garmin's live
       # services.
-      # protocol main @ #137 merge: a Garmin sleep record marks the END of its
+      # protocol fix/garmin-long-stage, on main's #137 merge: a Garmin sleep record marks the END of its
       # stage (needs the sleep-start event passed in, see garmin.dart), Garmin
       # minutes count on from the last monitoring record, faster Zepp OS key
       # exchange with the same results.
-      ref: 497fa693421a306754ca8d3d0fad6222752ecc3c
+      ref: 3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git

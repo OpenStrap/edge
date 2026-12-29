@@ -819,11 +819,12 @@ List<BandEvent> _decodeFit(
     for (final (a, b, st) in stages) {
       minutes[st] = (minutes[st] ?? 0) + (b - a) ~/ 60;
     }
-    // Stamped off the night's ONSET, which a re-read of the file as it grows
-    // never moves (its end does), so the new minutes replace the old rather
-    // than adding to them. A night begun in the evening is the next date's.
+    // Stamped off the first stage's own record, which a re-read of the file as
+    // it grows never moves (its start can, with the record spacing), so the new
+    // minutes replace the old rather than adding to them. A night begun in the
+    // evening is the next date's.
     // ponytail: 18:00 cutoff; a sleep begun earlier stays on its own date.
-    final onset = at(stages.first.$1);
+    final onset = at(stages.first.$2);
     final stamp = onset.hour >= 18
         ? DateTime(onset.year, onset.month, onset.day + 1)
         : onset;
