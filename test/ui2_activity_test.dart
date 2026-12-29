@@ -3298,6 +3298,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('+20 kg × 5'), findsOneWidget);
       expect(find.textContaining('1RM'), findsNothing);
+
+      await tester.tap(find.text('Splits'));
+      await tester.pumpAndSettle();
+      expect(find.text('+20 kg × 5'), findsOneWidget);
+      expect(find.text('20 kg × 5'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

@@ -3523,7 +3523,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               s.loadKg == null
                   ? (l?.activitySummaryBodyweightReps(s.reps) ??
                       '${s.reps} reps · bodyweight')
-                  : '${_kg(context, s.loadKg!)} × ${s.reps}',
+                  : '${loadSign(s.exerciseKey)}${_kg(context, s.loadKg!)} × ${s.reps}',
               style: F.body.copyWith(color: p.ink),
             ),
           ),
