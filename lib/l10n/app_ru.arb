@@ -10036,6 +10036,12 @@
   "strengthProgressRecords": "Рекорды",
   "strengthProgressHeaviest": "Самый тяжёлый подход",
   "strengthProgressOneRepMax": "Оценка 1RM",
+  "strengthWeekSets": "Подходы по мышцам за эту неделю",
+  "strengthLastWeek": "на прошлой неделе {n}",
+  "@strengthLastWeek": {"placeholders": {"n": {"type": "String"}}},
+  "strengthWeekSetsNote": "Подход считается за 1 для основной мышцы и за ½ для помогающих. Неделя начинается с понедельника.",
+  "strengthMuscleGroup": "{group, select, chest{Грудь} back{Спина} shoulders{Плечи} biceps{Бицепс} triceps{Трицепс} core{Кор} glutes{Ягодицы} legs{Ноги} other{{group}}}",
+  "@strengthMuscleGroup": {"placeholders": {"group": {"type": "String"}}},
   "strengthProgressOneRepMaxNote": "1RM — это оценка (по Эпли) по подходам не более чем из {n} повторов, а не вес, который вы подняли.",
   "@strengthProgressOneRepMaxNote": {
     "placeholders": {
