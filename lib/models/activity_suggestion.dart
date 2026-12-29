@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../compute/nap_edits.dart' show kMaxNapSec;
+
 enum ActivityKind { nap, workout }
 
 enum ActivityReviewStatus { pending, confirmed, discarded, superseded }
@@ -22,6 +24,10 @@ class ActivitySuggestion {
   final ActivityReviewStatus status;
   final Map<String, dynamic> details;
   int get durationMin => ((endTs - startTs) / 60).round();
+
+  /// Sleep outside the night that is too long to be a nap.
+  bool get isSecondSleep =>
+      kind == ActivityKind.nap && endTs - startTs > kMaxNapSec;
   String? get sport => details['sport'] as String?;
 
   factory ActivitySuggestion.fromRow(Map<String, dynamic> row) =>

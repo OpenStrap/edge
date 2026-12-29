@@ -957,11 +957,17 @@ Map<String, Widget> extraCases() => {
           startTs: 1787157000, endTs: 1787160600, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
         highlighted: true, onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+      'activity_proposal_second_sleep': ActivityProposalCard(
+        suggestion: ActivitySuggestion(id: 'second-sleep-fixture', kind: ActivityKind.nap,
+          startTs: 1787157000, endTs: 1787171400, revision: 0,
+          status: ActivityReviewStatus.pending, details: const {}),
+        onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
       'activity_proposal_workout': ActivityProposalCard(
         suggestion: ActivitySuggestion(id: 'workout-fixture', kind: ActivityKind.workout,
           startTs: 1787157000, endTs: 1787164200, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
-        onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+        sports: [for (final n in ['running', 'cycling', 'padel']) ?activityByName(n)],
+        onSport: (_) {}, onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
       'activity_merge_link': MergeWorkoutsLink(gapMin: 20, onTap: () {}),
       'activity_merge_group': MergeGroupCard(workouts: [
         for (final (i, start) in [1787163000, 1787159400, 1787157000].indexed)

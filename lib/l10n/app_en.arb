@@ -12700,6 +12700,10 @@
   "activityConfirm": "Confirm",
   "activityEdit": "Edit",
   "activityDiscard": "Discard",
+  "activityLogAs": "Log as",
+  "@activityLogAs": {
+    "description": "Label above up to three sports; tapping one saves the detected workout as that sport"
+  },
   "activityChangeSport": "Change sport",
   "@activityChangeSport": {
     "description": "Action on a detected workout: open the editor to pick the right sport (and times)."
@@ -12794,6 +12798,30 @@
   "activityEnd": "End",
   "activityCheckTimes": "Check the times",
   "activityNapWindow": "Choose a past window between 5 minutes and 3 hours.",
+  "activityPossibleSecondSleep": "Possible second sleep",
+  "@activityPossibleSecondSleep": {
+    "description": "Title of a detected sleep outside the night that is longer than a nap, waiting for the user to confirm it"
+  },
+  "activitySecondSleepNotificationTitle": "Did you sleep again?",
+  "@activitySecondSleepNotificationTitle": {
+    "description": "Notification shown when a sleep of over 3 hours outside the main night was detected."
+  },
+  "activitySecondSleepNotificationBody": "A possible second sleep is ready to review.",
+  "@activitySecondSleepNotificationBody": {
+    "description": "Notification shown when a sleep of over 3 hours outside the main night was detected."
+  },
+  "activityEditSecondSleep": "Edit second sleep",
+  "@activityEditSecondSleep": {
+    "description": "Title of the screen that edits the times of a detected second sleep"
+  },
+  "activityDiscardSleepTitle": "Not a sleep?",
+  "@activityDiscardSleepTitle": {
+    "description": "Title of the dialog that discards a detected second sleep"
+  },
+  "activitySecondSleepWindow": "Choose a past window between 5 minutes and 6 hours.",
+  "@activitySecondSleepWindow": {
+    "description": "Error when the edited times of a second sleep are out of range"
+  },
   "activityEditNap": "Edit nap",
   "activityEditWorkout": "Edit workout",
   "activityNapAlerts": "Detected naps",
@@ -19772,6 +19800,14 @@
   "@strengthProgressHeaviest": {"description": "Record and chart title: the heaviest set of a session."},
   "strengthProgressOneRepMax": "1RM estimate",
   "@strengthProgressOneRepMax": {"description": "Record label: the best estimated one-rep max."},
+  "strengthWeekSets": "Sets per muscle this week",
+  "@strengthWeekSets": {"description": "Card title: strength sets this week, per muscle group."},
+  "strengthLastWeek": "last week {n}",
+  "@strengthLastWeek": {"description": "Beside this week's sets of a muscle group: the same count for last week.", "placeholders": {"n": {"type": "String"}}},
+  "strengthWeekSetsNote": "A set counts 1 for the main muscle and ½ for the ones that help. Weeks start on Monday.",
+  "@strengthWeekSetsNote": {"description": "Note under the sets per muscle group."},
+  "strengthMuscleGroup": "{group, select, chest{Chest} back{Back} shoulders{Shoulders} biceps{Biceps} triceps{Triceps} core{Core} glutes{Glutes} legs{Legs} other{{group}}}",
+  "@strengthMuscleGroup": {"description": "Muscle group name in the sets per muscle card.", "placeholders": {"group": {"type": "String"}}},
   "strengthProgressOneRepMaxAddedNote": "It counts your body weight at the time and shows the weight you could add.",
   "@strengthProgressOneRepMaxAddedNote": {"description": "Second line of the 1RM note, for pull-ups and dips. It = the 1RM estimate."},
   "strengthProgressOneRepMaxNote": "1RM is an estimate (Epley) from sets of {n} reps or fewer, not a lift you did.",

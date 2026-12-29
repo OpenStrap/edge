@@ -6349,6 +6349,14 @@ class BleEngine {
         onState(state);
       }
     }
+    // A battery reading or pack update waiting to be announced. It goes out with
+    // the charging/wrist flags of the same frame, or on its own after them.
+    var batteryPending = false;
+    void pushState() {
+      batteryPending = false;
+      onState(state);
+    }
+
     if (f.containsKey('battery_pct')) {
       // Gate on the EVENT's own strap timestamp, for the same reason the
       // `charging` flag below carries one: the band re-serves its buffered
@@ -6362,7 +6370,11 @@ class BleEngine {
       if (BatteryPolicy.acceptsEventReading(batteryTs, wallNow)) {
         state.batteryPct = (f['battery_pct'] as num).toDouble();
         _batterySession = _session;
-        onState(state);
+        // NOT announced yet. The same event can carry the charging flag below,
+        // and a listener that saw the new percentage first read "low and not
+        // charging" (the flag still held the last state) and raised the
+        // low-battery alert on the very frame that put the band on the charger.
+        batteryPending = true;
       }
     }
     // The battery pack's own charge, relayed by the strap in
@@ -6383,7 +6395,7 @@ class BleEngine {
       if (raw <= 1000 && BatteryPolicy.acceptsEventReading(packTs, wallNow)) {
         _batteryPackEventTs = packTs;
         state.batteryPackPct = raw / 10.0;
-        onState(state);
+        batteryPending = true; // pushed with the flags below
       }
     }
     // Removal needs no freshness gate — forgetting a reading never claims
@@ -6392,7 +6404,7 @@ class BleEngine {
       _batteryPackEventTs = packTs;
       if (state.batteryPackPct != null) {
         state.batteryPackPct = null;
-        onState(state);
+        batteryPending = true; // pushed with the flags below
       }
     }
     // Charging and wrist flags get the same freshness gate as battery_pct: a
@@ -6428,7 +6440,7 @@ class BleEngine {
       if (staleOn && state.charging == false) {
         state.charging = null;
         state.chargingTs = null;
-        onState(state);
+        pushState();
       }
       if (take) {
         state.charging = f['charging'] as bool;
@@ -6438,7 +6450,7 @@ class BleEngine {
         // puck went on just now, only its timestamp is. Consumers that treat
         // the transition as live (DeviceAlerts) gate on this; see #179.
         state.chargingTs = flagTs;
-        onState(state);
+        pushState();
       }
     }
     if (f.containsKey('on_wrist')) {
@@ -6450,13 +6462,16 @@ class BleEngine {
       _wristMark = advance(_wristMark);
       if (staleOn && state.wristOn == false) {
         state.wristOn = null;
-        onState(state);
+        pushState();
       }
       if (take) {
         state.wristOn = f['on_wrist'] as bool;
-        onState(state);
+        pushState();
       }
     }
+    // A reading with no flag (or a flag the freshness gate refused) still has
+    // to reach listeners.
+    if (batteryPending) pushState();
     if (f.containsKey('clock_epoch')) {
       _absorbClockEpoch(f['clock_epoch'] as int);
     }

@@ -4,7 +4,11 @@
 // stored. Exercises are never added together or ranked against each other: a
 // kilo on a squat and a kilo on a curl are not the same kilo.
 
+import 'dart:math' show max;
+
+import 'package:clock/clock.dart' as time;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../data/db.dart';
@@ -16,7 +20,7 @@ import '../screens/home_screen.dart' show unitsOf;
 import '../screens/metric_detail.dart' show detailScaffold;
 import '../screens/slot_scrub.dart';
 import '../ui2.dart';
-import 'catalogue.dart' show exerciseByKey, wholeBodyLifts;
+import 'catalogue.dart' show ExerciseDef, exerciseByKey, wholeBodyLifts;
 import 'exercise_figure.dart';
 import 'exercise_icon.dart';
 import 'summary.dart';
@@ -136,6 +140,74 @@ List<ExerciseProgress> strengthProgressFrom(List<Map<String, Object?>> rows) {
   ]..sort((a, b) => b.sessions.last.at.compareTo(a.sessions.last.at));
 }
 
+/// The groups [weeklySets] counts, in the order they are listed.
+const muscleGroups = [
+  'chest', 'back', 'shoulders', 'biceps', 'triceps', 'core', 'glutes', 'legs',
+];
+
+/// Catalogue muscle or category name to group. wger is finer than the
+/// hand-written lifts, so its names fold into theirs. Forearm work ("Arms"
+/// with no main muscle) belongs to none of them.
+const _groupOf = {
+  'lats': 'back',
+  'trapezius': 'back',
+  'brachialis': 'biceps',
+  'abs': 'core',
+  'obliquus externus abdominis': 'core',
+  'quads': 'legs',
+  'hamstrings': 'legs',
+  'calves': 'legs',
+  'soleus': 'legs',
+};
+
+/// What one set of [e] counts for each group: 1 where it works directly, 0.5
+/// where it helps, the "fractional" count of Pelland et al. 2024 (SportRxiv,
+/// doi 10.51224/SRXIV.460). The hand-written lifts name the main muscle first
+/// and the helpers after it; wger keeps the two apart, and a few of its rows
+/// have only a category.
+Map<String, double> setShares(ExerciseDef e) {
+  final named = e.primaryMuscles;
+  // Wrist curls: some list the biceps as a helper, which still trains no group.
+  if (named.isEmpty && e.category == 'Arms') return const {};
+  final main = !e.fromWger
+      ? named.take(1)
+      : named.isEmpty
+          ? [e.category]
+          : named;
+  final out = <String, double>{};
+  void add(String name, double share) {
+    final n = name.toLowerCase();
+    final group = _groupOf[n] ?? n;
+    if (muscleGroups.contains(group)) out.putIfAbsent(group, () => share);
+  }
+
+  for (final m in main) {
+    add(m, 1);
+  }
+  for (final m in [...named, ...e.secondaryMuscles]) {
+    add(m, .5);
+  }
+  return out;
+}
+
+/// Sets per group over the sessions that began in [from, to).
+Map<String, double> weeklySets(
+    List<ExerciseProgress> all, DateTime from, DateTime to) {
+  final out = <String, double>{};
+  for (final e in all) {
+    final def = exerciseByKey(e.key);
+    if (def == null) continue;
+    var sets = 0;
+    for (final s in e.sessions) {
+      if (!s.at.isBefore(from) && s.at.isBefore(to)) sets += s.log.sets.length;
+    }
+    if (sets == 0) continue;
+    setShares(def)
+        .forEach((group, share) => out[group] = (out[group] ?? 0) + sets * share);
+  }
+  return out;
+}
+
 typedef StrengthRowsLoader = Future<List<Map<String, Object?>>> Function(
     {String? exerciseKey});
 
@@ -237,6 +309,22 @@ class StrengthProgressScreen extends StatefulWidget {
 
 class _StrengthProgressScreenState
     extends _ProgressState<StrengthProgressScreen> {
+  // Left open in the background, the screen can come back in another week.
+  late final _lifecycle =
+      AppLifecycleListener(onResume: () => setState(() {}));
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   Future<List<Map<String, Object?>>> read() => widget.loader();
 
@@ -249,6 +337,7 @@ class _StrengthProgressScreenState
       l?.strengthProgressTitle ?? 'Strength progress',
       placeholder(c) ??
           [
+            ..._weekCard(c, data!),
             for (final e in data!) ...[
               _exerciseRow(c, e.key, () {
                 final n = e.sessions.length;
@@ -267,6 +356,71 @@ class _StrengthProgressScreenState
           ],
     );
   }
+}
+
+/// This week's sets per muscle group, beside last week's. Empty when neither
+/// week has any. A group left out all week shows its 0: that is the point.
+List<Widget> _weekCard(BuildContext c, List<ExerciseProgress> all) {
+  final now = time.clock.now();
+  // Calendar arithmetic, not 7 x 24 h: a DST week is an hour off.
+  DateTime monday(int weeksAgo) =>
+      DateTime(now.year, now.month, now.day - (now.weekday - 1) - 7 * weeksAgo);
+  final week = weeklySets(all, monday(0), monday(-1));
+  final last = weeklySets(all, monday(1), monday(0));
+  if (week.isEmpty && last.isEmpty) return const [];
+  final top = [...week.values, ...last.values].reduce(max);
+  final p = P.of(c);
+  final l = AppLocalizations.of(c);
+  final fmt = NumberFormat('0.#', Localizations.localeOf(c).toString());
+  return [
+    Section(
+      l?.strengthWeekSets ?? 'Sets per muscle this week',
+      Surface(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (final (i, g) in muscleGroups.indexed) ...[
+            if (i > 0) const SizedBox(height: S.x3),
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: S.x3,
+                    children: [
+                      Text(l?.strengthMuscleGroup(g) ?? g,
+                          style: F.body.copyWith(color: p.ink)),
+                      Text.rich(TextSpan(children: [
+                        TextSpan(
+                            text: fmt.format(week[g] ?? 0),
+                            style: F.body.copyWith(
+                                color: p.ink, fontWeight: FontWeight.w600)),
+                        TextSpan(
+                            text: ' · ${l?.strengthLastWeek(fmt.format(last[g] ?? 0)) ?? 'last week ${fmt.format(last[g] ?? 0)}'}',
+                            style: F.cap.copyWith(color: p.ink3)),
+                      ])),
+                    ],
+                  ),
+                  const SizedBox(height: S.x1),
+                  ExcludeSemantics(
+                      child: progressBar(
+                          frac: (week[g] ?? 0) / top, color: C.purple)),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: S.x3),
+          Text(
+            l?.strengthWeekSetsNote ??
+                'A set counts 1 for the main muscle and ½ for the ones that '
+                    'help. Weeks start on Monday.',
+            style: F.cap.copyWith(color: p.ink3),
+          ),
+        ]),
+      ),
+    ),
+    const SizedBox(height: S.x5),
+  ];
 }
 
 Widget _exerciseRow(
