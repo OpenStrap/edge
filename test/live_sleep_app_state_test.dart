@@ -220,6 +220,23 @@ void main() {
     expect(await LocalDb.getSleepOverride('2026-12-05'), isNull);
   });
 
+  test('a corrected night over a logged nap is refused', () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() async => (await LocalDb.instance).delete('sleep_nap'));
+    int sec(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putNapEdit(
+        dayId: '2026-12-04',
+        startTs: sec(DateTime(2026, 12, 4, 23, 10)),
+        endTs: sec(DateTime(2026, 12, 4, 23, 40)),
+        source: 'manual');
+    await expectLater(
+        app.setSleepOverride('2026-12-05', bed, wake, requireSubstrate: false),
+        throwsA(isA<SleepCorrectionUnavailable>()
+            .having((e) => e.napOverlap, 'napOverlap', isTrue)));
+    expect(await LocalDb.getSleepOverride('2026-12-05'), isNull);
+  });
+
   test('a start already saved as a confirmed nap is dropped', () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);

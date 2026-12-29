@@ -3984,8 +3984,15 @@ class AppState extends ChangeNotifier {
     final onsetSec = onset.millisecondsSinceEpoch ~/ 1000;
     final offsetSec = offset.millisecondsSinceEpoch ~/ 1000;
     if (offsetSec <= onsetSec) return false;
-    await _storeSleepOverride(date, onsetSec, offsetSec,
-        source: source, requireSubstrate: requireSubstrate);
+    // Under the nap lock, like the live tap: an hour counts as a nap or as the
+    // night, never both.
+    await HealthNapExporter.shared.synchronized(() async {
+      if (await _overlapsNap(onsetSec, offsetSec)) {
+        throw SleepCorrectionUnavailable(date, napOverlap: true);
+      }
+      await _storeSleepOverride(date, onsetSec, offsetSec,
+          source: source, requireSubstrate: requireSubstrate);
+    });
     return _reanalyzeForOverride(date);
   }
 
@@ -4090,7 +4097,7 @@ class AppState extends ChangeNotifier {
     // Under the nap lock, so a nap being saved right now is seen. The
     // re-derive stays outside it.
     final stored = await HealthNapExporter.shared.synchronized(() async {
-      if (await _overlapsNap(r)) return false;
+      if (await _overlapsNap(r.onsetSec, r.wakeSec)) return false;
       await _storeSleepOverride(r.dayId, r.onsetSec, r.wakeSec,
           requireSubstrate: false);
       return true;
@@ -4133,15 +4140,16 @@ class AppState extends ChangeNotifier {
   static bool _isKeptNap(Map<String, dynamic> n) =>
       n['source'] == 'manual' || n['source'] == 'confirmed';
 
-  /// Whether a kept nap on either day [r] touches covers part of its time.
-  Future<bool> _overlapsNap(LiveSleepResult r) async {
-    final startDay =
-        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(r.onsetSec * 1000));
-    for (final day in {startDay, r.dayId}) {
+  /// Whether a kept nap on any day the stretch touches covers part of it.
+  Future<bool> _overlapsNap(int startSec, int endSec) async {
+    for (final day in {
+      for (final t in [startSec, endSec])
+        dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000)),
+    }) {
       for (final n in await LocalDb.napEdits(day)) {
         if (_isKeptNap(n) &&
-            (n['start_ts'] as num) < r.wakeSec &&
-            (n['end_ts'] as num) > r.onsetSec) {
+            (n['start_ts'] as num) < endSec &&
+            (n['end_ts'] as num) > startSec) {
           return true;
         }
       }
@@ -4178,7 +4186,7 @@ class AppState extends ChangeNotifier {
           return LiveSleepVerdict.ok;
         }
       }
-      if (await _overlapsNap(r)) return LiveSleepVerdict.napOverlap;
+      if (await _overlapsNap(r.onsetSec, r.wakeSec)) return LiveSleepVerdict.napOverlap;
       // A night can be stored while the nap was being told apart from one.
       if (await _overlapsNight(r)) return LiveSleepVerdict.nightOverlap;
       await LocalDb.putNapEdit(
@@ -8829,11 +8837,17 @@ class AppState extends ChangeNotifier {
 /// day's substrate has been pruned, or ([eveningPruned]) the day is the oldest
 /// one kept and the night asked for starts before the midnight prune cut.
 class SleepCorrectionUnavailable implements Exception {
-  SleepCorrectionUnavailable(this.day, {this.eveningPruned = false});
+  SleepCorrectionUnavailable(this.day,
+      {this.eveningPruned = false, this.napOverlap = false});
   final String day;
+
+  /// A nap the user logged or confirmed covers part of the window.
+  final bool napOverlap;
   final bool eveningPruned;
   @override
-  String toString() => eveningPruned
+  String toString() => napOverlap
+      ? 'a nap on $day covers part of that window'
+      : eveningPruned
       ? 'the evening before $day is no longer recorded'
       : 'no recordings left to re-analyse $day';
 }

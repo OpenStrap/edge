@@ -2261,8 +2261,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         const SizedBox(height: S.x3),
         _rpePrompt(p),
       ],
-      // Not before it is saved: the coach reads the stored sessions.
-      if (!unsaved)
+      // Not before it is saved, nor a private one: the coach reads the stored
+      // sessions that are not private.
+      if (!unsaved && !r.private)
         // With its start time: a day can hold two of the same activity.
         AskCoachRow(l?.askCoachWorkout(a.displayName(c), startedAt) ??
             'How does my ${a.displayName(c)} on $startedAt '

@@ -43,6 +43,7 @@ import '../../integrations/oauth_loopback.dart';
 import '../../integrations/openrouter.dart';
 import '../guides/guide_runner.dart' show GuideRunner;
 import '../../state/vitals_only.dart';
+import '../../theme/theme_switcher.dart' show themedRoute;
 import 'coach_figures.dart';
 import 'detail_load.dart';
 import 'home_screen.dart' show go, pad, repoOf;
@@ -88,7 +89,7 @@ void openCoach(BuildContext c, {String? ask}) => go(
     c,
     coachReadyNow(c)
         ? CoachScreen(initialMessage: ask, startNewSession: ask != null)
-        : const CoachSetup());
+        : CoachSetup(ask: ask));
 
 /// The coach's place in every tab's header, beside the avatar.
 class CoachButton extends StatelessWidget {
@@ -1102,7 +1103,10 @@ List<_Preset> _presets(BuildContext c) {
 class CoachSetup extends StatefulWidget {
   static const providerDetailsDivider = ValueKey('coach-provider-details');
 
-  const CoachSetup({super.key});
+  const CoachSetup({super.key, this.ask});
+
+  /// The question that led here: asked once the setup is saved.
+  final String? ask;
 
   /// The fields Help's coach-setup guide points at (guide_coach_setup.dart).
   static const baseUrlKey = ValueKey('coach-setup-base-url');
@@ -1367,7 +1371,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       // The BYOK fields are left exactly as they were, for switching back.
       await cfg.save(useChatGpt: true, model: chosen);
       guide?.lastActionSucceeded();
-      if (mounted && nav.canPop()) nav.pop();
+      if (mounted) _leave(nav);
       return;
     }
     try {
@@ -1392,7 +1396,17 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     }
     _pendingKeyDelete = false;
     guide?.lastActionSucceeded();
-    if (mounted && nav.canPop()) nav.pop();
+    if (mounted) _leave(nav);
+  }
+
+  void _leave(NavigatorState nav) {
+    if (widget.ask case final ask?) {
+      nav.pushReplacement(themedRoute(
+          (_) => CoachScreen(initialMessage: ask, startNewSession: true),
+          name: 'CoachScreen'));
+    } else if (nav.canPop()) {
+      nav.pop();
+    }
   }
 
   Future<void> _closeBrowser() async {

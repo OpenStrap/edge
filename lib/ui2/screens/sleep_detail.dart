@@ -598,6 +598,14 @@ class SleepDetail extends StatefulWidget {
 }
 
 class _SleepDetailState extends State<SleepDetail> with RevisionReload {
+  /// The wake tap's message lives in the tap's own state, and saving the night
+  /// rebuilds this screen in another shape: the key carries it over.
+  final _liveTapKey = GlobalKey();
+
+  /// Once on top, tonight stays there for this visit, so ending the sleep does
+  /// not move the card, and its message, away from the tap.
+  bool _tonightOnTop = false;
+
   /// A pushed copy lives for one look. The tab is kept alive by the shell, so
   /// it has to re-read when a sync or a derive lands.
   @override
@@ -826,6 +834,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       return _frame(c, title, [_answer(c, p, const SleepData(), const {})]);
     }
 
+    if (isEvening(DateTime.now()) || _inBed(c)) _tonightOnTop = true;
+
     if (!d.hasNight) {
       // "No night" also covers a night the user REJECTED outright (edge#248):
       // staging was skipped on purpose, so this day has no window at all — but
@@ -936,8 +946,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     }
 
     final n = d.night;
-    final tonightFirst =
-        d.isLatestNight && (isEvening(DateTime.now()) || _inBed(c));
+    final tonightFirst = d.isLatestNight && _tonightOnTop;
     final unusual = _unusual(c, p, history ?? d, n);
     final usual = history == null ? null : _versusUsual(c, p, history, n);
 
@@ -1442,6 +1451,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   }
 
   Widget _liveTap(Widget? idle) => SleepLiveTap(
+        key: _liveTapKey,
         idle: idle,
         onSaved: () => _model.refresh(LoadCause.background),
         onTooLong: _fixLive,
@@ -1522,7 +1532,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // Nothing was written, and re-analysing everything can't reach this
       // night either, so the generic "tap Re-analyze everything" advice is
       // wrong.
-      failed = e.eveningPruned
+      failed = e.napOverlap
+          ? (l?.napsOverlap ??
+              'That overlaps a nap already on this day. '
+                  'Remove that one first, rather than counting the same hour twice.')
+          : e.eveningPruned
           ? (l?.sleepDetailCorrectionEveningPruned ??
               'The evening before this night is no longer on the phone, so '
                   'only a bedtime after midnight, or Not sleep, can be '
