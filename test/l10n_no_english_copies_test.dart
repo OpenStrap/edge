@@ -73,6 +73,10 @@ final _sameOnPurpose = <String>{
     '$code:bpUnit',
   'th:bpBandRecovery', // Thai keeps metric names in English
   'it:dataExportFormatDb', // spelled the same in Italian
+  // Year wrap: units, and patterns whose words are in the arguments.
+  for (final code in ['de', 'es', 'fr', 'it', 'pt']) '$code:wrapHm',
+  for (final code in ['de', 'es', 'it', 'pt', 'ru']) '$code:wrapLiftBody',
+  'de:wrapYearHead',
 };
 
 Map<String, dynamic> _arb(String code) =>

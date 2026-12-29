@@ -97,6 +97,7 @@ import '../profile/wearable_numbers.dart'
 import '../ui2.dart';
 import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
+import '../yearwrap/wrap_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'health_screen.dart' show skinTempText;
@@ -3512,6 +3513,7 @@ class _HomeScreenState extends State<HomeScreen>
         // Stepping to a neighbouring day keeps the stepper on screen.
         ...dayNavRow(_day, _days, _goDay),
         const _RecoveryStallCard(),
+        const YearWrapCard(),
         if (_day == null || _day == todayLabel()) ..._logging(c),
         const TelemetryNotice(),
         Builder(builder: (c) {
@@ -3652,6 +3654,7 @@ class _HomeScreenState extends State<HomeScreen>
 
       if (bare) ...[
         const _RecoveryStallCard(),
+        const YearWrapCard(),
       ],
       ...dayNavRow(_day ?? (mask ? todayLabel() : d.dayId), _days, _goDay),
       _readActions(c),
@@ -3831,6 +3834,7 @@ class _HomeScreenState extends State<HomeScreen>
       ],
       if (!bare) ...[
         const _RecoveryStallCard(),
+        const YearWrapCard(),
       ],
       if (isToday) ..._logging(c),
       if (!bare) const CommunityNudge(),
