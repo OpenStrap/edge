@@ -13324,12 +13324,16 @@ class DerivationEngine {
       // drift into a prompt that silently never fires again.
       String sugId(int startSec) => '$date:$startSec';
       if (bouts.isNotEmpty) {
+        final midnight = localNextMidnightSecForDayLabel(date);
         for (final b in bouts) {
           // The detector joins effort that resumes within restBridgeMaxS, so a
           // bout this fresh may still be going. Asked now, "yes" saves a cut
-          // workout and the rest of it is never offered.
+          // workout and the rest of it is never offered. Not held past midnight:
+          // a light pass then derives only the new day, and nobody would ask.
+          final askFrom = b.endSec + ana.AutoWorkoutDetector.restBridgeMaxS;
           if (askEdgeSec != null &&
-              askEdgeSec - b.endSec <= ana.AutoWorkoutDetector.restBridgeMaxS) {
+              askEdgeSec <= askFrom &&
+              askFrom < midnight) {
             continue;
           }
           toPersist.add({

@@ -99,4 +99,27 @@ void main() {
     expect(asked.single['start_ts'], closeTo(_at(10, 0), 120));
     expect(asked.single['end_ts'], closeTo(_at(11, 0), 120));
   });
+
+  test('a wait that would cross midnight is not made', () async {
+    // After midnight a light pass derives only the new day.
+    final batch = (await LocalDb.instance).batch();
+    for (var t = _at(23, 0); t < _at(23, 59); t++) {
+      final rad = (t % 9) * 10.0 * math.pi / 180.0;
+      batch.insert('decoded_onehz', {
+        'device_id': LocalDb.kPrimaryDeviceId,
+        'ts_ms': t * 1000,
+        'rec_ts': t,
+        'counter': t - _at(6, 0),
+        'hr': t >= _at(23, 20) && t < _at(23, 55) ? 150 : 75,
+        'ax': math.cos(rad),
+        'ay': 0.0,
+        'az': math.sin(rad),
+        'device_family': 'gen5',
+      });
+    }
+    await batch.commit(noResult: true);
+    final (_, asked) = await _derive();
+    expect(asked, hasLength(2));
+    expect(asked.map((a) => a['end_ts']), contains(closeTo(_at(23, 55), 120)));
+  });
 }
