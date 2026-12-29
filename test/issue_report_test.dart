@@ -618,5 +618,28 @@ void main() {
         for (final r in await copy.query('workout_split')) r['session_id']
       ], ['new']);
     });
+
+    test('a race armed long ago but run this week is in the report', () async {
+      final db = await LocalDb.instance;
+      final now = DateTime(2030, 1, 20, 12);
+      final nowSec = now.millisecondsSinceEpoch ~/ 1000;
+      await db.insert('hyrox_session', {
+        'id': 'race',
+        'kind': 'k',
+        'preset': 'p',
+        'status': 'done',
+        'plan_json': '{}',
+        'start_ts': nowSec - 86400,
+        'created_at': nowSec - 40 * 86400,
+        'updated_at': nowSec - 86400,
+      });
+      addTearDown(() => db.delete('hyrox_session'));
+      final path = await exportRecentSlice(now: now);
+      addTearDown(() => deleteDatabase(path));
+      final copy = await databaseFactory.openDatabase(path);
+      addTearDown(copy.close);
+      expect([for (final r in await copy.query('hyrox_session')) r['id']],
+          ['race']);
+    });
   });
 }
