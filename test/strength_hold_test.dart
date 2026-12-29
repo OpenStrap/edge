@@ -154,6 +154,29 @@ void main() {
       await t.pumpWidget(const SizedBox());
     });
 
+    testWidgets('a running hold keeps its load and effort while minimised',
+        (t) async {
+      await _open(t);
+      await t.tap(find.bySemanticsLabel('RPE 8'));
+      await t.pump();
+      await t.tap(find.text('Start'));
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('WEIGHT up'));
+      await t.pump();
+      await t.pumpWidget(_frame(const SizedBox()));
+      await t.pump(const Duration(seconds: 20));
+      LiveDraft.debugForget();
+      await t.pumpWidget(
+          _frame(LiveStrength(activityByName('weight_training')!)));
+      await t.pump();
+      await t.tap(find.text('Stop'));
+      await t.pump();
+      expect(_logged.single.holdSec, 20);
+      expect(_logged.single.loadKg, 2.5);
+      expect(_logged.single.rpe, 8);
+      await t.pumpWidget(const SizedBox());
+    });
+
     testWidgets('changing exercise drops a running hold', (t) async {
       await _open(t, plan: ['plank', 'bench_press']);
       await t.tap(find.text('Start'));
@@ -200,6 +223,20 @@ void main() {
     expect(StrengthLog([hold]).volumeKg, isNull);
     expect(StrengthLog([hold]).topSet, isNull);
     expect(oneRepMax(hold), isNull);
+  });
+
+  testWidgets('weighted holds are not summed up as "no load"', (t) async {
+    for (final (kg, said) in [(20.0, findsNothing), (null, findsOneWidget)]) {
+      await t.pumpWidget(_frame(ActivitySummary(
+          key: ValueKey(kg),
+          ActivityResult(activityByName('weight_training')!,
+              start: _at,
+              duration: const Duration(minutes: 5),
+              strength: StrengthLog(
+                  [LoggedSet('plank', 0, loadKg: kg, holdSec: 60, at: _at)])))));
+      await t.pumpAndSettle();
+      expect(find.text('Nothing was logged with a load'), said);
+    }
   });
 
   test('progress keeps the longest hold, and old planks as reps', () {

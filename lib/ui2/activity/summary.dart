@@ -2484,8 +2484,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               '${r.strength.setCount}',
               l?.activitySummarySetUnit(r.strength.setCount) ??
                   (r.strength.setCount == 1 ? 'set' : 'sets'),
-              l?.activitySummaryNothingLoggedWithLoad ??
-                  'Nothing was logged with a load'
+              // A weighted hold has a load and still no volume.
+              r.strength.sets.any((s) => s.loadKg != null)
+                  ? a.displayName(context)
+                  : l?.activitySummaryNothingLoggedWithLoad ??
+                      'Nothing was logged with a load'
             )
           : (
               grouped(_u?.weightValue(r.strength.volumeKg!) ??

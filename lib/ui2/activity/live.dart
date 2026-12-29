@@ -2051,6 +2051,7 @@ class _LiveStrengthState extends State<LiveStrength> {
     held.value = _heldNow();
     LiveDraft.current?.put('hold_from', from);
     if (from == null) return;
+    _saveHoldEntry();
     _holdTick = Timer.periodic(Motion.tick, (t) {
       // Ended elsewhere: the draft now current is another session's.
       if (_draft != null && !identical(LiveDraft.current, _draft)) {
@@ -2065,11 +2066,21 @@ class _LiveStrengthState extends State<LiveStrength> {
     });
   }
 
+  /// The load and effort the running hold will be logged with.
+  void _saveHoldEntry() =>
+      LiveDraft.current?.put('hold_entry', [kg, bodyweight, rpe]);
+
   /// A hold still running after the screen was away carries on. One past the
   /// longest there can be was left behind, not held.
   void _restoreHold() {
     final from = LiveDraft.current?.data['hold_from'];
     if (plan.isEmpty || from is! int || !_isHold) return;
+    if (LiveDraft.current?.data['hold_entry']
+        case [final num load, final bool bw, final int? effort]) {
+      kg = load.toDouble();
+      bodyweight = bw;
+      rpe = effort;
+    }
     _setHold(from);
     if (from > _nowMs || held.value >= kMaxHoldSec) _setHold(null);
   }
@@ -2710,6 +2721,7 @@ class _LiveStrengthState extends State<LiveStrength> {
         reps = e.reps;
         hold = e.hold ?? hold;
         rpe = e.rpe;
+        if (_holdFrom != null) _saveHoldEntry();
       }),
       step: def?.step ?? 2.5,
       added: _added,
