@@ -2128,7 +2128,14 @@ import 'vendor_sleep.dart';
 // 5-min reading no longer splits the night, and Ultrahuman staging moved with
 // it. The bump lets finished nights with their input still kept score again.
 // WHOOP output does not move.
-const int kAlgoVersion = 159;
+// 159 → 160: the moving minutes 158 leaves out of the dip's waking side are now
+// found by wrist orientation, the rule `active_min` already uses
+// ([Substrate.movingMinutes]). The old cut, mean |a| above 1.1 g, almost never
+// fires on the band's fused gravity vector (~1.03 g still or moving), so
+// activity that was not a saved workout still read as a deeper dip. `hr_dip` /
+// `dip_pct` move, and are absent when under an hour of still waking HR is left
+// ([kDipMinStillMinutes]). `active_min` and everything else do not move.
+const int kAlgoVersion = 160;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -11640,41 +11647,17 @@ class DerivationEngine {
   static int? _activeMinutes(
       Substrate s, int sleepOnsetSec, int sleepOffsetSec,
       {int tonightSleepOnsetSec = 0}) {
-    final n = s.length;
-    if (n < 60) return null;
-    final ang = List<double>.filled(n, 0);
-    for (var i = 0; i < n; i++) {
-      ang[i] = ana.zAngle(s.ax[i], s.ay[i], s.az[i]);
-    }
-    const moveDeg = 5.0;
-    const activeFrac = 0.20;
-    final moveSec = <int, int>{};
-    final totSec = <int, int>{};
-    for (var i = 1; i < n; i++) {
-      // A second with no gravity vector contributes to NEITHER count: it has a
-      // z-angle of exactly 0.0°, so counting it as denominator would read as
-      // stillness and the fraction below would be diluted by missing data.
-      if (!s.accelPresentAt(i) || !s.accelPresentAt(i - 1)) continue;
-      final t = s.tsSec[i];
-      if ((sleepOffsetSec > sleepOnsetSec &&
-              t >= sleepOnsetSec &&
-              t < sleepOffsetSec) ||
-          // Tonight's sleep, begun before midnight: asleep, not waking.
-          (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec)) {
-        continue;
-      }
-      final m = t ~/ 60;
-      totSec[m] = (totSec[m] ?? 0) + 1;
-      if ((ang[i] - ang[i - 1]).abs() > moveDeg) {
-        moveSec[m] = (moveSec[m] ?? 0) + 1;
-      }
-    }
-    if (totSec.isEmpty) return null;
-    var active = 0;
-    totSec.forEach((m, tot) {
-      if (tot > 0 && (moveSec[m] ?? 0) / tot >= activeFrac) active++;
-    });
-    return active;
+    if (s.length < 60) return null;
+    return s
+        .movingMinutes(
+          skip: (t) =>
+              (sleepOffsetSec > sleepOnsetSec &&
+                  t >= sleepOnsetSec &&
+                  t < sleepOffsetSec) ||
+              // Tonight's sleep, begun before midnight: asleep, not waking.
+              (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec),
+        )
+        ?.length;
   }
 
   static List<ana.MotionMinute> _motionMinutes(Substrate s) {

@@ -2,14 +2,15 @@
 // the figure is complete when the user wakes and does not move afterwards.
 // Exercise is left out (edge: an active day must not read as a deeper dip).
 
-import 'dart:math' as math;
-
 import 'substrate.dart';
 
-/// A minute whose mean acceleration is this far from 1 g is moving, and its HR
-/// is not a resting baseline. ~100 mg is the wrist moderate-activity cut
-/// (Hildebrand et al. 2014, Med Sci Sports Exerc 46:1816).
-const double kDipMovingEnmoG = 0.1;
+/// Fewer still waking minutes than this are not a waking day. Without it a
+/// band put on in the evening is judged on the last minutes lying in bed.
+/// Minutes with any kept HR, not seconds of it: a device that reports HR every
+/// few seconds has a waking day too.
+// ponytail: an hour is a judgement, not a published cut; revisit if real days
+// lose their dip to it.
+const int kDipMinStillMinutes = 60;
 
 /// `[from, to)` of the waking day before the sleep that began at [onsetSec]:
 /// from the previous morning's wake. Without a usable one, from noon of the
@@ -28,32 +29,30 @@ const double kDipMovingEnmoG = 0.1;
 }
 
 /// On-skin HR samples of [s] inside `[from, to)`, minus saved workouts
-/// ([workouts], `(start, end)`) and moving minutes. A second with no usable
-/// accelerometer reading does not count as movement.
+/// ([workouts], `(start, end)`) and moving minutes ([Substrate.movingMinutes]).
+/// A second with no usable accelerometer reading does not count as movement.
+/// Empty when they fall in under [kDipMinStillMinutes] different minutes.
 List<int> dipBaselineHr(
   Substrate s,
   (int, int) window,
   List<(int, int)> workouts,
 ) {
   final (from, to) = window;
-  final sum = <int, double>{};
-  final n = <int, int>{};
-  for (var i = 0; i < s.tsSec.length; i++) {
-    if (!s.accelPresentAt(i)) continue;
-    final m = s.tsSec[i] ~/ 60;
-    final g = math.sqrt(
-        s.ax[i] * s.ax[i] + s.ay[i] * s.ay[i] + s.az[i] * s.az[i]);
-    sum[m] = (sum[m] ?? 0) + math.max(0.0, g - 1);
-    n[m] = (n[m] ?? 0) + 1;
-  }
-  return [
+  final moving =
+      s.movingMinutes(
+              skip: (t) => t < from || t >= to, adjacentOnly: true) ??
+          const <int>{};
+  final kept = [
     for (var i = 0; i < s.tsSec.length; i++)
       if (s.hr[i] > 0 &&
           s.tsSec[i] >= from &&
           s.tsSec[i] < to &&
           !workouts.any((w) => s.tsSec[i] >= w.$1 && s.tsSec[i] <= w.$2) &&
-          (sum[s.tsSec[i] ~/ 60] ?? 0) <=
-              kDipMovingEnmoG * (n[s.tsSec[i] ~/ 60] ?? 1))
-        s.hr[i],
+          !moving.contains(s.tsSec[i] ~/ 60))
+        i,
   ];
+  final minutes = {for (final i in kept) s.tsSec[i] ~/ 60}.length;
+  return minutes < kDipMinStillMinutes
+      ? const []
+      : [for (final i in kept) s.hr[i]];
 }
