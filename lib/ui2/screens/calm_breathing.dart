@@ -1088,7 +1088,14 @@ class BreathCircle extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    return SizedBox(
+    // Large text gets a line of its own: inside, it would cross the ring.
+    final below = bigText(c);
+    final word = Semantics(
+      liveRegion: true,
+      child: Text(label,
+          textAlign: TextAlign.center, style: F.head.copyWith(color: p.ink)),
+    );
+    final ring = SizedBox(
       width: 240,
       height: 240,
       child: Stack(
@@ -1100,13 +1107,22 @@ class BreathCircle extends StatelessWidget {
               painter: BreathRing(t, p.on(C.domMind)),
             ),
           ),
-          Semantics(
-            liveRegion: true,
-            child: Text(label, style: F.head.copyWith(color: p.ink)),
-          ),
+          if (!below)
+            // The width of the ring breathed out.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 110),
+              child: FittedBox(fit: BoxFit.scaleDown, child: word),
+            ),
         ],
       ),
     );
+    return below
+        ? Column(mainAxisSize: MainAxisSize.min, children: [
+            ring,
+            const SizedBox(height: S.x2),
+            word,
+          ])
+        : ring;
   }
 }
 

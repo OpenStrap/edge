@@ -118,6 +118,27 @@ List<RingArc>? _stageArcs(RingReading r, P p, List<SleepArc>? arcs) {
   ];
 }
 
+/// A number in the middle of a ring, shrunk where large text would cross the
+/// arc. Only a number: a word goes under the ring, where it has room in every
+/// language.
+class RingFigure extends StatelessWidget {
+  /// The ring's own side and stroke.
+  final double size, stroke;
+  final Widget child;
+  const RingFigure(
+      {super.key,
+      required this.size,
+      required this.stroke,
+      required this.child});
+
+  @override
+  Widget build(BuildContext c) => SizedBox.square(
+        // A line of figures this wide keeps its corners off the circle.
+        dimension: (size - 2 * stroke) * .75,
+        child: FittedBox(fit: BoxFit.scaleDown, child: child),
+      );
+}
+
 /// The one moving ring: a [Ring] or [StageRing] that draws in when its section's
 /// first reading lands, moves from what it drew to what is true when a reading
 /// changes, holds and dims through a refresh, and turns the placeholder into its

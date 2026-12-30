@@ -3953,33 +3953,36 @@ class _LiveFlowState extends State<LiveFlow>
           _spokenTime(l, elapsed, bigNum(p, clock(elapsed), '')),
           const SizedBox(height: S.x6),
           Container(
-            height: 210,
+            width: double.infinity,
+            padding: const EdgeInsets.all(S.x4),
             decoration: BoxDecoration(
                 borderRadius: R.rXl, color: p.wash(C.teal)),
-            child: Stack(alignment: Alignment.center, children: [
-              RepaintBoundary(child: AnimatedBuilder(
-                animation: breath,
-                // Through `animate`, or reduced motion draws the pacer
-                // PERMANENTLY COLLAPSED: `forward()` never runs, the value
-                // stays 0, and `BreathRing` bottoms out at 55% of its radius.
-                // Reduced motion made the ring wrong, not still.
-                builder: (_, _) => CustomPaint(
-                    size: const Size(170, 170),
-                    painter: BreathRing(
-                        animate(ctx, Curves.easeInOut.transform(breath.value)),
-                        p.on(C.teal))),
-              )),
-              Column(mainAxisSize: MainAxisSize.min, children: [
+            child: Column(children: [
+              Stack(alignment: Alignment.center, children: [
+                RepaintBoundary(child: AnimatedBuilder(
+                  animation: breath,
+                  // Through `animate`, or reduced motion draws the pacer
+                  // PERMANENTLY COLLAPSED: `forward()` never runs, the value
+                  // stays 0, and `BreathRing` bottoms out at 55% of its radius.
+                  // Reduced motion made the ring wrong, not still.
+                  builder: (_, _) => CustomPaint(
+                      size: const Size(170, 170),
+                      painter: BreathRing(
+                          animate(ctx, Curves.easeInOut.transform(breath.value)),
+                          p.on(C.teal))),
+                )),
                 Icon(LucideIcons.personStanding,
                     size: 46, color: p.on(C.teal)),
-                const SizedBox(height: S.x2),
-                Text(_poseLabel(ctx, poses[pose]),
-                    style: F.t2.copyWith(color: p.ink)),
-                const SizedBox(height: S.x1),
-                Text(l?.activityLiveHoldTime(clock(hold)) ??
-                    'Hold · ${clock(hold)}',
-                    style: F.cap.copyWith(color: p.on(C.teal))),
               ]),
+              // Under the ring: a pose's name is wider than its inside.
+              Text(_poseLabel(ctx, poses[pose]),
+                  textAlign: TextAlign.center,
+                  style: F.t2.copyWith(color: p.ink)),
+              const SizedBox(height: S.x1),
+              Text(l?.activityLiveHoldTime(clock(hold)) ??
+                  'Hold · ${clock(hold)}',
+                  textAlign: TextAlign.center,
+                  style: F.cap.copyWith(color: p.on(C.teal))),
             ]),
           ),
           const SizedBox(height: S.x4),

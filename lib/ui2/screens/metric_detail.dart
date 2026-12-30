@@ -2094,12 +2094,16 @@ class _StepGoalGaugeState extends State<_StepGoalGauge> {
             ),
             // No steps recorded yet is absent, not zero — the track alone
             // says that; a percentage here would fabricate a reading.
-            Slow(
-              section: widget.section,
-              child: frac == null
-                  ? const SizedBox.shrink()
-                  : Figure('${(frac * 100).clamp(0, 999).round()}%',
-                      style: F.over.copyWith(color: p.ink)),
+            RingFigure(
+              size: 56,
+              stroke: 7,
+              child: Slow(
+                section: widget.section,
+                child: frac == null
+                    ? const SizedBox.shrink()
+                    : Figure('${(frac * 100).clamp(0, 999).round()}%',
+                        style: F.over.copyWith(color: p.ink)),
+              ),
             ),
               ],
             ),
