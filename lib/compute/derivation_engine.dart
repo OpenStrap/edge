@@ -7897,8 +7897,6 @@ class DerivationEngine {
       label: 'day-bundle ${day.date}',
     );
     final bundle = workerResult.$1;
-    final plannerEdges = (bundle.remove('planner_edges') as List?)
-        ?.cast<double>() ?? const <double>[];
     if (workerResult.$4) debugCheckpoints.hits++;
     if (workerResult.$5) {
       debugCheckpoints.reject('checkpoint night prefix/window');
@@ -7916,6 +7914,10 @@ class DerivationEngine {
       returnedNight?.clear();
     }
     debugOnNightBundle?.call(withHistory, bundle);
+    // Inspect the complete worker output before consuming transient zone
+    // edges. Only the priced rates belong in the persisted day.
+    final plannerEdges = (bundle.remove('planner_edges') as List?)
+        ?.cast<double>() ?? const <double>[];
     // Readiness came back absent for TODAY specifically (not a historical
     // backfill day, which would just be noise) — log why. This ran inside
     // Isolate.run so it couldn't call Firebase itself; it just returned the
