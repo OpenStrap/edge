@@ -56,7 +56,9 @@ void main() {
       await rig.settleDerive(const Duration(seconds: 8));
       await rig.quiesce();
       expect(await rig.jobTypes(), ['derive_light']);
-      expect(ticks.ticks, 3, reason: 'its own notify and two from the scheduler queueing the job');
+      expect(ticks.ticks, 4,
+          reason: 'the completed drain, its own notify and two from the '
+              'scheduler queueing the job');
       ticks.stop();
     }));
 
@@ -137,11 +139,14 @@ void main() {
       await rig.jobQueued('derive_light');
       await rig.settleDerive(const Duration(seconds: 8));
       await rig.quiesce();
-      expect(ticks.ticks, 3, reason: 'its own notify and two from the scheduler queueing the job');
+      expect(ticks.ticks, 4,
+          reason: 'the completed drain, its own notify and two from the '
+              'scheduler queueing the job');
       ticks.stop();
     }));
 
-    test('a catch-up that brought nothing queues nothing and notifies nobody',
+    test('a catch-up that brought nothing queues nothing and only '
+        'notifies that the drain completed',
         syncCase((rig, timers) async {
       await _open(rig);
       rig.engine.syncScript.add(SyncReport(0, 1, true));
@@ -149,7 +154,7 @@ void main() {
       await rig.app.foregroundCatchUp();
       await rig.quiesce();
       expect(await rig.jobTypes(), isEmpty);
-      expect(ticks.ticks, 0);
+      expect(ticks.ticks, 1);
       expect(_logged(rig, 'Foreground catch-up: 0 records pulled.'), isTrue);
       ticks.stop();
     }));
