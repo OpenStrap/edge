@@ -133,6 +133,37 @@ void main() {
     expect(repo.savedType, 'other');
   });
 
+  testWidgets('a sport the detector named is on the card Confirm saves it from',
+      (t) async {
+    final repo = await pump(
+        t, [_found(ActivityKind.workout, sport: 'walking')], {});
+    expect(find.text('30 min · Walking'), findsOneWidget);
+    await t.tap(find.text('Confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedType, 'walking');
+  });
+
+  testWidgets('merging a workout with a walk does not call it all walking',
+      (t) async {
+    final repo = await pump(t, [
+      const ActivitySuggestion(
+          id: 'walk',
+          kind: ActivityKind.workout,
+          startTs: _start + 2100,
+          endTs: _start + 3600,
+          revision: 0,
+          details: {'sport': 'walking'}),
+      _found(ActivityKind.workout),
+    ], {});
+    await t.tap(find.text('Merge into one workout'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Merge 2 workouts'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save and confirm'));
+    await t.pumpAndSettle();
+    expect(repo.savedType, 'other');
+  });
+
   testWidgets('a sport used meanwhile is offered on the next read', (t) async {
     await pump(t, [_found(ActivityKind.workout)], {});
     expect(find.text('Log as'), findsNothing);

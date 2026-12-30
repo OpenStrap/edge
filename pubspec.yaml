@@ -576,7 +576,11 @@ dependencies:
       # fixes above are now in main. Adds long workouts kept when the wrist
       # moves (#162), and brings #145, #151 and #159, which do move stored
       # numbers: see kAlgoVersion 160.
-      ref: 12fbd0e54565ac365106a3528da03f4e13d78d13
+      #
+      # analytics PR #172 (feat/walk-suggestions @ 1ef1ddb): main @ 12fbd0e plus
+      # `autoDetectWalks` and nothing else. Merge the analytics PR first, then
+      # pin its merge commit here.
+      ref: 1ef1ddb34dfcbd492e416a586612202191a30f46
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
