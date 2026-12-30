@@ -14679,6 +14679,10 @@
   "@pairSensorKeyReplacesBody": {
     "description": "Warning body: pairing installs a new key that replaces the key the ring's own app uses."
   },
+  "devicePickerBlurbHelioStrap": "An Amazfit Helio Strap. Syncs heart rate, steps, skin temperature and sleep. Needs the key from the Zepp app. Experimental.",
+  "@devicePickerBlurbHelioStrap": {
+    "description": "Category row subtitle for an Amazfit Helio Strap."
+  },
   "devicePickerBlurbUltrahuman": "An Ultrahuman ring. Syncs heart rate, steps, skin temperature, HRV and SpO2. Experimental.",
   "@devicePickerBlurbUltrahuman": {
     "description": "Category row subtitle for an Ultrahuman smart ring."

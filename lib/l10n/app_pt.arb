@@ -2562,6 +2562,7 @@
   "pairSensorStoredOnReading": "Leituras guardadas conforme ele mede",
   "pairSensorPairingMiband234": "Pareando… Se a pulseira vibrar, toque nela para confirmar.",
   "devicePickerBlurbMiband234": "Mi Band 2 ou 3: frequência cardíaca, passos e sono. Desemparelhe do Mi Fit ou do Zepp antes, ou restaure a pulseira. Toque na pulseira se ela vibrar. A Mi Band 4 não é compatível.",
+  "devicePickerBlurbHelioStrap": "Um Amazfit Helio Strap. Sincroniza frequência cardíaca, passos, temperatura da pele e sono. Precisa da chave do app Zepp. Experimental.",
   "devicePickerBlurbUltrahuman": "Um anel Ultrahuman. Sincroniza frequência cardíaca, passos, temperatura da pele, VFC e SpO2. Experimental.",
   "devicePickerBlurbPebble": "Só Pebble 2 ou Pebble 2 SE. Sincroniza passos e sono, e a frequência cardíaca no Pebble 2 (o SE não tem sensor de frequência cardíaca).",
   "devicePickerBlurbPolarLoop": "Um Polar Loop ou Polar 360. Sincroniza frequência cardíaca, passos e sono. Ele pareia com um celular só: parear aqui tira ele do app da Polar até você restaurar as configurações de fábrica. Experimental.",

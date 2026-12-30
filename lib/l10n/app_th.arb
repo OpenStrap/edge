@@ -13998,6 +13998,10 @@
   "@pairSensorKeyReplacesBody": {
     "description": "Warning body: pairing installs a new key that replaces the key the ring's own app uses."
   },
+  "devicePickerBlurbHelioStrap": "Amazfit Helio Strap ซิงค์อัตราการเต้นหัวใจ ก้าว อุณหภูมิผิว และการนอน ต้องใช้คีย์จากแอป Zepp (ทดลอง)",
+  "@devicePickerBlurbHelioStrap": {
+    "description": "Category row subtitle for an Amazfit Helio Strap."
+  },
   "devicePickerBlurbUltrahuman": "แหวน Ultrahuman ซิงค์อัตราการเต้นหัวใจ ก้าว อุณหภูมิผิว HRV และ SpO2 (ทดลอง)",
   "@devicePickerBlurbUltrahuman": {
     "description": "Category row subtitle for an Ultrahuman smart ring."

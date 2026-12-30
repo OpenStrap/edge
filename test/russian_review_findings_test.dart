@@ -280,6 +280,8 @@ void main() {
           findsOneWidget,
         );
         expect(t.takeException(), isNull);
+        // Let the one-shot stale check fire.
+        await t.pump(AppState.liveHrMaxAge + const Duration(seconds: 1));
       } finally {
         handle.dispose();
       }

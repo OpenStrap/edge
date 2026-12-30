@@ -2481,8 +2481,11 @@ class AppState extends ChangeNotifier {
   /// NOTHING — cycle entries already logged stay on disk and come back intact
   /// if it is switched on again.
   static const String _kCycleTracking = 'cycle_tracking_enabled';
-  bool get cycleTrackingEnabled => Prefs.getBool(
-      _kCycleTracking, '${user?['sex'] ?? ''}'.toLowerCase() == 'f');
+  bool get cycleTrackingEnabled =>
+      cycleTrackingChoice ?? '${user?['sex'] ?? ''}'.toLowerCase() == 'f';
+
+  /// The explicit choice, or null when none was ever made.
+  bool? get cycleTrackingChoice => Prefs.getBoolOrNull(_kCycleTracking);
 
   Future<void> setCycleTrackingEnabled(bool on) async {
     Prefs.setBool(_kCycleTracking, on);
@@ -3111,6 +3114,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _stayAwakeTimer?.cancel();
+    _liveHrStaleTimer?.cancel();
     _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
@@ -6119,6 +6123,9 @@ class AppState extends ChangeNotifier {
   /// otherwise re-append that pre-drop sample to the new session.
   final Map<String, int> _liveHrClearedAt = {};
 
+  /// One-shot, re-armed by every sample; see [_appendLiveHr].
+  Timer? _liveHrStaleTimer;
+
   /// One device's recent readings, newest last, bpm only — the shape
   /// `LiveHrCard` already draws. Null [deviceId] means [liveHrDeviceId], the
   /// device the priority order says wins.
@@ -6229,6 +6236,11 @@ class AppState extends ChangeNotifier {
       return false;
     }
     _liveHrTraceAt[deviceId] = at;
+    // A stream that stalls sends nothing to rebuild on, so say when the last
+    // reading stops being live.
+    _liveHrStaleTimer?.cancel();
+    _liveHrStaleTimer =
+        Timer(liveHrMaxAge + const Duration(seconds: 1), notifyListeners);
     _liveHrTrace.add((at: at, hr: hr, deviceId: deviceId));
     _hrAlertTick(deviceId);
     // The cap is PER DEVICE, so a second band cannot evict the first band's

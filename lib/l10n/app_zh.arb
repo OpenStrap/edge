@@ -2538,6 +2538,7 @@
   "pairSensorStoredOnReading": "测量时存储读数",
   "pairSensorPairingMiband234": "配对中…如果手环振动，请轻点手环确认。",
   "devicePickerBlurbMiband234": "Mi Band 2 或 3。请先在 Mi Fit 或 Zepp 中解除配对（或恢复出厂设置）：它只有在没有密钥时才接受新密钥。同步手环保存的心率、步数和睡眠。配对时如果手环振动，请轻点手环确认。Mi Band 4 需要厂商配对，不受支持。",
+  "devicePickerBlurbHelioStrap": "Amazfit Helio Strap。同步心率、步数、皮肤温度和睡眠。需要 Zepp 应用中的密钥。实验性功能。",
   "devicePickerBlurbUltrahuman": "Ultrahuman 戒指。同步心率、步数、皮肤温度、HRV 和血氧。实验性功能。",
   "devicePickerBlurbPebble": "仅限 Pebble 2 或 Pebble 2 SE。同步步数和睡眠，在 Pebble 2 上还同步心率（SE 没有心率传感器）。",
   "devicePickerBlurbPolarLoop": "Polar Loop 或 Polar 360。同步心率、步数和睡眠。它只能与一部手机配对：在此配对后，它会从 Polar 应用中消失，直到恢复出厂设置。实验性功能。",

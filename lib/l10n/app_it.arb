@@ -2603,6 +2603,7 @@
   "pairSensorStoredOnReading": "Letture salvate man mano che vengono rilevate",
   "pairSensorPairingMiband234": "Abbinamento… Se la band vibra, toccala per confermare.",
   "devicePickerBlurbMiband234": "Mi Band 2 o 3: frequenza cardiaca, passi e sonno. Prima dissociala da Mi Fit o Zepp, oppure ripristinala. Tocca la band se vibra. Mi Band 4 non è supportata.",
+  "devicePickerBlurbHelioStrap": "Un Amazfit Helio Strap. Sincronizza frequenza cardiaca, passi, temperatura cutanea e sonno. Richiede la chiave dell'app Zepp. Sperimentale.",
   "devicePickerBlurbUltrahuman": "Un anello Ultrahuman. Sincronizza frequenza cardiaca, passi, temperatura cutanea, HRV e SpO2. Sperimentale.",
   "devicePickerBlurbPebble": "Solo Pebble 2 o Pebble 2 SE. Sincronizza passi e sonno, e la frequenza cardiaca su Pebble 2 (la SE non ha un sensore di frequenza cardiaca).",
   "devicePickerBlurbPolarLoop": "Un Polar Loop o Polar 360. Sincronizza frequenza cardiaca, passi e sonno. Si abbina a un solo telefono: abbinarlo qui lo scollega dall'app Polar finché non lo ripristini alle impostazioni di fabbrica. Sperimentale.",

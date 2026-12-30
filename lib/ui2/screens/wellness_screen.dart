@@ -990,8 +990,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                           'Taken, of those scheduled in the last seven days.',
                       C.blue,
                       // Doses, not days — three a day over a week is 21 of
-                      // them inside a seven-day window.
-                      unit: l?.wellnessDosesUnit ?? 'doses',
+                      // them inside a seven-day window. The key, not the
+                      // translation: Consistency translates it itself.
+                      unit: 'doses',
                     ),
                   ),
           ),
