@@ -198,7 +198,11 @@ void main() {
     FilePicker.platform = picker;
     await _openSheet(t);
     await _pick(t);
-    expect(find.text("Couldn't open the photo picker. Try again."),
+    // Inside the sheet: under it, nobody would see it.
+    expect(
+        find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.text("Couldn't open the photo picker. Try again.")),
         findsOneWidget);
     expect(find.text("Couldn't use that photo. Try another one."),
         findsNothing);

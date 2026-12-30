@@ -64,11 +64,26 @@ import 'profile.dart' show plausibleAgeYears;
 /// different from `observed`/`karvonen`. The device-dependent ceiling — the one
 /// the band actually MEASURED — is `observedCeilingBpm`, and that one still
 /// refuses for an unknown family, in analytics' `observed_max_hr.dart`.
-double? estimatedMaxHr(num? age, String? deviceFamily) {
+///
+/// [entered] is the maximum the user typed in their profile
+/// ([enteredMaxHrFromProfile]). The age line's error is around 10 bpm either
+/// way, so a figure they know replaces it outright, and no age is needed.
+double? estimatedMaxHr(num? age, String? deviceFamily, {num? entered}) {
+  if (entered != null && plausibleMaxHr(entered)) return entered.toDouble();
   // An age already stored before the profile forms checked it (a birth year,
   // a negative) gets no ceiling rather than a negative one.
   if (age == null || !plausibleAgeYears(age)) return null;
   return 208.0 - 0.7 * age.toDouble();
+}
+
+/// A typed maximum outside this is a typo or a resting rate, not a ceiling.
+bool plausibleMaxHr(num v) => v >= 100 && v <= kHrHardCeilBpm;
+
+/// The user's own maximum heart rate off a profile map (`max_hr`), or null when
+/// it is unset or implausible.
+int? enteredMaxHrFromProfile(Map<String, dynamic>? profile) {
+  final v = profile?['max_hr'];
+  return v is num && plausibleMaxHr(v) ? v.round() : null;
 }
 
 /// THE zone set every surface bands on — day zones, the day zone timeline and a
@@ -88,6 +103,7 @@ double? estimatedMaxHr(num? age, String? deviceFamily) {
 /// * `tanaka` — no observed ceiling yet, OR one that does not reach the age
 ///   line: %HRmax off `208 − 0.7·age`, i.e. the AGE ESTIMATE. Byte-for-byte
 ///   what this app did before TS-03 landed.
+/// * `entered` — as `tanaka`, off the maximum the user typed ([enteredMaxHr]).
 ///
 /// THE CEILING IS `max(observed, estimate)`, AND THAT ASYMMETRY IS THE WHOLE
 /// RULE. An observed ceiling is ONE-SIDED evidence. Holding 195 proves the
@@ -142,10 +158,11 @@ ana.HeartRateZoneSet? trainingZones({
   double? observedCeilingBpm,
   List<double> restingHrHistory = const [],
   List<int>? manualZoneLowerBpm,
+  int? enteredMaxHr,
 }) {
   final manual = manualZoneLowerBpm;
   if (manual != null && manual.length == 5) return _manualZones(manual);
-  final est = estimatedMaxHr(age, deviceFamily);
+  final est = estimatedMaxHr(age, deviceFamily, entered: enteredMaxHr);
   if (observedCeilingBpm != null &&
       observedCeilingBpm > 0 &&
       (est == null || observedCeilingBpm >= est)) {
@@ -160,7 +177,8 @@ ana.HeartRateZoneSet? trainingZones({
   }
   return est == null
       ? null
-      : ana.HeartRateZones.zonesFromMaxHr(est, source: 'tanaka');
+      : ana.HeartRateZones.zonesFromMaxHr(est,
+          source: enteredMaxHr == null ? 'tanaka' : 'entered');
 }
 
 /// Builds a zone set straight from five user-set bpm thresholds — no

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:openstrap_analytics/onehz.dart' show napNightContinuationSec;
 import 'package:sqflite/sqflite.dart';
 
 import '../compute/manual_session.dart';
@@ -156,13 +157,24 @@ class ActivityStore {
   }
 
   Future<bool> mayNotifyNew(ActivitySuggestion suggestion, {int? nowTs}) async {
+    // The row as it stands: a removed nap can come back under the same id with
+    // other times, and it is that one the prompt would open. Read together with
+    // the import cutoff, so nothing is stored between the two.
+    final rows = await db.rawQuery(
+      'SELECT s.*, m.alert_after_ts FROM activity_suggestions s, '
+      'activity_review_meta m WHERE s.id = ?',
+      [suggestion.id],
+    );
+    if (rows.isEmpty) return false;
+    final s = ActivitySuggestion.fromRow(rows.single);
+    if (s.status != ActivityReviewStatus.pending) return false;
     final age =
-        (nowTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) -
-        suggestion.endTs;
-    if (age < 0 || age >= 2 * 3600) return false;
-    final meta = (await db.query('activity_review_meta')).single;
-    if (suggestion.endTs <= (meta['alert_after_ts'] as int)) return false;
-    return (await get(suggestion.id))?.status == ActivityReviewStatus.pending;
+        (nowTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000) - s.endTs;
+    // A nap can be held back this long before it is first asked about (see
+    // DerivationEngine._openNightFrom), so its two hours start after that.
+    final held = s.kind == ActivityKind.nap ? napNightContinuationSec : 0;
+    if (age < 0 || age >= 2 * 3600 + held) return false;
+    return s.endTs > (rows.single['alert_after_ts'] as int);
   }
 
   /// Returns only genuinely NEW pending proposals, for one-time notification.
@@ -172,18 +184,17 @@ class ActivityStore {
   ) async {
     await migrateLegacy();
     return db.transaction((tx) async {
-      final cutoff =
-          (await tx.query('activity_review_meta')).single['activated_at']
-              as int;
+      final meta = (await tx.query('activity_review_meta')).single;
+      final cutoff = meta['activated_at'] as int;
       final created = <ActivitySuggestion>[];
       for (final c in candidates) {
         final start = ((c['start_ts'] ?? c['start']) as num).toInt();
         final end = ((c['end_ts'] ?? c['end']) as num).toInt();
         if (end <= start) continue;
-        // A nap candidate over kMaxNapSec (3 h) is a sleep fragment, not a
-        // nap: never offer it for review — retire any pending rows it
-        // overlaps instead of keeping or re-creating them.
-        if (kind == ActivityKind.nap && end - start > kMaxNapSec) {
+        // Longer than a confirmation could save: never offer it for review —
+        // retire any pending rows it overlaps instead of keeping or
+        // re-creating them.
+        if (kind == ActivityKind.nap && end - start > kMaxSecondSleepSec) {
           await tx.rawUpdate(
             "UPDATE activity_suggestions SET status = 'superseded' "
             "WHERE kind = ? AND status = 'pending' AND start_ts < ? AND end_ts > ?",
@@ -202,8 +213,7 @@ class ActivityStore {
         // A decided interval wins over every re-detection, including a merger
         // that now covers both a decided and a still-pending fragment.
         final decided = matches.where((m) => m['status'] != 'pending').toList();
-        final saved = await _overlapsSleep(tx, start, end);
-        if (decided.isNotEmpty || saved) {
+        if (decided.isNotEmpty || await _overlapsSleep(tx, start, end)) {
           for (final m in matches) {
             await tx.update(
               'activity_suggestions',
@@ -237,7 +247,10 @@ class ActivityStore {
             'detection_end': end,
             'details_json': details,
             'status': 'pending',
-            'revision': 0,
+            // A proposal removed and made again keeps its id, and a screen
+            // still holding the old one must not match it: removing it put
+            // this above any revision it had.
+            'revision': meta['revision'],
             'created_at': now,
             'updated_at': now,
           };
@@ -424,13 +437,38 @@ class ActivityStore {
   /// nap is filed under the date it started on, which for a sleep begun before
   /// midnight is not the date the night is stored under. [previous] is the
   /// bundle this one replaces.
+  ///
+  /// Also removes the pending nap suggestions the night overlaps. They were made
+  /// from a sync while the night was still open; now that it holds them the
+  /// detector no longer finds them, so [reconcile] never reaches them, and
+  /// [confirm] could only refuse them (#1431). Removed rather than superseded:
+  /// nobody decided them, and a night later corrected off a nap must be able to
+  /// bring it back.
   static Future<void> queueNapsCoveredBy(
     DatabaseExecutor tx,
     String dayId,
     Map bundle, {
     Map? previous,
   }) async {
-    final windows = [?_storedWindow(bundle), ?_storedWindow(previous)];
+    final night = _storedWindow(bundle);
+    if (night != null) {
+      const covered =
+          "kind = 'nap' AND status = 'pending' AND start_ts < ? AND end_ts > ?";
+      final args = [night.offsetMs ~/ 1000, night.onsetMs ~/ 1000];
+      final last = (await tx.rawQuery(
+        'SELECT MAX(revision) AS r FROM activity_suggestions WHERE $covered',
+        args,
+      )).single['r'] as int?;
+      if (last != null) {
+        await _ensureMeta(tx);
+        await tx.rawUpdate(
+          'UPDATE activity_review_meta SET revision = MAX(revision, ?) + 1',
+          [last],
+        );
+        await tx.delete('activity_suggestions', where: covered, whereArgs: args);
+      }
+    }
+    final windows = [?night, ?_storedWindow(previous)];
     if (windows.isEmpty) return;
     final days = <String>{};
     for (final w in windows) {
@@ -515,7 +553,7 @@ class ActivityStore {
     // wake date. Walk calendar dates rather than adding a fixed 24 hours.
     final next = dayLabelOf(DateTime(end.year, end.month, end.day + 1));
     final nights = await tx.rawQuery(
-      '''SELECT d.* FROM day_result d
+      '''SELECT d.payload_json FROM day_result d
       WHERE d.day_id BETWEEN ? AND ? AND d.algo_version =
         (SELECT MAX(r.algo_version) FROM day_result r WHERE r.day_id = d.day_id AND r.algo_version <= ?)''',
       [day, next, kAlgoVersion],
@@ -663,7 +701,37 @@ class ActivityStore {
     // saved could retire a detection that has since grown past it.
     List<ActivitySuggestion> mergeWith = const [],
   }) => db.transaction((tx) async {
-    final row = await _check(tx, expected, 'confirmed');
+    // Storing a night removes a nap suggestion it covers, maybe while its
+    // editor is open. Times the user moved are their own entry, so they are
+    // still saved if the checks below allow them. A row gone for any other
+    // reason, like an erased day, saves nothing.
+    final gone = edited &&
+        expected.kind == ActivityKind.nap &&
+        (await tx.query('activity_suggestions',
+            where: 'id = ?', whereArgs: [expected.id])).isEmpty;
+    // With no row left to say so, the nap itself tells a repeated save, also
+    // after the night has moved off it.
+    if (gone &&
+        (await tx.query('sleep_nap',
+            where: "start_ts = ? AND end_ts = ? AND source = 'manual'",
+            whereArgs: [startTs, endTs])).isNotEmpty) {
+      return false;
+    }
+    final napDay = dayLabelOf(
+      DateTime.fromMillisecondsSinceEpoch(expected.startTs * 1000),
+    );
+    // The night can be the next day's, so it alone does not say the nap's own
+    // day is still there: an erased day has no result left.
+    final removed = gone &&
+        (await tx.query('day_result',
+            columns: ['day_id'],
+            where: 'day_id = ?',
+            whereArgs: [napDay],
+            limit: 1)).isNotEmpty &&
+        await overlapsMainSleep(tx, expected.startTs, expected.endTs);
+    final row = removed
+        ? <String, dynamic>{'day_id': napDay}
+        : await _check(tx, expected, 'confirmed');
     if (row == null) {
       // A repeated tap on a single confirm is a no-op. A merge may only repeat
       // itself exactly (a retry after the follow-up work failed). Any other
@@ -785,11 +853,15 @@ class ActivityStore {
         // (_overlapsSleep counts sessions); retire it as re-detection would.
         ..addAll(await supersede(tx, ActivityKind.nap, startTs, endTs));
     } else {
-      if (!manualNapWindowIsValid(startTs, endTs)) {
-        throw const ActivityReviewException(
-          'A nap must last between 5 minutes and 3 hours.',
+      if (!manualNapWindowIsValid(startTs, endTs,
+          secondSleep: expected.isSecondSleep)) {
+        throw ActivityReviewException(
+          expected.isSecondSleep
+              ? 'A second sleep must last between 5 minutes and 6 hours.'
+              : 'A nap must last between 5 minutes and 3 hours.',
         );
       }
+      final secondSleep = endTs - startTs > kMaxNapSec;
       if (await _overlapsSleep(tx, startTs, endTs)) {
         throw const ActivityReviewException(
           'That overlaps sleep or a workout already in your history.',
@@ -803,12 +875,24 @@ class ActivityStore {
         'source': edited ? 'manual' : 'confirmed',
         'created_at': now ~/ 1000,
         'payload_json': edited
-            ? null
+            // As for a logged nap: the user's own window, no measured split.
+            ? (secondSleep
+                ? jsonEncode({
+                    'start': startTs,
+                    'end': endTs,
+                    'duration_min': ((endTs - startTs) / 60).round(),
+                    'in_bed_min': ((endTs - startTs) / 60).round(),
+                    'source': 'manual',
+                    'confidence': null,
+                    'second_sleep': true,
+                  })
+                : null)
             : jsonEncode({
                 ...expected.details,
                 'start': startTs,
                 'end': endTs,
                 'source': 'confirmed',
+                if (secondSleep) 'second_sleep': true,
                 // Logged by the opt-in setting, not by a tap (#625).
                 if (auto) 'auto_logged': true,
               }),
@@ -841,6 +925,8 @@ class ActivityStore {
     final c = s.details['confidence'];
     return sinceSec != null &&
         s.kind == ActivityKind.nap &&
+        // A clear nap, never hours of sleep: that one is always asked.
+        !s.isSecondSleep &&
         s.status == ActivityReviewStatus.pending &&
         c is num &&
         c >= napAutoLogMinConfidence &&
@@ -975,14 +1061,14 @@ class ActivityStore {
             : NapEditKind.added,
         startSec: row['start_ts'] as int,
         endSec: row['end_ts'] as int,
-        snapshot: _snapshotOf(row['payload_json']),
+        snapshot: snapshotOf(row['payload_json']),
       ),
   ];
 
   /// The stored nap snapshot, or null for an absent or unreadable one. A restored
   /// row can carry JSON that will not parse; the nap keeps its window and the
   /// review batch it sits in still completes.
-  static Map<String, dynamic>? _snapshotOf(Object? payload) {
+  static Map<String, dynamic>? snapshotOf(Object? payload) {
     if (payload is! String) return null;
     try {
       final m = jsonDecode(payload);

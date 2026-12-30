@@ -126,6 +126,10 @@ sealed class GuideTarget {
   factory GuideTarget.firstAnyLabel(List<GuideText> alternatives, {GuideTarget? within}) =>
       _LabelTarget(alternatives, within, firstOfMany: true);
 
+  /// [first], or [other] while [first] is not on the screen.
+  factory GuideTarget.either(GuideTarget first, GuideTarget other) =>
+      _EitherTarget(first, other);
+
   /// By Key: the keyed widget's own render box; no growing.
   factory GuideTarget.key(Key key) => _KeyTarget(key);
 
@@ -183,6 +187,18 @@ final class _KeyTarget extends GuideTarget {
     if (box == null) return _miss(scope, 'the widget with key $key has no laid-out box');
     return _Hit(hits.single, rectInRoot(box, rootBox));
   }
+}
+
+final class _EitherTarget extends GuideTarget {
+  final GuideTarget first, other;
+  const _EitherTarget(this.first, this.other);
+
+  @override
+  _Lookup _lookup(Element root, RenderBox rootBox, Element scope, AppLocalizations l) =>
+      switch (first._lookup(root, rootBox, scope, l)) {
+        final _Hit hit => hit,
+        _ => other._lookup(root, rootBox, scope, l),
+      };
 }
 
 final class _LabelTarget extends GuideTarget {

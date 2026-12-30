@@ -23,9 +23,11 @@ import '../grammar.dart';
 import '../screens/home_screen.dart' show unitsOf;
 import '../theme.dart';
 import 'catalogue.dart';
+import 'exercise_icon.dart';
 import 'favorites.dart';
 import 'ghost.dart';
 import 'live.dart';
+import 'routine_sheet.dart';
 import 'routines.dart';
 import 'summary.dart'
     show Arch, archOf, carriedWeightStepper, stepStrengthLoad;
@@ -165,16 +167,35 @@ class _ActivitySetupState extends State<ActivitySetup> {
 
   bool _starting = false;
   bool _refused = false;
+  bool _resuming = false;
 
-  late final _routines = archOf(widget.a) == Arch.strength
-      ? decodeRoutines(Prefs.getString(Prefs.routines, ''))
-      : const <List<String>>[];
+  late List<Routine> _routines =
+      archOf(widget.a) == Arch.strength ? loadRoutines() : const [];
+
+  /// The routine Start will open on. Null is a free session, the default.
+  int? _picked;
+
+  Future<void> _editRoutine(int i) =>
+      showRoutineSheet(context, _routines[i], save: (r) async {
+        final next = [..._routines]..replaceRange(i, i + 1, [
+            if (r.keys.isNotEmpty) r,
+          ]);
+        if (!await storeRoutines(next)) return false;
+        if (mounted) {
+          setState(() {
+            _routines = next;
+            if (r.keys.isEmpty) _picked = null;
+          });
+        }
+        return true;
+      });
 
   /// Open the session in the app FIRST, then the screen. The screen used to
   /// be pushed on its own, so a "live" workout ran its own clock while the
   /// app recorded nothing and `sessions` gained no row.
-  Future<void> _start([List<String>? routine]) async {
+  Future<void> _start() async {
     if (_starting) return;
+    final routine = _picked == null ? null : _routines[_picked!];
     setState(() => _starting = true);
     final start = widget.host.onStart;
     bool ok;
@@ -210,7 +231,9 @@ class _ActivitySetupState extends State<ActivitySetup> {
         Prefs.setString(Prefs.loadCarriedLast, '$_packKg');
         LiveDraft.current?.put('load_kg', _packKg);
       }
-      if (routine != null) LiveDraft.current?.put('exercise_plan', routine);
+      if (routine != null) {
+        LiveDraft.current?.put('exercise_plan', routine.keys);
+      }
     }
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
       // Passed straight through too, not just via the draft above: a caller
@@ -232,15 +255,49 @@ class _ActivitySetupState extends State<ActivitySetup> {
   /// Back into the session that is already running. The refusal used to be a
   /// dead end: "finish that one first", with no way to reach the one screen
   /// that can finish it.
-  void _resume() {
+  ///
+  /// A session started by the band gesture or restored after a crash has no
+  /// draft, so the running type is the fallback. A type with no screen here
+  /// goes back to the shell, whose live bar can finish it.
+  Future<void> _resume() async {
+    if (_resuming) return;
     final d = LiveDraft.current;
-    final a = d == null ? null : activityByName(d.activityKey);
-    if (a == null) return;
-    Navigator.of(context).pushReplacement(MaterialPageRoute(
+    final a = activityByName(d?.activityKey ?? widget.host.runningType?.call());
+    if (a == null) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      return;
+    }
+    final draft =
+        LiveDraft.currentOrOpen(a, widget.host.runningStart?.call());
+    final prepare = widget.host.prepareResume;
+    if (prepare != null) {
+      _resuming = true;
+      try {
+        await prepare(draft);
+      } catch (_) {
+        // Not opened on an empty log: its next write would replace the sets.
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+              content: Text(AppLocalizations.of(context)?.activityLoadFailed ??
+                  'Could not load activities. Try again.')));
+        }
+        return;
+      } finally {
+        _resuming = false;
+      }
+      // Ended while its sets loaded: nothing left to open.
+      if (!mounted || !identical(LiveDraft.current, draft)) return;
+    }
+    await Navigator.of(context).pushReplacement(MaterialPageRoute(
       builder: (_) => liveFor(a,
-          private: d!.private, weightKg: d.weightKg, host: widget.host),
+          private: draft?.private,
+          weightKg: draft?.weightKg,
+          host: widget.host),
     ));
   }
+
+  bool get _running =>
+      LiveDraft.current != null || widget.host.runningType?.call() != null;
 
   @override
   Widget build(BuildContext c) {
@@ -256,7 +313,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
-        child: Column(
+        child: LayoutBuilder(builder: (c, box) => Column(
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: S.x4),
@@ -313,8 +370,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
                           LucideIcons.mapPin,
                           l?.activitySetupRouteLabel ?? 'Route',
                           l?.activitySetupRouteDetail ??
-                              'Recorded if location is available, and kept '
-                                  'on this phone',
+                              'Recorded when location is available',
                           null),
                       Divider(color: p.line, height: 1),
                     ],
@@ -354,19 +410,27 @@ class _ActivitySetupState extends State<ActivitySetup> {
                             l),
                       Divider(color: p.line, height: 1),
                     ],
-                    _row(
-                        p,
-                        LucideIcons.heartPulse,
-                        l?.activitySetupHeartRateLabel ?? 'Heart rate',
-                        widget.host.bandConnected
-                            ? (l?.activitySetupBandConnected ??
-                                'Band connected')
-                            : widget.host.bandPaired
-                                ? (l?.activitySetupNoBandConnected ??
-                                    'No band connected')
-                                : (l?.activitySetupNoLiveHr ??
-                                    'No live heart rate'),
-                        widget.host.bandConnected),
+                    ListenableBuilder(
+                      listenable:
+                          widget.host.connection ?? Listenable.merge(const []),
+                      builder: (_, _) {
+                        final on = widget.host.connectedNow?.call() ??
+                            widget.host.bandConnected;
+                        return _row(
+                            p,
+                            LucideIcons.heartPulse,
+                            l?.activitySetupHeartRateLabel ?? 'Heart rate',
+                            on
+                                ? (l?.activitySetupBandConnected ??
+                                    'Band connected')
+                                : widget.host.bandPaired
+                                    ? (l?.activitySetupNoBandConnected ??
+                                        'No band connected')
+                                    : (l?.activitySetupNoLiveHr ??
+                                        'No live heart rate'),
+                            on);
+                      },
+                    ),
                     Divider(color: p.line, height: 1),
                     _toggle(
                         p,
@@ -394,30 +458,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
                 ],
                 if (_routines.isNotEmpty) ...[
                   const SizedBox(height: S.x4),
-                  Surface(
-                    pad: const EdgeInsets.symmetric(horizontal: S.x4),
-                    child: Column(children: [
-                      for (var i = 0; i < _routines.length; i++) ...[
-                        Pressable(
-                          onTap: _starting ? null : () => _start(_routines[i]),
-                          child: _row(
-                              p,
-                              LucideIcons.dumbbell,
-                              [
-                                for (final k in _routines[i])
-                                  exerciseByKey(k)?.labelFor(
-                                          Localizations.localeOf(c)
-                                              .languageCode) ??
-                                      k
-                              ].join(', '),
-                              l?.activityRoutineStart ?? 'Start this routine',
-                              null),
-                        ),
-                        if (i < _routines.length - 1)
-                          Divider(color: p.line, height: 1),
-                      ],
-                    ]),
-                  ),
+                  _routineCard(c, p, l),
                 ],
                 // A measured/route sport (a run, a ride) can be run as
                 // intervals — opt in here, and the work/rest/rounds config
@@ -516,46 +557,57 @@ class _ActivitySetupState extends State<ActivitySetup> {
                       child: Text(
                           a.met == null
                               ? (l?.activitySetupNoMetEstimate ??
-                                  'No estimate up front: this activity has no published effort level. Calories come from heart rate once your profile and heart-rate range are known.')
+                                  'No estimate up front. Calories come from heart rate once your profile and heart-rate range are known.')
                               : est == null
                                   ? (l?.activitySetupCaloriesNeedWeight ??
                                       'Calories need your weight.')
-                                  : (l?.activitySetupCalorieEstimate(
-                                          est,
-                                          _estimateMin,
-                                          a.met!.toStringAsFixed(1)) ??
-                                      'About $est kcal per $_estimateMin min, from the activity\'s effort level (${a.met!.toStringAsFixed(1)}× resting) and your weight.'),
+                                  : (l?.activitySetupCalorieEstimateWeight(
+                                          est, _estimateMin) ??
+                                      'About $est kcal per $_estimateMin min for your weight'),
                           style: F.cap.copyWith(color: p.ink3, height: 1.5)),
                     ),
                   ]),
                 ),
-                if (_refused) ...[
-                  const SizedBox(height: S.x4),
-                  StatusCard(
-                    l?.activitySetupSessionRunningTitle ??
-                        'A session is already running',
-                    l?.activitySetupSessionRunningBody ??
-                        'Only one can be live at a time.',
-                    fix: LiveDraft.current == null
-                        ? ''
-                        : (l?.activitySetupOpenRunningSession ??
-                            'Open the running session'),
-                    onFix: LiveDraft.current == null ? null : _resume,
-                    icon: LucideIcons.circleAlert,
-                  ),
-                ],
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(S.x4, S.x2, S.x4, S.x4),
-              child: BigButton(l?.activitySetupStart ?? 'Start',
-                  icon: LucideIcons.play,
-                  color: a.color,
-                  onTap: _starting ? null : _start),
+              // Bounded, and scrolled from the bottom: at large text the card
+              // must not push Start off the screen.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                    maxHeight: box.maxHeight * 0.6),
+                child: SingleChildScrollView(
+                  reverse: true,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // Beside the button that was refused: at the end of the list
+                // it sat below the fold, and Start looked like it did nothing.
+                if (_refused) ...[
+                  StatusCard(
+                    l?.activitySetupSessionRunningTitle ??
+                        'A session is already running',
+                    l?.activitySetupSessionRunningBody ??
+                        'Only one can be live at a time.',
+                    fix: _running
+                        ? (l?.activitySetupOpenRunningSession ??
+                            'Open the running session')
+                        : '',
+                    onFix: _running ? _resume : null,
+                    icon: LucideIcons.circleAlert,
+                  ),
+                  const SizedBox(height: S.x3),
+                ],
+                BigButton(_startLabel(l),
+                    icon: LucideIcons.play,
+                    color: a.color,
+                    onTap: _starting ? null : _start),
+                  ]),
+                ),
+              ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }
@@ -597,7 +649,86 @@ class _ActivitySetupState extends State<ActivitySetup> {
         ]),
       );
 
-  Widget _preset(P p, String label, bool on, VoidCallback onTap) => Pressable(
+  String _startLabel(AppLocalizations? l) {
+    final r = _picked == null ? null : _routines[_picked!];
+    if (r == null) return l?.activitySetupStart ?? 'Start';
+    return r.name.isEmpty
+        ? (l?.activityRoutineStart ?? 'Start this routine')
+        : (l?.activityRoutineStartNamed(r.name) ?? 'Start ${r.name}');
+  }
+
+  Widget _routineCard(BuildContext c, P p, AppLocalizations? l) {
+    final picked = _picked;
+    return Surface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(l?.activityRoutineHeader ?? 'ROUTINE',
+            style: F.over.copyWith(color: p.ink3)),
+        const SizedBox(height: S.x3),
+        Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+          _routinePill(p, l?.activityRoutineNone ?? 'None', null),
+          for (final (i, r) in _routines.indexed)
+            _routinePill(p, routineLabel(c, r), i),
+        ]),
+        if (picked != null) ...[
+          const SizedBox(height: S.x3),
+          for (final k in _routines[picked].keys)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: S.x2),
+              child: Row(children: [
+                ExerciseIcon(k, color: p.on(C.purple), size: 24),
+                const SizedBox(width: S.x3),
+                Expanded(
+                    child: Text(exerciseLabel(c, k),
+                        style: F.body.copyWith(color: p.ink))),
+              ]),
+            ),
+          Pressable(
+            onTap: () => _editRoutine(picked),
+            child: Row(children: [
+              Icon(LucideIcons.pencil, size: 13, color: p.on(C.purple)),
+              const SizedBox(width: S.x1),
+              Flexible(
+                child: Text(l?.activityRoutineEdit ?? 'Edit routine',
+                    style: F.cap.copyWith(
+                        color: p.on(C.purple), fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  Widget _routinePill(P p, String label, int? i) {
+    final on = _picked == i;
+    return Semantics(
+      selected: on,
+      child: Pressable(
+        semanticLabel: label,
+        onTap: () => setState(() => _picked = i),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(
+              horizontal: S.x4, vertical: S.x2),
+          decoration: BoxDecoration(
+              color: on ? p.fill(C.purple) : p.card2, borderRadius: R.rPill),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: F.cap.copyWith(color: on ? p.inkOnFill : p.ink)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _preset(P p, String label, bool on, VoidCallback onTap) => Semantics(
+      selected: on,
+      inMutuallyExclusiveGroup: true,
+      child: Pressable(
         semanticLabel: label,
         onTap: onTap,
         child: Container(
@@ -609,7 +740,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
           child: Text(label,
               style: F.cap.copyWith(color: on ? p.inkOnFill : p.ink)),
         ),
-      );
+      ));
 
   Widget _stepper(P p, AppLocalizations? l, String label, String value,
           VoidCallback down, VoidCallback up) =>

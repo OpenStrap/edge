@@ -57,8 +57,10 @@ import '../notify/tap_router.dart';
 import '../sync/edge_tracking.dart';
 import '../sync/reset_gate.dart';
 import '../widget/widget_service.dart';
-import '../ui2/activity/catalogue.dart' show activityByName, loadCarried;
-import '../ui2/activity/live.dart' show LiveDraft;
+import '../ui2/activity/catalogue.dart'
+    show Activity, activityByName, keepsBodyWeight, loadCarried, wholeBodyLifts;
+import '../ui2/activity/live.dart' show LiveDraft, loggedSetsFromDraft;
+import '../ui2/activity/summary.dart' show LoggedSet, strengthSetsToRows;
 import 'auto_pause_policy.dart';
 import 'recovery_stall.dart';
 import 'warmup_watch.dart';
@@ -294,6 +296,10 @@ class WorkoutController {
 
   DateTime _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// The lock screen was last told the session is paused. Null after a
+  /// relaunch: what it shows is unknown, so the next tick tells it either way.
+  bool? _laPaused = false;
+
   /// Last time this session's tallies were snapshotted to
   /// `live_workout_tally` — see [_persistLiveWorkoutTally]. Throttled the same
   /// way [_lastLaPush] is; a snapshot every tick would be a write per second
@@ -472,6 +478,7 @@ class WorkoutController {
       hrMax: estimatedMaxHr(
         (_user()?['age'] as num?),
         _linkDeviceFamily(),
+        entered: enteredMaxHrFromProfile(_user()),
       ),
       // TS-04 — zones are banded on the MEASURED pair when both exist. The
       // anchors are read on the same refresh that loads the nightly resting HR
@@ -484,6 +491,7 @@ class WorkoutController {
         observedCeilingBpm: _observedCeilingBpm(),
         restingHrHistory: _rhr28(),
         manualZoneLowerBpm: manualZoneBoundsFromProfile(_user()),
+        enteredMaxHr: enteredMaxHrFromProfile(_user()),
       ),
       restingHr: _liveRestingHr(),
       // No quiet level yet: the refresh reads it fresh for this session's OWN
@@ -574,6 +582,7 @@ class WorkoutController {
       rhr: _restingHr(),
     );
     _lastLaPush = DateTime.fromMillisecondsSinceEpoch(0);
+    _laPaused = false;
     // GPS route: only for run/ride/walk, and only if the user grants location.
     unawaited(_maybeStartRouteTracking(id, type));
     // A paired heart-rate sensor is armed by a workout and only by a workout —
@@ -581,13 +590,23 @@ class WorkoutController {
     // recording the last workout's recovery tail stays armed into this one.
     _cancelStrapTail();
     _sensorArms++;
-    unawaited(HrsLink.instance.arm());
-    unawaited(PolarPmdLink.instance.arm());
+    _armSensors();
   }
 
   /// Bumped each time a workout arms the sensors, so a tail whose timer had
   /// already fired cannot disarm the next workout's links between its awaits.
   int _sensorArms = 0;
+
+  /// When the sensors were last asked to connect.
+  DateTime _sensorArmAt = DateTime.now();
+
+  /// Connects each paired workout sensor that is not connected already; one
+  /// that is, or that is connecting, is left alone.
+  void _armSensors() {
+    _sensorArmAt = DateTime.now();
+    unawaited(HrsLink.instance.arm());
+    unawaited(PolarPmdLink.instance.arm());
+  }
 
   /// Runs while the workout sensors stay armed past a workout's stop.
   Timer? _strapTail;
@@ -715,11 +734,20 @@ class WorkoutController {
         );
       },
       zoneNow: () => _zoneFor(activeWorkout?.currentHr ?? 0),
+      notBeforeMs: activeWorkout?.startTime.millisecondsSinceEpoch,
     );
     tracker.resumeFrom(stored);
     _routeTracker = tracker;
+    // Location switched off (or the permission pulled) mid-session.
+    tracker.error.addListener(() {
+      if (_hostDisposed() || !identical(_routeTracker, tracker)) return;
+      final e = tracker.error.value;
+      routeLocationIssue = e == null ? null : GpsSource.issueOf(e);
+      _notify();
+    });
     try {
-      tracker.start(GpsSource.stream());
+      // Turning auto-pause on mid-workout takes effect from the next one.
+      tracker.start(GpsSource.stream(standstillFixes: _autoPause()));
     } catch (_) {
       _routeTracker = null;
       routeLocationIssue = GpsPermissionStatus.error;
@@ -734,11 +762,41 @@ class WorkoutController {
   }
 
   /// Re-attempt route tracking after the user fixed permissions (returns from
-  /// Settings). No-op unless a route-eligible session is live without a tracker.
+  /// Settings) or a recorder's stream errored. No-op while one records fine.
   Future<void> retryRouteTracking() async {
     final w = activeWorkout;
-    if (w == null || w.workoutId == null || _routeTracker != null) return;
+    if (w == null || w.workoutId == null) return;
+    final rt = _routeTracker;
+    if (rt != null) {
+      if (rt.error.value == null) return;
+      final perm = await GpsSource.ensurePermission();
+      if (_hostDisposed() ||
+          !identical(_routeTracker, rt) ||
+          rt.error.value == null) {
+        return;
+      }
+      if (perm != GpsPermissionStatus.granted) {
+        routeLocationIssue = perm;
+        _notify();
+        return;
+      }
+      await rt.restart(() => GpsSource.stream(standstillFixes: _autoPause()));
+      return;
+    }
     await _maybeStartRouteTracking(w.workoutId!, w.type);
+  }
+
+  /// App resume: location may have just been turned on in Settings, which is
+  /// where the live screen sends the user. Only after a named refusal: a start
+  /// still waiting on its permission dialog has none, and must not get a twin.
+  Future<void> retryRouteAfterSettings() async {
+    if (routeLocationIssue == null) return;
+    // A recorder that errored is still there and needs its stream back.
+    final rt = _routeTracker;
+    if (rt != null && rt.error.value == null) return;
+    if (!await GpsSource.isAllowed()) return;
+    if (_hostDisposed() || routeLocationIssue == null) return;
+    await retryRouteTracking();
   }
 
   /// If the Live Activity's Finish button was tapped (App Intent set the flag),
@@ -905,10 +963,11 @@ class WorkoutController {
           // kept and the gap shows honestly as a segment break.
           unawaited(_maybeStartRouteTracking(id, activeWorkout!.type));
           _sensorArms++;
-          unawaited(HrsLink.instance.arm());
-          unawaited(PolarPmdLink.instance.arm());
+          _armSensors();
           _setWorkoutActive(true);
           ScreenWake.enable();
+          LiveActivity.resume();
+          _laPaused = null;
           _nudgeLive(); // a resumed workout owns its streams too
         } else {
           // A stale live row has no end_ts (it was never stopped). We don't
@@ -955,6 +1014,8 @@ class WorkoutController {
               'load_kg': carried.loadKg,
             if (carried != null && row['body_kg'] == null)
               'body_kg': carried.bodyKg,
+            'private':
+                _privateFlag(row['type'] as String?, startTs * 1000, row),
             'status': 'done',
             'end_ts': finalEndTs,
             'end_ts_fabricated': hadRealEnd ? (row['end_ts_fabricated'] ?? 0) : 1,
@@ -968,7 +1029,12 @@ class WorkoutController {
           _log('[workout] finalized a stale live-session row from a previous run (id=${row['id']}).');
         }
       }
-      if (resumed) _notify();
+      if (resumed) {
+        _notify();
+      } else if (activeWorkout == null) {
+        // Only stale rows: their lock-screen activity still counts up.
+        LiveActivity.end();
+      }
     } catch (e) {
       _log('[workout] reconcile orphaned live session failed: $e');
     }
@@ -995,6 +1061,12 @@ class WorkoutController {
   /// clock, pause state and tallies hold: a stop can wait on the set read, and
   /// what accrues in that wait would be saved beside the earlier end time.
   final Expando<DateTime> _stopBoundary = Expando<DateTime>();
+
+  /// A stop has taken its end time and not failed: nothing after it counts.
+  bool get stopping {
+    final w = activeWorkout;
+    return w != null && _stopBoundary[w] != null;
+  }
 
   /// The last session a stop dropped as too short (B7), so Finish can tell a
   /// drop from a save without reading the row back.
@@ -1103,9 +1175,35 @@ class WorkoutController {
     return sets is List && sets.isNotEmpty;
   }
 
+  /// The live draft, when it is the one setup opened for the session of [a]
+  /// that started at [startMs].
+  LiveDraft? _draftFor(Activity a, int startMs) {
+    final d = LiveDraft.current;
+    if (d == null || d.activityKey != a.typeKey) return null;
+    final lag = d.startedAt.millisecondsSinceEpoch - startMs;
+    return lag < 0 || lag > 60000 ? null : d;
+  }
+
+  /// The sets typed into this session's draft. Empty without one.
+  List<LoggedSet> _draftSetsFor(String? type, int startMs) {
+    final a = activityByName(type);
+    final d = a == null ? null : _draftFor(a, startMs);
+    return d == null ? const [] : loggedSetsFromDraft(d.data['sets']);
+  }
+
+  /// The private flag a finished row is written with: the row's own, else
+  /// setup's toggle on the draft, else the activity's default. In the one
+  /// writer so no way of ending a session can drop it, or export it first.
+  int _privateFlag(String? type, int startMs, Map<String, dynamic>? row) {
+    if (row?['private'] == 1) return 1;
+    final a = activityByName(type);
+    if (a == null) return 0;
+    return (_draftFor(a, startMs)?.private ?? a.private) ? 1 : 0;
+  }
+
   /// The pack weight and body weight the setup screen put on the live draft,
   /// when that draft is for the session of [type] that started at [startMs];
-  /// null otherwise (not a weight-carrying activity, no draft, or a draft for
+  /// null otherwise (an activity that keeps neither, no draft, or a draft for
   /// something else). [startWorkout] clears the draft and setup opens the
   /// session's own right after, so a matching one began within moments of the
   /// session: the minute allowed is slack, and a leftover from another
@@ -1113,10 +1211,15 @@ class WorkoutController {
   ({double? loadKg, double? bodyKg})? _carriedFromDraft(
       String? type, int startMs) {
     final a = activityByName(type);
-    final d = LiveDraft.current;
-    if (a == null || d == null || !loadCarried.contains(a.name)) return null;
-    final lag = d.startedAt.millisecondsSinceEpoch - startMs;
-    if (d.activityKey != a.typeKey || lag < 0 || lag > 60000) return null;
+    if (a == null || !keepsBodyWeight(a)) return null;
+    final d = _draftFor(a, startMs);
+    if (d == null) return null;
+    // A strength session without a pull-up or dip has no use for it.
+    if (!loadCarried.contains(a.name) &&
+        !loggedSetsFromDraft(d.data['sets'])
+            .any((s) => wholeBodyLifts.contains(s.exerciseKey))) {
+      return null;
+    }
     final kg = (d.data['load_kg'] as num?)?.toDouble();
     return (loadKg: kg != null && kg > 0 ? kg : null, bodyKg: d.weightKg);
   }
@@ -1267,6 +1370,8 @@ class WorkoutController {
       'device_family': bandFamily,
       'load_kg': loadKg,
       'body_kg': bodyKg,
+      'private':
+          _privateFlag(w.type, w.startTime.millisecondsSinceEpoch, existing),
       // entered_distance_m is left out on purpose: putSession keeps the stored
       // one atomically, so a distance saved mid-stop is not overwritten.
       'created_at': w.startTime.millisecondsSinceEpoch,
@@ -1279,6 +1384,14 @@ class WorkoutController {
     // so calling stopWorkout() again is a clean retry — and the exception
     // propagates instead of being reported as a finished, saved session.
     try {
+      // Before the draft is cleared below: a set whose own write failed is
+      // only there, and not every stop goes through Finish.
+      final sets =
+          _draftSetsFor(w.type, w.startTime.millisecondsSinceEpoch);
+      if (sets.isNotEmpty) {
+        await LocalDb.replaceStrengthSets(id, strengthSetsToRows(sets));
+        if (discarded()) return;
+      }
       await LocalDb.putSession(sessionRow);
       final sensor = _workoutSensor;
       if (sensor != null) await LocalDb.stampSessionSensor(id, sensor);
@@ -1547,6 +1660,26 @@ class WorkoutController {
     }
   }
 
+  /// [hr] null draws no reading (the widget blanks 0).
+  void _pushLiveActivity(LiveWorkoutState w, int? hr, DateTime now,
+      {bool paused = false}) {
+    LiveActivity.update(
+      hr: hr ?? 0,
+      zone: hr == null ? 0 : _zoneFor(hr),
+      // Absent stays absent. These used to be coerced to 0, so a new user
+      // with no profile anchors (the case where both correctly abstain and
+      // the in-app gauge shows no figure) got a confident "0 kcal" pushed to
+      // the lock screen for the whole session. Unmeasured is not zero.
+      strain: w.strain,
+      calories: w.caloriesOrNull,
+      maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
+      rhr: _restingHr(),
+      // Pauses removed, so the lock screen shows the live screen's clock.
+      clockStart: now.subtract(w.elapsed),
+      pausedSec: paused ? w.elapsed.inSeconds : null,
+    );
+  }
+
   void _tickWorkout() {
     final w = activeWorkout;
     if (w == null) return;
@@ -1578,6 +1711,12 @@ class WorkoutController {
     // open pause, and what accrues in the wait is saved past the end time.
     if (_stopBoundary[w] != null) return;
     final now = DateTime.now();
+    // A sensor that dropped, or was still asleep at the start, is tried again
+    // for as long as the session is live, paused or not. Not a new arming
+    // ([_sensorArms]): the stop's recovery tail still disarms it.
+    // ponytail: a paired sensor left at home costs a 12 s connect attempt
+    // every 30 s; back off if battery use shows it.
+    if (now.difference(_sensorArmAt).inSeconds.abs() >= 30) _armSensors();
     w.elapsed = _sessionClock(w, now);
     _autoPauseTick(w, now);
     final pausedAt = LiveDraft.current?.pausedAt;
@@ -1586,6 +1725,12 @@ class WorkoutController {
       // pause left running is still a forgotten session: it gets asked about.
       if (w.idleWatch.onPausedTick(now, pausedAt)) {
         unawaited(_nudgeIdleWorkout(w));
+      }
+      // Once per pause: the lock-screen clock holds with the app's.
+      // Not before the activity is up, or the one push would be dropped.
+      if (_laPaused != true && LiveActivity.isActive) {
+        _laPaused = true;
+        _pushLiveActivity(w, null, now, paused: true);
       }
       return;
     }
@@ -1682,20 +1827,12 @@ class WorkoutController {
     // 0 bpm, which is a fabricated measurement on the lock screen. The last
     // frame is held instead; the native bridge stamps each push with a stale
     // date about a minute out, and the widget blanks HR and zone once it passes.
-    if (hr != null && DateTime.now().difference(_lastLaPush).inSeconds >= 4) {
+    // A resume goes out at once, reading or not, to start the clock again.
+    if (_laPaused != false ||
+        (hr != null && DateTime.now().difference(_lastLaPush).inSeconds >= 4)) {
+      _laPaused = false;
       _lastLaPush = DateTime.now();
-      LiveActivity.update(
-        hr: hr,
-        zone: _zoneFor(hr),
-        // Absent stays absent. These used to be coerced to 0, so a new user
-        // with no profile anchors — the case where both correctly abstain and
-        // the in-app gauge shows "—" — got a confident "0 kcal" pushed to the
-        // lock screen for the whole session. Unmeasured is not zero.
-        strain: w.strain,
-        calories: w.caloriesOrNull,
-        maxHr: w.hrMax?.round() ?? 0, // 0 = no ceiling; the widget ignores it
-        rhr: _restingHr(),
-      );
+      _pushLiveActivity(w, hr, now);
     }
     // Snapshot the tallies so a hard-kill relaunch mid-workout can resume
     // near where it left off instead of zeroing strain/calories/zone minutes
@@ -1757,6 +1894,10 @@ class WorkoutController {
 
   /// Run one 1 Hz tick without the timer.
   void debugTickWorkout() => _tickWorkout();
+
+  /// Make the last sensor connect attempt [ago] old.
+  void debugAgeSensorArm(Duration ago) =>
+      _sensorArmAt = DateTime.now().subtract(ago);
 
   /// Arm the 1 Hz tick timer so a test can prove [dispose] cancels it.
   void debugArmTimer() {

@@ -54,6 +54,35 @@ void main() {
     return (runs: runs, s: s);
   }
 
+  for (final fault in [1, 2]) {
+    test('snapshot failure $fault cannot interrupt a durable manual job',
+        () async {
+      var reads = 0;
+      final runs = <DeriveJobKind>[];
+      final scheduler = DeriveScheduler(
+        run: ({required DeriveJobKind kind}) async {
+          runs.add(kind);
+          return DeriveRunOutcome.done;
+        },
+        readQueuedJobs: () async {
+          if (++reads == fault) throw StateError('snapshot unavailable');
+          return LocalDb.computeJobs(state: 'queued');
+        },
+        heavySettle: Duration.zero,
+        log: (_) {},
+        onChanged: () {},
+      );
+      addTearDown(scheduler.dispose);
+      await scheduler.requestHeavyAndWait(
+        retired: Completer<void>().future,
+        idleTimeout: const Duration(seconds: 5),
+      );
+      expect(reads, greaterThanOrEqualTo(fault));
+      expect(runs, [DeriveJobKind.heavy]);
+      expect(await LocalDb.computeJobs(), isEmpty);
+    });
+  }
+
   test('a queued job drains with no concurrent refresh', () async {
     final r = await scenario(flip: false);
     expect(r.runs, 1);

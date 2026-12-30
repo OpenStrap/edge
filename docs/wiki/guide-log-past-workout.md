@@ -7,14 +7,14 @@ Start it from **Profile** > **Help**, under **Activity**. See [Live guides](Guid
 ## Steps
 
 1. On the **Activity** tab, open **History**.
-2. Scroll to the bottom and tap **Log a past workout**.
+2. Tap **Log a past workout**.
 3. Choose the activity and fill in the **When** times, then tap **Log it**.
 
 ## Don't see it?
 
 The guide's **Don't see it?** link opens this note, titled "Don't see "Log a past workout"?".
 
-> It sits at the very bottom of **History**, below your sessions. Scroll all the way down.
+> It is on **History**, below the totals and above your sessions. If you have no sessions yet, it is below the message that says so.
 
 ## On the last card
 

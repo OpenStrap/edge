@@ -6,7 +6,7 @@ publish_to: 'none'
 # Watch App" targets in ios/Runner.xcodeproj/project.pbxproj — they aren't wired
 # to FLUTTER_BUILD_NAME/FLUTTER_BUILD_NUMBER. See guides/IOS_INSTALLATION.md
 # "Version Numbers".
-version: 0.14.0+86
+version: 0.15.0+88
 
 environment:
   sdk: ^3.11.4
@@ -289,7 +289,14 @@ dependencies:
       # protocol d05b4df (feat/polar-pftp tip, contained in main): the Polar Loop
       # file protocol and parsers (#111) plus #90's opt-in parseV24Status (the v24
       # tail, incl. the u16@72 temperature candidate). R24.toMap() unchanged.
-      ref: 32b5604cba7295aecb643c2d1105d50f0f89b8a6
+      # protocol feat/raw-wearables (PR #140): the Polar recording files, the
+      # Helio's per-second heart rate and live acceleration, Garmin's live
+      # services.
+      # protocol fix/garmin-long-stage, on main's #137 merge: a Garmin sleep record marks the END of its
+      # stage (needs the sleep-start event passed in, see garmin.dart), Garmin
+      # minutes count on from the last monitoring record, faster Zepp OS key
+      # exchange with the same results.
+      ref: 3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -561,7 +568,15 @@ dependencies:
       # (#122), the low-hr rmssd second look (#114), and the vo2max standing
       # figure, fitness age and running-pace-only estimate (#124-#126), which
       # were pinned alone at 7541a54 until the sleep changes shipped with them.
-      ref: 4011a04b7d94e563f3143d8c5adf99896443f4e9
+      #
+      # a4949bf is ae654f8 plus the rep counter (analytics #171) and nothing
+      # else, so no stored number moves.
+      #
+      # analytics main @ #171 merge (12fbd0e): the rep counter and the cool-down
+      # fixes above are now in main. Adds long workouts kept when the wrist
+      # moves (#162), and brings #145, #151 and #159, which do move stored
+      # numbers: see kAlgoVersion 160.
+      ref: 12fbd0e54565ac365106a3528da03f4e13d78d13
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
@@ -595,7 +610,7 @@ dependencies:
   # compute is opportunistic via BGTaskScheduler, never guaranteed.
   workmanager: ^0.9.0
 
-  # HTTP — retained ONLY for the OTA self-update pointer (see lib/sync/update_service.dart)
+  # HTTP — retained ONLY for the update pointer (see lib/sync/update_service.dart)
   # and the AI Coach's direct LLM (BYOK) calls. No backend / auth traffic anymore.
   http: ^1.2.2
 
@@ -637,8 +652,8 @@ dependencies:
   latlong2: ^0.9.1
   geolocator: ^13.0.2
 
-  # Type: Manrope + Barlow Condensed are BUNDLED under assets/fonts/ (declared
-  # in flutter.fonts below), not pulled at runtime — see the note there.
+  # Type: Manrope is BUNDLED under assets/fonts/ (declared in flutter.fonts
+  # below), not pulled at runtime — see the note there.
 
   # Declarative motion (flutter_animate) and the five-pack icon mix that
   # backed lib/ui/kit/os_icons.dart went with lib/ui. lib/ui2 has one icon
@@ -697,10 +712,8 @@ dependencies:
   timezone: ^0.9.4
   flutter_timezone: ^3.0.1
 
-  # OTA self-update (Android sideload): read our own version, download + install the
-  # signed APK from the backend's update pointer, with a browser fallback.
+  # Our own version and build number.
   package_info_plus: ^8.1.0
-  ota_update: ^7.1.0
   url_launcher: ^6.3.0
   notification_listener_service: ^1.0.0
   flutter_secure_storage: ^10.3.1
@@ -790,20 +803,23 @@ flutter:
     # Lucide glyph can't stand in for GitHub/Discord/Reddit's own logos.
     # Official simple-icons SVGs, single fill path, tinted at paint time.
     - assets/icons/
+    # One blurred motion texture for the streak share card, turned to each tier's colour.
+    - assets/streak/
+    # Athlete type emblems: packed tone and depth maps the app draws the dots from.
+    - assets/athlete/
     # Exercise drawings, CC BY-SA 4.0 (NOTICE.md). Written by
     # tool/update_exercise_drawings.dart.
     - assets/exercise_drawings/
-  # Both families are bundled, not fetched. google_fonts resolves a missing
+  # The family is bundled, not fetched. google_fonts resolves a missing
   # family over HTTP to fonts.gstatic.com on first launch — before the user
-  # has seen the consent screen, and contrary to PRIVACY.md. It also lets the
-  # hero readiness numerals flicker or fall back on a cold offline launch.
+  # has seen the consent screen, and contrary to PRIVACY.md. It also lets
+  # text flicker or fall back on a cold offline launch.
   # SIL Open Font License (OFL.txt alongside the .ttf files, from
   # https://github.com/google/fonts).
   fonts:
+    # Headlines of the year wrap and its share card. SIL OFL 1.1 (OFL.txt).
     - family: Barlow Condensed
       fonts:
-        - asset: assets/fonts/BarlowCondensed/BarlowCondensed-Bold.ttf
-          weight: 700
         - asset: assets/fonts/BarlowCondensed/BarlowCondensed-ExtraBold.ttf
           weight: 800
     - family: Manrope

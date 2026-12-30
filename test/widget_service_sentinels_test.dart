@@ -146,6 +146,30 @@ void main() {
       expect(written['sleep_need_min'], 462);
     });
 
+    test('a strain target built yesterday is not served as today\'s', () async {
+      Future<Map<String, dynamic>> todayWith(String builtFor) async {
+        await LocalDb.putBaseline(
+          'crossday',
+          jsonEncode({
+            'algo_version': kAlgoVersion,
+            'built_for_day': builtFor,
+            'regularity': {'value': 80},
+            'strain_coach': {
+              'value': {'target_min': 13.0, 'target_max': 18.0},
+            },
+          }),
+        );
+        return repo.getToday();
+      }
+
+      final fresh = await todayWith(todayLabel());
+      expect((fresh['coach'] as Map)['strain_target'], isNotNull);
+      final stale = await todayWith(dayLabelBefore(todayLabel(), 1)!);
+      expect(stale['coach'], isNull);
+      // The multi-day families keep their longer allowance.
+      expect(stale['regularity'], isNotNull);
+    });
+
     test('today hrv and sleeping-hr baselines leave tonight out, like the day '
         'screens', () async {
       final db = await LocalDb.instance;

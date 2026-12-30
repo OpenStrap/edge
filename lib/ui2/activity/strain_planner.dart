@@ -293,7 +293,7 @@ class _StrainPlannerState extends State<StrainPlanner> {
           ? row.canRise
                 ? l?.plannerLate ?? 'Beyond today'
                 : l?.plannerFlat ?? 'No added strain'
-          : l?.plannerMinutes(row.minutes!) ?? '${row.minutes} min';
+          : l?.zoneRowsMinutes(row.minutes!) ?? '${row.minutes} min';
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Wrap(

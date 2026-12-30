@@ -27,11 +27,9 @@ enum SW {
 
   /// ui2's tokens, resolved for both appearances.
   ///
-  /// The accents are `P.on(accent)` — ui2 nudges an accent toward the page ink
-  /// until it clears WCAG AA 4.5:1 on the worst surface it can land on, and a
-  /// ring spends that solved value for BOTH its arc and its number (see
-  /// `_RingState.arc` / `.ink` in home_screen.dart). Recomputing these means
-  /// running `P.on`'s binary search, not eyeballing a hex.
+  /// The accents are `P.mark(accent)`: the dark theme's `P.on(accent)` in both
+  /// themes, for arcs and dials only. Numbers are set in ink. Recomputing these
+  /// means running `P.on`'s binary search, not eyeballing a hex.
   struct Pal {
     let card, ink, ink2, ink3, track: Color
     /// Readiness tiers, then the two domain accents the other rings carry.
@@ -40,8 +38,8 @@ enum SW {
     static let light = Pal(
       card: c(0xFFFFFF), ink: c(0x0F172A), ink2: c(0x475569),
       ink3: c(0x627188), track: c(0xE2E8F0),
-      good: c(0x1A7A48), warn: c(0xA5521D), bad: c(0xB9393E),
-      sleep: c(0x2F66C0), move: c(0x734FCF))
+      good: c(0x22C55E), warn: c(0xF87E28), bad: c(0xF07374),
+      sleep: c(0x689EF7), move: c(0xA988F7))
     static let dark = Pal(
       card: c(0x151C26), ink: c(0xF1F5F9), ink2: c(0x94A3B8),
       ink3: c(0x7F8DA0), track: c(0x232D3B),
@@ -124,7 +122,9 @@ enum SW {
     let hasData: Bool
     let updatedAt: Int          // epoch sec of the last push, 0 = unknown
     let tier: Int               // -1 not scored · 0 rest · 1 easy · 2 steady · 3 good
-    let recovery, strain, sleep: RingData
+    let recovery: RingData
+    var strain: RingData        // blanked by [dated] once its day is over
+    let sleep: RingData
     let hrv, hrvBaseline, rhr, efficiency: Int  // -1 = none
     /// Why the overnight figures are missing, when they are held over from a
     /// night that is not today's. "" when they are today's own.
@@ -184,6 +184,18 @@ enum SW {
     return date.timeIntervalSince1970 - Double(s.updatedAt) < staleAfter
   }
 
+  /// [s] as drawn at [date]. Strain is a per-day total, so it gets none of the
+  /// 26 h grace: past local midnight yesterday's is left blank.
+  static func dated(_ s: Snapshot, at date: Date) -> Snapshot {
+    guard s.updatedAt > 0,
+          !Calendar.current.isDate(Date(timeIntervalSince1970: Double(s.updatedAt)),
+                                   inSameDayAs: date)
+    else { return s }
+    var out = s
+    out.strain = RingData(state: 2, value: "", sub: "", why: "", frac: -1)
+    return out
+  }
+
   /// The instant [s] stops being today's answer, or nil if it already is not.
   static func stalenessDeadline(_ s: Snapshot, after date: Date) -> Date? {
     guard s.hasData, s.updatedAt > 0 else { return nil }
@@ -197,8 +209,14 @@ enum SW {
   static func timeline<E: TimelineEntry>(
     _ s: Snapshot, _ now: Date, _ make: (Date) -> E
   ) -> Timeline<E> {
-    var entries = [make(now)]
-    if let deadline = stalenessDeadline(s, after: now) { entries.append(make(deadline)) }
+    var dates = [now]
+    if let deadline = stalenessDeadline(s, after: now) { dates.append(deadline) }
+    // Local midnight, where the day's strain ends.
+    if let midnight = Calendar.current.date(
+      byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) {
+      dates.append(midnight)
+    }
+    let entries = dates.sorted().map(make)
     let next = Calendar.current.date(byAdding: .hour, value: 1, to: now)
       ?? now.addingTimeInterval(3600)
     return Timeline(entries: entries, policy: .after(next))
@@ -485,7 +503,7 @@ enum SW {
   /// Home's `StageRing` on one lap: the track, then each stage's share of the
   /// sweep from 12 o'clock with round caps, each stage's end laid over the
   /// next one's start. Against your average the arcs arrive already scaled
-  /// to one lap (sleepRingVsAverage), every stage in proportion; the clamp in
+  /// to one lap (SleepRingModel.oneLap), every stage in proportion; the clamp in
   /// `spans` is a guard, not the cap (the text keeps the real percentage).
   struct StageDial: View {
     let arcs: [StageArc]

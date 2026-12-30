@@ -20,6 +20,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/med_store.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart' show OnOffSwitch;
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -56,7 +57,7 @@ void main() {
         MedDef(
           key: 'vitamin_d',
           label: 'Vitamin D',
-          schedule: [MedSchedule(8 * 60, [tomorrow])],
+          schedule: [MedSchedule(8 * 60, [tomorrow], remind: false)],
         ),
       );
     });
@@ -66,8 +67,6 @@ void main() {
 
     // The deep link the dose reminder uses, which is what makes an invisible
     // tracker reachable from the lock screen.
-    WellnessScreen.tabRequest.value = WellnessScreen.medsTab;
-    addTearDown(() => WellnessScreen.tabRequest.value = -1);
 
     await t.pumpWidget(
       MaterialApp(
@@ -77,7 +76,7 @@ void main() {
           child: Builder(
             builder: (c) => Scaffold(
               backgroundColor: P.of(c).bg,
-              body: const WellnessScreen(),
+              body: const WellnessScreen(tab: WellnessScreen.medsTab),
             ),
           ),
         ),
@@ -108,5 +107,54 @@ void main() {
     expect(find.text('Vitamin D'), findsOneWidget);
     expect(find.textContaining('08:00'), findsWidgets);
     expect(find.byType(MedRow), findsNothing);
+
+    // Editing this row must not turn a switched-off reminder back on.
+    await t.tap(find.text('Vitamin D'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 32));
+    }
+    // A day off can be rescheduled or removed, never skipped.
+    expect(find.text('Remove Vitamin D'), findsOneWidget);
+    expect(find.text('Skipped on purpose'), findsNothing);
+    await t.tap(find.text('Which days it is due'));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 32));
+    }
+    expect(t.widget<OnOffSwitch>(find.byType(OnOffSwitch)).on, isFalse);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('stay awake with no band does not claim to be learning',
+      (t) async {
+    // Tall, so the tools at the foot of Health are built.
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    app.setStayAwake(true);
+
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: const Scaffold(body: HealthScreen(data: HealthData())),
+        ),
+      ),
+    );
+    for (final sw = Stopwatch()..start();
+        sw.elapsed < const Duration(seconds: 10);) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump(const Duration(milliseconds: 16));
+      if (find.bySemanticsLabel('Loading').evaluate().isEmpty) break;
+    }
+
+    expect(find.textContaining('the band is not connected'), findsOneWidget);
+    expect(find.textContaining('Learning your awake level'), findsNothing);
+    // Cancels the tick before the test ends.
+    app.setStayAwake(false);
+    await t.pump();
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

@@ -406,18 +406,28 @@ void main() {
     expect(await DerivationEngine().rescanRecent(_profile), 5);
     expect(await LocalDb.getCursor('baseline_sig'), isNot('stale'));
     // A refresh that throws after the days re-derived is capped like a failed
-    // day: a few retries, then the signature is stored.
+    // day: a few retries, then no more work for this baseline. It is reported
+    // as given up, and the signature stays stale: nothing was saved on it.
     await LocalDb.setCursor('baseline_sig', 'stale');
     DerivationEngine.debugFailRescanRefresh = true;
     try {
       for (var i = 0; i < 3; i++) {
-        await DerivationEngine().rescanRecent(_profile);
+        expect(await DerivationEngine().rescanRecent(_profile), 5);
         expect(await LocalDb.getCursor('baseline_sig'), 'stale');
       }
-      await DerivationEngine().rescanRecent(_profile);
     } finally {
       DerivationEngine.debugFailRescanRefresh = false;
     }
+    Object? outcome;
+    expect(
+        await DerivationEngine()
+            .rescanRecent(_profile, onOutcome: (_, e) => outcome = e),
+        0);
+    expect(outcome, isA<RescanExhausted>());
+    expect(await LocalDb.getCursor('baseline_sig'), 'stale');
+    // A failure on another baseline does not count against this one.
+    await LocalDb.setCursor('baseline_sig_failed', 'another');
+    expect(await DerivationEngine().rescanRecent(_profile), 5);
     expect(await LocalDb.getCursor('baseline_sig'), isNot('stale'));
     // A second half that fails on a finished day carries its old row forward
     // filed non-partial, but that row is still priced on the old baseline:

@@ -97,8 +97,8 @@ void main() {
   test('counts agree with their noun', () {
     expect(it.supplementNeedNights(1), 'Serve ancora 1 notte');
     expect(it.supplementNeedNights(3), 'Servono altre 3 notti');
-    expect(it.supplementNeedDays(1), 'Indossala ancora 1 giorno per sbloccare');
-    expect(it.supplementNeedDays(2), 'Indossala altri 2 giorni per sbloccare');
+    expect(it.supplementNeedDays(1), 'Serve ancora 1 giorno di utilizzo');
+    expect(it.supplementNeedDays(2), 'Servono altri 2 giorni di utilizzo');
     expect(it.nutritionPartialFootnote(1), startsWith('1 parziale, escluso '));
     expect(it.nutritionPartialFootnote(2), startsWith('2 parziali, esclusi '));
     expect(it.nutritionLoggedNoEnergy(1), startsWith('1 registrato '));
@@ -125,10 +125,28 @@ const _sameInItalian = {
 
 /// Exercises whose Italian name is the English one, as used in Italian gyms.
 const _sameExerciseNameInItalian = {
+  'burpee',
+  'hollow_hold',
+  'l_sit',
+  'front_lever',
+  'back_lever',
+  'planche',
+  'calf_raise',
+  'crunch',
+  'dragon_flag',
   'front_squat',
   'hip_thrust',
   'leg_press',
+  'mountain_climber',
+  'muscle_up',
+  'pistol_squat',
   'plank',
+  'russian_twist',
+  'shrimp_squat',
+  'sit_up',
+  'step_up',
+  'superman',
+  'v_up',
   'wger:99449eae-0eae-44ab-a57f-fc094bbdda13', // Butterfly
   'wger:91c47c8b-6290-4885-8921-df9aa7958c00', // Landmine press
   'wger:9ccd53e0-8392-4e61-91aa-e4e5f4ea339c', // Pullover

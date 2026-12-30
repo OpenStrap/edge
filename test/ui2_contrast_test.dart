@@ -9,9 +9,8 @@
 // to it, and this test sweeps every accent × every surface × both themes to
 // prove they got there. Adding a colour to `C.all` without it clearing AA
 // fails the build.
-//
-// Modelled on test/zone_contrast_test.dart, which does the same job for the
-// live-session HR ramp.
+
+import 'dart:math' show max;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +48,17 @@ void main() {
           });
         });
       });
+    });
+  });
+
+  test('both inks read on the exercise stage, resting or not', () {
+    themes.forEach((name, p) {
+      for (final ground in [p.stage, p.stageRest]) {
+        for (final ink in [p.ink, p.stageInk2]) {
+          expect(P.contrast(ink, ground), greaterThanOrEqualTo(_aa),
+              reason: name);
+        }
+      }
     });
   });
 
@@ -118,10 +128,15 @@ void main() {
   // so it needs the floor as much as text does, and the two palettes the
   // painters own were spending raw pigment: `C.sky` measured 1.67:1 on a white
   // card, which made the Light lane — most of a night — very nearly invisible.
+  //
+  // One exception (#1436): in the LIGHT theme the sleep lanes and score rings
+  // keep the dark theme's colours, and a printed name and number carry the
+  // reading.
   group('a mark is measured like a label', () {
     themes.forEach((name, p) {
       final marks = <String, Color>{
-        for (final e in Hypnogram.cols(p).entries) 'hypnogram ${e.key.name}': e.value,
+        if (p.dark)
+          for (final e in Hypnogram.cols(p).entries) 'hypnogram ${e.key.name}': e.value,
         for (var i = 0; i < ZoneRows.cols(p).length; i++)
           'zone ${i + 1}': ZoneRows.cols(p)[i],
         'ring target tick': RingTarget.of(p, 0).tick,
@@ -146,9 +161,31 @@ void main() {
         final g = RingTarget.of(p, 0);
         expect(P.contrast(g.tick, p.track), greaterThanOrEqualTo(3.0));
         expect(P.contrast(g.zone, p.track), greaterThanOrEqualTo(3.0));
-        // On the arc the tick is set in a band of the card, so it is the card
-        // that has to stand out from the arc.
-        expect(P.contrast(p.card, p.on(C.purple)), greaterThanOrEqualTo(3.0));
+        // On the arc the tick is set in a band of the card, so the band or the
+        // tick itself has to stand out from the arc. In the light theme it is
+        // the tick: the band is 2.8:1 there.
+        final arc = p.mark(C.purple);
+        expect(
+            max(P.contrast(p.card, arc), P.contrast(g.tick, arc)),
+            greaterThanOrEqualTo(3.0));
+      }
+    });
+
+    test('both themes draw the dark theme\'s ring and lane colours', () {
+      const light = P(false), dark = P(true);
+      expect(Hypnogram.cols(light), Hypnogram.cols(dark));
+      for (final a in C.all) {
+        expect(light.mark(a), dark.on(a));
+        expect(dark.mark(a), dark.on(a));
+      }
+    });
+
+    test('light · a lane name is readable even though its lane is pale', () {
+      const p = P(false);
+      for (final s in [p.bg, p.card, p.card2]) {
+        for (final hue in Hypnogram.pigment.values) {
+          expect(P.contrast(p.on(hue), s), greaterThanOrEqualTo(_aa));
+        }
       }
     });
 

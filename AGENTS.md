@@ -11,6 +11,37 @@ local midnight to local midnight). The same drift applies to §2's table and
 every line-number citation in §3 below — line numbers move on every edit,
 symbol names don't; verify against the source, not this doc.
 
+## 0. Before you write or submit anything
+
+If you are an AI agent (or a person working with one) preparing an issue or a
+PR rather than reviewing one, read
+[`CONTRIBUTING.md`](CONTRIBUTING.md) and
+[`docs/AI_CONTRIBUTING.md`](docs/AI_CONTRIBUTING.md) first. The short version:
+
+- **Explain, then plan, then code.** Read the relevant files and explain how
+  they work and where the problem is. Propose the smallest change and wait for
+  the person's OK before writing code.
+- **Right repo.** Bytes → `protocol`, metrics → `analytics`, flows/storage/UI →
+  here (§1).
+- **Never invent facts.** Byte offsets, UUIDs, constants, formulas and
+  citations come from code, the `research` docs or a checkable source. If you
+  don't know, say so.
+- **No proprietary material** (WHOOP app code, decompiled code, firmware, SDKs,
+  keys, tokens) and **no personal data** (names, emails, serials, location) in
+  code, tests, logs or screenshots.
+- **Local-first.** No new telemetry/analytics SDKs, ads or required cloud
+  services (the opt-in Firebase telemetry already here is fine to work on). A new network call needs a maintainer's agreement and its own
+  `PRIVACY.md` paragraph in the same change.
+- **Test for real.** A test that fails before and passes after; run
+  `flutter analyze` and `flutter test --concurrency=1` (or the relevant files).
+  Never claim tests pass without having run them.
+- **PRs use the template** (`.github/pull_request_template.md`): What / Why /
+  How I tested / AI use. Disclose AI use there; no `Co-Authored-By` trailers.
+- **Bugs:** search existing issues before filing; use the issue forms.
+
+The rest of this file is reviewer context and the repo's invariants (§3), which
+bind contributors too.
+
 ## 1. What this is
 
 A Flutter health app for wearables (WHOOP 4.0/5.0/MG supported today). **Fully on-device,
@@ -18,8 +49,8 @@ local-first**: BLE offload → SQLite → on-device analytics → UI. No backend
 user data. Network use is limited to OTA update pointers, opt-in
 telemetry/Crashlytics, BYOK LLM calls (or the user's ChatGPT sign-in,
 whose OAuth calls go to auth.openai.com), barcode lookups (openfoodfacts.org,
-`data/off_lookup.dart`), live-workout map tiles (CARTO, on by default, `ui2/activity/live_map.dart`), and the opt-in weather lookup (a location rounded to
-0.1° on the phone, sent to Open-Meteo whenever the coach calls `get_weather`, and when an outdoor workout summary opens), intervals.icu (daily wellness push, manual workout upload), the Philips Hue
+`data/off_lookup.dart`), live-workout and share-card map tiles (CARTO, both on by default, `ui2/activity/live_map.dart` and `ui2/activity/tiles.dart`), and the weather lookup (on by default, a location rounded to
+0.1° on the phone, sent to Open-Meteo whenever the coach calls `get_weather`, when an outdoor workout summary opens, and when "Air and your nights" opens), intervals.icu (daily wellness push, manual workout upload), the Philips Hue
 discovery lookup, and the OpenRouter sign-in.
 Every network call must have its own paragraph in `PRIVACY.md`; a new one
 lands in the same change as its disclosure.

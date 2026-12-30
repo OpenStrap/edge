@@ -29,20 +29,26 @@ import '../../compute/vendor_sleep.dart' show vendorStagesReported;
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
+import '../../l10n/date_text.dart' show displayDay;
 import '../../l10n/decimal_text.dart';
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../../state/prefs.dart';
 import '../../state/vitals_only.dart';
+import '../../models/activity_suggestion.dart' show ActivityKind;
 import '../../models/metric.dart';
+import '../profile/alarm.dart' show alarmDoor;
 import '../profile/devices.dart' show DeviceFilter;
 import '../profile/profile.dart' show ProfileAvatar;
 import '../ui2.dart';
+import 'coach.dart' show AskCoachRow;
+import 'detected_activities.dart' show PendingReview, reviewText;
 import 'home_screen.dart';
 import 'investigate.dart';
 import 'metric_detail.dart';
 import 'naps.dart';
 import 'rough_night.dart';
+import '../../state/live_sleep_policy.dart' show LiveSleepResult;
 import 'sleep_live_tap.dart';
 
 /// Nights of history before a personal normal is claimed at all. Below this the
@@ -118,6 +124,21 @@ int _otherSleepMin(Object? periods) {
   return (newOnset, newWake);
 }
 
+/// The window two picked clock times mean for a night with nothing measured:
+/// it ends on [day], and the bedtime is the last [bed] before that wake.
+/// [correctedSleepWindow] can't answer this: with only a placeholder to be
+/// near, it put an afternoon bedtime on the day before.
+(DateTime, DateTime) windowEndingOn(DateTime day, TimeOfDay bed, TimeOfDay up) {
+  final wake = DateTime(day.year, day.month, day.day, up.hour, up.minute);
+  final onset = DateTime(day.year, day.month, day.day, bed.hour, bed.minute);
+  return (
+    onset.isBefore(wake)
+        ? onset
+        : DateTime(day.year, day.month, day.day - 1, bed.hour, bed.minute),
+    wake,
+  );
+}
+
 /// A per-second label from the segmenter, or NULL for a second nobody watched.
 ///
 /// `unobserved` is not a stage. The catch-all used to be `SleepStage.light`, so
@@ -148,8 +169,8 @@ String _solBand(BuildContext c, double m) {
 Widget _noOvernightLines(BuildContext c) {
   final l = AppLocalizations.of(c);
   return StatusCard(
-    l?.sleepDetailNoOvernightTitle ?? 'No overnight signal lines',
-    l?.sleepDetailNoOvernightBody ?? 'No overnight recordings reached this day.',
+    l?.sleepDetailNoNightDataTitle ?? 'No overnight data',
+    l?.sleepDetailNoNightDataBody ?? 'Not enough heart rate or breathing was recorded overnight to draw.',
     icon: LucideIcons.activity,
   );
 }
@@ -581,13 +602,25 @@ class SleepDetail extends StatefulWidget {
       this.embedded = false,
       this.footer = const [],
       this.todayFooter = const [],
+      this.fixWindow,
   });
+
+  /// An in-bed stretch too long to save as it is: the pickers open on it.
+  final LiveSleepResult? fixWindow;
 
   @override
   State<SleepDetail> createState() => _SleepDetailState();
 }
 
 class _SleepDetailState extends State<SleepDetail> with RevisionReload {
+  /// The wake tap's message lives in the tap's own state, and saving the night
+  /// rebuilds this screen in another shape: the key carries it over.
+  final _liveTapKey = GlobalKey();
+
+  /// Once on top, tonight stays there for this visit, so ending the sleep does
+  /// not move the card, and its message, away from the tap.
+  bool _tonightOnTop = false;
+
   /// A pushed copy lives for one look. The tab is kept alive by the shell, so
   /// it has to re-read when a sync or a derive lands.
   @override
@@ -616,7 +649,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final day = _model.dates.day;
     if (_shownDay != day) {
       _shownDay = day;
-      _scrubT = null;
+      _scrubT.value = null;
       _staging = null;
     }
     if (_overrideWaiting &&
@@ -695,7 +728,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// for both: a device's night and ours can have different bounds, so a
   /// fraction of one is a different time on the other. A chart whose night does
   /// not contain the instant shows no cursor.
-  int? _scrubT;
+  ///
+  /// A notifier, so a scrub rebuilds only the two charts and their panels.
+  final _scrubT = ValueNotifier<int?>(null);
 
   /// Whose staging the hypnogram shows: null for ours, else a device id from
   /// [SleepData.deviceNights].
@@ -728,7 +763,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     VitalsOnlyMode.instance.addListener(_onNoScores);
     if (widget.data == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _model.refresh(LoadCause.initial);
+        if (!mounted) return;
+        _model.refresh(LoadCause.initial);
+        if (widget.fixWindow case final r?) _fixLive(r);
       });
     }
   }
@@ -742,6 +779,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
     _model.dispose();
+    _scrubT.dispose();
     super.dispose();
   }
 
@@ -811,8 +849,15 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     }
 
     if (_failed && !Shown.has(c, SleepSection.night)) {
-      return _frame(c, title, [_answer(c, p, const SleepData(), const {})]);
+      return _frame(c, title, [
+        Text(l?.wellnessLoadFailedTitle ?? 'This could not be read',
+            style: F.body.copyWith(color: p.ink2)),
+        const SizedBox(height: S.x2),
+        _answer(c, p, const SleepData(), const {}),
+      ]);
     }
+
+    if (isEvening(DateTime.now()) || _inBed(c)) _tonightOnTop = true;
 
     if (!d.hasNight) {
       // "No night" also covers a night the user REJECTED outright (edge#248):
@@ -825,8 +870,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       final rejected =
           (d.night['sleep_source'] as String?) == 'rejected' && rejectedDay != null;
       return _frame(c, title, [
-        if (d.isLatestNight) _values(_liveTap()),
-        const SizedBox(height: S.x2),
+        if (d.isLatestNight) _tonight(c, p, history),
+        const SizedBox(height: S.x4),
         // A day CAN be in `availableDays` and still hold no night — the band
         // was worn through the day and off overnight. Stepping onto one of
         // those says so and leaves the stepper above it, so it is a day you
@@ -903,17 +948,25 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ),
           if (!_model.wholeNightKept && _model.correctable) _eveningPrunedNote(c, l),
           if (_saving)
-            Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
-                style: F.cap.copyWith(color: P.of(c).ink3),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
+                  style: F.cap.copyWith(color: P.of(c).ink3),
+              ),
             ),
           if (!_saving && _noticeFor(d) != null)
-            StatusCard(
-              _overrideWaiting
-                  ? (l?.sleepDetailWindowWaitingTitle ?? 'Saved')
-                  : l?.sleepDetailCorrectionFailedTitle ??
-                      'That correction has not been applied',
-              _noticeFor(d)!,
-              icon: _overrideWaiting ? LucideIcons.clock : LucideIcons.triangleAlert,
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: StatusCard(
+                _overrideWaiting
+                    ? (l?.sleepDetailWindowWaitingTitle ?? 'Saved')
+                    : l?.sleepDetailCorrectionFailedTitle ??
+                        'That correction has not been applied',
+                _noticeFor(d)!,
+                icon: _overrideWaiting ? LucideIcons.clock : LucideIcons.triangleAlert,
+              ),
             ),
         ],
         // A day with no main-sleep window can still have naps — worn all
@@ -924,6 +977,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     }
 
     final n = d.night;
+    final tonightFirst = d.isLatestNight && _tonightOnTop;
     final unusual = _unusual(c, p, history ?? d, n);
     final usual = history == null ? null : _versusUsual(c, p, history, n);
 
@@ -933,7 +987,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     // would rather than printing the raw yyyy-MM-dd key.
     return _frame(c, title,
         sub: d.days.length < 2 ? dayNavLabel(_day ?? d.day, l).toUpperCase() : '', [
-        if (d.isLatestNight) _values(_liveTap()),
+      // In the evening, and while in bed, tonight comes before last night.
+      if (tonightFirst) ...[
+        _tonight(c, p, history),
+        const SizedBox(height: S.x4),
+      ],
 
       // ── 1 · THE ANSWER ──
       _answer(c, p, d, n),
@@ -958,7 +1016,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           selected: _staging,
           onSelect: (id) => setState(() {
             _staging = id;
-            _scrubT = null;
+            _scrubT.value = null;
           }),
         ),
           ),
@@ -972,6 +1030,17 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // ── 2b · WHOSE WINDOW IS THIS ──
       ...?_windowCard(c, p, d, n)?.map(_values),
       ..._napsButton(c, l, d.day),
+
+      // ── TONIGHT ──
+      // Tonight's need, debt and bedtime come from today's cross-day rollup
+      // whichever night is selected, so on a past night they are not that
+      // night's numbers.
+      if (d.isLatestNight && !tonightFirst) _tonight(c, p, history),
+      // A held-over night is the latest one, and still not last night.
+      _values(AskCoachRow(d.day == null || d.day == todayLabel()
+          ? (l?.askCoachSleep ?? 'How was last night against my usual?')
+          : (l?.askCoachSleepDay(displayDay(d.day, l)) ??
+              'How was my sleep on ${displayDay(d.day, l)} against my usual?'))),
 
       // ── 3 · WHAT IT WAS MADE OF ──
       Section(l?.sleepDetailStagesSection ?? 'Stages',
@@ -1023,21 +1092,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                   ),
           ),
         ),
-
-      // ── 7 · ONE TAKEAWAY ──
-      // Tonight's need, debt and bedtime come from today's cross-day rollup
-      // whichever night is selected, so on a past night they are not that
-      // night's numbers. The tab carries the full plan in its footer, and
-      // printing it here too said the same thing twice on one scroll.
-      // Vitals only has no need, debt or target bedtime to plan with; the
-      // night against your usual duration and onset is already in "Against
-      // your usual" above, so a stand-in here would say it twice.
-      if (d.isLatestNight && !widget.embedded && !VitalsOnlyMode.instance.on)
-        Section(l?.sleepDetailTonightSection ?? 'Tonight', Slow(
-          section: SleepSection.history,
-          child: history == null ? const Text('—') : _tonight(c, p, history),
-        ),
-          ),
 
       const SizedBox(height: S.x5),
       // The night this screen is steered to, not the newest one. Dropping it
@@ -1116,7 +1170,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           InlineMetrics([
             if (waiting || inBed != null) (l?.sleepDetailInBed ?? 'IN BED', hm(inBed), C.indigo),
             if (watched != null)
-              (l?.sleepDetailWatched ?? 'WATCHED', hm(watched), C.sky),
+              (l?.sleepDetailRecorded ?? 'RECORDED', hm(watched), C.sky),
             if (waiting || eff != null)
               (watched == null
                   ? (l?.sleepDetailAsleepOfThat ?? 'ASLEEP OF THAT')
@@ -1129,10 +1183,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         if (watched != null) ...[
           const SizedBox(height: S.x3),
           _values(Figure(
-            l?.sleepDetailWatchedExplain(hm(watched), hm(inBed!)) ??
-                'We watched ${hm(watched)} of your ${hm(inBed!)} in bed; the rest '
-                    'is not a measurement. Asleep, and the stage shares below, are out '
-                    'of the time we watched.',
+            l?.sleepDetailRecordedExplain(hm(watched), hm(inBed!)) ??
+                'Recorded ${hm(watched)} of your ${hm(inBed!)} in bed. '
+                    'Percentages use the recorded time.',
+            section: SleepSection.night,
             style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
             ),
@@ -1168,7 +1222,19 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       GuideBox(child: TextButton(
         onPressed:
             _saving || Shown.waiting(c, SleepSection.night) ? null : () => go(c, NapsScreen(day: day)),
-        child: Text(l?.sleepDetailEditNaps ?? 'Naps'),
+        child: PendingReview(ActivityKind.nap, (c, n) => Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: S.x2,
+          children: [
+            Text(l?.sleepDetailEditNaps ?? 'Naps'),
+            if (n > 0) ...[
+              Text(reviewText(c, n),
+                  style: F.cap.copyWith(color: P.of(c).ink3)),
+              const ReviewDot(),
+            ],
+          ],
+        )),
       ),
       ),
     ];
@@ -1203,12 +1269,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 mine
                     ? (l?.sleepDetailWindowMine ?? 'You set this window')
                     : fallback
-                        ? (l?.sleepDetailWindowFallback ??
-                            'This window was inferred from heart rate')
+                        ? (l?.sleepDetailWindowEstimatedHr ??
+                            'Sleep times estimated from heart rate')
                         : vendor
                         ? (l?.sleepDetailStagedByRing ?? 'Staged by your device')
-                        : (l?.sleepDetailWindowAuto ??
-                            'This window was staged from the signals'),
+                        : (l?.sleepDetailWindowDetected ??
+                            'Sleep times detected automatically'),
                 style: F.body.copyWith(color: p.ink),
               ),
             ),
@@ -1217,9 +1283,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           if (fallback) ...[
             const SizedBox(height: S.x2),
             Text(
-              l?.sleepDetailWindowFallbackBody ??
-                  'Staging could not find the edges, so the times are a best '
-                      'guess.',
+              l?.sleepDetailWindowBestGuess ??
+                  'These are a best guess. Check them.',
               style: F.cap.copyWith(color: p.ink3),
             ),
           ],
@@ -1296,17 +1361,25 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           if (_model.correctable && !_model.wholeNightKept) _eveningPrunedNote(c, l),
           if (busy) ...[
             const SizedBox(height: S.x2),
-            Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
-                style: F.cap.copyWith(color: p.ink3),
-              ),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(l?.sleepDetailReanalysing ?? 'Re-analysing the night…',
+                  style: F.cap.copyWith(color: p.ink3),
+                ),
+            ),
           ],
           if (!busy && _noticeFor(d) != null) ...[
             const SizedBox(height: S.x3),
-            StatusCard(
-              l?.sleepDetailCorrectionFailedTitle ??
-                  'That correction has not been applied',
-              _noticeFor(d)!,
-              icon: LucideIcons.triangleAlert,
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: StatusCard(
+                l?.sleepDetailCorrectionFailedTitle ??
+                    'That correction has not been applied',
+                _noticeFor(d)!,
+                icon: LucideIcons.triangleAlert,
+              ),
             ),
           ],
         ],
@@ -1360,9 +1433,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   /// correcting times, not entering a date. See [correctedSleepWindow].
   ///
   /// True when the window was stored. It is written without requiring
-  /// recordings by default: the night may not have synced yet.
+  /// recordings by default: the night may not have synced yet. [endsOn] is the
+  /// day the window must end on when the seed is a placeholder, not a night.
   Future<bool> _editWindow(String day, int t0, int t1,
-      {bool requireSubstrate = false, bool moveFromDay = true,
+      {bool requireSubstrate = false, bool moveFromDay = true, DateTime? endsOn,
   }) async {
     final onset = DateTime.fromMillisecondsSinceEpoch(t0 * 1000);
     final wake = DateTime.fromMillisecondsSinceEpoch(t1 * 1000);
@@ -1379,7 +1453,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       helpText: l?.sleepDetailWakeTimeHelp ?? 'WHEN YOU GOT UP',
     );
     if (up == null || !mounted) return false;
-    final (newOnset, newWake) = correctedSleepWindow(onset, wake, bed, up);
+    final (newOnset, newWake) = endsOn != null
+        ? windowEndingOn(endsOn, bed, up)
+        : correctedSleepWindow(onset, wake, bed, up);
     // Applied = the stored night IS the typed window. The source alone can't
     // say: re-timing a night that is already manual leaves it unchanged, and
     // a window erased by the derive comes back as a different source.
@@ -1407,32 +1483,33 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     );
   }
 
-  Widget _liveTap() {
-    // A fixture without the app state (golden, widget test) has no store to
-    // write the tap to.
+  bool _inBed(BuildContext c) {
     try {
-      context.read<AppState>();
+      return c.select<AppState, bool>((a) => a.sleepLiveStart != null);
     } catch (_) {
-      return const SizedBox.shrink();
+      return false; // a fixture without the app state
     }
-    return SleepLiveTap(
-      onSaved: () => _model.refresh(LoadCause.background),
-      onTooLong: (r) async {
-        // Probably a start that was never closed: let the user fix the
-        // times.
-        // The start is kept when nothing was saved (picker dismissed, write
-        // refused), so the bedtime isn't lost with the failed save.
-        final app = context.read<AppState>();
-        final start = app.sleepLiveStart;
-        final saved = await _editWindow(r.dayId, r.onsetSec, r.wakeSec,
-            requireSubstrate: false, moveFromDay: false,
-        );
-        // A bedtime tapped while the edit saved is a new one: keep it.
-        if (saved && mounted && app.sleepLiveStart == start) {
-          app.cancelSleepLive();
-        }
-      },
-    );
+  }
+
+  Widget _liveTap(Widget? idle) => SleepLiveTap(
+        key: _liveTapKey,
+        idle: idle,
+        onSaved: () => _model.refresh(LoadCause.background),
+        onTooLong: _fixLive,
+      );
+
+  /// Probably a start that was never closed: let the user fix the times. The
+  /// start is kept when nothing was saved (picker dismissed, write refused),
+  /// so the bedtime isn't lost with the failed save.
+  Future<void> _fixLive(LiveSleepResult r) async {
+    final app = context.read<AppState>();
+    final start = app.sleepLiveStart;
+    final saved = await _editWindow(r.dayId, r.onsetSec, r.wakeSec,
+        requireSubstrate: false, moveFromDay: false);
+    // A bedtime tapped while the edit saved is a new one: keep it.
+    if (saved && mounted && app.sleepLiveStart == start) {
+      app.cancelSleepLive();
+    }
   }
 
   /// "I was asleep" on a night with no window: the edit pickers, seeded with
@@ -1445,6 +1522,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       day,
       DateTime(d.year, d.month, d.day - 1, 23).millisecondsSinceEpoch ~/ 1000,
       DateTime(d.year, d.month, d.day, 7).millisecondsSinceEpoch ~/ 1000,
+      endsOn: d,
     );
   }
 
@@ -1496,7 +1574,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // Nothing was written, and re-analysing everything can't reach this
       // night either, so the generic "tap Re-analyze everything" advice is
       // wrong.
-      failed = e.eveningPruned
+      failed = e.napOverlap
+          ? (l?.napsOverlap ??
+              'That overlaps a nap already on this day. '
+                  'Remove that one first, rather than counting the same hour twice.')
+          : e.eveningPruned
           ? (l?.sleepDetailCorrectionEveningPruned ??
               'The evening before this night is no longer on the phone, so '
                   'only a bedtime after midnight, or Not sleep, can be '
@@ -1558,7 +1640,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                     'If your band has this night stored, it scores after the next sync.'
                 : null) ??
             l?.sleepDetailReanalyseFailed ??
-            'The night wasn’t re-analysed; another run was busy or it failed. Your times are saved: open Analytics and tap Re-analyze everything.';
+            'Your change is saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.';
       });
     }
     return failed == null;
@@ -1669,7 +1751,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ],
           child: _labelledHypnogram(c, p, d, stages, n, lane, totals),
         ),
-        _values(_scrubPanel(c, p, d, n)),
+        _values(ValueListenableBuilder<int?>(
+          valueListenable: _scrubT,
+          builder: (c, _, _) => _scrubPanel(c, p, d, n),
+        )),
         if (device != null) ..._deviceStaging(c, p, device),
         // Not our staging: say whose it is, wherever it is drawn.
         if (device == null && n['sleep_source'] == 'vendor_staged') ...[
@@ -1678,25 +1763,23 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
               ),
             ),
         ],
-        const SizedBox(height: S.x2),
-        _values(Figure(
-          cycles > 0
-              ? (mean == null
-                  ? (l?.sleepDetailTapDragCycles(cycles) ??
-                      'Tap or drag the chart for any moment. $cycles '
-                          '${cycles == 1 ? 'cycle' : 'cycles'}.')
-                  : (l?.sleepDetailTapDragCyclesAvg(cycles, hm(mean)) ??
-                      'Tap or drag the chart for any moment. $cycles '
-                          '${cycles == 1 ? 'cycle' : 'cycles'}, ${hm(mean)} '
-                          'on average.'))
-              : (l?.sleepDetailTapDragNone ??
-                  'Tap or drag the chart for any moment of the night.'),
-          style: F.over.copyWith(color: p.ink3, height: 1.5),
-        ),
+        if (cycles > 0) ...[
+          const SizedBox(height: S.x2),
+          _values(Figure(
+            mean == null
+                ? (l?.sleepDetailCycleCount(cycles) ??
+                    '$cycles ${cycles == 1 ? 'cycle' : 'cycles'}.')
+                : (l?.sleepDetailCycleCountAvg(cycles, hm(mean)) ??
+                    '$cycles ${cycles == 1 ? 'cycle' : 'cycles'}, ${hm(mean)} '
+                        'on average.'),
+            section: SleepSection.night,
+            style: F.over.copyWith(color: p.ink3, height: 1.5),
           ),
+          ),
+        ],
         if (_shape(c, d) case final shape?) ...[
           const SizedBox(height: S.x2),
-          _values(Figure(shape, style: F.over.copyWith(color: p.ink3, height: 1.5)),
+          _values(Figure(shape, section: SleepSection.night, style: F.over.copyWith(color: p.ink3, height: 1.5)),
             ),
         ],
       ],
@@ -1770,12 +1853,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final parts = [
       if (w != null)
         w == 0
-            ? (l?.sleepDetailNoWakeups ??
-                'No wake-ups of 5 minutes or more; shorter ones are invisible to '
-                    'a wrist.')
-            : (l?.sleepDetailAtLeastWakeups(w) ??
-                'At least $w wake-up${w == 1 ? '' : 's'} of 5 minutes or more; '
-                    'shorter ones are invisible to a wrist.'),
+            ? (l?.sleepDetailNoLongWakeups ??
+                'No wake-ups of 5 minutes or more.')
+            : (l?.sleepDetailLongWakeups(w) ??
+                'At least $w wake-up${w == 1 ? '' : 's'} of 5 minutes or more.'),
       if (longest != null)
         l?.sleepDetailLongestStretch(hm(longest)) ??
             'Longest unbroken stretch ${hm(longest)}.',
@@ -1814,9 +1895,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   Widget _hypnogram(BuildContext c, P p, SleepData d, List<SleepStage?> stages,
           Map<String, dynamic> n, double height,
   ) =>
-      Scrubber(
-        value: _fracIn(_scrubT, _spanOf(n)),
-        onChanged: (v) => setState(() => _scrubT = _instantAt(v, _spanOf(n))),
+      ValueListenableBuilder<int?>(
+valueListenable: _scrubT,
+builder: (c, _, _) => Scrubber(
+        value: _fracIn(_scrubT.value, _spanOf(n)),
+        onChanged: (v) => _scrubT.value = _instantAt(v, _spanOf(n)),
         label: AppLocalizations.of(c)?.sleepDetailHypnogramLabel ?? 'Hypnogram',
         describe: (v) {
           final l = AppLocalizations.of(c);
@@ -1865,7 +1948,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 ),
             ],
           ),
-            if (_fracIn(_scrubT, _spanOf(n)) case final f?)
+            if (_fracIn(_scrubT.value, _spanOf(n)) case final f?)
               // Aligned by fraction rather than by a measured offset, so the
               // cursor needs no width from the layout.
               Align(
@@ -1877,7 +1960,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ],
       ),
         ),
-      );
+      ),
+);
 
   /// The stretch a night's chart runs over: onset to wake, or a unit-less
   /// stand-in when the night has no bounds (then the cursor is a percentage and
@@ -2002,8 +2086,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final t1 = (n['wake_ts'] as num?)?.toInt();
     if (t0 == null || t1 == null || t1 <= t0) return const SizedBox.shrink();
     // The shared instant, when this night contains it; else this chart rests.
-    final scrubbed = _fracIn(_scrubT, (t0, t1)) != null;
-    final t = scrubbed ? _scrubT! : t1;
+    final scrubbed = _fracIn(_scrubT.value, (t0, t1)) != null;
+    final t = scrubbed ? _scrubT.value! : t1;
 
     final (known, stage) = SleepData.stageAt(n, t);
     final pigment = stage == null ? null : Hypnogram.pigment[stage];
@@ -2109,7 +2193,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                     softWrap: false,
                     overflow: TextOverflow.ellipsis,
                     style: coloured
-                        ? nameStyle.copyWith(color: ink[s])
+                        ? nameStyle.copyWith(
+                            color: p.dark
+                                ? ink[s]
+                                : p.on(Hypnogram.pigment[s]!))
                         : F.over.copyWith(color: p.ink2),
                   ),
                 ),
@@ -2243,9 +2330,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       {bool device = false,
   }) {
     final l = AppLocalizations.of(c);
-    // A device-staged night: the device counted its stages, so its own
-    // minutes, not our estimator's ranges.
-    final r = device || n['sleep_source'] == 'vendor_staged' ? null : _ranges(n);
     // The same figures, and the same colours, as the lanes on the chart.
     final totals = _stageTotals(n, device: device);
     final ink = Hypnogram.cols(P.of(c));
@@ -2281,17 +2365,13 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         ],
           ),
       ),
-      if (r != null) ...[
+      if (!device && n['sleep_source'] != 'vendor_staged' && _ranges(n) != null) ...[
         const SizedBox(height: S.x2),
-        // The range IS the reading, and the copy says so straight. A wrist
-        // infers stages from beat timing and movement; it does not count them.
-        // The width is this night's own — better coverage, narrower range —
-        // rather than one published figure applied to every night.
         Text(
-            l?.sleepDetailStageRangeExplain ??
-                'Each stage is a range, narrower the better we saw the night. Deep is the widest; awake is one figure. Nerd stats has exact counts.',
-            style: F.over.copyWith(color: p.ink3, height: 1.5),
-          ),
+          l?.sleepDetailStageRangeExplain ??
+              'Each stage is a range, narrower the better we saw the night. Deep is the widest; awake is one figure. Nerd stats has exact counts.',
+          style: F.over.copyWith(color: p.ink3, height: 1.5),
+        ),
       ],
     ],
     );
@@ -2542,6 +2622,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     final rough = Shown.data<RoughNight>(c, SleepSection.observation);
     if (rough != null) {
       items.add(RoughNightCard(
+        // Another night is another card: nothing picked or saving carries over.
+        key: ValueKey(rough.day),
         night: rough,
         onDismiss: _model.dismissObservation,
       ),
@@ -2550,7 +2632,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
     final noc = n['nocturnal'];
     final vsBase = noc is Map ? noc['vs_baseline_bpm'] as num? : null;
+    // Closing or answering the rough card must not bring this one up instead.
+    final dismissed = Prefs.getString(kRoughNightDismissed, '') == d.day;
     if (rough == null &&
+        !dismissed &&
         noc is Map &&
         noc['elevated'] == true &&
         vsBase != null) {
@@ -2568,7 +2653,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       // Only claim "nothing unusual" once there is enough history to have
       // looked. Before that the section is absent rather than reassuring from
       // no evidence — and the section above has already said why.
-      if (d.tstHistory.length < _recordNights ||
+      // Nor over a card the user closed: something did stand out.
+      if (dismissed ||
+          d.tstHistory.length < _recordNights ||
           !Shown.has(c, SleepSection.observation) ||
           Shown.failed(c, SleepSection.observation)) {
         return null;
@@ -2792,8 +2879,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           const SizedBox(height: S.x5),
         ],
         ChartFrame(
+          section: SleepSection.signals,
           title: loc?.sleepDetailThroughTheNight ?? 'Through the night',
-          unit: units.join(' · '),
+          unit: units.map((u) => uiText(c, u)).join(' · '),
           height: 44.0 * series.length + 20,
           xLabels: [
             clockOfTs(n['onset_ts'] as num?),
@@ -2808,10 +2896,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           // under each. Only when the night has both ends, which is what
           // makes the two time bases one.
           child: linked
-              ? Scrubber(
-                  value: _fracIn(_scrubT, (t0, t1)),
-                  onChanged: (v) =>
-                      setState(() => _scrubT = _instantAt(v, (t0, t1))),
+              ? ValueListenableBuilder<int?>(
+valueListenable: _scrubT,
+builder: (c, _, _) => Scrubber(
+                  value: _fracIn(_scrubT.value, (t0, t1)),
+                  onChanged: (v) => _scrubT.value = _instantAt(v, (t0, t1)),
                   label: loc?.sleepDetailThroughTheNight ?? 'Through the night',
                   describe: (v) {
                     final t = _instantAt(v, (t0, t1));
@@ -2824,17 +2913,22 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                       size: Size.infinite,
                       painter: NightStack(series, colors,
                           axes: axes,
-                          selectedX: _fracIn(_scrubT, (t0, t1)),
+                          selectedX: _fracIn(_scrubT.value, (t0, t1)),
                           cursor: p.ink,
                       ),
                     ),
-                )
+                ),
+)
               : CustomPaint(
                   size: Size.infinite,
                   painter: NightStack(series, colors, axes: axes),
                   ),
         ),
-        if (linked) _scrubPanel(c, p, d, n),
+        if (linked)
+          ValueListenableBuilder<int?>(
+            valueListenable: _scrubT,
+            builder: (c, _, _) => _scrubPanel(c, p, d, n),
+          ),
       ],
       ),
     );
@@ -2842,59 +2936,73 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
 
   // ── TONIGHT ───────────────────────────────────────────────────────────────
 
-  /// One takeaway. The old block listed need, debt, strain bonus, nap credit,
-  /// target bed and target wake — six numbers, no instruction. A target bedtime
-  /// is the only one of them anybody can act on before midnight.
-  Widget _tonight(BuildContext c, P p, SleepData d) {
+  /// What to do before the next night: the target bedtime, the alarm and the
+  /// "Going to bed" tap. Vitals only has no need or target to show, so there
+  /// it is the alarm and the tap.
+  Widget _tonight(BuildContext c, P p, SleepData? d) {
+    final l = AppLocalizations.of(c);
+    final alarm = alarmArmOfContext(c);
+    final paired = alarm != null && c.select<AppState, bool>((a) => a.isPaired);
+    final target = VitalsOnlyMode.instance.on ||
+            (d == null && Shown.failed(c, SleepSection.history))
+        ? null
+        : Slow(
+            section: SleepSection.history,
+            child: d == null ? const Text('—') : _target(c, p, d),
+          );
+    return Section(
+      l?.sleepDetailTonightSection ?? 'Tonight',
+      Surface(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // No app state (golden, widget test): no store to write a tap to.
+          if (alarm == null) ?target else Fast(child: _liveTap(target)),
+          // The alarm buzzes the band; without one it has nothing to arm.
+          if (paired) ...[
+            const SizedBox(height: S.x3),
+            Divider(color: p.line, height: 1),
+            Fast(child: alarmDoor(c, alarm.$1, alarm.$2, inCard: true)),
+          ],
+        ]),
+      ),
+    );
+  }
+
+  Widget _target(BuildContext c, P p, SleepData d) {
     final l = AppLocalizations.of(c);
     final need = d.need.value;
     final bed = d.bedtime.value;
     final debt = d.debt.value;
-
-    if (need == null && bed == null) {
-      return StatusCard.forMetric(
-              l?.sleepDetailSleepNeedNotEstablished ??
-                  'Sleep need not established',
-              d.need,
-          ) ??
-          const SizedBox.shrink();
-    }
-
     final reason = [
       if (need != null) l?.sleepDetailYourNeedIs(hm(need)) ?? 'Your need is ${hm(need)}',
       if (debt != null && debt >= 1)
         l?.sleepDetailYouAreDown(hm(debt)) ?? 'you are ${hm(debt)} down',
     ].join(', ');
-
-    return Surface(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text(bed != null ? clock(bed) : hm(need),
-                    style: F.n34.copyWith(color: p.ink),
-                ),
-              ),
-              const SizedBox(width: S.x2),
-              Flexible(
-                child: Text(
-                    bed != null
-                        ? (l?.sleepDetailLightsOut ?? 'lights out')
-                        : (l?.sleepDetailToAimFor ?? 'to aim for'),
-                    style: F.cap.copyWith(color: p.ink3),
-                ),
-              ),
-            ],
-          ),
-        if (reason.isNotEmpty) ...[
-          const SizedBox(height: S.x3),
-          Text('$reason.', style: F.body.copyWith(color: p.ink2, height: 1.5),
-            ),
-        ],
-      ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: S.x4),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: need == null && bed == null
+              ? [
+                  Text(
+                      whyFromNote(d.need.note) ??
+                          l?.sleepDetailSleepNeedNotEstablished ??
+                          'Sleep need not established',
+                      style: F.body.copyWith(color: p.ink2)),
+                ]
+              : [
+                  Text(
+                      bed != null
+                          ? (l?.sleepTurnInBy ?? 'Turn in by')
+                          : (l?.homeNeed ?? 'Need'),
+                      style: F.cap.copyWith(color: p.ink3)),
+                  Text(bed != null ? clock(bed) : hm(need),
+                      style: F.n34.copyWith(color: p.ink)),
+                  if (reason.isNotEmpty) ...[
+                    const SizedBox(height: S.x2),
+                    Text('$reason.',
+                        style: F.body.copyWith(color: p.ink2, height: 1.5)),
+                  ],
+                ]),
     );
   }
 }

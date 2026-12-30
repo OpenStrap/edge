@@ -43,6 +43,10 @@ class PreparedDerivationDay {
   final int tonightSleepOnsetSec;
   final int tonightSleepOffsetSec;
 
+  /// Waking HR of the day before this sleep, the HR dip's baseline
+  /// (hr_dip_baseline.dart). Empty when there is none.
+  final List<int> dipBaselineHr;
+
   /// The next day is being derived in this same pass and has no stored
   /// window yet, so tonight's sleep is unknown only for now. Such a day is not
   /// finalized this pass: the next pass reads the window and locks it then.
@@ -85,6 +89,7 @@ class PreparedDerivationDay {
     this.tonightSleepOnsetSec = 0,
     this.tonightSleepOffsetSec = 0,
     this.tonightPending = false,
+    this.dipBaselineHr = const [],
     this.ownership = const {},
     this.priority = const {},
   }) : napSub = napSub ?? daySub;
@@ -106,6 +111,7 @@ class PreparedDerivationDay {
     'tonight_sleep_onset_sec': tonightSleepOnsetSec,
     'tonight_sleep_offset_sec': tonightSleepOffsetSec,
     'tonight_pending': tonightPending,
+    'dip_baseline_hr': dipBaselineHr,
     // ponytail: `ownership` is NOT round-tripped here. Grepped for real
     // callers of PreparedDerivationDay.toJson()/fromJson() outside this file
     // — none exist (only `candidate.toPreparedDay(...)` at
@@ -131,6 +137,9 @@ class PreparedDerivationDay {
       sleepOffsetSec: (m['sleep_offset_sec'] as num?)?.toInt() ?? 0,
       useHmmStages: m['use_hmm_stages'] == true,
       sleepSource: m['sleep_source'] as String? ?? 'auto',
+      dipBaselineHr: ((m['dip_baseline_hr'] as List?) ?? const [])
+          .map((e) => (e as num).toInt())
+          .toList(),
       tonightSleepOnsetSec:
           (m['tonight_sleep_onset_sec'] as num?)?.toInt() ?? 0,
       tonightSleepOffsetSec:
@@ -278,6 +287,7 @@ class SleepSessionCandidate {
     int tonightSleepOffsetSec = 0,
     bool tonightPending = false,
     bool useHmmStages = false,
+    List<int> dipBaselineHr = const [],
     Map<InputSignal, List<OwnedSpan>> ownership = const {},
     Map<InputSignal, List<String>> priority = const {},
   }) => PreparedDerivationDay(
@@ -306,6 +316,7 @@ class SleepSessionCandidate {
     tonightSleepOnsetSec: tonightSleepOnsetSec,
     tonightSleepOffsetSec: tonightSleepOffsetSec,
     tonightPending: tonightPending,
+    dipBaselineHr: dipBaselineHr,
     ownership: ownership,
     priority: priority,
   );
@@ -443,6 +454,8 @@ PreparedDerivationPayload prepareDerivationPayload(
   bool skipUnusedDays = false,
   ana.CardioRowCache? rowCache,
   bool recordTargetOnly = false,
+  // False for a caller that reads only the night, not the day's samples.
+  bool keepDaySlices = true,
 }) {
   if (sub.isEmpty || sub.lastTs == null) {
     return const PreparedDerivationPayload(dataNowSec: 0, days: []);
@@ -459,8 +472,12 @@ PreparedDerivationPayload prepareDerivationPayload(
     vendorNights: vendorNights,
   )) {
     if (targetDay != null && day.date != targetDay) continue;
-    final daySub = sub.slice(day.startSec, day.endSec);
-    final napSub = sub.slice(day.startSec, day.endSec + napBoundaryBufferSec);
+    final daySub = keepDaySlices
+        ? sub.slice(day.startSec, day.endSec)
+        : Substrate.empty;
+    final napSub = keepDaySlices
+        ? sub.slice(day.startSec, day.endSec + napBoundaryBufferSec)
+        : Substrate.empty;
     final sleepSub = day.hasSleep
         ? sub.sliceIdx(day.sleepLoIdx, day.sleepHiIdx)
         : Substrate.empty;
@@ -532,7 +549,7 @@ SleepSessionCandidate prepareSleepSessionCandidate(
           return SleepSessionCandidate(
             dayId: targetDay,
             confidence: seg.confidence,
-            flags: const [],
+            flags: [if (n.source == kRawNightSource) kRawNightFlag],
             sleepJson: seg.toJson(),
             hypnoStages: List<String>.from(seg.stages4),
             sleepOnsetSec: (win.onsetMs! / 1000).round(),
@@ -541,7 +558,7 @@ SleepSessionCandidate prepareSleepSessionCandidate(
             // (inputs/ultrahuman_inputs.dart) is ours, not the device's.
             // Our HR-led window alone is the HR fallback's night.
             sleepSource: switch (n.source) {
-              kOurRingNightSource => 'auto',
+              kOurRingNightSource || kRawNightSource => 'auto',
               kHrWindowNightSource => 'auto_fallback',
               _ => 'vendor_staged',
             },
@@ -557,6 +574,7 @@ SleepSessionCandidate prepareSleepSessionCandidate(
   final payload = prepareDerivationPayload(sub,
       rowCache: rowCache,
       recordTargetOnly: recordTargetOnly,
+      keepDaySlices: false,
       targetDay: targetDay,
       override: override,
       skipUnusedDays: skipUnusedDays,

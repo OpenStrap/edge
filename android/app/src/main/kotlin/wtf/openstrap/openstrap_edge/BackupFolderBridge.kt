@@ -144,7 +144,9 @@ object BackupFolderBridge {
             fallback = "Could not save to the chosen location.") {
             val resolver = context.contentResolver
             try {
-                val output = resolver.openOutputStream(uri, "w")
+                // "wt", not "w": the picker can return an existing file, and since
+                // Android 10 "w" may leave the old file's tail after a shorter export.
+                val output = resolver.openOutputStream(uri, "wt")
                     ?: throw IOException("Could not write to the chosen location.")
                 output.use { sink -> pending.source.inputStream().use { it.copyTo(sink) } }
             } catch (e: Exception) {

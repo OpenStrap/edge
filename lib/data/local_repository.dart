@@ -16,11 +16,12 @@ import '../models/activity_suggestion.dart';
 import '../compute/manual_session.dart' show SessionSpan;
 import '../gps/route_models.dart';
 import 'journal_fields.dart';
+import 'year_wrap_rows.dart';
 
 /// The single source of truth for "no step goal configured yet" (8k/day is
 /// the commonly-cited optimal benefit/cost ratio for step count). Both the
 /// data layer (local_repository_impl.dart's `getProfile()`/`_stepGoal()`,
-/// which is where `TodayData.stepGoal` actually gets its default BEFORE any
+/// which is where today's step goal actually gets its default BEFORE any
 /// UI-level fallback ever sees a null) and the UI (the steps detail screen's
 /// `_StepGoalGauge`, in ui2/screens/metric_detail.dart, seeded from this same
 /// constant) must agree — they used to independently default to two different values
@@ -45,6 +46,22 @@ class RepositoryException implements Exception {
 /// The one rule Today's confidence and Investigate's label both read.
 bool rmssdFromSessionEstimator(Object? sessionEnvelope) =>
     sessionEnvelope is Map && sessionEnvelope['value'] is num;
+
+/// Why a night's sleep-session HRV was left blank, when the reason is one the
+/// wearer can act on. `'noisy_beats'` is the jitter gate: analytics refused
+/// the night because its beat-to-beat differences looked like measurement
+/// noise rather than breathing (note prefix `rmssd_refused:`), which on an
+/// optical band mostly comes down to how the band sits. Null when a value was
+/// published, when there is no envelope, and for every other refusal (no
+/// beats in the window, a beat-time fault): those are not the wearer's to fix
+/// and this does not try to explain them.
+String? hrvRefusalReason(Object? sessionEnvelope) {
+  if (sessionEnvelope is! Map || sessionEnvelope['value'] is num) return null;
+  final note = sessionEnvelope['note'];
+  return note is String && note.startsWith('rmssd_refused:')
+      ? 'noisy_beats'
+      : null;
+}
 
 /// The local data contract for every insights screen + the AI Coach.
 /// Return types mirror the cloud ApiClient exactly (defensive Map/List blobs).
@@ -102,6 +119,17 @@ abstract class LocalRepository {
     int? to,
     bool includeDetected = true,
   }) => throw UnimplementedError('re-layer: getSessions');
+
+  /// When each finished workout started (epoch seconds) and how long it ran, for
+  /// the activity streak: band and manual sessions plus workouts another app
+  /// recorded. Two narrow columns on purpose, because the streak walks the
+  /// whole history.
+  Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() =>
+      throw UnimplementedError('re-layer: workoutStartsForStreak');
+
+  /// What the year wrap adds up for [year].
+  Future<YearWrapRows> yearWrapRows(int year) =>
+      throw UnimplementedError('re-layer: yearWrapRows');
 
   /// Cross-day analytics rollup (illness/anomaly/load/SRI/jetlag/chronotype/
   /// sleep-debt/percentile/glass-box/BRV) — the seam the cross-day screens and

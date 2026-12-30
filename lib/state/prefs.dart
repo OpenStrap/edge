@@ -106,7 +106,6 @@ class Prefs {
 
   /// The four-tab bar's index (Today, Sleep, Activity, Health).
   static const String shellTabV2 = 'ui.shell_tab.v2';
-  static const String recapRange = 'ui.recap_range';
   static const String workoutsRange = 'ui.workouts_range';
 
   /// Automatic local backup: the chosen cadence, and when one last ran.
@@ -130,14 +129,16 @@ class Prefs {
   static int get logDayRollover =>
       Prefs.getInt(logDayRolloverMin, 0).clamp(0, logDayRolloverMax);
 
+  /// Highest activity-streak tier whose unlock sheet has been shown: -1 none,
+  /// 0..4 a tier index. Absent means the feature has never run on this install,
+  /// which `maybeShowStreakUnlock` seeds silently from history so nobody gets a
+  /// celebration for a streak they already had.
+  static const String streakTierShown = 'streak.tier_shown';
+
   /// "Log clear naps automatically" (#625). Absent = off. Holds WHEN it was
   /// turned on, in epoch seconds, so only naps that end after that are logged
   /// without asking: switching it on never rewrites days already past.
   static const String napAutoLogSinceSec = 'activity.nap_auto_log_since_sec';
-
-  /// Per-metric range toggle on the shared MetricScreen (Today/Week/Month/3M).
-  /// Keyed by the metric id so Sleep / Heart / Body each remember independently.
-  static String metricTab(String metric) => 'ui.metric_tab.$metric';
 
   /// One-shot: a second framed band's ASK provisioning is requested and should
   /// run at the next start-up, before anything touches flutter_blue_plus (the
@@ -195,6 +196,9 @@ class Prefs {
   /// Saved strength routines, a JSON list of exercise-key lists.
   static const String routines = 'workout.routines';
 
+  /// Rest between strength sets, a JSON map of exercise key to seconds.
+  static const String restByExercise = 'workout.rest_by_exercise';
+
   /// User-starred favorite activities, a JSON list of [Activity.typeKey]s in
   /// display order. Shown first in Activity quick tiles and the picker.
   static const String favoriteActivities = 'workout.favorite_activities';
@@ -225,4 +229,7 @@ class Prefs {
   /// on a fresh install (so a brand-new user is never shown a changelog) and
   /// before this shipped. Advanced on every launch so the sheet is one-time.
   static const String whatsNewSeenVersion = 'ui.whats_new_seen_version';
+
+  /// The finished year whose wrap was watched, so its card leaves Home.
+  static const String yearWrapWatched = 'ui.year_wrap_watched';
 }

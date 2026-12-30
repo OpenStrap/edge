@@ -9,9 +9,11 @@
 // by the profile goldens.
 
 import 'package:clock/clock.dart';
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/profile/alarm.dart';
@@ -76,6 +78,40 @@ void main() {
               state: AlarmArmState.confirmed,
               now: DateTime(2026, 8, 22, 9))));
       expect(find.text('Later today'), findsOneWidget);
+    });
+  });
+
+  group('a band alarm the list no longer has', () {
+    setUp(() => ClockFormatController.seed(ClockFormat.h24));
+    tearDown(ClockFormatController.debugReset);
+
+    Future<void> pump(WidgetTester t, {required bool enabled}) =>
+        t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                armedAt: DateTime(2026, 8, 22, 21),
+                state: AlarmArmState.confirmed,
+                now: DateTime(2026, 8, 22, 9),
+                alarms: [
+              AlarmItem(
+                  id: 'a',
+                  hour: 21,
+                  minute: 0,
+                  weekdaysMask: kAlarmWeekendsMask,
+                  enabled: enabled)
+            ])));
+
+    testWidgets('is called old once it is turned off', (t) async {
+      await pump(t, enabled: false);
+      expect(find.text('The band still has an old alarm'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
+    });
+
+    testWidgets('is not while it is on', (t) async {
+      await pump(t, enabled: true);
+      expect(find.text('The band still has an old alarm'), findsNothing);
+      // Confirmed is said once, by the pill; no card repeats it.
+      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('The band has this alarm'), findsNothing);
     });
   });
 
@@ -231,6 +267,30 @@ void main() {
       expect(find.text('Buzz sent to the band'), findsNothing);
     });
 
+    testWidgets('turning every alarm off asks first', (t) async {
+      var offs = 0;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              armedAt: DateTime(2026, 8, 23, 6, 30),
+              state: AlarmArmState.confirmed,
+              connected: true,
+              now: DateTime(2026, 8, 22, 9),
+              onDisableAll: () async => offs++)));
+      final button = find.text('Turn off all alarms');
+      await t.ensureVisible(button);
+      await t.pumpAndSettle();
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep them'));
+      await t.pumpAndSettle();
+      expect(offs, 0);
+      await t.tap(button);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Turn off all'));
+      await t.pumpAndSettle();
+      expect(offs, 1);
+    });
+
     testWidgets('the fall-back-asleep row shows only with an alarm on',
         (t) async {
       await t.binding.setSurfaceSize(const Size(800, 3000));
@@ -372,6 +432,260 @@ void main() {
       expect(saved!.onceDate, '2026-12-15');
     });
 
+    testWidgets('smart wake window offers 15/30/45/60 and saves 60',
+        (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('Add alarm'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('60 min'));
+      expect(find.text('60 min'), findsOneWidget);
+      await t.tap(find.text('60 min'));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.smartWindowMinutes, 60);
+    });
+
+    testWidgets(
+        'a recurring alarm with a window loses it when made one-time',
+        (t) async {
+      // The chips vanish on One-time; the saved value must drop to 0 too,
+      // or the row would claim a window the detector never uses.
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 60,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('06:30'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('One-time'));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved, isNotNull);
+      expect(saved!.isOneTime, isTrue);
+      expect(saved!.smartWindowMinutes, 0);
+    });
+
+    testWidgets('one-time alarm editor explains why smart wake is missing',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [])));
+
+      await t.tap(find.text('Add alarm'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('One-time'));
+      await t.pump();
+      // No chips, but the reason is on the sheet instead of silence.
+      expect(find.text('60 min'), findsNothing);
+      expect(
+          find.textContaining('Smart Wake is for recurring alarms.'),
+          findsOneWidget);
+    });
+
+    testWidgets(
+        'armed alarm with a window shows its interval, not just a tag',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.confirmed,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      // The armed card names the window: 06:00 – 06:30, between the
+      // wake time and the window length — not just the tag. Confirmed arm:
+      // the note may repeat that the alarm still fires at the wake time.
+      const note = 'Smart Wake · 06:00 – 06:30 · may buzz early in light '
+          'sleep and still fires at the wake time.';
+      expect(find.text(note), findsOneWidget);
+    });
+
+    testWidgets('an elapsed arm keeps the interval only, no future promise',
+        (t) async {
+      // The epoch is behind now (it fired or was missed while offline);
+      // prior confirmation does not make it fire again.
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 14, 6, 30),
+              state: AlarmArmState.confirmed,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      expect(find.text('Smart Wake · 06:00 – 06:30'), findsOneWidget);
+      expect(find.textContaining('still fires at the wake time'), findsNothing);
+    });
+
+    testWidgets('an unconfirmed arm shows the interval, not the promise',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.unknown,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      expect(find.text('Smart Wake · 06:00 – 06:30'), findsOneWidget);
+      expect(find.textContaining('still fires at the wake time'), findsNothing);
+    });
+
+    testWidgets('the note drops the promise when the wake time passes',
+        (t) async {
+      // The screen can stay open across the wake time while disconnected;
+      // the tick must drop the note's promise without any other rebuild.
+      // `clock.now()` is the wall clock here (the test only rounds it down to
+      // the minute), so the alarm must not be limited to weekdays — on a
+      // weekend the armed instant would fall on a day the mask excludes and
+      // the note would never render.
+      final now = clock.now();
+      final armed = DateTime(now.year, now.month, now.day, now.hour, now.minute)
+          .add(const Duration(minutes: 2));
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: armed,
+              state: AlarmArmState.confirmed,
+              alarms: [
+                AlarmItem(
+                  id: 'a1',
+                  hour: armed.hour,
+                  minute: armed.minute,
+                  weekdaysMask: kAlarmEveryDayMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      expect(find.textContaining('may buzz early'), findsOneWidget);
+
+      await t.pump(const Duration(minutes: 3));
+      expect(find.textContaining('may buzz early'), findsNothing);
+      expect(find.textContaining('Smart Wake · '), findsOneWidget);
+    });
+
+    testWidgets('armed alarm without a smart wake window shows no interval',
+        (t) async {
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.confirmed,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                ),
+              ])));
+      expect(find.textContaining('Smart Wake ·'), findsNothing);
+    });
+
+    testWidgets('german alarm screen and editor read in german', (t) async {
+      // Same screen under the real German catalogue: the title, the hint and
+      // the one-time line must not fall back to English.
+      await t.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('de'),
+          home: AlarmScreenView(
+              connected: true,
+              armedAt: DateTime(2026, 12, 15, 6, 30),
+              state: AlarmArmState.confirmed,
+              now: DateTime(2026, 12, 14, 21),
+              alarms: const [
+                AlarmItem(
+                  id: 'a1',
+                  hour: 6,
+                  minute: 30,
+                  weekdaysMask: kAlarmWeekdaysMask,
+                  smartWindowMinutes: 30,
+                ),
+              ])));
+      expect(find.textContaining('Smart Wake · 06:00 – 06:30'),
+          findsOneWidget);
+      expect(find.textContaining('vibriert früher im Leichtschlaf'),
+          findsOneWidget);
+
+      await t.tap(find.text('06:30'));
+      await t.pumpAndSettle();
+      expect(find.text('Smart Wake'), findsOneWidget);
+      expect(
+          find.textContaining('Vibriert im Leichtschlaf früher'),
+          findsOneWidget);
+      await t.tap(find.text('Einmalig'));
+      await t.pump();
+      expect(find.textContaining('Smart Wake gibt es nur bei wiederkehrenden'),
+          findsOneWidget);
+    });
+
     testWidgets('shows same-day note when two alarms share a day', (t) async {
       await t.pumpWidget(MaterialApp(
           home: AlarmScreenView(
@@ -422,7 +736,82 @@ void main() {
       expect(saved, isNotNull);
       expect(saved!.label, 'Renamed');
       expect(saved!.enabled, isFalse);
+      expect(find.text('Alarm sent to the band'), findsNothing);
     });
+
+    testWidgets('a new time on a disabled alarm switches it on', (t) async {
+      AlarmItem? saved;
+      await t.pumpWidget(MaterialApp(
+          home: AlarmScreenView(
+              connected: true,
+              now: DateTime(2026, 12, 14, 9),
+              alarms: const [
+                AlarmItem(
+                  id: 'spent',
+                  hour: 7,
+                  minute: 0,
+                  weekdaysMask: kAlarmOneTime,
+                  onceDate: '2026-12-14',
+                  enabled: false,
+                ),
+              ],
+              onSaveAlarm: (a) async => saved = a)));
+
+      await t.tap(find.text('07:00'));
+      await t.pumpAndSettle();
+      t
+          .widget<CupertinoDatePicker>(find.byType(CupertinoDatePicker))
+          .onDateTimeChanged(DateTime(2000, 1, 15, 6, 30));
+      await t.pump();
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+
+      expect(saved!.enabled, isTrue);
+      expect(saved!.minute, 30);
+      expect(saved!.onceDate, '2026-12-15');
+      expect(find.text('Alarm sent to the band'), findsOneWidget);
+    });
+
+    // A spent alarm shows its next day, not the stored one.
+    for (final (stored, shown) in [
+      ('2026-12-16', '2026-12-16'),
+      ('2026-12-10', '2026-12-15'),
+    ]) {
+      testWidgets('confirming the shown date leaves an off alarm off ($stored)',
+          (t) async {
+        AlarmItem? saved;
+        await t.pumpWidget(MaterialApp(
+            home: AlarmScreenView(
+                connected: true,
+                now: DateTime(2026, 12, 14, 9),
+                alarms: [
+                  AlarmItem(
+                    id: 'off',
+                    hour: 7,
+                    minute: 0,
+                    weekdaysMask: kAlarmOneTime,
+                    onceDate: stored,
+                    enabled: false,
+                  ),
+                ],
+                onSaveAlarm: (a) async => saved = a)));
+
+        await t.tap(find.text('07:00'));
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('Date'));
+        await t.tap(find.text('Date'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('OK'));
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text('Save'));
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+
+        expect(saved!.onceDate, shown);
+        expect(saved!.enabled, isFalse);
+      });
+    }
 
     testWidgets('failed swipe-to-delete keeps row intact without crashing',
         (t) async {

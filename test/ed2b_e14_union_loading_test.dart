@@ -51,7 +51,9 @@ void main() {
     expect(day!.sleepSub.isEmpty, isFalse, reason: 'fixture must reach the staged-night cut');
     final cold = await _cold().debugPrepareDay(edDay);
     expect(_payload(day), _payload(cold!));
-    expect(loads.length, 1,
+    // 'dip' is the previous evening, the HR dip's baseline: its own read,
+    // outside this day's ownership union.
+    expect(loads.where((l) => l.$3 != 'dip').length, 1,
         reason: 'overlapping search/day/night rows must be loaded once as a union');
     expect(e.debugUnionWorkerCuts, greaterThanOrEqualTo(3),
         reason: 'UI transfers encoded substrate; workers cut all requested windows');

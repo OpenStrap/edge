@@ -306,7 +306,7 @@ class AppleOnDevice {
         today: today));
     return 'TODAY ($d0): ${_hasRows(todayRow) ? _clip(todayRow, 300, keepEnd: false) : 'no data for today yet.'}\n'
         'THE WEEK (averages): ${_clip(week, 500, keepEnd: false)}\n'
-        'THE DATA (newest first; null = not measured). Columns: date, '
+        'THE DATA (newest first; null = not measured${(today?.pending ?? false) ? ', except today: last night is still settling, so its sleep, resting HR, HRV and breathing rate are held back, not missing' : ''}). Columns: date, '
         'sleep min, deep min, REM min, resting HR, HRV ms, breathing rate, '
         'steps.\n'
         '${_clip(rows, 2400, keepEnd: false)}';

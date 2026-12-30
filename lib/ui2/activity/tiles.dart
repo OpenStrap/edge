@@ -4,11 +4,10 @@
 // TALK TO A SERVER ABOUT YOUR DATA. The z/x/y of a tile is a Web-Mercator
 // encoding of the route's bounding box, so asking for one tells the tile
 // server (CARTO) roughly where the session happened. Everything else here
-// stays on the phone, so the share card cannot be implicit: [mapTilesAllowed]
-// is off until the user turns it on, and [buildRouteMosaic] refuses without it.
-// The one exception is the live Route card ([kLiveMapDefault], an owner
-// decision), which is on by default and has its own switch in Settings. A card with no basemap is still a
-// card — the route draws on the card's own ground.
+// stays on the phone. Both are on by default (an owner decision) and each has
+// its own switch: [mapTilesAllowed] on the share card, without which
+// [buildRouteMosaic] refuses, and [kLiveMapDefault] in Settings. A card with no
+// basemap is still a card — the route draws on the card's own ground.
 //
 // The share card is EXPORTED — `RenderRepaintBoundary.toImage` runs once and
 // whatever is on screen at that instant is what leaves the phone. An
@@ -48,20 +47,21 @@ import '../theme.dart';
 /// Required on any card that draws [buildRouteMosaic]'s output.
 const kOsmAttribution = '© OpenStreetMap · CARTO';
 
-/// Whether the user has said the basemap may be fetched.
+/// Whether the share card may fetch the basemap: on until the user switches it
+/// off on the share screen, which says what drawing it asks CARTO for. Off
+/// while the preferences cannot be read.
 ///
-/// Default OFF and persisted, like every other outbound path in this app
-/// (crash reports, health contribution, update checks). The share sheet asks
-/// in the one place it matters, in the words this actually does: drawing a
-/// basemap asks CARTO for the tiles covering the route.
-///
-/// The key names CARTO: the old 'share.map_tiles' answer was given for a
-/// prompt that named openstreetmap.org, so it does not carry over.
+/// The old 'share.map_tiles' answer named openstreetmap.org. A no given there
+/// still holds.
 const kMapTilesConsent = 'share.map_tiles.carto';
 
-bool get mapTilesAllowed => Prefs.getBool(kMapTilesConsent, false);
+bool get mapTilesAllowed =>
+    Prefs.loaded &&
+    Prefs.getBool(kMapTilesConsent, Prefs.getBool('share.map_tiles', true));
 
-void setMapTilesAllowed(bool on) => Prefs.setBool(kMapTilesConsent, on);
+/// False when the phone refused the write.
+Future<bool> setMapTilesAllowed(bool on) =>
+    Prefs.setBoolAcked(kMapTilesConsent, on);
 
 /// Whether the live Route card shows the street map under the route, and
 /// independent of [kWorkoutMapPref], which only styles the summary. The tiles

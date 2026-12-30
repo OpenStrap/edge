@@ -395,6 +395,20 @@ void main() {
       expect(s.bandRawSteps, 0);
     });
 
+    test('a link drop refuses the run, never-connected does not', () {
+      final s = CalibrationSession(category: StepCategory.brisk)
+        ..start(bandBaseline: 0, nowMs: t0)
+        ..observe(bandTotal: 45, nowMs: t0 + 20000, linked: true)
+        ..observe(bandTotal: 0, nowMs: t0 + 25000, linked: false)
+        ..observe(bandTotal: 55, nowMs: t0 + 60000, linked: true);
+      expect(s.finish(countedSteps: 100).refusal, StepRunRejection.linkDropped);
+
+      final n = CalibrationSession(category: StepCategory.brisk)
+        ..start(bandBaseline: 0, nowMs: t0)
+        ..observe(bandTotal: 100, nowMs: t0 + 60000, linked: false);
+      expect(n.finish(countedSteps: 100).refusal, isNull);
+    });
+
     test('the band reports its own cadence for the run', () {
       final s = CalibrationSession(category: StepCategory.brisk)
         ..start(bandBaseline: 0, nowMs: t0)

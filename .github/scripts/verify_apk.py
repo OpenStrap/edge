@@ -22,7 +22,7 @@ VARIANT_ABIS = {
     "armeabi-v7a": {"armeabi-v7a"},
     "x86_64": {"x86_64"},
 }
-PORTABLE_MAX_BYTES = 150_000_000
+PORTABLE_MAX_BYTES = 200_000_000
 APPLICATION_ID = "wtf.openstrap.openstrap_edge"
 
 

@@ -36,6 +36,7 @@ import 'ed2b_stream_diagnostics.dart';
 import 'night_rr_state.dart';
 import 'hr_max.dart'
     show
+        enteredMaxHrFromProfile,
         estimatedMaxHr,
         manualZoneBoundsFromProfile,
         smoothedMaxHr,
@@ -377,6 +378,10 @@ class DayBundleInput {
   // day's midnight), 0 if none. Everything from it on is asleep, not waking.
   final int tonightSleepOnsetSec;
 
+  /// Waking HR of the day before this sleep, exercise and movement left out
+  /// (hr_dip_baseline.dart). The HR dip's only day side.
+  final List<int> dipBaselineHr;
+
   // ── profile + trailing baseline history ───────────────────────────────────
   final Map<String, dynamic> profile;
   final List<double> lnRmssdHistory;
@@ -484,6 +489,7 @@ class DayBundleInput {
     required this.sleepOnsetSec,
     required this.sleepOffsetSec,
     this.tonightSleepOnsetSec = 0,
+    this.dipBaselineHr = const [],
     required this.profile,
     this.lnRmssdHistory = const [],
     this.lnRmssdDates = const [],
@@ -524,6 +530,7 @@ class DayBundleInput {
     'sleep_onset_sec': sleepOnsetSec,
     'sleep_offset_sec': sleepOffsetSec,
     'tonight_sleep_onset_sec': tonightSleepOnsetSec,
+    'dip_baseline_hr': dipBaselineHr,
     'profile': profile,
     'ln_rmssd_history': lnRmssdHistory,
     'ln_rmssd_dates': lnRmssdDates,
@@ -581,6 +588,7 @@ class DayBundleInput {
       hypnoStages: strs('hypno_stages'),
       sleepOnsetSec: (m['sleep_onset_sec'] as num?)?.toInt() ?? 0,
       sleepOffsetSec: (m['sleep_offset_sec'] as num?)?.toInt() ?? 0,
+      dipBaselineHr: ints('dip_baseline_hr'),
       tonightSleepOnsetSec:
           (m['tonight_sleep_onset_sec'] as num?)?.toInt() ?? 0,
       profile: ((m['profile'] as Map?) ?? const {}).cast<String, dynamic>(),
@@ -692,6 +700,7 @@ class DayBundleInput {
     sleepOnsetSec: sleepOnsetSec,
     sleepOffsetSec: sleepOffsetSec,
     tonightSleepOnsetSec: tonightSleepOnsetSec,
+    dipBaselineHr: dipBaselineHr,
     profile: profile,
     lnRmssdHistory: lnRmssdHistory,
     lnRmssdDates: lnRmssdDates,
@@ -960,9 +969,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
               note: 'no sleep was scored for this day — resting HR is only ever '
                   'measured over a sleep window, never over waking hours',
             );
-  // HR dip: day-side = waking HR outside the sleep window; night-side = sleep HR.
-  final dayOnly = _dayHrOutsideSleep(d);
-  final dip = hrDip(dayOnly, sleepHr);
+  // HR dip: the waking day BEFORE this sleep against the sleep itself.
+  final dip = hrDip(
+      [for (final h in d.dipBaselineHr) h.toDouble()], sleepHr);
   final prsa = nightMemo('prsa', null, () {
     if (streams != null) return streams.nightPrsa();
     streamDiagnostics?.observeBatch('prsa', nn.length);
@@ -1309,7 +1318,8 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final sex = (prof['sex'] as String?)?.toLowerCase();
   // ONE definition (hr_max.dart). Null without an age, which takes
   // TRIMP/strain/calories with it. Zones do not need it (`zoneSet` below).
-  final hrMax = estimatedMaxHr(age, d.deviceFamily);
+  final enteredMaxHr = enteredMaxHrFromProfile(prof);
+  final hrMax = estimatedMaxHr(age, d.deviceFamily, entered: enteredMaxHr);
   // TS-04 — THE zone set (hr_max.dart). Karvonen %HRR between the OBSERVED
   // ceiling and the 28-day median resting HR once both exist; %HRmax off the
   // age estimate until then, which is exactly what this line used to do alone.
@@ -1322,6 +1332,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     observedCeilingBpm: d.observedHrCeilingBpm,
     restingHrHistory: d.rhrHistory,
     manualZoneLowerBpm: manualZoneBoundsFromProfile(prof),
+    enteredMaxHr: enteredMaxHr,
   );
   // No night of its own: the user's typed resting HR, then the median of
   // their own recent nights, so a band worn all day still gets a strain.
@@ -1871,7 +1882,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   //    with NO baseline; the "vs baseline" comparison is added at the seam from
   //    the rhr history series.
   final nadir = rhr.present ? rhr.value!.p1 : null;
-  final wakingHr = dip.present ? dip.value!.dayMean : null;
+  // This day's own waking mean, not the dip's baseline (the day before).
+  final sameDay = hrDip(_dayHrOutsideSleep(d), sleepHr);
+  final wakingHr = sameDay.present ? sameDay.value!.dayMean : null;
   // Nadir INSTANT: epoch-second of the lowest valid sleeping-HR second, so the
   // nocturnal card can render "@ HH:MM" instead of "@ -". From the sleep-window
   // HR series (parallel to sleepTsSec); null when no valid sleep HR.
@@ -1912,29 +1925,26 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // Sleep cycles — Rosenblum 2024 "fractal cycles", HRV-adapted: peak-to-peak of
   // the smoothed per-minute RMSSD series (REM peaks / NREM troughs), NOT
   // categorical REM-episode counting. Over the sleep window's RR.
-  final cyc = detectSleepCycles(
+  final cycMetric = sleepCyclesMetric(
     d.sleepRrMs,
     d.sleepRrTsMs,
     d.sleepOnsetSec,
     d.sleepOffsetSec,
   );
-  sleep['cycles'] = [for (final c in cyc.cycles) c.toJson()];
-  sleep['cycle_count'] = cyc.n;
-  sleep['cycles_mean_min'] = cyc.meanDurationMin;
+  // Absent only when no series was built: no cycles, no mean.
+  final cyc = cycMetric.value;
+  sleep['cycles'] = [...?cyc?.cycles.map((c) => c.toJson())];
+  sleep['cycle_count'] = cyc?.n ?? 0;
+  sleep['cycles_mean_min'] = cyc?.meanDurationMin;
   // The SAME detection, in its published Metric envelope. `detectSleepCycles`
   // is the bare algorithm and returns n=0 both for "no cycles" and for "not
   // enough RR to look" — indistinguishable downstream, and the raw keys above
   // carry no tier or confidence, so the UI had to assert its own. This is the
   // honest wrapper: ESTIMATE tier, HRV-derived, absent with a reason when the
   // window cannot support detection. The raw keys stay for existing readers.
-  sleep['cycles_metric'] = sleepCyclesMetric(
-    d.sleepRrMs,
-    d.sleepRrTsMs,
-    d.sleepOnsetSec,
-    d.sleepOffsetSec,
-  ).toJson((v) => v.toJson());
+  sleep['cycles_metric'] = cycMetric.toJson((v) => v.toJson());
   // The continuous z-RMSSD wave the cycle GRAPH plots ({t: epochSec, z}).
-  sleep['cycle_series'] = cyc.series;
+  sleep['cycle_series'] = cyc?.series ?? const <Map<String, dynamic>>[];
 
   // ── PERSONAL BASELINES (Winsorized-EWMA) ───────────────────────────────────
   // Robust, recency-weighted personal centers + spread for the metrics whose
@@ -2029,6 +2039,8 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     'sleep': sleep,
     'zones': hrZones,
     'max_hr_used': hrMax,
+    // Only when it is the user's own figure: absent means the age estimate.
+    if (enteredMaxHr != null) 'max_hr_source': 'entered',
     // TS-04 — WHICH ANCHORS the `zones` block above was binned on, stored with
     // the bins so a later reader can never present them as something they are
     // not. 'karvonen' = observed ceiling + measured resting HR, 'observed' =
@@ -2381,22 +2393,15 @@ List<bool>? _nremMaskAlignedToNn(
   return mask;
 }
 
-/// Day-side HR: the day-span HR samples that fall OUTSIDE the sleep window
-/// (and before tonight's sleep, see [DayBundleInput.tonightSleepOnsetSec]).
-List<double> _dayHrOutsideSleep(DayBundleInput d) {
-  final out = <double>[];
-  for (var i = 0; i < d.dayHr.length; i++) {
-    final t = d.dayTsSec[i];
-    if (_asleepAt(d, t)) continue;
-    out.add(d.dayHr[i].toDouble());
-  }
-  return out;
-}
-
-/// Whether [t] is inside this morning's sleep window or tonight's sleep.
-bool _asleepAt(DayBundleInput d, int t) =>
-    (t >= d.sleepOnsetSec && t < d.sleepOffsetSec) ||
-    (d.tonightSleepOnsetSec > 0 && t >= d.tonightSleepOnsetSec);
+/// This day's HR samples outside last night's sleep and tonight's.
+List<double> _dayHrOutsideSleep(DayBundleInput d) => [
+      for (var i = 0; i < d.dayHr.length; i++)
+        if (!(d.dayTsSec[i] >= d.sleepOnsetSec &&
+                d.dayTsSec[i] < d.sleepOffsetSec) &&
+            !(d.tonightSleepOnsetSec > 0 &&
+                d.dayTsSec[i] >= d.tonightSleepOnsetSec))
+          d.dayHr[i].toDouble(),
+    ];
 
 /// Per-minute mean HR over the WAKE span (day minus sleep window), valid only.
 class _WakeMinuteHr {

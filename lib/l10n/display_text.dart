@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'app_localizations.dart';
+import 'athlete_type_text.dart';
 import 'sweep_text.dart';
 
 String uiText(BuildContext context, String text) =>
@@ -146,6 +147,7 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (stale != null) {
     return l.notifSyncStaleBody(int.parse(stale[1]!));
   }
+  if (localizedAthleteTypeChange(l, text) case final changed?) return changed;
   // The evening sweep notification's body is the finding line itself.
   final sweep = sweepText(l, text);
   if (sweep != text) return sweep;
@@ -194,7 +196,28 @@ String localizedText(AppLocalizations? l, String text) {
   if (lowScore != null) {
     return l.findingLowReadinessScoredDetail(int.parse(lowScore[1]!));
   }
+  final hrr = RegExp(r'^(\d+) bpm in 60 s$').firstMatch(text);
+  if (hrr != null) return l.activitySummaryHrrValue(hrr[1]!);
+  final rating = RegExp(r'^(\d+) of 10$').firstMatch(text);
+  if (rating != null) return l.activitySummaryRatingValue(rating[1]!);
   return switch (text) {
+    "Pace" => l.activitySummaryRoutePace,
+    "Elevation" => l.activitySummaryElevationTitle,
+    "Volume" => l.strengthProgressVolume,
+    "Sets" => l.activityLiveSetsListHeader,
+    "Laps" => l.activitySummaryLapsTitle,
+    "Breathing" => l.sleepDetailBreathing,
+    "seconds" => l.activitySummaryUnitSeconds,
+    "This workout has no heart rate or route left on the phone to send." =>
+      l.activityExportNothingToSend,
+    "Location was off, or this activity was not recorded with GPS." =>
+      l.activitySummaryNoRouteBody,
+    "Could not save the file. Try again." => l.activityExportFailed,
+    "Send to intervals.icu" => l.activityIntervalsSendRow,
+    "Sending to intervals.icu..." => l.activityIntervalsSending,
+    "Sent to intervals.icu." => l.activityIntervalsSent,
+    "Could not send to intervals.icu. Check your connection and try again." =>
+      l.activityIntervalsSendFailed,
     "Sign in with OpenRouter" => l.coachSignInOpenRouter,
     "Could not save the pack weight." => l.activityPackWeightSaveFailed,
     "Could not save the distance." => l.activityDistanceSaveFailed,
@@ -281,8 +304,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.coachChatgptManageUsage,
     "Sign out of ChatGPT" =>
       l.coachChatgptSignOut,
-    "Your questions and the rows the coach reads are sent to OpenAI under your ChatGPT account, where your ChatGPT data controls, including model training, may apply. Check them in ChatGPT settings. See exactly what is sent on \"What was sent\"." =>
-      l.coachChatgptPrivacy,
+    "Your questions and the rows the coach reads are sent to OpenAI under your ChatGPT account, where your ChatGPT data controls, including model training, may apply. Check them in ChatGPT settings." =>
+      l.coachChatgptDataNote,
     "Before you sign in" =>
       l.coachChatgptTermsTitle,
     "Signing in uses your own ChatGPT account and plan. Your use of it here is covered by OpenAI’s Terms of Use and Usage Policies, so please read them before you continue." =>
@@ -295,6 +318,31 @@ String localizedText(AppLocalizations? l, String text) {
       l.coachChatgptTermsAccept,
     "Cancel" => l.actionCancel,
 
+    "among your best" => l.percentileBandBest,
+    "better than usual" => l.percentileBandBetter,
+    "typical for you" => l.percentileBandTypical,
+    "among your worst" => l.percentileBandWorst,
+    "among your highest" => l.percentileBandHighest,
+    "higher than usual" => l.percentileBandHigher,
+    "lower than usual" => l.percentileBandLower,
+    "among your lowest" => l.percentileBandLowest,
+    "rel" => l.presentationRel,
+    "Resting HR" => l.homeRingRestingHr,
+    "Last caffeine, clock time" => l.wellnessFieldLastCaffeine,
+    "no data in this range" => l.metricDetailNoDataInRange,
+    "an import" => l.investigateAnImport,
+    "This suggestion is no longer available." => l.activityReviewUnavailable,
+    "This suggestion changed as more data arrived. Review its updated times and try again." =>
+      l.activityReviewChanged,
+    "The end time is in the future." => l.activityReviewEndInFuture,
+    "That overlaps sleep already in your history." =>
+      l.activityReviewOverlapsSleep,
+    "A nap must last between 5 minutes and 3 hours." =>
+      l.activityReviewNapLength,
+    "That overlaps sleep or a workout already in your history." =>
+      l.activityReviewNapOverlaps,
+    "That overlaps your main sleep, which already counts that time." =>
+      l.napsOverlapsSleep,
     "units" => l.presentationUnits,
     "mg" => l.presentationMg,
     "ml" => l.presentationMl,
@@ -356,7 +404,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Energy" => l.logFoodEnergyLabel,
     "Sleep quality" => l.presentationSleepQuality,
     "Mood" => l.presentationMood,
-    "MET value × your weight, refined by heart rate — or heart rate alone, for an activity that carries no MET." =>
+    "Calories are estimates based on your weight and on the activity, your heart rate, or both." =>
       l.presentationMETValueYourWeightRefinedByHeartRateOr,
     "no readiness inputs present — \"—\" (never imputed)." =>
       l.presentationNoReadinessInputsPresentNeverImputed,
@@ -380,8 +428,8 @@ String localizedText(AppLocalizations? l, String text) {
     "Polar sensor" => l.presentationPolarSensor,
     "Garmin watch" => l.presentationGarminWatch,
     "Bluetooth heart rate sensor" => l.presentationBluetoothHeartRateSensor,
-    "A deviation, not a temperature. Imported nights carry different units, so they are not charted together." =>
-      l.supplementADeviationNotATemperaturefc109f,
+    "This is a change from your usual, not a temperature. Last night's reading is on Vitals." =>
+      l.skinTempChangeNotTemperature,
     "A dose is due." => l.supplementADoseIsDue1543e3,
     "A local model can take a while to load before its first reply. Default is 5 minutes (300s). Cloud providers always use 2 minutes." =>
       l.supplementALocalModelCanTake62d4a8,
@@ -393,6 +441,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementAMinuteOfNotesTonightac2cf6,
     "A possible nap is ready to review." =>
       l.supplementAPossibleNapIsReady84b3cf,
+    "A possible second sleep is ready to review." =>
+      l.activitySecondSleepNotificationBody,
     "A possible workout is ready to review." =>
       l.supplementAPossibleWorkoutIsReady2861bb,
     "A step goal of 500–100,000 is a real one. Nothing was saved." =>
@@ -443,6 +493,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Deep sleep" => l.sleepDetailStageDeep,
     "Device alerts" => l.supplementDeviceAlerts608f4f,
     "Did you nap?" => l.supplementDidYouNapccbced,
+    "Did you sleep again?" => l.activitySecondSleepNotificationTitle,
     "Did you work out?" => l.supplementDidYouWorkOut9601b8,
     "Distance" => l.workoutDistanceStatLabel,
     "ENMO over a personal dynamic-range floor" =>
@@ -514,7 +565,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementMoodEnergyStressAMinute54d5f9,
     "Morning briefing" => l.supplementMorningBriefing0da62b,
     "Morning cortisol" => l.supplementMorningCortisolc31c55,
-    "Motion coprocessor" => l.supplementMotionCoprocessord1ef3c,
+    "Step counter" || "Motion coprocessor" => l.devicesKindStepCounter,
     "Movement minutes" => l.supplementMovementMinutes4670da,
     "Within one night: the standard deviation of the night's beat intervals after artifact correction (SDNN) as a percentage of their mean. The chart shows how that per-night figure moves across nights; it is not a night-to-night coefficient of variation." =>
       l.investigateMethodHrvStability,
@@ -542,11 +593,12 @@ String localizedText(AppLocalizations? l, String text) {
     "Not scored" => l.homeReadinessNotScored,
     "Nothing from last night has reached the app yet." =>
       l.supplementNothingFromLastNightHas71866a,
-    "Nothing recorded says why this is missing." =>
+    "We don't know why this is missing." =>
       l.supplementNothingRecordedSaysWhyThis97026a,
     "Nothing stood out tonight." => l.supplementNothingStoodOutTonight468e67,
     "Off" => l.supplementOffe3de5a,
     "Paired sensor" => l.supplementPairedSensor0ff7bd,
+    "Unrecognised sensor" => l.devicesUnrecognisedSensor,
     "Plews 2013 (lnRMSSD) · Hopkins smallest-worthwhile-change gate" =>
       l.supplementPlews2013LnRMSSDHopkinsSmallestdd73bd,
     "Plotting…" => l.supplementPlotting351c45,
@@ -561,6 +613,13 @@ String localizedText(AppLocalizations? l, String text) {
     "The mean of RMSSD across every 5-minute window of the detected sleep session that holds at least 20 clean successive differences. Beats outside 300–2000 ms, and beats more than 20% from their local median, are dropped first. On a night whose beat timing looks noisy, only windows that pass the jitter check on their own, or that sit on a steady breathing line, count; a window, or a night, whose beats add up to more time than passed is left out. Older nights whose raw beats are gone keep the value an earlier version of this method gave them. Pulse-derived, so this is PRV: real and trendable, but not ECG HRV." =>
       l.investigateMethodHrvRmssd,
     "Readiness" => l.readinessDetailTitle,
+    "Thinking…" => l.coachStatusThinking,
+    "Reading today…" => l.coachStatusReadingToday,
+    "Checking the weather…" => l.coachStatusWeather,
+    "Reading your calendar…" => l.coachStatusCalendar,
+    "The API key was cleared because the endpoint changed." =>
+      l.coachKeyClearedEndpoint,
+    "stage" => l.coachFiguresStageUnit,
     "Reading your food log…" => l.supplementReadingYourFoodLog4efdaa,
     "Reading your medications…" => l.supplementReadingYourMedications855987,
     "Recommended bedtime" => l.supplementRecommendedBedtime4cba4c,
@@ -578,7 +637,6 @@ String localizedText(AppLocalizations? l, String text) {
     "Rounds" => l.activitySetupRoundsLabel,
     "Save step goal" => l.supplementSaveStepGoalf99049,
     "Set step goal" => l.supplementSetStepGoalb12cf1,
-    "Shown tonight on Vitals" => l.supplementShownTonightOnVitalsa1d4ef,
     "Skin temperature" => l.signalSkinTempRaw,
     "Skin temperature elevated" => l.supplementSkinTemperatureElevated8165c1,
     "Sleep debt min" => l.supplementSleepDebtMin0cdfc7,
@@ -637,9 +695,9 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementThereIsNoRestingHeart36a9ca,
     "There is no scored night to read this from." =>
       l.supplementThereIsNoScoredNight5d353d,
-    "These recordings are not stamped with which strap made them, and this number has to be calibrated per strap, so it is withheld rather than guessed." =>
+    "Not available for these recordings, because we don't know which strap made them." =>
       l.supplementTheseRecordingsAreNotStamped66b52f,
-    "This number has to be calibrated per device, and there is no calibration for this one yet, so it is withheld rather than guessed." =>
+    "Not available for this device yet." =>
       l.supplementNoCalibrationForThisDevice,
     "This day came from an import that only covers the night, so there is nothing recorded for the waking day." =>
       l.supplementThisDayCameFromAn2dc4b2,
@@ -651,8 +709,10 @@ String localizedText(AppLocalizations? l, String text) {
     "Time to move" => l.supplementTimeToMove7afe98,
     "Focus timer" => l.focusTimerTitle,
     "Time is up." => l.focusTimerDone,
-    "Today has not produced any activity to read yet — nothing has reached the app for it." =>
+    "No activity recorded today yet." =>
       l.supplementTodayHasNotProducedAnyf103a0,
+    "Beat timing was too noisy to measure HRV for this night." =>
+      l.whyHrvTooNoisy,
     "Too few clean beat-to-beat intervals to work this out." =>
       l.supplementTooFewCleanBeatTo5c2edf,
     "Too few half-hour stretches of clean breathing through the night to compare against each other." =>
@@ -680,6 +740,8 @@ String localizedText(AppLocalizations? l, String text) {
       l.supplementUnusualOvernightPhysiology69c322,
     "Unusual together" => l.supplementUnusualTogether4ca5cd,
     "VO2max (est.)" => l.supplementVO2maxEst25e886,
+    "Core temp (est.)" => l.activityStatCoreTemp,
+    "Critical speed" => l.activityStatCriticalSpeed,
     "View data" => l.supplementViewData9a8de9,
     "Vitamin B12" => l.supplementVitaminB12be7c1e,
     "Vitamin D (25-OH)" => l.supplementVitaminD25OHacb2ca,
@@ -700,7 +762,9 @@ String localizedText(AppLocalizations? l, String text) {
     "Working…" => l.supplementWorking13b7bf,
     "You have no wake alarm armed for tonight." =>
       l.supplementYouHaveNoWakeAlarmaf3d5a,
-    "You have set your zones manually, so there is no measured reserve anchor to plot a distribution against." =>
+    "This chart needs a maximum heart rate the band has measured. Your zones use the one you entered." =>
+      l.activityZonesNeedsMeasuredMax,
+    "This chart only works with the zones we calculate. Clear your own zones to use it." =>
       l.supplementYouHaveSetYourZones535d10,
     "You've been still for a couple of hours." =>
       l.supplementYouVeBeenStillForbb79a9,
@@ -709,6 +773,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Your band" => l.dayStepsYourBand,
     "Your band hasn't synced in a while" =>
       l.supplementYourBandHasnTSynced0a4dfd,
+    "Your athlete type changed" => l.atypeChangedTitle,
     "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
       l.supplementYourBeatToBeatPatternfed8f0,
     "Your height is not on file, and this is worked out from it." =>
@@ -793,7 +858,7 @@ String localizedText(AppLocalizations? l, String text) {
     "weight kg" => l.supplementWeightKge50726,
     "workout" => l.supplementWorkoutc87292,
     "worse than usual" => l.supplementWorseThanUsual06f439,
-    "wrist optical" => l.supplementWristOptical06ad7e,
+    "Wrist band" || "wrist optical" => l.devicesKindWristBand,
     _ => text,
   };
 }

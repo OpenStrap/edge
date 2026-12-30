@@ -119,26 +119,25 @@ class MethodChannelHealthKitNapWriter implements HealthKitNapWriter {
 }
 
 /// Whether a `sleep_nap` row may be exported: only a confirmed or manually
-/// logged nap inside the shared 5 min – kMaxNapSec (3 h) window that has
-/// already ended.
+/// logged nap inside the shared 5 min – kMaxNapSec (3 h) window, or a confirmed
+/// [secondSleep] up to its own cap, that has already ended.
 @visibleForTesting
 bool napWindowExportable({
   required String? source,
   required int startTs,
   required int endTs,
   required int nowSec,
+  bool secondSleep = false,
 }) {
   if (source != 'confirmed' && source != 'manual') return false;
-  if (!manualNapWindowIsValid(startTs, endTs)) return false;
+  if (!manualNapWindowIsValid(startTs, endTs, secondSleep: secondSleep)) {
+    return false;
+  }
   return endTs <= nowSec;
 }
 
-/// Whether [startTs, endTs) overlaps a main-sleep window given in epoch ms.
-@visibleForTesting
-bool napOverlapsWindowMs(int startTs, int endTs, num? onsetMs, num? offsetMs) {
-  if (onsetMs == null || offsetMs == null) return false;
-  return startTs * 1000 < offsetMs && endTs * 1000 > onsetMs;
-}
+bool _isSecondSleep(Map<String, dynamic>? row) =>
+    ActivityStore.snapshotOf(row?['payload_json'])?['second_sleep'] == true;
 
 /// Zone key marking "inside [HealthNapExporter.synchronized]" — makes the
 /// nap lock reentrant so a call site can wrap a DB edit and a health call in
@@ -280,6 +279,7 @@ class HealthNapExporter {
         startTs: startTs,
         endTs: endTs,
         nowSec: nowSec,
+        secondSleep: _isSecondSleep(row),
       )) {
         return false;
       }
@@ -330,12 +330,14 @@ class HealthNapExporter {
       final accepted = <({int s, int e, String day})>[];
       bool overlapsAccepted(int s, int e) =>
           accepted.any((w) => s < w.e && e > w.s);
-      void consider(int s, int e, String? source, String day) {
+      void consider(
+          int s, int e, String? source, String day, bool secondSleep) {
         if (!napWindowExportable(
           source: source,
           startTs: s,
           endTs: e,
           nowSec: nowSec,
+          secondSleep: secondSleep,
         )) {
           return;
         }
@@ -351,7 +353,7 @@ class HealthNapExporter {
         final source = row['source'];
         if (startTs is! num || endTs is! num) continue;
         consider(startTs.toInt(), endTs.toInt(),
-            source is String ? source : null, dayId);
+            source is String ? source : null, dayId, _isSecondSleep(row));
       }
       // Retry previously failed exports of ANY day (failed writes on days
       // behind the export cursor would otherwise never be retried). Each
@@ -381,7 +383,8 @@ class HealthNapExporter {
           await _removePending(_kPendingNapExports, pDay, s.toInt());
           continue;
         }
-        consider(s.toInt(), e.toInt(), source as String, pDay);
+        consider(s.toInt(), e.toInt(), source as String, pDay,
+            _isSecondSleep(current));
       }
 
       var ok = true;

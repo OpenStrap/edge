@@ -1,4 +1,4 @@
-// Skeletonize + SkeletonBar/SkeletonBlock: what the user sees, touches and
+// Skeletonize: what the user sees, touches and
 // hears. Skeletonize takes GuideTargets (no snapshot rects) and recomputes its
 // plan from the live tree after every layout.
 //
@@ -35,30 +35,7 @@ Future<List<List<int>>> _pixels(WidgetTester t, Rect r) async { late List<List<i
     for (var y = r.top.ceil(); y < r.bottom.floor(); y++) { for (var x = r.left.ceil(); x < r.right.floor(); x++) {
         final i = (y * img.width + x) * 4; out.add([for (var k = 0; k < 4; k++) data.getUint8(i + k)]); } } }); return out; }
 bool _same(List<int> a, List<int> b) => a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
-void main() { group('SkeletonBar / SkeletonBlock', () { testWidgets('take exactly the size asked for and are rounded', (t) async {
-      // why: reusable loading placeholders; a wrong size or square corners
-      // breaks the look wherever they are reused.
-      await t.pumpWidget(skHost(const Scaffold( body: Align( alignment: Alignment.topLeft,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [ SkeletonBar(width: 120, height: 14, key: ValueKey('bar')),
-            SkeletonBlock(width: 200, height: 60, key: ValueKey('block')), ]), ), )));
-      expect(t.getSize(find.byKey(const ValueKey('bar'))), const Size(120, 14));
-      expect(t.getSize(find.byKey(const ValueKey('block'))), const Size(200, 60)); for (final k in const ['bar', 'block']) { final deco = t
-            .widget<DecoratedBox>(find .descendant(of: find.byKey(ValueKey(k)), matching: find.byType(DecoratedBox)) .first)
-            .decoration as BoxDecoration; expect(deco.borderRadius, isNotNull, reason: '$k is rounded');
-        expect(deco.color, isNotNull, reason: '$k is filled'); } });
-    testWidgets('colours come from the app tokens: light and dark differ', (t) async {
-      // why: "plain widgets in the app's tokens (P.of)": a hard-coded grey is
-      // invisible on one of the two themes.
-      Future<Color?> colour(Brightness b) async { await t.pumpWidget(skHost(const Scaffold(body: SkeletonBar(width: 50)), brightness: b));
-        await t.pumpAndSettle(); // MaterialApp animates a theme change (200 ms)
-        final box = t.widget<DecoratedBox>( find.descendant(of: find.byType(SkeletonBar), matching: find.byType(DecoratedBox)).first);
-        return (box.decoration as BoxDecoration).color; }
-      expect(await colour(Brightness.light), isNot(await colour(Brightness.dark))); });
-    testWidgets('no animation by default', (t) async {
-      // why: spec 1.1; a shimmer ticker would keep pumpAndSettle from settling.
-      await t.pumpWidget(skHost(const Scaffold( body: Column(children: [SkeletonBar(width: 50), SkeletonBlock(height: 20)]), )));
-      await t.pump(const Duration(seconds: 1)); expect(t.binding.transientCallbackCount, 0); }); });
-  group('pointer events', () { testWidgets('a skeletonized section absorbs taps; the kept target still gets them', (t) async {
+void main() { group('pointer events', () { testWidgets('a skeletonized section absorbs taps; the kept target still gets them', (t) async {
       // why: while a guide shows, only the target may act; every other card is
       // painted over and must not fire. Positive control in the same test: the
       // kept tappable DOES fire.

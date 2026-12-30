@@ -26,21 +26,36 @@ so a workout counts the same for a fit person with a low resting HR as for anyon
 It needs three days of your data before it shows a number. Nightly HRV is RMSSD from one
 estimator, and a night where the beat detector over-counts is refused rather than scored.
 
+Air and your nights: with the weather integration on, compares resting heart rate and HRV on
+the nights after bad-air days with the nights after clean ones, over the last 92 days.
+
 ## Activity
 
 Auto-detected workouts, live workout tracking with GPS routes, heart-rate zones you can
 edit, and GPX export. Interval workouts come with quick plans (Tabata and friends), remember
 the last plan you ran, and buzz your band at every work and rest change.
-A finished outdoor workout gets a one-line note when it was hot or
-high up, since both can raise heart rate for the same effort. It only explains the numbers, it
-never changes them (the heat part needs the weather integration turned on).
+A finished outdoor workout gets a one-line note when it was hot,
+high up or the air quality was poor, since each can raise heart rate for the same effort. It only explains the numbers, it
+never changes them (the heat and air parts need the weather integration, on by default).
 
 Strength progress: every exercise you log sets for gets its own history, with the heaviest
-set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from
-**Activity** > **History**, or from an exercise on a finished session.
+set, the best 1RM estimate, volume per session and most bodyweight reps. For pull-ups, dips and
+muscle-ups the estimate counts your body weight and shows the weight you could add. Open it from
+**Activity** > **History**, or from an exercise on a finished session. The list under History
+opens with this week's sets per muscle group beside last week's: a set counts 1 for the main
+muscle and ½ for the ones that help.
+
+Holds: planks, L-sits, levers and the like are logged in seconds. Time one with **Start** and
+**Stop**, which logs the set, or type the seconds. Each keeps its longest hold as a record.
+
+Rest between sets: pick it for each exercise, from 15 seconds to 10 minutes. It is remembered for
+next time, and the countdown keeps going while the workout is minimised.
 
 Exercise drawings: about half of the exercises show the movement as a two-pose drawing, in the
 exercise picker and on the exercise's own page. The rest keep their pictogram.
+
+Routines: save a finished strength workout as a routine, name it, and pick it on the setup
+screen next time. Its name, exercises and their order can be changed later, or it can be deleted.
 
 Ghost run: pick an earlier run with a stored route and race it live. A ghost marker moves along
 the old route by the old clock, the screen shows the gap in metres and seconds with a mini map,

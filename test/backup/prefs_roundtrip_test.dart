@@ -151,6 +151,64 @@ void main() {
     expect(now['notif_fired:2026-09-21:low_read'], true);
   });
 
+  test('a backup\'s battery levels do not override an old local threshold',
+      () async {
+    await env.wipe();
+    await setPrefs({...Map.of(_settings), 'notif_battery_levels': 3});
+    await env.seedData();
+    final path = await LocalDb.exportCopy();
+
+    await env.wipe();
+    await env.seedData(t0: 1790100000); // not fresh
+    await setPrefs({'notif_battery_pct': 20}); // from before levels existed
+    expect(await isFreshInstall(), isFalse);
+    await LocalDb.importFromDbFile(path);
+
+    final now = await allPrefs();
+    expect(now.containsKey('notif_battery_levels'), isFalse,
+        reason: 'the old local choice still decides');
+    expect(now['notif_battery_pct'], 20);
+  });
+
+  test('a backup holding both battery keys restores its own levels', () async {
+    // An upgraded install exports both keys. Onto an established install
+    // that has neither, the backup's levels must win whatever order the rows
+    // come back in: its old threshold is not this phone's choice.
+    await env.wipe();
+    await setPrefs({
+      ...Map.of(_settings),
+      'notif_battery_pct': 20,
+      'notif_battery_levels': 0,
+    });
+    await env.seedData();
+    final path = await LocalDb.exportCopy();
+
+    await env.wipe();
+    await env.seedData(t0: 1790100000); // not fresh
+    expect(await isFreshInstall(), isFalse);
+    await LocalDb.importFromDbFile(path);
+
+    final now = await allPrefs();
+    expect(now['notif_battery_levels'], 0, reason: 'Off travels');
+  });
+
+  test('an untouched old threshold does not block a backup\'s levels',
+      () async {
+    await env.wipe();
+    await setPrefs({...Map.of(_settings), 'notif_battery_levels': 0});
+    await env.seedData();
+    final path = await LocalDb.exportCopy();
+
+    await env.wipe();
+    await env.seedData(t0: 1790100000); // not fresh
+    // The old build wrote its default on every save.
+    await setPrefs({'notif_battery_pct': 15});
+    expect(await isFreshInstall(), isFalse);
+    await LocalDb.importFromDbFile(path);
+
+    expect((await allPrefs())['notif_battery_levels'], 0);
+  });
+
   test('importing the same backup twice changes nothing', () async {
     await env.wipe();
     await setPrefs(Map.of(_settings));

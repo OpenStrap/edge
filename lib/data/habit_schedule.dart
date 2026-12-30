@@ -42,20 +42,3 @@ int habitMaskFromDays(Iterable<int> days) {
 /// is always scheduled.
 bool habitScheduledOn(int mask, DateTime d) =>
     mask == kHabitEveryDay || (mask >> (d.weekday - 1)) & 1 == 1;
-
-/// Over a window of `(date, done)` days, how many SCHEDULED days were done and
-/// how many scheduled days there were. Unscheduled days count toward neither —
-/// a habit set to Mon/Wed/Fri is "3 of 3", not "3 of 7". [days] order is
-/// irrelevant; each date is read in its own local frame.
-({int done, int total}) habitConsistency(
-  int mask,
-  Iterable<({DateTime date, bool done})> days,
-) {
-  var done = 0, total = 0;
-  for (final day in days) {
-    if (!habitScheduledOn(mask, day.date)) continue;
-    total++;
-    if (day.done) done++;
-  }
-  return (done: done, total: total);
-}

@@ -16,7 +16,8 @@ const _mustTravel = {
   'local_profile_json', 'onboarding_choice',
   'backup.cadence', 'gesture_double_tap', 'band.strap_name',
   'health_sync', 'phone_steps', 'cycle_tracking_enabled', 'update_checks_enabled',
-  'nutrition.barcode_lookup', 'share.map_tiles.carto', 'dev.mode',
+  'nutrition.barcode_lookup', 'share.map_tiles.carto',
+  'integration_weather_on', 'dev.mode',
   // The user's opt-in, with when it was given. Restored imports are fenced by
   // alert_after_ts, so a restored timestamp cannot log old naps.
   'activity.nap_auto_log_since_sec',
@@ -31,26 +32,34 @@ const _mustTravel = {
   'ai_journal_enabled', 'ai_journal_min',
   // A user setting: the day boundary they chose travels with their habits.
   'log_day_rollover_min',
+  // Highest streak tier whose unlock sheet was shown. It travels with a backup
+  // so a restore does not replay old celebrations.
+  'streak.tier_shown',
   // Only the target travels; the last-fired stamp stays on the phone.
   'hr_alert.target',
   'workout.zone_alert_enabled', 'workout.zone_alert_target_zone', 'workout.auto_pause', 'workout.ghost_buzz', 'workout.rpe_skips',
   'workout.interval_buzz', 'workout.interval_last', 'workout.routines', 'workout.favorite_activities', 'workout.show_map', 'workout.live_map',
-  'workout.load_carried_last',
+  'workout.load_carried_last', 'workout.rest_by_exercise',
   'notif_health', 'notif_recovery', 'notif_reminders', 'notif_device',
   'notif_quiet_enabled', 'notif_quiet_start', 'notif_quiet_end',
   'notif_critical_override', 'notif_water', 'notif_water_interval',
   'notif_auto_detect', 'notif_nap_detect', 'notif_movement', 'notif_meds',
-  'notif_checkin', 'notif_battery_pct', 'notif_stepgoal', 'notif_winddown',
+  'count_reps',
+  'notif_checkin', 'notif_battery_pct', 'notif_battery_levels',
+  'notif_stepgoal', 'notif_winddown',
   'notif_alarm_latch_failed', 'notif_alarm_night_check',
   'notif_relay_enabled', 'notif_relay_packages',
   'ui.shell_tab.v2', 'ui.recap_range', 'ui.workouts_range',
   'ui.wearable_show_estimates', 'ui.wearable_side_by_side',
   // Settings › Vitals only: the user's choice, restored with the rest.
   'ui.vitals_only',
-  'ui.whats_new_seen_version',
+  'ui.whats_new_seen_version', 'ui.year_wrap_watched',
   'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
-  'rough_night.ask', 'rough_night.dismissed',
+  'rough_night.ask', 'rough_night.dismissed', 'rough_night.no_drink',
+  // What the user stopped and when: their own entry, kept on a new phone.
+  'quit.kind', 'quit.date',
   // Existing history/dedupe state travels to avoid repeated alerts/imports.
+  'athlete_type.sides', 'athlete_type.told',
   'ai.journal_done_day', 'last_recovery_notif_day', 'last_stepgoal_day',
   'last_inactivity_ms', 'last_staleness_notified_ms', 'notif_relay_seen',
   'health_auto_import_last_ms', 'health_auto_import_workouts',
@@ -83,13 +92,17 @@ const _mustStay = {
   // Layout estimates depend on this phone's display.
   'ui.load_memory.v1',
   'onboard.completed', 'onboard.skipped_pairing', 'onboard.saw_profile_setup',
-  'device_alerts.low_armed', 'hr_alert.last_fired_ms',
+  'device_alerts.low_armed', 'device_alerts.low_armed_mask',
+  'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
   'paired_worn_on', 'ble.ask_add_pending',
   'consent_telemetry', 'consent_health_data', 'consent_chosen', 'ai_journal_reasons',
   'coach_api_key_present', 'coach_chatgpt_present', 'coach_chatgpt_client_id',
   'coach_chatgpt_host_id', 'coach_chatgpt_welcomed', 'coach_base_url', 'companion_url',
   'backup.folder', 'backup.last_run_ms', 'backup.last_error', 'health_upload_last_ts',
+  'db.health_ok',
+  // OS notification ids armed on this phone.
+  'med_slot_armed',
   'alarm_schedule_cleared', 'alarm_epoch', 'alarm_once', 'alarm_epoch_confirmed', 'alarm_set_at_ms',
   'alarm_remote_id',
   'alarm_pending_until', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
@@ -101,7 +114,7 @@ const _mustStay = {
   'health_weight_perm_asked', 'health_weight_grant_seen',
   // Tied to a sign-in, bridge or permission that is per install.
   'intervals_icu_auto_push', 'hue_room',
-  'integration_weather_on', 'integration_calendar_on',
+  'integration_calendar_on',
   // Tied to this phone's biometric or passcode enrolment.
   'app_lock',
   // Voice packs are installed per phone; the catalog is a cache.
@@ -110,8 +123,7 @@ const _mustStay = {
 
 // Interpolated keys, including ones hidden behind key-building helpers.
 // Notification dedupe/allocation survives to avoid replaying alerts; UI choices
-// and community-ask dismissal/cooldown are user preferences. metricTab has no
-// current writer, but its public key builder is covered for future callers.
+// and community-ask dismissal/cooldown are user preferences.
 const _dynamicExamples = {
   r'ai.briefing.${p.id}': 'ai.briefing.morning',
   r'ecg.guard.$serial': 'ecg.guard.MG123',
@@ -122,7 +134,6 @@ const _dynamicExamples = {
   r'$_kSlot$cat:${e.dedupeKey}': 'notif_osid:health:2026-09-21:low_read',
   r'$_kOwner$cat:$slot': 'notif_osslot:health:0',
   r'$_kNext$cat': 'notif_osnext:health',
-  r'ui.metric_tab.$metric': 'ui.metric_tab.sleep',
   r'nudge.${a.name}.dismissed': 'nudge.discord.dismissed',
   r'nudge.${a.name}.last_shown_ms': 'nudge.discord.last_shown_ms',
 };
@@ -138,12 +149,12 @@ const _indirectKeys = <String, List<String>>{
   'lib/state/prefs.dart:key': [], // generic SharedPreferences facade
   'lib/notify/device_alerts.dart:key': [
     'device_alerts.last_charge_event_ts', 'device_alerts.last_charge_wall_sec',
-    'device_alerts.charge_shown_day', 'device_alerts.low_armed'],
+    'device_alerts.charge_shown_day', 'device_alerts.low_armed_mask'],
   'lib/notify/notification_center.dart:prefsKey': [
     'last_recovery_notif_day', 'last_stepgoal_day'],
   'lib/health/health_import_state.dart:what.key': [
     'health_import_profile_at', 'health_import_workouts_at'],
-  'lib/notify/notification_prefs.dart:_kBatteryPct': ['notif_battery_pct'],
+  'lib/notify/notification_prefs.dart:_kBatteryLevels': ['notif_battery_levels'],
   'lib/state/app_state.dart:key': ['band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:_kHealthSync': ['health_sync'],
   'lib/state/app_state.dart:kSleepHmmStagesPref': ['sleep_hmm_stages'],

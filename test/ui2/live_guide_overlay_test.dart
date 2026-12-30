@@ -268,7 +268,7 @@ Future<LiveStage> _pumpOccludedTarget(WidgetTester t) async { final stage = awai
       await _settleReveal(t); await t.tap(find.byKey(stageFinish)); await t.pump(const Duration(milliseconds: 100));
       expect(stage.taps.finish, 1, reason: 'the real control got the tap'); await t.pump(const Duration(milliseconds: 400));
       expect(stage.run.state, isA<GuideFinished>()); expect(find.byKey(GuideStepCard.doneKey), findsOneWidget);
-      expect(find.text(_en.guideDoneTitle), findsOneWidget); expect(find.text('Another way in'), findsOneWidget);
+      expect(find.text(_en.guideEndTitle), findsOneWidget); expect(find.text('Another way in'), findsOneWidget);
       expect(find.text("Don't see Open details?"), findsNothing, reason: 'moot once done'); expect(_overlay(t).paintedShapes, isEmpty, reason: 'nothing is covered any more'); });
     testWidgets('a drag away and back to the last target is not a tap', (t) async {
       // why: returning to the down position must not complete a guide after the real control's tap recognizer already cancelled on movement.

@@ -18,7 +18,6 @@ import 'package:openstrap_edge/ui2/guides/guide_run.dart';
 import 'package:openstrap_edge/ui2/guides/guide_step_card.dart';
 import 'package:openstrap_edge/ui2/guides/help_screen.dart';
 import 'package:openstrap_edge/ui2/guides/live_guide_overlay.dart';
-import 'package:openstrap_edge/ui2/profile/connected_apps.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/screens/ai_briefing.dart';
 import 'package:openstrap_edge/ui2/screens/coach.dart';
@@ -90,7 +89,7 @@ Finder _row(String title) =>
     find.byWidgetPredicate((w) => w is SetRow && w.title == title);
 Finder _field(String label) => find.descendant(
   of: find.ancestor(
-    of: find.text(label.toUpperCase()),
+    of: find.text(label),
     matching: find.byType(OsTextField),
   ),
   matching: find.byType(TextField),
@@ -199,13 +198,16 @@ void main() {
       expect(find.text('No model is set up'), findsOneWidget);
       app.navigator.pop();
       await settleLiveGuide(t);
+      // The coach is in the header, back at the top of Home.
+      t.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
+      await settleLiveGuide(t);
       expect(_press('Set up the coach'), findsOneWidget);
       await _dispose(t, app);
       config.dispose();
     }, () => fake.client);
   }
 
-  // why: Help beside AI coach must retain independent taps and semantics;
+  // why: Help beside the Coach row must retain independent taps and semantics;
   // a first-time user must be able to configure then use the real coach.
   Future<void> profileFlow(WidgetTester t) async {
     final fake = _Provider();
@@ -218,11 +220,11 @@ void main() {
       );
       await Prefs.reload();
       final semantics = t.ensureSemantics();
-      await t.tap(find.byType(ProfileAvatar));
+      await t.tap(find.byType(ProfileButton));
       await settleLiveGuide(t);
       expect(find.byType(ProfileHome), findsOneWidget);
       // Help is in Profile's About group; the coach is set up from
-      // Connections, in Profile's Settings group.
+      // its own row in Profile's Settings group.
       await _reveal(t, _row('Help'));
       final helpLabel = t.getSemantics(_row('Help')).getSemanticsData().label;
       expect(helpLabel, contains('Help'));
@@ -231,38 +233,17 @@ void main() {
       expect(find.byType(HelpScreen), findsOneWidget);
       app.navigator.pop();
       await settleLiveGuide(t);
-      await _reveal(t, _row('Connections'));
-      final coachSemantics = t
-          .getSemantics(_row('Connections'))
-          .getSemanticsData();
-      expect(coachSemantics.label, contains('Connections'));
+      await _reveal(t, _row('Coach'));
+      final coachSemantics = t.getSemantics(_row('Coach')).getSemanticsData();
+      expect(coachSemantics.label, contains('Coach. Not set up'));
       expect(coachSemantics.hasAction(SemanticsAction.tap), isTrue);
-      await t.tap(_row('Connections'));
-      await settleLiveGuide(t);
-      expect(find.byType(ConnectedApps), findsOneWidget);
-      expect(find.text('Not set up'), findsOneWidget);
-      await t.tap(_row('AI coach'));
+      await t.tap(_row('Coach'));
       await settleLiveGuide(t);
       await _setup(t, config);
-      expect(find.byType(ConnectedApps), findsOneWidget);
+      expect(find.byType(ProfileHome), findsOneWidget);
       expect(find.text('test-coach'), findsOneWidget);
       app.navigator.pop();
       await settleLiveGuide(t);
-      expect(find.byType(ProfileHome), findsOneWidget);
-      app.navigator.pop();
-      await settleLiveGuide(t);
-      await _reveal(t, _press('Ask the coach'));
-      final chip = t.getRect(_press('Ask the coach'));
-      await _reveal(
-        t,
-        find.widgetWithText(TextButton, 'Looking for something?'),
-      );
-      final footer = t.getRect(
-        find.widgetWithText(TextButton, 'Looking for something?'),
-      );
-      final movedChip = t.getRect(_press('Ask the coach'));
-      expect(movedChip.bottom, lessThanOrEqualTo(footer.top));
-      expect(movedChip.size, chip.size);
       await t.tap(_press('Ask the coach'));
       await settleLiveGuide(t);
       expect(find.byType(CoachScreen), findsOneWidget);
@@ -321,6 +302,10 @@ void main() {
       expect(
         find.textContaining('Test provider unavailable', findRichText: true),
         findsOneWidget,
+      );
+      expect(
+        t.widget<TextField>(find.byType(TextField)).controller?.text,
+        'Please try again',
       );
       await _send(t, 'Is the provider back?');
       expect(

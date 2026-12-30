@@ -123,6 +123,62 @@ void main() {
       expect(route.single['lat'], 1);
     });
 
+    test('a save the band covered only part of keeps the import', () async {
+      await LocalDb.putImportedWorkouts([
+        {
+          'uuid': 'hevy-1',
+          'start_ts': 100,
+          'end_ts': 3700,
+          'kind': 'BIKING',
+          'distance_m': 25000.0,
+          'source': 'Hevy',
+        },
+      ]);
+      final repo = _Repo();
+
+      final replaced = await replaceImportWithScored(repo, 'hevy-1', {
+        'workout_id': 'manual-100',
+        'unscored': false,
+        'covers_window': false,
+      });
+
+      expect(replaced, isFalse);
+      expect(repo.deleted, ['manual-100']);
+      expect((await LocalDb.importedWorkouts()).single['uuid'], 'hevy-1');
+    });
+
+    test('the import hands its distance and steps to the scored session',
+        () async {
+      await LocalDb.putImportedWorkouts([
+        {
+          'uuid': 'hevy-1',
+          'start_ts': 100,
+          'end_ts': 3700,
+          'kind': 'RUNNING',
+          'energy_kcal': 600.0,
+          'distance_m': 10000.0,
+          'steps': 9000,
+          'source': 'Hevy',
+        },
+      ]);
+      await LocalDb.putSession({
+        'id': 'manual-100',
+        'start_ts': 100,
+        'end_ts': 3700,
+        'type': 'running',
+        'status': 'done',
+        'source': 'scored_import',
+        'created_at': 100000,
+      });
+
+      await LocalDb.supersedeImportedWorkout('hevy-1', 'manual-100');
+
+      final row = (await LocalDb.session('manual-100'))!;
+      expect(row['entered_distance_m'], 10000.0);
+      expect(row['steps'], 9000);
+      expect(row['calories'], isNull);
+    });
+
     test('an unscored save keeps the import and drops its own copy',
         () async {
       await LocalDb.putImportedWorkouts([

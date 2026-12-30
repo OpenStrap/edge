@@ -94,6 +94,13 @@ void main() {
     expect(() => jsonEncode(next), returnsNormally);
   });
 
+  test('an entered maximum that was cleared is not carried', () {
+    final next = _freshBundle();
+    DerivationEngine.carryForwardDetail(
+        {..._freshBundle(), 'max_hr_source': 'entered'}, next);
+    expect(next.containsKey('max_hr_source'), isFalse);
+  });
+
   test('nothing to carry leaves the fresh maps untouched', () {
     final next = _freshBundle();
     final scalars = next['scalars'];
@@ -108,9 +115,14 @@ void main() {
 
   test('an import marker on the old row never rides onto a live re-derive', () {
     final next = _freshBundle();
-    final prev = <String, dynamic>{..._freshBundle(), 'import_snapshot': true};
+    final prev = <String, dynamic>{
+      ..._freshBundle(),
+      'import_snapshot': true,
+      'import_incomplete': true,
+    };
     DerivationEngine.carryForwardDetail(prev, next);
     expect(next.containsKey('import_snapshot'), isFalse);
+    expect(next.containsKey('import_incomplete'), isFalse);
   });
 
   // #450. Wear and the day's curves live in the second half, so a carried

@@ -7,20 +7,25 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/coach/coach_config.dart';
+import 'package:openstrap_edge/theme/theme_controller.dart';
 import 'package:openstrap_edge/ui2/screens/coach.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
-Future<void> _mount(WidgetTester tester, CoachConfig config) async {
+Future<void> _mount(WidgetTester tester, CoachConfig config,
+    {String? ask}) async {
   tester.view.physicalSize = const Size(390 * 3, 844 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
-    ChangeNotifierProvider<CoachConfig>.value(
-      value: config,
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<CoachConfig>.value(value: config),
+        ChangeNotifierProvider(create: (_) => ThemeController.seed(AppThemeChoice.dark, Brightness.dark)),
+      ],
       child: MaterialApp(
         theme: buildTheme(Brightness.dark),
-        home: CoachSetup(key: UniqueKey()),
+        home: CoachSetup(key: UniqueKey(), ask: ask),
       ),
     ),
   );
@@ -36,7 +41,7 @@ CoachApi? _selectedApi(WidgetTester tester) =>
 // field below the viewport is built but offstage: find it, then scroll to it.
 Finder _textField(String label) => find.descendant(
   of: find.ancestor(
-    of: find.text(label.toUpperCase(), skipOffstage: false),
+    of: find.text(label, skipOffstage: false),
     matching: find.byType(OsTextField, skipOffstage: false),
   ),
   matching: find.byType(TextField, skipOffstage: false),
@@ -89,6 +94,26 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+  });
+
+  testWidgets('the question that opened the setup is asked after saving', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await _mount(tester, config, ask: 'How was last night?');
+    await _preset(tester, 'Ollama');
+    await _enter(tester, 'Model', 'llama');
+    tester.testTextInput.hide();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CoachSetup), findsNothing);
+    final coach = tester.widget<CoachScreen>(find.byType(CoachScreen));
+    expect(coach.initialMessage, 'How was last night?');
+    expect(coach.startNewSession, isTrue);
   });
 
   testWidgets('every preset chooses its API without inspecting the model', (
@@ -358,6 +383,46 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testWidgets('a saved key comes back with its endpoint, and no key is '
+      'reported cleared when there was none', (tester) async {
+    final fresh = CoachConfig();
+    addTearDown(fresh.dispose);
+    await _mount(tester, fresh);
+    await _preset(tester, 'Ollama');
+    expect(
+      find.textContaining('API key was cleared', skipOffstage: false),
+      findsNothing,
+    );
+
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(model: 'gpt-4o', apiKey: 'placeholder-key');
+    await _mount(tester, config);
+    String? key() =>
+        tester.widget<TextField>(_textField('API key')).controller?.text;
+    await _preset(tester, 'Anthropic');
+    expect(key(), '');
+    await _preset(tester, 'OpenAI');
+    expect(key(), 'placeholder-key');
+    await _save(tester);
+    expect(config.apiKey, 'placeholder-key');
+  });
+
+  testWidgets('a cloud provider saved without a key stays open and says why', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await _mount(tester, config);
+    await _enter(tester, 'Model', 'typed-id');
+    await _save(tester);
+    expect(find.byType(CoachSetup), findsOneWidget);
+    expect(
+      find.text('Add an API key to use this provider.', skipOffstage: false),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a model id typed over a saved model is the one saved', (
     tester,
   ) async {
