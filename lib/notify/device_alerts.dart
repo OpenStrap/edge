@@ -32,6 +32,8 @@
 // also has to CANCEL them: "Charging" when the puck comes off, and the low and
 // bedtime battery cards when it goes on.
 
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -404,6 +406,13 @@ class DeviceAlerts {
     final timed =
         ChargeAlertPolicy.timestampUsable(chargingTs, wallNowSec: nowSec);
     final flagSec = timed ? chargingTs! : nowSec;
+    final savedOn = _onChargerAt, savedOff = _offChargerAt;
+    // Marks ahead of the phone were made before its clock was set back. Kept,
+    // they would refuse every new session until the clock caught up.
+    if (math.max(savedOn, savedOff) >
+        nowSec + ChargeAlertPolicy.futureSlackSec) {
+      _onChargerAt = _offChargerAt = 0;
+    }
     final onBefore = _onChargerAt, offBefore = _offChargerAt;
     final pluggedIn = charging == true &&
         flagSec > offBefore &&
@@ -467,11 +476,11 @@ class DeviceAlerts {
     if (armedMask != armedBefore) {
       await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
     }
-    if (_onChargerAt != onBefore) {
-      await _io(() => _store.writeInt(_kOnChargerAt, flagSec));
+    if (_onChargerAt != savedOn) {
+      await _io(() => _store.writeInt(_kOnChargerAt, _onChargerAt));
     }
-    if (_offChargerAt != offBefore) {
-      await _io(() => _store.writeInt(_kOffChargerAt, flagSec));
+    if (_offChargerAt != savedOff) {
+      await _io(() => _store.writeInt(_kOffChargerAt, _offChargerAt));
     }
     // "Charge it" is wrong the moment the band is on the charger, whether or
     // not this plug-in is news enough for its own card.

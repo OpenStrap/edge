@@ -14,6 +14,7 @@ typedef _Seen = ({double? pct, bool? charging, int? chargingTs});
 
 class _Sink implements DeviceAlertSink {
   final List<int> shown = [];
+  final List<int> cancelled = [];
   @override
   Future<bool> show(NotificationEvent e) async {
     shown.add(e.osId!);
@@ -21,7 +22,7 @@ class _Sink implements DeviceAlertSink {
   }
 
   @override
-  Future<void> cancel(int id) async {}
+  Future<void> cancel(int id) async => cancelled.add(id);
 }
 
 class _Store implements DeviceAlertStore {
@@ -130,6 +131,46 @@ void main() {
     await alerts.settled;
     expect(seen.where((s) => s.pct == 14.0 && s.charging != true), isEmpty);
     expect(sink.shown, isNot(contains(NotificationService.idLowBattery)));
+  });
+
+  test('a gen5 HELLO on the charger is not dated by the last unplug',
+      () async {
+    engine.debugAbsorbDecoded(proto.Decoded('event',
+        {'battery_pct': 12.0, 'charging': false, 'ts_epoch': now() - 1200}));
+    await alerts.settled;
+    expect(sink.shown, contains(NotificationService.idLowBattery));
+    sink.cancelled.clear();
+
+    // Plugged in while disconnected: the first word of it is the HELLO.
+    engine.debugAbsorbDecoded(proto.Decoded('cmd_response', {
+      'gen5_hello': const proto.Gen5HelloInfo(
+        helloRevision: 1,
+        batteryPct: 13,
+        charging: true,
+        tsSeconds: 0,
+        tsSubseconds: 0,
+        serial: '',
+        commitHex: '',
+        cpuHex: '',
+        hardwareFamily: 0,
+        pcbaRevision: 0,
+        opticalDiscriminator: 48,
+        fwMajor: 0,
+        fwMinor: 0,
+        fwBuild: 0,
+        fwUnreleased: 0,
+        sigprocMajor: 0,
+        sigprocMinor: 0,
+        sigprocPatch: 0,
+        hrBroadcast: false,
+        wristOn: false,
+        errorByte: 0,
+      ),
+    }));
+    await alerts.settled;
+    expect(seen.last.charging, isTrue);
+    expect(seen.last.chargingTs, isNull);
+    expect(sink.cancelled, contains(NotificationService.idLowBattery));
   });
 
   test('a battery-pack update does not announce the percentage ahead of the '

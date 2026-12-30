@@ -816,6 +816,29 @@ void main() {
       expect(sink.cancelled, isNot(contains(NotificationService.idLowBattery)));
     });
 
+    test('marks left ahead of a corrected clock do not refuse a plug-in',
+        () async {
+      final a = alerts();
+      final on = ago(const Duration(minutes: 5));
+      a.onDeviceState(batteryPct: 40, charging: true, chargingTs: on);
+      a.onDeviceState(
+          batteryPct: 40, charging: false, chargingTs: ago(Duration.zero));
+      await a.settled;
+
+      now = now.subtract(const Duration(hours: 1));
+      a.onDeviceState(
+          batteryPct: 10, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      // Restarted on the charger, before and after the clock passes the marks.
+      for (var i = 0; i < 2; i++) {
+        final b = alerts();
+        b.onDeviceState(batteryPct: 10);
+        await b.settled;
+        now = now.add(const Duration(hours: 2));
+      }
+      expect(lowShown(), 0);
+    });
+
     test('a plug-in inside the untimed cooldown still clears the low card',
         () async {
       final a = alerts();

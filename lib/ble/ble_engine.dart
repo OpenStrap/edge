@@ -6591,6 +6591,9 @@ class BleEngine {
           state.batteryPct = h.batteryPct!.toDouble();
           _batterySession = _session;
         }
+        // A live read, not an event: a changed flag must not keep the strap
+        // time of the event that set the old one.
+        if (state.charging != h.charging) state.chargingTs = null;
         state.charging = h.charging;
         state.wristOn = h.wristOn;
         _chargingMark = _wristMark = _nowSec();
