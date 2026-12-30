@@ -26,13 +26,18 @@ Future<bool> setCalendarEnabled(bool on) async {
   return true;
 }
 
-/// One event as the coach sees it. All-day events carry dates only.
+String? _date(DateTime? d) => d?.toIso8601String().substring(0, 10);
+
+/// One event as the coach sees it. All-day events carry dates only; the
+/// plugin's all-day end already is the last day, not the midnight after it.
 Map<String, Object?> calendarEventJson(Event e, String calendar) => {
       'title': e.title ?? '(no title)',
       'calendar': calendar,
       if (e.allDay ?? false) ...{
         'all_day': true,
-        'date': e.start?.toIso8601String().substring(0, 10),
+        'date': _date(e.start),
+        if ((_date(e.end) ?? '').compareTo(_date(e.start) ?? '') > 0)
+          'end_date': _date(e.end),
       } else ...{
         'start': e.start?.toLocal().toIso8601String(),
         'end': e.end?.toLocal().toIso8601String(),

@@ -44,6 +44,19 @@ void main() {
     expect(out, contains('"events":[]'));
   });
 
+  test('an all-day event spanning days keeps its last day', () {
+    Map<String, Object?> json(int lastDay) => calendarEventJson(
+        Event('a',
+            title: 'Conference',
+            start: TZDateTime.utc(2026, 3, 9),
+            end: TZDateTime.utc(2026, 3, lastDay),
+            allDay: true),
+        'Work');
+    expect(json(13)['date'], '2026-03-09');
+    expect(json(13)['end_date'], '2026-03-13');
+    expect(json(9), isNot(contains('end_date')));
+  });
+
   test('window ends at local midnight across a dst change', () async {
     final cals = Result<UnmodifiableListView<Calendar>>()..data = UnmodifiableListView([Calendar(id: 'a', name: 'Work')]);
     final f = _Fake(cals, Result<UnmodifiableListView<Event>>()..data = UnmodifiableListView([]));

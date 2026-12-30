@@ -25,10 +25,13 @@ import 'dart:io' show Platform;
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
+import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../compute/profile.dart' show Profile, workoutSex;
 import '../data/day_label.dart';
 import '../data/db.dart';
+import '../sync/background_sync.dart' show loadHeadlessProfile;
 import 'health_heart_rate_batch.dart';
 import 'health_nap_export.dart';
 import 'health_permission_status.dart';
@@ -250,8 +253,9 @@ Future<void> ensureHealthSleepExportEpoch({
 }
 
 /// Set once the export cursor was cleared so days behind it get their basal
-/// rate rewritten: Health Connect held each hour's kcal as a kcal/day rate,
-/// about 1/24 of the real one (see [healthBasalEnergySamples]).
+/// rate rewritten: Health Connect held a rate scaled down by the hours the
+/// band was off, and before that ('1') each hour's kcal as a kcal/day rate
+/// (see [healthBasalEnergySamples]).
 const kHealthBasalRateRewriteCursor = 'health_basal_rate_rewritten';
 
 /// Health Connect only: Apple's basal samples were always right.
@@ -261,22 +265,24 @@ Future<void> ensureHealthBasalRateRewrite({
   required bool isApplePlatform,
 }) async {
   if (isApplePlatform) return;
-  if (await getCursor(kHealthBasalRateRewriteCursor) == '1') return;
+  if (await getCursor(kHealthBasalRateRewriteCursor) == '2') return;
   await setCursor('health_export_through', '');
   await setCursor('health_export_retry_state', '');
-  await setCursor(kHealthBasalRateRewriteCursor, '1');
+  await setCursor(kHealthBasalRateRewriteCursor, '2');
 }
 
 /// The day's [basal] kcal as the store wants it. HealthKit's type is
 /// cumulative energy, so it goes out per hourly bucket. The plugin maps the
 /// same type to Health Connect's BasalMetabolicRateRecord, an instantaneous
-/// kcal/day RATE that ignores the end time, so there it is one record scaled
-/// to 24 h from the hours [bounds] spans.
+/// kcal/day RATE that ignores the end time, so there it is one record of
+/// [bmrKcalDay]. [basal] cannot be scaled up to it: it covers only the minutes
+/// the band was worn. No [bmrKcalDay], no record.
 @visibleForTesting
 List<({DateTime start, DateTime end, double value})> healthBasalEnergySamples(
   List<DateTime> bounds,
   double basal, {
   required bool isApplePlatform,
+  double? bmrKcalDay,
 }) {
   final count = bounds.length - 1;
   if (count < 1) return const [];
@@ -286,17 +292,17 @@ List<({DateTime start, DateTime end, double value})> healthBasalEnergySamples(
         (start: bounds[i], end: bounds[i + 1], value: basal / count),
     ];
   }
-  final elapsed = bounds.last.difference(bounds.first);
-  return [
-    (
-      start: bounds.first,
-      end: bounds.first,
-      value: basal *
-          Duration.microsecondsPerDay /
-          elapsed.inMicroseconds,
-    ),
-  ];
+  if (bmrKcalDay == null || bmrKcalDay <= 0) return const [];
+  return [(start: bounds.first, end: bounds.first, value: bmrKcalDay)];
 }
+
+/// The daily basal rate the derived day's basal is billed at, or null when
+/// [p] lacks an anchor the formula reads.
+@visibleForTesting
+double? healthBmrKcalDay(Profile p) => p.isComplete
+    ? ana.Calories.mifflinBmrKcalDay(
+        p.weightKg!, p.heightCm!, p.ageYears!.toDouble(), workoutSex(p.sex))
+    : null;
 
 /// Hourly buckets spanning [dayStart, dayEnd), shared by the active/basal
 /// energy writers. Each bucket is a real elapsed clock-hour (not 1/24th of the
@@ -1994,6 +2000,8 @@ class HealthExporter {
         bucketBounds,
         basal,
         isApplePlatform: _apple,
+        bmrKcalDay:
+            _apple ? null : healthBmrKcalDay(await loadHeadlessProfile()),
       )) {
         try {
           final wrote = await _health.writeHealthData(
