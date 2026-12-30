@@ -319,8 +319,9 @@ class HealthNapExporter {
   /// deletes OUR nap samples there — re-writing them on every pass keeps
   /// them in the store. Rows that are not exportable (pending/rejected,
   /// overlap with main sleep or with another nap exported in this pass) are
-  /// skipped silently; false means an attempted write failed. On Android or
-  /// with the sync switch off this is a no-op `true`.
+  /// skipped silently; false means an attempted write failed. A store timeout
+  /// is thrown, so the caller can stop the pass. On Android or with the sync
+  /// switch off this is a no-op `true`.
   Future<bool> exportDayNaps(String dayId) => synchronized(() async {
     try {
       if (!isApple) return true;
@@ -417,9 +418,13 @@ class HealthNapExporter {
             'startTs': w.s,
             'endTs': w.e,
           });
+          // A hung store: the next row would only wait out the same timeout.
+          if (rowError is TimeoutException) rethrow;
         }
       }
       return ok;
+    } on TimeoutException {
+      rethrow; // the caller stops the whole pass on a hung store
     } catch (e) {
       debugPrint('[health] exportDayNaps $dayId: $e');
       return false;
@@ -510,6 +515,7 @@ class HealthNapExporter {
       } catch (err) {
         // Lookup or store failure: keep the entry for a later pass.
         debugPrint('[health] retry pending nap delete $s-$e: $err');
+        if (err is TimeoutException) rethrow;
       }
     }
   }

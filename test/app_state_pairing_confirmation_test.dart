@@ -778,6 +778,39 @@ void main() {
       expect(rig.app.liveHrTrace(''), [84]);
     }));
 
+    // WHY: every launch starts with no reading, so a null level is not news.
+    // catches: wiping the widget's last known level before the band answers.
+    test('the battery widget keeps its level until the band is replaced',
+        syncCase((rig, timers) async {
+      const channel = MethodChannel('home_widget');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final pushed = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        final args = call.arguments;
+        if (call.method == 'saveWidgetData' && args['id'] == 'batt_pct') {
+          pushed.add(args['data']);
+        }
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      rig.app.debugFeedEngineState('', DeviceState());
+      rig.app.debugFeedEngineState('', DeviceState()..batteryPct = 62);
+      await rig.waitFor(() => pushed.isNotEmpty);
+      expect(pushed, [62]);
+
+      await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+      await rig.waitFor(() => pushed.length > 1);
+      expect(pushed, [62, -1]);
+
+      rig.app.debugFeedEngineState('', DeviceState()..batteryPct = 62);
+      await rig.waitFor(() => pushed.length > 2);
+      await rig.app.unpair();
+      await rig.waitFor(() => pushed.length > 3);
+      expect(pushed, [62, -1, 62, -1]);
+    }));
+
     // WHY: MG's saved ECG remains available while its radio is absent.
     // catches: resetting pairedIsMaverick on a failed replacement rollback.
     test('failed replacement restores the absent old MG identity',

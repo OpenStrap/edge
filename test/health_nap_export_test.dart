@@ -2,6 +2,7 @@
 // overlapping the derived main sleep; delete-then-write makes repeated
 // exports idempotent; removing a nap deletes its Health window.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ class FakeNapWriter implements HealthKitNapWriter {
   final calls = <({String method, DateTime start, DateTime end, List<Map<String, int>> protect})>[];
   bool nextResult = true;
   bool throwOnCall = false;
+  bool hang = false;
   int throwOnCallNumber = 0; // 1-based; 0 = never
 
   @override
@@ -30,6 +32,7 @@ class FakeNapWriter implements HealthKitNapWriter {
 
   Future<bool> _record(String method, DateTime start, DateTime end, List<Map<String, int>> protect) async {
     calls.add((method: method, start: start, end: end, protect: protect));
+    if (hang) throw TimeoutException('hung store');
     final n = calls.length;
     if (throwOnCall || (throwOnCallNumber > 0 && n == throwOnCallNumber)) {
       throw Exception('store error');
@@ -376,6 +379,30 @@ void main() {
         writer.calls.where((c) => c.method == 'replaceNap'),
         hasLength(2),
       );
+    });
+
+    test('a hung store stops the pass and keeps the work queued', () async {
+      final second = {
+        'source': 'manual',
+        'start_ts': start + 3600,
+        'end_ts': start + 5400,
+      };
+      final cursors = <String, String>{};
+      final writer = FakeNapWriter()..hang = true;
+      final e = exporter(
+          writer: writer, dayRows: [confirmed, second], cursors: cursors);
+      await expectLater(
+          e.exportDayNaps('2026-08-03'), throwsA(isA<TimeoutException>()));
+      expect(writer.calls, hasLength(1));
+      expect(cursors['health_nap_pending_exports'], contains('"startTs":$start'));
+
+      // A hung pending delete stops it before any nap is tried.
+      expect(await e.deleteNapWindow(startTs: start, endTs: end), isFalse);
+      writer.calls.clear();
+      await expectLater(
+          e.exportDayNaps('2026-08-03'), throwsA(isA<TimeoutException>()));
+      expect(writer.calls.single.method, 'deleteNapRange');
+      expect(cursors['health_nap_pending_deletes'], contains('"startTs":$start'));
     });
 
     test('overlapping nap rows do not erase each other — first wins', () async {

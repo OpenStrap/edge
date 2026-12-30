@@ -242,6 +242,15 @@ void main() {
       expect(fired(DateTime(2026, 8, 21, 19, 30)), isFalse);
       expect(NotificationCenter.firedToday(null, now), isTrue);
     });
+
+    test('tomorrow\'s armed check-in does not hide that today\'s came', () {
+      bool came(DateTime t) => NotificationCenter.checkInCameToday(sec(t), now);
+      expect(came(DateTime(2026, 8, 20, 19, 30)), isTrue);
+      expect(came(DateTime(2026, 8, 21, 19, 30)), isTrue);
+      expect(came(DateTime(2026, 8, 20, 20, 30)), isFalse);
+      expect(came(DateTime(2026, 8, 19, 19, 30)), isFalse);
+      expect(NotificationCenter.checkInCameToday(null, now), isTrue);
+    });
   });
 
   group('a dose that came due is kept until it is answered', () {

@@ -35,7 +35,8 @@ class _FakeSink implements DeviceAlertSink {
   /// The gate presented it. A sink that returns FALSE is the dropped case,
   /// which [_DroppingSink] covers.
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
+    if (replace) cancelled.add(e.osId!);
     events.add(e);
     shown.add(_Shown(e.osId!, e.title));
     return true;
@@ -65,7 +66,7 @@ class _ThrowingSink implements DeviceAlertSink {
   int attempts = 0;
 
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
     attempts++;
     throw StateError('unavailable');
   }
@@ -81,15 +82,16 @@ class _ThrowingSink implements DeviceAlertSink {
 /// the drain.
 class _DroppingSink implements DeviceAlertSink {
   int attempts = 0;
+  final List<int> cancelled = [];
 
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
     attempts++;
     return false;
   }
 
   @override
-  Future<void> cancel(int id) async {}
+  Future<void> cancel(int id) async => cancelled.add(id);
 }
 
 /// A store whose reads always fail — e.g. SharedPreferences unavailable during a
@@ -781,6 +783,18 @@ void main() {
               .where((id) => id == NotificationService.idLowBattery)
               .length,
           2);
+    });
+
+    test('a dropped alert leaves the earlier card in the tray', () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 29);
+      await a.settled;
+      final quiet = _DroppingSink();
+      final b = DeviceAlerts(sink: quiet, store: store);
+      b.onDeviceState(batteryPct: 14);
+      await b.settled;
+      expect(quiet.attempts, 1);
+      expect(quiet.cancelled, isEmpty);
     });
 
     test('a forgotten band does not leave its spent levels to the next one',

@@ -295,7 +295,7 @@ class NotificationCenter {
     final checkInPast = checkInDoneToday == false &&
         checkInMin != null &&
         checkInMin <= passMin &&
-        firedToday(checkInDue, passNow);
+        checkInCameToday(checkInDue, passNow);
     // Both re-arm for a later day under the same id, which would replace one
     // that is still pending. An unreadable list counts as pending.
     final pending = weeklyPast || checkInPast ? await svc.pendingIds() : null;
@@ -401,7 +401,9 @@ class NotificationCenter {
         !(weeklyPast && stillPending(NotificationService.idWeeklyRecap));
     final now = DateTime.now();
     final checkIn = checkInDoneToday == null ||
-            (checkInPast && stillPending(NotificationService.idCheckIn))
+            (checkInPast &&
+                firedToday(checkInDue, passNow) &&
+                stillPending(NotificationService.idCheckIn))
         ? null
         : checkInSlot(prefs, bedtimeMinOfDay,
             doneToday: checkInDoneToday, now: now);
@@ -1042,6 +1044,16 @@ class NotificationCenter {
     final due = DateTime.fromMillisecondsSinceEpoch(dueSec * 1000);
     return !due.isAfter(now) && dayLabelOf(due) == dayLabelOf(now);
   }
+
+  /// [firedToday] for the check-in, once today's minute has passed. After it
+  /// fires, the next pass arms tomorrow's under the same id, so a time on a
+  /// later day means today's card may still be up, unanswered.
+  @visibleForTesting
+  static bool checkInCameToday(int? dueSec, DateTime now) =>
+      firedToday(dueSec, now) ||
+      dayLabelOf(DateTime.fromMillisecondsSinceEpoch(dueSec! * 1000))
+              .compareTo(dayLabelOf(now)) >
+          0;
 
   /// Notification id to due epoch second: the medication band, the check-in
   /// and the evening sweep. Named for the first of them.

@@ -6374,27 +6374,24 @@ class AppState extends ChangeNotifier {
     // Keep the lock-screen Band Battery widget current — when it changed, or
     // on a heartbeat while connected so a reading that sits still (100% on
     // the charger overnight) doesn't age into "last known".
-    final battPct = roundedPct ?? -1;
+    // No reading yet (every launch starts that way) leaves the last known
+    // level up; only [_clearBatteryWidget] takes it down.
     final now = DateTime.now();
-    if (battPct != _widgetBattPct ||
-        s.charging != _widgetBattCharging ||
-        s.strapName != _widgetBattName ||
-        (s.batteryPct != null &&
+    if (roundedPct != null &&
+        (roundedPct != _widgetBattPct ||
+            s.charging != _widgetBattCharging ||
+            s.strapName != _widgetBattName ||
             WidgetService.batteryHeartbeatDue(
               _widgetBattAt,
               now,
               connected: s.connection == 'connected',
             ))) {
       _widgetBattAt = now;
-      _widgetBattPct = battPct;
+      _widgetBattPct = roundedPct;
       _widgetBattCharging = s.charging;
       _widgetBattName = s.strapName;
       unawaited(
-        WidgetService.pushBattery(
-          s.batteryPct == null ? null : battPct,
-          s.charging,
-          s.strapName,
-        ),
+        WidgetService.pushBattery(roundedPct, s.charging, s.strapName),
       );
     }
     if (_prevConn != 'disconnected' && s.connection == 'disconnected') {
@@ -6511,6 +6508,12 @@ class AppState extends ChangeNotifier {
       final current = paired;
       if (current != null) await IosBleRestore.provisioned(current.remoteId);
     }
+  }
+
+  /// The band the Band Battery widget describes is no longer ours.
+  void _clearBatteryWidget() {
+    _widgetBattPct = -1;
+    unawaited(WidgetService.pushBattery(null, null, null));
   }
 
   /// Forget what the link knows about the band it was on, so a new bootstrap
@@ -6630,6 +6633,7 @@ class AppState extends ChangeNotifier {
           // its own as soon as it reports it.
           if (committed && replacing) {
             Prefs.setString(_kStrapName, '');
+            _clearBatteryWidget();
             // An epoch confirms the OLD physical band, never the replacement.
             // Clear persistence before openSession can reload it and skip SET.
             await _clearArmedAlarmState();
@@ -6744,6 +6748,7 @@ class AppState extends ChangeNotifier {
     _lastSeenGeneration = null;
     _lastSeenStrapNameRaw = null;
     paired = null;
+    _clearBatteryWidget();
     notifyListeners();
   }
 
