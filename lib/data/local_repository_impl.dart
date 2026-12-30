@@ -1972,6 +1972,8 @@ class LocalRepositoryImpl extends LocalRepository {
       for (var i = 1; i <= 5; i++) 'z$i': (zones?['z$i'] as num?)?.toInt(),
     };
     return {
+      // Today falls back to the latest complete day, as getDayHeart does.
+      'served_day': (b['date'] as String?) ?? date,
       // Headline 0–21 strain (the detail screen clamps to 0..21). Raw Banister
       // TRIMP is kept as the secondary "training load" figure.
       'strain': strain,

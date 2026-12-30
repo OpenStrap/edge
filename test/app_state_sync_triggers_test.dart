@@ -363,6 +363,31 @@ void main() {
       expect(rig.engine.events, ['requestForegroundSync']);
     }));
 
+    test('a pull refused because the engine is already transferring joins '
+        'that transfer', syncCase((rig, timers) async {
+      await _open(rig);
+      rig.engine.foregroundSyncAllowed = false;
+      rig.engine.offloading = true;
+      final sync = rig.app.syncNow();
+      await finishSave(rig, timers);
+      await sync;
+      expect(rig.engine.events, ['requestForegroundSync', 'runSync:180']);
+    }));
+
+    for (final batches in [0, 1]) {
+      test('the band says complete with $batches empty batches while its newest '
+          'timestamp is ahead: the sync succeeded', syncCase((rig, timers) async {
+        await _open(rig);
+        rig.engine.newestTs = 1800000000;
+        await LocalDb.setCursor('rec_ts_hw', '1700000000');
+        rig.engine.syncScript.add(SyncReport(0, batches, true));
+        final sync = rig.app.syncNow();
+        await finishSave(rig, timers);
+        await sync;
+        expect(rig.engine.count('runSync'), 1);
+      }));
+    }
+
     test('a burst already in flight is awaited, not joined by a second pull: '
         'the engine is not asked and the heavy derive follows',
         syncCase((rig, timers) async {

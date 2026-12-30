@@ -472,6 +472,9 @@ class SyncController {
         continue;
       }
       if (report.batches == 0) {
+        // Nothing more is coming: the band's own COMPLETE decides, not how far
+        // its newest timestamp is ahead.
+        total = SyncReport(total.records, total.batches, report.complete);
         _log('Backfill stop — no batch ACKs; trim did not advance.');
         break;
       }
@@ -495,6 +498,7 @@ class SyncController {
         // off-wrist) are not a stale block: there is nothing to drain through.
         // Gate drops are: a frozen-clock block's records are rejected below the
         // frontier and never counted, but the trim still walks past them.
+        total = SyncReport(total.records, total.batches, report.complete);
         _log('Backfill stop — batches carried no records; frontier stuck '
             '(strap newest=$strapNewest, frontier=$frontierAfter).');
         break;
@@ -1246,7 +1250,9 @@ class SyncController {
       if (running != null) {
         report = await running;
       } else {
-        if (!await engine.requestForegroundSync()) {
+        // Refused while a transfer the engine started itself is running: join
+        // that one. Refused with nothing running is a real refusal.
+        if (!await engine.requestForegroundSync() && !engine.offloadActive) {
           throw const ManualSyncRefused('the history request was deferred');
         }
         checkSession();
