@@ -63,6 +63,7 @@ import '../ble/pebble_link.dart' show PebbleLink;
 import '../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../ble/ultrahuman_link.dart' show UltrahumanLink;
 import '../cloud/companion_client.dart';
+import '../compute/accepted_naps.dart' show coversHalfOfNap;
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
@@ -117,6 +118,7 @@ import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/activity/favorites.dart' show FavoriteActivities;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
+import '../data/activity_store.dart' show ActivityStore;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
 import '../data/storage_operation.dart' show withStorageOperation;
@@ -4053,7 +4055,8 @@ class AppState extends ChangeNotifier {
     // Under the nap lock, like the live tap: an hour counts as a nap or as the
     // night, never both.
     await HealthNapExporter.shared.synchronized(() async {
-      if (await _overlapsNap(onsetSec, offsetSec)) {
+      if (await _overlapsNap(onsetSec, offsetSec,
+          correctingNight: true)) {
         throw SleepCorrectionUnavailable(date, napOverlap: true);
       }
       await _storeSleepOverride(date, onsetSec, offsetSec,
@@ -4210,17 +4213,25 @@ class AppState extends ChangeNotifier {
       n['source'] == 'manual' || n['source'] == 'confirmed';
 
   /// Whether a kept nap on any day the stretch touches covers part of it.
-  Future<bool> _overlapsNap(int startSec, int endSec) async {
+  Future<bool> _overlapsNap(int startSec, int endSec,
+      {bool correctingNight = false}) async {
     for (final day in {
       for (final t in [startSec, endSec])
         dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000)),
     }) {
       for (final n in await LocalDb.napEdits(day)) {
-        if (_isKeptNap(n) &&
-            (n['start_ts'] as num) < endSec &&
-            (n['end_ts'] as num) > startSec) {
-          return true;
+        if (!_isKeptNap(n)) continue;
+        final start = n['start_ts'] as int, end = n['end_ts'] as int;
+        if (start >= endSec || end <= startSec) continue;
+        // The proposed night will absorb this automatic nap (#1496). Keep
+        // its row so it can reappear if the night is later shortened.
+        if (correctingNight &&
+            n['source'] == 'confirmed' &&
+            ActivityStore.snapshotOf(n['payload_json'])?['auto_logged'] == true &&
+            coversHalfOfNap(start, end, startSec, endSec)) {
+          continue;
         }
+        return true;
       }
     }
     return false;
