@@ -1376,7 +1376,7 @@ int? _kcal(Activity a, LiveFeed feed, double? weightKg, int elapsed) =>
 /// something like 1000 min/km, which [UnitsController.formatPace] refuses by
 /// returning null. A stat that has no value is not drawn.
 List<Widget> _distanceStats(BuildContext ctx, P p, LiveFeed f, Activity a,
-    double? weightKg, int elapsed) {
+    double? weightKg, int elapsed, LiveSplitView sp) {
   final u = unitsOf(ctx);
   final km = f.distanceKm;
   final meters = km == null ? null : km * 1000;
@@ -1384,10 +1384,15 @@ List<Widget> _distanceStats(BuildContext ctx, P p, LiveFeed f, Activity a,
       ? null
       : (u == null ? meters / 1000 : u.distanceValue(meters));
   final unit = u?.distanceUnit ?? 'km';
-  final pacePerUnit = (meters == null || meters <= 0)
+  // [elapsed] leaves pauses out, so the metres under it must too: the tracker
+  // keeps recording through a pause, the splits drop it.
+  final moving = LiveDraft.current?.pauseSpansMs.isNotEmpty ?? false
+      ? sp.completed.fold(sp.currentMeters, (m, s) => m + s.meters)
+      : meters;
+  final pacePerUnit = (meters == null || moving == null || moving <= 0)
       ? null
       : UnitsController.formatPace(
-          elapsed / (u == null ? meters / 1000 : u.distanceValue(meters)));
+          elapsed / (u == null ? moving / 1000 : u.distanceValue(moving)));
   return [
     statRow(p, [
       if (value != null) (displayFixed(value, 2), unit),
@@ -1723,7 +1728,7 @@ class LiveMeasured extends StatelessWidget {
           const SizedBox(height: S.x8),
           // The user's own unit system, not km hardcoded. `unitsOf` is null in
           // a golden, and the metric fallback there is what the store holds.
-          ..._distanceStats(ctx, p, f, a, weightKg, elapsed),
+          ..._distanceStats(ctx, p, f, a, weightKg, elapsed, sp),
           const SizedBox(height: S.x8),
           LiveHeart(f),
           ..._liveTiles(ctx, p, f, sp),
@@ -1971,25 +1976,22 @@ class _LiveStrengthState extends State<LiveStrength> {
       [for (final s in logged) if (s.exerciseKey == key) s];
   StrengthLog get log => StrengthLog(logged);
 
-  /// Open each exercise at what the user did last time. Nothing to go on →
-  /// leave the stepper where it is rather than guessing a load, but take the
-  /// mode from this session's sets, else from the exercise itself, so a first
-  /// push-up after bench does not log the bench load. A bodyweight lift with
-  /// nothing to go on has nothing added.
+  /// Open each exercise at its newest set of this session, else at what the
+  /// user did last time. Nothing to go on → leave the stepper where it is
+  /// rather than guessing a load, but take the mode from the exercise itself,
+  /// so a first push-up after bench does not log the bench load. A bodyweight
+  /// lift with nothing to go on has nothing added.
   void _seedFromHistory() {
     // Every exercise change comes through here.
     _armReps();
     _setHold(null);
     if (plan.isEmpty) return;
-    final prev = widget.history[key]?.previous;
+    final here = setsHere;
+    final prev = here.isEmpty ? widget.history[key]?.previous : here.last;
     if (prev == null) {
-      final here = setsHere;
-      final bw = here.isNotEmpty
-          ? here.last.loadKg == null
-          : def?.bodyweight ?? false;
       setState(() {
-        bodyweight = bw;
-        if (_added) kg = here.isEmpty ? 0 : here.last.loadKg ?? 0;
+        bodyweight = def?.bodyweight ?? false;
+        if (_added) kg = 0;
       });
       return;
     }
@@ -4327,6 +4329,19 @@ class IntervalEngine {
     return true;
   }
 
+  /// One timer callback: [tick], after any seconds up to [elapsed] (the session
+  /// clock) that a suspended app never ticked. Those have no reading. Returns
+  /// true when a phase flipped, once however many did.
+  bool advance(int? hr, int? elapsed) {
+    var flipped = false;
+    if (elapsed != null) {
+      while (_at != null && _at! + 1 < elapsed) {
+        if (tick(null)) flipped = true;
+      }
+    }
+    return tick(hr) || flipped;
+  }
+
   /// Pips to draw: at least [rounds], more once the session has done more.
   int get pips => round > rounds ? round : rounds;
 
@@ -4469,14 +4484,13 @@ class _LiveIntervalState extends State<LiveInterval> {
       // The heart-rate sample is skipped too: readings taken while you stand
       // still would drag the round's mean down toward resting.
       if (LiveDraft.current?.pausedAt != null) return;
-      if (_engine.tick(widget.feed?.call().hr)) {
-        _onFlip(_engine, context, widget.buzz, widget.buzzOn);
-      }
+      final flipped =
+          _engine.advance(widget.feed?.call().hr, _host?.elapsedSec);
+      if (flipped) _onFlip(_engine, context, widget.buzz, widget.buzzOn);
       _ticked.value++;
       // Phase flips and every fifth second: a kill replays at most 4 s, and
       // the whole draft is not re-encoded and written on every tick.
-      if (_engine.left % 5 == 0 ||
-          _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
+      if (flipped || _engine.left % 5 == 0) {
         _persist();
       }
     });
@@ -4633,12 +4647,11 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
       // Pause stops the engine — same reason as LiveInterval: never bank or buzz
       // rounds the user never performed. The host's elapsed clock also pauses.
       if (LiveDraft.current?.pausedAt != null) return;
-      if (_engine.tick(widget.feed?.call().hr)) {
-        _onFlip(_engine, context, widget.buzz, widget.buzzOn);
-      }
+      final flipped =
+          _engine.advance(widget.feed?.call().hr, _host?.elapsedSec);
+      if (flipped) _onFlip(_engine, context, widget.buzz, widget.buzzOn);
       setState(() {});
-      if (_engine.left % 5 == 0 ||
-          _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
+      if (flipped || _engine.left % 5 == 0) {
         _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
       }
     });

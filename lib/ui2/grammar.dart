@@ -102,6 +102,9 @@ class _PressableState extends State<Pressable> {
 
   void _hold(_) {
     setState(() => _down = true);
+    // The long press has already cancelled onTap: step now, or a press let go
+    // before the first tick does nothing.
+    if (widget.onHold?.call() != true) return;
     _held = Timer.periodic(Motion.fast, (_) {
       if (widget.onHold?.call() != true) _held?.cancel();
     });

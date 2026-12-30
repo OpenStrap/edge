@@ -3134,6 +3134,47 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('metres walked while paused stay out of the headline pace',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('running')!;
+      final start = DateTime.now().subtract(const Duration(minutes: 20));
+      final t0 = start.millisecondsSinceEpoch;
+      // 2 km in 12 min, then 500 m walked in an 8 min pause.
+      final m = haversineMeters(1, 0, 0, 0);
+      final pts = [
+        for (var i = 0; i <= 72; i++)
+          RoutePoint(
+              seq: i, tsMs: t0 + i * 10000, lat: i * 2000 / 72 / m, lng: 0),
+        for (var i = 1; i <= 47; i++)
+          RoutePoint(
+              seq: 72 + i,
+              tsMs: t0 + 720000 + i * 10000,
+              lat: (2000 + i * 500 / 47) / m,
+              lng: 0),
+      ];
+      LiveDraft.begin(a, startedAt: start).pausedAt =
+          start.add(const Duration(minutes: 12));
+      await tester.pumpWidget(_frame(
+          LiveMeasured(a,
+              feed: () => LiveFeed(
+                    bandConnected: true,
+                    gpsActive: true,
+                    distanceKm: 2.5,
+                    points: pts,
+                  )),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+      expect(find.textContaining('2.50', findRichText: true), findsWidgets);
+      expect(find.textContaining('6:00', findRichText: true), findsWidgets);
+      expect(find.textContaining('4:48', findRichText: true), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('the gap before the tiles exists only with tiles',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
@@ -3370,9 +3411,10 @@ void main() {
       }
       await finger.up();
       await tester.pumpAndSettle();
-      expect(find.text('12'), findsOneWidget);
+      // One step as the hold starts, then one per tick.
+      expect(find.text('13'), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('12'), findsOneWidget);
+      expect(find.text('13'), findsOneWidget);
     });
 
     test('a stored 0 kg on a bodyweight lift is a bodyweight set', () {
