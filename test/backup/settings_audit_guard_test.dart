@@ -90,6 +90,7 @@ const _mustTravel = {
 
 const _mustStay = {
   // Layout estimates depend on this phone's display.
+  'strain_planner_daily_goal',
   'ui.load_memory.v1',
   'onboard.completed', 'onboard.skipped_pairing', 'onboard.saw_profile_setup',
   'device_alerts.low_armed', 'device_alerts.low_armed_mask',

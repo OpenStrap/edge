@@ -61,7 +61,11 @@ class _DayPlannerState extends State<_DayPlanner>
   // read only when FutureBuilder can subscribe, so a superseded read cannot
   // fail without an error listener.
   @override
-  void reload() => setState(() => _data = null);
+  void reload() {
+    setState(() {
+      _data = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
