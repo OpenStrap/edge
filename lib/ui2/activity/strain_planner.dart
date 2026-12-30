@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -52,16 +53,44 @@ class _DayPlanner extends StatefulWidget {
 class _DayPlannerState extends State<_DayPlanner> with RevisionReload {
   Map<String, dynamic>? _data;
   bool _failed = false;
+  late String _day;
+  late Timer _timer;
 
   @override
   void initState() {
     super.initState();
+    _day = todayLabel(clock.now());
+    _scheduleTick();
     unawaited(_load());
+  }
+
+  // Watch the day even while the planner has no usable reading.
+  void _scheduleTick() {
+    final now = clock.now();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final remaining = midnight.difference(now);
+    final interval = Motion.strainPlannerTick;
+    _timer = Timer(remaining < interval ? remaining : interval, () {
+      if (!mounted) return;
+      if (_day != todayLabel(clock.now())) {
+        reload();
+      } else if (_data?['strain_basis'] != null) {
+        setState(() {});
+      }
+      _scheduleTick();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
   }
 
   @override
   void reload() {
     setState(() {
+      _day = todayLabel(clock.now());
       _data = null;
     });
     unawaited(_load());
@@ -76,7 +105,7 @@ class _DayPlannerState extends State<_DayPlanner> with RevisionReload {
     Map<String, dynamic> next = const {};
     var failed = false;
     try {
-      if (repo != null) next = await repo.getStrainPlanner(todayLabel());
+      if (repo != null) next = await repo.getStrainPlanner(_day);
     } catch (_) {
       failed = true;
     }
@@ -101,8 +130,8 @@ class _DayPlannerState extends State<_DayPlanner> with RevisionReload {
         : DateTime.fromMillisecondsSinceEpoch(basis.asOf * 1000);
     if (basis == null ||
         stamp == null ||
-        dayLabelOf(stamp) != todayLabel() ||
-        stamp.isAfter(DateTime.now())) {
+        dayLabelOf(stamp) != todayLabel(clock.now()) ||
+        stamp.isAfter(clock.now())) {
       final l =
           AppLocalizations.of(context) ??
           lookupAppLocalizations(const Locale('en'));
@@ -135,27 +164,18 @@ class _DayPlannerState extends State<_DayPlanner> with RevisionReload {
       );
     }
     return StrainPlanner(
-      key: ValueKey(todayLabel()),
+      key: ValueKey(_day),
       basis: basis,
       goal: data['strain_goal'] as Map?,
-      refresh: () async {
-        reload();
-      },
     );
   }
 }
 
 class StrainPlanner extends StatefulWidget {
-  const StrainPlanner({
-    super.key,
-    required this.basis,
-    required this.goal,
-    required this.refresh,
-  });
+  const StrainPlanner({super.key, required this.basis, required this.goal});
 
   final StrainBasis basis;
   final Map? goal;
-  final Future<void> Function() refresh;
 
   @override
   State<StrainPlanner> createState() => _StrainPlannerState();
@@ -164,7 +184,6 @@ class StrainPlanner extends StatefulWidget {
 class _StrainPlannerState extends State<StrainPlanner> {
   static const _key = 'strain_planner_daily_goal';
   late final String _day;
-  late final Timer _timer;
   SharedPreferences? _prefs;
   double? _manual;
   bool _edited = false;
@@ -172,20 +191,8 @@ class _StrainPlannerState extends State<StrainPlanner> {
   @override
   void initState() {
     super.initState();
-    _day = todayLabel();
+    _day = todayLabel(clock.now());
     _restore();
-    _timer = Timer.periodic(Motion.strainPlannerTick, (_) {
-      if (mounted) {
-        setState(() {});
-        if (todayLabel() != _day) unawaited(widget.refresh());
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
   }
 
   Future<void> _restore() async {
@@ -209,7 +216,7 @@ class _StrainPlannerState extends State<StrainPlanner> {
   }
 
   Future<void> _save() async {
-    if (!_edited || todayLabel() != _day) return;
+    if (!_edited || todayLabel(clock.now()) != _day) return;
     try {
       if (_manual == null) {
         await _prefs?.remove(_key);
@@ -224,9 +231,9 @@ class _StrainPlannerState extends State<StrainPlanner> {
   @override
   Widget build(BuildContext context) {
     final b = widget.basis;
-    final now = DateTime.now();
+    final now = clock.now();
     final stamp = DateTime.fromMillisecondsSinceEpoch(b.asOf * 1000);
-    if (todayLabel() != _day ||
+    if (todayLabel(now) != _day ||
         dayLabelOf(stamp) != _day ||
         stamp.isAfter(now)) {
       return const SizedBox.shrink();

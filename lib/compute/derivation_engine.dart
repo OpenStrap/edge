@@ -8583,6 +8583,8 @@ class DerivationEngine {
     var effectivePartial = !secondHalfOk;
     var importIncomplete = _importIncomplete;
     if (!secondHalfOk) {
+      // A late failure can leave a partially applied planner snapshot.
+      bundle.remove('strain_basis');
       final existing = await LocalDb.dayResult(day.date);
       final prev =
           existing == null ? null : _decodeBundle(existing['payload_json']);
@@ -9100,6 +9102,8 @@ class DerivationEngine {
           e.key == 'wear_edge_sec' ||
           e.key == 'import_snapshot' ||
           e.key == 'import_incomplete' ||
+          // Planner rates and balance must come from the same pass as strain.
+          e.key == 'strain_basis' ||
           // Written beside `max_hr_used`, which is always fresh: absent there
           // says that one is the age estimate.
           e.key == 'max_hr_source') {
@@ -10799,7 +10803,12 @@ class DerivationEngine {
     // a training-load (CTL/ATL) read wants instead of gross TRIMP.
     scMap?['quiet_hrr'] = (wake['quiet_hrr'] as num?)?.toDouble();
     scMap?['trimp_net'] = (wake['trimp_net'] as num?)?.toDouble();
-    if (wake['strain_basis'] != null) bundle['strain_basis'] = wake['strain_basis'];
+    final basis = wake['strain_basis'];
+    if (basis == null) {
+      bundle.remove('strain_basis');
+    } else {
+      bundle['strain_basis'] = basis;
+    }
     final calories = (wake['calories'] as num?)?.toDouble();
     if (calories != null) scMap?['calories'] = calories;
     final steps = (wake['steps'] as num?)?.toDouble();

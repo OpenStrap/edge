@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_edge/compute/strain_duration.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
@@ -36,6 +38,7 @@ class _PlannerApp extends AppState {
 
 class _Repo extends LocalRepository {
   Map<String, dynamic> reading = {};
+  final requests = <String>[];
   @override
   Future<Map<String, dynamic>> getWorkouts({String range = 'month'}) async => {
     'workouts': [],
@@ -45,9 +48,12 @@ class _Repo extends LocalRepository {
 
   @override
   Future<Map<String, dynamic>> getStrainPlanner(String date) async {
+    requests.add(date);
+    if (date != todayLabel(clock.now())) return const {};
     if (reading['fail'] == true) throw StateError('test read failure');
     return reading;
   }
+
   @override
   Future<Map<String, dynamic>> getInsights() async => {
     'load': {
@@ -146,6 +152,42 @@ Future<void> capture(WidgetTester t, GlobalKey key, String name) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadFonts);
+  testWidgets('an unavailable planner loads the new day without a revision', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final repo = _Repo();
+    final app = _PlannerApp()..repo = repo;
+    addTearDown(app.dispose);
+    var now = DateTime(2026, 12, 31, 23, 59, 45);
+    await withClock(Clock(() => now), () async {
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: ChangeNotifierProvider<AppState>.value(
+            value: app,
+            child: const Scaffold(
+              body: SingleChildScrollView(child: ActivityStrainPlanner()),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(repo.requests, ['2026-12-31']);
+      expect(find.textContaining('Estimates will appear'), findsOneWidget);
+      now = DateTime(2027, 1, 1);
+      repo.reading = sample(now);
+      await t.pump(const Duration(seconds: 15));
+      await t.pumpAndSettle();
+      expect(repo.requests, ['2026-12-31', '2027-01-01']);
+      expect(find.byType(StrainPlanner), findsOneWidget);
+      await t.pump(const Duration(minutes: 1));
+      expect(repo.requests, hasLength(2));
+      await t.pumpWidget(const SizedBox.shrink());
+    });
+  });
+
   testWidgets('narrow phone with large text keeps the target controls usable', (
     t,
   ) async {
@@ -153,7 +195,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = const Size(320, 640);
     addTearDown(t.view.reset);
-    final data = sample(DateTime.now());
+    final data = sample(clock.now());
     await t.pumpWidget(
       MaterialApp(
         theme: buildTheme(Brightness.light),
@@ -168,7 +210,6 @@ void main() {
               child: StrainPlanner(
                 basis: basis(data),
                 goal: data['strain_goal'],
-                refresh: () async {},
               ),
             ),
           ),
@@ -197,7 +238,7 @@ void main() {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(390, 844);
       addTearDown(t.view.reset);
-      final data = sample(DateTime.now());
+      final data = sample(clock.now());
       repo.reading = data;
       await t.pumpWidget(
         RepaintBoundary(
@@ -213,6 +254,8 @@ void main() {
       await t.pumpAndSettle();
       await t.drag(find.byType(ListView).first, const Offset(0, -490));
       await t.pumpAndSettle();
+      expect(repo.requests, isNotEmpty);
+      expect(repo.requests, everyElement(todayLabel(clock.now())));
       final planner = find.byType(StrainPlanner);
       expect(
         t.getTopLeft(planner).dy,
@@ -221,7 +264,7 @@ void main() {
       final slider = find.byType(Slider);
       double target() => t.widget<Slider>(slider).value;
       void checkMinutes() {
-        final now = DateTime.now();
+        final now = clock.now();
         final remaining = DateTime(
           now.year,
           now.month,
@@ -269,7 +312,10 @@ void main() {
       await capture(t, key, '${mode.name}-met');
       for (final (reading, reason) in [
         ({'strain': 5.0}, 'Re-analyze everything'),
-        ({'strain': 5.0, 'planner_no_zones': true}, 'Heart rate zones are missing'),
+        (
+          {'strain': 5.0, 'planner_no_zones': true},
+          'Heart rate zones are missing',
+        ),
         ({...data, 'strain_net': -1}, 'don’t match'),
         ({'note': 'need_baseline:have=1,need=3'}, '2 more days'),
       ]) {

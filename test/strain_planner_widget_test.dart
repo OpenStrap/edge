@@ -20,7 +20,6 @@ Widget frame(DateTime stamp, {bool coach = true}) {
     theme: buildTheme(Brightness.light),
     home: Scaffold(body: SingleChildScrollView(child: StrainPlanner(
       basis: basis, goal: coach ? {'low': 8, 'high': 10} : null,
-      refresh: () async {},
     ))),
   );
 }
