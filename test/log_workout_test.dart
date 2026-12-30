@@ -127,7 +127,7 @@ void main() {
       // screen is to see whether the detector clipped it.
       expect(find.textContaining('6:30 PM'), findsOneWidget);
       expect(find.textContaining('7:31 PM'), findsOneWidget);
-      expect(find.text('61 min'), findsOneWidget);
+      expect(find.text('61 min · Running'), findsOneWidget);
       // Every answer is reachable, including the one that matters most.
       expect(find.text('Confirm'), findsOneWidget);
       expect(find.text('Change sport'), findsOneWidget);

@@ -814,6 +814,9 @@ class ActivityProposalCard extends StatelessWidget {
               // Confirm saves it under this name, so it has to show.
               ?activityByName(suggestion.sport)?.displayName(c),
             ].join(' · '),
+            // One line, so a long name does not push the log form off screen.
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: F.cap.copyWith(color: p.ink3),
           ),
           if (!nap &&
