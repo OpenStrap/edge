@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
 import 'package:openstrap_edge/ble/ble_state.dart';
@@ -46,6 +48,27 @@ void main() {
       'ts_epoch': now - 4000,
     }));
     expect(engine.state.chargingTs, now - 3000);
+  });
+
+  test('a hello that says not charging does not keep the plug-in time', () {
+    final engine =
+        BleEngine(onRecord: (_, _) async {}, onState: (_) {}, log: (_) {});
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    void hello(bool charging) {
+      final body = Uint8List(proto.Gen5HelloInfo.semanticBodyLen);
+      body[0] = 1;
+      body[5] = charging ? 1 : 0;
+      engine.debugAbsorbDecoded(proto.Decoded('cmd_response',
+          {'gen5_hello': proto.Gen5HelloInfo.parse(body)!}));
+    }
+
+    engine.state.charging = true;
+    engine.state.chargingTs = now - 7200;
+    hello(true);
+    expect(engine.state.chargingTs, now - 7200, reason: 'still that plug-in');
+    hello(false);
+    expect(engine.state.charging, false);
+    expect(engine.state.chargingTs, isNull);
   });
 
   test('dropped replayed ON still blocks an older replayed OFF', () {

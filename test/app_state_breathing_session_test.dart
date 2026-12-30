@@ -580,6 +580,28 @@ void main() {
       await finish(app);
     });
 
+    test('a Finish read hours later ends the workout when it was tapped; one '
+        'from before it began does not end it', () async {
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-la5', type: 'strength');
+      backdate(app, const Duration(hours: 3));
+      final start = app.activeWorkout!.startTime;
+      spies.widgetFlags['end_session_at_ms'] =
+          start.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch;
+      spies.widgetFlags['end_session'] = true;
+      await app.maybeFinishFromLiveActivity();
+      expect(app.activeWorkout, isNotNull);
+      final tapped = start.add(const Duration(minutes: 30));
+      spies.widgetFlags['end_session_at_ms'] = tapped.millisecondsSinceEpoch;
+      spies.widgetFlags['end_session'] = true;
+      await app.maybeFinishFromLiveActivity();
+      expect(app.activeWorkout, isNull);
+      final row = (await sessionRow('w4-la5'))!;
+      expect(row['end_ts'], tapped.millisecondsSinceEpoch ~/ 1000);
+      expect(row['duration_min'], inInclusiveRange(29, 30));
+      await finish(app);
+    });
+
     test('a resume that lands before start-up reaches the reconcile keeps '
         'the Finish for the session it brings back', () async {
       final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;

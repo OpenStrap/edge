@@ -816,9 +816,13 @@ class WorkoutController {
     // stayed latched on disk — and then ended the NEXT workout, days later, on
     // the first resume that happened to have one running.
     final asked = await WidgetService.consumeEndSessionFlag();
-    if (!asked || activeWorkout == null) return;
+    final w = activeWorkout;
+    if (asked == null || w == null) return;
+    // A tap from before this session began was for an earlier one.
+    final at = asked.at;
+    if (at != null && at.isBefore(w.startTime)) return;
     try {
-      await stopWorkout();
+      await stopWorkout(endedAt: at);
     } catch (_) {
       // The consume already cleared the tap. A stop that failed keeps the
       // session live, so put the tap back for the next resume to retry.
@@ -1077,13 +1081,14 @@ class WorkoutController {
   final List<String> _droppedIds = [];
   bool wasDropped(String id) => _droppedIds.contains(id);
 
-  Future<void> stopWorkout() {
+  /// [endedAt] is when the user ended it, for a stop only read later.
+  Future<void> stopWorkout({DateTime? endedAt}) {
     final w = activeWorkout;
     // No session left: whatever stop is still clearing up is the answer.
     if (w == null) return _lastStop ?? Future<void>.value();
     final inFlight = _stopOf[w];
     if (inFlight != null) return inFlight;
-    final stop = _stopOrDrop(w);
+    final stop = _stopOrDrop(w, endedAt);
     _stopOf[w] = stop;
     _lastStop = stop;
     // Cleared on failure too: a failed write keeps the session live, and the
@@ -1105,11 +1110,13 @@ class WorkoutController {
   /// and the `status='live'` row from start goes too: the relaunch reconcile
   /// would otherwise resume it, or finalize it into the "00:00 · 0.0 strain"
   /// row History showed.
-  Future<void> _stopOrDrop(LiveWorkoutState w) async {
+  Future<void> _stopOrDrop(LiveWorkoutState w, DateTime? endedAt) async {
     final id = w.workoutId;
     // The stop time is taken before any await: the set read below can wait
     // behind other database work, and that wait is not session time.
-    final now = DateTime.now();
+    final asked = DateTime.now();
+    final now =
+        endedAt != null && endedAt.isBefore(asked) ? endedAt : asked;
     _stopBoundary[w] = now;
     // Everything the stop reads is read now, before any wait: the pause-
     // adjusted clock (a Pause tapped during the wait would read back as a
@@ -1120,7 +1127,8 @@ class WorkoutController {
       at: now,
       elapsed: _sessionClock(w, now),
       steps: _workoutStepsMeasuredAt(now.millisecondsSinceEpoch),
-      hr: _liveHrFresh(),
+      // The reading now says nothing about a stop tapped a while ago.
+      hr: asked.difference(now).inSeconds < 5 ? _liveHrFresh() : null,
     );
     // A typed set is the one thing in a session no sensor can reproduce, so
     // its session is kept, and so is one whose sets could not be read. The
@@ -1611,7 +1619,10 @@ class WorkoutController {
   /// the same clock the live screen's draft shows.
   Duration _sessionClock(LiveWorkoutState w, DateTime now) {
     final d = LiveDraft.current;
-    final inPause = d?.pausedAt == null ? 0 : now.difference(d!.pausedAt!).inSeconds;
+    // A pause that began after [now] (a stop tapped earlier) takes nothing off.
+    final inPause = d?.pausedAt == null
+        ? 0
+        : math.max(0, now.difference(d!.pausedAt!).inSeconds);
     final v = now.difference(w.startTime) -
         Duration(seconds: (d?.pausedSec ?? 0) + inPause);
     return v.isNegative ? Duration.zero : v;

@@ -273,7 +273,15 @@ struct OpenStrapVitalsWidgetEntryView: View {
       // vitals face under Settings › Vitals only.
       case .accessoryCircular: AccessoryCircularView(entry: entry)
       case .accessoryInline:
-        Text(readings(entry).prefix(2).joined(separator: " · "))
+        let lines = readings(entry)
+        let none = Vital.sleep.data(entry).value.lowercased()
+        if !lines.isEmpty {
+          Text(lines.prefix(2).joined(separator: " · "))
+        } else if !none.isEmpty {
+          Text("OpenStrap · \(none)")
+        } else {
+          Text(String(localized: "Vitals"))
+        }
       default: SmallView(entry: entry)
       }
     }

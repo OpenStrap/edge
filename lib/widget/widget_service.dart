@@ -735,7 +735,7 @@ class WidgetService {
   }
 
   /// Sets `end_session` back after a Finish whose stop failed, so the next
-  /// resume tries again.
+  /// resume tries again. The tap's time is still stored beside it.
   static Future<void> relatchEndSessionFlag() async {
     try {
       await init();
@@ -743,9 +743,10 @@ class WidgetService {
     } catch (_) {}
   }
 
-  /// True once (and clears) if the Live Activity's Finish button was tapped.
+  /// Non-null once (and clears) if the Live Activity's Finish button was
+  /// tapped; `at` is when, null if the tap carried no time.
   /// The App Intent sets `end_session` in the App Group; we consume it on resume.
-  static Future<bool> consumeEndSessionFlag() async {
+  static Future<({DateTime? at})?> consumeEndSessionFlag() async {
     try {
       await init();
       final v = await HomeWidget.getWidgetData<bool>(
@@ -753,11 +754,19 @@ class WidgetService {
         defaultValue: false,
       );
       if (v == true) {
+        final ms = await HomeWidget.getWidgetData<int>(
+          'end_session_at_ms',
+          defaultValue: 0,
+        );
         await HomeWidget.saveWidgetData<bool>('end_session', false);
-        return true;
+        return (
+          at: ms == null || ms <= 0
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(ms),
+        );
       }
     } catch (_) {}
-    return false;
+    return null;
   }
 
   /// Non-null once (and clears) if a Siri/Shortcuts App Intent asked to open a

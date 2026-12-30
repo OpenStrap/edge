@@ -6591,6 +6591,9 @@ class BleEngine {
           state.batteryPct = h.batteryPct!.toDouble();
           _batterySession = _session;
         }
+        // This reading is live. The time of an earlier event is not its time,
+        // and would make a band off the charger read as a stale report of it.
+        if (!h.charging || state.charging != true) state.chargingTs = null;
         state.charging = h.charging;
         state.wristOn = h.wristOn;
         _chargingMark = _wristMark = _nowSec();

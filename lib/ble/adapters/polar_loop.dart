@@ -561,7 +561,8 @@ class PolarLoopAdapter extends BandAdapter {
       }
     }
 
-    int? shift;
+    // Which clocks the recording we know the start of fits.
+    ({int shift, bool utc, bool local})? clock;
     final unreadable = <int>{};
     for (final dir in dirs) {
       final r = await io.request(pftpGetRequest(dir), what: 'GET $dir');
@@ -584,6 +585,8 @@ class PolarLoopAdapter extends BandAdapter {
         });
       var left = entries.length - files.length;
       int? hrNext;
+      // One per recording: the device keeps the offset it was started under.
+      int? shift;
       for (final f in files) {
         final type = polarRecType(f.name)!;
         final path = '$dir${f.name}';
@@ -605,7 +608,14 @@ class PolarLoopAdapter extends BandAdapter {
             rec.skinTempC.isEmpty) {
           rec = null; // not one frame of it read
         }
-        shift ??= rec == null ? null : _clockShift(rec.startSec);
+        if (rec != null && shift == null) {
+          if (clock == null) {
+            clock = _clockOf(rec.startSec);
+            shift = clock?.shift;
+          } else {
+            shift = _shiftOn(clock, rec.startSec);
+          }
+        }
         if (rec == null || shift == null) {
           // Left on the device, whose own memory bounds what can pile up. One
           // file a type is tried a session, not megabytes of them.
@@ -684,16 +694,28 @@ class PolarLoopAdapter extends BandAdapter {
     }
   }
 
-  /// Seconds to add to a recording's own clock to get Unix time, or null when
-  /// its start is neither when we started it nor that moment on a local clock.
-  int? _clockShift(int startSec) {
+  /// The clock of the recording we started at [recordingSince], and the seconds
+  /// to add to it to get Unix time. Null when its start is neither that moment
+  /// in UTC nor on the local clock of then. Both fit where the offset was 0.
+  ({int shift, bool utc, bool local})? _clockOf(int startSec) {
     final since = recordingSince;
     if (since == null) return null;
-    final tz = tzOffsetMinutes * 60;
-    for (final shift in [0, -tz]) {
-      if ((startSec + shift - since).abs() <= 300) return shift;
-    }
-    return null;
+    final at = DateTime.fromMillisecondsSinceEpoch(since * 1000);
+    final tz = (tzOffsetAt?.call(at) ?? tzOffsetMinutes) * 60;
+    final utc = (startSec - since).abs() <= 300;
+    final local = (startSec - tz - since).abs() <= 300;
+    if (!utc && !local) return null;
+    return (shift: utc ? 0 : -tz, utc: utc, local: local);
+  }
+
+  /// The same for an older recording on that [clock]: a local one ran at the
+  /// offset of its own start. Null when it could be either and they differ.
+  int? _shiftOn(({int shift, bool utc, bool local}) clock, int startSec) {
+    if (!clock.local) return 0;
+    final w = DateTime.fromMillisecondsSinceEpoch(startSec * 1000, isUtc: true);
+    final tz =
+        _offsetMin(w.year, w.month, w.day, w.hour, w.minute, w.second) * 60;
+    return clock.utc && tz != 0 ? null : -tz;
   }
 
   List<NeutralSample> _recSamples(PolarRecording rec, int shift) {

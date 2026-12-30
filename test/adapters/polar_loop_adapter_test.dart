@@ -802,6 +802,38 @@ void main() {
       expect(dev.removed, isEmpty);
     });
 
+    test('local-clock recordings are placed by the offset of their own start, '
+        'not today\'s', () async {
+      // Today +07:30; the newest recording ran at +05:30, the older at +06:30.
+      const oldDir = '/U/0/20261130/R/220003/';
+      final oldOwn = _epoch(2026, 11, 30, 22, 0) + 3 + _tz * 60;
+      final files = recorded()
+        ..[kPolarUserRoot] = _dir(['20261130/', '20261204/'])
+        ..['/U/0/20261130/R/'] = _dir(['220003/'])
+        ..[oldDir] = _dir(['HR0.REC'])
+        ..['${oldDir}HR0.REC'] = _rec(14, oldOwn, [(0, [70, 71], 0)]);
+      late FakeLoop dev;
+      await PolarLoopLink.instance.ingestForTest('loop-test',
+          nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+          adapter: PolarLoopAdapter(
+            nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+            tzOffsetMinutes: _tz + 120,
+            tzOffsetAt: (w) => w.month == 12 ? _tz : _tz + 60,
+            packetTimeout: const Duration(seconds: 2),
+            retryDelay: const Duration(milliseconds: 5),
+            recordingSince: began,
+          ), script: (link) {
+        link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+        dev = FakeLoop(link, files: files);
+      });
+      expect(dev.removed, containsAll([dir, oldDir]));
+      final rows = await (await LocalDb.instance).query('decoded_onehz',
+          where: "device_id = 'loop-test' AND hr IN (60, 70)",
+          orderBy: 'rec_ts');
+      expect([for (final r in rows) (r['hr'], r['rec_ts'])],
+          containsAll([(70, oldOwn - (_tz + 60) * 60), (60, began + 2)]));
+    });
+
     test('switched off mid-download, the rest is collected at the next sync; '
         'what did not read is kept as sent', () async {
       final files = recorded();
