@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'package:flutter/foundation.dart' show DiagnosticPropertiesBuilder, DoubleProperty;
 import '../skeleton/load_memory.dart';
 import 'sleep_load.dart';
@@ -629,6 +630,25 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void reload() => _model.refresh(LoadCause.background);
 
+  // The target bedtime follows tomorrow morning's alarm, so the tab re-reads at
+  // midnight, or on resume when the phone slept through it.
+  Timer? _midnight;
+  AppLifecycleListener? _lifecycle;
+  late String _armedOn;
+
+  void _armMidnight() {
+    _midnight?.cancel();
+    _armedOn = todayLabel();
+    final now = DateTime.now();
+    _midnight = Timer(
+        DateTime(now.year, now.month, now.day + 1).difference(now), _newDay);
+  }
+
+  void _newDay() {
+    _armMidnight();
+    _model.refresh(LoadCause.timer);
+  }
+
   late final _model = SleepLoad(
     repo: () => repoOf(context),
     app: () => context.read<AppState?>(),
@@ -761,6 +781,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
+    if (revisionReloads) {
+      _armMidnight();
+      _lifecycle = AppLifecycleListener(onResume: () {
+        if (todayLabel() != _armedOn) _newDay();
+      });
+    }
     if (widget.data == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -778,6 +804,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
+    _midnight?.cancel();
+    _lifecycle?.dispose();
     _model.dispose();
     _scrubT.dispose();
     super.dispose();
