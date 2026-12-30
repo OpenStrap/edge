@@ -2490,7 +2490,10 @@ const String kAnalyticsPin = '75219ea76ef7e9ae75d069fcf749af61ae5899ba';
 // and a faster Zepp OS key exchange with the same keys. NO kAlgoVersion bump:
 // both act when a file is read, so what a sync stored stays as it is, and
 // nothing a WHOOP record goes through changed.
-const String kProtocolPin = '3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8';
+// REPIN @ 71f8cb1: protocol #145, the Oura decoders (timed aohr, sleep-temp /
+// sleep-period / bedtime) on top of the same tree. Oura-only; the 163 bump
+// above covers the day-HR/strain change that reads them.
+const String kProtocolPin = '71f8cb1b07585975e74f14aacf6d0bfe656e2983';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
