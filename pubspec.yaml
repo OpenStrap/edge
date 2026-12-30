@@ -577,10 +577,10 @@ dependencies:
       # moves (#162), and brings #145, #151 and #159, which do move stored
       # numbers: see kAlgoVersion 160.
       #
-      # 4a0e1e4 is analytics #175 on top of that main: wrist motion can confirm
+      # 1dbe327 is analytics #175 on top of that main: wrist motion can confirm
       # the breathing on a night the RMSSD jitter gate refused, for
       # kAlgoVersion 162. Merge the analytics PR first.
-      ref: 4a0e1e452a0e7350f15352cebb73604e035710fc
+      ref: 1dbe327f00a5360ee5925177c159dde67af7dbe4
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
