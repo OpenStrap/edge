@@ -968,8 +968,10 @@ class CoachEngine {
               return '';
             }
           }
-          figures.add(CoachItem.render(j));
-          return '';
+          if (_renderTypes.contains(type)) {
+            figures.add(CoachItem.render(j));
+            return '';
+          }
         }
       } catch (_) {
         // not JSON / not a figure — leave the fence as-is.
