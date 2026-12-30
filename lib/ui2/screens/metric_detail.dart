@@ -81,6 +81,9 @@ class MetricSpec {
   final String chartKey;
   final String title;
   final String unit;
+
+  /// Decimals to print when the unit's own rule in `metricValue` is too coarse.
+  final int? decimals;
   final Color color;
   final IconData icon;
   final bool higherBetter;
@@ -111,6 +114,7 @@ class MetricSpec {
     required this.chartKey,
     required this.title,
     this.unit = '',
+    this.decimals,
     this.color = C.blue,
     this.icon = LucideIcons.activity,
     this.higherBetter = true,
@@ -350,6 +354,7 @@ const _specs = <String, MetricSpec>{
   'brv': MetricSpec(
     chartKey: 'brv',
     title: 'Breathing variability',
+    decimals: 2,
     color: C.teal,
     icon: LucideIcons.wind,
     higherBetter: false,
@@ -1471,7 +1476,9 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
               ? axisHm
               : (spec.unit == 'steps' || spec.unit == 'kcal'
                   ? (v) => thousands(v)
-                  : (vals.every((v) => v.abs() >= 10) ? axisInt : axisFixed));
+                  : spec.decimals != null
+                      ? (v) => _fmt(spec, v)
+                      : (vals.every((v) => v.abs() >= 10) ? axisInt : axisFixed));
           // With a usual range the axis is scaled to the band, so a calm
           // month sits calmly inside it instead of filling the card.
           final axis = band?.axis(vals,
@@ -1965,7 +1972,8 @@ builder: (c, _, _) => Scrubber(
     return '${v >= 0 ? '+' : '−'}$s${unit == null || unit.isEmpty ? '' : ' $unit'}';
   }
 
-  String _fmt(MetricSpec spec, double v) => metricValue(spec.unit, v);
+  String _fmt(MetricSpec spec, double v) =>
+      metricValue(spec.unit, v, decimals: spec.decimals);
 }
 
 /// Today's steps against the goal, as one small ring — the same [Ring]

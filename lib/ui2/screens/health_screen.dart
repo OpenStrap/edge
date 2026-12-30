@@ -1643,7 +1643,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                           s.icon,
                           s.color,
                           uiText(c, s.title),
-                          at == null ? '' : metricValue(s.unit, at.value),
+                          at == null
+                              ? ''
+                              : metricValue(s.unit, at.value,
+                                  decimals: s.decimals),
                           unit: at == null ? '' : unitBeside(s.unit),
                           // Today's go undated, and so do last night's: a night
                           // carries the date it ended on.

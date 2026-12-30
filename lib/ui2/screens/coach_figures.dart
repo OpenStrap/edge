@@ -13,6 +13,8 @@
 // the house form for "the number exists but the series behind the picture does
 // not".
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -532,13 +534,21 @@ class CoachFigure extends StatelessWidget {
     if (weeks.isEmpty || weeks.every((w) => w.every((v) => v == null))) {
       return _frame(c, title, unit, const SizedBox.shrink(), empty: const NoData());
     }
+    // The painter shades 0..1; the coach sends real values.
+    final all = [for (final w in weeks) ...w.nonNulls];
+    final lo = all.reduce(math.min), hi = all.reduce(math.max);
+    double shade(double v) =>
+        hi > lo ? (v - lo) / (hi - lo) : (v > 0 ? 1 : 0);
+    final shades = [
+      for (final w in weeks) [for (final v in w) v == null ? null : shade(v)],
+    ];
     return _frame(
       c,
       title,
       unit,
       CustomPaint(
         size: Size.infinite,
-        painter: HeatMap(weeks, p.on(C.blue), p.track),
+        painter: HeatMap(shades, p.on(C.blue), p.track),
       ),
       height: 110,
       xLabels: _xLabels(spec['x_labels'] ?? spec['labels']),

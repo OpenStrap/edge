@@ -15,6 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ui2/charts.dart';
 import 'package:openstrap_edge/ui2/grammar.dart';
 import 'package:openstrap_edge/ui2/screens/home_screen.dart' show metricValue;
+import 'package:openstrap_edge/ui2/screens/metric_detail.dart' show specOf;
 import 'package:openstrap_edge/ui2/theme.dart';
 
 /// Captures what a painter actually drew, so an axis claim can be checked
@@ -893,6 +894,13 @@ void main() {
       expect(metricValue('', 1.83), '1.8'); // LF/HF
       expect(metricValue('', 78.0), '78'); // readiness
       expect(metricValue('', 104.6), '105');
+    });
+
+    test('breathing variability, a 0-1 ratio, keeps two decimals', () {
+      String brv(double v) =>
+          metricValue('', v, decimals: specOf('brv').decimals);
+      expect(brv(0.04), '0.04');
+      expect(brv(0.06), isNot(brv(0.14)));
     });
 
     test('null is absent, never zero', () => expect(metricValue('bpm', null), ''));

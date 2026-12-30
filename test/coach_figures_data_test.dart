@@ -48,4 +48,24 @@ void main() {
     expect(find.text('—'), findsOneWidget);
     expect(find.textContaining('total'), findsNothing);
   });
+
+  testWidgets('a heatmap of real values shades low and high days apart', (
+    t,
+  ) async {
+    await t.pumpWidget(_wrap({
+      'type': 'heatmap',
+      'unit': '%',
+      'weeks': [
+        [12, null, 95],
+      ],
+    }));
+    final painter = t
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((w) => w.painter)
+        .whereType<HeatMap>()
+        .single;
+    expect(painter.weeks, [
+      [0, null, 1],
+    ]);
+  });
 }

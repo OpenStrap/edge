@@ -958,9 +958,11 @@ String thousands(num? v) {
 /// the measurement does not have, and a number printing more digits than it
 /// knows reads as a more careful measurement than it is. Unitless scores keep
 /// a decimal only while they are small enough for one to mean something.
-String metricValue(String unit, num? value) {
+/// [decimals] is `MetricSpec.decimals`, for a 0-1 ratio one decimal flattens.
+String metricValue(String unit, num? value, {int? decimals}) {
   if (value == null) return '';
   final v = value.toDouble();
+  if (decimals != null) return displayFixed(v, decimals);
   switch (unit) {
     case 'min':
       return hm(v);
