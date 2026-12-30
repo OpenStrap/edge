@@ -44,7 +44,10 @@ class _Repo extends LocalRepository {
   Future<List<int>?> getDayZoneMinutes(String date) async => null;
 
   @override
-  Future<Map<String, dynamic>> getStrainPlanner(String date) async => reading;
+  Future<Map<String, dynamic>> getStrainPlanner(String date) async {
+    if (reading['fail'] == true) throw StateError('test read failure');
+    return reading;
+  }
   @override
   Future<Map<String, dynamic>> getInsights() async => {
     'load': {
@@ -276,6 +279,11 @@ void main() {
         expect(slider, findsNothing);
         expect(find.textContaining(reason), findsOneWidget);
       }
+      repo.reading = {'fail': true};
+      app.bumpInsights();
+      app.bumpInsights();
+      await t.pumpAndSettle();
+      expect(find.text('Today’s strain couldn’t be loaded.'), findsOneWidget);
       repo.reading = {};
       app.bumpInsights();
       await t.pumpAndSettle();

@@ -57,22 +57,15 @@ class _DayPlannerState extends State<_DayPlanner>
     return repo.getStrainPlanner(todayLabel());
   }
 
+  // A restore can emit several revisions before the next frame. Start the
+  // read only when FutureBuilder can subscribe, so a superseded read cannot
+  // fail without an error listener.
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _data ??= _read();
-  }
-
-  @override
-  void reload() {
-    setState(() {
-      _data = _read();
-    });
-  }
+  void reload() => setState(() => _data = null);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: _data,
+    future: _data ??= _read(),
     builder: (context, snapshot) {
       final data = snapshot.data;
       if (snapshot.connectionState == ConnectionState.waiting) {
