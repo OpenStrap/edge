@@ -961,7 +961,7 @@ void main() {
     }));
 
     test('an iOS restore wake ends the backoff and waits for that attempt, '
-        'but not twice in a row', _rigCase((r, timers) async {
+        'and a repeat wake waits a short floor', _rigCase((r, timers) async {
       const backoff = Duration(seconds: 30);
       expect(await r.c.onRestoreWake(), isFalse, reason: 'no loop to use it');
       await r.openAndSettle();
@@ -979,8 +979,37 @@ void main() {
       await until(() => timers.activeOneShot(backoff).isNotEmpty);
       final second = r.c.onRestoreWake();
       await pumpEventQueue();
-      expect(r.engine.count('connect'), 1, reason: 'the full backoff runs');
+      expect(r.engine.count('connect'), 1, reason: 'not with no delay');
+      timers.activeOneShot(const Duration(seconds: 5)).single.fire();
+      expect(await second, isTrue);
+      expect(r.engine.count('connect'), 2);
+      expect(r.engine.link, isTrue);
+      expect(timers.activeOneShot(backoff), isEmpty);
+      await until(() => r.trace.contains('sched.heavy'));
+    }));
+
+    test('a restore wake during a failing connect does not hold back the next one',
+        _rigCase((r, timers) async {
+      const backoff = Duration(seconds: 30);
+      await r.openAndSettle();
+      final gate = Completer<void>();
+      r.engine
+        ..delay = backoff
+        ..connectScript.addAll([false, true])
+        ..nextConnectGate = gate
+        ..link = false;
+      r.c.onLinkDropped();
+      await until(() => timers.activeOneShot(backoff).isNotEmpty);
       timers.activeOneShot(backoff).single.fire();
+      await until(() => r.engine.count('connect') == 1);
+      final first = r.c.onRestoreWake();
+      gate.complete();
+      expect(await first, isTrue);
+
+      await until(() => timers.activeOneShot(backoff).isNotEmpty);
+      final second = r.c.onRestoreWake();
+      await pumpEventQueue();
+      expect(r.engine.count('connect'), 2, reason: 'the wake ends the backoff');
       expect(await second, isTrue);
       expect(r.engine.link, isTrue);
       await until(() => r.trace.contains('sched.heavy'));

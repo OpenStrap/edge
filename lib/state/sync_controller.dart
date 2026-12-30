@@ -209,7 +209,7 @@ class SyncController {
   }
 
   /// An iOS restore wake that lands while [_reconnect] is running. The loop
-  /// holds the foreground intent, so a headless sync would only skip: end the
+  /// holds the foreground intent, so a headless sync would only skip: cut the
   /// backoff, let that attempt run, and only then tell native the wake is done.
   /// False when no loop is running.
   Future<bool> onRestoreWake() async {
@@ -929,7 +929,7 @@ class SyncController {
       // ReconnectPolicy. The engine's single in-flight guard guarantees this loop
       // can never overlap a foreground connect on the same band.
       int attempt = 0;
-      var lastWoken = false;
+      var backoffCut = false;
       while (_keepAlive &&
           !engine.isConnected &&
           !device.autoReconnectPaused &&
@@ -983,17 +983,24 @@ class SyncController {
         } else {
           final delayed = Completer<void>();
           final timer = Timer(engine.reconnectDelay(attempt), delayed.complete);
+          Timer? floorTimer;
+          final repeat = backoffCut;
+          backoffCut = false;
           try {
-            // Not twice in a row: a band in range that keeps failing wakes us
-            // again as soon as recovery is re-armed, and would skip every
-            // backoff.
-            await Future.any([
-              delayed.future,
-              retired.future,
-              if (!lastWoken) wake.future,
-            ]);
+            await Future.any([delayed.future, retired.future, wake.future]);
+            backoffCut = wake.isCompleted;
+            // A band in range that keeps failing wakes us again as soon as
+            // recovery is re-armed. A repeat wake waits a short floor so that
+            // cannot spin, but not the full backoff: the attempt has to fit in
+            // the ~30s iOS gives the wake.
+            if (backoffCut && repeat) {
+              final floor = Completer<void>();
+              floorTimer = Timer(const Duration(seconds: 5), floor.complete);
+              await Future.any([delayed.future, retired.future, floor.future]);
+            }
           } finally {
             timer.cancel();
+            floorTimer?.cancel();
           }
           if (!current()) break;
           await _ensureForegroundLease();
@@ -1082,8 +1089,9 @@ class SyncController {
           // A failed attempt leaves nothing watching for the band if iOS
           // suspends us before the next one. A woken attempt is re-armed by
           // onRestoreWake, after its syncDone.
-          lastWoken = wake.isCompleted;
-          if (!lastWoken && current() && _wantsRecovery) await _armRecovery();
+          if (!wake.isCompleted && current() && _wantsRecovery) {
+            await _armRecovery();
+          }
           ended.complete();
         }
       }
