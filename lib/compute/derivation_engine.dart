@@ -2142,7 +2142,13 @@ import 'vendor_sleep.dart';
 // keeps sub-second beat times (#159), so sleep stages and the session HRV can
 // move; two equal beats in a row no longer count as an acceleration anchor
 // (#145), so `prsa_ac` moves. On the freeze fixtures only `prsa_ac` moves.
-const int kAlgoVersion = 161;
+// 161 → 162: analytics repin to #175. A night whose HRV every beat-only jitter
+// test refuses is now checked against the wrist's own breathing motion
+// (`sleepAccel`), so at a low sleeping heart rate `rmssd` / `ln_rmssd`, and the
+// readiness that reads them, can appear where they were blank. A night that
+// already had an HRV keeps its number. On the freeze fixtures only the stamps
+// move.
+const int kAlgoVersion = 162;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2403,7 +2409,8 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '12fbd0e54565ac365106a3528da03f4e13d78d13';
+// REPIN @ 4a0e1e4: analytics #175 (wrist motion confirms breathing), for v162.
+const String kAnalyticsPin = '4a0e1e452a0e7350f15352cebb73604e035710fc';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -7796,6 +7803,7 @@ class DerivationEngine {
                 )
               : -1.0, // absent sentinel (CodeRabbit #756): measured zero motion is >= 0
       ],
+      sleepAccel: [sleepSub.ax, sleepSub.ay, sleepSub.az],
       sleepJson: day.sleepJson,
       hypnoStages: day.hypnoStages,
       sleepOnsetSec: day.sleepOnsetSec,
