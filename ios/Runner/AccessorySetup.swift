@@ -451,12 +451,15 @@ private final class Impl {
         message: "That sensor is not declared for the iOS pairing sheet.")))
       return
     }
-    // A shared service is reused only when the approval is THIS device's (its
-    // label); another sensor's approval on the same service would hand back
-    // that sensor's id on every attempt.
+    // A shared service is reused only when the approval is THIS device's;
+    // another sensor's approval on the same service would hand back that
+    // sensor's id on every attempt. A sensor with no name filter goes by the
+    // approval's descriptor, not the label: older approvals of it carry the
+    // label of the sensor it shares the service with.
     if let existing = session.accessories.first(where: { a in
       guard let svc = service(of: a), wanted.contains(svc) else { return false }
-      return label == nil || a.displayName == label
+      if name == nil { return a.descriptor.bluetoothNameSubstring == nil }
+      return a.displayName == label
     }), let id = existing.bluetoothIdentifier?.uuidString.uppercased() {
       completion(.success(id))
       return

@@ -9305,7 +9305,8 @@ class BleEngine {
 
   /// Rename the strap. Payload: [0x01][name length u8][ASCII name bytes][u32 0].
   /// Same body on both generations; only the opcode differs.
-  Future<void> setStrapName(String name) async {
+  /// Returns whether the write reached the band.
+  Future<bool> setStrapName(String name) async {
     // Cap at 20 ASCII chars (matches the reference + the GET decoder's length
     // assumption); the length byte then always stays < 0x20.
     final ascii = name.codeUnits
@@ -9313,11 +9314,12 @@ class BleEngine {
         .take(20)
         .toList();
     final payload = <int>[0x01, ascii.length, ...ascii, 0, 0, 0, 0];
-    await _send(
+    final ok = await _send(
       (_session?.entry ?? kWhoopGen4).commands.setAdvertisingName,
       payload,
     );
-    _log('SET_ADVERTISING_NAME → "$name"');
+    if (ok) _log('SET_ADVERTISING_NAME → "$name"');
+    return ok;
   }
 
   /// True when the active connection is a WHOOP strap (Gen4 or Gen5/MG).

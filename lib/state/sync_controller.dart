@@ -123,6 +123,9 @@ class SyncController {
   int _reconnectGeneration = 0;
   Completer<void>? _reconnectFinished;
   Completer<void>? _reconnectRetired;
+  // The running reconnect attempt: a restore wake for it, and its end.
+  Completer<void>? _attemptWake;
+  Completer<void>? _attemptEnded;
   Timer? _reconnectSupervisor;
   Timer? _backfillTimer;
   BandLease? _foregroundLease;
@@ -204,6 +207,30 @@ class SyncController {
     if (!Platform.isIOS || paired == null) return;
     await IosBleRestore.armRecoveryNow(paired!.remoteId);
   }
+
+  /// An iOS restore wake that lands while [_reconnect] is running. The loop
+  /// holds the foreground intent, so a headless sync would only skip: end the
+  /// backoff, let that attempt run, and only then tell native the wake is done.
+  /// False when no loop is running.
+  Future<bool> onRestoreWake() async {
+    final wake = _attemptWake;
+    final ended = _attemptEnded;
+    if (!_reconnecting || wake == null || ended == null) return false;
+    // A second wake on the same attempt: the first one reports for both.
+    if (wake.isCompleted) return true;
+    wake.complete();
+    await ended.future;
+    await IosBleRestore.syncDone();
+    // syncDone leaves native idle, so the pending connect goes back after it.
+    if (_wantsRecovery) await _armRecovery();
+    return true;
+  }
+
+  bool get _wantsRecovery =>
+      _keepAlive &&
+      background &&
+      !engine.isConnected &&
+      !device.autoReconnectPaused;
 
   /// Start the level-triggered reconnect supervision (issue #208).
   ///
@@ -892,6 +919,7 @@ class SyncController {
     final finished = _reconnectFinished = Completer<void>();
     final retired = _reconnectRetired = Completer<void>();
     bool current() => _keepAlive && generation == _reconnectGeneration;
+    IosBleRestore.reconnectWake = onRestoreWake;
     BandOwnership.markForegroundIntent(true);
     _log('[OWNERSHIP] reconnect intent on (${BandOwnership.debugState})');
     try {
@@ -901,6 +929,7 @@ class SyncController {
       // ReconnectPolicy. The engine's single in-flight guard guarantees this loop
       // can never overlap a foreground connect on the same band.
       int attempt = 0;
+      var lastWoken = false;
       while (_keepAlive &&
           !engine.isConnected &&
           !device.autoReconnectPaused &&
@@ -911,6 +940,8 @@ class SyncController {
         // connecting-style state instead of flat 'disconnected'.
         engine.markReconnecting();
         var connected = false;
+        final wake = _attemptWake = Completer<void>();
+        final ended = _attemptEnded = Completer<void>();
         // PER-ATTEMPT containment (issue #208). Everything below can throw —
         // `_ensureForegroundLease`, `_claimBand`/teardown inside connect, the
         // post-connect stream setup. This whole loop used to sit inside ONE
@@ -953,7 +984,14 @@ class SyncController {
           final delayed = Completer<void>();
           final timer = Timer(engine.reconnectDelay(attempt), delayed.complete);
           try {
-            await Future.any([delayed.future, retired.future]);
+            // Not twice in a row: a band in range that keeps failing wakes us
+            // again as soon as recovery is re-armed, and would skip every
+            // backoff.
+            await Future.any([
+              delayed.future,
+              retired.future,
+              if (!lastWoken) wake.future,
+            ]);
           } finally {
             timer.cancel();
           }
@@ -995,11 +1033,10 @@ class SyncController {
           await engine.getBattery();
           await engine.getStrapName();
           // the link can drop inside the awaits above. _onEngineState ignored
-          // that drop because _reconnecting is still set, so nobody else arms
-          // recovery or retries: do it here instead of breaking as connected.
+          // that drop because _reconnecting is still set, so nobody else
+          // retries: do it here instead of breaking as connected.
           if (!engine.isConnected) {
             _log('Link dropped during reconnect setup — retrying.');
-            if (background) await _armRecovery();
             continue;
           }
           // Alarm display comes from the locally-set/persisted value; the
@@ -1041,6 +1078,13 @@ class SyncController {
           }
         } catch (e) {
           _log('Reconnect attempt $attempt failed: $e — retrying.');
+        } finally {
+          // A failed attempt leaves nothing watching for the band if iOS
+          // suspends us before the next one. A woken attempt is re-armed by
+          // onRestoreWake, after its syncDone.
+          lastWoken = wake.isCompleted;
+          if (!lastWoken && current() && _wantsRecovery) await _armRecovery();
+          ended.complete();
         }
       }
     } catch (e) {

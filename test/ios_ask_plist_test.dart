@@ -89,6 +89,16 @@ void main() {
     }
   });
 
+  // Swift does not run here, so this pins the source: two sensors share FEE1,
+  // and the one with no name filter must not reuse the other's approval.
+  test('a sensor with no name filter skips approvals made with one', () {
+    final swift = File('ios/Runner/AccessorySetup.swift').readAsStringSync();
+    expect(
+        swift,
+        contains('if name == nil '
+            '{ return a.descriptor.bluetoothNameSubstring == nil }'));
+  });
+
   test('ASK sensors are notify-class, never framed bands', () {
     for (final e in kAskPickerSensors) {
       expect(e.isFramed, isFalse, reason: e.id);

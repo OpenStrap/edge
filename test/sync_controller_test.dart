@@ -43,6 +43,7 @@ class _Engine implements BleEngine {
 
   bool link = false;
   void Function()? onBackoff;
+  Duration delay = Duration.zero;
   final connectScript = <Object>[];
 
   /// Holds the NEXT connect until completed (taken at call time, then cleared).
@@ -159,7 +160,7 @@ class _Engine implements BleEngine {
   Duration reconnectDelay(int attempt) {
     trace.add('backoff:$attempt');
     onBackoff?.call();
-    return Duration.zero;
+    return delay;
   }
 
   @override
@@ -957,6 +958,32 @@ void main() {
       await until(() => r.trace.contains('clearReconnecting'));
       expect(r.engine.count('connect'), 0);
       expect(r.engine.count('reconcile'), 0);
+    }));
+
+    test('an iOS restore wake ends the backoff and waits for that attempt, '
+        'but not twice in a row', _rigCase((r, timers) async {
+      const backoff = Duration(seconds: 30);
+      expect(await r.c.onRestoreWake(), isFalse, reason: 'no loop to use it');
+      await r.openAndSettle();
+      r.engine
+        ..delay = backoff
+        ..connectScript.addAll([false, true])
+        ..link = false;
+      r.c.onLinkDropped();
+      await until(() => r.engine.count('backoff') == 1);
+      expect(r.engine.count('connect'), 0);
+
+      expect(await r.c.onRestoreWake(), isTrue);
+      expect(r.engine.count('connect'), 1);
+
+      await until(() => timers.activeOneShot(backoff).isNotEmpty);
+      final second = r.c.onRestoreWake();
+      await pumpEventQueue();
+      expect(r.engine.count('connect'), 1, reason: 'the full backoff runs');
+      timers.activeOneShot(backoff).single.fire();
+      expect(await second, isTrue);
+      expect(r.engine.link, isTrue);
+      await until(() => r.trace.contains('sched.heavy'));
     }));
 
     test('a superseded loop leaves the replacement\'s flags alone',

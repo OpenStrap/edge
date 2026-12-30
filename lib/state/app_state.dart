@@ -8388,7 +8388,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> renameStrap(String name) async {
     if (!isConnected) throw Exception('Connect to your strap first');
-    await engine.setStrapName(name);
+    if (!await engine.setStrapName(name)) {
+      throw Exception('The write did not reach the strap');
+    }
     device.strapName = name; // optimistic
     await engine.getStrapName();
     notifyListeners();

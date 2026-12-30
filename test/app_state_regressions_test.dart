@@ -1311,6 +1311,16 @@ void main() {
       await app.stopWorkout();
     });
   });
+
+  test('a rename whose write never reached the strap fails and keeps the old '
+      'name', () async {
+    // Reads connected, but has no session, so every write fails.
+    final app = AppState.forTesting(engine: _ConnectedEngine());
+    addTearDown(app.dispose);
+    app.device.strapName = 'Old';
+    await expectLater(app.renameStrap('New'), throwsException);
+    expect(app.device.strapName, 'Old');
+  });
 }
 
 class _ConnectedEngine extends BleEngine {
