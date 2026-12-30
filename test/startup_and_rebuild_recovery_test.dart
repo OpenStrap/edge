@@ -505,6 +505,31 @@ void main() {
       await LocalDb.close();
     });
 
+    test('a rebuild keeps the list of deleted days the archive replay honours',
+        () async {
+      const name = 'rebuild_deleted_days_test.db';
+      created.add(name);
+      await databaseFactory.deleteDatabase(await _dbPath(name));
+      await LocalDb.close();
+      LocalDb.dbName = name;
+      await LocalDb.instance;
+      await LocalDb.deleteDays({'2026-08-01'});
+      final before =
+          await LocalDb.computeFreshness(LocalDb.kRedriveExcludedKey);
+      await LocalDb.close();
+      final raw = await databaseFactory.openDatabase(await _dbPath(name));
+      await raw.execute('CREATE TABLE _raw_old (hex TEXT)');
+      await raw.execute('PRAGMA user_version = 2');
+      await raw.close();
+      LocalDb.lastRebuild = null;
+
+      await LocalDb.instance;
+      expect(LocalDb.lastRebuild, isNotNull);
+      final after = await LocalDb.computeFreshness(LocalDb.kRedriveExcludedKey);
+      expect(after?['payload_json'], before!['payload_json']);
+      await LocalDb.close();
+    });
+
     test('the salvage list covers everything a restore carries', () {
       // Notifications regenerate on the next derive; everything else a
       // restore treats as the only copy is the only copy on a rebuild too.

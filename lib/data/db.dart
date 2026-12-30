@@ -10068,6 +10068,7 @@ class LocalDb {
   static Future<int> redriveArchiveOnce({
     Duration budget = const Duration(seconds: 20),
   }) async {
+    final restores = dayRestores;
     Map<String, dynamic> state = {};
     if ((await computeFreshness(kArchiveRedriveKey))?['payload_json']
         case final String j) {
@@ -10112,6 +10113,8 @@ class LocalDb {
           'after_device': d,
         },
       }),
+      // Frames restored meanwhile re-armed the replay: leave that standing.
+      ifRestores: restores,
     );
     return r.recovered;
   }
@@ -14151,6 +14154,46 @@ class LocalDb {
     'strength_set': (['session_id'], null),
   };
 
+  /// Adds [src]'s deleted-day windows ([kRedriveExcludedKey]) to this
+  /// database's. A list that cannot be read, on either side, is kept
+  /// unreadable: the replay then waits instead of refilling a deleted day.
+  static Future<void> _mergeRedriveExclusions(
+    Database src,
+    Database db, {
+    required bool tolerant,
+  }) async {
+    if (await _objectType(src, 'compute_freshness') != 'table') return;
+    String theirs;
+    try {
+      final rows = await src.query('compute_freshness',
+          columns: ['payload_json'],
+          where: 'key = ?', whereArgs: [kRedriveExcludedKey], limit: 1);
+      if (rows.isEmpty) return;
+      theirs = '${rows.first['payload_json']}';
+    } on DatabaseException {
+      if (!tolerant) rethrow;
+      theirs = 'unreadable';
+    }
+    final add = _parseWindows(theirs);
+    await db.transaction((txn) async {
+      final rows = await txn.query('compute_freshness',
+          where: 'key = ?', whereArgs: [kRedriveExcludedKey], limit: 1);
+      final ours = rows.isEmpty
+          ? const <(int, int)>[]
+          : _parseWindows(rows.first['payload_json']);
+      if (ours == null) return;
+      await putComputeFreshness(
+        kRedriveExcludedKey,
+        add == null
+            ? theirs
+            : jsonEncode([
+                for (final w in _mergeWindows([...ours, ...add])) [w.$1, w.$2],
+              ]),
+        txn: txn,
+      );
+    });
+  }
+
   /// `raw_archive` out of a backup, whichever layout wrote it: the frame
   /// store of this build, the hex-keyed table of an older one, or both (a
   /// file saved mid-move). Every row is rebuilt through [rawArchiveRow], so a
@@ -14160,7 +14203,10 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     void Function(int added)? onRowsAdded,
+    bool tolerant = false,
   }) async {
+    // Ahead of the first frame, so no replay can refill a day deleted there.
+    await _mergeRedriveExclusions(src, db, tolerant: tolerant);
     var copied = 0;
     Future<void> pageFrom(String table, String hexSql) async {
       if (await _objectType(src, table) != 'table') return;
@@ -14183,9 +14229,11 @@ class LocalDb {
         await db.transaction((txn) async {
           await beforePageCommit(txn);
           final batch = txn.batch();
+          final reasons = <Object?>[];
           for (final r in page) {
             final hex = r['hex'];
             if (hex is! String) continue;
+            reasons.add(r['reason']);
             batch.insert(
               rawArchiveTable,
               rawArchiveRow(
@@ -14202,9 +14250,21 @@ class LocalDb {
             copied++;
           }
           // An ignored insert (a frame already here) returns no row id.
-          added = (await batch.commit())
-              .where((id) => id is int && id > 0)
-              .length;
+          final ids = await batch.commit();
+          var redrivable = false;
+          for (var i = 0; i < ids.length; i++) {
+            final id = ids[i];
+            if (id is! int || id <= 0) continue;
+            added++;
+            redrivable |= redrivableArchiveReasons.contains(reasons[i]);
+          }
+          // The replay may already be done here. Unfinished rather than
+          // absent, so no day is locked before it has run again.
+          if (redrivable) {
+            _dayRestores++;
+            await putComputeFreshness(
+                kArchiveRedriveKey, jsonEncode({'recovered': 0}), txn: txn);
+          }
         });
         onPageCommitted();
         onRowsAdded?.call(added);
@@ -14579,13 +14639,15 @@ class LocalDb {
         // Finalization is one-way: a finalized local race is a record and is
         // never replaced by an import, not even a newer backup's unfinalized
         // copy. Discarded is an explicit local decision and always wins too.
-        if (r['status'] == 'discarded' || r['finalized_at'] != null) {
+        // The exception is a finalized race an interrupted import left without
+        // all its segments: the next import has to be able to finish it.
+        final planned = plannedHyroxSegments(r['plan_json']);
+        final cutOff = planned != null && (haveHyroxSegments[id] ?? 0) < planned;
+        if (r['status'] == 'discarded' ||
+            (r['finalized_at'] != null && !cutOff)) {
           protectedHyrox.add(id);
         }
-        final planned = plannedHyroxSegments(r['plan_json']);
-        if (planned == null || (haveHyroxSegments[id] ?? 0) < planned) {
-          continue; // an interrupted import: let the next one finish it
-        }
+        if (planned == null || cutOff) continue;
         hyroxLastEdit[id] = (r['updated_at'] as num?)?.toInt() ?? 0;
       }
     } on DatabaseException {
@@ -14656,13 +14718,15 @@ class LocalDb {
         final id = '${r['id']}';
         // Same rule as hyrox: finalization is one-way, so a finalized local
         // race is never replaced by an import, however new.
-        if (r['status'] == 'discarded' || r['finalized_at'] != null) {
+        // The exception is a finalized race an interrupted import left without
+        // all its segments: the next import has to be able to finish it.
+        final planned = plannedSegments(r['plan_json']);
+        final cutOff = planned != null && (haveSegments[id] ?? 0) < planned;
+        if (r['status'] == 'discarded' ||
+            (r['finalized_at'] != null && !cutOff)) {
           protectedTriathlons.add(id);
         }
-        final planned = plannedSegments(r['plan_json']);
-        if (planned == null || (haveSegments[id] ?? 0) < planned) {
-          continue; // an interrupted import: let the next one finish it
-        }
+        if (planned == null || cutOff) continue;
         triLastEdit[id] = (r['updated_at'] as num?)?.toInt() ?? 0;
       }
     } on DatabaseException {
@@ -15270,7 +15334,8 @@ class LocalDb {
             counts[t] = await _mergeRawArchive(src, db,
                 beforePageCommit: beforePageCommit,
                 onPageCommitted: onPageCommitted,
-                onRowsAdded: (n) => addChanged(t, n));
+                onRowsAdded: (n) => addChanged(t, n),
+                tolerant: tolerant);
           } catch (_) {
             if (!tolerant) rethrow;
             counts[t] = 0;
