@@ -147,11 +147,16 @@ class BatteryForecaster {
   /// [samples] may be in any order and may span charge cycles; only the CURRENT
   /// uninterrupted discharge run is used, because a rate measured across a
   /// charge is not a rate at all.
+  ///
+  /// [chargingNow] is the live flag. The newest stored sample can still be the
+  /// one from before the plug-in, since its row is written in the background.
   BatteryForecast forecast({
     required List<BatterySample> samples,
     required DateTime now,
     required DateTime wakeAt,
+    bool chargingNow = false,
   }) {
+    if (chargingNow) return BatteryForecast.abstain(ForecastNote.charging);
     if (samples.isEmpty) {
       return BatteryForecast.abstain(ForecastNote.needHistory(0, minSamples));
     }

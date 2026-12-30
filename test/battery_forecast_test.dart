@@ -51,6 +51,18 @@ void main() {
       expect(r.predictedPctAtWake, isNull);
     });
 
+    test('on the charger, before that reading is on disk (#1441)', () {
+      final samples = run(endPct: 12, ratePctPerHour: 2);
+      expect(
+          f.willNotSurvive(
+              f.forecast(samples: samples, now: now, wakeAt: wake)),
+          isTrue);
+      final r = f.forecast(
+          samples: samples, now: now, wakeAt: wake, chargingNow: true);
+      expect(r.note, ForecastNote.charging);
+      expect(f.willNotSurvive(r), isFalse);
+    });
+
     test('too few samples in the run', () {
       final r = f.forecast(
         samples: run(endPct: 50, ratePctPerHour: 2, hours: 1, everyMin: 30),

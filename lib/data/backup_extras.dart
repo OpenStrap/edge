@@ -54,6 +54,8 @@ const Map<String, String> kPrefsNotBackedUp = {
       'restoring it silences the first alert here',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
+  'device_alerts.on_charger_since': 'charging state belongs to the old band; '
+      'on another phone it would mute its low-battery alert',
   'device_alerts.low_armed_mask': 'low-battery level latches belong to the '
       'old band; the new band must establish its own battery state',
   'alarm_schedule_cleared': 'records that Cancel-all ran on this phone, so an '

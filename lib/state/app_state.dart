@@ -6017,7 +6017,12 @@ class AppState extends ChangeNotifier {
 
       const forecaster = BatteryForecaster();
       final wakeAt = BatteryForecaster.nextWakeTime(now, prefs.quietEndMin);
-      final f = forecaster.forecast(samples: samples, now: now, wakeAt: wakeAt);
+      final f = forecaster.forecast(
+        samples: samples,
+        now: now,
+        wakeAt: wakeAt,
+        chargingNow: device.charging == true,
+      );
       if (!forecaster.willNotSurvive(f)) return;
 
       final day = todayLabel(
@@ -6031,6 +6036,8 @@ class AppState extends ChangeNotifier {
           body: BatteryForecaster.describe(f, wakeAt: wakeAt),
           date: day,
           route: '/profile',
+          // Fixed, so DeviceAlerts can clear it when the band is plugged in.
+          osId: NotificationService.idOvernightBattery,
         ),
         // This runs off the BLE state pipeline, which is headless on both
         // platforms — the same reason DeviceAlerts' sink passes false. An OS
