@@ -495,6 +495,17 @@ void main() {
       await finish(app);
     });
 
+    test('a second ask during the read waits for the stop', () async {
+      final app = await connected();
+      await app.startBreathingSession();
+      spies.widgetFlags['end_breathing_session'] = true;
+      final first = app.maybeStopBreathingFromLiveActivity();
+      await app.maybeStopBreathingFromLiveActivity();
+      expect(app.breathingActive, isFalse);
+      await first;
+      await finish(app);
+    });
+
     test('with the flag unset nothing is touched (the window stays)',
         () async {
       final app = await connected();

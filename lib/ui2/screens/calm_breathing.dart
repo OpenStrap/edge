@@ -193,7 +193,7 @@ class CalmBreathing extends StatefulWidget {
 }
 
 class _CalmBreathingState extends State<CalmBreathing>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   Ticker? _ticker;
 
   /// The reduced-motion clock. The rendered ring is already pinned by
@@ -443,6 +443,11 @@ class _CalmBreathingState extends State<CalmBreathing>
 
   void _onTick(Duration elapsed) {
     if (!mounted) return;
+    // Ended from the Live Activity: stop pacing, and start no next block.
+    if (_banded && !context.read<AppState>().breathingActive) {
+      _stop(abort: true);
+      return;
+    }
     final target = _target;
     if (target != null && elapsed >= target) {
       _stop();
@@ -483,6 +488,13 @@ class _CalmBreathingState extends State<CalmBreathing>
     _slowTick?.cancel();
     _watch.stop();
     final app = context.read<AppState>();
+    // On resume the target tick can beat the read of the Live Activity's end
+    // tap. Settle that first: a session ended there is the user stopping, not
+    // a block that finished.
+    if (_banded) {
+      await app.maybeStopBreathingFromLiveActivity();
+      if (!app.breathingActive) abort = true;
+    }
     // Read BEFORE stopping: the next block's `startBreathingSession` clears
     // `breathingResult`, and the block that just ended owns this one.
     final res = app.breathingResult;

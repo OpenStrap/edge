@@ -4383,11 +4383,6 @@ class LocalRepositoryImpl extends LocalRepository {
     return (first == null || last == null) ? null : last - first;
   }
 
-  /// Tolerance when clipping route points to their session's window. GPS
-  /// timestamps are millisecond-stamped while the session window is whole
-  /// seconds, so the very first and last fix can land a hair outside it.
-  static const int _routeClipPadSec = 5;
-
   /// The session's stored route, clipped to its CURRENT window (± a small
   /// pad), or null when fewer than two points remain. Shared by the route
   /// screen and the VO2max estimate so both describe the same session.
@@ -4397,35 +4392,11 @@ class LocalRepositoryImpl extends LocalRepository {
       {bool exactWindow = false}) async {
     final rows = await LocalDb.routePoints(id);
     if (rows.length < 2) return null;
-    var points = [for (final r in rows) RoutePoint.fromRow(r)];
-
-    // Clip to the session's CURRENT window. A route point outside its
-    // session's window is not part of that session — which only became
-    // reachable once workouts could be retimed: narrowing a live run that was
-    // stopped late (say 90 min down to the 60 you actually ran) otherwise left
-    // the map, distance, moving time and splits describing the full original
-    // 90 minutes while the hero above them read "1h 00m". Two contradictory
-    // accounts of the same session on one card.
-    //
-    // Widening cannot conjure GPS that was never recorded, so the route simply
-    // stays as long as it is — correct, and honest about it.
+    final points = [for (final r in rows) RoutePoint.fromRow(r)];
     final session = await LocalDb.session(id);
-    final startTs = (session?['start_ts'] as num?)?.toInt();
-    final endTs = (session?['end_ts'] as num?)?.toInt();
-    if (startTs != null && endTs != null && endTs > startTs) {
-      final pad = exactWindow ? 0 : _routeClipPadSec;
-      final lo = (startTs - pad) * 1000;
-      final hi = (endTs + pad) * 1000;
-      final clipped = [
-        for (final p in points)
-          if (p.tsMs >= lo && p.tsMs <= hi) p,
-      ];
-      // Fewer than two points is not a route — better no map than a single
-      // orphaned pin and a zero-length "distance".
-      if (clipped.length < 2) return null;
-      points = clipped;
-    }
-    return points;
+    return exactWindow
+        ? rmath.clipRouteToSession(points, session, padSec: 0)
+        : rmath.clipRouteToSession(points, session);
   }
 
   @override

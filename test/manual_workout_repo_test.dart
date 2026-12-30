@@ -24,6 +24,8 @@ import 'package:openstrap_edge/health/health_export.dart'
     show kScoredImportSessionSource;
 import 'package:openstrap_edge/integrations/tcx.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
+import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
+    show ghostRouteOf;
 
 /// A profile with every anchor the scored metrics need.
 Map<String, dynamic> _profile() => {
@@ -537,6 +539,9 @@ void main() {
 
         expect(clipped.points.length, lessThan(fullPoints));
         expect(clipped.distanceMeters, lessThan(fullDistance));
+        // Racing it later is racing the corrected run, not the drive home.
+        expect((await ghostRouteOf('w-route'))?.map((p) => p.tsMs),
+            clipped.points.map((p) => p.tsMs));
         // Every surviving fix sits inside the corrected window.
         for (final p in clipped.points) {
           expect(p.tsMs, greaterThanOrEqualTo((start - 5) * 1000));

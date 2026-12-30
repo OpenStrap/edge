@@ -25,7 +25,8 @@ import 'package:provider/provider.dart';
 import '../../data/db.dart';
 import '../../gps/gps_source.dart';
 import '../../gps/ghost_math.dart' show ghostUnusableReason;
-import '../../gps/route_math.dart' show kMetersPerMile, totalDistanceMeters;
+import '../../gps/route_math.dart'
+    show clipRouteToSession, kMetersPerMile, totalDistanceMeters;
 import '../../gps/route_models.dart';
 import '../../gps/route_tracker.dart' show RouteTracker;
 import '../../health/health_import_state.dart';
@@ -1974,11 +1975,15 @@ Future<List<GhostCandidate>> ghostCandidatesFor(String typeKey) async {
   return [...out, ...refused];
 }
 
-/// A session's stored route points in order, or null when it has none.
+/// A session's stored route points in order, clipped to its current window as
+/// its own route screen is, or null when it has none.
 Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
   final rows = await LocalDb.routePoints(sessionId);
   if (rows.length < 2) return null;
-  return [for (final r in rows) RoutePoint.fromRow(r)];
+  return clipRouteToSession(
+    [for (final r in rows) RoutePoint.fromRow(r)],
+    await LocalDb.session(sessionId),
+  );
 }
 
 /// The band, as the live screens see it. Read on every tick rather than
