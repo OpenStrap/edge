@@ -263,7 +263,9 @@ class AxisSpec {
   static double _labelStep(String Function(double) f) =>
       f == axisInt || f == axisHm
           ? 1
-          : (f == axisFixed || f == axisFixedOrInt ? .1 : 0);
+          : (f == axisFixed || f == axisFixedOrInt
+              ? .1
+              : (f == axisFixed2 ? .01 : 0));
 
   /// 1 · 2 · 2.5 · 5 · 10 × a power of ten — the steps that produce labels
   /// people read without thinking.
@@ -305,6 +307,9 @@ String axisHm(double minutes) {
 
 /// One decimal — skin temperature, kilograms, pace.
 String axisFixed(double v) => displayFixed(v, 1);
+
+/// Two decimals, for a 0-1 ratio.
+String axisFixed2(double v) => displayFixed(v, 2);
 
 /// [axisInt] when the number is whole enough to be read that way, [axisFixed]
 /// otherwise. For prose rather than for a gridline: a spoken summary has no

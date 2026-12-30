@@ -1476,8 +1476,8 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
               ? axisHm
               : (spec.unit == 'steps' || spec.unit == 'kcal'
                   ? (v) => thousands(v)
-                  : spec.decimals != null
-                      ? (v) => _fmt(spec, v)
+                  : spec.decimals == 2
+                      ? axisFixed2
                       : (vals.every((v) => v.abs() >= 10) ? axisInt : axisFixed));
           // With a usual range the axis is scaled to the band, so a calm
           // month sits calmly inside it instead of filling the card.

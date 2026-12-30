@@ -244,6 +244,20 @@ void main() {
             closeTo(0.2, .2));
       });
 
+      test('a 0-1 ratio axis only draws gridlines two decimals can say', () {
+        for (final d in [
+          [0.03, 0.08],
+          [0.050, 0.058],
+        ]) {
+          final v = AxisSpec.of(d, format: axisFixed2)!.tickValues;
+          final labels = [for (final t in v) axisFixed2(t)];
+          for (var i = 0; i < v.length; i++) {
+            expect(double.parse(labels[i]), closeTo(v[i], 1e-9));
+          }
+          expect(labels.toSet().length, labels.length, reason: '$labels');
+        }
+      });
+
       test('an all-zero series never puts a negative number on a gridline', () {
         final s = AxisSpec.of(List.filled(7, 0.0))!;
         expect(s.min, 0);
