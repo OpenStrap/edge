@@ -59,6 +59,9 @@ Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin
   final calRes = await p.retrieveCalendars();
   if (!calRes.isSuccess) return unread;
   final cals = calRes.data!;
+  // DeviceCalendarPlugin() resets the zone to UTC, and iOS all-day events are
+  // read in it, so put the phone's zone back before any event is parsed.
+  await NotificationService.instance.ensureTimezone();
   final out = <({DateTime at, Map<String, Object?> json})>[];
   for (final c in cals) {
     final evRes = await p.retrieveEvents(c.id, RetrieveEventsParams(startDate: now, endDate: end));
