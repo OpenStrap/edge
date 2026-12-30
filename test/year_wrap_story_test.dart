@@ -1,6 +1,8 @@
 // Who gets which story, what is left out of it, and that every screen and card
 // holds together: long names, large text, all languages, reduced motion.
 
+import 'dart:ui' show PictureRecorder;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/day_label.dart';
@@ -9,6 +11,8 @@ import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_card.dart';
+import 'package:openstrap_edge/ui2/yearwrap/wrap_pen.dart';
+import 'package:openstrap_edge/ui2/yearwrap/wrap_pictures.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_screen.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_story.dart';
 import 'package:openstrap_edge/ui2/yearwrap/wrap_year.dart';
@@ -36,6 +40,16 @@ Widget player(WrapStory s, {int at = 0, bool still = true, double text = 1, Stri
           child: w!),
       home: WrapPlayer(s, start: at, key: ValueKey((s, at, text, lang))),
     );
+
+/// Counts the discs drawn in each colour.
+class _Coins extends Pen {
+  final drawn = <Color, int>{};
+  _Coins(super.c);
+
+  @override
+  void disc(double x, double y, double r, Color color) =>
+      drawn[color] = (drawn[color] ?? 0) + 1;
+}
 
 void main() {
   test('the window: 26 to 31 December, then January for the year before', () {
@@ -173,6 +187,38 @@ void main() {
     f.series['midsleep_sec']!['2026-05-01'] = -32400;
     final n = yearOf(f).firstNight!;
     expect((n.from, n.to), (900, 1380));
+  });
+
+  test('only a run before the longest sleep is followed by it', () {
+    String said(DateTime run) {
+      final f = fakePeople()['runner']!
+        ..workout('running', run, minutes: 170, meters: 30000);
+      // Asleep from 00:30 to 10:50 on 10 May.
+      f.series['tst_min']!['2026-05-10'] = 620;
+      f.series['sleep_onset_sec']!['2026-05-10'] = -12600;
+      f.series['midsleep_sec']!['2026-05-10'] = 6000;
+      final said = tell(yearOf(f))!.scenes.map((x) => x.headline).join(' ');
+      expect(said, contains('30 km'));
+      return said;
+    }
+
+    expect(said(DateTime(2026, 5, 9, 18)), contains('Then you slept'));
+    expect(said(DateTime(2026, 5, 10, 18)), isNot(contains('Then you slept')));
+  });
+
+  test('a coin is one time', () {
+    for (final (few, most) in [(7, 25), (14, 25), (15, 29), (7, 41), (3, 10)]) {
+      final pen = _Coins(Canvas(PictureRecorder()));
+      race(
+        v: [most, few],
+        cols: const [Color(0xFF00FF00), Color(0xFFFF0000)],
+        labels: const ['', ''],
+        winner: '',
+        look: Lane.coins,
+      )(pen, const Stage(400, 60, Color(0xFFFFFFFF), Color(0xFF000000)));
+      expect(pen.drawn[const Color(0xFFFF0000)], few, reason: '$few of $most');
+      expect(pen.drawn[const Color(0xFF000000)], most, reason: '$most');
+    }
   });
 
   test('a drink is never the food of the year', () {
