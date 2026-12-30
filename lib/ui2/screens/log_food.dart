@@ -422,7 +422,12 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     if (_portion.text == _lastPortion) return; // cursor move, not a text change
     _lastPortion = _portion.text;
     final p = _scanned;
-    final g = Typed.of(_portion.text).value;
+    final typed = Typed.of(_portion.text);
+    // Emptied on a reopened entry is back to the portion it was logged at,
+    // not to whatever digit was left before the last backspace.
+    final g = typed.blank && identical(p, _reopened)
+        ? _editing?.quantity
+        : typed.value;
     if (p == null || g == null) return;
     _fillFrom(p, g, keepTyped: true);
   }
@@ -832,10 +837,10 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // stay, the cached product may differ from them.
                   final same = identical(scan, _reopened);
                   // Cleared on a reopened entry is not changed: the boxes
-                  // still hold the figures for the last portion.
+                  // went back to its own portion (see _rescale).
                   final grams = scan == null
                       ? null
-                      : _num(_portion) ?? (same ? _filledG : null);
+                      : _num(_portion) ?? (same ? _editing?.quantity : null);
                   final keep = scan == null ||
                       (same &&
                           (_portion.text == _cleanPortion ||

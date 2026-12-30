@@ -237,10 +237,11 @@ void main() {
       sugarG: 9,
       source: FoodSource.barcode,
     );
-    // Cleared at once, then cleared after another portion was filled in.
-    for (final (typed, grams, sugar) in [
-      (<String>[], 33.0, 9.0),
-      (['66'], 66.0, 18.0),
+    // Cleared at once, by backspace, and after another portion was filled in.
+    for (final typed in [
+      <String>[],
+      ['3'],
+      ['66', '6'],
     ]) {
       await t.runAsync(() => NutritionDb.put(db, entry));
       await _pump(t, LogFoodSheet(key: UniqueKey(), entry: entry));
@@ -254,7 +255,7 @@ void main() {
       final e = (await t.runAsync(
               () => NutritionDb.entriesForDay(db, todayLabel())))!
           .single;
-      expect((e.quantity, e.sugarG), (grams, sugar));
+      expect((e.quantity, e.sugarG, e.kcal), (33.0, 9.0, 52.8));
       await t.runAsync(() => NutritionDb.delete(db, 'b1'));
       await t.pumpWidget(const SizedBox()); // Save closed the root route
     }
