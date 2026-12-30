@@ -157,9 +157,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
 
   bool _unlockDeferred = false;
 
-  /// The streak rolls over at midnight with no database change to say so, so it
-  /// is re-read when the app comes back to the foreground.
+  /// The streak and "This week" roll over at midnight with no database change
+  /// to say so, so they are re-read when the app comes back to the foreground.
   AppLifecycleListener? _lifecycle;
+
+  void _onRestart() {
+    if (_model.section(_model.key)?.about != _about) {
+      _load(LoadCause.lifecycle);
+    }
+    _loadStreak();
+  }
 
   /// Reads the streak, then offers the unlock sheet when a new tier was
   /// reached. A reload (a workout just saved) comes through here too.
@@ -1281,7 +1288,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onRestart: _loadStreak);
+    _lifecycle = AppLifecycleListener(onRestart: _onRestart);
     VitalsOnlyMode.instance.addListener(_onNoScores);
     FavoriteActivities.instance.addListener(_onFavorites);
     () async {
@@ -3069,7 +3076,8 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
       final rows = (await repo.getWorkouts(range: range))['workouts'];
       if (rows is List) {
         for (final r in rows) {
-          if (r is! Map) continue;
+          // A session still running is not a past one: no end, no stats yet.
+          if (r is! Map || r['status'] == 'live') continue;
           final ts = (r['start_ts'] as num?)?.toInt();
           if (ts == null) continue;
           // An unknown type keeps its own name: a scored import is saved

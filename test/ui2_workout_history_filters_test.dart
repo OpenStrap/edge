@@ -243,6 +243,19 @@ void main() {
     expect(_rows('Running'), 1);
   });
 
+  testWidgets('a session still running is not listed as a past one', (t) async {
+    await _mount(
+      t,
+      _RowsRepo([
+        {..._row('now', 'running', _daysAgo(0, 0)), 'status': 'live'},
+        {..._row('walk', 'walking', _daysAgo(0, 0)), 'status': 'done'},
+      ], const []),
+    );
+    expect(find.text('1 session'), findsOneWidget);
+    expect(_rows('Running'), 0);
+    expect(_rows('Walking'), 1);
+  });
+
   testWidgets('period and type chips narrow the list; a type survives an '
       'empty period', (t) async {
     final l = lookupAppLocalizations(const Locale('en'));

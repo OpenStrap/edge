@@ -151,12 +151,23 @@ class WidgetService {
   static bool isStale(TodayData t, {DateTime? now}) {
     final s = t.status;
     if (s == null) return false;
-    final day = _parseDay(s.overnightDay ?? s.activityDay ?? s.todayDay);
+    final day = _parseDay(_snapshotDay(s));
     if (day == null) return false;
     // Counted in calendar days, not elapsed hours: across a spring-forward
     // night two local midnights are only 47 h apart, which floors to one day
     // and kept a two-day-old snapshot looking fresh for a whole extra day.
     return calendarDaysBetween(day, now ?? DateTime.now()) > 1;
+  }
+
+  /// The newest day the snapshot has numbers for. A held-over night can be
+  /// days old while today's activity is current; [_heldOverWhy] already
+  /// refuses that night's figures.
+  static String? _snapshotDay(TodayStatus? s) {
+    final night = s?.overnightDay, activity = s?.activityDay;
+    if (night == null || activity == null) {
+      return night ?? activity ?? s?.todayDay;
+    }
+    return activity.compareTo(night) > 0 ? activity : night;
   }
 
   /// 'yyyy-mm-dd' → local midnight. Null for anything else.
@@ -364,10 +375,7 @@ class WidgetService {
       // clean current-day sync. Including it guarantees a new day always
       // pushes while keeping the within-day skip that is the point of the
       // gate.
-      final statusDay = t.status?.overnightDay ??
-          t.status?.activityDay ??
-          t.status?.todayDay ??
-          '';
+      final statusDay = _snapshotDay(t.status) ?? '';
 
       // THE THREE HOME RINGS, RESOLVED HERE. Recovery · Strain · Sleep, the
       // same trio and the same four states as `RingTrio` on Home. Resolved in

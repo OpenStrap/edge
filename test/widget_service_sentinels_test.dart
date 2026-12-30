@@ -778,6 +778,25 @@ void main() {
           isFalse);
     });
 
+    test('an old held-over night does not hide today\'s strain', () async {
+      final d = DateTime.now();
+      await WidgetService.push(TodayData.fromJson({
+        'daily': {'readiness': 74, 'strain': 9.1},
+        'sleep': {'duration_min': 437},
+        'status': {
+          'today_day': todayLabel(),
+          'activity_day': todayLabel(),
+          'overnight_day': label(DateTime(d.year, d.month, d.day - 2)),
+          'overnight_state': 'building',
+          'showing_prior_overnight': true,
+        },
+      }));
+      expect(written['has_data'], isTrue);
+      expect(written['strain'], 9.1);
+      expect(written['readiness'], -1);
+      expect(written['sleep_min'], -1);
+    });
+
     test('a stale snapshot is published with has_data false', () async {
       await WidgetService.push(at('2020-01-01'));
       expect(written['has_data'], isFalse);
