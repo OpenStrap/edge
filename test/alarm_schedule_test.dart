@@ -415,6 +415,40 @@ void main() {
     });
   });
 
+  group('tomorrowMorningAlarmMin', () {
+    // Friday 2026-03-06, 21:00.
+    final friday = DateTime(2026, 3, 6, 21);
+    const weekdays = AlarmItem(
+        id: 'w', hour: 7, minute: 0, weekdaysMask: kAlarmWeekdaysMask);
+    AlarmItem once(String date, int hour, [int minute = 0]) => AlarmItem(
+        id: '$date $hour', hour: hour, minute: minute, onceDate: date);
+
+    test('a weekday alarm counts the evening before, not on Friday', () {
+      expect(tomorrowMorningAlarmMin(const [weekdays], friday), isNull);
+      expect(
+          tomorrowMorningAlarmMin(const [weekdays], DateTime(2026, 3, 8, 21)),
+          7 * 60);
+    });
+
+    test('an alarm later today does not hide or replace the morning one', () {
+      final pill = once('2026-03-06', 23);
+      expect(tomorrowMorningAlarmMin([pill], friday), isNull);
+      expect(
+          tomorrowMorningAlarmMin([pill, once('2026-03-07', 6, 30)], friday),
+          6 * 60 + 30);
+    });
+
+    test('midnight is in, noon is out', () {
+      expect(tomorrowMorningAlarmMin([once('2026-03-07', 0)], friday), 0);
+      expect(tomorrowMorningAlarmMin([once('2026-03-07', 12)], friday), isNull);
+    });
+
+    test('the bedtime wraps across midnight both ways', () {
+      expect(bedtimeForAlarm(30, 510, 420), 1380); // 00:30/08:30 → 23:00
+      expect(bedtimeForAlarm(1410, 465, 540), 45); // 23:30/07:45 → 00:45
+    });
+  });
+
   group('unified AlarmItem model', () {
     // Monday 2026-12-14 09:00.
     final mon = DateTime(2026, 12, 14, 9, 0);

@@ -836,6 +836,26 @@ bool alarmsExpectTonight(List<AlarmItem> alarms, DateTime now) {
   return alarmArmsTonight(hit.at.millisecondsSinceEpoch ~/ 1000, now);
 }
 
+/// Minute of day of the first enabled alarm tomorrow morning (midnight to noon
+/// of the day after [now]), or null. Narrower than [alarmsExpectTonight]: an
+/// alarm later today, for a nap or a pill, does not end the night ahead.
+int? tomorrowMorningAlarmMin(List<AlarmItem> alarms, DateTime now) {
+  final midnight = DateTime(now.year, now.month, now.day + 1);
+  // nextAlarmHit is strictly after its start: step back to keep 00:00 itself.
+  final at = nextAlarmHit(
+          alarms, midnight.subtract(const Duration(milliseconds: 1)))
+      ?.at;
+  if (at == null || !at.isBefore(DateTime(now.year, now.month, now.day + 1, 12))) {
+    return null;
+  }
+  return at.hour * 60 + at.minute;
+}
+
+/// The learned bedtime moved to an alarm: the same time in bed, ending at
+/// [alarmMin] instead of [wakeMin]. Minutes of day.
+double bedtimeForAlarm(double bedtimeMin, double wakeMin, int alarmMin) =>
+    (bedtimeMin + alarmMin - wakeMin) % 1440;
+
 /// Whether two or more distinct future alarm times fall on the same local
 /// calendar day within the next 7 days — used to surface an honest note that
 /// the strap holds only one armed alarm at a time.
