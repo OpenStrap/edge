@@ -53,6 +53,7 @@ class NapsData {
     this.note,
     this.judged = false,
     this.rejected = const [],
+    this.pending = false,
   });
 
   final String? day;
@@ -76,10 +77,21 @@ class NapsData {
   /// reversible. A suppression nobody can see is one nobody can undo.
   final List<Map<String, dynamic>> rejected;
 
+  /// A nap detected on [day] still waits for an answer, so the day is not one
+  /// with nothing detected.
+  final bool pending;
+
   static Future<NapsData> load(LocalRepository repo, {String? want}) async {
     final days = await repo.availableDays();
     final day = pickDay(days, want, todayLabel()) ?? todayLabel();
     final d = await repo.getDayNaps(day);
+    var pending = false;
+    try {
+      pending = (await repo.pendingActivities()).any((s) =>
+          s.kind == ActivityKind.nap &&
+          dayLabelOf(DateTime.fromMillisecondsSinceEpoch(s.startTs * 1000)) ==
+              day);
+    } catch (_) {/* the list above says it could not load */}
     return NapsData(
       day: day,
       days: days,
@@ -94,6 +106,7 @@ class NapsData {
         for (final r in await LocalDb.napEdits(day))
           if (r['source'] == 'rejected') r,
       ],
+      pending: pending,
     );
   }
 }
@@ -343,15 +356,17 @@ class _NapsScreenState extends DetailState<NapsScreen, NapsData>
                     'This day has not been checked for naps.',
             icon: LucideIcons.circleHelp,
           )
-        else if (d.naps.isEmpty)
-          StatusCard(
-            l?.napsEmptyTitle ?? 'No naps on this day',
-            l?.napsEmptyBody ??
-                'Nothing on this day was still enough, for long enough, with the '
-                    'heart-rate dip that goes with sleeping through it.',
-            icon: LucideIcons.sun,
-          )
-        else ...[
+        else if (d.naps.isEmpty) ...[
+          // The card above is asking about a nap on this day.
+          if (!d.pending)
+            StatusCard(
+              l?.napsEmptyTitle ?? 'No naps on this day',
+              l?.napsEmptyBody ??
+                  'Nothing on this day was still enough, for long enough, with the '
+                      'heart-rate dip that goes with sleeping through it.',
+              icon: LucideIcons.sun,
+            ),
+        ] else ...[
           Surface(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

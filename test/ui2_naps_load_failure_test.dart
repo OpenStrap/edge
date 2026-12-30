@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/models/activity_suggestion.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -30,6 +31,26 @@ class _FlakyRepo extends LocalRepository {
       throw StateError('database is locked');
     }
     return const {'naps': [], 'nap_min': 0};
+  }
+}
+
+/// A judged day with no logged nap; the detector's nap starts on [startDay].
+class _PendingNapRepo extends _FlakyRepo {
+  _PendingNapRepo(this.startDay) : super(0);
+  final String startDay;
+
+  @override
+  Future<List<ActivitySuggestion>> pendingActivities() async {
+    final start =
+        DateTime.parse('${startDay}T14:00:00').millisecondsSinceEpoch ~/ 1000;
+    return [
+      ActivitySuggestion(
+          id: 'n1',
+          kind: ActivityKind.nap,
+          startTs: start,
+          endTs: start + 1800,
+          revision: 1),
+    ];
   }
 }
 
@@ -88,4 +109,17 @@ void main() {
     expect(find.text('This could not be read'), findsNothing);
     expect(find.text('No naps on this day'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  for (final (day, shown) in [
+    ('2026-10-01', findsNothing),
+    ('2026-09-30', findsOneWidget),
+  ]) {
+    testWidgets('a nap waiting for review on $day and the no-naps card',
+        (t) async {
+      await _pump(t, _PendingNapRepo(day));
+      expect(await _settle(t), isTrue);
+      expect(find.text('Log a nap'), findsOneWidget);
+      expect(find.text('No naps on this day'), shown);
+    });
+  }
 }

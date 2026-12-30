@@ -236,6 +236,20 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// meal twice under a fresh id.
   bool _writing = false;
 
+  /// Leaves this sheet and no other. Backing out while a write runs keeps the
+  /// State mounted through the exit transition, so a plain pop would take the
+  /// route underneath.
+  void _close() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      Navigator.of(context).pop(true);
+    } else {
+      Navigator.of(context).removeRoute(route, true);
+    }
+  }
+
   Future<void> _write(FoodEntry e) async {
     if (_writing) return;
     _writing = true;
@@ -256,7 +270,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
           'Not saved — the meal is still here. Try again.');
       return;
     }
-    if (mounted) Navigator.of(context).pop(true);
+    _close();
   }
 
   void _sayFailed(String Function(AppLocalizations?) text) {
@@ -285,7 +299,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
           'Not removed — the meal is still there. Try again.');
       return;
     }
-    if (mounted) Navigator.of(context).pop(true);
+    _close();
   }
 
   /// Epoch seconds for [_time] on [_date], or null when no time is set.
@@ -415,6 +429,12 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     _fillFrom(p, p.defaultPortionG);
   }
 
+  /// The grams an emptied portion box stands for: what a reopened entry was
+  /// logged at, or what a new scan was filled for.
+  double? get _blankPortion => identical(_scanned, _reopened)
+      ? _editing?.quantity
+      : _scanned?.defaultPortionG;
+
   /// The portion field changed, so the five numbers change with it. Only when
   /// a scan is what put them there — a typed number is the user's and is never
   /// overwritten.
@@ -423,11 +443,9 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     _lastPortion = _portion.text;
     final p = _scanned;
     final typed = Typed.of(_portion.text);
-    // Emptied on a reopened entry is back to the portion it was logged at,
-    // not to whatever digit was left before the last backspace.
-    final g = typed.blank && identical(p, _reopened)
-        ? _editing?.quantity
-        : typed.value;
+    // Emptied is back to the portion the boxes were first filled for, not to
+    // whatever digit was left before the last backspace.
+    final g = typed.blank ? _blankPortion : typed.value;
     if (p == null || g == null) return;
     _fillFrom(p, g, keepTyped: true);
   }
@@ -836,11 +854,10 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // Same product, same portion: the entry's own figures
                   // stay, the cached product may differ from them.
                   final same = identical(scan, _reopened);
-                  // Cleared on a reopened entry is not changed: the boxes
-                  // went back to its own portion (see _rescale).
-                  final grams = scan == null
-                      ? null
-                      : _num(_portion) ?? (same ? _editing?.quantity : null);
+                  // Cleared is not changed: the boxes went back to the
+                  // portion they were filled for (see _rescale).
+                  final grams =
+                      scan == null ? null : _num(_portion) ?? _blankPortion;
                   final keep = scan == null ||
                       (same &&
                           (_portion.text == _cleanPortion ||
@@ -879,9 +896,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       ironMg: scaled(o?.ironMg, o?.ironMg),
                       calciumMg: scaled(o?.calciumMg, o?.calciumMg),
                       note: o?.note ?? '',
-                      source: scan == null
-                          ? FoodSource.manual
-                          : FoodSource.barcode,
+                      // A scanned entry whose product is not cached here is
+                      // still a scanned entry.
+                      source: scan != null || o?.source == FoodSource.barcode
+                          ? FoodSource.barcode
+                          : FoodSource.manual,
                       kcal: _num(_kcal),
                       proteinG: _num(_protein),
                       carbsG: _num(_carbs),

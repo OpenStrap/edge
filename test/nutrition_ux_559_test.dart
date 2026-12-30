@@ -3,6 +3,7 @@
 // edited rather than only deleted, and today's protein against its target.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -15,10 +16,12 @@ import 'package:openstrap_edge/data/nutrition_store.dart';
 import 'package:openstrap_edge/data/off_lookup.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/journal_compose.dart'
     show OsTextField;
 import 'package:openstrap_edge/ui2/screens/log_food.dart';
 import 'package:openstrap_edge/ui2/screens/nutrition_screen.dart';
+import 'package:openstrap_edge/scan/barcode_reader.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 FoodEntry _e(String id, String label,
@@ -259,6 +262,115 @@ void main() {
       await t.runAsync(() => NutritionDb.delete(db, 'b1'));
       await t.pumpWidget(const SizedBox()); // Save closed the root route
     }
+  });
+
+  testWidgets('clearing Portion on a new scan goes back to the filled portion',
+      (t) async {
+    // No camera here: permission reads as denied, the streams stay silent.
+    for (final ch in ['method', 'event', 'deviceOrientation']) {
+      final channel = MethodChannel('dev.steenbakker.mobile_scanner/scanner/$ch');
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          (call) async => switch (call.method) {
+                'state' => 2,
+                'request' => false,
+                _ => null,
+              });
+      addTearDown(() => t.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null));
+    }
+    await t.runAsync(() async {
+      await Prefs.reload();
+      await NutritionDb.putFoodDef(
+          db,
+          const OffProduct(barcode: '123', label: 'Bar', kcal: 500, sugarG: 30)
+              .toDefRow());
+    });
+    await _pump(t, const LogFoodSheet());
+    await t.tap(find.text('Add the numbers'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Scan a barcode'));
+    await t.tap(find.text('Scan a barcode'));
+    await t.pump(const Duration(seconds: 1));
+    t
+        .widget<BarcodeReaderWidget>(find.byType(BarcodeReaderWidget))
+        .onDetect('123');
+    await _settle(t);
+    expect(t.widget<TextField>(_field('Portion (g)')).controller!.text, '100');
+
+    for (final v in ['10', '1', '']) {
+      await t.enterText(_field('Portion (g)'), v);
+      await t.pump();
+    }
+    expect(t.widget<TextField>(_field('Energy (kcal)')).controller!.text, '500');
+    await t.ensureVisible(find.text('Save'));
+    await t.tap(find.text('Save'));
+    await _settle(t);
+    final e = (await t.runAsync(
+            () => NutritionDb.entriesForDay(db, todayLabel())))!
+        .single;
+    expect((e.quantity, e.kcal, e.sugarG), (100.0, 500.0, 30.0));
+  });
+
+  testWidgets('a scanned entry with no cached product stays a scanned entry',
+      (t) async {
+    final entry = FoodEntry(
+      id: 'b1',
+      date: todayLabel(),
+      meal: 'lunch',
+      label: 'Bar',
+      foodKey: '123',
+      quantity: 33,
+      kcal: 52.8,
+      source: FoodSource.barcode,
+    );
+    await t.runAsync(() => NutritionDb.put(db, entry));
+    await _pump(t, LogFoodSheet(entry: entry));
+    await t.tap(find.text('Dinner'));
+    await t.pump();
+    await t.ensureVisible(find.text('Save'));
+    await t.tap(find.text('Save'));
+    await _settle(t);
+    final e = (await t.runAsync(
+            () => NutritionDb.entriesForDay(db, todayLabel())))!
+        .single;
+    expect((e.meal, e.source, e.foodKey, e.quantity),
+        ('dinner', FoodSource.barcode, '123', 33.0));
+  });
+
+  testWidgets('backing out while a save runs closes only the sheet', (t) async {
+    await _pump(
+        t,
+        Builder(
+            builder: (c) => TextButton(
+                onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(
+                    builder: (_) => Scaffold(
+                        body: Builder(
+                            builder: (c) => TextButton(
+                                onPressed: () =>
+                                    LogFoodSheet.show(c, meal: 'lunch'),
+                                child: const Text('open sheet')))))),
+                child: const Text('open page'))));
+    await t.tap(find.text('open page'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('open sheet'));
+    await _settle(t);
+
+    await t.tap(find.text('I ate lunch'));
+    await t.binding.handlePopRoute();
+    await t.pump();
+    // The write lands while the sheet is still on its way out.
+    await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await t.pump();
+    expect(find.byType(LogFoodSheet), findsOneWidget);
+    await _settle(t);
+
+    expect(find.byType(LogFoodSheet), findsNothing);
+    expect(find.text('open sheet'), findsOneWidget);
+    expect(
+        await t.runAsync(() => NutritionDb.entriesForDay(db, todayLabel())),
+        hasLength(1));
   });
 
   testWidgets('an entry is edited from the Today tab, not just deleted',
