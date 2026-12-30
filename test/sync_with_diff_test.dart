@@ -96,6 +96,34 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  testWidgets('a tap during a sync no tap started is told to wait', (t) async {
+    late BuildContext ctx;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(body: Builder(builder: (c) {
+        ctx = c;
+        return const SizedBox();
+      })),
+    ));
+    var busy = true, calls = 0;
+    Future<void> tap() => syncWith(ctx,
+        start: (_) => 'go',
+        busy: () => busy,
+        sync: () async {
+          calls++;
+          return true;
+        },
+        fail: (_) => 'failed');
+    await tap();
+    await t.pump();
+    expect(calls, 0);
+    expect(_text(t), startsWith('A sync is still running'));
+    // The refused tap leaves nothing behind that blocks the next one.
+    busy = false;
+    await tap();
+    expect(calls, 1);
+    await t.pumpAndSettle();
+  });
+
   testWidgets('the end of a sync leaves another screen\'s message up',
       (t) async {
     late BuildContext ctx;

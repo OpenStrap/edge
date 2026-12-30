@@ -2306,7 +2306,9 @@ class _DeviceDetailState extends State<DeviceDetail> {
         'pebble' => () => _syncPebble(c),
         'polar_loop' => () => _syncPolarLoop(c),
         'colmi' => () => _syncColmiRing(c),
-        'helio_strap' => () => _syncSensor(c, HelioStrapLink, HelioStrapLink.instance.sync),
+        'helio_strap' => () => _syncSensor(
+            c, HelioStrapLink, HelioStrapLink.instance.sync,
+            busy: () => HelioStrapLink.instance.fetching),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
           () => _syncSensor(c, s.family, () async {
                 // The row's own remote id: a bare sync() picks the active
@@ -2345,7 +2347,8 @@ String forgetSensorBody(AppLocalizations? l, String? adapterId) =>
 /// the [fail] sentence. [fail] runs AFTER the await so it can read post-sync
 /// link state, and [AppLocalizations] is captured before it, as the
 /// per-family handlers did. [target] is the link: a second tap on the same
-/// one is told to wait, another link's still runs.
+/// one is told to wait, another link's still runs. [busy] says the same of a
+/// sync no tap started.
 @visibleForTesting
 Future<void> syncWith(
   BuildContext c, {
@@ -2353,10 +2356,11 @@ Future<void> syncWith(
   required Future<bool> Function() sync,
   required String Function(AppLocalizations?) fail,
   Object? target,
+  bool Function()? busy,
 }) async {
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
-  if (!_manualSyncs.add(target)) {
+  if ((busy?.call() ?? false) || !_manualSyncs.add(target)) {
     // Two devices can share a link, so this tap may be for one that is not
     // syncing. The first run reports its own result.
     messenger
@@ -2456,6 +2460,7 @@ Future<void> _syncCorosWatch(BuildContext c) => syncWith(c,
 Future<void> _syncGarminWatch(BuildContext c) => syncWith(c,
     start: (_) => uiText(c, 'Syncing…'),
     target: GarminLink,
+    busy: () => GarminLink.instance.fetching,
     sync: () => GarminLink.instance.sync(),
     fail: _watchFail);
 
@@ -2501,9 +2506,11 @@ Future<void> _syncPolarLoop(BuildContext c) => syncWith(c,
 /// Any other paired sensor family: [_syncRing]'s promise without the
 /// ring-specific wording, a thermometer is not a ring.
 Future<void> _syncSensor(
-        BuildContext c, Object? target, Future<bool> Function() sync) =>
+        BuildContext c, Object? target, Future<bool> Function() sync,
+        {bool Function()? busy}) =>
     syncWith(c,
         target: target,
+        busy: busy,
         start: (l) => l?.devicesSyncingTheSensor ?? 'Syncing the sensor…',
         sync: sync,
         fail: (l) =>

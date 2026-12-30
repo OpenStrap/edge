@@ -139,6 +139,9 @@ class GarminLink {
   /// files are in.
   Future<bool> sync() => _night.sync();
 
+  /// [NightStream.fetching].
+  bool get fetching => _night.fetching;
+
   /// Has tonight's recording start by itself ([NightStream.arm]).
   Future<void> armNight() => _night.arm();
 
