@@ -11,7 +11,7 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
-import '../ui2.dart' show RevisionReload, C, F, P, Section, Surface, ZoneRows;
+import '../ui2.dart' show RevisionReload, C, F, Motion, P, Section, Surface, ZoneRows;
 
 /// Only read the day's data when the For you list reaches this section.
 /// An unavailable planner must not block the weekly training load.
@@ -159,7 +159,7 @@ class _StrainPlannerState extends State<StrainPlanner> {
     super.initState();
     _day = todayLabel();
     _restore();
-    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+    _timer = Timer.periodic(Motion.strainPlannerTick, (_) {
       if (mounted) {
         setState(() {});
         if (todayLabel() != _day) unawaited(widget.refresh());
