@@ -392,6 +392,44 @@ class SleepData {
     return null;
   }
 
+  /// [timeline] with the part of the night before midnight in front. A day's
+  /// lanes start at its own midnight; a night that began earlier has its first
+  /// hours on the day before. Not skin temperature: each day's line is a
+  /// difference from that day's own median, so two days don't join.
+  static Future<Map<String, dynamic>> _withEveningBefore(LocalRepository repo,
+      Map<String, dynamic> timeline, Object? onset) async {
+    final start = timeline['day_start'];
+    if (start is! num || onset is! num || onset >= start) return timeline;
+    final d = DateTime.fromMillisecondsSinceEpoch(start.toInt() * 1000);
+    final evening = dayLabelOf(DateTime(d.year, d.month, d.day - 1));
+    final Map<String, dynamic> before;
+    try {
+      before = await repo.getDayTimeline(evening);
+    } catch (e) {
+      debugPrint('sleep detail: evening before not read: $e');
+      return timeline;
+    }
+    if (before['date'] != evening) return timeline;
+    List<Object?> joined(String key) {
+      final own = timeline[key] is List ? timeline[key] as List : const [];
+      // The sleep-only HRV line already starts at the onset.
+      final end = switch (own.firstOrNull) {
+        {'t': final num first} when first < start => first,
+        _ => start,
+      };
+      return [
+        for (final e in before[key] is List ? before[key] as List : const [])
+          if (e is Map && e['t'] is num && e['t'] >= onset && e['t'] < end) e,
+        ...own,
+      ];
+    }
+
+    return {
+      ...timeline,
+      for (final key in const ['hr', 'hrv', 'resp']) key: joined(key),
+    };
+  }
+
   static Future<SleepData> load(LocalRepository repo, {String? want,
     void Function(SleepSection, SleepData)? onSection,
     void Function(SleepSection)? onSectionFailed,
@@ -430,7 +468,8 @@ class SleepData {
       } on UnimplementedError {
         // A repository without per-device nights: ours only.
       }
-      timeline = await repo.getDayTimeline(day);
+      timeline = await _withEveningBefore(
+          repo, await repo.getDayTimeline(day), night['onset_ts']);
     } catch (_) {
       if (onSectionFailed == null) rethrow;
       signalsFailed = true;
@@ -1469,12 +1508,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       key,
       () async {
         final app = context.read<AppState>();
-        await app.setSleepOverride(key, newOnset, newWake,
+        final rederived = await app.setSleepOverride(key, newOnset, newWake,
             requireSubstrate: requireSubstrate,
         );
         // Not for a live tap: its day never held a row, and may hold another night's.
         if (key != day && moveFromDay) await app.clearSleepOverride(day);
-        return null;
+        return rederived;
       },
       applied: (n) =>
           n['sleep_source'] == 'manual' &&
@@ -1777,7 +1816,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ),
           ),
         ],
-        if (_shape(c, d) case final shape?) ...[
+        // Counted by our own staging, so not under another device's.
+        if (_shape(c, d) case final shape? when device == null) ...[
           const SizedBox(height: S.x2),
           _values(Figure(shape, section: SleepSection.night, style: F.over.copyWith(color: p.ink3, height: 1.5)),
             ),
