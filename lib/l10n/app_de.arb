@@ -9,6 +9,13 @@
   "plannerTime": "Die letzte Messung liegt außerhalb des heutigen Zeitraums. Die Schätzungen erscheinen mit der nächsten aktuellen Messung.",
   "plannerTarget": "Strain-Ziel",
   "plannerAsOf": "Messwerte bis {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "plannerCalibrating": "Basiswert wird noch kalibriert",
   "plannerStale": "Zum Einbeziehen neuer Aktivitäten synchronisieren.",
   "plannerCoach": "Coach",

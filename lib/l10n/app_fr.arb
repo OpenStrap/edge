@@ -9,6 +9,13 @@
   "plannerTime": "La dernière mesure se situe en dehors de la journée en cours. Les estimations reprendront à la prochaine mesure valide.",
   "plannerTarget": "Objectif d’effort",
   "plannerAsOf": "Mesures jusqu’à {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "plannerCalibrating": "Étalonnage de la référence en cours",
   "plannerStale": "Synchronisez pour inclure les activités récentes.",
   "plannerCoach": "Coach",

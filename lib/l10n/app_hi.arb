@@ -9,6 +9,13 @@
   "plannerTime": "आखिरी रीडिंग आज की समय सीमा से बाहर है। नई रीडिंग मिलने पर अनुमान फिर दिखेंगे।",
   "plannerTarget": "स्ट्रेन लक्ष्य",
   "plannerAsOf": "{time} तक की रीडिंग के आधार पर",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "plannerCalibrating": "बेसलाइन अभी तय हो रही है",
   "plannerStale": "हाल की गतिविधि शामिल करने के लिए सिंक करें।",
   "plannerCoach": "कोच",

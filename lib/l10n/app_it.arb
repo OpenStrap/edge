@@ -9,6 +9,13 @@
   "plannerTime": "L’ultima lettura è al di fuori della giornata odierna. Le stime riprenderanno con una lettura aggiornata.",
   "plannerTarget": "Obiettivo di sforzo",
   "plannerAsOf": "Letture fino alle {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "plannerCalibrating": "Calibrazione del valore di riferimento in corso",
   "plannerStale": "Sincronizza per includere le attività più recenti.",
   "plannerCoach": "Coach",

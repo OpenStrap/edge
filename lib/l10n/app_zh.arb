@@ -9,6 +9,13 @@
   "plannerTime": "最近一次读数不在今天的时间范围内。收到当前读数后将恢复估算。",
   "plannerTarget": "消耗目标",
   "plannerAsOf": "基于截至 {time} 的读数",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "plannerCalibrating": "基线仍在校准中",
   "plannerStale": "同步后将计入最近的活动。",
   "plannerCoach": "教练",
