@@ -789,6 +789,33 @@ void main() {
           hasLength(1));
     });
 
+    test('a late plug-in warns again if the band comes off still low',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 4);
+      await a.settled;
+      expect(lowShown(), 1);
+      now = now.add(const Duration(minutes: 40));
+      final on = ago(const Duration(minutes: 20));
+      a.onDeviceState(batteryPct: 6, charging: true, chargingTs: on);
+      now = now.add(const Duration(minutes: 2));
+      final off = ago(Duration.zero);
+      a.onDeviceState(batteryPct: 8, charging: false, chargingTs: off);
+      await a.settled;
+      expect(lowShown(), 2);
+
+      // The strap re-sends that ended session: no new alert, and the card
+      // that is telling the truth stays.
+      sink.cancelled.clear();
+      for (final d in [a, alerts()]) {
+        d.onDeviceState(batteryPct: 8, charging: true, chargingTs: on);
+        d.onDeviceState(batteryPct: 8, charging: false, chargingTs: off);
+        await d.settled;
+      }
+      expect(lowShown(), 2);
+      expect(sink.cancelled, isNot(contains(NotificationService.idLowBattery)));
+    });
+
     test('a plug-in inside the untimed cooldown still clears the low card',
         () async {
       final a = alerts();

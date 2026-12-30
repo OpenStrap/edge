@@ -6044,6 +6044,8 @@ class AppState extends ChangeNotifier {
         // authorization prompt with no foreground scene to show it in is a
         // prompt the user never sees and cannot answer.
         allowPermissionPrompt: false,
+        // The plug-in clears this card once; one posted after it would stay.
+        stillWanted: () => device.charging != true,
       );
     } catch (e) {
       // A forecast is a nicety; it must never take down the state update that

@@ -93,7 +93,7 @@ const _mustStay = {
   'ui.load_memory.v1',
   'onboard.completed', 'onboard.skipped_pairing', 'onboard.saw_profile_setup',
   'device_alerts.low_armed', 'device_alerts.low_armed_mask',
-  'device_alerts.on_charger_since',
+  'device_alerts.on_charger_at', 'device_alerts.off_charger_at',
   'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
   'paired_worn_on', 'ble.ask_add_pending',
@@ -151,7 +151,7 @@ const _indirectKeys = <String, List<String>>{
   'lib/notify/device_alerts.dart:key': [
     'device_alerts.last_charge_event_ts', 'device_alerts.last_charge_wall_sec',
     'device_alerts.charge_shown_day', 'device_alerts.low_armed_mask',
-    'device_alerts.on_charger_since'],
+    'device_alerts.on_charger_at', 'device_alerts.off_charger_at'],
   'lib/notify/notification_center.dart:prefsKey': [
     'last_recovery_notif_day', 'last_stepgoal_day'],
   'lib/health/health_import_state.dart:what.key': [
