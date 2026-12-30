@@ -615,7 +615,8 @@ class CoachActions {
       db,
       MedDef(
         key: key,
-        label: name,
+        // Matched by key or by label in any case: the stored name stays.
+        label: existing?.label ?? name,
         doseValue: dose ?? existing?.doseValue,
         doseUnit: str(a['dose_unit']).isEmpty
             ? (existing?.doseUnit ?? '')
@@ -633,7 +634,7 @@ class CoachActions {
     );
     return jsonEncode({
       'saved': true,
-      'name': name,
+      'name': existing?.label ?? name,
       'weekdays': days,
     });
   }

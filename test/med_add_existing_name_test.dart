@@ -5,6 +5,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/coach/coach_actions.dart';
 import 'package:openstrap_edge/data/med_store.dart';
 
 void main() {
@@ -49,6 +50,18 @@ void main() {
     expect(after.kind, 'supplement');
     expect(after.note, 'with food');
     expect(after.createdAt, before.createdAt);
+  });
+
+  test('the coach adding a dose does not rename the medication', () async {
+    await MedDb.addScheduledTime(db, 'Vitamin D', const MedSchedule(480, []));
+    for (final (name, time) in [('vitamin d', '20:00'), ('Vitamin-D', '21:00')]) {
+      final out = await CoachActions.addMedication(
+          db, {'name': name, 'time': time});
+      expect(out, contains('"name":"Vitamin D"'));
+    }
+    final med = (await MedDb.defs(db, activeOnly: false)).single;
+    expect(med.label, 'Vitamin D');
+    expect([for (final s in med.schedule) s.minuteOfDay], [480, 1200, 1260]);
   });
 
   test(

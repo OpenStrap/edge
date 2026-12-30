@@ -7318,6 +7318,7 @@ class LocalDb {
     await db.execute('''
       CREATE VIEW IF NOT EXISTS v_metric AS
       SELECT date, key, value FROM metric_series
+      WHERE key <> 'spo2' OR (key = 'spo2'${_validSql('spo2')})
     ''');
     // One row per day, common scalars pivoted from metric_series (no JSON path
     // drift; metric_series is the canonical scalar store).
@@ -18292,6 +18293,9 @@ class LocalDb {
         whereArgs: [id],
       );
       if (n > 0) {
+        // Cut from the old window too; a re-score writes them again.
+        await tx.delete('workout_split',
+            where: 'session_id = ?', whereArgs: [id]);
         await ActivityStore.supersede(tx, ActivityKind.workout, startTs,
             endTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000);
       }
@@ -18530,9 +18534,11 @@ class LocalDb {
               'WHERE date >= ? AND date <= ? GROUP BY label, date',
               [from, to]),
           breathing: await db.rawQuery(
-              'SELECT started_at, seconds FROM breathing_session '
+              // Stored in milliseconds, unlike the rest; served in seconds.
+              'SELECT started_at / 1000 AS started_at, seconds '
+              'FROM breathing_session '
               'WHERE started_at >= ? AND started_at < ?',
-              span),
+              [fromTs * 1000, toTs * 1000]),
         );
       });
 

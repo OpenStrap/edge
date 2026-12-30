@@ -3431,12 +3431,18 @@ class LocalRepositoryImpl extends LocalRepository {
     //
     // A retimed session keeps its id, so the OLD row is replaced rather than
     // orphaned — including its GPS route, which still belongs to it.
-    Future<Map<String, dynamic>> write() => _writeManualSession(
-          startTs: startTs,
-          endTs: endTs,
-          existing: existing,
-          validateAgainstId: id,
-        );
+    Future<Map<String, dynamic>> write() async {
+      final res = await _writeManualSession(
+        startTs: startTs,
+        endTs: endTs,
+        existing: existing,
+        validateAgainstId: id,
+      );
+      // The km splits were cut from the old window. The rescore, due now that
+      // the trace is gone, writes them again.
+      await LocalDb.putWorkoutSplits(id, const []);
+      return res;
+    }
     final oldStart = (existing['start_ts'] as num?)?.toInt();
     final oldEnd = (existing['end_ts'] as num?)?.toInt();
     if (oldStart != null && oldEnd != null) {
@@ -4191,9 +4197,11 @@ class LocalRepositoryImpl extends LocalRepository {
   ) async {
     try {
       if (!await LocalDb.sessionHasRoute(id)) return;
-      final rows = await LocalDb.routePoints(id);
-      if (rows.length < 2) return;
-      final points = [for (final r in rows) RoutePoint.fromRow(r)];
+      final points = await _sessionRoutePoints(id);
+      if (points == null) {
+        await LocalDb.putWorkoutSplits(id, const []);
+        return;
+      }
       final hr = [
         for (final r in hrRows)
           HrSample(
