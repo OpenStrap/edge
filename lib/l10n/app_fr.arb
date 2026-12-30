@@ -3678,7 +3678,7 @@
   "supplementYouVeBeenStillForbb79a9": "Vous n’avez pas bougé depuis environ deux heures.",
   "supplementYourAgeIsNotOn9fe209": "Votre âge n’est pas renseigné, et cette valeur en dépend.",
   "supplementYourBandHasnTSynced0a4dfd": "Votre bracelet ne s’est pas synchronisé depuis un moment",
-  "supplementYourBeatToBeatPatternfed8f0": "Votre rythme entre battements semblait irrégulier aujourd’hui. C’est un dépistage, pas un diagnostic : consultez un médecin si vous avez des symptômes.",
+  "supplementYourBeatToBeatPatternfed8f0": "Votre rythme entre battements semblait irrégulier. C’est un dépistage, pas un diagnostic : consultez un médecin si vous avez des symptômes.",
   "supplementYourHeightIsNotOn733908": "Votre taille n’est pas renseignée, et cette valeur en dépend.",
   "supplementYourMorningBriefingIsReadydd0ae8": "Votre bilan du matin est prêt",
   "supplementYourNightlySignalsDeviateFromc8d20a": "Vos signaux nocturnes s’écartent de votre habitude.",

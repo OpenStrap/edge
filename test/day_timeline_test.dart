@@ -9,16 +9,55 @@ import 'dart:ui' show SemanticsAction, Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
+import 'package:openstrap_edge/data/local_repository_impl.dart';
+import 'package:openstrap_edge/data/med_store.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
 import 'package:openstrap_edge/ui2/screens/day_timeline.dart';
 import 'package:openstrap_edge/ui2/screens/home_screen.dart' show clockOfTs;
 import 'package:openstrap_edge/ui2/ui2.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 final int _day = DateTime(2026, 8, 14).millisecondsSinceEpoch ~/ 1000;
 int _at(int h, [int m = 0]) => _day + h * 3600 + m * 60;
 
 void main() {
+  test('a dose marked on a later day is listed without a time', () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDb.dbName = 'day_timeline_test.db';
+    final path = p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName);
+    await databaseFactory.deleteDatabase(path);
+    addTearDown(() async {
+      await LocalDb.close();
+      await databaseFactory.deleteDatabase(path);
+    });
+    final db = await LocalDb.instance;
+    await MedDb.putDef(
+        db,
+        const MedDef(
+            key: 'd', label: 'Vitamin D', schedule: [MedSchedule(1260, [])]));
+    Future<void> dose(String date, int slot, int takenTs) async {
+      await MedDb.mark(db,
+          medKey: 'd', date: date, slotMin: slot, taken: true);
+      await db.update('med_dose', {'taken_ts': takenTs},
+          where: 'date = ? AND slot_min = ?', whereArgs: [date, slot]);
+    }
+
+    await dose('2026-08-14', 480, _at(8));
+    await dose('2026-08-14', 1260, _at(32)); // 08:00 the next morning
+    final d =
+        await TimelineData.load(LocalRepositoryImpl(getProfileMap: () => null), want: '2026-08-14');
+    expect([
+      for (final m in d.moments)
+        if (m.title == 'Vitamin D') m.at,
+    ], [_at(8)]);
+    expect([for (final n in d.notes) (n.title, n.detail)],
+        [('Vitamin D', 'taken')]);
+  });
+
   group('the day timeline places only what carries a clock', () {
     test('everything is ordered by time and nothing else', () {
       final m = dayMoments(

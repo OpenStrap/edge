@@ -770,10 +770,7 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   /// is under two complete cycles, and a shape drawn on one is a shape drawn on
   /// nothing.
   _Shape? _symptomShape(CycleData d) {
-    final starts = <DateTime>[
-      for (final l in d.logs)
-        if (l['kind'] == 'start') ?_parse(l['date'] as String? ?? ''),
-    ]..sort();
+    final starts = startDates(d);
     if (starts.length < 3) return null;
 
     final daysByWeek = List<int>.filled(4, 0);
@@ -951,11 +948,18 @@ int _completedCycles(CycleData d) {
   return n <= 1 ? 0 : n - 1;
 }
 
-/// Every logged start, oldest first.
-List<DateTime> startDates(CycleData d) => <DateTime>[
-  for (final l in d.logs)
-    if (l['kind'] == 'start') ?_parse(l['date'] as String? ?? ''),
-]..sort();
+/// Every logged start, oldest first. A start dated after today is a mistyped
+/// date, not a period that happened; `getCycle` leaves it out of `cycle_index`
+/// too, and the two have to agree.
+List<DateTime> startDates(CycleData d) {
+  final today = todayLabel();
+  return <DateTime>[
+    for (final l in d.logs)
+      if (l['kind'] == 'start' &&
+          (l['date'] as String? ?? '').compareTo(today) <= 0)
+        ?_parse(l['date'] as String? ?? ''),
+  ]..sort();
+}
 
 /// Consecutive gaps between logged starts, in days, oldest first.
 List<int> cycleGaps(List<DateTime> s) => [

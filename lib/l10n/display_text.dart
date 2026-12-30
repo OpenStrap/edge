@@ -774,7 +774,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Your band hasn't synced in a while" =>
       l.supplementYourBandHasnTSynced0a4dfd,
     "Your athlete type changed" => l.atypeChangedTitle,
-    "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
+    "Your beat-to-beat pattern looked irregular. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
       l.supplementYourBeatToBeatPatternfed8f0,
     "Your height is not on file, and this is worked out from it." =>
       l.supplementYourHeightIsNotOn733908,

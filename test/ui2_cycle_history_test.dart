@@ -70,6 +70,12 @@ void main() {
     });
   });
 
+  test('a start dated after today is not a cycle yet', () {
+    final d = _data(['2026-01-01', '2026-01-29', '2999-01-01'], const {});
+    expect(startDates(d), [DateTime(2026, 1, 1), DateTime(2026, 1, 29)]);
+    expect(d.logs, hasLength(3)); // still listed, so it can be deleted
+  });
+
   group('cycleGaps', () {
     test('consecutive gaps, oldest first — one fewer than the starts', () {
       final gaps = cycleGaps(

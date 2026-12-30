@@ -14227,7 +14227,7 @@
   "@supplementYourBandHasnTSynced0a4dfd": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYourBeatToBeatPatternfed8f0": "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms.",
+  "supplementYourBeatToBeatPatternfed8f0": "Your beat-to-beat pattern looked irregular. This is a screen, not a diagnosis — see a clinician if you have symptoms.",
   "@supplementYourBeatToBeatPatternfed8f0": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },

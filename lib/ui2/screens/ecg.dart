@@ -767,6 +767,9 @@ class EcgCaptureBody extends StatelessWidget {
           'disconnected' =>
             l?.ecgFailedDisconnected ?? 'The band disconnected.',
           'timeout' => l?.ecgFailedTimeout ?? 'No result within two minutes.',
+          // The phone failed to store something; the band did nothing wrong.
+          'save' || 'guard' =>
+            l?.wellnessCouldNotSave ?? 'Could not save. Try again.',
           'cancelled' || 'paused' || null => '',
           _ =>
             l?.ecgFailedNotAccepted ??
