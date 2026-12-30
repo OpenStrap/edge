@@ -388,6 +388,22 @@ void main() {
       }));
     }
 
+    test('a refused follow-up request while the band is still ahead is not a '
+        'finished sync', syncCase((rig, timers) async {
+      await _open(rig);
+      rig.engine.newestTs = 1800000000;
+      await LocalDb.setCursor('rec_ts_hw', '1700000000');
+      rig.engine.onRunSync = () => LocalDb.setCursor('rec_ts_hw', '1700000500');
+      // The second report is the first task's COMPLETE: no request went out.
+      rig.engine.offloading = false;
+      rig.engine.syncScript
+          .addAll([SyncReport(5, 1, true), SyncReport(0, 0, true)]);
+      final sync = rig.app.syncNow();
+      await finishSave(rig, timers);
+      await expectLater(sync, throwsA(isA<ManualSyncIncomplete>()));
+      expect(rig.engine.count('runSync'), 2);
+    }));
+
     test('a burst already in flight is awaited, not joined by a second pull: '
         'the engine is not asked and the heavy derive follows',
         syncCase((rig, timers) async {

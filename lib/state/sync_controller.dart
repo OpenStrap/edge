@@ -405,8 +405,12 @@ class SyncController {
       // read frontierAfter too).
       final frontierBefore = await LocalDb.getCursorInt('rec_ts_hw');
       final dropsBefore = engine.historyGateDrops;
+      // A refused request leaves no task of its own: the report below then
+      // still carries the previous task's `complete`.
+      var asked = true;
       if (kickFirst || i > 0) {
         await engine.requestHistorySync();
+        asked = engine.offloadActive;
       }
       kickFirst = false;
       final report = await engine.runSync(
@@ -472,9 +476,11 @@ class SyncController {
         continue;
       }
       if (report.batches == 0) {
-        // Nothing more is coming: the band's own COMPLETE decides, not how far
-        // its newest timestamp is ahead.
-        total = SyncReport(total.records, total.batches, report.complete);
+        // Nothing more is coming: this task's own COMPLETE decides, not how far
+        // the band's newest timestamp is ahead.
+        if (asked) {
+          total = SyncReport(total.records, total.batches, report.complete);
+        }
         _log('Backfill stop — no batch ACKs; trim did not advance.');
         break;
       }
