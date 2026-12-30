@@ -111,6 +111,10 @@ class SyncController {
   final Future<void> Function() _refreshActivityReviews;
 
   int? lastRecTs;
+
+  /// History bursts that finished with everything the band had, whoever asked
+  /// for them. Home drops an old failed Sync when it moves.
+  int completedSyncs = 0;
   bool busy = false;
   Completer<void>? _busyFinished;
   bool _keepAlive = false;
@@ -529,6 +533,10 @@ class SyncController {
         'Backfill continuation ${i + 1}/$maxSessions — '
         'frontier still behind strap newest ($strapNewest > $frontierAfter).',
       );
+    }
+    if (total.complete && !_isDisposed) {
+      completedSyncs++;
+      _notify();
     }
     return total;
   }

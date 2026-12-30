@@ -8451,6 +8451,7 @@ class AppState extends ChangeNotifier {
   String get status => _sync.status;
   DateTime? get lastDataAt => _sync.lastDataAt;
   bool get syncingNow => _sync.syncingNow;
+  int get completedSyncs => _sync.completedSyncs;
   DateTime? get lastRecordAt => _sync.lastRecordAt;
 
   /// The raw record frontier (`rec_ts_hw`), including a sub-floor value from a

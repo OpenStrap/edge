@@ -610,6 +610,18 @@ void main() {
       expect(r.logged('the history task is still running'), isTrue);
     }));
 
+    test('only a burst that got everything counts as a completed sync',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      r.engine.runSyncScript.add(SyncReport(0, 0, false));
+      await r.c.foregroundCatchUp();
+      expect(r.c.completedSyncs, 0);
+      r.engine.runSyncScript.add(SyncReport(0, 1, true));
+      await r.c.foregroundCatchUp();
+      expect(r.c.completedSyncs, 1);
+      expect(r.notifies, 1, reason: 'Home has to hear it with no new records');
+    }));
+
     test('the single-flight slot frees whenComplete, success or failure',
         _rigCase((r, timers) async {
       r.engine.link = true;

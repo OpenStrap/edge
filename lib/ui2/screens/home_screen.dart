@@ -300,6 +300,15 @@ bool syncingNowOf(BuildContext c) {
   }
 }
 
+/// How many band syncs have finished complete, or 0 in a golden.
+int completedSyncsOf(BuildContext c) {
+  try {
+    return c.select<AppState, int>((a) => a.completedSyncs);
+  } catch (_) {
+    return 0;
+  }
+}
+
 /// Whether a derive job is running or about to (the backlog just landed and
 /// today's numbers are being worked out), or false in a golden.
 /// How far the data we hold actually reaches — the band's OWN clock on the
@@ -2642,6 +2651,8 @@ class HomeData {
         }),
         readRing({HomeRingKind.sleep}, () async {
           sleep = await repo.getDaySleepV2(date);
+          // Vitals only reads the ring against it: they arrive together.
+          avg = await _sleepAverageOf(repo, date);
         }),
         readRing({HomeRingKind.hrv}, () async {
           heart = await _heartOf(repo, date);
@@ -2651,7 +2662,6 @@ class HomeData {
       if (metricOf(overview['readiness']).isEmpty) {
         absentDiag = await LocalDb.readinessAbsentDiag(date);
       }
-      avg = await _sleepAverageOf(repo, date);
       if (VitalsOnlyMode.instance.on) spo2 = await _spo2On(repo, date);
       return assemble();
     });
@@ -2684,7 +2694,9 @@ class HomeData {
       // Same scope: the baselines read is today's bundle again.
       return (t, st, await _heartOf(repo, day ?? todayLabel()), night);
     });
-    Map<String, dynamic> cd = {}, profile = {};
+    Map<String, dynamic> cd = {};
+    // Before the first stage: the greeting is drawn from it.
+    final profile = await repo.getProfile();
     var planPending = true;
     final todayDay = (today['status'] as Map?)?['today_day']?.toString() ?? todayLabel();
     ({double? min, int nights, bool failed}) avg = (min: null, nights: 0, failed: false,
@@ -2787,6 +2799,11 @@ class HomeData {
 
     return HomeData(
         planPending: planPending,
+        // The need and the average come with the plan. Until then a measured
+        // night has nothing to be read against, so its ring is not done.
+        pendingRings: planPending && sleepMin.value != null
+            ? const {HomeRingKind.sleep}
+            : const {},
         name: profile['name']?.toString(),
       dayId: (today['status'] as Map?)?['today_day']?.toString(),
       heldOverNight: heldOver,
@@ -2841,7 +2858,6 @@ class HomeData {
     }
     onCore?.call(assemble());
     cd = await repo.getInsights();
-    profile = await repo.getProfile();
     avg = await _sleepAverageOf(repo, night ?? todayDay);
     if (assemble().readiness.isEmpty) {
       absentDiag = await LocalDb.readinessAbsentDiag(todayDay);
@@ -3061,6 +3077,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// The last tapped Sync ended without reaching the band.
   bool _syncMissed = false;
+
+  /// [AppState.completedSyncs] when the last tapped Sync failed. Once it has
+  /// moved, a later sync brought the data in and that failure is over. Null
+  /// when nothing failed, or when only the save did: that one settles itself.
+  int? _syncFailedAt;
   static const _tapGrace = Duration(seconds: 20);
 
   // Home's Sync buttons go through the model, so a revision the Sync fires
@@ -3073,6 +3094,7 @@ class _HomeScreenState extends State<HomeScreen>
   Future<void> _tapSync(Future<void> Function() sync) async {
     _bandComingTimer?.cancel();
     setState(() => _bandComing = _syncMissed = false);
+    _syncFailedAt = null;
     try {
       await _model.whileSyncing(sync);
     } on DeriveSaveTimeout {
@@ -3080,6 +3102,7 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     } catch (_) {
       // The status card says so; a revision re-reads what did land.
+      if (mounted) _syncFailedAt = _completedSyncs();
     }
     if (!mounted) return;
     _bandComingTimer?.cancel();
@@ -3088,6 +3111,14 @@ class _HomeScreenState extends State<HomeScreen>
       _bandComingTimer = Timer(_tapGrace, _settleTap);
     } else {
       _settleTap();
+    }
+  }
+
+  int _completedSyncs() {
+    try {
+      return context.read<AppState>().completedSyncs;
+    } catch (_) {
+      return 0;
     }
   }
 
@@ -3238,7 +3269,9 @@ class _HomeScreenState extends State<HomeScreen>
   Widget? _phaseStatusCard(BuildContext c, AppLocalizations? l) {
     final syncing = syncingNowOf(c);
     final deriving = derivingOf(c);
-    final failed = Shown.failed(c, HomeSection.sync);
+    final syncedSince =
+        _syncFailedAt != null && completedSyncsOf(c) != _syncFailedAt;
+    final failed = !syncedSince && Shown.failed(c, HomeSection.sync);
     // Queued work can be held for hours. Only active computation takes
     // precedence over retry once the caller has stopped waiting.
     final showCalculation = deriving &&
@@ -3297,7 +3330,7 @@ class _HomeScreenState extends State<HomeScreen>
         leading: spinner,
       );
     }
-    final fault = _syncMissed ? _bandFault(c) : null;
+    final fault = _syncMissed && !syncedSince ? _bandFault(c) : null;
     if (fault != null) {
       final s = localizedBandStatus(c, fault);
       return StatusCard(

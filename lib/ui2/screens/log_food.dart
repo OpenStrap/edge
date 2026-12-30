@@ -830,13 +830,18 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   final scan = _scanned;
                   // Same product, same portion: the entry's own figures
                   // stay, the cached product may differ from them.
+                  final same = identical(scan, _reopened);
+                  // Cleared on a reopened entry is not changed: the boxes
+                  // still hold the figures for the last portion.
+                  final grams = scan == null
+                      ? null
+                      : _num(_portion) ?? (same ? _filledG : null);
                   final keep = scan == null ||
-                      (identical(scan, _reopened) &&
+                      (same &&
                           (_portion.text == _cleanPortion ||
-                              _num(_portion) == null || // cleared, not changed
-                              _num(_portion) == Typed.of(_cleanPortion).value));
+                              grams == _editing?.quantity ||
+                              grams == Typed.of(_cleanPortion).value));
                   // The pack's figures that have no box on this form.
-                  final grams = scan == null ? null : _num(_portion);
                   final pack = grams == null ? null : scan?.forPortion(grams);
                   // An edit keeps its id and everything this form does not
                   // show — the nutrients only the coach writes, the note —
@@ -845,12 +850,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // A new portion of the same food scales what it was logged
                   // with; the pack only fills in what the entry never had.
                   final was = o?.quantity ?? 0;
-                  final own = keep || !identical(scan, _reopened) || grams == null
+                  final own = keep || !same || grams == null
                       ? 1.0
                       : was > 0 ? grams / was : null;
                   double? scaled(double? v, [double? packed]) =>
                       v == null || own == null ? packed : v * own;
-                  final same = identical(scan, _reopened);
                   _write(
                     FoodEntry(
                       id: o?.id ?? b.id,
@@ -862,7 +866,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       // read — and so the row can say where its numbers came
                       // from. NOT `verified`: see FoodSource.barcode.
                       foodKey: scan?.barcode ?? o?.foodKey,
-                      quantity: scan == null ? o?.quantity : _num(_portion),
+                      quantity: scan == null ? o?.quantity : grams,
                       unit: scan == null ? (o?.unit ?? 'g') : 'g',
                       sugarG: keep ? o?.sugarG : same ? scaled(o?.sugarG, pack?.sugarG) : pack?.sugarG,
                       satFatG: keep ? o?.satFatG : same ? scaled(o?.satFatG, pack?.satFatG) : pack?.satFatG,

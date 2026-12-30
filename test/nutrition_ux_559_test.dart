@@ -220,6 +220,46 @@ void main() {
     expect(ctl('Energy (kcal)').text, '200');
   });
 
+  testWidgets('clearing Portion on a scanned entry keeps its grams',
+      (t) async {
+    await t.runAsync(() => NutritionDb.putFoodDef(
+        db,
+        const OffProduct(barcode: '123', label: 'Bar', kcal: 160, sugarG: 30)
+            .toDefRow()));
+    final entry = FoodEntry(
+      id: 'b1',
+      date: todayLabel(),
+      meal: 'lunch',
+      label: 'Bar',
+      foodKey: '123',
+      quantity: 33,
+      kcal: 52.8,
+      sugarG: 9,
+      source: FoodSource.barcode,
+    );
+    // Cleared at once, then cleared after another portion was filled in.
+    for (final (typed, grams, sugar) in [
+      (<String>[], 33.0, 9.0),
+      (['66'], 66.0, 18.0),
+    ]) {
+      await t.runAsync(() => NutritionDb.put(db, entry));
+      await _pump(t, LogFoodSheet(key: UniqueKey(), entry: entry));
+      for (final v in [...typed, '']) {
+        await t.enterText(_field('Portion (g)'), v);
+        await t.pump();
+      }
+      await t.ensureVisible(find.text('Save'));
+      await t.tap(find.text('Save'));
+      await _settle(t);
+      final e = (await t.runAsync(
+              () => NutritionDb.entriesForDay(db, todayLabel())))!
+          .single;
+      expect((e.quantity, e.sugarG), (grams, sugar));
+      await t.runAsync(() => NutritionDb.delete(db, 'b1'));
+      await t.pumpWidget(const SizedBox()); // Save closed the root route
+    }
+  });
+
   testWidgets('an entry is edited from the Today tab, not just deleted',
       (t) async {
     final n = DateTime.now();
