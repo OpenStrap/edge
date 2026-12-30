@@ -4660,7 +4660,7 @@
   "guideEndTitle": "Fine della guida",
   "guideStartStep4Short": "Per fermare, tocca il quadrato rosso (**{finish}**) e conferma. In un allenamento di forza, tocca **{pause}**, poi **{finish}** e conferma. Una sessione sotto il minuto viene scartata, a meno che tu non abbia registrato una serie. Per le altre vedrai il riepilogo.",
   "guideAlarmNoRowTitle": "Non vedi «{row}»?",
-  "guideAlarmNoRowBody": "**{row}** compare quando una fascia è abbinata. Abbina la fascia, poi riavvia questa guida.",
+  "guideAlarmNoRowBody": "**{row}** compare nella notte più recente, quando una fascia è abbinata. Se è aperta una notte precedente, torna alla più recente. Se non è abbinata nessuna fascia, abbinala. Poi riavvia questa guida.",
   "guideFixTimesNoButtonTitle": "Non vedi «{change}» né «{set}»?",
   "guideFixTimesNoButtonBody": "I pulsanti sono sotto la tua notte. Mancano se per quella data non è registrata nessuna notte o se le sue registrazioni non sono più sul telefono.",
   "guideFixTimesUndoTitle": "Hai cambiato idea?",

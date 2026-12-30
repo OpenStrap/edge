@@ -10207,7 +10207,7 @@
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}, "pause": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Не видите «{row}»?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},
-  "guideAlarmNoRowBody": "**{row}** появляется после сопряжения с браслетом. Подключите браслет и запустите эту инструкцию снова.",
+  "guideAlarmNoRowBody": "**{row}** появляется на экране последней ночи после сопряжения с браслетом. Если открыта более ранняя ночь, вернитесь к последней. Если браслет не подключён, подключите его. Затем запустите эту инструкцию снова.",
   "@guideAlarmNoRowBody": {"placeholders": {"row": {"type": "String"}}},
   "guideFixTimesNoButtonTitle": "Не видите «{change}» или «{set}»?",
   "@guideFixTimesNoButtonTitle": {"placeholders": {"change": {"type": "String"}, "set": {"type": "String"}}},

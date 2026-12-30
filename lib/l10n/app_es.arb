@@ -4660,7 +4660,7 @@
   "guideEndTitle": "Fin de la guía",
   "guideStartStep4Short": "Para detenerla, toca el cuadrado rojo (**{finish}**) y confirma. En un entrenamiento de fuerza, toca **{pause}**, luego **{finish}** y confirma. Una sesión de menos de un minuto se descarta, salvo que hayas registrado una serie. En las demás verás el resumen.",
   "guideAlarmNoRowTitle": "¿No ves «{row}»?",
-  "guideAlarmNoRowBody": "**{row}** aparece cuando hay una banda vinculada. Vincula tu banda y vuelve a iniciar esta guía.",
+  "guideAlarmNoRowBody": "**{row}** aparece en la noche más reciente, cuando hay una banda vinculada. Si tienes abierta una noche anterior, vuelve a la más reciente. Si no hay ninguna banda vinculada, vincúlala. Después, vuelve a iniciar esta guía.",
   "guideFixTimesNoButtonTitle": "¿No ves «{change}» ni «{set}»?",
   "guideFixTimesNoButtonBody": "Los botones están debajo de tu noche. No aparecen si no hay ninguna noche registrada para esa fecha o si sus registros ya no están en el teléfono.",
   "guideFixTimesUndoTitle": "¿Has cambiado de idea?",

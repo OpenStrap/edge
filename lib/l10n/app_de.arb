@@ -4660,7 +4660,7 @@
   "guideEndTitle": "Ende der Anleitung",
   "guideStartStep4Short": "Zum Beenden tippe auf das rote Quadrat (**{finish}**) und bestätige. Beim Krafttraining tippe auf **{pause}**, dann auf **{finish}** und bestätige. Ein Training unter einer Minute wird verworfen, außer du hast einen Satz eingetragen. Bei jedem anderen siehst du die Zusammenfassung.",
   "guideAlarmNoRowTitle": "„{row}“ nicht zu sehen?",
-  "guideAlarmNoRowBody": "**{row}** erscheint erst, wenn ein Band gekoppelt ist. Kopple dein Band und starte diese Anleitung dann erneut.",
+  "guideAlarmNoRowBody": "**{row}** erscheint bei der neuesten Nacht, sobald ein Band gekoppelt ist. Ist eine ältere Nacht geöffnet, geh zur neuesten zurück. Ist kein Band gekoppelt, kopple es. Starte diese Anleitung dann erneut.",
   "guideFixTimesNoButtonTitle": "„{change}“ oder „{set}“ nicht zu sehen?",
   "guideFixTimesNoButtonBody": "Die Schaltflächen stehen unter deiner Nacht. Sie fehlen, wenn für dieses Datum keine Nacht erfasst ist oder ihre Aufzeichnungen nicht mehr auf dem Handy sind.",
   "guideFixTimesUndoTitle": "Doch anders überlegt?",

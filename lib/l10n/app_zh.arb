@@ -4660,7 +4660,7 @@
   "guideEndTitle": "指南结束",
   "guideStartStep4Short": "要结束时，点按红色方块（**{finish}**）并确认。力量训练中，请先点按**{pause}**，再点按**{finish}**并确认。不足一分钟的训练会被丢弃，除非你记录了一组；其他训练会打开总结页。",
   "guideAlarmNoRowTitle": "没有看到“{row}”？",
-  "guideAlarmNoRowBody": "配对手环后才会显示**{row}**。请先配对手环，再重新开始本指南。",
+  "guideAlarmNoRowBody": "配对手环后，**{row}**会显示在最近一晚的页面上。如果打开的是更早的夜晚，请回到最近一晚；如果尚未配对手环，请先配对。然后重新开始本指南。",
   "guideFixTimesNoButtonTitle": "没有看到“{change}”或“{set}”？",
   "guideFixTimesNoButtonBody": "按钮位于当晚记录下方。如果该日期没有记录到睡眠，或其记录已不在手机上，按钮就不会显示。",
   "guideFixTimesUndoTitle": "改变主意了？",

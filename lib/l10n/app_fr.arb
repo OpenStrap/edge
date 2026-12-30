@@ -4660,7 +4660,7 @@
   "guideEndTitle": "Fin du guide",
   "guideStartStep4Short": "Pour arrêter, touchez le carré rouge (**{finish}**) et confirmez. En musculation, touchez **{pause}**, puis **{finish}** et confirmez. Une séance de moins d’une minute est supprimée, sauf si vous avez noté une série. Pour les autres, le résumé s’affiche.",
   "guideAlarmNoRowTitle": "Vous ne voyez pas « {row} » ?",
-  "guideAlarmNoRowBody": "**{row}** apparaît une fois un bracelet appairé. Appairez votre bracelet, puis relancez ce guide.",
+  "guideAlarmNoRowBody": "**{row}** apparaît sur la nuit la plus récente, une fois un bracelet appairé. Si une nuit plus ancienne est ouverte, revenez à la plus récente. Si aucun bracelet n'est appairé, appairez-le. Relancez ensuite ce guide.",
   "guideFixTimesNoButtonTitle": "Vous ne voyez ni « {change} » ni « {set} » ?",
   "guideFixTimesNoButtonBody": "Les boutons se trouvent sous votre nuit. Ils sont absents si aucune nuit n’est enregistrée à cette date ou si ses enregistrements ne sont plus sur le téléphone.",
   "guideFixTimesUndoTitle": "Vous avez changé d’avis ?",

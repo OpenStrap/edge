@@ -19981,7 +19981,7 @@
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}, "pause": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Don't see \"{row}\"?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},
-  "guideAlarmNoRowBody": "**{row}** shows once a band is paired. Pair your band, then start this guide again.",
+  "guideAlarmNoRowBody": "**{row}** shows on the latest night, once a band is paired. If an older night is open, go back to the latest one. If no band is paired, pair it. Then start this guide again.",
   "@guideAlarmNoRowBody": {"placeholders": {"row": {"type": "String"}}},
   "guideFixTimesNoButtonTitle": "Don't see \"{change}\" or \"{set}\"?",
   "@guideFixTimesNoButtonTitle": {"placeholders": {"change": {"type": "String"}, "set": {"type": "String"}}},

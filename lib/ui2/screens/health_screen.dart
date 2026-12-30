@@ -1464,7 +1464,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               'ms',
               l?.healthTimeFrequencyNonLinear ?? 'Time, frequency and non-linear',
               C.green,
-              onTap: () => go(c, const Investigate('hrv'))),
+              onTap: () => go(c, Investigate('hrv', day: v.day))),
         ),
       // The chart is its own card, outside the deep dive's tap target: a touch
       // on it reads a night, and only the card above opens Investigate.
@@ -1627,8 +1627,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                           uiText(c, s.title),
                           at == null ? '' : metricValue(s.unit, at.value),
                           unit: at == null ? '' : unitBeside(s.unit),
-                          // Today's and last night's go undated.
-                          sub: behind == null || behind <= 1
+                          // Today's go undated, and so do last night's: a night
+                          // carries the date it ended on.
+                          sub: behind == null || behind <= 0
                               ? blurb
                               : '$blurb · ${prettyDay(at!.day, l)}',
                           onTap: () => go(c, MetricDetail(r.key)),

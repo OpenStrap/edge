@@ -4646,7 +4646,7 @@
   "guideEndTitle": "Fim do guia",
   "guideStartStep4Short": "Para encerrar, toque no quadrado vermelho (**{finish}**) e confirme. Em um treino de força, toque em **{pause}**, depois em **{finish}** e confirme. Uma sessão com menos de um minuto é descartada, a menos que você tenha registrado uma série. Nas outras você verá o resumo.",
   "guideAlarmNoRowTitle": "Não está vendo \"{row}\"?",
-  "guideAlarmNoRowBody": "**{row}** aparece quando há uma pulseira pareada. Pareie sua pulseira e inicie este guia de novo.",
+  "guideAlarmNoRowBody": "**{row}** aparece na noite mais recente, quando há uma pulseira pareada. Se uma noite anterior estiver aberta, volte para a mais recente. Se não houver pulseira pareada, pareie a sua. Depois, inicie este guia de novo.",
   "guideFixTimesNoButtonTitle": "Não está vendo \"{change}\" nem \"{set}\"?",
   "guideFixTimesNoButtonBody": "Os botões ficam abaixo da sua noite. Eles não aparecem se não há noite registrada nessa data ou se as gravações dela não estão mais no celular.",
   "guideFixTimesUndoTitle": "Mudou de ideia?",
