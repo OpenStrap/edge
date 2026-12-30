@@ -11,7 +11,8 @@ import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../state/app_state.dart';
-import '../ui2.dart' show RevisionReload, C, F, Motion, P, Section, Surface, ZoneRows;
+import '../ui2.dart'
+    show RevisionReload, C, F, Motion, P, Section, Surface, ZoneRows;
 
 /// Only read the day's data when the For you list reaches this section.
 /// An unavailable planner must not block the weekly training load.
@@ -26,7 +27,8 @@ class ActivityStrainPlanner extends StatelessWidget {
     // Discard even an apparently valid zero during analysis. Remounting
     // starts a fresh read after the last queued job, even without a revision.
     if (!calculating) return const _DayPlanner();
-    final l = AppLocalizations.of(context) ??
+    final l =
+        AppLocalizations.of(context) ??
         lookupAppLocalizations(const Locale('en'));
     return Section(
       l.plannerTarget,
@@ -47,84 +49,100 @@ class _DayPlanner extends StatefulWidget {
   State<_DayPlanner> createState() => _DayPlannerState();
 }
 
-class _DayPlannerState extends State<_DayPlanner>
-    with RevisionReload {
-  Future<Map<String, dynamic>>? _data;
+class _DayPlannerState extends State<_DayPlanner> with RevisionReload {
+  Map<String, dynamic>? _data;
+  bool _failed = false;
 
-  Future<Map<String, dynamic>> _read() async {
-    final repo = context.read<AppState>().repo;
-    if (repo == null) return const {};
-    return repo.getStrainPlanner(todayLabel());
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
   }
 
-  // A restore can emit several revisions before the next frame. Start the
-  // read only when FutureBuilder can subscribe, so a superseded read cannot
-  // fail without an error listener.
   @override
   void reload() {
     setState(() {
       _data = null;
     });
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final token = beginRead(#planner);
+    // A restore can emit several revisions before the next frame.
+    await Future<void>.value();
+    if (!mounted || !stillNewest(#planner, token)) return;
+    final repo = context.read<AppState>().repo;
+    Map<String, dynamic> next = const {};
+    var failed = false;
+    try {
+      if (repo != null) next = await repo.getStrainPlanner(todayLabel());
+    } catch (_) {
+      failed = true;
+    }
+    if (!stillNewest(#planner, token)) return;
+    setState(() {
+      _data = next;
+      _failed = failed;
+    });
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
-    future: _data ??= _read(),
-    builder: (context, snapshot) {
-      final data = snapshot.data;
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return const SizedBox.shrink();
+  Widget build(BuildContext context) {
+    final data = _data;
+    if (data == null) return const SizedBox.shrink();
+    final basis = StrainBasis.read(
+      data['strain_basis'],
+      data['strain_net'] as num?,
+      data['strain'] as num?,
+    );
+    final stamp = basis == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(basis.asOf * 1000);
+    if (basis == null ||
+        stamp == null ||
+        dayLabelOf(stamp) != todayLabel() ||
+        stamp.isAfter(DateTime.now())) {
+      final l =
+          AppLocalizations.of(context) ??
+          lookupAppLocalizations(const Locale('en'));
+      final String message;
+      if (_failed) {
+        message = l.plannerReadError;
+      } else if (data['strain'] == null) {
+        message =
+            whyFromNote(data['note'] as String?, unit: 'days') ??
+            l.plannerWaiting;
+      } else if (basis != null) {
+        message = l.plannerTime;
+      } else if (data['planner_no_zones'] == true) {
+        message = l.plannerZonesMissing;
+      } else if (data['strain_basis'] == null || data['strain_net'] == null) {
+        message = l.plannerRebuild;
+      } else {
+        message = l.plannerMismatch;
       }
-      final basis = StrainBasis.read(
-        data?['strain_basis'],
-        data?['strain_net'] as num?,
-        data?['strain'] as num?,
-      );
-      final stamp = basis == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(basis.asOf * 1000);
-      if (basis == null ||
-          stamp == null ||
-          dayLabelOf(stamp) != todayLabel() ||
-          stamp.isAfter(DateTime.now())) {
-        final l = AppLocalizations.of(context) ?? lookupAppLocalizations(const Locale('en'));
-        final String message;
-        if (snapshot.hasError) {
-          message = l.plannerReadError;
-        } else if (data?['strain'] == null) {
-          message = whyFromNote(data?['note'] as String?, unit: 'days') ??
-              l.plannerWaiting;
-        } else if (basis != null) {
-          message = l.plannerTime;
-        } else if (data?['planner_no_zones'] == true) {
-          message = l.plannerZonesMissing;
-        } else if (data?['strain_basis'] == null || data?['strain_net'] == null) {
-          message = l.plannerRebuild;
-        } else {
-          message = l.plannerMismatch;
-        }
-        return Section(
-          l.plannerTarget,
-          Surface(
-            child: Text(
-              message,
-              style: F.body.copyWith(color: P.of(context).ink2),
-            ),
+      return Section(
+        l.plannerTarget,
+        Surface(
+          child: Text(
+            message,
+            style: F.body.copyWith(color: P.of(context).ink2),
           ),
-          action: l.homeTryAgain,
-          onAction: reload,
-        );
-      }
-      return StrainPlanner(
-        key: ValueKey(todayLabel()),
-        basis: basis,
-        goal: data?['strain_goal'] as Map?,
-        refresh: () async {
-          reload();
-        },
+        ),
+        action: l.homeTryAgain,
+        onAction: reload,
       );
-    },
-  );
+    }
+    return StrainPlanner(
+      key: ValueKey(todayLabel()),
+      basis: basis,
+      goal: data['strain_goal'] as Map?,
+      refresh: () async {
+        reload();
+      },
+    );
+  }
 }
 
 class StrainPlanner extends StatefulWidget {
@@ -416,7 +434,8 @@ class _StrainPlannerState extends State<StrainPlanner> {
             Divider(color: p.line, height: 24),
             if (!b.settled)
               Text(
-                l?.plannerCalibrating ?? 'Still learning your usual heart rate during quiet periods.',
+                l?.plannerCalibrating ??
+                    'Still learning your usual heart rate during quiet periods.',
                 style: caption,
               ),
             if (now.difference(stamp).inMinutes >= 15)
