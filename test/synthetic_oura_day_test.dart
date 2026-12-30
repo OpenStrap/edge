@@ -233,7 +233,7 @@ void main() {
     num v(String row) => cells[row]!['value'] as num;
 
     expect({for (final r in cells.keys) r: cls(r)}, {
-      'sleep_window': 'ours',
+      'sleep_window': 'device',
       'efficiency_awakenings': 'ours',
       'sleep_stages': 'device',
       'naps': 'unavailable',
@@ -248,8 +248,8 @@ void main() {
       'readiness': 'unavailable',
       'irregular_rhythm': 'unavailable',
       'steps': 'unavailable',
-      'strain': 'unavailable',
-      'calories': 'unavailable',
+      'strain': 'ours',
+      'calories': 'ours',
       'movement': 'unavailable',
       'auto_workouts': 'unavailable',
       'workouts_with_strap': 'unavailable',
@@ -262,7 +262,7 @@ void main() {
         expect(cells[r]!['reason'], isNotEmpty, reason: r);
       }
     }
-    for (final r in ['steps', 'movement', 'naps', 'strain', 'calories']) {
+    for (final r in ['steps', 'movement', 'naps']) {
       expect(cells[r]!['reason'], Why.notDecoded.name, reason: r);
     }
 
@@ -292,11 +292,11 @@ void main() {
     expect(full['sleep_source'], 'vendor_staged');
     expect(full['device_family'], kOuraFamily);
     final night = _truth.sleepOffset.difference(_truth.sleepOnset).inMinutes;
-    expect(cells['sleep_window']!['method'], 'hr_5min');
-    expect(v('sleep_window'), (full['hr_sleep_window'] as Map)['in_bed_min']);
-    expect(((cells['sleep_window']!['device_value'] as num) - night).abs(),
-        lessThanOrEqualTo(1), reason: 'onset to wake, at 30-second epochs');
-    expect((v('sleep_window') - night).abs(), lessThanOrEqualTo(25 + 20));
+    expect(cells['sleep_window']!['method'], 'device');
+    expect((v('sleep_window') - night).abs(), lessThanOrEqualTo(1),
+        reason: "the ring's own night, onset to wake at 30-second epochs");
+    expect(cells['strain']!['method'], 'hr_5min');
+    expect(cells['calories']!['method'], 'hr_5min');
     expect(cells['efficiency_awakenings']!['method'], 'device_stages');
     expect(v('efficiency_awakenings'),
         closeTo(100 * _truth.tstMin / night, 0.5));
@@ -345,9 +345,8 @@ void main() {
         expect(value, 'unavailable', reason: key);
       }
     }
-    for (final k in ['strain', 'calories', 'irregular_rhythm_flag']) {
-      if (classes.containsKey(k)) expect(classes[k], 'unavailable', reason: k);
-    }
+    expect(classes['strain'], 'ours');
+    expect(classes['irregular_rhythm_flag'] ?? 'unavailable', 'unavailable');
     expect(classes['rhr'], 'ours');
     expect(classes['skin_temp_z'], 'ours');
     expect(classes['tst_min'], 'device');

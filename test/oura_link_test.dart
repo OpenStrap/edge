@@ -331,20 +331,29 @@ void main() {
 
   // one case per held kind: dropping any of them from the hold condition
   // would let the cursor skip a batch that only they live in.
-  final heldOnly = <String, List<int>>{
-    'heart rate': _event(kOuraEvtAohr, 1200, [1, 0, 2, 60, 1, 60, 1]),
-    'beats': _event(kOuraEvtIbiAmplitude, 1200,
-        [100, 100, 100, 100, 100, 100, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0]),
-    'sleep stages': _event(kOuraEvtSleepPhaseData, 1200, _hex('000055aaff')),
-    'spo2': _event(kOuraEvtSpo2, 1200, [0, 97, 97, 0xff]),
-    'hrv': _event(kOuraEvtHrv, 1200, [0, 50]),
+  // (event bytes, expected cursor). The cursor stops at the EARLIEST held
+  // reading. For an always-on-HR burst that is the earliest sample, not the
+  // event ds: the two readings here are stamped at their own times (event and
+  // event - 1920 ms = 1200 - 19 ds), exactly as the HRV handler already
+  // back-stamps a window's earlier pair. Everything else holds one reading at
+  // the event ds.
+  final heldOnly = <String, (List<int>, int)>{
+    'heart rate': (_event(kOuraEvtAohr, 1200, [1, 0, 2, 60, 1, 60, 1]), 1181),
+    'beats': (
+      _event(kOuraEvtIbiAmplitude, 1200,
+          [100, 100, 100, 100, 100, 100, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0, 0]),
+      1200
+    ),
+    'sleep stages': (_event(kOuraEvtSleepPhaseData, 1200, _hex('000055aaff')), 1200),
+    'spo2': (_event(kOuraEvtSpo2, 1200, [0, 97, 97, 0xff]), 1200),
+    'hrv': (_event(kOuraEvtHrv, 1200, [0, 50]), 1200),
   };
   for (final MapEntry(:key, :value) in heldOnly.entries) {
     test('the cursor stops at the reading while only $key wait for an anchor', () async {
       await _run([
-        [value, _summary(1, 0)],
+        [value.$1, _summary(1, 0)],
       ]);
-      expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), 1200);
+      expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), value.$2);
     });
   }
 

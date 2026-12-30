@@ -10,7 +10,8 @@ void main() {
       'device_family': kOuraFamily,
       'scalars': {'steps': 8000, 'strain': 9.0},
     };
-    expect(withoutWearableEstimates(day)['scalars'], {'steps': 8000});
+    expect(withoutWearableEstimates(day)['scalars'],
+        {'steps': 8000, 'strain': 9.0});
   });
 
   test('the ring column serves the phone\'s steps, unavailable without them',

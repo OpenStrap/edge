@@ -98,12 +98,13 @@ void main() {
     test('Oura: the rows read off kOuraColumn, with their captions', () {
       // WHY: oura_inputs.dart: sleep off the ring's own stages, readiness
       // provisional until 14 nights of baseline, skin temperature after a few
-      // nights, strain and steps not decoded; not workout-armed.
+      // nights, strain ours off its heart rate, steps not decoded; not
+      // workout-armed.
       final cmp = slotComparisonFor(kOura);
       expect(cmp.slot, DeviceSlot.everyDay);
       final d = cmp.everyDay.sends;
-      expect(d.keys.toSet(), {C.sleep, C.recovery, C.heartRate, C.hrv,
-          C.respiration, C.skinTemperature});
+      expect(d.keys.toSet(), {C.sleep, C.recovery, C.strain, C.heartRate,
+          C.hrv, C.respiration, C.skinTemperature});
       expect(d[C.sleep]?.reasonKey, kReasonOwnStagesRing);
       expect(d[C.recovery]?.reasonKey, kReasonFirstNights);
       expect(d[C.skinTemperature]?.reasonKey, kReasonSkinTempProvisional);

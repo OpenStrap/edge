@@ -64,6 +64,7 @@
 
 import 'dart:async';
 import 'dart:convert' show base64;
+import 'dart:io' show Platform;
 import 'dart:math' show Random;
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
@@ -188,8 +189,8 @@ Future<bool> _awaitAdapterOn() async {
 /// is not one.
 ///
 /// Two spellings, because those are the two a key actually turns up in: 32 hex
-/// digits, and the base64 form a key is stored as in the vendor app's own
-/// database (24 characters with its `==` padding). Whitespace, colons and
+/// digits, and the base64 form a key is commonly stored as (24 characters
+/// with its `==` padding). Whitespace, colons and
 /// dashes are ignored so a key copied out of a hex dump still parses. Anything
 /// that does not come out at exactly 16 bytes is refused rather than padded or
 /// truncated — a wrong key costs nothing on the ring, but a silently mangled
@@ -341,6 +342,18 @@ class OuraLink {
     await _dropKey(id);
     final row = await pairedRingRow();
     if (row?['id'] == id) await _dropKey(_pendingKeyId('${row?['remote_id']}'));
+    // Android: drop the OS-level bond too on forget — otherwise a stale bond
+    // lingers for a ring this app no longer knows a key for. iOS has no
+    // equivalent to call.
+    final remoteId =
+        row?['id'] == id ? (row?['remote_id'] as String?) : null;
+    if (Platform.isAndroid && remoteId != null) {
+      try {
+        await BluetoothDevice.fromId(remoteId).removeBond();
+      } catch (e) {
+        debugPrint('[oura] removeBond failed: $e');
+      }
+    }
     await LocalDb.deleteDevice(id);
     return true;
   }
@@ -543,6 +556,20 @@ class OuraLink {
           _device = device;
           await _awaitAdapterOn();
           await device.connect(timeout: const Duration(seconds: 20));
+          // Android: ensure an OS-level bond before any command. The ring
+          // gates its commands behind an encrypted link, so an unbonded link
+          // has the handshake and ACKs
+          // silently dropped (same reason the WHOOP flow bonds in
+          // `ble_engine`). Idempotent — a no-op when already bonded — and not
+          // fatal on its own here: the handshake below reports a real failure.
+          // iOS bonds implicitly on the first write-with-response.
+          if (Platform.isAndroid) {
+            try {
+              await device.createBond();
+            } catch (e) {
+              debugPrint('[oura] createBond failed: $e');
+            }
+          }
           // NO EXPLICIT MTU REQUEST, deliberately. `flutter_blue_plus` 1.36.8
           // ASKS for MTU 512 right after `connect()` on Android (its
           // `connect` defaults `mtu: 512`); iOS negotiates its own.
@@ -1457,7 +1484,7 @@ String _existingKeyRefusal(int? result) => switch (result) {
 ///
 /// FACTORY RESET IS A PRECONDITION, NOT A CONSEQUENCE. The ring holds exactly
 /// one 16-byte key and will only accept a new one while it is factory reset —
-/// so a ring currently onboarded to its own vendor app cannot be paired here at
+/// so a ring currently onboarded to the Oura app cannot be paired here at
 /// all until the owner resets it, and resetting is what removes it from that
 /// app. There is no state in which both work. Say that BEFORE the user commits;
 /// this function is the point of no return, not the warning.
@@ -1641,7 +1668,7 @@ Future<OuraPairAttempt> ouraPairHandshake(
 /// refusal and nothing else. The key is still stored before the device row and
 /// dropped if pairing fails, exactly as on the install path.
 ///
-/// Each key is the vendor app's key, which is a credential for the user's own
+/// Each key is the Oura app's key, which is a credential for the user's own
 /// ring: it is kept in the keychain like ours and never leaves the phone.
 ///
 /// Takes up to [kOuraMaxCandidateKeys] candidates: tries each in the order
@@ -1831,6 +1858,20 @@ Future<String?> _pairOuraRing(
               return 'Bluetooth is off. Turn it on and try again.';
             }
             await device.connect(timeout: const Duration(seconds: 20));
+            // Android: bond before the handshake. The ring gates its commands
+            // behind an encrypted link, so the key install / auth are silently
+            // dropped on an unbonded one (the same reason the WHOOP flow bonds
+            // in `ble_engine`). iOS bonds implicitly on the first
+            // write-with-response. A bond the user declines is not a key
+            // verdict, so it ends the trial with its own message.
+            if (Platform.isAndroid) {
+              try {
+                await device.createBond();
+              } catch (_) {
+                return 'The phone could not pair with the ring. Accept the '
+                    'Bluetooth pairing request on the phone and try again.';
+              }
+            }
             final services = await device.discoverServices();
             final localLink = GattBandLink(
               entry: kOura,

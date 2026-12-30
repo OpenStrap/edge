@@ -15694,6 +15694,9 @@
     "description": "Reset help for WHOOP 5.0 / MG, step 3."
   },
   "pairResetWhoop5Step4": "กลับมาที่นี่แล้วลองอีกครั้ง",
+  "pairResetOuraStep1": "ชาร์จแหวนสักครู่ เปิดแอป Oura แล้วปล่อยให้ซิงค์จนเสร็จ",
+  "pairResetOuraStep2": "ในแอป Oura แตะเมนู (มุมบนซ้าย) จากนั้น My Devices แล้วเลือก Factory reset",
+  "pairResetOuraStep3": "ในการตั้งค่า Bluetooth ของโทรศัพท์ ให้ลบ Oura Ring แล้วจับคู่ที่นี่",
   "@pairResetWhoop5Step4": {
     "description": "Reset help for WHOOP 5.0 / MG, step 4."
   },

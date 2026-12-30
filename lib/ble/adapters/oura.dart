@@ -315,7 +315,10 @@ class OuraAdapter extends BandAdapter {
       // never a substitute for having none), so every reading this session
       // sees is held in `_held` and stamped only if a stored anchor from an
       // earlier session covers it.
-      if (!await link.write(kOuraCommandChar, ouraCmdSetNotifyFlags(0x3f))) {
+      // 0xbf subscribes to the full notification set (we previously sent 0x3f,
+      // which left the top GESTURE bit clear). The full mask over a partial one
+      // the ring might treat differently.
+      if (!await link.write(kOuraCommandChar, ouraCmdSetNotifyFlags(0xbf))) {
         link.log('oura: notify-flag write refused; ending the drain.');
         // The user-facing category: the link took the write refusal. A
         // subscription/setup failure is not "could not reach the ring" and
@@ -717,14 +720,16 @@ class OuraAdapter extends BandAdapter {
                 rmssd.reduce((a, b) => a + b) / rmssd.length, 'ms'));
           }
         case kOuraEvtAohr:
-          // A burst of readings seconds apart: one heart rate, their mean.
-          final xs = [
-            for (final (bpm, _) in decodeAohr(e) ?? const <(int, int)>[])
-              if (_plausibleBpm(bpm)) bpm,
-          ];
-          if (xs.isNotEmpty) {
-            _heldHr.add(
-                (e.tsDs, (xs.reduce((a, b) => a + b) / xs.length).round()));
+          // A burst of readings 1920 ms apart, the last ending at the event.
+          // Each is stamped at its OWN time (event minus `msBeforeEvent`), not
+          // all at the event: stamping the mean at event time put every sample
+          // of a burst up to ~count*1.92 s late. `tsDs` is deciseconds, so the
+          // millisecond offset is divided by 100 and rounded (<=50 ms/sample).
+          for (final (msBefore, bpm, _)
+              in decodeAohrTimed(e) ?? const <(int, int, int)>[]) {
+            if (_plausibleBpm(bpm)) {
+              _heldHr.add((e.tsDs - (msBefore / 100).round(), bpm));
+            }
           }
         case kOuraEvtSpo2:
           final xs = decodeSpo2(e);

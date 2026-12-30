@@ -2148,7 +2148,12 @@ import 'vendor_sleep.dart';
 // readiness that reads them, can appear where they were blank. A night that
 // already had an HRV keeps its number. On the freeze fixtures only the stamps
 // move.
-const int kAlgoVersion = 162;
+// 162 → 163: an Oura ring's day. A 5-minute bucket with beats and no heart
+// rate reading takes one from its beats, and a burst of readings counts as one,
+// so day HR, wear time, circadian, strain and calories derive; the night the
+// ring staged is served as its sleep window. No other device's output moves, so
+// on the freeze fixtures only the version stamp moves.
+const int kAlgoVersion = 163;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.

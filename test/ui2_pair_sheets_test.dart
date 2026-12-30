@@ -194,7 +194,7 @@ void main() {
       expect(find.text('It can fill your days with sleep, recovery and heart rate.'), findsOneWidget);
       expect(t.getSemantics(find.byKey(const ValueKey('slot-everyDay-sleep'))).label, 'Sleep, Every day: Sends. From the ring’s own sleep stages');
       expect(t.getSemantics(find.byKey(const ValueKey('slot-workoutsOnly-sleep'))).label, 'Sleep, Workouts only: Doesn’t send');
-      expect(t.getSemantics(find.byKey(const ValueKey('slot-everyDay-strain'))).label, 'Strain, Every day: Doesn’t send');
+      expect(t.getSemantics(find.byKey(const ValueKey('slot-everyDay-strain'))).label, 'Strain, Every day: Sends');
       expect(find.text('Every day: From the ring’s own sleep stages'), findsOneWidget);
       expect(find.text('Every day: Estimated for the first 14 nights'), findsOneWidget);
       expect(find.text('Every day: Provisional estimate; needs a few nights'), findsOneWidget);
