@@ -540,6 +540,36 @@ void main() {
       expect(engine.armed, hasLength(1));
     });
 
+    test('saving an alarm the band never confirmed sends it again', () async {
+      await silenceOsPresent();
+      final engine = _ArmRecordingEngine();
+      final app = AppState.forTesting(engine: engine);
+      addTearDown(app.dispose);
+      const alarm = AlarmItem(
+        id: 'resend',
+        hour: 7,
+        minute: 0,
+        weekdaysMask: kAlarmEveryDayMask,
+        enabled: true,
+      );
+      await app.saveAlarm(alarm); // offline: no arm
+      addTearDown(() => LocalDb.deleteAlarm('resend'));
+      final next = nextAlarmHit(app.alarms, DateTime.now())!.at;
+      final prefs = await SharedPreferences.getInstance();
+      // Armed long ago, and no confirmation ever came.
+      await prefs.setInt('alarm_epoch', next.millisecondsSinceEpoch ~/ 1000);
+      await prefs.setInt('alarm_set_at_ms', 0);
+      await prefs.setBool('alarm_epoch_confirmed', false);
+      app.device.connection = 'connected';
+
+      expect(await app.saveAlarm(alarm), isTrue);
+      expect(engine.armed, [next]);
+
+      // That arm is still waiting for its answer: no second write.
+      expect(await app.saveAlarm(alarm), isTrue);
+      expect(engine.armed, hasLength(1));
+    });
+
     test('a day saved while cancel-all is on the wire lands after it',
         () async {
       await silenceOsPresent();

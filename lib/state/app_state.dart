@@ -7007,7 +7007,7 @@ class AppState extends ChangeNotifier {
       if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
       return false;
     }
-    return _armNextAlarmOccurrence();
+    return _armNextAlarmOccurrence(userSave: true);
   }
 
   /// Create or update an [AlarmItem] (recurring or one-time) and re-arm the
@@ -7369,7 +7369,10 @@ class AppState extends ChangeNotifier {
         return _armNextAlarmOccurrence(firedEpoch: firedEpoch);
       });
 
-  Future<bool> _armNextAlarmOccurrence({int? firedEpoch}) async {
+  /// [userSave]: the user just saved an alarm, so an arm the band never
+  /// confirmed is sent again instead of being skipped as already armed.
+  Future<bool> _armNextAlarmOccurrence(
+      {int? firedEpoch, bool userSave = false}) async {
     if (!isConnected) return false;
     try {
       // A headless re-arm (background_sync.dart) can have rewritten
@@ -7405,6 +7408,8 @@ class AppState extends ChangeNotifier {
         currentArmedEpoch: _savedAlarm ?? device.alarmEpoch,
         now: alarmRearmFrom(DateTime.now(), firedEpoch),
         allowSkewGrace: firedEpoch == null,
+        resend: userSave &&
+            _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
       );
       if (result.failed) return false;
       _cancelAlarmRetry();
