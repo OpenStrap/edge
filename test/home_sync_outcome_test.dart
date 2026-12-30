@@ -134,6 +134,15 @@ void main() {
     await loadingFrames(t);
 
     expect(find.text('Today could not be read'), findsOneWidget);
+    // The read failed; that says nothing about how much data there is.
+    expect(find.text('No plan for today yet', skipOffstage: false),
+        findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('home-plan'), skipOffstage: false),
+            matching: find.text('?', skipOffstage: false),
+            skipOffstage: false),
+        findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 

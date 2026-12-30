@@ -3417,7 +3417,8 @@ class _HomeScreenState extends State<HomeScreen>
     // Nothing about this day is drawn yet; the display decides how that looks.
     final mask = _model.loading && !Shown.has(c, HomeSection.core);
     final failed = _model.failed;
-    final errorShape = HomeData(failedRings: HomeRingKind.values.toSet());
+    final errorShape = HomeData(
+        failedRings: HomeRingKind.values.toSet(), planPending: true);
     final d = widget.data ?? Shown.data<HomeData>(c, HomeSection.core) ??
         (failed ? errorShape : _model.loading ? const HomeData() : null);
     final g = _greeting(widget.hour ?? DateTime.now().hour, l);

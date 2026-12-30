@@ -979,6 +979,19 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final sleepMin = d.sleepMin;
 
+    // Why there is no night, while today's has not settled: "no night was
+    // scored" is only known once it has. A payload without the state is
+    // synthetic and reads as settled.
+    final status = d.today['status'];
+    final unsettled =
+        switch (status is Map ? status['overnight_state'] : null) {
+      null || 'ready' => null,
+      'building' =>
+        l?.homeOvernightBuilding ?? 'Last night is still being worked out.',
+      _ => l?.homeOvernightNothingYet ??
+          'Nothing from last night has reached the app yet.',
+    };
+
     final rhr = d.daily('resting_hr');
     row(rhr, LucideIcons.heart, C.red, l?.healthRowRestingHr ?? 'Resting heart rate',
         ofNight(l?.healthSubOvernight ?? 'Overnight'),
@@ -993,7 +1006,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         // watches for a RISE, and what readiness scores as `lowerIsBetter`.
         rising: Rising.bad,
         whyAbsent: sleepMin.isEmpty
-            ? (l?.healthWhyReadFromSleep ??
+            ? (unsettled ??
+                l?.healthWhyReadFromSleep ??
                 'Read from sleep, and no night was scored.')
             : '');
 
@@ -1006,7 +1020,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         // Blaming signal quality unconditionally told a day-one user their
         // sensor produced dirty data on a night that never happened.
         whyAbsent: sleepMin.isEmpty
-            ? (l?.healthWhyReadOnlyFromSleep ??
+            ? (unsettled ??
+                l?.healthWhyReadOnlyFromSleep ??
                 'Read only from sleep, and no night was scored.')
             : '');
 
@@ -1025,7 +1040,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       // More sleep is the direction this app coaches towards — `sleepNeed`
       // exists to say you are short of it, never over it.
       rising: Rising.good,
-        whyAbsent: l?.healthWhySleepNotLongEnough ??
+        whyAbsent: unsettled ??
+            l?.healthWhySleepNotLongEnough ??
             'No sleep period long enough to score was recorded.',
     );
 
@@ -1077,7 +1093,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         // Was 'No resting stretch long enough last night.' — one of several
         // gates stress abstains on, asserted for all of them.
         whyAbsent: sleepMin.isEmpty
-            ? (l?.healthWhyReadFromNight ??
+            ? (unsettled ??
+                l?.healthWhyReadFromNight ??
                 'Read from the night, and no night was scored.')
             : '');
     }
@@ -1101,7 +1118,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         whyAbsent: respMetric.note?.isNotEmpty == true
             ? respMetric.note!
             : (sleepMin.isEmpty
-                ? (l?.healthWhyReadOnlyFromSleep ??
+                ? (unsettled ??
+                    l?.healthWhyReadOnlyFromSleep ??
                     'Read only from sleep, and no night was scored.')
                 : (l?.healthWhyNoReadingLastNight ??
                     'No reading from last night.')));
