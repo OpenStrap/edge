@@ -10,7 +10,10 @@ import 'package:openstrap_edge/ble/adapters/gatt_link.dart';
 import 'package:openstrap_edge/ble/ble_state.dart'
     show acquireSecondaryLinkSlot, releaseSecondaryLinkSlot;
 import 'package:openstrap_edge/ble/colmi_link.dart';
+import 'package:openstrap_edge/ble/coros_link.dart';
 import 'package:openstrap_edge/ble/hrs_link.dart';
+import 'package:openstrap_edge/ble/miband_link.dart';
+import 'package:openstrap_edge/ble/ultrahuman_link.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:path/path.dart' as p;
@@ -183,6 +186,22 @@ void main() {
   test('nothing paired means nothing to sync', () async {
     expect(await ColmiLink.pairedRingRow(), isNull);
     expect(await ColmiLink.instance.sync(), isFalse);
+  });
+
+  test('a second sync shares the running one\'s answer', () async {
+    for (final sync in [
+      ColmiLink.instance.sync,
+      UltrahumanLink.instance.sync,
+      MiBand234Link.instance.sync,
+      CorosLink.instance.sync,
+    ]) {
+      final first = sync();
+      expect(sync(), same(first));
+      await first;
+      final later = sync();
+      expect(later, isNot(same(first)));
+      await later;
+    }
   });
 
   group('forgetRing', () {

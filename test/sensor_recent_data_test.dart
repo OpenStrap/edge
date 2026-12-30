@@ -42,6 +42,18 @@ void main() {
     expect(c, {'fresh': true, 'stale': false, 'off': false});
   });
 
+  test('liveSources: of two sensors of one kind only the streaming one is connected', () {
+    final app = _App([
+      {'id': 'chest', 'adapter_id': 'ble_hrs'},
+      {'id': 'arm', 'adapter_id': 'ble_hrs'},
+    ]);
+    addTearDown(app.dispose);
+    expect({
+      for (final s in liveSources(app, liveDeviceIds: {'chest'}).where((s) => !s.isBand))
+        s.deviceId: s.connected
+    }, {'chest': true, 'arm': false});
+  });
+
   test('re-pairing a paired sensor does not move last_seen', () async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;

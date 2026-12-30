@@ -1154,13 +1154,13 @@ HealthSource _primaryBandSource(AppState app) {
 /// The sources that actually exist right now. Nothing is listed that cannot
 /// produce a number today — everything else is in [kNotYet], with its reason.
 ///
-/// [liveAdapterIds] names which paired sensors' links are up THIS INSTANT, by
-/// `adapter_id`. It is passed in rather than read off the links here because
+/// [liveDeviceIds] names which paired sensors' links are up THIS INSTANT, by
+/// row id. It is passed in rather than read off the links here because
 /// it changes on every beat: routing it through [AppState] would notify every
 /// listener in the app at 1 Hz for the duration of a workout, which is the
 /// rebuild storm this screen has already been fixed for once.
 List<HealthSource> liveSources(AppState app,
-        {Set<String> liveAdapterIds = const {}}) => [
+        {Set<String> liveDeviceIds = const {}}) => [
   if (app.isPaired) _primaryBandSource(app),
       // Sensors paired alongside the band. One row each, ranked by their own
       // tier like everything else — a beat-to-beat strap sorts ABOVE the wrist
@@ -1181,13 +1181,12 @@ List<HealthSource> liveSources(AppState app,
           // never the nearest rung we happen to know.
           tier: tierNamed(r['tier']),
           icon: sensorIcon(r['adapter_id'] as String?),
-          // `liveAdapterIds` is keyed by adapter so a live PPI stream never
-          // marks an unrelated paired Oura row as connected just because
-          // some sensor happens to be live right now.
+          // `liveDeviceIds` is keyed by row: two sensors of one kind can be
+          // paired, and only the one that is streaming is connected.
           // A ring or watch syncs in sessions, with no link held open between
           // them, so its switch being on and data having landed is what makes
           // it the active source. A live stream still counts for everything.
-          connected: liveAdapterIds.contains(r['adapter_id']) ||
+          connected: liveDeviceIds.contains(r['id']) ||
               (_isEveryDayAdapter(r['adapter_id'] as String?) &&
                   !app.flagOffSensorIds.contains(r['id']) &&
                   sensorRowHasRecentData(r)),
@@ -1295,13 +1294,13 @@ class _MyDevicesState extends State<MyDevices> {
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
     return _build(c, app, {
-      if (_hrsLive) kBleHrs.id,
-      if (_polarLive) kPolarPmd.id,
+      if (_hrsLive) ?HrsLink.instance.deviceId,
+      if (_polarLive) ?PolarPmdLink.instance.deviceId,
     });
   }
 
-  Widget _build(BuildContext c, AppState app, Set<String> liveAdapterIds) {
-    final sources = rankSources(liveSources(app, liveAdapterIds: liveAdapterIds));
+  Widget _build(BuildContext c, AppState app, Set<String> liveDeviceIds) {
+    final sources = rankSources(liveSources(app, liveDeviceIds: liveDeviceIds));
     return MyDevicesView(
       sources: sources,
       // The band row's dot says connected or not. That covers six different
