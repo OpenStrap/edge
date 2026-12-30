@@ -3,9 +3,12 @@
 // Fed the latest DeviceState on every BLE update (AppState._onEngineState), but
 // it is EDGE-TRIGGERED and de-duped, so it fires at most once per real event —
 // never on every tick:
-//   • Low battery (below the user's threshold — default 15% — not charging):
-//     once per drain. Re-arms only after the battery recovers past
-//     threshold+10 (hysteresis) or goes back on the charger.
+//   • Low battery (not charging): once per drain PER LEVEL the user turned on
+//     (default 30%, 15% and 5%). A level re-arms only after the battery
+//     recovers past it by 10 points (hysteresis) or the band goes back on the
+//     charger. One state update that crosses several levels at once (the app
+//     was closed while the band drained) raises ONE alert, for the reading
+//     it actually saw.
 //   • Charging started: once per plug-in, gated by [ChargeAlertPolicy].
 //
 // THE EDGE STATE IS PERSISTED (issue #179). It used to live only in RAM, which
@@ -93,15 +96,13 @@ class _PrefsDeviceAlertStore implements DeviceAlertStore {
 }
 
 class DeviceAlerts {
-  /// The default low-battery threshold. The live value is the user's
-  /// [NotificationPrefs.batteryAlertPct], read back from the persisted store
-  /// in [_restore] (same key the settings screen writes) — this constant is
-  /// only what a store with nothing in it degrades to.
-  static const int _defaultLowPct = NotificationPrefs.batteryPctDefault;
-
-  /// How far above the threshold the battery must climb before a low alert
-  /// re-arms (hysteresis so we don't re-fire around the threshold).
+  /// How far above a level the battery must climb before that level's alert
+  /// re-arms (hysteresis so we don't re-fire around the level).
   static const int _rearmGapPct = 10;
+
+  /// Every level armed: what a store with nothing in it degrades to.
+  static final int _allArmed =
+      (1 << NotificationPrefs.batteryLevelChoices.length) - 1;
 
   static const String _kLastChargeTs = 'device_alerts.last_charge_event_ts';
   static const String _kLastChargeWall = 'device_alerts.last_charge_wall_sec';
@@ -120,6 +121,17 @@ class DeviceAlerts {
   /// without somewhere to remember it.
   static const String _kLowArmed = 'device_alerts.low_armed';
 
+  /// Which levels may still alert this drain: a bitmask over
+  /// [NotificationPrefs.batteryLevelChoices], bit set = armed. Replaces the
+  /// single [_kLowArmed] latch, which is read once to carry an in-flight
+  /// drain over (see [_restore]) and no longer written.
+  static const String _kLowArmedMask = 'device_alerts.low_armed_mask';
+
+  @visibleForTesting
+  static const String debugLowArmedMaskKey = _kLowArmedMask;
+  @visibleForTesting
+  static const String debugLegacyLowArmedKey = _kLowArmed;
+
   @visibleForTesting
   static const String debugLastChargeTsKey = _kLastChargeTs;
   @visibleForTesting
@@ -133,18 +145,31 @@ class DeviceAlerts {
     return d.year * 10000 + d.month * 100 + d.day;
   }
 
-  bool _lowArmed = true; // may we raise a low-battery alert?
+  int _armedMask = _allArmed; // which levels may still raise an alert
+  int? _lowDroppedSec; // when the gate last refused the low alert
+  static const int _lowRetrySec = 60; // then leave it alone this long
   bool? _wasCharging; // previous charging state (null = not seen yet)
   bool? _onChargerForLow; // last fresh charging state, for the low-battery gate
   bool _cancelledForOff = false; // already cleared the card for this off-state
   int? _lastAnnouncedEventTs; // strap ts of the last announced charge session
   int? _lastAnnouncedWallSec; // wall time of that announcement
 
-  /// The live low-battery threshold, in percent. Set in [_restore] from the
-  /// user's pref (NotificationPrefs.batteryPctPrefKey); until that read lands,
-  /// [_defaultLowPct]. An int from prefs, held as double because the battery
-  /// percentage arriving off the strap is one.
-  double _lowPct = _defaultLowPct.toDouble();
+  /// The live low-battery levels, highest first. Set in [_restore] from the
+  /// user's pref (NotificationPrefs.batteryLevelsPrefKey); until that read
+  /// lands, the shipped default.
+  List<int> _levels = NotificationPrefs.batteryLevelsDefault;
+
+  /// The levels a store holds, through the same resolution NotificationPrefs
+  /// uses, so an old install's single threshold maps the same way on both
+  /// sides.
+  Future<List<int>> _readLevels() async {
+    final mask = await _store.readInt(NotificationPrefs.batteryLevelsPrefKey);
+    final legacy = mask == null
+        ? await _store.readInt(NotificationPrefs.batteryPctPrefKey)
+        : null;
+    return NotificationPrefs.resolveBatteryLevels(
+        mask: mask, legacyPct: legacy);
+  }
 
   final DeviceAlertSink _notes;
   final DeviceAlertStore _store;
@@ -160,9 +185,15 @@ class DeviceAlerts {
   /// smaller time scale.
   Future<void> _queue = Future<void>.value();
 
-  DeviceAlerts({DeviceAlertSink? sink, DeviceAlertStore? store})
+  final DateTime Function() _now;
+
+  DeviceAlerts(
+      {DeviceAlertSink? sink,
+      DeviceAlertStore? store,
+      @visibleForTesting DateTime Function()? now})
       : _notes = sink ?? const _NotificationCenterSink(),
-        _store = store ?? const _PrefsDeviceAlertStore();
+        _store = store ?? const _PrefsDeviceAlertStore(),
+        _now = now ?? DateTime.now;
 
   /// Completes when all queued alert work has settled. Tests only.
   @visibleForTesting
@@ -176,7 +207,9 @@ class DeviceAlerts {
     try {
       final eventTs = await _store.readInt(_kLastChargeTs);
       final wallSec = await _store.readInt(_kLastChargeWall);
-      final armed = await _store.readInt(_kLowArmed);
+      final armedMask = await _store.readInt(_kLowArmedMask);
+      final legacyArmed =
+          armedMask == null ? await _store.readInt(_kLowArmed) : null;
       _chargeShownDay = await _store.readInt(_kChargeShownDay);
       // Assigned together so the identity pair is never half-applied by a read
       // that throws part-way. (With the read order above the dangerous
@@ -186,15 +219,29 @@ class DeviceAlerts {
       // 0 is the "cleared" sentinel written by an untimed announcement.
       _lastAnnouncedEventTs = (eventTs != null && eventTs > 0) ? eventTs : null;
       _lastAnnouncedWallSec = wallSec;
-      if (armed != null) _lowArmed = armed != 0;
-      // The user's threshold. Same key NotificationPrefs writes; clamped to
-      // the same bounds, so a hand-edited or stale value can't push the alert
-      // out of its sane range.
-      final pct = await _store.readInt(NotificationPrefs.batteryPctPrefKey);
-      if (pct != null) {
-        _lowPct = pct
-            .clamp(NotificationPrefs.batteryPctMin, NotificationPrefs.batteryPctMax)
-            .toDouble();
+      // The user's levels. Same key NotificationPrefs writes.
+      _levels = await _readLevels();
+      if (armedMask != null) {
+        _armedMask = armedMask & _allArmed;
+      } else if (legacyArmed == 0) {
+        // An install from before levels, mid-drain: its one threshold already
+        // fired. Every level at or above that threshold counts as fired too,
+        // so the upgrade does not re-announce a drain the user was already
+        // told about; the lower levels stay armed, so the band is still
+        // flagged before it dies.
+        // Clamped the way the old alert clamped it, so a stored 99 counts
+        // as the 40% the old app actually used.
+        final legacyPct =
+            ((await _store.readInt(NotificationPrefs.batteryPctPrefKey)) ??
+                    NotificationPrefs.batteryPctDefault)
+                .clamp(NotificationPrefs.batteryPctMin,
+                    NotificationPrefs.batteryPctMax);
+        var mask = _allArmed;
+        final choices = NotificationPrefs.batteryLevelChoices;
+        for (var i = 0; i < choices.length; i++) {
+          if (choices[i] >= legacyPct) mask &= ~(1 << i);
+        }
+        _armedMask = mask;
       }
     } catch (_) {
       _lastAnnouncedEventTs = null;
@@ -202,31 +249,31 @@ class DeviceAlerts {
     }
   }
 
-  /// Re-read the user's threshold from the persisted store. Called when
+  /// Re-read the user's levels from the persisted store. Called when
   /// NotificationPrefs change (the settings screen saves first) — [_restore]
-  /// is memoised, so without this a threshold change would not apply until
-  /// the next process create. Rides the same serialized queue as
-  /// [onDeviceState] so the mutation can't interleave an in-flight decision.
+  /// is memoised, so without this a change would not apply until the next
+  /// process create. Rides the same serialized queue as [onDeviceState] so
+  /// the mutation can't interleave an in-flight decision.
   void refreshThreshold() {
     _queue = _queue.then((_) async {
-      final pct = await _store.readInt(NotificationPrefs.batteryPctPrefKey);
-      if (pct != null) {
-        _lowPct = pct
-            .clamp(
-                NotificationPrefs.batteryPctMin, NotificationPrefs.batteryPctMax)
-            .toDouble();
-      }
+      _lowDroppedSec = null; // settings changed: ask the gate again now
+      _levels = await _readLevels();
     }).catchError((_) {
       // A stale threshold for one drain beats breaking the state pipeline.
     });
   }
 
   /// The band was forgotten: its charging state must not speak for the next
-  /// one. Rides the same queue so it can't interleave an in-flight decision.
+  /// one, and neither may the levels it already spent, or a replacement band
+  /// that starts low would never be warned. Rides the same queue so it can't
+  /// interleave an in-flight decision.
   void forgetBand() {
     _queue = _queue.then((_) async {
       _wasCharging = null;
       _onChargerForLow = null;
+      _lowDroppedSec = null;
+      _armedMask = _allArmed;
+      await _io(() => _store.writeInt(_kLowArmedMask, _allArmed));
     }).catchError((_) {});
   }
 
@@ -236,7 +283,7 @@ class DeviceAlerts {
   /// (see DeviceState.chargingTs) — the signal that separates a live plug-in
   /// from a replayed one.
   void onDeviceState({double? batteryPct, bool? charging, int? chargingTs}) {
-    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final nowSec = _now().millisecondsSinceEpoch ~/ 1000;
     _queue = _queue.then((_) async {
       _restored ??= _restore();
       await _restored;
@@ -324,12 +371,17 @@ class DeviceAlerts {
     // still charging and swallow the next genuine plug-in as `alreadyCharging`.
     if (charging != null) _wasCharging = charging;
 
-    // Low-battery hysteresis, same precedence as before: a real plug-in re-arms
-    // the next drain, so does a battery that recovered past the ceiling.
-    final rearmPct = _lowPct + _rearmGapPct;
-    var lowArmed = _lowArmed;
-    if (announce) lowArmed = true;
-    if (batteryPct != null && batteryPct >= rearmPct) lowArmed = true;
+    // Low-battery hysteresis, per level, same precedence as before: a real
+    // plug-in re-arms every level for the next drain, and a battery that
+    // recovered past a level by the gap re-arms that level.
+    final choices = NotificationPrefs.batteryLevelChoices;
+    var armedMask = _armedMask;
+    if (announce) armedMask = _allArmed;
+    if (batteryPct != null) {
+      for (var i = 0; i < choices.length; i++) {
+        if (batteryPct >= choices[i] + _rearmGapPct) armedMask |= 1 << i;
+      }
+    }
     // A battery-only update carries no charging flag; the last known state
     // still says the band is on the dock, so it must not read as "not charging"
     // (the "charging" card followed seconds later by "charge it" report).
@@ -342,13 +394,27 @@ class DeviceAlerts {
       _onChargerForLow = false;
     }
     final onCharger = _onChargerForLow;
-    final fireLow = batteryPct != null &&
-        onCharger != true &&
-        batteryPct < _lowPct &&
-        lowArmed;
-    if (fireLow) lowArmed = false;
-    final armedBefore = _lowArmed;
-    _lowArmed = lowArmed;
+    // The armed, turned-on levels this reading is under. All of them are
+    // spent by ONE alert: a drain the app only saw at 12% has crossed 30% and
+    // 15% together, and two notes about one reading is noise.
+    var crossedMask = 0;
+    // A level the gate just refused waits [_lowRetrySec] before it asks again.
+    // abs: a wall clock set backwards must not stall the retry.
+    final retryDue = _lowDroppedSec == null ||
+        (nowSec - _lowDroppedSec!).abs() >= _lowRetrySec;
+    if (batteryPct != null && onCharger != true && retryDue) {
+      for (final level in _levels) {
+        final i = choices.indexOf(level);
+        if (i < 0) continue;
+        if (batteryPct < level && armedMask & (1 << i) != 0) {
+          crossedMask |= 1 << i;
+        }
+      }
+    }
+    final fireLow = crossedMask != 0;
+    if (fireLow) armedMask &= ~crossedMask;
+    final armedBefore = _armedMask;
+    _armedMask = armedMask;
 
     // ── ACT ───────────────────────────────────────────────────────────────────
     // Each step is isolated, because presentation and persistence must not be
@@ -358,6 +424,12 @@ class DeviceAlerts {
     // then-show means a throwing store swallows the alert entirely. Neither is
     // acceptable, and neither step reads the other's result — so all of them are
     // attempted independently.
+    // The level latches first, before any other I/O: a re-arm from a real
+    // plug-in that is only in memory when the process dies is lost for good,
+    // because the same plug-in is deduplicated after a restart.
+    if (armedMask != armedBefore) {
+      await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
+    }
     if (cancelChargingCard) {
       await _io(() => _notes.cancel(NotificationService.idCharging));
     }
@@ -397,7 +469,11 @@ class DeviceAlerts {
       // Persist the disarm BEFORE showing: the key below is unique per call, so
       // the latch is the only guard and a kill between show and the write at
       // the bottom would re-alert on restart.
-      await _io(() => _store.writeInt(_kLowArmed, 0));
+      await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
+      // Clear the previous level's card first. Band alerts are posted with
+      // onlyAlertOnce, so on Android a 15% alert that only REPLACED a 30%
+      // card still in the tray would arrive without sound or vibration.
+      await _io(() => _notes.cancel(NotificationService.idLowBattery));
       final dropped = await _showWasDropped(() => _notes.show(_event(
             osId: NotificationService.idLowBattery,
             // The percentage alone is not unique within a day: charge past the
@@ -407,7 +483,7 @@ class DeviceAlerts {
             // already limits this to once per drain, so the fire time (micros,
             // so two drains in one test second still differ) is a safe
             // identity for THIS drain.
-            kind: 'band_low:${batteryPct.round()}:'
+            kind: 'band_low:${batteryPct!.round()}:'
                 '${DateTime.now().microsecondsSinceEpoch}',
             title: 'Low battery',
             body: 'Your band is at ${batteryPct.round()}%. Charge it soon.',
@@ -417,15 +493,15 @@ class DeviceAlerts {
         // OS permission. `emit` DROPS; it does not defer, so nothing will ever
         // present this alert later. Spending the once-per-drain latch on it
         // means the user is never told the band is flat for the rest of this
-        // drain (re-arming needs 25% or a charger), so put the latch back and
-        // let the next state update try again.
-        lowArmed = true;
-        _lowArmed = true;
-        await _io(() => _store.writeInt(_kLowArmed, 1));
+        // drain (re-arming needs a recovery past the level or a charger), so
+        // put the levels back and try again on a later state update, spaced
+        // out: these arrive about once a second and each attempt costs two
+        // disk writes.
+        _lowDroppedSec = nowSec;
+        armedMask |= crossedMask;
+        _armedMask = armedMask;
+        await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
       }
-    }
-    if (lowArmed != armedBefore) {
-      await _io(() => _store.writeInt(_kLowArmed, lowArmed ? 1 : 0));
     }
   }
 

@@ -8,10 +8,9 @@ import 'package:openstrap_edge/ui2/activity/setup.dart'; import 'package:openstr
 import 'package:openstrap_edge/ui2/guides/guide.dart'; import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart';
 import 'package:openstrap_edge/ui2/guides/guide_run.dart'; import 'package:openstrap_edge/ui2/guides/guide_runner.dart';
 import 'package:openstrap_edge/ui2/guides/guide_target.dart'; import 'package:openstrap_edge/ui2/guides/live_guide_overlay.dart';
-import 'package:openstrap_edge/ui2/profile/alarm.dart'; import 'package:openstrap_edge/ui2/screens/detected_activities.dart';
-import 'package:openstrap_edge/ui2/screens/log_workout.dart'; import 'package:openstrap_edge/ui2/screens/naps.dart';
+import 'package:openstrap_edge/ui2/profile/alarm.dart'; import 'package:openstrap_edge/ui2/screens/log_workout.dart'; import 'package:openstrap_edge/ui2/screens/naps.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart'; import 'package:openstrap_edge/coach/coach_config.dart';
-import 'package:openstrap_edge/ui2/profile/connected_apps.dart'; import 'package:openstrap_edge/ui2/profile/profile.dart';
+import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/screens/coach.dart' show CoachSetup; import 'package:path/path.dart' as p; import 'package:sqflite_common_ffi/sqflite_ffi.dart'; import 'live_guide_harness.dart';
 const r2Size = Size(412, 915); final r2Locale = lookupAppLocalizations(const Locale('en')); Guide r2Guide(String id) => kGuideCatalogue.firstWhere((e) => e.guide.id == id).guide;
 Finder r2Tabs({bool hidden = false}) => find.byWidgetPredicate( (w) => w.runtimeType.toString() == '_TabBar', skipOffstage: !hidden);
@@ -28,16 +27,15 @@ class R2Scene { final String guide, step; final Widget Function()? page; final b
   R2Scene('heart-rate-zones', 'set-own-zones', page: () => const ZonesDetail()), const R2Scene('alarm-schedule', 'open-alarm'),
   R2Scene('alarm-schedule', 'add-alarm', page: () => const AlarmScreenView(connected: true)), const R2Scene('add-nap', 'open-naps'),
   R2Scene('add-nap', 'log-nap', page: () => const NapsScreen()), const R2Scene('remove-detected', 'open-detected'),
-  R2Scene('remove-detected', 'discard', page: () => const DetectedActivitiesScreen()), const R2Scene('fix-sleep-times', 'change-times'),
-  const R2Scene('fix-sleep-times', 'back-to-automatic', manual: true), const R2Scene('delete-workout', 'open-history'),
+  R2Scene('remove-detected', 'discard', page: () => const LogWorkout()), const R2Scene('fix-sleep-times', 'change-times'),
+  const R2Scene('delete-workout', 'open-history'),
   const R2Scene('delete-workout', 'delete-session', history: true), const R2Scene('start-workout', 'start-card'),
   R2Scene('start-workout', 'choose-activity', page: () => const ActivityPicker(weightKg: 70)),
   R2Scene('start-workout', 'start', page: () => ActivitySetup(quickStart.first, weightKg: 70)),
   R2Scene('start-workout', 'finish', page: () => liveFor(quickStart.first, weightKg: 70)),
   const R2Scene('log-past-workout', 'open-history'), const R2Scene('log-past-workout', 'log-past', history: true),
   R2Scene('log-past-workout', 'log-it', page: () => const LogWorkout()), const R2Scene('coach-setup', 'coach-open-profile'),
-  R2Scene('coach-setup', 'coach-open-connected-apps', page: () => const ProfileHome()),
-  R2Scene('coach-setup', 'coach-open-ai-coach', page: () => const ConnectedApps()),
+  R2Scene('coach-setup', 'coach-open-ai-coach', page: () => const ProfileHome()),
   R2Scene('coach-setup', 'coach-pick-provider', page: () => const CoachSetup()),
   R2Scene('coach-setup', 'coach-local-address', page: () => const CoachSetup(), priorTaps: 1, provider: 'Ollama'),
   // The form opens on OpenAI (CoachConfig.defaultBaseUrl): the key field.
@@ -79,7 +77,7 @@ Future<R2Mounted> pumpR2Scene(WidgetTester t, R2Scene scene, {Size size = r2Size
   final index = [GuideStart.today, GuideStart.sleep, GuideStart.activity, GuideStart.health, GuideStart.settings].indexOf(guide.start);
   await t.tap(r2Tab(index)); await settleLiveGuide(t); if (scene.page != null) {
     // Pin the review's pending data at entry: unrelated remembered moment follow-ups must not select another day in this activity-only fixture.
-    final page = scene.guide == 'remove-detected' ? DetectedActivitiesScreen(preloaded: await repo.pendingActivities()) : scene.page!();
+    final page = scene.page!();
     app.navigator.push(MaterialPageRoute<void>(builder: (_) => page)); await settleLiveGuide(t);
     if (scene.provider != null) await coachPickProvider(t, scene.provider!); }
   final run = GuideRun(guide: guide, variant: (guide.variantFor(null) as GuideVariantFound).variant);
@@ -93,4 +91,6 @@ Future<R2Mounted> pumpR2Scene(WidgetTester t, R2Scene scene, {Size size = r2Size
   if (scene.priorTaps > 0) { await settleLiveGuide(t); expect(run.currentStep?.id, scene.step, reason: '${scene.id}: the earlier taps reach the step'); }
   final initial = run.variant.steps.firstWhere((s) => s.id == scene.step).target .resolve(app.runner.routes.page!, r2Locale);
   final mounted = R2Mounted(app, run, entry, initialTarget: initial); addTearDown(() { mounted.removeOverlay(); run.dispose(); }); return mounted; }
-Future<void> disposeR2(WidgetTester t, R2Mounted mounted) async { mounted.removeOverlay(); await t.pumpWidget(const SizedBox()); mounted.app.dispose(); await t.pump(); }
+Future<void> disposeR2(WidgetTester t, R2Mounted mounted) async { mounted.removeOverlay();
+  await settleLiveGuide(t); // reads a tap started finish before the page goes
+  await t.pumpWidget(const SizedBox()); mounted.app.dispose(); await t.pump(); }

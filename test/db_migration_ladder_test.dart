@@ -658,6 +658,49 @@ void main() {
   );
 
   test(
+    'v44 replays an archived frame with beats into a decoded_rr that had no '
+    'beat_ts_ms',
+    () async {
+      const name = 'migrate_from_v31_archive_beats_test.db';
+      created.add(name);
+      await _seedOldDb(
+        name,
+        31,
+        [
+          ..._counterKeyedDecodedDdl,
+          ..._v5DerivedDdl,
+          '''
+          CREATE TABLE raw_archive (
+            counter INTEGER PRIMARY KEY,
+            hex TEXT NOT NULL,
+            packet_type INTEGER NOT NULL,
+            rec_ts INTEGER,
+            captured_at INTEGER NOT NULL,
+            reason TEXT NOT NULL
+          )
+          ''',
+        ],
+        seedRows: (db) async {
+          await db.insert('raw_archive', {
+            'counter': 7,
+            'hex': _v24RecordHex(counter: 7, tsEpoch: 1785000000, hr: 64),
+            'packet_type': 0x2F,
+            'captured_at': 1785000100000,
+            'reason': 'undecodable_rec_v24',
+          });
+        },
+      );
+
+      // Fails on the quarantine check inside when the rung throws.
+      expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+      final db = await LocalDb.instance;
+      final rr = await db.query('decoded_rr');
+      expect(rr.single['rr_ms'], 850);
+      expect(rr.single['beat_ts_ms'], 1785000000 * 1000);
+    },
+  );
+
+  test(
     'v31→v32 re-keys raw_archive off the volatile counter onto frame hex '
     'without losing a distinct frame, collapsing only exact-duplicate hex',
     () async {

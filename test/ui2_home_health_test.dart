@@ -329,8 +329,8 @@ void main() {
       const MetricDetail('skin_temp', data: MetricData()),
       const Investigate('hrv', data: InvestigateData()),
       const Investigate('steps', data: InvestigateData()),
-      const HealthScreen(data: _healthCold, vitals: VitalsData(), tab: 3),
-      const HealthScreen(data: _healthCold, labs: LabsData(), tab: 4),
+      const HealthScreen(data: _healthCold, vitals: VitalsData()),
+      const HealthScreen(data: _healthCold, labs: LabsData(), tab: 2),
       const HealthScreen(data: _healthCold, explore: ExploreData(), tab: 1),
       _scroll(const CycleTab(data: CycleData())),
       _scroll(const CycleTab(data: _cycleEmpty)),
@@ -379,7 +379,6 @@ void main() {
             },
           }),
           vitals: const VitalsData(),
-          tab: 3,
         ),
         Brightness.light,
         1,
@@ -391,6 +390,27 @@ void main() {
     expect(find.textContaining('Provisional'), findsOneWidget);
     await show(false);
     expect(find.textContaining('Provisional'), findsNothing);
+  });
+
+  testWidgets("a past day on Vitals does not wear the latest night's skin temp",
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_frame(
+      const HealthScreen(
+        data: HealthData(daysWithData: 30, today: {
+          'skin_temp': {'value': 0.4},
+        }),
+        vitals: VitalsData(
+            day: '2020-01-01', days: ['2020-01-05', '2020-01-01']),
+        tab: 3,
+      ),
+      Brightness.light,
+      1,
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Skin temperature'), findsNothing);
   });
 
   testWidgets("a PE-1 breakdown's HRV row says it was the device's readings",
@@ -533,6 +553,53 @@ void main() {
     },
   );
 
+  testWidgets('a finding on a small unit is said per ordinary amount, never 0.0',
+      (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 1800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    Map<String, dynamic> row(
+            String field, String label, String unit, double slope) =>
+        {
+          'field': field,
+          'field_label': label,
+          'field_unit': unit,
+          'binary': false,
+          'outcome_label': 'HRV',
+          'unit': 'ms',
+          'rho': slope.sign * .5,
+          'slope_per_unit': slope,
+          'n': 20,
+        };
+    await tester.pumpWidget(
+      _frame(
+        JournalFindings(
+          rows: [
+            row('caffeine_mg', 'Caffeine', 'mg', -0.02),
+            row('water_ml', 'Water', 'ml', 0.004),
+            row('screens_min', 'Screens before bed', 'min', -0.1),
+            row('custom_magnesium', 'Magnesium', 'mg', -0.02),
+          ],
+          weekday: const {},
+        ),
+        Brightness.light,
+        1,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('HRV ran 2.0 ms lower per 100 mg'),
+        findsOneWidget);
+    expect(find.textContaining('HRV ran 2.0 ms higher per 500 ml'),
+        findsOneWidget);
+    expect(find.textContaining('HRV ran 3.0 ms lower per 30 min'),
+        findsOneWidget);
+    expect(
+        find.textContaining(
+            'you logged Magnesium, more of it went with lower HRV'),
+        findsOneWidget);
+    expect(find.textContaining('0.0 ms'), findsNothing);
+  });
+
   // ── WH-06 ────────────────────────────────────────────────────────────────
   testWidgets(
     'the symptom look-back counts against the days she LOGGED, is folded away '
@@ -548,14 +615,17 @@ void main() {
       await tester.pumpAndSettle();
       // Folded: the chips are the thing, the history is behind a tap.
       expect(find.text('What you usually notice'), findsOneWidget);
-      expect(find.textContaining('per week of the cycle'), findsNothing);
+      expect(find.textContaining('weeks 1 to 4+'), findsNothing);
 
       await tester.tap(find.text('What you usually notice'));
       await tester.pumpAndSettle();
       // cramps on 5 of the 7 logged days; the denominator sentence names the
       // days she logged, never the calendar.
       expect(find.text('cramps'), findsWidgets);
-      expect(find.textContaining('logged days per week'), findsOneWidget);
+      expect(
+        find.textContaining(RegExp(r'logged in each week: \d+ · \d+ · \d+ · \d+\.')),
+        findsOneWidget,
+      );
 
       // One logged start is not two cycles — nothing to count over, so the
       // control is not offered at all.

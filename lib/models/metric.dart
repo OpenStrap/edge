@@ -35,7 +35,6 @@ class Metric {
   final MetricTier tier;
   final String? label;
   final List<String> inputsUsed;
-  final bool beta;
 
   /// Optional honesty / machine-readable note from the metric envelope. Carries
   /// the `need_baseline:have=H,need=N` convention for baseline-gated abstentions
@@ -49,23 +48,14 @@ class Metric {
     this.tier = MetricTier.unknown,
     this.label,
     this.inputsUsed = const [],
-    this.beta = false,
     this.note,
   });
-
-  /// Parsed `need_baseline:have=H,need=N` → remaining nights (need − have, ≥1),
-  /// or null when this metric is not a baseline-gated abstention. Drives the
-  /// "Need N more nights" copy.
-  int? get needMoreNights => needMoreNightsFromNote(note);
 
   /// A metric with no real data — renders as "—".
   static const empty = Metric();
 
   /// True when there's no number to show. CONFIDENCE rule #1.
   bool get isEmpty => value == null || confidence <= 0;
-
-  bool get isEstimate => tier == MetricTier.estimate;
-  bool get isRelative => tier == MetricTier.relative;
 
   /// Normalized 0..1 for ring color, given a max scale (e.g. 21 for strain,
   /// 100 for readiness). Clamped.
@@ -75,9 +65,8 @@ class Metric {
     return (v / max).clamp(0.0, 1.0).toDouble();
   }
 
-  /// Parse from a metric object OR from a bare scalar with an external `flags`
-  /// entry ({c, tier, label}) — daily/sleep rows carry per-metric flags.
-  factory Metric.parse(Object? raw, {Map<String, dynamic>? flag}) {
+  /// Parse from a metric object OR from a bare scalar.
+  factory Metric.parse(Object? raw) {
     // Case A: the metric is itself an object.
     if (raw is Map) {
       final m = raw.cast<String, dynamic>();
@@ -88,24 +77,11 @@ class Metric {
         tier: _tierFrom(m['tier']),
         label: m['label']?.toString(),
         inputsUsed: _list(m['inputs_used']),
-        beta: _bool(m['beta']) || _tierFrom(m['tier']) == MetricTier.estimate,
         note: m['note']?.toString(),
       );
     }
-    // Case B: a scalar value + a separate flags entry {c, tier, label, beta}.
-    final f = flag ?? const {};
-    final tier = _tierFrom(f['tier']);
-    return Metric(
-      value: _num(raw),
-      unit: f['unit']?.toString(),
-      confidence: f.containsKey('c')
-          ? _dbl(f['c'])
-          : (raw == null ? 0.0 : 1.0), // bare value with no flag → assume known
-      tier: tier,
-      label: f['label']?.toString(),
-      inputsUsed: _list(f['inputs_used']),
-      beta: _bool(f['beta']) || _bool(f['x']) || tier == MetricTier.estimate,
-    );
+    // Case B: a bare value → assume known.
+    return Metric(value: _num(raw), confidence: raw == null ? 0.0 : 1.0);
   }
 
   static num? _num(Object? v) {
@@ -119,8 +95,6 @@ class Metric {
     if (v is String) return double.tryParse(v) ?? 0;
     return 0;
   }
-
-  static bool _bool(Object? v) => v == true || v == 1 || v == '1' || v == 'true';
 
   static List<String> _list(Object? v) {
     if (v is List) return v.map((e) => e.toString()).toList();
@@ -161,13 +135,13 @@ int? needMoreNightsFromNote(String? note) {
 
 /// A natural-language "need more data" message from a need_baseline note.
 /// [unit] picks the wording: 'nights' (sleep/recovery/HRV-baseline metrics) →
-/// "Need N more nights"; 'days' (activity/fitness) → "Wear N more days to
-/// unlock". Returns null when [note] isn't a need_baseline note.
+/// "Need N more nights"; 'days' (activity/fitness) → "Need N more days of
+/// wear". Returns null when [note] isn't a need_baseline note.
 String? needMessageFromNote(String? note, {String unit = 'nights'}) {
   final n = needMoreNightsFromNote(note);
   if (n == null) return null;
   if (unit == 'days') {
-    return 'Wear $n more day${n == 1 ? '' : 's'} to unlock';
+    return 'Need $n more day${n == 1 ? '' : 's'} of wear';
   }
   return 'Need $n more night${n == 1 ? '' : 's'}';
 }
@@ -209,9 +183,7 @@ const _inputWhy = {
   'imported_day':
       'This day came from an import that only covers the night, so there is '
           'nothing recorded for the waking day.',
-  'today_activity':
-      'Today has not produced any activity to read yet — nothing has reached '
-          'the app for it.',
+  'today_activity': 'No activity recorded today yet.',
   'tst_min': 'That night has no total sleep time behind it.',
   'wake_time': 'That night has no wake time behind it.',
   'efficiency': 'That night has no sleep efficiency behind it.',
@@ -228,8 +200,11 @@ const _inputWhy = {
   'resting_hr_days':
       'Not enough nights of resting heart rate behind the reserve yet.',
   'manual_zones':
-      'You have set your zones manually, so there is no measured reserve '
-          'anchor to plot a distribution against.',
+      'This chart only works with the zones we calculate. Clear your own '
+          'zones to use it.',
+  'entered_max_hr':
+      'This chart needs a maximum heart rate the band has measured. Your zones '
+          'use the one you entered.',
   'sessions':
       'Too few recorded sessions to describe a pattern rather than noise.',
 };
@@ -249,6 +224,9 @@ String? whyFromNote(String? note, {String unit = 'nights'}) {
   if (s.isEmpty) return null;
   final need = needMessageFromNote(s, unit: unit);
   if (need != null) return need;
+  if (s.startsWith('rmssd_refused:')) {
+    return 'Beat timing was too noisy to measure HRV for this night.';
+  }
   if (s.startsWith('need_input:')) {
     final why = _inputWhy[_noteInput.firstMatch(s)?.group(1)];
     if (why == null) return null;
@@ -260,26 +238,13 @@ String? whyFromNote(String? note, {String unit = 'nights'}) {
     // this number has no calibration for yet (a wearable with no motion
     // channel, say), and "not stamped" would be false there.
     if (!s.endsWith('id=none') && s.contains('id=')) {
-      return 'This number has to be calibrated per device, and there is no '
-          'calibration for this one yet, so it is withheld rather than '
-          'guessed.';
+      return 'Not available for this device yet.';
     }
-    return 'These recordings are not stamped with which strap made them, and '
-        'this number has to be calibrated per strap, so it is withheld rather '
-        'than guessed.';
+    return "Not available for these recordings, because we don't know which "
+        'strap made them.';
   }
   // The pipeline's own "we could not attribute this" marker. It exists so an
   // absence never has to borrow a plausible reason, so it renders as no reason.
   if (s == 'unknown_cause') return null;
   return _machineNote.hasMatch(s) ? null : s;
-}
-
-/// Pull a per-metric flag map ({c, tier, label, beta}) out of a row's `flags`
-/// blob, which may be a JSON string or an already-decoded map.
-Map<String, dynamic>? flagFor(Object? flags, String key) {
-  if (flags is Map) {
-    final v = flags[key];
-    if (v is Map) return v.cast<String, dynamic>();
-  }
-  return null;
 }

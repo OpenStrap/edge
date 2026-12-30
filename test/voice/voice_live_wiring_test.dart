@@ -102,7 +102,7 @@ void main() {
           return d;
         }))));
     await t.pumpAndSettle();
-    await t.tap(find.text('Log set'));
+    await t.tap(find.textContaining('Log set'));
     await flush(t);
   }
 

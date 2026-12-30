@@ -820,22 +820,6 @@ void main() {
         'word', (t) async {
       SharedPreferences.setMockInitialValues({'ui.vitals_only': false});
       await Prefs.reload();
-      // Home's Log your day card reads the journal: give it a DB that is
-      // already open, so the read finishes inside the test.
-      sqfliteFfiInit();
-      databaseFactory = databaseFactoryFfi;
-      await t.runAsync(() async {
-        await LocalDb.close();
-        LocalDb.dbName = 'openstrap_home_provisional_sleep_card_test.db';
-        final dir = await databaseFactory.getDatabasesPath();
-        await databaseFactory.deleteDatabase('$dir/${LocalDb.dbName}');
-        await LocalDb.instance;
-      });
-      addTearDown(() async {
-        await LocalDb.close();
-        final dir = await databaseFactory.getDatabasesPath();
-        await databaseFactory.deleteDatabase('$dir/${LocalDb.dbName}');
-      });
       t.view.physicalSize = const Size(390 * 3, 4000 * 3);
       t.view.devicePixelRatio = 3;
       addTearDown(t.view.reset);
@@ -877,12 +861,6 @@ void main() {
               .style!
               .color,
           p.ink);
-      // Let the card's two journal reads finish, one real turn at a time.
-      for (var i = 0; i < 5; i++) {
-        await t.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 100)));
-        await t.pump();
-      }
     });
   });
 }

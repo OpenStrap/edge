@@ -103,4 +103,11 @@ void main() {
       expect(s!.why, 'because');
     });
   });
+
+  test('a baseline card is not blamed on a wear gap', () {
+    final s = StatusCard.forMetric(
+        'No sleep', const Metric(note: 'need_baseline:have=1,need=3'),
+        gap: 'Your band was off your wrist 8:00 PM – 9:05 PM.');
+    expect(s!.why, isNot(contains('off your wrist')));
+  });
 }

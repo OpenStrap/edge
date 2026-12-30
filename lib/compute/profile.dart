@@ -8,7 +8,7 @@
 // (never a fabricated default). The engine therefore passes nullable getters and
 // only computes profile-gated metrics when the input is present.
 
-import 'hr_max.dart' show manualZoneBoundsFromProfile;
+import 'hr_max.dart' show enteredMaxHrFromProfile, manualZoneBoundsFromProfile;
 
 class Profile {
   final int? ageYears;
@@ -16,6 +16,7 @@ class Profile {
   final double? heightCm;
   final String? sex; // 'm' | 'f' (lowercase; matches the AppState profile map)
   final int? restingHrManual; // optional user-supplied RHR
+  final int? enteredMaxHr; // optional user-supplied HRmax, over the age line
   // The zones screen's manual edges. Carried so the day derive (which only
   // sees [toMap]) bands on the same set the zones screen shows.
   final List<int>? hrZoneBounds;
@@ -26,6 +27,7 @@ class Profile {
     this.heightCm,
     this.sex,
     this.restingHrManual,
+    this.enteredMaxHr,
     this.hrZoneBounds,
   });
 
@@ -37,6 +39,7 @@ class Profile {
       heightCm: (m['height_cm'] as num?)?.toDouble(),
       sex: (m['sex'] as String?)?.toLowerCase(),
       restingHrManual: (m['resting_hr'] as num?)?.round(),
+      enteredMaxHr: enteredMaxHrFromProfile(m),
       hrZoneBounds: manualZoneBoundsFromProfile(m),
     );
   }
@@ -47,6 +50,7 @@ class Profile {
         if (heightCm != null) 'height_cm': heightCm,
         if (sex != null) 'sex': sex,
         if (restingHrManual != null) 'resting_hr': restingHrManual,
+        if (enteredMaxHr != null) 'max_hr': enteredMaxHr,
         if (hrZoneBounds != null) 'hr_zone_bounds': hrZoneBounds,
       };
 

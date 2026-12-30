@@ -112,6 +112,7 @@ void main() {
 
       expect(find.text('Try again'), findsOneWidget);
       expect(find.text('?'), findsOneWidget);
+      expect(find.text('This could not be read'), findsOneWidget);
       expect(find.text('No night to show'), findsNothing);
 
       // the retry pill opens over Motion.base; a tap in its first frame lands

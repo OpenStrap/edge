@@ -95,12 +95,23 @@ class SkeletonShape {
   /// contiguous: a plan with N units uses 0..N-1.
   final int section;
 
+  /// The width of a [SkeletonKind.ring] that declares one ([GuideRingStroke]);
+  /// null sizes it from [rect].
+  final double? stroke;
+
   const SkeletonShape({
     required this.kind,
     required this.rect,
     required this.section,
     this.color,
+    this.stroke,
   });
+}
+
+/// Placeholder ink at [pulse]: only its brightness moves.
+Color pulsedPlaceholder(Color color, double pulse) {
+  final hsv = HSVColor.fromColor(color);
+  return hsv.withValue((hsv.value * pulse).clamp(0.0, 1.0)).toColor();
 }
 
 /// How strongly the r2 dim look veils a component (the scaffold colour at this
@@ -763,23 +774,32 @@ SkeletonPlan planSkeleton(
   return SkeletonPlan(shapes, planned, seen, seenLoose);
 }
 
-/// What one component paints over itself when its look is skeleton: its shapes in
-/// ITS OWN coordinates (origin = the component's top-left), with the heading
-/// dimmed. Empty when it has nothing to show.
-List<SkeletonShape> skeletonOfComponent(Element component, RenderBox box) {
-  final planner = _Planner(box, scaffoldOf(component), const [], heading: true);
-  final unit = planner.cardUnit(component);
-  if (unit == null) return const [];
-  return [for (final d in unit.drafts) SkeletonShape(kind: d.kind, rect: d.rect, color: d.color, section: 0)];
+/// What a loose paragraph paints over itself when its look is skeleton, in the
+/// PARAGRAPH's own coordinates. Memoised: a pulsing placeholder asks every tick
+/// and only a change to a layout input moves a line.
+List<SkeletonShape> skeletonOfParagraph(RenderParagraph paragraph, Color scaffold) {
+  final _LineKey key = (
+    paragraph.text, paragraph.size, paragraph.textAlign, paragraph.textDirection,
+    paragraph.textScaler, paragraph.maxLines, paragraph.overflow, paragraph.softWrap,
+    paragraph.strutStyle, paragraph.locale, paragraph.textWidthBasis,
+    paragraph.textHeightBehavior, scaffold,
+  );
+  final hit = _paragraphShapes[paragraph];
+  if (hit != null && hit.$1 == key) return hit.$2;
+  final unit = _Planner(paragraph, scaffold, const [], heading: true).looseUnit(paragraph, dimLook: true);
+  final shapes = [
+    for (final d in unit?.drafts ?? const <_Draft>[])
+      SkeletonShape(kind: d.kind, rect: d.rect, color: d.color, section: 0),
+  ];
+  _paragraphShapes[paragraph] = (key, shapes);
+  return shapes;
 }
 
-/// What a loose paragraph paints over itself when its look is skeleton, in the
-/// PARAGRAPH's own coordinates.
-List<SkeletonShape> skeletonOfParagraph(RenderParagraph paragraph, Color scaffold) {
-  final unit = _Planner(paragraph, scaffold, const [], heading: true).looseUnit(paragraph, dimLook: true);
-  if (unit == null) return const [];
-  return [for (final d in unit.drafts) SkeletonShape(kind: d.kind, rect: d.rect, color: d.color, section: 0)];
-}
+typedef _LineKey = (
+  InlineSpan, Size, TextAlign, TextDirection, TextScaler, int?, TextOverflow, bool,
+  StrutStyle?, Locale?, TextWidthBasis, TextHeightBehavior?, Color,
+);
+final _paragraphShapes = Expando<(_LineKey, List<SkeletonShape>)>();
 
 /// The opaque surface already painted beneath an element. No fill is added.
 Color placeholderSurfaceOf(Element element, Color fallback) {
@@ -815,10 +835,7 @@ const kPlaceholderStrength = .14;
 /// veil dims it. An icon is a hole in every fill. [fade] (0..1) scales the dim
 /// layers' alpha (the dim fades in; placeholders never fade).
 void paintSkeletonShapes(Canvas canvas, Iterable<SkeletonShape> shapes, P palette, {double fade = 1, double pulse = 1}) {
-  Color pulsed(Color color) {
-    final hsv = HSVColor.fromColor(color);
-    return hsv.withValue((hsv.value * pulse).clamp(0.0, 1.0)).toColor();
-  }
+  Color pulsed(Color color) => pulsedPlaceholder(color, pulse);
   final headings = [for (final s in shapes) if (s.kind == SkeletonKind.heading) s.rect];
   final icons = [for (final s in shapes) if (s.kind == SkeletonKind.icon) s.rect];
   Color veilOf(Color c) => c.withValues(alpha: c.a * fade.clamp(0.0, 1.0));
@@ -843,7 +860,7 @@ void paintSkeletonShapes(Canvas canvas, Iterable<SkeletonShape> shapes, P palett
         break;
       case SkeletonKind.ring:
         final side = math.min(s.rect.width, s.rect.height);
-        final stroke = (side * .09).clamp(3.0, 10.0);
+        final stroke = s.stroke ?? (side * .09).clamp(3.0, 10.0);
         if (side > stroke) {
           canvas.drawCircle(s.rect.center, (side - stroke) / 2,
             Paint()..color = pulsed(s.color ?? palette.ink3)..style = PaintingStyle.stroke..strokeWidth = stroke);
@@ -884,44 +901,6 @@ List<SkeletonShape> revealedShapes(List<SkeletonShape> plan, double progress) {
   final shown = (progress.clamp(0.0, 1.0) * units).floor();
   if (shown >= units) return plan;
   return [for (final s in plan) if (s.section < shown) s];
-}
-
-/// A rounded placeholder line. Reusable for loading states. No animation.
-class SkeletonBar extends StatelessWidget {
-  final double? width;
-  final double height;
-  const SkeletonBar({super.key, this.width, this.height = 12});
-
-  @override
-  Widget build(BuildContext context) => _Placeholder(
-        width: width,
-        height: height,
-        radius: BorderRadius.circular(height / 2),
-      );
-}
-
-/// A rounded placeholder block (chart / image). No animation.
-class SkeletonBlock extends StatelessWidget {
-  final double? width;
-  final double height;
-  const SkeletonBlock({super.key, this.width, required this.height});
-
-  @override
-  Widget build(BuildContext context) => _Placeholder(width: width, height: height, radius: R.rMd);
-}
-
-class _Placeholder extends StatelessWidget {
-  final double? width;
-  final double height;
-  final BorderRadius radius;
-  const _Placeholder({required this.width, required this.height, required this.radius});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: width,
-        height: height,
-        child: DecoratedBox(decoration: BoxDecoration(color: P.of(context).line, borderRadius: radius)),
-      );
 }
 
 /// Resolver for the regions that must stay legible and interactive. Rects in

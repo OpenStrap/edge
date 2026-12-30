@@ -96,11 +96,9 @@ class C {
 
   // neutrals
   static const n900 = Color(0xFF0F172A);
-  static const n800 = Color(0xFF1E293B);
   static const n600 = Color(0xFF475569);
   static const n500 = Color(0xFF64748B);
   static const n400 = Color(0xFF94A3B8);
-  static const n300 = Color(0xFFCBD5E1);
   static const n200 = Color(0xFFE2E8F0);
   static const n100 = Color(0xFFF1F5F9);
   static const n50 = Color(0xFFF8FAFC);
@@ -143,6 +141,12 @@ class P {
 
   /// The colour an elevated surface casts. Black in the dark theme: a navy
   /// shadow is lighter than the dark page and reads as a glow, not a shadow.
+  /// The ground behind the exercise figure, light enough in dark mode for black
+  /// plates to stand out, its second ink, and the rest that drains over it.
+  Color get stage => dark ? const Color(0xFF3F4C5E) : C.n200;
+  Color get stageInk2 => dark ? ink : C.n600;
+  Color get stageRest => dark ? const Color(0xFF0F766E) : const Color(0xFF8FD9CF);
+
   Color get shadow => dark ? const Color(0xFF000000) : C.n900;
 
   Color get ink => dark ? const Color(0xFFF1F5F9) : C.n900;
@@ -174,6 +178,11 @@ class P {
     final flat = _solve(accent, toward, card2, dark);
     return _solve(flat, toward, Color.alphaBlend(wash(accent), card2), dark);
   }
+
+  /// [accent] as a ring arc, never text: the dark theme's colour in both
+  /// themes. On a white card it can fall below 3:1, so the number under the
+  /// ring carries the reading.
+  Color mark(Color accent) => const P(true).on(accent);
 
   /// [accent] rendered as a FILLED surface under [inkOnFill], darkened until
   /// white text on it clears [_aa]. Buttons, chips, CTA badges.
@@ -311,6 +320,24 @@ class F {
 
   // Numerals — a parallel display ramp. Tabular, so a live value never jitters
   // its own layout as digits change.
+  // The two above 48 are the live strength screen's: read from the floor, with
+  // the phone an arm away.
+  static const n120 = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 120,
+      height: 1,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -2.4,
+      fontFeatures: _tab);
+  static const n60 = TextStyle(
+      fontFamily: _f,
+      fontFamilyFallback: _fb,
+      fontSize: 60,
+      height: 1,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -1.2,
+      fontFeatures: _tab);
   static const n48 = TextStyle(
       fontFamily: _f,
       fontFamilyFallback: _fb,
@@ -405,10 +432,32 @@ class Motion {
   /// A timer interval, not an animation: reduced motion keeps the drawing still.
   static const exercisePose = Duration(milliseconds: 700);
 
+  /// Waits, not animations: how long a snackbar stays up over a slow call, and
+  /// the gap that makes two band buzzes read as two.
+  static const searchToast = Duration(seconds: 30);
+  static const syncToast = Duration(minutes: 2);
+  static const secondBuzz = Duration(seconds: 1);
+
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion
   /// like the rest (the guide then shows the finished state at once).
+  /// Also Home's rings filling in to their value (`_Dial`, home_screen.dart).
   static const reveal = Duration(milliseconds: 800);
+
+  /// How long after one stage of the sleep ring the next one leaves its tip.
+  static const ringStagger = Duration(milliseconds: 110);
+
+  /// How long the plus of a ring takes to open once its arc passes 100%.
+  static const ringPlus = Duration(milliseconds: 150);
+
+  /// A ring's target appearing for the first time: its zone draws from its low
+  /// end to its high end, and its tick grows in a little later.
+  static const ringZone = Duration(milliseconds: 350);
+  static const ringTickDelay = Duration(milliseconds: 120);
+  static const ringTick = Duration(milliseconds: 300);
+
+  /// How long the lighter part of a ring that just changed takes to settle.
+  static const ringTrace = Duration(milliseconds: 600);
 
   /// Minimum interval between live-guide plans during page animations.
   /// Reduced motion removes the throttle as well as the reveal animation.
@@ -431,12 +480,6 @@ class Motion {
 
   static const guideOpenSettle = Duration(milliseconds: 380);
 
-  /// The longest a pulse-only frame (nothing but the placeholder pulse asked for it) goes
-  /// without the guide re-reading the page. Anything the guide hears about (a scroll, a
-  /// pointer, a run or route change, another animation) re-reads at once; this only
-  /// bounds how late a silent change (late data landing) is noticed while the pulse runs.
-  static const guidePulsePlanInterval = Duration(milliseconds: 150);
-
   /// The session clock. A live workout counts REAL seconds, so this is the one
   /// duration that must NOT pass through [motion] — reduced motion silences
   /// animation, it does not stop time. It lives here because theme.dart is the
@@ -458,25 +501,10 @@ class Motion {
   /// ring dirty, and the screen's clock repaints at most this often.
   static const ecgPreviewTick = Duration(milliseconds: 100);
 
-  /// Streak tier art (lib/ui2/streak/award). The idle loop is two pose cycles;
-  /// every layered motion has a period that divides it. Mirrors the ms
-  /// constants in award_core.dart (a test keeps the two in step).
-  static const awardIdle = Duration(milliseconds: 6480);
-
-  /// The shared unlock choreography, shield to buttons.
-  static const awardUnlock = Duration(milliseconds: 3685);
-
-  /// Thunder's unlock starts 1340 ms into the shared timeline (strike at 600 ms).
-  static const awardThunderUnlock = Duration(milliseconds: 2670);
-
-  /// The ember breath of the next locked tier.
-  static const awardLockBreath = Duration(milliseconds: 3240);
-
+  /// Streak tier art (lib/ui2/streak/award), whose other timings live in
+  /// award_core.dart.
   /// Idle loops repaint at 30 fps.
   static const awardFrame = Duration(milliseconds: 33);
-
-  /// Tap-to-skip and the buttons' settle on the unlock sheet.
-  static const awardButtons = Duration(milliseconds: 200);
 }
 
 /// Pigments of the streak tier art. This is drawn art, not text ink: it is not

@@ -169,7 +169,7 @@ class _GuideStepCardState extends State<GuideStepCard> {
         ]));
       case GuideCardDone():
         content.add(Column(key: GuideStepCard.doneKey, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          title(l.guideDoneTitle), const SizedBox(height: S.x1),
+          title(l.guideEndTitle), const SizedBox(height: S.x1),
           Text(l.guideDoneBody, style: F.body.copyWith(color: p.ink2)),
         ]));
         for (var i = 0; i < model.footers.length; i++) {

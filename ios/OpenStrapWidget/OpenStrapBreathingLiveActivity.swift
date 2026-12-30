@@ -74,7 +74,10 @@ private extension Color {
   static var bOnMind: Color { BreathingPal.current.onMind }
 }
 
-private func coherenceText(_ v: Double) -> String { v >= 0 ? "\(Int(v.rounded()))%" : "Calibrating…" }
+// A key, not a String, so `Text` looks up the translation.
+private func coherenceText(_ v: Double) -> LocalizedStringKey {
+  v >= 0 ? "\(Int(v.rounded()))%" : "Calibrating…"
+}
 
 // A stale frame (no push for a minute: app killed, RR stopped) is an old
 // reading, not a live one, so its score is blanked, same as the workout
@@ -83,7 +86,7 @@ private func shownScore(_ context: ActivityViewContext<OpenStrapBreathingAttribu
   if #available(iOSApplicationExtension 16.2, *), context.isStale { return nil }
   return context.state.coherenceScore
 }
-private func scoreText(_ v: Double?) -> String { v.map(coherenceText) ?? "" }
+private func scoreText(_ v: Double?) -> LocalizedStringKey { v.map(coherenceText) ?? "" }
 
 // MARK: - Interactive stop (iOS 17+) — separate flag from the workout's
 // end_session so the two Live Activities never collide.
@@ -92,7 +95,11 @@ private func scoreText(_ v: Double?) -> String { v.map(coherenceText) ?? "" }
 struct EndBreathingIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "End session"
   func perform() async throws -> some IntentResult {
-    UserDefaults(suiteName: kAppGroup)?.set(true, forKey: "end_breathing_session")
+    // The time first: the app may only read this once it is next opened, and
+    // the session ended here, not then.
+    let defaults = UserDefaults(suiteName: kAppGroup)
+    defaults?.set(Int(Date().timeIntervalSince1970 * 1000), forKey: "end_breathing_session_at_ms")
+    defaults?.set(true, forKey: "end_breathing_session")
     for activity in Activity<OpenStrapBreathingAttributes>.activities {
       await activity.end(nil, dismissalPolicy: .immediate)
     }
@@ -117,8 +124,10 @@ private struct BreathingLockScreenView: View {
         Text(scoreText(score))
           .font(.system(size: (score ?? -1) >= 0 ? 30 : 18, weight: .bold, design: .rounded))
           .foregroundStyle(Color.bInk).contentTransition(.numericText())
+          .lineLimit(1).minimumScaleFactor(0.6)
         Text("COHERENCE").font(.system(size: 9, weight: .semibold)).tracking(1)
           .foregroundStyle(Color.bInkMuted)
+          .lineLimit(1).minimumScaleFactor(0.6)
       }
       Spacer()
       Text(context.attributes.startedAt, style: .timer)
@@ -157,7 +166,9 @@ struct OpenStrapBreathingLiveActivity: Widget {
             Text(scoreText(score))
               .font(.system(size: 18, weight: .bold, design: .rounded))
               .foregroundStyle(Color.bOnMind).contentTransition(.numericText())
+              .lineLimit(1).minimumScaleFactor(0.6)
             Text("COHERENCE").font(.system(size: 8, weight: .semibold)).tracking(1).foregroundStyle(.secondary)
+              .lineLimit(1).minimumScaleFactor(0.6)
           }
         }
         DynamicIslandExpandedRegion(.center) {

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../state/sync_controller.dart' show DeriveSaveTimeout;
 import '../../data/day_label.dart';
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
@@ -12,7 +13,7 @@ import 'home_screen.dart';
 
 /// Home's sections that are not a ring. Each ring is its own section, keyed
 /// by its [HomeRingKind].
-enum HomeSection { core, plan, wearable }
+enum HomeSection { core, plan, wearable, sync }
 
 /// Home's reads, in one place: one load model per screen.
 /// Event handlers call [showDay] and [refresh], so the cause is named where a
@@ -29,7 +30,7 @@ enum HomeSection { core, plan, wearable }
 /// and greeting share the first stage ([HomeSection.core]).
 ///
 /// Owner: this model owns Home's request state (day, days, token, sections).
-class HomeLoad extends ChangeNotifier implements SectionSource {
+class HomeLoad extends ChangeNotifier implements SyncingSource {
   HomeLoad({required this.repo, required this.l10n, required this.now,
       required this.settings, HomeData? handed}) {
     if (handed == null) {
@@ -81,6 +82,7 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
 
   @override
   SectionState<Object?>? section(Object key) {
+    if (key == HomeSection.sync) return _sync;
     if (key == HomeSection.wearable) return _sections[key];
     if (!_keys.contains(key)) return null;
     return _sections[key] ?? SectionUnread<HomeData?>(_about(), _cause);
@@ -93,33 +95,65 @@ class HomeLoad extends ChangeNotifier implements SectionSource {
     return refresh(cause);
   }
 
-  // Explicit Syncs the wearer started that have not ended yet.
-  int _syncs = 0;
+  // The sync belongs to the device. Switching days or re-reading the saved
+  // results must not clear a pending request or turn its failure into success.
+  SectionState<Object?>? _sync;
+
+  @override
+  bool get syncing => _sync is SectionUnread;
 
   final _awaitingSync = <Object>{};
 
+  // Every sync still out, oldest first. One tapped during another can return at
+  // once, and Home is syncing until the first is done too.
+  final _syncs = <SectionState<Object?>>[];
+
   Future<void> whileSyncing(Future<void> Function() sync) async {
-    _syncs++;
+    final about = About.undated('home-sync');
     _awaitingSync.addAll([..._keys, HomeSection.wearable]);
+    final pending = SectionUnread<Object?>(about, LoadCause.sync);
+    _sync = pending;
+    _syncs.add(pending);
+    notifyListeners();
     try {
       await sync();
+      _syncs.remove(pending);
+      if (identical(_sync, pending)) _sync = _syncs.lastOrNull;
+    } catch (error) {
+      _syncs.remove(pending);
+      if (identical(_sync, pending) && _syncs.isNotEmpty) {
+        _sync = _syncs.last;
+      } else if (identical(_sync, pending)) {
+        final failed = _sync = SectionFailed<Object?>(about, LoadCause.sync);
+        if (error is DeriveSaveTimeout) {
+          error.saved.then((saved) {
+            if (!saved || _disposed || !identical(_sync, failed)) return;
+            _sync = null;
+            notifyListeners();
+          });
+        }
+      }
+      rethrow;
     } finally {
-      _syncs--;
+      if (!_disposed) notifyListeners();
     }
   }
 
   // A backlog can publish many revisions. Only the first answer for each
   // section is requested, even if a later revision overtakes its read.
   LoadCause _requested(Object key, About about, LoadCause cause) {
-    if (cause == LoadCause.background && _syncs > 0 &&
+    final pending = switch (_sections[key]) {
+      SectionUnread(cause: final c, about: final a)
+          when (c.requested || c == LoadCause.sync) &&
+              a == about && !cause.requested => c,
+      _ => null,
+    };
+    if (pending != null) return pending;
+    if (cause == LoadCause.background && _sync is SectionUnread &&
         _awaitingSync.contains(key)) {
       return LoadCause.sync;
     }
-    return switch (_sections[key]) {
-      SectionUnread(cause: final c, about: final a)
-          when c.requested && a == about && !cause.requested => c,
-      _ => cause,
-    };
+    return cause;
   }
 
   void _accept<T>(Object key, About about, LoadCause cause, T data) {

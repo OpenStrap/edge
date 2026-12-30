@@ -57,8 +57,6 @@ void main() {
 
     final app = _Spy();
     addTearDown(app.dispose);
-    WellnessScreen.tabRequest.value = WellnessScreen.medsTab;
-    addTearDown(() => WellnessScreen.tabRequest.value = -1);
 
     await t.pumpWidget(
       MaterialApp(
@@ -68,7 +66,7 @@ void main() {
           child: Builder(
             builder: (c) => Scaffold(
               backgroundColor: P.of(c).bg,
-              body: const WellnessScreen(),
+              body: const WellnessScreen(tab: WellnessScreen.medsTab),
             ),
           ),
         ),

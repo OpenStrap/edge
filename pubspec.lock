@@ -1057,8 +1057,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "4011a04b7d94e563f3143d8c5adf99896443f4e9"
-      resolved-ref: "4011a04b7d94e563f3143d8c5adf99896443f4e9"
+      ref: "12fbd0e54565ac365106a3528da03f4e13d78d13"
+      resolved-ref: "12fbd0e54565ac365106a3528da03f4e13d78d13"
       url: "https://github.com/OpenStrap/analytics.git"
     source: git
     version: "1.0.0"
@@ -1066,19 +1066,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "32b5604cba7295aecb643c2d1105d50f0f89b8a6"
-      resolved-ref: "32b5604cba7295aecb643c2d1105d50f0f89b8a6"
+      ref: "3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8"
+      resolved-ref: "3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8"
       url: "https://github.com/OpenStrap/protocol.git"
     source: git
     version: "1.0.0"
-  ota_update:
-    dependency: "direct main"
-    description:
-      name: ota_update
-      sha256: "1f4c7c3c4f306729a6c00b84435096ce2d8b28439013f7237173acc699b2abc8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.1.0"
   package_config:
     dependency: transitive
     description:

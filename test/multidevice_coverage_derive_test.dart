@@ -489,6 +489,20 @@ void main() {
     });
   });
 
+  test('a page from one device is not spliced, even with every span resolved',
+      () {
+    final rows = <Map<String, dynamic>>[
+      {'rec_ts': 1, 'device_id': 'a', 'ax': 1},
+      {'rec_ts': 2, 'device_id': 'a', 'ax': 2},
+    ];
+    const spans = [(start: 0, end: 10, deviceId: 'a')];
+    final frames = composeOneHzFrames(rows, const {
+      InputSignal.accel1Hz: spans,
+      InputSignal.ppgRedIr: spans,
+    });
+    expect(frames, same(rows));
+  });
+
   group('trailingRecTsGroupStart — a contended second must never be split '
       'across a decoded_onehz page boundary', () {
     Map<String, dynamic> r(int recTs) => {'rec_ts': recTs};

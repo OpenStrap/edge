@@ -58,12 +58,19 @@ bool hasLooseLayer(RenderObject object) {
 /// [GuideUnitMark] and no nested [GuideLooseLayer]. CLAIM(loose-same-walk): this walks the
 /// ONSTAGE ELEMENT tree, exactly as the planner does ([planSkeleton]), never the semantics
 /// tree: text under ExcludeSemantics is as loose as any [guide_input_regression_test F3].
-Iterable<RenderParagraph> looseParagraphs(Element layer) sync* {
-  final children = <Element>[];
-  layer.debugVisitOnstageChildren(children.add);
-  for (final child in children) {
-    yield* _looseBelow(child);
+List<RenderParagraph> looseParagraphs(Element layer) {
+  final out = <RenderParagraph>[];
+  void visit(Element e) {
+    final w = e.widget;
+    // Chrome (a NavBar, a title, a tab bar) is never dimmed, whatever the plan says of it.
+    if (w is GuideUnitMark && !_marksLooseLabels(w) || w is GuideLooseLayer || isGuideChromeWidget(w)) return;
+    final ro = e is RenderObjectElement ? e.renderObject : null;
+    if (ro is RenderParagraph) out.add(ro);
+    e.debugVisitOnstageChildren(visit);
   }
+
+  layer.debugVisitOnstageChildren(visit);
+  return out;
 }
 
 /// True for a mark whose component the planner never makes a unit: a Pressable with no
@@ -72,19 +79,6 @@ Iterable<RenderParagraph> looseParagraphs(Element layer) sync* {
 bool _marksLooseLabels(GuideUnitMark mark) {
   final c = mark.component;
   return c is Element && c.widget is Pressable && (c.widget as Pressable).onTap == null;
-}
-
-Iterable<RenderParagraph> _looseBelow(Element e) sync* {
-  final w = e.widget;
-  // Chrome (a NavBar, a title, a tab bar) is never dimmed, whatever the plan says of it.
-  if (w is GuideUnitMark && !_marksLooseLabels(w) || w is GuideLooseLayer || isGuideChromeWidget(w)) return;
-  final ro = e is RenderObjectElement ? e.renderObject : null;
-  if (ro is RenderParagraph) yield ro;
-  final children = <Element>[];
-  e.debugVisitOnstageChildren(children.add);
-  for (final child in children) {
-    yield* _looseBelow(child);
-  }
 }
 
 /// Wraps one component. [component] is the Surface / Section / Pressable's own
@@ -293,10 +287,8 @@ class RenderGuideUnit extends RenderProxyBox {
         // A navigation header stays bright even when an ancestor card is dim.
         // The holes use local transforms, so scrolling/stretching carries both.
         canvas.save();
-        for (final e in onstageElements(_component)) {
-          if (e.widget is! GuideNavigationHeader) continue;
-          final box = laidOutBox(e);
-          if (box == null) continue;
+        for (final box in RenderGuideNavigationHeader.attachedBoxes) {
+          if (!box.hasSize || !_paintsBelow(box)) continue;
           canvas.clipRect(rectInRoot(box, this).shift(offset), clipOp: ClipOp.difference);
         }
         if (radius == null) {
@@ -308,6 +300,15 @@ class RenderGuideUnit extends RenderProxyBox {
       case GuideUnitLook.skeleton:
         break;
     }
+  }
+
+  bool _paintsBelow(RenderObject node) {
+    while (!identical(node, this)) {
+      final parent = node.parent;
+      if (parent == null || !parent.paintsChild(node)) return false;
+      node = parent;
+    }
+    return true;
   }
 
   /// The guide's hover highlight on this component, in its own coordinates (so it follows scroll and
@@ -424,7 +425,7 @@ class RenderGuideLoose extends RenderProxyBox {
       super.paint(context, offset);
       return;
     }
-    final loose = looseParagraphs(_element).toList(growable: false);
+    final loose = looseParagraphs(_element);
     final placeholders = {for (final p in loose)
       if (looks.looseLookOf(p) == GuideUnitLook.skeleton) p};
     _pulse.follow(_controller, placeholders.isNotEmpty, markNeedsPaint);

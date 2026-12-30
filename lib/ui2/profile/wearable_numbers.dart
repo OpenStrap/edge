@@ -11,23 +11,32 @@
 // slot of ours ([kDeviceValueSlot]) and are drawn only in [WearableDayView]'s
 // own-scores section, which is that device's page.
 
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../ble/adapters/_registry.dart'
     show DeviceCategory, categoryOf, kBandRegistry, kThermometer;
+import '../../ble/garmin_link.dart' show GarminLink;
+import '../../ble/helio_strap_link.dart' show HelioStrapLink;
+import '../../ble/night_stream.dart' show detailedRecordingCursor;
+import '../../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../../ble/session_link.dart' show SessionLink;
 import '../../compute/inputs/canonical.dart';
+import '../../compute/inputs/garmin_inputs.dart' show kHelioFamily, kPolarLoopFamily;
+import '../../compute/inputs/raw_inputs.dart';
 import '../../compute/inputs/validation_bands.dart' show kTruthBandRows;
 import '../../data/day_label.dart' show todayLabel;
 import '../../data/db.dart' show LocalDb;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/decimal_text.dart';
+import '../../state/clock_format.dart';
 import '../../state/prefs.dart';
 import '../../state/units_controller.dart';
 import '../../state/vitals_only.dart';
 import '../screens/detail_load.dart';
-import '../screens/home_screen.dart' show unitsOf;
+import '../screens/home_screen.dart' show thousands, unitsOf;
 import '../ui2.dart';
 import 'profile.dart';
 
@@ -198,6 +207,8 @@ String? methodText(AppLocalizations l, String? method) => switch (method) {
   'rhr_only_partial' => l.wearableMethodRhrOnly,
   kPartialReadinessMethod => l.wearableMethodPartialComposite,
   kStrapReadinessMethod => l.wearableMethodRhrStrapComposite,
+  kOwnBeatsReadinessMethod => l.wearableMethodRhrOwnBeats,
+  kRawStagesMethod => l.wearableMethodRawStages,
   kDeviceHrvReadinessMethod => l.wearableMethodDeviceHrvComposite,
   kDeviceRmssdMethod => l.wearableMethodDeviceRmssd,
   'hr_1min_zone_minutes' => l.wearableMethodZoneMinutes,
@@ -259,7 +270,7 @@ String whyText(AppLocalizations l, String? reason, String device) =>
   bool device = false,
   UnitsController? units,
 }) {
-  String int0(num x) => x.round().toString();
+  String int0(num x) => thousands(x);
   String fixed1(num x) => displayFixed(x, 1);
   // An ABSOLUTE skin temperature in °C → the user's unit (°F with the +32
   // offset for imperial, plain °C otherwise). Not for the deviation/SD row.
@@ -289,10 +300,7 @@ String whyText(AppLocalizations l, String? reason, String device) =>
         ? (int0(v * 100), l.wearableUnitPct)
         : (int0(v), l.wearableUnitMin),
     // Hours after midnight, as a clock time.
-    'circadian' => () {
-      final m = (v * 60).round() % (24 * 60);
-      return ('${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}', '');
-    }(),
+    'circadian' => (formatClockMinute((v * 60).round()), ''),
     _ => (int0(v), ''),
   };
 }
@@ -527,6 +535,7 @@ Future<void> showWearableDetail(
 }) =>
     showModalBottomSheet<void>(
       context: c,
+      sheetAnimationStyle: sheetMotion(c),
       backgroundColor: P.of(c).card,
       builder: (c) => WearableDetail(row: row, cell: cell, device: device),
     );
@@ -897,7 +906,16 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                         Pill(l.deviceUseBeta, C.orange),
                       ]),
                   const SizedBox(height: S.x1),
-                  Text(d.busy ? l.deviceUseWorking : l.deviceUseBetaSub,
+                  // A scale has readings, not scores.
+                  Text(
+                      d.busy
+                          ? l.deviceUseWorking
+                          : categoryOf(w.adapter) ==
+                                  DeviceCategory.healthMeasurement
+                              ? l.deviceUseReadingsSub
+                              : wearable
+                                  ? l.deviceUseBetaSub
+                                  : l.deviceUseBetaSubOther,
                       style: F.cap.copyWith(color: p.ink3)),
                 ]),
               ),
@@ -914,6 +932,10 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
                           child: Switch(value: on, onChanged: _set))),
             ]),
           ),
+          if (wearable && on && kRawFamilies.contains(w.adapter)) ...[
+            const SizedBox(height: S.x5),
+            _DetailedRecordingRow(w.adapter),
+          ],
           if (wearable) ...[
             const SizedBox(height: S.x5),
             WearableUnlocks(w.adapter, always: true),
@@ -921,6 +943,63 @@ class _DeviceUseSwitchState extends State<DeviceUseSwitch> {
         ]),
         );
       },
+    );
+  }
+}
+
+/// Switches a wearable's detailed recording (`ble/night_stream.dart`). A sync
+/// is what starts or ends it, so one is tried at once.
+class _DetailedRecordingRow extends StatefulWidget {
+  final String adapterId;
+  const _DetailedRecordingRow(this.adapterId);
+
+  @override
+  State<_DetailedRecordingRow> createState() => _DetailedRecordingRowState();
+}
+
+class _DetailedRecordingRowState extends State<_DetailedRecordingRow> {
+  bool _on = false;
+
+  String get _key => detailedRecordingCursor(widget.adapterId);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final on = await LocalDb.getCursor(_key) == '1';
+      if (mounted) setState(() => _on = on);
+    } catch (_) {/* stays off */}
+  }
+
+  Future<void> _flip() async {
+    try {
+      await LocalDb.setCursor(_key, _on ? '0' : '1');
+      unawaited(switch (widget.adapterId) {
+        kPolarLoopFamily => PolarLoopLink.instance.sync(),
+        kHelioFamily => HelioStrapLink.instance.sync(),
+        _ => GarminLink.instance.sync(),
+      });
+    } catch (e) {
+      debugPrint('[devices] detailed recording not saved: $e');
+    }
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final l = _l(c);
+    return Surface(
+      pad: const EdgeInsets.symmetric(horizontal: S.x4),
+      child: SetRow(LucideIcons.activity, C.teal, l.deviceDetailedTitle,
+          sub: widget.adapterId == kPolarLoopFamily
+              ? l.deviceDetailedDeviceSub
+              : l.deviceDetailedNightSub,
+          toggle: _on,
+          onTap: _flip),
     );
   }
 }

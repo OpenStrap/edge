@@ -782,5 +782,22 @@ void main() {
     // and rr (every other second) still land in full.
     expect(res.rows, secs * 3 + (secs / 2).ceil());
     expect(res.days, greaterThan(0));
+
+    // The day is stored without heart rate, and says so. A readable copy of
+    // the same backup reaches no further but still replaces it.
+    Future<Object?> incomplete() async => (jsonDecode((await LocalDb.dayResult(
+        _localDay(t0)))!['payload_json'] as String) as Map)['import_incomplete'];
+    expect(await incomplete(), true);
+    Future<NoopImportResult> reimport(String path) =>
+        NoopImporter.importFile(path, const Profile(), DerivationEngine());
+    expect((await reimport(bak)).days, 0,
+        reason: 'the damaged file again adds nothing');
+    final cleanDb = p.join(tmp.path, 'torn_clean.sqlite');
+    File(cleanDb).writeAsBytesSync(raw);
+    final clean = writeBackup('torn_clean.noopbak', cleanDb);
+    expect((await reimport(clean)).days, res.days);
+    expect(await incomplete(), isNull);
+    expect((await reimport(bak)).days, 0,
+        reason: 'the damaged file never wins over the readable one');
   });
 }

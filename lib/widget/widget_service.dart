@@ -6,6 +6,7 @@
 // The App Group id MUST match the one set in Xcode (Runner + widget targets) and
 // in the Swift suite name. See guides/IOS_INSTALLATION.md.
 
+import 'dart:math' show min;
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:flutter/services.dart';
@@ -410,7 +411,7 @@ class WidgetService {
                   sub: l?.homeSleepPctOfAverageCompact(
                           avgModel.pct, _hm(avgModel.targetMin, l)) ??
                       '${avgModel.pct}% of ${_hm(avgModel.targetMin)} avg',
-                  frac: avgModel.sweep);
+                  frac: min(1.0, avgModel.sweep));
       final rings = [
         // Vitals only: no recovery or strain ring at all. The slots go empty
         // (state 2, no words) and the main widget draws the vitals face.
@@ -493,7 +494,9 @@ class WidgetService {
       // excluded: write-time metadata, and any genuinely new data moves at
       // least one value in the list.
       final fpValues = <Object>[
-        statusDay,
+        // The calendar day too: native readers drop strain unless `updated_at`
+        // is today, so a new day must push even when nothing else moved.
+        '$statusDay/${todayLabel()}',
         hasData,
         readinessInt,
         tier,
@@ -783,7 +786,7 @@ class WidgetService {
   ///
   /// The intent latches the unix second it ran at ([requestedAt]); the caller
   /// resolves which weekday that means against the schedule
-  /// (siriTomorrowAlarmWeekday), using that instant rather than the time of
+  /// (siriTomorrowDateForAlarms), using that instant rather than the time of
   /// this launch/resume, which may be after midnight. [weekday] is set instead
   /// only for a request an older build latched as a fixed weekday before an
   /// update, so it isn't dropped. Same App-Group-flag pattern as
@@ -839,11 +842,11 @@ class WidgetService {
     } catch (_) {}
   }
 
-  /// True once (and clears) if the BREATHING Live Activity's stop button was
-  /// tapped. A separate flag (`end_breathing_session`) from the workout's
+  /// Non-null once (and clears) if the BREATHING Live Activity's stop button
+  /// was tapped; `at` is when, null if the tap carried no time. A separate flag (`end_breathing_session`) from the workout's
   /// `end_session` — EndBreathingIntent in OpenStrapBreathingLiveActivity.swift
   /// sets it; two independent Live Activities must never share one flag.
-  static Future<bool> consumeEndBreathingFlag() async {
+  static Future<({DateTime? at})?> consumeEndBreathingFlag() async {
     try {
       await init();
       final v = await HomeWidget.getWidgetData<bool>(
@@ -851,11 +854,19 @@ class WidgetService {
         defaultValue: false,
       );
       if (v == true) {
+        final ms = await HomeWidget.getWidgetData<int>(
+          'end_breathing_session_at_ms',
+          defaultValue: 0,
+        );
         await HomeWidget.saveWidgetData<bool>('end_breathing_session', false);
-        return true;
+        return (
+          at: ms == null || ms <= 0
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(ms),
+        );
       }
     } catch (_) {}
-    return false;
+    return null;
   }
 
   /// Why the overnight block on offer is not today's, or null when it is.
@@ -898,7 +909,7 @@ class WidgetService {
         why: tr(whyFromNote(m.note, unit: unit) ??
             (fallbackWhy.isNotEmpty
                 ? fallbackWhy
-                : 'Nothing recorded says why this is missing.')));
+                : "We don't know why this is missing.")));
   }
 
   /// The rings drawn as Home's baseline gauge, with the extra `_gauge`,
@@ -951,14 +962,15 @@ class WidgetService {
   /// drawing order. The colours are `Hypnogram.cols` for each theme, solved
   /// here once so the widget never re-derives a stage colour. A ring with no
   /// stage split is one solid arc in the light-sleep shade's place: '' here,
-  /// and the widget draws its plain sleep arc.
+  /// and the widget draws its plain sleep arc. One lap at most: the widgets have
+  /// no sign for a night past the average, only the percent under the ring.
   static String _sleepArcs(SleepRingModel m) {
     if (m.arcs.every((a) => a.kind == SleepArcKind.solid)) return '';
     final light = Hypnogram.cols(const P(false)),
         dark = Hypnogram.cols(const P(true));
     String argb(Color c) => c.toARGB32().toString();
     return [
-      for (final a in m.arcs)
+      for (final a in m.oneLap)
         if (a.kind != SleepArcKind.solid)
           () {
             final s = switch (a.kind) {

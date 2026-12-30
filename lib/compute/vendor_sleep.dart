@@ -18,7 +18,8 @@ class VendorEpoch {
   final int startSec;
   final int endSec;
 
-  /// 'wake' | 'light' | 'deep' | 'rem'.
+  /// 'wake' | 'light' | 'deep' | 'rem', or 'unobserved' for a hole inside a
+  /// night we staged ourselves.
   final String stage;
   const VendorEpoch(this.startSec, this.endSec, this.stage);
 }
@@ -40,6 +41,15 @@ Set<String> vendorStagesReported(String? family) =>
 /// (inputs/ultrahuman_inputs.dart): it stages the day as ours ('auto'), not
 /// as the device's.
 const String kOurRingNightSource = 'hr_5min_stager';
+
+/// [VendorNight.source] of a night WE staged off a wearable's own raw seconds
+/// (inputs/raw_inputs.dart), by the stager a band's night goes through. Ours
+/// ('auto'), and ahead of the device's own hypnogram.
+const String kRawNightSource = 'accel_hr_1hz_stager';
+
+/// Marks such a night's banked candidate, so its device's own hypnogram never
+/// displaces it and it displaces that hypnogram whichever runs longer.
+const String kRawNightFlag = 'RAW_NIGHT';
 
 /// [VendorNight.source] of a night that is our HR-led window alone, off a
 /// ring that gives HR and nothing to stage by (inputs/colmi_inputs.dart): one
@@ -223,7 +233,11 @@ String? vendorNightRejection(
     if (i == 0) continue;
     final gap = e.startSec - n.epochs[i - 1].endSec;
     if (gap < -kVendorEpochJitterSec) return 'overlap';
-    if (gap > kVendorEpochJitterSec) return 'gap';
+    // Our own stager's holes are seconds the device did not record: they stay
+    // unobserved in the night, they do not disprove it.
+    if (gap > kVendorEpochJitterSec && n.source != kRawNightSource) {
+      return 'gap';
+    }
   }
   final len = n.offsetSec - n.onsetSec;
   if (len < kVendorNightMinSec || len > kVendorNightMaxSec) return 'length';

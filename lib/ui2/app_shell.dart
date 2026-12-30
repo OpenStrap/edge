@@ -77,6 +77,10 @@ class AppShell extends StatefulWidget {
   /// position included — alive in the [IndexedStack].
   final ValueNotifier<ShellDomain>? selection;
 
+  /// Tabs with something waiting for an answer: a dot, and the words a screen
+  /// reader says for it.
+  final Map<ShellDomain, String> waiting;
+
   const AppShell({
     super.key,
     required this.builder,
@@ -84,6 +88,7 @@ class AppShell extends StatefulWidget {
     this.onSelect,
     this.banner,
     this.selection,
+    this.waiting = const {},
   });
 
   @override
@@ -99,6 +104,9 @@ class _AppShellState extends State<AppShell> {
   late final List<ShellDomain> _history = [
     if (widget.initial != ShellDomain.today) ShellDomain.today,
   ];
+
+  // One primary scroll controller per tab, so a re-tap can scroll that tab up.
+  final _scroll = {for (final d in ShellDomain.values) d: ScrollController()};
 
   @override
   void initState() {
@@ -134,6 +142,9 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     widget.selection?.removeListener(_followSelection);
+    for (final s in _scroll.values) {
+      s.dispose();
+    }
     super.dispose();
   }
 
@@ -165,6 +176,19 @@ class _AppShellState extends State<AppShell> {
     if (notify) widget.onSelect?.call(d);
   }
 
+  void _tap(ShellDomain d) {
+    final s = _scroll[d]!;
+    if (d == _current && s.hasClients) {
+      final duration = motion(context, Motion.base);
+      if (duration == Duration.zero) {
+        s.jumpTo(0);
+      } else {
+        s.animateTo(0, duration: duration, curve: Curves.easeOut);
+      }
+    }
+    _select(d);
+  }
+
   void _back() {
     if (_history.isEmpty) return;
     setState(() {
@@ -182,7 +206,10 @@ class _AppShellState extends State<AppShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
-      child: Scaffold(
+      // The iOS status bar tap scrolls whatever the Scaffold finds here.
+      child: PrimaryScrollController(
+        controller: _scroll[_current]!,
+        child: Scaffold(
         backgroundColor: p.bg,
         body: SafeArea(
           bottom: false,
@@ -196,7 +223,10 @@ class _AppShellState extends State<AppShell> {
                     // old shell built all forty screens' worth of state on launch.
                     for (final d in ShellDomain.values)
                       if (_built.contains(d))
-                        widget.builder(c, d)
+                        PrimaryScrollController(
+                          controller: _scroll[d]!,
+                          child: widget.builder(c, d),
+                        )
                       else
                         const SizedBox.shrink(),
                   ],
@@ -206,7 +236,9 @@ class _AppShellState extends State<AppShell> {
             ],
           ),
         ),
-        bottomNavigationBar: _TabBar(current: _current, onTap: _select),
+        bottomNavigationBar: _TabBar(
+            current: _current, onTap: _tap, waiting: widget.waiting),
+        ),
       ),
     );
   }
@@ -216,7 +248,10 @@ class _TabBar extends StatelessWidget {
   final ShellDomain current;
   final ValueChanged<ShellDomain> onTap;
 
-  const _TabBar({required this.current, required this.onTap});
+  final Map<ShellDomain, String> waiting;
+
+  const _TabBar(
+      {required this.current, required this.onTap, required this.waiting});
 
   @override
   Widget build(BuildContext c) {
@@ -237,6 +272,7 @@ class _TabBar extends StatelessWidget {
                   child: _Tab(
                     domain: d,
                     on: d == current,
+                    waiting: waiting[d],
                     onTap: () => onTap(d),
                   ),
                 ),
@@ -251,9 +287,11 @@ class _TabBar extends StatelessWidget {
 class _Tab extends StatelessWidget {
   final ShellDomain domain;
   final bool on;
+  final String? waiting;
   final VoidCallback onTap;
 
-  const _Tab({required this.domain, required this.on, required this.onTap});
+  const _Tab(
+      {required this.domain, required this.on, this.waiting, required this.onTap});
 
   @override
   Widget build(BuildContext c) {
@@ -264,7 +302,7 @@ class _Tab extends StatelessWidget {
       selected: on,
       child: Pressable(
         onTap: onTap,
-        semanticLabel: label,
+        semanticLabel: waiting == null ? label : '$label, $waiting',
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Column(
@@ -280,16 +318,25 @@ class _Tab extends StatelessWidget {
                 color: on ? p.wash(domain.accent) : const Color(0x00000000),
                 borderRadius: R.rPill,
               ),
-              child: Icon(domain.icon, size: 20, color: ink),
+              child: Stack(clipBehavior: Clip.none, children: [
+                Icon(domain.icon, size: 20, color: ink),
+                if (waiting != null)
+                  const PositionedDirectional(
+                      top: -2, end: -5, child: ReviewDot()),
+              ]),
             ),
               const SizedBox(height: 3),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-              style: F.over.copyWith(
-                color: ink,
-                fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-              ),
+              // Shrinks rather than splitting one long word across two lines.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: F.over.copyWith(
+                    color: ink,
+                    fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
               ),
             ],
           ),

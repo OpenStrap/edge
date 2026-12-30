@@ -149,4 +149,16 @@ void main() {
     expect(calls, 1);
     expect(find.textContaining('profile not saved'), findsOneWidget);
   });
+
+  testWidgets('Back asks before dropping a typed value', (t) async {
+    await pump(t, EditProfileView(initial: _initial, onSave: (_) async {}));
+    await t.enterText(find.widgetWithText(TextField, '72.4'), '80');
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '80'), findsOneWidget);
+  });
 }

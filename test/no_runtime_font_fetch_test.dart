@@ -1,6 +1,6 @@
 // The app is local-first and PRIVACY.md says so. google_fonts resolves a
 // missing family over HTTP to fonts.gstatic.com on first launch — before the
-// user has seen the consent screen. Both families are bundled instead; these
+// user has seen the consent screen. The family is bundled instead; these
 // tests fail if that regresses.
 import 'dart:io';
 
@@ -31,7 +31,7 @@ void main() {
       for (final f in (pubspec['flutter']['fonts'] as YamlList))
         (f as Map)['family'] as String
     };
-    expect(families, containsAll(<String>['Manrope', 'Barlow Condensed']));
+    expect(families, contains('Manrope'));
 
     for (final f in (pubspec['flutter']['fonts'] as YamlList)) {
       for (final a in ((f as Map)['fonts'] as YamlList)) {

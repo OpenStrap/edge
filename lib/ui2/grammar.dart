@@ -34,6 +34,7 @@ import '../l10n/display_text.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/decimal_text.dart' show parseTypedNumber;
 import '../l10n/presentation_text.dart';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -65,6 +66,10 @@ class Pressable extends StatefulWidget {
   /// (an icon-only control), optional otherwise.
   final String? semanticLabel;
 
+  /// Runs again and again while the finger stays down (a stepper), until it
+  /// says false. [onTap] stays the single press.
+  final bool Function()? onHold;
+
   // There is no `expand: false`. It used to exist, documented as "the hit area
   // is still expanded via the parent's slop" — no such mechanism was ever in
   // this codebase, so what it actually did was drop the 44 pt minimum at seven
@@ -78,6 +83,7 @@ class Pressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.semanticLabel,
+    this.onHold,
   });
 
   @override
@@ -87,12 +93,31 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable> {
   bool _down = false;
   bool _focused = false;
+  Timer? _held;
+
+  void _release([_]) {
+    _held?.cancel();
+    if (mounted && _down) setState(() => _down = false);
+  }
+
+  void _hold(_) {
+    setState(() => _down = true);
+    _held = Timer.periodic(Motion.fast, (_) {
+      if (widget.onHold?.call() != true) _held?.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _held?.cancel();
+    super.dispose();
+  }
 
   // Eligibility changes keep the child mounted; focus and press state do not.
   @override
   void didUpdateWidget(Pressable old) {
     super.didUpdateWidget(old);
-    if (widget.onTap == null) { _focused = false; _down = false; }
+    if (widget.onTap == null) { _focused = false; _down = false; _held?.cancel(); }
   }
 
   // The guide run (guides/guide_dim.dart) paints its dim or skeleton INSIDE the
@@ -146,6 +171,9 @@ class _PressableState extends State<Pressable> {
             onTapDown: enabled ? (_) => setState(() => _down = true) : null,
             onTapUp: enabled ? (_) => setState(() => _down = false) : null,
             onTapCancel: enabled ? () => setState(() => _down = false) : null,
+            onLongPressStart: enabled && widget.onHold != null ? _hold : null,
+            onLongPressEnd: enabled && widget.onHold != null ? _release : null,
+            onLongPressCancel: enabled && widget.onHold != null ? _release : null,
             child: AnimatedScale(
               scale: _down ? .975 : 1,
               duration: motion(c, Motion.fast),
@@ -157,6 +185,30 @@ class _PressableState extends State<Pressable> {
       ),
     );
   }
+}
+
+/// A sideways swipe as a shortcut for a previous and a next button that are on
+/// the screen too: it says nothing to a screen reader because they do.
+class Swipes extends StatelessWidget {
+  final VoidCallback onPrevious, onNext;
+  final Widget child;
+  const Swipes(
+      {super.key,
+      required this.onPrevious,
+      required this.onNext,
+      required this.child});
+
+  @override
+  Widget build(BuildContext c) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onHorizontalDragEnd: (d) {
+          final v = d.primaryVelocity ?? 0;
+          if (v.abs() < 200) return;
+          v > 0 ? onPrevious() : onNext();
+        },
+        child: child,
+      );
 }
 
 /// ── PANNER ── a drag or pinch that moves content by the finger's travel ──
@@ -174,9 +226,6 @@ class Panner extends StatelessWidget {
   /// [onStart] (1 for a one-finger drag).
   final void Function(Offset delta, double scale)? onMove;
 
-  /// The fingers lifted or the gesture was taken by something else: commit.
-  final VoidCallback? onEnd;
-
   final String label;
   final String? value, increasedValue, decreasedValue;
   final VoidCallback? onIncrease, onDecrease;
@@ -189,7 +238,6 @@ class Panner extends StatelessWidget {
     required this.child,
     this.onStart,
     this.onMove,
-    this.onEnd,
     this.value,
     this.increasedValue,
     this.decreasedValue,
@@ -215,7 +263,6 @@ class Panner extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onScaleStart: (_) => onStart?.call(),
         onScaleUpdate: (e) => move(e.focalPointDelta, e.scale),
-        onScaleEnd: (_) => onEnd?.call(),
         child: child,
       ),
     );
@@ -868,7 +915,7 @@ class Section extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(S.x1, S.x5, S.x1, S.x2),
-          child: Row(
+          child: LayoutBuilder(builder: (c, box) => Row(
             // spaceBetween owns the gap, so the action sits on the right edge
             // however short the title is. Previously the title was Expanded
             // and the action Flexible — both default to flex: 1, so they split
@@ -889,7 +936,11 @@ class Section extends StatelessWidget {
                 ),
               ),
               if (action != null)
-                Flexible(
+                // Not flex: two flex halves capped the title at 50% even
+                // beside a short action.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: box.maxWidth * .45),
                   child: Pressable(
                     onTap: onAction,
                     child: Padding(
@@ -907,7 +958,7 @@ class Section extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
+          )),
         ),
         child,
       ],
@@ -925,18 +976,15 @@ class SignalCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// A small dial in the header row's slack — steps is the only caller today,
-  /// showing progress toward its goal without a second card.
+  /// showing progress toward its goal without a second card. It brings its own
+  /// loading boundary: the card's fade covers the figures only.
   final Widget? trailing;
 
   /// A figure that can still move (the night is still settling): the value is
   /// drawn grey, as a provisional ring is.
   final bool muted;
-  final bool pending;
-  final bool refreshing;
-  final Object? query;
 
-  /// The load model's section this figure belongs to. Below a [ShownScope]
-  /// it replaces [pending], [refreshing] and [query].
+  /// The load model's section this figure belongs to.
   final Object? section;
 
   const SignalCard(
@@ -950,19 +998,15 @@ class SignalCard extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.muted = false,
-    this.pending = false,
-    this.refreshing = false,
-    this.query,
     this.section,
   });
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final waiting = section == null ? pending : Shown.waiting(c, section!);
+    final waiting = section != null && Shown.waiting(c, section!);
     return Surface(
       onTap: waiting ? null : onTap,
-      semanticLabel: waiting ? label : '$label, $value ${uiText(c, unit)}'.trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -974,15 +1018,13 @@ class SignalCard extends StatelessWidget {
                 child: Text(
                   label,
                   style: F.cap.copyWith(color: p.ink2),
-                  maxLines: 1,
+                  // Two: a half-width tile cannot hold "Frecuencia
+                  // respiratoria" on one.
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (trailing != null) Slow(section: section, pending: pending,
-                  refreshing: refreshing,
-                  query: query,
-                  child: trailing!,
-                ),
+              ?trailing,
             ],
           ),
           const SizedBox(height: S.x3),
@@ -994,9 +1036,7 @@ class SignalCard extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Slow(section: section, pending: pending,
-                    refreshing: refreshing,
-                    query: query,
+                  child: Slow(section: section,
                     child: Figure(
                     value,
                     style: F.n24.copyWith(color: muted ? p.ink3 : p.ink),
@@ -1013,9 +1053,7 @@ class SignalCard extends StatelessWidget {
           ),
           if (sub.isNotEmpty) ...[
             const SizedBox(height: S.x1),
-            Slow(section: section, pending: pending,
-              refreshing: refreshing,
-              query: query,
+            Slow(section: section,
               child: Figure(
               sub,
               style: F.over.copyWith(color: p.ink3),
@@ -1315,7 +1353,7 @@ class _TrendCardState extends State<TrendCard> {
       semanticLabel:
           '${w.label}, ${w.value} $displayUnit${band == null && w.delta.isNotEmpty ? ', ${w.delta}' : ''} ${w.window}${judgement.isEmpty ? '' : ', $judgement'}'
               .trim(),
-      child: Column(
+      child: ExcludeSemantics(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(w.label, style: F.cap.copyWith(color: p.ink2)),
@@ -1390,7 +1428,7 @@ class _TrendCardState extends State<TrendCard> {
           const SizedBox(height: S.x4),
           SizedBox(height: 64, child: plot),
         ],
-      ),
+      )),
     );
   }
 }
@@ -1401,7 +1439,6 @@ class InsightCard extends StatelessWidget {
   final String headline, reason, action;
   final IconData icon;
   final Color color;
-  final VoidCallback? onTap;
 
   const InsightCard(
     this.headline,
@@ -1410,7 +1447,6 @@ class InsightCard extends StatelessWidget {
     this.action = '',
     this.icon = LucideIcons.sparkles,
     this.color = C.blue,
-    this.onTap,
   });
 
   @override
@@ -1418,10 +1454,8 @@ class InsightCard extends StatelessWidget {
     final p = P.of(c);
     final ink = p.on(color);
     return Surface(
-      onTap: onTap,
       color: p.wash(color, strength: .65),
       elevation: 0,
-      semanticLabel: '$headline. $reason',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1511,6 +1545,10 @@ class ActionCard extends StatelessWidget {
   final Color color;
   final VoidCallback? onTap;
 
+  /// Replaces the [icon] tile, for a card whose subject has a picture of its
+  /// own (the athlete type emblem).
+  final Widget? leading;
+
   const ActionCard(
     this.title,
     this.meta,
@@ -1519,32 +1557,42 @@ class ActionCard extends StatelessWidget {
     this.color, {
     super.key,
     this.onTap,
+    this.leading,
   });
 
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
-    final wide = bigText(c);
+    // A long button label on slightly enlarged text restacks too: beside it
+    // the title column gets so narrow that words split.
+    // ponytail: length heuristic; measure with TextPainter if it misfires
+    final wide = bigText(c) ||
+        (cta.length > 10 && MediaQuery.textScalerOf(c).scale(1) > 1.15);
     // The CTA is never Flexible: it is a button label, and a clipped one reads
     // as a different word. Below the restack point it wins the row against the
     // title, which is the right loser; above it, it takes its own line.
     final badge = Container(
       padding: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x2),
-      decoration: BoxDecoration(color: p.fill(color), borderRadius: R.rSm),
+      decoration: BoxDecoration(
+          color: onTap == null ? p.card2 : p.fill(color), borderRadius: R.rSm),
       child: Text(
         cta,
-        style: F.cap.copyWith(color: p.inkOnFill, fontWeight: FontWeight.w600),
+        style: F.cap.copyWith(
+            color: onTap == null ? p.ink3 : p.inkOnFill,
+            fontWeight: FontWeight.w600),
       ),
     );
     final head = Row(
       children: [
-        Container(
-          width: S.tap,
-          height: S.tap,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: p.wash(color), borderRadius: R.rMd),
-          child: Icon(icon, size: 20, color: p.on(color)),
-        ),
+        leading ??
+            Container(
+              width: S.tap,
+              height: S.tap,
+              alignment: Alignment.center,
+              decoration:
+                  BoxDecoration(color: p.wash(color), borderRadius: R.rMd),
+              child: Icon(icon, size: 20, color: p.on(color)),
+            ),
         const SizedBox(width: S.x3),
         Expanded(
           child: Column(
@@ -1566,7 +1614,6 @@ class ActionCard extends StatelessWidget {
     );
     return Surface(
       onTap: onTap,
-      semanticLabel: '$title. $meta. $cta',
       child: !wide
           ? head
           : Column(
@@ -1718,14 +1765,14 @@ class StatusCard extends StatelessWidget {
   /// honestly sit: the pipeline saw the day and keeps the first sentence, so a
   /// gap is ADDED to it, while a [why] written into a widget by someone who
   /// never saw the day is replaced by the thing that was measured. Null gap
-  /// leaves every existing card byte-identical.
+  /// leaves every existing card byte-identical. A need_baseline card leaves
+  /// the gap out: what it is missing is more nights, not that stretch.
   static StatusCard? forMetric(
     String what,
     Metric? m, {
     String unit = 'nights',
     String why = '',
     String? gap,
-    VoidCallback? onFix,
   }) {
     if (m != null && !m.isEmpty) return null;
     final need = needMessageFromNote(m?.note, unit: unit);
@@ -1736,14 +1783,13 @@ class StatusCard extends StatelessWidget {
       what,
       told != null
           ? (gap == null ? told : '$told $gap')
-          : gap ??
+          : (need == null ? gap : null) ??
               (why.isNotEmpty
                   ? why
                   : need != null
                       ? 'Not enough history yet to know what normal looks like for you.'
-                      : 'Nothing recorded says why this is missing.'),
+                      : "We don't know why this is missing."),
       fix: need ?? '',
-      onFix: onFix,
     );
   }
 
@@ -1754,9 +1800,6 @@ class StatusCard extends StatelessWidget {
       elevation: 0,
       color: p.card2,
       onTap: onFix,
-      semanticLabel:
-          '${uiText(c, what)}. ${presentationText(AppLocalizations.of(c), why)}. ${presentationText(AppLocalizations.of(c), fix)}'
-              .trim(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2091,7 +2134,7 @@ class MetricRow extends StatelessWidget {
       // is not on screen — a row reading 'ON TRACK' told a screen reader
       // 'trending up'.
       semanticLabel:
-          '$name, $value $displayUnit ${status ?? uiText(c, _trendWord(trend))}'
+          '$name, $value $displayUnit ${status ?? (series.isEmpty ? '' : uiText(c, _trendWord(trend)))}'
               .replaceAll(RegExp(r'\s+'), ' ')
               .trim(),
       child: Padding(
@@ -2148,14 +2191,7 @@ class MetricRow extends StatelessWidget {
 class InlineMetrics extends StatelessWidget {
   final List<(String, String, Color)> items;
   final Object? section;
-  final bool pending;
-  final bool refreshing;
-  final Object? query;
-  const InlineMetrics(this.items, {super.key, this.refreshing = false,
-    this.section,
-    this.query,
-    this.pending = false,
-  });
+  const InlineMetrics(this.items, {super.key, this.section});
 
   @override
   Widget build(BuildContext c) {
@@ -2179,10 +2215,7 @@ class InlineMetrics extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Slow(section: section,
-                    refreshing: refreshing,
-                    query: query,
-                    pending: pending, child: Figure(
+                  child: Slow(section: section, child: Figure(
                     e.$2,
                     style: F.n17.copyWith(color: p.on(e.$3)),
                     maxLines: 1,
@@ -2542,8 +2575,9 @@ Future<bool> confirmRemove(
   BuildContext c, {
   required String title,
   required String body,
-  String remove = 'Remove',
-  String keep = 'Keep it',
+  String? remove,
+  String? keep,
+  IconData icon = LucideIcons.trash2,
 }) async {
   final ok = await showModalBottomSheet<bool>(
     context: c,
@@ -2567,14 +2601,18 @@ Future<bool> confirmRemove(
               ),
             const SizedBox(height: S.x5),
             BigButton(
-              uiText(s, remove),
-              icon: LucideIcons.trash2,
+              remove != null
+                  ? uiText(s, remove)
+                  : AppLocalizations.of(s)?.voiceCuesRemove ?? 'Remove',
+              icon: icon,
               color: C.red,
               onTap: () => Navigator.of(s).pop(true),
             ),
             const SizedBox(height: S.x3),
             BigButton(
-              uiText(s, keep),
+              keep != null
+                  ? uiText(s, keep)
+                  : AppLocalizations.of(s)?.confirmKeepIt ?? 'Keep it',
               soft: true,
               onTap: () => Navigator.of(s).pop(false),
             ),
@@ -2834,21 +2872,34 @@ class ScreenTitle extends StatelessWidget {
     final p = P.of(c);
     return Padding(
       padding: const EdgeInsets.fromLTRB(S.x1, S.x2, S.x1, S.x3),
-      child: Row(
+      // A Wrap, so the buttons drop under a title that needs the line: a long
+      // translation or large text pushed 'Aktivit…' off beside two of them.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: S.x3,
+        runSpacing: S.x1,
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: F.t1.copyWith(color: p.ink),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          Text(title, style: F.t1.copyWith(color: p.ink)),
           ?trailing,
         ],
       ),
     );
   }
+}
+
+/// Something waits for an answer behind this control. The words are on the
+/// control itself; this is only the mark.
+class ReviewDot extends StatelessWidget {
+  const ReviewDot({super.key});
+
+  @override
+  Widget build(BuildContext c) => Container(
+        width: 8,
+        height: 8,
+        decoration:
+            BoxDecoration(color: P.of(c).fill(C.red), shape: BoxShape.circle),
+      );
 }
 
 /// A small labelled chip. Status, tag, category.
@@ -2896,6 +2947,9 @@ class BigButton extends StatelessWidget {
 
   /// Shows a small spinner in place of [icon] (work in progress).
   final bool busy;
+
+  /// At least; it grows with the label.
+  final double height;
   final VoidCallback? onTap;
 
   const BigButton(
@@ -2905,6 +2959,7 @@ class BigButton extends StatelessWidget {
     this.color = C.green,
     this.soft = false,
     this.busy = false,
+    this.height = 52,
     this.onTap,
   });
 
@@ -2915,40 +2970,44 @@ class BigButton extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       semanticLabel: label,
-      child: Container(
-        // A minimum, never a fixed height — at accessibility text sizes the
-        // label is taller than 52 and a fixed box would clip it.
-        constraints: const BoxConstraints(minHeight: 52),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: soft ? p.wash(color) : p.fill(color),
-          borderRadius: R.rMd,
-          boxShadow: soft ? null : p.el(2),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (busy) ...[
-              SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+      // A dead button must not look live. Busy keeps full strength: the
+      // spinner is the state.
+      child: Opacity(
+        opacity: onTap == null && !busy ? 0.4 : 1,
+        child: Container(
+          // A minimum, never a fixed height — at accessibility text sizes the
+          // label is taller than 52 and a fixed box would clip it.
+          constraints: BoxConstraints(minHeight: height),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: soft ? p.wash(color) : p.fill(color),
+            borderRadius: R.rMd,
+            boxShadow: soft ? null : p.el(2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (busy) ...[
+                SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: ink),
+                ),
+                const SizedBox(width: S.x2),
+              ] else if (icon != null) ...[
+                Icon(icon, size: 18, color: ink),
+                const SizedBox(width: S.x2),
+              ],
+              Flexible(
+                child: Text(
+                  label,
+                  style: F.head.copyWith(color: ink),
+                  textAlign: TextAlign.center,
+                ),
               ),
-              const SizedBox(width: S.x2),
-            ] else if (icon != null) ...[
-              Icon(icon, size: 18, color: ink),
-              const SizedBox(width: S.x2),
             ],
-            Flexible(
-              child: Text(
-                label,
-                style: F.head.copyWith(color: ink),
-                textAlign: TextAlign.center,
-                maxLines: 2,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -2988,9 +3047,6 @@ class BigButton extends StatelessWidget {
 class ChartFrame extends StatelessWidget {
   final String title;
   final Object? section;
-  final bool pending;
-  final bool refreshing;
-  final Object? query;
 
   /// `bpm`, `ms`, `min`, `°`. Always rendered.
   final String unit;
@@ -3042,10 +3098,7 @@ class ChartFrame extends StatelessWidget {
   const ChartFrame({
     super.key,
     required this.title,
-    this.refreshing = false,
     this.section,
-    this.query,
-    this.pending = false,
     required this.unit,
     required this.child,
     this.height = 120,
@@ -3071,7 +3124,9 @@ class ChartFrame extends StatelessWidget {
       textScaler: sc,
       maxLines: 1,
     )..layout();
-    return tp.size;
+    final size = tp.size;
+    tp.dispose();
+    return size;
   }
 
   /// The chart in a sentence: what it ends on, what it spanned, and which way
@@ -3217,9 +3272,9 @@ class ChartFrame extends StatelessWidget {
         title,
         AppLocalizations.of(c)?.supplementMeasuredIn(uiText(c, unit)) ??
             'measured in $unit',
-        // A keyed chart is masked by its section, not by [pending]: what the
-        // plot hides, the summary does not read out.
-        if (!pending && !(section != null && Shown.waiting(c, section!))) ...[
+        // A keyed chart is masked by its section: what the plot hides, the
+        // summary does not read out.
+        if (!(section != null && Shown.waiting(c, section!))) ...[
         ?_spoken(c),
         if (band != null && a != null)
           usualRangeText(
@@ -3251,9 +3306,7 @@ class ChartFrame extends StatelessWidget {
           ExcludeSemantics(child: _header(c, p, scaler.scale(1) > 1.3)),
           const SizedBox(height: S.x3),
 
-          Slow(section: section, pending: pending,
-            refreshing: refreshing,
-            query: query,
+          Slow(section: section,
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           // ── plot, or the honest absence of one ──
@@ -3509,8 +3562,8 @@ class _XMarks extends CustomPainter implements GuideDecoration {
 /// still renders one, with its why and its fix. This is the smaller case: the
 /// number exists, the SERIES behind the picture does not.
 class NoData extends StatelessWidget {
-  final String message;
-  const NoData({super.key, this.message = 'No data yet'});
+  final String? message;
+  const NoData({super.key, this.message});
 
   @override
   Widget build(BuildContext c) {
@@ -3522,7 +3575,7 @@ class NoData extends StatelessWidget {
         const SizedBox(width: S.x2),
         Flexible(
           child: Text(
-            message,
+            message ?? AppLocalizations.of(c)?.chartNoDataYet ?? 'No data yet',
             style: F.cap.copyWith(color: p.ink3),
             textAlign: TextAlign.center,
           ),
@@ -3572,7 +3625,8 @@ class NavBar extends StatelessWidget {
                 Text(
                   title,
                   style: F.head.copyWith(color: p.ink),
-                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (sub.isNotEmpty)

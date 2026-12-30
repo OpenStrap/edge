@@ -2,7 +2,7 @@
  "day_result": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 158,
+   "algo_version": 161,
    "payload_json": {
     "date": "2026-07-13",
     "day_confidence": 0.6,
@@ -127,19 +127,14 @@
       "note": "lowest-30-min mean + 1st-percentile; HR=0 excluded as off-skin"
      },
      "hr_dip": {
-      "value": {
-       "dip_pct": 25.287538,
-       "day_mean_bpm": 71.328075,
-       "night_mean_bpm": 53.290961,
-       "band": "dipper"
-      },
-      "confidence": 0.9,
+      "value": "—",
+      "confidence": 0.0,
       "tier": "HIGH",
       "inputs_used": [
        "hr_1hz_day",
        "hr_1hz_night"
       ],
-      "note": "night-day HR ratio; CV-risk + acute-strain signal"
+      "note": "HR dip needs ≥300 valid samples on each of day and night (have day=0, night=27038)"
      },
      "prsa_dc": {
       "value": {
@@ -156,8 +151,8 @@
      },
      "prsa_ac": {
       "value": {
-       "capacity_ms": -10.500326,
-       "anchors": 11399,
+       "capacity_ms": -10.768024,
+       "anchors": 11123,
        "kind": "AC"
       },
       "confidence": 0.95,
@@ -23305,7 +23300,7 @@
      "sdnn_window": 32.11774263281863,
      "prsa_dc": 10.513,
      "prsa_dc_anchors": 11257.0,
-     "dip_pct": 25.28753847751798,
+     "dip_pct": null,
      "trimp": 267.9104825050327,
      "odi_per_hour": null,
      "stress": 72.31807947699996,
@@ -26142,11 +26137,11 @@
    "readiness": 72.97413162187452,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "39aabfe86a63d72e97be1d6efa230d6f471b34c9dc92506f26016cfa0ebe9392"
+   "payload_sha256": "e5220bea580aa84bbac8f5dc47f87d0006a20af14c571d416b9c5dedd3a13d06"
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 158,
+   "algo_version": 161,
    "payload_json": {
     "date": "2026-07-14",
     "day_confidence": 0.6,
@@ -26272,8 +26267,8 @@
      },
      "hr_dip": {
       "value": {
-       "dip_pct": 25.620454,
-       "day_mean_bpm": 71.647332,
+       "dip_pct": 25.680888,
+       "day_mean_bpm": 71.705595,
        "night_mean_bpm": 53.290961,
        "band": "dipper"
       },
@@ -26300,8 +26295,8 @@
      },
      "prsa_ac": {
       "value": {
-       "capacity_ms": -10.500326,
-       "anchors": 11399,
+       "capacity_ms": -10.768024,
+       "anchors": 11123,
        "kind": "AC"
       },
       "confidence": 0.95,
@@ -49301,7 +49296,7 @@
      "sdnn_window": 32.11774263281863,
      "prsa_dc": 10.513,
      "prsa_dc_anchors": 11257.0,
-     "dip_pct": 25.62045364979471,
+     "dip_pct": 25.680888379154172,
      "trimp": 260.02355169504744,
      "odi_per_hour": null,
      "stress": 72.31807947699996,
@@ -51956,11 +51951,11 @@
    "readiness": 72.97413162187452,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "cfb78c6bdd01a3f6e51dc4da8919309341f4c651811127784c61a9fb8f080bea"
+   "payload_sha256": "338a993ef20dceefb803a12f48b3e320e3c22d6871358a024516f1fa35390fdb"
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 158,
+   "algo_version": 161,
    "payload_json": {
     "date": "2026-07-15",
     "day_confidence": 0.6,
@@ -52086,8 +52081,8 @@
      },
      "hr_dip": {
       "value": {
-       "dip_pct": 24.792724,
-       "day_mean_bpm": 70.858783,
+       "dip_pct": 24.084487,
+       "day_mean_bpm": 70.197723,
        "night_mean_bpm": 53.290961,
        "band": "dipper"
       },
@@ -52114,8 +52109,8 @@
      },
      "prsa_ac": {
       "value": {
-       "capacity_ms": -10.500326,
-       "anchors": 11399,
+       "capacity_ms": -10.768024,
+       "anchors": 11123,
        "kind": "AC"
       },
       "confidence": 0.95,
@@ -73699,7 +73694,7 @@
      "sdnn_window": 32.11774263281863,
      "prsa_dc": 10.513,
      "prsa_dc_anchors": 11257.0,
-     "dip_pct": 24.79272353079279,
+     "dip_pct": 24.084487422277476,
      "trimp": 256.0693413232808,
      "odi_per_hour": null,
      "stress": 72.31807947699996,
@@ -76360,7 +76355,7 @@
    "readiness": 61.812062156869864,
    "skipped": 0,
    "partial": 0,
-   "payload_sha256": "a3f426f86e471258f11916564b2e12e8a52c4651e6176e65388248e94910410c"
+   "payload_sha256": "7c33c82b23a2e2246f7512d25ad3a36b3e03fb7137b968d0d8f1e486900fd87c"
   }
  ],
  "metric_series": [
@@ -76397,7 +76392,7 @@
   {
    "date": "2026-07-13",
    "key": "dip_pct",
-   "value": 25.28753847751798
+   "value": null
   },
   {
    "date": "2026-07-13",
@@ -76607,7 +76602,7 @@
   {
    "date": "2026-07-14",
    "key": "dip_pct",
-   "value": 25.62045364979471
+   "value": 25.680888379154172
   },
   {
    "date": "2026-07-14",
@@ -76817,7 +76812,7 @@
   {
    "date": "2026-07-15",
    "key": "dip_pct",
-   "value": 24.79272353079279
+   "value": 24.084487422277476
   },
   {
    "date": "2026-07-15",
@@ -76998,7 +76993,7 @@
  "metric_series_version": [
   {
    "date": "2026-07-13",
-   "algo_version": 158,
+   "algo_version": 161,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77006,7 +77001,7 @@
   },
   {
    "date": "2026-07-14",
-   "algo_version": 158,
+   "algo_version": 161,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77014,7 +77009,7 @@
   },
   {
    "date": "2026-07-15",
-   "algo_version": 158,
+   "algo_version": 161,
    "source": "band",
    "device_family": "gen5",
    "coverage_devices": "",
@@ -77024,7 +77019,7 @@
  "wake_day_features": [
   {
    "day_id": "2026-07-13",
-   "algo_version": 158,
+   "algo_version": 161,
    "payload_json": {
     "day_id": "2026-07-13",
     "active_min": 90,
@@ -78232,7 +78227,7 @@
   },
   {
    "day_id": "2026-07-14",
-   "algo_version": 158,
+   "algo_version": 161,
    "payload_json": {
     "day_id": "2026-07-14",
     "active_min": 240,
@@ -79440,7 +79435,7 @@
   },
   {
    "day_id": "2026-07-15",
-   "algo_version": 158,
+   "algo_version": 161,
    "payload_json": {
     "day_id": "2026-07-15",
     "active_min": 40,

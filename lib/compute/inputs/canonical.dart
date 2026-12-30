@@ -38,6 +38,7 @@ import 'garmin_inputs.dart';
 import 'miband_inputs.dart';
 import 'oura_inputs.dart';
 import 'pebble_inputs.dart';
+import 'raw_inputs.dart';
 import 'sparse_inputs.dart';
 import 'ultrahuman_inputs.dart';
 import 'validation_bands.dart';
@@ -420,9 +421,23 @@ Future<Set<String>> useDevice(String deviceId, String adapterId, bool on) =>
 /// A wearable just paired is the one device the scores come from (one main
 /// device at a time, shown as Beta until its signals meet real hardware).
 /// Best effort: the device is paired either way.
+///
+/// A replacement of the same brand (or the same watch under a new remote id)
+/// takes over from the active one and clears nothing, as forgetting the old
+/// one first does: the days it decided stay, most past re-deriving.
 Future<void> adoptPairedWearable(String deviceId, String adapterId) async {
   if (categoryOf(adapterId) != DeviceCategory.wearable) return;
   try {
+    final old = await activeWearable();
+    if (old != null && old.$2 == adapterId && old.$1 != deviceId) {
+      await LocalDb.setCursor(kActiveWearableCursor, deviceId);
+      await refreshSessionSensorSources();
+      _passDayIndex?.clear();
+      LocalDb.deviceRowChanged.add('');
+      final days = await _wearableDays();
+      if (days.isNotEmpty) await onWearableDaysChanged?.call(days);
+      return;
+    }
     await useDevice(deviceId, adapterId, true);
   } catch (e) {
     debugPrint('[pair] could not make $adapterId the active wearable: $e');
@@ -494,9 +509,12 @@ Future<Substrate> wearableSubstrate(
     kColmiFamily => colmiSubstrate(wearable.$1, from, to),
     kOuraFamily => ouraSubstrate(wearable.$1, from, to),
     // Every other family with an HR cadence: its HR rows, and the skin
-    // temperature on them when it declares one.
-    final f => sparseHrSubstrate(f, wearable.$1, from, to,
-        withSkinTemp: declaredSignals(f).contains(InputSignal.skinTempC)),
+    // temperature on them when it declares one (a Polar Loop only records it).
+    final f => _withOwnBeats(
+        await sparseHrSubstrate(f, wearable.$1, from, to,
+            withSkinTemp: declaredSignals(f).contains(InputSignal.skinTempC) ||
+                f == kPolarLoopFamily),
+        f, wearable.$1, from, to),
   };
   if (!own.isEmpty || columnFor(wearable.$2) == null) {
     return withStrapSessions(own, from, to);
@@ -505,6 +523,18 @@ Future<Substrate> wearableSubstrate(
       Substrate.fromJson(own.toJson()..['device_family'] = wearable.$2),
       from,
       to);
+}
+
+/// [sub] with the wearable's own beats, for a family that can bank them
+/// ([kRawFamilies]); [sub] itself when it banked none.
+Future<Substrate> _withOwnBeats(
+    Substrate sub, String family, String deviceId, int from, int to) async {
+  if (sub.isEmpty || !kRawFamilies.contains(family)) return sub;
+  final beats = await deviceBeats(family, deviceId, from, to);
+  if (beats.isEmpty) return sub;
+  return Substrate.fromJson(sub.toJson()
+    ..['rr_ts_ms'] = [for (final b in beats) b.$1]
+    ..['rr_ms'] = [for (final b in beats) b.$2]);
 }
 
 /// Seconds past a session's end a strap's rows still take over: the tail
@@ -546,8 +576,13 @@ Future<Substrate> withStrapSessions(Substrate sub, int from, int to) async {
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
     'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
-    'AND d.rec_ts >= ? AND d.rec_ts <= ? ORDER BY d.rec_ts',
-    [from, to],
+    'AND d.rec_ts >= ? AND d.rec_ts <= ? '
+    // Implied by the two lines above; without it every session ever saved
+    // walks every strap row held.
+    'AND +s.start_ts <= ? '
+    'AND COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec >= ? '
+    'ORDER BY d.rec_ts',
+    [from, to, to, from],
   );
   return constructWearable(() => _overlayStrapSessions(sub, beats, all),
       unchanged: sub);
@@ -642,13 +677,17 @@ Substrate _withStrapBeats(Substrate sub, List<Map<String, Object?>> beats) {
 /// primary band left empty and the device staged none: staged off a ring
 /// whose records carry more than HR ([ultrahumanNight]); unstaged, the window
 /// alone, off a Colmi's or an Oura's HR ([colmiNight], [ouraNight]), which
-/// comes after the ring's own night and stands only where that one does not. Null otherwise, which is
+/// comes after the ring's own night and stands only where that one does not;
+/// or staged off the raw seconds a wearable banked ([rawNight]), which comes
+/// ahead of its own hypnogram. Null otherwise, which is
 /// every WHOOP-only install.
 Future<VendorNight?> wearableNight(int from, int to) async =>
     switch (await activeWearable()) {
       (final id, kUltrahumanFamily) => ultrahumanNight(id, from, to),
       (final id, kColmiFamily) => colmiNight(id, from, to),
       (final id, kOuraFamily) => ouraNight(id, from, to),
+      (final id, final f) when kRawFamilies.contains(f) =>
+        rawNight(f, id, from, to),
       _ => null,
     };
 
@@ -790,7 +829,9 @@ Future<Map<String, int>> _strapSessionRecTsMaxByDay() async {
     'SELECT MIN(d.rec_ts) AS lo, MAX(d.rec_ts) AS hi FROM sessions s '
     'JOIN decoded_onehz d ON d.rec_ts >= s.start_ts '
     'AND d.rec_ts <= COALESCE(s.end_ts, s.start_ts) + $kStrapTailSec '
-    'WHERE d.hr > 0 AND d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
+    // `+` keeps each session on a rec_ts range; on the source the planner
+    // walks every strap row held once per session.
+    'WHERE d.hr > 0 AND +d.source IN (${ids.map((s) => "'$s'").join(', ')}) '
     'GROUP BY s.id',
   )) {
     // A session over midnight is both days'.
@@ -835,7 +876,7 @@ Future<Map<String, Object?>?> sparseHrNight(
       dayStart - kNocturnalSearchLookbackSec, dayEnd - 1);
   if (sub.isEmpty) return null;
   final w = hrLedWindow(sub.tsSec, sub.hr, c,
-      maxGapSec: family == kPebbleFamily ? kPebbleHrMaxGapSec : 5 * 60);
+      maxGapSec: family == kPebbleFamily ? kPebbleHrMaxGapSec : null);
   if (w == null) return null;
   final (:onsetSec, :offsetSec, :thresholdBpm) = w;
   if (offsetSec < dayStart || offsetSec >= dayEnd) return null;
@@ -870,14 +911,17 @@ Future<Map<String, Object?>?> sparseHrNight(
 /// only in bed) keeps the 30th percentile, since it has no waking level.
 ///
 /// [maxGapSec] is the longest hole between samples that still counts as one
-/// run, for a device whose HR arrives less often than [c] says.
+/// run, for a device whose HR arrives less often than [c] says. By default 5
+/// minutes, or three samples' worth when that is longer: at 5-min HR a hole
+/// of 5 minutes is no hole at all, so one missed reading split the night.
 ({int onsetSec, int offsetSec, double thresholdBpm})? hrLedWindow(
   List<int> tsSec,
   List<int> hr,
   int c, {
-  int maxGapSec = 5 * 60,
+  int? maxGapSec,
 }) {
   if (tsSec.isEmpty) return null;
+  final gapSec = maxGapSec ?? math.max(5 * 60, 3 * c);
   final asDouble = [for (final h in hr) h.toDouble()];
   final ts = [for (final t in tsSec) t ~/ c];
   ana.HrLedWindow? run(List<double>? baseline) => ana.hrLedSleepWindow(
@@ -887,7 +931,7 @@ Future<Map<String, Object?>?> sparseHrNight(
     minDurationSec: 2 * 3600 ~/ c,
     bridgeGapSec: 30 * 60 ~/ c,
     smoothSec: 300 / c,
-    maxSampleGapSec: maxGapSec ~/ c,
+    maxSampleGapSec: gapSec ~/ c,
   );
   final sorted = [for (final h in asDouble) if (h > 0) h]..sort();
   final rough = run(sorted.sublist(sorted.length ~/ 2));
@@ -1148,13 +1192,17 @@ SeriesMethod Function(String key)? seriesMethodFor(
   bool strapNight = false,
   bool provisionalReadiness = false,
   bool deviceHrvNight = false,
+  Object? rawNight,
 }) {
   final fam = methodFamily(family);
   if (fam == null) return null;
   final admitted = kDeviceRmssdFamilies.contains(family);
   // A ring night a strap's beats own ([ouraStrapOwnsNight]).
   final strapBeats = strapNight && family == kOuraFamily;
-  final column = strapBeats ? kOuraStrapNightColumn : columnFor(family);
+  final column = strapBeats
+      ? kOuraStrapNightColumn
+      : rawColumn(columnFor(family), rawNight);
+  final ownBeats = rawNight is Map && rawNight['beats'] == true;
   return (key) => switch (column?[kSeriesKeyRow[key]]) {
     // PE-1: an admitted wearable's own night RMSSD, and the readiness and
     // composite z of a night that took it, are ours under the device-HRV
@@ -1199,7 +1247,7 @@ SeriesMethod Function(String key)? seriesMethodFor(
     _ when column != null &&
         family != kOuraFamily &&
         kStrapBeatSeriesKeys.contains(key) => (
-      method: kRrStrapMethod,
+      method: ownBeats ? kRrRingMethod : kRrStrapMethod,
       family: fam,
       cls: MetricClass.ours.name,
     ),
@@ -1243,7 +1291,9 @@ SeriesMethod Function(String key)? seriesMethodFor(
 /// if a wearable's estimates are wanted there.
 Map<String, dynamic> withoutWearableEstimates(Map<String, dynamic> b) {
   final family = b['device_family'] as String?;
-  final of = columnFor(family) == null ? null : seriesMethodFor(family);
+  final of = columnFor(family) == null
+      ? null
+      : seriesMethodFor(family, rawNight: b['raw_night']);
   final scalars = b['scalars'];
   if (of == null || scalars is! Map) return b;
   // A row the column serves as unavailable is not this wearable's number
@@ -1311,8 +1361,9 @@ const Map<String, String> kEnvelopeSeriesKey = {
 /// `unavailable`; its `note` is the reason. A 1 Hz band's day is left
 /// exactly as it is: no stamp there means ours at `hr_1hz`, which its
 /// `metric_method` rows also say per key, so no band payload moves.
-void tagEnvelopes(Map? clinical, String? family) {
+void tagEnvelopes(Map? clinical, String? family, {Object? rawNight}) {
   final of = seriesMethodFor(family,
+      rawNight: rawNight,
       deviceHrvNight: clinical != null && deviceHrvNight({'clinical': clinical}));
   if (clinical == null || of == null || columnFor(family) == null) return;
   for (final MapEntry(:key, :value) in clinical.entries) {
@@ -1474,7 +1525,7 @@ Future<Map<String, Map<String, Object?>>?> dayCells(String date) async {
           await ouraStrapOwnsNight(
               wearable.$1, (stored['sleep'] as Map?)?['window'])
       ? kOuraStrapNightColumn
-      : column;
+      : rawColumn(column, stored['raw_night'])!;
   final cells = resolveCells(
     served,
     day: day,
@@ -1634,7 +1685,8 @@ Future<Map> crossDayAsOf(String date) async {
     ];
     return days.length < 3
         ? const <String, dynamic>{}
-        : buildCrossDayBundle(days, const {}, asOfDay: date);
+        : buildCrossDayBundle(days, const {},
+            methodFamilies: kMethodFamily, asOfDay: date);
   });
 }
 

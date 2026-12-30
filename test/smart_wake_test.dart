@@ -56,4 +56,49 @@ void main() {
       expect(likelyLightSleep(baseline: baseline, recent: recent), isFalse);
     });
   });
+
+  test('percentileHrFromCounts matches percentileHr, invalid HR included', () {
+    for (final hrs in <List<double>>[
+      [for (var i = 0; i < 400; i++) 45.0 + (i * 7) % 31],
+      [for (var i = 0; i < 40; i++) i.isEven ? 0.0 : 52.0], // 20 valid
+      [for (var i = 0; i < 30; i++) 50.0 + i, 0, 30, 200, 255],
+      const [],
+    ]) {
+      final n = <double, int>{};
+      for (final h in hrs) {
+        n[h] = (n[h] ?? 0) + 1;
+      }
+      final counts = [for (final h in n.keys.toList()..sort()) (hr: h, n: n[h]!)];
+      final samples = [for (final h in hrs) SmartWakeSample(h, 0, 0, 1)];
+      for (final p in [0.10, 0.5, 0.99]) {
+        expect(percentileHrFromCounts(counts, p), percentileHr(samples, p));
+      }
+    }
+  });
+
+  test('smartWakeRuledOut only stops what likelyLightSleep would refuse', () {
+    final now = DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000);
+    final baseline = _still(52, 90);
+    for (final n in [0, 29, 30, 60, 200]) {
+      for (final hr in [50.0, 55.9, 56.0, 60.0]) {
+        final recent = _still(hr, n);
+        final out = smartWakeRuledOut(
+            recent: recent, baselineHr: 52, arousalBpm: 4, now: now);
+        expect(out, n < 30 || hr < 56, reason: '$n samples at $hr');
+        if (out) {
+          expect(
+              likelyLightSleep(
+                  baseline: baseline,
+                  recent: recent,
+                  baselineHrOverride: 52,
+                  now: now),
+              isFalse);
+        }
+      }
+    }
+    expect(
+        smartWakeRuledOut(
+            recent: _still(50, 60), baselineHr: null, arousalBpm: 4, now: now),
+        isFalse);
+  });
 }

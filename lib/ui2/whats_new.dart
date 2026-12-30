@@ -22,9 +22,15 @@ import 'ui2.dart';
 ///
 /// MAINTAINERS: add the current release here when it ships. No entry = no sheet.
 const Map<String, List<String>> kWhatsNew = {
+  '0.15.0': [
+    'Your year in OpenStrap: a short story from your own data, with a card to share.',
+    'Strength workouts show many exercises in 3D and time your holds. On WHOOP straps, rep counting for curls and triceps is experimental, turn it on in Settings.',
+    'Several alarms, an activity streak, a quit tracker and your athlete type.',
+    'Log food, water, medication or a past workout from Home.',
+  ],
   '0.14.0': [
     'One-time alarms, plus reminders for medication and habits.',
-    'Optional app lock with Face ID or your passcode.',
+    'Optional app lock with Face ID, fingerprint or your passcode.',
     'Compare two days, or any two metrics, on Trends.',
     'Spoken workout cues, and Polar Loop support (experimental).',
   ],
@@ -84,6 +90,8 @@ Future<void> maybeShowWhatsNew(BuildContext context,
   await showModalBottomSheet<void>(
     context: context,
     sheetAnimationStyle: sheetMotion(context),
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: P.of(context).card,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),

@@ -8,65 +8,52 @@ import 'package:openstrap_edge/state/alarm_schedule.dart';
 // missed the morning still ahead when asked after midnight; a fixed noon
 // cut-off missed the next day when asked in the morning after the alarm had
 // already gone off.
-List<AlarmScheduleEntry> _weekAt(int hour, int minute) => [
-      for (var w = 0; w < 7; w++)
-        AlarmScheduleEntry(
-            weekday: w, hour: hour, minute: minute, enabled: false),
+List<AlarmItem> _dailyAt(int hour, int minute) => [
+      AlarmItem(
+          id: 'daily',
+          hour: hour,
+          minute: minute,
+          weekdaysMask: kAlarmEveryDayMask,
+          enabled: false),
     ];
 
 void main() {
-  // 2026-10-20 is a Tuesday (column 1); Wednesday is column 2.
-  const tue = 1, wed = 2;
+  // 2026-10-20 is a Tuesday.
+  final tue = DateTime(2026, 10, 20), wed = DateTime(2026, 10, 21);
 
   test('after midnight, before today\'s slot: today\'s morning', () {
     expect(
-        siriTomorrowAlarmWeekday(
-            _weekAt(7, 0), DateTime(2026, 10, 20, 0, 40)),
+        siriTomorrowDateForAlarms(
+            _dailyAt(7, 0), DateTime(2026, 10, 20, 0, 40)),
         tue);
-  });
-
-  test('in the morning after today\'s slot has passed: the next day', () {
-    expect(
-        siriTomorrowAlarmWeekday(_weekAt(7, 0), DateTime(2026, 10, 20, 9)),
-        wed);
   });
 
   test('exactly at today\'s slot counts as passed', () {
     expect(
-        siriTomorrowAlarmWeekday(_weekAt(7, 0), DateTime(2026, 10, 20, 7)),
+        siriTomorrowDateForAlarms(_dailyAt(7, 0), DateTime(2026, 10, 20, 7)),
         wed);
   });
 
-  test('the slot time is per weekday, not a fixed hour', () {
-    final s = _weekAt(7, 0);
-    s[tue] = const AlarmScheduleEntry(
-        weekday: 1, hour: 10, minute: 30, enabled: false);
-    expect(siriTomorrowAlarmWeekday(s, DateTime(2026, 10, 20, 9)), tue);
-    expect(siriTomorrowAlarmWeekday(s, DateTime(2026, 10, 20, 10, 31)), wed);
+  test('the slot time decides, not a fixed hour', () {
+    final s = _dailyAt(10, 30);
+    expect(siriTomorrowDateForAlarms(s, DateTime(2026, 10, 20, 9)), tue);
+    expect(siriTomorrowDateForAlarms(s, DateTime(2026, 10, 20, 10, 31)), wed);
   });
 
-  test('an evening slot still ahead in the afternoon is not "tomorrow"', () {
+  test('evening request: the next calendar day', () {
     expect(
-        siriTomorrowAlarmWeekday(_weekAt(22, 0), DateTime(2026, 10, 20, 15)),
+        siriTomorrowDateForAlarms(_dailyAt(22, 0), DateTime(2026, 10, 20, 15)),
+        wed);
+    expect(
+        siriTomorrowDateForAlarms(_dailyAt(7, 0), DateTime(2026, 10, 20, 23)),
         wed);
   });
 
-  test('evening request: the next calendar day, wrapping Sunday to Monday',
-      () {
+  test('no alarm uses the default slot time', () {
     expect(
-        siriTomorrowAlarmWeekday(_weekAt(7, 0), DateTime(2026, 10, 20, 23)),
-        wed);
-    // 2026-10-25 is a Sunday.
-    expect(
-        siriTomorrowAlarmWeekday(_weekAt(7, 0), DateTime(2026, 10, 25, 22)),
-        0);
-  });
-
-  test('a weekday with no row uses the default slot time', () {
-    expect(
-        siriTomorrowAlarmWeekday(const [], DateTime(2026, 10, 20, 0, 40)),
+        siriTomorrowDateForAlarms(const [], DateTime(2026, 10, 20, 0, 40)),
         tue);
-    expect(siriTomorrowAlarmWeekday(const [], DateTime(2026, 10, 20, 9)),
+    expect(siriTomorrowDateForAlarms(const [], DateTime(2026, 10, 20, 9)),
         wed);
   });
 

@@ -529,7 +529,13 @@ class BleRestoreManager: NSObject {
 extension BleRestoreManager: CBCentralManagerDelegate {
   func centralManagerDidUpdateState(_ central: CBCentralManager) {
     NSLog("[ble-restore] central state=\(central.state.rawValue)")
-    if central.state == .poweredOn { armIfAppropriate() }
+    if central.state == .poweredOn {
+      armIfAppropriate()
+    } else {
+      // Bluetooth off or bluetoothd reset drops pending connects with no
+      // callback; forget them so the next poweredOn arms again.
+      for key in arms.keys { arms[key]?.peripheral = nil }
+    }
   }
 
   func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
