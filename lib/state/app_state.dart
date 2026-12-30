@@ -652,18 +652,23 @@ class AppState extends ChangeNotifier {
         if (!_disposed) await refreshSensors().catchError((_) {});
       }));
     });
+    final resetGen = ResetGate.generation;
     final rows = await LocalDb.deviceRows();
+    // Rows read before a "Delete everything" must not come back after it.
+    if (ResetGate.changedSince(resetGen)) return;
     _sensors = [
       for (final r in rows)
         if (r['id'] != LocalDb.kPrimaryDeviceId) r,
     ];
     final ids = [for (final r in _sensors) r['id'] as String];
     final kept = (await flagOnOrPrimary(ids)).toSet();
+    if (ResetGate.changedSince(resetGen)) return;
     _flagOffSensorIds = {...ids}.difference(kept);
     // Same reason `_sensors` does not poll: a `signal_priority` row changes
     // only when the user changes it.
-    _hrPriority =
-        (await LocalDb.signalPriorities())[InputSignal.hr1Hz.name] ?? const [];
+    final priorities = await LocalDb.signalPriorities();
+    if (ResetGate.changedSince(resetGen)) return;
+    _hrPriority = priorities[InputSignal.hr1Hz.name] ?? const [];
     await refreshWearableSource();
     // The scale watcher ends itself while no scale is paired; one may be now.
     if (initialized && !_background && _sensors.isNotEmpty) startScaleWatcher();
@@ -1546,10 +1551,7 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       deviceId = prefs.getString(_kDeviceId) ?? '';
-      if (deviceId.isEmpty) {
-        deviceId = const Uuid().v4();
-        await prefs.setString(_kDeviceId, deviceId);
-      }
+      if (deviceId.isEmpty) await _mintInstallId();
       // Diagnostics are ON unless the user switched them off; Home shows a
       // one-time notice (TelemetryNotice). Health-data sharing stays default OFF.
       telemetryConsent = prefs.getBool(_kTelemetryConsent) ?? true;
@@ -1581,6 +1583,15 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       _log('[companion] init failed (non-fatal): $e');
     }
+  }
+
+  /// A new install id, in every place that sends one, then saved.
+  Future<void> _mintInstallId() async {
+    deviceId = const Uuid().v4();
+    TelemetryService.instance.deviceId = deviceId;
+    HealthUploader.instance.deviceId = deviceId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kDeviceId, deviceId);
   }
 
   /// Best-effort fetch of the live Terms version into every consent stamp.
@@ -2113,6 +2124,7 @@ class AppState extends ChangeNotifier {
       countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
+      TelemetryService.instance.deviceId = null; // and so does flush
       deviceId = '';
 
       String? backupCleanupError;
@@ -2241,9 +2253,8 @@ class AppState extends ChangeNotifier {
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
-      // fresh install has no preferences. The install id regenerates on the next
-      // launch, which is the point: the old anonymous id must not follow the
-      // user through a "delete everything".
+      // fresh install has no preferences. The install id is replaced below: the
+      // old anonymous id must not follow the user through a "delete everything".
       try {
         final prefs = await SharedPreferences.getInstance();
         final cleared = await prefs.clear();
@@ -2254,6 +2265,13 @@ class AppState extends ChangeNotifier {
         AppLock.instance.resetAfterWipe();
         // theme, locale, units and clock format reload from the cleared prefs
         settingsRestoredSignal.value++;
+        // The relay's app list lives in memory too, and the next post from a
+        // new app would write the deleted list back.
+        try {
+          await notificationRelay.reloadFromPrefs();
+        } catch (e) {
+          _log('[reset] notification relay reload failed: $e');
+        }
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
@@ -2268,6 +2286,12 @@ class AppState extends ChangeNotifier {
         if (Platform.isAndroid && folderToRelease != null) {
           backupCleanupError ??= e.toString();
         }
+      }
+      // Always a new id, never re-read: a failed clear leaves the old one.
+      try {
+        await _mintInstallId();
+      } catch (e) {
+        _log('[reset] install id not saved: $e');
       }
       appStatus = null;
       _appStatusGen++;
@@ -2299,6 +2323,11 @@ class AppState extends ChangeNotifier {
       _wearableSource = false;
       _wearableAdapter = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
+      // The sensor rows went with the wipe, which fires no row event. Left
+      // here, a deleted ring refused the next wearable's pairing.
+      _sensors = const [];
+      _flagOffSensorIds = const {};
+      _hrPriority = const [];
 
       // signOut() unpairs, so by the time it returns nothing is delivering.
       await signOut();
@@ -8042,14 +8071,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  @visibleForTesting
+  Future<bool> debugStayAwakeBuzz(int level) => _stayAwakeBuzz(level);
+
   /// Short double, then a long pulse, then the alarm haptic. A gen5 band
   /// ignores the pattern number and sends one waveform, so there the first two
   /// steps feel the same.
   Future<bool> _stayAwakeBuzz(int level) async {
     try {
       if (level >= 3) return await engine.runAlarm();
-      await engine.buzzPattern(level == 1 ? 2 : 1);
-      return true;
+      return await engine.buzzPatternDelivered(level == 1 ? 2 : 1);
     } catch (_) {
       return false; // the caller keeps the level pending and tries again
     }
