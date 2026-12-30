@@ -25,6 +25,7 @@
 
 import '../state/vitals_only.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -276,8 +277,15 @@ class NotificationCenter {
     // under iOS's 64 pending requests. Left standing, it would sit on top of
     // water and medication slots this pass is about to re-arm, possibly more
     // of them than before, and the total could pass the limit in between.
+    // One already past its time stays: only that later pass knows whether the
+    // habit is ticked.
+    final habitNow = DateTime.now();
     await svc.cancelBand(
-        NotificationService.idHabitsBase, NotificationService.maxHabitSlots);
+        NotificationService.idHabitsBase, NotificationService.maxHabitSlots,
+        keep: {
+          for (final e in (await _readArmedHabits()).entries)
+            if (!e.value.at.isAfter(habitNow)) e.key,
+        });
     // A one-shot whose time has passed today is either shown and unanswered or
     // still waiting on Android's inexact alarm. This runs after every sync, so
     // cancelling it lost it: it stays while its reason holds.
@@ -394,9 +402,31 @@ class NotificationCenter {
     if (!prefs.movementEnabled) {
       await svc.cancel(NotificationService.idStillness);
     }
+    final allArmed = await _readArmed();
+    final heldWater = allArmed.keys.any(NotificationService.isWaterSlot)
+        ? await svc.heldIds()
+        : null;
+    final armedWater = {
+      for (final e in allArmed.entries)
+        if (NotificationService.isWaterSlot(e.key) &&
+            (heldWater == null || heldWater.contains(e.key)))
+          e.key: e.value,
+    };
+    final waterNow = DateTime.now();
+    final waterPlan =
+        waterBandPlan(waterSlotMinutes(prefs), armedWater, now: waterNow);
     await svc.cancelBand(
-        NotificationService.idWaterBase, NotificationService.maxWaterSlots);
-    final water = waterSlotMinutes(prefs);
+        NotificationService.idWaterBase, NotificationService.maxWaterSlots,
+        keep: waterPlan.keep);
+    await _writeArmed({
+      for (final e in allArmed.entries)
+        if (!NotificationService.isWaterSlot(e.key)) e.key: e.value,
+      for (final id in waterPlan.keep) id: armedWater[id]!,
+      for (final e in waterPlan.arm.entries)
+        e.key: _nextMinuteInstant(e.value, waterNow).millisecondsSinceEpoch ~/
+            1000,
+    });
+    final water = waterPlan.arm;
     final armWeekly = wantWeekly &&
         !(weeklyPast && stillPending(NotificationService.idWeeklyRecap));
     final now = DateTime.now();
@@ -552,20 +582,45 @@ class NotificationCenter {
   /// under, so the count is never taken mid-pass with a band cancelled; the
   /// ones that fit are armed and RETURNED, so the strap buzz is armed from the
   /// very same list.
+  ///
+  /// [owed] says whether one armed earlier, already past its time, still has
+  /// its reason (see `habitReminderOwed`); those are left alone.
   Future<List<({String key, String label, DateTime at})>> armHabitReminders(
-      List<({String key, String label, DateTime at})> candidates) async {
+      List<({String key, String label, DateTime at})> candidates,
+      {bool Function(String key, DateTime at)? owed}) async {
     var chosen = const <({String key, String label, DateTime at})>[];
     await _synchronized(() async {
       final svc = NotificationService.instance;
+      final armed = await _readArmedHabits();
+      // One the user dismissed holds nothing and must not keep its id.
+      final held = armed.isEmpty ? null : await svc.heldIds();
+      final keep = {
+        for (final e in armed.entries)
+          if ((held == null || held.contains(e.key)) &&
+              (owed?.call(e.value.key, e.value.at) ?? false))
+            e.key,
+      };
       await svc.cancelBand(
-          NotificationService.idHabitsBase, NotificationService.maxHabitSlots);
-      final budget = await svc.habitSlotBudget();
+          NotificationService.idHabitsBase, NotificationService.maxHabitSlots,
+          keep: keep);
+      final free = [
+        for (var i = 0; i < NotificationService.maxHabitSlots; i++)
+          if (!keep.contains(NotificationService.idHabitsBase + i))
+            NotificationService.idHabitsBase + i,
+      ];
+      final budget =
+          math.min(await svc.habitSlotBudget(keep: keep), free.length);
       chosen = candidates.length > budget
           ? candidates.sublist(0, budget)
           : candidates;
+      await _writeArmedHabits({
+        for (final id in keep) id: armed[id]!,
+        for (var i = 0; i < chosen.length; i++)
+          free[i]: (key: chosen[i].key, at: chosen[i].at),
+      });
       for (var i = 0; i < chosen.length; i++) {
         await svc.scheduleOnce(
-          id: NotificationService.idHabitsBase + i,
+          id: free[i],
           category: NotifCategory.reminders,
           title: 'Habit',
           body: chosen[i].label,
@@ -599,6 +654,47 @@ class NotificationCenter {
     }
   }
 
+  /// What a pass does with the hydration band, given [armed] (id to first due
+  /// epoch second). `keep`: ids whose [slots] minute already passed today, so
+  /// today's is shown or still waiting on an inexact alarm. A repeat comes back
+  /// tomorrow by itself. `arm`: the other slots (id to minute), on free ids.
+  @visibleForTesting
+  static ({Set<int> keep, Map<int, int> arm}) waterBandPlan(
+    List<int> slots,
+    Map<int, int> armed, {
+    required DateTime now,
+  }) {
+    final nowMin = now.hour * 60 + now.minute;
+    final kept = <int, int>{}; // minute -> id
+    for (final e in armed.entries) {
+      final due = DateTime.fromMillisecondsSinceEpoch(e.value * 1000);
+      final min = due.hour * 60 + due.minute;
+      if (!due.isAfter(now) && min <= nowMin && slots.contains(min)) {
+        kept[min] = e.key;
+      }
+    }
+    final keep = kept.values.toSet();
+    final free = [
+      for (var i = 0; i < NotificationService.maxWaterSlots; i++)
+        if (!keep.contains(NotificationService.idWaterBase + i))
+          NotificationService.idWaterBase + i,
+    ];
+    final rest = [
+      for (final s in slots)
+        if (!kept.containsKey(s)) s,
+    ];
+    return (keep: keep, arm: Map.fromIterables(free.take(rest.length), rest));
+  }
+
+  /// The next time the clock reads [minuteOfDay], strictly after [now].
+  static DateTime _nextMinuteInstant(int minuteOfDay, DateTime now) {
+    final at = DateTime(now.year, now.month, now.day, 0, minuteOfDay);
+    // Calendar day, not +24h: DST.
+    return at.isAfter(now)
+        ? at
+        : DateTime(now.year, now.month, now.day + 1, 0, minuteOfDay);
+  }
+
   /// One daily-repeating notification per hydration slot.
   ///
   /// The strap buzz (WaterBuzzer) fires off the SAME [slots] list, so the two
@@ -610,15 +706,16 @@ class NotificationCenter {
   ///
   /// Copy rule: this may nudge you to LOG a drink and nothing more. The app
   /// measures no hydration, scores none, and this text may never imply either.
-  Future<void> _armWaterSlots(NotificationService svc, List<int> slots) async {
-    for (var i = 0; i < slots.length; i++) {
+  Future<void> _armWaterSlots(
+      NotificationService svc, Map<int, int> slots) async {
+    for (final e in slots.entries) {
       await svc.scheduleDaily(
-        id: NotificationService.idWaterBase + i,
+        id: e.key,
         category: NotifCategory.reminders,
         title: 'Water',
         body: 'Tap to log a glass.',
-        hour: slots[i] ~/ 60,
-        minute: slots[i] % 60,
+        hour: e.value ~/ 60,
+        minute: e.value % 60,
         route: kRouteWater,
       );
     }
@@ -1055,8 +1152,9 @@ class NotificationCenter {
               .compareTo(dayLabelOf(now)) >
           0;
 
-  /// Notification id to due epoch second: the medication band, the check-in
-  /// and the evening sweep. Named for the first of them.
+  /// Notification id to due epoch second: the medication band, the
+  /// hydration band, the check-in and the evening sweep. Named for the first
+  /// of them.
   static const String _armedPref = 'med_slot_armed';
 
   /// Record that [id] is registered for [dueSec], or with null that it is not.
@@ -1084,6 +1182,37 @@ class NotificationCenter {
       final p = await SharedPreferences.getInstance();
       await p.setStringList(_armedPref,
           [for (final e in armed.entries) '${e.key}:${e.value}']);
+    } catch (_) {/* the next pass then keeps nothing, as before */}
+  }
+
+  /// The habit band's own record, `id:due epoch second:habit key`. The key is
+  /// needed because two habits can share a time and only one be ticked.
+  static const String _armedHabitsPref = 'habit_slot_armed';
+
+  Future<Map<int, ({String key, DateTime at})>> _readArmedHabits() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return {
+        for (final e in p.getStringList(_armedHabitsPref) ?? const <String>[])
+          if (e.split(':') case [final id, final due, ...final key])
+            int.parse(id): (
+              key: key.join(':'),
+              at: DateTime.fromMillisecondsSinceEpoch(int.parse(due) * 1000),
+            ),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<void> _writeArmedHabits(
+      Map<int, ({String key, DateTime at})> armed) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList(_armedHabitsPref, [
+        for (final e in armed.entries)
+          '${e.key}:${e.value.at.millisecondsSinceEpoch ~/ 1000}:${e.value.key}',
+      ]);
     } catch (_) {/* the next pass then keeps nothing, as before */}
   }
 

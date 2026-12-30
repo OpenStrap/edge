@@ -286,6 +286,43 @@ void main() {
     });
   });
 
+  group('a water reminder that came due today is kept', () {
+    const base = NotificationService.idWaterBase;
+    int at(int d, int h) => DateTime(2026, 8, d, h).millisecondsSinceEpoch ~/ 1000;
+    final now = DateTime(2026, 8, 20, 10, 2);
+    const slots = [8 * 60, 10 * 60, 12 * 60];
+
+    test('passed slots stay, the ones ahead are armed on other ids', () {
+      // The 08:00 repeat was armed yesterday, the 10:00 one today.
+      final p = NotificationCenter.waterBandPlan(
+          slots, {base: at(19, 8), base + 1: at(20, 10), base + 2: at(19, 12)},
+          now: now);
+      expect(p.keep, {base, base + 1});
+      expect(p.arm, {base + 2: 12 * 60});
+    });
+
+    test('a slot that moved to another id is matched by its time', () {
+      final p = NotificationCenter.waterBandPlan(
+          const [9 * 60, 10 * 60, 11 * 60], {base: at(20, 10)}, now: now);
+      expect(p.keep, {base});
+      expect(p.arm, {base + 1: 9 * 60, base + 2: 11 * 60});
+    });
+
+    test('switched off, retimed or not yet come lets it go', () {
+      final armed = {base: at(20, 10)};
+      expect(NotificationCenter.waterBandPlan(const [], armed, now: now).keep,
+          isEmpty);
+      expect(
+          NotificationCenter.waterBandPlan(const [11 * 60], armed, now: now)
+              .keep,
+          isEmpty);
+      expect(
+          NotificationCenter.waterBandPlan(slots, {base: at(21, 10)}, now: now)
+              .keep,
+          isEmpty);
+    });
+  });
+
   group('water interval is pickable', () {
     // 08:00–22:00 waking window, quiet hours off.
     const base = NotificationPrefs(waterEnabled: true, quietEnabled: false);

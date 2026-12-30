@@ -3313,23 +3313,39 @@ class AppState extends ChangeNotifier {
       final todayLog = logDayLabel(null, rollover);
       final today = await LocalDb.journalMetricsForDay(todayLog);
       if (stale()) return;
+      final doneToday = {
+        for (final e in today.entries)
+          if (e.value.value >= 1) e.key,
+      };
+      String logDayOf(DateTime at) => logDayLabel(at, rollover);
+      final now = DateTime.now();
       final slots = habitReminderSlots(
         reminders: reminders,
         labels: labels,
         schedules: schedules,
-        doneToday: {
-          for (final e in today.entries)
-            if (e.value.value >= 1) e.key,
-        },
+        doneToday: doneToday,
         todayLog: todayLog,
-        logDayOf: (at) => logDayLabel(at, rollover),
-        now: DateTime.now(),
+        logDayOf: logDayOf,
+        now: now,
         max: NotificationService.maxHabitSlots,
       );
       if (stale()) return;
       // How many fit is decided inside the notification lock; the buzzer is
       // armed from the list that was actually armed.
-      final armed = await NotificationCenter.instance.armHabitReminders(slots);
+      final armed = await NotificationCenter.instance.armHabitReminders(
+        slots,
+        owed: (key, at) => habitReminderOwed(
+          key: key,
+          at: at,
+          reminders: reminders,
+          labels: labels,
+          schedules: schedules,
+          doneToday: doneToday,
+          todayLog: todayLog,
+          logDayOf: logDayOf,
+          now: now,
+        ),
+      );
       if (stale()) return;
       _habitBuzzer.configure(slotInstants: [for (final s in armed) s.at]);
     } catch (e) {

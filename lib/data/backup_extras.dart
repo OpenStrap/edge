@@ -39,6 +39,7 @@ const Map<String, String> kPrefsNotBackedUp = {
       'it redirects announcements, updates and uploads',
   'med_slot_armed': 'which reminder ids this phone\'s OS holds and when each '
       'is due; the new phone has armed none of them',
+  'habit_slot_armed': 'as med_slot_armed, for the habit reminders',
   'db.health_ok': 'when this install\'s database last passed its check; a '
       'restored stamp would skip checking the new one',
   'backup.folder': 'storage-access URI permission belongs to this phone',
