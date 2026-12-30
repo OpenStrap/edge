@@ -160,10 +160,24 @@ class RouteMosaic {
   // arithmetic lands 2.5e-8 the wrong side of zero, which is right to eight
   // decimal places and still a negative tile row.
   return (
-    x: (lng.clamp(-180.0, 180.0) + 180) / 360 * n,
+    // Up to 540: a route over the dateline is unrolled past 180 ([unrollLng]).
+    x: (lng.clamp(-180.0, 540.0) + 180) / 360 * n,
     y: ((1 - math.log(math.tan(rad) + 1 / math.cos(rad)) / math.pi) / 2 * n)
         .clamp(0.0, n),
   );
+}
+
+/// A route that crosses the antimeridian has longitudes near both -180 and
+/// 180, which reads as a world-wide extent. For those, western longitudes are
+/// moved past 180 so the route is contiguous. Any other route is unchanged.
+double Function(double) unrollLng(Iterable<double> lngs) {
+  var lo = 180.0, hi = -180.0;
+  for (final x in lngs) {
+    if (x < lo) lo = x;
+    if (x > hi) hi = x;
+  }
+  if (hi - lo <= 180) return (x) => x;
+  return (x) => x < 0 ? x + 360 : x;
 }
 
 /// The input luma window that gets stretched across [bg] → [ink].
@@ -394,9 +408,11 @@ Future<RouteMosaic?> buildRouteMosaic(
   if (!mapTilesAllowed) return null;
   if (geo.length < 2 || width <= 0 || height <= 0) return null;
 
-  var loLat = geo.first.$1, hiLat = loLat;
-  var loLng = geo.first.$2, hiLng = loLng;
-  for (final (lat, lng) in geo) {
+  final unroll = unrollLng(geo.map((g) => g.$2));
+  final pts = [for (final (lat, lng) in geo) (lat, unroll(lng))];
+  var loLat = pts.first.$1, hiLat = loLat;
+  var loLng = pts.first.$2, hiLng = loLng;
+  for (final (lat, lng) in pts) {
     if (lat.isNaN || lng.isNaN) return null;
     loLat = math.min(loLat, lat);
     hiLat = math.max(hiLat, lat);
@@ -498,7 +514,7 @@ Future<RouteMosaic?> buildRouteMosaic(
   return RouteMosaic(
     image,
     [
-      for (final (lat, lng) in geo)
+      for (final (lat, lng) in pts)
         () {
           final p = tileXY(lat, lng, z);
           return Offset(

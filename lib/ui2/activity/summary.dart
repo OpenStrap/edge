@@ -2427,9 +2427,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// Why there is no calorie figure, and what to set to get one. A session
   /// that has a figure says nothing.
   Widget _basisNote(P p) {
-    if (widget.weightKg != null && r.calories != null) {
-      return const SizedBox.shrink();
-    }
+    if (r.calories != null) return const SizedBox.shrink();
     return Surface(
       elevation: 0,
       color: p.card2,

@@ -242,10 +242,13 @@ private struct AccessoryCircularView: View {
   let entry: VitalsEntry
   var body: some View {
     let r = Vital.rhr.data(entry)
+    // Dashes mean a reading whose usual range is still learning. State 1 alone
+    // does not: a missing reading can be "Calibrating" too.
+    let has = r.measured || entry.vitals.rhrDashes > 0
     VStack(spacing: 0) {
       Image(systemName: Vital.rhr.symbol).font(.system(size: 13)).widgetAccentable()
-      Text(r.measured ? r.value : "RHR")
-        .font(.system(size: r.measured ? 13 : 9, weight: .semibold))
+      Text(has ? r.value : "RHR")
+        .font(.system(size: has ? 13 : 9, weight: .semibold))
         .minimumScaleFactor(0.6).lineLimit(1)
     }
   }

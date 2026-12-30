@@ -50,6 +50,7 @@ import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
 import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
+import '../activity/tiles.dart' show unrollLng;
 import '../activity/zones.dart' show ZonesDetail;
 import 'slot_scrub.dart';
 import '../charts.dart';
@@ -2322,13 +2323,15 @@ const double _kClimbStepM = 3;
 /// cosine on longitude because a degree of it is not a degree of latitude.
 List<Offset> _normalise(List<RoutePoint> pts) {
   if (pts.length < 2) return const [];
+  final unroll = unrollLng(pts.map((p) => p.lng));
   var loLat = pts.first.lat, hiLat = loLat;
-  var loLng = pts.first.lng, hiLng = loLng;
+  var loLng = unroll(pts.first.lng), hiLng = loLng;
   for (final p in pts) {
+    final lng = unroll(p.lng);
     loLat = math.min(loLat, p.lat);
     hiLat = math.max(hiLat, p.lat);
-    loLng = math.min(loLng, p.lng);
-    hiLng = math.max(hiLng, p.lng);
+    loLng = math.min(loLng, lng);
+    hiLng = math.max(hiLng, lng);
   }
   final k = math.cos((loLat + hiLat) / 2 * math.pi / 180).abs().clamp(.01, 1.0);
   final w = (hiLng - loLng) * k, h = hiLat - loLat;
@@ -2337,7 +2340,8 @@ List<Offset> _normalise(List<RoutePoint> pts) {
   final dx = (1 - w / span) / 2, dy = (1 - h / span) / 2;
   return [
     for (final p in pts)
-      Offset(dx + (p.lng - loLng) * k / span, dy + (hiLat - p.lat) / span),
+      Offset(dx + (unroll(p.lng) - loLng) * k / span,
+          dy + (hiLat - p.lat) / span),
   ];
 }
 

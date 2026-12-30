@@ -2783,6 +2783,25 @@ void main() {
       await ctrl.close();
     });
 
+    test('a route over the antimeridian keeps its shape', () async {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 100);
+      t.start(ctrl.stream);
+      // Due east in equal steps, over the line after the second fix.
+      const lngs = [179.9997, 179.9999, -179.9999, -179.9997];
+      for (var i = 0; i < lngs.length; i++) {
+        ctrl.add(GpsSample(lat: 0, lng: lngs[i], tsMs: i * 5000));
+      }
+      await pumpEventQueue();
+      final xs = [for (final o in routeFeedOf(t).route) o.dx];
+      expect(xs, hasLength(4));
+      for (var i = 0; i < 4; i++) {
+        expect(xs[i], closeTo(i / 3, .001));
+      }
+      await t.stop();
+      await ctrl.close();
+    });
+
     group('live map', () {
       final m = haversineMeters(1, 0, 0, 0);
       final pts = [
@@ -3816,6 +3835,17 @@ void main() {
       expect(find.textContaining('MET and your weight'), findsNothing);
       // A figure needs no method note under it.
       expect(find.textContaining('Estimated from your'), findsNothing);
+
+      // The same session with no weight set: the figure is there, so nothing
+      // says it needs one.
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ActivityResult(general,
+              start: base.start, duration: base.duration, calories: 402)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('402'), findsWidgets);
+      expect(find.textContaining('Calories need your weight'), findsNothing);
 
       // WITHOUT calories: the missing-anchors explanation is the one that
       // applies, and it is about heart rate, not about a MET either.
