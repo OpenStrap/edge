@@ -16,7 +16,7 @@
       }
     }
   },
-  "plannerCalibrating": "Basiswert wird noch kalibriert",
+  "plannerCalibrating": "Dein üblicher Puls in ruhigen Phasen wird noch ermittelt.",
   "plannerStale": "Zum Einbeziehen neuer Aktivitäten synchronisieren.",
   "plannerCoach": "Coach",
   "plannerReset": "Coach-Ziel übernehmen",

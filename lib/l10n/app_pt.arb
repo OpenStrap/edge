@@ -16,7 +16,7 @@
       }
     }
   },
-  "plannerCalibrating": "Referência em calibração",
+  "plannerCalibrating": "Ainda estamos estimando sua frequência cardíaca habitual nos momentos de calma.",
   "plannerStale": "Sincronize para incluir atividades mais recentes.",
   "plannerCoach": "Coach",
   "plannerReset": "Usar meta do coach",

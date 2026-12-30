@@ -12,7 +12,7 @@
   "plannerTime": "The latest reading is outside today’s time range. Estimates will resume with a current reading.",
   "plannerTarget": "Strain target",
   "plannerAsOf": "Based on readings through {time}",
-  "plannerCalibrating": "Baseline still calibrating",
+  "plannerCalibrating": "Still learning your usual heart rate during quiet periods.",
   "plannerStale": "Sync to include more recent activity.",
   "plannerCoach": "Coach",
   "plannerReset": "Use coach target",
@@ -33,7 +33,7 @@
     }
   },
   "@plannerCalibrating": {
-    "description": "Day strain planner. Baseline still calibrating"
+    "description": "Day strain planner. Still learning your usual heart rate during quiet periods."
   },
   "@plannerStale": {
     "description": "Day strain planner. Sync to include more recent activity."

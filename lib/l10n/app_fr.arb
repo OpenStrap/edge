@@ -16,7 +16,7 @@
       }
     }
   },
-  "plannerCalibrating": "Étalonnage de la référence en cours",
+  "plannerCalibrating": "Votre fréquence cardiaque habituelle dans les moments calmes est encore en cours d’évaluation.",
   "plannerStale": "Synchronisez pour inclure les activités récentes.",
   "plannerCoach": "Coach",
   "plannerReset": "Utiliser l’objectif du coach",

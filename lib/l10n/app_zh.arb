@@ -16,7 +16,7 @@
       }
     }
   },
-  "plannerCalibrating": "基线仍在校准中",
+  "plannerCalibrating": "仍在了解你在平静时段的通常心率。",
   "plannerStale": "同步后将计入最近的活动。",
   "plannerCoach": "教练",
   "plannerReset": "使用教练目标",

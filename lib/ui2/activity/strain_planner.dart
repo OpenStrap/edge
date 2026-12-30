@@ -412,7 +412,7 @@ class _StrainPlannerState extends State<StrainPlanner> {
             Divider(color: p.line, height: 24),
             if (!b.settled)
               Text(
-                l?.plannerCalibrating ?? 'Baseline still calibrating',
+                l?.plannerCalibrating ?? 'Still learning your usual heart rate during quiet periods.',
                 style: caption,
               ),
             if (now.difference(stamp).inMinutes >= 15)
