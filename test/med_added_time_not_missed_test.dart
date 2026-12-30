@@ -142,5 +142,13 @@ void main() {
     expect(today.map((s) => s.slotMin), [480, 1200]);
     expect(today.first.state, DoseState.upcoming);
     expect(adherence(today), (taken: 0, of: 0));
+    // Marked taken, then undone: the empty row left behind is not a miss.
+    final undone = slotsForDay([def], '2026-05-31', const {
+      'm': {
+        480: {'taken_ts': null, 'skipped': 0},
+      },
+    }, now: DateTime(2026, 5, 31, 12, 30));
+    expect(undone.first.state, DoseState.upcoming);
+    expect(adherence(undone), (taken: 0, of: 0));
   });
 }

@@ -123,10 +123,11 @@ object NativeChannels {
                     // leak into a permanent wakelock.
                     "keepAwake" -> {
                         val on = call.argument<Boolean>("on") == true
+                        // Kept for MainActivity.onCreate, so with no activity attached
+                        // the request still holds: a new window starts out matching it.
+                        CompanionBridge.keepScreenOn = on
                         val activity = CompanionBridge.currentActivity
-                        if (activity == null) {
-                            result.success(false)
-                        } else {
+                        if (activity != null) {
                             activity.runOnUiThread {
                                 if (on) {
                                     activity.window.addFlags(
@@ -138,8 +139,8 @@ object NativeChannels {
                                     )
                                 }
                             }
-                            result.success(true)
                         }
+                        result.success(true)
                     }
                     "consumeHeadlessBootPending" -> {
                         val prefs = app.getSharedPreferences(

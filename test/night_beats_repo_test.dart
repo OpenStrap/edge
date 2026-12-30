@@ -19,6 +19,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/inputs/canonical.dart'
+    show setActiveWearable, setWearableEnabled;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:path/path.dart' as p;
@@ -159,6 +161,41 @@ void main() {
     final got = await repo.getNightBeats('2026-08-01');
     expect(got.nn, isEmpty);
     expect(got.rawBeats, 0);
+  });
+
+  test("a wearable's night reads the wearable's own beats", () async {
+    const onset = 1786735958;
+    await db.insert('day_result', {
+      'day_id': '2026-08-15',
+      'algo_version': 61,
+      'payload_json': jsonEncode({'device_family': 'oura'}),
+      'window_json': jsonEncode(
+          {'onset_ms': onset * 1000, 'offset_ms': (onset + 3600) * 1000}),
+      'computed_at': 1,
+      'finalized': 1,
+    });
+    await LocalDb.upsertDevice(id: 'ring', adapterId: 'oura');
+    final batch = db.batch();
+    for (var t = onset; t <= onset + 3600; t++) {
+      if ((t - onset) % 300 == 0) {
+        batch.insert('decoded_onehz', {
+          'device_id': 'ring', 'ts_ms': t * 1000, 'rec_ts': t, 'counter': t,
+          'hr': 60, 'device_family': 'oura', 'source': 'oura',
+        });
+      }
+      batch.insert('decoded_rr', {
+        'device_id': 'ring', 'ts_ms': t * 1000, 'rec_ts': t, 'beat_index': 0,
+        'rr_ts_ms': t * 1000, 'rr_ms': 900 + (t % 7) * 4,
+        'device_family': 'oura', 'source': 'oura',
+      });
+    }
+    await batch.commit(noResult: true);
+    await setWearableEnabled('oura', true);
+    await setActiveWearable('ring');
+
+    final got = await repo.getNightBeats('2026-08-15');
+    expect(got.rawBeats, 3601);
+    expect(got.nn, isNotEmpty);
   });
 
   test('a day with no derived row asks the beat store nothing', () async {

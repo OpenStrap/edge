@@ -258,7 +258,9 @@ List<MedSlot> slotsForDay(
       // not exist yet. A time added later (its own [since]) is instead listed
       // as upcoming, so a dose taken earlier today can be logged. Days before
       // the stamp get the past-midnight bound and fall away either way.
-      final beforeStamp = row == null &&
+      // An undone mark leaves an empty row, which records nothing.
+      final beforeStamp = !taken &&
+          !skipped &&
           existedFromMin != null &&
           s.minuteOfDay < existedFromMin;
       if (beforeStamp && (s.since == null || existedFromMin > 24 * 60)) {

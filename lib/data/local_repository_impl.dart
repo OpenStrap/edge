@@ -26,7 +26,11 @@ import '../compute/derivation_engine.dart';
 import '../compute/findings.dart' show servedReadiness;
 import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart'
-    show deviceFlagOn, withoutWearableEstimates;
+    show
+        activeWearable,
+        deviceFlagOn,
+        wearableSubstrate,
+        withoutWearableEstimates;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
 import '../compute/manual_session.dart';
 import '../compute/onehz_pipeline.dart'
@@ -1215,15 +1219,25 @@ class LocalRepositoryImpl extends LocalRepository {
     // rr_ts_ms == rec_ts * 1000, so `rec_ts >= ceil(on/1000)` and
     // `rec_ts <= floor(off/1000)` is the same set of beats as bounding on
     // rr_ts_ms directly — no beat either side of the window sneaks in.
-    final rows = await LocalDb.decodedRrByRecTsRange(
-      fromRecTs: (on / 1000).ceil(),
-      toRecTs: (off / 1000).floor(),
-    );
+    final from = (on / 1000).ceil(), to = (off / 1000).floor();
+    final ts = <double>[], rr = <double>[];
+    // A night the active wearable supplied was scored off the wearable's own
+    // beats, which the band read below never returns.
+    final wearable = await activeWearable();
+    final ownNight = wearable != null &&
+        _decode(row['payload_json'])?['device_family'] == wearable.$2;
+    if (ownNight) {
+      final sub = await wearableSubstrate(wearable, from, to);
+      ts.addAll(sub.rrTsMs);
+      rr.addAll(sub.rrMs);
+    }
+    final rows = ownNight
+        ? const <Map<String, Object?>>[]
+        : await LocalDb.decodedRrByRecTsRange(fromRecTs: from, toRecTs: to);
     // Beat time is `beat_ts_ms` first, `rr_ts_ms` (the whole-second staircase)
     // only where it is NULL, same as derive_prepare. Order is the query's
     // (detection order) and is the rhythm, so it is never sorted: a modelled
     // beat time that runs backwards is only clamped, see [monotonizeBeatAxis].
-    final ts = <double>[], rr = <double>[];
     for (final r in rows) {
       final t = (r['beat_ts_ms'] ?? r['rr_ts_ms']) as num?;
       final raw = r['rr_ms'] as num?;
@@ -5284,6 +5298,11 @@ class LocalRepositoryImpl extends LocalRepository {
     // fix: no edges at all, edges off the age estimate, or edges off a measured
     // ceiling whose reserve anchor is still short. Name the one that applies.
     final distribution = measured ? _intensity28d(set!, recent) : null;
+    // Counted the way [_intensity28d] counts them, so the reason never quotes
+    // sessions it could not use.
+    final traced = measured && distribution == null
+        ? recent.where(_hasHrTrace).length
+        : 0;
     final distributionNote = distribution != null
         ? null
         : zonesNote ??
@@ -5315,11 +5334,14 @@ class LocalRepositoryImpl extends LocalRepository {
                       have: rhrHistory.length,
                       need: ana.HeartRateZones.reserveMinDays,
                     )
-                  : needInputNote(
+                  : traced < _minDistributionSessions
+                  ? needInputNote(
                       'sessions',
-                      have: recent.length,
+                      have: traced,
                       need: _minDistributionSessions,
-                    ));
+                    )
+                  // Enough sessions, no minute of them in a zone.
+                  : null);
     return {
       'ceiling': ?ceiling?.toJson(),
       // Why there is no ceiling, when there is none. Never set alongside one.
@@ -5379,6 +5401,14 @@ class LocalRepositoryImpl extends LocalRepository {
   /// Sessions in the last 28 days that are worth calling a training pattern.
   /// Below this it is a handful of workouts, not a distribution.
   static const _minDistributionSessions = 8;
+
+  /// Whether [r] is a finished session with a frozen per-minute heart rate,
+  /// the only kind [_intensity28d] can bin.
+  bool _hasHrTrace(Map<String, dynamic> r) {
+    if (r['status'] == 'live') return false;
+    final hr = _frozenTrace(r)['hr'];
+    return hr is List && hr.any((e) => e is Map && e['v'] is num);
+  }
 
   /// TS-05 — where the last 28 days of SESSION minutes actually went.
   ///

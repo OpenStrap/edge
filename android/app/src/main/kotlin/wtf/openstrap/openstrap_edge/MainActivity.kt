@@ -3,6 +3,7 @@ package wtf.openstrap.openstrap_edge
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
@@ -63,6 +64,9 @@ class MainActivity : FlutterFragmentActivity() {
                 .invokeMethod("relaunched", null)
         }
         CompanionBridge.currentActivity = this
+        if (CompanionBridge.keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         // Re-arm CDM device-presence observation for an already-associated band
         // (idempotent; no-op below API 31 or when nothing is associated).
         CompanionBridge.ensureObserving(applicationContext)
