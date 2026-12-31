@@ -164,7 +164,7 @@ import '../notify/tap_router.dart';
 import '../notify/focus_timer.dart';
 import '../notify/water_buzzer.dart';
 import '../sync/background_sync.dart'
-    show checkSyncStaleness, loadPersistedAlarms, syncPairedSensors;
+    show checkSyncStaleness, loadPersistedAlarms, syncPairedWearables;
 import '../sync/band_ownership.dart';
 import '../sync/high_freq_wake_window.dart';
 import '../sync/ios_bg_task.dart';
@@ -625,6 +625,9 @@ class AppState extends ChangeNotifier {
   String? _wearableAdapter;
   String? get wearableAdapter => _wearableAdapter;
 
+  /// Its device id, so one ring replacing another of the same make is seen.
+  String? _wearableId;
+
   /// Bumped by every [refreshWearableSource] and by a reset, so only the
   /// newest read may write [_wearableSource].
   int _wearableSourceSeq = 0;
@@ -642,13 +645,19 @@ class AppState extends ChangeNotifier {
     final adapter = (handle ?? '').isEmpty ? null : active?.$2;
     final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
+    final id = on ? active?.$1 : null;
+    final other = on && id != _wearableId;
+    _wearableId = id;
+    // Read at launch, or just paired: neither has synced it yet, and the
+    // floor is about the device before it.
+    if (other) {
+      _wearableOpenSyncAt = null;
+      unawaited(Future(syncWearableOnOpen));
+    }
     if (on == _wearableSource && adapter == _wearableAdapter) return;
-    final other = on && adapter != _wearableAdapter;
     _wearableSource = on;
     _wearableAdapter = adapter;
     if (!_disposed) notifyListeners();
-    // Read at launch, or just paired: neither has synced it yet.
-    if (other) unawaited(syncWearableOnOpen());
   }
 
   DateTime? _wearableOpenSyncAt;
@@ -661,7 +670,7 @@ class AppState extends ChangeNotifier {
   /// and the wearables follow in the background wakes. Quiet on failure: the
   /// user asked for nothing, and the Sync button says what went wrong.
   Future<void> syncWearableOnOpen({
-    Future<void> Function() sync = syncPairedSensors,
+    Future<void> Function() sync = syncPairedWearables,
     DateTime Function() clock = DateTime.now,
   }) async {
     if (_disposed || _resetting) return;
@@ -2541,6 +2550,7 @@ class AppState extends ChangeNotifier {
       // a wiped install out of the welcome screen until the next refresh.
       _wearableSource = false;
       _wearableAdapter = null;
+      _wearableId = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
       // The sensor rows went with the wipe, which fires no row event. Left
       // here, a deleted ring refused the next wearable's pairing.

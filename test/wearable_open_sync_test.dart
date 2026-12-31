@@ -69,5 +69,19 @@ void main() {
     now = now.add(WearableOpenSync.floor);
     await open();
     expect(syncs, 2);
+
+    // Another device of the same make has never been synced: no floor.
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await LocalDb.upsertDevice(
+        id: 'helio-2',
+        adapterId: 'helio_strap',
+        remoteId: 'CC:DD',
+        label: 'Helio');
+    await LocalDb.setCursor(kActiveWearableCursor, 'helio-2');
+    await app.refreshWearableSource();
+    await Future<void>.delayed(Duration.zero); // its own try, not in front
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await open();
+    expect(syncs, 3);
   });
 }
