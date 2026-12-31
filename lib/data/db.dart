@@ -58,7 +58,8 @@ import '../models/activity_suggestion.dart';
 import '../compute/accepted_naps.dart';
 import '../compute/nap_edits.dart' show NapEditKind;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
-import '../compute/inputs/raw_inputs.dart' show kRawFamilies;
+import '../compute/inputs/raw_inputs.dart'
+    show kRawFamilies, kSeparateBeatFamilies;
 import '../compute/manual_session.dart' show sampleSpansSec;
 import '../compute/vendor_sleep.dart' show VendorEpoch, VendorNight;
 import 'journal_fields.dart';
@@ -8998,7 +8999,9 @@ class LocalDb {
     // Neither does a heart rate alone from a wearable whose beats arrive by
     // themselves: its history is read again long after them.
     if (n.rrMs.isEmpty &&
-        (n.hr == null || kRawFamilies.contains(deviceFamily))) {
+        (n.hr == null ||
+            kRawFamilies.contains(deviceFamily) ||
+            kSeparateBeatFamilies.contains(deviceFamily))) {
       return ops;
     }
     // SCOPED TO THE WRITING DEVICE. Clear the second before reinserting so a

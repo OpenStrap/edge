@@ -227,6 +227,34 @@ void main() {
         reason: 'a field the re-read does not carry is kept, not nulled');
   });
 
+  // Oura's green-IBI beats and its AOHR heart rate arrive in SEPARATE events,
+  // so a later HR-only second must leave the beats an earlier batch banked.
+  // Without the kSeparateBeatFamilies exemption the HR-only write cleared them.
+  test('an Oura HR-only second keeps beats a prior batch committed', () async {
+    Future<void> write(List<NeutralSample> n) => LocalDb.commitSyncBatch(
+        const [], const [],
+        deviceId: 'oura-wxyz', deviceFamily: 'oura', neutrals: n);
+    await write(const [
+      NeutralSample(
+          anchor: TimeAnchor.measured, tsEpoch: 1750000300, rrMs: [850, 860]),
+    ]);
+    await write(const [
+      NeutralSample(anchor: TimeAnchor.measured, tsEpoch: 1750000300, hr: 60),
+    ]);
+    final db = await LocalDb.instance;
+    final rr = await db.query('decoded_rr',
+        where: 'device_id = ? AND ts_ms = ?',
+        whereArgs: ['oura-wxyz', 1750000300000],
+        orderBy: 'beat_index');
+    expect([for (final r in rr) r['rr_ms']], [850, 860],
+        reason: 'an HR-only sample must not clear the prior batch\'s beats');
+    final row = (await db.query('decoded_onehz',
+            where: 'device_id = ? AND ts_ms = ?',
+            whereArgs: ['oura-wxyz', 1750000300000]))
+        .single;
+    expect(row['hr'], 60);
+  });
+
   test('deviceId defaults to the primary and neutrals is a no-op for gen4',
       () async {
     // Single-device equivalence: passing neutrals: null (the default) queues

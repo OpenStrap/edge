@@ -557,7 +557,11 @@ class OuraLink {
           // iOS bonds implicitly on the first write-with-response.
           if (Platform.isAndroid) {
             try {
-              await device.createBond();
+              // Bound to 30s (the plugin default is 90): an unanswered pairing
+              // prompt otherwise holds flutter_blue_plus's global operation
+              // queue — and anything waiting behind it, including a teardown
+              // disconnect — for the full minute and a half.
+              await device.createBond(timeout: 30);
             } catch (e) {
               debugPrint('[oura] createBond failed: $e');
             }
@@ -1858,7 +1862,9 @@ Future<String?> _pairOuraRing(
             // verdict, so it ends the trial with its own message.
             if (Platform.isAndroid) {
               try {
-                await device.createBond();
+                // 30s, not the plugin's 90s default (see the sync path): a
+                // declined or ignored prompt must not pin the Bluetooth queue.
+                await device.createBond(timeout: 30);
               } catch (_) {
                 return 'The phone could not pair with the ring. Accept the '
                     'Bluetooth pairing request on the phone and try again.';
