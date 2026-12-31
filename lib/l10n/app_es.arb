@@ -4820,6 +4820,7 @@
   "investigateNoRestingNoSleepWindow": "No se encontró un periodo de sueño en este día, así que no se pueden separar las lecturas del día de las de la noche.",
   "homeNoBandBody": "Para la frecuencia cardíaca de todo el día y el sueño hace falta una banda, un anillo o un reloj.",
   "devicesSyncBusy": "Aún hay una sincronización en curso. Inténtalo cuando termine.",
+  "devicesSyncNeedsPairing": "No está vinculado con este teléfono. Vuelve a vincularlo para sincronizarlo.",
   "deviceUseReadingsSub": "El pesaje más reciente que no difiera más de un 10 % del peso de tu perfil lo sustituye. Si el perfil aún no tiene peso, se usa cualquier pesaje.",
   "focusTimerAndroidDelay": "El ahorro de batería puede retrasar la notificación.",
   "homeDbRebuiltKeptHere": "El archivo original se conserva en este teléfono. No se eliminó nada.",

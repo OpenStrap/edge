@@ -20194,6 +20194,7 @@
   "investigateNoRestingNoSleepWindow": "No sleep window was found for this day, so daytime readings cannot be told apart from night ones.",
   "homeNoBandBody": "All-day heart rate and sleep need a band, ring or watch.",
   "devicesSyncBusy": "A sync is still running. Try again when it finishes.",
+  "devicesSyncNeedsPairing": "It is not paired with this phone. Pair it again to sync it.",
   "deviceUseReadingsSub": "The newest weighing within 10% of your profile weight replaces it. With no profile weight yet, any weighing is used.",
   "focusTimerAndroidDelay": "Battery saving may delay the notification.",
   "homeDbRebuiltKeptHere": "The original file is kept on this phone. Nothing was deleted.",

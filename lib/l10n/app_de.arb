@@ -4820,6 +4820,7 @@
   "investigateNoRestingNoSleepWindow": "Für diesen Tag wurde kein Schlafzeitraum gefunden, daher lassen sich Tages- und Nachtwerte nicht trennen.",
   "homeNoBandBody": "Für Herzfrequenz über den ganzen Tag und Schlaf brauchst du ein Band, einen Ring oder eine Uhr.",
   "devicesSyncBusy": "Eine Synchronisierung läuft noch. Versuche es danach erneut.",
+  "devicesSyncNeedsPairing": "Es ist nicht mit diesem Telefon gekoppelt. Kopple es erneut, um es zu synchronisieren.",
   "deviceUseReadingsSub": "Die neueste Messung, die höchstens 10 % von deinem Profilgewicht abweicht, ersetzt es. Ohne Profilgewicht wird jede Messung übernommen.",
   "focusTimerAndroidDelay": "Der Energiesparmodus kann die Benachrichtigung verzögern.",
   "homeDbRebuiltKeptHere": "Die ursprüngliche Datei bleibt auf diesem Telefon. Es wurde nichts gelöscht.",

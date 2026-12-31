@@ -1689,7 +1689,16 @@ class _NotificationSettingsState extends State<NotificationSettings>
 
   Future<void> _apply(NotificationPrefs next) async {
     setState(() => _prefs = next);
+    // Read now: none of this may be skipped because the screen was left while
+    // the save or the reminder pass was still running.
+    final app = context.read<AppState>();
     await next.save();
+    // the water buzz is an in-memory timer, not an OS slot — re-arm it here or
+    // the switch only takes effect at the next launch.
+    await app.armWaterReminder(next);
+    // the low-battery threshold is restored once per process — push the new
+    // value into the alert pipeline or it applies only after a restart.
+    await app.refreshBatteryThreshold(next);
     // Re-run the scheduler so a switch that was just turned off actually
     // cancels what it was standing for, rather than taking effect at some
     // later resume.
@@ -1699,15 +1708,7 @@ class _NotificationSettingsState extends State<NotificationSettings>
     // only AppState can read either. Calling the centre directly cancels what
     // the switch turned off and arms nothing back, so meds stayed silent until
     // the next foreground pass.
-    if (mounted) await context.read<AppState>().refreshAiReminders();
-    // the water buzz is an in-memory timer, not an OS slot — re-arm it here or
-    // the switch only takes effect at the next launch.
-    if (mounted) await context.read<AppState>().armWaterReminder(next);
-    // the low-battery threshold is restored once per process — push the new
-    // value into the alert pipeline or it applies only after a restart.
-    if (mounted) {
-      await context.read<AppState>().refreshBatteryThreshold(next);
-    }
+    await app.refreshAiReminders();
   }
 
   /// The one contextual moment left where prompting is honest: the user is
@@ -2167,6 +2168,7 @@ class EditProfile extends StatelessWidget {
     return EditProfileView(
       initial: app.user ?? const {},
       photo: true,
+      liveWeightKg: () => app.user?['weight_kg'] as num?,
       // The app SHOWED lb and EDITED kg: Health converted on the way out, this
       // form did not convert on the way in, so typing back the 172 lb the app
       // had just printed stored 172 kg.
@@ -2289,6 +2291,11 @@ class EditProfileView extends StatefulWidget {
           Function()?
       onImport;
 
+  /// The profile's weight right now. A paired scale can store a weighing while
+  /// the form is open; an untouched weight field saves this, not the value it
+  /// opened with.
+  final num? Function()? liveWeightKg;
+
   /// Show the profile-photo picker. It reads and saves through [AppState],
   /// which the gallery and the golden sweep do not provide.
   final bool photo;
@@ -2299,6 +2306,7 @@ class EditProfileView extends StatefulWidget {
       this.initial = const {},
       this.units,
       this.onImport,
+      this.liveWeightKg,
       this.photo = false});
 
   @override
@@ -2456,8 +2464,10 @@ class _EditProfileViewState extends State<EditProfileView> {
         height.value == null
             ? null
             : _u.heightToCmKeeping(_height.text, _shownHeightCm);
-    final weightKg =
-        weight.value == null
+    final live = widget.liveWeightKg;
+    final weightKg = live != null && _weight.text == _clean[3]
+        ? live()?.toDouble()
+        : weight.value == null
             ? null
             : _u.weightToKgKeeping(_weight.text, _shownWeightKg);
     final off = [

@@ -1120,6 +1120,16 @@ HealthSource refreshedSensorSource(
   );
 }
 
+/// Whether [s] has to be paired on this phone before it can sync: a restored
+/// backup brings a sensor's row without its Bluetooth handle, and every link
+/// refuses such a row. Not when another row of the same adapter has a handle,
+/// since that is the one a sync reaches.
+bool sensorNeedsPairing(HealthSource s, List<Map<String, Object?>> rows) {
+  final same = rows.where((r) => r['adapter_id'] == s.family);
+  return same.any((r) => r['id'] == s.deviceId) &&
+      !same.any((r) => ((r['remote_id'] as String?) ?? '').isNotEmpty);
+}
+
 bool _hasReplacementLink(AppState app) {
   final liveAddress = app.device.address;
   return liveAddress != null &&
@@ -2296,7 +2306,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
       // primary band's link, its restore identity and its trim cursor, none of
       // which a sensor has — pointing this at it would have unpaired the
       // WHOOP from a chest strap's page.
-      onSync: switch (s.family) {
+      onSync: _orPairFirst(c, s, sensors, switch (s.family) {
         'oura' => () => _syncRing(c, s.family),
         'coros' => () => _syncCorosWatch(c),
         'garmin' => () => _syncGarminWatch(c),
@@ -2325,7 +2335,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
                     .sync(remoteId: row?['remote_id'] as String?);
               }),
         _ => null,
-      },
+      }),
       onForget: s.deviceId != null
           ? () => _confirmForgetSensor(c, s)
           : app == null
@@ -2333,6 +2343,17 @@ class _DeviceDetailState extends State<DeviceDetail> {
               : () => _confirmForget(c, app, s.name),
     );
   }
+}
+
+/// [sync], or the remedy when [s] has no link on this phone to sync over.
+VoidCallback? _orPairFirst(BuildContext c, HealthSource s,
+    List<Map<String, Object?>> rows, VoidCallback? sync) {
+  if (sync == null || !sensorNeedsPairing(s, rows)) return sync;
+  return () => ScaffoldMessenger.maybeOf(c)
+    ?..removeCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(c)?.devicesSyncNeedsPairing ??
+            'It is not paired with this phone. Pair it again to sync it.')));
 }
 
 /// The devices a manual sync is running for: a link answers a second call with
@@ -2467,7 +2488,11 @@ Future<void> _syncGarminWatch(BuildContext c) => syncWith(c,
     target: GarminLink,
     busy: () => GarminLink.instance.fetching,
     sync: () => GarminLink.instance.sync(),
-    fail: _watchFail);
+    // Connected, but files are left: moving closer is not the remedy.
+    fail: (l) => GarminLink.instance.lastSyncUnfinished
+        ? (l?.devicesOuraCheckpointUnconfirmed ??
+            'The sync could not be completed. Please try syncing again.')
+        : _watchFail(l));
 
 Future<void> _syncUltrahumanRing(BuildContext c) => syncWith(c,
     start: _ringStart,
