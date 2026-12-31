@@ -44,7 +44,7 @@ import 'findings.dart';
 import 'nap_overlap_cleanup.dart';
 import 'nap_edits.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
-import '../data/live_coverage_policy.dart' show CoverageSpan;
+import '../data/live_coverage_policy.dart' show CoverageSpan, ResolvedDaySteps;
 import '../data/step_calibration.dart';
 
 import '../ble/adapters/signals.dart';
@@ -7744,9 +7744,6 @@ class DerivationEngine {
     // the pipeline's early-read mirror below and the second-half
     // `applyDayActivity`. One read, one span list, or the two figures drift.
     final liveSteps = await LocalDb.resolvedStepsForDay(day.date);
-    final stepSpans = [
-      for (final s in liveSteps.spans) [s.startTs, s.endTs, s.steps],
-    ];
     // Step-counter calibration profile, keyed by (family, wearing). Wearing
     // is 0 (refused: no profile, no learning) when the stored code is one
     // this build does not know, or the day started before the last wearing
@@ -7766,6 +7763,19 @@ class DerivationEngine {
         ? null
         : await LocalDb.stepCalibrationProfile(
             daySub.deviceFamily!, counterWearing);
+    final asleep = {
+      ...asleepMinutes(day.hypnoStages, day.sleepOnsetSec),
+      if (day.tonightSleepOnsetSec > 0)
+        for (final k
+            in await _tonightAsleepMinutes(day.date, daySub.deviceFamily))
+          // The stored stages can be older than a window the user has since
+          // set; only what is inside that window is sleep.
+          if (k * 60 >= day.tonightSleepOnsetSec &&
+              k * 60 < day.tonightSleepOffsetSec)
+            k,
+    };
+    final stepSpans = energyStepSpans(daySub, liveSteps,
+        counterProfile: counterProfile, asleepMinutes: asleep);
     // PE-1: an admitted wearable's own RMSSD readings over the night the
     // prepare step chose (null for every other family and every band day).
     final deviceRmssd = await deviceNightRmssd(
@@ -8309,9 +8319,10 @@ class DerivationEngine {
         wearableSteps: await wearableDaySteps(daySub, day.date),
         counterProfile: counterProfile,
         counterWearing: counterWearing,
-        // The same resolution's credited spans, so the walking-cadence term
-        // prices exactly the steps the day's total already counted — never a
-        // raw row the ladder took back.
+        asleepMinutes: asleep,
+        // The spans of whichever source is the day's step answer, so the
+        // walking-cadence term prices exactly the steps the day's total
+        // already counted — never a raw row the ladder took back.
         stepSpans: stepSpans,
         dynFloorG: dynFloorG,
         dynHistoryDays: dynHistory.length,
@@ -10563,6 +10574,78 @@ class DerivationEngine {
     );
   }
 
+  /// Every whole clock minute (`epochSec ~/ 60`) of a night whose per-second
+  /// [stages], starting at [onsetSec], are all sleep. A minute with any wake or
+  /// unobserved second is not in it, so a walk to the bathroom keeps its steps.
+  @visibleForTesting
+  static Set<int> asleepMinutes(List<String> stages, int onsetSec) {
+    if (onsetSec <= 0) return const {};
+    final seconds = <int, int>{};
+    for (var i = 0; i < stages.length; i++) {
+      if (stages[i] == 'wake' || stages[i] == 'unobserved') continue;
+      final k = (onsetSec + i) ~/ 60;
+      seconds[k] = (seconds[k] ?? 0) + 1;
+    }
+    return {
+      for (final e in seconds.entries)
+        if (e.value == 60) e.key,
+    };
+  }
+
+  /// [asleepMinutes] of the night that began before [date] ended: the next
+  /// day's stored night. Empty for a family with no step counter, the only
+  /// reader, and when that night has no stored stages.
+  static Future<Set<int>> _tonightAsleepMinutes(
+      String date, String? family) async {
+    if (ana.calibrationFor(_stepCounterModulus, family) == null) {
+      return const {};
+    }
+    final row = await LocalDb.sleepSessionCandidate(
+        localDateLabel(localNextMidnightSecForDayLabel(date)), kAlgoVersion);
+    final raw = row?['payload_json'];
+    if (raw is! String || raw.isEmpty) return const {};
+    try {
+      final night = SleepSessionCandidate.fromJson(
+          (jsonDecode(raw) as Map).cast<String, dynamic>());
+      return asleepMinutes(night.hypnoStages, night.sleepOnsetSec);
+    } catch (_) {
+      return const {}; // undecodable night: nothing is known to be asleep
+    }
+  }
+
+  /// The `[startSec, endSec, steps]` spans both energy passes price walking
+  /// off: the on-chip counter's own ticks per minute when it is the day's step
+  /// answer (the same "counted more wins" as [_writeSteps]), else the windowed
+  /// [live] ones. One source or the other, never both, and never added to the
+  /// day's steps: that would count a walk twice.
+  @visibleForTesting
+  static List<List<int>> energyStepSpans(
+    Substrate daySub,
+    ResolvedDaySteps live, {
+    StepCalibrationProfile? counterProfile,
+    Set<int> asleepMinutes = const {},
+  }) {
+    final ticks = hardwareStepSpansFromCounter(
+          daySub,
+          cumulativeCounterModulus:
+              ana.calibrationFor(_stepCounterModulus, daySub.deviceFamily),
+          asleepMinutes: asleepMinutes,
+          perMinute: true,
+        ) ??
+        const [];
+    final raw = ticks.fold<int>(0, (a, s) => a + s.steps);
+    final counted = applyStepCalibration(raw, counterProfile);
+    if (counted > live.total) {
+      return [
+        for (final s in _scaleSpans(ticks, raw, counted))
+          [s['start_ts']!, s['end_ts']!, s['steps']!],
+      ];
+    }
+    return [
+      for (final s in live.spans) [s.startTs, s.endTs, s.steps],
+    ];
+  }
+
   /// The whole activity half of a day: wake features, then the real-pedometer
   /// step and movement overrides, applied to [bundle] and [scalars] in the
   /// order production applies them. Returns the wake-features payload with the
@@ -10605,6 +10688,8 @@ class DerivationEngine {
     /// Step-counter calibration, read by the caller; null = uncalibrated.
     StepCalibrationProfile? counterProfile,
     int counterWearing = Wearing.wrist,
+    /// Minutes the night scored as sleep, whose counter ticks are not steps.
+    Set<int> asleepMinutes = const {},
     /// Onset of tonight's sleep when it began before midnight, 0 = none. See
     /// `PreparedDerivationDay.tonightSleepOnsetSec`.
     int tonightSleepOnsetSec = 0,
@@ -10697,6 +10782,7 @@ class DerivationEngine {
       dynHistoryDays,
       counterProfile: counterProfile,
       counterWearing: counterWearing,
+      asleepMinutes: asleepMinutes,
       wearableSteps: wearableSteps,
     );
     // `_stepsAndEnergy` just wrote `steps` — REAL pedometer counts from
@@ -11244,6 +11330,7 @@ class DerivationEngine {
     int dynHistoryDays, {
     StepCalibrationProfile? counterProfile,
     int counterWearing = Wearing.wrist,
+    Set<int> asleepMinutes = const {},
     int? wearableSteps,
   }) {
     try {
@@ -11263,6 +11350,7 @@ class DerivationEngine {
         daySub,
         cumulativeCounterModulus:
             ana.calibrationFor(_stepCounterModulus, daySub.deviceFamily),
+        asleepMinutes: asleepMinutes,
       );
       _writeSteps(
         bundle,
@@ -11277,6 +11365,7 @@ class DerivationEngine {
           daySub,
           cumulativeCounterModulus:
               ana.calibrationFor(_stepCounterModulus, daySub.deviceFamily),
+          asleepMinutes: asleepMinutes,
         ),
       );
 
@@ -11394,8 +11483,8 @@ class DerivationEngine {
         tonightSleepOnsetSec: tonightSleepOnsetSec);
     final perMin = wakeSeries.hr;
     // The day's MEASURED walking cadence, minute-aligned to the same wake
-    // buckets — from the resolved `live_coverage` spans, so band/phone overlap
-    // is already settled and a step is never priced twice. Null minutes are
+    // buckets — from [energyStepSpans], so band/phone/counter overlap is
+    // already settled and a step is never priced twice. Null minutes are
     // exactly the minutes nobody's pedometer covered.
     final wakeCadence = stepSpans.isEmpty
         ? null
@@ -13136,6 +13225,7 @@ class DerivationEngine {
       wearableSteps: inp.wearableSteps,
       counterProfile: inp.counterProfile,
       counterWearing: inp.counterWearing,
+      asleepMinutes: inp.asleepMinutes,
       dynHistoryDays: inp.dynHistoryDays,
       stepSpans: inp.stepSpans,
       sessions: inp.savedSessions,
@@ -13952,6 +14042,9 @@ class _DayBlocksInput {
   /// `Wearing` code the profile is keyed to, 0 when refused for this day.
   final int counterWearing;
 
+  /// Minutes (`epochSec ~/ 60`) this night and tonight's scored as sleep.
+  final Set<int> asleepMinutes;
+
   /// How much of [liveStepsReal] the BAND's own 100 Hz pedometer was credited
   /// with after the per-window resolution; the rest is the phone's. Carried so
   /// the bundle can say which sensor counted without re-reading the DB from the
@@ -13963,9 +14056,10 @@ class _DayBlocksInput {
   /// counter (`_writeSteps`). Read before the isolate, which has no handle.
   final int? wearableSteps;
 
-  /// The SAME resolution's credited spans, as `[startSec, endSec, steps]` —
-  /// the walking-cadence energy term prices wake minutes off these (see
-  /// `cadenceSpmForMinutes`). Credited, never raw rows, so a step the ladder
+  /// The day's step answer as `[startSec, endSec, steps]` spans
+  /// ([DerivationEngine.energyStepSpans]) — the walking-cadence energy term
+  /// prices wake minutes off these (see `cadenceSpmForMinutes`). Credited,
+  /// never raw rows, so a step the ladder
   /// took back off a span cannot be priced here either.
   final List<List<int>> stepSpans;
 
@@ -14041,6 +14135,7 @@ class _DayBlocksInput {
     required this.liveStepsReal,
     this.counterProfile,
     this.counterWearing = Wearing.wrist,
+    this.asleepMinutes = const {},
     this.liveStepsFromStrap = 0,
     this.wearableSteps,
     this.stepSpans = const [],

@@ -979,10 +979,14 @@ class CounterDeltas {
   final int sampleCount;
 }
 
+/// [asleepMinutes] (`epochSec ~/ 60`) are the minutes a night scored as sleep:
+/// a tick that can only have fallen in them is an arm moving, not a step, and
+/// is not credited. The same minutes must go to [hardwareStepSpansFromCounter].
 CounterDeltas? counterDeltasFromSubstrate(
   Substrate sub, {
   required int? cumulativeCounterModulus,
   int maxStepsPerSecond = 5,
+  Set<int> asleepMinutes = const {},
 }) {
   final wrap = cumulativeCounterModulus;
   if (wrap == null || wrap <= 0) return null;
@@ -1005,7 +1009,7 @@ CounterDeltas? counterDeltasFromSubstrate(
       final delta = _creditedCounterDelta(prev, c, gap, wrap, maxStepsPerSecond);
       if (delta == null) {
         dropped++;
-      } else {
+      } else if (!_allAsleep(asleepMinutes, prevTs, ts)) {
         total += delta;
       }
     }
@@ -1031,6 +1035,14 @@ int? _creditedCounterDelta(
   if (delta < 0) delta += wrap; // wrap candidate; a reset overshoots below
   if (delta > budget) return null;
   return delta > 0 ? delta : 0;
+}
+
+/// Whether every second in `(fromTs, toTs]` is in one of [asleepMinutes].
+bool _allAsleep(Set<int> asleepMinutes, int fromTs, int toTs) {
+  for (var k = (fromTs + 1) ~/ 60; k <= toTs ~/ 60; k++) {
+    if (!asleepMinutes.contains(k)) return false;
+  }
+  return true;
 }
 
 /// Counter ticks inside each `[start, end)` window, credited like
@@ -1099,11 +1111,17 @@ List<int?>? counterTicksPerWindow(
 /// so a UTC-hour span would push steps into the wrong local hour.
 /// The spans sum to exactly [hardwareStepsFromCounter]'s total (raw ticks,
 /// before any calibration). Null whenever that is null.
+///
+/// [perMinute] groups by clock minute instead, for the walking-cadence energy
+/// term: an hour's average hides a ten-minute walk.
 List<({int startTs, int endTs, int steps})>? hardwareStepSpansFromCounter(
   Substrate sub, {
   required int? cumulativeCounterModulus,
   int maxStepsPerSecond = 5,
+  Set<int> asleepMinutes = const {},
+  bool perMinute = false,
 }) {
+  int bucketOf(int ts) => perMinute ? ts ~/ 60 : _localHourStart(ts);
   final wrap = cumulativeCounterModulus;
   if (wrap == null || wrap <= 0) return null;
   final out = <({int startTs, int endTs, int steps})>[];
@@ -1118,12 +1136,14 @@ List<({int startTs, int endTs, int steps})>? hardwareStepSpansFromCounter(
     if (prev != null && prevTs != null && ts > prevTs) {
       final delta =
           _creditedCounterDelta(prev, c, ts - prevTs, wrap, maxStepsPerSecond);
-      if (delta != null && delta > 0) {
+      if (delta != null &&
+          delta > 0 &&
+          !_allAsleep(asleepMinutes, prevTs, ts)) {
         final last = out.isEmpty ? null : out.last;
-        final hour = _localHourStart(ts);
+        final bucket = bucketOf(ts);
         if (last != null &&
-            _localHourStart(last.endTs) == hour &&
-            _localHourStart(last.startTs) == hour) {
+            bucketOf(last.endTs) == bucket &&
+            bucketOf(last.startTs) == bucket) {
           out[out.length - 1] =
               (startTs: last.startTs, endTs: ts, steps: last.steps + delta);
         } else {

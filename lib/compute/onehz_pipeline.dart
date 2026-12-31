@@ -455,8 +455,9 @@ class DayBundleInput {
   final double dayConfidence;
   final List<String> dayFlags;
 
-  /// The day's resolved `live_coverage` spans as `[startSec, endSec, steps]`
-  /// — credited, never raw rows (band/phone overlap already settled). The
+  /// The day's step answer as `[startSec, endSec, steps]` spans
+  /// (`DerivationEngine.energyStepSpans`) — credited, never raw rows
+  /// (band/phone/counter overlap already settled). The
   /// energy mirror prices sub-flex-gate walking minutes off these, through
   /// the SAME `cadenceSpmForMinutes` mapping the coordinator's canonical
   /// `wakeDayEnergy` pass uses, so the early read and the derived day bill
