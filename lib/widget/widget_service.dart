@@ -14,6 +14,7 @@ import 'package:flutter/widgets.dart' show Color, Locale;
 
 import '../data/day_label.dart' show calendarDaysBetween, todayLabel;
 import '../l10n/app_localizations.dart';
+import '../l10n/decimal_text.dart';
 import '../l10n/display_text.dart';
 import '../state/locale_controller.dart';
 import '../state/vitals_only.dart';
@@ -22,7 +23,8 @@ import '../models/metric.dart';
 import '../models/payloads.dart';
 import '../ui2/baseline_gauge.dart' show baselineNights, usualZ;
 import '../ui2/charts.dart' show Hypnogram, SleepStage;
-import '../ui2/screens/home_screen.dart' show readinessBand, sleepStagesOf;
+import '../ui2/screens/home_screen.dart'
+    show readinessBand, sleepStagesOf, unsettledNightNote;
 import '../ui2/sleep_ring_model.dart';
 import '../ui2/theme.dart' show P;
 import '../ui2/trend.dart' show Side, UsualRange, kUsualMinDays, usualWord;
@@ -449,7 +451,8 @@ class WidgetService {
         ],
         sleep.isEmpty
             ? _gapRing('sleep', sleep, 'No sleep', l,
-                fallbackWhy: 'No night long enough to score was recorded.')
+                fallbackWhy: unsettledNightNote(t.status?.overnightState) ??
+                    'No night long enough to score was recorded.')
             // Vitals only: the Sleep and main widgets read the night against
             // your average, as Home does, never a need.
             : vitalsOnly
@@ -1016,8 +1019,8 @@ class WidgetService {
     if (c.plan.isNotEmpty) return localizedText(l, c.plan.first.title);
     final tgt = c.strainTarget;
     if (tgt != null) {
-      final n = tgt.value.toStringAsFixed(0);
-      return l?.homeAimForStrain(n) ?? 'Aim for strain $n';
+      final n = displayFixed(tgt.value, 1);
+      return l?.homeAimForStrain(n) ?? 'Aim for $n strain';
     }
     return localizedText(l, c.summary);
   }

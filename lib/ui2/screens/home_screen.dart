@@ -626,6 +626,18 @@ String? staleOvernightNote(Map<String, dynamic> today, [AppLocalizations? l]) {
           'Nothing from last night has reached the app yet.';
 }
 
+/// Why there is no night while today's has not settled: "no night was scored"
+/// is only known once it has. Null when it has, or when the payload carries no
+/// [state] at all (synthetic, reads as settled).
+String? unsettledNightNote(Object? state, [AppLocalizations? l]) =>
+    switch (state) {
+      null || 'ready' => null,
+      'building' =>
+        l?.homeOvernightBuilding ?? 'Last night is still being worked out.',
+      _ => l?.homeOvernightNothingYet ??
+          'Nothing from last night has reached the app yet.',
+    };
+
 /// An overnight envelope, REFUSED when the night behind it is not today's.
 ///
 /// This reverses a decision that was made deliberately and was wrong on a
@@ -2741,7 +2753,13 @@ class HomeData {
     final provisionalSleep = provisionalSleepOf(today);
     final sleepFromProvisional =
         settledSleep.value == null && provisionalSleep.value != null;
-    final sleepMin = sleepFromProvisional ? provisionalSleep : settledSleep;
+    final sleepMin = sleepFromProvisional
+        ? provisionalSleep
+        : settledSleep.value == null && settledSleep.note == null
+            ? Metric(
+                note: unsettledNightNote(
+                    (today['status'] as Map?)?['overnight_state'], l))
+            : settledSleep;
     // Same envelope Health reads. The watch runs on NOCTURNAL RESTING HEART
     // RATE ALONE — it has never been given a temperature series — so nothing
     // here may imply a second signal.

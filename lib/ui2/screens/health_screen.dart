@@ -979,18 +979,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final sleepMin = d.sleepMin;
 
-    // Why there is no night, while today's has not settled: "no night was
-    // scored" is only known once it has. A payload without the state is
-    // synthetic and reads as settled.
     final status = d.today['status'];
     final unsettled =
-        switch (status is Map ? status['overnight_state'] : null) {
-      null || 'ready' => null,
-      'building' =>
-        l?.homeOvernightBuilding ?? 'Last night is still being worked out.',
-      _ => l?.homeOvernightNothingYet ??
-          'Nothing from last night has reached the app yet.',
-    };
+        unsettledNightNote(status is Map ? status['overnight_state'] : null, l);
 
     final rhr = d.daily('resting_hr');
     row(rhr, LucideIcons.heart, C.red, l?.healthRowRestingHr ?? 'Resting heart rate',
