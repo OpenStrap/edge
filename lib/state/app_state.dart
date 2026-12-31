@@ -2255,6 +2255,9 @@ class AppState extends ChangeNotifier {
     }
     var primaryEnded = false;
     try {
+      // Before anything else goes: these files can write the days back, so
+      // the reset stops here if they can't be put out of reach.
+      final heldDeleted = await dropHeldNoopImports();
       // Remove copies while the selected folder grant is still known. The
       // outer backup queue prevents another automatic backup from starting.
       // 1 · nothing further leaves this phone, starting now.
@@ -2267,7 +2270,8 @@ class AppState extends ChangeNotifier {
       TelemetryService.instance.deviceId = null; // and so does flush
       deviceId = '';
 
-      String? backupCleanupError;
+      String? backupCleanupError =
+          heldDeleted ? null : 'held imports not deleted';
       try {
         await backup.deleteAutomaticBackups();
       } catch (e) {
@@ -2283,15 +2287,6 @@ class AppState extends ChangeNotifier {
       // the wipe. ResetGate already refuses their commits; this ends the
       // sessions so nothing is left running against the emptied store.
       await _stopSecondaryLinksForReset();
-
-      // Before the rows: these files can write the days back.
-      try {
-        await dropHeldNoopImports();
-      } catch (e) {
-        // Not scored again (see dropHeldNoopImports), but still on the phone.
-        backupCleanupError ??= e.toString();
-        _log('[reset] held import delete failed: $e');
-      }
 
       // 2 · every row in every table (see LocalDb.wipeAll for why it is not a
       // hand-written table list, and for the sync_cursor decision). The reset

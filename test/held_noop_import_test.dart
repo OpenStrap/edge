@@ -212,7 +212,7 @@ void main() {
     final gone = '${left.parent.path}_deleted0';
     await Process.run('chmod', ['555', left.parent.path]);
     addTearDown(() => Process.run('chmod', ['755', gone]));
-    await expectLater(dropHeldNoopImports(), throwsA(isA<FileSystemException>()));
+    expect(await dropHeldNoopImports(), isFalse);
     expect(await Directory(gone).list().length, 1);
     expect(await nextHeldNoopImport(), isNull);
 
@@ -221,8 +221,26 @@ void main() {
     expect(await nextHeldNoopImport(), isNotNull);
     // The next reset takes what the last one left.
     await Process.run('chmod', ['755', gone]);
-    await dropHeldNoopImports();
+    expect(await dropHeldNoopImports(), isTrue);
     expect(await Directory(gone).exists(), isFalse);
     expect(await nextHeldNoopImport(), isNull);
+  });
+
+  test('"Delete everything" stops with nothing deleted when the held files '
+      'can be neither moved nor deleted', () async {
+    await LocalDb.setCursor('still_here', '1');
+    final f = await File(p.join(tmp.path, 'stuck.csv')).writeAsString('1,hr,71');
+    await holdNoopImport(f.path, resetGeneration: ResetGate.generation);
+    final dir = (await heldNoopImports()).single.parent.path;
+    // Neither the folder nor the one it is in can be changed.
+    await Process.run('chmod', ['555', dir, tmp.path]);
+    addTearDown(() => Process.run('chmod', ['755', dir, tmp.path]));
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await expectLater(app.resetAllData(), throwsA(isA<FileSystemException>()));
+    expect(await LocalDb.getCursor('still_here'), '1');
+    expect(ResetGate.active, isFalse);
+    await Process.run('chmod', ['755', dir, tmp.path]);
+    expect(await dropHeldNoopImports(), isTrue);
   });
 }

@@ -111,8 +111,10 @@ bool saysDiskFull(Object failure) => _diskFull.hasMatch('$failure');
 
 /// Delete every held file, half copies included. Moved out of the way first,
 /// in one step: a file that will not delete, or a kill half way, must not
-/// bring the deleted days back.
-Future<void> dropHeldNoopImports() async {
+/// bring the deleted days back. Throws when the files could be neither moved
+/// nor deleted, so are still there to be scored. False when they can't be, but
+/// some are still on the phone.
+Future<bool> dropHeldNoopImports() async {
   final dir = await _dir();
   final gone = '${dir.path}_deleted';
   if (await dir.exists()) {
@@ -120,17 +122,25 @@ Future<void> dropHeldNoopImports() async {
     while (await Directory('$gone$n').exists()) {
       n++;
     }
-    await dir.rename('$gone$n');
-  }
-  // The ones an earlier reset could not delete too.
-  Object? failed;
-  await for (final e in dir.parent.list()) {
-    if (e is! Directory || !e.path.startsWith(gone)) continue;
     try {
-      await e.delete(recursive: true);
-    } catch (x) {
-      failed = x;
+      await dir.rename('$gone$n');
+    } catch (_) {
+      await dir.delete(recursive: true);
     }
   }
-  if (failed != null) throw failed;
+  // The ones an earlier reset could not delete too.
+  var clean = true;
+  try {
+    await for (final e in dir.parent.list()) {
+      if (e is! Directory || !e.path.startsWith(gone)) continue;
+      try {
+        await e.delete(recursive: true);
+      } catch (_) {
+        clean = false;
+      }
+    }
+  } catch (_) {
+    clean = false;
+  }
+  return clean;
 }
