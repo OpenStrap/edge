@@ -371,10 +371,12 @@ void main() {
       expect(cadence.where((c) => c == 120), hasLength(greaterThanOrEqualTo(9)));
       expect(cadence.first, isNull);
 
-      Map<String, dynamic> energy(List<List<int>> stepSpans) {
+      final bundle = <String, dynamic>{};
+      Map<String, dynamic> energy(List<List<int>> stepSpans, {int live = 0}) {
         final scalars = <String, dynamic>{};
         DerivationEngine.applyDayActivity(
-          bundle: {},
+          bundle: bundle,
+          liveStepsReal: live,
           scalars: scalars,
           daySub: sub,
           profile: const Profile(
@@ -394,6 +396,13 @@ void main() {
       expect(energy(spans)['calories'], greaterThan(20));
       // Energy only: the day's steps stay the counter's own 1,200.
       expect(energy(spans)['steps'], 1200.0);
+      // The energy block names the sensor that supplied the walk.
+      List inputs() => (bundle['calories_total'] as Map)['inputs_used'] as List;
+      expect(inputs(), contains('band_step_counter'));
+      expect(inputs(), isNot(contains('live_coverage_pedometer')));
+      energy(spans, live: 5000);
+      expect(inputs(), contains('live_coverage_pedometer'));
+      expect(inputs(), isNot(contains('band_step_counter')));
     });
 
     test('energy uses the windowed spans when they are the day\'s steps', () {

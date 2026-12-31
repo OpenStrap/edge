@@ -44,6 +44,7 @@ import 'findings.dart';
 import 'nap_overlap_cleanup.dart';
 import 'nap_edits.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import '../data/json_fallback.dart' show hypnogramRowsOf;
 import '../data/live_coverage_policy.dart' show CoverageSpan, ResolvedDaySteps;
 import '../data/step_calibration.dart';
 
@@ -5100,8 +5101,11 @@ class DerivationEngine {
     // ([PreparedDerivationDay.tonightPending]), or which of the two finished
     // first would decide its stored result for good.
     final nextDayId = localDateLabel(dayEnd);
-    final nextSpan =
-        storedWindowSpan(await LocalDb.sleepWindowJsonFor(nextDayId));
+    // One read, so the window and the stages always come from the same row.
+    final nextRow = await LocalDb.dayResult(nextDayId);
+    final nextSpan = (nextRow?['skipped'] as num?)?.toInt() == 1
+        ? null
+        : storedWindowSpan(nextRow?['window_json']);
     final tonight = tonightSleep(
       nextSpan,
       dayStartSec: dayStart,
@@ -5129,6 +5133,12 @@ class DerivationEngine {
       sleepSub: sleepSub,
       tonightSleepOnsetSec: tonight?.startSec ?? 0,
       tonightSleepOffsetSec: tonight?.endSec ?? 0,
+      // Only a step counter's ticks are read against these.
+      tonightAsleepMinutes: tonight == null ||
+              ana.calibrationFor(_stepCounterModulus, daySub.deviceFamily) ==
+                  null
+          ? const {}
+          : storedAsleepMinutes(nextRow?['payload_json'], tonight),
       // No span, not just no row: a stored '{}' is no window either. Not
       // `tonight == null`: a next night that starts after midnight has a
       // window but no tonight, and holding on it would hold every such day.
@@ -7677,6 +7687,9 @@ class DerivationEngine {
         dipBaselineHr: dipHr,
         tonightSleepOnsetSec: tonight?.startSec ?? 0,
         tonightSleepOffsetSec: tonight?.endSec ?? 0,
+        tonightAsleepMinutes: tonight == null
+            ? const {}
+            : asleepMinutes(next!.sleep.stages4, tonight.startSec),
       ),
       profile,
       dataNowSec,
@@ -7765,14 +7778,7 @@ class DerivationEngine {
             daySub.deviceFamily!, counterWearing);
     final asleep = {
       ...asleepMinutes(day.hypnoStages, day.sleepOnsetSec),
-      if (day.tonightSleepOnsetSec > 0)
-        for (final k
-            in await _tonightAsleepMinutes(day.date, daySub.deviceFamily))
-          // The stored stages can be older than a window the user has since
-          // set; only what is inside that window is sleep.
-          if (k * 60 >= day.tonightSleepOnsetSec &&
-              k * 60 < day.tonightSleepOffsetSec)
-            k,
+      ...day.tonightAsleepMinutes,
     };
     final stepSpans = energyStepSpans(daySub, liveSteps,
         counterProfile: counterProfile, asleepMinutes: asleep);
@@ -10592,25 +10598,22 @@ class DerivationEngine {
     };
   }
 
-  /// [asleepMinutes] of the night that began before [date] ended: the next
-  /// day's stored night. Empty for a family with no step counter, the only
-  /// reader, and when that night has no stored stages.
-  static Future<Set<int>> _tonightAsleepMinutes(
-      String date, String? family) async {
-    if (ana.calibrationFor(_stepCounterModulus, family) == null) {
-      return const {};
+  /// [asleepMinutes] of a stored day's night: the `series.hypnogram` segments
+  /// in its [payloadJson], inside its own window [span]. A second no segment
+  /// covers is unobserved.
+  @visibleForTesting
+  static Set<int> storedAsleepMinutes(
+      Object? payloadJson, ({int startSec, int endSec}) span) {
+    final n = span.endSec - span.startSec;
+    final stages = List.filled(n, 'unobserved');
+    for (final seg in hypnogramRowsOf('', payloadJson)) {
+      final start = seg['start_ts'], end = seg['end_ts'], stage = seg['stage'];
+      if (start is! num || end is! num || stage is! String) continue;
+      final from = (start.toInt() - span.startSec).clamp(0, n);
+      final to = (end.toInt() - span.startSec).clamp(0, n);
+      if (to > from) stages.fillRange(from, to, stage);
     }
-    final row = await LocalDb.sleepSessionCandidate(
-        localDateLabel(localNextMidnightSecForDayLabel(date)), kAlgoVersion);
-    final raw = row?['payload_json'];
-    if (raw is! String || raw.isEmpty) return const {};
-    try {
-      final night = SleepSessionCandidate.fromJson(
-          (jsonDecode(raw) as Map).cast<String, dynamic>());
-      return asleepMinutes(night.hypnoStages, night.sleepOnsetSec);
-    } catch (_) {
-      return const {}; // undecodable night: nothing is known to be asleep
-    }
+    return asleepMinutes(stages, span.startSec);
   }
 
   /// The `[startSec, endSec, steps]` spans both energy passes price walking
@@ -10769,7 +10772,21 @@ class DerivationEngine {
     // abstaining one stays absent.
     wake['strain'] =
         strainFlooredAtSessions((wake['strain'] as num?)?.toDouble(), sessions);
-    _applyWakeDayFeatures(bundle, scalars, wake);
+    // The same "counted more wins" that picked [stepSpans] (energyStepSpans).
+    final counterTicks = counterDeltasFromSubstrate(
+      daySub,
+      cumulativeCounterModulus:
+          ana.calibrationFor(_stepCounterModulus, daySub.deviceFamily),
+      asleepMinutes: asleepMinutes,
+    );
+    _applyWakeDayFeatures(
+      bundle,
+      scalars,
+      wake,
+      walkingFromCounter: counterTicks != null &&
+          applyStepCalibration(counterTicks.total, counterProfile) >
+              liveStepsReal,
+    );
     _stepsAndEnergy(
       bundle,
       scalars,
@@ -10877,8 +10894,9 @@ class DerivationEngine {
   static void _applyWakeDayFeatures(
     Map<String, dynamic> bundle,
     Map<String, dynamic>? scMap,
-    Map<String, dynamic> wake,
-  ) {
+    Map<String, dynamic> wake, {
+    bool walkingFromCounter = false,
+  }) {
     final activeMin = (wake['active_min'] as num?)?.toDouble();
     if (activeMin != null) scMap?['active_min'] = activeMin;
     // STRAIN IS WRITTEN EVEN WHEN NULL — same rule as `steps`. This is the
@@ -10935,7 +10953,10 @@ class DerivationEngine {
         'inputs_used': [
           'hr_1hz',
           'profile',
-          if (walking > 0) 'live_coverage_pedometer',
+          if (walking > 0)
+            walkingFromCounter
+                ? 'band_step_counter'
+                : 'live_coverage_pedometer',
           if (sessionCredit > 0) 'saved_session_calories',
         ],
         'note': 'total daily energy: Mifflin BMR floor over the covered day + '

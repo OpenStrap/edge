@@ -43,6 +43,11 @@ class PreparedDerivationDay {
   final int tonightSleepOnsetSec;
   final int tonightSleepOffsetSec;
 
+  /// Whole clock minutes (`epochSec ~/ 60`) of tonight's sleep scored asleep,
+  /// from the same row as the window above. Empty for a band with no step
+  /// counter.
+  final Set<int> tonightAsleepMinutes;
+
   /// Waking HR of the day before this sleep, the HR dip's baseline
   /// (hr_dip_baseline.dart). Empty when there is none.
   final List<int> dipBaselineHr;
@@ -88,6 +93,7 @@ class PreparedDerivationDay {
     this.useHmmStages = false,
     this.tonightSleepOnsetSec = 0,
     this.tonightSleepOffsetSec = 0,
+    this.tonightAsleepMinutes = const {},
     this.tonightPending = false,
     this.dipBaselineHr = const [],
     this.ownership = const {},
@@ -110,6 +116,7 @@ class PreparedDerivationDay {
     'nap_sub': napSub.toJson(),
     'tonight_sleep_onset_sec': tonightSleepOnsetSec,
     'tonight_sleep_offset_sec': tonightSleepOffsetSec,
+    'tonight_asleep_minutes': tonightAsleepMinutes.toList(),
     'tonight_pending': tonightPending,
     'dip_baseline_hr': dipBaselineHr,
     // ponytail: `ownership` is NOT round-tripped here. Grepped for real
@@ -144,6 +151,10 @@ class PreparedDerivationDay {
           (m['tonight_sleep_onset_sec'] as num?)?.toInt() ?? 0,
       tonightSleepOffsetSec:
           (m['tonight_sleep_offset_sec'] as num?)?.toInt() ?? 0,
+      tonightAsleepMinutes: {
+        for (final k in (m['tonight_asleep_minutes'] as List?) ?? const [])
+          (k as num).toInt(),
+      },
       tonightPending: m['tonight_pending'] == true,
       daySub: daySub,
       sleepSub: Substrate.fromJson(
@@ -285,6 +296,7 @@ class SleepSessionCandidate {
     Substrate? napSub,
     int tonightSleepOnsetSec = 0,
     int tonightSleepOffsetSec = 0,
+    Set<int> tonightAsleepMinutes = const {},
     bool tonightPending = false,
     bool useHmmStages = false,
     List<int> dipBaselineHr = const [],
@@ -315,6 +327,7 @@ class SleepSessionCandidate {
     sleepSub: sleepSub,
     tonightSleepOnsetSec: tonightSleepOnsetSec,
     tonightSleepOffsetSec: tonightSleepOffsetSec,
+    tonightAsleepMinutes: tonightAsleepMinutes,
     tonightPending: tonightPending,
     dipBaselineHr: dipBaselineHr,
     ownership: ownership,
