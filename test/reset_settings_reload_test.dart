@@ -18,6 +18,8 @@ void main() {
     expect(body, contains('_alarms = const []'));
     expect(body.indexOf('notificationRelay.reloadFromPrefs()'),
         greaterThan(clear));
+    // The water buzz re-arms from memory, so it reads the cleared switch too.
+    expect(body.indexOf('await armWaterReminder()'), greaterThan(clear));
     expect(body.indexOf('_mintInstallId()'), greaterThan(clear));
     expect(body, contains('TelemetryService.instance.deviceId = null'));
     for (final f in ['_sensors', '_flagOffSensorIds', '_hrPriority']) {

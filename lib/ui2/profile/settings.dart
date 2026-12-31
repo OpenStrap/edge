@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import '../../l10n/display_text.dart';
 import 'step_calibration.dart';
 import 'voice_cues_screen.dart';
@@ -2233,7 +2235,9 @@ class EditProfile extends StatelessWidget {
           for (final e in merged.entries)
             if (before[e.key] != e.value) e.key: e.value,
         };
+        final previous = app.user;
         await app.updateProfile(changed);
+        unawaited(app.rederiveAfterBodyEdit(previous));
         return (
           l?.settingsImportUpdated(changes.join(', '), storeName) ??
               'Updated ${changes.join(', ')} from $storeName.',
@@ -2246,6 +2250,7 @@ class EditProfile extends StatelessWidget {
         // profile map is a merge, so writing only what is present would keep
         // a stale value alive and score the day against a body that is no
         // longer described.
+        final previous = app.user;
         await app.updateProfile({
           for (final k in const [
             'name',
@@ -2257,6 +2262,7 @@ class EditProfile extends StatelessWidget {
           ])
             k: fields[k],
         });
+        unawaited(app.rederiveAfterBodyEdit(previous));
         // Awaited: the pop must run while the form still counts as saving, or
         // it asks to discard what was just saved.
         if (c.mounted) await Navigator.of(c).maybePop();

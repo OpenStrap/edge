@@ -218,7 +218,7 @@ PairedDevice? healedPairing(PairedDevice? current, String? reportedSerial) {
 
 /// Whether [dayId]'s night is settled enough to announce its recovery: today's
 /// row goes through the same [overnightSettled] gate Home uses (#448), older
-/// rows are past it.
+/// rows are past it. [dataEdgeSec] is for a row with no edge of its own.
 @visibleForTesting
 bool recoveryNightSettled({
   required String dayId,
@@ -232,9 +232,12 @@ bool recoveryNightSettled({
   final window = sleep is Map ? sleep['window'] : null;
   final value = window is Map ? window['value'] : null;
   final offsetMs = value is Map ? value['offset_ms'] : null;
+  // The edge the row was derived from, as Home reads it: records stored while
+  // the pass ran must not settle a row still holding the partial night.
+  final rowEdge = payload?['data_edge_sec'];
   return overnightSettled(
     sleepOffsetSec: offsetMs is num ? offsetMs ~/ 1000 : null,
-    dataEdgeSec: dataEdgeSec,
+    dataEdgeSec: rowEdge is num ? rowEdge.toInt() : dataEdgeSec,
     nowSec: nowSec,
   );
 }
@@ -610,7 +613,13 @@ class AppState extends ChangeNotifier {
   /// that a newer one (or a reset) overtook while it awaited writes nothing.
   Future<void> refreshWearableSource() async {
     final seq = ++_wearableSourceSeq;
-    final adapter = (await activeWearable())?.$2;
+    final active = await activeWearable();
+    // A row a backup restore brought has no handle: it names old data, and
+    // nothing can connect to it until it is paired here.
+    final handle = active == null
+        ? null
+        : (await LocalDb.deviceRow(active.$1))?['remote_id'] as String?;
+    final adapter = (handle ?? '').isEmpty ? null : active?.$2;
     final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
     if (on == _wearableSource && adapter == _wearableAdapter) return;
@@ -1716,14 +1725,36 @@ class AppState extends ChangeNotifier {
     if (fromMs.isEmpty) return;
     final from = dayLabelOf(
         DateTime.fromMillisecondsSinceEpoch(fromMs.reduce(math.min)));
+    await _rederiveOpenDays(from, resetGen);
+  }
+
+  /// Re-derives the days from [from] on that are not finalized yet, unless a
+  /// reset has started since [resetGen].
+  Future<void> _rederiveOpenDays(String from, int resetGen) async {
     final open = await LocalDb.recentDayResultsMeta(14);
-    if (reset()) return;
+    if (ResetGate.changedSince(resetGen)) return;
     await rederiveDays({
       for (final r in open)
         if (r['finalized'] != 1 &&
             (r['day_id'] as String).compareTo(from) >= 0)
           r['day_id'] as String,
     });
+  }
+
+  /// After a profile edit: re-derives the open days when the body they were
+  /// computed from ([before], the profile until then) changed. Best effort,
+  /// the next derive picks the profile up too.
+  Future<void> rederiveAfterBodyEdit(Map<String, dynamic>? before) async {
+    final now = user;
+    if (!const ['weight_kg', 'height_cm', 'age', 'sex', 'max_hr']
+        .any((k) => now?[k] != before?[k])) {
+      return;
+    }
+    try {
+      await _rederiveOpenDays('', ResetGate.generation);
+    } catch (e) {
+      _log('[derive] re-derive after a profile edit failed: $e');
+    }
   }
 
   /// Merge + persist local profile fields. Returns the updated map. Replaces the
@@ -2175,6 +2206,9 @@ class AppState extends ChangeNotifier {
       // The copies already handed to share sheets (exports, CSVs, issue
       // reports) are the same records in plaintext, sitting in the cache.
       await purgeSharedHealthCopies();
+      // The sync log too, which an issue report attaches.
+      logLines.clear();
+      await FileLog.clear();
 
       // Surfaces outside the database that were still showing it. Neither
       // may stop the reset short of [signOut]: the primary band is still
@@ -2261,11 +2295,27 @@ class AppState extends ChangeNotifier {
       _cancelAlarmRetry();
       _schedule = fillDefaultAlarmSchedule(const []);
       _alarms = const []; // before the settings signal: its locale reload runs a reminder pass
+      // The band runs its alarm on its own clock, and the epoch that lets a
+      // later re-arm cancel it is dropped below: cancel it while still linked.
+      if (isConnected && alarmEpoch != null) {
+        try {
+          if (!await engine
+              .disableAlarm()
+              .timeout(const Duration(seconds: 5))) {
+            _log('[reset] the band did not take the alarm cancel');
+          }
+        } catch (e) {
+          _log('[reset] alarm cancel failed: $e');
+        }
+      }
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
       // fresh install has no preferences. The install id is replaced below: the
       // old anonymous id must not follow the user through a "delete everything".
+      // The unsent diagnostics are in memory too, and the next record would
+      // write the whole list back under the new id.
+      TelemetryService.instance.clearOutbox();
       try {
         final prefs = await SharedPreferences.getInstance();
         final cleared = await prefs.clear();
@@ -2282,6 +2332,12 @@ class AppState extends ChangeNotifier {
           await notificationRelay.reloadFromPrefs();
         } catch (e) {
           _log('[reset] notification relay reload failed: $e');
+        }
+        // The water buzz re-arms itself from the slots it holds in memory.
+        try {
+          await armWaterReminder();
+        } catch (e) {
+          _log('[reset] water reminder reload failed: $e');
         }
         if (Platform.isAndroid && folderToRelease != null) {
           try {
@@ -3901,8 +3957,10 @@ class AppState extends ChangeNotifier {
       // runDays swallows a failing day and counts it instead. Read the count
       // before any further await: another pass resets it as it starts.
       final failedDays = _derive.lastRunFailedDays;
+      _reexportHealthFrom(days.reduce((a, b) => a.compareTo(b) <= 0 ? a : b));
       await LocalDb.refreshComputeFreshness();
       bumpInsights();
+      unawaited(WidgetService.refresh(repo));
       return failedDays == 0;
     } catch (e) {
       _log('[derive] wearable re-derive failed: $e');
@@ -4423,20 +4481,13 @@ class AppState extends ChangeNotifier {
       final applied = editedDay == null ||
           !_derive.lastRunFailedDayIds.contains(editedDay);
       if (editedDay != null) {
-        // A finalized day behind the export cursor is never re-written, so
-        // the corrected (or rejected) night would never reach the health store.
-        // Not awaited: the rewind waits out any export already running, and
-        // the edit shouldn't spin for that long.
-        unawaited(
-          HealthExporter.reexportFrom(editedDay).then((_) {
-            if (healthSyncEnabled) unawaited(_runHealthExport());
-          }),
-        );
+        _reexportHealthFrom(editedDay);
       }
       await LocalDb.refreshComputeFreshness();
       // The day_result rows just changed — without this no RevisionReload screen
       // re-reads, so an override/nap edit only showed up after a restart.
       bumpInsights();
+      unawaited(WidgetService.refresh(repo));
       return applied;
     } catch (e) {
       _log('[derive] sleep-override re-derive failed: $e');
@@ -4445,6 +4496,19 @@ class AppState extends ChangeNotifier {
       reanalyzing = false;
       notifyListeners();
     }
+  }
+
+  /// Sends [day] and every day after it to the health store again after a
+  /// forced re-derive. A finalized day behind the export cursor is never
+  /// re-written, so its new values (or a rejected night) would not get there.
+  /// Not awaited: the rewind waits out any export already running, and the
+  /// edit shouldn't spin for that long.
+  void _reexportHealthFrom(String day) {
+    unawaited(
+      HealthExporter.reexportFrom(day).then((_) {
+        if (healthSyncEnabled) unawaited(_runHealthExport());
+      }),
+    );
   }
 
   Future<void> refreshActivityReviews({bool retry = false}) =>
@@ -4469,7 +4533,10 @@ class AppState extends ChangeNotifier {
     // RevisionReload screen showing days that are gone until some unrelated
     // bump or a restart — and this is the one write where the stale copy is of
     // data the user explicitly asked to destroy.
-    if (deleted > 0) bumpInsights();
+    if (deleted > 0) {
+      bumpInsights();
+      unawaited(WidgetService.refresh(repo));
+    }
     notifyListeners();
     return deleted;
   }
@@ -4908,8 +4975,9 @@ class AppState extends ChangeNotifier {
         lastNightDataReady: await _lastNightDataReady(cd.recent),
         bedtimeMinOfDay: cd.bedtimeMin,
         typicalWakeMinOfDay: cd.wakeMin,
-        journalDoneToday:
-            BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
+        journalDoneToday: BriefingStore.journalDoneToday(journalSlotLogDay(
+            ai, DateTime.now(), Prefs.logDayRollover,
+            bedtimeMinOfDay: cd.bedtimeMin)),
         sweepHeadline: await _sweepHeadlineNow(),
       );
     } catch (e) {
@@ -7480,6 +7548,7 @@ class AppState extends ChangeNotifier {
         if (onDisk == null && !_alarms.any((a) => a.enabled)) {
           unawaited(hueSunriseFor(null));
         }
+        _scheduleHeldSunrise();
         return true;
       }
       await _onArmed(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), epoch,
@@ -7489,6 +7558,25 @@ class AppState extends ChangeNotifier {
       _log('[alarm] weekly-schedule arm failed: $e');
       return false;
     }
+  }
+
+  /// The armed epoch the bridge was last asked to run a sunrise for.
+  int? _hueSunriseEpoch;
+
+  /// The sunrise for an alarm the band already holds: one a background sync
+  /// armed never went through [_onArmed]. Once per epoch, since every sync
+  /// comes here, and not once the ramp has begun, since a new schedule would
+  /// restart the lights.
+  void _scheduleHeldSunrise() {
+    final epoch = _savedAlarm;
+    if (epoch == null || epoch == _hueSunriseEpoch) return;
+    final at = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+    if (at.difference(DateTime.now()) <= const Duration(minutes: 30) ||
+        !_alarms.any((a) => a.enabled && a.matchesInstant(at))) {
+      return;
+    }
+    _hueSunriseEpoch = epoch;
+    unawaited(hueSunriseFor(at));
   }
 
   /// The armed epoch (unix sec) a Smart Wake Window early-fire already ran
@@ -7855,7 +7943,10 @@ class AppState extends ChangeNotifier {
   Future<void> _onArmed(DateTime when, int epoch,
       {bool echoed = false, required String? armedFor}) async {
     // Lights follow the alarm only once a band holds it; best effort.
-    if (armedFor == paired?.remoteId) unawaited(hueSunriseFor(when));
+    if (armedFor == paired?.remoteId) {
+      _hueSunriseEpoch = epoch;
+      unawaited(hueSunriseFor(when));
+    }
     if (armedFor != paired?.remoteId) {
       _log('[alarm] the band that took this alarm is no longer paired; '
           'not recording it.');
@@ -8397,6 +8488,7 @@ class AppState extends ChangeNotifier {
   /// dedupeKey still resolves after this runs.
   Future<void> _clearArmedAlarmState() async {
     _savedAlarm = null;
+    _hueSunriseEpoch = null;
     // A re-arm of the same occurrence in this process must be able to buzz
     // again; the persisted latch goes below, the in-memory one goes now.
     _smartWakeFiredForEpoch = null;

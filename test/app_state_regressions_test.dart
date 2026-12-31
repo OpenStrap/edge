@@ -18,6 +18,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_edge/ble/ble_engine.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/compute/hr_max.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -742,6 +743,52 @@ void main() {
     });
   });
 
+  test('an edited body re-derives the open days only; a name does not',
+      () async {
+    final app = _RederiveRecorder();
+    addTearDown(app.dispose);
+    for (final (day, done) in [('2026-10-01', true), ('2026-10-02', false)]) {
+      await LocalDb.putDayResult(
+        dayId: day,
+        algoVersion: kAlgoVersion,
+        payloadJson: '{}',
+        windowJson: '{}',
+        finalized: done,
+      );
+    }
+    addTearDown(() async => (await LocalDb.instance).delete('day_result'));
+    await app.updateProfile({'weight_kg': 70.0, 'name': 'A'});
+
+    var before = app.user;
+    await app.updateProfile({'weight_kg': 70.0, 'name': 'B'});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, isEmpty);
+
+    before = app.user;
+    await app.updateProfile({'weight_kg': 80.0});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, [
+      {'2026-10-02'},
+    ]);
+  });
+
+  test('a forced re-derive sends finalized days to the health store again',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await LocalDb.setCursor('health_export_through', '2026-10-05');
+    addTearDown(() => LocalDb.setCursor('health_export_through', ''));
+
+    await app.rederiveDays({'2026-10-04', '2026-10-03'});
+
+    var cursor = await LocalDb.getCursor('health_export_through');
+    for (var i = 0; i < 100 && cursor == '2026-10-05'; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      cursor = await LocalDb.getCursor('health_export_through');
+    }
+    expect(cursor, '2026-10-02');
+  });
+
   // ── 10. dispose must release EVERYTHING AppState owns ──────────────────────
   group('dispose', () {
     testWidgets('cancels every owned timer', (t) async {
@@ -1443,4 +1490,14 @@ class _RejectingArmEngine extends BleEngine {
 class _DeleteRepo extends LocalRepository {
   @override
   Future<void> deleteWorkout(String id) => LocalDb.deleteSession(id);
+}
+
+class _RederiveRecorder extends AppState {
+  _RederiveRecorder() : super.forTesting();
+  final asked = <Set<String>>[];
+  @override
+  Future<bool> rederiveDays(Set<String> days) async {
+    asked.add(days);
+    return true;
+  }
 }

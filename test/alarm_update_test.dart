@@ -197,6 +197,42 @@ void main() {
     },
   );
 
+  test('an alarm a background sync armed gets its sunrise, once', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'hue.bridge': '{"ip":"192.0.2.1","user":"u","fp":"x"}',
+    });
+    await prefs.setString('hue_room', '1');
+    var created = 0;
+    HueBridge.testClient = MockClient((r) async {
+      if (r.method == 'POST') created++;
+      return http.Response('[{"success":{"id":"4"}}]', 200);
+    });
+    final band = _RejectFirst();
+    final app = AppState.forTesting(engine: band);
+    addTearDown(app.dispose);
+    // Two hours out, so the ramp has not begun whenever this runs.
+    final soon = DateTime.now().add(const Duration(hours: 2));
+    final daily = AlarmItem(
+      id: 'daily',
+      hour: soon.hour,
+      minute: soon.minute,
+      weekdaysMask: kAlarmEveryDayMask,
+    );
+    await app.saveAlarm(daily); // offline
+    await hueWindDownAt(null);
+    expect(created, 0);
+    final next = nextAlarmHit(app.alarms, DateTime.now())!.at;
+    await prefs.setInt('alarm_epoch', next.millisecondsSinceEpoch ~/ 1000);
+    await prefs.setBool('alarm_epoch_confirmed', true);
+    app.device.connection = 'connected';
+
+    await app.saveAlarm(daily);
+    await app.saveAlarm(daily);
+    await hueWindDownAt(null);
+    expect(band.attempts, isEmpty, reason: 'the band already holds it');
+    expect(created, 1);
+  });
+
   test(
     'a corrupt rollback snapshot and cancel-all cannot suppress a new alarm',
     () async {

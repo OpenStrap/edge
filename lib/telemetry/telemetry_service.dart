@@ -431,6 +431,10 @@ class TelemetryService {
 
   // ── device snapshot ───────────────────────────────────────────────────────────
 
+  /// Forgets every unsent record, for "delete everything". The caller clears
+  /// the stored copy.
+  void clearOutbox() => _outbox.clear();
+
   /// What "Report an issue" bundles: the local records as they stand (sent or
   /// not), and the OEM/model/OS/app facts the batches already carry.
   List<Map<String, dynamic>> get outboxSnapshot => List.of(_outbox);
