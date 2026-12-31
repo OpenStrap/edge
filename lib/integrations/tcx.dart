@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 
+import '../compute/manual_session.dart' show pauseSpansOf, pausedSecIn;
 import '../data/db.dart';
 import '../data/series_codec.dart';
 import '../gps/route_models.dart';
@@ -165,9 +166,13 @@ Future<TcxActivity?> tcxActivityForSession(
   final en = (s?['end_ts'] as num?)?.toInt();
   if (raw == null || s == null || st == null || en == null || en <= st) return null;
   final rows = await LocalDb.hrSamplesInRange(st, en - 1); // [st,en) like the other session reads
+  // Pauses count in neither the lap's time nor its average, as in the app.
+  final pauses = pauseSpansOf(s['pauses_json']);
   final hr = [
     for (final r in rows)
-      TcxHr(DateTime.fromMillisecondsSinceEpoch((r['rec_ts'] as num).toInt() * 1000, isUtc: true),
+      if (!pauses.any((p) =>
+          (r['rec_ts'] as num) * 1000 >= p.$1 && (r['rec_ts'] as num) * 1000 < p.$2))
+        TcxHr(DateTime.fromMillisecondsSinceEpoch((r['rec_ts'] as num).toInt() * 1000, isUtc: true),
           (r['hr'] as num).toInt()),
   ];
   // Retention prunes by rec_ts, so a workout can keep only its tail of 1 Hz
@@ -179,6 +184,16 @@ Future<TcxActivity?> tcxActivityForSession(
         TcxHr(h.time, h.bpm,
             first == null ? h.weightSec : first.difference(h.time).inSeconds.clamp(1, h.weightSec)),
   ]);
+  if (pauses.isNotEmpty) {
+    // A frozen minute stands only for its seconds outside the pauses.
+    final all = [...hr];
+    hr.clear();
+    for (final h in all) {
+      final t = h.time.millisecondsSinceEpoch ~/ 1000;
+      final w = h.weightSec - pausedSecIn(pauses, t, t + h.weightSec);
+      if (w > 0) hr.add(TcxHr(h.time, h.bpm, w));
+    }
+  }
   final route = routeOf == null ? null : await routeOf(id);
   final gps = [
     for (final p in route?.points ?? const <RoutePoint>[])
@@ -197,7 +212,7 @@ Future<TcxActivity?> tcxActivityForSession(
   return TcxActivity(
     sport: tcxSport((s['type'] as String?) ?? 'other'),
     start: DateTime.fromMillisecondsSinceEpoch(st * 1000, isUtc: true),
-    durationSec: en - st,
+    durationSec: en - st - pausedSecIn(pauses, st, en),
     distanceM: route?.distanceMeters ?? (s['entered_distance_m'] as num?)?.toDouble(),
     calories: (s['calories'] as num?)?.round(),
     maxHr: (s['max_hr'] as num?)?.round(),
