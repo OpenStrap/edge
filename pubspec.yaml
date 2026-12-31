@@ -579,7 +579,10 @@ dependencies:
       #
       # analytics main @ #175 merge (75219ea): wrist motion can confirm the
       # breathing on a night the RMSSD jitter gate refused, for kAlgoVersion 162.
-      ref: 75219ea76ef7e9ae75d069fcf749af61ae5899ba
+      #
+      # analytics main @ #181 merge (f2bb1ff): resting HR can skip readings with
+      # no beats behind them, for kAlgoVersion 164.
+      ref: f2bb1ff18ddbc2f718b95238e76f6b823bd61242
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

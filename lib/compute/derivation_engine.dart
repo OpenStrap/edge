@@ -2157,7 +2157,13 @@ import 'vendor_sleep.dart';
 // leaves out the over-counted windows the headline RMSSD already drops. A band
 // span partly inside a still phone hour keeps only its part outside it, so
 // `steps` can move on those days. Gen4 moves only through the last two.
-const int kAlgoVersion = 163;
+// 163 → 164: analytics repin to #181. Resting HR, the sleeping low and the HR dip skip readings with no
+// heartbeats behind them (`beatBackedHr`), so a loose band's false low stretch
+// no longer sets `rhr` and lifts `readiness`. An HR-led night banked while its
+// dip was still going at the end of the data gives way to a night that ends
+// later, even a shorter one, so a mid-night sync can no longer hold the day on
+// the evening before. Nights without either keep their numbers.
+const int kAlgoVersion = 164;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2419,7 +2425,8 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
 // REPIN @ 75219ea: analytics main, #175 merge (wrist motion confirms breathing), for v162.
-const String kAnalyticsPin = '75219ea76ef7e9ae75d069fcf749af61ae5899ba';
+// REPIN @ f2bb1ff: analytics main, #181 merge (HR with no beats behind it), for v164.
+const String kAnalyticsPin = 'f2bb1ff18ddbc2f718b95238e76f6b823bd61242';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -9290,6 +9297,11 @@ class DerivationEngine {
   /// EQUAL is not richer — a pass that reproduces the same night writes, so an
   /// otherwise-identical candidate still refreshes.
   ///
+  /// An [SleepSessionCandidate.openEnded] guess never outranks a night that
+  /// ends at or after it: that pass saw more of the record, not less. Without
+  /// this a sync in the middle of the night banked a quiet evening, and the
+  /// shorter real sleep after it could never replace it.
+  ///
   /// One bounded exception: a candidate whose end the band corroborated
   /// (`band_offset_trim_sec` set), with the same onset (±60 s), whose UNTRIMMED
   /// end covers the banked end, and whose TST loss does not exceed what was
@@ -9304,6 +9316,9 @@ class DerivationEngine {
     if (p == null) return false;
     final n = _tstSec(next);
     if (n == null) return true;
+    if (prev.openEnded && next.sleepOffsetSec >= prev.sleepOffsetSec) {
+      return false;
+    }
     int? trimOf(SleepSessionCandidate c) =>
         (c.sleepJson['band_offset_trim_sec'] as num?)?.toInt();
     final sameOnset = (next.sleepOnsetSec - prev.sleepOnsetSec).abs() <= 60;
