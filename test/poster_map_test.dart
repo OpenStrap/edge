@@ -21,6 +21,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/poster.dart';
 import 'package:openstrap_edge/ui2/activity/share.dart' show photoDecodeSize;
@@ -456,6 +457,18 @@ void main() {
     // West to east, across a good part of the card.
     expect(m.path[1].dx, greaterThan(m.path[0].dx));
     expect(m.path[2].dx - m.path[0].dx, greaterThan(100));
+
+    // "Delete everything" during the fetch stops it: a later batch would put
+    // tiles of the deleted route back.
+    final cut = buildRouteMosaic(
+        const [(-16.80, 179.99), (-16.81, -179.99)],
+        width: 300,
+        height: 300,
+        bg: C.n900,
+        ink: C.white);
+    ResetGate.enter();
+    ResetGate.leave();
+    expect(await cut, isNull);
   });
 
   test('tile cache init drops pre-carto tiles and keeps carto ones', () async {

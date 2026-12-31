@@ -42,6 +42,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../state/prefs.dart';
+import '../../sync/reset_gate.dart';
 import '../theme.dart';
 
 /// Required on any card that draws [buildRouteMosaic]'s output.
@@ -418,6 +419,7 @@ Future<RouteMosaic?> buildRouteMosaic(
   // the user has said it may.
   if (!mapTilesAllowed) return null;
   if (geo.length < 2 || width <= 0 || height <= 0) return null;
+  final resetGen = ResetGate.generation;
 
   final unroll = unrollLng(geo.map((g) => g.$2));
   final pts = [for (final (lat, lng) in geo) (lat, unroll(lng))];
@@ -463,9 +465,13 @@ Future<RouteMosaic?> buildRouteMosaic(
     // [_maxParallel] at a time, and stop at the first failure: the card needs
     // every tile, so there is nothing to gain from asking for the rest.
     // Consent is re-read per batch: switching the map off mid-fetch stops the
-    // requests, and the incomplete mosaic is dropped below.
+    // requests, and the incomplete mosaic is dropped below. So does "Delete
+    // everything": a later batch would make the deleted tile folder again.
     for (var i = 0;
-        i < want.length && !missing && mapTilesAllowed;
+        i < want.length &&
+            !missing &&
+            mapTilesAllowed &&
+            !ResetGate.changedSince(resetGen);
         i += _maxParallel) {
       await Future.wait([
         for (final (x, y) in want.skip(i).take(_maxParallel))

@@ -893,7 +893,8 @@ class AppState extends ChangeNotifier {
         }
         if (failed == null ||
             !await retryHeldLater(f!,
-                counts: failed is! ImportStorageException)) {
+                counts: failed is! ImportStorageException &&
+                    !saysDiskFull(failed))) {
           await f!.delete();
         }
         bumpInsights(); // see importNoopCsv
@@ -2475,6 +2476,7 @@ class AppState extends ChangeNotifier {
       appStatus = null;
       _appStatusGen++;
       _savedAlarm = null;
+      device.alarmEpoch = null; // or unpair below cancels a second time
       _armGen++;
       _smartWakeProfile = null;
       _smartWakeProfileDay = null;

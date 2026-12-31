@@ -125,7 +125,25 @@ void main() {
     // Not again on every resume.
     expect(await nextHeldNoopImport(), isNull);
 
+    // A full disk says nothing about the file: not counted as a retry.
     DerivationEngine.debugFailImportStaging = false;
+    final db = await LocalDb.instance;
+    await db.execute('CREATE TRIGGER no_room BEFORE INSERT ON day_result '
+        "BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END");
+    final old = DateTime.now().subtract(const Duration(hours: 2));
+    await held.setLastModified(old);
+    await app.pauseForBackground();
+    await app.openSession();
+    for (var i = 0; i < 600; i++) {
+      if (await nextHeldNoopImport() == null) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    // The new name follows the new time.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(p.basename((await heldNoopImports()).single.path), startsWith('r0_'));
+    expect(await LocalDb.metricValueOn('2026-05-06', 'calories'), isNull);
+    await db.execute('DROP TRIGGER no_room');
+
     await held
         .setLastModified(DateTime.now().subtract(const Duration(hours: 2)));
     // A process started in the background gets to it once the app is opened.
@@ -148,5 +166,16 @@ void main() {
     }
     expect(await retryHeldLater(await now()), isFalse);
     await dropHeldNoopImports();
+
+    expect(saysDiskFull({'2026-05-06': 'database or disk is full (code 13)'}),
+        isTrue);
+    expect(
+        saysDiskFull(const FileSystemException('write failed', '/x',
+            OSError('No space left on device', 28))),
+        isTrue);
+    expect(
+        saysDiskFull(const FileSystemException('open failed', '/x',
+            OSError('Permission denied', 13))),
+        isFalse);
   });
 }

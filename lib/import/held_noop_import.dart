@@ -83,6 +83,12 @@ Future<bool> retryHeldLater(File f, {bool counts = true}) async {
   return true;
 }
 
+final _diskFull =
+    RegExp(r'disk is full|sqlite_full|errno = 28\b', caseSensitive: false);
+
+/// Read from the text: a day that failed to score only leaves that behind.
+bool saysDiskFull(Object failure) => _diskFull.hasMatch('$failure');
+
 /// Delete every held file, half copies included.
 Future<void> dropHeldNoopImports() async {
   final dir = await _dir();

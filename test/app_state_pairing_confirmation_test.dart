@@ -933,6 +933,9 @@ void main() {
       final failed = expectLater(
           rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
           throwsA(isA<Exception>()));
+      // Busy once the replacement has retired the held retry; released before
+      // that, the retry would connect again and use up the script.
+      await rig.waitFor(() => rig.app.busy);
       oldConnect.complete();
       await failed;
       expect(rig.engine.count('connect'), 3);
