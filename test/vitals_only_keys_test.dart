@@ -14,7 +14,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 // renamed or new score key fails here instead of leaking onto a screen.
 void main() {
   test('scores are scores, vitals are not', () {
-    for (final k in ['readiness', 'recovery', 'strain', 'trimp', 'stress']) {
+    for (final k in ['readiness', 'recovery', 'strain', 'trimp', 'stress',
+        'recovery_indicator']) {
       expect(isScoreKey(k), isTrue, reason: k);
     }
     for (final k in ['rhr', 'resting_hr', 'rmssd', 'hrv', 'tst_min', 'sleep',
