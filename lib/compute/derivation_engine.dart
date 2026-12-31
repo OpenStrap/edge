@@ -4401,10 +4401,12 @@ class DerivationEngine {
       }
       // A prune run while the phone clock was ahead left its cursor past every
       // real row; nothing beyond the edge was there to cut, so bring it back
-      // or every coming night reads as cut.
+      // or every coming night reads as cut. To the edge day's local midnight:
+      // a mid-day cut would fall inside the next night's search window.
       if ((await LocalDb.getCursorInt(_prunedBeforeCursor) ?? 0) >
           dataNowSec) {
-        await LocalDb.setCursor(_prunedBeforeCursor, '$dataNowSec');
+        await LocalDb.setCursor(
+            _prunedBeforeCursor, '${_localDayStartOf(dataNowSec)}');
       }
       final finalized = await LocalDb.finalizedDayIds(kAlgoVersion);
       // A user sleep override (manual / confirmed) must take effect even on a

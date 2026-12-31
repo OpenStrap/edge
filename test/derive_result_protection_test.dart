@@ -28,6 +28,7 @@ import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/derive_prepare.dart';
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/models.dart';
 
@@ -118,9 +119,19 @@ void main() {
     expect(await LocalDb.substrateArchiveEdge(), now - 600);
 
     await DerivationEngine().run(const Profile());
-    expect(await LocalDb.getCursorInt(LocalDb.kDecodedPrunedBeforeCursor),
-        lessThanOrEqualTo(now),
-        reason: 'coming nights must not read as already pruned');
+    final edge = DateTime.fromMillisecondsSinceEpoch((now - 600) * 1000);
+    final cursor =
+        await LocalDb.getCursorInt(LocalDb.kDecodedPrunedBeforeCursor);
+    expect(
+        cursor,
+        DateTime(edge.year, edge.month, edge.day).millisecondsSinceEpoch ~/
+            1000,
+        reason: 'the cut is only ever a local midnight');
+    expect(
+        DerivationEngine.windowTruncatedByPrune(
+            dayLabelOf(DateTime(edge.year, edge.month, edge.day + 1)), cursor),
+        isFalse,
+        reason: 'the coming night must not read as already pruned');
     expect(
       await db.query('decoded_onehz', where: 'rec_ts >= ?', whereArgs: [now - 600]),
       hasLength(2),
