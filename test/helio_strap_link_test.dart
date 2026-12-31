@@ -360,6 +360,34 @@ void main() {
     expect(sdnn.single['value'], 175); // 50 and 300 kept
   });
 
+  test('a strap that refuses the key is told apart from one that is silent',
+      () async {
+    final script = _strapScript();
+    final refusals = Huami2021Encoder();
+    var writes = 0;
+    Future<void> run(
+            List<(String, List<int>)> Function(int, String, List<int>) reply) =>
+        HelioStrapLink.instance.ingestForTest(_deviceId, reply,
+            nowSeconds: _nowSec, authKeyReader: () async => _authKey);
+
+    // The public key exchange goes through, then the proof is refused.
+    await run((i, char, value) {
+      final out = script(i, char, value);
+      if (out.isEmpty) return out;
+      if (writes++ == 0) return out;
+      return [
+        for (final chunk in refusals.encode(kHuami2021AuthEndpoint,
+            Uint8List.fromList([0x10, 0x05, 0x25])))
+          (kHuami2021ChunkNotifyChar, chunk),
+      ];
+    });
+    expect(HelioStrapLink.instance.lastSyncFailed, isTrue);
+    expect(HelioStrapLink.instance.lastSyncKeyRejected, isTrue);
+
+    await run(_strapScript());
+    expect(HelioStrapLink.instance.lastSyncKeyRejected, isFalse);
+  });
+
   test('no auth key: nothing is written and sync reports failure', () async {
     final ok = await HelioStrapLink.instance.ingestForTest(
       _deviceId,
@@ -371,6 +399,7 @@ void main() {
     final db = await LocalDb.instance;
     expect(await db.query('decoded_onehz'), isEmpty);
     expect(HelioStrapLink.instance.lastSyncFailed, isTrue);
+    expect(HelioStrapLink.instance.lastSyncKeyRejected, isFalse);
   });
 
   test('detailed recording: the strap\'s heart rate of every second, then its '

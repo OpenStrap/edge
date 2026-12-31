@@ -2307,7 +2307,13 @@ class _DeviceDetailState extends State<DeviceDetail> {
         'colmi' => () => _syncColmiRing(c),
         'helio_strap' => () => _syncSensor(
             c, HelioStrapLink, HelioStrapLink.instance.sync,
-            busy: () => HelioStrapLink.instance.fetching),
+            busy: () => HelioStrapLink.instance.fetching,
+            // Same as the Mi Band: a rejected key needs a re-pair.
+            fail: (l) => HelioStrapLink.instance.lastSyncKeyRejected
+                ? (l?.devicesBandKeyRefused ??
+                    'The band rejected the key. Re-pair it to install a key '
+                        'it accepts.')
+                : _sensorFail(l)),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
           () => _syncSensor(c, s.family, () async {
                 // The row's own remote id: a bare sync() picks the active
@@ -2506,16 +2512,19 @@ Future<void> _syncPolarLoop(BuildContext c) => syncWith(c,
 /// ring-specific wording, a thermometer is not a ring.
 Future<void> _syncSensor(
         BuildContext c, Object? target, Future<bool> Function() sync,
-        {bool Function()? busy}) =>
+        {bool Function()? busy,
+        String Function(AppLocalizations? l) fail = _sensorFail}) =>
     syncWith(c,
         target: target,
         busy: busy,
         start: (l) => l?.devicesSyncingTheSensor ?? 'Syncing the sensor…',
         sync: sync,
-        fail: (l) =>
-            l?.devicesCouldNotReachSensor ??
-            'Could not reach the sensor. It has to be nearby, and not '
-                'connected to another app.');
+        fail: fail);
+
+String _sensorFail(AppLocalizations? l) =>
+    l?.devicesCouldNotReachSensor ??
+    'Could not reach the sensor. It has to be nearby, and not '
+        'connected to another app.';
 
 /// Same as [_syncRing], for a paired Colmi ring.
 Future<void> _syncColmiRing(BuildContext c) => syncWith(c,

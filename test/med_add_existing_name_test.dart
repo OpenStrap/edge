@@ -79,6 +79,20 @@ void main() {
     },
   );
 
+  test('the coach changing a muted time leaves it muted', () async {
+    await MedDb.addScheduledTime(
+        db, 'Vitamin D', const MedSchedule(480, [], remind: false));
+    await CoachActions.addMedication(db, {
+      'name': 'Vitamin D',
+      'time': '08:00',
+      'weekdays': [1, 2, 3, 4, 5],
+    });
+    await CoachActions.addMedication(db, {'name': 'Vitamin D', 'time': '20:00'});
+    final s = (await MedDb.defs(db)).single.schedule;
+    expect(s.first.days, [1, 2, 3, 4, 5]);
+    expect([for (final e in s) e.remind], [false, true]);
+  });
+
   test('a legacy key is matched by label instead of duplicated', () async {
     await MedDb.putDef(
       db,

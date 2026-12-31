@@ -607,7 +607,16 @@ class CoachActions {
     // one added to rather than duplicated.
     final existing = await existingMed(db, name);
     key = existing?.key ?? key;
-    final slot = MedSchedule(minute, days);
+    final slot = MedSchedule(
+      minute,
+      days,
+      // A time the user muted stays muted.
+      remind: existing?.schedule
+              .where((e) => e.minuteOfDay == minute)
+              .firstOrNull
+              ?.remind ??
+          true,
+    );
     // Same time of day twice is one entry, with the newer day-set winning —
     // that is how a person edits which days a dose falls on.
     final schedule = MedDb.scheduleWith(existing, slot);
