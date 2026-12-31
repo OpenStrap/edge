@@ -271,6 +271,36 @@ Future<void> ensureHealthBasalRateRewrite({
   await setCursor(kHealthBasalRateRewriteCursor, '2');
 }
 
+/// The per-day types (their [HealthPermType.key]s) last seen without write
+/// access, comma separated.
+const kHealthUngrantedCursor = 'health_export_ungranted';
+
+/// Clears the export cursor once when a type that had no write access gets it.
+/// Days tried without the grant were given up and sit behind the cursor, where
+/// nothing exports them again. An unreadable status changes nothing.
+Future<void> ensureHealthGrantReplay({
+  required Future<String?> Function(String name) getCursor,
+  required Future<void> Function(String name, String value) setCursor,
+  required Map<String, HealthWriteAuth> statuses,
+}) async {
+  final stored = await getCursor(kHealthUngrantedCursor) ?? '';
+  final before = stored.split(',').toSet()..remove('');
+  final now = {
+    for (final k in before)
+      if (statuses[k] != HealthWriteAuth.authorized) k,
+    for (final e in statuses.entries)
+      if (e.value == HealthWriteAuth.denied ||
+          e.value == HealthWriteAuth.notDetermined)
+        e.key,
+  };
+  if (before.any((k) => statuses[k] == HealthWriteAuth.authorized)) {
+    await setCursor('health_export_through', '');
+    await setCursor('health_export_retry_state', '');
+  }
+  final next = now.join(',');
+  if (next != stored) await setCursor(kHealthUngrantedCursor, next);
+}
+
 /// The day's [basal] kcal as the store wants it. HealthKit's type is
 /// cumulative energy, so it goes out per hourly bucket. The plugin maps the
 /// same type to Health Connect's BasalMetabolicRateRecord, an instantaneous
@@ -646,6 +676,12 @@ class HealthExporter {
   /// for it (see [purgeLegacyStepsBehindCursor]).
   bool _stepWritesHeld = false;
 
+  /// Health Connect says Steps write access is off. Its deletes are refused
+  /// too, so steps are left out of the day instead of holding it: a hold would
+  /// rewrite every other type on every pass for as long as Steps stays off.
+  /// The purge cursors stay put, so a later grant still purges.
+  bool _stepsDenied = false;
+
   /// Set by [_exportDay] when the day failed only because its steps were held
   /// behind the purge: exportAll keeps it pending without spending an attempt.
   bool _dayHeldForPurge = false;
@@ -829,6 +865,16 @@ class HealthExporter {
     return out;
   }
 
+  /// Write access for the types the per-day pass writes, on both stores. Weight
+  /// and iOS 27's RMSSD are left out: each has its own replay. Never throws;
+  /// unreadable is `unknown`.
+  Future<Map<String, HealthWriteAuth>> _dayWriteGrants() => _authReader
+      .read([
+        for (final t in healthPermTypesFor(_types))
+          if (t != HealthPermType.weight) t.key,
+      ])
+      .timeout(_deleteTimeout, onTimeout: () => const {});
+
   /// The plugin's HRV type: SDNN on HealthKit, RMSSD on Health Connect (both
   /// real, from cleaned RR). iOS 27's RMSSD type goes through
   /// [HealthKitRmssdWriter] instead; the plugin cannot write it.
@@ -962,6 +1008,7 @@ class HealthExporter {
     DateTime dayStart,
     DateTime dayEnd,
   ) async {
+    if (_stepsDenied) return true;
     _stepsPurgedThrough ??= await LocalDb.getCursor(_kStepsPurgeCursor) ?? '';
     _stepsPurgePending ??= await _loadPendingPurges();
     final through = _stepsPurgedThrough!;
@@ -1242,7 +1289,8 @@ class HealthExporter {
   /// re-derive never duplicates. The cursor (`health_export_through`) advances only
   /// over the contiguous finalized-and-exported prefix; the recent tail is
   /// re-written on each call. [reset] re-exports the whole retained window.
-  /// Returns the number of days written. Never throws.
+  /// [stillEnabled] is read before each day: switching Health sync off mid-pass
+  /// stops it there. Returns the number of days written. Never throws.
   // Per-day export retry state, keyed by date, persisted as JSON in the same
   // sync_cursor key-value table exportAll() already uses for its cursor (no
   // schema migration needed): {date: {attempts, last_ms}}.
@@ -1301,6 +1349,7 @@ class HealthExporter {
     bool reset = false,
     bool forceRetry = false,
     void Function(int days)? onProgress,
+    bool Function()? stillEnabled,
   }) async {
     await _ensureConfigured();
     if (await _androidUnavailable() != null) return 0; // HC missing/outdated
@@ -1328,12 +1377,20 @@ class HealthExporter {
           status: _appleRmssd.status,
         );
       }
+      final grants = await _dayWriteGrants();
+      await ensureHealthGrantReplay(
+        getCursor: LocalDb.getCursor,
+        setCursor: (name, value) => LocalDb.setCursor(name, value),
+        statuses: grants,
+      );
+      _stepsDenied = !_apple &&
+          grants[HealthPermType.steps.key] == HealthWriteAuth.denied;
       if (reset) {
         await LocalDb.setCursor('health_export_through', '');
         await LocalDb.setCursor(_kRetryCursor, '');
       }
       final cursor = await LocalDb.getCursor('health_export_through') ?? '';
-      _stepWritesHeld = !await purgeLegacyStepsBehindCursor(
+      _stepWritesHeld = !_stepsDenied && !await purgeLegacyStepsBehindCursor(
         cursor: cursor,
         getCursor: LocalDb.getCursor,
         setCursor: (name, value) => LocalDb.setCursor(name, value),
@@ -1468,6 +1525,7 @@ class HealthExporter {
           // A hung store fails every later day too; stop before they burn an
           // attempt each. Unvisited days stay pending for the next pass.
           if (_storeHung) break;
+          if (stillEnabled != null && !stillEnabled()) break;
           final date = day.date;
           final finalized = day.finalized;
           if (day.skipped) {
@@ -2042,9 +2100,10 @@ class HealthExporter {
     // Steps: only the strap's on-chip counter spans (see [healthStepSpans]).
     // Delete-then-write over our own samples, and only on days we write, so a
     // phone-counted day never runs a delete for a type nothing writes.
-    final stepSpans = healthStepSpans(b);
+    final stepSpans = healthStepSpans(_stepsDenied ? const {} : b);
     final stepsMap = b['steps'];
-    if (stepSpans.isEmpty &&
+    if (!_stepsDenied &&
+        stepSpans.isEmpty &&
         stepsMap is Map &&
         stepsMap['band_measured'] != null) {
       // A counter day the counter lost (a not-yet-final day it won on an

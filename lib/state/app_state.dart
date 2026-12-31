@@ -1238,7 +1238,10 @@ class AppState extends ChangeNotifier {
 
   Future<int> _runHealthExport({bool forceRetry = false}) =>
       _healthExportSingleFlight.run(
-        () => _healthExport.exportAll(forceRetry: forceRetry),
+        () => _healthExport.exportAll(
+          forceRetry: forceRetry,
+          stillEnabled: () => healthSyncEnabled,
+        ),
         force: forceRetry,
       );
 

@@ -462,6 +462,31 @@ void main() {
       expect(await LocalDb.importedWorkouts(), isEmpty);
     });
 
+    test('apple: a read of only our own exports deletes nothing', () async {
+      // Read access denied: HealthKit still returns what we wrote ourselves.
+      const app = 'wtf.openstrap.openstrap_edge';
+      PackageInfo.setMockInitialValues(
+        appName: 'OpenStrap',
+        packageName: app,
+        version: '1.0.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      await LocalDb.putImportedWorkouts([
+        row('garmin', DateTime(2026, 8, 1, 9)),
+      ]);
+
+      await HealthWorkoutImporter(
+        health: _FakeHealth([
+          _w('ours', sourceId: app, sourceName: 'OpenStrap'),
+        ]),
+        isApple: true,
+      ).sync(now: now);
+
+      final stored = await LocalDb.importedWorkouts();
+      expect(stored.map((r) => r['uuid']), ['garmin']);
+    });
+
     test('an empty read (a denied HealthKit read) deletes nothing', () async {
       await LocalDb.putImportedWorkouts([
         row('garmin', DateTime(2026, 8, 1, 9)),

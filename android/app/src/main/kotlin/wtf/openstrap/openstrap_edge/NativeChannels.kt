@@ -89,6 +89,7 @@ object NativeChannels {
         BackupFolderBridge.register(engine, app)
         HealthConnectSleepWriter.register(engine, app)
         HealthConnectHeartRateWriter.register(engine, app)
+        HealthConnectAuthBridge.register(engine, app)
         // The phone's own step counter. Registered here (from EdgeApplication.ensureEngine,
         // which runs on the process's FIRST engine need — cold launch or headless wake)
         // so the channel exists headless; the sensor listener itself arms on the first
