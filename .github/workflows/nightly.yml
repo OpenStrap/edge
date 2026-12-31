@@ -118,7 +118,10 @@ jobs:
 
           if gh release view nightly > /dev/null; then
             gh release upload nightly "$apk" --clobber
-            gh release edit nightly --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+            # --draft=false and --target also publish a draft left by a first run that
+            # was cut off. Harmless on a release that is already public.
+            gh release edit nightly --draft=false --target "$GITHUB_SHA" \
+              --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
             # Last on purpose: `check` reads the tag, so a run that fails before
             # this line is built again the next night.
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$GITHUB_SHA" -F force=true

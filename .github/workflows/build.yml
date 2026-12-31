@@ -192,7 +192,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          # empty when there is no stable release yet: GitHub then picks the start
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --json tagName,isLatest \
+            --jq '.[] | select(.isLatest) | .tagName')
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Create the draft release with notes and an APK selection guide
