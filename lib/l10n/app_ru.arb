@@ -8882,6 +8882,14 @@
   },
   "notifHabitTitle": "Привычка",
   "notifFindingsCountTitle": "{count, plural, one{Стоит взглянуть: {count} пункт} few{Стоит взглянуть: {count} пункта} many{Стоит взглянуть: {count} пунктов} other{Стоит взглянуть: {count} пункта}}",
+  "@notifFindingsCountTitle": {
+    "description": "OS notification title when one night has several health findings, listed in the body.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notifSyncStaleBody": "Новых данных нет примерно {hours} ч. Откройте OpenStrap, чтобы переподключиться, — фоновая синхронизация могла остановиться.",
   "@notifSyncStaleBody": {
     "description": "OS notification body when the band has not synced for several hours.",

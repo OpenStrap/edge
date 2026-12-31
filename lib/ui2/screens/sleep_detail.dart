@@ -114,7 +114,7 @@ int _otherSleepMin(Object? periods) {
   if (!(wake.hour == up.hour &&
       wake.minute == up.minute &&
       wake.isAfter(newOnset) &&
-      wake.difference(newOnset) < const Duration(hours: 24))) {
+      wake.difference(newOnset).inHours < 24)) {
     newWake = newOnset;
     for (var k = 0; !newWake.isAfter(newOnset); k++) {
       newWake = DateTime(newOnset.year, newOnset.month, newOnset.day + k,
