@@ -621,16 +621,12 @@ Map<String, dynamic> buildManualSessionRow({
       ? 0
       : oldEnd - oldStart - oldMin * 60;
   final pausedMin = pausedSec > 60 ? pausedSec ~/ 60 : 0;
-  // Where the pause sat is not stored. A trim at least as long as the pause
-  // can have removed all of it (Finish tapped long after stopping), and a new
-  // window no longer than the pause must have cut into it: there only the old
-  // active minutes cap it.
-  final trimmedMin = pausedMin == 0
-      ? 0
-      : (oldEnd! - oldStart! - (endSec - startSec)) ~/ 60;
+  // Where the pause sat is not stored, so a trim can have removed any part of
+  // it (Finish tapped long after stopping): there only the old active minutes
+  // cap it. A window at least as long as the old one still holds the pause.
   final durationMin = pausedMin == 0
       ? spanMin
-      : trimmedMin < pausedMin && spanMin > pausedMin
+      : endSec - startSec >= oldEnd! - oldStart!
           ? spanMin - pausedMin
           : math.min(spanMin, oldMin!);
   return {

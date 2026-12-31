@@ -1487,7 +1487,8 @@ class HealthExporter {
             isDue: due,
             load: (d) => bundleFor(d.date),
           );
-          if (found != null) {
+          // Sync can be switched off while this pass waited or scanned.
+          if (found != null && (stillEnabled == null || stillEnabled())) {
             final priorityDay = MapEntry(found.key.date, found.value);
             priorityBundle = priorityDay;
             var bulkDone = 0;

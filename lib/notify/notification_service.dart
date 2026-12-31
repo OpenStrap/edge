@@ -681,6 +681,8 @@ class NotificationService {
     required String body,
     required DateTime at,
     String? route,
+    // The body is the user's own words: never translated.
+    bool userBody = false,
   }) async {
     try {
       if (!_maySchedule(id)) return false;
@@ -690,7 +692,7 @@ class NotificationService {
       await _plugin.zonedSchedule(
         id,
         osTextIn(loc, title),
-        osTextIn(loc, body),
+        userBody ? body : osTextIn(loc, body),
         when,
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

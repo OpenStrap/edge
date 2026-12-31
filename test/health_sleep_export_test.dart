@@ -211,6 +211,16 @@ void main() {
       expect(priorityPath, isNot(contains('shouldAttemptHealthExport(')));
     });
 
+    test('the priority sleep write is skipped once sync is off', () {
+      final source = File('lib/health/health_export.dart').readAsStringSync();
+      final beforeWrite = source.substring(
+        source.indexOf('final found = await findDuePrioritySleepDay('),
+        source.indexOf('await exportPrioritySleepBeforeBulk('),
+      );
+
+      expect(beforeWrite, contains('stillEnabled()'));
+    });
+
     test('priority success leaves shared retry state for the bulk export', () {
       final source = File('lib/health/health_export.dart').readAsStringSync();
       final priorityCallback = source.substring(

@@ -633,6 +633,7 @@ class NotificationCenter {
           category: NotifCategory.reminders,
           title: 'Habit',
           body: chosen[i].label,
+          userBody: true,
           at: chosen[i].at,
           route: kRouteHabits,
         );

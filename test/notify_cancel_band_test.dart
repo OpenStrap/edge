@@ -101,4 +101,41 @@ void main() {
       for (final e in p.getStringList('habit_slot_armed')!) e.split(':').first,
     ], ['$habits', '${habits + 1}']);
   });
+
+  test('a habit reminder keeps the name the user typed', () async {
+    SharedPreferences.setMockInitialValues({'locale_override': 'de'});
+    Map<Object?, Object?>? sent;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (call) async {
+      switch (call.method) {
+        case 'initialize':
+          return true;
+        case 'zonedSchedule':
+          sent = call.arguments as Map;
+        case 'pendingNotificationRequests':
+        case 'getActiveNotifications':
+          return <Object?>[];
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final svc = NotificationService.instance;
+    svc.debugProbePermission = () async => true;
+    addTearDown(() => svc.debugProbePermission = null);
+    await svc.ensureTimezone();
+
+    expect(await NotificationService.osText('Water'), isNot('Water'));
+    await NotificationCenter.instance.armHabitReminders([
+      (
+        key: 'custom_a',
+        label: 'Water',
+        at: DateTime.now().add(const Duration(hours: 1)),
+      ),
+    ]);
+    expect(sent, isNotNull);
+    expect(sent!['title'], isNot('Habit'));
+    expect(sent!['body'], 'Water');
+  });
 }

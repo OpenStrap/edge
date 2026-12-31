@@ -605,30 +605,35 @@ void main() {
           )['duration_min'] as int;
       // 60 min on the clock, 20 of them paused.
       expect(minutes(36000, 39600), 40);
-      expect(minutes(36060, 39600), 39);
+      expect(minutes(36060, 39600), 40);
       expect(minutes(36000, 40200), 50);
       // Shorter than the pause: never zero or negative.
       expect(minutes(36000, 36900), 15);
+      // Around the pause length a longer window never saves fewer minutes.
+      expect(minutes(36000, 37200), 20);
+      expect(minutes(36000, 37260), 21);
       // Floored minutes are not a pause.
       expect(minutes(36000, 39600, oldMin: 59), 60);
     });
 
     test('trimming a paused tail off keeps the active minutes', () {
       // Ran 10:00-11:00, Finish tapped at 11:40; the end is set to 11:00.
-      final row = buildManualSessionRow(
-        startSec: 36000,
-        endSec: 39600,
-        type: 'run',
-        stats: scored,
-        createdAtMs: 1,
-        existing: const {
-          'id': 'w1',
-          'start_ts': 36000,
-          'end_ts': 42000,
-          'duration_min': 60,
-        },
-      );
-      expect(row['duration_min'], 60);
+      int minutes(int endSec) => buildManualSessionRow(
+            startSec: 36000,
+            endSec: endSec,
+            type: 'run',
+            stats: scored,
+            createdAtMs: 1,
+            existing: const {
+              'id': 'w1',
+              'start_ts': 36000,
+              'end_ts': 42000,
+              'duration_min': 60,
+            },
+          )['duration_min'] as int;
+      expect(minutes(39600), 60);
+      // One minute short of trimming the whole pause.
+      expect(minutes(39660), 60);
     });
 
     test('absent stats are written as explicit nulls, not omitted', () {
