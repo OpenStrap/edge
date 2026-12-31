@@ -31,6 +31,8 @@ class _App extends AppState {
   String? scannedGeneration;
   String? scannedRemoteId;
   Object? pickerError;
+  /// Bond refusals each pairing attempt adds.
+  var refusals = 0;
   var replacements = 0;
   var pickers = 0;
   @override
@@ -56,6 +58,7 @@ class _App extends AppState {
   @override
   Future<void> pairViaAccessorySetup({String? serial}) async {
     pickers++;
+    device.bondRefusals += refusals;
     if (pickerError != null) throw pickerError!;
   }
   @override
@@ -313,6 +316,29 @@ void main() {
       expect(find.text('WHOOP 4'), findsNothing);
     });
   }
+
+  // WHY: the refusal count outlives an attempt, so a later timeout read as a
+  // second refusal and sent the user back to Bluetooth settings.
+  testWidgets('a refused bond does not relabel the next failure', (t) async {
+    final app = _App()
+      ..supported = (Completer<bool>()..complete(true))
+      ..pickerError = StateError('Connection setup did not complete.')
+      ..refusals = 1;
+    addTearDown(app.dispose);
+    await _screen(t, app, const PairingScreen());
+    PairingView view() => t.widget<PairingView>(find.byType(PairingView));
+    view().onPair();
+    await t.pumpAndSettle();
+    expect(view().phase, PairPhase.bondRefused);
+    app.refusals = 0;
+    view().onPair();
+    await t.pumpAndSettle();
+    expect(view().phase, PairPhase.failed);
+    app.refusals = 1;
+    view().onPair();
+    await t.pumpAndSettle();
+    expect(view().phase, PairPhase.bondRefused);
+  });
 
   // WHY: iOS cannot scan an accessory before ASK grants access to it.
   // CLAIM(replacement-without-scan); catches: requiring a nearby WHOOP row.

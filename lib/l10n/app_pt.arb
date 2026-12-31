@@ -4700,7 +4700,7 @@
   "connectedAppsSendAuto": "Enviar automaticamente",
   "connectedAppsNothingToSend": "Ainda não há nada para enviar.",
   "connectedAppsSentDays": "{n, plural, =1{1 dia enviado ao intervals.icu.} other{{n} dias enviados ao intervals.icu.}}",
-  "connectedAppsIntervalsConnected": "{n, plural, =1{intervals.icu conectado. 1 dia enviado.} other{intervals.icu conectado. {n} dias enviados.}}",
+  "connectedAppsIntervalsConnected": "{n, plural, =0{intervals.icu conectado. {n} dias enviados.} =1{intervals.icu conectado. {n} dia enviado.} other{intervals.icu conectado. {n} dias enviados.}}",
   "connectedAppsWeatherNeedsLocation": "O clima precisa de acesso à localização. Permita nos ajustes do telefone.",
   "connectedAppsCalendarRefused": "O acesso ao calendário foi recusado. Permita nos ajustes do telefone.",
   "connectedAppsBridgeUnreachable": "Não foi possível acessar a bridge, então uma mudança de luz programada ainda pode acontecer uma vez.",

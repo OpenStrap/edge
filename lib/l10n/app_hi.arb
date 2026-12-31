@@ -4714,7 +4714,7 @@
   "connectedAppsSendAuto": "अपने-आप भेजें",
   "connectedAppsNothingToSend": "अभी भेजने के लिए कुछ नहीं है।",
   "connectedAppsSentDays": "{n, plural, =1{1 दिन intervals.icu पर भेजा गया।} other{{n} दिन intervals.icu पर भेजे गए।}}",
-  "connectedAppsIntervalsConnected": "{n, plural, =1{intervals.icu कनेक्ट हो गया। 1 दिन भेजा गया।} other{intervals.icu कनेक्ट हो गया। {n} दिन भेजे गए।}}",
+  "connectedAppsIntervalsConnected": "{n, plural, =1{intervals.icu कनेक्ट हो गया। {n} दिन भेजा गया।} other{intervals.icu कनेक्ट हो गया। {n} दिन भेजे गए।}}",
   "connectedAppsWeatherNeedsLocation": "मौसम के लिए लोकेशन की अनुमति चाहिए। फ़ोन की सेटिंग में अनुमति दें।",
   "connectedAppsCalendarRefused": "कैलेंडर की अनुमति नहीं मिली। फ़ोन की सेटिंग में अनुमति दें।",
   "connectedAppsBridgeUnreachable": "ब्रिज से संपर्क नहीं हो सका, इसलिए पहले से तय लाइट बदलाव एक बार चल सकता है।",
