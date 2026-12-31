@@ -562,6 +562,10 @@ Future<String> _recentLog() async {
   return utf8.decode(parts.expand((e) => e).toList(), allowMalformed: true);
 }
 
+/// How long the server keeps a report's title, description and phone details
+/// (the Worker's rowTtlDays). The encrypted file goes sooner.
+const Duration kReportKept = Duration(days: 90);
+
 /// A report the Worker accepted, kept on this phone so it can be deleted.
 class SentReport {
   final String id, deleteToken;
@@ -635,7 +639,12 @@ Future<SentReport> sendReport(Map<String, Object?> serverMeta, File blob,
       } catch (_) {}
       throw ReportSendError(res.statusCode, err);
     }
-    final sent = SentReport.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    // The answer's own expiresAt is only the encrypted file's; the rest stays
+    // on the server, and stays deletable, for [kReportKept].
+    final answer =
+        SentReport.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    final sent = SentReport(
+        answer.id, answer.deleteToken, DateTime.now().add(kReportKept));
     // The Worker has the report: a local bookkeeping failure must not look
     // like a failed send (a retry would burn another daily slot).
     try {

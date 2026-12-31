@@ -10,6 +10,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/recent_slice.dart';
 import 'package:openstrap_edge/data/storage_operation.dart';
@@ -351,6 +353,30 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Discard this report?'), findsOneWidget);
+  });
+
+  test('a sent report stays listed for as long as the server keeps its text',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = await Directory.systemTemp.createTemp('sent');
+    addTearDown(() => dir.delete(recursive: true));
+    final blob = await File('${dir.path}/b').writeAsBytes([1]);
+    final now = DateTime.now();
+    await sendReport(
+        const {},
+        blob,
+        client: MockClient((_) async => http.Response(
+            jsonEncode({
+              'id': 'r-abc123',
+              'deleteToken': 't',
+              // With a database the encrypted file goes after 14 days.
+              'expiresAt':
+                  now.add(const Duration(days: 14)).toUtc().toIso8601String(),
+            }),
+            201)));
+    final kept = (await loadSentReports()).single;
+    expect(kept.deleteToken, 't');
+    expect(kept.expiresAt.isAfter(now.add(const Duration(days: 89))), isTrue);
   });
 
   testWidgets('tapping a sent report asks before deleting it', (tester) async {

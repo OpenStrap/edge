@@ -61,6 +61,7 @@ import '../../compute/findings.dart'
         kReadinessRestBelow;
 import '../../data/day_label.dart'
     show calendarDaysBetween, dayLabelOf, localDayStartSec, todayLabel;
+import '../../compute/inputs/canonical.dart' show activeWearable;
 import '../../compute/onehz_pipeline.dart'
     show readinessInputShortfallNote, readinessUnstableBaselineNote;
 import '../../ble/band_status_l10n.dart' show localizedBandStatus;
@@ -158,16 +159,27 @@ UnitsController? unitsOf(BuildContext c) {
 /// The sync trigger, or null when there is no AppState above us. Every
 /// "Sync the band" CTA in this folder goes through here — a call to action
 /// with no action behind it is worse than no call to action. With no band
-/// paired it syncs the paired wearables instead ([syncPairedSensors]).
+/// paired it syncs the paired wearables instead ([syncWearables]).
 VoidCallback? syncOf(BuildContext c) {
   final sync = syncTaskOf(c);
   return sync == null ? null : () => sync().ignore();
 }
 
+/// [syncPairedSensors], throwing when the active wearable was not synced: the
+/// links only answer false, and a tapped Sync must not end as if it worked.
+/// Any other paired device being out of reach is not Home's failure.
+Future<void> syncWearables() async {
+  final synced = await syncPairedSensors();
+  final active = await activeWearable();
+  if (active != null && !synced.contains(active.$2)) {
+    throw StateError('${active.$2} was not synced');
+  }
+}
+
 /// [syncOf], with the Sync's future, for a caller that tracks when it ends.
 Future<void> Function()? syncTaskOf(
   BuildContext c, {
-  Future<void> Function() wearableSync = syncPairedSensors,
+  Future<void> Function() wearableSync = syncWearables,
 }) {
   try {
     final app = c.read<AppState>();
@@ -3951,7 +3963,7 @@ class _HomeScreenState extends State<HomeScreen>
       // ponytail: the spinner lets go after 90 s; a long backlog keeps going
       // in the background and the syncing card stays up until it ends.
       try {
-        final sync = app.isPaired ? app.syncNow : syncPairedSensors;
+        final sync = app.isPaired ? app.syncNow : syncWearables;
         await _tapSync(sync).timeout(const Duration(seconds: 90));
       } catch (_) {
         // A timeout still re-reads what did land.
