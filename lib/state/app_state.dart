@@ -164,7 +164,7 @@ import '../notify/tap_router.dart';
 import '../notify/focus_timer.dart';
 import '../notify/water_buzzer.dart';
 import '../sync/background_sync.dart'
-    show checkSyncStaleness, loadPersistedAlarms;
+    show checkSyncStaleness, loadPersistedAlarms, syncPairedSensors;
 import '../sync/band_ownership.dart';
 import '../sync/high_freq_wake_window.dart';
 import '../sync/ios_bg_task.dart';
@@ -176,6 +176,7 @@ import '../sync/sync_policy.dart'
     show
         BandPromptPolicy,
         BandPromptRequest,
+        WearableOpenSync,
         recordTimestampUntrusted;
 import '../sync/update_service.dart';
 import '../telemetry/telemetry_service.dart';
@@ -642,9 +643,39 @@ class AppState extends ChangeNotifier {
     final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
     if (on == _wearableSource && adapter == _wearableAdapter) return;
+    final other = on && adapter != _wearableAdapter;
     _wearableSource = on;
     _wearableAdapter = adapter;
     if (!_disposed) notifyListeners();
+    // Read at launch, or just paired: neither has synced it yet.
+    if (other) unawaited(syncWearableOnOpen());
+  }
+
+  DateTime? _wearableOpenSyncAt;
+
+  /// Sync the paired wearable because the app was opened (or it was just
+  /// paired). Without this only a pull on Home, its Sync button or a
+  /// background wake ever did, so a ring's night was missing until asked for.
+  ///
+  /// Wearable-only installs: with a band, its own session drains on opening
+  /// and the wearables follow in the background wakes. Quiet on failure: the
+  /// user asked for nothing, and the Sync button says what went wrong.
+  Future<void> syncWearableOnOpen({
+    Future<void> Function() sync = syncPairedSensors,
+    DateTime Function() clock = DateTime.now,
+  }) async {
+    if (_disposed || _resetting) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return; // headless or behind another app; opening it calls this again
+    }
+    if (isPaired || !_wearableSource) return;
+    if (!WearableOpenSync.due(clock(), _wearableOpenSyncAt)) return;
+    _wearableOpenSyncAt = clock();
+    try {
+      await sync();
+    } catch (e) {
+      _log('[wearable] sync on open failed: $e');
+    }
   }
 
   /// Sensors paired ALONGSIDE the primary band — a chest strap, a ring.
