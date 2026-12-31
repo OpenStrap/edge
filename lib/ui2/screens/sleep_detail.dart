@@ -1741,6 +1741,11 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
         LayoutBuilder(builder: (c, box) {
           final (nameW, totW) =
               _hypnogramColumns(c, box.maxWidth, stages, totals);
+          final plotW =
+              box.maxWidth - nameW - S.x2 - (totW == null ? 0 : totW + S.x2);
+          final mid = t0 != null && t1 != null && t1 > t0
+              ? clockOfTs(t0 + (t1 - t0) ~/ 2)
+              : null;
           return ChartFrame(
             section: SleepSection.night,
             title: l?.sleepDetailThroughTheNight ?? 'Through the night',
@@ -1751,9 +1756,13 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
                 left: nameW + S.x2, right: totW == null ? 0 : totW + S.x2),
             xLabels: [
               clockOfTs(t0),
-              // No room for a third time beside the names in large text.
-              if (t0 != null && t1 != null && t1 > t0 && !bigText(c))
-                clockOfTs(t0 + (t1 - t0) ~/ 2),
+              // The middle time gives way where three do not fit: large text,
+              // or "10:30 PM" on a narrow phone.
+              if (mid != null &&
+                  !bigText(c) &&
+                  _widest(c, [clockOfTs(t0), mid, clockOfTs(t1)], F.over) <=
+                      plotW / 3)
+                mid,
               clockOfTs(t1),
             ],
             child: _labelledHypnogram(
@@ -2223,34 +2232,35 @@ builder: (c, _, _) => Scrubber(
           List<SleepStage?> stages, Map<SleepStage, String> totals) =>
       totals[s] != null || stages.contains(s) ? s.label(l) : '';
 
+  /// The width of the widest of [ts] on one line, at the reader's text size.
+  static double _widest(BuildContext c, Iterable<String> ts, TextStyle st) {
+    var w = 0.0;
+    for (final t in ts) {
+      final tp = TextPainter(
+          text: TextSpan(text: t, style: st),
+          textScaler: MediaQuery.textScalerOf(c),
+          textDirection: Directionality.of(c),
+          maxLines: 1,
+      )
+        ..layout();
+      w = math.max(w, tp.width);
+      tp.dispose();
+    }
+    return w.ceilToDouble();
+  }
+
   /// The widths beside the bars in a chart [w] wide: the stage names, and the
   /// totals or null where they do not fit.
   static (double, double?) _hypnogramColumns(BuildContext c, double w,
       List<SleepStage?> stages, Map<SleepStage, String> totals) {
     final l = AppLocalizations.of(c);
-    final scaler = MediaQuery.textScalerOf(c);
-    final dir = Directionality.of(c);
-    double widest(Iterable<String> ts, TextStyle st) {
-      var w = 0.0;
-      for (final t in ts) {
-        final tp = TextPainter(
-            text: TextSpan(text: t, style: st),
-            textScaler: scaler,
-            textDirection: dir,
-            maxLines: 1,
-        )
-          ..layout();
-        w = math.max(w, tp.width);
-        tp.dispose();
-      }
-      return w.ceilToDouble();
-    }
-
     final nameW = math.min(
-        widest([for (final s in SleepStage.values) _laneName(l, s, stages, totals)],
+        _widest(
+            c,
+            [for (final s in SleepStage.values) _laneName(l, s, stages, totals)],
             _laneNameStyle),
         w * _nameShare);
-    final totW = widest(totals.values, F.over);
+    final totW = _widest(c, totals.values, F.over);
     final fits = !bigText(c) &&
         totals.isNotEmpty &&
         w - nameW - totW - 2 * S.x2 >= w * _minPlotShare;
