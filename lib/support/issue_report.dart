@@ -16,6 +16,7 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:http/http.dart' as http;
+import 'package:openstrap_protocol/openstrap_protocol.dart' show Cmd;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -581,7 +582,24 @@ String redactHardwareIds(String log) => log
     .replaceAllMapped(
         RegExp(r'(native name present \(|\bname=|SET_ADVERTISING_NAME → '
             r'|connecting to )".*"'),
-        (m) => '${m[1]}"***"');
+        (m) => '${m[1]}"***"')
+    // The raw replies that carry the same ids in hex: hello (serial, chip id),
+    // battery pack (address, name) and the advertised name.
+    .replaceAllMapped(
+        RegExp(r'(\[RESP\] op=0x([0-9a-f]+) inner=)[0-9a-f]+'),
+        (m) => _identityReplies.contains(int.parse(m[2]!, radix: 16))
+            ? '${m[1]}***'
+            : m[0]!)
+    .replaceAllMapped(RegExp(r'(\[HELLO gen5\] rev\d+ .*\bbody=)[0-9a-f]+'),
+        (m) => '${m[1]}***');
+
+const _identityReplies = {
+  Cmd.getHelloHarvard,
+  Cmd.getHello,
+  Cmd.getBatteryPackInfo,
+  Cmd.getAdvertisingNameHarvard,
+  Cmd.getCustomAdvertisingName,
+};
 
 /// How long the server keeps a report's title, description and phone details
 /// (the Worker's rowTtlDays). The encrypted file goes sooner.

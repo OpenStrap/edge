@@ -717,4 +717,18 @@ void main() {
         'gate FAILED (serial=ok hw=BAD) at 12:34:56\n'
         'service 0000180d-0000-1000-8000-00805f9b34fb');
   });
+
+  test('raw replies that hold a serial or a name are masked, others stay', () {
+    const hex = '24019145584d504c4530313233';
+    for (final op in ['91', '23', '97', '4c', '8d']) {
+      expect(redactHardwareIds('[RESP] op=0x$op inner=$hex'),
+          '[RESP] op=0x$op inner=***');
+    }
+    expect(redactHardwareIds('[RESP] op=0x22 inner=$hex'),
+        '[RESP] op=0x22 inner=$hex');
+    expect(redactHardwareIds('[HELLO gen5] rev3 fw=1.2.3 body=$hex'),
+        '[HELLO gen5] rev3 fw=1.2.3 body=***');
+    expect(redactHardwareIds('[HELLO gen5] body=unparsed'),
+        '[HELLO gen5] body=unparsed');
+  });
 }
