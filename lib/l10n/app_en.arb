@@ -21082,6 +21082,6 @@
   },
   "homeOptionalToday": "Optional today",
   "@homeOptionalToday": {
-    "description": "Beside the step goal on a day Recovery says to rest."
+    "description": "After the word Movement, above the step goal on a day Recovery says to rest."
   }
 }

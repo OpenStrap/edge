@@ -37,7 +37,7 @@ void main() {
     expect(find.text('Rest today'), findsWidgets);
     expect(find.text('Keep strain under 6.0'), findsOneWidget);
     expect(find.text('Now 2.1'), findsOneWidget);
-    expect(find.text('Optional today'), findsOneWidget);
+    expect(find.text('Movement · Optional today'), findsOneWidget);
     expect(find.textContaining('Aim for'), findsNothing);
     double y(String s) => t.getTopLeft(find.textContaining(s)).dy;
     expect(y('of sleep'), lessThan(y('Keep strain')));
@@ -54,6 +54,6 @@ void main() {
   testWidgets('any other day still aims', (t) async {
     await _pump(t, 70);
     expect(find.text('Aim for 4.0 strain'), findsOneWidget);
-    expect(find.text('Optional today'), findsNothing);
+    expect(find.textContaining('Optional today'), findsNothing);
   });
 }

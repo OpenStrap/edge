@@ -4269,9 +4269,14 @@ class _HomeScreenState extends State<HomeScreen>
           LucideIcons.footprints,
           C.green,
           l?.homeStepsLeft(thousands(stepsLeft)) ?? '${thousands(stepsLeft)} steps left',
-          l?.homeMovement ?? 'Movement',
+          // Not at the end of the row: there it left the words beside it too
+          // little room on a narrow phone.
+          [
+            l?.homeMovement ?? 'Movement',
+            if (rest) l?.homeOptionalToday ?? 'Optional today',
+          ].join(' · '),
           rest
-              ? (l?.homeOptionalToday ?? 'Optional today')
+              ? ''
               : (l?.homeGoalSteps(thousands(d.stepGoal)) ??
                   'Goal ${thousands(d.stepGoal)}'),
           false,
@@ -4468,7 +4473,7 @@ class _HomeScreenState extends State<HomeScreen>
                 ],
           ),
           ),
-          if (!big) ...[
+          if (!big && meta.isNotEmpty) ...[
             const SizedBox(width: S.x2),
             Text(meta, textAlign: TextAlign.right, style: metaStyle),
           ],
