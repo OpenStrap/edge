@@ -5207,7 +5207,7 @@
   "shellSessionRunningFinish": "Séance en cours : touchez pour terminer",
   "shellBackToSession": "Revenir à votre séance : {activity}",
   "initFailedTitle": "OpenStrap n’a pas pu démarrer",
-  "initFailedBody": "Vos données sont toujours sur cet appareil, rien n’a été supprimé. Une étape du démarrage échoue, et elle échouera de la même façon à chaque lancement jusqu’à ce qu’elle soit corrigée.",
+  "initFailedBody": "Vos données sont toujours sur cet appareil, rien n’a été supprimé. Une étape du démarrage a échoué.",
   "initFailedNoError": "Aucune erreur n’a été enregistrée.",
   "importErrorDamaged": "Le fichier est incomplet ou endommagé. S’il vient d’un dossier cloud, attendez la fin du téléchargement ou exportez-le à nouveau.",
   "importErrorNoSamples": "Ce fichier ne contient rien que nous ayons pu lire.",

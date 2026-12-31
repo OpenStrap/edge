@@ -5207,7 +5207,7 @@
   "shellSessionRunningFinish": "训练进行中，点按即可结束",
   "shellBackToSession": "返回正在进行的训练：{activity}",
   "initFailedTitle": "OpenStrap 无法启动",
-  "initFailedBody": "你的数据仍在此设备上，没有删除任何内容。启动过程中有一个步骤失败，在修复之前，每次启动都会同样失败。",
+  "initFailedBody": "你的数据仍在此设备上，没有删除任何内容。启动过程中有一个步骤失败。",
   "initFailedNoError": "没有记录到错误。",
   "importErrorDamaged": "文件不完整或已损坏。如果它来自云端文件夹，请等待下载完成，或重新导出。",
   "importErrorNoSamples": "此文件中没有我们能读取的内容。",

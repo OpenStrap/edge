@@ -5207,7 +5207,7 @@
   "shellSessionRunningFinish": "Sesión en curso: toca para finalizar",
   "shellBackToSession": "Volver a tu sesión: {activity}",
   "initFailedTitle": "OpenStrap no pudo iniciarse",
-  "initFailedBody": "Tus datos siguen en este dispositivo; no se ha borrado nada. Falla un paso del inicio y fallará igual cada vez que abras la app hasta que se corrija.",
+  "initFailedBody": "Tus datos siguen en este dispositivo; no se ha borrado nada. Ha fallado un paso del inicio.",
   "initFailedNoError": "No se registró ningún error.",
   "importErrorDamaged": "El archivo está incompleto o dañado. Si viene de una carpeta en la nube, espera a que termine de descargarse o expórtalo de nuevo.",
   "importErrorNoSamples": "En este archivo no hay nada que hayamos podido leer.",

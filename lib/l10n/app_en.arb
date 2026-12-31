@@ -21128,7 +21128,7 @@
   "@shellBackToSession": {"description": "Screen reader label of the bar above the tabs; activity is the localized activity name", "placeholders": {"activity": {"type": "String"}}},
   "initFailedTitle": "OpenStrap could not start",
   "@initFailedTitle": {"description": "Title of the screen shown when app start-up failed"},
-  "initFailedBody": "Your data is still on this device — nothing was deleted. This is a start-up step failing, and it will fail the same way each launch until it is fixed.",
+  "initFailedBody": "Your data is still on this device. Nothing was deleted. A start-up step failed.",
   "@initFailedBody": {"description": "Body of the start-up failure screen"},
   "initFailedNoError": "No error was recorded.",
   "@initFailedNoError": {"description": "Start-up failure screen, when there is no error message to show"},

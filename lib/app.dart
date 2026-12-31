@@ -449,10 +449,8 @@ class _InitFailed extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   l?.initFailedBody ??
-                      'Your data is still on this device — nothing was '
-                          'deleted. This is a start-up step failing, and it '
-                          'will fail the same way each launch until it is '
-                          'fixed.',
+                      'Your data is still on this device. Nothing was '
+                          'deleted. A start-up step failed.',
                   style: F.body.copyWith(color: p.ink2, height: 1.5),
                 ),
                 const SizedBox(height: 16),

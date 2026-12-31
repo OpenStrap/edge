@@ -5193,7 +5193,7 @@
   "shellSessionRunningFinish": "Sessão em andamento: toque para encerrar",
   "shellBackToSession": "Voltar à sua sessão: {activity}",
   "initFailedTitle": "Não foi possível iniciar o OpenStrap",
-  "initFailedBody": "Seus dados ainda estão neste dispositivo; nada foi apagado. Uma etapa da inicialização está falhando e vai falhar do mesmo jeito a cada abertura até ser corrigida.",
+  "initFailedBody": "Seus dados ainda estão neste dispositivo; nada foi apagado. Uma etapa da inicialização falhou.",
   "initFailedNoError": "Nenhum erro foi registrado.",
   "importErrorDamaged": "O arquivo está incompleto ou danificado. Se veio de uma pasta na nuvem, espere o download terminar ou exporte de novo.",
   "importErrorNoSamples": "Não há nada neste arquivo que tenhamos conseguido ler.",

@@ -5207,7 +5207,7 @@
   "shellSessionRunningFinish": "Training läuft – zum Beenden tippen",
   "shellBackToSession": "Zurück zum laufenden Training: {activity}",
   "initFailedTitle": "OpenStrap konnte nicht starten",
-  "initFailedBody": "Deine Daten sind noch auf diesem Gerät, es wurde nichts gelöscht. Ein Schritt beim Start schlägt fehl, und das passiert bei jedem Start wieder, bis der Fehler behoben ist.",
+  "initFailedBody": "Deine Daten sind noch auf diesem Gerät, es wurde nichts gelöscht. Ein Schritt beim Start ist fehlgeschlagen.",
   "initFailedNoError": "Es wurde kein Fehler aufgezeichnet.",
   "importErrorDamaged": "Die Datei ist unvollständig oder beschädigt. Wenn sie aus einem Cloud-Ordner stammt, warte, bis sie fertig heruntergeladen ist, oder exportiere sie erneut.",
   "importErrorNoSamples": "In dieser Datei gibt es nichts, was wir lesen konnten.",

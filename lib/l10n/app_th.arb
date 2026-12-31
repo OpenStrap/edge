@@ -2793,7 +2793,7 @@
   "@beatsPoincareSection": {
     "description": "Section title for the Poincaré scatter plot"
   },
-  "beatsBeatsGoneTitle": "ข้อมูลจังหวะหัวใจของคืนนี้ไม่ได้อยู่ในโทรศัพท์แล้ว",
+  "beatsBeatsGoneTitle": "ข้อมูลจังหวะหัวใจของคืนนั้นไม่ได้อยู่ในโทรศัพท์แล้ว",
   "@beatsBeatsGoneTitle": {
     "description": "Empty-state title when raw beat intervals have been pruned from the phone"
   },
@@ -17867,9 +17867,9 @@
   "airNightsErrorBody": "โหลดคุณภาพอากาศสำหรับตำแหน่งของคุณไม่ได้ ตรวจสอบการเชื่อมต่อและสิทธิ์เข้าถึงตำแหน่ง",
   "airNightsOffTitle": "สภาพอากาศและอากาศปิดอยู่",
   "airNightsOffBody": "เปิดได้ที่ โปรไฟล์ > การเชื่อมต่อ เพื่อเปรียบเทียบคืนของคุณ",
-  "whySkinTempNotRecorded": "คืนนี้ไม่ได้บันทึกอุณหภูมิผิว",
+  "whySkinTempNotRecorded": "คืนนั้นไม่ได้บันทึกอุณหภูมิผิว",
   "whyRestingHrOutOfRange": "อัตราการเต้นหัวใจขณะพักอยู่นอกช่วงที่ใช้คำนวณได้",
-  "whyEnergyAboveCeiling": "พลังงานที่ประมาณได้ของวันนี้สูงเกินกว่าที่จะเผาผลาญได้จริงในหนึ่งวัน จึงไม่แสดงตัวเลข",
+  "whyEnergyAboveCeiling": "พลังงานที่ประมาณได้ของวันนั้นสูงเกินกว่าที่จะเผาผลาญได้จริงในหนึ่งวัน จึงไม่แสดงตัวเลข",
   "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้",
   "activityLivePreviousPose": "ท่าก่อนหน้า",
   "activityLiveLogSetNumber": "บันทึกเซ็ต {n}",
@@ -18113,7 +18113,7 @@
   "shellSessionRunningFinish": "กำลังออกกำลังกาย แตะเพื่อจบ",
   "shellBackToSession": "กลับไปที่การออกกำลังกาย: {activity}",
   "initFailedTitle": "เปิด OpenStrap ไม่สำเร็จ",
-  "initFailedBody": "ข้อมูลของคุณยังอยู่ในอุปกรณ์นี้ ไม่มีอะไรถูกลบ มีขั้นตอนหนึ่งตอนเริ่มแอปล้มเหลว และจะล้มเหลวแบบเดิมทุกครั้งที่เปิดจนกว่าจะได้รับการแก้ไข",
+  "initFailedBody": "ข้อมูลของคุณยังอยู่ในอุปกรณ์นี้ ไม่มีอะไรถูกลบ มีขั้นตอนหนึ่งตอนเริ่มแอปล้มเหลว",
   "initFailedNoError": "ไม่มีข้อผิดพลาดที่บันทึกไว้",
   "importErrorDamaged": "ไฟล์ไม่สมบูรณ์หรือเสียหาย หากมาจากโฟลเดอร์คลาวด์ ให้รอจนดาวน์โหลดเสร็จ หรือส่งออกอีกครั้ง",
   "importErrorNoSamples": "ไม่มีข้อมูลใดในไฟล์นี้ที่เราอ่านได้",
