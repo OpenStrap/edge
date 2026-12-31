@@ -319,6 +319,7 @@ class NoopBackupImporter {
     final ingest = NoopIngest(profile, engine,
         onProgress: onProgress, resetGeneration: resetGeneration);
 
+    try {
     // Dates this device already holds, decided BEFORE any sample is read. The
     // engine would keep them anyway (its commit-time guard below stays), but
     // only after this walk had read and grouped every row of every day: a
@@ -436,9 +437,11 @@ class NoopBackupImporter {
           : 'That NOOP backup holds no samples we could read.');
     }
     await ingest.finish();
-    return NoopImportResult(ingest.days, ingest.rows, ingest.lateRows,
-        ingest.steps, ingest.strandedDates, corrupt,
-        Set.unmodifiable(ingest.keptDates), Map.unmodifiable(ingest.failedDates));
+    return NoopImportResult.of(ingest, corrupt);
+    } catch (e, st) {
+      Error.throwWithStackTrace(
+          NoopPartialImportException.wrap(e, ingest, corrupt), st);
+    }
   }
 
   /// Whether any readable table has a row of these devices in [from, to).

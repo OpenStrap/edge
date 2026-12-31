@@ -788,13 +788,21 @@ class AppState extends ChangeNotifier {
     void Function(int days)? onProgress,
     int? resetGeneration,
   }) async {
-    final res = await NoopImporter.importFile(
-      path,
-      _profile,
-      _derive,
-      onProgress: onProgress,
-      resetGeneration: resetGeneration,
-    );
+    final NoopImportResult res;
+    try {
+      res = await NoopImporter.importFile(
+        path,
+        _profile,
+        _derive,
+        onProgress: onProgress,
+        resetGeneration: resetGeneration,
+      );
+    } on NoopPartialImportException catch (e) {
+      lastNoopImport = e.partial;
+      bumpInsights();
+      notifyListeners();
+      rethrow;
+    }
     lastNoopImport = res;
     // The rows are durable — tell the screens that read them. Without this an
     // import landed days, sessions and journal rows into a database every live

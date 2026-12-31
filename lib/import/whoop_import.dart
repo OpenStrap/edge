@@ -352,22 +352,39 @@ class WhoopImporter {
       // re-download in English.
       recognisedFiles++;
       if (rows.length < 2) continue;
+      var badDates = 0;
       for (var r = 1; r < rows.length; r++) {
         final f = rows[r];
         if (f.isEmpty) continue;
         final row = _Row(col, f);
 
         if (kind == _Kind.workout) {
-          if (await _writeWorkout(row, deletedWorkouts)) workouts++;
+          if (_unreadableDate(row, const [_workoutStartCols])) {
+            badDates++;
+          } else if (await _writeWorkout(row, deletedWorkouts)) {
+            workouts++;
+          }
         } else if (kind == _Kind.day) {
           final extracted = _extractDayFields(row);
-          if (extracted == null) continue;
+          if (extracted == null) {
+            if (!_isNap(row) &&
+                _unreadableDate(row, const [_wakeCols, _cycleStartCols])) {
+              badDates++;
+            }
+            continue;
+          }
           final (date, fields) = extracted;
           final merged = pendingDays.putIfAbsent(date, () => {});
           for (final e in fields.entries) {
             merged.update(e.key, (old) => e.value ?? old, ifAbsent: () => e.value);
           }
         }
+      }
+      if (badDates > 0) {
+        fileErrors[path] = ImportFormatException(
+            '$badDates row${badDates == 1 ? '' : 's'} skipped: the date could '
+            'not be read. A spreadsheet can rewrite dates when it saves a '
+            'file, so import the original export.');
       }
       } catch (e) {
         if (e is StateError || e is DatabaseException) rethrow;
@@ -425,6 +442,23 @@ class WhoopImporter {
   // a blank/0/garbage cell is no reading, not a 0% night.
   static num? _pct(num? v, num lo) => v != null && v >= lo && v <= 100 ? v : null;
 
+  static const _workoutStartCols = ['workout start time', 'start time'];
+  static const _wakeCols = ['wake onset'];
+  static const _cycleStartCols = ['cycle start time', 'sleep onset'];
+
+  /// Whether a row names a time in one of [anchors] but none of them parses.
+  /// A row with every anchor blank has no date to read, which is not this.
+  static bool _unreadableDate(_Row row, List<List<String>> anchors) {
+    final cells = [for (final a in anchors) row.get(a)];
+    return cells.any((c) => c.isNotEmpty) &&
+        cells.every((c) => parseExportTs(c) == null);
+  }
+
+  // sleeps.csv lists naps as their own rows, filed under the same date as
+  // the night that ended that morning. A nap is not the day's sleep.
+  static bool _isNap(_Row row) => const {'true', 'vrai', 'oui', 'yes'}
+      .contains(row.get(const ['nap']).toLowerCase());
+
   /// Pure extraction: (date, raw field map) from one CSV row, or null when
   /// the row has no parseable anchor timestamp. No DB access — callers
   /// accumulate these across every file in the import before writing, so a
@@ -432,21 +466,15 @@ class WhoopImporter {
   /// what the earlier file already contributed for the same date.
   static (String, Map<String, dynamic>)? _extractDayFields(_Row row) {
     String get(List<String> names) => row.get(names);
-    // sleeps.csv lists naps as their own rows, filed under the same date as
-    // the night that ended that morning. A nap is not the day's sleep.
-    if (const {'true', 'vrai', 'oui', 'yes'}.contains(
-      get(['nap']).toLowerCase(),
-    )) {
-      return null;
-    }
+    if (_isNap(row)) return null;
     final zone = get(_zoneCols);
-    final wakeTs = parseExportTs(get(['wake onset']), zone: zone);
+    final wakeTs = parseExportTs(get(_wakeCols), zone: zone);
     // No wake onset (a cycle with no scored sleep): the cycle starts at the
     // PREVIOUS evening's sleep onset, so its start date is the day before the
     // one it describes and would overwrite that day. Anchor on the middle of
     // the cycle instead (start + 12 h when the export has no end yet).
     final cycleStart =
-        parseExportTs(get(['cycle start time', 'sleep onset']), zone: zone);
+        parseExportTs(get(_cycleStartCols), zone: zone);
     final cycleEnd = parseExportTs(get(['cycle end time']), zone: zone);
     final cycleMid = cycleStart == null
         ? null
@@ -690,8 +718,7 @@ class WhoopImporter {
   static Future<bool> _writeWorkout(_Row row, Set<String> deleted) async {
     String get(List<String> names) => row.get(names);
     final zone = get(_zoneCols);
-    final start =
-        parseExportTs(get(['workout start time', 'start time']), zone: zone);
+    final start = parseExportTs(get(_workoutStartCols), zone: zone);
     final end = parseExportTs(get(['workout end time', 'end time']), zone: zone);
     if (start == null) return false;
     num? n(List<String> names) => double.tryParse(get(names));
@@ -714,8 +741,7 @@ class WhoopImporter {
     // stay attached. Only when its window is still exactly what that import
     // wrote — a row the user retimed, or one healed by an earlier re-import,
     // is left alone.
-    final legacyStart =
-        parseExportTs(get(['workout start time', 'start time']));
+    final legacyStart = parseExportTs(get(_workoutStartCols));
     if (legacyStart != null && legacyStart != start) {
       final legacyId = '$workoutIdPrefix$legacyStart';
       if (deleted.contains(legacyId)) return false;
