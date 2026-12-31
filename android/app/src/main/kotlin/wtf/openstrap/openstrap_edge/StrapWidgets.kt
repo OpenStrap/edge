@@ -4,12 +4,16 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.LocaleList
 import android.text.format.DateUtils
+import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
+import java.util.Locale
 
 /**
  * Shared bits for the home-screen widgets — the palette, readers for the
@@ -420,6 +424,36 @@ internal object StrapWidgets {
             canvas.drawArc(rect, -90f + start, sweep, false, paint)
         }
         return withIcon(context, bmp, iconRes, iconColor)
+    }
+
+    /**
+     * [context] in the language WidgetService.push writes its text in: the one
+     * picked in the app (LocaleController's `locale_override`), else the
+     * phone's. For getString only. A layout's own @string is resolved by the
+     * launcher in the phone's language, so a label is set from here as well.
+     * Language codes alone, as LocaleController matches them: "zh-TW" would
+     * not find values-zh.
+     */
+    fun localized(context: Context): Context {
+        val saved = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+            .getString("flutter.locale_override", null)
+        val config = Configuration(context.resources.configuration)
+        val phone = config.locales
+        val codes = if (saved != null) listOf(saved)
+            else (0 until phone.size()).map { phone[it].language }.distinct()
+        config.setLocales(LocaleList(*codes.map { Locale.forLanguageTag(it) }.toTypedArray()))
+        return context.createConfigurationContext(config)
+    }
+
+    /** The card drawn when there is no snapshot worth showing. */
+    fun noData(context: Context, pal: Pal): RemoteViews {
+        val text = localized(context)
+        return RemoteViews(context.packageName, R.layout.widget_openstrap_nodata).apply {
+            setTextViewText(R.id.nodata_title, text.getString(R.string.widget_nodata_title))
+            setTextColor(R.id.nodata_title, pal.ink)
+            setTextViewText(R.id.nodata_body, text.getString(R.string.widget_nodata_body))
+            setTextColor(R.id.nodata_body, pal.inkMuted)
+        }
     }
 
     /** Tap anywhere on a widget → open the app. */

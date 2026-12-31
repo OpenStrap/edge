@@ -21,11 +21,11 @@ class VitalsWidgetProvider : OpenStrapWidgetProvider() {
     override fun face(prefs: SharedPreferences): OpenStrapWidgetProvider = this
 
     override val slots = listOf(
-        Slot("rhr", "RESTING HR", R.drawable.ic_widget_heart,
+        Slot("rhr", R.string.widget_rhr_label, R.drawable.ic_widget_heart,
             R.id.dial_recovery, R.id.cap_recovery, R.id.val_recovery, R.id.sub_recovery),
-        Slot("hrv", "HRV", R.drawable.ic_widget_hrv,
+        Slot("hrv", R.string.widget_hrv_label, R.drawable.ic_widget_hrv,
             R.id.dial_strain, R.id.cap_strain, R.id.val_strain, R.id.sub_strain),
-        Slot("sleep", "SLEEP", R.drawable.ic_widget_sleep,
+        Slot("sleep", R.string.widget_sleep_label, R.drawable.ic_widget_sleep,
             R.id.dial_sleep, R.id.cap_sleep, R.id.val_sleep, R.id.sub_sleep),
     )
 

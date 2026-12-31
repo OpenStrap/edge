@@ -96,15 +96,18 @@ class EdgeTrackingService : Service() {
             // the process ~10 s later (ForegroundServiceDidNotStartInTimeException),
             // and the watchdog / CDM / boot paths would repeat that every time.
             // So refuse here, before the deadline exists.
-            val allowed = connectedDeviceTypeAllowed(Build.VERSION.SDK_INT) { perm ->
-                ContextCompat.checkSelfPermission(context, perm) ==
-                    PackageManager.PERMISSION_GRANTED
-            }
+            val intent = Intent(context, EdgeTrackingService::class.java)
+            val allowed = startAllowed(
+                Build.VERSION.SDK_INT,
+                withLocation = location ?: locationSessionActive,
+            ) { isGranted(context, it) }
             if (!allowed) {
-                Log.w(TAG, "not starting: no Bluetooth permission for the connectedDevice FGS type")
+                Log.w(TAG, "not starting: no permission for the FGS type")
+                // The run is over and only its location type was keeping the
+                // service up. No-op when the service is not running.
+                if (location == false) context.stopService(intent)
                 return
             }
-            val intent = Intent(context, EdgeTrackingService::class.java)
             if (location != null) intent.putExtra(EXTRA_LOCATION, location)
             ContextCompat.startForegroundService(context, intent)
         }
@@ -136,6 +139,34 @@ class EdgeTrackingService : Service() {
         ): Boolean = sdkInt < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
             isGranted(Manifest.permission.BLUETOOTH_CONNECT) ||
             isGranted(Manifest.permission.BLUETOOTH_SCAN)
+
+        /**
+         * Whether startForeground can succeed: the connectedDevice type is
+         * permitted, or a route session is wanted and location is granted (a run
+         * recorded with no band has no Bluetooth permission to offer).
+         */
+        internal fun startAllowed(
+            sdkInt: Int,
+            withLocation: Boolean,
+            isGranted: (String) -> Boolean,
+        ): Boolean = connectedDeviceTypeAllowed(sdkInt, isGranted) ||
+            (withLocation &&
+                (isGranted(Manifest.permission.ACCESS_FINE_LOCATION) ||
+                    isGranted(Manifest.permission.ACCESS_COARSE_LOCATION)))
+
+        /** The types to claim: connectedDevice, plus location while a route is live.
+         *  connectedDevice is left out only when a route can run without it. */
+        internal fun foregroundTypes(connectedDevice: Boolean, withLocation: Boolean): Int =
+            when {
+                !withLocation -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                connectedDevice -> ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+                else -> ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+            }
+
+        private fun isGranted(context: Context, perm: String): Boolean =
+            ContextCompat.checkSelfPermission(context, perm) ==
+                PackageManager.PERMISSION_GRANTED
 
         internal fun startGuarded(
             start: () -> Unit,
@@ -181,19 +212,17 @@ class EdgeTrackingService : Service() {
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-                if (withLocation) {
-                    // Route workout live: also claim the location FGS type so GPS
-                    // fixes keep flowing while the screen is off. The manifest
-                    // declares connectedDevice|location and the run starts in the
-                    // foreground with while-in-use permission granted.
-                    type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
-                }
+                // Route workout live: also claim the location FGS type so GPS
+                // fixes keep flowing while the screen is off. The manifest
+                // declares connectedDevice|location and the run starts in the
+                // foreground with while-in-use permission granted.
+                val connectedDevice =
+                    connectedDeviceTypeAllowed(Build.VERSION.SDK_INT) { isGranted(this, it) }
                 try {
-                    startForeground(NOTIF_ID, notif, type)
+                    startForeground(NOTIF_ID, notif, foregroundTypes(connectedDevice, withLocation))
                     inForeground = true
                 } catch (e: Exception) {
-                    if (withLocation) {
+                    if (withLocation && connectedDevice) {
                         // Location type can be refused (permission revoked mid-run,
                         // FGS-while-in-use restrictions) — fall back to the plain
                         // connectedDevice keep-alive rather than losing the BLE link.

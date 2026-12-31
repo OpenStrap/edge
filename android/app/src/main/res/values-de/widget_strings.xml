@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">Erholung, Strain und Schlaf auf einen Blick.</string>
+    <string name="widget_vitals_label">Vitalwerte</string>
+    <string name="widget_vitals_description">Ruhepuls, HRV und Schlaf im Vergleich zu deinem Üblichen.</string>
+    <string name="widget_battery_label">Band-Akku</string>
+    <string name="widget_battery_description">Der Akkustand deines Bands auf einen Blick.</string>
+    <string name="widget_sleep_label">SCHLAF</string>
+    <string name="widget_sleep_picker_label">Letzte Nacht</string>
+    <string name="widget_sleep_description">Wie lange du geschlafen hast, gemessen an dem Bedarf, den die App gelernt hat.</string>
+    <string name="widget_overnight_label">Über Nacht</string>
+    <string name="widget_overnight_description">Die HRV der letzten Nacht im Vergleich zu deinem eigenen Basiswert, dazu der Ruhepuls.</string>
+    <string name="widget_hrv_label">HRV</string>
+    <string name="widget_rhr_label">RUHEPULS</string>
+    <string name="widget_recovery_label">ERHOLUNG</string>
+    <string name="widget_strain_label">STRAIN</string>
+    <string name="widget_sleep_efficient">%1$d %% effizient</string>
+    <string name="widget_not_measured">Nicht gemessen</string>
+    <string name="widget_hrv_base">Basis %1$d ms</string>
+    <string name="widget_band">Band</string>
+    <string name="widget_battery_never">Noch nicht verbunden</string>
+    <string name="widget_battery_last_known">zuletzt bekannt</string>
+    <string name="widget_nodata_title">Keine aktuellen Daten</string>
+    <string name="widget_nodata_body">Öffne OpenStrap und synchronisiere dein Band.</string>
+</resources>
