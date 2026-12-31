@@ -11022,5 +11022,12 @@
   "wrapCountIn": "{kind, select, run{{n, plural, one{пробежка\nза {span}} few{пробежки\nза {span}} many{пробежек\nза {span}} other{пробежки\nза {span}}}} ride{{n, plural, one{велопоездка\nза {span}} few{велопоездки\nза {span}} many{велопоездок\nза {span}} other{велопоездки\nза {span}}}} swim{{n, plural, one{заплыв\nза {span}} few{заплыва\nза {span}} many{заплывов\nза {span}} other{заплыва\nза {span}}}} walk{{n, plural, one{прогулка\nза {span}} few{прогулки\nза {span}} many{прогулок\nза {span}} other{прогулки\nза {span}}}} dog{{n, plural, one{прогулка с собакой\nза {span}} few{прогулки с собакой\nза {span}} many{прогулок с собакой\nза {span}} other{прогулки с собакой\nза {span}}}} other{{n, plural, one{тренировка\nза {span}} few{тренировки\nза {span}} many{тренировок\nза {span}} other{тренировки\nза {span}}}}}",
   "@wrapCountIn": {"placeholders": {"kind": {"type": "String"}, "n": {"type": "int"}, "span": {"type": "String"}}},
   "wrapYearHead": "{x}, {year}",
-  "@wrapYearHead": {"placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}}
+  "@wrapYearHead": {"placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}},
+  "shellSessionRunning": "Идёт тренировка",
+  "shellSessionRunningFinish": "Идёт тренировка — нажмите, чтобы завершить",
+  "shellBackToSession": "Вернуться к тренировке: {activity}",
+  "@shellBackToSession": {"placeholders": {"activity": {"type": "String"}}},
+  "initFailedTitle": "Не удалось запустить OpenStrap",
+  "initFailedBody": "Ваши данные по-прежнему на этом устройстве, ничего не удалено. Один из шагов запуска не выполняется, и так будет при каждом запуске, пока ошибка не будет исправлена.",
+  "initFailedNoError": "Ошибка не записана."
 }

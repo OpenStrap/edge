@@ -18093,5 +18093,11 @@
   "wrapComebacksEnd": "{n, plural, other{ครั้งที่กลับมา}}",
   "wrapLongestShort": "ออกกำลังนานที่สุด",
   "wrapCountIn": "{n, plural, other{{kind, select, run{ครั้งที่วิ่ง\nใน {span}} ride{ครั้งที่ปั่นจักรยาน\nใน {span}} swim{ครั้งที่ว่ายน้ำ\nใน {span}} walk{ครั้งที่เดิน\nใน {span}} dog{ครั้งที่พาหมาเดินเล่น\nใน {span}} other{ครั้งที่ออกกำลังกาย\nใน {span}}}}}",
-  "wrapYearHead": "{x} ปี {year}"
+  "wrapYearHead": "{x} ปี {year}",
+  "shellSessionRunning": "กำลังออกกำลังกาย",
+  "shellSessionRunningFinish": "กำลังออกกำลังกาย แตะเพื่อจบ",
+  "shellBackToSession": "กลับไปที่การออกกำลังกาย: {activity}",
+  "initFailedTitle": "เปิด OpenStrap ไม่สำเร็จ",
+  "initFailedBody": "ข้อมูลของคุณยังอยู่ในอุปกรณ์นี้ ไม่มีอะไรถูกลบ มีขั้นตอนหนึ่งตอนเริ่มแอปล้มเหลว และจะล้มเหลวแบบเดิมทุกครั้งที่เปิดจนกว่าจะได้รับการแก้ไข",
+  "initFailedNoError": "ไม่มีข้อผิดพลาดที่บันทึกไว้"
 }

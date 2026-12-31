@@ -5187,5 +5187,11 @@
   "wrapComebacksEnd": "{n, plural, other{次回归}}",
   "wrapLongestShort": "最长的一次训练",
   "wrapCountIn": "{n, plural, other{{kind, select, run{次跑步\n{span}内} ride{次骑行\n{span}内} swim{次游泳\n{span}内} walk{次步行\n{span}内} dog{次遛狗\n{span}内} other{次训练\n{span}内}}}}",
-  "wrapYearHead": "{x}，{year}"
+  "wrapYearHead": "{x}，{year}",
+  "shellSessionRunning": "训练进行中",
+  "shellSessionRunningFinish": "训练进行中，点按即可结束",
+  "shellBackToSession": "返回正在进行的训练：{activity}",
+  "initFailedTitle": "OpenStrap 无法启动",
+  "initFailedBody": "你的数据仍在此设备上，没有删除任何内容。启动过程中有一个步骤失败，在修复之前，每次启动都会同样失败。",
+  "initFailedNoError": "没有记录到错误。"
 }

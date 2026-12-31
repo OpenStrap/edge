@@ -5187,5 +5187,11 @@
   "wrapComebacksEnd": "{n, plural, one{वापसी} other{वापसियाँ}}",
   "wrapLongestShort": "सबसे लंबा वर्कआउट",
   "wrapCountIn": "{kind, select, run{{n, plural, one{दौड़\n{span} में} other{दौड़ें\n{span} में}}} ride{{n, plural, one{साइकिल राइड\n{span} में} other{साइकिल राइड\n{span} में}}} swim{{n, plural, one{तैराकी\n{span} में} other{तैराकी\n{span} में}}} walk{{n, plural, one{सैर\n{span} में} other{सैर\n{span} में}}} dog{{n, plural, one{बार कुत्ते के साथ सैर\n{span} में} other{बार कुत्ते के साथ सैर\n{span} में}}} other{{n, plural, one{वर्कआउट\n{span} में} other{वर्कआउट\n{span} में}}}}",
-  "wrapYearHead": "{x}, {year}"
+  "wrapYearHead": "{x}, {year}",
+  "shellSessionRunning": "सेशन चल रहा है",
+  "shellSessionRunningFinish": "सेशन चल रहा है — खत्म करने के लिए टैप करें",
+  "shellBackToSession": "अपने सेशन पर वापस जाएं: {activity}",
+  "initFailedTitle": "OpenStrap शुरू नहीं हो सका",
+  "initFailedBody": "आपका डेटा अब भी इसी डिवाइस पर है, कुछ भी हटाया नहीं गया। ऐप शुरू होने का एक चरण विफल हो रहा है, और ठीक होने तक यह हर बार इसी तरह विफल होगा।",
+  "initFailedNoError": "कोई त्रुटि दर्ज नहीं हुई।"
 }

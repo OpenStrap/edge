@@ -5187,5 +5187,11 @@
   "wrapComebacksEnd": "{n, plural, one{regreso} other{regresos}}",
   "wrapLongestShort": "entrenamiento más largo",
   "wrapCountIn": "{kind, select, run{{n, plural, one{carrera en\n{span}} other{carreras en\n{span}}}} ride{{n, plural, one{salida en bici en\n{span}} other{salidas en bici en\n{span}}}} swim{{n, plural, one{sesión de natación en\n{span}} other{sesiones de natación en\n{span}}}} walk{{n, plural, one{caminata en\n{span}} other{caminatas en\n{span}}}} dog{{n, plural, one{paseo con el perro en\n{span}} other{paseos con el perro en\n{span}}}} other{{n, plural, one{entrenamiento en\n{span}} other{entrenamientos en\n{span}}}}}",
-  "wrapYearHead": "{x} en {year}"
+  "wrapYearHead": "{x} en {year}",
+  "shellSessionRunning": "Sesión en curso",
+  "shellSessionRunningFinish": "Sesión en curso: toca para finalizar",
+  "shellBackToSession": "Volver a tu sesión: {activity}",
+  "initFailedTitle": "OpenStrap no pudo iniciarse",
+  "initFailedBody": "Tus datos siguen en este dispositivo; no se ha borrado nada. Falla un paso del inicio y fallará igual cada vez que abras la app hasta que se corrija.",
+  "initFailedNoError": "No se registró ningún error."
 }

@@ -5187,5 +5187,11 @@
   "wrapComebacksEnd": "{n, plural, one{ritorno} other{ritorni}}",
   "wrapLongestShort": "allenamento più lungo",
   "wrapCountIn": "{kind, select, run{{n, plural, one{corsa in\n{span}} other{corse in\n{span}}}} ride{{n, plural, one{uscita in bici in\n{span}} other{uscite in bici in\n{span}}}} swim{{n, plural, one{nuotata in\n{span}} other{nuotate in\n{span}}}} walk{{n, plural, one{camminata in\n{span}} other{camminate in\n{span}}}} dog{{n, plural, one{giro col cane in\n{span}} other{giri col cane in\n{span}}}} other{{n, plural, one{allenamento in\n{span}} other{allenamenti in\n{span}}}}}",
-  "wrapYearHead": "{x} nel {year}"
+  "wrapYearHead": "{x} nel {year}",
+  "shellSessionRunning": "Sessione in corso",
+  "shellSessionRunningFinish": "Sessione in corso: tocca per terminare",
+  "shellBackToSession": "Torna alla sessione: {activity}",
+  "initFailedTitle": "Impossibile avviare OpenStrap",
+  "initFailedBody": "I tuoi dati sono ancora su questo dispositivo, non è stato eliminato nulla. Un passaggio dell’avvio non riesce e continuerà a non riuscire a ogni apertura finché non viene corretto.",
+  "initFailedNoError": "Nessun errore registrato."
 }

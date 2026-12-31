@@ -5187,5 +5187,11 @@
   "wrapComebacksEnd": "{n, plural, one{Comeback} other{Comebacks}}",
   "wrapLongestShort": "längstes Workout",
   "wrapCountIn": "{kind, select, run{{n, plural, one{Lauf in\n{span}} other{Läufe in\n{span}}}} ride{{n, plural, one{Radfahrt in\n{span}} other{Radfahrten in\n{span}}}} swim{{n, plural, one{Mal schwimmen in\n{span}} other{Mal schwimmen in\n{span}}}} walk{{n, plural, one{Spaziergang in\n{span}} other{Spaziergänge in\n{span}}}} dog{{n, plural, one{Hunderunde in\n{span}} other{Hunderunden in\n{span}}}} other{{n, plural, one{Workout in\n{span}} other{Workouts in\n{span}}}}}",
-  "wrapYearHead": "{x} in {year}"
+  "wrapYearHead": "{x} in {year}",
+  "shellSessionRunning": "Training läuft",
+  "shellSessionRunningFinish": "Training läuft – zum Beenden tippen",
+  "shellBackToSession": "Zurück zum laufenden Training: {activity}",
+  "initFailedTitle": "OpenStrap konnte nicht starten",
+  "initFailedBody": "Deine Daten sind noch auf diesem Gerät, es wurde nichts gelöscht. Ein Schritt beim Start schlägt fehl, und das passiert bei jedem Start wieder, bis der Fehler behoben ist.",
+  "initFailedNoError": "Es wurde kein Fehler aufgezeichnet."
 }

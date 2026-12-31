@@ -5187,5 +5187,11 @@
   "wrapComebacksEnd": "{n, plural, one{retour} other{retours}}",
   "wrapLongestShort": "plus longue séance",
   "wrapCountIn": "{kind, select, run{{n, plural, one{course en\n{span}} other{courses en\n{span}}}} ride{{n, plural, one{sortie vélo en\n{span}} other{sorties vélo en\n{span}}}} swim{{n, plural, one{séance de natation en\n{span}} other{séances de natation en\n{span}}}} walk{{n, plural, one{marche en\n{span}} other{marches en\n{span}}}} dog{{n, plural, one{balade avec le chien en\n{span}} other{balades avec le chien en\n{span}}}} other{{n, plural, one{séance en\n{span}} other{séances en\n{span}}}}}",
-  "wrapYearHead": "{x} en {year}"
+  "wrapYearHead": "{x} en {year}",
+  "shellSessionRunning": "Séance en cours",
+  "shellSessionRunningFinish": "Séance en cours : touchez pour terminer",
+  "shellBackToSession": "Revenir à votre séance : {activity}",
+  "initFailedTitle": "OpenStrap n’a pas pu démarrer",
+  "initFailedBody": "Vos données sont toujours sur cet appareil, rien n’a été supprimé. Une étape du démarrage échoue, et elle échouera de la même façon à chaque lancement jusqu’à ce qu’elle soit corrigée.",
+  "initFailedNoError": "Aucune erreur n’a été enregistrée."
 }

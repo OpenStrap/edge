@@ -432,9 +432,11 @@ class CoachActions {
       }
       // The store clamps to 0..max; refuse instead so the confirmed number is
       // the stored one.
-      if (v < 0 || v > spec.max) {
+      // A 1-5 rating has no zero; a yes/no habit is a rating with max 1.
+      final min = spec.isRating && spec.max > 1 ? 1 : 0;
+      if (v < min || v > spec.max) {
         throw CoachActionError(
-          'Field "$key" must be between 0 and ${spec.max % 1 == 0 ? spec.max.toInt() : spec.max}; got $v.',
+          'Field "$key" must be between $min and ${spec.max % 1 == 0 ? spec.max.toInt() : spec.max}; got $v.',
         );
       }
       updates[key] = JournalMetricValue(
