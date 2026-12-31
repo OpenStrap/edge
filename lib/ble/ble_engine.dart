@@ -1559,6 +1559,10 @@ class BleEngine {
   /// cancel it.
   int _osArmSeq = 0;
 
+  /// The wait on the current arm and the band it is for, so a direct connect
+  /// that fails (and cancels the pending connect on its way out) can end it.
+  ({String remoteId, Completer<bool> done})? _osWait;
+
   /// Upper bounds on the two platform calls made under the op lock. They are
   /// chained on one queue, so a call that never returns would hold every later
   /// transport operation behind it, reconnects included.
@@ -1651,6 +1655,7 @@ class BleEngine {
     _log('OS autoConnect armed for $remoteId — waiting (max '
         '${wait.inMinutes} min) for the band to reappear.');
     final done = Completer<bool>();
+    _osWait = (remoteId: remoteId, done: done);
     final sub = device.connectionState.listen((s) {
       if (s == BluetoothConnectionState.connected && !done.isCompleted) {
         done.complete(true);
@@ -1665,6 +1670,7 @@ class BleEngine {
       if (!done.isCompleted) done.complete(false);
     });
     final ok = await done.future;
+    if (identical(_osWait?.done, done)) _osWait = null;
     await sub.cancel();
     poll.cancel();
     deadline.cancel();
@@ -1685,8 +1691,8 @@ class BleEngine {
       _log(cancelled
           ? 'OS autoConnect window ended without a link after ${waited}s '
               '— cancelled.'
-          : 'OS autoConnect window of a superseded loop ended after '
-              '${waited}s — a newer arm is live, not cancelling it.');
+          : 'OS autoConnect window ended after ${waited}s — its arm was '
+              'already cancelled or replaced, nothing to cancel.');
     } else {
       _log('OS autoConnect completed — running the normal setup path.');
     }
@@ -3048,7 +3054,9 @@ class BleEngine {
     // Any prior session is dead to us now — tear it down before a new one.
     await _teardownSession(intentional: true);
     try {
-      return await _doConnect(device, generationHint: generationHint);
+      final ok = await _doConnect(device, generationHint: generationHint);
+      if (!ok) _endOsWait(device.remoteId.str);
+      return ok;
     } catch (e) {
       // _doConnect guards its own known failure modes, but anything thrown
       // OUTSIDE those guards (e.g. the connectionState subscription setup, which
@@ -3059,9 +3067,23 @@ class BleEngine {
       // one failure exit.
       _log('connect failed (unhandled): $e');
       await _failConnect();
+      _endOsWait(device.remoteId.str);
       return false;
     }
   });
+
+  /// A failed direct connect disconnects the device, which also drops an armed
+  /// OS pending connect for it. End the wait on that arm so the reconnect loop
+  /// arms again now, not when the window runs out. The arm is spent, so the
+  /// wait must not send a disconnect of its own: it could hit a newer link.
+  void _endOsWait(String remoteId) {
+    final wait = _osWait;
+    if (wait == null || wait.remoteId != remoteId || wait.done.isCompleted) {
+      return;
+    }
+    _osArmSeq++;
+    wait.done.complete(false);
+  }
 
   /// Common exit for every failed-connect path: tear the half-built session
   /// down, drop to `idle`, AND RELEASE THE BAND CLAIM.
@@ -3134,6 +3156,11 @@ class BleEngine {
       // silently forever against a stack that will never answer.
       final blocker = classifyBleBlocker(error: e);
       if (blocker != null) _noteBlocker(blocker);
+      if (e is FlutterBluePlusException &&
+          isPeerPairingRemoved(
+              apple: e.platform == ErrorPlatform.apple, code: e.code)) {
+        _recordBondRefusal();
+      }
       _log('connect failed: $e');
       await _failConnect();
       return false;
@@ -4993,6 +5020,11 @@ class BleEngine {
       _feedReconnectDetectors(
         timedOut: isTimeoutDisconnect(reason?.description),
       );
+      if (isPeerPairingRemoved(
+          apple: reason?.platform == ErrorPlatform.apple,
+          code: reason?.code)) {
+        _recordBondRefusal();
+      }
       _log('Link down (reason=${reason?.description ?? "unknown"}).');
     }
     // The caller (AppState) listens for the 'disconnected' phase to drive its
@@ -8374,7 +8406,8 @@ class BleEngine {
     // same reason.
     if (_emptySync.recordCompletedSync(
       bankedSensorRecords: banked,
-      consoleOnly: !banked,
+      // Off the wrist the band records nothing, so an empty offload is normal.
+      consoleOnly: !banked && state.wristOn != false,
     )) {
       state.syncClockLost = true;
       onState(state);

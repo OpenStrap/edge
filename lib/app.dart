@@ -206,7 +206,8 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // repository read) and it is what stops a week-old readiness sitting on
       // a lock screen looking current.
       unawaited(WidgetService.refresh(app.repo));
-      if (app.isPaired) app.openSession();
+      // Also with no band paired: it lifts the background hold on derivation.
+      app.openSession();
       app.startScaleWatcher();
     } else if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||

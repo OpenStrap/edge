@@ -712,20 +712,22 @@ class SyncController {
     bool foreground = true,
     void Function(Future<SyncReport>)? onBurst,
   }) async {
-    if (paired == null) return;
     // Returning to the foreground with the connection still alive (kept during
     // background): don't tear it down and reconnect — just reclaim ownership.
     final wasBackground = background;
     // Applied even when a session is already in flight: a background
     // Shortcut's openSession(foreground: false) can hold busy while the user
-    // opens the app, and nothing else clears background. Back in the
-    // foreground with an OS CPU/memory budget again — let the scheduler drain
-    // any derive jobs that queued (durably) while backgrounded.
+    // opens the app, and nothing else clears background. Applied with no band
+    // paired too: pauseForBackground sets it for everyone, and a ring's or the
+    // phone's rows are derived by the same scheduler. Back in the foreground
+    // with an OS CPU/memory budget again — let the scheduler drain any derive
+    // jobs that queued (durably) while backgrounded.
     if (foreground) {
       background = false;
       engine.setBackground(false);
       _scheduler.setBackground(false);
     }
+    if (paired == null) return;
     if (busy) {
       if (foreground && wasBackground) {
         _nudgeLive();

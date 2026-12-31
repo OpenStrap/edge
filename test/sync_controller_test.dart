@@ -345,6 +345,16 @@ void main() {
   });
 
   group('openSession and the busy early return', () {
+    test('with no band paired, coming back still lifts the background hold on '
+        'derivation', _rigCase((r, timers) async {
+      r.c.background = true;
+      await r.c.openSession();
+      expect(r.c.background, isFalse);
+      expect(r.trace, ['setBackground:false', 'sched.background:false']);
+      expect(r.c.busy, isFalse);
+      expect(BandOwnership.owner, isNull);
+    }, paired: false));
+
     test('the foreground flip lands before the busy return, with the nudge',
         _rigCase((r, timers) async {
       r.c.background = true;
@@ -393,14 +403,6 @@ void main() {
         'lease-',
       ]);
     }));
-
-    test('unpaired: nothing happens, not even the foreground flip',
-        _rigCase((r, timers) async {
-      r.c.background = true;
-      await r.c.openSession();
-      expect(r.c.background, isTrue);
-      expect(r.trace, isEmpty);
-    }, paired: false));
   });
 
   group('the band lease against connect and disconnect', () {

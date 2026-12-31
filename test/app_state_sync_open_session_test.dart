@@ -28,11 +28,11 @@ void main() {
   tearDown(() => deriveDbTearDown(_db));
 
   group('guards', () {
-    test('no paired band: nothing is touched, nothing notifies',
+    test('no paired band: only the foreground flip, nothing notifies',
         syncCase((rig, timers) async {
       final ticks = TickCounter(rig.app);
       await rig.app.openSession();
-      expect(_ev(rig), isEmpty);
+      expect(_ev(rig), ['setBackground:false']);
       expect(ticks.ticks, 0);
       expect(BandOwnership.foregroundIntent, isFalse);
       expect(BandOwnership.owner, isNull);
