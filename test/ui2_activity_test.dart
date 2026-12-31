@@ -2252,6 +2252,7 @@ void main() {
           Brightness.light,
           1.0));
       await tester.pump();
+      expect(find.textContaining('0.00'), findsNothing);
       await tester.tap(find.bySemanticsLabel('Finish session'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));

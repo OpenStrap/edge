@@ -999,6 +999,7 @@ class ActivityResult {
     List<KmSplit>? splits,
     List<KmSplit>? splitsMi,
     StrengthLog? strength,
+    List<IntervalRound>? rounds,
   }) =>
       ActivityResult(
         activity,
@@ -1042,7 +1043,7 @@ class ActivityResult {
         lapSecs: lapSecs,
         poolLengthM: poolLengthM,
         stroke: stroke,
-        rounds: rounds,
+        rounds: rounds ?? this.rounds,
         poses: poses,
         breathsPerMin: breathsPerMin,
         gameScore: gameScore,

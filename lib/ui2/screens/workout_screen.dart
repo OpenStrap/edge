@@ -2190,9 +2190,19 @@ Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
   // what TS-09's rating is written against. A draft that never reached the
   // database keeps a null id and is never offered the prompt. The clock is the
   // stop's, not this screen's: the two differ when it was ended elsewhere.
+  // So are the rounds: a screen woken after a lock-screen Finish has counted
+  // on past it.
+  final ran = session?.elapsed.inSeconds;
+  final rounds = draft.rounds;
   draft = draft.copyWith(
       sessionId: id,
       duration: session?.elapsed,
+      rounds: ran == null || rounds.isEmpty
+          ? null
+          : rounds
+              .take(ran ~/
+                  math.max(1, rounds.first.workSec + rounds.first.restSec))
+              .toList(),
       steps: (row?['steps'] as num?)?.toInt());
 
   // A pack weight corrected on the row while the session was live is newer

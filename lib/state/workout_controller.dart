@@ -1496,6 +1496,13 @@ class WorkoutController {
     // The draft (and its pause) belongs to this session. Ended from the Live
     // Activity or a double-tap, a paused draft used to outlive it and freeze
     // the next session's tick.
+    // Its clock stops at the stop: a live screen still open on it builds the
+    // summary from that clock, and a lock-screen Finish can be hours old.
+    final draft = LiveDraft.current;
+    final stoppedAt = DateTime.fromMillisecondsSinceEpoch(stopMs);
+    if (draft != null && (draft.pausedAt?.isAfter(stoppedAt) ?? true)) {
+      draft.pausedAt = stoppedAt;
+    }
     LiveDraft.clear();
     _resetWorkoutStepState();
     _zoneAlert = null;

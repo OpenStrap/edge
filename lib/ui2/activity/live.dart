@@ -1386,7 +1386,8 @@ int? _kcal(Activity a, LiveFeed feed, double? weightKg, int elapsed) =>
 List<Widget> _distanceStats(BuildContext ctx, P p, LiveFeed f, Activity a,
     double? weightKg, int elapsed, LiveSplitView sp) {
   final u = unitsOf(ctx);
-  final km = f.distanceKm;
+  // A recorder with no accepted fix reads 0: not measured yet, so not drawn.
+  final km = f.distanceKm == 0 && f.points.length < 2 ? null : f.distanceKm;
   final meters = km == null ? null : km * 1000;
   final value = meters == null
       ? null
