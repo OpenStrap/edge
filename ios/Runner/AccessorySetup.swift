@@ -108,7 +108,8 @@ enum AccessorySetup {
             // name it advertises and the label its approval was made under.
             Impl.shared.showSensorPicker(services: services,
                                          name: args["name"] as? String,
-                                         label: args["label"] as? String, reply)
+                                         label: args["label"] as? String,
+                                         skip: args["skip"] as? [String] ?? [], reply)
             return
           }
           let addAnother = (call.arguments as? Bool) ?? false
@@ -426,16 +427,18 @@ private final class Impl {
   /// straight to the existing Dart pairing step.
   ///
   /// Already approved → its id comes back with no sheet, like the band picker's early
-  /// return. Every service must be declared under `OSAskSensorServices`; anything else
+  /// return, unless it is in [skip] (a sensor the user forgot): then the sheet opens, so a
+  /// different one can be paired. The approval itself is never revoked for that. Every service must be declared under `OSAskSensorServices`; anything else
   /// is refused here rather than handed to ASK, whose descriptor validation traps.
   func showSensorPicker(services: [String],
                         name: String? = nil,
                         label: String? = nil,
+                        skip: [String] = [],
                         _ completion: @escaping (Result<String, PickerError>) -> Void) {
     // Same as showPicker: the already-approved check needs the activated accessory list.
     whenActivated({ [weak self] in
       self?.showSensorPickerActivated(services: services, name: name, label: label,
-                                      completion)
+                                      skip: Set(skip.map { $0.uppercased() }), completion)
     }, timedOut: {
       completion(.failure(PickerError(message: "Accessory setup is not ready yet. Try again.")))
     })
@@ -444,6 +447,7 @@ private final class Impl {
   private func showSensorPickerActivated(services: [String],
                                          name: String?,
                                          label: String?,
+                                         skip: Set<String>,
                                          _ completion: @escaping (Result<String, PickerError>) -> Void) {
     let wanted = Set(services.map { $0.uppercased() })
     guard !wanted.isEmpty, wanted.isSubset(of: sensorServices) else {
@@ -458,6 +462,9 @@ private final class Impl {
     // label of the sensor it shares the service with.
     if let existing = session.accessories.first(where: { a in
       guard let svc = service(of: a), wanted.contains(svc) else { return false }
+      if let id = a.bluetoothIdentifier?.uuidString.uppercased(), skip.contains(id) {
+        return false
+      }
       if name == nil { return a.descriptor.bluetoothNameSubstring == nil }
       return a.displayName == label
     }), let id = existing.bluetoothIdentifier?.uuidString.uppercased() {

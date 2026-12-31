@@ -10,6 +10,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/accessory_setup.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
+import 'package:openstrap_edge/ble/hrs_link.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +57,49 @@ void main() {
       AccessorySetup.showSensorPicker([kOura.service]),
       throwsA(isA<Exception>()),
     );
+  });
+
+  test('a forgotten strap does not block a new one, and can come back',
+      () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    await LocalDb.close();
+    LocalDb.dbName = 'ask_forgotten_test.db';
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+    addTearDown(LocalDb.close);
+    const old = 'AAAAAAAA-0000-0000-0000-000000000001';
+    const other = 'AAAAAAAA-0000-0000-0000-000000000002';
+    Future<void> pair(String remote) => LocalDb.upsertDevice(
+        id: 'hrs-${remote.substring(35)}',
+        adapterId: kBleHrs.id,
+        remoteId: remote);
+    Object? skipped() => (calls.last.arguments as Map)['skip'];
+
+    await pair(old);
+    reply = old;
+    await AccessorySetup.pickSensor(kBleHrs);
+    expect(skipped(), isNull, reason: 'nothing forgotten: as before');
+
+    await HrsLink.forgetDevice('hrs-1');
+    expect(calls.where((c) => c.method == 'removeSensor'), isEmpty);
+    reply = other;
+    expect(await AccessorySetup.pickSensor(kBleHrs), other);
+    expect(skipped(), [old]);
+    await pair(other);
+
+    // Now the forgotten one again. The sheet may not list it, so a sheet
+    // closed with no pick makes the next try return it.
+    reply = null;
+    await expectLater(AccessorySetup.pickSensor(kBleHrs), throwsException);
+    expect(skipped(), [old, other]);
+    final asked = calls.length;
+    expect(await AccessorySetup.pickSensor(kBleHrs), old);
+    expect(calls, hasLength(asked), reason: 'no sheet this time');
+    // And the try after that is a sheet again.
+    reply = other;
+    await AccessorySetup.pickSensor(kBleHrs);
+    expect(skipped(), [old, other]);
   });
 
   test('forgetting a sensor drops its approval by uppercased id', () async {

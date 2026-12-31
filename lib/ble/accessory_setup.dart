@@ -16,9 +16,12 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import 'adapters/_registry.dart' show plistUuid;
+import '../data/db.dart' show LocalDb;
+import 'adapters/_registry.dart'
+    show BandEntry, kAskSharedServiceNames, plistUuid;
 
 class AccessorySetup {
   static const _ch = MethodChannel('openstrap/accessory_setup');
@@ -88,17 +91,83 @@ class AccessorySetup {
   /// shares its service with another: the sheet lists only devices with that
   /// name, and an earlier approval is reused only if it was made under
   /// [label]. With no [name], an approval made with one is never reused.
+  ///
+  /// [skip]: approved ids that must not be handed back without the sheet.
   static Future<String> showSensorPicker(List<String> services,
-      {String? name, String? label}) async {
+      {String? name, String? label, List<String> skip = const []}) async {
     final id = await _ch.invokeMethod<String>('showPicker', <String, Object>{
       'services': [for (final s in services) plistUuid(s)],
       'name': ?name,
       'label': ?label,
+      if (skip.isNotEmpty) 'skip': skip,
     });
     if (id == null || id.isEmpty) {
       throw Exception('Pairing cancelled.');
     }
     return id;
+  }
+
+  static String _forgottenCursor(String adapterId) =>
+      'ask_forgotten:$adapterId';
+
+  static Future<List<String>> _forgotten(String adapterId) async => [
+        for (final id
+            in (await LocalDb.getCursor(_forgottenCursor(adapterId)) ?? '')
+                .split(','))
+          if (id.isNotEmpty) id,
+      ];
+
+  /// Remember that the user forgot this sensor. Its approval stays (see
+  /// [removeSensor] for why), so [pickSensor] has to know not to hand it back
+  /// as the answer to "pair a new one". Best-effort: never fails a forget.
+  static Future<void> noteForgotten(String? adapterId, String? remoteId) async {
+    if (adapterId == null || remoteId == null || remoteId.isEmpty) return;
+    try {
+      final id = remoteId.toUpperCase();
+      final ids = (await _forgotten(adapterId))
+        ..remove(id)
+        ..add(id);
+      await LocalDb.setCursor(_forgottenCursor(adapterId), ids.join(','));
+    } catch (e) {
+      debugPrint('[ask] could not record a forgotten sensor: $e');
+    }
+  }
+
+  /// Kinds of sensor whose last sheet, opened past a forgotten one, ended with
+  /// nothing picked.
+  static final Set<String> _sheetEmpty = {};
+
+  /// [showSensorPicker] for [entry], opening the sheet when the approved
+  /// sensor is one the user forgot, so a different one can be paired.
+  ///
+  /// The sheet may not list a sensor that is already approved, so the
+  /// forgotten one must stay reachable too: after a sheet that ended with no
+  /// pick, the next call returns a forgotten sensor, and the one after that
+  /// opens the sheet again.
+  static Future<String> pickSensor(BandEntry entry) async {
+    final paired = {
+      for (final r in await LocalDb.deviceRows())
+        if (r['adapter_id'] == entry.id)
+          ((r['remote_id'] as String?) ?? '').toUpperCase(),
+    }..remove('');
+    final forgotten = [
+      for (final id in await _forgotten(entry.id))
+        if (!paired.contains(id)) id,
+    ];
+    if (_sheetEmpty.remove(entry.id) && forgotten.isNotEmpty) {
+      // To the back of the list, so two forgotten sensors take turns.
+      await noteForgotten(entry.id, forgotten.first);
+      return forgotten.first;
+    }
+    try {
+      return await showSensorPicker([entry.service],
+          name: kAskSharedServiceNames[entry.id],
+          label: entry.label,
+          skip: forgotten.isEmpty ? const [] : [...forgotten, ...paired]);
+    } catch (_) {
+      if (forgotten.isNotEmpty) _sheetEmpty.add(entry.id);
+      rethrow;
+    }
   }
 
   /// Drop the ASK approval of sensor [id], so pairing that kind of sensor again

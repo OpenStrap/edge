@@ -229,6 +229,41 @@ Future<Map<String, Object?>?> pairedRowOf(String adapterId) async {
   return newest;
 }
 
+String _sensorPairedCursor(String adapterId) => 'sensor_paired:$adapterId';
+
+/// The user just paired (or re-paired) workout sensor [id]: it is the newest
+/// one of its kind until another of them records something. A re-pair does not
+/// move the row's `last_seen`, which only says when data last arrived.
+Future<void> noteSensorPaired(String id, String adapterId) => LocalDb.setCursor(
+    _sensorPairedCursor(adapterId),
+    '${DateTime.now().millisecondsSinceEpoch ~/ 1000} $id');
+
+/// The paired workout sensor of [adapterId] to connect next: the newest one,
+/// or, when [failed] just did not connect, the next one after it (back to the
+/// newest after the last), so a strap left at home does not block the other.
+Future<Map<String, Object?>?> nextSensorRow(String adapterId,
+    {String? failed}) async {
+  final rows = [
+    for (final r in await LocalDb.deviceRows())
+      // A restored row has no handle until it is paired again.
+      if (r['adapter_id'] == adapterId &&
+          ((r['remote_id'] as String?) ?? '').isNotEmpty)
+        r,
+  ];
+  if (rows.isEmpty) return null;
+  final note =
+      (await LocalDb.getCursor(_sensorPairedCursor(adapterId)))?.split(' ');
+  if (note != null && note.length == 2) {
+    final at = int.tryParse(note[0]) ?? 0;
+    final i = rows.indexWhere((r) => r['id'] == note[1]);
+    if (i > 0 && (rows.first['last_seen'] as num) <= at) {
+      rows.insert(0, rows.removeAt(i));
+    }
+  }
+  // Not found (or nothing failed) is -1, so the newest.
+  return rows[(rows.indexWhere((r) => r['id'] == failed) + 1) % rows.length];
+}
+
 /// The active wearable as (device id, adapter id) when one is chosen AND its
 /// adapter's flag is on; null otherwise, which is every WHOOP-only install.
 Future<(String, String)?> activeWearable() async {
