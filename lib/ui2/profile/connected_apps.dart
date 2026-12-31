@@ -249,7 +249,10 @@ class _ConnectedAppsState extends State<ConnectedApps> {
 
   // ── weather / calendar ────────────────────────────────────────────────────
   Future<void> _tapWeather() => _run(() async {
-        if (!_weather && await GpsSource.ensurePermission() != GpsPermissionStatus.granted) {
+        // An approximate location is enough for the weather.
+        if (!_weather &&
+            !const {GpsPermissionStatus.granted, GpsPermissionStatus.approximate}
+                .contains(await GpsSource.ensurePermission())) {
           if (!mounted) return;
           _say(AppLocalizations.of(context)?.connectedAppsWeatherNeedsLocation ??
               'Weather needs location access. Allow it in the phone settings.');

@@ -2210,6 +2210,7 @@
   "activityLiveWarmupBody": "Aus der Ruhe innerhalb weniger Minuten in einen harten Bereich: etwas langsamer machen, bis sich der Puls beruhigt.",
   "activityLiveNoHrYetTitle": "Noch keine Herzfrequenz",
   "activityLiveNoneYet": "Noch keiner",
+  "activityLiveNoRouteApproximateTitle": "Keine Route: genauer Standort ausgeschaltet",
   "activityLiveNoRouteFailedBody": "Dein Smartphone konnte deinen Standort nicht ermitteln.",
   "activityLiveNoRouteFailedTitle": "Keine Route: Standort nicht verfügbar",
   "activityLiveNoRouteNotAllowedTitle": "Keine Route: Standort nicht erlaubt",

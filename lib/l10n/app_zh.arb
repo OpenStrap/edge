@@ -2126,6 +2126,7 @@
   "activityLiveWarmupBody": "你在几分钟内从静息直接进入了高强度区间。先放慢一点，让心率稳定下来。",
   "activityLiveNoHrYetTitle": "暂无心率",
   "activityLiveNoneYet": "暂无记录",
+  "activityLiveNoRouteApproximateTitle": "无路线：精确定位已关闭",
   "activityLiveNoRouteFailedBody": "手机无法获取你的位置。",
   "activityLiveNoRouteFailedTitle": "无路线：定位失败",
   "activityLiveNoRouteNotAllowedTitle": "无路线：定位未被允许",

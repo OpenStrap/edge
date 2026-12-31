@@ -2126,6 +2126,7 @@
   "activityLiveWarmupBody": "आप कुछ ही मिनटों में आराम से तेज़ ज़ोन में पहुँच गए। थोड़ा धीमे हो जाएँ और हृदय गति को स्थिर होने दें।",
   "activityLiveNoHrYetTitle": "अभी तक हृदय गति नहीं",
   "activityLiveNoneYet": "अभी तक कोई नहीं",
+  "activityLiveNoRouteApproximateTitle": "कोई रूट नहीं: सटीक लोकेशन बंद है",
   "activityLiveNoRouteFailedBody": "आपका फोन आपकी लोकेशन नहीं पा सका।",
   "activityLiveNoRouteFailedTitle": "कोई रूट नहीं: लोकेशन विफल",
   "activityLiveNoRouteNotAllowedTitle": "कोई रूट नहीं: लोकेशन की अनुमति नहीं",

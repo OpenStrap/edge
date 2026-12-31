@@ -5107,6 +5107,7 @@
   "activityLiveWarmupBody": "За несколько минут вы перешли от покоя в тяжёлую зону. Сбавьте темп и дайте пульсу успокоиться.",
   "activityLiveNoHrYetTitle": "Пульс пока не получен",
   "activityLiveNoneYet": "Пока нет",
+  "activityLiveNoRouteApproximateTitle": "Нет маршрута: точная геолокация выключена",
   "activityLiveNoRouteFailedBody": "Телефон не смог определить ваше местоположение.",
   "activityLiveNoRouteFailedTitle": "Нет маршрута: ошибка геолокации",
   "activityLiveNoRouteNotAllowedTitle": "Нет маршрута: геолокация запрещена",

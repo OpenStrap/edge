@@ -1351,6 +1351,14 @@ Widget? _routeIssueCard(
         onFix: onFix,
         icon: LucideIcons.mapPin,
       ),
+    GpsPermissionStatus.approximate => StatusCard(
+        l?.activityLiveNoRouteApproximateTitle ??
+            'No route: precise location is off',
+        '',
+        fix: l?.activityLiveOpenSettings ?? 'Open Settings',
+        onFix: onFix,
+        icon: LucideIcons.mapPin,
+      ),
     // `granted` cannot reach here: it is never stored as an issue.
     _ => StatusCard(
         l?.activityLiveNoRouteFailedTitle ?? 'No route: location failed',

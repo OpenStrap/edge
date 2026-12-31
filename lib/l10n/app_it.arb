@@ -2174,6 +2174,7 @@
   "activityLiveWarmupBody": "Sei passato dal riposo a una zona intensa in pochi minuti. Rallenta un po' e lascia che la frequenza cardiaca si stabilizzi.",
   "activityLiveNoHrYetTitle": "Ancora nessuna frequenza cardiaca",
   "activityLiveNoneYet": "Ancora nessuno",
+  "activityLiveNoRouteApproximateTitle": "Nessun percorso: la posizione precisa è disattivata",
   "activityLiveNoRouteFailedBody": "Il telefono non è riuscito a rilevare la tua posizione.",
   "activityLiveNoRouteFailedTitle": "Nessun percorso: posizione non riuscita",
   "activityLiveNoRouteNotAllowedTitle": "Nessun percorso: posizione non consentita",

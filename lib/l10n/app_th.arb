@@ -10344,6 +10344,10 @@
   "@activityLiveNoneYet": {
     "description": "Live strength screen: placeholder for a previous/best reference that has no data."
   },
+  "activityLiveNoRouteApproximateTitle": "ไม่มีเส้นทาง: ปิดตำแหน่งที่แม่นยำอยู่",
+  "@activityLiveNoRouteApproximateTitle": {
+    "description": "Live measured session: title when the app is allowed only an approximate location."
+  },
   "activityLiveNoRouteFailedBody": "โทรศัพท์ไม่สามารถหาตำแหน่งของคุณได้",
   "@activityLiveNoRouteFailedBody": {
     "description": "Live measured session: explanation when a GPS fix request errored out."

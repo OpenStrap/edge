@@ -12,6 +12,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/day_label.dart';
+import 'package:openstrap_edge/data/food_csv_import.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
 import 'package:openstrap_edge/data/off_lookup.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -119,6 +120,21 @@ void main() {
         isNot(contains('Food 0')));
     expect((await NutritionDb.recent(db, query: 'food 0')).single.label,
         'Food 0');
+  });
+
+  test('an import of an old log does not push out what was eaten today',
+      () async {
+    await NutritionDb.put(db, _e(NutritionDb.newId(), 'Porridge'));
+    await Future<void>.delayed(const Duration(milliseconds: 3));
+    await NutritionDb.put(db, _e(NutritionDb.newId(), 'Soup'));
+    await Future<void>.delayed(const Duration(milliseconds: 3));
+    const old = '2024-01-05';
+    for (var i = 0; i < 6; i++) {
+      await NutritionDb.put(
+          db, _e('${importedFoodIdPrefix(old)}_csv_$i', 'Old $i', date: old));
+    }
+    expect((await NutritionDb.recent(db, limit: 5)).take(2).map((e) => e.label),
+        ['Soup', 'Porridge']);
   });
 
   test('recent(query) reads % and _ as text, not wildcards', () async {

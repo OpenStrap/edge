@@ -2139,6 +2139,7 @@
   "activityLiveWarmupBody": "Você passou do repouso para uma zona intensa em poucos minutos. Diminua um pouco e deixe a frequência cardíaca se acomodar.",
   "activityLiveNoHrYetTitle": "Ainda sem frequência cardíaca",
   "activityLiveNoneYet": "Nenhuma ainda",
+  "activityLiveNoRouteApproximateTitle": "Sem percurso: a localização precisa está desativada",
   "activityLiveNoRouteFailedBody": "O celular não conseguiu obter sua localização.",
   "activityLiveNoRouteFailedTitle": "Sem percurso: a localização falhou",
   "activityLiveNoRouteNotAllowedTitle": "Sem percurso: localização não permitida",

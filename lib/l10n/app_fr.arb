@@ -2126,6 +2126,7 @@
   "activityLiveWarmupBody": "Passage du repos à une zone intense en quelques minutes. Ralentissez un peu, le temps que la fréquence cardiaque se stabilise.",
   "activityLiveNoHrYetTitle": "Pas encore de fréquence cardiaque",
   "activityLiveNoneYet": "Aucun pour l'instant",
+  "activityLiveNoRouteApproximateTitle": "Pas d'itinéraire : position exacte désactivée",
   "activityLiveNoRouteFailedBody": "Votre téléphone n’a pas pu obtenir votre position.",
   "activityLiveNoRouteFailedTitle": "Pas d'itinéraire : échec de localisation",
   "activityLiveNoRouteNotAllowedTitle": "Pas d'itinéraire : localisation non autorisée",

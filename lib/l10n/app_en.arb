@@ -10871,6 +10871,10 @@
   "@activityLiveNoneYet": {
     "description": "Live strength screen: placeholder for a previous/best reference that has no data."
   },
+  "activityLiveNoRouteApproximateTitle": "No route: precise location is off",
+  "@activityLiveNoRouteApproximateTitle": {
+    "description": "Live measured session: title when the app is allowed only an approximate location."
+  },
   "activityLiveNoRouteFailedBody": "Your phone could not get your location.",
   "@activityLiveNoRouteFailedBody": {
     "description": "Live measured session: explanation when a GPS fix request errored out."
