@@ -741,9 +741,17 @@ class PolarLoopAdapter extends BandAdapter {
   /// offset of its own start. Null when it could be either and they differ.
   int? _shiftOn(({int shift, bool utc, bool local}) clock, int startSec) {
     if (!clock.local) return 0;
-    // One whose start we noted: the phone may have changed zone since.
-    for (final (at, tz) in _starts) {
-      if ((startSec - tz * 60 - at).abs() <= 300) return -tz * 60;
+    // One whose start we noted: the phone may have changed zone since. Starts
+    // under two offsets can read the same, so the closest one, if it is clear.
+    final fits = [
+      for (final (at, tz) in _starts)
+        for (final shift in [-tz * 60, if (clock.utc) 0])
+          if ((startSec + shift - at).abs() <= 300)
+            ((startSec + shift - at).abs(), shift),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (fits.isNotEmpty) {
+      final (gap, shift) = fits.first;
+      return fits.any((f) => f.$2 != shift && f.$1 - gap < 30) ? null : shift;
     }
     final w = DateTime.fromMillisecondsSinceEpoch(startSec * 1000, isUtc: true);
     final tz =
