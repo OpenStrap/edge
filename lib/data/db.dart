@@ -854,8 +854,8 @@ class LocalDb {
   /// the band emits across the handshake — never from the link.
   static const String kPrimaryDeviceId = '';
 
-  /// Prefs key holding `[remoteId, wearing, wearing_set_ts]`: an explicit
-  /// wearing choice waiting for the next primary pairing to adopt it. A
+  /// Prefs key holding `[remoteId, wearing, wearing_set_ts]`, repeated once per
+  /// band: a wearing choice waiting for a primary pairing to adopt it. A
   /// forgotten band leaves its own remoteId; a restore onto an install with
   /// no band yet leaves `''`, which whichever band pairs next takes.
   static const String kPendingWornOnPref = 'paired_worn_on';

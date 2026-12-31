@@ -547,6 +547,42 @@ void main() {
     expect((await LocalDb.deviceRow())!['wearing_set_ts'], greaterThanOrEqualTo(t0));
   });
 
+  test('a band paired in between does not cost the first its wearing choice',
+      () async {
+    const a = 'AA:BB:CC:DD:EE:FF', b = '11:22:33:44:55:66';
+    await PairedDevice.save(a, null, generation: 'gen5');
+    await LocalDb.setDeviceWearing(Wearing.bicep);
+    await PairedDevice.clear();
+    await PairedDevice.save(b, null, generation: 'gen5');
+    final bTs = (await LocalDb.deviceRow())!['wearing_set_ts'];
+    await PairedDevice.clear();
+    await PairedDevice.save(a, null, generation: 'gen5');
+    expect(await LocalDb.deviceWearingRaw(), Wearing.bicep);
+    expect((await LocalDb.deviceRow())!['wearing_set_ts'], isNotNull);
+    // And the one in between keeps its own.
+    await PairedDevice.clear();
+    await PairedDevice.save(b, null, generation: 'gen5');
+    expect(await LocalDb.deviceWearingRaw(), Wearing.wrist);
+    expect((await LocalDb.deviceRow())!['wearing_set_ts'],
+        greaterThanOrEqualTo(bTs as int));
+  });
+
+  test('re-pairing the last band is no replacement when an older one left a '
+      'choice', () async {
+    const b = '11:22:33:44:55:66';
+    // An older build moved from an arm-worn band to this one without a stamp.
+    SharedPreferences.setMockInitialValues({
+      LocalDb.kPendingWornOnPref: [
+        'AA:BB:CC:DD:EE:FF', '${Wearing.bicep}', '1786000000',
+      ],
+    });
+    await LocalDb.upsertDevice(remoteId: b, adapterId: 'gen5');
+    await PairedDevice.clear();
+    await PairedDevice.save(b, null, generation: 'gen5');
+    expect(await LocalDb.deviceWearingRaw(), Wearing.wrist);
+    expect((await LocalDb.deviceRow())!['wearing_set_ts'], isNull);
+  });
+
   test('a wrist band replaced by a wrist band keeps its days calibrated',
       () async {
     await PairedDevice.save('AA:BB:CC:DD:EE:FF', null, generation: 'gen5');

@@ -44,10 +44,11 @@ class PairedDevice {
   /// of band, so this is what tells a new band from one gone silent.
   static const String kPairedAtMs = 'paired_at_ms';
 
-  /// `[remoteId, wearing, wearing_set_ts]` of a forgotten band's explicit
-  /// wearing choice, or a restored one (remoteId `''`, any band). NOT cleared
-  /// by [clear]: forget-and-re-pair the same band (the usual BLE fix) must not
-  /// silently reset it to the wrist DEFAULT.
+  /// One `[remoteId, wearing, wearing_set_ts]` after another, latest forgotten
+  /// band last: each forgotten band's wearing choice, or a restored one
+  /// (remoteId `''`, any band). NOT cleared by [clear]: forget-and-re-pair the
+  /// same band (the usual BLE fix) must not silently reset it to the wrist
+  /// DEFAULT, also when another band was paired in between.
   static const String _kWornOn = LocalDb.kPendingWornOnPref;
   static const String _kBandSince = LocalDb.kBandSincePref;
 
@@ -208,15 +209,22 @@ class PairedDevice {
       _kGeneration: prefs.getString(_kGeneration),
     };
     final worn = prefs.getStringList(_kWornOn);
-    final adopts = worn != null &&
-        worn.length == 3 &&
-        (worn[0] == remoteId || worn[0].isEmpty);
-    // A different band takes over, directly or after a forget (the forgotten
-    // band's explicit choice is then still waiting in the prefs).
+    final stash = _triples(worn);
+    final own = stash.where((t) => t[0] == remoteId).firstOrNull ??
+        stash.where((t) => t[0].isEmpty).firstOrNull;
+    final lastForgotten = stash.lastOrNull;
+    // The last band paired, which may have left no choice of its own.
+    final lastBand =
+        prefs.getStringList(_kBandSince)?.firstOrNull ?? lastForgotten?[0];
+    // A different band takes over, directly or after a forget (a forgotten
+    // band's choice is then still waiting in the prefs).
     final replaces = !sameDevice &&
-        (knownRemoteId != null || (worn?.length == 3 && !adopts));
+        (knownRemoteId != null ||
+            (lastForgotten != null &&
+                lastForgotten[0].isNotEmpty &&
+                lastBand != remoteId));
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final forgotten = replaces && row == null && worn?.length == 3 ? worn : null;
+    final forgotten = replaces && row == null ? lastForgotten : null;
     final prevWearing = (row?['wearing'] as num?)?.toInt() ??
         int.tryParse(forgotten?[1] ?? '');
     final prevSetTs = (row?['wearing_set_ts'] as num?)?.toInt() ??
@@ -264,15 +272,15 @@ class PairedDevice {
             'device',
             {
               'wearing': Wearing.wrist,
-              'wearing_set_ts': adopts ? null : stampFor(Wearing.wrist),
+              'wearing_set_ts': own != null ? null : stampFor(Wearing.wrist),
             },
             where: 'id = ?',
             whereArgs: [LocalDb.kPrimaryDeviceId],
           );
         }
-        if (adopts) {
-          final w = int.tryParse(worn[1]);
-          final ts = int.tryParse(worn[2]);
+        if (own != null) {
+          final w = int.tryParse(own[1]);
+          final ts = int.tryParse(own[2]);
           if (w != null && ts != null) {
             await LocalDb.adoptDeviceWearing(
               w,
@@ -281,7 +289,13 @@ class PairedDevice {
               txn,
             );
           }
-          await requireWrite(prefs.remove(_kWornOn));
+          final rest = [
+            for (final t in stash)
+              if (t[0] != remoteId && t[0].isNotEmpty) ...t,
+          ];
+          await requireWrite(rest.isEmpty
+              ? prefs.remove(_kWornOn)
+              : prefs.setStringList(_kWornOn, rest));
         }
         await requireWrite(putString(_kSerial, clean)); // never persist junk
         if (gen != null) {
@@ -326,6 +340,11 @@ class PairedDevice {
     }
   }
 
+  static List<List<String>> _triples(List<String>? worn) => [
+        for (var i = 0; i + 3 <= (worn?.length ?? 0); i += 3)
+          worn!.sublist(i, i + 3),
+      ];
+
   /// Forget the primary band. BOTH copies, or the mirror puts it straight back
   /// on the next launch — and the measurements it wrote are untouched, which is
   /// what the forget dialog promises.
@@ -343,10 +362,11 @@ class PairedDevice {
     final w = row?['wearing'];
     final ts = row?['wearing_set_ts'];
     if (rid != null && w is num && ts is num) {
-      await prefs.setStringList(
-        _kWornOn,
-        [rid, '${w.toInt()}', '${ts.toInt()}'],
-      );
+      await prefs.setStringList(_kWornOn, [
+        for (final t in _triples(prefs.getStringList(_kWornOn)))
+          if (t[0] != rid) ...t,
+        rid, '${w.toInt()}', '${ts.toInt()}',
+      ]);
     }
     if (rid != null && !prefs.containsKey(_kBandSince)) {
       await prefs.setStringList(_kBandSince, [rid, '0']);
