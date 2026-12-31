@@ -117,7 +117,11 @@ class IntervalsIcu extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Moves on every switch, so a load already running leaves the choice alone.
+  int _autoGen = 0;
+
   Future<void> setAutoPush(bool on) async {
+    _autoGen++;
     autoPush = on;
     notifyListeners();
     try {
@@ -148,11 +152,12 @@ class IntervalsIcu extends ChangeNotifier {
   Future<bool> load() async {
     SharedPreferences? prefs;
     bool? auto;
+    final autoGen = _autoGen;
     try {
       prefs = await SharedPreferences.getInstance();
       auto = prefs.getBool(_kAuto);
       // unset: keep the current value, the keychain may hold an opt-out
-      if (auto != null) autoPush = auto;
+      if (auto != null && autoGen == _autoGen) autoPush = auto;
     } catch (_) {}
     final gen = _authGen;
     try {
@@ -163,7 +168,7 @@ class IntervalsIcu extends ChangeNotifier {
         final off = await _secure.read(key: _kAutoOff, iOptions: _apple, mOptions: _macos);
         if (gen != _authGen) return true;
         // still unset: the user may have flipped the switch during the read
-        if (off != null && prefs?.getBool(_kAuto) == null) {
+        if (off != null && autoGen == _autoGen) {
           autoPush = false;
           // signOut drops the keychain copy, so this install needs its own
           await prefs?.setBool(_kAuto, false);
@@ -173,8 +178,8 @@ class IntervalsIcu extends ChangeNotifier {
       final j = jsonDecode(raw) as Map;
       _auth = IntervalsAuth(j['id'] as String, j['secret'] as String, apiKey: j['key'] == true);
       notifyListeners();
-      // turned off before the keychain copy existed
-      if (auto == false) await _storeAutoOff(true);
+      // turned off before the keychain copy existed, and not back on since
+      if (auto == false && autoGen == _autoGen) await _storeAutoOff(true);
       return true;
     } catch (e) {
       debugPrint('intervals.icu load failed: $e');
@@ -211,6 +216,14 @@ class IntervalsIcu extends ChangeNotifier {
     _auth = a;
     authFailed = false;
     notifyListeners();
+    // signOut dropped the keychain opt-out along with the old sign-in
+    if (!autoPush) {
+      try {
+        await _storeAutoOff(true);
+      } catch (e) {
+        debugPrint('intervals.icu auto-push opt-out not saved: $e');
+      }
+    }
   }
 
   Future<void> signOut() async {

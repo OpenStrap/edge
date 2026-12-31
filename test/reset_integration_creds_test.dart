@@ -5,6 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 // ignore: depend_on_referenced_packages
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:openstrap_edge/integrations/hue.dart';
 import 'package:openstrap_edge/integrations/intervals_icu.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -59,6 +61,25 @@ void main() {
       await again.load();
       expect(again.autoPush, isTrue);
     }
+  });
+
+  test('the opt-out is kept on reconnect, and a load does not undo an opt-in', () async {
+    FlutterSecureStorage.setMockInitialValues(
+        {'intervals_icu_auth': '{"id":"i1","secret":"s","key":true}'});
+    SharedPreferences.setMockInitialValues({'intervals_icu_auto_push': false});
+    const s = FlutterSecureStorage();
+    final ic = IntervalsIcu(client: MockClient((_) async => http.Response('{}', 200)));
+    await ic.load();
+    await ic.signOut();
+    expect(await s.read(key: 'intervals_icu_auto_off'), isNull);
+    await ic.saveApiKey('i1', 's');
+    expect(await s.read(key: 'intervals_icu_auto_off'), '1');
+
+    final loading = ic.load(); // reads the pref as off
+    await ic.setAutoPush(true);
+    await loading;
+    expect(ic.autoPush, isTrue);
+    expect(await s.read(key: 'intervals_icu_auto_off'), isNull);
   });
 
   test('a failed keychain read does not turn auto-push back on', () async {
