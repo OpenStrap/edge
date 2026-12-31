@@ -179,6 +179,45 @@ void main() {
     });
   });
 
+  group('windDownStands', () {
+    const prefs = NotificationPrefs(windDownEnabled: true);
+    int due(int d, int h, int m) =>
+        DateTime(2026, 4, d, h, m).millisecondsSinceEpoch ~/ 1000;
+    bool stands(int slot, int? dueSec, int h, int m,
+            {NotificationPrefs p = prefs}) =>
+        NotificationCenter.windDownStands(
+            p, slot, dueSec, DateTime(2026, 4, 15, h, m));
+    const slot = 21 * 60 + 30;
+
+    test('a pass just after the slot leaves tonight\'s alone', () {
+      expect(stands(slot, due(15, 21, 30), 21, 33), isTrue);
+      // A daily repeat first due days ago.
+      expect(stands(slot, due(12, 21, 30), 21, 33), isTrue);
+    });
+
+    test('a slot moved earlier does not drop tonight\'s later one', () {
+      expect(stands(slot, due(15, 21, 45), 21, 35), isTrue);
+      // Unless new quiet hours now cover it.
+      expect(
+          stands(20 * 60, due(15, 21, 30), 20, 5,
+              p: const NotificationPrefs(
+                  windDownEnabled: true, quietStartMin: 20 * 60 + 30)),
+          isFalse);
+    });
+
+    test('otherwise it is armed again', () {
+      expect(stands(slot, due(14, 21, 30), 9, 0), isFalse);
+      expect(stands(slot, due(16, 21, 0), 21, 40), isFalse);
+      expect(stands(slot, null, 21, 33), isFalse);
+      // 00:35, looked at in the afternoon.
+      expect(
+          stands(35, due(15, 0, 15), 15, 0,
+              p: const NotificationPrefs(
+                  windDownEnabled: true, quietEnabled: false)),
+          isFalse);
+    });
+  });
+
   group('alarmNightCheckSlot', () {
     test('off switch wins even with nothing armed for tonight', () {
       expect(
@@ -240,6 +279,19 @@ void main() {
     String ago(int back) => dayLabelBefore(today, back)!;
     String? find(List<Map<String, dynamic>> days) =>
         NotificationCenter.weeklyLookbackFinding(days, today: today);
+
+    test('last week\'s flags are not armed for the coming Sunday', () {
+      // Sunday 12 April 2026.
+      final days = [
+        _day(date: '2026-04-10', illness: true),
+        _day(date: '2026-04-12', illness: true),
+      ];
+      String? at(DateTime now) => NotificationCenter.weeklyLookbackFinding(days,
+          today: NotificationCenter.weeklyLookbackEnd(now));
+      expect(at(DateTime(2026, 4, 12, 17)), contains('×2'));
+      expect(at(DateTime(2026, 4, 13, 9)), isNull);
+      expect(at(DateTime(2026, 4, 11, 9)), contains('×2'));
+    });
 
     test('an empty week says nothing', () {
       expect(find(const []), isNull);

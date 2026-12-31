@@ -236,6 +236,20 @@ void main() {
       expect(e.shouldFireOs(_ev(NotifCategory.device, NotifPriority.normal),
           12 * 60), isFalse);
     });
+    test('alarm not confirmed is not silenced by the band alerts switch', () {
+      const off = NotificationPrefs(deviceEnabled: false);
+      NotificationEvent device(String? route) => NotificationEvent(
+            dedupeKey: 'alarm_latch_failed:1',
+            category: NotifCategory.device,
+            priority: NotifPriority.critical,
+            title: 't',
+            body: 'b',
+            date: '2026-06-27',
+            route: route,
+          );
+      expect(off.shouldFireOs(device(kRouteAlarm), 12 * 60), isTrue);
+      expect(off.shouldFireOs(device(null), 12 * 60), isFalse);
+    });
     test('the alarm is never silenced by quiet hours or a category switch', () {
       // It is armed FOR a time inside the quiet window, and its off switch is
       // cancelling it — not a preference the user can trip by accident.

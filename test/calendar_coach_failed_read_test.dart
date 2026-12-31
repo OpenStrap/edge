@@ -5,6 +5,7 @@ import 'package:device_calendar/device_calendar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/integrations/calendar.dart';
+import 'package:openstrap_edge/notify/notification_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Fake implements DeviceCalendarPlugin {
@@ -69,13 +70,31 @@ void main() {
     expect(json(9), isNot(contains('end_date')));
   });
 
+  // Before the tests below, which swap the zone database themselves.
+  test('using the calendar keeps zones the plugin does not know', () async {
+    const zones = MethodChannel('flutter_timezone');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(zones, (_) async => 'Asia/Calcutta');
+    messenger.setMockMethodCallHandler(DeviceCalendarPlugin.channel,
+        (c) async => c.method == 'retrieveCalendars' ? '[]' : true);
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(zones, null);
+      messenger.setMockMethodCallHandler(DeviceCalendarPlugin.channel, null);
+    });
+    await NotificationService.instance.ensureTimezone();
+    expect(await setCalendarEnabled(true), isTrue);
+    expect(await calendarForCoach(), contains('"events":[]'));
+    await NotificationService.instance.ensureTimezone();
+    expect(local.name, 'Asia/Calcutta');
+  });
+
   for (final zone in ['America/Los_Angeles', 'Asia/Kolkata']) {
     test('a one-day ios all-day event stays on its own day in $zone', () async {
       const channel = MethodChannel('flutter_timezone');
       final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (_) async => zone);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-      // Loads the zones and, as in the app, leaves the local zone on UTC.
+      // Loads the zones and leaves the local zone on UTC.
       DeviceCalendarPlugin();
       final loc = getLocation(zone);
       final cals = Result<UnmodifiableListView<Calendar>>()..data = UnmodifiableListView([Calendar(id: 'a', name: 'Work')]);

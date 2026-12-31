@@ -304,9 +304,9 @@ class NotificationCenter {
         checkInMin != null &&
         checkInMin <= passMin &&
         checkInCameToday(checkInDue, passNow);
-    // Both re-arm for a later day under the same id, which would replace one
+    // Re-arms for a later day under the same id, which would replace one
     // that is still pending. An unreadable list counts as pending.
-    final pending = weeklyPast || checkInPast ? await svc.pendingIds() : null;
+    final pending = checkInPast ? await svc.pendingIds() : null;
     bool stillPending(int id) => pending == null || pending.contains(id);
     if (!weeklyPast) await svc.cancel(NotificationService.idWeeklyRecap);
     // The night-check is decided fresh on every call (armedTonight is always a
@@ -324,6 +324,7 @@ class NotificationCenter {
     final windDownMin = windDownSlot(prefs, bedtimeMinOfDay);
     if (windDownMin == null) {
       await svc.cancel(NotificationService.idWindDown);
+      await _noteArmed(NotificationService.idWindDown, null);
       // The bridge holds its own copy of the wind-down: cancel that too.
       unawaited(hueWindDownAt(null));
     }
@@ -427,8 +428,9 @@ class NotificationCenter {
             1000,
     });
     final water = waterPlan.arm;
-    final armWeekly = wantWeekly &&
-        !(weeklyPast && stillPending(NotificationService.idWeeklyRecap));
+    // After Sunday's slot the next one is a week away, and this finding would
+    // be last week's by then. Monday's pass arms the new week.
+    final armWeekly = wantWeekly && !weeklyPast;
     final now = DateTime.now();
     final checkIn = checkInDoneToday == null ||
             (checkInPast &&
@@ -458,7 +460,14 @@ class NotificationCenter {
       await _armWeeklyLookback(svc, weeklyFinding);
     }
     if (windDownMin != null) {
-      await _armWindDown(svc, windDownMin, bedtimeMinOfDay!);
+      final due = (await _readArmed())[NotificationService.idWindDown];
+      var keep = windDownStands(prefs, windDownMin, due, DateTime.now());
+      if (keep) {
+        // One the OS holds nothing for is armed again.
+        final held = await svc.heldIds();
+        keep = held == null || held.contains(NotificationService.idWindDown);
+      }
+      await _armWindDown(svc, windDownMin, bedtimeMinOfDay!, keep: keep);
     }
     if (checkIn != null) await _armCheckIn(svc, checkIn);
     await _armMedSlots(svc, meds);
@@ -725,6 +734,7 @@ class NotificationCenter {
   ///
   /// A daily REPEAT is right here (unlike the weekly lookback's one-shot):
   /// the body names a TIME, not one week's facts, so it stays true every day.
+  /// [keep] leaves the registered one alone (see [windDownStands]).
   /// No skip-today: a user who opts in mid-evening should get TONIGHT's
   /// reminder if the slot is still ahead — `nextInstanceOf` already resolves
   /// to the next occurrence strictly after now, and same-id re-scheduling
@@ -732,30 +742,53 @@ class NotificationCenter {
   Future<void> _armWindDown(
     NotificationService svc,
     int minuteOfDay,
-    double bedtimeMinOfDay,
-  ) async {
-    await svc.scheduleDaily(
-      id: NotificationService.idWindDown,
-      category: NotifCategory.reminders,
-      title: 'Wind down',
-      // Settings › Vitals only: that bedtime is worked back from the sleep
-      // need, so the note keeps the nudge and drops the time. Read off the
-      // store: this also arms from background paths.
-      body: windDownBody(bedtimeMinOfDay,
-          scores: !await VitalsOnlyMode.stored()),
-      hour: minuteOfDay ~/ 60,
-      minute: minuteOfDay % 60,
-      route: kRouteBreathing,
-    );
+    double bedtimeMinOfDay, {
+    required bool keep,
+  }) async {
+    if (!keep) {
+      await svc.scheduleDaily(
+        id: NotificationService.idWindDown,
+        category: NotifCategory.reminders,
+        title: 'Wind down',
+        // Settings › Vitals only: that bedtime is worked back from the sleep
+        // need, so the note keeps the nudge and drops the time. Read off the
+        // store: this also arms from background paths.
+        body: windDownBody(bedtimeMinOfDay,
+            scores: !await VitalsOnlyMode.stored()),
+        hour: minuteOfDay ~/ 60,
+        minute: minuteOfDay % 60,
+        route: kRouteBreathing,
+      );
+    }
     final now = DateTime.now();
     final h = minuteOfDay ~/ 60;
     final m = minuteOfDay % 60;
     var at = DateTime(now.year, now.month, now.day, h, m);
     // Calendar day, not +24h: add(days: 1) lands an hour off across DST.
     if (!at.isAfter(now)) at = DateTime(now.year, now.month, now.day + 1, h, m);
+    if (!keep) {
+      await _noteArmed(
+          NotificationService.idWindDown, at.millisecondsSinceEpoch ~/ 1000);
+    }
     // Not awaited: a bridge that is off the network sits on its timeouts, and
     // the arms after this one must not wait for it.
     unawaited(hueWindDownAt(at));
+  }
+
+  /// Whether the registered wind-down, first due at [dueSec], must be left
+  /// alone at [now]: [slotMin] has passed, so arming would start tomorrow and
+  /// replace tonight's, which can still be waiting on an inexact alarm or on
+  /// the later minute it was armed for. Not when that minute is now inside
+  /// quiet hours. The 12 hours let a slot past midnight be re-armed by day.
+  @visibleForTesting
+  static bool windDownStands(
+      NotificationPrefs prefs, int slotMin, int? dueSec, DateTime now) {
+    if (dueSec == null) return false;
+    final past = now.hour * 60 + now.minute - slotMin;
+    if (past < 0 || past >= 12 * 60) return false;
+    final due = DateTime.fromMillisecondsSinceEpoch(dueSec * 1000);
+    return dayLabelOf(due).compareTo(dayLabelOf(now)) <= 0 &&
+        !prefs.inQuietHours(due.hour * 60 + due.minute);
   }
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the
@@ -816,6 +849,11 @@ class NotificationCenter {
   static String _hhmm(int minuteOfDay) => formatClockMinute(minuteOfDay);
 
   // ── the weekly lookback finding ─────────────────────────────────────────
+
+  /// The Sunday the lookback armed at [now] fires on, which closes the week it
+  /// may speak about.
+  static String weeklyLookbackEnd(DateTime now) => dayLabelOf(DateTime(
+      now.year, now.month, now.day + (recapWeekday - now.weekday) % 7));
 
   /// What Sunday's lookback says, or null when the week was quiet enough that
   /// NOTHING should interrupt the user. PURE over the crossday rollup's
@@ -1153,7 +1191,7 @@ class NotificationCenter {
           0;
 
   /// Notification id to due epoch second: the medication band, the
-  /// hydration band, the check-in and the evening sweep. Named for the first
+  /// hydration band, the wind-down, the check-in and the evening sweep. Named for the first
   /// of them.
   static const String _armedPref = 'med_slot_armed';
 

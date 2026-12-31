@@ -4865,7 +4865,8 @@ class AppState extends ChangeNotifier {
         prefs,
         bedtimeMinOfDay: cd.bedtimeMin,
         weeklyFinding: prefs.remindersEnabled
-            ? NotificationCenter.weeklyLookbackFinding(cd.recent)
+            ? NotificationCenter.weeklyLookbackFinding(cd.recent,
+                today: NotificationCenter.weeklyLookbackEnd(DateTime.now()))
             : null,
         checkInDoneToday: await _checkInDoneToday(),
         medDefs: meds.defs,
