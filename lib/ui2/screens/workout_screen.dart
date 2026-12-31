@@ -1212,7 +1212,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       await context.read<AppState>().deleteWorkout(w.id);
     }
     if (!mounted) return;
-    reload();
+    // Home's streak counts this row too; this screen re-reads on the same bump.
+    bumpInsights(context);
   }
 
   /// Bring in what another app recorded. On History because that is the list
@@ -3091,8 +3092,11 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
             a,
             DateTime.fromMillisecondsSinceEpoch(ts * 1000),
             // duration_min is minutes; Motion.tick × 60 × n keeps the one
-            // Duration literal in theme.dart.
-            Motion.tick * 60 * ((r['duration_min'] as num?)?.toInt() ?? 0),
+            // Duration literal in theme.dart. A session finalized after an app
+            // kill has none, only its start and end.
+            r['duration_min'] == null && endTs != null && endTs > ts
+                ? Motion.tick * (endTs - ts)
+                : Motion.tick * 60 * ((r['duration_min'] as num?)?.toInt() ?? 0),
             end: endTs == null
                 ? null
                 : DateTime.fromMillisecondsSinceEpoch(endTs * 1000),

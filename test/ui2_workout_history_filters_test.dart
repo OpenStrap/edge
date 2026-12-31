@@ -119,6 +119,14 @@ class _RowsRepo extends _Repo {
   }
 }
 
+class _DeleteRepo extends _RowsRepo {
+  _DeleteRepo(List<Map<String, dynamic>> month) : super(month, const []);
+
+  @override
+  Future<void> deleteWorkout(String id) async =>
+      month.removeWhere((r) => r['id'] == id);
+}
+
 Map<String, dynamic> _row(
   String id,
   String type,
@@ -254,6 +262,42 @@ void main() {
     expect(find.text('1 session'), findsOneWidget);
     expect(_rows('Running'), 0);
     expect(_rows('Walking'), 1);
+  });
+
+  testWidgets('a session with no stored minutes shows its start to end time', (
+      t) async {
+    final at = _daysAgo(1, 8);
+    await _mount(
+      t,
+      _RowsRepo([
+        {
+          ..._row('killed', 'running', at),
+          'duration_min': null,
+          'end_ts': _ts(at) + 45 * 60,
+          'status': 'done',
+        },
+      ], const []),
+    );
+    expect(find.textContaining('45:00'), findsOneWidget);
+  });
+
+  testWidgets('deleting a workout tells the other tabs', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    final repo = _DeleteRepo([_row('run', 'running', _daysAgo(1, 8))]);
+    await _mount(t, repo);
+    final app = t.element(find.byType(WorkoutScreen)).read<AppState>();
+    final before = app.insightsRevision.value;
+    final delete = find.byWidgetPredicate((w) =>
+        w is Pressable && w.semanticLabel == l.workoutDeleteSessionLabel);
+    await t.ensureVisible(delete);
+    await t.pumpAndSettle();
+    await t.tap(delete);
+    await t.pumpAndSettle();
+    await t.tap(find.text(l.voiceCuesRemove));
+    await t.pumpAndSettle();
+    expect(repo.month, isEmpty);
+    expect(app.insightsRevision.value, greaterThan(before));
+    expect(_rows('Running'), 0);
   });
 
   testWidgets('period and type chips narrow the list; a type survives an '

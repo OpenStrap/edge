@@ -299,6 +299,18 @@ List<MedSlot> slotsForDay(
   return out;
 }
 
+/// When the next upcoming slot of today turns into a missed one, or null.
+/// [slotsForDay] calls a slot missed from the minute AFTER its own.
+DateTime? nextMissedAt(List<MedSlot> slots, DateTime now) {
+  DateTime? next;
+  for (final s in slots) {
+    if (s.state != DoseState.upcoming || s.date != dayLabelOf(now)) continue;
+    final at = DateTime(now.year, now.month, now.day, 0, s.slotMin + 1);
+    if (at.isAfter(now) && (next == null || at.isBefore(next))) next = at;
+  }
+  return next;
+}
+
 /// Adherence as a COUNT with its window stated — never a percentage on its
 /// own. `(taken, of)` feeds `Consistency` directly.
 ({int taken, int of}) adherence(List<MedSlot> slots) {
