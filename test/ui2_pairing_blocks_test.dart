@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/ble/adapters/_registry.dart';
 import 'package:openstrap_edge/ble/slot_comparison.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/ui2/pairing/category_filter_pills.dart';
 import 'package:openstrap_edge/ui2/ui2.dart' show S;
 import 'package:openstrap_edge/ui2/pairing/pair_text.dart';
@@ -38,6 +39,14 @@ void main() {
       expect(other, ['ble_hrs']);
     });
 
+    test('only a WHOOP is grouped and titled as a WHOOP', () {
+      final l = lookupAppLocalizations(const Locale('en'));
+      for (final e in kBandRegistry.where((e) => !e.canBeMainDevice)) {
+        expect(pairFilterOf(e.kind), isNot(PairFilter.whoop), reason: e.id);
+        expect(deviceSheetTitle(l, e), isNot(l.pairThisIsWhoop), reason: e.id);
+      }
+    });
+
     test('the kinds the owner named', () {
       expect(kWhoopGen4.kind, DeviceKind.strap);
       expect(kWhoopGen5.kind, DeviceKind.strap);
@@ -46,6 +55,7 @@ void main() {
       expect(kUltrahuman.kind, DeviceKind.ring);
       expect(kGarmin.kind, DeviceKind.watch);
       expect(kMiBand234.kind, DeviceKind.band);
+      expect(kHelioStrap.kind, DeviceKind.band);
       expect(kBleHrs.kind, DeviceKind.other);
       expect(kThermometer.kind, DeviceKind.thermometer);
       expect(kMiScale2.kind, DeviceKind.scale);

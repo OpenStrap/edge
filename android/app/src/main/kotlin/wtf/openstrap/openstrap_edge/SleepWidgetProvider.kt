@@ -32,12 +32,10 @@ class SleepWidgetProvider : HomeWidgetProvider() {
         val fresh = w.fresh(widgetData)
 
         val views = if (!fresh) {
-            RemoteViews(context.packageName, R.layout.widget_openstrap_nodata).apply {
-                setTextColor(R.id.nodata_title, pal.ink)
-                setTextColor(R.id.nodata_body, pal.inkMuted)
-            }
+            w.noData(context, pal)
         } else {
             val r = w.ring(widgetData, "sleep")
+            val text = w.localized(context)
             val eff = w.readInt(widgetData, "sleep_efficiency", -1)
             RemoteViews(context.packageName, R.layout.widget_sleep).apply {
                 setImageViewBitmap(
@@ -47,6 +45,7 @@ class SleepWidgetProvider : HomeWidgetProvider() {
                         R.drawable.ic_widget_sleep,
                     ),
                 )
+                setTextViewText(R.id.cap_sleep, text.getString(R.string.widget_sleep_label))
                 setTextColor(R.id.cap_sleep, pal.inkMuted)
                 setTextViewText(R.id.val_sleep, r.value)
                 setTextColor(R.id.val_sleep, if (r.measured) pal.ink else pal.ink2)
@@ -55,7 +54,7 @@ class SleepWidgetProvider : HomeWidgetProvider() {
                 // Efficiency when the night has one, the reason when it does
                 // not, and nothing at all when there is neither — never a dash.
                 val foot = when {
-                    r.measured && eff >= 0 -> "$eff% efficient"
+                    r.measured && eff >= 0 -> text.getString(R.string.widget_sleep_efficient, eff)
                     !r.measured -> r.why
                     else -> ""
                 }

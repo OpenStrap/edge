@@ -1011,6 +1011,23 @@ void main() {
 
   // ── CV-10: three states, and "not screened" is not "clear" ──
   group('irregular-rhythm strip', () {
+    testWidgets('counts only the weeks it draws', (t) async {
+      t.view.physicalSize = const Size(390 * 3, 3000 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        theme: buildTheme(Brightness.light),
+        home: Investigate('hrv',
+            data: InvestigateData(day: _day(0), rhythmPoints: [
+              (t: _noon(180), v: 1.0),
+              for (var i = 9; i >= 0; i--) (t: _noon(i), v: 0.0),
+            ])),
+      ));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Ran on 10 days, raised its flag on 0'),
+          findsOneWidget);
+    });
+
     testWidgets('counts the days it ran and refuses to reassure', (t) async {
       t.view.physicalSize = const Size(390 * 3, 3000 * 3);
       t.view.devicePixelRatio = 3;

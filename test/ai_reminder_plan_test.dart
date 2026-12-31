@@ -75,6 +75,16 @@ void main() {
       expect(done.skipToday, isTrue);
     });
 
+    test('the journal slot asks about its own log day', () {
+      const after = AiPrefs(journalMin: 30);
+      const evening = AiPrefs(journalMin: 22 * 60 + 30);
+      final now = DateTime(2026, 6, 10, 0, 10);
+      // Day ends at 03:00: 00:30 is still about the 9th, 22:30 about the 10th.
+      expect(journalSlotLogDay(after, now, 180), '2026-06-09');
+      expect(journalSlotLogDay(evening, now, 180), '2026-06-10');
+      expect(journalSlotLogDay(after, now, 0), '2026-06-10');
+    });
+
     test('journal fires ~30min before bedtime in AUTO mode', () {
       final slot = aiReminderPlan(
         const AiPrefs(), // journalMin defaults to AUTO

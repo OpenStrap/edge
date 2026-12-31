@@ -36,9 +36,12 @@ class EdgeTracking {
     }
   }
 
-  /// Stop the service (sign-out / unpair).
-  static Future<void> stop() async {
+  /// Stop the service (sign-out / unpair, or a workout ending with nothing
+  /// else to keep alive). [routeEnded] also forgets the location mode; an
+  /// unpair during a route leaves it for the next [start].
+  static Future<void> stop({bool routeEnded = false}) async {
     if (!Platform.isAndroid) return;
+    if (routeEnded) _locationActive = false;
     try {
       await _ch.invokeMethod('stop');
     } catch (_) {}

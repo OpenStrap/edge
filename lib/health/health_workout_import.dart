@@ -433,8 +433,6 @@ class HealthWorkoutImporter {
     // session per export pass, each under a uuid the store no longer has, so
     // they can only be found by the source name our own workouts carry.
     await LocalDb.deleteImportedWorkoutsFrom(ownSources);
-    // Gate on the raw read, not the filtered rows: a read holding only our
-    // own exports still has to prune foreign workouts deleted in the health app.
     if (points.isEmpty) {
       return WorkoutImportResult(routesSupported: routesSupported);
     }
@@ -450,17 +448,24 @@ class HealthWorkoutImporter {
         unread: unread);
     // A workout deleted in the health app simply stops coming back, so the
     // upsert above never removes it. Anything stored in this window that the
-    // read no longer returns goes. Only reached on a read that returned
-    // workouts: a denied HealthKit read is an empty list, and must not wipe
-    // the history.
-    await LocalDb.deleteImportedWorkoutsMissing(
-      start.millisecondsSinceEpoch ~/ 1000,
-      end.millisecondsSinceEpoch ~/ 1000,
-      {
-        for (final p in points)
-          if (p.type == HealthDataType.WORKOUT) p.uuid,
-      },
-    );
+    // read no longer returns goes. Without the read grant both stores still
+    // return the workouts we wrote ourselves, so a read holding nothing else
+    // may be a denied one and must not wipe the history. Health Connect can
+    // say whether the read is granted (HealthKit can't), and requestPermission
+    // passes on a partial grant, so ask here.
+    if ((ownApp != null &&
+            points.any((p) =>
+                p.type == HealthDataType.WORKOUT && !_isOwn(p, ownApp))) ||
+        (!_isApple && await hasReadPermission())) {
+      await LocalDb.deleteImportedWorkoutsMissing(
+        start.millisecondsSinceEpoch ~/ 1000,
+        end.millisecondsSinceEpoch ~/ 1000,
+        {
+          for (final p in points)
+            if (p.type == HealthDataType.WORKOUT) p.uuid,
+        },
+      );
+    }
     // A route can still be filling in shortly after a workout ends (watch
     // sync), so only older workouts count as final.
     final settledBefore =

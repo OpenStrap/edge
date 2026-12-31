@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/sync/background_sync.dart';
 
 void main() {
@@ -139,6 +140,40 @@ void main() {
       expect(prefs.getInt('alarm_epoch'), 1750000000);
       expect(prefs.getBool('alarm_epoch_confirmed'), isTrue);
     });
+  });
+
+  test('an arm the band never confirms leaves the alert for the next launch',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final epoch = DateTime.now().millisecondsSinceEpoch ~/ 1000 + 36000;
+    fakeAsync((fa) {
+      headlessArmAndConfirm(
+        () async =>
+            (epoch: epoch, disabled: false, failed: false, echoed: false),
+        (sinceMs) async => false,
+      );
+      fa.elapse(const Duration(seconds: 40));
+    });
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('alarm_epoch_confirmed'), isFalse);
+    expect(
+        alarmLatchAlertResumeDelay(prefs.getStringList('alarm_latch_alert'),
+            savedEpoch: epoch,
+            confirmed: false,
+            nowMs: DateTime.now().millisecondsSinceEpoch),
+        isNotNull);
+
+    // A later arm the band does confirm drops it.
+    await headlessArmAndConfirm(
+      () async => (
+        epoch: epoch + 86400,
+        disabled: false,
+        failed: false,
+        echoed: true
+      ),
+      (sinceMs) async => false,
+    );
+    expect(prefs.getStringList('alarm_latch_alert'), isNull);
   });
 
   test('a reply that echoed the wake time confirms without the latch wait',

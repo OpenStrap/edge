@@ -398,7 +398,8 @@ class _ShelfCell extends StatelessWidget {
         ? streakNextInText(l, tier, tier.days - d.days)
         : streakLockedDaysText(l, tier.days);
     final label = earned
-        ? streakTierA11y(l, tier, tier.days)
+        // Not streakTierA11y: its day count is the current streak.
+        ? '$name, ${streakLockedDaysText(l, tier.days)}'
         : streakLockedA11y(l, tier, d.days, next: next);
     return Semantics(
       image: true,

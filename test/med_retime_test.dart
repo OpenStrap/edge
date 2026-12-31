@@ -87,6 +87,53 @@ void main() {
     expect(out.single.since, 500);
   });
 
+  test('a dose still ahead moved to an earlier time is not a miss today', () {
+    final now = DateTime(2026, 10, 17, 15);
+    List<DoseState> states(List<MedSchedule> s, int day, int hour) => [
+      for (final e in slotsForDay(
+        [
+          MedDef(
+            key: 'm',
+            label: 'M',
+            createdAt: 0,
+            // Through the stored form, as the app reads it back.
+            schedule: [for (final e in s) MedSchedule.fromJson(e.toJson())],
+          ),
+        ],
+        dayLabelOf(DateTime(2026, 10, day)),
+        const {},
+        now: DateTime(2026, 10, 18, hour),
+      ))
+        e.state,
+    ];
+    final moved = MedDb.retimedSchedule(
+      const [MedSchedule(1200, [])],
+      1200,
+      const MedSchedule(480, []),
+      now: now,
+    );
+    expect(states(moved, 17, 12), [DoseState.upcoming]);
+    expect(states(moved, 16, 12), [DoseState.missed]);
+    expect(states(moved, 18, 12), [DoseState.missed]);
+
+    // 08:00 had already been missed when it moved to 09:00.
+    final late = MedDb.retimedSchedule(
+      const [MedSchedule(480, [])],
+      480,
+      const MedSchedule(540, []),
+      now: now,
+    );
+    expect(states(late, 17, 12), [DoseState.missed]);
+    // And when the evening dose lands on it.
+    final merged = MedDb.retimedSchedule(
+      const [MedSchedule(480, []), MedSchedule(1200, [])],
+      1200,
+      const MedSchedule(480, []),
+      now: now,
+    );
+    expect(states(merged, 17, 12), [DoseState.missed]);
+  });
+
   test('a reminding time keeps reminding when another lands on it', () {
     final out = MedDb.retimedSchedule(
       const [

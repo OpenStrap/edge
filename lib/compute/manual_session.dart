@@ -29,6 +29,7 @@
 // calorie figure.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:openstrap_analytics/onehz.dart' as ana;
 
@@ -609,6 +610,25 @@ Map<String, dynamic> buildManualSessionRow({
   final id =
       (existing?['id'] as String?) ?? sessionId ?? manualSessionId(startSec);
   final zone = stats.zoneMinutes;
+  // A live session's stored minutes leave its pauses out, and nothing else
+  // records them: carry them over, or a retime counts them as exercise.
+  // The minutes are floored, so up to 60 s of difference is not a pause.
+  final spanMin = (endSec - startSec) ~/ 60;
+  final oldStart = (existing?['start_ts'] as num?)?.toInt();
+  final oldEnd = (existing?['end_ts'] as num?)?.toInt();
+  final oldMin = (existing?['duration_min'] as num?)?.toInt();
+  final pausedSec = oldStart == null || oldEnd == null || oldMin == null
+      ? 0
+      : oldEnd - oldStart - oldMin * 60;
+  final pausedMin = pausedSec > 60 ? pausedSec ~/ 60 : 0;
+  // Where the pause sat is not stored, so a trim can have removed any part of
+  // it (Finish tapped long after stopping): there only the old active minutes
+  // cap it. A window at least as long as the old one still holds the pause.
+  final durationMin = pausedMin == 0
+      ? spanMin
+      : endSec - startSec >= oldEnd! - oldStart!
+          ? spanMin - pausedMin
+          : math.min(spanMin, oldMin!);
   return {
     'id': id,
     'start_ts': startSec,
@@ -623,7 +643,7 @@ Map<String, dynamic> buildManualSessionRow({
     // workout older than that is worse than one stored beside the peak it
     // belongs with.
     'avg_hr': stats.avgHr,
-    'duration_min': (endSec - startSec) ~/ 60,
+    'duration_min': durationMin,
     'zone_min_json': jsonEncode(zone.any((v) => v > 0) ? zone : const <num>[]),
     // Steps and HRR belong to the window, not the entry: `steps` came from the
     // live pedometer we never ran, and `hrr_bpm` is refilled retrospectively

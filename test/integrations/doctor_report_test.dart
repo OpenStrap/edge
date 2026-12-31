@@ -44,6 +44,14 @@ DoctorReportData _data({List<CuffReading> cuff = const []}) => DoctorReportData(
 );
 
 void main() {
+  test('an ECG reading is worded, never printed as its stored name', () {
+    expect(ecgEventText({'category': 'highHeartRateNoAfib', 'avg_hr': 112}),
+        'ECG reading, band category: High heart rate, no AFib detected, '
+        'avg HR 112 bpm');
+    expect(ecgEventText({'category': 'somethingNew', 'avg_hr': null}),
+        'ECG reading');
+  });
+
   test('renders a PDF, including a metric with no data', () async {
     final bytes = await renderDoctorReport(_data());
     expect(ascii.decode(bytes.sublist(0, 4)), '%PDF');

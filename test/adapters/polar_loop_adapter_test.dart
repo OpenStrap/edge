@@ -802,6 +802,140 @@ void main() {
       expect(dev.removed, isEmpty);
     });
 
+    test('local-clock recordings are placed by the offset of their own start, '
+        'not today\'s', () async {
+      // Today +07:30; the newest recording ran at +05:30, the older at +06:30.
+      const oldDir = '/U/0/20261130/R/220003/';
+      final oldOwn = _epoch(2026, 11, 30, 22, 0) + 3 + _tz * 60;
+      final files = recorded()
+        ..[kPolarUserRoot] = _dir(['20261130/', '20261204/'])
+        ..['/U/0/20261130/R/'] = _dir(['220003/'])
+        ..[oldDir] = _dir(['HR0.REC'])
+        ..['${oldDir}HR0.REC'] = _rec(14, oldOwn, [(0, [70, 71], 0)]);
+      late FakeLoop dev;
+      await PolarLoopLink.instance.ingestForTest('loop-test',
+          nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+          adapter: PolarLoopAdapter(
+            nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+            tzOffsetMinutes: _tz + 120,
+            tzOffsetAt: (w) => w.month == 12 ? _tz : _tz + 60,
+            packetTimeout: const Duration(seconds: 2),
+            retryDelay: const Duration(milliseconds: 5),
+            recordingSince: began,
+          ), script: (link) {
+        link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+        dev = FakeLoop(link, files: files);
+      });
+      expect(dev.removed, containsAll([dir, oldDir]));
+      final rows = await (await LocalDb.instance).query('decoded_onehz',
+          where: "device_id = 'loop-test' AND hr IN (60, 70)",
+          orderBy: 'rec_ts');
+      expect([for (final r in rows) (r['hr'], r['rec_ts'])],
+          containsAll([(70, oldOwn - (_tz + 60) * 60), (60, began + 2)]));
+    });
+
+    test('recordings started before a flight are placed by the offset they were '
+        'started under', () async {
+      // Started at +05:30, first sync at +01:00. The older one was left behind.
+      const oldDir = '/U/0/20261203/R/220003/';
+      final oldBegan = began - 86400;
+      final files = recorded()
+        ..[kPolarUserRoot] = _dir(['20261203/', '20261204/'])
+        ..['/U/0/20261203/R/'] = _dir(['220003/'])
+        ..[oldDir] = _dir(['HR0.REC'])
+        ..['${oldDir}HR0.REC'] = _rec(14, own - 86400, [(0, [75, 76], 0)]);
+      final now = _epoch(2026, 12, 5, 9, 30);
+      late FakeLoop dev;
+      await PolarLoopLink.instance.ingestForTest('loop-test',
+          nowSeconds: () => now,
+          adapter: PolarLoopAdapter(
+            nowSeconds: () => now,
+            tzOffsetMinutes: 60,
+            tzOffsetAt: (_) => 60,
+            packetTimeout: const Duration(seconds: 2),
+            retryDelay: const Duration(milliseconds: 5),
+            record: true,
+            recordingSince: began,
+            recordingOffsets: '$oldBegan:$_tz $began:$_tz',
+          ), script: (link) {
+        link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+        dev = FakeLoop(link, files: files);
+      });
+      expect(dev.removed, containsAll([dir, oldDir]));
+      final rows = await (await LocalDb.instance).query('decoded_onehz',
+          where: "device_id = 'loop-test' AND hr = 75");
+      expect(rows.single['rec_ts'], oldBegan + 2);
+      expect((await stored()).first['rec_ts'], began + 2);
+      expect(
+          await LocalDb.getCursor('$kPolarLoopRecOffsetsCursor:loop-test'),
+          '$oldBegan:$_tz $began:$_tz $now:60');
+    });
+
+    // One left behind, started at [old] and 2 s later by the device, which is
+    // [clockMin] ahead of UTC. The newest began at [began].
+    Future<List<Object?>> leftBehind(int old, int hr,
+        {required int clockMin, required String offsets}) async {
+      const oldDir = '/U/0/20261202/R/220003/';
+      late FakeLoop dev;
+      await PolarLoopLink.instance.ingestForTest('loop-test',
+          nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+          adapter: PolarLoopAdapter(
+            nowSeconds: () => _epoch(2026, 12, 5, 9, 30),
+            tzOffsetMinutes: clockMin,
+            packetTimeout: const Duration(seconds: 2),
+            retryDelay: const Duration(milliseconds: 5),
+            record: true,
+            recordingSince: began,
+            recordingOffsets: offsets,
+          ), script: (link) {
+        link.readValues[kPolarPmdControlChar] = [0x0F, 0x8C, 0x40];
+        dev = FakeLoop(link, files: {
+          kPftpUserIdPath: _userIdDone,
+          kPolarUserRoot: _dir(['20261202/', '20261204/']),
+          '/U/0/20261204/R/': _dir(['220003/']),
+          dir: _dir(['HR0.REC']),
+          '${dir}HR0.REC':
+              _rec(14, began + 2 + clockMin * 60, [(0, [60, 0, 61], 0)]),
+          '/U/0/20261202/R/': _dir(['220003/']),
+          oldDir: _dir(['HR0.REC']),
+          '${oldDir}HR0.REC':
+              _rec(14, old + 2 + clockMin * 60, [(0, [hr], 0)]),
+        });
+      });
+      final rows = await (await LocalDb.instance).query('decoded_onehz',
+          where: "device_id = 'loop-test' AND hr = $hr");
+      expect(dev.removed, contains(dir));
+      expect(dev.removed.contains(oldDir), rows.isNotEmpty);
+      return [for (final r in rows) r['rec_ts']];
+    }
+
+    test('two noted starts that read the same: the closest one places it',
+        () async {
+      final old = began - 2 * 86400;
+      // Started at +01:00; one at +05:30 four and a half hours before it reads
+      // nearly the same.
+      final at = await leftBehind(old, 77,
+          clockMin: 60,
+          offsets: '${old - 16200 - 200}:330 $old:60 $began:60');
+      expect(at, [old + 2]);
+      // Exactly the same: not guessed, and not deleted.
+      final none = await leftBehind(old, 78,
+          clockMin: 60, offsets: '${old - 16200}:330 $old:60 $began:60');
+      expect(none, isEmpty);
+    });
+
+    test('a UTC device is not taken for a local one by an earlier noted start',
+        () async {
+      final old = began - 2 * 86400;
+      // The newest began at offset 0, where both clocks fit.
+      final at = await leftBehind(old, 79,
+          clockMin: 0, offsets: '${old - 3600 - 200}:60 $old:60 $began:0');
+      expect(at, [old + 2]);
+      final none = await leftBehind(old, 80,
+          clockMin: 0, offsets: '${old - 3600}:60 $old:60 $began:0');
+      expect(none, isEmpty);
+    });
+
     test('switched off mid-download, the rest is collected at the next sync; '
         'what did not read is kept as sent', () async {
       final files = recorded();

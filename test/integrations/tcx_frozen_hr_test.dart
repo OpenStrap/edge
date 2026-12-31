@@ -88,6 +88,16 @@ void main() {
     expect(a!.hr.map((h) => h.bpm), [100, 101, 102]);
   });
 
+  test('a stored distance is exported when there is no route', () async {
+    const st = 1_714_750_000;
+    await put('dist', st, st + 120, trace([{'t': st, 'v': 100}]));
+    final db = await LocalDb.instance;
+    await db.update('sessions', {'entered_distance_m': 5000.0},
+        where: 'id = ?', whereArgs: ['dist']);
+    final a = await tcxActivityForSession('dist');
+    expect(buildTcx(a!), contains('<DistanceMeters>5000.0</DistanceMeters>'));
+  });
+
   test('corrupt trace and no trace give null', () async {
     const st = 1_714_800_000;
     await put('bad', st, st + 600, '{not json');

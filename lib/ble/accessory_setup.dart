@@ -87,7 +87,7 @@ class AccessorySetup {
   /// `NSAccessorySetupBluetoothNames`) and [label] tell apart a sensor that
   /// shares its service with another: the sheet lists only devices with that
   /// name, and an earlier approval is reused only if it was made under
-  /// [label].
+  /// [label]. With no [name], an approval made with one is never reused.
   static Future<String> showSensorPicker(List<String> services,
       {String? name, String? label}) async {
     final id = await _ch.invokeMethod<String>('showPicker', <String, Object>{

@@ -28,6 +28,7 @@ Map<String, dynamic> _diag({
   int hrv = readinessCompositeMinBaseline,
   int rhr = readinessCompositeMinBaseline,
   int resp = readinessCompositeMinBaseline,
+  int temp = readinessCompositeMinBaseline,
   double? tempSettledFrac,
   String note = 'need_inputs:have=1,need=2,weight=0.4,need_weight=0.5',
 }) =>
@@ -37,7 +38,7 @@ Map<String, dynamic> _diag({
       'resp': {'value': true, 'baseline_n': resp},
       'temp': {
         'value': true,
-        'baseline_n': readinessCompositeMinBaseline,
+        'baseline_n': temp,
         'settled_frac': tempSettledFrac,
       },
       'note': note,
@@ -59,16 +60,40 @@ void main() {
     // Two inputs past 14 nights is enough to score, so the slowest one is
     // never the bottleneck: HRV 10, RHR 12, resp 5 scores in 4 nights.
     final note = readinessInputShortfallNote(
-      _diag(hrv: 10, rhr: 12, resp: 5, tempSettledFrac: 0.95),
+      _diag(hrv: 10, rhr: 12, resp: 5, temp: 0, tempSettledFrac: 0.95),
     );
     expect(note, 'Needs 4 more nights before readiness can score.');
   });
 
   test('an input not measured today is not counted', () {
-    final diag = _diag(hrv: 10, rhr: 12, resp: 0, tempSettledFrac: 0.95);
+    final diag =
+        _diag(hrv: 10, rhr: 12, resp: 0, temp: 0, tempSettledFrac: 0.95);
     (diag['resp'] as Map)['value'] = false;
     expect(readinessInputShortfallNote(diag),
         'Needs 4 more nights before readiness can score.');
+  });
+
+  test('resting HR and skin temperature are enough to score (OS-03755Y)', () {
+    // 18 nights worn, HRV refused most nights. The old count skipped skin
+    // temperature: 9 more nights on the 29th, no reason at all on the 30th.
+    // Both inputs reached 14 nights on the 31st.
+    final d29 = _diag(hrv: 5, rhr: 18, resp: 2, temp: 12, tempSettledFrac: 1);
+    (d29['resp'] as Map)['value'] = false;
+    expect(readinessInputShortfallNote(d29),
+        'Needs 2 more nights before readiness can score.');
+
+    final d30 = _diag(hrv: 6, rhr: 19, resp: 2, temp: 13, tempSettledFrac: 1);
+    (d30['hrv'] as Map)['value'] = false;
+    (d30['resp'] as Map)['value'] = false;
+    expect(readinessInputShortfallNote(d30),
+        'Needs 1 more night before readiness can score.');
+  });
+
+  test('breathing rate and skin temperature alone are never enough', () {
+    final diag = _diag(resp: 5, temp: 5, tempSettledFrac: 1);
+    (diag['hrv'] as Map)['value'] = false;
+    (diag['rhr'] as Map)['value'] = false;
+    expect(readinessInputShortfallNote(diag), isNull);
   });
 
   test('a need_baseline note is left to needMessageFromNote', () {
@@ -123,7 +148,7 @@ void main() {
   test('a settled-enough temp is not mentioned at all', () {
     expect(
       readinessInputShortfallNote(
-          _diag(rhr: 11, resp: 11, tempSettledFrac: 0.95)),
+          _diag(rhr: 11, resp: 11, temp: 11, tempSettledFrac: 0.95)),
       'Needs 3 more nights before readiness can score.',
     );
   });

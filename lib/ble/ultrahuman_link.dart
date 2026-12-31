@@ -128,17 +128,14 @@ class UltrahumanLink {
     });
   }
 
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// Connect to the paired ring, drain its history to the end, disconnect.
   ///
   /// Returns false when nothing is paired or the connect failed. SERIALISED:
-  /// a second call while one is in flight is a no-op.
-  Future<bool> sync() {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync().whenComplete(() => _busy = false);
-  }
+  /// a second call while one is in flight shares its answer.
+  Future<bool> sync() =>
+      _inflight ??= _sync().whenComplete(() => _inflight = null);
 
   /// [ResetGate.generation] when the running session started; the cursor
   /// write checks it the same way the session's host does.

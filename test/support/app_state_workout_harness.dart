@@ -132,6 +132,8 @@ class PlatformSpies {
         case 'checkPermission':
         case 'requestPermission':
           return permission;
+        case 'getLocationAccuracy':
+          return accuracy;
       }
       return null;
     });
@@ -164,6 +166,9 @@ class PlatformSpies {
 
   bool locationServices;
   int permission;
+
+  /// LocationAccuracyStatus index: 0 reduced, 1 precise.
+  int accuracy = 1;
 
   /// When set, every geolocator method call waits for it (a permission dialog
   /// that is still open).

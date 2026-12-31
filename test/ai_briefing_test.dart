@@ -276,6 +276,23 @@ void main() {
       expect(inp[kWithheldKey], contains('sleep (last night not in yet)'));
     });
 
+    test('a first night still building is not sent as this morning\'s sleep',
+        () async {
+      final today = _sampleToday();
+      today['status'] = {
+        'overnight_day': null,
+        'overnight_state': 'building',
+        'showing_prior_overnight': false,
+      };
+      final repo = _FakeRepo(
+        today: today,
+        daySleep: {'has_sleep': true, 'duration_min': 210},
+      );
+      final inp = await collectBriefingInputs(repo, BriefingPeriod.morning);
+      expect(inp.containsKey('sleep_min'), isFalse);
+      expect(briefingIsProvisional(inp), isTrue);
+    });
+
     test('missing metrics produce an empty-ish snapshot, never fabricated',
         () async {
       final repo = _FakeRepo(today: {'daily': {}});

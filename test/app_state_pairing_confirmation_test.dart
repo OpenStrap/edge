@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/sync/background_sync.dart' show rearmHeadlessAlarm;
@@ -18,6 +19,8 @@ import 'package:openstrap_edge/state/alarm_schedule.dart' show kAlarmRemoteId, p
 import 'package:openstrap_edge/state/prefs.dart' show Prefs;
 import 'package:openstrap_edge/sync/band_ownership.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
+import 'package:openstrap_edge/ui2/onboarding/pairing.dart'
+    show PairPhase, classifyPairError;
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
@@ -340,6 +343,31 @@ void main() {
         expect(rig.app.alarmConfirmed, isTrue);
         expect(await LocalDb.alarmScheduleRows(), schedule);
         expect((await PairedDevice.load())?.remoteId, replacementId);
+      }));
+    }
+
+    for (final refuses in [true, false]) {
+      // WHY: the rollback wipes the candidate's refusal before any screen can
+      // read it, and the old band's own refusals are not the candidate's.
+      test('a failed replacement names the candidate\'s refusal only '
+          '(refuses=$refuses)', syncCase((rig, timers) async {
+        await rig.openAndSettle();
+        rig.engine.state.bondRefusals = 1; // the old band's
+        rig.engine.connectScript.add(false);
+        var first = true;
+        rig.engine.connectHook = () async {
+          if (first && refuses) rig.engine.state.bondRefusals++;
+          first = false;
+        };
+        Object? error;
+        try {
+          await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+        } catch (e) {
+          error = e;
+        }
+        expect(classifyPairError(error!),
+            refuses ? PairPhase.bondRefused : PairPhase.failed);
+        expect(rig.app.paired?.remoteId, kRemoteId);
       }));
     }
 
@@ -778,8 +806,64 @@ void main() {
       expect(rig.app.liveHrTrace(''), [84]);
     }));
 
+    // WHY: every launch starts with no reading, so a null level is not news.
+    // catches: wiping the widget's last known level before the band answers.
+    test('the battery widget keeps its level until the band is replaced',
+        syncCase((rig, timers) async {
+      const channel = MethodChannel('home_widget');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final pushed = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        final args = call.arguments;
+        if (call.method == 'saveWidgetData' && args['id'] == 'batt_pct') {
+          pushed.add(args['data']);
+        }
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      rig.app.debugFeedEngineState('', DeviceState());
+      rig.app.debugFeedEngineState('', DeviceState()..batteryPct = 62);
+      await rig.waitFor(() => pushed.isNotEmpty);
+      expect(pushed, [62]);
+
+      await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+      await rig.waitFor(() => pushed.length > 1);
+      expect(pushed, [62, -1]);
+
+      rig.app.debugFeedEngineState('', DeviceState()..batteryPct = 62);
+      await rig.waitFor(() => pushed.length > 2);
+      await rig.app.unpair();
+      await rig.waitFor(() => pushed.length > 3);
+      expect(pushed, [62, -1, 62, -1]);
+    }));
+
     // WHY: MG's saved ECG remains available while its radio is absent.
     // catches: resetting pairedIsMaverick on a failed replacement rollback.
+    test('a replacement that fails after the user left stays in the background',
+        syncCase((rig, timers) async {
+      final binding = TestWidgetsFlutterBinding.instance;
+      addTearDown(() =>
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+      rig.engine.connectScript.add(false);
+      rig.engine.connectHook = () async {
+        rig.engine.connectHook = null; // only the candidate's connect
+        for (final s in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          binding.handleAppLifecycleStateChanged(s);
+        }
+        rig.app.pauseForBackground();
+      };
+      await expectLater(rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+          throwsA(isA<Exception>()));
+      expect(rig.app.paired?.remoteId, kRemoteId);
+      expect(rig.engine.only('setBackground').last, 'setBackground:true');
+    }));
+
     test('failed replacement restores the absent old MG identity',
         syncCase((rig, timers) async {
       rig.app.pairedIsMaverick = true;

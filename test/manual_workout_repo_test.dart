@@ -24,6 +24,8 @@ import 'package:openstrap_edge/health/health_export.dart'
     show kScoredImportSessionSource;
 import 'package:openstrap_edge/integrations/tcx.dart';
 import 'package:openstrap_edge/gps/route_models.dart';
+import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
+    show ghostRouteOf;
 
 /// A profile with every anchor the scored metrics need.
 Map<String, dynamic> _profile() => {
@@ -519,14 +521,27 @@ void main() {
         final fullPoints = full!.points.length;
         final fullDistance = full.distanceMeters;
 
+        // The year wrap adds up the stored km splits.
+        Future<double> splitMeters() async => [
+              for (final s in await LocalDb.workoutSplits('w-route'))
+                (s['meters'] as num).toDouble(),
+            ].fold<double>(0, (a, b) => a + b);
+        await repo.getWorkout('w-route');
+        expect(await splitMeters(), closeTo(fullDistance, 50));
+
         // You actually ran an hour and forgot to stop the watch.
         await repo.setWorkoutWindow('w-route',
             startTs: start, endTs: start + 3600);
+        expect(await splitMeters(), 0, reason: 'cut from the old window');
         final clipped = await repo.getWorkoutRoute('w-route');
+        await repo.getWorkout('w-route');
+        expect(await splitMeters(), closeTo(clipped!.distanceMeters, 50));
 
-        expect(clipped, isNotNull);
-        expect(clipped!.points.length, lessThan(fullPoints));
+        expect(clipped.points.length, lessThan(fullPoints));
         expect(clipped.distanceMeters, lessThan(fullDistance));
+        // Racing it later is racing the corrected run, not the drive home.
+        expect((await ghostRouteOf('w-route'))?.map((p) => p.tsMs),
+            clipped.points.map((p) => p.tsMs));
         // Every surviving fix sits inside the corrected window.
         for (final p in clipped.points) {
           expect(p.tsMs, greaterThanOrEqualTo((start - 5) * 1000));

@@ -56,7 +56,7 @@ import 'attach_copy.dart';
 import 'backup_extras.dart';
 import '../models/activity_suggestion.dart';
 import '../compute/accepted_naps.dart';
-import '../compute/nap_edits.dart' show NapEditKind;
+import '../compute/nap_edits.dart' show NapEdit, NapEditKind;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
 import '../compute/inputs/raw_inputs.dart' show kRawFamilies;
 import '../compute/manual_session.dart' show sampleSpansSec;
@@ -6871,18 +6871,26 @@ class LocalDb {
   /// Newest-set and best-set candidates per logged exercise. The best is the
   /// longest hold where there is one, else the heaviest set. The caller keeps
   /// the first row per key (most reps wins a tie).
+  /// Sets of the open session are left out: they are not last time's.
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.
   static Future<({
     List<Map<String, Object?>> previous,
     List<Map<String, Object?>> best,
   })> strengthHistoryCandidates() async {
     final db = await instance;
+    const logged = '''
+      WITH logged AS (
+        SELECT s.* FROM strength_set s
+        LEFT JOIN sessions se ON se.id = s.session_id
+        WHERE se.status IS NOT 'live'
+      )''';
     final previous = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(COALESCE(at_ts, 0)) AS newest_at
-        FROM strength_set
+        FROM logged
         GROUP BY exercise_key
       ) newest
         ON newest.exercise_key = s.exercise_key
@@ -6891,11 +6899,12 @@ class LocalDb {
                s.session_id DESC, s.seq DESC
     ''');
     final best = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(load_kg) AS best_load
-        FROM strength_set
+        FROM logged
         WHERE load_kg IS NOT NULL
         GROUP BY exercise_key
       ) heaviest
@@ -6905,11 +6914,12 @@ class LocalDb {
                COALESCE(s.at_ts, 0) DESC, s.session_id DESC, s.seq DESC
     ''');
     final holds = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(hold_sec) AS longest_sec
-        FROM strength_set
+        FROM logged
         WHERE hold_sec > 0
         GROUP BY exercise_key
       ) longest
@@ -7318,6 +7328,7 @@ class LocalDb {
     await db.execute('''
       CREATE VIEW IF NOT EXISTS v_metric AS
       SELECT date, key, value FROM metric_series
+      WHERE key <> 'spo2' OR (key = 'spo2'${_validSql('spo2')})
     ''');
     // One row per day, common scalars pivoted from metric_series (no JSON path
     // drift; metric_series is the canonical scalar store).
@@ -7482,6 +7493,7 @@ class LocalDb {
       WHERE private = 0
     ''');
     // Rolling personal baselines (json_extract; missing paths return NULL safely).
+    // Stored in milliseconds; the coach is told every timestamp is in seconds.
     await db.execute('''
       CREATE VIEW IF NOT EXISTS v_baselines AS
       SELECT key,
@@ -7491,7 +7503,7 @@ class LocalDb {
              json_extract(payload_json,'\$.delta')           AS delta,
              json_extract(payload_json,'\$.ratio')           AS ratio,
              json_extract(payload_json,'\$.n')               AS n,
-             updated_at
+             updated_at / 1000                               AS updated_at
       FROM baselines
     ''');
     // Locally-generated insight / notification feed.
@@ -10067,6 +10079,7 @@ class LocalDb {
   static Future<int> redriveArchiveOnce({
     Duration budget = const Duration(seconds: 20),
   }) async {
+    final restores = dayRestores;
     Map<String, dynamic> state = {};
     if ((await computeFreshness(kArchiveRedriveKey))?['payload_json']
         case final String j) {
@@ -10111,6 +10124,8 @@ class LocalDb {
           'after_device': d,
         },
       }),
+      // Frames restored meanwhile re-armed the replay: leave that standing.
+      ifRestores: restores,
     );
     return r.recovered;
   }
@@ -11318,12 +11333,20 @@ class LocalDb {
         incoming = jsonDecode(payloadJson);
       } catch (_) {}
       Map<String, dynamic>? bundle;
-      if (source == 'band') {
-        if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+      if (source == 'band' && old != null) {
+        await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+      }
+      // A WHOOP import replaces the whole day too, and one without recordings
+      // never derives again to get a nap the user logged on it back. A day with
+      // no nap edits is stored exactly as imported.
+      final edits = source == 'band' || source == 'whoop_export'
+          ? await ActivityStore.napEdits(txn, dayId)
+          : const <NapEdit>[];
+      if (source == 'band' || edits.isNotEmpty) {
         // Shallow copy: composing replaces top-level keys only, so [incoming]
         // keeps the night window as it arrived.
         bundle = Map<String, dynamic>.from(incoming as Map);
-        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
+        composeAcceptedNaps(bundle, edits,
             nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
         reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
       }
@@ -13514,6 +13537,27 @@ class LocalDb {
     return deleted;
   }
 
+  /// Delete the old files [_openOrRebuild] parked, with their -wal/-shm. Only
+  /// for "delete everything": they hold the same health record [wipeAll] just
+  /// removed. Returns how many could not be deleted; [lastRebuild] stays while
+  /// one is left, because the file it names may still be there.
+  static Future<int> deleteQuarantinedFiles() async {
+    var left = 0;
+    for (final f in Directory(await getDatabasesPath()).listSync()) {
+      if (f is! File ||
+          !p.basename(f.path).startsWith('$dbName.unopenable-')) {
+        continue;
+      }
+      try {
+        await f.delete();
+      } catch (_) {
+        left++;
+      }
+    }
+    if (left == 0) lastRebuild = null;
+    return left;
+  }
+
   /// Every table this database owns, for callers that need to reason about the
   /// whole store rather than one part of it (the reset test, [wipeAll]).
   static Future<List<String>> tableNames() async {
@@ -14150,6 +14194,46 @@ class LocalDb {
     'strength_set': (['session_id'], null),
   };
 
+  /// Adds [src]'s deleted-day windows ([kRedriveExcludedKey]) to this
+  /// database's. A list that cannot be read, on either side, is kept
+  /// unreadable: the replay then waits instead of refilling a deleted day.
+  static Future<void> _mergeRedriveExclusions(
+    Database src,
+    Database db, {
+    required bool tolerant,
+  }) async {
+    if (await _objectType(src, 'compute_freshness') != 'table') return;
+    String theirs;
+    try {
+      final rows = await src.query('compute_freshness',
+          columns: ['payload_json'],
+          where: 'key = ?', whereArgs: [kRedriveExcludedKey], limit: 1);
+      if (rows.isEmpty) return;
+      theirs = '${rows.first['payload_json']}';
+    } on DatabaseException {
+      if (!tolerant) rethrow;
+      theirs = 'unreadable';
+    }
+    final add = _parseWindows(theirs);
+    await db.transaction((txn) async {
+      final rows = await txn.query('compute_freshness',
+          where: 'key = ?', whereArgs: [kRedriveExcludedKey], limit: 1);
+      final ours = rows.isEmpty
+          ? const <(int, int)>[]
+          : _parseWindows(rows.first['payload_json']);
+      if (ours == null) return;
+      await putComputeFreshness(
+        kRedriveExcludedKey,
+        add == null
+            ? theirs
+            : jsonEncode([
+                for (final w in _mergeWindows([...ours, ...add])) [w.$1, w.$2],
+              ]),
+        txn: txn,
+      );
+    });
+  }
+
   /// `raw_archive` out of a backup, whichever layout wrote it: the frame
   /// store of this build, the hex-keyed table of an older one, or both (a
   /// file saved mid-move). Every row is rebuilt through [rawArchiveRow], so a
@@ -14159,7 +14243,10 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     void Function(int added)? onRowsAdded,
+    bool tolerant = false,
   }) async {
+    // Ahead of the first frame, so no replay can refill a day deleted there.
+    await _mergeRedriveExclusions(src, db, tolerant: tolerant);
     var copied = 0;
     Future<void> pageFrom(String table, String hexSql) async {
       if (await _objectType(src, table) != 'table') return;
@@ -14182,9 +14269,11 @@ class LocalDb {
         await db.transaction((txn) async {
           await beforePageCommit(txn);
           final batch = txn.batch();
+          final reasons = <Object?>[];
           for (final r in page) {
             final hex = r['hex'];
             if (hex is! String) continue;
+            reasons.add(r['reason']);
             batch.insert(
               rawArchiveTable,
               rawArchiveRow(
@@ -14201,9 +14290,21 @@ class LocalDb {
             copied++;
           }
           // An ignored insert (a frame already here) returns no row id.
-          added = (await batch.commit())
-              .where((id) => id is int && id > 0)
-              .length;
+          final ids = await batch.commit();
+          var redrivable = false;
+          for (var i = 0; i < ids.length; i++) {
+            final id = ids[i];
+            if (id is! int || id <= 0) continue;
+            added++;
+            redrivable |= redrivableArchiveReasons.contains(reasons[i]);
+          }
+          // The replay may already be done here. Unfinished rather than
+          // absent, so no day is locked before it has run again.
+          if (redrivable) {
+            _dayRestores++;
+            await putComputeFreshness(
+                kArchiveRedriveKey, jsonEncode({'recovered': 0}), txn: txn);
+          }
         });
         onPageCommitted();
         onRowsAdded?.call(added);
@@ -14578,13 +14679,15 @@ class LocalDb {
         // Finalization is one-way: a finalized local race is a record and is
         // never replaced by an import, not even a newer backup's unfinalized
         // copy. Discarded is an explicit local decision and always wins too.
-        if (r['status'] == 'discarded' || r['finalized_at'] != null) {
+        // The exception is a finalized race an interrupted import left without
+        // all its segments: the next import has to be able to finish it.
+        final planned = plannedHyroxSegments(r['plan_json']);
+        final cutOff = planned != null && (haveHyroxSegments[id] ?? 0) < planned;
+        if (r['status'] == 'discarded' ||
+            (r['finalized_at'] != null && !cutOff)) {
           protectedHyrox.add(id);
         }
-        final planned = plannedHyroxSegments(r['plan_json']);
-        if (planned == null || (haveHyroxSegments[id] ?? 0) < planned) {
-          continue; // an interrupted import: let the next one finish it
-        }
+        if (planned == null || cutOff) continue;
         hyroxLastEdit[id] = (r['updated_at'] as num?)?.toInt() ?? 0;
       }
     } on DatabaseException {
@@ -14655,13 +14758,15 @@ class LocalDb {
         final id = '${r['id']}';
         // Same rule as hyrox: finalization is one-way, so a finalized local
         // race is never replaced by an import, however new.
-        if (r['status'] == 'discarded' || r['finalized_at'] != null) {
+        // The exception is a finalized race an interrupted import left without
+        // all its segments: the next import has to be able to finish it.
+        final planned = plannedSegments(r['plan_json']);
+        final cutOff = planned != null && (haveSegments[id] ?? 0) < planned;
+        if (r['status'] == 'discarded' ||
+            (r['finalized_at'] != null && !cutOff)) {
           protectedTriathlons.add(id);
         }
-        final planned = plannedSegments(r['plan_json']);
-        if (planned == null || (haveSegments[id] ?? 0) < planned) {
-          continue; // an interrupted import: let the next one finish it
-        }
+        if (planned == null || cutOff) continue;
         triLastEdit[id] = (r['updated_at'] as num?)?.toInt() ?? 0;
       }
     } on DatabaseException {
@@ -15269,7 +15374,8 @@ class LocalDb {
             counts[t] = await _mergeRawArchive(src, db,
                 beforePageCommit: beforePageCommit,
                 onPageCommitted: onPageCommitted,
-                onRowsAdded: (n) => addChanged(t, n));
+                onRowsAdded: (n) => addChanged(t, n),
+                tolerant: tolerant);
           } catch (_) {
             if (!tolerant) rethrow;
             counts[t] = 0;
@@ -17835,6 +17941,13 @@ class LocalDb {
     });
   }
 
+  /// Whether [dayId] has a confirmed, logged or removed activity that its
+  /// stored day result may not carry yet.
+  static Future<bool> activityReviewQueued(String dayId) async =>
+      (await (await instance).query('activity_review_days',
+              where: 'day_id = ?', whereArgs: [dayId]))
+          .isNotEmpty;
+
   static Future<void> finishActivityReviews(Map<String, int> revisions) async {
     final db = await instance;
     await db.transaction((tx) async {
@@ -18292,6 +18405,9 @@ class LocalDb {
         whereArgs: [id],
       );
       if (n > 0) {
+        // Cut from the old window too; a re-score writes them again.
+        await tx.delete('workout_split',
+            where: 'session_id = ?', whereArgs: [id]);
         await ActivityStore.supersede(tx, ActivityKind.workout, startTs,
             endTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000);
       }
@@ -18530,9 +18646,11 @@ class LocalDb {
               'WHERE date >= ? AND date <= ? GROUP BY label, date',
               [from, to]),
           breathing: await db.rawQuery(
-              'SELECT started_at, seconds FROM breathing_session '
+              // Stored in milliseconds, unlike the rest; served in seconds.
+              'SELECT started_at / 1000 AS started_at, seconds '
+              'FROM breathing_session '
               'WHERE started_at >= ? AND started_at < ?',
-              span),
+              [fromTs * 1000, toTs * 1000]),
         );
       });
 

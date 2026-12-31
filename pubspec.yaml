@@ -577,10 +577,13 @@ dependencies:
       # moves (#162), and brings #145, #151 and #159, which do move stored
       # numbers: see kAlgoVersion 160.
       #
-      # analytics PR #172 (feat/walk-suggestions @ 1ef1ddb): main @ 12fbd0e plus
-      # `autoDetectWalks` and nothing else. Merge the analytics PR first, then
-      # pin its merge commit here.
-      ref: 1ef1ddb34dfcbd492e416a586612202191a30f46
+      # analytics main @ #175 merge (75219ea): wrist motion can confirm the
+      # breathing on a night the RMSSD jitter gate refused, for kAlgoVersion 162.
+      #
+      # analytics PR #172 (feat/walk-suggestions @ cd3af98): main @ 75219ea plus
+      # `autoDetectWalks` and nothing else, for kAlgoVersion 163. Merge the
+      # analytics PR first, then pin its merge commit here.
+      ref: cd3af98e470ab3a2426dc6367952b3c966cc4eb7
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

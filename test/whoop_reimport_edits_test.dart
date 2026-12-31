@@ -3,6 +3,7 @@
 // reverted the user's type correction, wiped their RPE, cleared the private
 // flag (and re-exported the workout to the health store), and brought back
 // workouts they had deleted.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -77,5 +78,32 @@ void main() {
     expect((await LocalDb.session(private))!['private'], 1);
     expect(await LocalDb.session(deleted), isNull,
         reason: 'a deleted import stays deleted');
+  });
+
+  test('a re-import keeps a nap logged on an imported day', () async {
+    const day = '2024-04-10';
+    final f = File(p.join(tmp.path, 'physiological_cycles.csv'))
+      ..writeAsStringSync(
+        'Cycle start time,Cycle end time,Cycle timezone,Recovery score %,'
+        'Resting heart rate (bpm),Heart rate variability (ms)\n'
+        '2024-04-10 07:00:00,2024-04-11 07:00:00,UTC,66,52,61\n',
+      );
+    await WhoopImporter.importFiles([f.path]);
+    Future<Map<String, dynamic>> bundle() async => jsonDecode(
+        (await LocalDb.dayResult(day))!['payload_json'] as String) as Map<String, dynamic>;
+    final imported = await bundle();
+    expect(imported.containsKey('naps'), isFalse);
+
+    final start = DateTime(2024, 4, 10, 14).millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putNapEdit(
+        dayId: day, startTs: start, endTs: start + 1800, source: 'manual');
+    await LocalDb.finishActivityReviews(await LocalDb.applyPendingActivityReviews());
+
+    await WhoopImporter.importFiles([f.path]);
+    final after = await bundle();
+    expect(((after['naps'] as Map)['value'] as List).single['start'], start);
+    expect(await LocalDb.metricValueOn(day, 'nap_min'), 30);
+    expect(after['imported'], true);
+    expect((after['scalars'] as Map)..remove('nap_min'), imported['scalars']);
   });
 }

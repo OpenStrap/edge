@@ -2142,13 +2142,19 @@ import 'vendor_sleep.dart';
 // keeps sub-second beat times (#159), so sleep stages and the session HRV can
 // move; two equal beats in a row no longer count as an acceleration anchor
 // (#145), so `prsa_ac` moves. On the freeze fixtures only `prsa_ac` moves.
-// 161 → 162: walk suggestions. On a band with a step counter (gen5),
+// 161 → 162: analytics repin to #175. A night whose HRV every beat-only jitter
+// test refuses is now checked against the wrist's own breathing motion
+// (`sleepAccel`), so at a low sleeping heart rate `rmssd` / `ln_rmssd`, and the
+// readiness that reads them, can appear where they were blank. A night that
+// already had an HRV keeps its number. On the freeze fixtures only the stamps
+// move.
+// 162 → 163: walk suggestions. On a band with a step counter (gen5),
 // `workout_suggestions` can gain brisk walks that stay under the detector's
 // heart-rate gate: 20 minutes or more at 100 steps/min or more
 // (`autoDetectWalks`, analytics#172). A walk that overlaps a saved workout or a
 // bout found by heart rate is left out. gen4 has no step counter, so nothing
 // moves there, and no other number moves.
-const int kAlgoVersion = 162;
+const int kAlgoVersion = 163;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2409,7 +2415,9 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ b92686a: analytics main, #113 merge (hmm stager and lutealFlags moved
 // in from edge, code unchanged), no kAlgoVersion bump: WHOOP output is the
 // same.
-const String kAnalyticsPin = '1ef1ddb34dfcbd492e416a586612202191a30f46';
+// REPIN @ 75219ea: analytics main, #175 merge (wrist motion confirms breathing), for v162.
+// REPIN @ cd3af98: analytics#172 (`autoDetectWalks`) with main @ 75219ea merged in, for v163.
+const String kAnalyticsPin = 'cd3af98e470ab3a2426dc6367952b3c966cc4eb7';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -7802,6 +7810,7 @@ class DerivationEngine {
                 )
               : -1.0, // absent sentinel (CodeRabbit #756): measured zero motion is >= 0
       ],
+      sleepAccel: [sleepSub.ax, sleepSub.ay, sleepSub.az],
       sleepJson: day.sleepJson,
       hypnoStages: day.hypnoStages,
       sleepOnsetSec: day.sleepOnsetSec,
@@ -8085,7 +8094,8 @@ class DerivationEngine {
                   (scMap['rhr'] == null &&
                       scMap['rmssd'] == null &&
                       scMap['readiness'] == null),
-            ) ||
+            ) &&
+                !await _userWindowCleared(day.date) ||
             // An import brings its own substrate, the prune can't have cut it.
             // A rejected night has nothing to protect either.
             (!suppliedSubstrate &&
@@ -9051,6 +9061,17 @@ class DerivationEngine {
     required bool nightScalarsNull,
   }) =>
       !sleepRejected && !userSetWindow && sleepSubEmpty && nightScalarsNull;
+
+  /// Whether [dayId]'s stored night came from a sleep window the user has since
+  /// removed ("Back to automatic"). An automatic pass that then finds no sleep
+  /// is the answer they asked for, not substrate lost from under the night.
+  static Future<bool> _userWindowCleared(String dayId) async {
+    final stored =
+        _decodeBundle((await LocalDb.dayResult(dayId))?['payload_json']);
+    final source = stored?['sleep_source'];
+    return (source == 'manual' || source == 'confirmed') &&
+        await LocalDb.getSleepOverride(dayId) == null;
+  }
 
   /// Whether [row] is a REAL derived day result worth protecting — i.e. not a
   /// skip marker and not an all-absent shell.

@@ -16,6 +16,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../../state/prefs.dart';
 import '../activity/share.dart' show shareOrigin;
+import '../activity/tiles.dart' show unrollLng;
 import '../screens/home_screen.dart' show unitsOf;
 import '../skeleton/guide_plot.dart' show GuideDecoration;
 import '../ui2.dart';
@@ -61,7 +62,8 @@ Future<WrapSource?> loadWrap(LocalRepository? repo, YearWindow window,
 List<Offset> routeShape(List<RoutePoint> route) {
   if (route.length < 3) return const [];
   final squeeze = math.cos(rad(route.first.lat));
-  final all = [for (final r in route) Offset(r.lng * squeeze, -r.lat)];
+  final unroll = unrollLng(route.map((r) => r.lng));
+  final all = [for (final r in route) Offset(unroll(r.lng) * squeeze, -r.lat)];
   var box = all.first & Size.zero;
   for (final p in all) {
     box = box.expandToInclude(p & Size.zero);

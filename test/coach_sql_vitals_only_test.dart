@@ -74,6 +74,16 @@ void main() {
     }
   });
 
+  test('v_baselines gives updated_at in seconds', () async {
+    final before = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await LocalDb.putBaseline('rolling', '{}');
+    final out = await _q(
+        "SELECT updated_at FROM v_baselines WHERE key = 'rolling'",
+        scores: true);
+    final at = ((out['rows'] as List).single as Map)['updated_at'] as int;
+    expect(at, inInclusiveRange(before, before + 60));
+  });
+
   test("a night still settling is held back from today's rows", () async {
     final db = await LocalDb.instance;
     final added = [

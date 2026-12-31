@@ -459,18 +459,16 @@ class OuraLink {
   Future<void> Function(Future<void> Function() commit)? _commitFaultForTest;
   Future<void> Function(String item, String value)? _cursorFaultForTest;
 
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// Connect to the paired ring, drain its history to the end, disconnect.
   ///
   /// Returns false when nothing is paired, the key is unreadable, or the
-  /// connect failed. SERIALISED: a second call while one is in flight is a
-  /// no-op rather than a second radio session over the same peripheral.
-  Future<bool> sync() {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync().whenComplete(() => _busy = false);
-  }
+  /// connect failed. SERIALISED: a second call while one is in flight
+  /// shares its answer rather than opening a second radio session over the
+  /// same peripheral.
+  Future<bool> sync() =>
+      _inflight ??= _sync().whenComplete(() => _inflight = null);
 
   Future<bool> _sync() async {
     _resetGen = ResetGate.generation;
@@ -662,7 +660,8 @@ class OuraLink {
     // drain counts as done: a cursor that never persisted is a broken
     // checkpoint chain, not a sync.
     await _cursorWrites;
-    if (_cursorWriteFailed) {
+    // A failed vendor write holds back every note that would have named it.
+    if (_cursorWriteFailed || host.vendorWriteFailed) {
       _drainOk = false;
       _category = OuraSyncCategory.storageFailed;
     }
@@ -725,7 +724,7 @@ class OuraLink {
 
   /// Drop the link, flush what the session can still stamp, disconnect.
   /// Safe to call when nothing is connected. NO EPOCH GUARD is needed: the
-  /// production path serializes sessions on `[_busy]`, and the replay
+  /// production path serializes sessions on [_inflight], and the replay
   /// harness never surfaces its verdict while the session body is still
   /// live — `close()` releases every await boundary the fixture owns
   /// (write gate, buffered channels), so the session ALWAYS unwinds and

@@ -1045,6 +1045,12 @@ Cell strapBeatCell(String key, {String? device, required Why reason}) => Cell(
   reason: reason,
 );
 
+/// The method of a day's steps the phone alone counted: no wearable's number.
+const String kPhoneStepsMethod = 'phone_steps';
+
+String? _phoneStepsMethod(Map day) =>
+    (day['steps'] as Map?)?['source'] == 'phone' ? kPhoneStepsMethod : null;
+
 /// Steps on a wearable that counts them: the day's steps (`scalars.steps`,
 /// the larger of the phone's count and the wearable's own whole-day total,
 /// `DerivationEngine._writeSteps`), with the wearable's own count beside it.
@@ -1053,6 +1059,7 @@ Cell strapBeatCell(String key, {String? device, required Why reason}) => Cell(
 final Cell wearableStepsCell = Cell(
   ours: (d, _) => scalar(d, 'steps'),
   ourMethod: 'steps',
+  ourMethodOf: _phoneStepsMethod,
   device: 'steps',
   reason: Why.noDeviceSteps,
 );
@@ -1063,6 +1070,7 @@ final Cell wearableStepsCell = Cell(
 Cell phoneStepsCell(Why reason) => Cell(
   ours: (d, _) => scalar(d, 'steps'),
   ourMethod: 'steps',
+  ourMethodOf: _phoneStepsMethod,
   best: MetricClass.unavailable,
   reason: reason,
 );

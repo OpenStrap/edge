@@ -142,5 +142,34 @@ void main() {
     expect(today.map((s) => s.slotMin), [480, 1200]);
     expect(today.first.state, DoseState.upcoming);
     expect(adherence(today), (taken: 0, of: 0));
+    // Marked taken, then undone: the empty row left behind is not a miss.
+    final undone = slotsForDay([def], '2026-05-31', const {
+      'm': {
+        480: {'taken_ts': null, 'skipped': 0},
+      },
+    }, now: DateTime(2026, 5, 31, 12, 30));
+    expect(undone.first.state, DoseState.upcoming);
+    expect(adherence(undone), (taken: 0, of: 0));
+  });
+
+  test('the next slot to go missed is the earliest one still ahead', () {
+    final now = DateTime(2026, 10, 19, 7, 55);
+    final defs = [
+      MedDef(
+        key: 'custom_a',
+        label: 'A',
+        schedule: const [MedSchedule(20 * 60, []), MedSchedule(8 * 60, [])],
+        createdAt: DateTime(2026, 10, 1).millisecondsSinceEpoch,
+      ),
+    ];
+    List<MedSlot> at(DateTime t) =>
+        slotsForDay(defs, '2026-10-19', const {}, now: t);
+    final next = nextMissedAt(at(now), now)!;
+    expect(next, DateTime(2026, 10, 19, 8, 1));
+    // Re-read at that instant, the slot has changed and the next is 20:00.
+    expect(at(next).first.state, DoseState.missed);
+    expect(nextMissedAt(at(next), next), DateTime(2026, 10, 19, 20, 1));
+    final late = DateTime(2026, 10, 19, 21);
+    expect(nextMissedAt(at(late), late), isNull);
   });
 }

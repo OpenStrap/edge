@@ -555,6 +555,23 @@ void main() {
     });
   });
 
+  group('three empty offloads in a row', () {
+    for (final (wristOn, lost) in [(false, false), (null, true), (true, true)]) {
+      test('wristOn $wristOn: clock ${lost ? '' : 'not '}reported lost',
+          () async {
+        final r = _Rig();
+        r.engine.state.wristOn = wristOn;
+        for (var i = 0; i < 3; i++) {
+          r.claim();
+          r.rx(_historyStart());
+          r.rx(_historyComplete());
+          await pumpEventQueue();
+        }
+        expect(r.engine.state.syncClockLost, lost);
+      });
+    }
+  });
+
   group('T1 — a later task never inherits the previous task\'s slack', () {
     test(
         'three failures in task A do not grant task B\'s first burst the '
@@ -929,6 +946,20 @@ void main() {
             reason: 'the failed commit\'s restored row did not ride into the '
                 'replacement task\'s commit');
       });
+    });
+
+    test('a foreground pull right after a completed one is refused as already '
+        'done, an unfinished one is not', () async {
+      final r = _Rig();
+      expect(r.engine.foregroundSyncJustCompleted, isFalse);
+      expect(await r.engine.requestForegroundSync(), isTrue);
+      expect(r.engine.foregroundSyncJustCompleted, isFalse,
+          reason: 'still running');
+      r.rx(_historyStart());
+      r.rx(_historyComplete());
+      await pumpEventQueue();
+      expect(await r.engine.requestForegroundSync(), isFalse);
+      expect(r.engine.foregroundSyncJustCompleted, isTrue);
     });
 
     test('a HISTORY_COMPLETE whose tail commit outlives the task does not '
