@@ -9,7 +9,7 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 
 Metric _m(num v) => Metric(value: v, confidence: 1);
 
-Future<void> _pump(WidgetTester t, num recovery) async {
+Future<void> _pump(WidgetTester t, num recovery, {num strain = 2.1}) async {
   t.view.physicalSize = const Size(390 * 3, 3000 * 3);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -20,7 +20,7 @@ Future<void> _pump(WidgetTester t, num recovery) async {
         hour: 9,
         data: HomeData(
           readiness: _m(recovery),
-          strain: _m(2.1),
+          strain: _m(strain),
           steps: _m(1200),
           sleepNeedMin: _m(480),
           strainTarget: const {'value': 4.0, 'low': 2.0, 'high': 6.0},
@@ -42,6 +42,13 @@ void main() {
     double y(String s) => t.getTopLeft(find.textContaining(s)).dy;
     expect(y('of sleep'), lessThan(y('Keep strain')));
     expect(y('Keep strain'), lessThan(y('steps left')));
+  });
+
+  testWidgets('past the limit it no longer says to stay under it', (t) async {
+    await _pump(t, 15, strain: 8.4);
+    expect(find.text('Strain is above target'), findsWidgets);
+    expect(find.text('Now 8.4'), findsOneWidget);
+    expect(find.textContaining('Keep strain'), findsNothing);
   });
 
   testWidgets('any other day still aims', (t) async {

@@ -4289,13 +4289,16 @@ class _HomeScreenState extends State<HomeScreen>
 
     final target = d.strainTarget;
     if (rest && target?['high'] is num) {
-      final high = displayFixed(target!['high'] as num, 1);
-      final now = d.strain.value;
+      final limit = target!['high'] as num, now = d.strain.value;
+      final high = displayFixed(limit, 1);
       strain.add(_row(
           c, p,
           LucideIcons.zap,
           C.purple,
-          l?.homeKeepStrainUnder(high) ?? 'Keep strain under $high',
+          // Past the limit it cannot be kept any more: say what is true.
+          now != null && now > limit
+              ? (l?.homeWhyStrainTitle ?? 'Strain is above target')
+              : (l?.homeKeepStrainUnder(high) ?? 'Keep strain under $high'),
           _trainingKind(l, target),
           now == null
               ? ''
