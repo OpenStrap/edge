@@ -408,7 +408,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.presentationMETValueYourWeightRefinedByHeartRateOr,
     // whyFromNote turns the analytics note into this sentence; the note's own
     // wording stays mapped for any caller that shows the note as it is.
-    "No overnight readings." =>
+    "Not enough overnight readings." =>
       l.presentationNoReadinessInputsPresentNeverImputed,
     "no readiness inputs present — \"—\" (never imputed)." =>
       l.presentationNoReadinessInputsPresentNeverImputed,
