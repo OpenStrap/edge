@@ -194,5 +194,34 @@ void main() {
         {'1,hr,60', '1,hr,61'});
     expect(await heldNoopImports(), hasLength(2));
     await dropHeldNoopImports();
+
+    // As long a name as the file system takes.
+    final long = await File(p.join(dir.path, '${'a' * 251}.csv'))
+        .writeAsString('1,hr,62');
+    await holdNoopImport(long.path, resetGeneration: gen);
+    expect(await heldNoopImports(), hasLength(1));
+    await dropHeldNoopImports();
+  });
+
+  test('a file "Delete everything" could not delete is never scored again',
+      () async {
+    final gen = ResetGate.generation;
+    final f = await File(p.join(tmp.path, 'left.csv')).writeAsString('1,hr,70');
+    await holdNoopImport(f.path, resetGeneration: gen);
+    final left = (await heldNoopImports()).single;
+    await left
+        .setLastModified(DateTime.now().subtract(const Duration(minutes: 1)));
+    await Process.run('chmod', ['555', left.parent.path]);
+    addTearDown(() => Process.run('chmod', ['755', left.parent.path]));
+    await expectLater(dropHeldNoopImports(), throwsA(isA<FileSystemException>()));
+    expect(await left.exists(), isTrue);
+    expect(await nextHeldNoopImport(), isNull);
+
+    // Picked again afterwards, with its old date: that one is wanted.
+    await Process.run('chmod', ['755', left.parent.path]);
+    await f.setLastModified(DateTime(2026, 1, 1));
+    await holdNoopImport(f.path, resetGeneration: gen);
+    expect(await nextHeldNoopImport(), isNotNull);
+    await dropHeldNoopImports();
   });
 }

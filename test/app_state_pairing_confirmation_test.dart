@@ -1006,6 +1006,21 @@ void main() {
       expect(prefs.getInt('alarm_epoch'), isNull);
     }));
 
+    test('an old cleared event does not drop an arm waiting for its reply',
+        syncCase((rig, timers) async {
+      await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+      await rig.openAndSettle();
+      final when = DateTime.now().add(const Duration(days: 1));
+      final gate = rig.engine.armGate = Completer<void>();
+      final arm = rig.app.setAlarm(when);
+      await rig.waitFor(() => rig.engine.count('armAlarm') == 1);
+      rig.app.debugFeedAlarmEvent(
+          59, DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60);
+      gate.complete();
+      await arm;
+      expect(rig.app.alarmEpoch, when.millisecondsSinceEpoch ~/ 1000);
+    }));
+
     test('forgetting a connected band cancels its alarm and keeps the schedule',
         syncCase((rig, timers) async {
       await rig.openAndSettle();

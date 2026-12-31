@@ -2316,6 +2316,8 @@ class AppState extends ChangeNotifier {
       try {
         await dropHeldNoopImports();
       } catch (e) {
+        // Not scored again (see dropHeldNoopImports), but still on the phone.
+        backupCleanupError ??= e.toString();
         _log('[reset] held import delete failed: $e');
       }
       // The sync log too, which an issue report attaches.
@@ -7182,8 +7184,8 @@ class AppState extends ChangeNotifier {
   /// time apart, and a newer arm owns the timer and the pending alert.
   int _armGen = 0;
 
-  /// Moves on every clear. An arm whose reply only comes after one was sent
-  /// before the cancel, so the band no longer holds it.
+  /// Moves on every clear from this side. An arm whose reply only comes after
+  /// one was sent before the cancel, so the band no longer holds it.
   int _alarmClears = 0;
 
   /// The cancel-all in progress, if any. Only a marker for code outside the
@@ -8624,6 +8626,9 @@ class AppState extends ChangeNotifier {
     unawaited(_ensureRemindersScheduled());
   }
 
+  @visibleForTesting
+  void debugFeedAlarmEvent(int id, int ts) => _handleAlarmEvent(id, ts);
+
   /// Strap alarm-lifecycle events (56 set / 57 fired / 58 buzz / 59 disabled). This is
   /// the authoritative confirmation the SET write actually took. The edge DOES see
   /// the protocol EventId names (strapDrivenAlarmSet == 56, …); the pure state
@@ -8689,7 +8694,7 @@ class AppState extends ChangeNotifier {
         // indefinitely — with live "Test buzz"/"Clear" affordances for an alarm
         // that is no longer armed. Clear state AND the persisted epoch.
         final firedEpoch = _savedAlarm ?? device.alarmEpoch;
-        _clearArmedAlarmState();
+        _clearArmedAlarmState(byBand: true);
         // ...and arm the schedule's next occurrence now (after auto-disabling
         // any one-time alarm that just fired). Otherwise nothing re-arms until
         // the next reconnect, so a link that stays up all day leaves tomorrow
@@ -8704,7 +8709,7 @@ class AppState extends ChangeNotifier {
       case AlarmEffect.cleared:
         // Same persistence gap on the strap-driven clear (event 59): state was
         // nulled but `alarm_epoch` stayed on disk and came back on next launch.
-        _clearArmedAlarmState();
+        _clearArmedAlarmState(byBand: true);
         _log('[alarm] cleared (event $id).');
         break;
     }
@@ -8714,8 +8719,10 @@ class AppState extends ChangeNotifier {
   /// Drop the armed-alarm state (in-memory + persisted). [AlarmConfirmation]'s
   /// `firedAt` deliberately survives `disable()`, so the fired-notification's
   /// dedupeKey still resolves after this runs.
-  Future<void> _clearArmedAlarmState() async {
-    _alarmClears++;
+  /// [byBand] for a clear the band reported: that can be an old event, and
+  /// must not discard an arm still waiting for its reply.
+  Future<void> _clearArmedAlarmState({bool byBand = false}) async {
+    if (!byBand) _alarmClears++;
     _savedAlarm = null;
     _hueSunriseEpoch = null;
     // A re-arm of the same occurrence in this process must be able to buzz

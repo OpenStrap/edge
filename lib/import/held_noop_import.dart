@@ -10,6 +10,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../data/db.dart' show LocalDb;
 import '../data/storage_operation.dart' show withStorageOperation;
 import '../sync/reset_gate.dart';
 
@@ -23,16 +24,18 @@ Future<void> holdNoopImport(String path, {required int resetGeneration}) =>
     withStorageOperation(() async {
       if (ResetGate.changedSince(resetGeneration)) return;
       final dir = await (await _dir()).create(recursive: true);
-      // The id tells two files of one name apart, and the same file picked
-      // twice is kept once.
-      final name = '${await _contentId(File(path))}_${p.basename(path)}';
-      final dest = p.join(dir.path, name);
-      if (await File(dest).exists()) return;
+      // Named by content alone: two files of one name stay apart, the same
+      // file picked twice is kept once, and a long name cannot be too long.
+      final name = await _contentId(File(path));
+      final dest = File(p.join(dir.path, name));
+      // Held now, whatever the copy says: older than [_resetKey] is deleted.
+      if (await dest.exists()) return dest.setLastModified(DateTime.now());
       // Renamed once whole, so a kill mid-copy never leaves half a file.
       final part = File(p.join(dir.path, '$_partPrefix$name'));
       try {
         await File(path).copy(part.path);
-        await part.rename(dest);
+        await part.setLastModified(DateTime.now());
+        await part.rename(dest.path);
       } catch (_) {
         try {
           await part.delete();
@@ -63,11 +66,25 @@ Future<String> _contentId(File f) async {
 Future<List<File>> heldNoopImports() async {
   final dir = await _dir();
   if (!await dir.exists()) return const [];
-  return [
-    await for (final e in dir.list())
-      if (e is File && !p.basename(e.path).startsWith(_partPrefix)) e,
-  ];
+  final reset = int.tryParse(await LocalDb.getCursor(_resetKey) ?? '');
+  final held = <File>[];
+  await for (final e in dir.list()) {
+    if (e is! File || p.basename(e.path).startsWith(_partPrefix)) continue;
+    if (reset != null &&
+        (await e.lastModified()).millisecondsSinceEpoch < reset) {
+      try {
+        await e.delete();
+      } catch (_) {} // still there, still not to be scored
+      continue;
+    }
+    held.add(e);
+  }
+  return held;
 }
+
+/// When "Delete everything" last ran and could not delete these files. The
+/// ones from before it must not bring the deleted days back.
+const _resetKey = 'held_imports_reset_ms';
 
 /// `r<n>_` in front of the name: the file was put back by [retryHeldLater].
 final _retry = RegExp(r'^r(\d+)_');
@@ -112,5 +129,11 @@ bool saysDiskFull(Object failure) => _diskFull.hasMatch('$failure');
 /// Delete every held file, half copies included.
 Future<void> dropHeldNoopImports() async {
   final dir = await _dir();
-  if (await dir.exists()) await dir.delete(recursive: true);
+  if (!await dir.exists()) return;
+  // Whole seconds, as file times are. Written first, so a kill or a failed
+  // delete still leaves it.
+  final now = DateTime.now().millisecondsSinceEpoch;
+  await LocalDb.setCursor(_resetKey, '${now - now % 1000}');
+  await dir.delete(recursive: true);
+  await LocalDb.deleteCursor(_resetKey);
 }
