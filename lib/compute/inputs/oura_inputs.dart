@@ -76,11 +76,19 @@ Future<Substrate> ouraSubstrate(String deviceId, int from, int to) async {
   final sub = await sparseHrSubstrate(kOuraFamily, deviceId, from, to);
   final c = kHrCadenceSec[kOuraFamily]!;
   final db = await LocalDb.instance;
+  // A record's `rec_ts` can sit just outside the window while its own beats
+  // fall inside it, so widen the record scan by one bucket and then keep only
+  // the beats whose timestamp lands in [from, to]. Without the beat-time bound
+  // a beat-derived HR can carry a second before `from`; the day slice trims
+  // that HR row, but the sleep path reads the substrate directly, so the
+  // pre-window beat would otherwise leak into the sleep inputs.
   final beats = await db.rawQuery(
     'SELECT COALESCE(beat_ts_ms, rr_ts_ms) AS t, rr_ms AS rr FROM decoded_rr '
     'WHERE device_id = ? AND device_family = ? AND rec_ts >= ? AND rec_ts <= ? '
+    'AND COALESCE(beat_ts_ms, rr_ts_ms) >= ? '
+    'AND COALESCE(beat_ts_ms, rr_ts_ms) < ? '
     'ORDER BY t, beat_index',
-    [deviceId, kOuraFamily, from, to],
+    [deviceId, kOuraFamily, from - c, to + c, from * 1000, (to + 1) * 1000],
   );
   if (sub.isEmpty && beats.isEmpty) {
     return _ouraTempSubstrate(deviceId, from, to);
@@ -194,6 +202,22 @@ Future<Map<String, int>> ouraRecTsMaxByDay(String deviceId) async {
     'AND skin_temp_c >= 30 AND skin_temp_c <= 42',
     [deviceId, kOuraFamily],
   )) {
+    final day = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000));
+    if (t > (out[day] ?? 0)) out[day] = t;
+  }
+  // A day the ring recorded only beats on (no HR reading, no temperature) can
+  // still build an HR from those beats ([ouraSubstrate]), so it must be put up
+  // for derivation too. One 15-min bucket with at least [_kOuraMinBeats] beats
+  // is the cheap gate for "enough to form a heart rate"; a day under it still
+  // contributes nothing.
+  final db = await LocalDb.instance;
+  for (final r in await db.rawQuery(
+    'SELECT MAX(rec_ts) AS t FROM decoded_rr '
+    'WHERE device_id = ? AND device_family = ? '
+    'GROUP BY rec_ts / 900 HAVING COUNT(*) >= ? ORDER BY t',
+    [deviceId, kOuraFamily, _kOuraMinBeats],
+  )) {
+    final t = (r['t'] as num).toInt();
     final day = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000));
     if (t > (out[day] ?? 0)) out[day] = t;
   }

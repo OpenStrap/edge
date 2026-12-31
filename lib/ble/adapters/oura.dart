@@ -315,10 +315,14 @@ class OuraAdapter extends BandAdapter {
       // never a substitute for having none), so every reading this session
       // sees is held in `_held` and stamped only if a stored anchor from an
       // earlier session covers it.
-      // 0xbf subscribes to the full notification set (we previously sent 0x3f,
-      // which left the top GESTURE bit clear). The full mask over a partial one
-      // the ring might treat differently.
-      if (!await link.write(kOuraCommandChar, ouraCmdSetNotifyFlags(0xbf))) {
+      // 0x3f is the single-frame mask: the ring sends one <=20-byte frame per
+      // notification, which is exactly what this callback's `parseOuraFrame`
+      // reads. Masks that set the top bits (seen: 0xff) make the ring bundle
+      // several frames into one notification, and this single-frame read would
+      // keep only the first and silently drop the rest. Bundling is a worthwhile
+      // speed-up (it needs `parseOuraFrames` here and in `_buildArchiveRow`), but
+      // it is a separate change, not a side effect of a wider mask.
+      if (!await link.write(kOuraCommandChar, ouraCmdSetNotifyFlags(0x3f))) {
         link.log('oura: notify-flag write refused; ending the drain.');
         // The user-facing category: the link took the write refusal. A
         // subscription/setup failure is not "could not reach the ring" and

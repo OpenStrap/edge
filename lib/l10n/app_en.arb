@@ -20045,6 +20045,10 @@
   "pairErrStrapNoAnswer": "The strap didn’t answer. Make sure it’s close by and try again.",
   "pairErrBluetoothBusy": "Another sensor is using this phone’s Bluetooth right now. Try pairing again in a moment.",
   "pairErrRingConnect": "Could not connect to that ring.",
+  "pairErrRingBond": "The phone could not pair with the ring. Accept the Bluetooth pairing request on the phone and try again.",
+  "@pairErrRingBond": {
+    "description": "Pairing error shown when the Android system bond with the ring was declined or failed."
+  },
   "pairErrRingService": "That device does not expose the ring service this app speaks.",
   "pairErrWrongDevice": "That device answered, but it is not a {label}. Nothing was saved.",
   "@pairErrWrongDevice": {"placeholders": {"label": {"type": "String"}}},

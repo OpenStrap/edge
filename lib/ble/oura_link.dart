@@ -342,18 +342,10 @@ class OuraLink {
     await _dropKey(id);
     final row = await pairedRingRow();
     if (row?['id'] == id) await _dropKey(_pendingKeyId('${row?['remote_id']}'));
-    // Android: drop the OS-level bond too on forget — otherwise a stale bond
-    // lingers for a ring this app no longer knows a key for. iOS has no
-    // equivalent to call.
-    final remoteId =
-        row?['id'] == id ? (row?['remote_id'] as String?) : null;
-    if (Platform.isAndroid && remoteId != null) {
-      try {
-        await BluetoothDevice.fromId(remoteId).removeBond();
-      } catch (e) {
-        debugPrint('[oura] removeBond failed: $e');
-      }
-    }
+    // The OS-level bond is deliberately left in place: "forget in OpenStrap"
+    // must not unpair the ring from the phone for every app (the shared-bond
+    // collateral that #520 / 2068fd4b reverted on the picker path). A stale
+    // bond is cleared by the explicit factory-reset procedure, not here.
     await LocalDb.deleteDevice(id);
     return true;
   }
