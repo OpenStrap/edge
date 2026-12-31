@@ -4064,6 +4064,7 @@
   "settingsLogDayMidnight": "Minuit",
   "wellnessDayChanged": "Le jour a changé pendant que c'était ouvert. Rechargé ; applique à nouveau ta modification.",
   "aiBriefingJournalReasonsTitle": "Inclure le journal dans le pourquoi",
+  "aiBriefingJournalReasonsBodyVitals": "Permet au résumé de mentionner ce que tu as noté hier, comme l'alcool, pour expliquer ton sommeil, ta VFC ou ta FC au repos. Cette entrée est envoyée à l'hôte du modèle configuré. Désactivé : elle n'est pas ajoutée aux nouveaux résumés.",
   "aiBriefingJournalReasonsBody": "Permet au résumé de mentionner ce que tu as noté hier, comme l'alcool, pour expliquer ta récupération. Cette entrée est envoyée à l'hôte du modèle configuré. Désactivé : elle n'est pas ajoutée aux nouveaux résumés.",
   "aiBriefingJournalReasonsSaveFailed": "Impossible d'enregistrer ce réglage. Réessaie.",
   "settingsHrAlertRowTitle": "Alerte de fréquence cardiaque",

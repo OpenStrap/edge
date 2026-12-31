@@ -18361,6 +18361,10 @@
   "@aiBriefingJournalReasonsTitle": {
     "description": "Switch row on the morning briefing screen: send journal-derived reasons to the model"
   },
+  "aiBriefingJournalReasonsBodyVitals": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your sleep, HRV or resting heart rate. That entry is sent to your configured model host. Off: it is not added to new briefings.",
+  "@aiBriefingJournalReasonsBodyVitals": {
+    "description": "Subtitle under the journal-in-the-why switch in Vitals only mode, which shows no recovery score"
+  },
   "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. That entry is sent to your configured model host. Off: it is not added to new briefings.",
   "@aiBriefingJournalReasonsBody": {
     "description": "Subtitle under the journal-in-the-why switch"

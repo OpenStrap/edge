@@ -4064,6 +4064,7 @@
   "settingsLogDayMidnight": "Mitternacht",
   "wellnessDayChanged": "Der Tag hat gewechselt, während dies offen war. Neu geladen; wende deine Änderung noch einmal an.",
   "aiBriefingJournalReasonsTitle": "Journal im Warum einbeziehen",
+  "aiBriefingJournalReasonsBodyVitals": "Die Zusammenfassung darf erwähnen, was du gestern eingetragen hast, etwa Alkohol, wenn sie deinen Schlaf, deine HRV oder deinen Ruhepuls erklärt. Dieser Eintrag wird an den eingestellten Modell-Host gesendet. Aus: Er wird neuen Zusammenfassungen nicht hinzugefügt.",
   "aiBriefingJournalReasonsBody": "Die Zusammenfassung darf erwähnen, was du gestern eingetragen hast, etwa Alkohol, wenn sie deine Erholung erklärt. Dieser Eintrag wird an den eingestellten Modell-Host gesendet. Aus: Er wird neuen Zusammenfassungen nicht hinzugefügt.",
   "aiBriefingJournalReasonsSaveFailed": "Einstellung konnte nicht gespeichert werden. Versuch es noch einmal.",
   "settingsHrAlertRowTitle": "Herzfrequenz-Hinweis",

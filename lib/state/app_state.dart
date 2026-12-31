@@ -5305,8 +5305,15 @@ class AppState extends ChangeNotifier {
   /// future by a validated movement-reminder scheduler. See
   /// [LiveStreamController.setMovementSamplingWindow] for why the reminder
   /// preference itself must not hold this.
-  void setMovementSamplingWindow(bool active) =>
-      _liveStreamController.setMovementSamplingWindow(active);
+  ///
+  /// Opening it is an explicit user action that needs the 100 Hz stream, like
+  /// a workout start, so it also clears the sticky radio fallback, which would
+  /// otherwise mask this owner and leave the count at 0.
+  void setMovementSamplingWindow(bool active) {
+    final opening = active && !_liveOwners().movementSampling;
+    _liveStreamController.setMovementSamplingWindow(active);
+    if (opening) unawaited(engine.clearRadioFallbackAndReconcile());
+  }
 
   LiveStreamOwners _liveOwners() => _liveStreamController.owners;
 

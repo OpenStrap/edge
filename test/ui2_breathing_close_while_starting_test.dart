@@ -44,6 +44,9 @@ class _LiveActivityEnd extends AppState {
   bool get isConnected => true;
 
   int starts = 0;
+
+  /// When set, a start or stop waits on the band until it completes.
+  Completer<void>? startGate, stopGate;
   int buzzes = 0;
 
   /// The end tap was made but its flag has not been read yet.
@@ -58,10 +61,14 @@ class _LiveActivityEnd extends AppState {
       {BreathPattern? pattern, Duration? target}) async {
     starts++;
     breathingActive = true;
+    await startGate?.future;
   }
 
   @override
-  Future<void> stopBreathingSession() async => breathingActive = false;
+  Future<void> stopBreathingSession() async {
+    breathingActive = false;
+    await stopGate?.future;
+  }
 
   @override
   Future<void> closeBreathingWindow() async {}
@@ -167,5 +174,67 @@ void main() {
     await t.pump(const Duration(minutes: kPaceSweepBlockMinutes));
     await t.pump(const Duration(seconds: 1));
     expect(app.starts, 2);
+  });
+
+  Future<void> stopsForGood(WidgetTester t, _LiveActivityEnd app) async {
+    final starts = app.starts, buzzes = app.buzzes;
+    for (var i = 0; i < 200; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(app.buzzes, buzzes, reason: 'the pacer ran on after Stop');
+    expect(app.starts, starts, reason: 'the next pace started after Stop');
+    expect(app.breathingActive, isFalse);
+    expect(find.text('Done'), findsOneWidget);
+  }
+
+  testWidgets('Stop while the next pace is starting ends the sweep', (t) async {
+    final app = await startSweep(t);
+    final gate = app.startGate = Completer<void>();
+    await t.pump(const Duration(minutes: kPaceSweepBlockMinutes));
+    await t.pump(const Duration(seconds: 1));
+    expect(app.starts, 2);
+    await t.tap(find.text('Stop'));
+    await t.pump();
+    gate.complete();
+    await t.pump();
+    await stopsForGood(t, app);
+  });
+
+  testWidgets('Stop while a finished pace is being saved ends the sweep',
+      (t) async {
+    final app = await startSweep(t);
+    final gate = app.stopGate = Completer<void>();
+    await t.pump(const Duration(minutes: kPaceSweepBlockMinutes));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.text('Stop'));
+    await t.pump();
+    gate.complete();
+    await t.pump();
+    await stopsForGood(t, app);
+  });
+
+  testWidgets('a second Begin tap mid-start is ignored', (t) async {
+    final app = _LiveActivityEnd();
+    addTearDown(app.dispose);
+    final gate = app.startGate = Completer<void>();
+    await t.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: MaterialApp(
+          theme: buildTheme(Brightness.light),
+          home: const CalmBreathing(),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.tap(find.text('Begin'));
+    await t.pump();
+    await t.tap(find.text('Begin'));
+    await t.pump();
+    expect(app.starts, 1);
+    gate.complete();
+    await t.pump();
+    await t.pump();
+    expect(find.text('End session'), findsOneWidget);
   });
 }

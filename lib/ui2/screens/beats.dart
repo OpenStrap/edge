@@ -341,6 +341,7 @@ class _BeatsState extends DetailState<Beats, BeatsData> {
                 'Each interval, plotted against the previous one',
             unit: 'ms',
             height: 260,
+            square: true,
             yAxis: axis,
             // No `series:` — the spoken form of 26 000 intervals is
             // "up 4 ms across 26 747 readings", which is a sentence about a

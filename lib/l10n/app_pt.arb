@@ -4066,6 +4066,7 @@
   "settingsLogDayMidnight": "Meia-noite",
   "wellnessDayChanged": "O dia mudou enquanto isto estava aberto. Recarregado; aplique sua edição de novo.",
   "aiBriefingJournalReasonsTitle": "Incluir o diário no porquê",
+  "aiBriefingJournalReasonsBodyVitals": "Deixa o resumo mencionar o que você registrou ontem, como álcool, ao explicar seu sono, sua VFC ou sua FC em repouso. Esse registro é enviado ao servidor do modelo que você configurou. Desativado: ele não é incluído nos novos resumos.",
   "aiBriefingJournalReasonsBody": "Deixa o resumo mencionar o que você registrou ontem, como álcool, ao explicar sua recuperação. Esse registro é enviado ao servidor do modelo que você configurou. Desativado: ele não é incluído nos novos resumos.",
   "aiBriefingJournalReasonsSaveFailed": "Não foi possível salvar esse ajuste. Tente de novo.",
   "settingsHrAlertRowTitle": "Alerta de frequência cardíaca",

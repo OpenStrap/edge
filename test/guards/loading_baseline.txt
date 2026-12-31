@@ -58,7 +58,7 @@ unkeyed lib/ui2/profile/gallery.dart extraCases ChartFrame f9f06f6393ae
 unkeyed lib/ui2/screens/beats.dart _BeatsState._dc ChartFrame 857eeaed48b2
 unkeyed lib/ui2/screens/beats.dart _BeatsState._nightCurve ChartFrame c215e4ce61df
 unkeyed lib/ui2/screens/beats.dart _BeatsState._nightCurve InlineMetrics a814e8a693e2
-unkeyed lib/ui2/screens/beats.dart _BeatsState._poincare ChartFrame 7c028052b6f0
+unkeyed lib/ui2/screens/beats.dart _BeatsState._poincare ChartFrame 8e302f9430b4
 unkeyed lib/ui2/screens/beats.dart _BeatsState._poincare InlineMetrics b3d2dce70718
 unkeyed lib/ui2/screens/beats.dart _BeatsState._rhythm ChartFrame ed33597709e3
 unkeyed lib/ui2/screens/circadian_detail.dart _CircadianDetailState._stillness ChartFrame 685453130788

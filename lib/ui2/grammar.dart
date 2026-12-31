@@ -3061,6 +3061,11 @@ class ChartFrame extends StatelessWidget {
   /// labels thin themselves instead (see the note in `build`).
   final double height;
 
+  /// For a painter that draws a centred square ([Poincare]): lowers [height]
+  /// to the plot's width when that is narrower, so the tick labels line up
+  /// with the square. Needs a [yAxis].
+  final bool square;
+
   final AxisSpec? yAxis;
   final List<String> xLabels;
   final List<(String, Color)> legend;
@@ -3105,6 +3110,7 @@ class ChartFrame extends StatelessWidget {
     required this.unit,
     required this.child,
     this.height = 120,
+    this.square = false,
     this.yAxis,
     this.xLabels = const [],
     this.legend = const [],
@@ -3222,6 +3228,12 @@ class ChartFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
+    if (!square) return _frame(c, double.infinity);
+    return LayoutBuilder(builder: (c, box) => _frame(c, box.maxWidth));
+  }
+
+  Widget _frame(BuildContext c, double maxWidth) {
+    var height = this.height;
     final p = P.of(c);
     final scaler = MediaQuery.textScalerOf(c);
     final dir = Directionality.of(c);
@@ -3235,6 +3247,12 @@ class ChartFrame extends StatelessWidget {
     var gutter = 0.0, lineH = 0.0;
     if (a != null) {
       lineH = _measure('0', tick, scaler, dir).height;
+      if (square) {
+        for (final v in a.tickValues) {
+          final w = _measure(a.format(v), tick, scaler, dir).width;
+          height = math.max(0, math.min(height, maxWidth - w - S.x2));
+        }
+      }
       // At 2× text a 120 pt plot fits three labels; a 60 pt one fits two. Thin
       // the LABELS rather than the axis — min and max are unchanged, so the
       // curve keeps the exact scale the caller pinned and the remaining

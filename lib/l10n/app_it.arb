@@ -4165,6 +4165,7 @@
   "settingsLogDayMidnight": "Mezzanotte",
   "wellnessDayChanged": "Il giorno è cambiato mentre questa schermata era aperta. Ricaricata; applica di nuovo la modifica.",
   "aiBriefingJournalReasonsTitle": "Includi il diario nella spiegazione",
+  "aiBriefingJournalReasonsBodyVitals": "Permette al riepilogo di citare ciò che hai registrato ieri, come l'alcol, quando spiega il tuo sonno, la tua HRV o la tua FC a riposo. Quella voce viene inviata all'host del modello configurato. Se disattivato, non viene aggiunta ai nuovi riepiloghi.",
   "aiBriefingJournalReasonsBody": "Permette al riepilogo di citare ciò che hai registrato ieri, come l'alcol, quando spiega il tuo recupero. Quella voce viene inviata all'host del modello configurato. Se disattivato, non viene aggiunta ai nuovi riepiloghi.",
   "aiBriefingJournalReasonsSaveFailed": "Impossibile salvare l'impostazione. Riprova.",
   "settingsHrAlertRowTitle": "Avviso frequenza cardiaca",
