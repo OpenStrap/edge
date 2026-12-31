@@ -65,6 +65,7 @@ class MedSchedule {
     this.days, {
     this.remind = true,
     this.since,
+    this.movedAt,
   });
   final int minuteOfDay;
 
@@ -73,6 +74,11 @@ class MedSchedule {
   /// stamp it keeps a time that did not exist yet from resolving as missed on
   /// the days before it (see [slotsForDay]).
   final int? since;
+
+  /// Epoch MILLISECONDS a dose still ahead was moved to this time, which had
+  /// already passed that day. On that day only it is not a miss.
+  // ponytail: the latest move only; an earlier one's day reads missed again.
+  final int? movedAt;
   final List<int> days;
 
   /// Whether this time notifies and buzzes the strap when it comes due. On by
@@ -89,6 +95,7 @@ class MedSchedule {
     // what older builds wrote.
     if (!remind) 'remind': false,
     if (since != null) 'since': since,
+    if (movedAt != null) 'moved_at': movedAt,
   };
 
   static MedSchedule fromJson(Map<String, Object?> j) => MedSchedule(
@@ -96,6 +103,7 @@ class MedSchedule {
     [for (final d in (j['days'] as List?) ?? const []) (d as num).toInt()],
     remind: j['remind'] != false,
     since: (j['since'] as num?)?.toInt(),
+    movedAt: (j['moved_at'] as num?)?.toInt(),
   );
 }
 
@@ -266,6 +274,10 @@ List<MedSlot> slotsForDay(
       if (beforeStamp && (s.since == null || existedFromMin > 24 * 60)) {
         continue;
       }
+      final movedFromMin = existedFrom(s.movedAt);
+      final movedPast = movedFromMin != null &&
+          movedFromMin <= 24 * 60 &&
+          s.minuteOfDay < movedFromMin;
       out.add(
         MedSlot(
           def: d,
@@ -276,7 +288,7 @@ List<MedSlot> slotsForDay(
               ? DoseState.taken
               : skipped
               ? DoseState.skipped
-              : (!beforeStamp && s.minuteOfDay < nowMin
+              : (!beforeStamp && !movedPast && s.minuteOfDay < nowMin
                     ? DoseState.missed
                     : DoseState.upcoming),
         ),
@@ -402,6 +414,7 @@ class MedDb {
         slot.days,
         remind: slot.remind,
         since: slot.since ?? since,
+        movedAt: same.firstOrNull?.movedAt,
       ),
     ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
   }
@@ -445,8 +458,9 @@ class MedDb {
   static List<MedSchedule> retimedSchedule(
     List<MedSchedule> schedule,
     int fromMin,
-    MedSchedule to,
-  ) {
+    MedSchedule to, {
+    DateTime? now,
+  }) {
     final old = schedule.where((e) => e.minuteOfDay == fromMin).firstOrNull;
     final clash = schedule
         .where(
@@ -459,6 +473,18 @@ class MedDb {
         ? <int>[]
         : ({for (final e in all) ...e.days}.toList()..sort());
     final since = _sinceFor([?old, ...clash], days);
+    // Moved back past the clock while today's dose was still ahead: that is
+    // not a miss today. A dose already missed today stays one.
+    final at = now ?? DateTime.now();
+    final missedToday = slotsForDay(
+      [MedDef(key: '', label: '', schedule: [?old, ...clash])],
+      dayLabelOf(at),
+      const {},
+      now: at,
+    ).any((s) => s.state == DoseState.missed);
+    final movedAt = !missedToday && to.minuteOfDay < at.hour * 60 + at.minute
+        ? at.millisecondsSinceEpoch
+        : (clash.firstOrNull ?? old)?.movedAt;
     return [
       ...schedule.where(
         (e) => e.minuteOfDay != fromMin && e.minuteOfDay != to.minuteOfDay,
@@ -466,7 +492,7 @@ class MedDb {
       // Either one's reminder keeps the merged time reminding: a missed dose
       // is worse than one extra nudge.
       MedSchedule(to.minuteOfDay, days,
-          remind: all.any((e) => e.remind), since: since),
+          remind: all.any((e) => e.remind), since: since, movedAt: movedAt),
     ]..sort((x, y) => x.minuteOfDay.compareTo(y.minuteOfDay));
   }
 

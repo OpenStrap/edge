@@ -27,6 +27,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
+import '../data/step_calibration.dart';
 
 /// The `SourceTier` a wrist band sits on (the enum name in
 /// `ui2/profile/devices.dart` — measurement quality, which is the only thing
@@ -234,6 +235,16 @@ class PairedDevice {
           clearAdapterId: !sameDevice,
           executor: txn,
         );
+        // Nor where it was worn. Before the adoption below, which only fills
+        // a row that has no choice of its own.
+        if (knownRemoteId != null && !sameDevice) {
+          await txn.update(
+            'device',
+            {'wearing': Wearing.wrist, 'wearing_set_ts': null},
+            where: 'id = ?',
+            whereArgs: [LocalDb.kPrimaryDeviceId],
+          );
+        }
         if (worn != null &&
             worn.length == 3 &&
             (worn[0] == remoteId || worn[0].isEmpty)) {

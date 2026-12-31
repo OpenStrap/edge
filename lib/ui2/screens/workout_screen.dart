@@ -3238,8 +3238,8 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
     // "First time on this lift" was showing forever because nothing loaded
     // them.
     final history = await loadSetHistory();
-    // The progress screen's own rows, not [history], which also holds the open
-    // session. A failed read keeps the door: the screen behind it can retry.
+    // The progress screen's own rows, not [history]. A failed read keeps the
+    // door: the screen behind it can retry.
     var hasStrengthProgress = true;
     try {
       hasStrengthProgress =

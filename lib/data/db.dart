@@ -6871,18 +6871,26 @@ class LocalDb {
   /// Newest-set and best-set candidates per logged exercise. The best is the
   /// longest hold where there is one, else the heaviest set. The caller keeps
   /// the first row per key (most reps wins a tie).
+  /// Sets of the open session are left out: they are not last time's.
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.
   static Future<({
     List<Map<String, Object?>> previous,
     List<Map<String, Object?>> best,
   })> strengthHistoryCandidates() async {
     final db = await instance;
+    const logged = '''
+      WITH logged AS (
+        SELECT s.* FROM strength_set s
+        LEFT JOIN sessions se ON se.id = s.session_id
+        WHERE se.status IS NOT 'live'
+      )''';
     final previous = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(COALESCE(at_ts, 0)) AS newest_at
-        FROM strength_set
+        FROM logged
         GROUP BY exercise_key
       ) newest
         ON newest.exercise_key = s.exercise_key
@@ -6891,11 +6899,12 @@ class LocalDb {
                s.session_id DESC, s.seq DESC
     ''');
     final best = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(load_kg) AS best_load
-        FROM strength_set
+        FROM logged
         WHERE load_kg IS NOT NULL
         GROUP BY exercise_key
       ) heaviest
@@ -6905,11 +6914,12 @@ class LocalDb {
                COALESCE(s.at_ts, 0) DESC, s.session_id DESC, s.seq DESC
     ''');
     final holds = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(hold_sec) AS longest_sec
-        FROM strength_set
+        FROM logged
         WHERE hold_sec > 0
         GROUP BY exercise_key
       ) longest
@@ -7483,6 +7493,7 @@ class LocalDb {
       WHERE private = 0
     ''');
     // Rolling personal baselines (json_extract; missing paths return NULL safely).
+    // Stored in milliseconds; the coach is told every timestamp is in seconds.
     await db.execute('''
       CREATE VIEW IF NOT EXISTS v_baselines AS
       SELECT key,
@@ -7492,7 +7503,7 @@ class LocalDb {
              json_extract(payload_json,'\$.delta')           AS delta,
              json_extract(payload_json,'\$.ratio')           AS ratio,
              json_extract(payload_json,'\$.n')               AS n,
-             updated_at
+             updated_at / 1000                               AS updated_at
       FROM baselines
     ''');
     // Locally-generated insight / notification feed.
