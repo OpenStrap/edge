@@ -2284,6 +2284,15 @@ class AppState extends ChangeNotifier {
       // sessions so nothing is left running against the emptied store.
       await _stopSecondaryLinksForReset();
 
+      // Before the rows: these files can write the days back.
+      try {
+        await dropHeldNoopImports();
+      } catch (e) {
+        // Not scored again (see dropHeldNoopImports), but still on the phone.
+        backupCleanupError ??= e.toString();
+        _log('[reset] held import delete failed: $e');
+      }
+
       // 2 · every row in every table (see LocalDb.wipeAll for why it is not a
       // hand-written table list, and for the sync_cursor decision). The reset
       // holds the derive latch from before the gate went up, so no pass that
@@ -2313,13 +2322,6 @@ class AppState extends ChangeNotifier {
       await purgeSharedHealthCopies();
       // Map tiles of the workout routes, cached beside them.
       await clearTileCache();
-      try {
-        await dropHeldNoopImports();
-      } catch (e) {
-        // Not scored again (see dropHeldNoopImports), but still on the phone.
-        backupCleanupError ??= e.toString();
-        _log('[reset] held import delete failed: $e');
-      }
       // The sync log too, which an issue report attaches.
       logLines.clear();
       await FileLog.clear();

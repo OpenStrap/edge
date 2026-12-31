@@ -209,19 +209,20 @@ void main() {
     final f = await File(p.join(tmp.path, 'left.csv')).writeAsString('1,hr,70');
     await holdNoopImport(f.path, resetGeneration: gen);
     final left = (await heldNoopImports()).single;
-    await left
-        .setLastModified(DateTime.now().subtract(const Duration(minutes: 1)));
+    final gone = '${left.parent.path}_deleted0';
     await Process.run('chmod', ['555', left.parent.path]);
-    addTearDown(() => Process.run('chmod', ['755', left.parent.path]));
+    addTearDown(() => Process.run('chmod', ['755', gone]));
     await expectLater(dropHeldNoopImports(), throwsA(isA<FileSystemException>()));
-    expect(await left.exists(), isTrue);
+    expect(await Directory(gone).list().length, 1);
     expect(await nextHeldNoopImport(), isNull);
 
-    // Picked again afterwards, with its old date: that one is wanted.
-    await Process.run('chmod', ['755', left.parent.path]);
-    await f.setLastModified(DateTime(2026, 1, 1));
+    // Picked again afterwards: that one is wanted.
     await holdNoopImport(f.path, resetGeneration: gen);
     expect(await nextHeldNoopImport(), isNotNull);
+    // The next reset takes what the last one left.
+    await Process.run('chmod', ['755', gone]);
     await dropHeldNoopImports();
+    expect(await Directory(gone).exists(), isFalse);
+    expect(await nextHeldNoopImport(), isNull);
   });
 }
