@@ -9,6 +9,7 @@
 // same label, so one 'any' variant. Step 3 is the form; it keeps the "When"
 // group readable.
 
+import '../../state/vitals_only.dart';
 import 'guide.dart';
 import 'guide_navigation.dart';
 import 'guide_copy.dart';
@@ -60,11 +61,13 @@ Guide get logPastWorkoutGuide => Guide(
         ]),
       ],
       footers: [
-        GuideFooter(
-          kind: GuideFooterKind.note,
-          title: GuideCopy.logPastFooter0Title,
-          body: GuideCopy.logPastFooter0Body,
-        ),
+        // Vitals only shows no workout score, so nothing to say about one.
+        if (!VitalsOnlyMode.instance.on)
+          GuideFooter(
+            kind: GuideFooterKind.note,
+            title: GuideCopy.logPastFooter0Title,
+            body: GuideCopy.logPastFooter0Body,
+          ),
         GuideFooter(
           kind: GuideFooterKind.missingTarget,
           title: GuideCopy.logPastFooter1Title,

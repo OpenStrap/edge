@@ -169,6 +169,50 @@ void main() {
         4);
   });
 
+  test('a kept habit reminder still pending takes a slot of the budget', () {
+    const kept = NotificationService.idHabitsBase;
+    final others = {for (var i = 0; i < 50; i++) 2100 + i, kept, kept + 1};
+    expect(NotificationService.habitBudgetFromPending(others), 6);
+    expect(NotificationService.habitBudgetFromPending(others, keep: {kept}), 5);
+  });
+
+  test('a reminder that came due is owed until ticked, removed or retimed', () {
+    bool owed({
+      DateTime? at,
+      DateTime? now,
+      Map<String, int> reminders = const {'custom_walk': 21 * 60},
+      Map<String, String> labels = const {'custom_walk': 'Walk'},
+      Set<String> done = const {},
+      Map<String, int> schedules = const {},
+      int rollover = 0,
+    }) {
+      final n = now ?? DateTime(2026, 12, 14, 21, 2);
+      return habitReminderOwed(
+          key: 'custom_walk',
+          at: at ?? DateTime(2026, 12, 14, 21),
+          reminders: reminders,
+          labels: labels,
+          schedules: schedules,
+          doneToday: done,
+          todayLog: logDayLabel(n, rollover),
+          logDayOf: (d) => logDayLabel(d, rollover),
+          now: n);
+    }
+
+    expect(owed(), isTrue);
+    expect(owed(done: {'custom_stretch'}), isTrue);
+    expect(owed(done: {'custom_walk'}), isFalse);
+    expect(owed(labels: const {}), isFalse);
+    expect(owed(reminders: const {}), isFalse);
+    expect(owed(reminders: const {'custom_walk': 22 * 60}), isFalse);
+    expect(owed(schedules: {'custom_walk': 1 << 1}), isFalse); // Tuesday only
+    expect(owed(at: DateTime(2026, 12, 15, 21)), isFalse); // still ahead
+    // Past midnight it is owed only while the log day it belongs to runs on.
+    final late = DateTime(2026, 12, 15, 0, 30);
+    expect(owed(now: late), isFalse);
+    expect(owed(now: late, rollover: 4 * 60), isTrue);
+  });
+
   test('the habit band is its own, inside the OS allow-list', () {
     expect(NotificationService.isHabitSlot(NotificationService.idHabitsBase),
         isTrue);

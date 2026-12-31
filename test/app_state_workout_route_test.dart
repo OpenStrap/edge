@@ -77,7 +77,11 @@ void main() {
       app.startWorkout(workoutId: 'w4-g1', type: 'running');
       await sessionLanded('w4-g1');
       await routeSettled(app);
-      expect(geo(), ['isLocationServiceEnabled', 'checkPermission']);
+      expect(geo(), [
+        'isLocationServiceEnabled',
+        'checkPermission',
+        'getLocationAccuracy',
+      ]);
       expect(spies.geoListens, 1);
       expect(app.routeTracking, isTrue);
       expect(app.routeTracker, isNotNull);
@@ -157,6 +161,22 @@ void main() {
       final app = await run('w4-p3', 'hiking');
       expect(geo(), ['isLocationServiceEnabled', 'checkPermission']);
       expect(app.routeLocationIssue, GpsPermissionStatus.deniedForever);
+      await finish(app);
+    });
+
+    test('approximate location only: named, and back from Settings it starts '
+        'only once precise is on', () async {
+      spies.accuracy = 0;
+      final app = await run('w4-p3b', 'running');
+      expect(app.routeLocationIssue, GpsPermissionStatus.approximate);
+      expect(app.routeTracker, isNull);
+      await app.retryRouteAfterSettings();
+      expect(app.routeTracker, isNull);
+      expect(app.routeLocationIssue, GpsPermissionStatus.approximate);
+      spies.accuracy = 1;
+      await app.retryRouteAfterSettings();
+      expect(app.routeTracker, isNotNull);
+      expect(app.routeLocationIssue, isNull);
       await finish(app);
     });
 

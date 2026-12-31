@@ -16,6 +16,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/profile.dart';
+import 'package:openstrap_edge/compute/step_cadence.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
 import 'package:openstrap_edge/data/live_coverage_policy.dart';
 import 'package:openstrap_edge/data/step_calibration.dart';
@@ -73,6 +74,7 @@ Substrate _sub(List<int> counters, {int step = 600, String? family = 'gen5'}) {
   required int liveStepsFromStrap,
   StepCalibrationProfile? counterProfile,
   int? wearableSteps,
+  Set<int> asleepMinutes = const {},
 }) {
   final bundle = <String, dynamic>{};
   final scalars = <String, dynamic>{};
@@ -92,6 +94,7 @@ Substrate _sub(List<int> counters, {int step = 600, String? family = 'gen5'}) {
     liveStepsFromStrap: liveStepsFromStrap,
     counterProfile: counterProfile,
     wearableSteps: wearableSteps,
+    asleepMinutes: asleepMinutes,
   );
   return ((bundle['steps'] as Map).cast<String, dynamic>(), scalars);
 }
@@ -247,6 +250,30 @@ void main() {
       expect(r.strap, 4);
     });
 
+    test('a band span partly voided by a still hour gives the phone back only '
+        'the time it still covers', () {
+      final r = resolveDaySteps([
+        _phone(9 * _h, 10 * _h, 0),
+        _phone(10 * _h, 11 * _h, 1500),
+        _band(9 * _h, 11 * _h, 2400), // 20 spm across both hours
+      ]);
+      // The still hour voids 1200; the other 1200 all fall in the hour the
+      // phone counted 1500, so the day is 1500, not 2100.
+      expect(r.total, 1500);
+      expect(r.strap, 1200);
+      expect(r.spans.first.startTs, _t0 + 10 * _h,
+          reason: 'nothing is drawn over the still hour');
+    });
+
+    test('a still hour in the middle of a band span leaves both ends', () {
+      final r = resolveDaySteps([
+        _phone(10 * _h, 11 * _h, 0),
+        _band(9 * _h, 12 * _h, 1800),
+      ]);
+      expect(r.spans.map((s) => (s.startTs - _t0, s.endTs - _t0, s.steps)),
+          [(9 * _h, 10 * _h, 600), (11 * _h, 12 * _h, 600)]);
+    });
+
     test('no confirmed-still hour anywhere leaves the ladder untouched', () {
       final r = resolveDaySteps([
         _band(9 * _h, 9 * _h + 600, 30), // 30/10min = 180 spm, real gait
@@ -298,6 +325,91 @@ void main() {
       expect(spans.fold<int>(0, (a, s) => a + (s['steps'] as int)), 622);
       expect(spans.first['start_ts'], gen5.tsSec.first);
       expect(spans.last['end_ts'], gen5.tsSec.last);
+    });
+
+    test('ticks in minutes scored asleep are not steps, a bathroom walk in the '
+        'middle of the night is', () {
+      // 30 whole minutes at 1 Hz, one tick a second. Asleep, except minutes
+      // 10 and 11.
+      const m0 = (_t0 ~/ 60 + 1) * 60;
+      final all = _sub([for (var i = 0; i <= 1860; i++) i], step: 1);
+      final sub = all.slice(m0 - 1, m0 + 1800);
+      final asleep = DerivationEngine.asleepMinutes([
+        for (var i = 0; i < 1800; i++)
+          i >= 600 && i < 720 ? 'wake' : 'light',
+      ], m0);
+      expect(asleep, hasLength(28));
+      final (steps, scalars) = _derive(sub,
+          liveStepsReal: 0, liveStepsFromStrap: 0, asleepMinutes: asleep);
+      expect(scalars['steps'], 120.0);
+      final spans = (steps['spans'] as List).cast<Map>();
+      expect(spans.fold<int>(0, (a, s) => a + (s['steps'] as int)), 120);
+    });
+
+    test('a minute that is partly awake or unobserved is not asleep', () {
+      const m0 = (_t0 ~/ 60) * 60;
+      expect(
+          DerivationEngine.asleepMinutes([
+            for (var i = 0; i < 60; i++) 'deep',
+            for (var i = 0; i < 60; i++) i == 30 ? 'wake' : 'rem',
+            for (var i = 0; i < 60; i++) i == 30 ? 'unobserved' : 'rem',
+            for (var i = 0; i < 30; i++) 'light',
+          ], m0),
+          {m0 ~/ 60});
+    });
+
+    test('a walk only the on-chip counter saw reaches the walking energy', () {
+      const m0 = (_t0 ~/ 60 + 1) * 60;
+      // 20 min still, 10 min at 120 steps/min, 20 min still.
+      final sub = _sub([
+        for (var i = 0; i <= 3000; i++) (i.clamp(1200, 1800) - 1200) * 2,
+      ], step: 1).slice(m0, m0 + 2940);
+      final spans =
+          DerivationEngine.energyStepSpans(sub, const ResolvedDaySteps());
+      final cadence = cadenceSpmForMinutes(
+          [for (var k = 0; k < 49; k++) m0 ~/ 60 + k], spans);
+      expect(cadence.where((c) => c == 120), hasLength(greaterThanOrEqualTo(9)));
+      expect(cadence.first, isNull);
+
+      final bundle = <String, dynamic>{};
+      Map<String, dynamic> energy(List<List<int>> stepSpans, {int live = 0}) {
+        final scalars = <String, dynamic>{};
+        DerivationEngine.applyDayActivity(
+          bundle: bundle,
+          liveStepsReal: live,
+          scalars: scalars,
+          daySub: sub,
+          profile: const Profile(
+              ageYears: 35, sex: 'm', weightKg: 75, heightCm: 178),
+          sleepOnsetSec: 0,
+          sleepOffsetSec: 0,
+          dayStartSec: sub.tsSec.first,
+          dayCalendarEndSec: sub.tsSec.last + 1,
+          dataNowSec: sub.tsSec.last + 1,
+          restingHr: 55,
+          stepSpans: stepSpans,
+        );
+        return scalars;
+      }
+
+      expect(energy(const [])['calories'], 0.0);
+      expect(energy(spans)['calories'], greaterThan(20));
+      // Energy only: the day's steps stay the counter's own 1,200.
+      expect(energy(spans)['steps'], 1200.0);
+      // The energy block names the sensor that supplied the walk.
+      List inputs() => (bundle['calories_total'] as Map)['inputs_used'] as List;
+      expect(inputs(), contains('band_step_counter'));
+      expect(inputs(), isNot(contains('live_coverage_pedometer')));
+      energy(spans, live: 5000);
+      expect(inputs(), contains('live_coverage_pedometer'));
+      expect(inputs(), isNot(contains('band_step_counter')));
+    });
+
+    test('energy uses the windowed spans when they are the day\'s steps', () {
+      final live = resolveDaySteps([_phone(0, _h, 5000)]);
+      expect(DerivationEngine.energyStepSpans(gen5, live), [
+        [_t0, _t0 + _h, 5000],
+      ]);
     });
 
     test('a short tracked walk does not hide a bigger on-chip day', () {

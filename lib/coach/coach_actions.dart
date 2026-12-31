@@ -432,9 +432,11 @@ class CoachActions {
       }
       // The store clamps to 0..max; refuse instead so the confirmed number is
       // the stored one.
-      if (v < 0 || v > spec.max) {
+      // A 1-5 rating has no zero; a yes/no habit is a rating with max 1.
+      final min = spec.isRating && spec.max > 1 ? 1 : 0;
+      if (v < min || v > spec.max) {
         throw CoachActionError(
-          'Field "$key" must be between 0 and ${spec.max % 1 == 0 ? spec.max.toInt() : spec.max}; got $v.',
+          'Field "$key" must be between $min and ${spec.max % 1 == 0 ? spec.max.toInt() : spec.max}; got $v.',
         );
       }
       updates[key] = JournalMetricValue(
@@ -607,7 +609,16 @@ class CoachActions {
     // one added to rather than duplicated.
     final existing = await existingMed(db, name);
     key = existing?.key ?? key;
-    final slot = MedSchedule(minute, days);
+    final slot = MedSchedule(
+      minute,
+      days,
+      // A time the user muted stays muted.
+      remind: existing?.schedule
+              .where((e) => e.minuteOfDay == minute)
+              .firstOrNull
+              ?.remind ??
+          true,
+    );
     // Same time of day twice is one entry, with the newer day-set winning —
     // that is how a person edits which days a dose falls on.
     final schedule = MedDb.scheduleWith(existing, slot);
@@ -615,7 +626,8 @@ class CoachActions {
       db,
       MedDef(
         key: key,
-        label: name,
+        // Matched by key or by label in any case: the stored name stays.
+        label: existing?.label ?? name,
         doseValue: dose ?? existing?.doseValue,
         doseUnit: str(a['dose_unit']).isEmpty
             ? (existing?.doseUnit ?? '')
@@ -633,7 +645,7 @@ class CoachActions {
     );
     return jsonEncode({
       'saved': true,
-      'name': name,
+      'name': existing?.label ?? name,
       'weekdays': days,
     });
   }

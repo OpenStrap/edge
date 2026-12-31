@@ -451,6 +451,22 @@ void main() {
       LocalDb.lastRebuild = null;
     }
 
+    test('delete everything removes the parked old file too', () async {
+      await seedThenBrickTheLadder('rebuild_reset_test.db');
+      await LocalDb.instance;
+      final parked = File(LocalDb.lastRebuild!.quarantinePath);
+      expect(parked.existsSync(), isTrue);
+      final wal = File('${parked.path}-wal')..writeAsStringSync('x');
+
+      await LocalDb.wipeAll();
+      expect(await LocalDb.deleteQuarantinedFiles(), 0);
+
+      expect(parked.existsSync(), isFalse);
+      expect(wal.existsSync(), isFalse);
+      expect(LocalDb.lastRebuild, isNull);
+      expect(File(await _dbPath('rebuild_reset_test.db')).existsSync(), isTrue);
+    });
+
     test('a ladder brick returns every table the salvage list promises',
         () async {
       await seedThenBrickTheLadder('rebuild_full_salvage_test.db');
@@ -502,6 +518,31 @@ void main() {
         expect(await again.query(live), hasLength(1),
             reason: '$t lost on reopen');
       }
+      await LocalDb.close();
+    });
+
+    test('a rebuild keeps the list of deleted days the archive replay honours',
+        () async {
+      const name = 'rebuild_deleted_days_test.db';
+      created.add(name);
+      await databaseFactory.deleteDatabase(await _dbPath(name));
+      await LocalDb.close();
+      LocalDb.dbName = name;
+      await LocalDb.instance;
+      await LocalDb.deleteDays({'2026-08-01'});
+      final before =
+          await LocalDb.computeFreshness(LocalDb.kRedriveExcludedKey);
+      await LocalDb.close();
+      final raw = await databaseFactory.openDatabase(await _dbPath(name));
+      await raw.execute('CREATE TABLE _raw_old (hex TEXT)');
+      await raw.execute('PRAGMA user_version = 2');
+      await raw.close();
+      LocalDb.lastRebuild = null;
+
+      await LocalDb.instance;
+      expect(LocalDb.lastRebuild, isNotNull);
+      final after = await LocalDb.computeFreshness(LocalDb.kRedriveExcludedKey);
+      expect(after?['payload_json'], before!['payload_json']);
       await LocalDb.close();
     });
 

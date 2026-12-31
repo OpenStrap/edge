@@ -62,8 +62,10 @@ void main() {
   test('a dropped staleness alert leaves the cooldown unspent', () async {
     // Device notifications switched off — the same early return quiet hours
     // takes, without depending on the wall clock the test happens to run at.
-    SharedPreferences.setMockInitialValues({'notif_device': false});
+    SharedPreferences.setMockInitialValues({});
     await PairedDevice.save('band-1', 'SER1', generation: 'gen4');
+    // Fresh prefs: paired long ago, not just now.
+    SharedPreferences.setMockInitialValues({'notif_device': false});
     // Four days since the last record: well past the notify tier.
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await LocalDb.setCursor('rec_ts_hw', '${nowSec - 4 * 24 * 3600}');
@@ -79,8 +81,9 @@ void main() {
   test('the staleness alert opens Home, where the sync state is', () async {
     // Home's day card holds the synced-through line and the sync button the
     // body points at; Profile shows neither.
-    SharedPreferences.setMockInitialValues({'notif_quiet_enabled': false});
+    SharedPreferences.setMockInitialValues({});
     await PairedDevice.save('band-1', 'SER1', generation: 'gen4');
+    SharedPreferences.setMockInitialValues({'notif_quiet_enabled': false});
     final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await LocalDb.setCursor('rec_ts_hw', '${nowSec - 4 * 24 * 3600}');
     final center = NotificationCenter.instance;
@@ -99,6 +102,36 @@ void main() {
     final target = resolveTapRoute(sent!.route!);
     expect(target.tab, 0);
     expect(target.screen, isNull);
+  });
+
+  test("a new band is not stale on the old band's cursor", () async {
+    SharedPreferences.setMockInitialValues({'notif_quiet_enabled': false});
+    await PairedDevice.save('band-old', 'SER1', generation: 'gen4');
+    final now = DateTime.now().millisecondsSinceEpoch;
+    // An earlier test already fired today's alert.
+    final db = await LocalDb.instance;
+    await db.delete('notifications');
+    await db.delete('notif_fired');
+    await LocalDb.setCursor('rec_ts_hw', '${now ~/ 1000 - 5 * 24 * 3600}');
+    await PairedDevice.save('band-new', 'SER2', generation: 'gen4');
+    final center = NotificationCenter.instance;
+    final original = center.presentSink;
+    final sent = <NotificationEvent>[];
+    center.presentSink = (e, {bool allowPermissionPrompt = true}) async {
+      sent.add(e);
+      return true;
+    };
+    try {
+      await checkSyncStaleness();
+      expect(sent, isEmpty);
+      // Three days on and still nothing from it: that one is silent.
+      await (await SharedPreferences.getInstance()).setInt(
+          PairedDevice.kPairedAtMs, now - const Duration(days: 3).inMilliseconds);
+      await checkSyncStaleness();
+      expect(sent.single.body, staleSyncBody(72));
+    } finally {
+      center.presentSink = original;
+    }
   });
 
   test('a band that has never synced is not stale', () async {

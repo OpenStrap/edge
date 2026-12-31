@@ -139,6 +139,9 @@ class GarminLink {
   /// files are in.
   Future<bool> sync() => _night.sync();
 
+  /// [NightStream.fetching].
+  bool get fetching => _night.fetching;
+
   /// Has tonight's recording start by itself ([NightStream.arm]).
   Future<void> armNight() => _night.arm();
 
@@ -155,6 +158,7 @@ class GarminLink {
     final resetGen = ResetGate.generation;
     final forgets = _forgets;
     lastSyncRefused = false;
+    lastSyncUnfinished = false;
     final row = await pairedRow();
     if (row == null) return false;
     final deviceId = row['id'] as String?;
@@ -224,6 +228,7 @@ class GarminLink {
         // Read only after [stop]: notes ride the host's vendor-write chain,
         // which stop drains. A connect alone is not a sync. A failed vendor
         // write holds every later note back, so it is read off the host.
+        _noteUnfinished(host);
         return !lastSyncRefused && !host.sessionFailed;
       });
     } catch (e) {
@@ -287,13 +292,22 @@ class GarminLink {
   /// ([kGarminRefusedNote]). Cleared at the start of every session.
   bool lastSyncRefused = false;
 
+  /// The watch answered, but the last session ended before every file was read
+  /// and stored. Cleared with [lastSyncRefused].
+  bool lastSyncUnfinished = false;
+
+  void _noteUnfinished(BandHost host) =>
+      lastSyncUnfinished = !lastSyncRefused && host.sessionFailed;
+
   /// The files are in and the session goes on: derive them, then answer the
   /// sync that asked.
   Future<void> _streaming(bool whole) async {
     final host = _host;
     final stored = await host?.deriveSoFar() ?? false;
-    await _night.started(
-        whole && stored && !lastSyncRefused && !(host?.sessionFailed ?? true));
+    final ok =
+        whole && stored && !lastSyncRefused && !(host?.sessionFailed ?? true);
+    lastSyncUnfinished = !ok && !lastSyncRefused;
+    await _night.started(ok);
   }
 
   void _handleNote(String key, Object? value) {
@@ -328,6 +342,7 @@ class GarminLink {
   }) async {
     _deviceId = deviceId;
     lastSyncRefused = false;
+    lastSyncUnfinished = false;
     final link = ReplayBandLink();
     final host = _makeHost(
         deviceId,
@@ -358,6 +373,7 @@ class GarminLink {
     await link.close();
     await done.timeout(const Duration(seconds: 5), onTimeout: () {});
     await host.stop();
+    _noteUnfinished(host);
     _host = null;
     _readFiles = null;
     _deviceId = null;

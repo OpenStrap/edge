@@ -307,7 +307,7 @@ class _CustomChartScreenState extends State<CustomChartScreen> {
     String real(int s, double v) {
       final spec = specOf(_pick[s]!.$1);
       final u = unitBeside(spec.unit);
-      return '${metricValue(spec.unit, v)}${u.isEmpty ? '' : ' $u'}';
+      return '${metricValue(spec.unit, v, decimals: spec.decimals)}${u.isEmpty ? '' : ' $u'}';
     }
 
     return [

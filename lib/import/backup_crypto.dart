@@ -232,11 +232,11 @@ Future<void> encryptBackupFile(
     aad: headerBytes,
   );
 
-  final out = dest.openWrite();
+  final out = await dest.open(mode: FileMode.write);
   try {
-    out.add(headerBytes);
+    await out.writeFrom(headerBytes);
     await _pump(src, cipher, out);
-    out.add(_finish(cipher));
+    await out.writeFrom(_finish(cipher));
     await out.flush();
   } finally {
     await out.close();
@@ -267,21 +267,29 @@ Future<void> decryptBackupFile(File src, File dest, String passphrase) async {
     aad: headerBytes,
   );
 
-  final out = dest.openWrite();
+  // Awaited writes, not an IOSink: a full disk surfaces from a sink as an
+  // unhandled error, which kills the worker isolate before the delete below.
+  final out = await dest.open(mode: FileMode.write);
   var ok = false;
   try {
     await _pump(src, cipher, out, skip: BackupHeader.byteLength);
+    final Uint8List tail;
     try {
-      out.add(_finish(cipher));
+      tail = _finish(cipher);
     } on InvalidCipherTextException {
       throw const BackupFormatException(
         'wrong passphrase, or this backup has been modified',
       );
     }
+    await out.writeFrom(tail);
     await out.flush();
     ok = true;
   } finally {
-    await out.close();
+    try {
+      await out.close();
+    } catch (_) {
+      // Flushed already when ok; otherwise the first error is the answer.
+    }
     if (!ok && await dest.exists()) {
       await dest.delete();
     }
@@ -304,17 +312,17 @@ Future<void> decryptBackupFile(File src, File dest, String passphrase) async {
 Future<void> _pump(
   File src,
   GCMBlockCipher cipher,
-  IOSink out, {
+  RandomAccessFile out, {
   int skip = 0,
 }) async {
   final bs = cipher.blockSize;
   final carry = BytesBuilder(copy: false);
 
-  void feed(Uint8List part) {
+  Future<void> feed(Uint8List part) async {
     if (part.isEmpty) return;
     final buf = Uint8List(part.length + bs);
     final n = cipher.processBytes(part, 0, part.length, buf, 0);
-    if (n > 0) out.add(Uint8List.sublistView(buf, 0, n));
+    if (n > 0) await out.writeFrom(buf, 0, n);
   }
 
   var dropped = 0;
@@ -333,13 +341,13 @@ Future<void> _pump(
     if (carry.length < _chunkBytes) continue;
     final pending = carry.takeBytes();
     final aligned = (pending.length ~/ bs) * bs;
-    feed(Uint8List.sublistView(pending, 0, aligned));
+    await feed(Uint8List.sublistView(pending, 0, aligned));
     if (aligned < pending.length) {
       carry.add(Uint8List.sublistView(pending, aligned));
     }
   }
   // The tail, whatever length it is: nothing is fed after this.
-  feed(carry.takeBytes());
+  await feed(carry.takeBytes());
 }
 
 Uint8List _finish(GCMBlockCipher cipher) {

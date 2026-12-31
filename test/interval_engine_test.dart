@@ -32,6 +32,23 @@ void main() {
       expect(e.done, hasLength(1));
     });
 
+    test('finishing during a rest counts that round, mid-work does not', () {
+      final e = IntervalEngine(workSec: 2, restSec: 30, rounds: 1);
+      e.tick(100);
+      expect(e.finished, isEmpty); // still working
+      e.tick(140); // work -> rest
+      e.tick(60);
+      e.tick(80);
+      final r = e.finished.single;
+      expect((r.workSec, r.restSec, r.avgHr), (2, 2, 95));
+      expect(e.done, isEmpty); // the running session has not banked it yet
+      for (var i = 0; i < 28; i++) {
+        e.tick(null);
+      }
+      expect(e.work, isTrue);
+      expect(e.finished, hasLength(1)); // banked once, not twice
+    });
+
     test('a banked round carries the mean HR of its work+rest samples', () {
       final e = IntervalEngine(workSec: 2, restSec: 2, rounds: 1);
       e.tick(100); // work

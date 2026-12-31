@@ -28,6 +28,27 @@ class IncrementalRepo extends LoadingTabsRepo {
       read('timeline:$date', {});
 }
 
+/// A settled night of 442 min, read against a computed need of 462.
+class _NeedRepo extends IncrementalRepo {
+  @override
+  Map<String, dynamic> today([int readiness = 73]) => {
+    ...super.today(readiness),
+    'sleep': {
+      'duration_min': {'value': 442, 'confidence': .8, 'tier': 'HIGH'},
+    },
+  };
+  @override
+  Future<Map<String, dynamic>> getInsights() => read('insights', {
+    'sleep_coach': {
+      'need': {
+        'value': {'need_sec': 462 * 60},
+        'confidence': .6,
+        'tier': 'ESTIMATE',
+      },
+    },
+  });
+}
+
 void main() {
   // An unrelated read must not block the first reading or a revision.
   testWidgets('Home and Sleep show core readings before auxiliary results', (t) async {
@@ -82,6 +103,41 @@ void main() {
       expect(find.text('Updating'), findsNothing);
       await t.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('a background reload of Home keeps the name and the sleep need',
+      (t) async {
+    final repo = _NeedRepo();
+    final app = await mountLoadingTab(t, repo, const HomeScreen(hour: 9));
+    void complete() {
+      expect(find.text('Good morning, Alex'), findsOneWidget);
+      expect(find.textContaining('of 7h 42m'), findsOneWidget);
+      expect(find.textContaining('default'), findsNothing);
+    }
+
+    complete();
+    final held = repo.hold('insights');
+    app.bumpInsights();
+    await loadingFrames(t);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(held.isCompleted, false);
+    complete();
+    held.completeError(StateError('insights read failed'));
+    await loadingFrames(t);
+    complete();
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a first load whose insights fail still shows the sleep it read',
+      (t) async {
+    final repo = _NeedRepo();
+    final insights = repo.hold('insights');
+    await mountLoadingTab(t, repo, const HomeScreen(hour: 9));
+    insights.completeError(StateError('insights read failed'));
+    await loadingFrames(t);
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.text('7h 22m'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
   });
 
   // why: lower independently ready data cannot wait for an upper repository gate.

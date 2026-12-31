@@ -70,6 +70,12 @@ void main() {
     });
   });
 
+  test('a start dated after today is not a cycle yet', () {
+    final d = _data(['2026-01-01', '2026-01-29', '2999-01-01'], const {});
+    expect(startDates(d), [DateTime(2026, 1, 1), DateTime(2026, 1, 29)]);
+    expect(d.logs, hasLength(3)); // still listed, so it can be deleted
+  });
+
   group('cycleGaps', () {
     test('consecutive gaps, oldest first — one fewer than the starts', () {
       final gaps = cycleGaps(
@@ -150,7 +156,7 @@ void _mdc() {
 
 // ── the screen the three items live on ──────────────────────────────────────
 
-CycleData _threeCycles() {
+CycleData _threeCycles({bool flat = false}) {
   final start = DateTime(2026, 1, 1);
   final starts = [
     for (var i = 0; i < 4; i++) start.add(Duration(days: 28 * i)),
@@ -171,7 +177,7 @@ CycleData _threeCycles() {
           'date': ymd(start.add(Duration(days: i))),
           // Cheap deterministic wobble; the point is that every cycle day has
           // several cycles behind it, not what the numbers mean.
-          'resting_hr': 52.0 + (i % 28) * 0.2 + (i ~/ 28),
+          'resting_hr': flat ? 52.0 : 52.0 + (i % 28) * 0.2 + (i ~/ 28),
           'hrv_rmssd': 60.0 - (i % 28) * 0.4 + (i ~/ 28),
           'cycle_day': (i % 28) + 1,
         },
@@ -180,6 +186,39 @@ CycleData _threeCycles() {
 }
 
 void _screen() {
+  testWidgets('identical gaps predict one date, not a range to itself', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: const [
+              CycleTab(
+                data: CycleData(
+                  enabled: true,
+                  cycleDay: 26,
+                  daysUntilNext: 3,
+                  medianLength: 28,
+                  predictedNext: '2026-01-05',
+                  predictedFrom: '2026-01-05',
+                  predictedTo: '2026-01-05',
+                  gapN: 2,
+                  logs: [
+                    {'date': '2025-12-08', 'kind': 'start'},
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Next period, expected around'), findsOneWidget);
+    expect(find.text('in 3 days'), findsOneWidget);
+  });
+
   group('across your cycles', () {
     testWidgets('opens from the tab and builds with no store above it', (
       t,
@@ -256,6 +295,31 @@ void _screen() {
       final line = find.text(
         'Resting heart rate \u22120.9 bpm vs your last 3 weeks, '
         '+2.0 bpm vs your last 3 day-8s.',
+      );
+      await t.dragUntilVisible(
+        line,
+        find.byType(ListView).last,
+        const Offset(0, -200),
+      );
+      expect(line, findsOneWidget);
+    });
+
+    testWidgets('no difference prints without a sign', (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [CycleTab(data: _threeCycles(flat: true))],
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+      final line = find.text(
+        'Resting heart rate 0.0 bpm vs your last 3 weeks, '
+        '0.0 bpm vs your last 3 day-8s.',
       );
       await t.dragUntilVisible(
         line,

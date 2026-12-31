@@ -89,6 +89,7 @@ object NativeChannels {
         BackupFolderBridge.register(engine, app)
         HealthConnectSleepWriter.register(engine, app)
         HealthConnectHeartRateWriter.register(engine, app)
+        HealthConnectAuthBridge.register(engine, app)
         // The phone's own step counter. Registered here (from EdgeApplication.ensureEngine,
         // which runs on the process's FIRST engine need — cold launch or headless wake)
         // so the channel exists headless; the sensor listener itself arms on the first
@@ -123,10 +124,11 @@ object NativeChannels {
                     // leak into a permanent wakelock.
                     "keepAwake" -> {
                         val on = call.argument<Boolean>("on") == true
+                        // Kept for MainActivity.onCreate, so with no activity attached
+                        // the request still holds: a new window starts out matching it.
+                        CompanionBridge.keepScreenOn = on
                         val activity = CompanionBridge.currentActivity
-                        if (activity == null) {
-                            result.success(false)
-                        } else {
+                        if (activity != null) {
                             activity.runOnUiThread {
                                 if (on) {
                                     activity.window.addFlags(
@@ -138,8 +140,8 @@ object NativeChannels {
                                     )
                                 }
                             }
-                            result.success(true)
                         }
+                        result.success(true)
                     }
                     "consumeHeadlessBootPending" -> {
                         val prefs = app.getSharedPreferences(

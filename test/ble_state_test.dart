@@ -647,6 +647,7 @@ void main() {
             autoReconnectPaused: true,
             bondRefusals: 5),
         bandStatusFor(connection: 'disconnected', needsRepairGuide: true),
+        bandStatusFor(connection: 'connected', syncSaveFailed: true),
         bandStatusFor(connection: 'connected', syncChunkQuarantined: true),
         bandStatusFor(connection: 'connected', strapNeedsReboot: true),
         bandStatusFor(connection: 'connected', syncClockLost: true),
@@ -1155,6 +1156,13 @@ void main() {
     }
     for (final c in [null, 0, 6, 14, 133]) {
       expect(isLinkAuthRefusal(c), isFalse, reason: '$c');
+    }
+  });
+  test('isPeerPairingRemoved: code 14, and only from CoreBluetooth', () {
+    expect(isPeerPairingRemoved(apple: true, code: 14), isTrue);
+    expect(isPeerPairingRemoved(apple: false, code: 14), isFalse);
+    for (final c in [null, 6, 7, 15]) {
+      expect(isPeerPairingRemoved(apple: true, code: c), isFalse, reason: '$c');
     }
   });
   test('registrationAuthRetryDelay: retries a refused key twice, then stops', () {

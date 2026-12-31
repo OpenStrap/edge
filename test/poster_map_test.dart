@@ -21,6 +21,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/poster.dart';
 import 'package:openstrap_edge/ui2/activity/share.dart' show photoDecodeSize;
@@ -304,9 +305,7 @@ void main() {
 
   testWidgets('an already sized photo is not wrapped again', (t) async {
     final photo = ResizeImage(
-        MemoryImage(base64Decode(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
-            'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==')),
+        MemoryImage(_png),
         width: 100,
         height: 100,
         policy: ResizeImagePolicy.fit);
@@ -421,6 +420,66 @@ void main() {
     expect(canvas.draws, greaterThan(n));
   });
 
+  test('a route over the antimeridian is framed, not the whole world',
+      () async {
+    final tmp = Directory.systemTemp.createTempSync('tiles');
+    addTearDown(() => tmp.deleteSync(recursive: true));
+    PathProviderPlatform.instance = _TmpPaths(tmp.path);
+    resetTileCache();
+    addTearDown(resetTileCache);
+    // The tiles around the dateline, from the cache: no network here.
+    final f = routeFrame(
+        loLat: -16.81,
+        hiLat: -16.80,
+        loLng: 179.99,
+        hiLng: 180.01,
+        width: 300,
+        height: 300)!;
+    expect(f.zoom, greaterThan(10));
+    final n = 1 << f.zoom;
+    for (var x = f.x0; x < f.x1; x++) {
+      for (var y = f.y0; y < f.y1; y++) {
+        (await tileCacheFile(f.zoom, x % n, y))!.writeAsBytesSync(_png);
+      }
+    }
+    final m = await buildRouteMosaic(
+        const [(-16.80, 179.99), (-16.805, 179.999), (-16.81, -179.99)],
+        width: 300,
+        height: 300,
+        bg: C.n900,
+        ink: C.white);
+    expect(m, isNotNull);
+    addTearDown(m!.dispose);
+    for (final o in m.path) {
+      expect(o.dx, inInclusiveRange(0, 300));
+      expect(o.dy, inInclusiveRange(0, 300));
+    }
+    // West to east, across a good part of the card.
+    expect(m.path[1].dx, greaterThan(m.path[0].dx));
+    expect(m.path[2].dx - m.path[0].dx, greaterThan(100));
+
+    // A cache lookup under way when it ran must not make the folder again.
+    resetTileCache();
+    final late = tileCacheFile(1, 0, 0, resetGen: ResetGate.generation);
+    ResetGate.enter();
+    await clearTileCache();
+    ResetGate.leave();
+    expect(await late, isNull);
+    expect(Directory('${tmp.path}/osm_tiles').existsSync(), isFalse);
+
+    // "Delete everything" during the fetch stops it: a later batch would put
+    // tiles of the deleted route back.
+    final cut = buildRouteMosaic(
+        const [(-16.80, 179.99), (-16.81, -179.99)],
+        width: 300,
+        height: 300,
+        bg: C.n900,
+        ink: C.white);
+    ResetGate.enter();
+    ResetGate.leave();
+    expect(await cut, isNull);
+  });
+
   test('tile cache init drops pre-carto tiles and keeps carto ones', () async {
     final tmp = Directory.systemTemp.createTempSync('tiles');
     addTearDown(() => tmp.deleteSync(recursive: true));
@@ -435,8 +494,18 @@ void main() {
     expect(f!.path, endsWith('carto_1_2_3.png'));
     expect(File('${dir.path}/1_2_3.png').existsSync(), isFalse);
     expect(f.existsSync(), isTrue);
+
+    // "Delete everything" takes them too, and the cache works again after it.
+    await clearTileCache();
+    expect(dir.existsSync(), isFalse);
+    (await tileCacheFile(1, 2, 3))!.writeAsBytesSync([1]);
+    expect(f.existsSync(), isTrue);
   });
 }
+
+final _png = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
+    'YPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
 
 class _CountingCanvas implements Canvas {
   // Blurred per-segment lines; the pins' own soft shadow is not counted.

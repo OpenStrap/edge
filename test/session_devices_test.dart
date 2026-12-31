@@ -165,6 +165,30 @@ void main() {
     expect(await _obs(), isEmpty);
   });
 
+  test('a second sync of the same scale shares the running one', () async {
+    await LocalDb.upsertDevice(
+        id: 'scale-q', adapterId: kMiScale2.id, remoteId: 'AA:BB');
+    // Every slot taken, so the first sync stays in flight.
+    for (var i = 0; i < kMaxConcurrentSecondaryLinks; i++) {
+      expect(await acquireSecondaryLinkSlot(), isTrue);
+    }
+    final link = SessionLink.miScale2;
+    final watcher = link.sync(remoteId: 'aa:bb');
+    expect(link.sync(remoteId: 'AA:BB'), same(watcher));
+    expect(await link.sync(remoteId: 'CC:DD'), isFalse,
+        reason: "another scale never gets this one's answer");
+
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await link.stop();
+    for (var i = 0; i < kMaxConcurrentSecondaryLinks; i++) {
+      releaseSecondaryLinkSlot();
+    }
+    expect(await watcher, isFalse);
+    final next = link.sync(remoteId: 'CC:DD');
+    expect(next, isNot(same(watcher)), reason: 'a finished sync is let go');
+    expect(await next, isFalse);
+  });
+
   test('none of these devices is admitted to derivation', () {
     for (final e in [kThermometer, kMiScaleComposition, kMiScale2]) {
       expect(kDerivableSources, isNot(contains(e.id)));

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/integrations/hue.dart';
 import 'package:openstrap_edge/state/alarm_schedule.dart';
@@ -27,6 +28,22 @@ class _RejectFirst extends BleEngine {
     attempts.add(when);
     if (attempts.length == 1) return (armed: null, echoed: false);
     if (!retried.isCompleted) retried.complete();
+    return (armed: when, echoed: true);
+  }
+}
+
+class _Accepts extends BleEngine {
+  _Accepts() : super(onRecord: (_, _) async {}, onState: (_) {});
+  final attempts = <DateTime>[];
+  final armed = Completer<void>();
+  @override
+  Future<({DateTime? armed, bool echoed})> armAlarm(
+    DateTime when, {
+    int index = 0,
+    List<int>? haptics,
+  }) async {
+    attempts.add(when);
+    if (!armed.isCompleted) armed.complete();
     return (armed: when, echoed: true);
   }
 }
@@ -120,6 +137,34 @@ void main() {
     expect(band.attempts, hasLength(2));
   });
 
+  test('an alarm saved just after another rang is armed once the grace ends',
+      () async {
+    final band = _Accepts();
+    final app = AppState.forTesting(engine: band);
+    addTearDown(app.dispose);
+    // Went off 57 s ago, and the band has not reported it yet.
+    final rang = DateTime.now().subtract(const Duration(seconds: 57));
+    final next = DateTime.now().add(const Duration(minutes: 10));
+    await app.saveAlarm(AlarmItem(
+      id: 'rang',
+      hour: rang.hour,
+      minute: rang.minute,
+      weekdaysMask: kAlarmEveryDayMask,
+    ));
+    await prefs.setInt('alarm_epoch', rang.millisecondsSinceEpoch ~/ 1000);
+    app.device.connection = 'connected';
+    await app.saveAlarm(AlarmItem(
+      id: 'snooze',
+      hour: next.hour,
+      minute: next.minute,
+      onceDate: dayLabelOf(next),
+    ));
+    expect(band.attempts, isEmpty, reason: 'a slow band may still ring');
+    await band.armed.future.timeout(const Duration(seconds: 10));
+    expect(band.attempts.single,
+        DateTime(next.year, next.month, next.day, next.hour, next.minute));
+  });
+
   test(
     'offline Disable All clears Hue and retries after a headless disarm',
     () async {
@@ -151,6 +196,42 @@ void main() {
       expect(deletes, ['/api/u/schedules/9', '/api/u/schedules/9']);
     },
   );
+
+  test('an alarm a background sync armed gets its sunrise, once', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'hue.bridge': '{"ip":"192.0.2.1","user":"u","fp":"x"}',
+    });
+    await prefs.setString('hue_room', '1');
+    var created = 0;
+    HueBridge.testClient = MockClient((r) async {
+      if (r.method == 'POST') created++;
+      return http.Response('[{"success":{"id":"4"}}]', 200);
+    });
+    final band = _RejectFirst();
+    final app = AppState.forTesting(engine: band);
+    addTearDown(app.dispose);
+    // Two hours out, so the ramp has not begun whenever this runs.
+    final soon = DateTime.now().add(const Duration(hours: 2));
+    final daily = AlarmItem(
+      id: 'daily',
+      hour: soon.hour,
+      minute: soon.minute,
+      weekdaysMask: kAlarmEveryDayMask,
+    );
+    await app.saveAlarm(daily); // offline
+    await hueWindDownAt(null);
+    expect(created, 0);
+    final next = nextAlarmHit(app.alarms, DateTime.now())!.at;
+    await prefs.setInt('alarm_epoch', next.millisecondsSinceEpoch ~/ 1000);
+    await prefs.setBool('alarm_epoch_confirmed', true);
+    app.device.connection = 'connected';
+
+    await app.saveAlarm(daily);
+    await app.saveAlarm(daily);
+    await hueWindDownAt(null);
+    expect(band.attempts, isEmpty, reason: 'the band already holds it');
+    expect(created, 1);
+  });
 
   test(
     'a corrupt rollback snapshot and cancel-all cannot suppress a new alarm',

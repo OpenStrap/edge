@@ -46,6 +46,9 @@ class Prefs {
   static bool getBool(String key, bool fallback) =>
       _sp?.getBool(key) ?? fallback;
 
+  /// Null when the key was never set.
+  static bool? getBoolOrNull(String key) => _sp?.getBool(key);
+
   // ── fire-and-forget write (kept in sync with the cache for immediate reads) ──
   static void setInt(String key, int value) {
     _sp?.setInt(key, value);

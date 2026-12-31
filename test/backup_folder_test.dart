@@ -4,11 +4,13 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/ble_engine.dart';
 import 'package:openstrap_edge/data/auto_backup.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
+import 'package:openstrap_edge/telemetry/telemetry_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +23,8 @@ class _Paths extends PathProviderPlatform {
   Future<String?> getTemporaryPath() async => path;
   @override
   Future<String?> getApplicationDocumentsPath() async => path;
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
 }
 
 class _DeleteFailureFile implements File {
@@ -34,8 +38,19 @@ class _DeleteFailureFile implements File {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _Band extends BleEngine {
+  _Band() : super(onRecord: (_, _) async {}, onState: (_) {});
+  int disables = 0;
+  @override
+  Future<bool> disableAlarm({int? id}) async {
+    disables++;
+    return true;
+  }
+}
+
 class _CapturedFolderApp extends AppState {
-  _CapturedFolderApp() : super.forTesting();
+  _CapturedFolderApp(this.band) : super.forTesting(engine: band);
+  final _Band band;
   BackupFolder? capturedFolder;
   @override
   BackupFolder? get backupFolder => capturedFolder = super.backupFolder;
@@ -397,8 +412,12 @@ void main() {
         await LocalDb.close();
         databaseFactory = databaseFactoryFfi;
         LocalDb.dbName = p.join(temp.path, 'reset.db');
-        final app = _CapturedFolderApp();
+        final app = _CapturedFolderApp(_Band());
         try {
+          app.device.connection = 'connected';
+          app.device.alarmEpoch = 4102444800;
+          app.logLines.add('old serial');
+          TelemetryService.instance.record(kind: 'event', message: 'old');
           final db = await LocalDb.instance;
           await db.execute('CREATE TABLE reset_probe (value TEXT)');
           await db.insert('reset_probe', {'value': 'private data'});
@@ -436,6 +455,13 @@ void main() {
           expect(prefs.getString('reset_probe'), isNull);
           expect(await copy.exists(), unavailable);
           expect(ResetGate.active, isFalse);
+          // The band still holds the alarm the rows are gone for.
+          expect(app.band.disables, 1);
+          expect(app.logLines, isNot(contains('old serial')));
+          expect(
+              TelemetryService.instance.outboxSnapshot
+                  .where((e) => e['message'] == 'old'),
+              isEmpty);
         } finally {
           app.dispose();
           await LocalDb.close();

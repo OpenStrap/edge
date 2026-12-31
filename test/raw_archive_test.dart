@@ -333,6 +333,95 @@ void main() {
     expect((jsonDecode(w!['payload_json'] as String) as List), hasLength(1));
   });
 
+  String v12Hex(int counter, int ts) {
+    final b = Uint8List(88);
+    final d = ByteData.sublistView(b);
+    b[0] = 0x2F;
+    b[1] = 12;
+    d.setUint32(3, counter, Endian.little);
+    d.setUint32(7, ts, Endian.little);
+    b[17] = 70;
+    d.setFloat32(44, 1.0, Endian.little);
+    return b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  // A backup with one undecoded v12 frame per [recTs], and its own list of
+  // deleted-day windows.
+  Future<String> archiveBackup(List<int> recTs, String? windows) async {
+    final path = p.join(
+        await databaseFactory.getDatabasesPath(), 'archive_backup_test.db');
+    await databaseFactory.deleteDatabase(path);
+    addTearDown(() => databaseFactory.deleteDatabase(path));
+    final src = await databaseFactory.openDatabase(path);
+    await src.execute('CREATE TABLE raw_archive (hex TEXT PRIMARY KEY, '
+        'counter INTEGER, packet_type INTEGER, rec_ts INTEGER, '
+        'captured_at INTEGER, reason TEXT)');
+    await src.execute('CREATE TABLE compute_freshness (key TEXT PRIMARY KEY, '
+        'payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+    for (final ts in recTs) {
+      await src.insert('raw_archive', {
+        'hex': v12Hex(ts, ts),
+        'counter': ts,
+        'packet_type': 0x2F,
+        'rec_ts': ts,
+        'captured_at': ts * 1000,
+        'reason': 'undecodable_rec_v12',
+      });
+    }
+    if (windows != null) {
+      await src.insert('compute_freshness', {
+        'key': LocalDb.kRedriveExcludedKey,
+        'payload_json': windows,
+        'updated_at': 1,
+      });
+    }
+    await src.close();
+    return path;
+  }
+
+  Future<List<Object?>> decodedAt(List<int> ts) async => [
+        for (final r in await (await LocalDb.instance).rawQuery(
+            'SELECT rec_ts FROM decoded_onehz WHERE rec_ts IN '
+            '(${ts.join(',')}) ORDER BY rec_ts'))
+          r['rec_ts'],
+      ];
+
+  test('restored frames are replayed after the replay was done, except on '
+      'days deleted in the backup or here', () async {
+    const kept = 1753000000, deletedThere = 1754000000, deletedHere = 1755000000;
+    await LocalDb.deleteDays({
+      dayLabelOf(DateTime.fromMillisecondsSinceEpoch(deletedHere * 1000)),
+    });
+    await LocalDb.putComputeFreshness(
+        LocalDb.kArchiveRedriveKey, jsonEncode({'recovered': 0, 'done': true}));
+    final path = await archiveBackup(
+      [kept, deletedThere, deletedHere],
+      jsonEncode([
+        [deletedThere - 100, deletedThere + 100],
+      ]),
+    );
+
+    await LocalDb.importFromDbFile(path);
+    expect(await LocalDb.archiveRedriveUnfinished(), isTrue);
+    await LocalDb.redriveArchiveOnce();
+    expect(await decodedAt([kept, deletedThere, deletedHere]), [kept]);
+
+    // The same backup again brings no new frame, so nothing to replay.
+    await LocalDb.importFromDbFile(path);
+    expect(await LocalDb.archiveRedriveUnfinished(), isFalse);
+  });
+
+  test('a backup whose deleted-day list is unreadable holds the replay',
+      () async {
+    const ts = 1756000000;
+    final before = await LocalDb.computeFreshness(LocalDb.kRedriveExcludedKey);
+    await LocalDb.importFromDbFile(await archiveBackup([ts], '{broken'));
+    expect(await LocalDb.redriveArchiveOnce(), 0);
+    expect(await decodedAt([ts]), isEmpty);
+    await LocalDb.putComputeFreshness(LocalDb.kRedriveExcludedKey,
+        before?['payload_json'] as String? ?? '[]');
+  });
+
   // The REAL exports, through the REAL ladder — the same harness shape as
   // `device_family_migration_test.dart`. Skipped when the env var is unset;
   // those files are not in the repo.

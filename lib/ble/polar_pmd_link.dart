@@ -29,7 +29,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart' show polarPmdStopPpi;
 
 import '../compute/inputs/canonical.dart'
-    show pairedRowOf, wearableEnabled;
+    show nextSensorRow, wearableEnabled;
 import '../data/db.dart';
 import 'adapters/_registry.dart' show kPolarPmdControlChar;
 import 'adapters/gatt_link.dart';
@@ -73,12 +73,16 @@ class PolarPmdLink {
 
   /// The `device` row for the paired sensor, or null.
   static Future<Map<String, Object?>?> pairedSensorRow() =>
-      pairedRowOf(kPolarPmdAdapter.id);
+      nextSensorRow(kPolarPmdAdapter.id);
 
   Future<bool>? _arming;
 
   /// The row id the in-flight [arm] read; cleared with `_arming`.
   String? _armingDeviceId;
+
+  /// The sensor whose connect just failed, so the next [arm] tries another
+  /// paired one first. Cleared by [disarm]: a new workout starts at the newest.
+  String? _failedId;
 
   // Forget-race guard, same idea as HrsLink._arm: a forget runs before its
   // first await, so an arm still reading its row (ownsSession false) can see
@@ -154,7 +158,7 @@ class PolarPmdLink {
     // Rule R6: a sensor whose flag is off is never armed, so nothing it
     // reads reaches a live trace, a workout's score or the day.
     if (!await wearableEnabled(kPolarPmdAdapter.id)) return false;
-    final row = await pairedSensorRow();
+    final row = await nextSensorRow(kPolarPmdAdapter.id, failed: _failedId);
     await afterRowReadForTest?.call();
     if (row == null) return false;
     final deviceId = row['id'] as String?;
@@ -194,7 +198,7 @@ class PolarPmdLink {
       final missing = link.missingCharacteristics(
           kPolarPmdAdapter.entry.requiredCharacteristics);
       if (missing.isNotEmpty) {
-        await _teardownQuietly();
+        await _teardownFailed(deviceId);
         return false;
       }
       final host = BandHost(
@@ -222,7 +226,7 @@ class PolarPmdLink {
       if (_disarms != disarmsAtStart) {
         await _disconnectAbandoned(device);
       } else {
-        await _teardownQuietly();
+        await _teardownFailed(deviceId);
       }
       return false;
     }
@@ -232,6 +236,15 @@ class PolarPmdLink {
     try {
       await disarm();
     } catch (_) {/* disarm's own finally already leaves "not armed" true */}
+  }
+
+  /// [_teardownQuietly] for an attempt on [id] that did not connect. The id is
+  /// set after [disarm]'s synchronous part has cleared it, and before the
+  /// first await, so an [arm] waiting on this teardown already sees it.
+  Future<void> _teardownFailed(String id) {
+    final done = _teardownQuietly();
+    _failedId = id;
+    return done;
   }
 
   Future<void> _disconnectAbandoned(BluetoothDevice device) async {
@@ -247,6 +260,7 @@ class PolarPmdLink {
     _disarms++;
     _arming = null;
     _armingDeviceId = null;
+    _failedId = null;
     final prev = _disarming;
     late final Future<void> mine;
     mine = _disarmAfter(prev).whenComplete(() {

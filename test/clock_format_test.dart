@@ -88,10 +88,10 @@ void main() {
   });
 
   group('time picker', () {
-    Future<void> openPicker(WidgetTester tester, {required bool h12}) async {
+    Future<void> openPicker(WidgetTester tester, {required bool h12, String lang = 'de'}) async {
       await tester.pumpWidget(MaterialApp(
-        locale: const Locale('de'),
-        supportedLocales: const [Locale('de')],
+        locale: Locale(lang),
+        supportedLocales: [Locale(lang)],
         localizationsDelegates: [
           ClockMaterialLocalizationsDelegate(twelveHour: h12),
           ...GlobalMaterialLocalizations.delegates,
@@ -120,6 +120,14 @@ void main() {
       expect(find.text('10'), findsWidgets);
       expect(find.text('Abbrechen'), findsOneWidget);
     });
+
+    for (final lang in ['it', 'ru']) {
+      testWidgets('12-hour in $lang gets an AM/PM dial', (tester) async {
+        await openPicker(tester, h12: true, lang: lang);
+        expect(find.text('PM'), findsOneWidget);
+        expect(find.text('10'), findsWidgets);
+      });
+    }
 
     testWidgets('24-hour in German keeps the 24-hour dial', (tester) async {
       await openPicker(tester, h12: false);

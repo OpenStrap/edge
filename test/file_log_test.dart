@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -24,5 +25,15 @@ void main() {
 
     final lines = await File('${dir.path}/openstrap_sync.log').readAsLines();
     expect(lines, [for (var i = 0; i < 20; i++) 'line $i']);
+
+    // Lines already queued must not land after the clear.
+    await File('${dir.path}/openstrap_sync.log.1').writeAsString('older');
+    unawaited(FileLog.write('queued'));
+    await FileLog.clear();
+    await FileLog.write('after');
+    expect(await File('${dir.path}/openstrap_sync.log').readAsLines(),
+        ['after']);
+    expect(
+        await File('${dir.path}/openstrap_sync.log.1').exists(), isFalse);
   });
 }

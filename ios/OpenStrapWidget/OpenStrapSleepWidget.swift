@@ -20,6 +20,9 @@ import SwiftUI
 struct SleepEntry: TimelineEntry {
   var date: Date
   let snap: SW.Snapshot
+  /// Above 0 while the average is still learning (Vitals only): the ring is
+  /// calibrating but carries the night's real duration.
+  var tileDashes = 0
 
   var fresh: Bool { SW.fresh(snap, at: date) }
   static let placeholder = SleepEntry(date: Date(), snap: .placeholder)
@@ -29,12 +32,14 @@ struct SleepProvider: TimelineProvider {
   func placeholder(in context: Context) -> SleepEntry { .placeholder }
 
   func getSnapshot(in context: Context, completion: @escaping (SleepEntry) -> Void) {
-    completion(context.isPreview ? .placeholder : SleepEntry(date: Date(), snap: SW.read()))
+    completion(context.isPreview ? .placeholder : SleepEntry(date: Date(), snap: SW.read(),
+                                                             tileDashes: SW.readVitals().sleepTileDashes))
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<SleepEntry>) -> Void) {
     let snap = SW.read()
-    completion(SW.timeline(snap, Date()) { SleepEntry(date: $0, snap: snap) })
+    let dashes = SW.readVitals().sleepTileDashes
+    completion(SW.timeline(snap, Date()) { SleepEntry(date: $0, snap: snap, tileDashes: dashes) })
   }
 }
 
@@ -108,7 +113,8 @@ struct OpenStrapSleepWidgetEntryView: View {
           // arc, because an arc at zero reads as a night with no sleep in it.
           VStack(spacing: 0) {
             Image(systemName: "moon.fill").font(.system(size: 13)).widgetAccentable()
-            Text(r.measured ? r.value : String(localized: "SLEEP"))
+            Text(r.measured || (r.calibrating && entry.tileDashes > 0)
+                 ? r.value : String(localized: "SLEEP"))
               .font(.system(size: 10, weight: .semibold)).minimumScaleFactor(0.6)
           }
         }

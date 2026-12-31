@@ -129,7 +129,7 @@ struct WatchGlanceView: View {
               StatCell(p: p, label: "HRV", value: m.hrvText, unit: "ms")
               StatCell(p: p, label: String(localized: "RHR"), value: m.rhrText, unit: "bpm")
             }
-            if !m.coachLine.isEmpty { coach }
+            if !m.todayCoachLine.isEmpty { coach }
           }
         }
         .padding(.horizontal, 6)
@@ -229,7 +229,7 @@ struct WatchGlanceView: View {
       Image(systemName: "sparkles")
         .font(.system(size: 11))
         .foregroundStyle(p.onHome)
-      Text(m.coachLine)
+      Text(m.todayCoachLine)
         .font(.system(size: 12, weight: .medium))
         .foregroundStyle(p.onHome)
       Spacer(minLength: 0)

@@ -28,6 +28,7 @@ import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/derive_prepare.dart';
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/models.dart';
 
@@ -97,6 +98,49 @@ void main() {
     }
     return out;
   }
+
+  test('rows dated ahead by a wrong phone clock are not the data edge',
+      () async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final db = await LocalDb.instance;
+    for (final ts in [now - 600, now + 60 * 86400]) {
+      await db.insert('decoded_onehz', {
+        'ts_ms': ts * 1000,
+        'rec_ts': ts,
+        'counter': 1,
+        'hr': 60,
+        'device_family': 'gen4',
+      });
+    }
+    // Left by a prune that ran while the clock was ahead.
+    await LocalDb.setCursor(
+        LocalDb.kDecodedPrunedBeforeCursor, '${now + 55 * 86400}');
+    expect(await LocalDb.lastDecodedRecTs(), now - 600);
+    expect(await LocalDb.substrateArchiveEdge(), now - 600);
+
+    await DerivationEngine().run(const Profile());
+    final edge = DateTime.fromMillisecondsSinceEpoch((now - 600) * 1000);
+    final cursor =
+        await LocalDb.getCursorInt(LocalDb.kDecodedPrunedBeforeCursor);
+    expect(
+        cursor,
+        DateTime(edge.year, edge.month, edge.day).millisecondsSinceEpoch ~/
+            1000,
+        reason: 'the cut is only ever a local midnight');
+    expect(
+        DerivationEngine.windowTruncatedByPrune(
+            dayLabelOf(DateTime(edge.year, edge.month, edge.day + 1)), cursor),
+        isFalse,
+        reason: 'the coming night must not read as already pruned');
+    expect(
+      await db.query('decoded_onehz', where: 'rec_ts >= ?', whereArgs: [now - 600]),
+      hasLength(2),
+      reason: 'no row is deleted',
+    );
+    await db.delete('decoded_onehz');
+    await db.delete('day_result');
+    await db.delete('sync_cursor');
+  });
 
   // ── 1. an empty (raw-pruned) re-derive must not blank the day ─────────────
 
@@ -608,5 +652,60 @@ void main() {
     await DerivationEngine().runDays(const Profile(), {day}, force: true);
 
     expect(await readScalars(day), equals(before));
+  });
+
+  // 6. "Back to automatic" on a hand-entered night the detector finds nothing
+  //    for: the stored night is the user's own removed window, so the empty
+  //    automatic answer replaces it. A detected night is still kept.
+  test('a removed manual night is replaced when no sleep is detected', () async {
+    Future<Map<String, dynamic>> rederived(String day, String source) async {
+      await LocalDb.putDayResult(
+        dayId: day,
+        algoVersion: kAlgoVersion,
+        payloadJson: jsonEncode({
+          'sleep_source': source,
+          'scalars': {'rhr': 52.0, 'rmssd': 61.0, 'readiness': 74.0},
+        }),
+        windowJson: '{}',
+        rhr: 52,
+        rmssd: 61,
+        readiness: 74,
+        series: {'rhr': 52.0, 'rmssd': 61.0, 'readiness': 74.0},
+      );
+      final d = DateTime.parse(day);
+      final from = DateTime(d.year, d.month, d.day, 10).millisecondsSinceEpoch ~/ 1000;
+      final raws = <RawRecord>[];
+      final samples = <Sample?>[];
+      for (var t = from; t < from + 4 * 3600; t++) {
+        raws.add(RawRecord(
+            counter: t, packetType: 47, hex: 'r', capturedAt: t * 1000, recTs: t));
+        final wobble = (t % 7) * 0.05;
+        samples.add(Sample(
+          tsEpoch: t,
+          counter: t,
+          hr: 85 + (t % 9),
+          rrIntervalsMs: [700 + (t % 11) * 3],
+          ax: wobble,
+          ay: 0.3 - wobble,
+          az: 0.9,
+          spo2RedRaw: 1,
+          spo2IrRaw: 1,
+          skinTempRaw: 3000,
+        ));
+      }
+      await LocalDb.insertRecordsBatch(raws, samples);
+      await DerivationEngine().runDays(const Profile(), {day}, force: true);
+      return (await LocalDb.dayResult(day))!;
+    }
+
+    await LocalDb.setCursor('decoded_pruned_before', '0');
+    final removed = await rederived('2026-06-10', 'manual');
+    expect(removed['rhr'], isNull);
+    expect(removed['readiness'], isNull);
+    expect(jsonDecode(removed['payload_json'] as String)['sleep_source'],
+        isNot('manual'));
+    expect(await LocalDb.metricValueOn('2026-06-10', 'readiness'), isNull);
+
+    expect((await rederived('2026-06-20', 'auto'))['rhr'], 52);
   });
 }

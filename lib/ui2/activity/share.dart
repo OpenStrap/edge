@@ -66,7 +66,13 @@ Future<void> shareCardDirect(BuildContext c, ActivityResult r) async {
     builder: (_) => Positioned(
       left: -10000,
       top: 0,
-      child: RepaintBoundary(key: key, child: PosterCard(r)),
+      // The overlay has no Material above it, and a Text without one is drawn
+      // with the framework's yellow double underline.
+      child: RepaintBoundary(
+        key: key,
+        child: Material(
+            type: MaterialType.transparency, child: PosterCard(r)),
+      ),
     ),
   );
   Overlay.of(c).insert(entry);
