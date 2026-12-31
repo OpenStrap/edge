@@ -43,6 +43,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:file_picker/file_picker.dart';
 import '../../data/day_label.dart' show dayLabelOf;
 import '../../gps/gpx_export.dart';
+import '../../health/health_export.dart' show HealthExporter;
 import '../../integrations/intervals_icu.dart';
 import '../../integrations/tcx.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -331,12 +332,9 @@ double roundLbHalf(double lb) => (lb * 2).roundToDouble() / 2;
 
 /// A set's load with its unit. Null [u] (a golden) is metric.
 String loadText(BuildContext c, double v, UnitsController? u) {
-  if (u == null) {
-    return v == v.roundToDouble()
-        ? '${v.round()} ${uiText(c, 'kg')}'
-        : '${displayFixed(v, 1)} ${uiText(c, 'kg')}';
+  if (u == null || !u.isImperial) {
+    return '${formatStrengthWeight(v, u)} ${uiText(c, 'kg')}';
   }
-  if (!u.isImperial) return '${u.weightField(v)} ${uiText(c, u.weightUnit)}';
   // Same half-pound steps the logger and the live list use.
   final lb = roundLbHalf(u.weightValue(v));
   final n = lb == lb.roundToDouble()
@@ -730,6 +728,11 @@ Future<EditSetResult?> showEditSetDialog(
   return result;
 }
 
+/// Rep-based 1RM equations hold up to about ten reps and drift apart above it
+/// (LeSuer et al. 1997, J Strength Cond Res 11(4):211-213), so a set of thirty
+/// never sets a 1RM record.
+const kOneRepMaxReps = 10;
+
 /// Epley 1RM estimate — ALWAYS an estimate, never shown without saying so.
 /// Epley B. (1985), Poundage Chart. Boone's/Brzycki disagree by a few kg; at
 /// six reps or fewer they are all within noise of each other.
@@ -739,10 +742,10 @@ Future<EditSetResult?> showEditSetDialog(
 /// on body weight plus load, as their 1RM is tested (Coyne et al. 2015,
 /// "Reliability of pull up and dip maximal strength tests"), and [bodyKg] is
 /// taken off again. Null without a body weight, and for the other bodyweight
-/// lifts: the plate alone is not the load.
+/// lifts: the plate alone is not the load. Null above [kOneRepMaxReps] reps.
 double? oneRepMax(LoggedSet? s, {double? bodyKg}) {
   final load = s?.loadKg;
-  if (load == null || s!.reps < 1) return null;
+  if (load == null || s!.reps < 1 || s.reps > kOneRepMaxReps) return null;
   final factor = 1 + s.reps / 30;
   final def = exerciseByKey(s.exerciseKey);
   if (def == null || !movesBody(def)) return load * factor;
@@ -1980,6 +1983,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           }
           return;
         }
+        // A finalized day is never exported again, so the health store needs the
+        // new type now. No-ops when health sync is off.
+        unawaited(HealthExporter.exportWorkoutId(id));
         picked = true;
         if (!pc.mounted) {
           // The picker was left while the write was queued, so the push

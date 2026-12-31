@@ -634,6 +634,9 @@ void main() {
       expect(oneRepMax(LoggedSet('pull_up', 5, loadKg: 20, at: _start)), isNull,
           reason: 'the belt is not the whole load, and the body is not known');
       expect(oneRepMax(null), isNull);
+      expect(oneRepMax(LoggedSet('leg_press', 30, loadKg: 100, at: _start)),
+          isNull,
+          reason: 'the equation does not hold for a set of thirty');
     });
 
   });
