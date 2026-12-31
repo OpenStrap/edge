@@ -382,7 +382,10 @@ class BandHost {
           return;
         }
         _bufferArchive(raw);
-        _pendingBeatSpans.addAll(beatSpans);
+        // A stretch whose own beats would be refused deletes nothing.
+        final admit = _admitSample;
+        _pendingBeatSpans.addAll(beatSpans.where(
+            (s) => admit == null || (admit(s.$1) && admit(s.$2))));
         for (final s in samples) {
           _bufferSample(s);
         }

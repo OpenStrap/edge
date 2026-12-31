@@ -231,6 +231,48 @@ void main() {
     expect(beatsAt('another', syncUnix + 3), 1);
   });
 
+  test('a later batch clears its first second too, and beats before a clock '
+      'reset clear theirs', () async {
+    const syncUnix = 1782043215;
+    final db = await LocalDb.instance;
+    // Old beats of the other sensor: in the second batch's first second, which
+    // only an unusable event starts, and between two events before the reset.
+    for (final sec in [syncUnix + 20, syncUnix + 43]) {
+      await db.insert('decoded_rr', {
+        'device_id': _deviceId,
+        'ts_ms': sec * 1000,
+        'rec_ts': sec,
+        'beat_index': 0,
+        'rr_ts_ms': sec * 1000,
+        'rr_ms': 900,
+      });
+    }
+    // One clean 1000 ms beat, green: outvoted by the infrared after it.
+    List<int> green(int ds) =>
+        _event(kOuraEvtGreenIbiQuality, ds, [125, kOuraIbiQualityGood << 3]);
+    await _run([
+      [
+        _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix)),
+        irBeats(1010),
+        irBeats(1070),
+        _summary(3, 1),
+      ],
+      [
+        green(1200),
+        irBeats(1300),
+        irBeats(1400),
+        irBeats(1460),
+        _event(kOuraEvtRingStart, 5, [0, 0, 0, 0, 2]),
+        _summary(5, 0),
+      ],
+    ]);
+    final secs = [
+      for (final r in await db.query('decoded_rr'))
+        if (r['rr_ms'] == 900) (r['ts_ms'] as int) ~/ 1000 - syncUnix
+    ];
+    expect(secs, isEmpty);
+  });
+
   test('a ring is asked for its whole history once more, and only once',
       () async {
     const id = 'ring-reread';
@@ -242,6 +284,22 @@ void main() {
     await LocalDb.setCursor('oura_cursor_ds:$id', '700');
     await OuraLink.instance.rereadTwoSensorBeats(id);
     expect(await LocalDb.getCursorInt('oura_cursor_ds:$id'), 700);
+  });
+
+  test('and it is a sync that asks for it', () async {
+    FlutterSecureStorage.setMockInitialValues(
+        {'oura_pairing_key:$_deviceId': '00112233445566778899aabbccddeeff'});
+    await LocalDb.upsertDevice(
+        id: _deviceId,
+        adapterId: kOura.id,
+        remoteId: 'AA:AA:AA:AA:AA:AA',
+        label: 'Ring');
+    for (final (before, after) in [('500', 0), ('700', 700)]) {
+      await LocalDb.setCursor('oura_cursor_ds:$_deviceId', before);
+      // No radio here, so it goes no further than the connect.
+      expect(await OuraLink.instance.sync(), isFalse);
+      expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), after);
+    }
   });
 
   test('a measured time_sync is what stamps the batch carrying it', () async {

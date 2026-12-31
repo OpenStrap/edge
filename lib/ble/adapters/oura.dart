@@ -221,6 +221,11 @@ class OuraAdapter extends BandAdapter {
 
   /// First and last beat event of each batch, for [SampleBatch.beatSpans].
   final List<(int fromDs, int toDs)> _heldBeatSpans = [];
+
+  /// The last second the span before reached. A batch that starts in it must
+  /// leave it alone: the batch before just wrote beats there. Null before the
+  /// first one, whose first second the sync before may have written.
+  int? _beatSpanEnd;
   final List<(int ds, String key, num value, String unit)> _heldValues = [];
 
   /// Hypnogram pages waiting for an origin, keyed by (sleep period, page
@@ -637,6 +642,21 @@ class OuraAdapter extends BandAdapter {
       _heldBeats.addAll(ouraBeatsOfOneSensor(beats));
       beats.clear();
     }
+    // In seconds, off the origin their beats are stamped with.
+    final spans = <(int, int)>[];
+    void stampBeatSpans() {
+      final a = _anchor;
+      if (a == null) return;
+      for (final (fromDs, toDs) in _heldBeatSpans) {
+        var from = _secondOf(a, fromDs);
+        final to = _secondOf(a, toDs);
+        if (_beatSpanEnd == null || from == _beatSpanEnd) from++;
+        if (from <= to) spans.add((from, to));
+        _beatSpanEnd = to;
+      }
+      _heldBeatSpans.clear();
+    }
+
     int? skipReason;
     for (final e in got.events) {
       if (e.tsDs == skipDs) continue;
@@ -656,6 +676,7 @@ class OuraAdapter extends BandAdapter {
         // boots were tracked) stamps what was held, as it always did.
         if (_anchorFromRun || _anchorBoot == null) {
           _stampHeld(samples, stageEpochs, hypnogram, values);
+          stampBeatSpans();
         }
         // It cannot reach past this start either way.
         if (!_anchorFromRun) _anchor = null;
@@ -793,16 +814,7 @@ class OuraAdapter extends BandAdapter {
     // one that was not. Steps, motion and raw PPG live in here undecoded, and
     // that is the point: the bytes are banked now so a decoder written once
     // their layout is known can be run over them (owner rulings R1-R3).
-    final a = _anchor;
-    final spans = [
-      if (a != null)
-        for (final (from, to) in _heldBeatSpans)
-          // The first event's own second may also hold the batch before's last
-          // run; writing it already replaces what was stored there.
-          if (_secondOf(a, from) < _secondOf(a, to))
-            (_secondOf(a, from) + 1, _secondOf(a, to)),
-    ];
-    if (a != null) _heldBeatSpans.clear();
+    stampBeatSpans();
     yield SampleBatch(samples, raw: got.raw, beatSpans: spans);
   }
 
