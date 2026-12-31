@@ -576,6 +576,8 @@ class SentReport {
         'id': id,
         'deleteToken': deleteToken,
         'expiresAt': expiresAt.toUtc().toIso8601String(),
+        // Marks [expiresAt] as the report's own date, see [loadSentReports].
+        'kept': true,
       };
 
   static SentReport fromJson(Map<String, dynamic> j) => SentReport(
@@ -686,6 +688,9 @@ Future<void> deleteReport(SentReport r, {http.Client? client}) async {
 const String _kSentReports = 'issue_reports_sent';
 
 /// Reports sent from this phone that have not expired yet, newest last.
+/// An entry without `kept` was saved by 0.15.0 or older with the encrypted
+/// file's date, 14 days after sending with a database and 30 without. It does
+/// not say which, so 14 is assumed: at worst a report is listed 16 days late.
 Future<List<SentReport>> loadSentReports() async {
   final prefs = await SharedPreferences.getInstance();
   final now = DateTime.now();
@@ -693,12 +698,20 @@ Future<List<SentReport>> loadSentReports() async {
     final list = jsonDecode(prefs.getString(_kSentReports) ?? '[]') as List;
     return [
       for (final e in list)
-        if (SentReport.fromJson((e as Map).cast()).expiresAt.isAfter(now))
-          SentReport.fromJson(e.cast())
+        if (_storedReport((e as Map).cast()) case final r
+            when r.expiresAt.isAfter(now))
+          r
     ];
   } catch (_) {
     return [];
   }
+}
+
+SentReport _storedReport(Map<String, dynamic> j) {
+  final r = SentReport.fromJson(j);
+  if (j['kept'] == true) return r;
+  return SentReport(r.id, r.deleteToken,
+      r.expiresAt.add(kReportKept - const Duration(days: 14)));
 }
 
 Future<void> _store(List<SentReport> list) async {

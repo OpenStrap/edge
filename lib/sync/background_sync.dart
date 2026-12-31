@@ -147,6 +147,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     await prefs.remove('alarm_epoch');
     await prefs.remove('alarm_epoch_confirmed');
     await prefs.remove('alarm_fired_for_epoch');
+    await prefs.remove('alarm_latch_alert');
   } else if (result.epoch != null) {
     // The strap's own reply already named this wake time: no wait needed.
     final confirmed = result.echoed ||
@@ -155,6 +156,16 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     await prefs.setInt('alarm_set_at_ms', armedAtMs);
     await prefs.setBool('alarm_epoch_confirmed', confirmed);
     await prefs.remove('alarm_fired_for_epoch');
+    // Later connects skip an epoch that is already armed, so the next app
+    // launch is what sends the "not confirmed" alert for this one.
+    if (confirmed) {
+      await prefs.remove('alarm_latch_alert');
+    } else {
+      await prefs.setStringList('alarm_latch_alert', [
+        '${result.epoch}',
+        '${alarmLatchAlertAtMs(armedAtMs, AlarmConfirmation.kDefaultGraceMs)}',
+      ]);
+    }
   }
 }
 

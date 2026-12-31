@@ -379,6 +379,30 @@ void main() {
     expect(kept.expiresAt.isAfter(now.add(const Duration(days: 89))), isTrue);
   });
 
+  test('a report saved with only the file date stays listed until the server '
+      'drops it', () async {
+    Map<String, Object?> entry(String id, int expiredDaysAgo) => {
+          'id': id,
+          'deleteToken': 't',
+          'expiresAt': DateTime.now()
+              .subtract(Duration(days: expiredDaysAgo))
+              .toUtc()
+              .toIso8601String(),
+        };
+    SharedPreferences.setMockInitialValues({
+      'issue_reports_sent': jsonEncode(
+          [entry('r-gone', 80), entry('r-old', 1), entry('r-other', 1)]),
+    });
+    final listed = await loadSentReports();
+    expect(listed.map((r) => r.id), ['r-old', 'r-other']);
+    // Deleting one rewrites the list; the other must not be extended again.
+    await deleteReport(listed.last,
+        client: MockClient((_) async => http.Response('', 204)));
+    final after = (await loadSentReports()).single;
+    expect(after.deleteToken, 't');
+    expect(after.expiresAt, listed.first.expiresAt);
+  });
+
   testWidgets('tapping a sent report asks before deleting it', (tester) async {
     final exp = DateTime.now().add(const Duration(days: 7)).toUtc();
     SharedPreferences.setMockInitialValues({

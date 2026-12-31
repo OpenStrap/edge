@@ -410,6 +410,10 @@ class SyncController {
   /// SECOND overlapping burst against the same drain controller.
   Future<SyncReport>? _syncBurst;
 
+  /// Whether the last burst brought everything across. The engine only knows
+  /// about its last history task; a burst can stop with the band still ahead.
+  bool _lastBurstComplete = false;
+
   /// Start (or join) the historical sync burst. If a burst is already running,
   /// the existing one's future is returned — callers never overlap.
   Future<SyncReport> _kickSyncBurst({required bool kickFirst}) {
@@ -432,6 +436,7 @@ class SyncController {
     // real progress, so this only runs long when there's genuinely a lot to pull.
     int maxSessions = 20,
   }) async {
+    _lastBurstComplete = false;
     // A session can finish while the band still has more history to send.
     var total = SyncReport(0, 0, false);
     for (var i = 0; i < maxSessions && engine.isConnected; i++) {
@@ -579,6 +584,7 @@ class SyncController {
         'frontier still behind strap newest ($strapNewest > $frontierAfter).',
       );
     }
+    _lastBurstComplete = total.complete;
     if (total.complete && !_isDisposed) {
       completedSyncs++;
       _notify();
@@ -1381,15 +1387,21 @@ class SyncController {
         report = await running;
       } else {
         // Refused while a transfer the engine started itself is running: join
-        // that one. Refused with nothing running is a real refusal.
-        if (!await engine.requestForegroundSync() && !engine.offloadActive) {
+        // that one. Refused because a complete sync just ended: already done.
+        // Refused with nothing running is a real refusal.
+        final asked =
+            await engine.requestForegroundSync() || engine.offloadActive;
+        checkSession();
+        if (asked) {
+          report = await _kickSyncBurst(kickFirst: false);
+          checkSession();
+          _notify();
+          _scheduler.markStoredData();
+        } else if (_lastBurstComplete && engine.foregroundSyncJustCompleted) {
+          report = SyncReport(0, 0, true);
+        } else {
           throw const ManualSyncRefused('the history request was deferred');
         }
-        checkSession();
-        report = await _kickSyncBurst(kickFirst: false);
-        checkSession();
-        _notify();
-        _scheduler.markStoredData();
       }
       unawaited(_armNextAlarmOccurrence());
       if (!report.complete) throw ManualSyncIncomplete(report);

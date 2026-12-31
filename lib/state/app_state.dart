@@ -7523,6 +7523,14 @@ class AppState extends ChangeNotifier {
         device.alarmEpoch = null;
         if (onDisk != null) {
           _seedAlarmFromPrefs(onDisk, prefs);
+          // The band never confirmed it, and an epoch already armed is not
+          // sent again below: give it the re-send and alert of a fresh arm.
+          final when = DateTime.fromMillisecondsSinceEpoch(onDisk * 1000);
+          if (!_alarm.confirmed && when.isAfter(DateTime.now())) {
+            _alarmAutoRetried = false;
+            _alarmGraceExtensions = 0;
+            _armAlarmGraceTimer(when);
+          }
         } else {
           _alarm.disable();
         }

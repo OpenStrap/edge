@@ -9,9 +9,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/ble_state.dart' show AlarmConfirmation;
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/state/sync_controller.dart';
 import 'package:openstrap_edge/sync/ios_bg_task.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_state_sync_harness.dart';
 
@@ -157,6 +160,38 @@ void main() {
       expect(ticks.ticks, 1);
       expect(_logged(rig, 'Foreground catch-up: 0 records pulled.'), isTrue);
       ticks.stop();
+    }));
+
+    test('an alarm a background sync armed and the band never confirmed is '
+        'sent once more', syncCase((rig, timers) async {
+      const alarm = AlarmItem(
+        id: 'unconfirmed',
+        hour: 7,
+        minute: 0,
+        weekdaysMask: kAlarmEveryDayMask,
+        enabled: true,
+      );
+      await _open(rig);
+      final epoch = nextAlarmHit([alarm], DateTime.now())!
+              .at
+              .millisecondsSinceEpoch ~/
+          1000;
+      await LocalDb.upsertAlarm(alarm.toRow());
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('alarm_epoch', epoch);
+      await prefs.setInt('alarm_set_at_ms', 0);
+      await prefs.setBool('alarm_epoch_confirmed', false);
+
+      await rig.app.foregroundCatchUp();
+      expect(rig.engine.count('armAlarm'), 0, reason: 'already armed');
+      timers
+          .activeOneShot(alarmGraceTimerDelay(AlarmConfirmation.kDefaultGraceMs,
+              retryLeft: true))
+          .single
+          .fire();
+      await rig.waitFor(() => rig.engine.count('armAlarm') > 0);
+      expect(rig.engine.only('armAlarm'), ['armAlarm:$epoch']);
+      await rig.waitFor(() => rig.app.alarmConfirmed);
     }));
 
     test('floored by the engine (90 s): asked, nothing else', syncCase((rig, timers) async {
@@ -358,7 +393,7 @@ void main() {
       expect(rig.passes, [true]);
     }));
 
-    test('the pull is floored by the engine: asked, no drain, and the heavy '
+    test('the pull is refused by the engine: asked, no drain, and the heavy '
         'derive is still requested', syncCase((rig, timers) async {
       await _open(rig);
       rig.engine.foregroundSyncAllowed = false;

@@ -157,8 +157,9 @@ void main() {
       app.paired = PairedDevice('r-1', '4C2248092');
 
       await app.syncNow();
-      await expectLater(app.syncNow(), throwsA(isA<ManualSyncRefused>()));
-      await expectLater(app.syncNow(), throwsA(isA<ManualSyncRefused>()));
+      // Already synced: a repeat tap is done, not failed.
+      await app.syncNow();
+      await app.syncNow();
 
       expect(engine.historyRequests, 0);
       expect(engine.foregroundRequests, 3);
@@ -1438,6 +1439,9 @@ class _ConnectedEngine extends BleEngine {
   // Stands in for the 90 s floor: only the first ask goes out.
   @override
   Future<bool> requestForegroundSync() async => ++foregroundRequests == 1;
+
+  @override
+  bool get foregroundSyncJustCompleted => foregroundRequests > 1;
 
   @override
   Future<SyncReport> runSync({

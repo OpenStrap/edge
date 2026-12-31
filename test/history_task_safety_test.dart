@@ -948,6 +948,20 @@ void main() {
       });
     });
 
+    test('a foreground pull right after a completed one is refused as already '
+        'done, an unfinished one is not', () async {
+      final r = _Rig();
+      expect(r.engine.foregroundSyncJustCompleted, isFalse);
+      expect(await r.engine.requestForegroundSync(), isTrue);
+      expect(r.engine.foregroundSyncJustCompleted, isFalse,
+          reason: 'still running');
+      r.rx(_historyStart());
+      r.rx(_historyComplete());
+      await pumpEventQueue();
+      expect(await r.engine.requestForegroundSync(), isFalse);
+      expect(r.engine.foregroundSyncJustCompleted, isTrue);
+    });
+
     test('a HISTORY_COMPLETE whose tail commit outlives the task does not '
         'complete it', () {
       fakeAsync((async) {

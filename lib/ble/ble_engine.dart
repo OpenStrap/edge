@@ -2807,6 +2807,19 @@ class BleEngine {
 
   bool get offloadActive => _offloadActive;
 
+  /// The last history task on this link ran to HISTORY_COMPLETE so recently
+  /// that [requestForegroundSync] is floored: refused because there is nothing
+  /// to do, not because the band could not be asked.
+  bool get foregroundSyncJustCompleted {
+    final d = _drain;
+    return d != null &&
+        !_offloadActive &&
+        d._complete &&
+        !d._taskTerminal &&
+        !BackfillPolicy.shouldRun(BackfillTrigger.foreground, _wallSecs(),
+            _lastBackfillAt, _emptyStreak);
+  }
+
   /// True once this connection's history hit the terminal `Stuck` boundary
   ///: a burst failed validation
   /// [kBurstValidationAttemptLimit] times and the abort went out. Nothing may

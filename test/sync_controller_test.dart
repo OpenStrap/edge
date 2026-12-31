@@ -53,6 +53,10 @@ class _Engine implements BleEngine {
   Future<void> Function()? onRunSync;
   Future<void> Function()? batteryHook;
   bool foregroundSyncAllowed = true;
+
+  /// The engine floored the request because its last task just completed.
+  @override
+  bool foregroundSyncJustCompleted = false;
   bool probeAnswer = true;
   Duration quiet = Duration.zero;
   bool liveArmed = false;
@@ -716,6 +720,27 @@ void main() {
         'alarm',
         'sched.heavy',
       ]);
+    }));
+
+    test('a sync tapped right after a complete one succeeds without another pull',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      await r.c.syncNow();
+      r.trace.clear();
+      r.engine.foregroundSyncAllowed = false;
+      r.engine.foregroundSyncJustCompleted = true;
+      await r.c.syncNow();
+      expect(r.trace, ['requestForegroundSync', 'alarm', 'sched.heavy']);
+    }));
+
+    test('a sync tapped right after an incomplete one still fails',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      r.engine.runSyncScript.add(SyncReport(0, 0, false, ended: true));
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncIncomplete>()));
+      r.engine.foregroundSyncAllowed = false;
+      r.engine.foregroundSyncJustCompleted = true;
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncRefused>()));
     }));
 
     test('leaving the app while a sync waits for the connect keeps it backgrounded',
