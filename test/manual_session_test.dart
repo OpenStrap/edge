@@ -613,6 +613,24 @@ void main() {
       expect(minutes(36000, 39600, oldMin: 59), 60);
     });
 
+    test('trimming a paused tail off keeps the active minutes', () {
+      // Ran 10:00-11:00, Finish tapped at 11:40; the end is set to 11:00.
+      final row = buildManualSessionRow(
+        startSec: 36000,
+        endSec: 39600,
+        type: 'run',
+        stats: scored,
+        createdAtMs: 1,
+        existing: const {
+          'id': 'w1',
+          'start_ts': 36000,
+          'end_ts': 42000,
+          'duration_min': 60,
+        },
+      );
+      expect(row['duration_min'], 60);
+    });
+
     test('absent stats are written as explicit nulls, not omitted', () {
       // putSession is INSERT-OR-REPLACE: an omitted key on an edit would let a
       // stale value computed for the OLD window survive into the new one.

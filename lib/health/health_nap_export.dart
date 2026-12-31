@@ -238,8 +238,8 @@ class HealthNapExporter {
   /// Export a confirmed/manual nap window to Apple Health. Re-reads the row
   /// and re-checks the main-sleep overlap at export time. Never throws;
   /// false when nothing was written (switch off, Android, not confirmed,
-  /// overlap, store error). A failed write is queued for retry by the
-  /// per-day export pass.
+  /// overlap, store error). A failed write, or one made with the switch off,
+  /// is queued for retry by the per-day export pass.
   static Future<bool> exportConfirmedNap({
     required String dayId,
     required int startTs,
@@ -249,7 +249,7 @@ class HealthNapExporter {
   /// Remove a previously exported nap window from Apple Health (the nap was
   /// deleted or rejected in Edge). Samples overlapping the current main
   /// sleep are protected. Never throws; false when nothing was deleted. A
-  /// failed delete is queued for retry.
+  /// failed delete, or one made with the switch off, is queued for retry.
   static Future<bool> deleteExportedNap({
     required int startTs,
     required int endTs,
@@ -265,7 +265,6 @@ class HealthNapExporter {
     try {
       // Health Connect has no nap export yet; never claim one happened.
       if (!isApple) return false;
-      if (!await _healthSyncEnabled()) return false;
       final row = await _napRow(dayId, startTs);
       final source = row?['source'];
       // The stored row is the source of truth: a caller passing a stale
@@ -287,6 +286,16 @@ class HealthNapExporter {
       // overlap the main sleep, but re-check here so a stale row or a night
       // that moved since can never be written as a nap.
       if (await _overlapsMainSleep(startTs, endTs)) return false;
+      // Queued, not dropped: turning sync back on does not revisit a day
+      // already behind the export cursor.
+      if (!await _healthSyncEnabled()) {
+        await _recordPending(_kPendingNapExports, {
+          'dayId': dayId,
+          'startTs': startTs,
+          'endTs': endTs,
+        });
+        return false;
+      }
       final written = await _writer.replaceNap(
         start: DateTime.fromMillisecondsSinceEpoch(startTs * 1000),
         end: DateTime.fromMillisecondsSinceEpoch(endTs * 1000),
@@ -438,8 +447,16 @@ class HealthNapExporter {
   }) => synchronized(() async {
     try {
       if (!isApple) return false;
-      if (!await _healthSyncEnabled()) return false;
       if (endTs <= startTs) return false;
+      // Queued for when sync is back on, like the export above.
+      if (!await _healthSyncEnabled()) {
+        await _recordPending(_kPendingNapDeletes, {
+          'dayId': dayId,
+          'startTs': startTs,
+          'endTs': endTs,
+        });
+        return false;
+      }
       // Protect EACH current main-sleep window separately: if a night
       // shifted onto a previously exported nap, its samples must survive the
       // nap delete. A failed lookup must NOT proceed unprotected — it

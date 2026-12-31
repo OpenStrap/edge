@@ -13529,6 +13529,27 @@ class LocalDb {
     return deleted;
   }
 
+  /// Delete the old files [_openOrRebuild] parked, with their -wal/-shm. Only
+  /// for "delete everything": they hold the same health record [wipeAll] just
+  /// removed. Returns how many could not be deleted; [lastRebuild] stays while
+  /// one is left, because the file it names may still be there.
+  static Future<int> deleteQuarantinedFiles() async {
+    var left = 0;
+    for (final f in Directory(await getDatabasesPath()).listSync()) {
+      if (f is! File ||
+          !p.basename(f.path).startsWith('$dbName.unopenable-')) {
+        continue;
+      }
+      try {
+        await f.delete();
+      } catch (_) {
+        left++;
+      }
+    }
+    if (left == 0) lastRebuild = null;
+    return left;
+  }
+
   /// Every table this database owns, for callers that need to reason about the
   /// whole store rather than one part of it (the reset test, [wipeAll]).
   static Future<List<String>> tableNames() async {

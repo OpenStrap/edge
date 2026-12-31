@@ -451,6 +451,22 @@ void main() {
       LocalDb.lastRebuild = null;
     }
 
+    test('delete everything removes the parked old file too', () async {
+      await seedThenBrickTheLadder('rebuild_reset_test.db');
+      await LocalDb.instance;
+      final parked = File(LocalDb.lastRebuild!.quarantinePath);
+      expect(parked.existsSync(), isTrue);
+      final wal = File('${parked.path}-wal')..writeAsStringSync('x');
+
+      await LocalDb.wipeAll();
+      expect(await LocalDb.deleteQuarantinedFiles(), 0);
+
+      expect(parked.existsSync(), isFalse);
+      expect(wal.existsSync(), isFalse);
+      expect(LocalDb.lastRebuild, isNull);
+      expect(File(await _dbPath('rebuild_reset_test.db')).existsSync(), isTrue);
+    });
+
     test('a ladder brick returns every table the salvage list promises',
         () async {
       await seedThenBrickTheLadder('rebuild_full_salvage_test.db');

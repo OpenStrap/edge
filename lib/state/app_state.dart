@@ -2203,6 +2203,13 @@ class AppState extends ChangeNotifier {
       // holds the derive latch from before the gate went up, so no pass that
       // read the substrate before the wipe can write its days back after it.
       await LocalDb.wipeAll();
+      // An old database a rebuild set aside is a file, not rows.
+      try {
+        final left = await LocalDb.deleteQuarantinedFiles();
+        if (left > 0) _log('[reset] $left old database files not deleted');
+      } catch (e) {
+        _log('[reset] old database delete failed: $e');
+      }
       // The Android step counter keeps its own store and listener outside the
       // database, so turning the flag off alone left deleted steps to come
       // back. Off first: a sync starting now would arm the counter again.

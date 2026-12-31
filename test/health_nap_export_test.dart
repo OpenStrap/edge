@@ -464,6 +464,38 @@ void main() {
       expect(cursors['health_nap_pending_deletes'], '[]');
     });
 
+    test('a nap removed while sync is off is deleted once it is back on',
+        () async {
+      final cursors = <String, String>{};
+      final writer = FakeNapWriter();
+      await exporter(writer: writer, healthSync: false, cursors: cursors)
+          .deleteNapWindow(dayId: '2026-08-03', startTs: start, endTs: end);
+      expect(writer.calls, isEmpty);
+
+      // The pass runs for a later day; the nap's own is behind the cursor.
+      await exporter(writer: writer, cursors: cursors)
+          .exportDayNaps('2026-08-20');
+      expect(writer.calls.single.method, 'deleteNapRange');
+      expect(cursors['health_nap_pending_deletes'], '[]');
+    });
+
+    test('a nap logged while sync is off is exported once it is back on',
+        () async {
+      final cursors = <String, String>{};
+      final writer = FakeNapWriter();
+      final row = {'source': 'manual', 'start_ts': start, 'end_ts': end};
+      await exporter(
+              writer: writer, healthSync: false, row: row, cursors: cursors)
+          .exportNap(dayId: '2026-08-03', startTs: start, endTs: end);
+      expect(writer.calls, isEmpty);
+
+      await exporter(
+              writer: writer, row: row, dayRows: const [], cursors: cursors)
+          .exportDayNaps('2026-08-20');
+      expect(writer.calls.single.method, 'replaceNap');
+      expect(cursors['health_nap_pending_exports'], '[]');
+    });
+
     test('delete passes each protected main-sleep window to the writer',
         () async {
       final writer = FakeNapWriter();
