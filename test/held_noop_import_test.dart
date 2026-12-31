@@ -237,9 +237,14 @@ void main() {
     addTearDown(() => Process.run('chmod', ['755', dir, tmp.path]));
     final app = AppState.forTesting();
     addTearDown(app.dispose);
+    final gen = ResetGate.generation;
     await expectLater(app.resetAllData(), throwsA(isA<FileSystemException>()));
     expect(await LocalDb.getCursor('still_here'), '1');
-    expect(ResetGate.active, isFalse);
+    // The gate never went up: the band and the sensors carry on.
+    expect(ResetGate.changedSince(gen), isFalse);
+    // And the next pass or reset is not locked out.
+    expect(await DerivationEngine.acquireForReset(), isTrue);
+    DerivationEngine.releaseForReset();
     await Process.run('chmod', ['755', dir, tmp.path]);
     expect(await dropHeldNoopImports(), isTrue);
   });

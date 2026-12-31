@@ -2236,6 +2236,16 @@ class AppState extends ChangeNotifier {
       throw StateError('a calculation is still running; nothing was '
           'deleted. Try again in a minute.');
     }
+    // Kept import files can write the days back, so the reset stops here too
+    // if they can't be put out of reach: before the gate, which ends the
+    // band's link and every sensor's session.
+    final bool heldDeleted;
+    try {
+      heldDeleted = await dropHeldNoopImports();
+    } catch (_) {
+      DerivationEngine.releaseForReset();
+      rethrow;
+    }
     // 0 · nothing further ENTERS the database either. The band is still
     //     connected and still draining — see [_resetting]. Raised inside
     //     the Helio pairing lock: a pairing mid-persist finishes before the
@@ -2255,9 +2265,6 @@ class AppState extends ChangeNotifier {
     }
     var primaryEnded = false;
     try {
-      // Before anything else goes: these files can write the days back, so
-      // the reset stops here if they can't be put out of reach.
-      final heldDeleted = await dropHeldNoopImports();
       // Remove copies while the selected folder grant is still known. The
       // outer backup queue prevents another automatic backup from starting.
       // 1 · nothing further leaves this phone, starting now.
