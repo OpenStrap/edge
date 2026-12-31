@@ -4016,7 +4016,7 @@ class BleEngine {
         await _failConnect();
         return false;
       }
-      _log('[BOOT gen5] Android native name present ("$name").');
+      _log('[BOOT gen5] Android native name present.');
     }
     // Family refinement: a recognized discriminator refines the stored type;
     // an unrecognized/null mapping is NOT by itself a rejection.

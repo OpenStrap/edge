@@ -564,7 +564,8 @@ Future<String> _recentLog() async {
 }
 
 /// [log] without what identifies one physical device: band serials, Bluetooth
-/// addresses and the per-phone ids iOS uses in their place. Lines already on
+/// addresses, the per-phone ids iOS uses in their place, and device names (a
+/// default name holds the serial, a chosen one can be the owner's). Lines already on
 /// disk carry them, so this runs on the text, not only where lines are written.
 /// The identity gate's `serial=ok` / `serial=BAD` is a verdict and stays, and
 /// so do GATT service UUIDs.
@@ -576,7 +577,11 @@ String redactHardwareIds(String log) => log
         '***')
     .replaceAllMapped(
         RegExp(r'(autoConnect armed for |already connected to )\S+'),
-        (m) => '${m[1]}***');
+        (m) => '${m[1]}***')
+    .replaceAllMapped(
+        RegExp(r'(native name present \(|\bname=|SET_ADVERTISING_NAME → '
+            r'|connecting to )".*"'),
+        (m) => '${m[1]}"***"');
 
 /// How long the server keeps a report's title, description and phone details
 /// (the Worker's rowTtlDays). The encrypted file goes sooner.

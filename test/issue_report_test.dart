@@ -698,7 +698,10 @@ void main() {
         'OS autoConnect armed for 01234567-89AB-CDEF-0123-456789ABCDEF — waiting\n'
         'connect: already connected to 01234567-89AB-CDEF-0123-456789ABCDEF — reusing.\n'
         'OS autoConnect armed for 00:00:5E:00:53:01 — waiting\n'
-        '[PACK] battery pack identified: address=00:00:5e:00:53:02 name="x"\n'
+        '[PACK] battery pack identified: address=00:00:5e:00:53:02 name="EXAMPLE0123" attached=true\n'
+        '[BOOT gen5] Android native name present ("WHOOP EXAMPLE0123").\n'
+        'SET_ADVERTISING_NAME → "Example "band" name"\n'
+        '[hrs] pair: hrs: connecting to "Example 0123"\n'
         'gate FAILED (serial=ok hw=BAD) at 12:34:56\n'
         'service 0000180d-0000-1000-8000-00805f9b34fb';
     expect(
@@ -707,7 +710,10 @@ void main() {
         'OS autoConnect armed for *** — waiting\n'
         'connect: already connected to *** — reusing.\n'
         'OS autoConnect armed for *** — waiting\n'
-        '[PACK] battery pack identified: address=*** name="x"\n'
+        '[PACK] battery pack identified: address=*** name="***" attached=true\n'
+        '[BOOT gen5] Android native name present ("***").\n'
+        'SET_ADVERTISING_NAME → "***"\n'
+        '[hrs] pair: hrs: connecting to "***"\n'
         'gate FAILED (serial=ok hw=BAD) at 12:34:56\n'
         'service 0000180d-0000-1000-8000-00805f9b34fb');
   });
