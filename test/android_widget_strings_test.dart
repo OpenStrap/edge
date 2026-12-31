@@ -30,6 +30,15 @@ void main() {
     }
   });
 
+  test('the widgets choose from the languages the app offers', () {
+    final kt = File('android/app/src/main/kotlin/wtf/openstrap/openstrap_edge/'
+            'StrapWidgets.kt')
+        .readAsStringSync();
+    final list = RegExp(r'LANGUAGES = listOf\(([^)]*)\)').firstMatch(kt)!.group(1)!;
+    expect(RegExp(r'"(\w+)"').allMatches(list).map((m) => m.group(1)).toSet(),
+        AppLocalizations.supportedLocales.map((l) => l.languageCode).toSet());
+  });
+
   test('widget layouts carry no literal text', () {
     for (final f in Directory('$res/layout').listSync().whereType<File>()) {
       expect(RegExp(r'android:text="(?!@string/)[^"]').hasMatch(f.readAsStringSync()),

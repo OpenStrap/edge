@@ -9,7 +9,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
-import android.os.LocaleList
 import android.text.format.DateUtils
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -426,22 +425,30 @@ internal object StrapWidgets {
         return withIcon(context, bmp, iconRes, iconColor)
     }
 
+    /** The languages the app offers: AppLocalizations.supportedLocales. */
+    private val LANGUAGES = listOf("de", "en", "es", "fr", "hi", "it", "pt", "ru", "th", "zh")
+
     /**
-     * [context] in the language WidgetService.push writes its text in: the one
-     * picked in the app (LocaleController's `locale_override`), else the
-     * phone's. For getString only. A layout's own @string is resolved by the
-     * launcher in the phone's language, so a label is set from here as well.
-     * Language codes alone, as LocaleController matches them: "zh-TW" would
-     * not find values-zh.
+     * The one language WidgetService.push writes its text in, chosen as
+     * LocaleController does: [saved] if the app still offers it, else the first
+     * of the [phone]'s languages it offers, else English.
+     */
+    fun widgetLanguage(saved: String?, phone: List<String>): String =
+        saved?.takeIf { it in LANGUAGES } ?: phone.firstOrNull { it in LANGUAGES } ?: "en"
+
+    /**
+     * [context] in [widgetLanguage]. For getString only. A layout's own @string
+     * is resolved by the launcher in the phone's language, so a label is set
+     * from here as well. One locale, never the phone's list: Android would stop
+     * at the first language any bundled library has resources for.
      */
     fun localized(context: Context): Context {
         val saved = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
             .getString("flutter.locale_override", null)
         val config = Configuration(context.resources.configuration)
         val phone = config.locales
-        val codes = if (saved != null) listOf(saved)
-            else (0 until phone.size()).map { phone[it].language }.distinct()
-        config.setLocales(LocaleList(*codes.map { Locale.forLanguageTag(it) }.toTypedArray()))
+        val code = widgetLanguage(saved, (0 until phone.size()).map { phone[it].language })
+        config.setLocale(Locale.forLanguageTag(code))
         return context.createConfigurationContext(config)
     }
 
