@@ -422,7 +422,9 @@ void main() {
         reason: 'the forget lost to a save $hops turns in',
       );
       expect(
-        (await SharedPreferences.getInstance()).getKeys(),
+        (await SharedPreferences.getInstance()).getKeys()
+          // Kept on purpose: it names the last band, it does not pair it.
+          ..remove(LocalDb.kBandSincePref),
         isEmpty,
         reason: 'a mirror key left behind describes a forgotten band, '
             '$hops turns in',
@@ -528,9 +530,10 @@ void main() {
     await PairedDevice.save('AA:BB:CC:DD:EE:FF', null, generation: 'gen5');
     await LocalDb.setDeviceWearing(Wearing.bicep);
     await PairedDevice.clear();
+    final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     await PairedDevice.save('11:22:33:44:55:66', null, generation: 'gen5');
     expect(await LocalDb.deviceWearingRaw(), Wearing.wrist);
-    expect((await LocalDb.deviceRow())!['wearing_set_ts'], isNull);
+    expect((await LocalDb.deviceRow())!['wearing_set_ts'], greaterThanOrEqualTo(t0));
   });
 
   test('replacing the band without a forget starts at the default', () async {
@@ -538,9 +541,55 @@ void main() {
     await LocalDb.setDeviceWearing(Wearing.bicep);
     await PairedDevice.save('AA:BB:CC:DD:EE:FF', '4C2248092');
     expect(await LocalDb.deviceWearingRaw(), Wearing.bicep);
+    final t0 = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await PairedDevice.save('11:22:33:44:55:66', null, generation: 'gen5');
+    expect(await LocalDb.deviceWearingRaw(), Wearing.wrist);
+    expect((await LocalDb.deviceRow())!['wearing_set_ts'], greaterThanOrEqualTo(t0));
+  });
+
+  test('a wrist band replaced by a wrist band keeps its days calibrated',
+      () async {
+    await PairedDevice.save('AA:BB:CC:DD:EE:FF', null, generation: 'gen5');
     await PairedDevice.save('11:22:33:44:55:66', null, generation: 'gen5');
     expect(await LocalDb.deviceWearingRaw(), Wearing.wrist);
     expect((await LocalDb.deviceRow())!['wearing_set_ts'], isNull);
+  });
+
+  test('charge history restarts with a different band, not a re-pair',
+      () async {
+    final db = await LocalDb.instance;
+    Future<void> charge(int ts, int mv) async {
+      await db.insert('band_events', {
+        'hex': 'charge$ts',
+        'event_id': 7,
+        'name': 'CHARGING_ON',
+        'ts': ts,
+        'payload_json': '{}',
+        'captured_at': ts * 1000,
+      });
+      await db.insert('band_battery',
+          {'ts': ts, 'charging': 1, 'millivolts': mv, 'source': 'event'});
+    }
+
+    Future<(Object?, Object?)> health() async {
+      final h = await LocalDb.batteryHealth();
+      return (h['charge_cycles'], h['full_charge_mv']);
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    await PairedDevice.save('AA:BB:CC:DD:EE:FF', null, generation: 'gen5');
+    await charge(now - 86400, 4300);
+    await PairedDevice.clear();
+    await PairedDevice.save('AA:BB:CC:DD:EE:FF', null, generation: 'gen5');
+    expect(await health(), (1, 4300));
+
+    await PairedDevice.clear();
+    await PairedDevice.save('11:22:33:44:55:66', null, generation: 'gen5');
+    expect(await health(), (0, null));
+    await charge(now + 60, 4200);
+    expect(await health(), (1, 4200));
+    await db.delete('band_events');
+    await db.delete('band_battery');
   });
 
   test('a restore before any pairing hands the wearing choice to the next band',

@@ -98,6 +98,39 @@ void main() {
     return out;
   }
 
+  test('rows dated ahead by a wrong phone clock are not the data edge',
+      () async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final db = await LocalDb.instance;
+    for (final ts in [now - 600, now + 60 * 86400]) {
+      await db.insert('decoded_onehz', {
+        'ts_ms': ts * 1000,
+        'rec_ts': ts,
+        'counter': 1,
+        'hr': 60,
+        'device_family': 'gen4',
+      });
+    }
+    // Left by a prune that ran while the clock was ahead.
+    await LocalDb.setCursor(
+        LocalDb.kDecodedPrunedBeforeCursor, '${now + 55 * 86400}');
+    expect(await LocalDb.lastDecodedRecTs(), now - 600);
+    expect(await LocalDb.substrateArchiveEdge(), now - 600);
+
+    await DerivationEngine().run(const Profile());
+    expect(await LocalDb.getCursorInt(LocalDb.kDecodedPrunedBeforeCursor),
+        lessThanOrEqualTo(now),
+        reason: 'coming nights must not read as already pruned');
+    expect(
+      await db.query('decoded_onehz', where: 'rec_ts >= ?', whereArgs: [now - 600]),
+      hasLength(2),
+      reason: 'no row is deleted',
+    );
+    await db.delete('decoded_onehz');
+    await db.delete('day_result');
+    await db.delete('sync_cursor');
+  });
+
   // ── 1. an empty (raw-pruned) re-derive must not blank the day ─────────────
 
   test('re-analyzing a day whose raw is long gone keeps the existing result',

@@ -28,6 +28,7 @@ import '../../ble/adapters/_registry.dart'
 import '../../ble/adapters/signals.dart' show InputSignal;
 import '../../data/day_label.dart';
 import '../../data/db.dart';
+import '../../sync/sync_policy.dart' show maxDataEdgeSec;
 import '../crossday_pipeline.dart' show buildCrossDayBundle;
 import '../derivation_engine.dart' show DerivationEngine, kAlgoVersion, runCancellableIsolate;
 import '../onehz_pipeline.dart' show kDeviceRmssdHrvSource;
@@ -851,8 +852,9 @@ Future<int?> wearableLastTs() async {
   final wearable = await activeWearable();
   if (wearable == null) return null;
   final byDay = await wearableRecTsMaxByDay(wearable);
-  if (byDay.isEmpty) return null;
-  return byDay.values.reduce(math.max);
+  final cap = maxDataEdgeSec();
+  final usable = byDay.values.where((t) => t <= cap);
+  return usable.isEmpty ? null : usable.reduce(math.max);
 }
 
 /// Our own night off a sparse watch's HR, for the day `[dayStart, dayEnd)`

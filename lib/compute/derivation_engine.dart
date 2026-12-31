@@ -4399,6 +4399,13 @@ class DerivationEngine {
         }
         return 0;
       }
+      // A prune run while the phone clock was ahead left its cursor past every
+      // real row; nothing beyond the edge was there to cut, so bring it back
+      // or every coming night reads as cut.
+      if ((await LocalDb.getCursorInt(_prunedBeforeCursor) ?? 0) >
+          dataNowSec) {
+        await LocalDb.setCursor(_prunedBeforeCursor, '$dataNowSec');
+      }
       final finalized = await LocalDb.finalizedDayIds(kAlgoVersion);
       // A user sleep override (manual / confirmed) must take effect even on a
       // FINALIZED (locked) day — it's the user's word. Force those back into the

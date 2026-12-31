@@ -49,6 +49,7 @@ class PairedDevice {
   /// by [clear]: forget-and-re-pair the same band (the usual BLE fix) must not
   /// silently reset it to the wrist DEFAULT.
   static const String _kWornOn = LocalDb.kPendingWornOnPref;
+  static const String _kBandSince = LocalDb.kBandSincePref;
 
   final String remoteId; // BLE remote id (iOS: per-install UUID; Android: MAC)
   final String? serial;
@@ -207,6 +208,23 @@ class PairedDevice {
       _kGeneration: prefs.getString(_kGeneration),
     };
     final worn = prefs.getStringList(_kWornOn);
+    final adopts = worn != null &&
+        worn.length == 3 &&
+        (worn[0] == remoteId || worn[0].isEmpty);
+    // A different band takes over, directly or after a forget (the forgotten
+    // band's explicit choice is then still waiting in the prefs).
+    final replaces = !sameDevice &&
+        (knownRemoteId != null || (worn?.length == 3 && !adopts));
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final forgotten = replaces && row == null && worn?.length == 3 ? worn : null;
+    final prevWearing = (row?['wearing'] as num?)?.toInt() ??
+        int.tryParse(forgotten?[1] ?? '');
+    final prevSetTs = (row?['wearing_set_ts'] as num?)?.toInt() ??
+        int.tryParse(forgotten?[2] ?? '');
+    // Days before a change of location must stay refused; a band worn where
+    // the old one was changes nothing, so its stamp is kept.
+    int? stampFor(int wearing) =>
+        prevWearing == null || prevWearing == wearing ? prevSetTs : nowSec;
 
     Future<bool> putString(String key, String? value) =>
         value == null ? prefs.remove(key) : prefs.setString(key, value);
@@ -241,23 +259,24 @@ class PairedDevice {
         );
         // Nor where it was worn. Before the adoption below, which only fills
         // a row that has no choice of its own.
-        if (knownRemoteId != null && !sameDevice) {
+        if (replaces) {
           await txn.update(
             'device',
-            {'wearing': Wearing.wrist, 'wearing_set_ts': null},
+            {
+              'wearing': Wearing.wrist,
+              'wearing_set_ts': adopts ? null : stampFor(Wearing.wrist),
+            },
             where: 'id = ?',
             whereArgs: [LocalDb.kPrimaryDeviceId],
           );
         }
-        if (worn != null &&
-            worn.length == 3 &&
-            (worn[0] == remoteId || worn[0].isEmpty)) {
+        if (adopts) {
           final w = int.tryParse(worn[1]);
           final ts = int.tryParse(worn[2]);
           if (w != null && ts != null) {
             await LocalDb.adoptDeviceWearing(
               w,
-              ts,
+              replaces ? stampFor(w) ?? ts : ts,
               LocalDb.kPrimaryDeviceId,
               txn,
             );
@@ -290,6 +309,16 @@ class PairedDevice {
         Error.throwWithStackTrace(error, stack);
       }
     }
+    if (prefs.getStringList(_kBandSince)?.first != remoteId) {
+      try {
+        // First sighting of the band already paired (or of any band) has no
+        // earlier band to cut off.
+        final first = !prefs.containsKey(_kBandSince) &&
+            (sameDevice || knownRemoteId == null);
+        await prefs.setStringList(
+            _kBandSince, [remoteId, first ? '0' : '$nowSec']);
+      } catch (_) {/* the pairing itself is saved */}
+    }
     if (!sameDevice) {
       try {
         await prefs.setInt(kPairedAtMs, DateTime.now().millisecondsSinceEpoch);
@@ -318,6 +347,9 @@ class PairedDevice {
         _kWornOn,
         [rid, '${w.toInt()}', '${ts.toInt()}'],
       );
+    }
+    if (rid != null && !prefs.containsKey(_kBandSince)) {
+      await prefs.setStringList(_kBandSince, [rid, '0']);
     }
     await prefs.remove(_kRemoteId);
     await prefs.remove(_kSerial);

@@ -95,7 +95,7 @@ const _mustStay = {
   'device_alerts.low_armed', 'device_alerts.low_armed_mask',
   'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
-  'paired_worn_on', 'paired_at_ms', 'ble.ask_add_pending',
+  'paired_worn_on', 'paired_at_ms', 'paired_band_since', 'ble.ask_add_pending',
   'consent_telemetry', 'consent_health_data', 'consent_chosen', 'ai_journal_reasons',
   'coach_api_key_present', 'coach_chatgpt_present', 'coach_chatgpt_client_id',
   'coach_chatgpt_host_id', 'coach_chatgpt_welcomed', 'coach_base_url', 'companion_url',
@@ -160,6 +160,7 @@ const _indirectKeys = <String, List<String>>{
   'lib/state/app_state.dart:kSleepHmmStagesPref': ['sleep_hmm_stages'],
   'lib/state/app_state.dart:kHabitRemindersKey': ['habit_reminders'],
   'lib/sync/paired_device.dart:_kWornOn': ['paired_worn_on'],
+  'lib/sync/paired_device.dart:_kBandSince': ['paired_band_since'],
   'lib/sync/paired_device.dart:key': [
     'paired_remote_id', 'paired_serial', 'paired_generation'],
   'lib/ui2/onboarding/pairing.dart:key': [

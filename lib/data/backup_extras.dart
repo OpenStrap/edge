@@ -18,6 +18,7 @@ const Map<String, String> kPrefsNotBackedUp = {
   'paired_serial': 'identity mirror of the band paired to this phone',
   'paired_generation': 'hardware generation of the band paired to this phone',
   'paired_at_ms': 'when the band was paired to this phone; pair again',
+  'paired_band_since': 'BLE handle of the band paired to this phone and when it took over; pair again',
   'paired_worn_on': 'wearing mirror includes a BLE handle; the device-row merge restores the choice',
   'consent_telemetry': 'consent is asked again on each install',
   'consent_health_data': 'consent is asked again on each install',
