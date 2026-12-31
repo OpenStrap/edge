@@ -2091,6 +2091,8 @@ void main() {
     );
     expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), isNull,
         reason: 'confirming would move past a night that is not banked');
+    expect(OuraLink.instance.lastSyncCategory, OuraSyncCategory.storageFailed,
+        reason: 'the ring was reached; saving is what failed');
   });
 
   test('a sync parked on the slot skips a ring re-paired under its id',
@@ -2130,6 +2132,15 @@ void main() {
         isTrue,
         reason: 'it must stop before connecting with ring A\'s ids');
     expect(logs.any((l) => l.contains('[oura] sync failed')), isFalse);
+  });
+
+  test('a second sync shares the running one\'s answer', () async {
+    final first = OuraLink.instance.sync();
+    expect(OuraLink.instance.sync(), same(first));
+    await first;
+    final later = OuraLink.instance.sync();
+    expect(later, isNot(same(first)));
+    await later;
   });
 
   group('forgetRing', () {

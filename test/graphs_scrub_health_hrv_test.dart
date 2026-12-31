@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/theme/theme_controller.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
@@ -56,8 +57,12 @@ Future<void> _mount(WidgetTester t, double scale) async {
   phone(t, 390, 640);
   final app = AppState.forTesting()..repo = _Repo();
   addTearDown(app.dispose);
-  await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
-      value: app,
+  await t.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider<ThemeController>.value(
+            value: ThemeController.seed(AppThemeChoice.light, Brightness.light)),
+      ],
       child: scaledApp(
           scale, Scaffold(body: HealthScreen(data: _data(), vitals: const VitalsData(day: '2026-01-01', days: ['2026-01-01']))))));
   await t.pumpAndSettle();
@@ -96,5 +101,16 @@ void main() {
     expect(find.byType(HealthScreen), findsOneWidget,
         reason: 'the card navigates only from outside the chart');
     expect(find.text('Heart rate variability'), findsWidgets);
+  });
+
+  testWidgets('the card opens Investigate on the day it shows', (t) async {
+    await _mount(t, 1);
+    final card = find.byType(DeepDiveCard);
+    await t.ensureVisible(card);
+    await t.pumpAndSettle();
+    await t.tap(card);
+    await t.pump();
+    await t.pump();
+    expect(t.widget<Investigate>(find.byType(Investigate)).day, '2026-01-01');
   });
 }

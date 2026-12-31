@@ -89,8 +89,14 @@ class NoopIngest {
   /// Fixed for the length of one import, so a long run cannot move it.
   final int _maxTs = noopMaxPlausibleTs();
 
+  bool get wasReset => ResetGate.changedSince(_resetGen);
+
+  /// The cross-day rollup after the days landed threw. The days are in, so it
+  /// is reported apart from a failed import.
+  Object? finalizeError;
+
   void _stopIfReset() {
-    if (ResetGate.changedSince(_resetGen)) {
+    if (wasReset) {
       throw StateError('import stopped: the app data was deleted');
     }
   }
@@ -283,7 +289,12 @@ class NoopIngest {
     }
     _stepsByDate.clear();
     _stopIfReset();
-    await _engine.finalizeImport(_profile);
+    try {
+      await _engine.finalizeImport(_profile);
+    } catch (e) {
+      if (wasReset) rethrow;
+      finalizeError = e;
+    }
   }
 
   Future<void> _deriveAndPrune(String date) async {

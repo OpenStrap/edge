@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/stay_awake.dart';
 
 void main() {
@@ -91,5 +92,15 @@ void main() {
       w.onTick(at(s), 75);
     }
     expect(w.awakeHr, 75);
+  });
+
+  test('a buzz the band did not receive is reported, so it is retried',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final app = AppState.forTesting(); // no link: every write fails
+    addTearDown(app.dispose);
+    for (final level in [1, 2, 3]) {
+      expect(await app.debugStayAwakeBuzz(level), isFalse, reason: '$level');
+    }
   });
 }

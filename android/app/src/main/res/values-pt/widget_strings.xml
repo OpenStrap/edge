@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">Recuperação, esforço e sono num relance.</string>
+    <string name="widget_vitals_label">Sinais vitais</string>
+    <string name="widget_vitals_description">Frequência cardíaca em repouso, VFC e sono em relação ao seu habitual.</string>
+    <string name="widget_battery_label">Bateria da pulseira</string>
+    <string name="widget_battery_description">O nível de bateria da sua pulseira num relance.</string>
+    <string name="widget_sleep_label">SONO</string>
+    <string name="widget_sleep_picker_label">Noite passada</string>
+    <string name="widget_sleep_description">Quanto você dormiu, em relação à necessidade que o app aprendeu.</string>
+    <string name="widget_overnight_label">Durante a noite</string>
+    <string name="widget_overnight_description">A VFC da noite passada em relação à sua própria base, e a frequência cardíaca em repouso.</string>
+    <string name="widget_hrv_label">VFC</string>
+    <string name="widget_rhr_label">FC EM REPOUSO</string>
+    <string name="widget_recovery_label">RECUPERAÇÃO</string>
+    <string name="widget_strain_label">ESFORÇO</string>
+    <string name="widget_sleep_efficient">%1$d%% de eficiência</string>
+    <string name="widget_not_measured">Não medido</string>
+    <string name="widget_hrv_base">base %1$d ms</string>
+    <string name="widget_band">Pulseira</string>
+    <string name="widget_battery_never">Ainda não conectada</string>
+    <string name="widget_battery_last_known">último valor conhecido</string>
+    <string name="widget_nodata_title">Nenhum dado recente</string>
+    <string name="widget_nodata_body">Abra o OpenStrap e sincronize sua pulseira.</string>
+</resources>

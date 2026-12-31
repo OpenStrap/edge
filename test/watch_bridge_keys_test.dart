@@ -52,4 +52,16 @@ void main() {
           reason: 'WatchMetrics.load() never reads $k');
     }
   });
+
+  test('the watch can tell nights still being counted from a slept fraction', () {
+    expect(mirrored(), contains('ring_sleep_tile_dashes'));
+    expect(metrics, contains('forKey: "ring_sleep_tile_dashes"'));
+  });
+
+  test('the glance draws the coach line only through its day check', () {
+    final glance =
+        File('ios/OpenStrapWatch Watch App/OpenStrapWatchApp.swift').readAsStringSync();
+    expect(glance, contains('m.todayCoachLine'));
+    expect(glance, isNot(contains('m.coachLine')));
+  });
 }

@@ -18,6 +18,7 @@ import 'package:notification_listener_service/notification_event.dart';
 import 'package:notification_listener_service/notification_listener_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../sync/reset_gate.dart';
 import 'notification_prefs.dart';
 
 class NotificationRelay extends ChangeNotifier with WidgetsBindingObserver {
@@ -141,6 +142,7 @@ class NotificationRelay extends ChangeNotifier with WidgetsBindingObserver {
     _seen
       ..clear()
       ..addAll(prefs.getStringList(_kSeen) ?? const []);
+    _icons.clear();
     // An app already on the allow-list belongs in the picker whether or not it
     // has posted since launch — otherwise turning the feature on and reopening
     // the screen shows an empty list with your choices invisibly still active.
@@ -305,6 +307,8 @@ class NotificationRelay extends ChangeNotifier with WidgetsBindingObserver {
     // Only fresh, user-facing posts: skip removals and persistent/ongoing ones
     // (media players, foreground-service notifications) — those aren't "a ping".
     if (e.hasRemoved || e.onGoing) return;
+    // Mid "Delete everything": noting it would write the old list back.
+    if (ResetGate.active) return;
     final pkg = e.packageName;
     if (pkg.isEmpty) return;
     // BEFORE the allow-list check: an app you have not chosen yet is exactly

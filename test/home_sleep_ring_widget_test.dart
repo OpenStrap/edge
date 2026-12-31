@@ -386,6 +386,23 @@ void main() {
   });
 
   group('no scored night', () {
+    test('an unsettled first night says so, not that none was recorded',
+        () async {
+      Future<String?> note(String state) async => (await HomeData.load(_Repo(
+            today: {
+              'daily': const {},
+              'sleep': const {},
+              'status': {'today_day': '2026-10-09', 'overnight_state': state},
+            },
+          )))
+              .sleepMin
+              .note;
+      expect(await note('building'), 'Last night is still being worked out.');
+      expect(await note('missing'),
+          'Nothing from last night has reached the app yet.');
+      expect(await note('ready'), isNull);
+    });
+
     testWidgets('an honest absence and an empty ring — never a guessed time',
         (t) async {
       await _pump(t, _unslept());

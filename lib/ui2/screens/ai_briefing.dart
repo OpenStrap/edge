@@ -22,6 +22,7 @@ import '../../ai/briefing.dart';
 import '../../ai/briefing_engine.dart';
 import '../../coach/coach_config.dart';
 import '../../state/app_state.dart';
+import '../../state/vitals_only.dart';
 import '../../data/day_label.dart';
 import '../../coach/coach_engine.dart' show CoachException;
 import '../../l10n/app_localizations.dart';
@@ -257,8 +258,11 @@ class _AiBriefingScreenState extends State<AiBriefingScreen> {
                                   style: F.head.copyWith(color: p.ink),
                                 ),
                                 Text(
-                                  l?.aiBriefingJournalReasonsBody ??
-                                      'Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: yesterday\'s journal is not added to the briefing.',
+                                  VitalsOnlyMode.instance.on
+                                      ? (l?.aiBriefingJournalReasonsBodyVitals ??
+                                          'Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your sleep, HRV or resting heart rate. Off: yesterday\'s journal is not added to the briefing.')
+                                      : (l?.aiBriefingJournalReasonsBody ??
+                                          'Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. Off: yesterday\'s journal is not added to the briefing.'),
                                   style: F.cap.copyWith(color: p.ink2),
                                 ),
                               ],

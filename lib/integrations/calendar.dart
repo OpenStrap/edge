@@ -12,13 +12,17 @@ import '../notify/notification_service.dart';
 
 const _kOn = 'integration_calendar_on';
 
+/// Without its own zone setup, which would swap the app's zone database for a
+/// smaller one (no Asia/Calcutta) and put the local zone back to UTC.
+DeviceCalendarPlugin _plugin() => DeviceCalendarPlugin(shouldInitTimezone: false);
+
 Future<bool> calendarEnabled() async =>
     (await SharedPreferences.getInstance()).getBool(_kOn) ?? false;
 
 /// Turning it on asks for calendar access; false when the user refuses.
 Future<bool> setCalendarEnabled(bool on) async {
   if (on) {
-    final p = DeviceCalendarPlugin();
+    final p = _plugin();
     final has = (await p.hasPermissions()).data ?? false;
     if (!has && !((await p.requestPermissions()).data ?? false)) return false;
   }
@@ -26,13 +30,18 @@ Future<bool> setCalendarEnabled(bool on) async {
   return true;
 }
 
-/// One event as the coach sees it. All-day events carry dates only.
+String? _date(DateTime? d) => d?.toIso8601String().substring(0, 10);
+
+/// One event as the coach sees it. All-day events carry dates only; the
+/// plugin's all-day end already is the last day, not the midnight after it.
 Map<String, Object?> calendarEventJson(Event e, String calendar) => {
       'title': e.title ?? '(no title)',
       'calendar': calendar,
       if (e.allDay ?? false) ...{
         'all_day': true,
-        'date': e.start?.toIso8601String().substring(0, 10),
+        'date': _date(e.start),
+        if ((_date(e.end) ?? '').compareTo(_date(e.start) ?? '') > 0)
+          'end_date': _date(e.end),
       } else ...{
         'start': e.start?.toLocal().toIso8601String(),
         'end': e.end?.toLocal().toIso8601String(),
@@ -44,7 +53,7 @@ Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin
   if (!await calendarEnabled()) {
     return 'Calendar is off. The user can turn it on in Profile > Connections.';
   }
-  final p = plugin ?? DeviceCalendarPlugin();
+  final p = plugin ?? _plugin();
   if (!((await p.hasPermissions()).data ?? false)) {
     return 'Calendar access was withdrawn in the phone settings.';
   }
@@ -54,6 +63,9 @@ Future<String> calendarForCoach({int daysAhead = 2, DeviceCalendarPlugin? plugin
   final calRes = await p.retrieveCalendars();
   if (!calRes.isSuccess) return unread;
   final cals = calRes.data!;
+  // iOS all-day events are read in the local zone, so set it before any event
+  // is parsed.
+  await NotificationService.instance.ensureTimezone();
   final out = <({DateTime at, Map<String, Object?> json})>[];
   for (final c in cals) {
     final evRes = await p.retrieveEvents(c.id, RetrieveEventsParams(startDate: now, endDate: end));
@@ -71,7 +83,7 @@ Future<String> addCalendarEvent(
     {required String title, required DateTime start, required DateTime end, String? note}) async {
   if (!await calendarEnabled()) throw StateError('Calendar is off in Connections.');
   if (!end.isAfter(start)) throw ArgumentError('The event must end after it starts.');
-  final p = DeviceCalendarPlugin();
+  final p = _plugin();
   final cals = ((await p.retrieveCalendars()).data ?? const <Calendar>[])
       .where((c) => !(c.isReadOnly ?? true))
       .toList();

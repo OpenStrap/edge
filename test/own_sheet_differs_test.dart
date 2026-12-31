@@ -12,6 +12,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/import/own_export_import.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/ui2/onboarding/welcome.dart';
+import 'package:openstrap_edge/ui2/screens/calm_breathing.dart' show paceAt;
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -133,6 +134,26 @@ void main() {
     // a column the older sheet never had.
     final o2 = await importOwnSheet('breathing', older);
     expect((o2.added, o2.alreadyHere, o2.differing), (0, 1, 0));
+  });
+
+  test('breathing: a session at a personal pace round-trips', () async {
+    await LocalDb.putBreathingSession(
+        startedAt: 1795132800000, endedAt: 1795133100000,
+        pattern: paceAt(4.5).key, seconds: 300, coherence: 0.7);
+    final csv = (await exportCsvFiles(
+            [kCsvExportSets.firstWhere((s) => s.name == 'breathing')],
+            now: DateTime(2026, 1, 3)))
+        .paths
+        .single;
+    final db = await LocalDb.instance;
+    await db.delete('breathing_session');
+    final r = await importOwnSheet('breathing', csv);
+    expect(r.added, 1);
+    expect((await db.query('breathing_session')).single['pattern'],
+        'resonance_4_5');
+    final bad = await write('openstrap_breathing_3.csv',
+        (await File(csv).readAsString()).replaceAll('resonance_4_5', 'nope'));
+    expect((await importOwnSheet('breathing', bad)).added, 0);
   });
 
   test('the report says the phone kept a different entry, not "already here"',

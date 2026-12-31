@@ -555,6 +555,23 @@ void main() {
     });
   });
 
+  group('three empty offloads in a row', () {
+    for (final (wristOn, lost) in [(false, false), (null, true), (true, true)]) {
+      test('wristOn $wristOn: clock ${lost ? '' : 'not '}reported lost',
+          () async {
+        final r = _Rig();
+        r.engine.state.wristOn = wristOn;
+        for (var i = 0; i < 3; i++) {
+          r.claim();
+          r.rx(_historyStart());
+          r.rx(_historyComplete());
+          await pumpEventQueue();
+        }
+        expect(r.engine.state.syncClockLost, lost);
+      });
+    }
+  });
+
   group('T1 — a later task never inherits the previous task\'s slack', () {
     test(
         'three failures in task A do not grant task B\'s first burst the '
@@ -929,6 +946,20 @@ void main() {
             reason: 'the failed commit\'s restored row did not ride into the '
                 'replacement task\'s commit');
       });
+    });
+
+    test('a foreground pull right after a completed one is refused as already '
+        'done, an unfinished one is not', () async {
+      final r = _Rig();
+      expect(r.engine.foregroundSyncJustCompleted, isFalse);
+      expect(await r.engine.requestForegroundSync(), isTrue);
+      expect(r.engine.foregroundSyncJustCompleted, isFalse,
+          reason: 'still running');
+      r.rx(_historyStart());
+      r.rx(_historyComplete());
+      await pumpEventQueue();
+      expect(await r.engine.requestForegroundSync(), isFalse);
+      expect(r.engine.foregroundSyncJustCompleted, isTrue);
     });
 
     test('a HISTORY_COMPLETE whose tail commit outlives the task does not '
@@ -1360,6 +1391,46 @@ void main() {
       expect(r.successResults.single.body.take(9).toList(),
           [0x01, ..._tokenBytes(0xB100)]);
     });
+  });
+
+  test('commits that keep failing stop bouncing the link, say so, and never '
+      'ACK; the next good commit clears it', () async {
+    final r = _Rig();
+    Future<void> burst(int token) async {
+      r.claim();
+      r.rx(_historyStart());
+      r.rx(_gen5V18Inner(ts: ts, counter: 100));
+      r.rx(_historyEnd(expected: 1, token: token));
+      await pumpEventQueue();
+    }
+
+    r.failCommits = 1 << 20;
+    for (var i = 0; i < 2; i++) {
+      await burst(0x9400);
+      expect(r.engine.debugDrain, isNull, reason: 'failure ${i + 1} bounces');
+      expect(r.engine.state.syncSaveFailed, isFalse);
+      r.connect();
+    }
+    for (var i = 0; i < 2; i++) {
+      await burst(0x9400);
+      expect(r.engine.debugDrain, isNotNull, reason: 'the link is left up');
+      expect(r.engine.state.syncSaveFailed, isTrue);
+      expect(r.aborts, hasLength(i + 1));
+      expect(r.engine.offloadActive, isFalse);
+    }
+    expect(r.successResults, isEmpty);
+
+    r.failCommits = 0;
+    // A burst whose records never arrived stores nothing: still not saved.
+    r.claim();
+    r.rx(_historyStart());
+    r.rx(_historyEnd(expected: 1, token: 0x9400));
+    await pumpEventQueue();
+    expect(r.engine.state.syncSaveFailed, isTrue);
+    await burst(0x9400);
+    expect(r.committedRows, [1], reason: 'the re-sent burst, once');
+    expect(r.successResults, hasLength(1));
+    expect(r.engine.state.syncSaveFailed, isFalse);
   });
 
   group('T12 — the waiter only waits; an unanswered request is ended', () {

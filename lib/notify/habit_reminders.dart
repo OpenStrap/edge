@@ -103,3 +103,27 @@ List<({String key, String label, DateTime at})> habitReminderSlots({
   out.sort((a, b) => a.at.compareTo(b.at));
   return out.length > max ? out.sublist(0, max) : out;
 }
+
+/// Whether the reminder armed for habit [key] at [at] came due on the current
+/// log day and still has its reason: the habit exists, is due that day, keeps
+/// that reminder time and is not ticked. Shown, or still waiting on an inexact
+/// alarm, either way it must not be cancelled. Parameters as in
+/// [habitReminderSlots].
+bool habitReminderOwed({
+  required String key,
+  required DateTime at,
+  required Map<String, int> reminders,
+  required Map<String, String> labels,
+  required Set<String> doneToday,
+  required String todayLog,
+  required String Function(DateTime) logDayOf,
+  required DateTime now,
+  Map<String, int> schedules = const {},
+}) =>
+    !at.isAfter(now) &&
+    labels.containsKey(key) &&
+    reminders[key] == at.hour * 60 + at.minute &&
+    !doneToday.contains(key) &&
+    logDayOf(at) == todayLog &&
+    habitScheduledOn(
+        schedules[key] ?? kHabitEveryDay, DateTime.parse(todayLog));

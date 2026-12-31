@@ -21,7 +21,7 @@ import 'package:openstrap_edge/ble/ble_state.dart'
 import 'package:openstrap_edge/ble/hrs_link.dart';
 import 'package:openstrap_edge/ble/polar_pmd_link.dart';
 import 'package:openstrap_edge/compute/inputs/canonical.dart'
-    show wearableEnabledCursor;
+    show noteSensorPaired, wearableEnabledCursor;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/sync/paired_device.dart' show kBandSourceTier;
 
@@ -409,6 +409,43 @@ void main() {
       releaseSecondaryLinkSlot();
       releaseSecondaryLinkSlot();
       expect(await a, isFalse); // connect() has no plugin under a test
+      await expectNoSlotLeak();
+    });
+
+    test('two paired straps take turns until one connects, newest first',
+        () async {
+      await LocalDb.upsertDevice(
+        id: 'hrs-99999999',
+        adapterId: kBleHrs.id,
+        remoteId: '11:22:33:44:55:66',
+      );
+      final db = await LocalDb.instance;
+      await db.rawUpdate("UPDATE device SET last_seen = 5 "
+          "WHERE id = 'hrs-0a1b2c3d'");
+      // The strap one arm tries; its connect then fails (no plugin here).
+      Future<String?> tried() async {
+        await takeBothSlots();
+        final a = HrsLink.instance.arm();
+        await parked();
+        final id = HrsLink.instance.armingDeviceIdForTest;
+        releaseSecondaryLinkSlot();
+        releaseSecondaryLinkSlot();
+        expect(await a, isFalse);
+        return id;
+      }
+
+      expect(await tried(), 'hrs-99999999');
+      expect(await tried(), 'hrs-0a1b2c3d');
+      expect(await tried(), 'hrs-99999999');
+      // The workout ends: the next one starts at the newest again.
+      await HrsLink.instance.disarm();
+      expect(await tried(), 'hrs-99999999');
+      await HrsLink.instance.disarm();
+      // Pairing the older one again makes it the newest, and only that:
+      // last_seen still says when its data last arrived.
+      await noteSensorPaired('hrs-0a1b2c3d', kBleHrs.id);
+      expect(await tried(), 'hrs-0a1b2c3d');
+      expect((await LocalDb.deviceRow('hrs-0a1b2c3d'))!['last_seen'], 5);
       await expectNoSlotLeak();
     });
 
