@@ -133,39 +133,45 @@ class AccessorySetup {
     }
   }
 
-  /// Kinds of sensor whose last sheet, opened past a forgotten one, ended with
-  /// nothing picked.
+  /// Kinds of sensor whose last sheet, opened past the known ones, was closed
+  /// with nothing picked.
   static final Set<String> _sheetEmpty = {};
 
-  /// [showSensorPicker] for [entry], opening the sheet when the approved
-  /// sensor is one the user forgot, so a different one can be paired.
+  /// Ids [pickSensor] has handed back itself, so the known ones take turns.
+  static final Set<String> _handedBack = {};
+
+  /// [showSensorPicker] for [entry], opening the sheet when the user forgot an
+  /// approved sensor or has several paired, so a different one can be paired.
   ///
-  /// The sheet may not list a sensor that is already approved, so the
-  /// forgotten one must stay reachable too: after a sheet that ended with no
-  /// pick, the next call returns a forgotten sensor, and the one after that
-  /// opens the sheet again.
+  /// The sheet may not list a sensor that is already approved, so the known
+  /// ones must stay reachable too: after a sheet closed with no pick, the next
+  /// call returns one of them (paired first, then forgotten, in turn), and the
+  /// one after that opens the sheet again. A sheet that never opened does not
+  /// count: "not ready, try again" must lead to the sheet.
   static Future<String> pickSensor(BandEntry entry) async {
     final paired = {
       for (final r in await LocalDb.deviceRows())
         if (r['adapter_id'] == entry.id)
           ((r['remote_id'] as String?) ?? '').toUpperCase(),
     }..remove('');
-    final forgotten = [
-      for (final id in await _forgotten(entry.id))
-        if (!paired.contains(id)) id,
-    ];
-    if (_sheetEmpty.remove(entry.id) && forgotten.isNotEmpty) {
-      // To the back of the list, so two forgotten sensors take turns.
-      await noteForgotten(entry.id, forgotten.first);
-      return forgotten.first;
+    final known = {...paired, ...await _forgotten(entry.id)};
+    // One paired and none forgotten: native hands it straight back.
+    final skip = known.length > paired.length || paired.length > 1
+        ? known.toList()
+        : const <String>[];
+    if (_sheetEmpty.remove(entry.id) && skip.isNotEmpty) {
+      if (_handedBack.containsAll(skip)) _handedBack.removeAll(skip);
+      final id = skip.firstWhere((id) => !_handedBack.contains(id));
+      _handedBack.add(id);
+      return id;
     }
     try {
       return await showSensorPicker([entry.service],
           name: kAskSharedServiceNames[entry.id],
           label: entry.label,
-          skip: forgotten.isEmpty ? const [] : [...forgotten, ...paired]);
-    } catch (_) {
-      if (forgotten.isNotEmpty) _sheetEmpty.add(entry.id);
+          skip: skip);
+    } on PlatformException catch (e) {
+      if (e.code == 'ask_cancelled') _sheetEmpty.add(entry.id);
       rethrow;
     }
   }

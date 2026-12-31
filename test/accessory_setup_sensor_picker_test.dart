@@ -27,6 +27,7 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
+      if (reply case final PlatformException e) throw e;
       return reply;
     });
   });
@@ -88,18 +89,34 @@ void main() {
     expect(skipped(), [old]);
     await pair(other);
 
-    // Now the forgotten one again. The sheet may not list it, so a sheet
-    // closed with no pick makes the next try return it.
-    reply = null;
+    // A sheet that never opened changes nothing: the next try asks again.
+    reply = PlatformException(code: 'ask_picker', message: 'not ready yet');
     await expectLater(AccessorySetup.pickSensor(kBleHrs), throwsException);
-    expect(skipped(), [old, other]);
-    final asked = calls.length;
-    expect(await AccessorySetup.pickSensor(kBleHrs), old);
-    expect(calls, hasLength(asked), reason: 'no sheet this time');
-    // And the try after that is a sheet again.
     reply = other;
+    var asked = calls.length;
     await AccessorySetup.pickSensor(kBleHrs);
-    expect(skipped(), [old, other]);
+    expect(calls, hasLength(asked + 1));
+    expect(skipped(), unorderedEquals([old, other]));
+
+    // The sheet may not list an approved one, so each sheet closed with no
+    // pick makes the next try return one of them, the paired one first.
+    Future<String> afterClosedSheet() async {
+      reply = PlatformException(code: 'ask_cancelled');
+      asked = calls.length;
+      await expectLater(AccessorySetup.pickSensor(kBleHrs), throwsException);
+      expect(calls, hasLength(asked + 1), reason: 'a sheet');
+      final id = await AccessorySetup.pickSensor(kBleHrs);
+      expect(calls, hasLength(asked + 1), reason: 'no sheet this time');
+      return id;
+    }
+
+    expect(await afterClosedSheet(), other);
+    expect(await afterClosedSheet(), old);
+    expect(await afterClosedSheet(), other);
+
+    // With both paired again, both are still reachable.
+    await pair(old);
+    expect({await afterClosedSheet(), await afterClosedSheet()}, {old, other});
   });
 
   test('forgetting a sensor drops its approval by uppercased id', () async {

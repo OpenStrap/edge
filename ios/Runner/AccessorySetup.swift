@@ -96,7 +96,10 @@ enum AccessorySetup {
             switch res {
             case .success(let id): result(id)
             case .failure(let err):
-              result(FlutterError(code: "ask_picker", message: err.message, details: nil))
+              // Dart acts on the difference: only `ask_cancelled` means a sheet was
+              // shown and closed with nothing picked (`AccessorySetup.pickSensor`).
+              result(FlutterError(code: err.sheetClosed ? "ask_cancelled" : "ask_picker",
+                                  message: err.message, details: nil))
             }
           }
           // A `{"services": [...]}` map is a SENSOR picker (see `showSensorPicker`). A Bool
@@ -188,7 +191,11 @@ private final class Impl {
   // The id `.accessoryAdded` reported for the current sheet, held until it dismisses.
   private var awaitingAddedId: String?
 
-  struct PickerError: Error { let message: String }
+  struct PickerError: Error {
+    let message: String
+    // The sheet was up and ended with no pick, as opposed to never opening.
+    var sheetClosed = false
+  }
   static let notReady = FlutterError(code: "ask_not_ready",
                                      message: "Accessory setup is not ready yet.", details: nil)
 
@@ -258,7 +265,7 @@ private final class Impl {
           if let id = id {
             cb(.success(id))
           } else {
-            cb(.failure(PickerError(message: "Pairing cancelled.")))
+            cb(.failure(PickerError(message: "Pairing cancelled.", sheetClosed: true)))
           }
         }
         return
@@ -267,7 +274,7 @@ private final class Impl {
       // accessory WAS added, showPicker's completion handler already resolved it.)
       if let cb = pickerResult {
         pickerResult = nil
-        cb(.failure(PickerError(message: "Pairing cancelled.")))
+        cb(.failure(PickerError(message: "Pairing cancelled.", sheetClosed: true)))
       }
     default:
       break
@@ -530,7 +537,9 @@ private final class Impl {
           return
         }
         self.pickerResult = nil
-        cb(.failure(PickerError(message: message)))
+        // A search that ran out of time also had its sheet up.
+        let timedOut = (error as? ASError)?.code == .discoveryTimeout
+        cb(.failure(PickerError(message: message, sheetClosed: cancelled || timedOut)))
         return
       }
       // Picker succeeded — return the accessory THIS run added, not `accessories.first`:
