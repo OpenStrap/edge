@@ -328,7 +328,9 @@ void main() {
         'end_ts': sec(onset) + end * 60,
         'source': 'confirmed',
         'created_at': sec(onset) + end * 60,
-        'payload_json': auto ? '{"auto_logged":true}' : '{}',
+        'payload_json': auto
+            ? '{"source":"confirmed","auto_logged":true}'
+            : '{"source":"confirmed"}',
       });
     }
 
@@ -357,6 +359,24 @@ void main() {
       expect(await LocalDb.getSleepOverride(day), isNull);
       await save(halfway);
       expect((await LocalDb.getSleepOverride(day))?['offset_ts'], sec(halfway));
+    });
+
+    test('Put it back protects an auto-logged nap from a sleep correction',
+        () async {
+      await nap(15, 60);
+      final start = sec(onset) + 15 * 60;
+      await LocalDb.putNapEdit(
+        dayId: day,
+        startTs: start,
+        endTs: sec(onset) + 60 * 60,
+        source: 'rejected',
+      );
+      expect((await LocalDb.napEdits(day)).single['source'], 'rejected');
+
+      await LocalDb.deleteNapEdit(day, start);
+      expect((await LocalDb.napEdits(day)).single['source'], 'confirmed');
+      await expectLater(save(wake), conflict);
+      expect(await LocalDb.getSleepOverride(day), isNull);
     });
 
     test('a tapped confirmation still blocks after an absorbed nap', () async {
