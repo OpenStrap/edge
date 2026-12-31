@@ -11735,7 +11735,7 @@
   "@settingsMovementNudgeRowTitle": {
     "description": "Notification row title for the sedentary-movement nudge"
   },
-  "settingsMovementNudgeRowSub": "After two hours without moving, or 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected",
+  "settingsMovementNudgeRowSub": "Two hours after the app last picked up movement from your band, or after 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected",
   "@settingsMovementNudgeRowSub": {
     "description": "Notification row subtitle for the sedentary-movement nudge"
   },
@@ -14231,8 +14231,8 @@
   "@supplementYouHaveSetYourZones535d10": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYouVeBeenStillForbb79a9": "You've been still for a couple of hours.",
-  "@supplementYouVeBeenStillForbb79a9": {
+  "supplementGetUpAndMove": "Get up and move for a few minutes.",
+  "@supplementGetUpAndMove": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementYourAgeIsNotOn9fe209": "Your age is not on file, and this is worked out from it.",

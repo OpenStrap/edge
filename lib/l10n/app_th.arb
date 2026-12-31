@@ -11155,7 +11155,7 @@
   "@settingsMovementNudgeRowTitle": {
     "description": "Notification row title for the sedentary-movement nudge"
   },
-  "settingsMovementNudgeRowSub": "หลังไม่เคลื่อนไหวสองชั่วโมง หรือนั่งโต๊ะ 90 นาที แจ้งบนโทรศัพท์และสั่นบนสายรัดเมื่อเชื่อมต่อ",
+  "settingsMovementNudgeRowSub": "สองชั่วโมงหลังจากแอปตรวจพบการเคลื่อนไหวจากสายรัดครั้งล่าสุด หรือหลังนั่งโต๊ะ 90 นาที แจ้งบนโทรศัพท์และสั่นบนสายรัดเมื่อเชื่อมต่อ",
   "@settingsMovementNudgeRowSub": {
     "description": "Notification row subtitle for the sedentary-movement nudge"
   },
@@ -13550,8 +13550,8 @@
   "@supplementYouHaveSetYourZones535d10": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYouVeBeenStillForbb79a9": "คุณอยู่นิ่งมาสองสามชั่วโมงแล้ว",
-  "@supplementYouVeBeenStillForbb79a9": {
+  "supplementGetUpAndMove": "ลุกขึ้นขยับตัวสักสองสามนาที",
+  "@supplementGetUpAndMove": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementYourAgeIsNotOn9fe209": "ยังไม่ได้ระบุอายุ ซึ่งจำเป็นต่อการคำนวณค่านี้",

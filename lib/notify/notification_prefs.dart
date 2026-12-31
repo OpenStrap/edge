@@ -56,8 +56,8 @@ class NotificationPrefs {
   final bool napDetectEnabled;
 
   /// The "time to move" nudge: a one-shot OS notification two hours after the
-  /// last movement the band's live IMU saw, re-armed on every movement so it
-  /// only ever fires on a genuinely uninterrupted still stretch.
+  /// last movement the band's live IMU saw, re-armed on every movement seen.
+  /// Movement while the app is closed is not seen.
   ///
   /// Opt-in, off by default, and it is what earns the nudge its place on
   /// [NotificationService.schedulableIds] — the rule that list enforces is that

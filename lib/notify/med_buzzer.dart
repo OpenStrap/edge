@@ -12,8 +12,8 @@
 // Where water slots are daily wall-clock MINUTES (recurring), doses are
 // ONE-SHOT ABSOLUTE instants — `med_def` schedules land on specific days
 // (slotsForDay already resolved taken/skipped/past for today), and
-// medPromptSlots hands back exactly the still-upcoming slots over its 3-day
-// horizon. So this class consumes DateTimes, not minutes-from-midnight.
+// medPromptSlots hands back exactly the still-upcoming slots it wants
+// armed. So this class consumes DateTimes, not minutes-from-midnight.
 
 import 'dart:async';
 

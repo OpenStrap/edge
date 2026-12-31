@@ -3777,10 +3777,12 @@ class AppState extends ChangeNotifier {
       final cached = BriefingStore.read(want,
           lang: lang, journalReasons: ai.journalReasons);
       // A morning briefing cached while last night was still building is
-      // provisional: redo it once the night is ready.
+      // provisional: redo it once the night is ready. So is one written before
+      // the user corrected or rejected that night.
       if (cached != null &&
           !(want == BriefingPeriod.morning &&
-              briefingIsProvisional(cached.inputs))) {
+              (briefingIsProvisional(cached.inputs) ||
+                  BriefingStore.nightEdited(cached.day)))) {
         return;
       }
       if (want == BriefingPeriod.morning) {
@@ -3921,9 +3923,9 @@ class AppState extends ChangeNotifier {
   // motion, OS-schedule a ONE-SHOT "time to move" for `now + 2h`
   // (NotificationService.scheduleOnce, same zonedSchedule plumbing wind-down/
   // weekly-recap/hydration already use) and cancel+reschedule it on every
-  // subsequent movement — so it only actually fires if the user stays still,
-  // uninterrupted, for the full 2h window, and it fires from the OS wall-clock
-  // even while the app is closed.
+  // subsequent movement the app sees. It fires from the OS wall-clock even
+  // while the app is closed, when no movement is seen, so firing does not
+  // prove the user was still and the text must not say so.
   int _lastStillnessScheduleMs = 0;
   static const int _stillnessThrottleMs = 10 * 60 * 1000;
   Future<void> _rescheduleStillnessNudge(int nowMs) async {
@@ -3952,7 +3954,9 @@ class AppState extends ChangeNotifier {
         id: NotificationService.idStillness,
         category: NotifCategory.reminders,
         title: 'Time to move',
-        body: "You've been still for a couple of hours.",
+        // Says nothing about the user having been still: the app may have been
+        // closed, and seen none of the movement since this was armed.
+        body: 'Get up and move for a few minutes.',
         at: at,
         route: '/today',
       );
@@ -4437,7 +4441,8 @@ class AppState extends ChangeNotifier {
       offsetTs: offset,
       source: 'confirmed',
     );
-    await _reanalyzeForOverride(date);
+    // The window is the one already shown, so the briefing still holds.
+    await _reanalyzeForOverride(date, false);
   }
 
   /// Reject a day's detected main sleep entirely — "this was not sleep at
@@ -4482,7 +4487,9 @@ class AppState extends ChangeNotifier {
   /// when the prune has cut into the asked-for window — callers check both
   /// first ([sleepCorrectable]).
   /// False when the re-derive threw: the row is stored but not applied.
-  Future<bool> _reanalyzeForOverride([String? editedDay]) async {
+  /// [nightChanged] false leaves this morning's briefing as it is.
+  Future<bool> _reanalyzeForOverride(
+      [String? editedDay, bool nightChanged = true]) async {
     // run() returns 0 without queueing while ANY pass holds the derive latch
     // (a drain's light pass, the post-drain rescan, another edit), and only a
     // force pass reaches a finalized edited day. Wait our turn rather than
@@ -4515,6 +4522,7 @@ class AppState extends ChangeNotifier {
           !_derive.lastRunFailedDayIds.contains(editedDay);
       if (editedDay != null) {
         _reexportHealthFrom(editedDay);
+        if (applied && nightChanged) BriefingStore.markNightEdited(editedDay);
       }
       await LocalDb.refreshComputeFreshness();
       // The day_result rows just changed — without this no RevisionReload screen

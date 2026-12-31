@@ -568,6 +568,30 @@ void main() {
       expect(BriefingStore.read(BriefingPeriod.evening), isNull);
     });
 
+    test('a night edit is worth one rewrite, even when the request fails',
+        () async {
+      BriefingStore.markNightEdited(todayLabel());
+      expect(BriefingStore.nightEdited(todayLabel()), isTrue);
+      var fail = true;
+      final engine = BriefingEngine(
+        config: CoachConfig(),
+        repo: _FakeRepo(today: _sampleToday()),
+        complete: ({required system, required user}) async {
+          if (fail) throw CoachException('offline');
+          // Edited again while the model answers: that edit still counts.
+          BriefingStore.markNightEdited(todayLabel());
+          return 'Recovered and ready.';
+        },
+      );
+      await expectLater(engine.generate(BriefingPeriod.morning),
+          throwsA(isA<CoachException>()));
+      expect(BriefingStore.nightEdited(todayLabel()), isFalse);
+      fail = false;
+      await engine.generate(BriefingPeriod.morning);
+      expect(BriefingStore.nightEdited(todayLabel()), isTrue);
+      BriefingStore.clearNightEdited();
+    });
+
     test('a briefing records where it went: host only, never the path or query',
         () async {
       final cfg = CoachConfig();
