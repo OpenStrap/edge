@@ -140,6 +140,9 @@ class AccessorySetup {
   /// Ids [pickSensor] has handed back itself, so the known ones take turns.
   static final Set<String> _handedBack = {};
 
+  /// Ids native returned while they had no `device` row, by kind of sensor.
+  static final Set<String> _returnedUnpaired = {};
+
   /// [showSensorPicker] for [entry], opening the sheet when the user forgot an
   /// approved sensor or has several paired, so a different one can be paired.
   ///
@@ -148,6 +151,12 @@ class AccessorySetup {
   /// call returns one of them (paired first, then forgotten, in turn), and the
   /// one after that opens the sheet again. A sheet that never opened does not
   /// count: "not ready, try again" must lead to the sheet.
+  ///
+  /// An approval can also outlive every record of it (forgotten before that was
+  /// noted, or all data deleted). Native returning such an id twice, still with
+  /// no row, means pairing it did not work: it then counts as forgotten, so the
+  /// next call opens the sheet. Once is not enough, a strap just picked may
+  /// only need a retry.
   static Future<String> pickSensor(BandEntry entry) async {
     final paired = {
       for (final r in await LocalDb.deviceRows())
@@ -166,10 +175,15 @@ class AccessorySetup {
       return id;
     }
     try {
-      return await showSensorPicker([entry.service],
+      final id = await showSensorPicker([entry.service],
           name: kAskSharedServiceNames[entry.id],
           label: entry.label,
           skip: skip);
+      if (!known.contains(id.toUpperCase()) &&
+          !_returnedUnpaired.add('${entry.id}:$id')) {
+        await noteForgotten(entry.id, id);
+      }
+      return id;
     } on PlatformException catch (e) {
       if (e.code == 'ask_cancelled') _sheetEmpty.add(entry.id);
       rethrow;

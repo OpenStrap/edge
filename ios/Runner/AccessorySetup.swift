@@ -435,8 +435,10 @@ private final class Impl {
   ///
   /// Already approved → its id comes back with no sheet, like the band picker's early
   /// return, unless it is in [skip] (a sensor the user forgot): then the sheet opens, so a
-  /// different one can be paired. The approval itself is never revoked for that. Every service must be declared under `OSAskSensorServices`; anything else
-  /// is refused here rather than handed to ASK, whose descriptor validation traps.
+  /// different one can be paired. The approval itself is never revoked for that.
+  ///
+  /// Every service must be declared under `OSAskSensorServices`; anything else is refused
+  /// here rather than handed to ASK, whose descriptor validation traps.
   func showSensorPicker(services: [String],
                         name: String? = nil,
                         label: String? = nil,

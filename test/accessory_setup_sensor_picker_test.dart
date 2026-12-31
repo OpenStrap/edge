@@ -119,6 +119,31 @@ void main() {
     expect({await afterClosedSheet(), await afterClosedSheet()}, {old, other});
   });
 
+  test('an approved strap with no record of it stops blocking a new one',
+      () async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    await LocalDb.close();
+    LocalDb.dbName = 'ask_unrecorded_test.db';
+    final dir = await databaseFactory.getDatabasesPath();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+    addTearDown(LocalDb.close);
+    const old = 'AAAAAAAA-0000-0000-0000-000000000003';
+    const other = 'AAAAAAAA-0000-0000-0000-000000000004';
+    // As native does: an approved id comes back unless it is skipped.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      final skip = (call.arguments as Map)['skip'] as List? ?? const [];
+      return skip.contains(old) ? other : old;
+    });
+
+    // No row is ever saved: every connect to the old strap fails.
+    expect(await AccessorySetup.pickSensor(kBleHrs), old);
+    expect(await AccessorySetup.pickSensor(kBleHrs), old,
+        reason: 'a strap that failed its first connect gets a retry');
+    expect(await AccessorySetup.pickSensor(kBleHrs), other);
+  });
+
   test('forgetting a sensor drops its approval by uppercased id', () async {
     await AccessorySetup.removeSensor('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
     expect(calls.single.method, 'removeSensor');
