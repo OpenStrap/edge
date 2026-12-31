@@ -20619,6 +20619,18 @@
   "@airNightsOffBody": {
     "description": "Where to switch Weather and air on"
   },
+  "whySkinTempNotRecorded": "No skin temperature was recorded for this night.",
+  "@whySkinTempNotRecorded": {
+    "description": "Why a night has no skin temperature deviation: the band recorded no skin temperature"
+  },
+  "whyRestingHrOutOfRange": "The resting heart rate is outside the range this can use.",
+  "@whyRestingHrOutOfRange": {
+    "description": "Why a figure is missing: the resting heart rate is outside the range the formula accepts"
+  },
+  "whyEnergyAboveCeiling": "This day's estimated energy was above what a day can plausibly burn, so no figure is shown.",
+  "@whyEnergyAboveCeiling": {
+    "description": "Why a day has no energy estimate: the estimate was implausibly high"
+  },
   "whyHrvTooNoisy": "Beat timing was too noisy to measure HRV for this night.",
   "@whyHrvTooNoisy": {
     "description": "Why a night has no HRV: the beat-to-beat intervals were too noisy"

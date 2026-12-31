@@ -448,14 +448,15 @@ class HealthWorkoutImporter {
         unread: unread);
     // A workout deleted in the health app simply stops coming back, so the
     // upsert above never removes it. Anything stored in this window that the
-    // read no longer returns goes. A denied HealthKit read still returns the
-    // workouts we wrote ourselves, so on Apple one holding nothing else may be
-    // a denied one and must not wipe the history. Health Connect answers the
-    // read permission, so there our own exports alone are enough to prune.
-    if (!_isApple ||
-        (ownApp != null &&
+    // read no longer returns goes. Without the read grant both stores still
+    // return the workouts we wrote ourselves, so a read holding nothing else
+    // may be a denied one and must not wipe the history. Health Connect can
+    // say whether the read is granted (HealthKit can't), and requestPermission
+    // passes on a partial grant, so ask here.
+    if ((ownApp != null &&
             points.any((p) =>
-                p.type == HealthDataType.WORKOUT && !_isOwn(p, ownApp)))) {
+                p.type == HealthDataType.WORKOUT && !_isOwn(p, ownApp))) ||
+        (!_isApple && await hasReadPermission())) {
       await LocalDb.deleteImportedWorkoutsMissing(
         start.millisecondsSinceEpoch ~/ 1000,
         end.millisecondsSinceEpoch ~/ 1000,

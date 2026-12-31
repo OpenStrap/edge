@@ -717,6 +717,12 @@ String localizedText(AppLocalizations? l, String text) {
     "Time is up." => l.focusTimerDone,
     "No activity recorded today yet." =>
       l.supplementTodayHasNotProducedAnyf103a0,
+    "No skin temperature was recorded for this night." =>
+      l.whySkinTempNotRecorded,
+    "The resting heart rate is outside the range this can use." =>
+      l.whyRestingHrOutOfRange,
+    "This day's estimated energy was above what a day can plausibly burn, so no figure is shown." =>
+      l.whyEnergyAboveCeiling,
     "Beat timing was too noisy to measure HRV for this night." =>
       l.whyHrvTooNoisy,
     "Too few clean beat-to-beat intervals to work this out." =>
