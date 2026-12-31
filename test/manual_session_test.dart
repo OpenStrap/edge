@@ -636,6 +636,34 @@ void main() {
       expect(minutes(39660), 60);
     });
 
+    test('with its pauses stored, a trim keeps the ones left inside and '
+        'undoing it restores the active time', () {
+      // 10:00-11:20, paused 10:30-10:50.
+      var row = <String, dynamic>{
+        'id': 'w1',
+        'start_ts': 36000,
+        'end_ts': 40800,
+        'duration_min': 60,
+        'pauses_json': '[[37800000,39000000]]',
+      };
+      int retime(int startSec, int endSec) {
+        row = buildManualSessionRow(
+            startSec: startSec,
+            endSec: endSec,
+            type: 'run',
+            stats: scored,
+            createdAtMs: 1,
+            existing: row);
+        return row['duration_min'] as int;
+      }
+
+      expect(retime(36000, 39600), 40); // to 11:00
+      expect(retime(36000, 40800), 60); // and back
+      expect(retime(36000, 38400), 30); // ends inside the pause
+      expect(retime(39000, 40800), 30); // starts after it
+      expect(retime(36000, 40800), 60);
+    });
+
     test('absent stats are written as explicit nulls, not omitted', () {
       // putSession is INSERT-OR-REPLACE: an omitted key on an edit would let a
       // stale value computed for the OLD window survive into the new one.

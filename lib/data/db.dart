@@ -748,7 +748,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 66;
+  static const int schemaVersion = 67;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1675,6 +1675,10 @@ class LocalDb {
           // existing habit keeps its "every day" behaviour.
           await _addColumnIfMissing(
               db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
+        }
+        if (oldV < 67) {
+          // Nullable, no backfill: no earlier session kept its pauses.
+          await _ensureSessionPausesColumn(db);
         }
       },
       onOpen: (db) async {
@@ -7163,6 +7167,13 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'entered_distance_m', 'REAL');
   }
 
+  /// The pauses of a live session (v67): a JSON list of [startMs, endMs],
+  /// written at stop. Kept whole through a retime, so undoing one finds them
+  /// again. NULL is "not known": no pause, or a session from before this.
+  static Future<void> _ensureSessionPausesColumn(Database db) async {
+    await _addColumnIfMissing(db, 'sessions', 'pauses_json', 'TEXT');
+  }
+
   static Future<void> _ensureSessionSchema(Database db) async {
     await _addColumnIfMissing(db, 'sessions', 'steps', 'INTEGER');
     await _addColumnIfMissing(db, 'sessions', 'hrr_bpm', 'REAL');
@@ -7220,6 +7231,7 @@ class LocalDb {
     await _ensureSessionTraceColumns(db);
     await _ensureSessionLoadColumns(db);
     await _ensureSessionEnteredDistanceColumn(db);
+    await _ensureSessionPausesColumn(db);
     // Which workout sensors scored a session ([stampSessionSensor]), one row
     // each: a strap serving both heart-rate services can hand the live
     // source from one to the other mid-workout. A side table, not a
@@ -16484,6 +16496,8 @@ class LocalDb {
       // chart half of every session older than the substrate window.
       'trace_json',
       'trace_samples',
+      // Without it the stop's row write throws.
+      'pauses_json',
     ]);
     expect('sync_ledger', syncLedgerCols, [
       'chunk_id',
