@@ -3058,10 +3058,12 @@ class ChartFrame extends StatelessWidget {
   /// labels thin themselves instead (see the note in `build`).
   final double height;
 
-  /// For a painter that draws a centred square ([Poincare]): lowers [height]
-  /// to the plot's width when that is narrower, so the tick labels line up
-  /// with the square. Needs a [yAxis].
-  final bool square;
+  /// [Poincare] draws a centred square: [height] is lowered to the plot's
+  /// width when that is narrower, so the tick labels line up with it.
+  bool get _square => switch (child) {
+        CustomPaint(painter: Poincare()) => true,
+        _ => false,
+      };
 
   final AxisSpec? yAxis;
   final List<String> xLabels;
@@ -3107,7 +3109,6 @@ class ChartFrame extends StatelessWidget {
     required this.unit,
     required this.child,
     this.height = 120,
-    this.square = false,
     this.yAxis,
     this.xLabels = const [],
     this.legend = const [],
@@ -3225,7 +3226,7 @@ class ChartFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
-    if (!square) return _frame(c, double.infinity);
+    if (!_square) return _frame(c, double.infinity);
     return LayoutBuilder(builder: (c, box) => _frame(c, box.maxWidth));
   }
 
@@ -3244,7 +3245,7 @@ class ChartFrame extends StatelessWidget {
     var gutter = 0.0, lineH = 0.0;
     if (a != null) {
       lineH = _measure('0', tick, scaler, dir).height;
-      if (square) {
+      if (_square) {
         for (final v in a.tickValues) {
           final w = _measure(a.format(v), tick, scaler, dir).width;
           height = math.max(0, math.min(height, maxWidth - w - S.x2));
