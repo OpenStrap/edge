@@ -62,6 +62,23 @@ void main() {
             'Could not reach the bridge at 192.0.2.5. Check the address and '
             'that you are on the same Wi-Fi.'),
         allOf(startsWith('Die Bridge'), contains('192.0.2.5')));
+    // The ones that carry a status code or the server's own words.
+    for (final (s, kept) in [
+      ('intervals.icu wellness push failed (500).', '500'),
+      ('intervals.icu upload failed (429).', '429'),
+      ('intervals.icu sign-in failed (502).', '502'),
+      ('intervals.icu error 503.', '503'),
+      ('Sign-in failed: invalid_scope', 'invalid_scope'),
+      ('The bridge refused to link: internal error', 'internal error'),
+      ('Hue bridge error: internal error', 'internal error'),
+    ]) {
+      for (final loc in AppLocalizations.supportedLocales) {
+        if (loc.languageCode == 'en') continue;
+        expect(localizedText(lookupAppLocalizations(loc), s),
+            allOf(isNot(s), contains(kept)),
+            reason: '$loc: $s');
+      }
+    }
   });
 
   test('a named import failure is said in every language', () {

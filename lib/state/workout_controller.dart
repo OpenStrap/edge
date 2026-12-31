@@ -405,6 +405,11 @@ class WorkoutController {
     return raw > 0 ? (raw * ana.StepParams.gain).round() : 0;
   }
 
+  /// Measured walking cadence, or null when this session had too few gait-like
+  /// minutes to have one — most indoor sessions. Never 0.
+  int? _measuredCadence() =>
+      _workoutSawSamples ? sessionCadenceSpm(_workoutMinuteSteps) : null;
+
   /// A gait-capable accel sample reached the pedometer while a workout is
   /// active (see [_workoutSawSamples]).
   void noteWorkoutSample(int ingestMs) {
@@ -1138,6 +1143,10 @@ class WorkoutController {
   /// what accrues in that wait would be saved beside the earlier end time.
   final Expando<DateTime> _stopBoundary = Expando<DateTime>();
 
+  /// What a session's last stop read. A retry of a failed stop for the same
+  /// moment reuses its counts: steps since then are not the session's.
+  final Expando<_StopSnapshot> _lastSnap = Expando<_StopSnapshot>();
+
   /// A stop has taken its end time and not failed: nothing after it counts.
   bool get stopping {
     final w = activeWorkout;
@@ -1195,13 +1204,19 @@ class WorkoutController {
     // negative open pause), the step count (the computed one, not the raw
     // total, which a reconnect can rebase) and the heart rate the recovery
     // check compares against.
+    final last = _lastSnap[w];
+    final failed = last != null && last.at == now ? last : null;
     final snap = _StopSnapshot(
       at: now,
       elapsed: _sessionClock(w, now),
-      steps: _workoutStepsMeasuredAt(now.millisecondsSinceEpoch),
+      steps: failed != null
+          ? failed.steps
+          : _workoutStepsMeasuredAt(now.millisecondsSinceEpoch),
+      cadence: failed != null ? failed.cadence : _measuredCadence(),
       // The reading now says nothing about a stop tapped a while ago.
       hr: asked.difference(now).inSeconds < 5 ? _liveHrFresh() : null,
     );
+    _lastSnap[w] = snap;
     // A typed set is the one thing in a session no sensor can reproduce, so
     // its session is kept, and so is one whose sets could not be read. The
     // draft counts too: a failed set bank leaves a set there and not in the
@@ -1389,10 +1404,7 @@ class WorkoutController {
     // means this session was never costed, and a 0 in the column reads as
     // "burned nothing" rather than "not measured".
     final finalKcal = w.caloriesOrNull;
-    // Measured walking cadence, or null when this session had too few gait-like
-    // minutes to have one — most indoor sessions. Never 0.
-    final wCadence =
-        _workoutSawSamples ? sessionCadenceSpm(_workoutMinuteSteps) : null;
+    final wCadence = snap != null ? snap.cadence : _measuredCadence();
     // Persist the finalized session before clearing the live state. zone_min =
     // the per-zone seconds the 1 Hz tick accumulated (Z1..Z5, minutes).
     final id = w.workoutId ?? 'w${w.startTime.millisecondsSinceEpoch}';
@@ -2497,18 +2509,20 @@ class LiveWorkoutState {
 }
 
 /// What a stop reads at the moment it is asked for, before any wait: its time,
-/// the pause-adjusted session clock, the computed step count and the heart
-/// rate. A null step count or heart rate is a measurement that was absent,
-/// kept as such rather than replaced by a later reading.
+/// the pause-adjusted session clock, the computed step count, the cadence and
+/// the heart rate. A null one is a measurement that was absent, kept as such
+/// rather than replaced by a later reading.
 class _StopSnapshot {
   const _StopSnapshot({
     required this.at,
     required this.elapsed,
     required this.steps,
+    required this.cadence,
     required this.hr,
   });
   final DateTime at;
   final Duration elapsed;
   final int? steps;
+  final int? cadence;
   final int? hr;
 }

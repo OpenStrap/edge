@@ -596,7 +596,7 @@ class AppState extends ChangeNotifier {
 
   /// Whether ANYTHING measures: the band, or the active wearable with its flag
   /// on. The gates that mean "this install has data coming" (onboarding, the
-  /// cadence checks and reminders, Home's no-device card, pull-to-sync) read
+  /// data-driven cadence checks, Home's no-device card, pull-to-sync) read
   /// this; the ones that mean "the band" (its session, alarm, battery, find)
   /// keep [isPaired]. A flag-off wearable is not a source (rule R6).
   bool get hasSource => isPaired || _wearableSource;
@@ -3669,8 +3669,9 @@ class AppState extends ChangeNotifier {
   /// any prefs change), then run the data-driven foreground nudges.
   Future<void> runCadenceChecks() async {
     try {
-      if (!hasSource) return;
+      // Medication and habit reminders need no band or wearable.
       await _ensureRemindersScheduled();
+      if (!hasSource) return;
       await _maybeNotifyStepGoal();
       await _maybeNotifyInactivity();
       // Auto-import of Health workouts (on by default; self-gates on
@@ -9065,7 +9066,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> stopWorkout() => _workoutController.stopWorkout();
+  Future<void> stopWorkout({DateTime? endedAt}) =>
+      _workoutController.stopWorkout(endedAt: endedAt);
 
   /// The last session a stop dropped as under a minute with nothing typed.
   String? get droppedSessionId => _workoutController.droppedSessionId;

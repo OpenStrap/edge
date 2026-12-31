@@ -678,6 +678,27 @@ void main() {
     });
   });
 
+  test('coming back to the app re-arms reminders with no band paired',
+      () async {
+    const ch = MethodChannel('dexterous.com/flutter/local_notifications');
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    expect(app.hasSource, isFalse);
+
+    await app.runCadenceChecks();
+    expect(calls, isNotEmpty);
+    await app.armHabitReminders();
+  });
+
   test('a reminder pass during a reset arms and cancels nothing', () async {
     const ch = MethodChannel('dexterous.com/flutter/local_notifications');
     final calls = <String>[];

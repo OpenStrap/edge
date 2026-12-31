@@ -509,6 +509,30 @@ void main() {
       expect((await sessionRow('wc-fail'))!['steps'], steps);
     });
 
+    test('a retry for the first stop time keeps that end and its steps',
+        () async {
+      final r = _Rig()
+        ..raw = 10
+        ..family = 'gen4';
+      await started(r, 'wc-late-retry');
+      r.c.noteWorkoutSample(nowMs());
+      r.raw = 50;
+      final steps = r.c.workoutStepsMeasured;
+      backdateRig(r, const Duration(minutes: 2));
+      final restore = await breakSessionWrites();
+      final at = DateTime.now();
+      await expectLater(r.c.stopWorkout(endedAt: at), throwsA(anything));
+      await restore();
+      // Walked on before trying again.
+      r.raw = 500;
+      r.c.noteWorkoutSample(nowMs());
+      await settleMs(1100);
+      await r.c.stopWorkout(endedAt: at);
+      final row = (await sessionRow('wc-late-retry'))!;
+      expect(row['end_ts'], at.millisecondsSinceEpoch ~/ 1000);
+      expect(row['steps'], steps);
+    });
+
     test('step coverage is judged at stop entry, before the teardown it '
         'awaits', () async {
       final r = _Rig();

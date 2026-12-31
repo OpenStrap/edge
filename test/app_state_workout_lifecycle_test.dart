@@ -1210,6 +1210,27 @@ void main() {
       await finish(app);
     });
 
+    test('a retried finish ends the session at the first tap', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-retry-end', type: 'walking');
+      await sessionLanded('w4-retry-end');
+      backdate(app, const Duration(minutes: 5));
+      final host = activityHost(app);
+      final result = ActivityResult(activityByName('walking')!,
+          start: DateTime.now(), duration: const Duration(minutes: 5));
+      final restore = await breakSessionInserts();
+      await expectLater(host.onFinish!(result), throwsA(anything));
+      final failedBy = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await restore();
+      await settleMs(2100);
+      await host.onFinish!(result);
+      expect((await sessionRow('w4-retry-end'))!['end_ts'],
+          lessThanOrEqualTo(failedBy));
+      await finish(app);
+    });
+
     test('one host used for two sessions finishes the second as itself',
         () async {
       await Prefs.ensureLoaded();

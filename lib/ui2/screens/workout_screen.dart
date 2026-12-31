@@ -1877,6 +1877,9 @@ ActivityHost activityHost(AppState app,
   // the sets lost — used to read a null id, return the draft untouched, throw
   // nothing, and be reported to the user as saved.
   String? sessionId;
+  // When Finish was first tapped: a retry after a failed save still ends the
+  // session there, not when the retry lands.
+  DateTime? finishedAt;
   // The session this host started or reopened. A stop from the lock screen or
   // the band has already cleared `activeWorkout` when the live screen asks.
   // Its tallies outlive the stop, so the summary of a session ended elsewhere
@@ -1900,10 +1903,12 @@ ActivityHost activityHost(AppState app,
         opened = app.activeWorkout;
         // The last session's id: a finish of this one must not write there.
         sessionId = null;
+        finishedAt = null;
       }
       return ok;
     },
     onFinish: (draft) {
+      final endedAt = finishedAt ??= DateTime.now();
       // Kept on the draft too: a retry from a reopened draft has a new host.
       // This host's own session before whatever is running now: a session
       // started since is not the one being finished.
@@ -1919,7 +1924,7 @@ ActivityHost activityHost(AppState app,
         LiveDraft.current?.put('session_id', sessionId);
       }
       return _finishSession(app, draft, sessionId,
-          opened?.workoutId == sessionId ? opened : null);
+          opened?.workoutId == sessionId ? opened : null, endedAt);
     },
     onSets: (sets) => _bankSets(app, sets),
     countReps: app.countReps,
@@ -1936,6 +1941,7 @@ ActivityHost activityHost(AppState app,
       // session, that session is the one this host will finish, whatever ran
       // when it was built.
       final running = app.activeWorkout, d = LiveDraft.current;
+      finishedAt = null; // resumed: its next Finish is a new stop
       if (d == null ||
           (running != null && !d.startedAt.isBefore(running.startTime))) {
         opened = running;
@@ -2167,11 +2173,13 @@ Future<void> fillDraftSets(LiveDraft? d, String? id) async {
 /// [id] is passed rather than read here so a retry still has one — see
 /// [activityHost].
 Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
-    String? id, LiveWorkoutState? session) async {
+    String? id, LiveWorkoutState? session, DateTime endedAt) async {
   // Idempotent: on a retry the session is already stopped and this is a no-op,
   // and a session started since is not this one's to stop.
   final running = app.activeWorkout?.workoutId;
-  if (id == null || running == null || running == id) await app.stopWorkout();
+  if (id == null || running == null || running == id) {
+    await app.stopWorkout(endedAt: endedAt);
+  }
   if (id == null) return draft;
   // Under a minute with nothing typed, the stop dropped the session: nothing
   // below has a row to write against, and the live screen shows a notice

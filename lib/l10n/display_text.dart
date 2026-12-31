@@ -210,6 +210,25 @@ String localizedText(AppLocalizations? l, String text) {
     r'^Could not reach the bridge at (.+)\. Check the address and that you are on the same Wi-Fi\.$',
   ).firstMatch(text);
   if (bridge != null) return l.connectedAppsHueNoAnswerAt(bridge[1]!);
+  final intervals = RegExp(
+    r'^intervals\.icu (?:error (\d+)|(?:wellness push|upload|sign-in) failed \((\d+)\))\.$',
+  ).firstMatch(text);
+  if (intervals != null) {
+    return l.connectedAppsIntervalsError(intervals[1] ?? intervals[2]!);
+  }
+  // The detail is the server's own words, kept as sent.
+  final refused = RegExp(
+    r'^(The bridge refused to link|Hue bridge error|Sign-in failed): (.+)$',
+    dotAll: true,
+  ).firstMatch(text);
+  if (refused != null) {
+    final detail = refused[2]!;
+    return switch (refused[1]!) {
+      'The bridge refused to link' => l.connectedAppsHueLinkRefused(detail),
+      'Hue bridge error' => l.connectedAppsHueBridgeError(detail),
+      _ => l.connectedAppsSignInFailed(detail),
+    };
+  }
   return switch (text) {
     "intervals.icu rejected that athlete id or API key." =>
       l.connectedAppsIntervalsKeyRejected,
