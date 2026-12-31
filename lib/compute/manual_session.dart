@@ -473,7 +473,12 @@ ManualSessionStats computeManualSessionStats({
   // 1.5 minutes of the run, not 2. Dense samples keep their minute means.
   final activeTs = pauses.isEmpty
       ? wornTs
-      : [for (final t in wornTs) t - pausedSecIn(pauses, wornTs.first, t)];
+      // From the first sample, not the wall minute, so 60 s of work is one
+      // minute wherever in a minute it began.
+      : [
+          for (final t in wornTs)
+            t - wornTs.first - pausedSecIn(pauses, wornTs.first, t),
+        ];
   final perMin = spans == null
       ? hrPerMinute(activeTs, worn)
       : [

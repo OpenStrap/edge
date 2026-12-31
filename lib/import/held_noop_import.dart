@@ -6,6 +6,7 @@
 
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -22,13 +23,13 @@ Future<void> holdNoopImport(String path, {required int resetGeneration}) =>
     withStorageOperation(() async {
       if (ResetGate.changedSince(resetGeneration)) return;
       final dir = await (await _dir()).create(recursive: true);
-      // The size tells two files of one name apart, and the same file picked
+      // The id tells two files of one name apart, and the same file picked
       // twice is kept once.
-      final size = await File(path).length();
-      final dest = p.join(dir.path, '${size}_${p.basename(path)}');
+      final name = '${await _contentId(File(path))}_${p.basename(path)}';
+      final dest = p.join(dir.path, name);
       if (await File(dest).exists()) return;
       // Renamed once whole, so a kill mid-copy never leaves half a file.
-      final part = File('$dest.part');
+      final part = File(p.join(dir.path, '$_partPrefix$name'));
       try {
         await File(path).copy(part.path);
         await part.rename(dest);
@@ -40,12 +41,31 @@ Future<void> holdNoopImport(String path, {required int resetGeneration}) =>
       }
     });
 
+/// A copy still being written. Whole ones start with a digit or [_retry].
+const _partPrefix = 'part_';
+
+/// The size and a hash of both ends: these files run to gigabytes, and two
+/// exports differ in their first or last rows.
+Future<String> _contentId(File f) async {
+  const edge = 64 * 1024;
+  final size = await f.length();
+  final r = await f.open();
+  try {
+    final head = await r.read(edge);
+    await r.setPosition(size > edge ? size - edge : 0);
+    final hash = sha256.convert([...head, ...await r.read(edge)]);
+    return '$size-${'$hash'.substring(0, 12)}';
+  } finally {
+    await r.close();
+  }
+}
+
 Future<List<File>> heldNoopImports() async {
   final dir = await _dir();
   if (!await dir.exists()) return const [];
   return [
     await for (final e in dir.list())
-      if (e is File && !e.path.endsWith('.part')) e,
+      if (e is File && !p.basename(e.path).startsWith(_partPrefix)) e,
   ];
 }
 

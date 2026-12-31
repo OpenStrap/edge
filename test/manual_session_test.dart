@@ -277,6 +277,33 @@ void main() {
       expect(s.avgHr, isNull);
     });
 
+    test('60 active seconds beside a pause are one strain minute, wherever in '
+        'a minute the workout began', () {
+      double? strain(int start, List<(int, int)> pauses) {
+        final ts = [
+          for (var t = start; t < start + (pauses.isEmpty ? 60 : 120); t++)
+            if (!pauses.any((p) => t * 1000 >= p.$1 && t * 1000 < p.$2)) t,
+        ];
+        return computeManualSessionStats(
+          hrTs: ts,
+          hrBpm: List.filled(ts.length, 150),
+          pauses: pauses,
+          profile: _profile,
+          hrMax: _hrMax,
+          restingHr: 55,
+          quietHrr: 0.20,
+        ).strain;
+      }
+
+      final one = strain(6000, const []);
+      expect(one, isNotNull);
+      for (final start in [6000, 6015, 6059]) {
+        expect(
+            strain(start, [((start + 30) * 1000, (start + 90) * 1000)]), one,
+            reason: 'started at second ${start % 60}');
+      }
+    });
+
     test('no resting HR → neither strain nor calories', () {
       final w = _flat(0, 30, 150);
       final s = computeManualSessionStats(

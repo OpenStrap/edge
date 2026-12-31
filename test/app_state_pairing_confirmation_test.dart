@@ -983,6 +983,29 @@ void main() {
       }));
     }
 
+    test('an arm answered only after a failed replacement cancelled it is not '
+        'recorded', syncCase((rig, timers) async {
+      await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+      await rig.openAndSettle();
+      final first = DateTime.now().add(const Duration(days: 1));
+      await rig.app.setAlarm(first);
+      expect(rig.app.alarmEpoch, isNotNull);
+
+      final gate = rig.engine.armGate = Completer<void>();
+      final late = rig.app.setAlarm(first.add(const Duration(hours: 1)));
+      await rig.waitFor(() => rig.engine.count('armAlarm') == 2);
+      rig.engine.connectScript.addAll([false, false]);
+      await expectLater(
+          rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+          throwsA(isA<Exception>()));
+      expect(rig.engine.count('disableAlarm'), 1);
+      gate.complete();
+      await late;
+      final prefs = await SharedPreferences.getInstance();
+      expect(rig.app.alarmEpoch, isNull);
+      expect(prefs.getInt('alarm_epoch'), isNull);
+    }));
+
     test('forgetting a connected band cancels its alarm and keeps the schedule',
         syncCase((rig, timers) async {
       await rig.openAndSettle();

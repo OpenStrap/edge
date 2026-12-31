@@ -1199,12 +1199,15 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // sub-quantum SD, which standardizes ordinary quantization noise into
     // an inflated z. Below 1 ADC count of dispersion, abstain instead.
     //
-    // Only gen4 (and an unstamped night, most likely one) is in counts, about
-    // 0.1 °C each. Every other family is in centi-°C, where 1 is 0.01 °C and
-    // floors nothing, so the same 0.1 °C is 10 there.
-    final minSd =
-        d.deviceFamily == null || d.deviceFamily == 'gen4' ? 1.0 : 10.0;
-    if (sd != null && sd >= minSd) skinTempZ = (skinTempBanked - base) / sd;
+    // Only gen4 (and an unstamped night, most likely one) is in counts. Every
+    // other family is in centi-°C, where 1 is 0.01 °C and refuses nothing, and
+    // a few alike nights gave a spread far under the real night-to-night one
+    // (near 0.3 °C, see below). The spread is taken as at least 0.25 °C there.
+    // ESTIMATE, on the low side of that so a real rise still shows.
+    final counts = d.deviceFamily == null || d.deviceFamily == 'gen4';
+    if (sd != null && sd >= (counts ? 1.0 : 0.01)) {
+      skinTempZ = (skinTempBanked - base) / (counts ? sd : math.max(sd, 25.0));
+    }
   }
 
   // WHOOP 5 stores skin temperature in real °C (centi-°C in this array), so

@@ -250,7 +250,8 @@ void resetTileCache() {
 }
 
 @visibleForTesting
-Future<File?> tileCacheFile(int z, int x, int y) => _cacheFile(z, x, y);
+Future<File?> tileCacheFile(int z, int x, int y, {int? resetGen}) =>
+    _cacheFile(z, x, y, resetGen: resetGen);
 
 /// Delete every cached tile, for "Delete everything": which tiles are here says
 /// where the routes were. Best effort. The next tile makes the folder again.
@@ -274,11 +275,13 @@ Future<void> _dropOldTiles(Directory d) async {
   }
 }
 
-Future<File?> _cacheFile(int z, int x, int y) async {
+Future<File?> _cacheFile(int z, int x, int y, {int? resetGen}) async {
   try {
     if (_cacheDir == null) {
-      final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
-        ..createSync(recursive: true);
+      final tmp = await getTemporaryDirectory();
+      // "Delete everything" ran meanwhile: don't make the folder again.
+      if (resetGen != null && ResetGate.changedSince(resetGen)) return null;
+      final d = Directory('${tmp.path}/osm_tiles')..createSync(recursive: true);
       // Set before the cleanup and don't wait on it, so a second caller
       // doesn't rescan and the first tile isn't held up.
       if (_cacheDir == null) {
@@ -296,8 +299,10 @@ Future<File?> _cacheFile(int z, int x, int y) async {
   }
 }
 
-Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
-  final f = await _cacheFile(z, x, y);
+Future<ui.Image?> _tile(
+    int z, int x, int y, http.Client client, int resetGen) async {
+  final f = await _cacheFile(z, x, y, resetGen: resetGen);
+  if (ResetGate.changedSince(resetGen)) return null;
   try {
     if (f != null && f.existsSync() && f.lengthSync() > 0) {
       return await decodeImageFromList(f.readAsBytesSync());
@@ -311,6 +316,7 @@ Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
             headers: const {'User-Agent': kTileUserAgent})
         .timeout(Motion.tick * 8);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+    if (ResetGate.changedSince(resetGen)) return null;
     try {
       f?.writeAsBytesSync(res.bodyBytes);
     } catch (_) {/* cache is best-effort */}
@@ -475,7 +481,7 @@ Future<RouteMosaic?> buildRouteMosaic(
         i += _maxParallel) {
       await Future.wait([
         for (final (x, y) in want.skip(i).take(_maxParallel))
-          _tile(z, (x % n + n) % n, y, client).then((img) {
+          _tile(z, (x % n + n) % n, y, client, resetGen).then((img) {
             if (img == null) {
               missing = true;
             } else {

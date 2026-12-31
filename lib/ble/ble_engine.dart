@@ -7388,13 +7388,14 @@ class BleEngine {
     required int droppedThisBurst,
   }) async {
     // Store what did arrive, without the token.
-    final durable = await d.commit(null);
-    if (!durable) {
+    final stored = await d.flushCounted();
+    if (stored == null) {
       _log('[SYNC] short-count burst ALSO failed to commit — nothing ACKed.');
       await _onCommitFailed(d, session);
       return;
     }
-    _noteCommitSaved();
+    // Nothing buffered means nothing was written: no proof storage is back.
+    if (stored > 0) _noteCommitSaved();
     if (_sessionIsStale(session)) return;
     // The task ended while the commit was parked — this continuation may not
     // send a result or an abort on behalf of a task that is over.

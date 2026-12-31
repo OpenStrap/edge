@@ -9,6 +9,7 @@ import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/import/held_noop_import.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -177,5 +178,21 @@ void main() {
         saysDiskFull(const FileSystemException('open failed', '/x',
             OSError('Permission denied', 13))),
         isFalse);
+  });
+
+  test('two exports with one name and size are both kept, and one named .part '
+      'is not taken for half a copy', () async {
+    await dropHeldNoopImports();
+    final dir = await tmp.createTemp('pick');
+    final f = File(p.join(dir.path, 'export.part'));
+    final gen = ResetGate.generation;
+    for (final row in ['1,hr,60', '1,hr,61', '1,hr,61']) {
+      await f.writeAsString(row);
+      await holdNoopImport(f.path, resetGeneration: gen);
+    }
+    expect({for (final h in await heldNoopImports()) await h.readAsString()},
+        {'1,hr,60', '1,hr,61'});
+    expect(await heldNoopImports(), hasLength(2));
+    await dropHeldNoopImports();
   });
 }

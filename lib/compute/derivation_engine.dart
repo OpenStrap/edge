@@ -2151,8 +2151,9 @@ import 'vendor_sleep.dart';
 // move.
 // 162 → 163: WHOOP 5 walks counted by the band's own step counter now add
 // walking calories (`calories`, `calories_total`), and its ticks in minutes the
-// night scored asleep are no longer steps. `skin_temp_z` needs a spread of
-// 0.1 °C on every family that stores centi-degrees, not 0.01. `sdnn_window`
+// night scored asleep are no longer steps. `skin_temp_z` is
+// scored against a spread of at least 0.25 °C on every family that stores
+// centi-degrees, not 0.01. `sdnn_window`
 // leaves out the over-counted windows the headline RMSSD already drops. A band
 // span partly inside a still phone hour keeps only its part outside it, so
 // `steps` can move on those days. Gen4 moves only through the last two.
@@ -4568,7 +4569,7 @@ class DerivationEngine {
                 allowSessionReuse: !heavy && !force);
             done++;
             if (!complete &&
-                (_secondHalfFailed.contains(dayId) ||
+                (_secondHalfFailed.containsKey(dayId) ||
                     ((await LocalDb.dayResult(dayId))?['partial'] as num?)
                             ?.toInt() ==
                         1)) {
@@ -4900,7 +4901,7 @@ class DerivationEngine {
                 await _derivePreparedDay(prepared, profile, dataNowSec, history);
             done++;
             if (!complete &&
-                (_secondHalfFailed.contains(dayId) ||
+                (_secondHalfFailed.containsKey(dayId) ||
                     ((await LocalDb.dayResult(dayId))?['partial'] as num?)
                             ?.toInt() ==
                         1)) {
@@ -7018,7 +7019,7 @@ class DerivationEngine {
             // failures; a second half that did not run is, even when the
             // carried-forward row was filed non-partial.
             if (!ok &&
-                (_secondHalfFailed.contains(dayId) ||
+                (_secondHalfFailed.containsKey(dayId) ||
                     ((await LocalDb.dayResult(dayId))?['partial'] as num?)
                             ?.toInt() ==
                         1)) {
@@ -7357,7 +7358,7 @@ class DerivationEngine {
   /// Days whose last derive's second half failed. A carried-forward row can
   /// be filed non-partial ([recoveryOutcome]), so [rescanRecent] reads this,
   /// not the row, to know the day still sits on the old baseline.
-  final Set<String> _secondHalfFailed = {};
+  final Map<String, Object> _secondHalfFailed = {};
   // Dates whose derive declined and kept the stored row (not a failure).
   final Set<String> _keptExistingDay = {};
   static const _failedRescanCursor = 'baseline_sig_failed';
@@ -7495,10 +7496,14 @@ class DerivationEngine {
             onDayKept?.call(day.date);
             continue;
           }
-          if (!ok && _secondHalfFailed.contains(day.date)) {
+          if (!ok && _secondHalfFailed.containsKey(day.date)) {
             // partial row is on disk; not a calculated day
-            onDayFailed?.call(day.date,
-                StateError('day did not finish; partial result kept'));
+            // The cause goes along: a full disk is not the file's fault
+            // (AppState._rescoreHeldImports).
+            onDayFailed?.call(
+                day.date,
+                StateError('day did not finish; partial result kept: '
+                    '${_secondHalfFailed[day.date]}'));
             continue;
           }
           done++;
@@ -8579,7 +8584,7 @@ class DerivationEngine {
       await _persistWakeDayFeatures(dayId: day.date, wake: blocks.wake);
     } catch (e, st) {
       secondHalfOk = false;
-      _secondHalfFailed.add(day.date);
+      _secondHalfFailed[day.date] = e;
       _dropRetainedDay(day.date);
       _log('day-blocks (offloaded second half) failed for ${day.date} — '
           'persisting headline day (partial): $e');

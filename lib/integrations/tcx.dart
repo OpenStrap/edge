@@ -190,8 +190,9 @@ Future<TcxActivity?> tcxActivityForSession(
     final all = [...hr];
     hr.clear();
     for (final h in all) {
-      var t = h.time.millisecondsSinceEpoch ~/ 1000;
-      final end = t + h.weightSec;
+      final start = h.time.millisecondsSinceEpoch ~/ 1000;
+      var t = start;
+      final end = start + h.weightSec;
       void active(int to) {
         if (to > t) {
           hr.add(TcxHr(DateTime.fromMillisecondsSinceEpoch(t * 1000, isUtc: true), h.bpm, to - t));
@@ -199,7 +200,7 @@ Future<TcxActivity?> tcxActivityForSession(
       }
 
       for (final p in pauses) {
-        final sec = pausedSecIn([p], t, end);
+        final sec = pausedSecIn([p], start, end);
         if (sec == 0) continue;
         final from = (p.$1 / 1000).ceil();
         active(from);

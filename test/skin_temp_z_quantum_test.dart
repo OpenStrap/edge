@@ -63,12 +63,14 @@ void main() {
     },
   );
 
-  test('a gen5 baseline within 0.05 °C (centi-°C) abstains, a real spread '
-      'still reads', () {
+  test('a gen5 baseline of alike nights is scored against 0.25 °C, a wider '
+      'one against its own spread', () {
     num? z(List<double> history) => (bundle(history,
         family: 'gen5', tonight: 3350)['scalars'] as Map)['skin_temp_z'] as num?;
-    expect(z([3320, 3322, 3325]), isNull,
+    expect(z([3320, 3322, 3325]), closeTo(1.1, 0.01),
         reason: '+0.3 °C is an ordinary night, not a dozen SD');
+    // Just over 0.1 °C apart, and 0.6 °C warmer: +6 SD on its own spread.
+    expect(z([3280, 3290, 3300]), closeTo(2.4, 0.01));
     expect(z([3290, 3320, 3350]), closeTo(1, 0.01));
   });
 }

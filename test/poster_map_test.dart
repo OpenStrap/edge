@@ -458,6 +458,15 @@ void main() {
     expect(m.path[1].dx, greaterThan(m.path[0].dx));
     expect(m.path[2].dx - m.path[0].dx, greaterThan(100));
 
+    // A cache lookup under way when it ran must not make the folder again.
+    resetTileCache();
+    final late = tileCacheFile(1, 0, 0, resetGen: ResetGate.generation);
+    ResetGate.enter();
+    await clearTileCache();
+    ResetGate.leave();
+    expect(await late, isNull);
+    expect(Directory('${tmp.path}/osm_tiles').existsSync(), isFalse);
+
     // "Delete everything" during the fetch stops it: a later batch would put
     // tiles of the deleted route back.
     final cut = buildRouteMosaic(

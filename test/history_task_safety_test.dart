@@ -1421,6 +1421,12 @@ void main() {
     expect(r.successResults, isEmpty);
 
     r.failCommits = 0;
+    // A burst whose records never arrived stores nothing: still not saved.
+    r.claim();
+    r.rx(_historyStart());
+    r.rx(_historyEnd(expected: 1, token: 0x9400));
+    await pumpEventQueue();
+    expect(r.engine.state.syncSaveFailed, isTrue);
     await burst(0x9400);
     expect(r.committedRows, [1], reason: 'the re-sent burst, once');
     expect(r.successResults, hasLength(1));

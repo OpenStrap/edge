@@ -176,6 +176,19 @@ void main() {
     expect(
         m.hr.map((h) => (h.time.millisecondsSinceEpoch ~/ 1000 - st, h.weightSec)),
         [(0, 10), (40, 20)]);
+    // Two pauses inside one second of each other: no paused second is lost to
+    // rounding, so the weights still add up to the active time.
+    await put('pnear', st, st + 60, trace([{'t': st, 'v': 140}]));
+    await db.update('sessions', {
+      'pauses_json': jsonEncode([
+        [st * 1000 + 20200, st * 1000 + 22800],
+        [st * 1000 + 22900, st * 1000 + 23950],
+      ])
+    }, where: 'id = ?', whereArgs: ['pnear']);
+    final near = (await tcxActivityForSession('pnear'))!;
+    expect(near.durationSec, 57);
+    expect(near.hr.fold<int>(0, (a, h) => a + h.weightSec), 57);
+
     final at = DateTime.fromMillisecondsSinceEpoch(st * 1000, isUtc: true);
     String hrAt(int sec) => buildTcx(TcxActivity(
           sport: m.sport,

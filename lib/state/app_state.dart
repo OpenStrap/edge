@@ -2478,6 +2478,7 @@ class AppState extends ChangeNotifier {
       _savedAlarm = null;
       device.alarmEpoch = null; // or unpair below cancels a second time
       _armGen++;
+      _alarmClears++;
       _smartWakeProfile = null;
       _smartWakeProfileDay = null;
       _smartWakeFiredForEpoch = null;
@@ -7181,6 +7182,10 @@ class AppState extends ChangeNotifier {
   /// time apart, and a newer arm owns the timer and the pending alert.
   int _armGen = 0;
 
+  /// Moves on every clear. An arm whose reply only comes after one was sent
+  /// before the cancel, so the band no longer holds it.
+  int _alarmClears = 0;
+
   /// The cancel-all in progress, if any. Only a marker for code outside the
   /// alarm queue (the legacy seed skips while a cancel clears the table); the
   /// queued mutations themselves are ordered by [_onceAlarmsLock].
@@ -7702,6 +7707,7 @@ class AppState extends ChangeNotifier {
       // the write waits for its reply; the result then belongs to a band that
       // is no longer the paired one (see [_onArmed]).
       final armedFor = paired?.remoteId;
+      final clears = _alarmClears;
       final armedEpoch = _savedAlarm ?? device.alarmEpoch;
       final now = alarmRearmFrom(DateTime.now(), firedEpoch);
       final result = await armNextAlarm(
@@ -7752,7 +7758,7 @@ class AppState extends ChangeNotifier {
         return true;
       }
       await _onArmed(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), epoch,
-          echoed: result.echoed, armedFor: armedFor);
+          echoed: result.echoed, armedFor: armedFor, clears: clears);
       return true;
     } catch (e) {
       _log('[alarm] weekly-schedule arm failed: $e');
@@ -8124,6 +8130,7 @@ class AppState extends ChangeNotifier {
     // engine owns the exact on-wire layout). Persist the wall instant the
     // engine reports armed (null = write never reached the band).
     final armedFor = paired?.remoteId;
+    final clears = _alarmClears;
     final (:armed, :echoed) = await engine.armAlarm(when);
     if (armed == null) {
       // Do NOT persist or start the confirmation machine, or we'd strand a
@@ -8137,7 +8144,7 @@ class AppState extends ChangeNotifier {
       throw Exception('Alarm not set');
     }
     await _onArmed(armed, armed.millisecondsSinceEpoch ~/ 1000,
-        echoed: echoed, armedFor: armedFor);
+        echoed: echoed, armedFor: armedFor, clears: clears);
   }
 
   /// Shared bookkeeping for anything that just armed the band: optimistic
@@ -8153,9 +8160,16 @@ class AppState extends ChangeNotifier {
   /// If it is no longer the paired band (a forget or replacement finished while
   /// the reply was pending), this arm is dropped: persisting it would save an
   /// ownerless epoch that any later band reads as its own and is then never
-  /// armed.
+  /// armed. [clears] is [_alarmClears] from the same moment.
   Future<void> _onArmed(DateTime when, int epoch,
-      {bool echoed = false, required String? armedFor}) async {
+      {bool echoed = false,
+      required String? armedFor,
+      required int clears}) async {
+    if (clears != _alarmClears) {
+      _log('[alarm] cleared while this arm was waiting for its reply; '
+          'not recording it.');
+      return;
+    }
     // Lights follow the alarm only once a band holds it; best effort.
     if (armedFor == paired?.remoteId) {
       _requestHueSunrise(when, epoch);
@@ -8578,6 +8592,7 @@ class AppState extends ChangeNotifier {
     }
     _savedAlarm = null;
     _smartWakeFiredForEpoch = null;
+    _alarmClears++;
     final gen = ++_armGen;
     device.alarmEpoch = null;
     _alarm.disable();
@@ -8700,6 +8715,7 @@ class AppState extends ChangeNotifier {
   /// `firedAt` deliberately survives `disable()`, so the fired-notification's
   /// dedupeKey still resolves after this runs.
   Future<void> _clearArmedAlarmState() async {
+    _alarmClears++;
     _savedAlarm = null;
     _hueSunriseEpoch = null;
     // A re-arm of the same occurrence in this process must be able to buzz
