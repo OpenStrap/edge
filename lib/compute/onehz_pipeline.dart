@@ -246,20 +246,19 @@ String? zCapAbsentNote(Metric<Readiness> composite) {
 /// its count from [needMessageFromNote], and an `unstable_baseline:` one
 /// cleared every floor it needed, so a night count there is a false cause.
 ///
-/// The count is the [readinessCompositeMinInputs]-th closest of HRV/RHR/
-/// breathing rate among the inputs actually measured today: the composite
-/// scores once that many clear [readinessCompositeMinBaseline], and any two
-/// of the three carry at least [readinessCompositeMinWeight]. Not the slowest
-/// one, which is never the bottleneck. Deliberately names no input: the
-/// per-input "X of Y nights" rows this sentence sits above already say which
-/// one, by name, with its own count — this is the overall answer, not a
-/// second copy of a row.
+/// The count is the fewest nights until some pair of the inputs measured today
+/// has both cleared [readinessCompositeMinBaseline] and carries
+/// [readinessCompositeMinWeight]. Not the slowest input, which is never the
+/// bottleneck. Deliberately names no input: the per-input "X of Y nights" rows
+/// this sentence sits above already say which one, by name, with its own
+/// count — this is the overall answer, not a second copy of a row.
 ///
-/// Skin temperature is reported separately, without a night count: its
-/// settled-fraction gate depends on how many FUTURE nights read as genuinely
-/// settled (not warming up / off-wrist), a quality threshold, not an
-/// elapsed-time one — promising "N more nights" for it would be exactly the
-/// fabrication this codebase's honesty rule exists to refuse.
+/// Skin temperature counts only when tonight's was settled. An unsettled one is
+/// reported separately, without a night count: that gate depends on how many
+/// FUTURE nights read as genuinely settled (not warming up / off-wrist), a
+/// quality threshold, not an elapsed-time one — promising "N more nights" for
+/// it would be exactly the fabrication this codebase's honesty rule exists to
+/// refuse.
 ///
 /// Null when [diag] is null or nothing here applies — the existing raw-note
 /// / generic fallback chain in readiness_detail.dart still covers that case.
@@ -276,20 +275,28 @@ String? readinessInputShortfallNote(
 }) {
   if (diag == null) return null;
   if (!'${diag['note']}'.startsWith('need_inputs:')) return null;
-  // ponytail: ignores temp as the second input (HRV 0.40 + temp 0.10 also
-  // clears the weight floor), so it can overstate by a few nights then.
-  final shortfalls = [
-    for (final key in const ['hrv', 'rhr', 'resp'])
-      if (diag[key] case {'value': true} && final e)
-        math.max(0, readinessCompositeMinBaseline -
-            ((e['baseline_n'] as num?)?.toInt() ?? 0)),
-  ]..sort();
-  final shortfall = shortfalls.length < readinessCompositeMinInputs
-      ? 0
-      : shortfalls[readinessCompositeMinInputs - 1];
-
   final tempFrac = (diag['temp'] as Map?)?['settled_frac'] as num?;
   final tempUnsettled = tempFrac != null && tempFrac < kMinSettledFraction;
+
+  // Weights as the composite combines them: HRV and RHR are one autonomic
+  // input at 0.70 whether one or both are there, breathing 0.20, temp 0.10.
+  // So any pair with HRV or RHR in it scores, and breathing + temp does not.
+  final short = {
+    for (final key in const ['hrv', 'rhr', 'resp', 'temp'])
+      if (diag[key] case {'value': true} && final e)
+        if (key != 'temp' || (tempFrac != null && !tempUnsettled))
+          key: math.max(0, readinessCompositeMinBaseline -
+              ((e['baseline_n'] as num?)?.toInt() ?? 0)),
+  };
+  int? shortfall;
+  for (final a in const ['hrv', 'rhr']) {
+    for (final b in short.keys) {
+      if (b == a || short[a] == null) continue;
+      final nights = math.max(short[a]!, short[b]!);
+      if (shortfall == null || nights < shortfall) shortfall = nights;
+    }
+  }
+  shortfall ??= 0;
 
   if (shortfall == 0) {
     // No input is short on raw nights — if the only thing refused is skin
@@ -365,6 +372,10 @@ class DayBundleInput {
   /// ABSENT (accel sentinel (0,0,0)), never a still wrist; the classifier
   /// treats absent as "no motion evidence" rather than "perfectly still".
   final List<double> sleepEnmo;
+  /// The wrist's `[ax, ay, az]` (g) over the sleep window, each parallel to
+  /// [sleepTsSec], or empty. Read only by the nightly RMSSD, to tell breathing
+  /// from beat jitter; (0,0,0) is an absent second.
+  final List<List<double>> sleepAccel;
   /// Trailing per-night ENMO medians (stable core), oldest first — the
   /// persisted motion history for multi-night self-calibration.
   final List<double> enmoHistory;
@@ -483,6 +494,7 @@ class DayBundleInput {
     required this.sleepRrMs,
     required this.sleepSkinTemp,
     this.sleepEnmo = const [],
+    this.sleepAccel = const [],
     this.enmoHistory = const [],
     required this.sleepJson,
     required this.hypnoStages,
@@ -524,6 +536,7 @@ class DayBundleInput {
     'sleep_rr_ms': sleepRrMs,
     'sleep_skin_temp': sleepSkinTemp,
     'sleep_enmo': sleepEnmo,
+    'sleep_accel': sleepAccel,
     'enmo_history': enmoHistory,
     'sleep_json': sleepJson,
     'hypno_stages': hypnoStages,
@@ -582,6 +595,11 @@ class DayBundleInput {
       sleepRrMs: dbls('sleep_rr_ms'),
       sleepSkinTemp: ints('sleep_skin_temp'),
       sleepEnmo: dbls('sleep_enmo'),
+      sleepAccel: [
+        for (final axis in (m['sleep_accel'] as List? ?? const []))
+          Float64List.fromList(
+              [for (final v in (axis as List)) (v as num).toDouble()]),
+      ],
       enmoHistory: dbls('enmo_history'),
       sleepJson: ((m['sleep_json'] as Map?) ?? const {})
           .cast<String, dynamic>(),
@@ -694,6 +712,7 @@ class DayBundleInput {
     sleepRrMs: sleepRrMs,
     sleepSkinTemp: sleepSkinTemp,
     sleepEnmo: sleepEnmo,
+    sleepAccel: sleepAccel,
     enmoHistory: enmoHistory,
     sleepJson: json,
     hypnoStages: stages,
@@ -910,6 +929,10 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     d.sleepRrTsMs,
     startSec: d.sleepOnsetSec,
     endSec: d.sleepOffsetSec,
+    motion: d.sleepAccel.length == 3
+        ? SleepMotion(
+            d.sleepTsSec, d.sleepAccel[0], d.sleepAccel[1], d.sleepAccel[2])
+        : null,
   );
   final sessionDetail = sleepSessionRmssdMetric.value;
   final sleepSessionRmssd =

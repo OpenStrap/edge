@@ -67,7 +67,6 @@ void main() {
         'if (reverted != null) {\n      await updateProfile(reverted, '
             'resetGeneration: resetGen);',
         'if (next != null) await updateProfile(next, resetGeneration: resetGen);',
-        'await rederiveDays(',
       ]) {
         final at = body.indexOf(write);
         expect(at, greaterThan(0), reason: '$write not found');
@@ -78,6 +77,16 @@ void main() {
           reason: '$write is not preceded by a reset check',
         );
       }
+      expect(body, contains('await _rederiveOpenDays(from, resetGen);'));
+      final open = src.indexOf('Future<void> _rederiveOpenDays(');
+      final derive = src.indexOf('await rederiveDays(', open);
+      expect(
+        src
+            .substring(open, derive)
+            .trimRight()
+            .endsWith('if (ResetGate.changedSince(resetGen)) return;'),
+        isTrue,
+      );
     });
 
     test('updateProfile does not write over a reset that ran while it waited',

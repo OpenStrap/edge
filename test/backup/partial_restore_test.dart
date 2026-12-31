@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/scale_presence.dart' show kAutoSyncAdapters;
 import 'package:openstrap_edge/data/backup_extras.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -91,5 +92,28 @@ void main() {
     await app.importEdgeBackup(path);
     expect(app.lastImportPartial, isNull);
     expect(await rowCounts(), [30, 1, 1]);
+  });
+
+  test('a restored sensor is listed at once, but a scale without a handle '
+      'keeps nothing alive', () async {
+    await env.wipe();
+    await env.seedData();
+    final db = await LocalDb.instance;
+    await db.insert('device', {
+      'id': 'scale-1', 'adapter_id': kAutoSyncAdapters.first,
+      'remote_id': 'AA:BB:CC:DD:EE:01', 'first_seen': 1, 'last_seen': 1,
+    });
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await app.refreshSensors();
+    expect(app.needsKeepAlive, isTrue, reason: 'a paired scale is listened for');
+    final path = await LocalDb.exportCopy();
+    await env.wipe();
+
+    final restored = AppState.forTesting();
+    addTearDown(restored.dispose);
+    await restored.importEdgeBackup(path);
+    expect([for (final r in restored.sensors) r['id']], ['scale-1']);
+    expect(restored.needsKeepAlive, isFalse);
   });
 }

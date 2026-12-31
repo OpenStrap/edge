@@ -3,6 +3,8 @@
 // water or a moment tag logged from the strap while the screen was open was
 // put back to the old value on Save.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -137,6 +139,114 @@ void main() {
         expect(repo.posted[today]!.keys.toSet(), {'water_ml', 'sleep_h'});
       }
     });
+  }
+
+  testWidgets('a dose stepped back to zero drops its time', (t) async {
+    final repo = _StepRepo();
+    await _open(t, repo);
+    await t.tap(find.byIcon(LucideIcons.minus).at(0));
+    await t.tap(find.text('Save').first);
+    await t.pumpAndSettle();
+    expect(repo.metrics['caffeine_mg'], const JournalMetricValue(0));
+  });
+
+  testWidgets('a rating stepped below 1 is cleared, a habit logs zero',
+      (t) async {
+    final repo = _StepRepo();
+    await _open(t, repo);
+    await t.tap(find.byIcon(LucideIcons.minus).at(1));
+    await t.tap(find.byIcon(LucideIcons.minus).at(2));
+    await t.tap(find.text('Save').first);
+    await t.pumpAndSettle();
+    expect(repo.metrics.containsKey('stress'), isFalse);
+    expect(repo.metrics['habit']?.value, 0);
+  });
+
+  testWidgets('back during a save leaves the screen underneath', (t) async {
+    final repo = _StepRepo()..gate = Completer<void>();
+    await _open(t, repo);
+    await t.tap(find.text('Save').first);
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    // Still mounted: the exit transition is running when the write lands.
+    expect(find.byType(JournalCompose), findsOneWidget);
+    repo.gate!.complete();
+    await t.pumpAndSettle();
+    expect(repo.saved, isTrue);
+    expect(find.byType(JournalCompose), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+}
+
+/// Pushes the editor over a root screen, as the app does.
+Future<void> _open(WidgetTester t, _Repo repo) async {
+  t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+  t.view.devicePixelRatio = 3;
+  addTearDown(t.view.reset);
+  final app = AppState.forTesting();
+  app.repo = repo;
+  await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+    value: app,
+    child: MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: Builder(
+        builder: (c) => TextButton(
+          onPressed: () => Navigator.of(c).push(MaterialPageRoute<void>(
+              builder: (_) =>
+                  const Scaffold(body: JournalCompose(date: '2026-09-01')))),
+          child: const Text('open'),
+        ),
+      ),
+    ),
+  ));
+  await t.tap(find.text('open'));
+  await t.pumpAndSettle();
+}
+
+class _StepRepo extends _Repo {
+  _StepRepo() {
+    metrics = {
+      'caffeine_mg': const JournalMetricValue(40, atMinuteOfDay: 1260),
+      'stress': const JournalMetricValue(1),
+      'habit': const JournalMetricValue(1),
+    };
+  }
+
+  Completer<void>? gate;
+  bool saved = false;
+
+  @override
+  Future<List<JournalFieldSpec>> getJournalFields() async => const [
+        JournalFieldSpec(
+            key: 'caffeine_mg',
+            label: 'Caffeine',
+            kind: JournalFieldKind.dose,
+            unit: 'mg',
+            max: 2000,
+            step: 40),
+        JournalFieldSpec(
+            key: 'stress',
+            label: 'Stress',
+            kind: JournalFieldKind.rating,
+            unit: '',
+            max: 5,
+            step: 1),
+        JournalFieldSpec(
+            key: 'habit',
+            label: 'Habit',
+            kind: JournalFieldKind.rating,
+            unit: '',
+            max: 1,
+            step: 1),
+      ];
+
+  @override
+  Future<void> postJournal(String date, List<String> t, String note) async {
+    await gate?.future;
+    await super.postJournal(date, t, note);
+    saved = true;
   }
 }
 

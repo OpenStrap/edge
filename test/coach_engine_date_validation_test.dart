@@ -269,7 +269,8 @@ test('add_calendar_event summary shows local time for a Z timestamp', () async {
   final args = {
     'title': 'Recovery',
     'start': '2026-12-20T21:30:00Z',
-    'end': '2026-12-20T22:30:00Z'
+    'end': '2026-12-20T22:30:00Z',
+    'note': 'Recovery was 34%',
   };
   ActionRequest? seen;
   final config = CoachConfig();
@@ -287,5 +288,7 @@ test('add_calendar_event summary shows local time for a Z timestamp', () async {
       });
   final local = DateTime.utc(2026, 12, 20, 21, 30).toLocal().toString().substring(0, 16);
   expect(seen?.summary, contains('on $local '));
+  // The note is written into the event, so it is approved with it.
+  expect(seen?.summary, contains('Recovery was 34%'));
 });
 }

@@ -79,6 +79,8 @@ class _Rig {
       buzz: () async => trace.add('buzz'),
       repo: () => repoOverride ?? repo,
       hostDisposed: () => hostDisposed,
+      needsKeepAlive: () => true,
+      autoPause: () => autoPause,
     );
   }
 
@@ -88,6 +90,7 @@ class _Rig {
   int raw = 0;
   String? family;
   bool hostDisposed = false;
+  bool autoPause = false;
   late final _Repo repo;
   _Repo? repoOverride;
   late final WorkoutController c;
@@ -506,6 +509,30 @@ void main() {
       expect((await sessionRow('wc-fail'))!['steps'], steps);
     });
 
+    test('a retry for the first stop time keeps that end and its steps',
+        () async {
+      final r = _Rig()
+        ..raw = 10
+        ..family = 'gen4';
+      await started(r, 'wc-late-retry');
+      r.c.noteWorkoutSample(nowMs());
+      r.raw = 50;
+      final steps = r.c.workoutStepsMeasured;
+      backdateRig(r, const Duration(minutes: 2));
+      final restore = await breakSessionWrites();
+      final at = DateTime.now();
+      await expectLater(r.c.stopWorkout(endedAt: at), throwsA(anything));
+      await restore();
+      // Walked on before trying again.
+      r.raw = 500;
+      r.c.noteWorkoutSample(nowMs());
+      await settleMs(1100);
+      await r.c.stopWorkout(endedAt: at);
+      final row = (await sessionRow('wc-late-retry'))!;
+      expect(row['end_ts'], at.millisecondsSinceEpoch ~/ 1000);
+      expect(row['steps'], steps);
+    });
+
     test('step coverage is judged at stop entry, before the teardown it '
         'awaits', () async {
       final r = _Rig();
@@ -711,6 +738,22 @@ void main() {
       });
     });
 
+    test('auto-pause gives back its pause when the session runs an interval '
+        'plan, and keeps it without one', () async {
+      final r = _Rig()..autoPause = true;
+      await started(r, 'wc-plan', type: 'running');
+      addTearDown(LiveDraft.clear);
+      final run = activityByName('running')!;
+      LiveDraft.begin(run).setPaused(true, auto: true);
+      r.c.debugTickWorkout();
+      expect(LiveDraft.current!.pausedAt, isNotNull);
+      LiveDraft.begin(run, workSec: 60, restSec: 60, rounds: 10)
+          .setPaused(true, auto: true);
+      r.c.debugTickWorkout();
+      expect(LiveDraft.current!.pausedAt, isNull);
+      await r.c.stopWorkout();
+    });
+
     test('bills a fresh reading once, notifies once, and throttles the '
         'tally snapshot and the Live Activity push', () async {
       final r = _Rig()..hr = 130;
@@ -776,6 +819,71 @@ void main() {
       await settleMs(100);
       expect(await LocalDb.liveWorkoutTally('wc-stale'), isNull,
           reason: 'an orphaned snapshot is deleted');
+    });
+
+    test('a lock-screen Finish tapped after the kill is a stale row\'s real '
+        'end; the older row and a tap before the start keep the snapshot',
+        () async {
+      final r = _Rig();
+      await live('wc-tap', ageSec: 10 * 3600);
+      await live('wc-tap-old', ageSec: 20 * 3600);
+      final startSec = (await sessionRow('wc-tap'))!['start_ts'] as int;
+      await snapshot('wc-tap', (startSec + 600) * 1000);
+      spies.widgetFlags['end_session'] = true;
+      spies.widgetFlags['end_session_at_ms'] = (startSec + 3600) * 1000;
+      await r.c.reconcileOrphanedLiveWorkout();
+      final row = (await sessionRow('wc-tap'))!;
+      expect(row['end_ts'], startSec + 3600);
+      expect(row['end_ts_fabricated'], 0);
+      expect(row['duration_min'], 60);
+      expect((await sessionRow('wc-tap-old'))!['end_ts_fabricated'], 1);
+      expect(spies.widgetFlags['end_session'], false);
+
+      await live('wc-tap-before', ageSec: 8 * 3600);
+      spies.widgetFlags['end_session'] = true;
+      await r.c.reconcileOrphanedLiveWorkout();
+      final before = (await sessionRow('wc-tap-before'))!;
+      expect(before['end_ts'], before['start_ts']);
+      expect(before['end_ts_fabricated'], 1);
+    });
+
+    test('a lock-screen Finish survives a failed save of the stale row, and '
+        'the next reconcile ends the row at the tap', () async {
+      final r = _Rig();
+      await live('wc-tap-fail', ageSec: 10 * 3600);
+      final startSec = (await sessionRow('wc-tap-fail'))!['start_ts'] as int;
+      spies.widgetFlags['end_session'] = true;
+      spies.widgetFlags['end_session_at_ms'] = (startSec + 3600) * 1000;
+      final db = await LocalDb.instance;
+      await db.execute('CREATE TRIGGER no_save BEFORE INSERT ON sessions '
+          "BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      r.c.reconcilePending = true;
+      final reconcile = r.c.reconcileOrphanedLiveWorkout();
+      await r.c.maybeFinishFromLiveActivity(); // the cold-launch resume
+      await reconcile;
+      await db.execute('DROP TRIGGER no_save');
+      expect((await sessionRow('wc-tap-fail'))!['status'], 'live');
+      expect(spies.widgetFlags['end_session'], true);
+
+      await r.c.reconcileOrphanedLiveWorkout();
+      final row = (await sessionRow('wc-tap-fail'))!;
+      expect(row['status'], 'done');
+      expect(row['end_ts'], startSec + 3600);
+      expect(row['end_ts_fabricated'], 0);
+      expect(r.c.reconcilePending, isFalse);
+    });
+
+    test('a session started after that failed save still ends from the lock '
+        'screen', () async {
+      final r = _Rig();
+      r.c.reconcilePending = true;
+      await started(r, 'wc-tap-next');
+      backdateRig(r, const Duration(minutes: 5));
+      spies.widgetFlags['end_session'] = true;
+      spies.widgetFlags['end_session_at_ms'] = nowMs();
+      await r.c.maybeFinishFromLiveActivity();
+      expect(r.c.activeWorkout, isNull);
+      expect((await sessionRow('wc-tap-next'))!['status'], 'done');
     });
 
     test('no snapshot, a malformed one, or one before the start fall back '

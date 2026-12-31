@@ -1,5 +1,6 @@
 // M6 -- per-device live-HR dedupe (spec-m6.md §11.3-§11.4, §13.2 test 10).
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -44,6 +45,21 @@ void main() {
     expect(app.liveHrTrace(''), isEmpty);
     app.debugFeedEngineState('', _state(64, t + 5000));
     expect(app.liveHrTrace(''), [64]);
+  });
+
+  test('a stalled stream notifies once its last reading is too old', () {
+    fakeAsync((async) {
+      final app = AppState.forTesting();
+      app.debugFeedEngineState(
+          '', _state(58, DateTime.now().millisecondsSinceEpoch));
+      var notified = 0;
+      app.addListener(() => notified++);
+      async.elapse(AppState.liveHrMaxAge);
+      expect(notified, 0);
+      async.elapse(const Duration(seconds: 2));
+      expect(notified, 1);
+      app.dispose();
+    });
   });
 
   test('the per-device cap evicts only its own device\'s trace', () {

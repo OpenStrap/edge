@@ -3,6 +3,9 @@ package wtf.openstrap.openstrap_edge
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
@@ -32,6 +35,9 @@ class MainActivity : FlutterFragmentActivity() {
 
         /** Dart side: lib/platform/activity_relaunch.dart. */
         private const val ACTIVITY_CHANNEL = "openstrap/activity"
+
+        /** The action flutter_local_notifications puts on a notification tap. */
+        private const val SELECT_NOTIFICATION = "SELECT_NOTIFICATION"
     }
 
     override fun getCachedEngineId(): String = EdgeApplication.ENGINE_ID
@@ -53,8 +59,8 @@ class MainActivity : FlutterFragmentActivity() {
         // still has whatever screen was on top (issue #650), where iOS — whose process
         // ends — would start fresh on the saved tab. Ask Dart to close those screens.
         // Not on a restore (savedInstanceState: Android recreated us and expects the
-        // screen back), and not for notification/widget taps, whose own action routes
-        // them. Rotation and dark mode never get here (configChanges in the manifest).
+        // screen back), and not for notification/widget taps, which open their own
+        // screen. Rotation and dark mode never get here (configChanges in the manifest).
         if (engineOutlivedActivity && savedInstanceState == null &&
             intent?.action == Intent.ACTION_MAIN &&
             intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true
@@ -62,7 +68,21 @@ class MainActivity : FlutterFragmentActivity() {
             MethodChannel(engine.dartExecutor.binaryMessenger, ACTIVITY_CHANNEL)
                 .invokeMethod("relaunched", null)
         }
+        // A notification tap that needed a new Activity: the plugin only reports taps
+        // through onNewIntent, and Dart read the launch route when the engine started.
+        // Posted, because the plugin holds this Activity only once onStart has run.
+        if (engineOutlivedActivity && savedInstanceState == null &&
+            intent?.action == SELECT_NOTIFICATION
+        ) {
+            Handler(Looper.getMainLooper()).post {
+                MethodChannel(engine.dartExecutor.binaryMessenger, ACTIVITY_CHANNEL)
+                    .invokeMethod("notificationTap", null)
+            }
+        }
         CompanionBridge.currentActivity = this
+        if (CompanionBridge.keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
         // Re-arm CDM device-presence observation for an already-associated band
         // (idempotent; no-op below API 31 or when nothing is associated).
         CompanionBridge.ensureObserving(applicationContext)

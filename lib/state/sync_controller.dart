@@ -11,6 +11,7 @@ import '../ble/ble_engine.dart';
 import '../ble/ble_state.dart' show SyncActivityWindow;
 import '../ble/ios_ble_restore.dart';
 import '../compute/derive_scheduler.dart';
+import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/models.dart';
 import '../sync/band_ownership.dart';
@@ -67,6 +68,7 @@ class SyncController {
     required Future<void> Function() armNextAlarmOccurrence,
     required void Function() resetActivityReviewAttempts,
     required Future<void> Function() refreshActivityReviews,
+    required bool Function() needsKeepAlive,
   })  : _engine = engine,
         _paired = paired,
         _log = log,
@@ -84,7 +86,8 @@ class SyncController {
         _refreshHighFreqWakeWindow = refreshHighFreqWakeWindow,
         _armNextAlarmOccurrence = armNextAlarmOccurrence,
         _resetActivityReviewAttempts = resetActivityReviewAttempts,
-        _refreshActivityReviews = refreshActivityReviews;
+        _refreshActivityReviews = refreshActivityReviews,
+        _needsKeepAlive = needsKeepAlive;
 
   final BleEngine Function() _engine;
   BleEngine get engine => _engine();
@@ -109,8 +112,14 @@ class SyncController {
   final Future<void> Function() _armNextAlarmOccurrence;
   final void Function() _resetActivityReviewAttempts;
   final Future<void> Function() _refreshActivityReviews;
+  final bool Function() _needsKeepAlive;
 
   int? lastRecTs;
+
+  /// History bursts that finished with everything the band had, whoever asked
+  /// for them. With no band paired, wearable sessions that stored something
+  /// (`AppState.wearableStored`). Home drops an old failed Sync when it moves.
+  int completedSyncs = 0;
   bool busy = false;
   Completer<void>? _busyFinished;
   bool _keepAlive = false;
@@ -119,12 +128,22 @@ class SyncController {
   int _reconnectGeneration = 0;
   Completer<void>? _reconnectFinished;
   Completer<void>? _reconnectRetired;
+  // The running reconnect attempt: a restore wake for it, and its end.
+  Completer<void>? _attemptWake;
+  Completer<void>? _attemptEnded;
   Timer? _reconnectSupervisor;
   Timer? _backfillTimer;
   BandLease? _foregroundLease;
   DateTime? _lastBackgroundHeavyAt;
   DateTime? _lastWakeWindowRefreshAt;
   bool background = false;
+
+  /// The live step counter was already started on the current link. A session
+  /// that reuses the link must not zero it again.
+  bool _liveSessionStarted = false;
+
+  /// Local day of the last heavy derive requested in the foreground.
+  String? _foregroundHeavyDay;
 
   static const Duration _backfillInterval = Duration(minutes: 10);
 
@@ -162,7 +181,10 @@ class SyncController {
     if (Platform.isAndroid) {
       // Android: ensure the Edge Tracking foreground service is up (idempotent) so the
       // process + live connection survive backgrounding. The service IS the keep-alive.
-      EdgeTracking.start();
+      // Not with nothing to keep alive: its notification would never go away.
+      // `busy` with no band is a first pairing in progress; connectForPairing
+      // stops the service again if that fails.
+      if (busy || _needsKeepAlive()) EdgeTracking.start();
       return;
     }
     if (!Platform.isIOS) return;
@@ -200,6 +222,30 @@ class SyncController {
     if (!Platform.isIOS || paired == null) return;
     await IosBleRestore.armRecoveryNow(paired!.remoteId);
   }
+
+  /// An iOS restore wake that lands while [_reconnect] is running. The loop
+  /// holds the foreground intent, so a headless sync would only skip: cut the
+  /// backoff, let that attempt run, and only then tell native the wake is done.
+  /// False when no loop is running.
+  Future<bool> onRestoreWake() async {
+    final wake = _attemptWake;
+    final ended = _attemptEnded;
+    if (!_reconnecting || wake == null || ended == null) return false;
+    // A second wake on the same attempt: the first one reports for both.
+    if (wake.isCompleted) return true;
+    wake.complete();
+    await ended.future;
+    await IosBleRestore.syncDone();
+    // syncDone leaves native idle, so the pending connect goes back after it.
+    if (_wantsRecovery) await _armRecovery();
+    return true;
+  }
+
+  bool get _wantsRecovery =>
+      _keepAlive &&
+      background &&
+      !engine.isConnected &&
+      !device.autoReconnectPaused;
 
   /// Start the level-triggered reconnect supervision (issue #208).
   ///
@@ -331,6 +377,8 @@ class SyncController {
       // sync for that night at all.
       //
       await _throttledWakeWindowRefresh();
+      // Same for an alarm the band did not take: this link can hold all night.
+      await _armNextAlarmOccurrence();
       _log('Periodic history refresh skipped — backgrounded; the engine\'s '
           'floored 15-min backfill owns the offload.');
       return;
@@ -350,6 +398,7 @@ class SyncController {
       if (report.records > 0) {
         _scheduler.markStoredData();
       }
+      await _armNextAlarmOccurrence();
     } catch (e) {
       _log('Periodic history refresh failed: $e');
     }
@@ -360,6 +409,10 @@ class SyncController {
   /// this guard makes sure a periodic/forced/manual resync can never start a
   /// SECOND overlapping burst against the same drain controller.
   Future<SyncReport>? _syncBurst;
+
+  /// Whether the last burst brought everything across. The engine only knows
+  /// about its last history task; a burst can stop with the band still ahead.
+  bool _lastBurstComplete = false;
 
   /// Start (or join) the historical sync burst. If a burst is already running,
   /// the existing one's future is returned — callers never overlap.
@@ -383,6 +436,7 @@ class SyncController {
     // real progress, so this only runs long when there's genuinely a lot to pull.
     int maxSessions = 20,
   }) async {
+    _lastBurstComplete = false;
     // A session can finish while the band still has more history to send.
     var total = SyncReport(0, 0, false);
     for (var i = 0; i < maxSessions && engine.isConnected; i++) {
@@ -405,8 +459,12 @@ class SyncController {
       // read frontierAfter too).
       final frontierBefore = await LocalDb.getCursorInt('rec_ts_hw');
       final dropsBefore = engine.historyGateDrops;
+      // A refused request leaves no task of its own: the report below then
+      // still carries the previous task's `complete`.
+      var asked = true;
       if (kickFirst || i > 0) {
         await engine.requestHistorySync();
+        asked = engine.offloadActive;
       }
       kickFirst = false;
       final report = await engine.runSync(
@@ -472,6 +530,11 @@ class SyncController {
         continue;
       }
       if (report.batches == 0) {
+        // Nothing more is coming: this task's own COMPLETE decides, not how far
+        // the band's newest timestamp is ahead.
+        if (asked) {
+          total = SyncReport(total.records, total.batches, report.complete);
+        }
         _log('Backfill stop — no batch ACKs; trim did not advance.');
         break;
       }
@@ -495,6 +558,7 @@ class SyncController {
         // off-wrist) are not a stale block: there is nothing to drain through.
         // Gate drops are: a frozen-clock block's records are rejected below the
         // frontier and never counted, but the trim still walks past them.
+        total = SyncReport(total.records, total.batches, report.complete);
         _log('Backfill stop — batches carried no records; frontier stuck '
             '(strap newest=$strapNewest, frontier=$frontierAfter).');
         break;
@@ -519,6 +583,11 @@ class SyncController {
         'Backfill continuation ${i + 1}/$maxSessions — '
         'frontier still behind strap newest ($strapNewest > $frontierAfter).',
       );
+    }
+    _lastBurstComplete = total.complete;
+    if (total.complete && !_isDisposed) {
+      completedSyncs++;
+      _notify();
     }
     return total;
   }
@@ -630,6 +699,7 @@ class SyncController {
       await IosBleRestore.setOwnsBand(true);
       if (!current()) return false;
       _log('===== PAIRING VERIFICATION =====');
+      _liveSessionStarted = false; // the host sees no link drop on a replacement
       final ready = await engine.connectToRemoteId(candidate.remoteId,
           generationHint: candidate.generation);
       if (!ready || !engine.isConnected || !current()) {
@@ -659,28 +729,62 @@ class SyncController {
         }
       } finally {
         _setBusy(false);
+        // A pause during a first pairing started it (see pauseForBackground).
+        if (!confirmed && !_needsKeepAlive()) {
+          unawaited(EdgeTracking.stop());
+        }
       }
     }
+  }
+
+  void _requestHeavy() {
+    if (!background) _foregroundHeavyDay = todayLabel();
+    _scheduler.requestHeavy();
+  }
+
+  /// A light derive only covers today, so a link that stays up across midnight
+  /// needs one heavy pass per day to finish yesterday.
+  Future<void> _finalizePastDays() async {
+    try {
+      await _syncBurst; // one that was already running is still landing rows
+    } catch (_) {}
+    if (_isDisposed ||
+        background ||
+        !engine.isConnected ||
+        _foregroundHeavyDay == todayLabel()) {
+      return;
+    }
+    _requestHeavy();
+  }
+
+  /// Recover a killed session's steps, then zero the live counter, once per link.
+  Future<void> _startLiveSession() async {
+    if (_liveSessionStarted) return;
+    _liveSessionStarted = true;
+    await _recoverOrphanedLiveSession();
+    _resetLivePedometer();
   }
 
   Future<void> openSession({
     bool foreground = true,
     void Function(Future<SyncReport>)? onBurst,
   }) async {
-    if (paired == null) return;
     // Returning to the foreground with the connection still alive (kept during
     // background): don't tear it down and reconnect — just reclaim ownership.
     final wasBackground = background;
     // Applied even when a session is already in flight: a background
     // Shortcut's openSession(foreground: false) can hold busy while the user
-    // opens the app, and nothing else clears background. Back in the
-    // foreground with an OS CPU/memory budget again — let the scheduler drain
-    // any derive jobs that queued (durably) while backgrounded.
+    // opens the app, and nothing else clears background. Applied with no band
+    // paired too: pauseForBackground sets it for everyone, and a ring's or the
+    // phone's rows are derived by the same scheduler. Back in the foreground
+    // with an OS CPU/memory budget again — let the scheduler drain any derive
+    // jobs that queued (durably) while backgrounded.
     if (foreground) {
       background = false;
       engine.setBackground(false);
       _scheduler.setBackground(false);
     }
+    if (paired == null) return;
     if (busy) {
       if (foreground && wasBackground) {
         _nudgeLive();
@@ -728,12 +832,16 @@ class SyncController {
         // …and the background band prompt is dropped (the smart-wake window,
         // if open, keeps its own).
         unawaited(_refreshHighFreqWakeWindow());
+        // A time zone change or a refused SET is not fixed by a reconnect here.
+        unawaited(_armNextAlarmOccurrence());
         // FOREGROUND CATCH-UP: R24 drains on a ~15-min timer while backgrounded,
         // so "last data" can lag up to 15 min behind a healthy link. The user
         // just opened the app — pull the flash backlog now. Floored at 90 s
         // (BackfillTrigger.foreground) so rapid app switching can't hammer the
         // strap. Non-blocking; single-flight via _kickSyncBurst.
-        if (onBurst == null) unawaited(foregroundCatchUp());
+        if (onBurst == null) {
+          unawaited(foregroundCatchUp().then((_) => _finalizePastDays()));
+        }
         _startBackfillTimer();
         return;
       }
@@ -781,6 +889,7 @@ class SyncController {
       // link is not up (blocker, bond refusal, repair, quarantine…) and says so
       // through `engine.bandStatus`, which every surface renders. A second,
       // staler sentence stored beside it could only disagree with it.
+      if (!engine.isConnected) _liveSessionStarted = false;
       if (!await engine.connectToRemoteId(band.remoteId,
           generationHint: band.generation)) {
         _log('Session start: could not reach the band.');
@@ -810,8 +919,8 @@ class SyncController {
       // for this session, BEFORE live delivery starts. Arming live first
       // left a window where frames ingested during the
       // (awaited, I/O-bound) recovery were then wiped by _resetLivePedometer.
-      await _recoverOrphanedLiveSession();
-      _resetLivePedometer(); // fresh live step count for this connected session
+      // Not on a reused link: that would drop the steps counted so far.
+      await _startLiveSession();
       await engine.reconcileLiveStreams(); // the owners' intent, not full live
       final burst = _kickSyncBurst(kickFirst: false);
       onBurst?.call(burst);
@@ -828,7 +937,7 @@ class SyncController {
           await _armNextAlarmOccurrence();
           // The whole backlog landed → heavy foreground finalize (full sleep
           // staging + 24-h spectra over every stale day).
-          _scheduler.requestHeavy();
+          _requestHeavy();
           _notify();
         }).catchError((Object e) {
           _log('Background sync burst failed: $e');
@@ -874,6 +983,7 @@ class SyncController {
     final finished = _reconnectFinished = Completer<void>();
     final retired = _reconnectRetired = Completer<void>();
     bool current() => _keepAlive && generation == _reconnectGeneration;
+    IosBleRestore.reconnectWake = onRestoreWake;
     BandOwnership.markForegroundIntent(true);
     _log('[OWNERSHIP] reconnect intent on (${BandOwnership.debugState})');
     try {
@@ -883,6 +993,7 @@ class SyncController {
       // ReconnectPolicy. The engine's single in-flight guard guarantees this loop
       // can never overlap a foreground connect on the same band.
       int attempt = 0;
+      var backoffCut = false;
       while (_keepAlive &&
           !engine.isConnected &&
           !device.autoReconnectPaused &&
@@ -893,6 +1004,8 @@ class SyncController {
         // connecting-style state instead of flat 'disconnected'.
         engine.markReconnecting();
         var connected = false;
+        final wake = _attemptWake = Completer<void>();
+        final ended = _attemptEnded = Completer<void>();
         // PER-ATTEMPT containment (issue #208). Everything below can throw —
         // `_ensureForegroundLease`, `_claimBand`/teardown inside connect, the
         // post-connect stream setup. This whole loop used to sit inside ONE
@@ -934,10 +1047,24 @@ class SyncController {
         } else {
           final delayed = Completer<void>();
           final timer = Timer(engine.reconnectDelay(attempt), delayed.complete);
+          Timer? floorTimer;
+          final repeat = backoffCut;
+          backoffCut = false;
           try {
-            await Future.any([delayed.future, retired.future]);
+            await Future.any([delayed.future, retired.future, wake.future]);
+            backoffCut = wake.isCompleted;
+            // A band in range that keeps failing wakes us again as soon as
+            // recovery is re-armed. A repeat wake waits a short floor so that
+            // cannot spin, but not the full backoff: the attempt has to fit in
+            // the ~30s iOS gives the wake.
+            if (backoffCut && repeat) {
+              final floor = Completer<void>();
+              floorTimer = Timer(const Duration(seconds: 5), floor.complete);
+              await Future.any([delayed.future, retired.future, floor.future]);
+            }
           } finally {
             timer.cancel();
+            floorTimer?.cancel();
           }
           if (!current()) break;
           await _ensureForegroundLease();
@@ -971,17 +1098,15 @@ class SyncController {
           // frames can land inside the await and would then be wiped.
           // Recover first, as openSession does: the new session's checkpoint
           // would overwrite a killed session's steps.
-          await _recoverOrphanedLiveSession();
-          _resetLivePedometer();
+          await _startLiveSession();
           await engine.reconcileLiveStreams();
           await engine.getBattery();
           await engine.getStrapName();
           // the link can drop inside the awaits above. _onEngineState ignored
-          // that drop because _reconnecting is still set, so nobody else arms
-          // recovery or retries: do it here instead of breaking as connected.
+          // that drop because _reconnecting is still set, so nobody else
+          // retries: do it here instead of breaking as connected.
           if (!engine.isConnected) {
             _log('Link dropped during reconnect setup — retrying.');
-            if (background) await _armRecovery();
             continue;
           }
           // Alarm display comes from the locally-set/persisted value; the
@@ -1011,7 +1136,7 @@ class SyncController {
                 _scheduler.markStoredData();
               } else {
                 if (background) _lastBackgroundHeavyAt = now;
-                _scheduler.requestHeavy();
+                _requestHeavy();
               }
               _notify();
             }).catchError((Object e) {
@@ -1023,6 +1148,14 @@ class SyncController {
           }
         } catch (e) {
           _log('Reconnect attempt $attempt failed: $e — retrying.');
+        } finally {
+          // A failed attempt leaves nothing watching for the band if iOS
+          // suspends us before the next one. A woken attempt is re-armed by
+          // onRestoreWake, after its syncDone.
+          if (!wake.isCompleted && current() && _wantsRecovery) {
+            await _armRecovery();
+          }
+          ended.complete();
         }
       }
     } catch (e) {
@@ -1115,6 +1248,7 @@ class SyncController {
         _notify();
       }
       _log('Foreground catch-up: ${report.records} records pulled.');
+      await _armNextAlarmOccurrence();
     } catch (e) {
       _log('Foreground catch-up sync failed: $e');
     }
@@ -1207,13 +1341,19 @@ class SyncController {
       }
     }
 
+    // The app can go to the background while this waits. Only a tap made there
+    // reclaims the foreground.
+    final tappedInBackground = background;
     Future<SyncReport>? opened;
     Future<void> recover({bool disconnect = false}) async {
       if (disconnect) {
         await _disconnectForRecovery();
         checkSession();
       }
-      await openSession(onBurst: (burst) => opened = burst);
+      await openSession(
+        foreground: !background || tappedInBackground,
+        onBurst: (burst) => opened = burst,
+      );
       await _busyFinished?.future;
       checkSession();
     }
@@ -1225,7 +1365,7 @@ class SyncController {
     try {
       await _busyFinished?.future;
       checkSession();
-      if (background || !engine.isConnected) {
+      if (!engine.isConnected || (background && tappedInBackground)) {
         await recover();
       } else {
         // A connected flag can outlive its GATT notifications.
@@ -1246,15 +1386,24 @@ class SyncController {
       if (running != null) {
         report = await running;
       } else {
-        if (!await engine.requestForegroundSync()) {
+        // Refused while a transfer the engine started itself is running: join
+        // that one. Refused because a complete sync just ended: already done.
+        // Refused with nothing running is a real refusal.
+        final asked =
+            await engine.requestForegroundSync() || engine.offloadActive;
+        checkSession();
+        if (asked) {
+          report = await _kickSyncBurst(kickFirst: false);
+          checkSession();
+          _notify();
+          _scheduler.markStoredData();
+        } else if (_lastBurstComplete && engine.foregroundSyncJustCompleted) {
+          report = SyncReport(0, 0, true);
+        } else {
           throw const ManualSyncRefused('the history request was deferred');
         }
-        checkSession();
-        report = await _kickSyncBurst(kickFirst: false);
-        checkSession();
-        _notify();
-        _scheduler.markStoredData();
       }
+      unawaited(_armNextAlarmOccurrence());
       if (!report.complete) throw ManualSyncIncomplete(report);
       downloaded = true;
     } catch (e) {
@@ -1263,6 +1412,7 @@ class SyncController {
     } finally {
       await steps;
       if (finalize && !retired.isCompleted && !_isDisposed && !ResetGate.active) {
+        if (!background) _foregroundHeavyDay = todayLabel();
         // The outer manualSyncTimeout still bounds the entire request,
         // even if a long backfill keeps renewing the save's idle timeout.
         await _scheduler.requestHeavyAndWait(
@@ -1430,8 +1580,7 @@ class SyncController {
         // step checkpoint exists for, so recovery has to run on this path
         // too or those steps sit in prefs forever. Counters are fresh on a
         // cold launch, so there is nothing to double-count.
-        await _recoverOrphanedLiveSession();
-        _resetLivePedometer();
+        await _startLiveSession();
         // Apply the owners' intent to the fresh link: backgrounded owns
         // no live stream on either platform (see [_liveOwners]). On iOS
         // the band's HIGH_FREQ_SYNC prompt is what wakes the suspended
@@ -1440,6 +1589,7 @@ class SyncController {
         // prompt nothing would ever schedule this process again.
         await engine.reconcileLiveStreams();
         await _refreshHighFreqWakeWindow();
+        await _armNextAlarmOccurrence();
         _startBackfillTimer();
       } else {
         // Connect attempt didn't succeed on this background cold-launch —
@@ -1488,6 +1638,7 @@ class SyncController {
   /// The `connected -> disconnected` branch of `_onEngineState`: reconnect while
   /// a session is wanted, otherwise hand the foreground lease back.
   void onLinkDropped() {
+    _liveSessionStarted = false;
     if (_expectedDrop != null) {
       _expectedDrop = null;
       return;

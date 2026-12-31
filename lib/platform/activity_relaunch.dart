@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../notify/notification_service.dart';
+
 /// Android: the launcher opened the app again after it was closed (issue #650).
 ///
 /// The Activity goes away when the app is swiped from recents, but the Flutter
@@ -10,6 +12,10 @@ import 'package:flutter/widgets.dart';
 /// `MainActivity.onCreate` sends `relaunched` only for that case, and this
 /// closes the pushed screens to match. The tab itself is left alone: it is
 /// restored on purpose (`restoredShellTab`).
+///
+/// `notificationTap` is the same new Activity opened by a notification: the
+/// plugin reports taps only to an Activity that is already there, so the
+/// launch route has to be read again.
 class ActivityRelaunch {
   static const channel = MethodChannel('openstrap/activity');
 
@@ -20,6 +26,10 @@ class ActivityRelaunch {
   static void listen(NavigatorState? Function() navigator) {
     _navigator = navigator;
     channel.setMethodCallHandler((call) async {
+      if (call.method == 'notificationTap') {
+        await NotificationService.instance.consumeLaunchRoute();
+        return;
+      }
       if (call.method != 'relaunched') return;
       // Stops at a screen that refuses to close (`PopScope(canPop: false)`):
       // a breathing session or an ECG capture in progress. `popUntil` pops

@@ -79,6 +79,10 @@ class LiveSleepResult {
 }
 
 class LiveSleepPolicy {
+  /// How long "Saved" stays under the wake button. Home is never disposed, so
+  /// without an end it would still be there days later.
+  static const savedNoteFor = Duration(minutes: 1);
+
   LiveSleepPolicy._();
 
   static const minSeconds = 10 * 60;

@@ -54,7 +54,11 @@ abstract class DeviceAlertSink {
   /// gate dropped it (quiet hours, category off, no permission) — it is NOT
   /// queued for later, so a caller holding a once-per-drain latch must not
   /// spend that latch on a false.
-  Future<bool> show(NotificationEvent e);
+  ///
+  /// [replace] clears the card already up under the same id once the gate has
+  /// accepted this one, so the new card is heard and a dropped one costs
+  /// nothing.
+  Future<bool> show(NotificationEvent e, {bool replace = false});
   Future<void> cancel(int id);
 }
 
@@ -62,10 +66,20 @@ class _NotificationCenterSink implements DeviceAlertSink {
   const _NotificationCenterSink();
 
   @override
-  Future<bool> show(NotificationEvent e) {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) {
     // Band alerts fire from the BLE state pipeline, which runs headless on both
     // platforms — never prompt for permission from there.
-    return NotificationCenter.instance.emit(e, allowPermissionPrompt: false);
+    return NotificationCenter.instance.emit(
+      e,
+      allowPermissionPrompt: false,
+      // Runs after the quiet-hours/category gate and before the present.
+      stillWanted: replace
+          ? () async {
+              await cancel(e.osId!);
+              return true;
+            }
+          : null,
+    );
   }
 
   @override
@@ -526,10 +540,10 @@ class DeviceAlerts {
       // the latch is the only guard and a kill between show and the write at
       // the bottom would re-alert on restart.
       await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
-      // Clear the previous level's card first. Band alerts are posted with
-      // onlyAlertOnce, so on Android a 15% alert that only REPLACED a 30%
-      // card still in the tray would arrive without sound or vibration.
-      await _io(() => _notes.cancel(NotificationService.idLowBattery));
+      // `replace` clears the previous level's card first. Band alerts are
+      // posted with onlyAlertOnce, so on Android a 15% alert that only
+      // REPLACED a 30% card still in the tray would arrive without sound or
+      // vibration. Not cancelled here: a refused alert must leave it up.
       final dropped = await _showWasDropped(() => _notes.show(_event(
             osId: NotificationService.idLowBattery,
             // The percentage alone is not unique within a day: charge past the
@@ -543,7 +557,7 @@ class DeviceAlerts {
                 '${DateTime.now().microsecondsSinceEpoch}',
             title: 'Low battery',
             body: 'Your band is at ${batteryPct.round()}%. Charge it soon.',
-          )));
+          ), replace: true));
       if (dropped) {
         // The shared gate refused it — quiet hours, the device category off, no
         // OS permission. `emit` DROPS; it does not defer, so nothing will ever

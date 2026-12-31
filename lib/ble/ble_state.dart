@@ -275,6 +275,14 @@ class BandStatus {
 bool isLinkAuthRefusal(int? code) =>
     code == 5 || code == 8 || code == 15 || code == 137;
 
+/// True for CoreBluetooth's "Peer removed pairing information" (14): the band
+/// no longer holds the key iOS is using, so every attempt fails until the user
+/// forgets the band in iOS Settings. It ends the connection itself, never a
+/// GATT operation, and 14 means something else on Android, so it is kept apart
+/// from [isLinkAuthRefusal].
+bool isPeerPairingRemoved({required bool apple, required int? code}) =>
+    apple && code == 14;
+
 /// How many times a refused notification registration is retried in place
 /// before it counts as a refused bond.
 const int kRegistrationAuthRetries = 2;

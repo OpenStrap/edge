@@ -140,12 +140,23 @@ class TelemetryService {
 
   // ── lifecycle ───────────────────────────────────────────────────────────────
 
+  /// [error] without the values a failed database statement was called with:
+  /// sqflite's toString() ends in "sql '...' args [...]", and those are health
+  /// data. The SQL and its placeholders stay.
+  static Object _scrubbed(Object error) {
+    final text = '$error';
+    final at =
+        text.contains('DatabaseException(') ? text.indexOf("' args [") : -1;
+    return at < 0 ? error : text.substring(0, at + 1);
+  }
+
   /// Install the global error hooks. Safe to call before consent loads — captured
   /// errors sit in the local outbox and are only transmitted once `enabled`.
   void installErrorHandlers() {
     final prior = FlutterError.onError;
     FlutterError.onError = (FlutterErrorDetails details) {
       prior?.call(details);
+      final safe = details.copyWith(exception: _scrubbed(details.exception));
       try {
         if (FirebaseBridge.isInitialized && _enabled) {
           // Flutter itself marks a FlutterErrorDetails `silent: true` for
@@ -160,28 +171,29 @@ class TelemetryService {
           // fatal crashes (inflating crash-free-users) even though the app
           // kept running fine. Still fully captured — just filed as
           // non-fatal so it doesn't count against crash-free-rate.
-          FirebaseBridge.recordFlutterError(details, fatal: !details.silent);
+          FirebaseBridge.recordFlutterError(safe, fatal: !details.silent);
         }
       } catch (_) {}
       record(
         kind: 'crash',
         level: 'error',
-        message: details.exceptionAsString(),
+        message: safe.exceptionAsString(),
         stack: details.stack?.toString(),
         context: {'library': details.library ?? 'flutter', 'silent': details.silent},
       );
     };
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+      final safe = _scrubbed(error);
       try {
         if (FirebaseBridge.isInitialized && _enabled) {
           // Same reasoning as the `silent` check above, for the errors the
           // framework never sees: a dropped tile fetch or a TLS handshake that
           // died with no network is not a crash, and filing it as one both
           // understates crash-free users and buries the real crashes.
-          FirebaseBridge.recordError(error, stack, fatal: !isTransientError(error));
+          FirebaseBridge.recordError(safe, stack, fatal: !isTransientError(error));
         }
       } catch (_) {}
-      record(kind: 'crash', level: 'error', message: '$error', stack: '$stack');
+      record(kind: 'crash', level: 'error', message: '$safe', stack: '$stack');
       return false; // let the platform also see it
     };
   }
@@ -235,7 +247,7 @@ class TelemetryService {
   void recordNonFatal(Object error, StackTrace stack, {String? reason}) {
     try {
       if (FirebaseBridge.isInitialized && _enabled) {
-        FirebaseBridge.recordError(error, stack, fatal: false, reason: reason);
+        FirebaseBridge.recordError(_scrubbed(error), stack, fatal: false, reason: reason);
       }
     } catch (_) {}
   }
@@ -430,6 +442,10 @@ class TelemetryService {
   }
 
   // ── device snapshot ───────────────────────────────────────────────────────────
+
+  /// Forgets every unsent record, for "delete everything". The caller clears
+  /// the stored copy.
+  void clearOutbox() => _outbox.clear();
 
   /// What "Report an issue" bundles: the local records as they stand (sent or
   /// not), and the OEM/model/OS/app facts the batches already carry.

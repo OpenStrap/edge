@@ -423,6 +423,25 @@ void main() {
     );
   });
 
+  testWidgets('ChatGPT without a sign-in does not replace a working provider', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(baseUrl: 'http://192.168.1.20:11434/v1', model: 'llama');
+    expect(config.configured, isTrue);
+    await _mount(tester, config);
+    await _preset(tester, 'ChatGPT');
+    // Dismiss the terms sheet.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    await _enter(tester, 'Model', 'typed-id');
+    await _save(tester);
+    expect(find.byType(CoachSetup), findsOneWidget);
+    expect(config.usesChatGpt, isFalse);
+    expect(config.configured, isTrue);
+  });
+
   testWidgets('a model id typed over a saved model is the one saved', (
     tester,
   ) async {

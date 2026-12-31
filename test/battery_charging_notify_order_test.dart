@@ -16,7 +16,7 @@ class _Sink implements DeviceAlertSink {
   final List<int> shown = [];
   final List<int> cancelled = [];
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
     shown.add(e.osId!);
     return true;
   }

@@ -400,8 +400,11 @@ class NotificationPrefs {
     if (klass == NotifClass.alarm) return true;
     // The reminders switch is the Weekly lookback row. The activity prompts and
     // the movement/step nudges have rows of their own, so it must not silence
-    // them as well.
+    // them as well. Same for 'Alarm not confirmed' and the band alerts row; its
+    // own switch is read where it is emitted.
     final ownSwitch = activityPrompt ||
+        (event.category == NotifCategory.device &&
+            activityRoute == kRouteAlarm) ||
         (event.category == NotifCategory.reminders &&
             const {kRouteMovement, kRouteSteps}.contains(activityRoute));
     if (!ownSwitch && !categoryEnabled(event.category)) return false;

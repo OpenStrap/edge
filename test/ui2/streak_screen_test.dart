@@ -98,6 +98,23 @@ void main() {
     expect(t.getTopLeft(find.text('40')).dy, greaterThan(box.bottom));
   });
 
+  testWidgets('an earned tier is not read out as the current streak',
+      (t) async {
+    screen(t, const Size(390, 3000));
+    // 40 days, a long gap, then 3 days.
+    final days = [for (var b = 0; b < 3; b++) b, for (var b = 20; b < 60; b++) b];
+    final d = buildStreak(
+      minutesByDay: {for (final b in days) _d(b): 30},
+      workoutsByDay: {for (final b in days) _d(b): 1},
+      today: _d(0),
+      weekday: 1,
+    );
+    expect((d.days, d.bestTier), (3, AwardTier.fire.index));
+    await _open(t, d);
+    expect(find.bySemanticsLabel(RegExp('30 day streak')), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('Fire, 30 days')), findsOneWidget);
+  });
+
   testWidgets('no tier yet: the locked teaser is the hero', (t) async {
     screen(t, const Size(390, 844));
     await _open(t, _run(3));

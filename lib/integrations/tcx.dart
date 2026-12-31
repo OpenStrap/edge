@@ -198,7 +198,7 @@ Future<TcxActivity?> tcxActivityForSession(
     sport: tcxSport((s['type'] as String?) ?? 'other'),
     start: DateTime.fromMillisecondsSinceEpoch(st * 1000, isUtc: true),
     durationSec: en - st,
-    distanceM: route?.distanceMeters,
+    distanceM: route?.distanceMeters ?? (s['entered_distance_m'] as num?)?.toDouble(),
     calories: (s['calories'] as num?)?.round(),
     maxHr: (s['max_hr'] as num?)?.round(),
     hr: hr,
