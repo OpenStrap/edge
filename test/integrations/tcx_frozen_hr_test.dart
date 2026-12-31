@@ -169,6 +169,25 @@ void main() {
     expect(f.hr.map((h) => (h.bpm, h.weightSec)),
         [(150, 60), (120, 30), (150, 60)]);
 
+    // A pause inside one minute: the fixes on both sides keep their HR.
+    await put('pmid', st, st + 60, trace([{'t': st, 'v': 140}]));
+    await pause('pmid', 10, 40);
+    final m = (await tcxActivityForSession('pmid'))!;
+    expect(
+        m.hr.map((h) => (h.time.millisecondsSinceEpoch ~/ 1000 - st, h.weightSec)),
+        [(0, 10), (40, 20)]);
+    final at = DateTime.fromMillisecondsSinceEpoch(st * 1000, isUtc: true);
+    String hrAt(int sec) => buildTcx(TcxActivity(
+          sport: m.sport,
+          start: m.start,
+          durationSec: m.durationSec,
+          hr: m.hr,
+          gps: [TcxPoint(at.add(Duration(seconds: sec)), 1, 1)],
+        )).split('</Trackpoint>').singleWhere((t) => t.contains('<Position>'));
+    expect(hrAt(5), contains('<Value>140</Value>'));
+    expect(hrAt(25), isNot(contains('<HeartRateBpm>')));
+    expect(hrAt(55), contains('<Value>140</Value>'));
+
     await put('paused', st, st + 30, null);
     await pause('paused', 10, 20);
     for (var i = 0; i < 30; i++) {

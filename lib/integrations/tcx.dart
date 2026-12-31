@@ -185,13 +185,27 @@ Future<TcxActivity?> tcxActivityForSession(
             first == null ? h.weightSec : first.difference(h.time).inSeconds.clamp(1, h.weightSec)),
   ]);
   if (pauses.isNotEmpty) {
-    // A frozen minute stands only for its seconds outside the pauses.
+    // A frozen minute stands only for its seconds outside the pauses, one
+    // sample per active stretch so a fix after the pause still finds it.
     final all = [...hr];
     hr.clear();
     for (final h in all) {
-      final t = h.time.millisecondsSinceEpoch ~/ 1000;
-      final w = h.weightSec - pausedSecIn(pauses, t, t + h.weightSec);
-      if (w > 0) hr.add(TcxHr(h.time, h.bpm, w));
+      var t = h.time.millisecondsSinceEpoch ~/ 1000;
+      final end = t + h.weightSec;
+      void active(int to) {
+        if (to > t) {
+          hr.add(TcxHr(DateTime.fromMillisecondsSinceEpoch(t * 1000, isUtc: true), h.bpm, to - t));
+        }
+      }
+
+      for (final p in pauses) {
+        final sec = pausedSecIn([p], t, end);
+        if (sec == 0) continue;
+        final from = (p.$1 / 1000).ceil();
+        active(from);
+        t = (from > t ? from : t) + sec;
+      }
+      active(end);
     }
   }
   final route = routeOf == null ? null : await routeOf(id);

@@ -407,6 +407,10 @@ double? strainFromPerMinuteHr(
 /// own detail screen disagreed with (TS-03a). Null — no age, or an
 /// uncalibrated/unstamped strap — means no zone split and no scored strain or
 /// calories, not a substituted default.
+///
+/// [pauses] are the session's (start, end) epoch-ms pauses, whose samples the
+/// caller already left out: strain minutes are cut from active time, or each
+/// part minute beside a pause would be priced as a whole one.
 ManualSessionStats computeManualSessionStats({
   required List<int> hrTs,
   required List<int> hrBpm,
@@ -418,6 +422,7 @@ ManualSessionStats computeManualSessionStats({
   bool quietSettled = true,
   List<int>? hrCadenceSec,
   int? endSec,
+  List<(int, int)> pauses = const [],
 }) {
   if (hrTs.isEmpty || hrTs.length != hrBpm.length) {
     return const ManualSessionStats();
@@ -466,11 +471,14 @@ ManualSessionStats computeManualSessionStats({
   // as 12 minutes. Their seconds are carried across samples and a minute is
   // emitted per whole 60 s, so a span the window's end clipped to 90 s is
   // 1.5 minutes of the run, not 2. Dense samples keep their minute means.
+  final activeTs = pauses.isEmpty
+      ? wornTs
+      : [for (final t in wornTs) t - pausedSecIn(pauses, wornTs.first, t)];
   final perMin = spans == null
-      ? hrPerMinute(wornTs, worn)
+      ? hrPerMinute(activeTs, worn)
       : [
           ...hrPerMinute(
-            [for (var i = 0; i < worn.length; i++) if (caps![i] < 60) wornTs[i]],
+            [for (var i = 0; i < worn.length; i++) if (caps![i] < 60) activeTs[i]],
             [for (var i = 0; i < worn.length; i++) if (caps![i] < 60) worn[i]],
           ),
           ...sparseMinutes(worn, caps!, spans),

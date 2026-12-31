@@ -820,6 +820,30 @@ void main() {
       expect(s.zoneMinutes.fold<double>(0, (a, b) => a + b), closeTo(0.05, 1e-9));
     });
 
+    test('a pause across a minute boundary adds no strain minute', () {
+      // 2 min from a whole minute, paused 30-90 s: one active minute, not two.
+      const t0 = 1_699_999_980;
+      double? strain(List<int> secs, List<(int, int)> pauses) =>
+          computeManualSessionStats(
+            hrTs: [for (final s in secs) t0 + s],
+            hrBpm: List<int>.filled(secs.length, 160),
+            hrCadenceSec: List<int>.filled(secs.length, 1),
+            pauses: pauses,
+            profile: _profile,
+            hrMax: _hrMax,
+            restingHr: 55,
+            quietHrr: 0.2,
+          ).strain;
+      final minute = strain([for (var i = 0; i < 60; i++) i], const []);
+      expect(minute, greaterThan(0));
+      expect(
+          strain([
+            for (var i = 0; i < 30; i++) i,
+            for (var i = 90; i < 120; i++) i,
+          ], const [((t0 + 30) * 1000, (t0 + 90) * 1000)]),
+          minute);
+    });
+
     test('a window mixing minute HR and a 1 Hz strap weights each by its own source', () {
       // 20 minutes of wearable minute HR, then 10 minutes of a 1 Hz strap.
       final t = [for (var i = 0; i < 20; i++) i * 60, for (var i = 0; i < 600; i++) 1200 + i];
