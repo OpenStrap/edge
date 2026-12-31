@@ -152,7 +152,7 @@ import '../health/health_permission_status.dart';
 import '../health/phone_pedometer.dart';
 import '../import/held_noop_import.dart';
 import '../import/import_container.dart'
-    show ImportFormatException, ImportStorageException;
+    show ImportStorageException;
 import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
@@ -830,13 +830,20 @@ class AppState extends ChangeNotifier {
         resetGeneration: resetGen,
       );
     } on NoopPartialImportException catch (e) {
-      if (noProfile) await _holdImport(path, resetGen);
+      if (noProfile) {
+        await _holdImport(path, resetGen);
+        unawaited(_rescoreHeldImports());
+      }
       lastNoopImport = e.partial;
       bumpInsights();
       notifyListeners();
       rethrow;
     }
-    if (noProfile) await _holdImport(path, resetGen);
+    if (noProfile) {
+      await _holdImport(path, resetGen);
+      // The profile may have been saved while the import ran.
+      unawaited(_rescoreHeldImports());
+    }
     lastNoopImport = res;
     // The rows are durable — tell the screens that read them. Without this an
     // import landed days, sessions and journal rows into a database every live
@@ -859,24 +866,36 @@ class AppState extends ChangeNotifier {
   bool _rescoringHeld = false;
 
   /// Score the days imported before the profile existed again, now that it
-  /// does. A file is deleted only once its pass is through, so one cut short
-  /// by an app kill starts over at the next launch; the days it already
-  /// scored are then kept as they are.
+  /// does. A file is deleted only once all its days are scored: a pass cut
+  /// short by an app kill starts over at the next launch or resume, and one
+  /// that left days unscored is tried again later ([retryHeldLater]). The days
+  /// already scored are then kept as they are.
   Future<void> _rescoreHeldImports() async {
     if (_rescoringHeld || _background || _profile.sex == null) return;
     _rescoringHeld = true;
     final resetGen = ResetGate.generation;
     try {
-      for (final f in await heldNoopImports()) {
+      File? f;
+      while (!_background && (f = await nextHeldNoopImport()) != null) {
+        Object? failed;
         try {
-          await NoopImporter.importFile(f.path, _profile, _derive,
+          final res = await NoopImporter.importFile(f!.path, _profile, _derive,
               resetGeneration: resetGen);
-        } on ImportStorageException {
-          rethrow; // the disk is full, not the file bad: next launch
-        } on ImportFormatException catch (e) {
-          _log('[import] kept file is not readable any more: $e');
+          if (res.failedDates.isNotEmpty) failed = res.failedDates;
+        } on NoopPartialImportException catch (e) {
+          failed = e.cause;
+        } catch (e) {
+          failed = e;
         }
-        await f.delete();
+        if (ResetGate.changedSince(resetGen)) return; // the file went with it
+        if (failed != null) {
+          _log('[import] scoring with the new profile did not finish: $failed');
+        }
+        if (failed == null ||
+            !await retryHeldLater(f!,
+                counts: failed is! ImportStorageException)) {
+          await f!.delete();
+        }
         bumpInsights(); // see importNoopCsv
         notifyListeners();
       }
@@ -8738,8 +8757,13 @@ class AppState extends ChangeNotifier {
   }
 
   // ── session: drain history, go live, stay connected ──────────────────────────
-  Future<void> openSession({bool foreground = true}) =>
-      _sync.openSession(foreground: foreground);
+  Future<void> openSession({bool foreground = true}) {
+    final opened = _sync.openSession(foreground: foreground);
+    // A process the OS started in the background skipped this at launch. The
+    // call above has already lifted the background flag.
+    if (foreground) unawaited(_rescoreHeldImports());
+    return opened;
+  }
   Future<void> forceResync() => _sync.forceResync();
   Future<void> foregroundCatchUp() => _sync.foregroundCatchUp();
   Future<void> syncNow() => _sync.syncNow();

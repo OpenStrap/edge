@@ -1,7 +1,8 @@
 // A raw NOOP file imported before the profile exists is scored without strain
 // or calories, and its 1 Hz rows are not stored, so nothing can score those
 // days again. The file is kept here until the profile is saved
-// (AppState._rescoreHeldImports), and only then deleted.
+// (AppState._rescoreHeldImports), and only deleted once every day is scored or
+// its retries have run out.
 
 import 'dart:io';
 
@@ -46,6 +47,40 @@ Future<List<File>> heldNoopImports() async {
     await for (final e in dir.list())
       if (e is File && !e.path.endsWith('.part')) e,
   ];
+}
+
+/// `r<n>_` in front of the name: the file was put back by [retryHeldLater].
+final _retry = RegExp(r'^r(\d+)_');
+const _maxRetries = 4;
+
+int? _retriesOf(File f) =>
+    int.tryParse(_retry.firstMatch(p.basename(f.path))?.group(1) ?? '');
+
+/// The held file to score next, or null. One that was put back waits first
+/// (1 h, 4 h, 16 h, 64 h): these files are huge, and this is asked on every
+/// resume.
+Future<File?> nextHeldNoopImport() async {
+  for (final f in await heldNoopImports()) {
+    final n = _retriesOf(f);
+    if (n == null) return f;
+    final age = DateTime.now().difference(await f.lastModified()).abs();
+    if (age >= Duration(hours: 1 << (2 * n))) return f;
+  }
+  return null;
+}
+
+/// [f] still has days to score: keep it for a later pass. False when it has
+/// had its last retry. [counts] is false for a failure that says nothing
+/// about the file, such as a full disk.
+Future<bool> retryHeldLater(File f, {bool counts = true}) async {
+  final before = _retriesOf(f);
+  final n = before == null ? 0 : before + (counts ? 1 : 0);
+  if (n >= _maxRetries) return false;
+  final name = p.basename(f.path).replaceFirst(_retry, '');
+  // The time first: a kill in between only delays the next pass.
+  await f.setLastModified(DateTime.now());
+  await f.rename(p.join(p.dirname(f.path), 'r${n}_$name'));
+  return true;
 }
 
 /// Delete every held file, half copies included.

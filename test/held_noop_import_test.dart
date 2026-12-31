@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/import/held_noop_import.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -84,5 +85,68 @@ void main() {
     await csv.writeAsString('unix_s,stream,hr_bpm\n${start + 86400},hr,60\n');
     await app.importNoopCsv(csv.path);
     expect(await heldNoopImports(), isEmpty);
+  });
+
+  test('a day that failed to score keeps the file, and a resume tries again',
+      () async {
+    final start = DateTime(2026, 5, 6, 9).millisecondsSinceEpoch ~/ 1000;
+    final csv = File(p.join(tmp.path, 'raw-sensor.csv'));
+    await csv.writeAsString([
+      'unix_s,stream,hr_bpm',
+      for (var i = 0; i < 4 * 3600; i++) '${start + i},hr,${100 + i % 7}',
+    ].join('\n'));
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(() => DerivationEngine.debugFailImportStaging = false);
+    await app.importNoopCsv(csv.path);
+
+    Future<File> heldAs(String prefix) async {
+      for (var i = 0; i < 600; i++) {
+        final held = await heldNoopImports();
+        if (held.length == 1 && p.basename(held.single.path).startsWith(prefix)) {
+          return held.single;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      fail('no held file named $prefix*');
+    }
+
+    DerivationEngine.debugFailImportStaging = true;
+    await app.updateProfile({
+      'sex': 'm',
+      'age': 40,
+      'height_cm': 175.0,
+      'weight_kg': 70.0,
+      'resting_hr': 55,
+    });
+    final held = await heldAs('r0_');
+    expect(await LocalDb.metricValueOn('2026-05-06', 'calories'), isNull);
+    // Not again on every resume.
+    expect(await nextHeldNoopImport(), isNull);
+
+    DerivationEngine.debugFailImportStaging = false;
+    await held
+        .setLastModified(DateTime.now().subtract(const Duration(hours: 2)));
+    // A process started in the background gets to it once the app is opened.
+    await app.pauseForBackground();
+    await app.openSession();
+    for (var i = 0; i < 600 && (await heldNoopImports()).isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(await heldNoopImports(), isEmpty);
+    expect(await LocalDb.metricValueOn('2026-05-06', 'calories'), isNotNull);
+  });
+
+  test('retries end, and a full disk does not use them up', () async {
+    final f = File(p.join(tmp.path, 'held_imports', '9_raw-sensor.csv'));
+    await f.create(recursive: true);
+    Future<File> now() async => (await heldNoopImports()).single;
+    for (var i = 0; i < 4; i++) {
+      expect(await retryHeldLater(await now()), isTrue);
+      expect(await retryHeldLater(await now(), counts: false), isTrue);
+    }
+    expect(await retryHeldLater(await now()), isFalse);
+    await dropHeldNoopImports();
   });
 }
