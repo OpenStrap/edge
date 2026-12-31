@@ -284,7 +284,11 @@ class OffloadCheckpoint extends BandEvent {
 class BandNote extends BandEvent {
   final String key;
   final Object? value;
-  const BandNote(this.key, [this.value]);
+
+  /// When [value] was read (Unix seconds), for one out of the device's stored
+  /// history; 0 when that is not known. Null: read just now.
+  final int? atSec;
+  const BandNote(this.key, [this.value, this.atSec]);
 }
 
 /// Numbers the band computed ITSELF — its own RMSSD, its own sleep score.

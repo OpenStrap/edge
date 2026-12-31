@@ -329,9 +329,13 @@ class BandHost {
     }
     await _vendorWrites;
     _reading.value = null;
-    final battery = _batteryPct;
+    final battery = _batteryPct, readAt = _batteryAtSec;
     _batteryPct = null;
     if (battery != null &&
+        // A sync cut short ends on whatever the history held at that point: a
+        // low level from before a charge is not news.
+        (readAt == null ||
+            (_nowSeconds() - readAt).abs() <= kBatteryAlertMaxAgeSec) &&
         deviceId != LocalDb.kPrimaryDeviceId &&
         adapter.entry.category == DeviceCategory.wearable &&
         !ResetGate.changedSince(_resetGeneration)) {
@@ -346,6 +350,13 @@ class BandHost {
 
   /// The battery level a wearable's session ended on.
   int? _batteryPct;
+
+  /// When that level was read, as [BandNote.atSec] has it.
+  int? _batteryAtSec;
+
+  /// The oldest reading worth an alert. An Oura ring logs its level at least
+  /// about once an hour.
+  static const int kBatteryAlertMaxAgeSec = 2 * 3600;
 
   /// Says so when that level is low.
   @visibleForTesting
@@ -407,10 +418,11 @@ class BandHost {
           onLog('[${adapter.id}] checkpoint failed: $err');
         }).whenComplete(() => _checkpointsInFlight.remove(tracked));
         _checkpointsInFlight.add(tracked);
-      case BandNote(:final key, :final value):
+      case BandNote(:final key, :final value, :final atSec):
         if (key == 'battery' && value is int) {
           unawaited(LocalDb.setDeviceBattery(deviceId, value).catchError((_) {}));
           _batteryPct = value;
+          _batteryAtSec = atSec;
         }
         if (key == 'firmware' &&
             value is String &&

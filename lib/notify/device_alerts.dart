@@ -35,6 +35,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ble/adapters/_registry.dart' show kBandRegistry;
+import '../ble/hrs_link.dart' show HrsLink;
 import '../data/day_label.dart';
 import '../data/db.dart';
 import 'charge_alert_policy.dart';
@@ -147,15 +148,20 @@ class DeviceAlerts {
   /// carries. Both null for the band.
   final String? _wearableId, _wearableName;
 
+  /// Which of the wearables' cards is this one's.
+  final int _wearableCard;
+
   /// [_kLowArmedMask], one per wearable: a ring's drain must not spend the
   /// band's levels, nor the reverse.
   String get _maskKey =>
       _wearableId == null ? _kLowArmedMask : '$_kLowArmedMask.$_wearableId';
 
-  /// The card a low alert is posted under. One for every wearable.
+  /// The card a low alert is posted under: one per wearable, so that a watch
+  /// running low does not take away the ring's warning.
   int get _lowId => _wearableId == null
       ? NotificationService.idLowBattery
-      : NotificationService.idWearableLowBattery;
+      : NotificationService.idWearableLowBatteryBase +
+          _wearableCard % NotificationService.maxWearableCards;
 
   @visibleForTesting
   static const String debugLowArmedMaskKey = _kLowArmedMask;
@@ -221,17 +227,19 @@ class DeviceAlerts {
       {DeviceAlertSink? sink,
       DeviceAlertStore? store,
       @visibleForTesting DateTime Function()? now})
-      : this._(sink, store, now, null, null);
+      : this._(sink, store, now, null, null, 0);
 
   /// A paired wearable's low-battery alert, at the levels the user chose for
   /// the band and with its own memory of which ones it already gave.
   @visibleForTesting
   DeviceAlerts.wearable(String id, String name,
-      {DeviceAlertSink? sink, DeviceAlertStore? store, DateTime Function()? now})
-      : this._(sink, store, now, id, name);
+      {int card = 0,
+      DeviceAlertSink? sink, DeviceAlertStore? store, DateTime Function()? now})
+      : this._(sink, store, now, id, name, card);
 
   DeviceAlerts._(DeviceAlertSink? sink, DeviceAlertStore? store,
-      DateTime Function()? now, this._wearableId, this._wearableName)
+      DateTime Function()? now, this._wearableId, this._wearableName,
+      this._wearableCard)
       : _notes = sink ?? const _NotificationCenterSink(),
         _store = store ?? const _PrefsDeviceAlertStore(),
         _now = now ?? DateTime.now;
@@ -239,9 +247,12 @@ class DeviceAlerts {
   /// Wearable [id] ended a sync with its battery at [pct]. The LAST reading of
   /// the sync, never each one: a wearable's history replays the readings of
   /// the hours before, and a low one since charged is not news.
-  static Future<void> wearableSynced(String id, int pct) async {
+  static Future<void> wearableSynced(String id, int pct,
+      {@visibleForTesting DeviceAlertSink? sink,
+      @visibleForTesting DeviceAlertStore? store}) async {
     final row = await LocalDb.deviceRow(id);
-    if (row == null) return; // forgotten while it synced
+    // Forgotten while it synced, or being forgotten, which ended the sync.
+    if (row == null || HrsLink.isForgetting(id)) return;
     final label = (row['label'] as String?)?.trim() ?? '';
     final name = label.isNotEmpty
         ? label
@@ -250,7 +261,8 @@ class DeviceAlerts {
             .firstOrNull
             ?.label;
     if (name == null) return;
-    final alerts = DeviceAlerts.wearable(id, name)
+    final alerts = DeviceAlerts.wearable(id, name,
+        card: await LocalDb.deviceRowNumber(id) ?? 0, sink: sink, store: store)
       ..onDeviceState(batteryPct: pct.toDouble());
     await alerts._queue;
   }

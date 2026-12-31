@@ -126,7 +126,9 @@ class NotificationService {
   // ── Fixed ids: device alerts + scheduled reminders (disjoint low band) ───────
   static const int idLowBattery = 1001;
   static const int idCharging = 1002;
-  static const int idWearableLowBattery = 1003; // a paired ring or watch
+  /// One id per paired ring or watch, [maxWearableCards] of them.
+  static const int idWearableLowBatteryBase = 1100;
+  static const int maxWearableCards = 800;
   static const int idWindDown = 2002; // scheduled daily ("time to sleep")
   static const int idWeeklyRecap = 2003; // scheduled weekly
   static const int idJournalLog = 2004; // scheduled daily ("log your day")
