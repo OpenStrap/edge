@@ -293,12 +293,14 @@ class BreathingController {
     if (last == null || breathingNow().difference(last) > _breathingFrameStale) {
       return;
     }
+    final session = _breathingStartedAt;
     try {
       final res = await _repo()!.breathingCoherence(
         frames,
         pacedHz: breathingPattern.pacedHz,
       );
-      if (!breathingActive) return; // session ended while we awaited
+      // Session ended while we awaited, or the next one already began.
+      if (!breathingActive || _breathingStartedAt != session) return;
       breathingResult = res;
       _notify();
       final score = res['ok'] == true ? (res['score'] as num?)?.toDouble() : null;
