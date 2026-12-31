@@ -2149,7 +2149,14 @@ import 'vendor_sleep.dart';
 // readiness that reads them, can appear where they were blank. A night that
 // already had an HRV keeps its number. On the freeze fixtures only the stamps
 // move.
-const int kAlgoVersion = 162;
+// 162 → 163: WHOOP 5 walks counted by the band's own step counter now add
+// walking calories (`calories`, `calories_total`), and its ticks in minutes the
+// night scored asleep are no longer steps. `skin_temp_z` needs a spread of
+// 0.1 °C on every family that stores centi-degrees, not 0.01. `sdnn_window`
+// leaves out the over-counted windows the headline RMSSD already drops. A band
+// span partly inside a still phone hour keeps only its part outside it, so
+// `steps` can move on those days. Gen4 moves only through the last two.
+const int kAlgoVersion = 163;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
