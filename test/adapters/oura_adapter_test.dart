@@ -197,16 +197,56 @@ void main() {
         isTrue);
   });
 
+  test('a key refused on the second request is still a refused key', () async {
+    var asked = 0;
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      if (v.first == 0x2f && v[2] == 0x2b) {
+        return ++asked == 1 ? const [] : [_nonceReply];
+      }
+      if (v.first == 0x2f && v[2] == 0x2d) {
+        return [_frame(0x2f, _hex('2e01'))];
+      }
+      return const [];
+    }, tick: const Duration(milliseconds: 1));
+    expect(asked, 2);
+    expect(events.whereType<BandNote>().map((n) => n.key),
+        contains('oura_auth_refused'));
+  });
+
+  test('when the late first challenge turns up too, the newer one counts',
+      () async {
+    final late = _frame(0x2f, [0x2c, ...List<int>.filled(15, 7)]);
+    var asked = 0;
+    var proofs = 0;
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      if (v.first == 0x2f && v[2] == 0x2b) {
+        return ++asked == 1 ? const [] : [late, _nonceReply];
+      }
+      // The first proof answers the void challenge.
+      if (v.first == 0x2f && v[2] == 0x2d) {
+        return [++proofs == 1 ? _frame(0x2f, _hex('2e01')) : _authOk];
+      }
+      if (v.first == 0x10) return [_summary(0, 0)];
+      return const [];
+    }, tick: const Duration(milliseconds: 1));
+    expect((asked, proofs), (2, 2));
+    final notes = events.whereType<BandNote>().map((n) => n.key);
+    expect(notes, contains('oura_drain_ok'));
+    expect(notes, isNot(contains('oura_auth_refused')));
+  });
+
   test('an unanswered proof is not asked for again', () async {
     var asked = 0;
+    var proofs = 0;
     await _drive(_adapter(), (i, v) {
       if (v.first == 0x2f && v[2] == 0x2b) {
         asked++;
         return [_nonceReply];
       }
+      if (v.first == 0x2f && v[2] == 0x2d) proofs++;
       return const [];
     }, tick: const Duration(milliseconds: 1));
-    expect(asked, 1);
+    expect((asked, proofs), (1, 1));
   });
 
   test('every event frame reaches raw, decoded or not', () async {

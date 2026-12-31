@@ -295,12 +295,10 @@ class OuraAdapter extends BandAdapter {
       if (auth == _AuthOutcome.noChallenge) {
         // The first request can go unanswered on a link that is only just up;
         // asked again, the ring answers. Once only, and only while no
-        // challenge came: a second challenge would void the first one's
-        // answer. A refusal here may be the late first challenge's, so it is
-        // not reported as a wrong key.
+        // challenge came: a second challenge voids the first one, which
+        // [_authenticate] sorts out if both turn up after all.
         link.log('oura: asking for the challenge again.');
         auth = await _authenticate(link, inbox);
-        if (auth == _AuthOutcome.refused) auth = _AuthOutcome.silent;
       }
       if (auth != _AuthOutcome.ok) {
         if (auth == _AuthOutcome.refused) {
@@ -540,14 +538,28 @@ class OuraAdapter extends BandAdapter {
       link.log('oura: ring rejected auth (0x2f) as unsupported.');
       return _AuthOutcome.silent;
     }
-    final answer = ouraAuthResponse(key, ouraAuthNonce(challenge)!);
-    if (!await link.write(kOuraCommandChar, ouraCmdAuthenticate(answer))) {
-      return _AuthOutcome.silent;
+    var nonce = ouraAuthNonce(challenge)!;
+    OuraFrame? reply;
+    // Twice at most: when the first request's challenge came late, the one
+    // answered here is already void and its refusal says nothing about the
+    // key. The ring sent the newer challenge before that refusal (it had the
+    // request before the proof), so one that is there is answered instead,
+    // and a refusal with none is about the key.
+    for (var proof = 0; proof < 2; proof++) {
+      if (!await link.write(
+          kOuraCommandChar, ouraCmdAuthenticate(ouraAuthResponse(key, nonce)))) {
+        return _AuthOutcome.silent;
+      }
+      Uint8List? newer;
+      reply = (await inbox.firstWhere((r) {
+        newer = ouraAuthNonce(r.$2) ?? newer;
+        return ouraAuthResult(r.$2) != null || ouraIsUnsupported(r.$2, 0x2f);
+      }, replyTimeout))
+          ?.$2;
+      final next = newer;
+      if (next == null || reply == null || ouraAuthResult(reply) == 0) break;
+      nonce = next;
     }
-    final reply = (await inbox.firstWhere(
-            (r) => ouraAuthResult(r.$2) != null || ouraIsUnsupported(r.$2, 0x2f),
-            replyTimeout))
-        ?.$2;
     if (reply != null && ouraIsUnsupported(reply, 0x2f)) {
       link.log('oura: ring rejected auth (0x2f) as unsupported.');
       return _AuthOutcome.silent;
@@ -923,11 +935,11 @@ enum _AuthOutcome {
   /// The ring EXPLICITLY rejected the key (its own refusal frame).
   refused,
 
-  /// No answer, a refused write, a missing challenge: everything that is NOT
-  /// the ring's own verdict.
+  /// No answer or a refused write: everything that is NOT the ring's own
+  /// verdict, but for [noChallenge].
   silent,
 
-  /// [silent], and the ring never even sent a challenge: safe to ask again.
+  /// The ring sent no challenge to answer: safe to ask again.
   noChallenge,
 }
 
