@@ -169,6 +169,14 @@ void main() {
     // Out and back on one road: the far end stays.
     final back = routeShape([for (final (i, x) in [0.0, .01, .02, .01, .001].indexed) at(i, 0, x)]);
     expect(back.map((p) => p.dx), [0, .02, .001]);
+    // The same square over the dateline is the same square.
+    final over = routeShape([
+      for (final r in square)
+        at(r.seq, r.lat, r.lng + 179.995 > 180 ? r.lng - 180.005 : r.lng + 179.995),
+    ]);
+    expect(over.length, routeShape(square).length);
+    final xs = [for (final p in over) p.dx]..sort();
+    expect(xs.last - xs.first, closeTo(.01, 1e-6));
   });
 
   test('football and soccer are one sport everywhere', () {
