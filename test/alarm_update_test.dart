@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openstrap_edge/ble/ble_engine.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/integrations/hue.dart';
 import 'package:openstrap_edge/state/alarm_schedule.dart';
@@ -27,6 +28,22 @@ class _RejectFirst extends BleEngine {
     attempts.add(when);
     if (attempts.length == 1) return (armed: null, echoed: false);
     if (!retried.isCompleted) retried.complete();
+    return (armed: when, echoed: true);
+  }
+}
+
+class _Accepts extends BleEngine {
+  _Accepts() : super(onRecord: (_, _) async {}, onState: (_) {});
+  final attempts = <DateTime>[];
+  final armed = Completer<void>();
+  @override
+  Future<({DateTime? armed, bool echoed})> armAlarm(
+    DateTime when, {
+    int index = 0,
+    List<int>? haptics,
+  }) async {
+    attempts.add(when);
+    if (!armed.isCompleted) armed.complete();
     return (armed: when, echoed: true);
   }
 }
@@ -118,6 +135,34 @@ void main() {
     expect(band.attempts.last.hour, 7);
     await app.expireSpentOneTimeAlarms();
     expect(band.attempts, hasLength(2));
+  });
+
+  test('an alarm saved just after another rang is armed once the grace ends',
+      () async {
+    final band = _Accepts();
+    final app = AppState.forTesting(engine: band);
+    addTearDown(app.dispose);
+    // Went off 57 s ago, and the band has not reported it yet.
+    final rang = DateTime.now().subtract(const Duration(seconds: 57));
+    final next = DateTime.now().add(const Duration(minutes: 10));
+    await app.saveAlarm(AlarmItem(
+      id: 'rang',
+      hour: rang.hour,
+      minute: rang.minute,
+      weekdaysMask: kAlarmEveryDayMask,
+    ));
+    await prefs.setInt('alarm_epoch', rang.millisecondsSinceEpoch ~/ 1000);
+    app.device.connection = 'connected';
+    await app.saveAlarm(AlarmItem(
+      id: 'snooze',
+      hour: next.hour,
+      minute: next.minute,
+      onceDate: dayLabelOf(next),
+    ));
+    expect(band.attempts, isEmpty, reason: 'a slow band may still ring');
+    await band.armed.future.timeout(const Duration(seconds: 10));
+    expect(band.attempts.single,
+        DateTime(next.year, next.month, next.day, next.hour, next.minute));
   });
 
   test(

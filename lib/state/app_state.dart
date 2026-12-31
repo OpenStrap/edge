@@ -7355,10 +7355,18 @@ class AppState extends ChangeNotifier {
       _log('[alarm] retry could not reload the schedule: $e');
     }
     if (!isConnected || _resetOrDisposed(gen) || paired?.remoteId != owner) return;
-    _alarmRetry?.cancel();
-    if (_alarmRetryAttempt >= 12) return;
+    if (_alarmRetryAttempt >= 12) {
+      _alarmRetry?.cancel();
+      return;
+    }
     _alarmRetryAttempt++;
-    final delay = alarmExpiryRetryDelay(_alarmRetryAttempt);
+    _scheduleRearm(alarmExpiryRetryDelay(_alarmRetryAttempt), gen, owner,
+        firedEpoch: firedEpoch);
+  }
+
+  void _scheduleRearm(Duration delay, int gen, String? owner,
+      {int? firedEpoch}) {
+    _alarmRetry?.cancel();
     late final Timer timer;
     _alarmRetry = timer = Timer(delay, () {
       unawaited(_onceSerial((_) async {
@@ -7395,6 +7403,7 @@ class AppState extends ChangeNotifier {
   Future<bool> _armNextAlarmOccurrence(
       {int? firedEpoch, bool userSave = false}) async {
     if (!isConnected) return false;
+    final resetGen = ResetGate.generation;
     try {
       // A headless re-arm (background_sync.dart) can have rewritten
       // `alarm_epoch`/`alarm_epoch_confirmed` under this same live process
@@ -7423,16 +7432,35 @@ class AppState extends ChangeNotifier {
       // the write waits for its reply; the result then belongs to a band that
       // is no longer the paired one (see [_onArmed]).
       final armedFor = paired?.remoteId;
+      final armedEpoch = _savedAlarm ?? device.alarmEpoch;
+      final now = alarmRearmFrom(DateTime.now(), firedEpoch);
       final result = await armNextAlarm(
         engine: engine,
         alarms: _alarms,
-        currentArmedEpoch: _savedAlarm ?? device.alarmEpoch,
-        now: alarmRearmFrom(DateTime.now(), firedEpoch),
+        currentArmedEpoch: armedEpoch,
+        now: now,
         allowSkewGrace: firedEpoch == null,
         resend: userSave &&
             _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
       );
       if (result.failed) return false;
+      final held = result.epoch == null && !result.disabled && firedEpoch == null
+          ? armedEpochWithinSkewGrace(
+              connected: true, armedEpoch: armedEpoch, now: now)
+          : null;
+      if (held != null) {
+        // Left alone: the slot just passed and a slow band clock may still
+        // ring it. What the user just saved is armed once that grace is over,
+        // since event 57 may only come with a later sync. A sync pass in
+        // between keeps the pending timer.
+        if (userSave && !_resetOrDisposed(resetGen)) {
+          final graceEnd = DateTime.fromMillisecondsSinceEpoch(held * 1000)
+              .add(kAlarmSkewGrace);
+          _cancelAlarmRetry();
+          _scheduleRearm(graceEnd.difference(now), resetGen, armedFor);
+        }
+        return true;
+      }
       _cancelAlarmRetry();
       if (result.disabled) {
         // Every weekday got disabled since the last arm — the strap doesn't
