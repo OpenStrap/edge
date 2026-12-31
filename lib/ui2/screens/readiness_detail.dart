@@ -96,15 +96,17 @@ class ReadinessData {
     this.measuredLately = false,
   });
 
-  /// Off resting heart rate, the input any worn night yields. [series] scored
-  /// anywhere means the empty-history card is not drawn, so nothing is read.
+  /// Off time asleep, which every measured night has. Resting heart rate is
+  /// left out of a night under three hours, and that night was worn too.
+  /// [series] scored anywhere means the empty-history card is not drawn, so
+  /// nothing is read.
   static Future<bool> _measuredLately(
       LocalRepository repo, List<double?> series) async {
     if (series.any((v) => v != null)) return false;
     try {
-      final rhr = pointsOf(await repo.getChart('resting_hr'));
-      return denseDays(rhr, readinessCompositeMinBaseline)
-          .any((v) => v != null);
+      final asleep = pointsOf(await repo.getChart('tst'));
+      return denseDays(asleep, readinessCompositeMinBaseline)
+          .any((v) => v != null && v > 0);
     } catch (_) {
       // It decides one hint, so it never costs the page. Unknown counts as
       // worn: the hint must not be said to someone who did wear it.

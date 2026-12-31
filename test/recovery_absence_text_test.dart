@@ -27,10 +27,11 @@ Future<void> _show(WidgetTester t, ReadinessData d) async {
   await t.pumpAndSettle();
 }
 
-/// Serves resting heart rate [rhrDaysAgo] days back and no recovery at all.
+/// Serves one two-hour night [nightDaysAgo] days back: time asleep, but no
+/// resting heart rate, which a night that short never gets. No recovery at all.
 class _Repo extends LocalRepository {
-  final int? rhrDaysAgo;
-  _Repo(this.rhrDaysAgo);
+  final int? nightDaysAgo;
+  _Repo(this.nightDaysAgo);
 
   @override
   Future<Map<String, dynamic>> getToday() async => const {};
@@ -41,24 +42,24 @@ class _Repo extends LocalRepository {
   @override
   Future<Map<String, dynamic>> getChart(String metric,
       {int? from, int? to, Set<String> signals = const {}}) async {
-    final ago = rhrDaysAgo;
-    if (metric != 'resting_hr' || ago == null) return const {'points': []};
+    final ago = nightDaysAgo;
+    if (metric != 'tst' || ago == null) return const {'points': []};
     final n = DateTime.now();
     final noon = DateTime(n.year, n.month, n.day - ago, 12);
     return {
       'points': [
-        {'t': noon.millisecondsSinceEpoch ~/ 1000, 'v': 54},
+        {'t': noon.millisecondsSinceEpoch ~/ 1000, 'v': 120},
       ],
     };
   }
 }
 
-class _BrokenRhr extends _Repo {
-  _BrokenRhr() : super(null);
+class _BrokenSleep extends _Repo {
+  _BrokenSleep() : super(null);
   @override
   Future<Map<String, dynamic>> getChart(String metric,
           {int? from, int? to, Set<String> signals = const {}}) async =>
-      metric == 'resting_hr'
+      metric == 'tst'
           ? throw StateError('unreadable')
           : const {'points': []};
 }
@@ -124,7 +125,7 @@ void main() {
   // The morning before a sync has no diagnostic, so the nights come from the
   // stored series. Fourteen days is the baseline's own floor.
   for (final (ago, worn) in [(1, true), (13, true), (14, false), (null, false)]) {
-    test('last measured $ago days ago: measured lately is $worn', () async {
+    test('a short night $ago days ago: measured lately is $worn', () async {
       final repo = _Repo(ago);
       expect((await ReadinessData.load(repo)).measuredLately, worn);
       expect((await ReadinessData.loadForDay(repo, '2026-05-16')).measuredLately,
@@ -132,11 +133,11 @@ void main() {
     });
   }
 
-  // The resting heart rate only decides about one hint. Without it the page
+  // Time asleep only decides about one hint here. Without it the page
   // still loads, and does not tell anyone to wear a band they may have worn.
-  test('an unreadable resting heart rate costs the hint, not the page',
+  test('an unreadable sleep history costs the hint, not the page',
       () async {
-    final repo = _BrokenRhr();
+    final repo = _BrokenSleep();
     expect((await ReadinessData.load(repo)).measuredLately, isTrue);
     expect((await ReadinessData.loadForDay(repo, '2026-05-16')).measuredLately,
         isTrue);
