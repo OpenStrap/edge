@@ -11,6 +11,7 @@ import '../ble/ble_engine.dart';
 import '../ble/ble_state.dart' show SyncActivityWindow;
 import '../ble/ios_ble_restore.dart';
 import '../compute/derive_scheduler.dart';
+import '../data/day_label.dart';
 import '../data/db.dart';
 import '../data/models.dart';
 import '../sync/band_ownership.dart';
@@ -135,6 +136,13 @@ class SyncController {
   DateTime? _lastBackgroundHeavyAt;
   DateTime? _lastWakeWindowRefreshAt;
   bool background = false;
+
+  /// The live step counter was already started on the current link. A session
+  /// that reuses the link must not zero it again.
+  bool _liveSessionStarted = false;
+
+  /// Local day of the last heavy derive requested in the foreground.
+  String? _foregroundHeavyDay;
 
   static const Duration _backfillInterval = Duration(minutes: 10);
 
@@ -366,6 +374,8 @@ class SyncController {
       // sync for that night at all.
       //
       await _throttledWakeWindowRefresh();
+      // Same for an alarm the band did not take: this link can hold all night.
+      await _armNextAlarmOccurrence();
       _log('Periodic history refresh skipped — backgrounded; the engine\'s '
           'floored 15-min backfill owns the offload.');
       return;
@@ -385,6 +395,7 @@ class SyncController {
       if (report.records > 0) {
         _scheduler.markStoredData();
       }
+      await _armNextAlarmOccurrence();
     } catch (e) {
       _log('Periodic history refresh failed: $e');
     }
@@ -679,6 +690,7 @@ class SyncController {
       await IosBleRestore.setOwnsBand(true);
       if (!current()) return false;
       _log('===== PAIRING VERIFICATION =====');
+      _liveSessionStarted = false; // the host sees no link drop on a replacement
       final ready = await engine.connectToRemoteId(candidate.remoteId,
           generationHint: candidate.generation);
       if (!ready || !engine.isConnected || !current()) {
@@ -710,6 +722,34 @@ class SyncController {
         _setBusy(false);
       }
     }
+  }
+
+  void _requestHeavy() {
+    if (!background) _foregroundHeavyDay = todayLabel();
+    _scheduler.requestHeavy();
+  }
+
+  /// A light derive only covers today, so a link that stays up across midnight
+  /// needs one heavy pass per day to finish yesterday.
+  Future<void> _finalizePastDays() async {
+    try {
+      await _syncBurst; // one that was already running is still landing rows
+    } catch (_) {}
+    if (_isDisposed ||
+        background ||
+        !engine.isConnected ||
+        _foregroundHeavyDay == todayLabel()) {
+      return;
+    }
+    _requestHeavy();
+  }
+
+  /// Recover a killed session's steps, then zero the live counter, once per link.
+  Future<void> _startLiveSession() async {
+    if (_liveSessionStarted) return;
+    _liveSessionStarted = true;
+    await _recoverOrphanedLiveSession();
+    _resetLivePedometer();
   }
 
   Future<void> openSession({
@@ -779,12 +819,16 @@ class SyncController {
         // …and the background band prompt is dropped (the smart-wake window,
         // if open, keeps its own).
         unawaited(_refreshHighFreqWakeWindow());
+        // A time zone change or a refused SET is not fixed by a reconnect here.
+        unawaited(_armNextAlarmOccurrence());
         // FOREGROUND CATCH-UP: R24 drains on a ~15-min timer while backgrounded,
         // so "last data" can lag up to 15 min behind a healthy link. The user
         // just opened the app — pull the flash backlog now. Floored at 90 s
         // (BackfillTrigger.foreground) so rapid app switching can't hammer the
         // strap. Non-blocking; single-flight via _kickSyncBurst.
-        if (onBurst == null) unawaited(foregroundCatchUp());
+        if (onBurst == null) {
+          unawaited(foregroundCatchUp().then((_) => _finalizePastDays()));
+        }
         _startBackfillTimer();
         return;
       }
@@ -832,6 +876,7 @@ class SyncController {
       // link is not up (blocker, bond refusal, repair, quarantine…) and says so
       // through `engine.bandStatus`, which every surface renders. A second,
       // staler sentence stored beside it could only disagree with it.
+      if (!engine.isConnected) _liveSessionStarted = false;
       if (!await engine.connectToRemoteId(band.remoteId,
           generationHint: band.generation)) {
         _log('Session start: could not reach the band.');
@@ -861,8 +906,8 @@ class SyncController {
       // for this session, BEFORE live delivery starts. Arming live first
       // left a window where frames ingested during the
       // (awaited, I/O-bound) recovery were then wiped by _resetLivePedometer.
-      await _recoverOrphanedLiveSession();
-      _resetLivePedometer(); // fresh live step count for this connected session
+      // Not on a reused link: that would drop the steps counted so far.
+      await _startLiveSession();
       await engine.reconcileLiveStreams(); // the owners' intent, not full live
       final burst = _kickSyncBurst(kickFirst: false);
       onBurst?.call(burst);
@@ -879,7 +924,7 @@ class SyncController {
           await _armNextAlarmOccurrence();
           // The whole backlog landed → heavy foreground finalize (full sleep
           // staging + 24-h spectra over every stale day).
-          _scheduler.requestHeavy();
+          _requestHeavy();
           _notify();
         }).catchError((Object e) {
           _log('Background sync burst failed: $e');
@@ -1040,8 +1085,7 @@ class SyncController {
           // frames can land inside the await and would then be wiped.
           // Recover first, as openSession does: the new session's checkpoint
           // would overwrite a killed session's steps.
-          await _recoverOrphanedLiveSession();
-          _resetLivePedometer();
+          await _startLiveSession();
           await engine.reconcileLiveStreams();
           await engine.getBattery();
           await engine.getStrapName();
@@ -1079,7 +1123,7 @@ class SyncController {
                 _scheduler.markStoredData();
               } else {
                 if (background) _lastBackgroundHeavyAt = now;
-                _scheduler.requestHeavy();
+                _requestHeavy();
               }
               _notify();
             }).catchError((Object e) {
@@ -1191,6 +1235,7 @@ class SyncController {
         _notify();
       }
       _log('Foreground catch-up: ${report.records} records pulled.');
+      await _armNextAlarmOccurrence();
     } catch (e) {
       _log('Foreground catch-up sync failed: $e');
     }
@@ -1283,13 +1328,19 @@ class SyncController {
       }
     }
 
+    // The app can go to the background while this waits. Only a tap made there
+    // reclaims the foreground.
+    final tappedInBackground = background;
     Future<SyncReport>? opened;
     Future<void> recover({bool disconnect = false}) async {
       if (disconnect) {
         await _disconnectForRecovery();
         checkSession();
       }
-      await openSession(onBurst: (burst) => opened = burst);
+      await openSession(
+        foreground: !background || tappedInBackground,
+        onBurst: (burst) => opened = burst,
+      );
       await _busyFinished?.future;
       checkSession();
     }
@@ -1301,7 +1352,7 @@ class SyncController {
     try {
       await _busyFinished?.future;
       checkSession();
-      if (background || !engine.isConnected) {
+      if (!engine.isConnected || (background && tappedInBackground)) {
         await recover();
       } else {
         // A connected flag can outlive its GATT notifications.
@@ -1333,6 +1384,7 @@ class SyncController {
         _notify();
         _scheduler.markStoredData();
       }
+      unawaited(_armNextAlarmOccurrence());
       if (!report.complete) throw ManualSyncIncomplete(report);
       downloaded = true;
     } catch (e) {
@@ -1341,6 +1393,7 @@ class SyncController {
     } finally {
       await steps;
       if (finalize && !retired.isCompleted && !_isDisposed && !ResetGate.active) {
+        if (!background) _foregroundHeavyDay = todayLabel();
         // The outer manualSyncTimeout still bounds the entire request,
         // even if a long backfill keeps renewing the save's idle timeout.
         await _scheduler.requestHeavyAndWait(
@@ -1508,8 +1561,7 @@ class SyncController {
         // step checkpoint exists for, so recovery has to run on this path
         // too or those steps sit in prefs forever. Counters are fresh on a
         // cold launch, so there is nothing to double-count.
-        await _recoverOrphanedLiveSession();
-        _resetLivePedometer();
+        await _startLiveSession();
         // Apply the owners' intent to the fresh link: backgrounded owns
         // no live stream on either platform (see [_liveOwners]). On iOS
         // the band's HIGH_FREQ_SYNC prompt is what wakes the suspended
@@ -1518,6 +1570,7 @@ class SyncController {
         // prompt nothing would ever schedule this process again.
         await engine.reconcileLiveStreams();
         await _refreshHighFreqWakeWindow();
+        await _armNextAlarmOccurrence();
         _startBackfillTimer();
       } else {
         // Connect attempt didn't succeed on this background cold-launch —
@@ -1566,6 +1619,7 @@ class SyncController {
   /// The `connected -> disconnected` branch of `_onEngineState`: reconnect while
   /// a session is wanted, otherwise hand the foreground lease back.
   void onLinkDropped() {
+    _liveSessionStarted = false;
     if (_expectedDrop != null) {
       _expectedDrop = null;
       return;

@@ -6831,7 +6831,10 @@ class AppState extends ChangeNotifier {
     // Fire-and-forget: logging happens inside; pairing must never block on it.
     unawaited(AndroidBackground.associateCompanion(remoteId));
     notifyListeners();
-    await openSession();
+    // The user can leave during the connect; no second pause arrives after this.
+    await openSession(
+        foreground: WidgetsBinding.instance.lifecycleState !=
+            AppLifecycleState.paused);
   }
 
   // ── Android background keep-alive (battery-optimization exemption) ──────────

@@ -404,6 +404,42 @@ void main() {
         'lease-',
       ]);
     }));
+
+    test('a resume that reuses the link keeps the live step count',
+        _rigCase((r, timers) async {
+      await r.openAndSettle();
+      await r.c.openSession(); // notification shade: no pause came first
+      await until(() => r.trace.contains('sched.heavy'));
+      expect(r.engine.count('reconcile'), 1);
+      expect(r.trace, isNot(contains('recover')));
+      expect(r.trace, isNot(contains('resetPedometer')));
+
+      r.engine.link = false;
+      r.trace.clear();
+      await r.c.openSession();
+      expect(r.engine.count('resetPedometer'), 1, reason: 'a new link starts at 0');
+      await until(() => r.trace.contains('sched.heavy'));
+    }));
+
+    test('a resume on a live link re-arms the alarm, and finishes past days once',
+        _rigCase((r, timers) async {
+      await r.c.pauseForBackground();
+      await r.c.startBackgroundSession();
+      r.trace.clear();
+      await r.c.openSession();
+      await until(() => r.trace.contains('sched.heavy'));
+      expect(r.engine.count('connect'), 0);
+      expect(r.trace, contains('alarm'));
+      expect(r.trace.indexOf('sched.heavy'),
+          greaterThan(r.trace.indexOf('sched.stored')));
+
+      await r.c.pauseForBackground();
+      r.trace.clear();
+      await r.c.openSession();
+      await until(() => r.trace.contains('sched.stored'));
+      await pumpEventQueue();
+      expect(r.trace, isNot(contains('sched.heavy')), reason: 'once per day');
+    }));
   });
 
   group('the band lease against connect and disconnect', () {
@@ -512,6 +548,7 @@ void main() {
         'resetPedometer',
         'reconcile',
         'wake',
+        'alarm',
       ]);
       expect(timers.activePeriodic(kBackfillEvery), hasLength(1));
       expect(timers.activePeriodic(kSuperviseEvery), hasLength(1));
@@ -676,8 +713,25 @@ void main() {
         'requestForegroundSync',
         'runSync:180',
         'sched.stored',
+        'alarm',
         'sched.heavy',
       ]);
+    }));
+
+    test('leaving the app while a sync waits for the connect keeps it backgrounded',
+        _rigCase((r, timers) async {
+      final gate = r.engine.nextConnectGate = Completer<void>();
+      final open = r.c.openSession();
+      await until(() => r.engine.count('connect') == 1);
+      final sync = r.c.syncNow();
+      await pumpEventQueue();
+      await r.c.pauseForBackground();
+      r.trace.clear();
+      gate.complete();
+      await Future.wait([open, sync]);
+      expect(r.c.background, isTrue);
+      expect(r.trace, isNot(contains('setBackground:false')));
+      expect(r.engine.count('connect'), 0, reason: 'the live link is reused');
     }));
 
     test('an observation listener re-enters the accepted manual request',
@@ -899,20 +953,22 @@ void main() {
       r.c.background = true;
       tick.fire();
       await until(() => r.logged('Periodic history refresh skipped — backgrounded'));
-      expect(r.trace, ['wake']);
+      expect(r.trace, ['wake', 'alarm']);
       r.trace.clear();
       tick.fire();
       await until(() => r.logs.where((l) =>
           l.contains('Periodic history refresh skipped — backgrounded')).length == 2);
-      expect(r.trace, isEmpty, reason: 'the re-plan is throttled to 25 minutes');
+      expect(r.trace, ['alarm'], reason: 'the re-plan is throttled to 25 minutes');
+      r.trace.clear();
 
       r.c.background = false;
       tick.fire();
-      await until(() => r.trace.contains('sched.stored'));
+      await until(() => r.trace.contains('alarm'));
       expect(r.trace, [
         'requestHistorySync',
         'runSync:180',
         'sched.stored',
+        'alarm',
       ], reason: 'the foreground tick shares the 25-minute re-plan throttle');
       expect(r.logged('Periodic backlog check: 3 records (complete).'), isTrue);
     }));
