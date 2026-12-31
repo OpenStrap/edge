@@ -247,6 +247,30 @@ void main() {
       expect(r.strap, 4);
     });
 
+    test('a band span partly voided by a still hour gives the phone back only '
+        'the time it still covers', () {
+      final r = resolveDaySteps([
+        _phone(9 * _h, 10 * _h, 0),
+        _phone(10 * _h, 11 * _h, 1500),
+        _band(9 * _h, 11 * _h, 2400), // 20 spm across both hours
+      ]);
+      // The still hour voids 1200; the other 1200 all fall in the hour the
+      // phone counted 1500, so the day is 1500, not 2100.
+      expect(r.total, 1500);
+      expect(r.strap, 1200);
+      expect(r.spans.first.startTs, _t0 + 10 * _h,
+          reason: 'nothing is drawn over the still hour');
+    });
+
+    test('a still hour in the middle of a band span leaves both ends', () {
+      final r = resolveDaySteps([
+        _phone(10 * _h, 11 * _h, 0),
+        _band(9 * _h, 12 * _h, 1800),
+      ]);
+      expect(r.spans.map((s) => (s.startTs - _t0, s.endTs - _t0, s.steps)),
+          [(9 * _h, 10 * _h, 600), (11 * _h, 12 * _h, 600)]);
+    });
+
     test('no confirmed-still hour anywhere leaves the ladder untouched', () {
       final r = resolveDaySteps([
         _band(9 * _h, 9 * _h + 600, 30), // 30/10min = 180 spm, real gait
