@@ -107,13 +107,14 @@ int _otherSleepMin(Object? periods) {
 
   final newOnset = nearest(onset, bed);
   // The picked wake is the first occurrence of `up` after the onset (the
-  // measured instant when the clock is untouched and still follows it), never
-  // the occurrence nearest the old wake: after an overlong live tap that put
-  // the wake a day late and stored a 32 h window.
+  // measured instant when the clock is untouched and still follows it by less
+  // than a day), never the occurrence nearest the old wake: after an overlong
+  // live tap that put the wake a day late and stored a 32 h window.
   var newWake = wake;
   if (!(wake.hour == up.hour &&
       wake.minute == up.minute &&
-      wake.isAfter(newOnset))) {
+      wake.isAfter(newOnset) &&
+      wake.difference(newOnset) < const Duration(hours: 24))) {
     newWake = newOnset;
     for (var k = 0; !newWake.isAfter(newOnset); k++) {
       newWake = DateTime(newOnset.year, newOnset.month, newOnset.day + k,
