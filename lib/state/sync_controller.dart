@@ -181,7 +181,9 @@ class SyncController {
       // Android: ensure the Edge Tracking foreground service is up (idempotent) so the
       // process + live connection survive backgrounding. The service IS the keep-alive.
       // Not with nothing to keep alive: its notification would never go away.
-      if (_needsKeepAlive()) EdgeTracking.start();
+      // `busy` with no band is a first pairing in progress; connectForPairing
+      // stops the service again if that fails.
+      if (busy || _needsKeepAlive()) EdgeTracking.start();
       return;
     }
     if (!Platform.isIOS) return;
@@ -720,6 +722,10 @@ class SyncController {
         }
       } finally {
         _setBusy(false);
+        // A pause during a first pairing started it (see pauseForBackground).
+        if (!confirmed && !_needsKeepAlive()) {
+          unawaited(EdgeTracking.stop());
+        }
       }
     }
   }
