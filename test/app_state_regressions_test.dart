@@ -990,6 +990,25 @@ void main() {
       expect(derives, 1, reason: 'HRR is read off the tail once it is banked');
     });
 
+    test('with nothing paired, the background service is needed only for the '
+        'workout and its tail', () async {
+      await Prefs.ensureLoaded();
+      final app = connected(150);
+      addTearDown(app.dispose);
+      addTearDown(LiveDraft.clear);
+      app.strapTailFor = const Duration(milliseconds: 500);
+      expect(app.needsKeepAlive, isFalse);
+      app.startWorkout(type: 'other');
+      expect(app.needsKeepAlive, isTrue);
+      backdate(app, const Duration(minutes: 2));
+      await app.stopWorkout();
+      expect(app.needsKeepAlive, isTrue, reason: 'the tail still records');
+      for (var i = 0; i < 100 && app.strapTailRunning; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(app.needsKeepAlive, isFalse);
+    });
+
     test('a workout deleted inside its tail disarms at once', () async {
       await Prefs.ensureLoaded();
       final app = connected(150);

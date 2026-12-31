@@ -2232,6 +2232,35 @@ void main() {
       expect(handed!.rounds.first.workSec, 2);
     });
 
+    testWidgets('a run whose recorder never got a fix finishes with no '
+        'distance, not 0 km', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+
+      ActivityResult? handed;
+      await tester.pumpWidget(_frame(
+          liveFor(activityByName('running')!,
+              weightKg: 72.4,
+              host: ActivityHost(
+                  feed: () => const LiveFeed(distanceKm: 0, gpsActive: true),
+                  onFinish: (draft) async {
+                    handed = draft;
+                    return draft;
+                  })),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+
+      expect(handed!.distanceKm, isNull);
+    });
+
     testWidgets('a failed save keeps the draft until a retry lands',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);

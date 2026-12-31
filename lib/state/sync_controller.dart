@@ -67,6 +67,7 @@ class SyncController {
     required Future<void> Function() armNextAlarmOccurrence,
     required void Function() resetActivityReviewAttempts,
     required Future<void> Function() refreshActivityReviews,
+    required bool Function() needsKeepAlive,
   })  : _engine = engine,
         _paired = paired,
         _log = log,
@@ -84,7 +85,8 @@ class SyncController {
         _refreshHighFreqWakeWindow = refreshHighFreqWakeWindow,
         _armNextAlarmOccurrence = armNextAlarmOccurrence,
         _resetActivityReviewAttempts = resetActivityReviewAttempts,
-        _refreshActivityReviews = refreshActivityReviews;
+        _refreshActivityReviews = refreshActivityReviews,
+        _needsKeepAlive = needsKeepAlive;
 
   final BleEngine Function() _engine;
   BleEngine get engine => _engine();
@@ -109,6 +111,7 @@ class SyncController {
   final Future<void> Function() _armNextAlarmOccurrence;
   final void Function() _resetActivityReviewAttempts;
   final Future<void> Function() _refreshActivityReviews;
+  final bool Function() _needsKeepAlive;
 
   int? lastRecTs;
 
@@ -169,7 +172,8 @@ class SyncController {
     if (Platform.isAndroid) {
       // Android: ensure the Edge Tracking foreground service is up (idempotent) so the
       // process + live connection survive backgrounding. The service IS the keep-alive.
-      EdgeTracking.start();
+      // Not with nothing to keep alive: its notification would never go away.
+      if (_needsKeepAlive()) EdgeTracking.start();
       return;
     }
     if (!Platform.isIOS) return;

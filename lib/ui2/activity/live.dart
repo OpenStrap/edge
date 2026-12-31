@@ -1596,7 +1596,8 @@ ActivityResult _baseResult(
       // same before and after it is stored.
       steps: feed.steps,
       route: feed.route,
-      distanceKm: feed.distanceKm,
+      // A recorder that never held a path measured no distance: absent, not 0.
+      distanceKm: feed.points.length < 2 ? null : feed.distanceKm,
       strength: strength,
       lapSecs: lapSecs,
       poolLengthM: poolLengthM,

@@ -50,7 +50,7 @@ import '../ble/live_step_runs.dart';
 import '../ble/ble_state.dart'
     show AlarmConfirmation, AlarmEffect, BleUnavailableException, LiveStreamOwners;
 import '../ble/ios_ble_restore.dart';
-import '../ble/scale_presence.dart' show ScalePresenceWatcher;
+import '../ble/scale_presence.dart' show ScalePresenceWatcher, kAutoSyncAdapters;
 import '../ble/session_link.dart' show SessionLink;
 import '../ble/colmi_link.dart' show ColmiLink;
 import '../ble/coros_link.dart' show CorosLink;
@@ -431,6 +431,7 @@ class AppState extends ChangeNotifier {
     buzz: () => engine.buzz(),
     repo: () => repo,
     hostDisposed: () => _disposed,
+    needsKeepAlive: () => needsKeepAlive,
     liveSensor: () {
       final from = liveHrDeviceId;
       if (from == null) return null;
@@ -574,6 +575,7 @@ class AppState extends ChangeNotifier {
     resetActivityReviewAttempts: () =>
         _deriveCoordinator.resetActivityReviewAttempts(),
     refreshActivityReviews: () => refreshActivityReviews(retry: true),
+    needsKeepAlive: () => needsKeepAlive,
   );
 
   int? get _lastRecTs => _sync.lastRecTs;
@@ -598,6 +600,16 @@ class AppState extends ChangeNotifier {
   /// this; the ones that mean "the band" (its session, alarm, battery, find)
   /// keep [isPaired]. A flag-off wearable is not a source (rule R6).
   bool get hasSource => isPaired || _wearableSource;
+
+  /// Whether Android's foreground service has work with the app in the
+  /// background: a source, a live workout or its sensors' tail, the phone's
+  /// step counter, or a paired scale to listen for.
+  bool get needsKeepAlive =>
+      hasSource ||
+      activeWorkout != null ||
+      _workoutController.strapTailRunning ||
+      phoneStepsEnabled ||
+      _sensors.any((r) => kAutoSyncAdapters.contains(r['adapter_id']));
 
   /// The active wearable's adapter id (`pebble`, …), or null with none.
   /// Cached with [_wearableSource]; Home's first-week card reads it so it
