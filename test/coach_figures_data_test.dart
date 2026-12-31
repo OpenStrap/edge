@@ -9,6 +9,12 @@ Widget _wrap(Map<String, dynamic> spec) => MaterialApp(
       home: Scaffold(body: SingleChildScrollView(child: CoachFigure(spec: spec))),
     );
 
+List<T> _painters<T>(WidgetTester t) => t
+    .widgetList<CustomPaint>(find.byType(CustomPaint))
+    .map((w) => w.painter)
+    .whereType<T>()
+    .toList();
+
 void main() {
   testWidgets('an all-null lane does not hand its name to the next', (t) async {
     await t.pumpWidget(_wrap({
@@ -67,5 +73,51 @@ void main() {
     expect(painter.weeks, [
       [0, null, 1],
     ]);
+  });
+
+  testWidgets('sleep nobody recorded is a gap, not awake', (t) async {
+    for (final hole in [
+      [
+        {'start': 3600, 'end': 7200, 'stage': 'unobserved'},
+      ],
+      <Map<String, Object>>[],
+    ]) {
+      await t.pumpWidget(_wrap({
+        'type': 'hypnogram',
+        'segments': [
+          {'start': 0, 'end': 3600, 'stage': 'deep'},
+          ...hole,
+          {'start': 7200, 'end': 10800, 'stage': 'wake'},
+        ],
+      }));
+      final drawn = _painters<Hypnogram>(t);
+      expect(drawn, hasLength(2));
+      expect(drawn.first.stages.toSet(), {SleepStage.deep});
+      expect(drawn.last.stages.toSet(), {SleepStage.awake});
+      expect(drawn.last.stages.length, closeTo(160, 1));
+    }
+  });
+
+  testWidgets('bars draw every series on one axis, with a legend', (t) async {
+    await t.pumpWidget(_wrap({
+      'type': 'bar',
+      'series': [
+        {'name': 'Deep', 'values': [60, 70]},
+        {'name': 'REM', 'values': [90, 110]},
+      ],
+    }));
+    final drawn = _painters<Bars>(t);
+    expect([for (final b in drawn) b.d.nonNulls.toList()], [
+      [60, 70],
+      [90, 110],
+    ]);
+    // No slot holds two bars.
+    for (var i = 0; i < drawn.first.d.length; i++) {
+      expect(drawn.where((b) => b.d[i] != null).length, lessThan(2));
+    }
+    expect(drawn.first.axis!.max, greaterThanOrEqualTo(110));
+    expect(drawn.first.axis, same(drawn.last.axis));
+    expect(find.text('Deep'), findsOneWidget);
+    expect(find.text('REM'), findsOneWidget);
   });
 }

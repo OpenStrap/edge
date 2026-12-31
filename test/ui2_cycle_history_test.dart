@@ -186,6 +186,39 @@ CycleData _threeCycles() {
 }
 
 void _screen() {
+  testWidgets('identical gaps predict one date, not a range to itself', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ListView(
+            children: const [
+              CycleTab(
+                data: CycleData(
+                  enabled: true,
+                  cycleDay: 26,
+                  daysUntilNext: 3,
+                  medianLength: 28,
+                  predictedNext: '2026-01-05',
+                  predictedFrom: '2026-01-05',
+                  predictedTo: '2026-01-05',
+                  gapN: 2,
+                  logs: [
+                    {'date': '2025-12-08', 'kind': 'start'},
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('Next period, expected around'), findsOneWidget);
+    expect(find.text('in 3 days'), findsOneWidget);
+  });
+
   group('across your cycles', () {
     testWidgets('opens from the tab and builds with no store above it', (
       t,

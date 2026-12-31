@@ -562,7 +562,8 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   Widget _prediction(BuildContext c, P p, CycleData d) {
     final l = AppLocalizations.of(c);
     final from = d.predictedFrom, to = d.predictedTo;
-    final ranged = from != null && to != null;
+    // Identical gaps have no spread, so both ends are the same day.
+    final ranged = from != null && to != null && from != to;
     final due = _parse(d.predictedNext!);
     final headline = ranged
         ? '${_short(from, l)} – ${_short(to, l)}'
@@ -610,6 +611,9 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
       final days = d.daysUntilNext?.round();
       return '${_lead(l, days)}${l?.cycleFromOneMeasuredGap ?? 'from your one measured gap, which cannot show how '
           'much your own cycle varies'}';
+    }
+    if (d.predictedFrom == d.predictedTo) {
+      return _lead(l, d.daysUntilNext?.round()).replaceFirst(RegExp(r' · $'), '');
     }
     // Offsets off the SAME `days_until_next` the point case uses, never a
     // second read of the clock: the repo already resolved "today" once, and a

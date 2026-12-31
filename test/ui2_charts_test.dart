@@ -382,6 +382,16 @@ void main() {
       Bars([50.0], Colors.red).paint(auto, size);
       expect(auto.rrects.first.outerRect.height, closeTo(100, 1));
     });
+
+    test('bars grow from zero on an axis that goes below it', () {
+      const signed = AxisSpec(min: -10, max: 10, format: axisInt);
+      final rec = _Rec();
+      Bars(const [-10.0, 0.0, 5.0], Colors.red, axis: signed).paint(rec, size);
+      final [low, zero, high] = [for (final r in rec.rrects) r.outerRect];
+      expect((low.top, low.bottom), (50, 100));
+      expect((zero.top, zero.bottom), (48, 50));
+      expect((high.top, high.bottom), (25, 50));
+    });
   });
 
   // ── THE AXIS-LESS PATH ──────────────────────────────────────────────────

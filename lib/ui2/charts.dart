@@ -500,7 +500,8 @@ class Bars extends CustomPainter implements GuidePlot {
   final int highlight;
   final double t;
 
-  /// The shared scale, measured from [AxisSpec.min] as the baseline. Without
+  /// The shared scale. Bars start at zero, or at [AxisSpec.min] when that is
+  /// above zero, and a negative value hangs below the baseline. Without
   /// it every bar chart normalises to its OWN tallest bar, so a 40-minute week
   /// and a 400-minute week draw the identical picture.
   final AxisSpec? axis;
@@ -556,6 +557,9 @@ class Bars extends CustomPainter implements GuidePlot {
       }
       if (mx <= 0) return;
     }
+    // Zero clamps to the canvas floor on an axis that does not go below it.
+    final zero = a?.t(0) ?? 0.0;
+    final base = s.height * (1 - zero);
     final bw = s.width / v.length;
     // An aggregated axis can no longer address the caller's index, so the
     // highlight is dropped rather than pointed at the wrong bar.
@@ -563,15 +567,19 @@ class Bars extends CustomPainter implements GuidePlot {
     for (var i = 0; i < v.length; i++) {
       final value = v[i];
       if (value == null || !value.isFinite) continue;
-      final h = (a == null ? value / mx : a.t(value)) * s.height * t.clamp(0, 1);
+      final h = (a == null ? value / mx : a.t(value) - zero) *
+          s.height *
+          t.clamp(0, 1);
       if (!h.isFinite) continue;
       // A 2pt floor so a near-zero bar is still visible — grown DOWN from its
       // own top, or the bar hangs below the canvas floor and a zero and a
       // tiny value draw identically.
-      final bh = max(h, 2.0);
+      final below = a != null && h < 0;
+      final bh = max(below ? -h : h, 2.0);
+      final top = below ? base : max(0.0, base - bh);
       cv.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(i * bw + bw * .2, s.height - bh, bw * .6, bh),
+          Rect.fromLTWH(i * bw + bw * .2, top, bw * .6, bh),
           const Radius.circular(3),
         ),
         Paint()
@@ -1211,6 +1219,30 @@ class Hypnogram extends CustomPainter implements GuidePlot {
   final P p;
 
   Hypnogram(this.stages, this.p, {this.t = 1});
+
+  /// The night split into stretches we watched and holes we did not:
+  /// `(stages, columns)`, where a null stage list is time the band was not
+  /// recording and is drawn as NOTHING.
+  ///
+  /// A gap is the only honest mark for "not a measurement". There is no fifth
+  /// lane and there should not be one — a lane is a stage, and this is the
+  /// absence of one.
+  static List<(List<SleepStage>?, int)> runs(List<SleepStage?> st) {
+    final out = <(List<SleepStage>?, int)>[];
+    var i = 0;
+    while (i < st.length) {
+      var j = i;
+      while (j + 1 < st.length && (st[j + 1] == null) == (st[i] == null)) {
+        j++;
+      }
+      out.add(st[i] == null
+          ? (null, j - i + 1)
+          : (st.sublist(i, j + 1).cast<SleepStage>(), j - i + 1),
+      );
+      i = j + 1;
+    }
+    return out;
+  }
 
   static const pigment = <SleepStage, Color>{
     SleepStage.awake: C.orange,

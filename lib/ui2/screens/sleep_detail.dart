@@ -1904,30 +1904,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return parts.isEmpty ? null : parts.join(' ');
   }
 
-  /// The night split into stretches we watched and holes we did not:
-  /// `(stages, columns)`, where a null stage list is time the band was not
-  /// recording and is drawn as NOTHING.
-  ///
-  /// A gap is the only honest mark for "not a measurement". There is no fifth
-  /// lane and there should not be one — a lane is a stage, and this is the
-  /// absence of one.
-  static List<(List<SleepStage>?, int)> _runs(List<SleepStage?> st) {
-    final out = <(List<SleepStage>?, int)>[];
-    var i = 0;
-    while (i < st.length) {
-      var j = i;
-      while (j + 1 < st.length && (st[j + 1] == null) == (st[i] == null)) {
-        j++;
-      }
-      out.add(st[i] == null
-          ? (null, j - i + 1)
-          : (st.sublist(i, j + 1).cast<SleepStage>(), j - i + 1),
-      );
-      i = j + 1;
-    }
-    return out;
-  }
-
   /// A [Scrubber], not a drag gesture: what matters is where the pointer IS,
   /// and the 44 pt tap rule does not apply to a continuous readout. What DOES
   /// apply is that the readout has to exist without a pointer — [Scrubber]
@@ -1976,7 +1952,7 @@ builder: (c, _, _) => Scrubber(
             // Every painter gets the same height, so the four lanes stay on the
             // same four lines across the whole night.
             Row(children: [
-              for (final (st, cols) in _runs(stages))
+              for (final (st, cols) in Hypnogram.runs(stages))
                 Expanded(
                   flex: cols,
                   child: st == null
