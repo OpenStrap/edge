@@ -34,7 +34,9 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ble/adapters/_registry.dart' show kBandRegistry;
 import '../data/day_label.dart';
+import '../data/db.dart';
 import 'charge_alert_policy.dart';
 import 'notification_center.dart';
 import 'notification_event.dart';
@@ -141,6 +143,20 @@ class DeviceAlerts {
   /// drain over (see [_restore]) and no longer written.
   static const String _kLowArmedMask = 'device_alerts.low_armed_mask';
 
+  /// The paired wearable these alerts are about, and the name its alert
+  /// carries. Both null for the band.
+  final String? _wearableId, _wearableName;
+
+  /// [_kLowArmedMask], one per wearable: a ring's drain must not spend the
+  /// band's levels, nor the reverse.
+  String get _maskKey =>
+      _wearableId == null ? _kLowArmedMask : '$_kLowArmedMask.$_wearableId';
+
+  /// The card a low alert is posted under. One for every wearable.
+  int get _lowId => _wearableId == null
+      ? NotificationService.idLowBattery
+      : NotificationService.idWearableLowBattery;
+
   @visibleForTesting
   static const String debugLowArmedMaskKey = _kLowArmedMask;
   @visibleForTesting
@@ -205,9 +221,39 @@ class DeviceAlerts {
       {DeviceAlertSink? sink,
       DeviceAlertStore? store,
       @visibleForTesting DateTime Function()? now})
+      : this._(sink, store, now, null, null);
+
+  /// A paired wearable's low-battery alert, at the levels the user chose for
+  /// the band and with its own memory of which ones it already gave.
+  @visibleForTesting
+  DeviceAlerts.wearable(String id, String name,
+      {DeviceAlertSink? sink, DeviceAlertStore? store, DateTime Function()? now})
+      : this._(sink, store, now, id, name);
+
+  DeviceAlerts._(DeviceAlertSink? sink, DeviceAlertStore? store,
+      DateTime Function()? now, this._wearableId, this._wearableName)
       : _notes = sink ?? const _NotificationCenterSink(),
         _store = store ?? const _PrefsDeviceAlertStore(),
         _now = now ?? DateTime.now;
+
+  /// Wearable [id] ended a sync with its battery at [pct]. The LAST reading of
+  /// the sync, never each one: a wearable's history replays the readings of
+  /// the hours before, and a low one since charged is not news.
+  static Future<void> wearableSynced(String id, int pct) async {
+    final row = await LocalDb.deviceRow(id);
+    if (row == null) return; // forgotten while it synced
+    final label = (row['label'] as String?)?.trim() ?? '';
+    final name = label.isNotEmpty
+        ? label
+        : kBandRegistry
+            .where((e) => e.id == row['adapter_id'])
+            .firstOrNull
+            ?.label;
+    if (name == null) return;
+    final alerts = DeviceAlerts.wearable(id, name)
+      ..onDeviceState(batteryPct: pct.toDouble());
+    await alerts._queue;
+  }
 
   /// Completes when all queued alert work has settled. Tests only.
   @visibleForTesting
@@ -221,9 +267,11 @@ class DeviceAlerts {
     try {
       final eventTs = await _store.readInt(_kLastChargeTs);
       final wallSec = await _store.readInt(_kLastChargeWall);
-      final armedMask = await _store.readInt(_kLowArmedMask);
+      final armedMask = await _store.readInt(_maskKey);
       final legacyArmed =
-          armedMask == null ? await _store.readInt(_kLowArmed) : null;
+          armedMask == null && _wearableId == null
+              ? await _store.readInt(_kLowArmed)
+              : null;
       _chargeShownDay = await _store.readInt(_kChargeShownDay);
       // Assigned together so the identity pair is never half-applied by a read
       // that throws part-way. (With the read order above the dangerous
@@ -287,7 +335,7 @@ class DeviceAlerts {
       _onChargerForLow = null;
       _lowDroppedSec = null;
       _armedMask = _allArmed;
-      await _io(() => _store.writeInt(_kLowArmedMask, _allArmed));
+      await _io(() => _store.writeInt(_maskKey, _allArmed));
     }).catchError((_) {});
   }
 
@@ -442,7 +490,7 @@ class DeviceAlerts {
     // plug-in that is only in memory when the process dies is lost for good,
     // because the same plug-in is deduplicated after a restart.
     if (armedMask != armedBefore) {
-      await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
+      await _io(() => _store.writeInt(_maskKey, armedMask));
     }
     if (cancelChargingCard) {
       await _io(() => _notes.cancel(NotificationService.idCharging));
@@ -483,13 +531,13 @@ class DeviceAlerts {
       // Persist the disarm BEFORE showing: the key below is unique per call, so
       // the latch is the only guard and a kill between show and the write at
       // the bottom would re-alert on restart.
-      await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
+      await _io(() => _store.writeInt(_maskKey, armedMask));
       // `replace` clears the previous level's card first. Band alerts are
       // posted with onlyAlertOnce, so on Android a 15% alert that only
       // REPLACED a 30% card still in the tray would arrive without sound or
       // vibration. Not cancelled here: a refused alert must leave it up.
       final dropped = await _showWasDropped(() => _notes.show(_event(
-            osId: NotificationService.idLowBattery,
+            osId: _lowId,
             // The percentage alone is not unique within a day: charge past the
             // re-arm level, drain again, and the first reading below threshold
             // can be the same integer, which FiredKeyStore would swallow (and
@@ -497,10 +545,12 @@ class DeviceAlerts {
             // already limits this to once per drain, so the fire time (micros,
             // so two drains in one test second still differ) is a safe
             // identity for THIS drain.
-            kind: 'band_low:${batteryPct!.round()}:'
+            kind: '${_wearableId == null ? 'band' : 'wearable'}_low:'
+                '${batteryPct!.round()}:'
                 '${DateTime.now().microsecondsSinceEpoch}',
             title: 'Low battery',
-            body: 'Your band is at ${batteryPct.round()}%. Charge it soon.',
+            body: '${_wearableName ?? 'Your band'} is at '
+                '${batteryPct.round()}%. Charge it soon.',
           ), replace: true));
       if (dropped) {
         // The shared gate refused it — quiet hours, the device category off, no
@@ -514,7 +564,7 @@ class DeviceAlerts {
         _lowDroppedSec = nowSec;
         armedMask |= crossedMask;
         _armedMask = armedMask;
-        await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
+        await _io(() => _store.writeInt(_maskKey, armedMask));
       }
     }
   }

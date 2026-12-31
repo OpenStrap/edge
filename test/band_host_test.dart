@@ -461,6 +461,48 @@ void main() {
       expect(host.sessionFailed, isTrue);
     });
   });
+
+  test('a wearable\'s session reports the last battery level it read, once',
+      () async {
+    final was = BandHost.onWearableBattery;
+    final seen = <(String, int)>[];
+    BandHost.onWearableBattery = (id, pct) async => seen.add((id, pct));
+    addTearDown(() => BandHost.onWearableBattery = was);
+
+    // Its history replays older readings: 9 % was hours ago, before a charge.
+    final host =
+        BandHost(adapter: _BatteryAdapter(const [9, 80]), deviceId: 'ring-1');
+    await host.run(ReplayBandLink());
+    expect(seen, isEmpty);
+    await host.stop();
+    await host.stop();
+    expect(seen, [('ring-1', 80)]);
+
+    final none =
+        BandHost(adapter: _BatteryAdapter(const []), deviceId: 'ring-1');
+    await none.run(ReplayBandLink());
+    await none.stop();
+    expect(seen, hasLength(1));
+  });
+}
+
+/// A wearable that reports battery [levels], oldest first.
+class _BatteryAdapter extends BandAdapter {
+  final List<int> levels;
+  _BatteryAdapter(this.levels);
+
+  @override
+  BandEntry get entry => kPebble;
+
+  @override
+  Map<InputSignal, Duration> get signals => const {};
+
+  @override
+  Stream<BandEvent> run(BandLink link) async* {
+    for (final v in levels) {
+      yield BandNote('battery', v);
+    }
+  }
 }
 
 /// Minimal adapter for the checkpoint-contract tests: one batch with one

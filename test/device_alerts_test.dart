@@ -929,4 +929,56 @@ void main() {
       expect(keys, hasLength(sink.events.length));
     });
   });
+
+  group('a paired wearable', () {
+    late _FakeSink sink;
+    late _FakeStore store;
+
+    setUp(() {
+      sink = _FakeSink();
+      store = _FakeStore();
+    });
+
+    // One instance per sync, as production makes them: only the store remembers.
+    Future<void> synced(int pct, {String id = 'oura-1'}) async {
+      final a = DeviceAlerts.wearable(id, 'Oura Ring 4',
+          sink: sink, store: store)
+        ..onDeviceState(batteryPct: pct.toDouble());
+      await a.settled;
+    }
+
+    test('is named, once per level, and again after a charge', () async {
+      await synced(60);
+      expect(sink.events, isEmpty);
+      await synced(14);
+      expect(sink.events.single.body, 'Oura Ring 4 is at 14%. Charge it soon.');
+      expect(sink.events.single.osId, NotificationService.idWearableLowBattery);
+      await synced(13);
+      expect(sink.events, hasLength(1));
+      await synced(90);
+      await synced(12);
+      expect(sink.events, hasLength(2));
+    });
+
+    test('and the band do not spend each other\'s levels', () async {
+      await synced(4);
+      final band = DeviceAlerts(sink: sink, store: store)
+        ..onDeviceState(batteryPct: 4, charging: false);
+      await band.settled;
+      await synced(4, id: 'garmin-1');
+      expect(sink.events, hasLength(3));
+      expect(sink.countOf(NotificationService.idLowBattery), 1);
+    });
+
+    test('is asked again at the next sync when quiet hours refused it',
+        () async {
+      final quiet = _DroppingSink();
+      final a = DeviceAlerts.wearable('oura-1', 'Oura Ring 4',
+          sink: quiet, store: store)
+        ..onDeviceState(batteryPct: 10);
+      await a.settled;
+      await synced(10);
+      expect(sink.events, hasLength(1));
+    });
+  });
 }

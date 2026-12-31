@@ -7709,6 +7709,17 @@
       }
     }
   },
+  "notifWearableLowBatteryBody": "{name}: заряд {percent}%. Скоро потребуется зарядка.",
+  "@notifWearableLowBatteryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "notifLowBatteryBody": "Заряд браслета {percent}%. Скоро зарядите его.",
   "@notifLowBatteryBody": {
     "placeholders": {

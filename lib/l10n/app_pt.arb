@@ -2744,6 +2744,7 @@
   "notifRecoveryReadyBody": "Recuperação {score}.",
   "notifRecoveryReadySleptBody": "Recuperação {score}, dormiu {hours}h {minutes}min.",
   "notifStepGoalBody": "Você chegou a cerca de {steps} passos, igual ou acima da sua meta de {goal}.",
+  "notifWearableLowBatteryBody": "{name} está em {percent}%. Carregue em breve.",
   "notifLowBatteryBody": "Sua pulseira está com {percent}%. Carregue logo.",
   "settingsBedtimeGuardRowTitle": "Vigia da hora de dormir",
   "settingsBedtimeGuardRowSub": "Vibra se sua frequência cardíaca ficar de 15 a 44 bpm acima do repouso por 10 minutos, a qualquer momento nas 3 horas depois da sua hora habitual de dormir. Não durante treinos. Usa só a frequência cardíaca. Precisa do app aberto e da pulseira conectada. No máximo dois alertas por noite.",

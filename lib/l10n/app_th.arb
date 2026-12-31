@@ -15382,6 +15382,7 @@
       }
     }
   },
+  "notifWearableLowBatteryBody": "{name} เหลือ {percent}% ควรชาร์จเร็ว ๆ นี้",
   "notifLowBatteryBody": "แบตเตอรี่สายรัดเหลือ {percent}% ควรชาร์จเร็ว ๆ นี้",
   "@notifLowBatteryBody": {
     "description": "OS notification body when the band's battery is low.",

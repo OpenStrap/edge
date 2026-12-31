@@ -30,10 +30,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier, visibleForTesting;
 
 import '../../data/db.dart';
 import '../../data/models.dart';
+import '../../notify/device_alerts.dart';
 import '../../sync/reset_gate.dart';
 import '../night_stream.dart' show kNightStreamNote;
 import '../sensor_firmware.dart';
@@ -328,8 +329,28 @@ class BandHost {
     }
     await _vendorWrites;
     _reading.value = null;
+    final battery = _batteryPct;
+    _batteryPct = null;
+    if (battery != null &&
+        deviceId != LocalDb.kPrimaryDeviceId &&
+        adapter.entry.category == DeviceCategory.wearable &&
+        !ResetGate.changedSince(_resetGeneration)) {
+      try {
+        await onWearableBattery(deviceId, battery);
+      } catch (e) {
+        onLog('[${adapter.id}] battery alert skipped: $e');
+      }
+    }
     await _pokeDerive();
   }
+
+  /// The battery level a wearable's session ended on.
+  int? _batteryPct;
+
+  /// Says so when that level is low.
+  @visibleForTesting
+  static Future<void> Function(String deviceId, int pct) onWearableBattery =
+      DeviceAlerts.wearableSynced;
 
   /// Commit what the session has banked and have it derived, with the session
   /// still running: a night's stream follows the history it fetched. False
@@ -389,6 +410,7 @@ class BandHost {
       case BandNote(:final key, :final value):
         if (key == 'battery' && value is int) {
           unawaited(LocalDb.setDeviceBattery(deviceId, value).catchError((_) {}));
+          _batteryPct = value;
         }
         if (key == 'firmware' &&
             value is String &&
