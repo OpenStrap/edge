@@ -1,0 +1,88 @@
+// Welcome comes before the profile step, so a raw NOOP history imported there
+// used to be scored with no profile and locked: no strain or calories, ever.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/import/held_noop_import.dart';
+import 'package:openstrap_edge/state/app_state.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _Paths extends PathProviderPlatform {
+  _Paths(this.root);
+  final String root;
+  @override
+  Future<String?> getApplicationSupportPath() async => root;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+  @override
+  Future<String?> getTemporaryPath() async => root;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tmp;
+
+  setUpAll(() async {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+    LocalDb.dbName = 'held_noop_import_test.db';
+    await databaseFactory.deleteDatabase(
+        p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+    tmp = await Directory.systemTemp.createTemp('held_noop_test');
+    PathProviderPlatform.instance = _Paths(tmp.path);
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  tearDownAll(() async {
+    await LocalDb.close();
+    await databaseFactory.deleteDatabase(
+        p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+    await tmp.delete(recursive: true);
+  });
+
+  test('history imported before the profile is scored again once it is saved',
+      () async {
+    final start = DateTime(2026, 4, 29, 9).millisecondsSinceEpoch ~/ 1000;
+    final csv = File(p.join(tmp.path, 'raw-sensor.csv'));
+    await csv.writeAsString([
+      'unix_s,stream,hr_bpm',
+      for (var i = 0; i < 4 * 3600; i++) '${start + i},hr,${100 + i % 7}',
+    ].join('\n'));
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+
+    expect(await app.importNoopCsv(csv.path), 1);
+    await csv.delete(); // as the picker's copy is
+    expect(await LocalDb.metricValueOn('2026-04-29', 'calories'), isNull);
+    expect(await heldNoopImports(), hasLength(1));
+
+    // Cycle tracking is written first on that screen: not the profile yet.
+    await app.updateProfile({'track_cycle': false});
+    await app.updateProfile({
+      'sex': 'm',
+      'age': 40,
+      'height_cm': 175.0,
+      'weight_kg': 70.0,
+      'resting_hr': 55, // no night in this fixture to read one from
+    });
+    for (var i = 0; i < 600 && (await heldNoopImports()).isNotEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    expect(await heldNoopImports(), isEmpty);
+    expect(await LocalDb.metricValueOn('2026-04-29', 'calories'), isNotNull);
+    final row = await LocalDb.dayResult('2026-04-29');
+    expect(jsonDecode(row!['payload_json'] as String),
+        isNot(contains('import_no_profile')));
+
+    // With a profile there is nothing to score again.
+    await csv.writeAsString('unix_s,stream,hr_bpm\n${start + 86400},hr,60\n');
+    await app.importNoopCsv(csv.path);
+    expect(await heldNoopImports(), isEmpty);
+  });
+}

@@ -150,6 +150,9 @@ import '../health/auto_workout_import.dart';
 import '../health/health_export.dart';
 import '../health/health_permission_status.dart';
 import '../health/phone_pedometer.dart';
+import '../import/held_noop_import.dart';
+import '../import/import_container.dart'
+    show ImportFormatException, ImportStorageException;
 import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
@@ -813,6 +816,10 @@ class AppState extends ChangeNotifier {
     void Function(int days)? onProgress,
     int? resetGeneration,
   }) async {
+    final resetGen = resetGeneration ?? ResetGate.generation;
+    // Welcome comes before the profile step: these days are scored without
+    // one now, and again once it is saved.
+    final noProfile = _profile.sex == null;
     final NoopImportResult res;
     try {
       res = await NoopImporter.importFile(
@@ -820,14 +827,16 @@ class AppState extends ChangeNotifier {
         _profile,
         _derive,
         onProgress: onProgress,
-        resetGeneration: resetGeneration,
+        resetGeneration: resetGen,
       );
     } on NoopPartialImportException catch (e) {
+      if (noProfile) await _holdImport(path, resetGen);
       lastNoopImport = e.partial;
       bumpInsights();
       notifyListeners();
       rethrow;
     }
+    if (noProfile) await _holdImport(path, resetGen);
     lastNoopImport = res;
     // The rows are durable — tell the screens that read them. Without this an
     // import landed days, sessions and journal rows into a database every live
@@ -836,6 +845,46 @@ class AppState extends ChangeNotifier {
     bumpInsights();
     notifyListeners();
     return res.days;
+  }
+
+  Future<void> _holdImport(String path, int resetGen) async {
+    try {
+      await holdNoopImport(path, resetGeneration: resetGen);
+    } catch (e) {
+      // No room for the copy: the import itself landed and stands.
+      _log('[import] could not keep the file for the profile step: $e');
+    }
+  }
+
+  bool _rescoringHeld = false;
+
+  /// Score the days imported before the profile existed again, now that it
+  /// does. A file is deleted only once its pass is through, so one cut short
+  /// by an app kill starts over at the next launch; the days it already
+  /// scored are then kept as they are.
+  Future<void> _rescoreHeldImports() async {
+    if (_rescoringHeld || _background || _profile.sex == null) return;
+    _rescoringHeld = true;
+    final resetGen = ResetGate.generation;
+    try {
+      for (final f in await heldNoopImports()) {
+        try {
+          await NoopImporter.importFile(f.path, _profile, _derive,
+              resetGeneration: resetGen);
+        } on ImportStorageException {
+          rethrow; // the disk is full, not the file bad: next launch
+        } on ImportFormatException catch (e) {
+          _log('[import] kept file is not readable any more: $e');
+        }
+        await f.delete();
+        bumpInsights(); // see importNoopCsv
+        notifyListeners();
+      }
+    } catch (e) {
+      _log('[import] scoring with the new profile did not finish: $e');
+    } finally {
+      _rescoringHeld = false;
+    }
   }
 
   /// The most recent NOOP import, so the import screen can report what the
@@ -913,6 +962,7 @@ class AppState extends ChangeNotifier {
     FavoriteActivities.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
+    unawaited(_rescoreHeldImports()); // the backup may have brought a profile
     final prefs = await SharedPreferences.getInstance();
     CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
     await gestureSettings.bootstrap();
@@ -1831,6 +1881,9 @@ class AppState extends ChangeNotifier {
     if (fields.containsKey('sex') && fields['sex'] != sexBefore) {
       unawaited(syncExerciseClips());
     }
+    if (sexBefore == null && merged['sex'] != null) {
+      unawaited(_rescoreHeldImports());
+    }
     return user!;
   }
 
@@ -2240,6 +2293,11 @@ class AppState extends ChangeNotifier {
       await purgeSharedHealthCopies();
       // Map tiles of the workout routes, cached beside them.
       await clearTileCache();
+      try {
+        await dropHeldNoopImports();
+      } catch (e) {
+        _log('[reset] held import delete failed: $e');
+      }
       // The sync log too, which an issue report attaches.
       logLines.clear();
       await FileLog.clear();
@@ -4775,6 +4833,8 @@ class AppState extends ChangeNotifier {
     unawaited(notificationRelay.bootstrap());
     // DB integrity check — see _checkSchemaHealth doc. Best-effort, non-blocking.
     unawaited(_checkSchemaHealth());
+    // A pass the last run did not finish.
+    unawaited(_rescoreHeldImports());
     // Rehydrate/finalize any workout left `status='live'` by a killed previous
     // run (issue: "can't stop workout, only delete"). Best-effort, non-blocking.
     unawaited(_reconcileOrphanedLiveWorkout());

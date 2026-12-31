@@ -7474,7 +7474,7 @@ class DerivationEngine {
         final existing = await LocalDb.dayResult(day.date);
         if (LocalDb.isMeasuredDayRow(existing) &&
             !importReachesFurther(existing, dataNowSec,
-                incomplete: incomplete)) {
+                incomplete: incomplete, hasProfile: profile.sex != null)) {
           _log('import day ${day.date} kept (already measured on this device)');
           onDayKept?.call(day.date);
           continue;
@@ -8609,6 +8609,7 @@ class DerivationEngine {
     var effectiveFinalized = finalized;
     var effectivePartial = !secondHalfOk;
     var importIncomplete = _importIncomplete;
+    var importNoProfile = profile.sex == null;
     if (!secondHalfOk) {
       final existing = await LocalDb.dayResult(day.date);
       final prev =
@@ -8616,6 +8617,7 @@ class DerivationEngine {
       // The repair of a damaged import did not finish, so the same file must
       // be able to try again.
       if (prev?['import_incomplete'] == true) importIncomplete = true;
+      if (prev?['import_no_profile'] == true) importNoProfile = true;
       if (existing != null && _isRealDayResult(existing)) {
         if (prev != null) {
           final sleepMoved = sleepWindowChanged(prev, bundle);
@@ -8721,6 +8723,8 @@ class DerivationEngine {
         if (forceFinalize && suppliedSubstrate) 'import_snapshot': true,
         if (forceFinalize && suppliedSubstrate && importIncomplete)
           'import_incomplete': true,
+        if (forceFinalize && suppliedSubstrate && importNoProfile)
+          'import_no_profile': true,
       }),
       windowJson: jsonEncode(
         ((day.sleepJson['window'] as Map?) ?? const {}).cast<String, dynamic>(),
@@ -9138,6 +9142,7 @@ class DerivationEngine {
           e.key == 'wear_edge_sec' ||
           e.key == 'import_snapshot' ||
           e.key == 'import_incomplete' ||
+          e.key == 'import_no_profile' ||
           // Written beside `max_hr_used`, which is always fresh: absent there
           // says that one is the age estimate.
           e.key == 'max_hr_source') {
@@ -9966,19 +9971,24 @@ class DerivationEngine {
   /// further and keeps the row. A band-derived row never carries the marker.
   ///
   /// A row from a damaged file (`import_incomplete`) also yields to a readable
-  /// one reaching at least as far, but not to another [incomplete] one.
+  /// one reaching at least as far, but not to another [incomplete] one. One
+  /// scored before the profile was set (`import_no_profile`) yields to an
+  /// import that [hasProfile], unless that one is the more damaged copy.
   @visibleForTesting
   static bool importReachesFurther(Map<String, dynamic>? row, int edgeSec,
-      {bool incomplete = false}) {
+      {bool incomplete = false, bool hasProfile = false}) {
     if (row == null) return false;
     final p = _decodeBundle(row['payload_json']);
     if (p == null || p['import_snapshot'] != true) return false;
     final prevEdge = (p['data_edge_sec'] as num?)?.toInt();
     if (prevEdge == null) return false;
-    return edgeSec > prevEdge ||
-        (!incomplete &&
-            p['import_incomplete'] == true &&
-            edgeSec >= prevEdge);
+    if (edgeSec > prevEdge) return true;
+    if (edgeSec < prevEdge) return false;
+    final wasIncomplete = p['import_incomplete'] == true;
+    return (!incomplete && wasIncomplete) ||
+        (hasProfile &&
+            p['import_no_profile'] == true &&
+            (!incomplete || wasIncomplete));
   }
 
   /// One `day_result` row as a cross-day input record, with the per-day

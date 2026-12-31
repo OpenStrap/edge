@@ -2444,16 +2444,10 @@ class LocalRepositoryImpl extends LocalRepository {
     // #448: every derive writes today's readiness, partial night or not, and a
     // held night has no pin yet. Leave today's point out while getToday holds
     // it back, or the chart plots the number the ring above it refuses.
-    String? heldDay;
-    if (key == 'readiness') {
-      final fresh = await _freshness('today');
-      final recheckAt = (fresh?['overnight_recheck_at'] as num?)?.toInt();
-      if (recheckAt != null &&
-          _nowSec() < recheckAt &&
-          fresh?['today_day']?.toString() == _todayLocalLabel()) {
-        heldDay = _todayLocalLabel();
-      }
-    }
+    final nightHeld = await _nightHeld();
+    final fresh = nightHeld ? await _freshness('today') : null;
+    final heldDay =
+        key == 'readiness' && nightHeld ? _todayLocalLabel() : null;
 
     // ONE read of metric_series_version, two consumers. `_algoBreaks` used to
     // fetch it privately; `coverage_devices` rides on the same rows because it
@@ -2502,6 +2496,10 @@ class LocalRepositoryImpl extends LocalRepository {
                   : stored[d],
             },
       ],
+      // Today's night while it is still settling, in Home's own words for it.
+      // The point above stays: a night's screen that is about today shows it
+      // marked, and one about history leaves it out.
+      'night_state': fresh?['recovery_state'],
       // L4 — THE DENOMINATOR. Worn minutes for the same days, so a long trend
       // can be read against how much of it was actually measured instead of
       // being an attendance chart wearing a physiology label. Deliberately

@@ -59,6 +59,39 @@ void main() {
     });
   }
 
+  testWidgets('an unfinished night is marked, and kept out of history',
+      (t) async {
+    final now = DateTime.now();
+    int noon(int back) =>
+        DateTime(now.year, now.month, now.day - back, 12)
+            .millisecondsSinceEpoch ~/
+        1000;
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: MetricDetail('resting_hr',
+          data: MetricData(
+            series: [
+              for (var i = 20; i > 0; i--) (t: noon(i), v: 50.0),
+              (t: noon(0), v: 71.0),
+            ],
+            daysAvailable: 21,
+            nightState: 'provisional',
+          )),
+    ));
+    await t.pumpAndSettle();
+    expect(find.text('Today · Finishing up'), findsOneWidget);
+    expect(find.text('71'), findsOneWidget,
+        reason: 'only the figure, not the highest of the normal range');
+
+    await t.tap(find.text('7 days'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('71'), findsNothing);
+    expect(find.textContaining('6 of 7 days'), findsOneWidget);
+  });
+
   testWidgets('hrv with no band: the chart needs beats, not more nights',
       (t) async {
     final app = AppState.forTesting();
