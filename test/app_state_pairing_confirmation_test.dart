@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/sync/background_sync.dart' show rearmHeadlessAlarm;
@@ -813,6 +814,29 @@ void main() {
 
     // WHY: MG's saved ECG remains available while its radio is absent.
     // catches: resetting pairedIsMaverick on a failed replacement rollback.
+    test('a replacement that fails after the user left stays in the background',
+        syncCase((rig, timers) async {
+      final binding = TestWidgetsFlutterBinding.instance;
+      addTearDown(() =>
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+      rig.engine.connectScript.add(false);
+      rig.engine.connectHook = () async {
+        rig.engine.connectHook = null; // only the candidate's connect
+        for (final s in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          binding.handleAppLifecycleStateChanged(s);
+        }
+        rig.app.pauseForBackground();
+      };
+      await expectLater(rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+          throwsA(isA<Exception>()));
+      expect(rig.app.paired?.remoteId, kRemoteId);
+      expect(rig.engine.only('setBackground').last, 'setBackground:true');
+    }));
+
     test('failed replacement restores the absent old MG identity',
         syncCase((rig, timers) async {
       rig.app.pairedIsMaverick = true;

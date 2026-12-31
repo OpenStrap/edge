@@ -11,7 +11,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     show AndroidFlutterLocalNotificationsPlugin;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -23,6 +26,7 @@ import 'package:openstrap_edge/compute/hr_max.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/health/health_export.dart';
+import 'package:openstrap_edge/integrations/hue.dart';
 import 'package:openstrap_edge/notify/notification_center.dart';
 import 'package:openstrap_edge/notify/notification_event.dart';
 import 'package:openstrap_edge/notify/notification_service.dart';
@@ -33,6 +37,7 @@ import 'package:openstrap_edge/state/sync_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/sync/sync_policy.dart' show ClockRef;
 
 import 'support/app_state_workout_harness.dart' show backdate;
@@ -671,6 +676,87 @@ void main() {
 
       expect(cancelled, contains(NotificationService.idAlarmNightCheck));
     });
+  });
+
+  test('a reminder pass during a reset arms and cancels nothing', () async {
+    const ch = MethodChannel('dexterous.com/flutter/local_notifications');
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+
+    await app.refreshAiReminders();
+    await app.armHabitReminders();
+    expect(calls, isNotEmpty, reason: 'a normal pass reaches the plugin');
+
+    ResetGate.enter();
+    addTearDown(ResetGate.leave);
+    calls.clear();
+    await app.refreshAiReminders();
+    expect(calls, isEmpty);
+  });
+
+  test('a sunrise is asked for again after a failure or a cancel', () async {
+    const ch = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    FlutterSecureStorage.setMockInitialValues(
+        {'hue.bridge': '{"ip":"192.0.2.1","user":"u","fp":"x"}'});
+    SharedPreferences.setMockInitialValues({'hue_room': '1'});
+    var reachable = false;
+    var posts = 0;
+    HueBridge.testClient = MockClient((r) async {
+      if (!reachable) throw http.ClientException('no route');
+      if (r.method == 'GET') {
+        return http.Response('{"localtime":"2000-01-01T00:00:00"}', 200);
+      }
+      if (r.method == 'POST') {
+        posts++;
+        return http.Response('[{"success":{"id":"9"}}]', 200);
+      }
+      return http.Response('[{"success":"gone"}]', 200);
+    });
+    addTearDown(() => HueBridge.testClient = null);
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 100));
+
+    final app = AppState.forTesting(engine: _ArmRecordingEngine());
+    addTearDown(app.dispose);
+    app.device.connection = 'connected';
+    final day = DateTime.now().add(const Duration(days: 2)).weekday - 1;
+    Future<bool> set(bool on) =>
+        app.setScheduleDay(weekday: day, hour: 7, minute: 0, enabled: on);
+    await app.disableAllAlarms();
+    await set(true);
+    await settle();
+    expect(posts, 0);
+
+    reachable = true;
+    await set(true); // the band already holds it
+    await settle();
+    expect(posts, 1, reason: 'the first try never reached the bridge');
+    await set(true);
+    await settle();
+    expect(posts, 1, reason: 'once per alarm');
+
+    app.device.connection = 'disconnected';
+    await set(false);
+    await set(true);
+    await settle();
+    app.device.connection = 'connected';
+    await set(true);
+    await settle();
+    expect(posts, 2, reason: 'the bridge dropped it when the alarm went off');
   });
 
   test('a late event 56 after a relaunch still confirms the earlier arm',

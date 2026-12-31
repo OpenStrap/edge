@@ -609,7 +609,10 @@ class AppState extends ChangeNotifier {
       activeWorkout != null ||
       _workoutController.strapTailRunning ||
       phoneStepsEnabled ||
-      _sensors.any((r) => kAutoSyncAdapters.contains(r['adapter_id']));
+      // A restored row has no handle until it is paired again.
+      _sensors.any((r) =>
+          kAutoSyncAdapters.contains(r['adapter_id']) &&
+          ((r['remote_id'] as String?) ?? '').isNotEmpty);
 
   /// The active wearable's adapter id (`pebble`, …), or null with none.
   /// Cached with [_wearableSource]; Home's first-week card reads it so it
@@ -1038,6 +1041,12 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       importRollupError ??= '$e';
       _importSetupFailed = true; // a re-analysis does not redo these reads
+    }
+    // Restored sensor rows and the heart-rate order fire no row event.
+    try {
+      await refreshSensors();
+    } catch (e) {
+      _log('[import] sensor refresh failed: $e');
     }
     bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
     notifyListeners();
@@ -2233,6 +2242,11 @@ class AppState extends ChangeNotifier {
       // may stop the reset short of [signOut]: the primary band is still
       // connected and still draining, and only the end of this method
       // disconnects it.
+      // Passes already running finish first, or they arm again after the
+      // cancel. A pass that starts from here on arms nothing: the gate is up.
+      // Both catch their own errors.
+      await _ensureRemindersScheduled();
+      await armHabitReminders();
       try {
         await NotificationService.instance.cancelAll();
         focusTimer.confirmClearedByReset();
@@ -2313,7 +2327,7 @@ class AppState extends ChangeNotifier {
       // process would otherwise arm the deleted schedule on the new band.
       _cancelAlarmRetry();
       _schedule = fillDefaultAlarmSchedule(const []);
-      _alarms = const []; // before the settings signal: its locale reload runs a reminder pass
+      _alarms = const [];
       // The band runs its alarm on its own clock, and the epoch that lets a
       // later re-arm cancel it is dropped below: cancel it while still linked.
       if (isConnected && alarmEpoch != null) {
@@ -2352,6 +2366,14 @@ class AppState extends ChangeNotifier {
         } catch (e) {
           _log('[reset] notification relay reload failed: $e');
         }
+        // So do the double-tap action and the low-battery levels, and the next
+        // band would run them.
+        try {
+          await gestureSettings.bootstrap();
+        } catch (e) {
+          _log('[reset] double-tap reload failed: $e');
+        }
+        _deviceAlerts.refreshThreshold();
         // The water buzz re-arms itself from the slots it holds in memory.
         try {
           await armWaterReminder();
@@ -3414,7 +3436,7 @@ class AppState extends ChangeNotifier {
       final reminders =
           parseHabitReminders(prefs.getString(kHabitRemindersKey));
       if (stale()) return;
-      if (reminders.isEmpty) {
+      if (reminders.isEmpty || _resetting) {
         await NotificationCenter.instance.armHabitReminders(const []);
         if (!stale()) _habitBuzzer.configure(slotInstants: const []);
         return;
@@ -4941,6 +4963,11 @@ class AppState extends ChangeNotifier {
   Future<void> _ensureRemindersScheduled() => _reminderRunner.run();
 
   Future<void> _ensureRemindersScheduledLocked() async {
+    // "Delete everything" cancels these while the old settings still load.
+    if (_resetting) {
+      _medBuzzer.configure(slotInstants: const []);
+      return;
+    }
     try {
       final prefs = await NotificationPrefs.load();
       // ONE crossday read feeds every schedule that hangs off the rollup:
@@ -6825,7 +6852,10 @@ class AppState extends ChangeNotifier {
         pairedIsMaverick = existingIsMaverick;
         try {
           await IosBleRestore.provisioned(existing!.remoteId);
-          await openSession();
+          // As below: the user can leave during the connect.
+          await openSession(
+              foreground: WidgetsBinding.instance.lifecycleState !=
+                  AppLifecycleState.paused);
         } catch (restoreError) {
           _log('Replacement failed; old band is still paired: $restoreError');
         }
@@ -7125,7 +7155,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     unawaited(_ensureRemindersScheduled());
     if (!isConnected) {
-      if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+      if (!_alarms.any((a) => a.enabled)) _cancelHueSunrise();
       return false;
     }
     return _armNextAlarmOccurrence(userSave: true);
@@ -7177,7 +7207,7 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) {
-          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          if (!_alarms.any((a) => a.enabled)) _cancelHueSunrise();
           return false;
         }
         return _armNextAlarmOccurrence();
@@ -7207,7 +7237,7 @@ class AppState extends ChangeNotifier {
         // The bridge is independent of BLE. A background sync may disarm
         // the band before the next foreground connection.
         if (!isConnected) {
-          unawaited(hueSunriseFor(null));
+          _cancelHueSunrise();
           return false;
         }
         return _armNextAlarmOccurrence();
@@ -7330,7 +7360,7 @@ class AppState extends ChangeNotifier {
         // on must be.
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) {
-          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          if (!_alarms.any((a) => a.enabled)) _cancelHueSunrise();
           return false;
         }
         return _armNextAlarmOccurrence();
@@ -7574,7 +7604,7 @@ class AppState extends ChangeNotifier {
         // Every weekday got disabled since the last arm — the strap doesn't
         // give up its old alarm on its own (PR #329 review).
         _clearArmedAlarmState();
-        unawaited(hueSunriseFor(null)); // the bridge's sunrise goes with the alarm
+        _cancelHueSunrise(); // the bridge's sunrise goes with the alarm
         notifyListeners();
         return true;
       }
@@ -7583,7 +7613,7 @@ class AppState extends ChangeNotifier {
         // Headless disarm clears the epoch without contacting the bridge.
         // Hue retains the schedule ID until cancellation succeeds.
         if (onDisk == null && !_alarms.any((a) => a.enabled)) {
-          unawaited(hueSunriseFor(null));
+          _cancelHueSunrise();
         }
         _scheduleHeldSunrise();
         return true;
@@ -7612,8 +7642,22 @@ class AppState extends ChangeNotifier {
         !_alarms.any((a) => a.enabled && a.matchesInstant(at))) {
       return;
     }
+    _requestHueSunrise(at, epoch);
+  }
+
+  void _requestHueSunrise(DateTime at, int epoch) {
     _hueSunriseEpoch = epoch;
-    unawaited(hueSunriseFor(at));
+    unawaited(hueSunriseFor(at).then((ok) {
+      // The bridge was not reached: the next sync asks again.
+      if (!ok && _hueSunriseEpoch == epoch) _hueSunriseEpoch = null;
+    }));
+  }
+
+  /// Forgets the epoch too, so the same alarm switched back on is asked for
+  /// again.
+  void _cancelHueSunrise() {
+    _hueSunriseEpoch = null;
+    unawaited(hueSunriseFor(null));
   }
 
   /// The armed epoch (unix sec) a Smart Wake Window early-fire already ran
@@ -7981,8 +8025,7 @@ class AppState extends ChangeNotifier {
       {bool echoed = false, required String? armedFor}) async {
     // Lights follow the alarm only once a band holds it; best effort.
     if (armedFor == paired?.remoteId) {
-      _hueSunriseEpoch = epoch;
-      unawaited(hueSunriseFor(when));
+      _requestHueSunrise(when, epoch);
     }
     if (armedFor != paired?.remoteId) {
       _log('[alarm] the band that took this alarm is no longer paired; '
@@ -8385,7 +8428,7 @@ class AppState extends ChangeNotifier {
       _disableInFlight = done.future;
       try {
         await _disableAlarmNow();
-        unawaited(hueSunriseFor(null));
+        _cancelHueSunrise();
       } finally {
         if (identical(_disableInFlight, done.future)) _disableInFlight = null;
         done.complete();
