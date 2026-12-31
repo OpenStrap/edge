@@ -804,7 +804,11 @@ class LocalRepositoryImpl extends LocalRepository {
       // `strainTarget` has a recovery value, which the surfaces already handle.
       // Only from a rollup built today: the multi-day families may outlive
       // their day, but an earlier day's readiness must not set this target.
-      'coach': cd?['built_for_day'] == todayDay ? coachToday(cd) : null,
+      // Nor may a night still settling: its partial readiness is withheld
+      // above, so the target built from it is too.
+      'coach': !nightSettling && cd?['built_for_day'] == todayDay
+          ? coachToday(cd)
+          : null,
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
@@ -2194,7 +2198,14 @@ class LocalRepositoryImpl extends LocalRepository {
 
     // Respiratory rate (br/min) + relative skin-temp trend — all-day lines.
     final respLine = (series?['resp_day'] as List?) ?? const [];
-    final tempLine = (series?['skin_temp_day'] as List?) ?? const [];
+    // Stored in the sensor's own unit: centi-°C on gen5, so scale it to °C.
+    final storedTemp = (series?['skin_temp_day'] as List?) ?? const [];
+    final tempLine = b['device_family'] != 'gen5'
+        ? storedTemp
+        : [
+            for (final e in storedTemp)
+              if (e is Map && e['v'] is num) {...e, 'v': (e['v'] as num) / 100},
+          ];
 
     return {
       'hr': hrCurve,

@@ -573,9 +573,9 @@ String? sleepDayAfterOverride(
 ) =>
     current == edited ? sleepStepperDay(edited, latestDay) : current;
 
-/// The scrub card's skin-temperature reading. The timeline value is the
-/// sensor's raw count minus the day's median, already rounded to one decimal:
-/// there is no °C behind it. Printed bare as "-12.40" beside "52 bpm" it read
+/// The scrub card's skin-temperature reading. The timeline value is a
+/// deviation from the day's median: raw sensor counts on gen4, with no °C
+/// behind them, and °C on gen5. Printed bare as "-12.40" beside "52 bpm" it read
 /// as a twelve-degree drop, so it carries an explicit sign and no padding
 /// past the precision it actually has, with the display locale's decimal mark
 /// like the readings beside it.
@@ -2895,7 +2895,7 @@ builder: (c, _, _) => Scrubber(
     lane(hrv, loc?.sleepDetailHrv ?? 'HRV', 'ms', p.on(C.green));
     lane(resp, loc?.sleepDetailBreathing ?? 'Breathing', 'br/min', p.on(C.teal),
     );
-    // Skin temperature is ADC-relative — a deviation, never a °C. The unit
+    // Skin temperature is a deviation, and only gen5's is in °C. The unit
     // says so rather than implying a thermometer. No low–high: sensor counts
     // like "-206.6–68.2" read as impossible temperatures.
     lane(temp, loc?.sleepDetailSkinTemp ?? 'Skin temp', 'rel', p.on(C.orange),

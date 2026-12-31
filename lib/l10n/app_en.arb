@@ -16203,6 +16203,19 @@
       }
     }
   },
+  "notifHabitTitle": "Habit",
+  "@notifHabitTitle": {
+    "description": "OS notification title of a habit reminder; the body is the habit's own name."
+  },
+  "notifFindingsCountTitle": "{count, plural, one{{count} thing to look at} other{{count} things to look at}}",
+  "@notifFindingsCountTitle": {
+    "description": "OS notification title when one night has several health findings, listed in the body.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notifSyncStaleBody": "No new data for about {hours} hours. Open OpenStrap to reconnect — background sync may have stalled.",
   "@notifSyncStaleBody": {
     "description": "OS notification body when the band has not synced for several hours.",

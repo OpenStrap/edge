@@ -3912,6 +3912,8 @@
   "notifLookbackTemp": "temperatura da pele elevada ×{count}",
   "notifLookbackRhrHigherBody": "A frequência cardíaca em repouso ficou cerca de {bpm} bpm mais alta no fim da semana do que no começo.",
   "notifLookbackRhrLowerBody": "A frequência cardíaca em repouso ficou cerca de {bpm} bpm mais baixa no fim da semana do que no começo.",
+  "notifHabitTitle": "Hábito",
+  "notifFindingsCountTitle": "{count, plural, one{{count} coisa para ver} other{{count} coisas para ver}}",
   "notifSyncStaleBody": "Nenhum dado novo há cerca de {hours} horas. Abra o OpenStrap para reconectar; a sincronização em segundo plano pode ter travado.",
   "coachAppleTitle": "Apple Intelligence neste iPhone",
   "coachAppleSub": "Precisa do iOS 26 e da Apple Intelligence ativada. Não precisa de chave.",

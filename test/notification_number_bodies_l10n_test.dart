@@ -112,6 +112,8 @@ void main() {
         'Charge your strap before bed',
         'Wind down',
         'Still working out?',
+        '2 things to look at',
+        'Habit',
       ]) {
         final out = localizedNotificationText(l(code), title);
         expect(out, isNotEmpty, reason: '$code $title');

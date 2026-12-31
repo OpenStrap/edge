@@ -3907,6 +3907,8 @@
   "notifLookbackTemp": "température cutanée élevée ×{count}",
   "notifLookbackRhrHigherBody": "Votre fréquence cardiaque au repos a été d’environ {bpm} bpm plus élevée en fin de semaine qu’au début.",
   "notifLookbackRhrLowerBody": "Votre fréquence cardiaque au repos a été d’environ {bpm} bpm plus basse en fin de semaine qu’au début.",
+  "notifHabitTitle": "Habitude",
+  "notifFindingsCountTitle": "{count, plural, one{{count} point à regarder} other{{count} points à regarder}}",
   "notifSyncStaleBody": "Aucune nouvelle donnée depuis environ {hours} heures. Ouvrez OpenStrap pour vous reconnecter : la synchronisation en arrière-plan s’est peut-être bloquée.",
   "devicesTimeUnknown": "Heure inconnue",
   "devicesClockNotSetSub": "Le bracelet a enregistré des données mais son horloge n’est pas réglée",

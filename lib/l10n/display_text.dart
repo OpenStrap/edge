@@ -147,6 +147,12 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (stale != null) {
     return l.notifSyncStaleBody(int.parse(stale[1]!));
   }
+  // ExceptionNotice.title when a night has several findings.
+  final things = RegExp(r'^(\d+) things to look at$').firstMatch(text);
+  if (things != null) {
+    return l.notifFindingsCountTitle(int.parse(things[1]!));
+  }
+  if (text == 'Habit') return l.notifHabitTitle;
   if (localizedAthleteTypeChange(l, text) case final changed?) return changed;
   // The evening sweep notification's body is the finding line itself.
   final sweep = sweepText(l, text);

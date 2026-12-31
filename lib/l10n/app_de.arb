@@ -3910,6 +3910,8 @@
   "notifLookbackTemp": "erhöhte Hauttemperatur ×{count}",
   "notifLookbackRhrHigherBody": "Dein Ruhepuls lag gegen Ende der Woche etwa {bpm} bpm höher als am Anfang.",
   "notifLookbackRhrLowerBody": "Dein Ruhepuls lag gegen Ende der Woche etwa {bpm} bpm niedriger als am Anfang.",
+  "notifHabitTitle": "Gewohnheit",
+  "notifFindingsCountTitle": "{count, plural, one{{count} Auffälligkeit zum Ansehen} other{{count} Auffälligkeiten zum Ansehen}}",
   "notifSyncStaleBody": "Seit etwa {hours} Stunden keine neuen Daten. Öffne OpenStrap, um neu zu verbinden – die Hintergrundsynchronisierung ist vielleicht hängen geblieben.",
   "coachAppleTitle": "Apple Intelligence auf diesem iPhone",
   "coachAppleSub": "Braucht iOS 26 und aktivierte Apple Intelligence. Kein Schlüssel nötig.",

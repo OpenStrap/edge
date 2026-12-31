@@ -16438,6 +16438,8 @@
       }
     }
   },
+  "notifHabitTitle": "นิสัย",
+  "notifFindingsCountTitle": "{count, plural, other{มี {count} เรื่องที่ควรดู}}",
   "notifSyncStaleBody": "ไม่มีข้อมูลใหม่มาประมาณ {hours} ชั่วโมงแล้ว เปิด OpenStrap เพื่อเชื่อมต่อใหม่ การซิงค์เบื้องหลังอาจหยุดทำงาน",
   "@notifSyncStaleBody": {
     "description": "OS notification body when the band has not synced for several hours.",
