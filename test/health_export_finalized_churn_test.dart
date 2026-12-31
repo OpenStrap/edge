@@ -116,6 +116,10 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(auth, null));
     final exporter = HealthExporter(isApple: true);
 
+    failFirstDay = false;
+    // An unset epoch clears the cursor on the first Apple pass.
+    await LocalDb.setCursor(
+        kHealthSleepExportEpochCursor, kHealthSleepExportEpoch);
     // Denied while the cursor already sits past every day.
     await LocalDb.setCursor('health_export_through', days.last);
     writes.clear();
