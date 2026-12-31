@@ -214,6 +214,15 @@ void main() {
     expect(await PebbleLink.instance.sync(), isFalse);
   });
 
+  test('a second sync shares the running one\'s answer', () async {
+    final first = PebbleLink.instance.sync();
+    expect(PebbleLink.instance.sync(), same(first));
+    await first;
+    final later = PebbleLink.instance.sync();
+    expect(later, isNot(same(first)));
+    await later;
+  });
+
   group('forgetPebble', () {
     test('drops the device row', () async {
       await LocalDb.upsertDevice(

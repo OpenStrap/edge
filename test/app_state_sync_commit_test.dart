@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:flutter_blue_plus_platform_interface/flutter_blue_plus_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart' show BluetoothDevice;
+import 'package:openstrap_edge/ble/adapters/host.dart' show BandHost;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/models.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -161,6 +162,24 @@ void main() {
     expect(await (await LocalDb.instance).query('decoded_onehz'), before);
     expect(await LocalDb.getCursorInt('rec_ts_hw'), isNull);
     expect((await PairedDevice.load())?.remoteId, kRemoteId);
+  });
+
+  test('a wearable that stored something counts as a completed sync', () async {
+    final app = await _realApp();
+    addTearDown(() {
+      BandHost.onWearableStored = null;
+      app.dispose();
+    });
+    final ticks = TickCounter(app);
+    BandHost.onWearableStored!();
+    expect(app.completedSyncs, 1);
+    expect(ticks.ticks, greaterThan(0));
+    await settleMs(300);
+    // Queued or already run, the job's row stays.
+    expect(
+        await (await LocalDb.instance)
+            .query('compute_jobs', where: "type = 'derive_heavy'"),
+        isNotEmpty);
   });
 
   group('the stored-data callback', () {

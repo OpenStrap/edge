@@ -10871,6 +10871,10 @@
   "@activityLiveNoneYet": {
     "description": "Live strength screen: placeholder for a previous/best reference that has no data."
   },
+  "activityLiveNoRouteApproximateTitle": "No route: precise location is off",
+  "@activityLiveNoRouteApproximateTitle": {
+    "description": "Live measured session: title when the app is allowed only an approximate location."
+  },
   "activityLiveNoRouteFailedBody": "Your phone could not get your location.",
   "@activityLiveNoRouteFailedBody": {
     "description": "Live measured session: explanation when a GPS fix request errored out."
@@ -14227,7 +14231,7 @@
   "@supplementYourBandHasnTSynced0a4dfd": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYourBeatToBeatPatternfed8f0": "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms.",
+  "supplementYourBeatToBeatPatternfed8f0": "Your beat-to-beat pattern looked irregular. This is a screen, not a diagnosis — see a clinician if you have symptoms.",
   "@supplementYourBeatToBeatPatternfed8f0": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -14678,6 +14682,10 @@
   "pairSensorKeyReplacesBody": "The ring holds one key. Pairing without the Oura app’s key gives it a new one, and the Oura app stops working with it until the ring is reset.",
   "@pairSensorKeyReplacesBody": {
     "description": "Warning body: pairing installs a new key that replaces the key the ring's own app uses."
+  },
+  "devicePickerBlurbHelioStrap": "An Amazfit Helio Strap. Syncs heart rate, steps, skin temperature and sleep. Needs the key from the Zepp app. Experimental.",
+  "@devicePickerBlurbHelioStrap": {
+    "description": "Category row subtitle for an Amazfit Helio Strap."
   },
   "devicePickerBlurbUltrahuman": "An Ultrahuman ring. Syncs heart rate, steps, skin temperature, HRV and SpO2. Experimental.",
   "@devicePickerBlurbUltrahuman": {
@@ -15743,7 +15751,7 @@
   "@reportIncludedGroup": {
     "description": "Issue report: heading over the list of files in the report."
   },
-  "reportIncludedNote": "The category, title, description, app version, platform, system version, phone model, install ID, and whether a database or screenshot is attached travel unencrypted so we can track the report, and are kept for 90 days. Everything else is encrypted on this phone before it leaves, so only the maintainers can read it, and is deleted after 30 days, or after 14 days if your database is attached. “Share locally” is different: the ZIP it hands to the share sheet is not encrypted.",
+  "reportIncludedNote": "The category, title, description, app version, platform, system version, phone model, band model and firmware version, install ID, whether a database or screenshot is attached, and how many days of detailed data the database holds travel unencrypted so we can track the report, and are kept for 90 days. Everything else is encrypted on this phone before it leaves, so only the maintainers can read it, and is deleted after 30 days, or after 14 days if your database is attached. “Share locally” is different: the ZIP it hands to the share sheet is not encrypted.",
   "@reportIncludedNote": {
     "description": "Issue report: note under the file list."
   },
@@ -16195,6 +16203,19 @@
     "description": "Weekly lookback notification body: resting heart rate drifted down over the week.",
     "placeholders": {
       "bpm": {
+        "type": "int"
+      }
+    }
+  },
+  "notifHabitTitle": "Habit",
+  "@notifHabitTitle": {
+    "description": "OS notification title of a habit reminder; the body is the habit's own name."
+  },
+  "notifFindingsCountTitle": "{count, plural, one{{count} thing to look at} other{{count} things to look at}}",
+  "@notifFindingsCountTitle": {
+    "description": "OS notification title when one night has several health findings, listed in the body.",
+    "placeholders": {
+      "count": {
         "type": "int"
       }
     }
@@ -18340,6 +18361,10 @@
   "@aiBriefingJournalReasonsTitle": {
     "description": "Switch row on the morning briefing screen: send journal-derived reasons to the model"
   },
+  "aiBriefingJournalReasonsBodyVitals": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your sleep, HRV or resting heart rate. That entry is sent to your configured model host. Off: it is not added to new briefings.",
+  "@aiBriefingJournalReasonsBodyVitals": {
+    "description": "Subtitle under the journal-in-the-why switch in Vitals only mode, which shows no recovery score"
+  },
   "aiBriefingJournalReasonsBody": "Lets the briefing mention what you logged yesterday, such as alcohol, when it explains your recovery. That entry is sent to your configured model host. Off: it is not added to new briefings.",
   "@aiBriefingJournalReasonsBody": {
     "description": "Subtitle under the journal-in-the-why switch"
@@ -19981,7 +20006,7 @@
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}, "pause": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Don't see \"{row}\"?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},
-  "guideAlarmNoRowBody": "**{row}** shows once a band is paired. Pair your band, then start this guide again.",
+  "guideAlarmNoRowBody": "**{row}** shows on the latest night, once a band is paired. If an older night is open, go back to the latest one. If no band is paired, pair it. Then start this guide again.",
   "@guideAlarmNoRowBody": {"placeholders": {"row": {"type": "String"}}},
   "guideFixTimesNoButtonTitle": "Don't see \"{change}\" or \"{set}\"?",
   "@guideFixTimesNoButtonTitle": {"placeholders": {"change": {"type": "String"}, "set": {"type": "String"}}},
@@ -20066,6 +20091,26 @@
   "connectedAppsHomeGroup": "Home",
   "connectedAppsHueSub": "Sunrise before your alarm, dim lights at wind-down",
   "connectedAppsHueLinked": "Bridge linked. Pick a room.",
+  "connectedAppsIntervalsKeyRejected": "intervals.icu rejected that athlete id or API key.",
+  "connectedAppsIntervalsNoAnswer": "intervals.icu did not answer. Try again in a moment.",
+  "connectedAppsIntervalsSignInEnded": "intervals.icu no longer accepts the sign-in. Reconnect in Settings.",
+  "connectedAppsSignInCancelled": "Sign-in was cancelled.",
+  "connectedAppsSignInTimedOut": "Sign-in timed out. Try again.",
+  "connectedAppsNoBrowser": "Could not open the browser.",
+  "connectedAppsHuePressAgain": "Press the round link button on the bridge, then try again.",
+  "connectedAppsHueUnreachable": "Could not reach the Hue bridge. Are you on the same Wi-Fi?",
+  "connectedAppsHueNoAnswerAt": "Could not reach the bridge at {ip}. Check the address and that you are on the same Wi-Fi.",
+  "@connectedAppsHueNoAnswerAt": {"placeholders": {"ip": {"type": "String"}}},
+  "connectedAppsHueLinkExpired": "Hue link expired. Link the bridge again.",
+  "connectedAppsIntervalsError": "intervals.icu returned an error ({code}).",
+  "@connectedAppsIntervalsError": {"placeholders": {"code": {"type": "String"}}},
+  "connectedAppsHueLinkRefused": "The bridge refused to link: {detail}",
+  "@connectedAppsHueLinkRefused": {"placeholders": {"detail": {"type": "String"}}},
+  "connectedAppsHueBridgeError": "Hue bridge error: {detail}",
+  "@connectedAppsHueBridgeError": {"placeholders": {"detail": {"type": "String"}}},
+  "connectedAppsSignInFailed": "Sign-in failed: {detail}",
+  "@connectedAppsSignInFailed": {"placeholders": {"detail": {"type": "String"}}},
+  "connectedAppsHueAllLights": "All lights",
   "workoutLbLiftedUnit": "lb lifted",
   "@workoutLbLiftedUnit": {"description": "Unit label on the tonnage chart, imperial"},
   "dayPartSmallHours": "the small hours",
@@ -20173,6 +20218,7 @@
   "investigateNoRestingNoSleepWindow": "No sleep window was found for this day, so daytime readings cannot be told apart from night ones.",
   "homeNoBandBody": "All-day heart rate and sleep need a band, ring or watch.",
   "devicesSyncBusy": "A sync is still running. Try again when it finishes.",
+  "devicesSyncNeedsPairing": "It is not paired with this phone. Pair it again to sync it.",
   "deviceUseReadingsSub": "The newest weighing within 10% of your profile weight replaces it. With no profile weight yet, any weighing is used.",
   "focusTimerAndroidDelay": "Battery saving may delay the notification.",
   "homeDbRebuiltKeptHere": "The original file is kept on this phone. Nothing was deleted.",
@@ -20592,6 +20638,18 @@
   "airNightsOffBody": "Turn it on in Profile > Connections to compare your nights.",
   "@airNightsOffBody": {
     "description": "Where to switch Weather and air on"
+  },
+  "whySkinTempNotRecorded": "No skin temperature was recorded for this night.",
+  "@whySkinTempNotRecorded": {
+    "description": "Why a night has no skin temperature deviation: the band recorded no skin temperature"
+  },
+  "whyRestingHrOutOfRange": "The resting heart rate is outside the range this can use.",
+  "@whyRestingHrOutOfRange": {
+    "description": "Why a figure is missing: the resting heart rate is outside the range the formula accepts"
+  },
+  "whyEnergyAboveCeiling": "This day's estimated energy was above what a day can plausibly burn, so no figure is shown.",
+  "@whyEnergyAboveCeiling": {
+    "description": "Why a day has no energy estimate: the estimate was implausibly high"
   },
   "whyHrvTooNoisy": "Beat timing was too noisy to measure HRV for this night.",
   "@whyHrvTooNoisy": {
@@ -21061,5 +21119,27 @@
   "wrapCountIn": "{kind, select, run{{n, plural, one{run in\n{span}} other{runs in\n{span}}}} ride{{n, plural, one{ride in\n{span}} other{rides in\n{span}}}} swim{{n, plural, one{swim in\n{span}} other{swims in\n{span}}}} walk{{n, plural, one{walk in\n{span}} other{walks in\n{span}}}} dog{{n, plural, one{dog walk in\n{span}} other{dog walks in\n{span}}}} other{{n, plural, one{workout in\n{span}} other{workouts in\n{span}}}}}",
   "@wrapCountIn": {"description": "Year wrap: {kind, select, run{{n, plural, one{run in {span}} other{runs in {span}}}} ride{{n, plural,", "placeholders": {"kind": {"type": "String"}, "n": {"type": "int"}, "span": {"type": "String"}}},
   "wrapYearHead": "{x} in {year}",
-  "@wrapYearHead": {"description": "Year wrap: {x} in {year}", "placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}}
+  "@wrapYearHead": {"description": "Year wrap: {x} in {year}", "placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}},
+  "shellSessionRunning": "Session running",
+  "@shellSessionRunning": {"description": "Bar above the tabs while a workout runs"},
+  "shellSessionRunningFinish": "Session running — tap to finish",
+  "@shellSessionRunningFinish": {"description": "Same bar when the workout type is unknown; tapping it ends the workout"},
+  "shellBackToSession": "Back to your {activity} session",
+  "@shellBackToSession": {"description": "Screen reader label of the bar above the tabs; activity is the localized activity name", "placeholders": {"activity": {"type": "String"}}},
+  "initFailedTitle": "OpenStrap could not start",
+  "@initFailedTitle": {"description": "Title of the screen shown when app start-up failed"},
+  "initFailedBody": "Your data is still on this device. Nothing was deleted. A start-up step failed.",
+  "@initFailedBody": {"description": "Body of the start-up failure screen"},
+  "initFailedNoError": "No error was recorded.",
+  "@initFailedNoError": {"description": "Start-up failure screen, when there is no error message to show"},
+  "importErrorDamaged": "The file is incomplete or damaged. If it came from a cloud folder, wait for it to finish downloading, or export it again.",
+  "@importErrorDamaged": {"description": "Import report: the picked file is truncated or damaged."},
+  "importErrorNoSamples": "There is nothing in this file we could read.",
+  "@importErrorNoSamples": {"description": "Import report: the file is a known export but holds no readable rows."},
+  "importErrorCorruptBackup": "This NOOP backup is corrupted: {tables} cannot be read, and that is everything this app imports. Export a new backup from NOOP.",
+  "@importErrorCorruptBackup": {"description": "Import report: SQLite cannot read any table of a NOOP backup. {tables} is a list of table names.", "placeholders": {"tables": {"type": "String"}}},
+  "importErrorNotWhoop": "This does not look like a WHOOP export. We match the English and French column names for recovery, sleep and workouts. If your export uses another language, download it again with WHOOP set to English.{columns, select, none{} other{ Columns found: {columns}.}}",
+  "@importErrorNotWhoop": {"description": "Import report: a CSV without WHOOP's column names. {columns} is the header found, or none.", "placeholders": {"columns": {"type": "String"}}},
+  "importErrorBadDates": "{n, plural, one{{n} row skipped: the date could not be read.} other{{n} rows skipped: the date could not be read.}} A spreadsheet can rewrite dates when it saves a file, so import the original export.",
+  "@importErrorBadDates": {"description": "Import report: rows of a WHOOP export skipped because their date is unreadable.", "placeholders": {"n": {"type": "int"}}}
 }

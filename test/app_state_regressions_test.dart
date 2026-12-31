@@ -11,17 +11,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     show AndroidFlutterLocalNotificationsPlugin;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_edge/ble/ble_engine.dart';
+import 'package:openstrap_edge/compute/derivation_engine.dart' show kAlgoVersion;
 import 'package:openstrap_edge/compute/hr_max.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/health/health_export.dart';
+import 'package:openstrap_edge/integrations/hue.dart';
 import 'package:openstrap_edge/notify/notification_center.dart';
 import 'package:openstrap_edge/notify/notification_event.dart';
 import 'package:openstrap_edge/notify/notification_service.dart';
@@ -32,6 +37,7 @@ import 'package:openstrap_edge/state/sync_controller.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/sync/sync_policy.dart' show ClockRef;
 
 import 'support/app_state_workout_harness.dart' show backdate;
@@ -156,8 +162,9 @@ void main() {
       app.paired = PairedDevice('r-1', '4C2248092');
 
       await app.syncNow();
-      await expectLater(app.syncNow(), throwsA(isA<ManualSyncRefused>()));
-      await expectLater(app.syncNow(), throwsA(isA<ManualSyncRefused>()));
+      // Already synced: a repeat tap is done, not failed.
+      await app.syncNow();
+      await app.syncNow();
 
       expect(engine.historyRequests, 0);
       expect(engine.foregroundRequests, 3);
@@ -540,6 +547,36 @@ void main() {
       expect(engine.armed, hasLength(1));
     });
 
+    test('saving an alarm the band never confirmed sends it again', () async {
+      await silenceOsPresent();
+      final engine = _ArmRecordingEngine();
+      final app = AppState.forTesting(engine: engine);
+      addTearDown(app.dispose);
+      const alarm = AlarmItem(
+        id: 'resend',
+        hour: 7,
+        minute: 0,
+        weekdaysMask: kAlarmEveryDayMask,
+        enabled: true,
+      );
+      await app.saveAlarm(alarm); // offline: no arm
+      addTearDown(() => LocalDb.deleteAlarm('resend'));
+      final next = nextAlarmHit(app.alarms, DateTime.now())!.at;
+      final prefs = await SharedPreferences.getInstance();
+      // Armed long ago, and no confirmation ever came.
+      await prefs.setInt('alarm_epoch', next.millisecondsSinceEpoch ~/ 1000);
+      await prefs.setInt('alarm_set_at_ms', 0);
+      await prefs.setBool('alarm_epoch_confirmed', false);
+      app.device.connection = 'connected';
+
+      expect(await app.saveAlarm(alarm), isTrue);
+      expect(engine.armed, [next]);
+
+      // That arm is still waiting for its answer: no second write.
+      expect(await app.saveAlarm(alarm), isTrue);
+      expect(engine.armed, hasLength(1));
+    });
+
     test('a day saved while cancel-all is on the wire lands after it',
         () async {
       await silenceOsPresent();
@@ -641,6 +678,108 @@ void main() {
     });
   });
 
+  test('coming back to the app re-arms reminders with no band paired',
+      () async {
+    const ch = MethodChannel('dexterous.com/flutter/local_notifications');
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    expect(app.hasSource, isFalse);
+
+    await app.runCadenceChecks();
+    expect(calls, isNotEmpty);
+    await app.armHabitReminders();
+  });
+
+  test('a reminder pass during a reset arms and cancels nothing', () async {
+    const ch = MethodChannel('dexterous.com/flutter/local_notifications');
+    final calls = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+
+    await app.refreshAiReminders();
+    await app.armHabitReminders();
+    expect(calls, isNotEmpty, reason: 'a normal pass reaches the plugin');
+
+    ResetGate.enter();
+    addTearDown(ResetGate.leave);
+    calls.clear();
+    await app.refreshAiReminders();
+    expect(calls, isEmpty);
+  });
+
+  test('a sunrise is asked for again after a failure or a cancel', () async {
+    const ch = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (_) async => null);
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    FlutterSecureStorage.setMockInitialValues(
+        {'hue.bridge': '{"ip":"192.0.2.1","user":"u","fp":"x"}'});
+    SharedPreferences.setMockInitialValues({'hue_room': '1'});
+    var reachable = false;
+    var posts = 0;
+    HueBridge.testClient = MockClient((r) async {
+      if (!reachable) throw http.ClientException('no route');
+      if (r.method == 'GET') {
+        return http.Response('{"localtime":"2000-01-01T00:00:00"}', 200);
+      }
+      if (r.method == 'POST') {
+        posts++;
+        return http.Response('[{"success":{"id":"9"}}]', 200);
+      }
+      return http.Response('[{"success":"gone"}]', 200);
+    });
+    addTearDown(() => HueBridge.testClient = null);
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 100));
+
+    final app = AppState.forTesting(engine: _ArmRecordingEngine());
+    addTearDown(app.dispose);
+    app.device.connection = 'connected';
+    final day = DateTime.now().add(const Duration(days: 2)).weekday - 1;
+    Future<bool> set(bool on) =>
+        app.setScheduleDay(weekday: day, hour: 7, minute: 0, enabled: on);
+    await app.disableAllAlarms();
+    await set(true);
+    await settle();
+    expect(posts, 0);
+
+    reachable = true;
+    await set(true); // the band already holds it
+    await settle();
+    expect(posts, 1, reason: 'the first try never reached the bridge');
+    await set(true);
+    await settle();
+    expect(posts, 1, reason: 'once per alarm');
+
+    app.device.connection = 'disconnected';
+    await set(false);
+    await set(true);
+    await settle();
+    app.device.connection = 'connected';
+    await set(true);
+    await settle();
+    expect(posts, 2, reason: 'the bridge dropped it when the alarm went off');
+  });
+
   test('a late event 56 after a relaunch still confirms the earlier arm',
       () async {
     // Armed an hour ago, no 56 inside the grace window, app killed. The
@@ -710,6 +849,68 @@ void main() {
       expect(app.user!['step_goal'], 8000);
       expect(app.insightsRevision.value, before + 2);
     });
+  });
+
+  test('an edited body re-derives the open days only; a name does not',
+      () async {
+    final app = _RederiveRecorder();
+    addTearDown(app.dispose);
+    for (final (day, done) in [('2026-10-01', true), ('2026-10-02', false)]) {
+      await LocalDb.putDayResult(
+        dayId: day,
+        algoVersion: kAlgoVersion,
+        payloadJson: '{}',
+        windowJson: '{}',
+        finalized: done,
+      );
+    }
+    addTearDown(() async => (await LocalDb.instance).delete('day_result'));
+    await app.updateProfile({'weight_kg': 70.0, 'name': 'A'});
+
+    var before = app.user;
+    await app.updateProfile({'weight_kg': 70.0, 'name': 'B'});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, isEmpty);
+
+    before = app.user;
+    await app.updateProfile({'weight_kg': 80.0});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, [
+      {'2026-10-02'},
+    ]);
+
+    // Manual zones are stored in the day too. Compared by value: a list read
+    // back from storage is never the same object.
+    app.asked.clear();
+    before = app.user;
+    await app.updateProfile({'hr_zone_bounds': [100, 115, 130, 145, 160]});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, hasLength(1));
+    before = app.user;
+    await app.updateProfile({'hr_zone_bounds': [100, 115, 130, 145, 160]});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, hasLength(1));
+    before = app.user;
+    await app.updateProfile({'hr_zone_bounds': null});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, hasLength(2));
+  });
+
+  test('a forced re-derive sends finalized days to the health store again',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await LocalDb.setCursor('health_export_through', '2026-10-05');
+    addTearDown(() => LocalDb.setCursor('health_export_through', ''));
+
+    await app.rederiveDays({'2026-10-04', '2026-10-03'});
+
+    var cursor = await LocalDb.getCursor('health_export_through');
+    for (var i = 0; i < 100 && cursor == '2026-10-05'; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      cursor = await LocalDb.getCursor('health_export_through');
+    }
+    expect(cursor, '2026-10-02');
   });
 
   // ── 10. dispose must release EVERYTHING AppState owns ──────────────────────
@@ -911,6 +1112,25 @@ void main() {
       }
       expect(app.strapTailRunning, isFalse, reason: 'disarmed at its end');
       expect(derives, 1, reason: 'HRR is read off the tail once it is banked');
+    });
+
+    test('with nothing paired, the background service is needed only for the '
+        'workout and its tail', () async {
+      await Prefs.ensureLoaded();
+      final app = connected(150);
+      addTearDown(app.dispose);
+      addTearDown(LiveDraft.clear);
+      app.strapTailFor = const Duration(milliseconds: 500);
+      expect(app.needsKeepAlive, isFalse);
+      app.startWorkout(type: 'other');
+      expect(app.needsKeepAlive, isTrue);
+      backdate(app, const Duration(minutes: 2));
+      await app.stopWorkout();
+      expect(app.needsKeepAlive, isTrue, reason: 'the tail still records');
+      for (var i = 0; i < 100 && app.strapTailRunning; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      expect(app.needsKeepAlive, isFalse);
     });
 
     test('a workout deleted inside its tail disarms at once', () async {
@@ -1311,6 +1531,16 @@ void main() {
       await app.stopWorkout();
     });
   });
+
+  test('a rename whose write never reached the strap fails and keeps the old '
+      'name', () async {
+    // Reads connected, but has no session, so every write fails.
+    final app = AppState.forTesting(engine: _ConnectedEngine());
+    addTearDown(app.dispose);
+    app.device.strapName = 'Old';
+    await expectLater(app.renameStrap('New'), throwsException);
+    expect(app.device.strapName, 'Old');
+  });
 }
 
 class _ConnectedEngine extends BleEngine {
@@ -1332,6 +1562,9 @@ class _ConnectedEngine extends BleEngine {
   // Stands in for the 90 s floor: only the first ask goes out.
   @override
   Future<bool> requestForegroundSync() async => ++foregroundRequests == 1;
+
+  @override
+  bool get foregroundSyncJustCompleted => foregroundRequests > 1;
 
   @override
   Future<SyncReport> runSync({
@@ -1403,4 +1636,14 @@ class _RejectingArmEngine extends BleEngine {
 class _DeleteRepo extends LocalRepository {
   @override
   Future<void> deleteWorkout(String id) => LocalDb.deleteSession(id);
+}
+
+class _RederiveRecorder extends AppState {
+  _RederiveRecorder() : super.forTesting();
+  final asked = <Set<String>>[];
+  @override
+  Future<bool> rederiveDays(Set<String> days) async {
+    asked.add(days);
+    return true;
+  }
 }

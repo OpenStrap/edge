@@ -495,6 +495,17 @@ void main() {
       await finish(app);
     });
 
+    test('a second ask during the read waits for the stop', () async {
+      final app = await connected();
+      await app.startBreathingSession();
+      spies.widgetFlags['end_breathing_session'] = true;
+      final first = app.maybeStopBreathingFromLiveActivity();
+      await app.maybeStopBreathingFromLiveActivity();
+      expect(app.breathingActive, isFalse);
+      await first;
+      await finish(app);
+    });
+
     test('with the flag unset nothing is touched (the window stays)',
         () async {
       final app = await connected();
@@ -577,6 +588,28 @@ void main() {
               'has put the session back');
       expect(spies.widgetFlags['end_session'], false);
       expect((await sessionRow('w4-la3'))!['status'], 'done');
+      await finish(app);
+    });
+
+    test('a Finish read hours later ends the workout when it was tapped; one '
+        'from before it began does not end it', () async {
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-la5', type: 'strength');
+      backdate(app, const Duration(hours: 3));
+      final start = app.activeWorkout!.startTime;
+      spies.widgetFlags['end_session_at_ms'] =
+          start.subtract(const Duration(minutes: 1)).millisecondsSinceEpoch;
+      spies.widgetFlags['end_session'] = true;
+      await app.maybeFinishFromLiveActivity();
+      expect(app.activeWorkout, isNotNull);
+      final tapped = start.add(const Duration(minutes: 30));
+      spies.widgetFlags['end_session_at_ms'] = tapped.millisecondsSinceEpoch;
+      spies.widgetFlags['end_session'] = true;
+      await app.maybeFinishFromLiveActivity();
+      expect(app.activeWorkout, isNull);
+      final row = (await sessionRow('w4-la5'))!;
+      expect(row['end_ts'], tapped.millisecondsSinceEpoch ~/ 1000);
+      expect(row['duration_min'], inInclusiveRange(29, 30));
       await finish(app);
     });
 

@@ -242,10 +242,13 @@ private struct AccessoryCircularView: View {
   let entry: VitalsEntry
   var body: some View {
     let r = Vital.rhr.data(entry)
+    // Dashes mean a reading whose usual range is still learning. State 1 alone
+    // does not: a missing reading can be "Calibrating" too.
+    let has = r.measured || entry.vitals.rhrDashes > 0
     VStack(spacing: 0) {
       Image(systemName: Vital.rhr.symbol).font(.system(size: 13)).widgetAccentable()
-      Text(r.measured ? r.value : "RHR")
-        .font(.system(size: r.measured ? 13 : 9, weight: .semibold))
+      Text(has ? r.value : "RHR")
+        .font(.system(size: has ? 13 : 9, weight: .semibold))
         .minimumScaleFactor(0.6).lineLimit(1)
     }
   }
@@ -273,7 +276,15 @@ struct OpenStrapVitalsWidgetEntryView: View {
       // vitals face under Settings › Vitals only.
       case .accessoryCircular: AccessoryCircularView(entry: entry)
       case .accessoryInline:
-        Text(readings(entry).prefix(2).joined(separator: " · "))
+        let lines = readings(entry)
+        let none = Vital.sleep.data(entry).value.lowercased()
+        if !lines.isEmpty {
+          Text(lines.prefix(2).joined(separator: " · "))
+        } else if !none.isEmpty {
+          Text("OpenStrap · \(none)")
+        } else {
+          Text(String(localized: "Vitals"))
+        }
       default: SmallView(entry: entry)
       }
     }

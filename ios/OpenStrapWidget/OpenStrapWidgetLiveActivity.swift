@@ -214,7 +214,11 @@ private func clockText(_ context: ActivityViewContext<OpenStrapWidgetAttributes>
 struct EndSessionIntent: LiveActivityIntent {
   static var title: LocalizedStringResource = "Finish session"
   func perform() async throws -> some IntentResult {
-    UserDefaults(suiteName: kAppGroup)?.set(true, forKey: "end_session")
+    // The time first: the app may only read this once it is next opened, and
+    // the session ended here, not then.
+    let defaults = UserDefaults(suiteName: kAppGroup)
+    defaults?.set(Int(Date().timeIntervalSince1970 * 1000), forKey: "end_session_at_ms")
+    defaults?.set(true, forKey: "end_session")
     for activity in Activity<OpenStrapWidgetAttributes>.activities {
       await activity.end(nil, dismissalPolicy: .immediate)
     }

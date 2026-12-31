@@ -9,9 +9,12 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/ble/ble_state.dart' show AlarmConfirmation;
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/state/alarm_schedule.dart';
 import 'package:openstrap_edge/state/sync_controller.dart';
 import 'package:openstrap_edge/sync/ios_bg_task.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/app_state_sync_harness.dart';
 
@@ -56,7 +59,9 @@ void main() {
       await rig.settleDerive(const Duration(seconds: 8));
       await rig.quiesce();
       expect(await rig.jobTypes(), ['derive_light']);
-      expect(ticks.ticks, 3, reason: 'its own notify and two from the scheduler queueing the job');
+      expect(ticks.ticks, 4,
+          reason: 'the completed drain, its own notify and two from the '
+              'scheduler queueing the job');
       ticks.stop();
     }));
 
@@ -137,11 +142,14 @@ void main() {
       await rig.jobQueued('derive_light');
       await rig.settleDerive(const Duration(seconds: 8));
       await rig.quiesce();
-      expect(ticks.ticks, 3, reason: 'its own notify and two from the scheduler queueing the job');
+      expect(ticks.ticks, 4,
+          reason: 'the completed drain, its own notify and two from the '
+              'scheduler queueing the job');
       ticks.stop();
     }));
 
-    test('a catch-up that brought nothing queues nothing and notifies nobody',
+    test('a catch-up that brought nothing queues nothing and only '
+        'notifies that the drain completed',
         syncCase((rig, timers) async {
       await _open(rig);
       rig.engine.syncScript.add(SyncReport(0, 1, true));
@@ -149,9 +157,41 @@ void main() {
       await rig.app.foregroundCatchUp();
       await rig.quiesce();
       expect(await rig.jobTypes(), isEmpty);
-      expect(ticks.ticks, 0);
+      expect(ticks.ticks, 1);
       expect(_logged(rig, 'Foreground catch-up: 0 records pulled.'), isTrue);
       ticks.stop();
+    }));
+
+    test('an alarm a background sync armed and the band never confirmed is '
+        'sent once more', syncCase((rig, timers) async {
+      const alarm = AlarmItem(
+        id: 'unconfirmed',
+        hour: 7,
+        minute: 0,
+        weekdaysMask: kAlarmEveryDayMask,
+        enabled: true,
+      );
+      await _open(rig);
+      final epoch = nextAlarmHit([alarm], DateTime.now())!
+              .at
+              .millisecondsSinceEpoch ~/
+          1000;
+      await LocalDb.upsertAlarm(alarm.toRow());
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('alarm_epoch', epoch);
+      await prefs.setInt('alarm_set_at_ms', 0);
+      await prefs.setBool('alarm_epoch_confirmed', false);
+
+      await rig.app.foregroundCatchUp();
+      expect(rig.engine.count('armAlarm'), 0, reason: 'already armed');
+      timers
+          .activeOneShot(alarmGraceTimerDelay(AlarmConfirmation.kDefaultGraceMs,
+              retryLeft: true))
+          .single
+          .fire();
+      await rig.waitFor(() => rig.engine.count('armAlarm') > 0);
+      expect(rig.engine.only('armAlarm'), ['armAlarm:$epoch']);
+      await rig.waitFor(() => rig.app.alarmConfirmed);
     }));
 
     test('floored by the engine (90 s): asked, nothing else', syncCase((rig, timers) async {
@@ -353,7 +393,7 @@ void main() {
       expect(rig.passes, [true]);
     }));
 
-    test('the pull is floored by the engine: asked, no drain, and the heavy '
+    test('the pull is refused by the engine: asked, no drain, and the heavy '
         'derive is still requested', syncCase((rig, timers) async {
       await _open(rig);
       rig.engine.foregroundSyncAllowed = false;
@@ -361,6 +401,47 @@ void main() {
       await finishSave(rig, timers);
       await expectLater(sync, throwsA(isA<ManualSyncRefused>()));
       expect(rig.engine.events, ['requestForegroundSync']);
+    }));
+
+    test('a pull refused because the engine is already transferring joins '
+        'that transfer', syncCase((rig, timers) async {
+      await _open(rig);
+      rig.engine.foregroundSyncAllowed = false;
+      rig.engine.offloading = true;
+      final sync = rig.app.syncNow();
+      await finishSave(rig, timers);
+      await sync;
+      expect(rig.engine.events, ['requestForegroundSync', 'runSync:180']);
+    }));
+
+    for (final batches in [0, 1]) {
+      test('the band says complete with $batches empty batches while its newest '
+          'timestamp is ahead: the sync succeeded', syncCase((rig, timers) async {
+        await _open(rig);
+        rig.engine.newestTs = 1800000000;
+        await LocalDb.setCursor('rec_ts_hw', '1700000000');
+        rig.engine.syncScript.add(SyncReport(0, batches, true));
+        final sync = rig.app.syncNow();
+        await finishSave(rig, timers);
+        await sync;
+        expect(rig.engine.count('runSync'), 1);
+      }));
+    }
+
+    test('a refused follow-up request while the band is still ahead is not a '
+        'finished sync', syncCase((rig, timers) async {
+      await _open(rig);
+      rig.engine.newestTs = 1800000000;
+      await LocalDb.setCursor('rec_ts_hw', '1700000000');
+      rig.engine.onRunSync = () => LocalDb.setCursor('rec_ts_hw', '1700000500');
+      // The second report is the first task's COMPLETE: no request went out.
+      rig.engine.offloading = false;
+      rig.engine.syncScript
+          .addAll([SyncReport(5, 1, true), SyncReport(0, 0, true)]);
+      final sync = rig.app.syncNow();
+      await finishSave(rig, timers);
+      await expectLater(sync, throwsA(isA<ManualSyncIncomplete>()));
+      expect(rig.engine.count('runSync'), 2);
     }));
 
     test('a burst already in flight is awaited, not joined by a second pull: '

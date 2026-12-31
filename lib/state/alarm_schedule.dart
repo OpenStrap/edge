@@ -309,6 +309,7 @@ Future<AlarmArmResult> _armNextDateTime({
   required BleEngine engine,
   required DateTime? next,
   required int? currentArmedEpoch,
+  bool resend = false,
 }) async {
   if (next == null) {
     // Nothing enabled. Toggling every alarm off (rather than an explicit
@@ -325,7 +326,7 @@ Future<AlarmArmResult> _armNextDateTime({
     return (epoch: null, disabled: true, failed: false, echoed: false);
   }
   final epoch = next.millisecondsSinceEpoch ~/ 1000;
-  if (epoch == currentArmedEpoch) {
+  if (epoch == currentArmedEpoch && !resend) {
     return (epoch: null, disabled: false, failed: false, echoed: false);
   }
   final r = await engine.armAlarm(next);
@@ -929,12 +930,16 @@ List<AlarmItem> migrateLegacyAlarms(
 /// [currentArmedEpoch] is inside [kAlarmSkewGrace] with an enabled alarm in
 /// [alarms] still matching that instant, the strap is left untouched so a slow
 /// RTC is never disarmed or overwritten before it executes the pending alarm.
+///
+/// [resend] writes the alarm even when it matches [currentArmedEpoch]: the
+/// user saved it again because the band never confirmed that arm.
 Future<AlarmArmResult> armNextAlarm({
   required BleEngine engine,
   required List<AlarmItem> alarms,
   required int? currentArmedEpoch,
   DateTime? now,
   bool allowSkewGrace = true,
+  bool resend = false,
 }) {
   final t = now ?? DateTime.now();
   final preserve = allowSkewGrace
@@ -956,6 +961,7 @@ Future<AlarmArmResult> armNextAlarm({
     engine: engine,
     next: nextAlarmHit(alarms, t)?.at,
     currentArmedEpoch: currentArmedEpoch,
+    resend: resend,
   );
 }
 

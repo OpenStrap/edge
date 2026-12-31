@@ -1157,6 +1157,13 @@ void main() {
       expect(isLinkAuthRefusal(c), isFalse, reason: '$c');
     }
   });
+  test('isPeerPairingRemoved: code 14, and only from CoreBluetooth', () {
+    expect(isPeerPairingRemoved(apple: true, code: 14), isTrue);
+    expect(isPeerPairingRemoved(apple: false, code: 14), isFalse);
+    for (final c in [null, 6, 7, 15]) {
+      expect(isPeerPairingRemoved(apple: true, code: c), isFalse, reason: '$c');
+    }
+  });
   test('registrationAuthRetryDelay: retries a refused key twice, then stops', () {
     expect(registrationAuthRetryDelay(retry: 0, code: 15), isNotNull);
     expect(registrationAuthRetryDelay(retry: 1, code: 5), isNotNull);

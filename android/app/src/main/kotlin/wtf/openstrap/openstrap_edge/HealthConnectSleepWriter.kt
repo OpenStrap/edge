@@ -26,7 +26,8 @@ import kotlinx.coroutines.withContext
 internal data class SleepCleanupRange(val start: Instant, val end: Instant)
 
 /**
- * Noon-to-noon around the wake. Starts after [previousWake] when the day
+ * From noon the day before the wake to the first noon after it.
+ * Starts after [previousWake] when the day
  * before's night woke inside the window (after noon), else the delete takes
  * that night too and nothing writes it back. Never past this night's onset.
  * Likewise ends at [nextOnset] when this night woke after noon and the next
@@ -52,7 +53,10 @@ internal fun sleepCleanupRange(
     } else {
         noonEnd
     }
-    val calculatedStart = endDate.minusDays(1).atTime(LocalTime.NOON).atZone(zoneId).toInstant()
+    // From the wake date, not endDate: a night that woke after noon would start
+    // at its own new onset and leave an earlier onset's record behind.
+    val calculatedStart = localEnd.toLocalDate().minusDays(1)
+        .atTime(LocalTime.NOON).atZone(zoneId).toInstant()
     val cleanupStart = if (start.isBefore(calculatedStart)) start else calculatedStart
     if (previousWake != null && !previousWake.isBefore(cleanupStart) && previousWake.isBefore(start)) {
         return SleepCleanupRange(minOf(previousWake.plusSeconds(1), start), cleanupEnd)

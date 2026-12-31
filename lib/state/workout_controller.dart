@@ -100,6 +100,7 @@ class WorkoutController {
     required Future<void> Function() buzz,
     required LocalRepository? Function() repo,
     required bool Function() hostDisposed,
+    required bool Function() needsKeepAlive,
     String? Function()? liveSensor,
     void Function()? requestHeavyDerive,
   })  : _user = user,
@@ -130,7 +131,8 @@ class WorkoutController {
         _exportToHealth = exportToHealth,
         _buzz = buzz,
         _repo = repo,
-        _hostDisposed = hostDisposed {
+        _hostDisposed = hostDisposed,
+        _needsKeepAlive = needsKeepAlive {
     onStrapTailBanked = requestHeavyDerive ?? () {};
   }
 
@@ -175,6 +177,10 @@ class WorkoutController {
   final Future<void> Function() _buzz;
   final LocalRepository? Function() _repo;
   final bool Function() _hostDisposed;
+
+  // Whether anything still needs the Android foreground service (see
+  // [AppState.needsKeepAlive]).
+  final bool Function() _needsKeepAlive;
 
   // The workout sensor (adapter id) the live heart rate is coming from right
   // now, or null when it is the band's or nothing's.
@@ -281,7 +287,8 @@ class WorkoutController {
 
   /// Set by the app before start-up kicks the reconcile, cleared once it has
   /// run. A resume can land before start-up reaches the reconcile at all, when
-  /// [_reconciling] is still null and there is nothing to wait for.
+  /// [_reconciling] is still null and there is nothing to wait for. Stays set
+  /// when the reconcile put an unsaved Finish tap back for the next one.
   bool reconcilePending = false;
 
   // GPS route tracking for the active run/ride/walk (on-device only). Null when
@@ -398,6 +405,11 @@ class WorkoutController {
     return raw > 0 ? (raw * ana.StepParams.gain).round() : 0;
   }
 
+  /// Measured walking cadence, or null when this session had too few gait-like
+  /// minutes to have one — most indoor sessions. Never 0.
+  int? _measuredCadence() =>
+      _workoutSawSamples ? sessionCadenceSpm(_workoutMinuteSteps) : null;
+
   /// A gait-capable accel sample reached the pedometer while a workout is
   /// active (see [_workoutSawSamples]).
   void noteWorkoutSample(int ingestMs) {
@@ -506,6 +518,7 @@ class WorkoutController {
     String type = 'other',
   }) {
     if (activeWorkout != null) return;
+    reconcilePending = false; // this session's Finish must be read
     // A new session owns no draft yet. One left in Prefs belongs to a session
     // that ended without clearing it (finalized as stale on relaunch), and its
     // pause would hold this session's clock. Setup opens the fresh one after.
@@ -647,7 +660,22 @@ class WorkoutController {
       if (arms != _sensorArms) return;
       await PolarPmdLink.instance.disarm();
       if (!_hostDisposed()) onStrapTailBanked();
+      _releaseKeepAlive();
     });
+  }
+
+  /// Android: the foreground service a workout brought up goes with it when
+  /// nothing else needs it. After the sensors' tail, which it keeps running.
+  /// [routeEnded] drops the location type when the service stays. One call or
+  /// the other, never both: Android kills the app when a service is stopped
+  /// with a foreground start still pending.
+  void _releaseKeepAlive({bool routeEnded = false}) {
+    if (_hostDisposed()) return;
+    if (!_needsKeepAlive()) {
+      unawaited(EdgeTracking.stop(routeEnded: true));
+    } else if (routeEnded && _routeTracker == null) {
+      EdgeTracking.start(location: false);
+    }
   }
 
   /// How long a stopped workout's sensors stay armed; a test shortens it.
@@ -670,6 +698,7 @@ class WorkoutController {
     } catch (e) {
       first ??= e;
     }
+    _releaseKeepAlive();
     if (first != null) throw first;
   }
 
@@ -816,9 +845,13 @@ class WorkoutController {
     // stayed latched on disk — and then ended the NEXT workout, days later, on
     // the first resume that happened to have one running.
     final asked = await WidgetService.consumeEndSessionFlag();
-    if (!asked || activeWorkout == null) return;
+    final w = activeWorkout;
+    if (asked == null || w == null) return;
+    // A tap from before this session began was for an earlier one.
+    final at = asked.at;
+    if (at != null && at.isBefore(w.startTime)) return;
     try {
-      await stopWorkout();
+      await stopWorkout(endedAt: at);
     } catch (_) {
       // The consume already cleared the tap. A stop that failed keeps the
       // session live, so put the tap back for the next resume to retry.
@@ -853,11 +886,11 @@ class WorkoutController {
     _reconciling = f;
     return f.whenComplete(() {
       if (identical(_reconciling, f)) _reconciling = null;
-      reconcilePending = false;
     });
   }
 
   Future<void> _reconcileOrphanedLiveWorkout() async {
+    var tapUnsaved = false;
     try {
       // Called unawaited from _init(); a concurrent startWorkout() could in
       // principle already be running by the time this DB round-trip resolves
@@ -878,6 +911,7 @@ class WorkoutController {
       if (rows.isEmpty) return;
       final nowMs = DateTime.now().millisecondsSinceEpoch;
       var resumed = false;
+      DateTime? tap;
       for (final row in rows) {
         final startSec = (row['start_ts'] as num?)?.toInt();
         final ageMs = startSec == null ? null : nowMs - startSec * 1000;
@@ -1001,15 +1035,41 @@ class WorkoutController {
               if (updatedTs is num) lastTickSec = updatedTs.toInt() ~/ 1000;
             } catch (_) {}
           }
+          // A Finish tapped on the lock screen after the process died is the
+          // real end. Rows come newest first, so the newest one that began
+          // before the tap takes it. Only for a row past the ceiling with no
+          // session live: one that is resumed, or was just started, still
+          // needs the flag ([maybeFinishFromLiveActivity]).
+          DateTime? tapped;
+          if (!hadRealEnd &&
+              activeWorkout == null &&
+              ageMs != null &&
+              ageMs > _kMaxLiveWorkoutAgeMs) {
+            tap ??= (await WidgetService.consumeEndSessionFlag())?.at;
+            final ms = tap?.millisecondsSinceEpoch;
+            if (ms != null && ms >= startTs * 1000 && ms <= nowMs) {
+              tapped = tap;
+              tap = null;
+            }
+          }
           final finalEndTs = (row['end_ts'] as int?) ??
-              math.max(startTs, math.min(lastTickSec, nowSec));
+              (tapped != null
+                  ? tapped.millisecondsSinceEpoch ~/ 1000
+                  : math.max(startTs, math.min(lastTickSec, nowSec)));
           // The draft outlives the process: when it is this row's own it
           // fills what the row lacks. A weight corrected on the row while the
           // session was live is newer than the draft, so the row's stays.
           final carried =
               _carriedFromDraft(row['type'] as String?, startTs * 1000);
-          await LocalDb.putSession({
+          final activity = activityByName(row['type'] as String?);
+          final done = <String, Object?>{
             ...row,
+            if (tapped != null)
+              'duration_min': _clockSince(
+                DateTime.fromMillisecondsSinceEpoch(startTs * 1000),
+                tapped,
+                activity == null ? null : _draftFor(activity, startTs * 1000),
+              ).inMinutes,
             if (carried != null && row['load_kg'] == null)
               'load_kg': carried.loadKg,
             if (carried != null && row['body_kg'] == null)
@@ -1018,8 +1078,25 @@ class WorkoutController {
                 _privateFlag(row['type'] as String?, startTs * 1000, row),
             'status': 'done',
             'end_ts': finalEndTs,
-            'end_ts_fabricated': hadRealEnd ? (row['end_ts_fabricated'] ?? 0) : 1,
-          });
+            'end_ts_fabricated': hadRealEnd
+                ? (row['end_ts_fabricated'] ?? 0)
+                : (tapped != null ? 0 : 1),
+          };
+          try {
+            await LocalDb.putSession(done);
+          } catch (_) {
+            // The consume already cleared the tap, and the row is still live:
+            // put it back for the next reconcile, even one this row did not
+            // take, since an older row may.
+            if (tapped != null || tap != null) {
+              tapUnsaved = true;
+              await WidgetService.relatchEndSessionFlag();
+            }
+            rethrow;
+          }
+          if (tapped != null && _healthSyncEnabled()) {
+            unawaited(_exportToHealth(done));
+          }
           // Never resumed, so its tally snapshot (if any) is now orphaned.
           unawaited(LocalDb.deleteLiveWorkoutTally(row['id'] as String? ?? ''));
           await _dismissSupersededSuggestions(
@@ -1037,6 +1114,10 @@ class WorkoutController {
       }
     } catch (e) {
       _log('[workout] reconcile orphaned live session failed: $e');
+    } finally {
+      // A resume with no session would spend the tap put back above. A session
+      // started meanwhile needs the flag for its own Finish.
+      reconcilePending = tapUnsaved && activeWorkout == null;
     }
   }
 
@@ -1062,6 +1143,10 @@ class WorkoutController {
   /// what accrues in that wait would be saved beside the earlier end time.
   final Expando<DateTime> _stopBoundary = Expando<DateTime>();
 
+  /// What a session's last stop read. A retry of a failed stop for the same
+  /// moment reuses its counts: steps since then are not the session's.
+  final Expando<_StopSnapshot> _lastSnap = Expando<_StopSnapshot>();
+
   /// A stop has taken its end time and not failed: nothing after it counts.
   bool get stopping {
     final w = activeWorkout;
@@ -1077,13 +1162,14 @@ class WorkoutController {
   final List<String> _droppedIds = [];
   bool wasDropped(String id) => _droppedIds.contains(id);
 
-  Future<void> stopWorkout() {
+  /// [endedAt] is when the user ended it, for a stop only read later.
+  Future<void> stopWorkout({DateTime? endedAt}) {
     final w = activeWorkout;
     // No session left: whatever stop is still clearing up is the answer.
     if (w == null) return _lastStop ?? Future<void>.value();
     final inFlight = _stopOf[w];
     if (inFlight != null) return inFlight;
-    final stop = _stopOrDrop(w);
+    final stop = _stopOrDrop(w, endedAt);
     _stopOf[w] = stop;
     _lastStop = stop;
     // Cleared on failure too: a failed write keeps the session live, and the
@@ -1105,23 +1191,32 @@ class WorkoutController {
   /// and the `status='live'` row from start goes too: the relaunch reconcile
   /// would otherwise resume it, or finalize it into the "00:00 · 0.0 strain"
   /// row History showed.
-  Future<void> _stopOrDrop(LiveWorkoutState w) async {
+  Future<void> _stopOrDrop(LiveWorkoutState w, DateTime? endedAt) async {
     final id = w.workoutId;
     // The stop time is taken before any await: the set read below can wait
     // behind other database work, and that wait is not session time.
-    final now = DateTime.now();
+    final asked = DateTime.now();
+    final now =
+        endedAt != null && endedAt.isBefore(asked) ? endedAt : asked;
     _stopBoundary[w] = now;
     // Everything the stop reads is read now, before any wait: the pause-
     // adjusted clock (a Pause tapped during the wait would read back as a
     // negative open pause), the step count (the computed one, not the raw
     // total, which a reconnect can rebase) and the heart rate the recovery
     // check compares against.
+    final last = _lastSnap[w];
+    final failed = last != null && last.at == now ? last : null;
     final snap = _StopSnapshot(
       at: now,
       elapsed: _sessionClock(w, now),
-      steps: _workoutStepsMeasuredAt(now.millisecondsSinceEpoch),
-      hr: _liveHrFresh(),
+      steps: failed != null
+          ? failed.steps
+          : _workoutStepsMeasuredAt(now.millisecondsSinceEpoch),
+      cadence: failed != null ? failed.cadence : _measuredCadence(),
+      // The reading now says nothing about a stop tapped a while ago.
+      hr: asked.difference(now).inSeconds < 5 ? _liveHrFresh() : null,
     );
+    _lastSnap[w] = snap;
     // A typed set is the one thing in a session no sensor can reproduce, so
     // its session is kept, and so is one whose sets could not be read. The
     // draft counts too: a failed set bank leaves a set there and not in the
@@ -1309,10 +1404,7 @@ class WorkoutController {
     // means this session was never costed, and a 0 in the column reads as
     // "burned nothing" rather than "not measured".
     final finalKcal = w.caloriesOrNull;
-    // Measured walking cadence, or null when this session had too few gait-like
-    // minutes to have one — most indoor sessions. Never 0.
-    final wCadence =
-        _workoutSawSamples ? sessionCadenceSpm(_workoutMinuteSteps) : null;
+    final wCadence = snap != null ? snap.cadence : _measuredCadence();
     // Persist the finalized session before clearing the live state. zone_min =
     // the per-zone seconds the 1 Hz tick accumulated (Z1..Z5, minutes).
     final id = w.workoutId ?? 'w${w.startTime.millisecondsSinceEpoch}';
@@ -1433,6 +1525,13 @@ class WorkoutController {
     // The draft (and its pause) belongs to this session. Ended from the Live
     // Activity or a double-tap, a paused draft used to outlive it and freeze
     // the next session's tick.
+    // Its clock stops at the stop: a live screen still open on it builds the
+    // summary from that clock, and a lock-screen Finish can be hours old.
+    final draft = LiveDraft.current;
+    final stoppedAt = DateTime.fromMillisecondsSinceEpoch(stopMs);
+    if (draft != null && (draft.pausedAt?.isAfter(stoppedAt) ?? true)) {
+      draft.pausedAt = stoppedAt;
+    }
     LiveDraft.clear();
     _resetWorkoutStepState();
     _zoneAlert = null;
@@ -1487,7 +1586,6 @@ class WorkoutController {
               'could not be saved.');
         }
       } catch (_) {}
-      EdgeTracking.start(location: false);
     }
     // AWAITED, like the route tail: an unawaited disarm races the finish screen
     // and the last buffered batch of sensor beats never reaches the database.
@@ -1500,11 +1598,15 @@ class WorkoutController {
     }
     // Another teardown already cleared it, or a new session is running now:
     // neither is this one's to clear.
-    if (!identical(activeWorkout, owner)) return;
+    if (!identical(activeWorkout, owner)) {
+      _releaseKeepAlive(routeEnded: rt != null);
+      return;
+    }
     ScreenWake.releaseOwner('workout');
     _setWorkoutActive(false);
     activeWorkout = null;
     LiveDraft.clear();
+    _releaseKeepAlive(routeEnded: rt != null);
     _nudgeLive(); // the workout's stream ownership ends with it
     _resetWorkoutStepState();
     _zoneAlert = null;
@@ -1609,10 +1711,16 @@ class WorkoutController {
 
   /// Wall time since start minus every pause, the in-progress one included —
   /// the same clock the live screen's draft shows.
-  Duration _sessionClock(LiveWorkoutState w, DateTime now) {
-    final d = LiveDraft.current;
-    final inPause = d?.pausedAt == null ? 0 : now.difference(d!.pausedAt!).inSeconds;
-    final v = now.difference(w.startTime) -
+  Duration _sessionClock(LiveWorkoutState w, DateTime now) =>
+      _clockSince(w.startTime, now, LiveDraft.current);
+
+  /// [_sessionClock] for a session that is not live, with its own draft.
+  Duration _clockSince(DateTime start, DateTime now, LiveDraft? d) {
+    // A pause that began after [now] (a stop tapped earlier) takes nothing off.
+    final inPause = d?.pausedAt == null
+        ? 0
+        : math.max(0, now.difference(d!.pausedAt!).inSeconds);
+    final v = now.difference(start) -
         Duration(seconds: (d?.pausedSec ?? 0) + inPause);
     return v.isNegative ? Duration.zero : v;
   }
@@ -1627,7 +1735,11 @@ class WorkoutController {
   void _autoPauseTick(LiveWorkoutState w, DateTime now) {
     final d = LiveDraft.current;
     final rt = _routeTracker;
-    if (!_autoPause()) {
+    // Standing still through a rest is part of an interval plan, and a pause
+    // would freeze its countdown.
+    final intervals =
+        d?.workSec != null && d?.restSec != null && d?.rounds != null;
+    if (!_autoPause() || intervals) {
       // Switched off mid-session: drop the stop/resume holds and give back a
       // pause the policy owns, so neither outlives the setting.
       _autoPausePolicy = null;
@@ -2397,18 +2509,20 @@ class LiveWorkoutState {
 }
 
 /// What a stop reads at the moment it is asked for, before any wait: its time,
-/// the pause-adjusted session clock, the computed step count and the heart
-/// rate. A null step count or heart rate is a measurement that was absent,
-/// kept as such rather than replaced by a later reading.
+/// the pause-adjusted session clock, the computed step count, the cadence and
+/// the heart rate. A null one is a measurement that was absent, kept as such
+/// rather than replaced by a later reading.
 class _StopSnapshot {
   const _StopSnapshot({
     required this.at,
     required this.elapsed,
     required this.steps,
+    required this.cadence,
     required this.hr,
   });
   final DateTime at;
   final Duration elapsed;
   final int? steps;
+  final int? cadence;
   final int? hr;
 }

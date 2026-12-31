@@ -533,6 +533,16 @@ void main() {
     expect((await LocalDb.deviceRow())!['wearing_set_ts'], isNull);
   });
 
+  test('replacing the band without a forget starts at the default', () async {
+    await PairedDevice.save('AA:BB:CC:DD:EE:FF', null, generation: 'gen5');
+    await LocalDb.setDeviceWearing(Wearing.bicep);
+    await PairedDevice.save('AA:BB:CC:DD:EE:FF', '4C2248092');
+    expect(await LocalDb.deviceWearingRaw(), Wearing.bicep);
+    await PairedDevice.save('11:22:33:44:55:66', null, generation: 'gen5');
+    expect(await LocalDb.deviceWearingRaw(), Wearing.wrist);
+    expect((await LocalDb.deviceRow())!['wearing_set_ts'], isNull);
+  });
+
   test('a restore before any pairing hands the wearing choice to the next band',
       () async {
     final dir = await databaseFactory.getDatabasesPath();

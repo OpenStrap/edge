@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">Recupero, sforzo e sonno a colpo d\'occhio.</string>
+    <string name="widget_vitals_label">Parametri vitali</string>
+    <string name="widget_vitals_description">Frequenza cardiaca a riposo, HRV e sonno rispetto al tuo solito.</string>
+    <string name="widget_battery_label">Batteria della fascia</string>
+    <string name="widget_battery_description">Il livello di batteria della fascia a colpo d\'occhio.</string>
+    <string name="widget_sleep_label">SONNO</string>
+    <string name="widget_sleep_picker_label">Notte scorsa</string>
+    <string name="widget_sleep_description">Quanto hai dormito, rispetto al fabbisogno che l\'app ha imparato.</string>
+    <string name="widget_overnight_label">Durante la notte</string>
+    <string name="widget_overnight_description">La HRV della notte scorsa rispetto alla tua base, e la frequenza cardiaca a riposo.</string>
+    <string name="widget_hrv_label">HRV</string>
+    <string name="widget_rhr_label">FC A RIPOSO</string>
+    <string name="widget_recovery_label">RECUPERO</string>
+    <string name="widget_strain_label">SFORZO</string>
+    <string name="widget_sleep_efficient">Efficienza %1$d%%</string>
+    <string name="widget_not_measured">Non misurato</string>
+    <string name="widget_hrv_base">base %1$d ms</string>
+    <string name="widget_band">Fascia</string>
+    <string name="widget_battery_never">Non ancora connessa</string>
+    <string name="widget_battery_last_known">ultimo valore noto</string>
+    <string name="widget_nodata_title">Nessun dato recente</string>
+    <string name="widget_nodata_body">Apri OpenStrap e sincronizza la fascia.</string>
+</resources>

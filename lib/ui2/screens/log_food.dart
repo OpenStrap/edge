@@ -236,9 +236,24 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   /// meal twice under a fresh id.
   bool _writing = false;
 
+  /// Leaves this sheet and no other. Backing out while a write runs keeps the
+  /// State mounted through the exit transition, so a plain pop would take the
+  /// route underneath.
+  void _close() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      Navigator.of(context).pop(true);
+    } else {
+      Navigator.of(context).removeRoute(route, true);
+    }
+  }
+
   Future<void> _write(FoodEntry e) async {
     if (_writing) return;
     _writing = true;
+    _say(null);
     try {
       final db = await LocalDb.instance;
       if (_editing != null) {
@@ -256,13 +271,18 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
           'Not saved — the meal is still here. Try again.');
       return;
     }
-    if (mounted) Navigator.of(context).pop(true);
+    _close();
   }
 
   void _sayFailed(String Function(AppLocalizations?) text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(text(AppLocalizations.of(context)))));
+    if (mounted) _say(text(AppLocalizations.of(context)));
+  }
+
+  /// Why the last save or removal did not happen. Shown in the sheet: a
+  /// snackbar goes to the page's Scaffold, under the modal.
+  String? _message;
+  void _say(String? message) {
+    if (mounted) setState(() => _message = message);
   }
 
   /// Removing is destructive and there is no undo, so the entry is named back
@@ -277,6 +297,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
               'undo.',
     );
     if (!ok) return;
+    _say(null);
     try {
       await NutritionDb.delete(await LocalDb.instance, e.id);
     } catch (err) {
@@ -285,7 +306,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
           'Not removed — the meal is still there. Try again.');
       return;
     }
-    if (mounted) Navigator.of(context).pop(true);
+    _close();
   }
 
   /// Epoch seconds for [_time] on [_date], or null when no time is set.
@@ -415,6 +436,12 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     _fillFrom(p, p.defaultPortionG);
   }
 
+  /// The grams an emptied portion box stands for: what a reopened entry was
+  /// logged at, or what a new scan was filled for.
+  double? get _blankPortion => identical(_scanned, _reopened)
+      ? _editing?.quantity
+      : _scanned?.defaultPortionG;
+
   /// The portion field changed, so the five numbers change with it. Only when
   /// a scan is what put them there — a typed number is the user's and is never
   /// overwritten.
@@ -422,7 +449,10 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
     if (_portion.text == _lastPortion) return; // cursor move, not a text change
     _lastPortion = _portion.text;
     final p = _scanned;
-    final g = Typed.of(_portion.text).value;
+    final typed = Typed.of(_portion.text);
+    // Emptied is back to the portion the boxes were first filled for, not to
+    // whatever digit was left before the last backspace.
+    final g = typed.blank ? _blankPortion : typed.value;
     if (p == null || g == null) return;
     _fillFrom(p, g, keepTyped: true);
   }
@@ -545,7 +575,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
       child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
       child: SafeArea(
-        child: ListView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+        Flexible(child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(S.x5, S.x4, S.x5, S.x6),
           children: [
@@ -815,28 +849,29 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // button: nothing happened, nothing was said, and the typed
                   // numbers were thrown away by the only control that reacted.
                   if (label.isEmpty) {
-                    ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-                      content: Text(
-                          l?.logFoodSayWhatFirst ?? 'Say what it was first.'),
-                    ));
+                    _say(l?.logFoodSayWhatFirst ?? 'Say what it was first.');
                     return;
                   }
                   final bad = _unreadable(c);
                   if (bad.isNotEmpty) {
-                    sayUnreadable(c, bad);
+                    _say(unreadableText(c, bad));
                     return;
                   }
                   final b = _base(label: label);
                   final scan = _scanned;
                   // Same product, same portion: the entry's own figures
                   // stay, the cached product may differ from them.
+                  final same = identical(scan, _reopened);
+                  // Cleared is not changed: the boxes went back to the
+                  // portion they were filled for (see _rescale).
+                  final grams =
+                      scan == null ? null : _num(_portion) ?? _blankPortion;
                   final keep = scan == null ||
-                      (identical(scan, _reopened) &&
+                      (same &&
                           (_portion.text == _cleanPortion ||
-                              _num(_portion) == null || // cleared, not changed
-                              _num(_portion) == Typed.of(_cleanPortion).value));
+                              grams == _editing?.quantity ||
+                              grams == Typed.of(_cleanPortion).value));
                   // The pack's figures that have no box on this form.
-                  final grams = scan == null ? null : _num(_portion);
                   final pack = grams == null ? null : scan?.forPortion(grams);
                   // An edit keeps its id and everything this form does not
                   // show — the nutrients only the coach writes, the note —
@@ -845,12 +880,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // A new portion of the same food scales what it was logged
                   // with; the pack only fills in what the entry never had.
                   final was = o?.quantity ?? 0;
-                  final own = keep || !identical(scan, _reopened) || grams == null
+                  final own = keep || !same || grams == null
                       ? 1.0
                       : was > 0 ? grams / was : null;
                   double? scaled(double? v, [double? packed]) =>
                       v == null || own == null ? packed : v * own;
-                  final same = identical(scan, _reopened);
                   _write(
                     FoodEntry(
                       id: o?.id ?? b.id,
@@ -862,7 +896,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       // read — and so the row can say where its numbers came
                       // from. NOT `verified`: see FoodSource.barcode.
                       foodKey: scan?.barcode ?? o?.foodKey,
-                      quantity: scan == null ? o?.quantity : _num(_portion),
+                      quantity: scan == null ? o?.quantity : grams,
                       unit: scan == null ? (o?.unit ?? 'g') : 'g',
                       sugarG: keep ? o?.sugarG : same ? scaled(o?.sugarG, pack?.sugarG) : pack?.sugarG,
                       satFatG: keep ? o?.satFatG : same ? scaled(o?.satFatG, pack?.satFatG) : pack?.satFatG,
@@ -870,9 +904,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                       ironMg: scaled(o?.ironMg, o?.ironMg),
                       calciumMg: scaled(o?.calciumMg, o?.calciumMg),
                       note: o?.note ?? '',
-                      source: scan == null
-                          ? FoodSource.manual
-                          : FoodSource.barcode,
+                      // A scanned entry whose product is not cached here is
+                      // still a scanned entry.
+                      source: scan != null || o?.source == FoodSource.barcode
+                          ? FoodSource.barcode
+                          : FoodSource.manual,
                       kcal: _num(_kcal),
                       proteinG: _num(_protein),
                       carbsG: _num(_carbs),
@@ -894,6 +930,19 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ),
               ],
             ],
+          ],
+        )),
+            // Under the list, not in it: the quick save, Save and Remove are
+            // too far apart for one place in the scroll to be on screen.
+            if (_message != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(S.x5, S.x2, S.x5, S.x4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_message!,
+                      style: F.cap.copyWith(color: p.on(C.red))),
+                ),
+              ),
           ],
         ),
       ),

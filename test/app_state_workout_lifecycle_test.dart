@@ -19,7 +19,7 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft, liveFor;
 import 'package:openstrap_edge/ui2/activity/summary.dart'
-    show ActivityResult, ActivitySummary, LoggedSet, StrengthLog;
+    show ActivityResult, ActivitySummary, IntervalRound, LoggedSet, StrengthLog;
 import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
     show activityHost;
 
@@ -723,6 +723,37 @@ void main() {
     await finish(app);
   });
 
+  test('a lock-screen Finish read hours later ends the draft clock and the '
+      'interval rounds at the tap', () async {
+    await Prefs.ensureLoaded();
+    addTearDown(LiveDraft.clear);
+    final app = AppState.forTesting();
+    final hiit = activityByName('HIIT')!;
+    app.startWorkout(workoutId: 'w4-late', type: hiit.typeKey);
+    await sessionLanded('w4-late');
+    backdate(app, const Duration(hours: 3));
+    final start = app.activeWorkout!.startTime;
+    final draft = LiveDraft.begin(hiit, startedAt: start);
+    final host = activityHost(app);
+    spies.widgetFlags['end_session_at_ms'] =
+        start.add(const Duration(minutes: 20, seconds: 5)).millisecondsSinceEpoch;
+    spies.widgetFlags['end_session'] = true;
+    await app.maybeFinishFromLiveActivity();
+    expect(app.activeWorkout, isNull);
+    expect(draft.elapsedSec, closeTo(1205, 1));
+
+    final saved = await LiveDraft.readAs(
+        draft,
+        () => host.onFinish!(ActivityResult(hiit,
+            start: start,
+            duration: const Duration(hours: 3),
+            rounds: List.filled(24, const IntervalRound(45, 30)))));
+    await settleMs(300);
+    expect(saved.duration.inMinutes, 20);
+    expect(saved.rounds, hasLength(16));
+    await finish(app);
+  });
+
   // B7: a session finished under a minute with nothing typed is not stored,
   // so the finish has no row to write against and the summary none to rate.
   test('a session finished under a minute hands back no session id and '
@@ -1176,6 +1207,27 @@ void main() {
       expect(saved.duration.inMinutes, 2, reason: 'the stop\'s clock');
       expect(await LocalDb.strengthSets('w4-ext'), hasLength(1));
       expect(app.activeWorkout?.workoutId, 'w4-next');
+      await finish(app);
+    });
+
+    test('a retried finish ends the session at the first tap', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-retry-end', type: 'walking');
+      await sessionLanded('w4-retry-end');
+      backdate(app, const Duration(minutes: 5));
+      final host = activityHost(app);
+      final result = ActivityResult(activityByName('walking')!,
+          start: DateTime.now(), duration: const Duration(minutes: 5));
+      final restore = await breakSessionInserts();
+      await expectLater(host.onFinish!(result), throwsA(anything));
+      final failedBy = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await restore();
+      await settleMs(2100);
+      await host.onFinish!(result);
+      expect((await sessionRow('w4-retry-end'))!['end_ts'],
+          lessThanOrEqualTo(failedBy));
       await finish(app);
     });
 

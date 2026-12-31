@@ -124,10 +124,30 @@ void main() {
         'created_at': ts,
       });
     }
+    // The breathing screen stores its start in milliseconds.
+    for (final (at, seconds) in [
+      (DateTime(2025, 6, 1), 60),
+      (DateTime(2026, 3, 2, 21), 300),
+      (DateTime(2027, 6, 1), 90),
+    ]) {
+      await LocalDb.putBreathingSession(
+        startedAt: at.millisecondsSinceEpoch,
+        endedAt: at.millisecondsSinceEpoch + seconds * 1000,
+        pattern: 'box',
+        seconds: seconds,
+      );
+    }
     final full = await LocalRepositoryImpl(getProfileMap: () => const {}).yearWrapRows(2026);
     expect(full.sessions[0]['meters'], closeTo(1113, 5));
     expect(full.sessions[1]['meters'], 5000);
     expect(full.naps, hasLength(1));
+    expect(full.breathing, [
+      {
+        'started_at':
+            DateTime(2026, 3, 2, 21).millisecondsSinceEpoch ~/ 1000,
+        'seconds': 300,
+      },
+    ]);
   });
 
   group('the Home card', () {

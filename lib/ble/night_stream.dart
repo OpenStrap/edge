@@ -84,6 +84,10 @@ class NightStream {
   Timer? _next;
   bool _streaming = false;
 
+  /// A session is running and its stored history is still coming in, so
+  /// [sync] would be refused.
+  bool get fetching => _running != null && !_streaming;
+
   /// One sync. While a session runs a second call is refused, except that a
   /// person's (the app is on screen) ends a night's stream and syncs again,
   /// and a background one leaves a stream that is still wanted alone.

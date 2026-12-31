@@ -62,11 +62,42 @@ enum ImportContainer {
   binary,
 }
 
+/// The [ImportFormatException] reasons that have a translated sentence.
+enum ImportFault {
+  /// Not a file any importer here reads.
+  notAnExport,
+
+  /// Incomplete or damaged.
+  damaged,
+
+  /// UTF-16 text; the detail is the file name.
+  notUtf8,
+
+  /// The right kind of file, holding nothing readable.
+  noSamples,
+
+  /// SQLite cannot read any table; the detail is the table names.
+  corruptBackup,
+
+  /// CSVs without WHOOP's columns; the detail is the columns found, or null.
+  notWhoop,
+
+  /// Rows skipped over unreadable dates; the detail is how many.
+  badDates,
+}
+
 /// An import that failed for a reason the user can act on. Distinct from a
 /// `FormatException` so the UI can show guidance rather than a byte offset.
 class ImportFormatException implements Exception {
-  const ImportFormatException(this.message);
+  const ImportFormatException(this.message, [this.fault, this.detail]);
   final String message;
+
+  /// What went wrong, for a screen that says it in the app's language. Null
+  /// has only the English [message].
+  final ImportFault? fault;
+
+  /// The value [fault]'s sentence needs, when it needs one.
+  final Object? detail;
   @override
   String toString() => message;
 }
@@ -479,6 +510,7 @@ Future<String?> _inflateGzip(String path, Directory dir) async {
     }
     throw ImportFormatException(
       'Could not read “${p.basename(path)}” as a gzip archive: $e',
+      ImportFault.damaged,
     );
   }
   return destPath;
@@ -531,6 +563,7 @@ ImportFormatException _gzipTruncated(String path) => ImportFormatException(
   '“${p.basename(path)}” is incomplete or damaged — the compressed data does '
   'not match the checksum stored in the file. If it came from a cloud folder, '
   'wait for it to finish downloading, or export it again.',
+  ImportFault.damaged,
 );
 
 /// If [path] is a NOOP full backup, return its database ready to open.
@@ -587,6 +620,7 @@ Future<ResolvedNoopDatabase?> resolveNoopDatabase(String path) async {
     await input.close();
     throw ImportFormatException(
       'Could not read “${p.basename(path)}” as an archive: $e',
+      ImportFault.damaged,
     );
   }
   try {
@@ -659,6 +693,7 @@ Future<ResolvedNoopDatabase?> resolveNoopDatabase(String path) async {
           '“${p.basename(path)}” does not hold what it says it does — its '
           'database does not match the archive checksum. It is likely '
           'damaged; export it again.',
+          ImportFault.damaged,
         );
       }
       return ResolvedNoopDatabase(destPath, tempDir);
@@ -807,6 +842,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
             throw ImportFormatException(
               '“${p.basename(path)}” is a database file, not a $flavor CSV '
               'export.',
+              ImportFault.notAnExport,
             );
           case ImportContainer.gzip:
             // Used to be a flat refusal ("unzip it first"). It is inflated now:
@@ -828,6 +864,7 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
               throw ImportFormatException(
                 '“${p.basename(path)}” unpacks to something that is not a '
                 '$flavor CSV export.',
+                ImportFault.notAnExport,
               );
             }
             out.add(inflated!);
@@ -836,11 +873,14 @@ Future<ResolvedImportFiles> resolveImportCsvPaths(
             throw ImportFormatException(
               '“${p.basename(path)}” is saved as UTF-16 text. Re-save it as '
               'UTF-8 CSV and import it again.',
+              ImportFault.notUtf8,
+              p.basename(path),
             );
           case ImportContainer.binary:
             throw ImportFormatException(
               '“${p.basename(path)}” is not a text file, so there is nothing to '
               'read as a $flavor CSV export.',
+              ImportFault.notAnExport,
             );
         }
       } catch (e) {
@@ -881,6 +921,7 @@ Future<List<String>> _extractCsvMembers(
     await input.close();
     throw ImportFormatException(
       'Could not read “$name” as an archive: $e',
+      ImportFault.damaged,
     );
   }
 
@@ -915,6 +956,7 @@ Future<List<String>> _extractCsvMembers(
         '“$name” is an archive with no CSV files inside '
         '(${archive.files.length} entr${archive.files.length == 1 ? 'y' : 'ies'}). '
         'Pick the $flavor CSV export instead.',
+        ImportFault.notAnExport,
       );
     }
 

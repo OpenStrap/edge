@@ -147,6 +147,12 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (stale != null) {
     return l.notifSyncStaleBody(int.parse(stale[1]!));
   }
+  // ExceptionNotice.title when a night has several findings.
+  final things = RegExp(r'^(\d+) things to look at$').firstMatch(text);
+  if (things != null) {
+    return l.notifFindingsCountTitle(int.parse(things[1]!));
+  }
+  if (text == 'Habit') return l.notifHabitTitle;
   if (localizedAthleteTypeChange(l, text) case final changed?) return changed;
   // The evening sweep notification's body is the finding line itself.
   final sweep = sweepText(l, text);
@@ -200,7 +206,50 @@ String localizedText(AppLocalizations? l, String text) {
   if (hrr != null) return l.activitySummaryHrrValue(hrr[1]!);
   final rating = RegExp(r'^(\d+) of 10$').firstMatch(text);
   if (rating != null) return l.activitySummaryRatingValue(rating[1]!);
+  final bridge = RegExp(
+    r'^Could not reach the bridge at (.+)\. Check the address and that you are on the same Wi-Fi\.$',
+  ).firstMatch(text);
+  if (bridge != null) return l.connectedAppsHueNoAnswerAt(bridge[1]!);
+  final intervals = RegExp(
+    r'^intervals\.icu (?:error (\d+)|(?:wellness push|upload|sign-in) failed \((\d+)\))\.$',
+  ).firstMatch(text);
+  if (intervals != null) {
+    return l.connectedAppsIntervalsError(intervals[1] ?? intervals[2]!);
+  }
+  // The detail is the server's own words, kept as sent.
+  final refused = RegExp(
+    r'^(The bridge refused to link|Hue bridge error|Sign-in failed): (.+)$',
+    dotAll: true,
+  ).firstMatch(text);
+  if (refused != null) {
+    final detail = refused[2]!;
+    return switch (refused[1]!) {
+      'The bridge refused to link' => l.connectedAppsHueLinkRefused(detail),
+      'Hue bridge error' => l.connectedAppsHueBridgeError(detail),
+      _ => l.connectedAppsSignInFailed(detail),
+    };
+  }
   return switch (text) {
+    "intervals.icu rejected that athlete id or API key." =>
+      l.connectedAppsIntervalsKeyRejected,
+    "intervals.icu did not answer. Try again in a moment." =>
+      l.connectedAppsIntervalsNoAnswer,
+    "intervals.icu no longer accepts the sign-in. Reconnect in Settings." =>
+      l.connectedAppsIntervalsSignInEnded,
+    "Sign-in was cancelled." =>
+      l.connectedAppsSignInCancelled,
+    "Sign-in timed out. Try again." =>
+      l.connectedAppsSignInTimedOut,
+    "Could not open the browser." =>
+      l.connectedAppsNoBrowser,
+    "Press the round link button on the bridge, then try again." =>
+      l.connectedAppsHuePressAgain,
+    "Could not reach the Hue bridge. Are you on the same Wi-Fi?" =>
+      l.connectedAppsHueUnreachable,
+    "Hue link expired. Link the bridge again." =>
+      l.connectedAppsHueLinkExpired,
+    "All lights" =>
+      l.connectedAppsHueAllLights,
     "Pace" => l.activitySummaryRoutePace,
     "Elevation" => l.activitySummaryElevationTitle,
     "Volume" => l.strengthProgressVolume,
@@ -711,6 +760,12 @@ String localizedText(AppLocalizations? l, String text) {
     "Time is up." => l.focusTimerDone,
     "No activity recorded today yet." =>
       l.supplementTodayHasNotProducedAnyf103a0,
+    "No skin temperature was recorded for this night." =>
+      l.whySkinTempNotRecorded,
+    "The resting heart rate is outside the range this can use." =>
+      l.whyRestingHrOutOfRange,
+    "This day's estimated energy was above what a day can plausibly burn, so no figure is shown." =>
+      l.whyEnergyAboveCeiling,
     "Beat timing was too noisy to measure HRV for this night." =>
       l.whyHrvTooNoisy,
     "Too few clean beat-to-beat intervals to work this out." =>
@@ -774,7 +829,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Your band hasn't synced in a while" =>
       l.supplementYourBandHasnTSynced0a4dfd,
     "Your athlete type changed" => l.atypeChangedTitle,
-    "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
+    "Your beat-to-beat pattern looked irregular. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
       l.supplementYourBeatToBeatPatternfed8f0,
     "Your height is not on file, and this is worked out from it." =>
       l.supplementYourHeightIsNotOn733908,
