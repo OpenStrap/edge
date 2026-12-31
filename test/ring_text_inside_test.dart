@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/stress/breath_phases.dart' show BreathPhaseKind;
+import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/activity/live.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/skeleton/shown.dart' show Figure;
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -127,6 +129,21 @@ void main() {
               reason: '$text at $scale');
         }
       }
+    }
+  });
+
+  testWidgets('Yoga: the pose and the hold time stand under the ring',
+      (t) async {
+    for (final scale in _scales) {
+      await _show(t, liveFor(activityByName('yoga')!), scale);
+      final ring = t.getRect(find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is BreathRing));
+      for (final text in [find.text('Mountain'), find.textContaining('Hold')]) {
+        expect(t.getRect(text).top, greaterThanOrEqualTo(ring.bottom),
+            reason: '$text at $scale');
+      }
+      // Its clocks run for as long as it is on screen.
+      await t.pumpWidget(const SizedBox());
     }
   });
 }
