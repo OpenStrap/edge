@@ -26,6 +26,7 @@ import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
 import '../ui2.dart';
 import 'advanced.dart';
+import 'custom_chart_math.dart' show medianOf;
 import 'day_steps.dart';
 import 'detail_load.dart';
 import 'home_screen.dart';
@@ -1791,10 +1792,7 @@ builder: (c, _, _) => Scrubber(
     String? versus;
     if (v != null && avg != null) {
       final diff = v - avg;
-      final shown = _fmt(spec, diff.abs());
-      // No signed zero: a difference that rounds to nothing carries no sign.
-      final zero = shown == _fmt(spec, 0);
-      versus = '${zero ? shown : signed(diff, shown)}$u';
+      versus = '${signed(diff, _fmt(spec, diff.abs()))}$u';
     }
     // The same gate and rule as `_slotSays`: a day with no attribution names
     // none, and a single-device window reserves nothing.
@@ -1848,7 +1846,7 @@ builder: (c, _, _) => Scrubber(
     final l = AppLocalizations.of(c);
     final sorted = [...win]..sort();
     final lo = sorted.first, hi = sorted.last;
-    final mid = sorted[sorted.length ~/ 2];
+    final mid = medianOf(win)!;
     final rawBand = pct?['label']?.toString();
     final band = rawBand == null ? null : uiText(c, rawBand);
     final rank = (pct?['percentile_of_you'] as num?);

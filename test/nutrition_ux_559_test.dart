@@ -473,6 +473,37 @@ void main() {
     expect(find.byType(LogFoodSheet), findsOneWidget);
   });
 
+  // A snackbar went to the page's Scaffold, underneath the modal sheet.
+  testWidgets('a refused Save says why on the sheet itself', (t) async {
+    await _pump(
+        t,
+        Builder(
+            builder: (c) => TextButton(
+                onPressed: () => LogFoodSheet.show(c, meal: 'lunch'),
+                child: const Text('open sheet'))));
+    await t.tap(find.text('open sheet'));
+    await _settle(t);
+    await t.tap(find.text('Add the numbers'));
+    await t.pumpAndSettle();
+    Finder inSheet(String s) =>
+        find.descendant(of: find.byType(LogFoodSheet), matching: find.text(s));
+
+    await t.enterText(_field('Energy (kcal)'), '850 kcal');
+    await t.ensureVisible(find.text('Save'));
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(inSheet('Say what it was first.').hitTestable(), findsOneWidget);
+
+    await t.enterText(_field('What'), 'Toast');
+    await t.ensureVisible(find.text('Save'));
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(inSheet('Say what it was first.'), findsNothing);
+    expect(
+        inSheet('Energy is not a number. Nothing was saved.').hitTestable(),
+        findsOneWidget);
+  });
+
   testWidgets('typed food hides the one-tap save that would drop it',
       (t) async {
     await _pump(t, const LogFoodSheet(meal: 'lunch'));

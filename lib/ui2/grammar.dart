@@ -2537,21 +2537,18 @@ class Typed {
 /// the point is that the form stops instead of saving a hole.
 void sayUnreadable(BuildContext c, List<String> fields) {
   if (fields.isEmpty) return;
-  ScaffoldMessenger.of(c).showSnackBar(
-    SnackBar(
-      content: Text(
-        fields.length == 1
-            ? AppLocalizations.of(
-                    c)?.supplementUnreadableField(fields.first) ??
-                  '${fields.first} is not a number. Nothing was saved.'
-            : AppLocalizations.of(
-                    c,
-                  )?.supplementUnreadableFields(fields.join(', ')) ??
-                  '${fields.join(', ')} are not numbers. Nothing was saved.',
-      ),
-    ),
-  );
+  ScaffoldMessenger.of(c)
+      .showSnackBar(SnackBar(content: Text(unreadableText(c, fields))));
 }
+
+/// [sayUnreadable]'s line, for a sheet that has to show it itself.
+String unreadableText(BuildContext c, List<String> fields) =>
+    fields.length == 1
+        ? AppLocalizations.of(c)?.supplementUnreadableField(fields.first) ??
+            '${fields.first} is not a number. Nothing was saved.'
+        : AppLocalizations.of(c)
+                ?.supplementUnreadableFields(fields.join(', ')) ??
+            '${fields.join(', ')} are not numbers. Nothing was saved.';
 
 /// Say which fields hold a number that cannot be a real body — a birth year
 /// in the age box, feet.inches in an inches box. Same contract as

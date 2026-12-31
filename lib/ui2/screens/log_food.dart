@@ -253,6 +253,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   Future<void> _write(FoodEntry e) async {
     if (_writing) return;
     _writing = true;
+    _say(null);
     try {
       final db = await LocalDb.instance;
       if (_editing != null) {
@@ -274,9 +275,14 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
   }
 
   void _sayFailed(String Function(AppLocalizations?) text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(text(AppLocalizations.of(context)))));
+    if (mounted) _say(text(AppLocalizations.of(context)));
+  }
+
+  /// Why the last save or removal did not happen. Shown in the sheet: a
+  /// snackbar goes to the page's Scaffold, under the modal.
+  String? _message;
+  void _say(String? message) {
+    if (mounted) setState(() => _message = message);
   }
 
   /// Removing is destructive and there is no undo, so the entry is named back
@@ -291,6 +297,7 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
               'undo.',
     );
     if (!ok) return;
+    _say(null);
     try {
       await NutritionDb.delete(await LocalDb.instance, e.id);
     } catch (err) {
@@ -568,7 +575,11 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
       child: Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(c).bottom),
       child: SafeArea(
-        child: ListView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+        Flexible(child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(S.x5, S.x4, S.x5, S.x6),
           children: [
@@ -838,15 +849,12 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                   // button: nothing happened, nothing was said, and the typed
                   // numbers were thrown away by the only control that reacted.
                   if (label.isEmpty) {
-                    ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-                      content: Text(
-                          l?.logFoodSayWhatFirst ?? 'Say what it was first.'),
-                    ));
+                    _say(l?.logFoodSayWhatFirst ?? 'Say what it was first.');
                     return;
                   }
                   final bad = _unreadable(c);
                   if (bad.isNotEmpty) {
-                    sayUnreadable(c, bad);
+                    _say(unreadableText(c, bad));
                     return;
                   }
                   final b = _base(label: label);
@@ -922,6 +930,19 @@ class _LogFoodSheetState extends State<LogFoodSheet> {
                 ),
               ],
             ],
+          ],
+        )),
+            // Under the list, not in it: the quick save, Save and Remove are
+            // too far apart for one place in the scroll to be on screen.
+            if (_message != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(S.x5, S.x2, S.x5, S.x4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_message!,
+                      style: F.cap.copyWith(color: p.on(C.red))),
+                ),
+              ),
           ],
         ),
       ),
