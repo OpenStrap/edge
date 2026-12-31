@@ -1686,9 +1686,13 @@ String? recoveryStateWord(Object? state, AppLocalizations? l) =>
 /// "Syncing". Scores mode keeps the recovery ring's own word, so one card
 /// does not say two things about one night.
 String _nightWord(HomeData d, AppLocalizations? l, {bool noScores = false}) =>
-    noScores && d.recoveryState == 'night_in_progress'
+    nightStateWord(d.recoveryState, l, noScores: noScores);
+
+String nightStateWord(Object? state, AppLocalizations? l,
+        {bool noScores = false}) =>
+    noScores && state == 'night_in_progress'
         ? (l?.devicesSyncing ?? 'Syncing')
-        : (recoveryStateWord(d.recoveryState, l) ??
+        : (recoveryStateWord(state, l) ??
             l?.homeRecoveryFinishingUp ??
             'Finishing up');
 

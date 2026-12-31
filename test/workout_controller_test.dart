@@ -13,6 +13,7 @@ import 'package:openstrap_analytics/onehz.dart' as ana;
 import 'package:openstrap_edge/ble/hrs_link.dart';
 import 'package:openstrap_edge/compute/inputs/canonical.dart'
     show wearableEnabledCursor;
+import 'package:openstrap_edge/compute/manual_session.dart' show pauseSpansOf, pausedSecIn;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/workout_controller.dart';
@@ -354,6 +355,36 @@ void main() {
       draft.pausedAt = DateTime.now().add(const Duration(seconds: 120));
       await stop;
       expect((await sessionRow('wc-pause-late'))!['duration_min'], 2);
+    });
+
+    test('the stop saves the pauses, the open one ending at the stop',
+        () async {
+      final r = _Rig();
+      await started(r, 'wc-pauses', type: 'volleyball');
+      addTearDown(LiveDraft.clear);
+      final draft = LiveDraft.begin(activityByName('volleyball')!);
+      backdateRig(r, const Duration(minutes: 30));
+      final now = DateTime.now();
+      draft
+        ..pausedAt = now.subtract(const Duration(minutes: 20))
+        ..setPaused(false)
+        ..pausedAt = now.subtract(const Duration(minutes: 5));
+      // The first pause ran to now; make it five minutes long.
+      draft.pausedSec = 300;
+      final from = now.subtract(const Duration(minutes: 20));
+      draft.data['pauses'] = [
+        [
+          from.millisecondsSinceEpoch,
+          from.add(const Duration(minutes: 5)).millisecondsSinceEpoch
+        ]
+      ];
+      await r.c.stopWorkout();
+      final row = (await sessionRow('wc-pauses'))!;
+      expect(row['duration_min'], 20);
+      final spans = pauseSpansOf(row['pauses_json']);
+      expect(spans, hasLength(2));
+      final start = row['start_ts'] as int, end = row['end_ts'] as int;
+      expect(pausedSecIn(spans, start, end), closeTo(600, 2));
     });
 
     // The first stop's clean-up can still be running when a new session is

@@ -27,6 +27,7 @@ void main() {
           const Duration(hours: 5, minutes: 30));
       expect(WhoopImporter.zoneOffset('-03:00'), const Duration(hours: -3));
       expect(WhoopImporter.zoneOffset('UTC'), Duration.zero);
+      expect(WhoopImporter.zoneOffset('UTCZ'), Duration.zero);
     });
 
     test('anything unreadable falls back to the phone zone', () {

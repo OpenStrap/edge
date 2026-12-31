@@ -2232,6 +2232,38 @@ void main() {
       expect(handed!.rounds.first.workSec, 2);
     });
 
+    testWidgets('a run finished during a rest keeps that round',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+
+      final a = activityByName('running')!;
+      LiveDraft.begin(a, workSec: 2, restSec: 30, rounds: 1);
+      ActivityResult? handed;
+      await tester.pumpWidget(_frame(
+          liveFor(a,
+              weightKg: 72.4,
+              host: ActivityHost(onFinish: (draft) async {
+                handed = draft;
+                return draft;
+              })),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+
+      expect(handed!.rounds.single.workSec, 2);
+      expect(handed!.rounds.single.restSec, lessThan(30));
+    });
+
     testWidgets('a run whose recorder never got a fix finishes with no '
         'distance, not 0 km', (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);

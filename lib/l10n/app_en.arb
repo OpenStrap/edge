@@ -11735,7 +11735,7 @@
   "@settingsMovementNudgeRowTitle": {
     "description": "Notification row title for the sedentary-movement nudge"
   },
-  "settingsMovementNudgeRowSub": "After two hours without moving, or 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected",
+  "settingsMovementNudgeRowSub": "Two hours after the app last picked up movement from your band, or after 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected",
   "@settingsMovementNudgeRowSub": {
     "description": "Notification row subtitle for the sedentary-movement nudge"
   },
@@ -12064,6 +12064,18 @@
   "bandStatusRepairFix": "Forget the band in the phone’s Bluetooth settings, then pair it again here",
   "@bandStatusRepairFix": {
     "description": "BandStatus fix action: forget and re-pair the band (shared by reconnect-paused and repair-needed states)"
+  },
+  "bandStatusSaveFailedTitle": "The phone could not save the band’s recordings",
+  "@bandStatusSaveFailedTitle": {
+    "description": "BandStatus card title: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedReason": "Its storage may be full. The recordings are still on the band.",
+  "@bandStatusSaveFailedReason": {
+    "description": "BandStatus card body: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedFix": "Free up space on the phone. The next sync tries again by itself.",
+  "@bandStatusSaveFailedFix": {
+    "description": "BandStatus fix action: the phone could not store synced recordings"
   },
   "bandStatusSyncStuckTitle": "One batch of recordings will not finish transferring",
   "@bandStatusSyncStuckTitle": {
@@ -14219,8 +14231,8 @@
   "@supplementYouHaveSetYourZones535d10": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYouVeBeenStillForbb79a9": "You've been still for a couple of hours.",
-  "@supplementYouVeBeenStillForbb79a9": {
+  "supplementGetUpAndMove": "Get up and move for a few minutes.",
+  "@supplementGetUpAndMove": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementYourAgeIsNotOn9fe209": "Your age is not on file, and this is worked out from it.",

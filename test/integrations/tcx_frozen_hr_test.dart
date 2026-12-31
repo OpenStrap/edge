@@ -148,6 +148,77 @@ void main() {
     expect(a!.hr.map((h) => h.bpm), [100, 101, 102, 150, 150, 150]);
   });
 
+  test('a stored pause is left out of the lap time and the average', () async {
+    const st = 1_715_200_020; // minute aligned
+    final db = await LocalDb.instance;
+    Future<void> pause(String id, int from, int to) => db.update(
+        'sessions',
+        {'pauses_json': jsonEncode([[(st + from) * 1000, (st + to) * 1000]])},
+        where: 'id = ?',
+        whereArgs: [id]);
+    // Frozen minutes: the second is wholly paused, the third half.
+    await put('pfrozen', st, st + 240, trace([
+      {'t': st, 'v': 150},
+      {'t': st + 60, 'v': 90},
+      {'t': st + 120, 'v': 120},
+      {'t': st + 180, 'v': 150},
+    ]));
+    await pause('pfrozen', 60, 150);
+    final f = (await tcxActivityForSession('pfrozen'))!;
+    expect(f.durationSec, 150);
+    expect(f.hr.map((h) => (h.bpm, h.weightSec)),
+        [(150, 60), (120, 30), (150, 60)]);
+
+    // A pause inside one minute: the fixes on both sides keep their HR.
+    await put('pmid', st, st + 60, trace([{'t': st, 'v': 140}]));
+    await pause('pmid', 10, 40);
+    final m = (await tcxActivityForSession('pmid'))!;
+    expect(
+        m.hr.map((h) => (h.time.millisecondsSinceEpoch ~/ 1000 - st, h.weightSec)),
+        [(0, 10), (40, 20)]);
+    // Two pauses inside one second of each other: no paused second is lost to
+    // rounding, so the weights still add up to the active time.
+    await put('pnear', st, st + 60, trace([{'t': st, 'v': 140}]));
+    await db.update('sessions', {
+      'pauses_json': jsonEncode([
+        [st * 1000 + 20200, st * 1000 + 22800],
+        [st * 1000 + 22900, st * 1000 + 23950],
+      ])
+    }, where: 'id = ?', whereArgs: ['pnear']);
+    final near = (await tcxActivityForSession('pnear'))!;
+    expect(near.durationSec, 57);
+    expect(near.hr.fold<int>(0, (a, h) => a + h.weightSec), 57);
+
+    final at = DateTime.fromMillisecondsSinceEpoch(st * 1000, isUtc: true);
+    String hrAt(int sec) => buildTcx(TcxActivity(
+          sport: m.sport,
+          start: m.start,
+          durationSec: m.durationSec,
+          hr: m.hr,
+          gps: [TcxPoint(at.add(Duration(seconds: sec)), 1, 1)],
+        )).split('</Trackpoint>').singleWhere((t) => t.contains('<Position>'));
+    expect(hrAt(5), contains('<Value>140</Value>'));
+    expect(hrAt(25), isNot(contains('<HeartRateBpm>')));
+    expect(hrAt(55), contains('<Value>140</Value>'));
+
+    await put('paused', st, st + 30, null);
+    await pause('paused', 10, 20);
+    for (var i = 0; i < 30; i++) {
+      await db.insert('decoded_onehz', {
+        'rec_ts': st + i,
+        'ts_ms': (st + i) * 1000,
+        'counter': i,
+        'hr': i >= 10 && i < 20 ? 90 : 150,
+      });
+    }
+    final a = (await tcxActivityForSession('paused'))!;
+    expect(a.durationSec, 20);
+    expect(a.hr, hasLength(20));
+    final xml = buildTcx(a);
+    expect(xml, contains('<TotalTimeSeconds>20</TotalTimeSeconds>'));
+    expect(xml, contains('<AverageHeartRateBpm><Value>150</Value>'));
+  });
+
   test('flag-off sensor session does not leak its frozen trace', () async {
     const st = 1_715_000_000;
     await put(

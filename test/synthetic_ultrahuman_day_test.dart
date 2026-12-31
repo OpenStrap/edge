@@ -250,7 +250,7 @@ void main() {
       final date = DateTime(2026, 10, 1 - i).toIso8601String().substring(0, 10);
       final w = (i % 5) - 2;
       await LocalDb.putMetricSeriesValue(date, 'rhr', 48.0 + w);
-      await LocalDb.putMetricSeriesValue(date, 'skin_temp_adc', 3530.0 + 5 * w);
+      await LocalDb.putMetricSeriesValue(date, 'skin_temp_adc', 3530.0 + 20 * w);
       await stamp(date, 'ultrahuman');
     }
     for (final date in ['2026-09-11', '2026-09-12', '2026-09-13']) {
