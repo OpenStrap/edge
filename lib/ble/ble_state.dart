@@ -214,6 +214,9 @@ enum BandCondition {
   /// The link comes up but the band rejects the encryption key.
   repairNeeded,
 
+  /// The phone keeps failing to store what the band sends.
+  saveFailed,
+
   /// A batch is stuck un-confirmed and the band keeps re-sending it.
   syncStuck,
 
@@ -337,6 +340,7 @@ BandStatus bandStatusFor({
   BleBlocker? blocker,
   bool autoReconnectPaused = false,
   bool needsRepairGuide = false,
+  bool syncSaveFailed = false,
   bool syncChunkQuarantined = false,
   bool strapNeedsReboot = false,
   bool syncClockLost = false,
@@ -398,6 +402,14 @@ BandStatus bandStatusFor({
           'holds, so every command is dropped and no data moves. Your '
           'recordings are safe on the band.',
       fix: repairFix,
+    );
+  }
+  if (syncSaveFailed) {
+    return const BandStatus(
+      BandCondition.saveFailed,
+      'The phone could not save the band’s recordings',
+      'Its storage may be full. The recordings are still on the band.',
+      fix: 'Free up space on the phone. The next sync tries again by itself.',
     );
   }
   if (syncChunkQuarantined) {

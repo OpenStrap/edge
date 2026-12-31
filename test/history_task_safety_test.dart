@@ -1393,6 +1393,40 @@ void main() {
     });
   });
 
+  test('commits that keep failing stop bouncing the link, say so, and never '
+      'ACK; the next good commit clears it', () async {
+    final r = _Rig();
+    Future<void> burst(int token) async {
+      r.claim();
+      r.rx(_historyStart());
+      r.rx(_gen5V18Inner(ts: ts, counter: 100));
+      r.rx(_historyEnd(expected: 1, token: token));
+      await pumpEventQueue();
+    }
+
+    r.failCommits = 1 << 20;
+    for (var i = 0; i < 2; i++) {
+      await burst(0x9400);
+      expect(r.engine.debugDrain, isNull, reason: 'failure ${i + 1} bounces');
+      expect(r.engine.state.syncSaveFailed, isFalse);
+      r.connect();
+    }
+    for (var i = 0; i < 2; i++) {
+      await burst(0x9400);
+      expect(r.engine.debugDrain, isNotNull, reason: 'the link is left up');
+      expect(r.engine.state.syncSaveFailed, isTrue);
+      expect(r.aborts, hasLength(i + 1));
+      expect(r.engine.offloadActive, isFalse);
+    }
+    expect(r.successResults, isEmpty);
+
+    r.failCommits = 0;
+    await burst(0x9400);
+    expect(r.committedRows, [1], reason: 'the re-sent burst, once');
+    expect(r.successResults, hasLength(1));
+    expect(r.engine.state.syncSaveFailed, isFalse);
+  });
+
   group('T12 — the waiter only waits; an unanswered request is ended', () {
     test(
         'a runSync waiter timing out mid-burst leaves the task claimed and '

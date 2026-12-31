@@ -440,15 +440,15 @@ void main() {
         syncCase((rig, timers) async {
       await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
       await rig.openAndSettle();
-      final tomorrow = DateTime.now().add(const Duration(days: 1));
-      await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
-          hour: 7, minute: 0, enabled: true);
+      final gate = rig.holdConnect();
+      final replacing = rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+      final failed = expectLater(replacing, throwsA(isA<Object>()));
+      await _ownerlessEpochWhileConnecting(rig);
       final store = SharedPreferencesStorePlatform.instance;
       final held = _HeldPreferences(store, key: 'alarm_remote_id');
       SharedPreferencesStorePlatform.instance = held;
       addTearDown(() => SharedPreferencesStorePlatform.instance = store);
-      final replacing = rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
-      final failed = expectLater(replacing, throwsA(isA<Object>()));
+      gate.complete();
       await held.entered.future;
       try {
         await rig.app.unpair();
@@ -586,16 +586,17 @@ void main() {
         syncCase((rig, timers) async {
       await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
       await rig.openAndSettle();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(kAlarmRemoteId);
-      await prefs.setInt('alarm_epoch', 1893456000); // makes confirm write the owner
-      final store = SharedPreferencesStorePlatform.instance;
-      SharedPreferencesStorePlatform.instance = _ResetDuring(store, 'flutter.$kAlarmRemoteId');
-      addTearDown(() => SharedPreferencesStorePlatform.instance = store);
-      await expectLater(
+      final gate = rig.holdConnect();
+      final failed = expectLater(
           rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
           throwsA(isA<StateError>().having(
               (e) => e.message, 'message', contains('Pairing was cancelled'))));
+      await _ownerlessEpochWhileConnecting(rig);
+      final store = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _ResetDuring(store, 'flutter.$kAlarmRemoteId');
+      addTearDown(() => SharedPreferencesStorePlatform.instance = store);
+      gate.complete();
+      await failed;
       expect(ResetGate.active, isFalse);
       expect((await PairedDevice.load())?.remoteId, kRemoteId,
           reason: 'the replacement must not be saved after the reset');
@@ -876,8 +877,9 @@ void main() {
 
     for (final success in [true, false]) {
       // WHY: the epoch and confirmation describe a physical band's arm;
-      // a new band must receive its own write, and failure keeps the old arm.
-      // catches: clearing only RAM, or clearing before replacement commits.
+      // a new band must receive its own write, the old one must not keep
+      // ringing, and a failure arms the old one again on its reconnect.
+      // catches: clearing only RAM, or leaving the old band thought of as armed.
       test('replacement alarm ownership follows commit (success=$success)',
           syncCase((rig, timers) async {
         await rig.openAndSettle();
@@ -889,7 +891,7 @@ void main() {
         expect(rig.app.alarmConfirmed, isTrue);
         final schedule = await LocalDb.alarmScheduleRows();
         rig.engine.events.clear();
-        rig.engine.connectScript.addAll(success ? [true] : [false, false]);
+        rig.engine.connectScript.addAll(success ? [true] : [false, true]);
         if (success) {
           await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
           expect(rig.engine.count('armAlarm'), greaterThanOrEqualTo(1),
@@ -897,13 +899,37 @@ void main() {
         } else {
           await expectLater(rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
               throwsA(isA<Exception>()));
+          expect(rig.engine.count('armAlarm'), greaterThanOrEqualTo(1),
+              reason: 'the old band was disarmed and must be armed again');
           expect(rig.app.alarmEpoch, epoch);
           expect(rig.app.alarmConfirmed, isTrue);
           expect((await SharedPreferences.getInstance()).getInt('alarm_epoch'), epoch);
         }
+        final events = rig.engine.events;
+        expect(events.where((e) => e == 'disableAlarm'), hasLength(1));
+        expect(events.indexOf('disableAlarm'),
+            lessThan(events.indexWhere((e) => e.startsWith('disconnect'))));
         expect(await LocalDb.alarmScheduleRows(), schedule);
       }));
     }
+
+    test('forgetting a connected band cancels its alarm and keeps the schedule',
+        syncCase((rig, timers) async {
+      await rig.openAndSettle();
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
+          hour: 7, minute: 0, enabled: true);
+      expect(rig.app.alarmEpoch, isNotNull);
+      final schedule = await LocalDb.alarmRows();
+      final events = rig.engine.events..clear();
+      await rig.app.unpair();
+      expect(events.where((e) => e == 'disableAlarm'), hasLength(1));
+      expect(events.indexOf('disableAlarm'),
+          lessThan(events.indexWhere((e) => e.startsWith('disconnect'))));
+      expect(rig.app.alarmEpoch, isNull);
+      expect(await LocalDb.alarmRows(), schedule);
+      expect(schedule, isNotEmpty);
+    }));
 
     test('held bootstrap keeps old identity; READY switches without losing history',
         syncCase((rig, timers) async {
@@ -1055,6 +1081,15 @@ void main() {
 
 
   });
+}
+
+/// Leaves an armed epoch with no owner on disk while the replacement's connect
+/// is held, so the confirm step has an owner to write.
+Future<void> _ownerlessEpochWhileConnecting(SyncRig rig) async {
+  await rig.waitFor(() => rig.engine.count('connect') == 2);
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.remove(kAlarmRemoteId);
+  await prefs.setInt('alarm_epoch', 1893456000);
 }
 
 // Hold the actual preference write, keeping PairedDevice's real transaction.

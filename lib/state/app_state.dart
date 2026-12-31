@@ -2331,19 +2331,7 @@ class AppState extends ChangeNotifier {
       _cancelAlarmRetry();
       _schedule = fillDefaultAlarmSchedule(const []);
       _alarms = const [];
-      // The band runs its alarm on its own clock, and the epoch that lets a
-      // later re-arm cancel it is dropped below: cancel it while still linked.
-      if (isConnected && alarmEpoch != null) {
-        try {
-          if (!await engine
-              .disableAlarm()
-              .timeout(const Duration(seconds: 5))) {
-            _log('[reset] the band did not take the alarm cancel');
-          }
-        } catch (e) {
-          _log('[reset] alarm cancel failed: $e');
-        }
-      }
+      await _cancelAlarmOnBand();
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
@@ -6771,6 +6759,12 @@ class AppState extends ChangeNotifier {
         PairedDevice(remoteId, serial),
         replacingRemoteId: replacing ? existing?.remoteId : null,
         onStarted: () => started = true,
+        beforeDisconnect: () async {
+          await _cancelAlarmOnBand();
+          // Even when the cancel got no answer: if the replacement fails, the
+          // old band's next connect must arm it again, not skip it as armed.
+          await _clearArmedAlarmState();
+        },
         prepare: replacing ? () async {
           // Replacement suppresses disconnect callbacks; bank the old band's
           // still-filling minute before the new session clears its pedometer.
@@ -6919,9 +6913,34 @@ class AppState extends ChangeNotifier {
   Future<void> openOemAutostartSettings() =>
       AndroidBackground.openOemAutostartSettings();
 
+  /// The band runs its alarm on its own clock, and the epoch that lets a later
+  /// re-arm cancel it is dropped with the band: cancel it while still linked.
+  /// The app's own alarms stay. Best effort, never throws.
+  Future<void> _cancelAlarmOnBand() async {
+    if (!isConnected || alarmEpoch == null) return;
+    try {
+      if (!await engine.disableAlarm().timeout(const Duration(seconds: 5))) {
+        _log('[alarm] the band did not take the alarm cancel');
+      }
+    } catch (e) {
+      _log('[alarm] cancel on the band failed: $e');
+    }
+  }
+
+  /// A forget is under way: a sync that finishes now must not arm the band
+  /// again after its alarm was cancelled.
+  bool _forgettingBand = false;
+
   Future<void> unpair() async {
     _pairingEpoch++;
-    await _sync.unpairSession();
+    _forgettingBand = true;
+    try {
+      // Mid-replacement the link can already be the candidate's.
+      if (!_replacingBand) await _cancelAlarmOnBand();
+      await _sync.unpairSession();
+    } finally {
+      _forgettingBand = false;
+    }
     // CLAIM(alarm-band-ownership): the armed alarm belonged to the band being
     // forgotten. An upgraded install can hold an epoch with no owner tag, which
     // every band reads as its own: a new band would be treated as already armed
@@ -7544,7 +7563,7 @@ class AppState extends ChangeNotifier {
   /// confirmed is sent again instead of being skipped as already armed.
   Future<bool> _armNextAlarmOccurrence(
       {int? firedEpoch, bool userSave = false}) async {
-    if (!isConnected) return false;
+    if (!isConnected || _replacingBand || _forgettingBand) return false;
     final resetGen = ResetGate.generation;
     try {
       // A headless re-arm (background_sync.dart) can have rewritten

@@ -286,6 +286,12 @@ class SyncFakeEngine extends BleEngine {
   }
 
   @override
+  Future<bool> disableAlarm({int? id}) async {
+    events.add('disableAlarm');
+    return true;
+  }
+
+  @override
   Future<void> getStrapName() async => events.add('getStrapName');
 
   @override

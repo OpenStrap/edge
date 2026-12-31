@@ -12065,6 +12065,18 @@
   "@bandStatusRepairFix": {
     "description": "BandStatus fix action: forget and re-pair the band (shared by reconnect-paused and repair-needed states)"
   },
+  "bandStatusSaveFailedTitle": "The phone could not save the band’s recordings",
+  "@bandStatusSaveFailedTitle": {
+    "description": "BandStatus card title: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedReason": "Its storage may be full. The recordings are still on the band.",
+  "@bandStatusSaveFailedReason": {
+    "description": "BandStatus card body: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedFix": "Free up space on the phone. The next sync tries again by itself.",
+  "@bandStatusSaveFailedFix": {
+    "description": "BandStatus fix action: the phone could not store synced recordings"
+  },
   "bandStatusSyncStuckTitle": "One batch of recordings will not finish transferring",
   "@bandStatusSyncStuckTitle": {
     "description": "BandStatus card title: a sync batch will not finish transferring"

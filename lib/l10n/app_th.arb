@@ -11457,6 +11457,18 @@
   "@bandStatusRepairFix": {
     "description": "BandStatus fix action: forget and re-pair the band (shared by reconnect-paused and repair-needed states)"
   },
+  "bandStatusSaveFailedTitle": "โทรศัพท์บันทึกข้อมูลจากสายรัดไม่สำเร็จ",
+  "@bandStatusSaveFailedTitle": {
+    "description": "BandStatus card title: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedReason": "พื้นที่จัดเก็บอาจเต็ม ข้อมูลยังอยู่ในสายรัด",
+  "@bandStatusSaveFailedReason": {
+    "description": "BandStatus card body: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedFix": "เพิ่มพื้นที่ว่างในโทรศัพท์ การซิงค์ครั้งถัดไปจะลองใหม่เอง",
+  "@bandStatusSaveFailedFix": {
+    "description": "BandStatus fix action: the phone could not store synced recordings"
+  },
   "bandStatusSyncStuckTitle": "ถ่ายโอนข้อมูลชุดหนึ่งไม่เสร็จ",
   "@bandStatusSyncStuckTitle": {
     "description": "BandStatus card title: a sync batch will not finish transferring"
