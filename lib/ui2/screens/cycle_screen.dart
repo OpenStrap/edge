@@ -1524,10 +1524,9 @@ String _mdcNote(
                 'that are not separated. The biggest gap here is $s.');
 }
 
-/// A z with its sign always printed — "0.3" and "−0.3" are different findings
+/// A difference with its sign printed — "0.3" and "−0.3" are different findings
 /// and a bare number reads as the first one.
-String _signed(double z, int dp) =>
-    '${z < 0 ? '−' : '+'}${_dec(z.abs(), dp)}';
+String _signed(double z, int dp) => signed(z, _dec(z.abs(), dp));
 
 String _dec(double v, int dp) => NumberFormat.decimalPatternDigits(
   locale: LocaleController.displayLanguageCode,

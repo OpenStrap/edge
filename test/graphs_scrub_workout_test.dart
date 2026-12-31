@@ -27,16 +27,19 @@ import 'support/scrub_surface_laws.dart';
 const _gapBack = 3, _scrubbedBack = 5;
 
 class _Repo extends LocalRepository {
+  _Repo([this.tsb]);
+  final double? tsb;
+
   @override
   Future<Map<String, dynamic>> getProfile() async => {};
 
   @override
   Future<Map<String, dynamic>> getInsights() async => {
-        // No `tsb`: the load card's header Row (existing code, not this
+        // No `tsb` for the scrub laws: the load card's header Row (existing code, not this
         // change) overflows by 15 px at 1.3x text with the Form pill. Reported
         // in phase5.report.md.
         'load': {
-          'value': {'ctl': 34.0, 'atl': 40.0}
+          'value': {'ctl': 34.0, 'atl': 40.0, 'tsb': ?tsb}
         }
       };
 
@@ -69,12 +72,12 @@ class _Repo extends LocalRepository {
   Future<Map<String, dynamic>> getRecords() async => {};
 }
 
-Future<void> _mount(WidgetTester t, double scale) async {
+Future<void> _mount(WidgetTester t, double scale, {double? tsb}) async {
   SharedPreferences.setMockInitialValues({});
   phone(t, 390, 700);
   final app = AppState.forTesting();
   addTearDown(app.dispose);
-  app.repo = _Repo();
+  app.repo = _Repo(tsb);
   await t.pumpWidget(scaledApp(
       scale,
       MultiProvider(
@@ -99,6 +102,18 @@ Future<void> _mount(WidgetTester t, double scale) async {
 }
 
 void main() {
+  for (final (tsb, shown) in [(-0.3, '0'), (0.3, '0'), (-6.0, '−6')]) {
+    testWidgets('form $tsb prints $shown', (t) async {
+      await _mount(t, 1, tsb: tsb);
+      final form = t
+          .widgetList<InlineMetrics>(
+              find.byType(InlineMetrics, skipOffstage: false))
+          .expand((m) => m.items)
+          .singleWhere((i) => i.$1 == 'Form');
+      expect(form.$2, shown);
+    });
+  }
+
   defineSurfaceLaws(SurfaceRig(
     name: 'workout heart effort',
     mount: _mount,

@@ -78,17 +78,22 @@ class NapsData {
   /// reversible. A suppression nobody can see is one nobody can undo.
   final List<Map<String, dynamic>> rejected;
 
-  /// A nap detected on [day] still waits for an answer, so the day is not one
-  /// with nothing detected.
+  /// A nap on [day] still waits for an answer, or was just confirmed or logged
+  /// and its review has not reached [naps] yet, so an empty list is not "no
+  /// naps".
   final bool pending;
 
   static Future<NapsData> load(LocalRepository repo, {String? want}) async {
     final days = await repo.availableDays();
     final day = pickDay(days, want, todayLabel()) ?? todayLabel();
+    // Before the list: a review that lands in between is then in the list.
+    final reviewQueued = await LocalDb.activityReviewQueued(day);
     final d = await repo.getDayNaps(day);
-    var pending = false;
+    final edits = await LocalDb.napEdits(day);
+    var pending =
+        reviewQueued && edits.any((r) => r['source'] != 'rejected');
     try {
-      pending = (await repo.pendingActivities()).any((s) =>
+      pending = pending || (await repo.pendingActivities()).any((s) =>
           s.kind == ActivityKind.nap &&
           dayLabelOf(DateTime.fromMillisecondsSinceEpoch(s.startTs * 1000)) ==
               day);
@@ -104,7 +109,7 @@ class NapsData {
       note: d['note'] as String?,
       judged: d['naps'] is List,
       rejected: [
-        for (final r in await LocalDb.napEdits(day))
+        for (final r in edits)
           if (r['source'] == 'rejected') r,
       ],
       pending: pending,

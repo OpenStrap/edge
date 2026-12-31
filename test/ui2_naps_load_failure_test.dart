@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/models/activity_suggestion.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -122,4 +123,29 @@ void main() {
       expect(find.text('No naps on this day'), shown);
     });
   }
+
+  testWidgets('a nap whose review has not run yet and the no-naps card',
+      (t) async {
+    const day = '2026-10-01';
+    final start = DateTime.parse('${day}T14:00:00').millisecondsSinceEpoch ~/ 1000;
+    Future<void> dropJob() async => (await LocalDb.instance).delete(
+        'activity_review_days', where: 'day_id = ?', whereArgs: [day]);
+    addTearDown(() => t.runAsync(() async {
+          await LocalDb.deleteNapEdit(day, start);
+          await dropJob();
+        }));
+    await t.runAsync(() => LocalDb.putNapEdit(
+        dayId: day, startTs: start, endTs: start + 1800, source: 'manual'));
+    await _pump(t, _FlakyRepo(0));
+    expect(await _settle(t), isTrue);
+    expect(find.text('Log a nap'), findsOneWidget);
+    expect(find.text('No naps on this day'), findsNothing);
+
+    // Reviewed, and the day still lists none: the card is true again.
+    await t.runAsync(dropJob);
+    await t.pumpWidget(const SizedBox());
+    await _pump(t, _FlakyRepo(0));
+    expect(await _settle(t), isTrue);
+    expect(find.text('No naps on this day'), findsOneWidget);
+  }, timeout: const Timeout(Duration(seconds: 60)));
 }

@@ -88,4 +88,4 @@ unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._overnight InlineMet
 unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._overnight InlineMetrics 8d3b1e9853da
 unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._stageRow Figure a3186769b0f9
 unkeyed lib/ui2/screens/sleep_detail.dart _SleepDetailState._stageRow Figure afb0ef30d5f8
-unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._loadCard InlineMetrics d0ac91887a1e
+unkeyed lib/ui2/screens/workout_screen.dart _WorkoutScreenState._loadCard InlineMetrics cb876ec0f042

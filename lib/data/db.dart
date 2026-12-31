@@ -17933,6 +17933,13 @@ class LocalDb {
     });
   }
 
+  /// Whether [dayId] has a confirmed, logged or removed activity that its
+  /// stored day result may not carry yet.
+  static Future<bool> activityReviewQueued(String dayId) async =>
+      (await (await instance).query('activity_review_days',
+              where: 'day_id = ?', whereArgs: [dayId]))
+          .isNotEmpty;
+
   static Future<void> finishActivityReviews(Map<String, int> revisions) async {
     final db = await instance;
     await db.transaction((tx) async {

@@ -1967,7 +1967,7 @@ builder: (c, _, _) => Scrubber(
   String _signed(num? v, String? unit) {
     if (v == null) return '';
     final s = v.abs() >= 10 ? v.abs().round().toString() : displayFixed(v.abs(), 1);
-    return '${v >= 0 ? '+' : '−'}$s${unit == null || unit.isEmpty ? '' : ' $unit'}';
+    return '${signed(v.toDouble(), s)}${unit == null || unit.isEmpty ? '' : ' $unit'}';
   }
 
   String _fmt(MetricSpec spec, double v) =>

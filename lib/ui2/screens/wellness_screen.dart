@@ -397,7 +397,8 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       [
         const SizedBox(height: S.x2),
         if (tab == WellnessScreen.cycleTab)
-          const CycleTab()
+          // Keyed by day: past midnight it mounts again and reads the new day.
+          CycleTab(key: ValueKey(_date))
         else if (failed)
           _loadFailed(l)
         else

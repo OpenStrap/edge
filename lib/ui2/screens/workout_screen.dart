@@ -59,6 +59,7 @@ import '../grammar.dart';
 import '../guides/help_entry.dart';
 import '../revision.dart';
 import '../theme.dart';
+import '../trend.dart' show signed;
 import '../../data/day_label.dart' show calendarDaysBetween, dayLabelOf, todayLabel;
 import '../../state/vitals_only.dart';
 import '../streak/streak_loader.dart';
@@ -846,7 +847,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             loc?.workoutFormLabel ?? 'Form',
             ld.tsb == null
                 ? notYet
-                : '${ld.tsb! >= 0 ? '+' : '−'}${ld.tsb!.abs().round()}',
+                : signed(ld.tsb!, '${ld.tsb!.abs().round()}'),
             C.purple
           ),
         ]),

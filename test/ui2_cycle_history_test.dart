@@ -156,7 +156,7 @@ void _mdc() {
 
 // ── the screen the three items live on ──────────────────────────────────────
 
-CycleData _threeCycles() {
+CycleData _threeCycles({bool flat = false}) {
   final start = DateTime(2026, 1, 1);
   final starts = [
     for (var i = 0; i < 4; i++) start.add(Duration(days: 28 * i)),
@@ -177,7 +177,7 @@ CycleData _threeCycles() {
           'date': ymd(start.add(Duration(days: i))),
           // Cheap deterministic wobble; the point is that every cycle day has
           // several cycles behind it, not what the numbers mean.
-          'resting_hr': 52.0 + (i % 28) * 0.2 + (i ~/ 28),
+          'resting_hr': flat ? 52.0 : 52.0 + (i % 28) * 0.2 + (i ~/ 28),
           'hrv_rmssd': 60.0 - (i % 28) * 0.4 + (i ~/ 28),
           'cycle_day': (i % 28) + 1,
         },
@@ -295,6 +295,31 @@ void _screen() {
       final line = find.text(
         'Resting heart rate \u22120.9 bpm vs your last 3 weeks, '
         '+2.0 bpm vs your last 3 day-8s.',
+      );
+      await t.dragUntilVisible(
+        line,
+        find.byType(ListView).last,
+        const Offset(0, -200),
+      );
+      expect(line, findsOneWidget);
+    });
+
+    testWidgets('no difference prints without a sign', (t) async {
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [CycleTab(data: _threeCycles(flat: true))],
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+      final line = find.text(
+        'Resting heart rate 0.0 bpm vs your last 3 weeks, '
+        '0.0 bpm vs your last 3 day-8s.',
       );
       await t.dragUntilVisible(
         line,
