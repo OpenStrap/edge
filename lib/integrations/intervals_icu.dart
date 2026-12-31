@@ -146,10 +146,13 @@ class IntervalsIcu extends ChangeNotifier {
   /// Reads the saved sign-in. True when the read worked (even if nothing was
   /// saved); false when storage failed, so the caller can try again later.
   Future<bool> load() async {
+    SharedPreferences? prefs;
     bool? auto;
     try {
-      auto = (await SharedPreferences.getInstance()).getBool(_kAuto);
-      autoPush = auto ?? true;
+      prefs = await SharedPreferences.getInstance();
+      auto = prefs.getBool(_kAuto);
+      // unset: keep the current value, the keychain may hold an opt-out
+      if (auto != null) autoPush = auto;
     } catch (_) {}
     final gen = _authGen;
     try {
@@ -159,7 +162,13 @@ class IntervalsIcu extends ChangeNotifier {
       if (auto == null) {
         final off = await _secure.read(key: _kAutoOff, iOptions: _apple, mOptions: _macos);
         if (gen != _authGen) return true;
-        if (off != null) autoPush = false;
+        // still unset: the user may have flipped the switch during the read
+        if (off != null && prefs?.getBool(_kAuto) == null) {
+          autoPush = false;
+          // signOut drops the keychain copy, so this install needs its own
+          await prefs?.setBool(_kAuto, false);
+          if (gen != _authGen) return true;
+        }
       }
       final j = jsonDecode(raw) as Map;
       _auth = IntervalsAuth(j['id'] as String, j['secret'] as String, apiKey: j['key'] == true);

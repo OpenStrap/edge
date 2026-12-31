@@ -44,12 +44,33 @@ void main() {
       expect(after.signedIn, isTrue);
       expect(after.autoPush, isFalse);
 
+      // disconnect and reconnect on the new install
+      await after.signOut();
+      await const FlutterSecureStorage()
+          .write(key: 'intervals_icu_auth', value: saved['intervals_icu_auth']);
+      final reconnected = IntervalsIcu();
+      await reconnected.load();
+      expect(reconnected.signedIn, isTrue);
+      expect(reconnected.autoPush, isFalse);
+
       await after.setAutoPush(true);
       SharedPreferences.setMockInitialValues({});
       final again = IntervalsIcu();
       await again.load();
       expect(again.autoPush, isTrue);
     }
+  });
+
+  test('a failed keychain read does not turn auto-push back on', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+    final ic = IntervalsIcu(auth: const IntervalsAuth('i1', 's', apiKey: true))..autoPush = false;
+    final prev = FlutterSecureStoragePlatform.instance;
+    FlutterSecureStoragePlatform.instance = _ThrowOnDelete(prev, readThrows: true);
+    addTearDown(() => FlutterSecureStoragePlatform.instance = prev);
+    expect(await ic.load(), isFalse);
+    expect(ic.signedIn, isTrue);
+    expect(ic.autoPush, isFalse);
   });
 
   test('forgetStored still deletes the schedules when the bridge delete throws', () async {
@@ -78,10 +99,11 @@ void main() {
 }
 
 class _ThrowOnDelete extends FlutterSecureStoragePlatform {
-  _ThrowOnDelete(this._p, {this.onDelete, this.only});
+  _ThrowOnDelete(this._p, {this.onDelete, this.only, this.readThrows = false});
   final FlutterSecureStoragePlatform _p;
   final void Function(String)? onDelete;
   final String? only;
+  final bool readThrows;
   @override
   Future<void> delete({required String key, required Map<String, String> options}) {
     onDelete?.call(key);
@@ -95,7 +117,7 @@ class _ThrowOnDelete extends FlutterSecureStoragePlatform {
   Future<void> deleteAll({required Map<String, String> options}) => _p.deleteAll(options: options);
   @override
   Future<String?> read({required String key, required Map<String, String> options}) =>
-      _p.read(key: key, options: options);
+      readThrows ? Future.error(StateError('keychain')) : _p.read(key: key, options: options);
   @override
   Future<Map<String, String>> readAll({required Map<String, String> options}) =>
       _p.readAll(options: options);
