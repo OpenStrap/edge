@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">последнее значение</string>
     <string name="widget_nodata_title">Нет свежих данных</string>
     <string name="widget_nodata_body">Откройте OpenStrap и синхронизируйте браслет.</string>
+    <string name="tracking_notification_text">Синхронизация браслета активна</string>
+    <string name="tracking_channel_description">Синхронизирует браслет в фоне</string>
 </resources>

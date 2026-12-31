@@ -283,7 +283,8 @@ class EdgeTrackingService : Service() {
                 "Edge Tracking",
                 NotificationManager.IMPORTANCE_LOW,
             )
-            ch.description = "Keeps your strap syncing in the background"
+            ch.description = StrapWidgets.localized(this)
+                .getString(R.string.tracking_channel_description)
             ch.setShowBadge(false)
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .createNotificationChannel(ch)
@@ -293,7 +294,7 @@ class EdgeTrackingService : Service() {
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Edge Tracking")
-            .setContentText("Keeping your strap in sync")
+            .setContentText(StrapWidgets.localized(this).getString(R.string.tracking_notification_text))
             .setSmallIcon(R.drawable.ic_stat_openstrap)
             .setOngoing(true)
             .setSilent(true)
