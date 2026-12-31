@@ -2157,7 +2157,10 @@ import 'vendor_sleep.dart';
 // leaves out the over-counted windows the headline RMSSD already drops. A band
 // span partly inside a still phone hour keeps only its part outside it, so
 // `steps` can move on those days. Gen4 moves only through the last two.
-const int kAlgoVersion = 163;
+// 163 → 164: an Oura ring times the same beats on two light sensors, and both
+// were stored on top of each other. One sensor stands per five minutes now, so
+// HRV, breathing rate and stress move on ring days. Nothing moves without a ring.
+const int kAlgoVersion = 164;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.

@@ -218,6 +218,9 @@ class OuraAdapter extends BandAdapter {
   /// for an origin. Same lifecycle as [_held].
   final List<(int ds, int bpm)> _heldHr = [];
   final List<(int ds, List<int> ibis)> _heldBeats = [];
+
+  /// First and last beat event of each batch, for [SampleBatch.beatSpans].
+  final List<(int fromDs, int toDs)> _heldBeatSpans = [];
   final List<(int ds, String key, num value, String unit)> _heldValues = [];
 
   /// Hypnogram pages waiting for an origin, keyed by (sleep period, page
@@ -625,6 +628,15 @@ class OuraAdapter extends BandAdapter {
       spo2.clear();
       spo2Ds = null;
     }
+    // The ring times the same heart twice, on two light sensors. Together
+    // they hold each beat twice, so each stretch keeps one of them.
+    final beats = <(int ds, bool green, List<int> ibis)>[];
+    void flushBeats() {
+      if (beats.isEmpty) return;
+      _heldBeatSpans.add((beats.first.$1, beats.last.$1));
+      _heldBeats.addAll(ouraBeatsOfOneSensor(beats));
+      beats.clear();
+    }
     int? skipReason;
     for (final e in got.events) {
       if (e.tsDs == skipDs) continue;
@@ -637,6 +649,7 @@ class OuraAdapter extends BandAdapter {
       if (e.tag == kOuraEvtRingStart &&
           (ouraRingStartResetsClock(e) || (a != null && e.tsDs < a.$1))) {
         flushSpo2();
+        flushBeats();
         // A persisted anchor of a KNOWN boot never saw the boot being closed
         // here (it is this start's boot or a later one): those readings are
         // dropped, not stamped with it. An anchor of unknown boot (saved before
@@ -650,6 +663,7 @@ class OuraAdapter extends BandAdapter {
         _held.clear();
         _heldHr.clear();
         _heldBeats.clear();
+        _heldBeatSpans.clear();
         _heldValues.clear();
         _heldStages.clear();
         _anchorFromRun = false;
@@ -734,12 +748,14 @@ class OuraAdapter extends BandAdapter {
           }
           if (spo2.isNotEmpty) spo2Ds ??= e.tsDs;
         case kOuraEvtIbiAmplitude:
-          _holdBeats(e.tsDs, decodeIbiAmplitude(e) ?? const []);
+          final run = _trailingBeats(decodeIbiAmplitude(e) ?? const []);
+          if (run.isNotEmpty) beats.add((e.tsDs, false, run));
         case kOuraEvtGreenIbiQuality:
-          _holdBeats(e.tsDs, [
+          final run = _trailingBeats([
             for (final (ibi, q) in decodeGreenIbiQuality(e) ?? const <(int, int)>[])
               q == kOuraIbiQualityGood ? ibi : 0,
           ]);
+          if (run.isNotEmpty) beats.add((e.tsDs, true, run));
         case kOuraEvtSleepPhaseDetails:
         case kOuraEvtSleepPhaseData:
           // The ring's own staging, one page of the night's buffer. Pages 0..35
@@ -752,6 +768,7 @@ class OuraAdapter extends BandAdapter {
       }
     }
     flushSpo2();
+    flushBeats();
     _stampHeld(samples, stageEpochs, hypnogram, values);
     if (skipReason != null && !_syncedThisSession) {
       link.log('oura: the ring skipped the clock set (reason $skipReason).');
@@ -776,18 +793,32 @@ class OuraAdapter extends BandAdapter {
     // one that was not. Steps, motion and raw PPG live in here undecoded, and
     // that is the point: the bytes are banked now so a decoder written once
     // their layout is known can be run over them (owner rulings R1-R3).
-    yield SampleBatch(samples, raw: got.raw);
+    final a = _anchor;
+    final spans = [
+      if (a != null)
+        for (final (from, to) in _heldBeatSpans)
+          // The first event's own second may also hold the batch before's last
+          // run; writing it already replaces what was stored there.
+          if (_secondOf(a, from) < _secondOf(a, to))
+            (_secondOf(a, from) + 1, _secondOf(a, to)),
+    ];
+    if (a != null) _heldBeatSpans.clear();
+    yield SampleBatch(samples, raw: got.raw, beatSpans: spans);
   }
 
-  /// The trailing run of plausible intervals in [ibis], held to be timed
-  /// back from [ds]: a beat before an implausible one (or an unclean one,
+  /// The second a beat event at [ds] is stored under, off origin [a].
+  static int _secondOf((int, int) a, int ds) =>
+      (a.$2 * 1000 + (ds - a.$1) * 100) ~/ 1000;
+
+  /// The trailing run of plausible intervals in [ibis], to be timed back from
+  /// the event's stamp: a beat before an implausible one (or an unclean one,
   /// passed as 0) cannot be placed.
-  void _holdBeats(int ds, List<int> ibis) {
+  static List<int> _trailingBeats(List<int> ibis) {
     var i = ibis.length;
     while (i > 0 && _plausibleIbi(ibis[i - 1])) {
       i--;
     }
-    if (i < ibis.length) _heldBeats.add((ds, ibis.sublist(i)));
+    return ibis.sublist(i);
   }
 
   /// Stamp everything the current origin can reach: held readings and held
@@ -883,6 +914,24 @@ class OuraAdapter extends BandAdapter {
     }
     _heldStages.clear();
   }
+}
+
+/// [beats] (in delivery order) with one light sensor per five minutes of ring
+/// time: the one that timed more beats, ties to infrared (`0x60`), which runs
+/// all night. The green one (`0x80`) then stands where only it ran, by day.
+/// Laid together, ten December days off a Gen 3 ring put up to 124 % of an
+/// hour's time into an hour; one sensor at a time never passes 100 %.
+List<(int ds, List<int> ibis)> ouraBeatsOfOneSensor(
+    List<(int ds, bool green, List<int> ibis)> beats) {
+  final lead = <int, int>{};
+  for (final (ds, green, ibis) in beats) {
+    lead.update(ds ~/ 3000, (n) => n + (green ? ibis.length : -ibis.length),
+        ifAbsent: () => green ? ibis.length : -ibis.length);
+  }
+  return [
+    for (final (ds, green, ibis) in beats)
+      if (green == lead[ds ~/ 3000]! > 0) (ds, ibis),
+  ];
 }
 
 /// A heart rate a heart has: anything else is a reading of nothing, or a

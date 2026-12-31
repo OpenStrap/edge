@@ -187,6 +187,63 @@ void main() {
         {'oura_evt_0x42', 'oura_evt_0x69'});
   });
 
+  /// Six beats of 1000 ms, as an infrared (`0x60`) event.
+  List<int> irBeats(int ds) =>
+      _event(kOuraEvtIbiAmplitude, ds, [...List.filled(6, 125), ...List.filled(8, 0)]);
+
+  test('a re-read replaces beats stored in seconds it leaves empty, inside its '
+      'own stretch and for its own ring only', () async {
+    const syncUnix = 1782043215;
+    Future<void> store(String device, int sec) async {
+      final db = await LocalDb.instance;
+      await db.insert('decoded_rr', {
+        'device_id': device,
+        'ts_ms': sec * 1000,
+        'rec_ts': sec,
+        'beat_index': 0,
+        'rr_ts_ms': sec * 1000,
+        'rr_ms': 900,
+      });
+    }
+
+    await store(_deviceId, syncUnix + 3); // the other sensor's, in between
+    await store(_deviceId, syncUnix + 60); // after the stretch
+    await store(_deviceId, syncUnix - 60); // before it
+    await store('another', syncUnix + 3);
+    await _run([
+      [
+        _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix)),
+        irBeats(1010),
+        irBeats(1070),
+        _summary(3, 0),
+      ]
+    ]);
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_rr', orderBy: 'device_id, ts_ms');
+    int beatsAt(String device, int sec) => rows
+        .where((r) => r['device_id'] == device && r['ts_ms'] == sec * 1000)
+        .length;
+    expect(beatsAt(_deviceId, syncUnix + 3), 0);
+    expect(beatsAt(_deviceId, syncUnix + 1), 6);
+    expect(beatsAt(_deviceId, syncUnix + 7), 6);
+    expect(beatsAt(_deviceId, syncUnix + 60), 1);
+    expect(beatsAt(_deviceId, syncUnix - 60), 1);
+    expect(beatsAt('another', syncUnix + 3), 1);
+  });
+
+  test('a ring is asked for its whole history once more, and only once',
+      () async {
+    const id = 'ring-reread';
+    await LocalDb.setCursor('oura_cursor_ds:$id', '500');
+    await LocalDb.setCursor('oura_anchor:$id', '1000,1782043215');
+    await OuraLink.instance.rereadTwoSensorBeats(id);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$id'), 0);
+    expect(await LocalDb.getCursor('oura_anchor:$id'), isNull);
+    await LocalDb.setCursor('oura_cursor_ds:$id', '700');
+    await OuraLink.instance.rereadTwoSensorBeats(id);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$id'), 700);
+  });
+
   test('a measured time_sync is what stamps the batch carrying it', () async {
     const syncUnix = 1782043215;
     final r = await _run([

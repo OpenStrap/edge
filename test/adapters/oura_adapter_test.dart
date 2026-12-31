@@ -181,6 +181,17 @@ void main() {
         reason: 'silence must not drive the re-pair remedy');
   });
 
+  test('one light sensor per five minutes: the one with more beats', () {
+    const ir = [900, 900, 900], green = [900, 900, 900, 900];
+    expect(
+        ouraBeatsOfOneSensor([
+          (0, false, ir), (40, true, green), // green has more
+          (3000, false, ir), (3040, true, ir), // a tie is infrared's
+          (6000, true, ir), // green alone stands
+        ]),
+        [(40, green), (3000, ir), (6000, ir)]);
+  });
+
   test('every event frame reaches raw, decoded or not', () async {
     final (events, _) = await _drive(_adapter(), ringWithOneBatch);
     final batches = events.whereType<SampleBatch>().toList();

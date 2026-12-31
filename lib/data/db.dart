@@ -6018,6 +6018,8 @@ class LocalDb {
     /// path and the one conflict policy. Null on every WHOOP commit, where it
     /// costs exactly one null check.
     List<NeutralSample>? neutrals,
+    /// `SampleBatch.beatSpans`: stretches whose stored beats [neutrals] replace.
+    List<(int, int)> beatSpans = const [],
     // WHOOP MG raw ECG (R16) records recovered by this burst. Same
     // transaction as everything else here — they have no other durable home.
     List<EcgRawPacket>? ecgRawPackets,
@@ -6044,6 +6046,7 @@ class LocalDb {
             extraCursors: extraCursors,
             archives: archives,
             neutrals: neutrals,
+            beatSpans: beatSpans,
             ecgRawPackets: ecgRawPackets,
             onCheckpoint: onCheckpoint,
             deviceFamily: deviceFamily,
@@ -6059,6 +6062,7 @@ class LocalDb {
     Map<String, String>? extraCursors,
     List<ArchiveRecord>? archives,
     List<NeutralSample>? neutrals,
+    List<(int, int)> beatSpans = const [],
     // WHOOP MG raw ECG (R16) records recovered by this burst. Same
     // transaction as everything else here — they have no other durable home.
     List<EcgRawPacket>? ecgRawPackets,
@@ -6271,6 +6275,14 @@ class LocalDb {
         // NEUTRAL ROWS. No flash counter to advance maxCounter from — both
         // current writers (ble_hrs, oura) hard-code counter: 0 and leave a
         // ponytail note saying so; maxCounter stays a WHOOP-only concept.
+        for (final (from, to) in beatSpans) {
+          batch.rawDelete(
+            'DELETE FROM decoded_rr '
+            'WHERE device_id = ? AND ts_ms BETWEEN ? AND ?',
+            [deviceId, from * 1000, to * 1000],
+          );
+          ops++;
+        }
         if (neutrals != null) {
           for (final n in neutrals) {
             ops += _queueNeutralOneHz(
