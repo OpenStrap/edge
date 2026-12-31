@@ -32,7 +32,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
   // Busy until the first load finishes, so a tap cannot be overwritten by it.
   bool _weather = false, _calendar = false, _busy = true;
   HueBridge? _hue;
-  String? _hueRoomName;
+  HueRoom? _hueRoom;
   bool _hueRoomSet = false; // a room is stored; its name may still be loading
 
   @override
@@ -76,10 +76,10 @@ class _ConnectedAppsState extends State<ConnectedApps> {
     // Name lookup hits the network: fill it in without keeping the rows dead.
     if (hue != null && room != null) {
       hue.rooms().then((rs) {
-        if (mounted && _hue == hue && _hueRoomName == null) {
-          final n = rs.where((r) => r.id == room).firstOrNull?.name;
+        if (mounted && _hue == hue && _hueRoom == null) {
+          final n = rs.where((r) => r.id == room).firstOrNull;
           setState(() {
-            _hueRoomName = n;
+            _hueRoom = n;
             if (n == null) _hueRoomSet = false; // room deleted on the bridge
           });
         }
@@ -279,6 +279,10 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         setState(() => _calendar = !_calendar);
       });
 
+  // Room 0 is ours ("All lights"); every other name is the user's own.
+  String _roomName(BuildContext c, HueRoom r) =>
+      r.id == '0' ? uiText(c, r.name) : r.name;
+
   // ── Hue ───────────────────────────────────────────────────────────────────
   Future<void> _tapHue() => _run(() async {
         var hue = _hue;
@@ -326,9 +330,9 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           builder: (s) => SafeArea(
             child: ListView(shrinkWrap: true, children: [
               ListTile(title: Text(uiText(s, 'Which lights follow your sleep?'), style: F.over)),
-              if (roomsError != null) ListTile(title: Text(roomsError)),
+              if (roomsError != null) ListTile(title: Text(uiText(s, roomsError))),
               for (final r in rooms)
-                ListTile(title: Text(r.name), onTap: () => Navigator.pop(s, r.id)),
+                ListTile(title: Text(_roomName(s, r)), onTap: () => Navigator.pop(s, r.id)),
               if (_hue != null)
                 ListTile(
                     leading: const Icon(LucideIcons.unlink),
@@ -353,7 +357,8 @@ class _ConnectedAppsState extends State<ConnectedApps> {
           await setHueRoom(null);
           if (!mounted) return;
           setState(() {
-            _hue = _hueRoomName = null;
+            _hue = null;
+            _hueRoom = null;
             _hueRoomSet = false;
           });
           if (!cleared) {
@@ -384,7 +389,7 @@ class _ConnectedAppsState extends State<ConnectedApps> {
         }
         setState(() {
           _hue = hue;
-          _hueRoomName = rooms.firstWhere((r) => r.id == pick).name;
+          _hueRoom = rooms.firstWhere((r) => r.id == pick);
           _hueRoomSet = true;
         });
         _say(AppLocalizations.of(context)?.connectedAppsHueSet ??
@@ -487,12 +492,12 @@ class _ConnectedAppsState extends State<ConnectedApps> {
                 ]),
                 settingsGroup(c, l?.connectedAppsHomeGroup ?? 'Home', [
                   SetRow(LucideIcons.lightbulb, C.yellow, 'Philips Hue',
-                      sub: _hue == null || (_hueRoomName == null && _hueRoomSet)
+                      sub: _hue == null || (_hueRoom == null && _hueRoomSet)
                           ? l?.connectedAppsHueSub ??
                               'Sunrise before your alarm, dim lights at wind-down'
-                          : _hueRoomName == null
+                          : _hueRoom == null
                               ? l?.connectedAppsHueLinked ?? 'Bridge linked. Pick a room.'
-                              : _hueRoomName!,
+                              : _roomName(c, _hueRoom!),
                       value: _hue != null && _hueRoomSet ? on : '',
                       onTap: _tapHue),
                 ]),

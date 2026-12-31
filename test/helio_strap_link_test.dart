@@ -5,7 +5,7 @@
 // file reuses that same real-crypto script, through `HelioStrapLink`'s real
 // `BandHost` and real sqlite instead of driving the adapter directly).
 
-import 'dart:io' show zlib;
+import 'dart:io' show File, zlib;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -386,6 +386,53 @@ void main() {
 
     await run(_strapScript());
     expect(HelioStrapLink.instance.lastSyncKeyRejected, isFalse);
+  });
+
+  test('a round that fails after the handshake is unfinished, not unreachable',
+      () async {
+    Future<void> run(
+            List<(String, List<int>)> Function(int, String, List<int>) reply) =>
+        HelioStrapLink.instance.ingestForTest(_deviceId, reply,
+            nowSeconds: _nowSec, authKeyReader: () async => _authKey);
+
+    final script = _strapScript();
+    await run((i, char, value) {
+      final out = script(i, char, value);
+      // The strap refuses the stress round.
+      return char == kHuami2021FetchControlChar &&
+              value.length > 1 &&
+              value[0] == 0x01 &&
+              value[1] == kHuami2021TypeStress
+          ? [
+              (kHuami2021FetchControlChar, const [0x10, 0x01, 0x02])
+            ]
+          : out;
+    });
+    expect(HelioStrapLink.instance.lastSyncUnfinished, isTrue);
+
+    await run(_strapScript());
+    expect(HelioStrapLink.instance.lastSyncUnfinished, isFalse);
+
+    // Never answered at all: that one is unreachable.
+    await run((_, _, _) => const []);
+    expect(HelioStrapLink.instance.lastSyncFailed, isTrue);
+    expect(HelioStrapLink.instance.lastSyncUnfinished, isFalse);
+  });
+
+  test('the sync button says so for a Helio Strap and a Polar Loop', () {
+    final src = File('lib/ui2/profile/devices.dart').readAsStringSync();
+    String part(String from, String to) {
+      final s = src.substring(src.indexOf(from));
+      return s.substring(0, s.indexOf(to));
+    }
+
+    for (final (fn, flag) in [
+      (part("'helio_strap' => ()", "'thermometer'"), 'lastSyncUnfinished'),
+      (part('Future<void> _syncPolarLoop', ';\n'), 'lastSyncHeard'),
+    ]) {
+      expect(fn, contains(flag));
+      expect(fn, contains('devicesOuraCheckpointUnconfirmed'));
+    }
   });
 
   test('no auth key: nothing is written and sync reports failure', () async {

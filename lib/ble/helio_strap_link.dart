@@ -470,6 +470,7 @@ class HelioStrapLink {
     final forgets = _forgets;
     lastSyncFailed = false;
     lastSyncKeyRejected = false;
+    lastSyncUnfinished = false;
     final row = await pairedHelioStrapRow();
     if (row == null) return false;
     final deviceId = row['id'] as String?;
@@ -609,6 +610,10 @@ class HelioStrapLink {
   /// [lastSyncFailed].
   bool lastSyncKeyRejected = false;
 
+  /// The strap answered, but a fetch round failed ([kHelioIncompleteNote]).
+  /// Cleared with [lastSyncFailed].
+  bool lastSyncUnfinished = false;
+
   void _handleNote(String key, Object? value) {
     if (key == kNightStreamNote) unawaited(_streaming(value == true));
     if (key == kHelioNoKeyNote ||
@@ -616,6 +621,7 @@ class HelioStrapLink {
         key == kHelioIncompleteNote) {
       lastSyncFailed = true;
     }
+    if (key == kHelioIncompleteNote) lastSyncUnfinished = true;
     if (key == kHelioAuthFailedNote &&
         value is String &&
         (value == 'wrong_key' || value.startsWith('rejected_'))) {
@@ -678,6 +684,7 @@ class HelioStrapLink {
     _deviceId = deviceId;
     lastSyncFailed = false;
     lastSyncKeyRejected = false;
+    lastSyncUnfinished = false;
     final link = ReplayBandLink();
     final now = nowSeconds ?? (() => DateTime.now().millisecondsSinceEpoch ~/ 1000);
     _anchorSec = now();

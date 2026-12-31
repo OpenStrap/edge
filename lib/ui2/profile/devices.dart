@@ -2323,7 +2323,12 @@ class _DeviceDetailState extends State<DeviceDetail> {
                 ? (l?.devicesBandKeyRefused ??
                     'The band rejected the key. Re-pair it to install a key '
                         'it accepts.')
-                : _sensorFail(l)),
+                // Connected, but a round failed: moving closer is no remedy.
+                : HelioStrapLink.instance.lastSyncUnfinished
+                    ? (l?.devicesOuraCheckpointUnconfirmed ??
+                        'The sync could not be completed. Please try syncing '
+                            'again.')
+                    : _sensorFail(l)),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
           () => _syncSensor(c, s.family, () async {
                 // The row's own remote id: a bare sync() picks the active
@@ -2531,7 +2536,11 @@ Future<void> _syncPolarLoop(BuildContext c) => syncWith(c,
         ? (l?.devicesPolarLoopNeedsProfile ??
             'Add your age and sex in your profile first. The Loop needs '
                 'them to start tracking.')
-        : _watchFail(l));
+        // Connected, but not everything came over.
+        : PolarLoopLink.instance.lastSyncHeard
+            ? (l?.devicesOuraCheckpointUnconfirmed ??
+                'The sync could not be completed. Please try syncing again.')
+            : _watchFail(l));
 
 /// Any other paired sensor family: [_syncRing]'s promise without the
 /// ring-specific wording, a thermometer is not a ring.

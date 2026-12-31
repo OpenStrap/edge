@@ -206,7 +206,31 @@ String localizedText(AppLocalizations? l, String text) {
   if (hrr != null) return l.activitySummaryHrrValue(hrr[1]!);
   final rating = RegExp(r'^(\d+) of 10$').firstMatch(text);
   if (rating != null) return l.activitySummaryRatingValue(rating[1]!);
+  final bridge = RegExp(
+    r'^Could not reach the bridge at (.+)\. Check the address and that you are on the same Wi-Fi\.$',
+  ).firstMatch(text);
+  if (bridge != null) return l.connectedAppsHueNoAnswerAt(bridge[1]!);
   return switch (text) {
+    "intervals.icu rejected that athlete id or API key." =>
+      l.connectedAppsIntervalsKeyRejected,
+    "intervals.icu did not answer. Try again in a moment." =>
+      l.connectedAppsIntervalsNoAnswer,
+    "intervals.icu no longer accepts the sign-in. Reconnect in Settings." =>
+      l.connectedAppsIntervalsSignInEnded,
+    "Sign-in was cancelled." =>
+      l.connectedAppsSignInCancelled,
+    "Sign-in timed out. Try again." =>
+      l.connectedAppsSignInTimedOut,
+    "Could not open the browser." =>
+      l.connectedAppsNoBrowser,
+    "Press the round link button on the bridge, then try again." =>
+      l.connectedAppsHuePressAgain,
+    "Could not reach the Hue bridge. Are you on the same Wi-Fi?" =>
+      l.connectedAppsHueUnreachable,
+    "Hue link expired. Link the bridge again." =>
+      l.connectedAppsHueLinkExpired,
+    "All lights" =>
+      l.connectedAppsHueAllLights,
     "Pace" => l.activitySummaryRoutePace,
     "Elevation" => l.activitySummaryElevationTitle,
     "Volume" => l.strengthProgressVolume,
