@@ -53,6 +53,16 @@ class _Repo extends LocalRepository {
   }
 }
 
+class _BrokenRhr extends _Repo {
+  _BrokenRhr() : super(null);
+  @override
+  Future<Map<String, dynamic>> getChart(String metric,
+          {int? from, int? to, Set<String> signals = const {}}) async =>
+      metric == 'resting_hr'
+          ? throw StateError('unreadable')
+          : const {'points': []};
+}
+
 void main() {
   testWidgets('all measured, one night short: nothing was missing', (t) async {
     const note = 'need_baseline:have=13,need=14';
@@ -121,4 +131,14 @@ void main() {
           worn);
     });
   }
+
+  // The resting heart rate only decides about one hint. Without it the page
+  // still loads, and does not tell anyone to wear a band they may have worn.
+  test('an unreadable resting heart rate costs the hint, not the page',
+      () async {
+    final repo = _BrokenRhr();
+    expect((await ReadinessData.load(repo)).measuredLately, isTrue);
+    expect((await ReadinessData.loadForDay(repo, '2026-05-16')).measuredLately,
+        isTrue);
+  });
 }

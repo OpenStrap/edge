@@ -101,8 +101,15 @@ class ReadinessData {
   static Future<bool> _measuredLately(
       LocalRepository repo, List<double?> series) async {
     if (series.any((v) => v != null)) return false;
-    final rhr = pointsOf(await repo.getChart('resting_hr'));
-    return denseDays(rhr, readinessCompositeMinBaseline).any((v) => v != null);
+    try {
+      final rhr = pointsOf(await repo.getChart('resting_hr'));
+      return denseDays(rhr, readinessCompositeMinBaseline)
+          .any((v) => v != null);
+    } catch (_) {
+      // It decides one hint, so it never costs the page. Unknown counts as
+      // worn: the hint must not be said to someone who did wear it.
+      return true;
+    }
   }
 
   /// A past day, as Home's day switcher shows it: the stored score for
