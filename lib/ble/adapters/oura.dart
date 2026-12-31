@@ -291,7 +291,17 @@ class OuraAdapter extends BandAdapter {
           onError: (Object _) => inbox.close(),
         );
     try {
-      final auth = await _authenticate(link, inbox);
+      var auth = await _authenticate(link, inbox);
+      if (auth == _AuthOutcome.noChallenge) {
+        // The first request can go unanswered on a link that is only just up;
+        // asked again, the ring answers. Once only, and only while no
+        // challenge came: a second challenge would void the first one's
+        // answer. A refusal here may be the late first challenge's, so it is
+        // not reported as a wrong key.
+        link.log('oura: asking for the challenge again.');
+        auth = await _authenticate(link, inbox);
+        if (auth == _AuthOutcome.refused) auth = _AuthOutcome.silent;
+      }
       if (auth != _AuthOutcome.ok) {
         if (auth == _AuthOutcome.refused) {
           // The user-facing category: the ring rejected the key. Deliberately
@@ -524,7 +534,7 @@ class OuraAdapter extends BandAdapter {
         ?.$2;
     if (challenge == null) {
       link.log('oura: no authentication challenge.');
-      return _AuthOutcome.silent;
+      return _AuthOutcome.noChallenge;
     }
     if (ouraIsUnsupported(challenge, 0x2f)) {
       link.log('oura: ring rejected auth (0x2f) as unsupported.');
@@ -916,6 +926,9 @@ enum _AuthOutcome {
   /// No answer, a refused write, a missing challenge: everything that is NOT
   /// the ring's own verdict.
   silent,
+
+  /// [silent], and the ring never even sent a challenge: safe to ask again.
+  noChallenge,
 }
 
 /// The ring's 2-bit stage code in our `stages4` words, or null for a code we
