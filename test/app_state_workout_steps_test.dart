@@ -11,6 +11,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/ui2/activity/catalogue.dart' show activityByName;
+import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft;
 
 import 'support/app_state_workout_harness.dart';
 
@@ -142,6 +144,26 @@ void main() {
       final app = await running('w4-s5', 'Running');
       _Timeline(app, frames: 600).walk(1);
       expect(app.workoutStepsMeasured, greaterThan(0));
+      await finish(app);
+    });
+
+    test('steps taken while paused are not the workout\'s', () async {
+      final app = await running('w4-paused', 'walking');
+      addTearDown(LiveDraft.clear);
+      final draft = LiveDraft.begin(activityByName('walking')!);
+      final tl = _Timeline(app, frames: 1200);
+      tl.walk(2);
+      final before = app.workoutStepsMeasured!;
+      expect(before, greaterThan(100));
+      draft.setPaused(true);
+      app.debugTickWorkout();
+      tl.walk(2);
+      expect(app.workoutStepsMeasured, before);
+      draft.setPaused(false);
+      app.debugTickWorkout();
+      expect(app.workoutStepsMeasured, before);
+      tl.walk(2);
+      expect(app.workoutStepsMeasured, closeTo(before * 2, 25));
       await finish(app);
     });
 

@@ -712,6 +712,38 @@ void main() {
       expect(written['ring_sleep_why'], 'Last night is still being worked out.');
     });
 
+    // The first morning: no earlier scored night to hold over.
+    test('with no earlier night, an unsettled one is not called unrecorded',
+        () async {
+      Future<Object?> why(Map<String, dynamic> status) async {
+        await WidgetService.push(TodayData.fromJson({
+          'daily': {'strain': 9.1},
+          'sleep': const {},
+          'status': status,
+        }));
+        return written['ring_sleep_why'];
+      }
+
+      expect(await why({'overnight_state': 'building'}),
+          'Last night is still being worked out.');
+      expect(await why({'overnight_state': 'missing'}),
+          'Nothing from last night has reached the app yet.');
+      expect(await why({'overnight_state': 'ready'}),
+          'No night long enough to score was recorded.');
+      expect(await why({'activity_state': 'ready'}),
+          'No night long enough to score was recorded.');
+    });
+
+    test('the coach line gives the strain target Home gives', () async {
+      await WidgetService.push(TodayData.fromJson({
+        'daily': {'strain': 9.1},
+        'coach': {
+          'strain_target': {'value': 11.5, 'low': 9, 'high': 14},
+        },
+      }));
+      expect(written['coach_line'], 'Aim for 11.5 strain');
+    });
+
     test('the DAY\'s strain is not an overnight figure and survives', () async {
       await WidgetService.push(TodayData.fromJson(heldOver('missing')));
       expect(written['strain'], 9.1);
@@ -776,6 +808,25 @@ void main() {
           WidgetService.isStale(TodayData.fromJson({'daily': const {}}),
               now: now),
           isFalse);
+    });
+
+    test('an old held-over night does not hide today\'s strain', () async {
+      final d = DateTime.now();
+      await WidgetService.push(TodayData.fromJson({
+        'daily': {'readiness': 74, 'strain': 9.1},
+        'sleep': {'duration_min': 437},
+        'status': {
+          'today_day': todayLabel(),
+          'activity_day': todayLabel(),
+          'overnight_day': label(DateTime(d.year, d.month, d.day - 2)),
+          'overnight_state': 'building',
+          'showing_prior_overnight': true,
+        },
+      }));
+      expect(written['has_data'], isTrue);
+      expect(written['strain'], 9.1);
+      expect(written['readiness'], -1);
+      expect(written['sleep_min'], -1);
     });
 
     test('a stale snapshot is published with has_data false', () async {

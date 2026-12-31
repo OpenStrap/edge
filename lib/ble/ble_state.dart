@@ -214,6 +214,9 @@ enum BandCondition {
   /// The link comes up but the band rejects the encryption key.
   repairNeeded,
 
+  /// The phone keeps failing to store what the band sends.
+  saveFailed,
+
   /// A batch is stuck un-confirmed and the band keeps re-sending it.
   syncStuck,
 
@@ -275,6 +278,14 @@ class BandStatus {
 bool isLinkAuthRefusal(int? code) =>
     code == 5 || code == 8 || code == 15 || code == 137;
 
+/// True for CoreBluetooth's "Peer removed pairing information" (14): the band
+/// no longer holds the key iOS is using, so every attempt fails until the user
+/// forgets the band in iOS Settings. It ends the connection itself, never a
+/// GATT operation, and 14 means something else on Android, so it is kept apart
+/// from [isLinkAuthRefusal].
+bool isPeerPairingRemoved({required bool apple, required int? code}) =>
+    apple && code == 14;
+
 /// How many times a refused notification registration is retried in place
 /// before it counts as a refused bond.
 const int kRegistrationAuthRetries = 2;
@@ -329,6 +340,7 @@ BandStatus bandStatusFor({
   BleBlocker? blocker,
   bool autoReconnectPaused = false,
   bool needsRepairGuide = false,
+  bool syncSaveFailed = false,
   bool syncChunkQuarantined = false,
   bool strapNeedsReboot = false,
   bool syncClockLost = false,
@@ -390,6 +402,14 @@ BandStatus bandStatusFor({
           'holds, so every command is dropped and no data moves. Your '
           'recordings are safe on the band.',
       fix: repairFix,
+    );
+  }
+  if (syncSaveFailed) {
+    return const BandStatus(
+      BandCondition.saveFailed,
+      'The phone could not save the band’s recordings',
+      'Its storage may be full. The recordings are still on the band.',
+      fix: 'Free up space on the phone. The next sync tries again by itself.',
     );
   }
   if (syncChunkQuarantined) {

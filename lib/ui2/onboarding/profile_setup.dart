@@ -42,7 +42,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     return ProfileSetupView(
       initial: app.user ?? const {},
       units: context.watch<UnitsController>(),
-      cycleTracking: app.cycleTrackingEnabled,
+      cycleTracking: app.cycleTrackingChoice,
       onSave: (fields) async {
         await app.updateProfile(fields);
         widget.onDone?.call();
@@ -79,7 +79,7 @@ class ProfileSetupView extends StatefulWidget {
   final UnitsController? units;
 
   /// Cycle tracking, offered here rather than left off in Settings where
-  /// nobody found it. [cycleTracking] is the current setting; null leaves the
+  /// nobody found it. [cycleTracking] is the stored choice; null leaves the
   /// switch to follow the sex picked (on for female).
   final bool? cycleTracking;
   final Future<void> Function(bool on)? onCycleTracking;
@@ -113,9 +113,9 @@ class _ProfileSetupViewState extends State<ProfileSetupView> {
   double? _weightKg() => _u.weightToKgKeeping(
       _weight.text, widget.initial['weight_kg'] as num?);
 
-  /// Null until touched: then it follows the sex picked, on for female.
+  /// Null until touched: then the stored choice, else on for female.
   bool? _cycle;
-  bool get _cycleOn => _cycle ?? (widget.cycleTracking == true || _sex == 'f');
+  bool get _cycleOn => _cycle ?? widget.cycleTracking ?? (_sex == 'f');
 
   @override
   void dispose() {

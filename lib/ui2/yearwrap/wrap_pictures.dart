@@ -102,7 +102,8 @@ Picture race(
           final coins = look == Lane.coins;
           // A coin is one time, unless there are more times than fit.
           final top = coins ? math.min(60.0, m) : 22.0;
-          final q = v[i] / m * top * k;
+          // Times first: 7 / 25 * 25 is a hair over 7, one coin too many.
+          final q = v[i] * top / m * k;
           final cw = ((coins ? 338 - rh * .6 : 372) - x0 - 8) / top;
           for (var j = 0; j < q; j++) {
             final x = x0 + 8 + j * cw;

@@ -119,7 +119,8 @@ class Finding {
         FindingKind.tempElevated =>
           'Sustained rise above your usual — a possible illness signal.',
         FindingKind.irregularRhythm =>
-          'Your beat-to-beat pattern looked irregular today. This is a '
+          // No "today": the log shows this under past days too.
+          'Your beat-to-beat pattern looked irregular. This is a '
               'screen, not a diagnosis — see a clinician if you have symptoms.',
         FindingKind.lowReadiness =>
           '${score == null ? 'Recovery was in its lowest band.' : 'Recovery scored $score, its lowest band.'} '

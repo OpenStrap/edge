@@ -18,6 +18,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/med_store.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/clock_format.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart' show OnOffSwitch;
@@ -121,6 +122,59 @@ void main() {
       await t.pump(const Duration(milliseconds: 32));
     }
     expect(t.widget<OnOffSwitch>(find.byType(OnOffSwitch)).on, isFalse);
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  testWidgets('the dose count is read out in the app language', (t) async {
+    t.view.physicalSize = const Size(390 * 3, 2400 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.runAsync(() async {
+      final db = await LocalDb.instance;
+      await db.delete('med_def');
+      await db.delete('med_dose');
+      await MedDb.putDef(
+        db,
+        MedDef(
+          key: 'vitamin_d',
+          label: 'Vitamin D',
+          schedule: const [
+            MedSchedule(8 * 60, [1, 2, 3, 4, 5, 6, 7], remind: false),
+          ],
+          createdAt: DateTime.now()
+              .subtract(const Duration(days: 20))
+              .millisecondsSinceEpoch,
+        ),
+      );
+    });
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('de'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: buildTheme(Brightness.light),
+        home: ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: const Scaffold(
+            body: WellnessScreen(tab: WellnessScreen.medsTab),
+          ),
+        ),
+      ),
+    );
+    final count = find.bySemanticsLabel(RegExp(r'0 von \d Einnahmen'));
+    for (final sw = Stopwatch()..start();
+        sw.elapsed < const Duration(seconds: 10);) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await t.pump(const Duration(milliseconds: 16));
+      if (count.evaluate().isNotEmpty) break;
+    }
+    expect(count, findsOneWidget);
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 32));
+    }
   }, timeout: const Timeout(Duration(seconds: 60)));
 
   testWidgets('stay awake with no band does not claim to be learning',

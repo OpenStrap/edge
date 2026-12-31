@@ -53,6 +53,8 @@ void main() {
     ]);
     // Detection, never diagnosis — the screen wording carries it.
     expect(f[2].detail, contains('not a diagnosis'));
+    // Listed under a past day, so it may not say "today".
+    expect(f[2].detail, isNot(contains('today')));
     expect(f[3].score, 21);
   });
 

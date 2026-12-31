@@ -17,6 +17,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'paired_remote_id': 'BLE address bonded to this phone; pair again',
   'paired_serial': 'identity mirror of the band paired to this phone',
   'paired_generation': 'hardware generation of the band paired to this phone',
+  'paired_at_ms': 'when the band was paired to this phone; pair again',
+  'paired_band_since': 'BLE handle of the band paired to this phone and when it took over; pair again',
   'paired_worn_on': 'wearing mirror includes a BLE handle; the device-row merge restores the choice',
   'consent_telemetry': 'consent is asked again on each install',
   'consent_health_data': 'consent is asked again on each install',
@@ -39,6 +41,7 @@ const Map<String, String> kPrefsNotBackedUp = {
       'it redirects announcements, updates and uploads',
   'med_slot_armed': 'which reminder ids this phone\'s OS holds and when each '
       'is due; the new phone has armed none of them',
+  'habit_slot_armed': 'as med_slot_armed, for the habit reminders',
   'db.health_ok': 'when this install\'s database last passed its check; a '
       'restored stamp would skip checking the new one',
   'backup.folder': 'storage-access URI permission belongs to this phone',
@@ -63,6 +66,7 @@ const Map<String, String> kPrefsNotBackedUp = {
       'restore onto another phone or band would carry alarms nothing armed',
   'alarm_remote_id': 'identifies the band that received this phone’s alarm; restored schedules arm again',
   'alarm_epoch_confirmed': 'confirmation belongs to an arm on the old band',
+  'alarm_resend_epoch': 'an unanswered cancel on the old band; the restored schedule arms again',
   'alarm_set_at_ms': 'confirmation replay floor for the old band arm',
   'alarm_pending_until': 'pending confirmation window for the old band arm',
   'alarm_latch_alert': 'pending latch alert for the old band arm',

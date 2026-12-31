@@ -72,6 +72,7 @@ class IosBgTask {
         if (!IosBleRestore.foregroundActive) {
           debugPrint('[ios-bgtask] running headless sync (syncOnly=$syncOnly)');
           await runHeadlessSync();
+          await IosBleRestore.wakeDone?.call();
         } else {
           // The foreground app owns the band: no headless BLE (it would fight
           // flutter_blue_plus for the peripheral) — but still use this OS-granted

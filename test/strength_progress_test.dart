@@ -15,7 +15,7 @@ import 'package:openstrap_edge/ui2/activity/catalogue.dart'
 import 'package:openstrap_edge/ui2/activity/exercise_icon.dart';
 import 'package:openstrap_edge/ui2/activity/strength_progress.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart'
-    show ActivityResult, ActivitySummary, LoggedSet, StrengthLog, oneRepMax;
+    show ActivityResult, ActivitySummary, LoggedSet, StrengthLog, oneRepMax, loadText;
 import 'package:openstrap_edge/ui2/screens/workout_screen.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
@@ -505,6 +505,17 @@ void main() {
               loader: _rows([at(now.subtract(const Duration(days: 30)))])));
       expect(find.text('Sets per muscle this week'), findsNothing);
     });
+  });
+
+  testWidgets('a quarter-kilo load is shown as it was logged', (t) async {
+    late BuildContext c;
+    await _pump(t, Builder(builder: (x) {
+      c = x;
+      return const SizedBox();
+    }));
+    expect(loadText(c, 61.25, null), '61.25 kg');
+    expect(loadText(c, 61.25, UnitsController.seed(UnitSystem.metric)), '61.25 kg');
+    expect(loadText(c, 62.5, UnitsController.seed(UnitSystem.metric)), '62.5 kg');
   });
 
   group('1RM of a lift that moves the body', () {

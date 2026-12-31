@@ -87,6 +87,9 @@ class IntervalsIcu extends ChangeNotifier {
   static const _macos = MacOsOptions(accessibility: KeychainAccessibility.first_unlock);
   static const _kAuth = 'intervals_icu_auth';
   static const _kAuto = 'intervals_icu_auto_push';
+  // The opt-out, kept beside the credential: iOS keeps the keychain across a
+  // reinstall but not prefs, and the sign-in must not come back without it.
+  static const _kAutoOff = 'intervals_icu_auto_off';
   static const _base = 'https://intervals.icu';
   static const _scope = 'ACTIVITY:WRITE,WELLNESS:WRITE';
 
@@ -114,15 +117,24 @@ class IntervalsIcu extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Moves on every switch, so a load already running leaves the choice alone.
+  int _autoGen = 0;
+
   Future<void> setAutoPush(bool on) async {
+    _autoGen++;
     autoPush = on;
     notifyListeners();
     try {
       await (await SharedPreferences.getInstance()).setBool(_kAuto, on);
+      await _storeAutoOff(!on);
     } catch (e) {
       debugPrint('intervals.icu auto-push pref not saved: $e');
     }
   }
+
+  Future<void> _storeAutoOff(bool off) => off
+      ? _secure.write(key: _kAutoOff, value: '1', iOptions: _apple, mOptions: _macos)
+      : _secure.delete(key: _kAutoOff, iOptions: _apple, mOptions: _macos);
 
   IntervalsIcu({http.Client? client, @visibleForTesting IntervalsAuth? auth})
       : _http = client ?? http.Client(),
@@ -138,17 +150,36 @@ class IntervalsIcu extends ChangeNotifier {
   /// Reads the saved sign-in. True when the read worked (even if nothing was
   /// saved); false when storage failed, so the caller can try again later.
   Future<bool> load() async {
+    SharedPreferences? prefs;
+    bool? auto;
+    final autoGen = _autoGen;
     try {
-      autoPush = (await SharedPreferences.getInstance()).getBool(_kAuto) ?? true;
+      prefs = await SharedPreferences.getInstance();
+      auto = prefs.getBool(_kAuto);
+      // unset: keep the current value, the keychain may hold an opt-out
+      if (auto != null && autoGen == _autoGen) autoPush = auto;
     } catch (_) {}
     final gen = _authGen;
     try {
       final raw = await _secure.read(key: _kAuth, iOptions: _apple, mOptions: _macos);
       if (gen != _authGen) return true; // signed in or out while reading
       if (raw == null) return true;
+      if (auto == null) {
+        final off = await _secure.read(key: _kAutoOff, iOptions: _apple, mOptions: _macos);
+        if (gen != _authGen) return true;
+        // still unset: the user may have flipped the switch during the read
+        if (off != null && autoGen == _autoGen) {
+          autoPush = false;
+          // signOut drops the keychain copy, so this install needs its own
+          await prefs?.setBool(_kAuto, false);
+          if (gen != _authGen) return true;
+        }
+      }
       final j = jsonDecode(raw) as Map;
       _auth = IntervalsAuth(j['id'] as String, j['secret'] as String, apiKey: j['key'] == true);
       notifyListeners();
+      // turned off before the keychain copy existed, and not back on since
+      if (auto == false && autoGen == _autoGen) await _storeAutoOff(true);
       return true;
     } catch (e) {
       debugPrint('intervals.icu load failed: $e');
@@ -185,12 +216,21 @@ class IntervalsIcu extends ChangeNotifier {
     _auth = a;
     authFailed = false;
     notifyListeners();
+    // signOut dropped the keychain opt-out along with the old sign-in
+    if (!autoPush) {
+      try {
+        await _storeAutoOff(true);
+      } catch (e) {
+        debugPrint('intervals.icu auto-push opt-out not saved: $e');
+      }
+    }
   }
 
   Future<void> signOut() async {
     _authGen++;
     try {
       await _secure.delete(key: _kAuth, iOptions: _apple, mOptions: _macos);
+      await _storeAutoOff(false);
     } finally {
       // a failed keychain delete still drops the live token, so it stops pushing
       _authGen++;

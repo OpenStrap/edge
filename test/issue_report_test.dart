@@ -10,6 +10,8 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/recent_slice.dart';
 import 'package:openstrap_edge/data/storage_operation.dart';
@@ -353,6 +355,54 @@ void main() {
     expect(find.text('Discard this report?'), findsOneWidget);
   });
 
+  test('a sent report stays listed for as long as the server keeps its text',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = await Directory.systemTemp.createTemp('sent');
+    addTearDown(() => dir.delete(recursive: true));
+    final blob = await File('${dir.path}/b').writeAsBytes([1]);
+    final now = DateTime.now();
+    await sendReport(
+        const {},
+        blob,
+        client: MockClient((_) async => http.Response(
+            jsonEncode({
+              'id': 'r-abc123',
+              'deleteToken': 't',
+              // With a database the encrypted file goes after 14 days.
+              'expiresAt':
+                  now.add(const Duration(days: 14)).toUtc().toIso8601String(),
+            }),
+            201)));
+    final kept = (await loadSentReports()).single;
+    expect(kept.deleteToken, 't');
+    expect(kept.expiresAt.isAfter(now.add(const Duration(days: 89))), isTrue);
+  });
+
+  test('a report saved with only the file date stays listed until the server '
+      'drops it', () async {
+    Map<String, Object?> entry(String id, int expiredDaysAgo) => {
+          'id': id,
+          'deleteToken': 't',
+          'expiresAt': DateTime.now()
+              .subtract(Duration(days: expiredDaysAgo))
+              .toUtc()
+              .toIso8601String(),
+        };
+    SharedPreferences.setMockInitialValues({
+      'issue_reports_sent': jsonEncode(
+          [entry('r-gone', 80), entry('r-old', 1), entry('r-other', 1)]),
+    });
+    final listed = await loadSentReports();
+    expect(listed.map((r) => r.id), ['r-old', 'r-other']);
+    // Deleting one rewrites the list; the other must not be extended again.
+    await deleteReport(listed.last,
+        client: MockClient((_) async => http.Response('', 204)));
+    final after = (await loadSentReports()).single;
+    expect(after.deleteToken, 't');
+    expect(after.expiresAt, listed.first.expiresAt);
+  });
+
   testWidgets('tapping a sent report asks before deleting it', (tester) async {
     final exp = DateTime.now().add(const Duration(days: 7)).toUtc();
     SharedPreferences.setMockInitialValues({
@@ -641,5 +691,44 @@ void main() {
       expect([for (final r in await copy.query('hyrox_session')) r['id']],
           ['race']);
     });
+  });
+
+  test('the sync log leaves without serials or device addresses', () {
+    const log = '[HELLO gen5] serial=EXAMPLE0123 fw=1.2.3 battery=80%\n'
+        'OS autoConnect armed for 01234567-89AB-CDEF-0123-456789ABCDEF — waiting\n'
+        'connect: already connected to 01234567-89AB-CDEF-0123-456789ABCDEF — reusing.\n'
+        'OS autoConnect armed for 00:00:5E:00:53:01 — waiting\n'
+        '[PACK] battery pack identified: address=00:00:5e:00:53:02 name="EXAMPLE0123" attached=true\n'
+        '[BOOT gen5] Android native name present ("WHOOP EXAMPLE0123").\n'
+        'SET_ADVERTISING_NAME → "Example "band" name"\n'
+        '[hrs] pair: hrs: connecting to "Example 0123"\n'
+        'gate FAILED (serial=ok hw=BAD) at 12:34:56\n'
+        'service 0000180d-0000-1000-8000-00805f9b34fb';
+    expect(
+        redactHardwareIds(log),
+        '[HELLO gen5] serial=*** fw=1.2.3 battery=80%\n'
+        'OS autoConnect armed for *** — waiting\n'
+        'connect: already connected to *** — reusing.\n'
+        'OS autoConnect armed for *** — waiting\n'
+        '[PACK] battery pack identified: address=*** name="***" attached=true\n'
+        '[BOOT gen5] Android native name present ("***").\n'
+        'SET_ADVERTISING_NAME → "***"\n'
+        '[hrs] pair: hrs: connecting to "***"\n'
+        'gate FAILED (serial=ok hw=BAD) at 12:34:56\n'
+        'service 0000180d-0000-1000-8000-00805f9b34fb');
+  });
+
+  test('raw replies that hold a serial or a name are masked, others stay', () {
+    const hex = '24019145584d504c4530313233';
+    for (final op in ['91', '23', '97', '4c', '8d']) {
+      expect(redactHardwareIds('[RESP] op=0x$op inner=$hex'),
+          '[RESP] op=0x$op inner=***');
+    }
+    expect(redactHardwareIds('[RESP] op=0x22 inner=$hex'),
+        '[RESP] op=0x22 inner=$hex');
+    expect(redactHardwareIds('[HELLO gen5] rev3 fw=1.2.3 body=$hex'),
+        '[HELLO gen5] rev3 fw=1.2.3 body=***');
+    expect(redactHardwareIds('[HELLO gen5] body=unparsed'),
+        '[HELLO gen5] body=unparsed');
   });
 }

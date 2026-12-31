@@ -362,6 +362,12 @@ const int kFutureMargin = 86400; // +1 day
 const int kSessionRangeMargin =
     7 * 86400; // ±7 days around the strap's own range
 
+/// The latest second a stored row may carry and still count as the data edge.
+/// Rows banked while the phone clock ran ahead stay stored but must not
+/// finalize, prune or evict anything once the clock is right again.
+int maxDataEdgeSec() =>
+    DateTime.now().millisecondsSinceEpoch ~/ 1000 + kFutureMargin;
+
 /// True iff [ts] (epoch sec) is a believable record time given wall-clock [wallNow]
 /// and — when known — the strap's own GET_DATA_RANGE window. An absolute
 /// floor/ceiling always applies; if the session range is known we additionally

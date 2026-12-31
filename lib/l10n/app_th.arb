@@ -2793,7 +2793,7 @@
   "@beatsPoincareSection": {
     "description": "Section title for the Poincaré scatter plot"
   },
-  "beatsBeatsGoneTitle": "ข้อมูลจังหวะหัวใจของคืนนี้ไม่ได้อยู่ในโทรศัพท์แล้ว",
+  "beatsBeatsGoneTitle": "ข้อมูลจังหวะหัวใจของคืนนั้นไม่ได้อยู่ในโทรศัพท์แล้ว",
   "@beatsBeatsGoneTitle": {
     "description": "Empty-state title when raw beat intervals have been pruned from the phone"
   },
@@ -10344,6 +10344,10 @@
   "@activityLiveNoneYet": {
     "description": "Live strength screen: placeholder for a previous/best reference that has no data."
   },
+  "activityLiveNoRouteApproximateTitle": "ไม่มีเส้นทาง: ปิดตำแหน่งที่แม่นยำอยู่",
+  "@activityLiveNoRouteApproximateTitle": {
+    "description": "Live measured session: title when the app is allowed only an approximate location."
+  },
   "activityLiveNoRouteFailedBody": "โทรศัพท์ไม่สามารถหาตำแหน่งของคุณได้",
   "@activityLiveNoRouteFailedBody": {
     "description": "Live measured session: explanation when a GPS fix request errored out."
@@ -11151,7 +11155,7 @@
   "@settingsMovementNudgeRowTitle": {
     "description": "Notification row title for the sedentary-movement nudge"
   },
-  "settingsMovementNudgeRowSub": "หลังไม่เคลื่อนไหวสองชั่วโมง หรือนั่งโต๊ะ 90 นาที แจ้งบนโทรศัพท์และสั่นบนสายรัดเมื่อเชื่อมต่อ",
+  "settingsMovementNudgeRowSub": "สองชั่วโมงหลังจากแอปตรวจพบการเคลื่อนไหวจากสายรัดครั้งล่าสุด หรือหลังนั่งโต๊ะ 90 นาที แจ้งบนโทรศัพท์และสั่นบนสายรัดเมื่อเชื่อมต่อ",
   "@settingsMovementNudgeRowSub": {
     "description": "Notification row subtitle for the sedentary-movement nudge"
   },
@@ -11452,6 +11456,18 @@
   "bandStatusRepairFix": "ลืมสายรัดในการตั้งค่า Bluetooth ของโทรศัพท์ แล้วกลับมาจับคู่ใหม่ที่นี่",
   "@bandStatusRepairFix": {
     "description": "BandStatus fix action: forget and re-pair the band (shared by reconnect-paused and repair-needed states)"
+  },
+  "bandStatusSaveFailedTitle": "โทรศัพท์บันทึกข้อมูลจากสายรัดไม่สำเร็จ",
+  "@bandStatusSaveFailedTitle": {
+    "description": "BandStatus card title: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedReason": "พื้นที่จัดเก็บอาจเต็ม ข้อมูลยังอยู่ในสายรัด",
+  "@bandStatusSaveFailedReason": {
+    "description": "BandStatus card body: the phone could not store synced recordings"
+  },
+  "bandStatusSaveFailedFix": "เพิ่มพื้นที่ว่างในโทรศัพท์ การซิงค์ครั้งถัดไปจะลองใหม่เอง",
+  "@bandStatusSaveFailedFix": {
+    "description": "BandStatus fix action: the phone could not store synced recordings"
   },
   "bandStatusSyncStuckTitle": "ถ่ายโอนข้อมูลชุดหนึ่งไม่เสร็จ",
   "@bandStatusSyncStuckTitle": {
@@ -13534,8 +13550,8 @@
   "@supplementYouHaveSetYourZones535d10": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYouVeBeenStillForbb79a9": "คุณอยู่นิ่งมาสองสามชั่วโมงแล้ว",
-  "@supplementYouVeBeenStillForbb79a9": {
+  "supplementGetUpAndMove": "ลุกขึ้นขยับตัวสักสองสามนาที",
+  "@supplementGetUpAndMove": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
   "supplementYourAgeIsNotOn9fe209": "ยังไม่ได้ระบุอายุ ซึ่งจำเป็นต่อการคำนวณค่านี้",
@@ -13546,7 +13562,7 @@
   "@supplementYourBandHasnTSynced0a4dfd": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
-  "supplementYourBeatToBeatPatternfed8f0": "รูปแบบระหว่างจังหวะหัวใจวันนี้ดูไม่สม่ำเสมอ เป็นการคัดกรอง ไม่ใช่การวินิจฉัย หากมีอาการควรพบแพทย์",
+  "supplementYourBeatToBeatPatternfed8f0": "รูปแบบระหว่างจังหวะหัวใจดูไม่สม่ำเสมอ เป็นการคัดกรอง ไม่ใช่การวินิจฉัย หากมีอาการควรพบแพทย์",
   "@supplementYourBeatToBeatPatternfed8f0": {
     "description": "Presentation-only text for existing interface, exports or notifications."
   },
@@ -13997,6 +14013,10 @@
   "pairSensorKeyReplacesBody": "แหวนเก็บได้หนึ่งคีย์ หากจับคู่โดยไม่ใช้คีย์ของแอป Oura จะตั้งคีย์ใหม่ และแอป Oura จะใช้กับแหวนไม่ได้จนกว่าจะรีเซ็ตแหวน",
   "@pairSensorKeyReplacesBody": {
     "description": "Warning body: pairing installs a new key that replaces the key the ring's own app uses."
+  },
+  "devicePickerBlurbHelioStrap": "Amazfit Helio Strap ซิงค์อัตราการเต้นหัวใจ ก้าว อุณหภูมิผิว และการนอน ต้องใช้คีย์จากแอป Zepp (ทดลอง)",
+  "@devicePickerBlurbHelioStrap": {
+    "description": "Category row subtitle for an Amazfit Helio Strap."
   },
   "devicePickerBlurbUltrahuman": "แหวน Ultrahuman ซิงค์อัตราการเต้นหัวใจ ก้าว อุณหภูมิผิว HRV และ SpO2 (ทดลอง)",
   "@devicePickerBlurbUltrahuman": {
@@ -15035,7 +15055,7 @@
   "@reportIncludedGroup": {
     "description": "Issue report: heading over the list of files in the report."
   },
-  "reportIncludedNote": "หมวดหมู่ หัวข้อ คำอธิบาย เวอร์ชันแอป แพลตฟอร์ม เวอร์ชันระบบ รุ่นโทรศัพท์ รหัสการติดตั้ง และสถานะการแนบฐานข้อมูลหรือภาพหน้าจอจะส่งโดยไม่เข้ารหัสเพื่อติดตามรายงาน และเก็บไว้ 90 วัน ข้อมูลอื่นทั้งหมดเข้ารหัสบนโทรศัพท์ก่อนส่ง มีเพียงผู้ดูแลที่อ่านได้ และลบหลัง 30 วัน หรือ 14 วันหากแนบฐานข้อมูล ส่วน “แชร์ในเครื่อง” ต่างกัน ไฟล์ ZIP ที่ส่งให้หน้าต่างแชร์ไม่เข้ารหัส",
+  "reportIncludedNote": "หมวดหมู่ หัวข้อ คำอธิบาย เวอร์ชันแอป แพลตฟอร์ม เวอร์ชันระบบ รุ่นโทรศัพท์ รุ่นและเวอร์ชันเฟิร์มแวร์ของสายรัด รหัสการติดตั้ง สถานะการแนบฐานข้อมูลหรือภาพหน้าจอ และจำนวนวันของข้อมูลโดยละเอียดในฐานข้อมูลจะส่งโดยไม่เข้ารหัสเพื่อติดตามรายงาน และเก็บไว้ 90 วัน ข้อมูลอื่นทั้งหมดเข้ารหัสบนโทรศัพท์ก่อนส่ง มีเพียงผู้ดูแลที่อ่านได้ และลบหลัง 30 วัน หรือ 14 วันหากแนบฐานข้อมูล ส่วน “แชร์ในเครื่อง” ต่างกัน ไฟล์ ZIP ที่ส่งให้หน้าต่างแชร์ไม่เข้ารหัส",
   "@reportIncludedNote": {
     "description": "Issue report: note under the file list."
   },
@@ -16434,6 +16454,8 @@
       }
     }
   },
+  "notifHabitTitle": "นิสัย",
+  "notifFindingsCountTitle": "{count, plural, other{มี {count} เรื่องที่ควรดู}}",
   "notifSyncStaleBody": "ไม่มีข้อมูลใหม่มาประมาณ {hours} ชั่วโมงแล้ว เปิด OpenStrap เพื่อเชื่อมต่อใหม่ การซิงค์เบื้องหลังอาจหยุดทำงาน",
   "@notifSyncStaleBody": {
     "description": "OS notification body when the band has not synced for several hours.",
@@ -16768,6 +16790,7 @@
   "settingsLogDayMidnight": "เที่ยงคืน",
   "wellnessDayChanged": "วันเปลี่ยนระหว่างที่หน้านี้เปิดอยู่ โหลดใหม่แล้ว โปรดแก้ไขอีกครั้ง",
   "aiBriefingJournalReasonsTitle": "ใช้บันทึกประจำวันประกอบคำอธิบาย",
+  "aiBriefingJournalReasonsBodyVitals": "ให้สรุปประจำวันกล่าวถึงสิ่งที่คุณบันทึกเมื่อวาน เช่น แอลกอฮอล์ เมื่ออธิบายการนอน HRV หรืออัตราการเต้นหัวใจขณะพัก รายการนั้นจะถูกส่งไปยังโฮสต์โมเดลที่คุณตั้งค่าไว้ ปิด: จะไม่ถูกเพิ่มในสรุปใหม่",
   "aiBriefingJournalReasonsBody": "ให้สรุปประจำวันกล่าวถึงสิ่งที่คุณบันทึกเมื่อวาน เช่น แอลกอฮอล์ เมื่ออธิบาย Recovery รายการนั้นจะถูกส่งไปยังโฮสต์โมเดลที่คุณตั้งค่าไว้ ปิด: จะไม่ถูกเพิ่มในสรุปใหม่",
   "aiBriefingJournalReasonsSaveFailed": "บันทึกการตั้งค่านี้ไม่ได้ ลองอีกครั้ง",
   "settingsHrAlertRowTitle": "แจ้งเตือนอัตราการเต้นของหัวใจ",
@@ -17503,7 +17526,7 @@
   "guideEndTitle": "จบคำแนะนำ",
   "guideStartStep4Short": "หากต้องการหยุด ให้แตะสี่เหลี่ยมสีแดง (**{finish}**) แล้วยืนยัน ในการฝึกความแข็งแรง ให้แตะ **{pause}** แล้วแตะ **{finish}** และยืนยัน การออกกำลังกายที่สั้นกว่าหนึ่งนาทีจะถูกทิ้ง เว้นแต่คุณบันทึกเซตไว้ ส่วนครั้งอื่นคุณจะเห็นสรุป",
   "guideAlarmNoRowTitle": "ไม่เห็น \"{row}\" ใช่ไหม",
-  "guideAlarmNoRowBody": "**{row}** จะแสดงเมื่อจับคู่สายรัดแล้ว จับคู่สายรัดของคุณ แล้วเริ่มคำแนะนำนี้อีกครั้ง",
+  "guideAlarmNoRowBody": "**{row}** จะแสดงในคืนล่าสุดเมื่อจับคู่สายรัดแล้ว หากเปิดคืนก่อนหน้าอยู่ ให้กลับไปที่คืนล่าสุด หากยังไม่ได้จับคู่สายรัด ให้จับคู่ก่อน แล้วเริ่มคำแนะนำนี้อีกครั้ง",
   "guideFixTimesNoButtonTitle": "ไม่เห็น \"{change}\" หรือ \"{set}\" ใช่ไหม",
   "guideFixTimesNoButtonBody": "ปุ่มอยู่ใต้ข้อมูลคืนของคุณ ปุ่มจะไม่แสดงหากไม่มีการบันทึกคืนของวันนั้น หรือข้อมูลบันทึกไม่อยู่ในโทรศัพท์แล้ว",
   "guideFixTimesUndoTitle": "เปลี่ยนใจใช่ไหม",
@@ -17569,6 +17592,21 @@
   "connectedAppsHomeGroup": "บ้าน",
   "connectedAppsHueSub": "แสงอาทิตย์ขึ้นก่อนนาฬิกาปลุก หรี่ไฟช่วงผ่อนคลายก่อนนอน",
   "connectedAppsHueLinked": "เชื่อมต่อบริดจ์แล้ว เลือกห้อง",
+  "connectedAppsIntervalsKeyRejected": "intervals.icu ไม่ยอมรับรหัสนักกีฬาหรือคีย์ API นั้น",
+  "connectedAppsIntervalsNoAnswer": "intervals.icu ไม่ตอบกลับ ลองอีกครั้งในอีกสักครู่",
+  "connectedAppsIntervalsSignInEnded": "intervals.icu ไม่ยอมรับการเข้าสู่ระบบนี้แล้ว เชื่อมต่อใหม่ในการตั้งค่า",
+  "connectedAppsSignInCancelled": "ยกเลิกการเข้าสู่ระบบแล้ว",
+  "connectedAppsSignInTimedOut": "หมดเวลาเข้าสู่ระบบ ลองอีกครั้ง",
+  "connectedAppsNoBrowser": "เปิดเบราว์เซอร์ไม่ได้",
+  "connectedAppsHuePressAgain": "กดปุ่มกลมบนบริดจ์ แล้วลองอีกครั้ง",
+  "connectedAppsHueUnreachable": "ติดต่อบริดจ์ Hue ไม่ได้ คุณใช้ Wi-Fi เดียวกันอยู่หรือไม่",
+  "connectedAppsHueNoAnswerAt": "ติดต่อบริดจ์ที่ {ip} ไม่ได้ ตรวจสอบที่อยู่และดูว่าคุณใช้ Wi-Fi เดียวกัน",
+  "connectedAppsHueLinkExpired": "การเชื่อมต่อ Hue หมดอายุ เชื่อมต่อบริดจ์อีกครั้ง",
+  "connectedAppsIntervalsError": "intervals.icu ส่งข้อผิดพลาดกลับมา ({code})",
+  "connectedAppsHueLinkRefused": "บริดจ์ปฏิเสธการเชื่อมต่อ: {detail}",
+  "connectedAppsHueBridgeError": "ข้อผิดพลาดจากบริดจ์ Hue: {detail}",
+  "connectedAppsSignInFailed": "เข้าสู่ระบบไม่สำเร็จ: {detail}",
+  "connectedAppsHueAllLights": "ไฟทั้งหมด",
   "workoutLbLiftedUnit": "ปอนด์ที่ยก",
   "dayPartSmallHours": "ช่วงดึกหลังเที่ยงคืน",
   "dayPartEarlyMorning": "ช่วงเช้าตรู่",
@@ -17659,6 +17697,7 @@
   "investigateNoRestingNoSleepWindow": "ไม่พบช่วงการนอนของวันนี้ จึงแยกค่าช่วงกลางวันกับกลางคืนไม่ได้",
   "homeNoBandBody": "การวัดอัตราการเต้นหัวใจตลอดวันและการนอนต้องใช้สายรัด แหวน หรือนาฬิกา",
   "devicesSyncBusy": "ยังมีการซิงค์ทำงานอยู่ ลองอีกครั้งเมื่อเสร็จแล้ว",
+  "devicesSyncNeedsPairing": "อุปกรณ์นี้ยังไม่ได้จับคู่กับโทรศัพท์เครื่องนี้ จับคู่อีกครั้งเพื่อซิงค์",
   "deviceUseReadingsSub": "น้ำหนักที่ชั่งล่าสุดซึ่งต่างจากน้ำหนักในโปรไฟล์ไม่เกิน 10% จะแทนที่ค่าเดิม หากยังไม่มีน้ำหนักในโปรไฟล์ จะใช้ค่าที่ชั่งได้ทุกครั้ง",
   "focusTimerAndroidDelay": "โหมดประหยัดแบตเตอรี่อาจทำให้การแจ้งเตือนล่าช้า",
   "homeDbRebuiltKeptHere": "เก็บไฟล์เดิมไว้ในโทรศัพท์เครื่องนี้ ไม่มีการลบข้อมูล",
@@ -17840,6 +17879,9 @@
   "airNightsErrorBody": "โหลดคุณภาพอากาศสำหรับตำแหน่งของคุณไม่ได้ ตรวจสอบการเชื่อมต่อและสิทธิ์เข้าถึงตำแหน่ง",
   "airNightsOffTitle": "สภาพอากาศและอากาศปิดอยู่",
   "airNightsOffBody": "เปิดได้ที่ โปรไฟล์ > การเชื่อมต่อ เพื่อเปรียบเทียบคืนของคุณ",
+  "whySkinTempNotRecorded": "คืนนั้นไม่ได้บันทึกอุณหภูมิผิว",
+  "whyRestingHrOutOfRange": "อัตราการเต้นหัวใจขณะพักอยู่นอกช่วงที่ใช้คำนวณได้",
+  "whyEnergyAboveCeiling": "พลังงานที่ประมาณได้ของวันนั้นสูงเกินกว่าที่จะเผาผลาญได้จริงในหนึ่งวัน จึงไม่แสดงตัวเลข",
   "whyHrvTooNoisy": "จังหวะการเต้นของหัวใจมีสัญญาณรบกวนมากเกินไป จึงวัด HRV ของคืนนั้นไม่ได้",
   "activityLivePreviousPose": "ท่าก่อนหน้า",
   "activityLiveLogSetNumber": "บันทึกเซ็ต {n}",
@@ -18081,5 +18123,16 @@
   "wrapComebacksEnd": "{n, plural, other{ครั้งที่กลับมา}}",
   "wrapLongestShort": "ออกกำลังนานที่สุด",
   "wrapCountIn": "{n, plural, other{{kind, select, run{ครั้งที่วิ่ง\nใน {span}} ride{ครั้งที่ปั่นจักรยาน\nใน {span}} swim{ครั้งที่ว่ายน้ำ\nใน {span}} walk{ครั้งที่เดิน\nใน {span}} dog{ครั้งที่พาหมาเดินเล่น\nใน {span}} other{ครั้งที่ออกกำลังกาย\nใน {span}}}}}",
-  "wrapYearHead": "{x} ปี {year}"
+  "wrapYearHead": "{x} ปี {year}",
+  "shellSessionRunning": "กำลังออกกำลังกาย",
+  "shellSessionRunningFinish": "กำลังออกกำลังกาย แตะเพื่อจบ",
+  "shellBackToSession": "กลับไปที่การออกกำลังกาย: {activity}",
+  "initFailedTitle": "เปิด OpenStrap ไม่สำเร็จ",
+  "initFailedBody": "ข้อมูลของคุณยังอยู่ในอุปกรณ์นี้ ไม่มีอะไรถูกลบ มีขั้นตอนหนึ่งตอนเริ่มแอปล้มเหลว",
+  "initFailedNoError": "ไม่มีข้อผิดพลาดที่บันทึกไว้",
+  "importErrorDamaged": "ไฟล์ไม่สมบูรณ์หรือเสียหาย หากมาจากโฟลเดอร์คลาวด์ ให้รอจนดาวน์โหลดเสร็จ หรือส่งออกอีกครั้ง",
+  "importErrorNoSamples": "ไม่มีข้อมูลใดในไฟล์นี้ที่เราอ่านได้",
+  "importErrorCorruptBackup": "ไฟล์สำรอง NOOP นี้เสียหาย อ่าน {tables} ไม่ได้ และแอปนี้นำเข้าเพียงข้อมูลเหล่านั้น ให้ส่งออกไฟล์สำรองใหม่จาก NOOP",
+  "importErrorNotWhoop": "ไฟล์นี้ดูไม่เหมือนไฟล์ส่งออกจาก WHOOP เรารู้จักชื่อคอลัมน์ภาษาอังกฤษและฝรั่งเศสของ Recovery การนอน และการออกกำลังกาย หากไฟล์ของคุณเป็นภาษาอื่น ให้ตั้ง WHOOP เป็นภาษาอังกฤษแล้วดาวน์โหลดอีกครั้ง{columns, select, none{} other{ คอลัมน์ที่พบ: {columns}}}",
+  "importErrorBadDates": "{n, plural, other{ข้าม {n} แถว: อ่านวันที่ไม่ได้}} โปรแกรมสเปรดชีตอาจเปลี่ยนรูปแบบวันที่เมื่อบันทึกไฟล์ จึงควรนำเข้าไฟล์ส่งออกต้นฉบับ"
 }

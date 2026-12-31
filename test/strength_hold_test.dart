@@ -99,6 +99,37 @@ void main() {
       expect(find.text('+5 × 20 s'), findsWidgets);
     });
 
+    testWidgets('coming back to an exercise keeps the load of its last set',
+        (t) async {
+      await _open(t, plan: const [
+        'bench_press',
+        'back_squat'
+      ], history: {
+        'bench_press':
+            SetHistory(previous: LoggedSet('bench_press', 8, loadKg: 70, at: _at)),
+      });
+      await t.tap(find.bySemanticsLabel('WEIGHT up'));
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('REPS down'));
+      await t.pump();
+      await t.tap(find.textContaining('Log set'));
+      await t.pump();
+      final first = _logged.single;
+      expect(first.loadKg, greaterThan(70));
+      expect(first.reps, 7);
+      await t.tap(find.text('Skip rest'));
+      await t.pump();
+      await t.tap(find.bySemanticsLabel('Next exercise'));
+      await t.pumpAndSettle();
+      await t.tap(find.bySemanticsLabel('Previous exercise'));
+      await t.pumpAndSettle();
+      await t.tap(find.textContaining('Log set'));
+      await t.pump();
+      expect(_logged.last.exerciseKey, 'bench_press');
+      expect(_logged.last.loadKg, first.loadKg);
+      expect(_logged.last.reps, 7);
+    });
+
     testWidgets('Cancel logs nothing', (t) async {
       await _open(t);
       await t.tap(find.text('Start'));

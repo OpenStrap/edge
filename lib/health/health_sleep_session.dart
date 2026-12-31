@@ -214,8 +214,8 @@ HealthSleepStage? healthSleepStageOf(String? stage) {
   }
 }
 
-/// Noon-to-noon around the night's wake, matching Android
-/// `HealthConnectSleepWriter.sleepCleanupRange`.
+/// From noon the day before the night's wake to the first noon after it,
+/// matching Android `HealthConnectSleepWriter.sleepCleanupRange`.
 ///
 /// A later derive that moves onset (23:00 → 01:06) leaves the previous
 /// HealthKit samples *outside* `[night.start, night.end)`. Deleting only the
@@ -234,11 +234,12 @@ HealthSleepStage? healthSleepStageOf(String? stage) {
       ? wakeMidnight
       : DateTime(wakeMidnight.year, wakeMidnight.month, wakeMidnight.day + 1);
   final cleanupEnd = DateTime(endDate.year, endDate.month, endDate.day, 12);
-  final prevDate = DateTime(endDate.year, endDate.month, endDate.day - 1);
+  // From the wake date, not [endDate]: a night that woke after noon would
+  // start at its own new onset and leave an earlier onset's copy behind.
   final calculatedStart = DateTime(
-    prevDate.year,
-    prevDate.month,
-    prevDate.day,
+    wakeMidnight.year,
+    wakeMidnight.month,
+    wakeMidnight.day - 1,
     12,
   );
   return (

@@ -14,6 +14,40 @@ import 'package:openstrap_edge/import/backup_crypto.dart';
 // nothing in this file can change that.
 const int _fastIters = 1000;
 
+/// A disk that fills up partway through a write.
+class _FullDisk implements RandomAccessFile {
+  _FullDisk(this._real);
+  final RandomAccessFile _real;
+  @override
+  Future<RandomAccessFile> writeFrom(List<int> b, [int start = 0, int? end]) async {
+    await _real.writeFrom(b, start, start + 1);
+    throw const FileSystemException('No space left on device');
+  }
+
+  @override
+  Future<void> close() async {
+    await _real.close();
+    throw const FileSystemException('No space left on device');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _FileOnFullDisk implements File {
+  _FileOnFullDisk(this._real);
+  final File _real;
+  @override
+  Future<RandomAccessFile> open({FileMode mode = FileMode.read}) async =>
+      _FullDisk(await _real.open(mode: mode));
+  @override
+  Future<bool> exists() => _real.exists();
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) => _real.delete();
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 void main() {
   late Directory tmp;
 
@@ -95,6 +129,18 @@ void main() {
     );
     // A half-written plaintext must never be left looking like a restore
     // candidate.
+    expect(await out.exists(), isFalse);
+  });
+
+  test('a disk that fills up mid-decrypt leaves no plaintext behind', () async {
+    final src = await plain('g.db', List<int>.generate(1000, (i) => i & 0xff));
+    final enc = at('g.osbk');
+    final out = at('g.out');
+    await encryptBackupFile(src, enc, 'pw', iterations: _fastIters);
+    await expectLater(
+      decryptBackupFile(enc, _FileOnFullDisk(out), 'pw'),
+      throwsA(isA<FileSystemException>()),
+    );
     expect(await out.exists(), isFalse);
   });
 

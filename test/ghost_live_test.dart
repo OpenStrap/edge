@@ -524,6 +524,48 @@ void main() {
     LiveDraft.clear();
   });
 
+  testWidgets('a locked phone keeps the race and the buzz going', (t) async {
+    addTearDown(() => t.binding
+        .handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    int? sec = 0;
+    var m = 0.0;
+    var buzzes = 0;
+    Widget panel() => _frame(GhostPanel(
+          track: track,
+          elapsedSec: sec!,
+          fix: at(m),
+          buzz: () async => buzzes++,
+          keep: GhostKeep('g@lock', () => sec, () => at(m)),
+        ));
+    await t.pumpWidget(panel());
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    // 3.6 m/s to 1080 m, then standing still: the ghost (3 m/s) comes past.
+    for (var i = 1; i <= 420; i++) {
+      sec = i;
+      if (i <= 300) m = i * 3.6;
+      await t.pump(const Duration(seconds: 1));
+    }
+    expect(buzzes, 1);
+    for (final s in [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(s);
+    }
+    await t.pumpWidget(panel());
+    expect(gap(t), '180 m behind');
+    expect(buzzes, 1, reason: 'the unlock does not buzz again');
+    sec = null; // the session is over
+    await t.pumpWidget(_frame(const SizedBox()));
+  });
+
   testWidgets('pause then minimise then reopen keeps the race', (t) async {
     SharedPreferences.setMockInitialValues({});
     await Prefs.ensureLoaded();

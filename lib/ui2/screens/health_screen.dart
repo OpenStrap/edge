@@ -979,6 +979,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
 
     final sleepMin = d.sleepMin;
 
+    final status = d.today['status'];
+    final unsettled =
+        unsettledNightNote(status is Map ? status['overnight_state'] : null, l);
+
     final rhr = d.daily('resting_hr');
     row(rhr, LucideIcons.heart, C.red, l?.healthRowRestingHr ?? 'Resting heart rate',
         ofNight(l?.healthSubOvernight ?? 'Overnight'),
@@ -993,7 +997,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         // watches for a RISE, and what readiness scores as `lowerIsBetter`.
         rising: Rising.bad,
         whyAbsent: sleepMin.isEmpty
-            ? (l?.healthWhyReadFromSleep ??
+            ? (unsettled ??
+                l?.healthWhyReadFromSleep ??
                 'Read from sleep, and no night was scored.')
             : '');
 
@@ -1006,7 +1011,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         // Blaming signal quality unconditionally told a day-one user their
         // sensor produced dirty data on a night that never happened.
         whyAbsent: sleepMin.isEmpty
-            ? (l?.healthWhyReadOnlyFromSleep ??
+            ? (unsettled ??
+                l?.healthWhyReadOnlyFromSleep ??
                 'Read only from sleep, and no night was scored.')
             : '');
 
@@ -1025,7 +1031,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
       // More sleep is the direction this app coaches towards — `sleepNeed`
       // exists to say you are short of it, never over it.
       rising: Rising.good,
-        whyAbsent: l?.healthWhySleepNotLongEnough ??
+        whyAbsent: unsettled ??
+            l?.healthWhySleepNotLongEnough ??
             'No sleep period long enough to score was recorded.',
     );
 
@@ -1077,7 +1084,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         // Was 'No resting stretch long enough last night.' — one of several
         // gates stress abstains on, asserted for all of them.
         whyAbsent: sleepMin.isEmpty
-            ? (l?.healthWhyReadFromNight ??
+            ? (unsettled ??
+                l?.healthWhyReadFromNight ??
                 'Read from the night, and no night was scored.')
             : '');
     }
@@ -1101,7 +1109,8 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         whyAbsent: respMetric.note?.isNotEmpty == true
             ? respMetric.note!
             : (sleepMin.isEmpty
-                ? (l?.healthWhyReadOnlyFromSleep ??
+                ? (unsettled ??
+                    l?.healthWhyReadOnlyFromSleep ??
                     'Read only from sleep, and no night was scored.')
                 : (l?.healthWhyNoReadingLastNight ??
                     'No reading from last night.')));
@@ -1464,7 +1473,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
               'ms',
               l?.healthTimeFrequencyNonLinear ?? 'Time, frequency and non-linear',
               C.green,
-              onTap: () => go(c, const Investigate('hrv'))),
+              onTap: () => go(c, Investigate('hrv', day: v.day))),
         ),
       // The chart is its own card, outside the deep dive's tap target: a touch
       // on it reads a night, and only the card above opens Investigate.
@@ -1625,10 +1634,14 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                           s.icon,
                           s.color,
                           uiText(c, s.title),
-                          at == null ? '' : metricValue(s.unit, at.value),
+                          at == null
+                              ? ''
+                              : metricValue(s.unit, at.value,
+                                  decimals: s.decimals),
                           unit: at == null ? '' : unitBeside(s.unit),
-                          // Today's and last night's go undated.
-                          sub: behind == null || behind <= 1
+                          // Today's go undated, and so do last night's: a night
+                          // carries the date it ended on.
+                          sub: behind == null || behind <= 0
                               ? blurb
                               : '$blurb · ${prettyDay(at!.day, l)}',
                           onTap: () => go(c, MetricDetail(r.key)),

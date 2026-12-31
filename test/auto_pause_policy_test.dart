@@ -58,6 +58,13 @@ void main() {
     }
   });
 
+  test('a slow hike resumes', () {
+    for (var s = 0; s < 3; s++) {
+      expect(at(s, 0.8, us: true), AutoPauseAction.none);
+    }
+    expect(at(3, 0.8, us: true), AutoPauseAction.resume);
+  });
+
   test('null speed never pauses and clears the hold', () {
     for (var s = 0; s < 20; s++) {
       expect(at(s, null), AutoPauseAction.none);

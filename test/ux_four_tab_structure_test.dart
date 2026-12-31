@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/units_controller.dart';
 import 'package:openstrap_edge/ui2/onboarding/profile_setup.dart';
 import 'package:openstrap_edge/ui2/profile/profile.dart';
 import 'package:openstrap_edge/ui2/screens/home_screen.dart'
@@ -82,10 +83,32 @@ void main() {
     expect(saved, isTrue);
   });
 
+  testWidgets('a restored cycle tracking off stays off for a female profile',
+      (t) async {
+    t.view.physicalSize = const Size(390 * 3, 1600 * 3);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({'cycle_tracking_enabled': false});
+    await Prefs.reload();
+    final app = AppState.forTesting()..user = {'sex': 'f'};
+    final units = UnitsController.seed(UnitSystem.metric);
+    addTearDown(app.dispose);
+    addTearDown(units.dispose);
+    await t.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider<UnitsController>.value(value: units),
+      ],
+      child: _app(const ProfileSetupScreen()),
+    ));
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse);
+  });
+
   test('cycle tracking defaults on for a female profile, and a choice wins',
       () async {
     SharedPreferences.setMockInitialValues({});
-    await Prefs.ensureLoaded();
+    await Prefs.reload();
     final app = AppState.forTesting();
     addTearDown(app.dispose);
     expect(app.cycleTrackingEnabled, isFalse);

@@ -79,7 +79,7 @@ class BreathingController {
   // One read of the Live Activity's stop flag at a time, at 1 Hz while a
   // session runs: the button does not bring the app forward.
   Timer? _endFlagPoll;
-  bool _endFlagPollInFlight = false;
+  Future<void>? _endFlagRead;
 
   // The quiet windows either side of the paced block. The window brackets the
   // session so it owns the stream before pacing and after it stops. Only the
@@ -293,12 +293,14 @@ class BreathingController {
     if (last == null || breathingNow().difference(last) > _breathingFrameStale) {
       return;
     }
+    final session = _breathingStartedAt;
     try {
       final res = await _repo()!.breathingCoherence(
         frames,
         pacedHz: breathingPattern.pacedHz,
       );
-      if (!breathingActive) return; // session ended while we awaited
+      // Session ended while we awaited, or the next one already began.
+      if (!breathingActive || _breathingStartedAt != session) return;
       breathingResult = res;
       _notify();
       final score = res['ok'] == true ? (res['score'] as num?)?.toDouble() : null;
@@ -318,16 +320,12 @@ class BreathingController {
 
   /// Stop a breathing session requested by its Live Activity. One at a time:
   /// the poll and an app resume can both ask, and a second pass would close
-  /// the quiet window while the first is still banking the session.
-  Future<void> maybeStopBreathingFromLiveActivity() async {
-    if (_endFlagPollInFlight) return;
-    _endFlagPollInFlight = true;
-    try {
-      await _stopFromLiveActivity();
-    } finally {
-      _endFlagPollInFlight = false;
-    }
-  }
+  /// the quiet window while the first is still banking the session. A second
+  /// caller waits for the first pass, so it sees the session as that left it.
+  Future<void> maybeStopBreathingFromLiveActivity() =>
+      _endFlagRead ??= _stopFromLiveActivity().whenComplete(() {
+        _endFlagRead = null;
+      });
 
   Future<void> _stopFromLiveActivity() async {
     // Same latch, same fix as the workout Live Activity.

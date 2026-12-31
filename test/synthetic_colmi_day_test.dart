@@ -209,7 +209,7 @@ void main() {
       final date = DateTime(2026, 10, 1 - i).toIso8601String().substring(0, 10);
       final w = (i % 5) - 2;
       await LocalDb.putMetricSeriesValue(date, 'rhr', 48.0 + w);
-      await LocalDb.putMetricSeriesValue(date, 'skin_temp_adc', 3530.0 + 5 * w);
+      await LocalDb.putMetricSeriesValue(date, 'skin_temp_adc', 3530.0 + 20 * w);
       await db.insert(
           'metric_series_version',
           {'date': date, 'algo_version': kAlgoVersion, 'device_family': 'colmi'},

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">Recovery, Strain และการนอนในพริบตา</string>
+    <string name="widget_vitals_label">สัญญาณชีพ</string>
+    <string name="widget_vitals_description">อัตราการเต้นหัวใจขณะพัก HRV และการนอน เทียบกับค่าปกติของคุณ</string>
+    <string name="widget_battery_label">แบตเตอรี่สายรัด</string>
+    <string name="widget_battery_description">ระดับแบตเตอรี่ของสายรัดในพริบตา</string>
+    <string name="widget_sleep_label">การนอน</string>
+    <string name="widget_sleep_picker_label">เมื่อคืน</string>
+    <string name="widget_sleep_description">คุณนอนนานเท่าไร เทียบกับความต้องการที่แอปเรียนรู้มา</string>
+    <string name="widget_overnight_label">ระหว่างคืน</string>
+    <string name="widget_overnight_description">HRV เมื่อคืนเทียบกับค่าฐานของคุณเอง และอัตราการเต้นหัวใจขณะพัก</string>
+    <string name="widget_hrv_label">HRV</string>
+    <string name="widget_rhr_label">HR ขณะพัก</string>
+    <string name="widget_recovery_label">RECOVERY</string>
+    <string name="widget_strain_label">STRAIN</string>
+    <string name="widget_sleep_efficient">ประสิทธิภาพ %1$d%%</string>
+    <string name="widget_not_measured">ยังไม่ได้วัด</string>
+    <string name="widget_hrv_base">ฐาน %1$d ms</string>
+    <string name="widget_band">สายรัด</string>
+    <string name="widget_battery_never">ยังไม่ได้เชื่อมต่อ</string>
+    <string name="widget_battery_last_known">ล่าสุดที่ทราบ</string>
+    <string name="widget_nodata_title">ไม่มีข้อมูลล่าสุด</string>
+    <string name="widget_nodata_body">เปิด OpenStrap แล้วซิงค์สายรัดของคุณ</string>
+</resources>

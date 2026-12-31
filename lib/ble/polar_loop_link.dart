@@ -326,6 +326,8 @@ class PolarLoopLink {
         record: await detailedRecording(kPolarLoop.id, deviceId),
         recordingSince: int.tryParse(
             await LocalDb.getCursor('$kPolarLoopRecCursor:$deviceId') ?? ''),
+        recordingOffsets:
+            await LocalDb.getCursor('$kPolarLoopRecOffsetsCursor:$deviceId'),
         profile: profileFrom(profile?.call(), DateTime.now()),
       ),
       deviceId: deviceId,
