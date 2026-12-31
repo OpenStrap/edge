@@ -823,6 +823,45 @@ void main() {
       expect(before['end_ts_fabricated'], 1);
     });
 
+    test('a lock-screen Finish survives a failed save of the stale row, and '
+        'the next reconcile ends the row at the tap', () async {
+      final r = _Rig();
+      await live('wc-tap-fail', ageSec: 10 * 3600);
+      final startSec = (await sessionRow('wc-tap-fail'))!['start_ts'] as int;
+      spies.widgetFlags['end_session'] = true;
+      spies.widgetFlags['end_session_at_ms'] = (startSec + 3600) * 1000;
+      final db = await LocalDb.instance;
+      await db.execute('CREATE TRIGGER no_save BEFORE INSERT ON sessions '
+          "BEGIN SELECT RAISE(ABORT, 'disk'); END");
+      r.c.reconcilePending = true;
+      final reconcile = r.c.reconcileOrphanedLiveWorkout();
+      await r.c.maybeFinishFromLiveActivity(); // the cold-launch resume
+      await reconcile;
+      await db.execute('DROP TRIGGER no_save');
+      expect((await sessionRow('wc-tap-fail'))!['status'], 'live');
+      expect(spies.widgetFlags['end_session'], true);
+
+      await r.c.reconcileOrphanedLiveWorkout();
+      final row = (await sessionRow('wc-tap-fail'))!;
+      expect(row['status'], 'done');
+      expect(row['end_ts'], startSec + 3600);
+      expect(row['end_ts_fabricated'], 0);
+      expect(r.c.reconcilePending, isFalse);
+    });
+
+    test('a session started after that failed save still ends from the lock '
+        'screen', () async {
+      final r = _Rig();
+      r.c.reconcilePending = true;
+      await started(r, 'wc-tap-next');
+      backdateRig(r, const Duration(minutes: 5));
+      spies.widgetFlags['end_session'] = true;
+      spies.widgetFlags['end_session_at_ms'] = nowMs();
+      await r.c.maybeFinishFromLiveActivity();
+      expect(r.c.activeWorkout, isNull);
+      expect((await sessionRow('wc-tap-next'))!['status'], 'done');
+    });
+
     test('no snapshot, a malformed one, or one before the start fall back '
         'to the start; one from the future is capped at now', () async {
       final r = _Rig();

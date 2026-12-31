@@ -287,7 +287,8 @@ class WorkoutController {
 
   /// Set by the app before start-up kicks the reconcile, cleared once it has
   /// run. A resume can land before start-up reaches the reconcile at all, when
-  /// [_reconciling] is still null and there is nothing to wait for.
+  /// [_reconciling] is still null and there is nothing to wait for. Stays set
+  /// when the reconcile put an unsaved Finish tap back for the next one.
   bool reconcilePending = false;
 
   // GPS route tracking for the active run/ride/walk (on-device only). Null when
@@ -512,6 +513,7 @@ class WorkoutController {
     String type = 'other',
   }) {
     if (activeWorkout != null) return;
+    reconcilePending = false; // this session's Finish must be read
     // A new session owns no draft yet. One left in Prefs belongs to a session
     // that ended without clearing it (finalized as stale on relaunch), and its
     // pause would hold this session's clock. Setup opens the fresh one after.
@@ -879,11 +881,11 @@ class WorkoutController {
     _reconciling = f;
     return f.whenComplete(() {
       if (identical(_reconciling, f)) _reconciling = null;
-      reconcilePending = false;
     });
   }
 
   Future<void> _reconcileOrphanedLiveWorkout() async {
+    var tapUnsaved = false;
     try {
       // Called unawaited from _init(); a concurrent startWorkout() could in
       // principle already be running by the time this DB round-trip resolves
@@ -1075,7 +1077,18 @@ class WorkoutController {
                 ? (row['end_ts_fabricated'] ?? 0)
                 : (tapped != null ? 0 : 1),
           };
-          await LocalDb.putSession(done);
+          try {
+            await LocalDb.putSession(done);
+          } catch (_) {
+            // The consume already cleared the tap, and the row is still live:
+            // put it back for the next reconcile, even one this row did not
+            // take, since an older row may.
+            if (tapped != null || tap != null) {
+              tapUnsaved = true;
+              await WidgetService.relatchEndSessionFlag();
+            }
+            rethrow;
+          }
           if (tapped != null && _healthSyncEnabled()) {
             unawaited(_exportToHealth(done));
           }
@@ -1096,6 +1109,10 @@ class WorkoutController {
       }
     } catch (e) {
       _log('[workout] reconcile orphaned live session failed: $e');
+    } finally {
+      // A resume with no session would spend the tap put back above. A session
+      // started meanwhile needs the flag for its own Finish.
+      reconcilePending = tapUnsaved && activeWorkout == null;
     }
   }
 

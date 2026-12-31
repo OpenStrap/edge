@@ -120,4 +120,22 @@ void main() {
     expect(find.text('Deep'), findsOneWidget);
     expect(find.text('REM'), findsOneWidget);
   });
+
+  testWidgets('a short series keeps its x positions beside a longer one', (
+    t,
+  ) async {
+    for (final type in ['bar', 'line']) {
+      await t.pumpWidget(_wrap({
+        'type': type,
+        'series': [
+          {'name': 'A', 'values': [for (var i = 0; i < 30; i++) 50 + i]},
+          {'name': 'B', 'values': [10]},
+        ],
+      }));
+      final drawn = _painters<LineChart>(t);
+      expect(drawn, hasLength(2), reason: type);
+      expect(drawn.last.d, [10, for (var i = 1; i < 30; i++) null],
+          reason: type);
+    }
+  });
 }

@@ -170,6 +170,9 @@ class CoachFigure extends StatelessWidget {
       return _frame(c, title, unit, const SizedBox.shrink(), empty: const NoData());
     }
     final inks = _inks(p);
+    // Each painter spreads its own list over the full width, so a short series
+    // is padded to the longest to keep every value at its own x position.
+    final n = series.map((s) => s.values.length).reduce(math.max);
     return _frame(
       c,
       title,
@@ -181,7 +184,10 @@ class CoachFigure extends StatelessWidget {
               child: CustomPaint(
                 size: Size.infinite,
                 painter: LineChart(
-                  series[i].values,
+                  [
+                    ...series[i].values,
+                    for (var k = series[i].values.length; k < n; k++) null,
+                  ],
                   inks[i % inks.length],
                   // A filled area reads as a quantity from a baseline, so it is
                   // only honest for ONE series against a stated axis.
