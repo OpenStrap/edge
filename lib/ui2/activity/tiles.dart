@@ -251,6 +251,17 @@ void resetTileCache() {
 @visibleForTesting
 Future<File?> tileCacheFile(int z, int x, int y) => _cacheFile(z, x, y);
 
+/// Delete every cached tile, for "Delete everything": which tiles are here says
+/// where the routes were. Best effort. The next tile makes the folder again.
+Future<void> clearTileCache() async {
+  _cacheDir = null;
+  _cleanup = null;
+  try {
+    final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles');
+    if (d.existsSync()) await d.delete(recursive: true);
+  } catch (_) {}
+}
+
 // Drop tiles cached before the `carto_` prefix; nothing reads them now.
 Future<void> _dropOldTiles(Directory d) async {
   await for (final e in d.list()) {

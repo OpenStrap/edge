@@ -116,6 +116,7 @@ import 'prefs.dart';
 import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/activity/favorites.dart' show FavoriteActivities;
+import '../ui2/activity/tiles.dart' show clearTileCache;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
@@ -2237,6 +2238,8 @@ class AppState extends ChangeNotifier {
       // The copies already handed to share sheets (exports, CSVs, issue
       // reports) are the same records in plaintext, sitting in the cache.
       await purgeSharedHealthCopies();
+      // Map tiles of the workout routes, cached beside them.
+      await clearTileCache();
       // The sync log too, which an issue report attaches.
       logLines.clear();
       await FileLog.clear();

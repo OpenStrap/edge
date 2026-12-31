@@ -472,6 +472,12 @@ void main() {
     expect(f!.path, endsWith('carto_1_2_3.png'));
     expect(File('${dir.path}/1_2_3.png').existsSync(), isFalse);
     expect(f.existsSync(), isTrue);
+
+    // "Delete everything" takes them too, and the cache works again after it.
+    await clearTileCache();
+    expect(dir.existsSync(), isFalse);
+    (await tileCacheFile(1, 2, 3))!.writeAsBytesSync([1]);
+    expect(f.existsSync(), isTrue);
   });
 }
 

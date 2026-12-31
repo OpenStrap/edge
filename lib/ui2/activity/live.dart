@@ -1675,8 +1675,13 @@ class LiveMeasured extends StatelessWidget {
           // session does. Empty for a plain measured session.
           rounds: _intervalPlan == null
               ? const []
-              : IntervalEngine.roundsFromDraft(
-                  LiveDraft.current?.data['interval'])),
+              : (IntervalEngine(
+                      workSec: _intervalPlan!.$1,
+                      restSec: _intervalPlan!.$2,
+                      rounds: _intervalPlan!.$3)
+                    ..restore(LiveDraft.current?.data['interval'],
+                        elapsed: elapsed))
+                  .finished),
       body: (ctx, elapsed) {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
@@ -4325,10 +4330,7 @@ class IntervalEngine {
       work = false;
       left = restSec;
     } else {
-      done.add(IntervalRound(workSec, restSec,
-          avgHr: _roundHr.isEmpty
-              ? null
-              : (_roundHr.reduce((x, y) => x + y) / _roundHr.length).round()));
+      done.add(IntervalRound(workSec, restSec, avgHr: _roundAvgHr));
       _roundHr.clear();
       work = true;
       left = workSec;
@@ -4352,6 +4354,17 @@ class IntervalEngine {
     return tick(hr) || flipped;
   }
 
+  int? get _roundAvgHr => _roundHr.isEmpty
+      ? null
+      : (_roundHr.reduce((x, y) => x + y) / _roundHr.length).round();
+
+  /// The rounds of a session finished right now: [done], plus the current one
+  /// when its work is over, with the rest taken so far.
+  List<IntervalRound> get finished => [
+        ...done,
+        if (!work) IntervalRound(workSec, restSec - left, avgHr: _roundAvgHr),
+      ];
+
   /// Pips to draw: at least [rounds], more once the session has done more.
   int get pips => round > rounds ? round : rounds;
 
@@ -4367,8 +4380,8 @@ class IntervalEngine {
         ],
       };
 
-  /// The rounds banked so far, decoded from the draft blob. A measured session
-  /// has no engine at result time, so its summary reads them back here.
+  /// The rounds banked so far, decoded from the draft blob. [restore] reads
+  /// them back here.
   static List<IntervalRound> roundsFromDraft(Object? saved) {
     final out = <IntervalRound>[];
     if (saved is! Map) return out;
@@ -4530,7 +4543,7 @@ class _LiveIntervalState extends State<LiveInterval> {
       result: (elapsed) => _baseResult(widget.a,
           widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
           widget.private,
-          rounds: _engine.done),
+          rounds: _engine.finished),
       body: (_, elapsed) => ValueListenableBuilder<int>(
           valueListenable: _ticked,
           builder: (ctx, _, _) {
@@ -4611,7 +4624,7 @@ class _LiveIntervalState extends State<LiveInterval> {
 /// persistence) as the full-screen [LiveInterval], but renders a compact
 /// work/rest card instead of taking over the screen, so the host keeps drawing
 /// its duration, distance, route and HR. Rounds are persisted to the draft and
-/// the host reads them back into its summary via [IntervalEngine.roundsFromDraft].
+/// the host reads them back into its summary via [IntervalEngine.restore].
 class IntervalOverlay extends StatefulWidget {
   final LiveFeedSource? feed;
   final Future<void> Function()? buzz;
