@@ -56,7 +56,7 @@ import 'attach_copy.dart';
 import 'backup_extras.dart';
 import '../models/activity_suggestion.dart';
 import '../compute/accepted_naps.dart';
-import '../compute/nap_edits.dart' show NapEditKind;
+import '../compute/nap_edits.dart' show NapEdit, NapEditKind;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
 import '../compute/inputs/raw_inputs.dart' show kRawFamilies;
 import '../compute/manual_session.dart' show sampleSpansSec;
@@ -11333,12 +11333,20 @@ class LocalDb {
         incoming = jsonDecode(payloadJson);
       } catch (_) {}
       Map<String, dynamic>? bundle;
-      if (source == 'band') {
-        if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+      if (source == 'band' && old != null) {
+        await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+      }
+      // A WHOOP import replaces the whole day too, and one without recordings
+      // never derives again to get a nap the user logged on it back. A day with
+      // no nap edits is stored exactly as imported.
+      final edits = source == 'band' || source == 'whoop_export'
+          ? await ActivityStore.napEdits(txn, dayId)
+          : const <NapEdit>[];
+      if (source == 'band' || edits.isNotEmpty) {
         // Shallow copy: composing replaces top-level keys only, so [incoming]
         // keeps the night window as it arrived.
         bundle = Map<String, dynamic>.from(incoming as Map);
-        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
+        composeAcceptedNaps(bundle, edits,
             nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
         reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
       }

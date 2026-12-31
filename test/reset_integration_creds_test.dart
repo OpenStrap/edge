@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/integrations/hue.dart';
 import 'package:openstrap_edge/integrations/intervals_icu.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -25,6 +26,30 @@ void main() {
     const s = FlutterSecureStorage();
     expect(ic.signedIn, isFalse);
     expect(await s.readAll(), isEmpty);
+  });
+
+  test('an auto-push opt-out survives a reinstall that keeps the keychain', () async {
+    const saved = {'intervals_icu_auth': '{"id":"i1","secret":"s","key":true}'};
+    // opted out on this version, then opted out on an older one
+    for (final prefs in [<String, Object>{}, {'intervals_icu_auto_push': false}]) {
+      FlutterSecureStorage.setMockInitialValues({...saved});
+      SharedPreferences.setMockInitialValues(prefs);
+      final before = IntervalsIcu();
+      await before.load();
+      if (prefs.isEmpty) await before.setAutoPush(false);
+
+      SharedPreferences.setMockInitialValues({}); // the reinstall
+      final after = IntervalsIcu();
+      expect(await after.load(), isTrue);
+      expect(after.signedIn, isTrue);
+      expect(after.autoPush, isFalse);
+
+      await after.setAutoPush(true);
+      SharedPreferences.setMockInitialValues({});
+      final again = IntervalsIcu();
+      await again.load();
+      expect(again.autoPush, isTrue);
+    }
   });
 
   test('forgetStored still deletes the schedules when the bridge delete throws', () async {

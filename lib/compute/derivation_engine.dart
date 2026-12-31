@@ -8087,7 +8087,8 @@ class DerivationEngine {
                   (scMap['rhr'] == null &&
                       scMap['rmssd'] == null &&
                       scMap['readiness'] == null),
-            ) ||
+            ) &&
+                !await _userWindowCleared(day.date) ||
             // An import brings its own substrate, the prune can't have cut it.
             // A rejected night has nothing to protect either.
             (!suppliedSubstrate &&
@@ -9053,6 +9054,17 @@ class DerivationEngine {
     required bool nightScalarsNull,
   }) =>
       !sleepRejected && !userSetWindow && sleepSubEmpty && nightScalarsNull;
+
+  /// Whether [dayId]'s stored night came from a sleep window the user has since
+  /// removed ("Back to automatic"). An automatic pass that then finds no sleep
+  /// is the answer they asked for, not substrate lost from under the night.
+  static Future<bool> _userWindowCleared(String dayId) async {
+    final stored =
+        _decodeBundle((await LocalDb.dayResult(dayId))?['payload_json']);
+    final source = stored?['sleep_source'];
+    return (source == 'manual' || source == 'confirmed') &&
+        await LocalDb.getSleepOverride(dayId) == null;
+  }
 
   /// Whether [row] is a REAL derived day result worth protecting — i.e. not a
   /// skip marker and not an all-absent shell.

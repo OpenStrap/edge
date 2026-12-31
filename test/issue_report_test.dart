@@ -692,4 +692,23 @@ void main() {
           ['race']);
     });
   });
+
+  test('the sync log leaves without serials or device addresses', () {
+    const log = '[HELLO gen5] serial=EXAMPLE0123 fw=1.2.3 battery=80%\n'
+        'OS autoConnect armed for 01234567-89AB-CDEF-0123-456789ABCDEF — waiting\n'
+        'connect: already connected to 01234567-89AB-CDEF-0123-456789ABCDEF — reusing.\n'
+        'OS autoConnect armed for 00:00:5E:00:53:01 — waiting\n'
+        '[PACK] battery pack identified: address=00:00:5e:00:53:02 name="x"\n'
+        'gate FAILED (serial=ok hw=BAD) at 12:34:56\n'
+        'service 0000180d-0000-1000-8000-00805f9b34fb';
+    expect(
+        redactHardwareIds(log),
+        '[HELLO gen5] serial=*** fw=1.2.3 battery=80%\n'
+        'OS autoConnect armed for *** — waiting\n'
+        'connect: already connected to *** — reusing.\n'
+        'OS autoConnect armed for *** — waiting\n'
+        '[PACK] battery pack identified: address=*** name="x"\n'
+        'gate FAILED (serial=ok hw=BAD) at 12:34:56\n'
+        'service 0000180d-0000-1000-8000-00805f9b34fb');
+  });
 }

@@ -444,6 +444,7 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
   // this session kept in memory, oldest first.
   var syncLog = await _recentLog();
   if (syncLog.isEmpty) syncLog = app.logLines.reversed.join('\n');
+  syncLog = redactHardwareIds(syncLog);
   final shot = draft.screenshotPath == null
       ? null
       : await File(draft.screenshotPath!).readAsBytes();
@@ -561,6 +562,21 @@ Future<String> _recentLog() async {
   }
   return utf8.decode(parts.expand((e) => e).toList(), allowMalformed: true);
 }
+
+/// [log] without what identifies one physical device: band serials, Bluetooth
+/// addresses and the per-phone ids iOS uses in their place. Lines already on
+/// disk carry them, so this runs on the text, not only where lines are written.
+/// The identity gate's `serial=ok` / `serial=BAD` is a verdict and stays, and
+/// so do GATT service UUIDs.
+@visibleForTesting
+String redactHardwareIds(String log) => log
+    .replaceAll(RegExp(r'\bserial=(?!ok\b|BAD\b|all-zero)\S+'), 'serial=***')
+    .replaceAll(
+        RegExp(r'\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b', caseSensitive: false),
+        '***')
+    .replaceAllMapped(
+        RegExp(r'(autoConnect armed for |already connected to )\S+'),
+        (m) => '${m[1]}***');
 
 /// How long the server keeps a report's title, description and phone details
 /// (the Worker's rowTtlDays). The encrypted file goes sooner.
