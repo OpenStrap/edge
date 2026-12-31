@@ -185,6 +185,16 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: bash .github/scripts/assert_release_unpublished.sh "$TAG"
 
+      # Left to itself GitHub can start the notes from the `nightly` pre-release and
+      # drop everything merged before it.
+      - name: Find the last stable release
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
       - name: Create the draft release with notes and an APK selection guide
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
@@ -193,6 +203,7 @@ jobs:
           # /releases/latest and the AltStore source never resolve to them
           prerelease: ${{ contains(github.ref_name, '-') }}
           generate_release_notes: true
+          previous_tag: ${{ steps.previous.outputs.tag }}
           body: |
             ## Which file?
 

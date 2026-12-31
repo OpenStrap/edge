@@ -1,0 +1,128 @@
+name: nightly
+
+# Android build of main for testers: arm64, signed with the release key so it
+# installs over the released app. One pre-release, tag `nightly`, updated in place:
+# a new release every night would notify everyone watching the repo.
+on:
+  schedule:
+    - cron: '47 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # A manual run can pick any branch; only main may be signed and published.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.compare.outputs.changed }}
+    steps:
+      - name: Has main moved since the last nightly
+        id: compare
+        run: |
+          published=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/tags/nightly)
+          if [ "${published%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
+            echo "Nightly is already at $GITHUB_SHA."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  android:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write   # the nightly release and its tag
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Same pin as build.yml.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.6'
+
+      # From here to the APK check: same steps and secrets as the android job in
+      # build.yml, so a nightly behaves like the release it is installed over.
+      - name: Write .env
+        env:
+          COMPANION_URL: ${{ secrets.COMPANION_URL }}
+        run: |
+          echo "COMPANION_URL=$COMPANION_URL" > .env
+          echo "ENABLE_HEALTH_DATA_CONTRIBUTION=true" >> .env
+
+      - name: Restore release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - run: flutter pub get
+
+      - name: Mount Firebase Secrets
+        env:
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+          FIREBASE_OPTIONS_DART_B64: ${{ secrets.FIREBASE_OPTIONS_DART_B64 }}
+        run: |
+          echo "$GOOGLE_SERVICES_JSON_B64" | base64 -d > android/app/google-services.json
+          echo "$FIREBASE_OPTIONS_DART_B64" | base64 -d > lib/firebase_options.dart
+
+      - name: Build release APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: flutter build apk --release --target-platform android-arm64 --dart-define-from-file=.env
+
+      - name: Verify release APK
+        run: |
+          set -euo pipefail
+          aapt2=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -1)
+          test -n "$aapt2"
+          python3 .github/scripts/verify_apk.py \
+            build/app/outputs/flutter-apk/app-release.apk \
+            --variant arm64-v8a --aapt2 "$aapt2"
+
+      - name: Publish the nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/openstrap-edge-nightly-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          title="Nightly $(date -u +%F)"
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
+          Automatic Android build of main at $GITHUB_SHA. For testing, not a finished release.
+
+          **Export the full database before you install it** (Settings, Data & storage). A nightly can upgrade the app's database, and going back to an older release after that is not safe.
+
+          - arm64 phones only.
+          - It installs over the released app, and the next release installs over it.
+          - The app shows the same version number as a release. Give the commit above when you report a bug.
+          NOTES
+
+          if gh release view nightly > /dev/null; then
+            gh release upload nightly "$apk" --clobber
+            gh release edit nightly --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+            # Last on purpose: `check` reads the tag, so a run that fails before
+            # this line is built again the next night.
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/nightly" -f sha="$GITHUB_SHA" -F force=true
+          else
+            gh release create nightly "$apk" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
