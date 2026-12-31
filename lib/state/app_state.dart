@@ -6760,10 +6760,16 @@ class AppState extends ChangeNotifier {
         replacingRemoteId: replacing ? existing?.remoteId : null,
         onStarted: () => started = true,
         beforeDisconnect: () async {
-          await _cancelAlarmOnBand();
-          // Even when the cancel got no answer: if the replacement fails, the
-          // old band's next connect must arm it again, not skip it as armed.
-          await _clearArmedAlarmState();
+          final epoch = alarmEpoch;
+          // Out of reach: it still holds the alarm, so the epoch stays. If the
+          // replacement fails, its next connect needs it to send a cancel.
+          if (!isConnected || epoch == null) return;
+          if (await _cancelAlarmOnBand()) {
+            await _clearArmedAlarmState();
+          } else {
+            await (await SharedPreferences.getInstance())
+                .setInt('alarm_resend_epoch', epoch);
+          }
         },
         prepare: replacing ? () async {
           // Replacement suppresses disconnect callbacks; bank the old band's
@@ -6915,16 +6921,19 @@ class AppState extends ChangeNotifier {
 
   /// The band runs its alarm on its own clock, and the epoch that lets a later
   /// re-arm cancel it is dropped with the band: cancel it while still linked.
-  /// The app's own alarms stay. Best effort, never throws.
-  Future<void> _cancelAlarmOnBand() async {
-    if (!isConnected || alarmEpoch == null) return;
+  /// The app's own alarms stay. Best effort, never throws. True only when the
+  /// band took the cancel.
+  Future<bool> _cancelAlarmOnBand() async {
+    if (!isConnected || alarmEpoch == null) return false;
     try {
-      if (!await engine.disableAlarm().timeout(const Duration(seconds: 5))) {
-        _log('[alarm] the band did not take the alarm cancel');
+      if (await engine.disableAlarm().timeout(const Duration(seconds: 5))) {
+        return true;
       }
+      _log('[alarm] the band did not take the alarm cancel');
     } catch (e) {
       _log('[alarm] cancel on the band failed: $e');
     }
+    return false;
   }
 
   /// A forget is under way: a sync that finishes now must not arm the band
@@ -7609,8 +7618,9 @@ class AppState extends ChangeNotifier {
         currentArmedEpoch: armedEpoch,
         now: now,
         allowSkewGrace: firedEpoch == null,
-        resend: userSave &&
-            _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
+        resend: alarmNeedsResend(prefs, armedEpoch) ||
+            userSave &&
+                _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
       );
       if (result.failed) return false;
       final held = result.epoch == null && !result.disabled && firedEpoch == null

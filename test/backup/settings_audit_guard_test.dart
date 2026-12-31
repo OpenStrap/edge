@@ -105,7 +105,7 @@ const _mustStay = {
   'med_slot_armed', 'habit_slot_armed',
   'alarm_schedule_cleared', 'alarm_epoch', 'alarm_once', 'alarm_epoch_confirmed', 'alarm_set_at_ms',
   'alarm_remote_id',
-  'alarm_pending_until', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
+  'alarm_pending_until', 'alarm_resend_epoch', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
   'alarm_fired_for_epoch',
   'smart_wake_fired_epoch', 'bedtime_guard_budget',
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',

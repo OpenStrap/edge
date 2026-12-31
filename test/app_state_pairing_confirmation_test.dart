@@ -913,6 +913,73 @@ void main() {
       }));
     }
 
+    // WHY: a band out of reach still holds its alarm. catches: forgetting the
+    // epoch, after which switching the alarm off never reaches the band.
+    test('a failed replacement of an unreachable band can still cancel its alarm',
+        syncCase((rig, timers) async {
+      await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+      await rig.openAndSettle();
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
+          hour: 7, minute: 0, enabled: true);
+      final epoch = rig.app.alarmEpoch;
+      expect(epoch, isNotNull);
+      rig.engine.events.clear();
+      final oldConnect = rig.holdConnect();
+      rig.engine.drop();
+      await rig.waitFor(() => rig.engine.count('connect') == 1);
+      // The held retry, the replacement, then the rollback.
+      rig.engine.connectScript.addAll([false, false, false]);
+      final failed = expectLater(
+          rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+          throwsA(isA<Exception>()));
+      oldConnect.complete();
+      await failed;
+      expect(rig.engine.count('connect'), 3);
+      expect(rig.engine.isConnected, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(rig.app.alarmEpoch, epoch);
+      expect(prefs.getInt('alarm_epoch'), epoch);
+      expect(rig.engine.count('disableAlarm'), 0);
+
+      await rig.app.disableAllAlarms();
+      expect(rig.engine.count('disableAlarm'), 0);
+      await rig.app.openSession();
+      await rig.quiesce();
+      expect(rig.engine.count('disableAlarm'), 1);
+      expect(rig.app.alarmEpoch, isNull);
+    }));
+
+    // WHY: an unanswered cancel leaves the band armed or not, unknown.
+    // catches: dropping the epoch, or skipping the SET as already armed.
+    for (final switchedOff in [true, false]) {
+      test('an unanswered cancel is settled on the old band\'s next connect '
+          '(switchedOff=$switchedOff)', syncCase((rig, timers) async {
+        await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+        await rig.openAndSettle();
+        final tomorrow = DateTime.now().add(const Duration(days: 1));
+        await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
+            hour: 7, minute: 0, enabled: true);
+        final epoch = rig.app.alarmEpoch;
+        expect(epoch, isNotNull);
+        rig.engine.disableAnswer = false;
+        rig.engine.connectScript.addAll([false, false]);
+        await expectLater(
+            rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+            throwsA(isA<Exception>()));
+        expect(rig.app.alarmEpoch, epoch);
+
+        rig.engine.disableAnswer = true;
+        if (switchedOff) await rig.app.disableAllAlarms();
+        rig.engine.events.clear();
+        await rig.app.openSession();
+        await rig.quiesce();
+        expect(rig.engine.count('disableAlarm'), switchedOff ? 1 : 0);
+        expect(rig.engine.count('armAlarm'), switchedOff ? 0 : 1);
+        expect(rig.app.alarmEpoch, switchedOff ? isNull : epoch);
+      }));
+    }
+
     test('forgetting a connected band cancels its alarm and keeps the schedule',
         syncCase((rig, timers) async {
       await rig.openAndSettle();

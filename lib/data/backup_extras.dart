@@ -66,6 +66,7 @@ const Map<String, String> kPrefsNotBackedUp = {
       'restore onto another phone or band would carry alarms nothing armed',
   'alarm_remote_id': 'identifies the band that received this phone’s alarm; restored schedules arm again',
   'alarm_epoch_confirmed': 'confirmation belongs to an arm on the old band',
+  'alarm_resend_epoch': 'an unanswered cancel on the old band; the restored schedule arms again',
   'alarm_set_at_ms': 'confirmation replay floor for the old band arm',
   'alarm_pending_until': 'pending confirmation window for the old band arm',
   'alarm_latch_alert': 'pending latch alert for the old band arm',

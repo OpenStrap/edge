@@ -18,6 +18,11 @@ import '../data/day_label.dart' show dayLabelOf;
 /// The physical band that received the persisted SET_ALARM.
 const kAlarmRemoteId = 'alarm_remote_id';
 
+/// `alarm_resend_epoch` is an armed epoch whose cancel the band never answered:
+/// it may or may not still hold it, so the next connect sends the alarm again.
+bool alarmNeedsResend(SharedPreferences prefs, int? armedEpoch) =>
+    armedEpoch != null && prefs.getInt('alarm_resend_epoch') == armedEpoch;
+
 /// CLAIM(alarm-band-ownership): a tagged arm is usable only by its band.
 /// Legacy arms are bound before replacement commits [replacement alarm tests].
 int? persistedAlarmEpoch(SharedPreferences prefs, String? remoteId) {
@@ -63,6 +68,9 @@ Future<bool> saveArmedAlarmEpoch(
   if (stillCurrent != null && !stillCurrent()) return false;
   if (!await prefs.setInt('alarm_epoch', epoch)) {
     throw StateError('Could not save the armed alarm.');
+  }
+  if (prefs.containsKey('alarm_resend_epoch')) {
+    await prefs.remove('alarm_resend_epoch');
   }
   return true;
 }
