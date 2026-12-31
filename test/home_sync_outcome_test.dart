@@ -31,6 +31,18 @@ class _FailsThenSyncs extends LoadingTabsApp {
   }
 }
 
+/// The band's Sync fails; the count of completed ones is the app's own.
+class _BandFails extends LoadingTabsApp {
+  @override
+  Future<void> syncNow() async => throw StateError('partial');
+}
+
+/// No band, only a ring or watch.
+class _WearableOnly extends LoadingTabsApp {
+  @override
+  bool get hasSource => true;
+}
+
 /// The Sync is dropped while the band is still being connected.
 class _StillConnecting extends LoadingTabsApp {
   bool downloading = false;
@@ -101,6 +113,38 @@ void main() {
 
     // The next tap can fail again.
     await t.tap(find.text('Sync your device'));
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a wearable that stores later ends its failed sync', (t) async {
+    final app = _WearableOnly();
+    await mountLoadingTab(
+        t, LoadingTabsRepo()..empty = true, const HomeScreen(hour: 9),
+        providedApp: app);
+    // No database in this test, so the real wearable sync throws.
+    await t.tap(find.text('Sync your device'));
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsOneWidget);
+
+    app.wearableStored();
+    await loadingFrames(t);
+    expect(find.text('Try again'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets("a wearable that stores does not end the band's failed sync",
+      (t) async {
+    final app = _BandFails()
+      ..paired = PairedDevice('AA:BB:CC:DD:EE:FF', 'SER1');
+    app.engine.state.connection = 'connected';
+    await mountLoadingTab(
+        t, LoadingTabsRepo()..empty = true, const HomeScreen(hour: 9),
+        providedApp: app);
+    await t.tap(find.text('Sync your device'));
+    await loadingFrames(t);
+    app.wearableStored();
     await loadingFrames(t);
     expect(find.text('Try again'), findsOneWidget);
     await t.pumpWidget(const SizedBox());

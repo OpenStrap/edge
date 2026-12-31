@@ -312,7 +312,7 @@ bool syncingNowOf(BuildContext c) {
   }
 }
 
-/// How many band syncs have finished complete, or 0 in a golden.
+/// [AppState.completedSyncs], or 0 in a golden.
 int completedSyncsOf(BuildContext c) {
   try {
     return c.select<AppState, int>((a) => a.completedSyncs);
@@ -3093,7 +3093,8 @@ class _HomeScreenState extends State<HomeScreen>
   bool _syncMissed = false;
 
   /// [AppState.completedSyncs] when the last tapped Sync failed. Once it has
-  /// moved, a later sync brought the data in and that failure is over. Null
+  /// moved, a later sync (the band's, or a wearable's with no band paired)
+  /// brought the data in and that failure is over. Null
   /// when nothing failed, or when only the save did: that one settles itself.
   int? _syncFailedAt;
   static const _tapGrace = Duration(seconds: 20);

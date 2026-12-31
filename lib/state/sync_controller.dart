@@ -117,7 +117,8 @@ class SyncController {
   int? lastRecTs;
 
   /// History bursts that finished with everything the band had, whoever asked
-  /// for them. Home drops an old failed Sync when it moves.
+  /// for them. With no band paired, wearable sessions that stored something
+  /// (`AppState.wearableStored`). Home drops an old failed Sync when it moves.
   int completedSyncs = 0;
   bool busy = false;
   Completer<void>? _busyFinished;

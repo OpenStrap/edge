@@ -4680,7 +4680,7 @@ class AppState extends ChangeNotifier {
     await refreshSessionSensorSources();
     onWearableDaysChanged = rederiveDays;
     // A wearable's sync queues the derive of every pending day it banked.
-    BandHost.onWearableStored = _deriveScheduler.requestHeavy;
+    BandHost.onWearableStored = wearableStored;
     // A scale's newest weighing becomes the profile's weight: after each
     // session, and now for one a background pass took.
     SessionLink.onSessionDone = adoptWeighing;
@@ -8665,6 +8665,19 @@ class AppState extends ChangeNotifier {
   DateTime? get lastDataAt => _sync.lastDataAt;
   bool get syncingNow => _sync.syncingNow;
   int get completedSyncs => _sync.completedSyncs;
+
+  /// A wearable's session banked something to derive. With no band paired
+  /// Home's Sync is the wearable's, so this also ends an earlier failed one;
+  /// with a band it says nothing about the band's.
+  @visibleForTesting
+  void wearableStored() {
+    if (!isPaired) {
+      _sync.completedSyncs++;
+      notifyListeners();
+    }
+    _deriveScheduler.requestHeavy();
+  }
+
   DateTime? get lastRecordAt => _sync.lastRecordAt;
 
   /// The raw record frontier (`rec_ts_hw`), including a sub-floor value from a
