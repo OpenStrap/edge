@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/manual_session.dart';
+import 'package:openstrap_edge/import/import_container.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/l10n/display_text.dart';
 import 'package:openstrap_edge/models/activity_suggestion.dart';
+import 'package:openstrap_edge/ui2/onboarding/welcome.dart';
 import 'package:openstrap_edge/ui2/screens/log_workout.dart';
 
 void main() {
@@ -60,5 +62,33 @@ void main() {
             'Could not reach the bridge at 192.0.2.5. Check the address and '
             'that you are on the same Wi-Fi.'),
         allOf(startsWith('Die Bridge'), contains('192.0.2.5')));
+  });
+
+  test('a named import failure is said in every language', () {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l = lookupAppLocalizations(locale);
+      for (final fault in ImportFault.values) {
+        final e = ImportFormatException(
+            'english', fault, fault == ImportFault.badDates ? 3 : 'hrSample');
+        final said = importErrorText(e, l);
+        if (locale.languageCode == 'en') {
+          expect(said, 'english');
+          continue;
+        }
+        final why = '$locale ${fault.name}';
+        expect(said, isNot('english'), reason: why);
+        if (fault == ImportFault.badDates) {
+          expect(said, contains('3'), reason: why);
+        }
+        if (fault == ImportFault.corruptBackup ||
+            fault == ImportFault.notWhoop) {
+          expect(said, contains('hrSample'), reason: why);
+        }
+      }
+      expect(
+          importErrorText(
+              const ImportFormatException('x', ImportFault.notWhoop), l),
+          isNot(contains('none')));
+    }
   });
 }

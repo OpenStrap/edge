@@ -21123,5 +21123,15 @@
   "initFailedBody": "Your data is still on this device — nothing was deleted. This is a start-up step failing, and it will fail the same way each launch until it is fixed.",
   "@initFailedBody": {"description": "Body of the start-up failure screen"},
   "initFailedNoError": "No error was recorded.",
-  "@initFailedNoError": {"description": "Start-up failure screen, when there is no error message to show"}
+  "@initFailedNoError": {"description": "Start-up failure screen, when there is no error message to show"},
+  "importErrorDamaged": "The file is incomplete or damaged. If it came from a cloud folder, wait for it to finish downloading, or export it again.",
+  "@importErrorDamaged": {"description": "Import report: the picked file is truncated or damaged."},
+  "importErrorNoSamples": "There is nothing in this file we could read.",
+  "@importErrorNoSamples": {"description": "Import report: the file is a known export but holds no readable rows."},
+  "importErrorCorruptBackup": "This NOOP backup is corrupted: {tables} cannot be read, and that is everything this app imports. Export a new backup from NOOP.",
+  "@importErrorCorruptBackup": {"description": "Import report: SQLite cannot read any table of a NOOP backup. {tables} is a list of table names.", "placeholders": {"tables": {"type": "String"}}},
+  "importErrorNotWhoop": "This does not look like a WHOOP export. We match the English and French column names for recovery, sleep and workouts. If your export uses another language, download it again with WHOOP set to English.{columns, select, none{} other{ Columns found: {columns}.}}",
+  "@importErrorNotWhoop": {"description": "Import report: a CSV without WHOOP's column names. {columns} is the header found, or none.", "placeholders": {"columns": {"type": "String"}}},
+  "importErrorBadDates": "{n, plural, one{{n} row skipped: the date could not be read.} other{{n} rows skipped: the date could not be read.}} A spreadsheet can rewrite dates when it saves a file, so import the original export.",
+  "@importErrorBadDates": {"description": "Import report: rows of a WHOOP export skipped because their date is unreadable.", "placeholders": {"n": {"type": "int"}}}
 }

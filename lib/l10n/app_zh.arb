@@ -5204,5 +5204,10 @@
   "shellBackToSession": "返回正在进行的训练：{activity}",
   "initFailedTitle": "OpenStrap 无法启动",
   "initFailedBody": "你的数据仍在此设备上，没有删除任何内容。启动过程中有一个步骤失败，在修复之前，每次启动都会同样失败。",
-  "initFailedNoError": "没有记录到错误。"
+  "initFailedNoError": "没有记录到错误。",
+  "importErrorDamaged": "文件不完整或已损坏。如果它来自云端文件夹，请等待下载完成，或重新导出。",
+  "importErrorNoSamples": "此文件中没有我们能读取的内容。",
+  "importErrorCorruptBackup": "此 NOOP 备份已损坏：无法读取 {tables}，而本应用只导入这些内容。请从 NOOP 导出新的备份。",
+  "importErrorNotWhoop": "这看起来不是 WHOOP 的导出文件。我们识别恢复、睡眠和训练的英文和法文列名。如果你的导出使用其他语言，请将 WHOOP 设为英文后重新下载。{columns, select, none{} other{找到的列：{columns}。}}",
+  "importErrorBadDates": "{n, plural, other{已跳过 {n} 行：无法读取日期。}}电子表格保存文件时可能会改写日期，请导入原始导出文件。"
 }

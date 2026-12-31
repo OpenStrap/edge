@@ -5204,5 +5204,10 @@
   "shellBackToSession": "Revenir à votre séance : {activity}",
   "initFailedTitle": "OpenStrap n’a pas pu démarrer",
   "initFailedBody": "Vos données sont toujours sur cet appareil, rien n’a été supprimé. Une étape du démarrage échoue, et elle échouera de la même façon à chaque lancement jusqu’à ce qu’elle soit corrigée.",
-  "initFailedNoError": "Aucune erreur n’a été enregistrée."
+  "initFailedNoError": "Aucune erreur n’a été enregistrée.",
+  "importErrorDamaged": "Le fichier est incomplet ou endommagé. S’il vient d’un dossier cloud, attendez la fin du téléchargement ou exportez-le à nouveau.",
+  "importErrorNoSamples": "Ce fichier ne contient rien que nous ayons pu lire.",
+  "importErrorCorruptBackup": "Cette sauvegarde NOOP est corrompue : {tables} est illisible, et c’est tout ce que cette app importe. Exportez une nouvelle sauvegarde depuis NOOP.",
+  "importErrorNotWhoop": "Ce fichier ne ressemble pas à un export WHOOP. Nous reconnaissons les noms de colonnes anglais et français pour la récupération, le sommeil et les entraînements. Si votre export est dans une autre langue, téléchargez-le à nouveau avec WHOOP en anglais.{columns, select, none{} other{ Colonnes trouvées : {columns}.}}",
+  "importErrorBadDates": "{n, plural, one{{n} ligne ignorée : la date est illisible.} other{{n} lignes ignorées : la date est illisible.}} Un tableur peut réécrire les dates en enregistrant un fichier, importez donc l’export d’origine."
 }

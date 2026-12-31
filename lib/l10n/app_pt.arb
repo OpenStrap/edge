@@ -5190,5 +5190,10 @@
   "shellBackToSession": "Voltar à sua sessão: {activity}",
   "initFailedTitle": "Não foi possível iniciar o OpenStrap",
   "initFailedBody": "Seus dados ainda estão neste dispositivo; nada foi apagado. Uma etapa da inicialização está falhando e vai falhar do mesmo jeito a cada abertura até ser corrigida.",
-  "initFailedNoError": "Nenhum erro foi registrado."
+  "initFailedNoError": "Nenhum erro foi registrado.",
+  "importErrorDamaged": "O arquivo está incompleto ou danificado. Se veio de uma pasta na nuvem, espere o download terminar ou exporte de novo.",
+  "importErrorNoSamples": "Não há nada neste arquivo que tenhamos conseguido ler.",
+  "importErrorCorruptBackup": "Este backup do NOOP está corrompido: não é possível ler {tables}, e isso é tudo o que este app importa. Exporte um novo backup do NOOP.",
+  "importErrorNotWhoop": "Isto não parece uma exportação do WHOOP. Reconhecemos os nomes de colunas em inglês e francês para recuperação, sono e treinos. Se a sua exportação está em outro idioma, baixe de novo com o WHOOP em inglês.{columns, select, none{} other{ Colunas encontradas: {columns}.}}",
+  "importErrorBadDates": "{n, plural, one{{n} linha ignorada: não foi possível ler a data.} other{{n} linhas ignoradas: não foi possível ler a data.}} Uma planilha pode reescrever as datas ao salvar um arquivo, então importe a exportação original."
 }

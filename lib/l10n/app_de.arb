@@ -5204,5 +5204,10 @@
   "shellBackToSession": "Zurück zum laufenden Training: {activity}",
   "initFailedTitle": "OpenStrap konnte nicht starten",
   "initFailedBody": "Deine Daten sind noch auf diesem Gerät, es wurde nichts gelöscht. Ein Schritt beim Start schlägt fehl, und das passiert bei jedem Start wieder, bis der Fehler behoben ist.",
-  "initFailedNoError": "Es wurde kein Fehler aufgezeichnet."
+  "initFailedNoError": "Es wurde kein Fehler aufgezeichnet.",
+  "importErrorDamaged": "Die Datei ist unvollständig oder beschädigt. Wenn sie aus einem Cloud-Ordner stammt, warte, bis sie fertig heruntergeladen ist, oder exportiere sie erneut.",
+  "importErrorNoSamples": "In dieser Datei gibt es nichts, was wir lesen konnten.",
+  "importErrorCorruptBackup": "Dieses NOOP-Backup ist beschädigt: {tables} kann nicht gelesen werden, und mehr importiert diese App nicht. Exportiere ein neues Backup aus NOOP.",
+  "importErrorNotWhoop": "Das sieht nicht nach einem WHOOP-Export aus. Wir erkennen die englischen und französischen Spaltennamen für Erholung, Schlaf und Workouts. Wenn dein Export eine andere Sprache verwendet, stelle WHOOP auf Englisch und lade ihn erneut herunter.{columns, select, none{} other{ Gefundene Spalten: {columns}.}}",
+  "importErrorBadDates": "{n, plural, one{{n} Zeile übersprungen: Das Datum konnte nicht gelesen werden.} other{{n} Zeilen übersprungen: Das Datum konnte nicht gelesen werden.}} Eine Tabellenkalkulation kann Datumsangaben beim Speichern umschreiben, importiere daher den Originalexport."
 }

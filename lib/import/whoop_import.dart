@@ -384,7 +384,8 @@ class WhoopImporter {
         fileErrors[path] = ImportFormatException(
             '$badDates row${badDates == 1 ? '' : 's'} skipped: the date could '
             'not be read. A spreadsheet can rewrite dates when it saves a '
-            'file, so import the original export.');
+            'file, so import the original export.',
+            ImportFault.badDates, badDates);
       }
       } catch (e) {
         if (e is StateError || e is DatabaseException) rethrow;
@@ -415,6 +416,8 @@ class WhoopImporter {
                   '"Sleep onset"). If your export uses another language, '
                   're-download it with WHOOP set to English.'
                   '${headersSeen.isEmpty ? '' : ' Columns found: ${headersSeen.first}.'}',
+        csvPaths.isEmpty ? ImportFault.notAnExport : ImportFault.notWhoop,
+        headersSeen.isEmpty ? null : headersSeen.first,
       );
     }
 

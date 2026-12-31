@@ -163,8 +163,7 @@ class _PairingScreenState extends State<PairingScreen> {
   Future<void> _pair() async {
     final app = context.read<AppState>();
     // The count outlives an attempt; only this one's refusals describe it.
-    // Replacing resets the device first, so there it starts from zero.
-    final refusedBefore = widget.replacing ? 0 : app.device.bondRefusals;
+    final refusedBefore = app.device.bondRefusals;
     setState(() {
       _phase = PairPhase.scanning;
       _detail = '';
@@ -208,7 +207,10 @@ class _PairingScreenState extends State<PairingScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      final refused = app.device.bondRefusals;
+      // Replacing shares the counter with the old band, before the attempt and
+      // again after its rollback, so there only the error itself says it.
+      final refused =
+          widget.replacing ? refusedBefore : app.device.bondRefusals;
       setState(() {
         _blocker = pairBlocker(e);
         _phase = classifyPairError(e,

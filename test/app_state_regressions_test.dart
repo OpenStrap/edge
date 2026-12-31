@@ -857,6 +857,22 @@ void main() {
     expect(app.asked, [
       {'2026-10-02'},
     ]);
+
+    // Manual zones are stored in the day too. Compared by value: a list read
+    // back from storage is never the same object.
+    app.asked.clear();
+    before = app.user;
+    await app.updateProfile({'hr_zone_bounds': [100, 115, 130, 145, 160]});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, hasLength(1));
+    before = app.user;
+    await app.updateProfile({'hr_zone_bounds': [100, 115, 130, 145, 160]});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, hasLength(1));
+    before = app.user;
+    await app.updateProfile({'hr_zone_bounds': null});
+    await app.rederiveAfterBodyEdit(before);
+    expect(app.asked, hasLength(2));
   });
 
   test('a forced re-derive sends finalized days to the health store again',

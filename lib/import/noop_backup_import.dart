@@ -100,7 +100,8 @@ class NoopBackupImporter {
     int? resetGeneration,
   }) async {
     if (!await File(path).exists()) {
-      throw const ImportFormatException('That backup could not be read.');
+      throw const ImportFormatException(
+          'That backup could not be read.', ImportFault.damaged);
     }
     Directory? scratch;
     try {
@@ -113,6 +114,7 @@ class NoopBackupImporter {
         throw ImportFormatException(
           'That backup\'s database could not be opened ($e). If it came off '
           'another phone, try exporting it again.',
+          ImportFault.damaged,
         );
       }
       try {
@@ -240,6 +242,7 @@ class NoopBackupImporter {
       throw ImportFormatException(
         'That database is not a NOOP backup — it has no `hrSample` table '
         '(found: ${tables.take(6).join(', ')}${tables.length > 6 ? '…' : ''}).',
+        ImportFault.notAnExport,
       );
     }
 
@@ -281,6 +284,7 @@ class NoopBackupImporter {
       throw const ImportFormatException(
         'That database has an `hrSample` table without the columns we read '
         '(`ts`, `bpm`), so there is no heart rate to import.',
+        ImportFault.notAnExport,
       );
     }
 
@@ -312,7 +316,8 @@ class NoopBackupImporter {
               '${corrupt.join(', ')}, and those are every table this app '
               'imports. There is nothing left to recover from this file; '
               'export a new backup from NOOP.'
-          : 'That NOOP backup holds no samples — there is nothing to import.');
+          : 'That NOOP backup holds no samples — there is nothing to import.',
+          _fault(corrupt), corrupt.join(', '));
     }
     final (minTs, maxTs) = span;
 
@@ -434,7 +439,8 @@ class NoopBackupImporter {
               '${corrupt.join(', ')}, and those are every table this app '
               'imports. There is nothing left to recover from this file; '
               'export a new backup from NOOP.'
-          : 'That NOOP backup holds no samples we could read.');
+          : 'That NOOP backup holds no samples we could read.',
+          _fault(corrupt), corrupt.join(', '));
     }
     await ingest.finish();
     return NoopImportResult.of(ingest, corrupt);
@@ -823,3 +829,6 @@ class NoopBackupImporter {
   /// so far, but REAL is representable and must page correctly either way.
   static num? _raw(Object? v) => v is num ? v : null;
 }
+
+ImportFault _fault(Set<String> corrupt) =>
+    corrupt.isEmpty ? ImportFault.noSamples : ImportFault.corruptBackup;

@@ -340,6 +340,22 @@ void main() {
     expect(view().phase, PairPhase.bondRefused);
   });
 
+  // WHY: the counter still holds the old band's refusals when a replacement
+  // fails before the candidate is contacted.
+  testWidgets('a replacement does not blame the old band\'s refusals',
+      (t) async {
+    final app = _App()
+      ..supported = (Completer<bool>()..complete(true))
+      ..pickerError = StateError('Connection setup did not complete.');
+    addTearDown(app.dispose);
+    app.device.bondRefusals = 1;
+    await _screen(t, app, const PairingScreen(replacing: true));
+    PairingView view() => t.widget<PairingView>(find.byType(PairingView));
+    view().onPair();
+    await t.pumpAndSettle();
+    expect(view().phase, PairPhase.failed);
+  });
+
   // WHY: iOS cannot scan an accessory before ASK grants access to it.
   // CLAIM(replacement-without-scan); catches: requiring a nearby WHOOP row.
   testWidgets('add device can replace the main band without a scan result', (t) async {

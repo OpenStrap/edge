@@ -1762,13 +1762,16 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  /// After a profile edit: re-derives the open days when the body they were
-  /// computed from ([before], the profile until then) changed. Best effort,
+  /// After a profile edit: re-derives the open days when the body or the
+  /// manual heart rate zones they were computed from ([before], the profile
+  /// until then) changed. Best effort,
   /// the next derive picks the profile up too.
   Future<void> rederiveAfterBodyEdit(Map<String, dynamic>? before) async {
     final now = user;
     if (!const ['weight_kg', 'height_cm', 'age', 'sex', 'max_hr']
-        .any((k) => now?[k] != before?[k])) {
+            .any((k) => now?[k] != before?[k]) &&
+        listEquals<Object?>(now?['hr_zone_bounds'] as List?,
+            before?['hr_zone_bounds'] as List?)) {
       return;
     }
     try {
@@ -6749,6 +6752,8 @@ class AppState extends ChangeNotifier {
     _replacingBand = replacing;
     var committed = false;
     var started = false;
+    // The device state, bond refusals included, is the candidate's from here.
+    var candidateState = false;
     try {
       // The primary peripheral must never also hold a secondary connection. A
       // candidate that is already a workout sensor here would be saved as the
@@ -6770,6 +6775,7 @@ class AppState extends ChangeNotifier {
           // still-filling minute before the new session clears its pedometer.
           await _finalizeLivePedometer();
           _resetBandIdentity(clearSavedName: false);
+          candidateState = true;
         } : null,
         confirm: () async {
           // Only READY proves we can talk to this band. Until then neither
@@ -6833,6 +6839,11 @@ class AppState extends ChangeNotifier {
       if (!confirmed) {
         final blocker = engine.bluetoothBlocker;
         if (blocker != null) throw BleUnavailableException(blocker);
+        // Said here: the rollback below wipes the count before the screen can
+        // read it.
+        if (candidateState && device.bondRefusals > 0) {
+          throw Exception('The band refused the bond.');
+        }
         throw Exception('Connection setup did not complete.');
       }
       if (replacing && committed) {

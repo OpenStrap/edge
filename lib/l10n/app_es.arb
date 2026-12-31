@@ -5204,5 +5204,10 @@
   "shellBackToSession": "Volver a tu sesión: {activity}",
   "initFailedTitle": "OpenStrap no pudo iniciarse",
   "initFailedBody": "Tus datos siguen en este dispositivo; no se ha borrado nada. Falla un paso del inicio y fallará igual cada vez que abras la app hasta que se corrija.",
-  "initFailedNoError": "No se registró ningún error."
+  "initFailedNoError": "No se registró ningún error.",
+  "importErrorDamaged": "El archivo está incompleto o dañado. Si viene de una carpeta en la nube, espera a que termine de descargarse o expórtalo de nuevo.",
+  "importErrorNoSamples": "En este archivo no hay nada que hayamos podido leer.",
+  "importErrorCorruptBackup": "Esta copia de NOOP está dañada: no se puede leer {tables}, y es todo lo que importa esta app. Exporta una copia nueva desde NOOP.",
+  "importErrorNotWhoop": "Esto no parece una exportación de WHOOP. Reconocemos los nombres de columna en inglés y francés de recuperación, sueño y entrenamientos. Si tu exportación está en otro idioma, descárgala de nuevo con WHOOP en inglés.{columns, select, none{} other{ Columnas encontradas: {columns}.}}",
+  "importErrorBadDates": "{n, plural, one{{n} fila omitida: no se pudo leer la fecha.} other{{n} filas omitidas: no se pudo leer la fecha.}} Una hoja de cálculo puede reescribir las fechas al guardar un archivo, así que importa la exportación original."
 }

@@ -10,6 +10,7 @@
 //    selection began with, like the journal, lab and own-sheet importers.
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/profile.dart';
@@ -18,6 +19,7 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/import/import_container.dart';
 import 'package:openstrap_edge/import/noop_import.dart';
 import 'package:openstrap_edge/import/whoop_import.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/ui2/onboarding/welcome.dart';
@@ -97,6 +99,16 @@ class _Spy extends AppState {
   }
 }
 
+class _NotWhoop extends AppState {
+  _NotWhoop() : super.forTesting();
+  @override
+  Future<int> importWhoopCsvs(List<String> paths,
+          {void Function(int days)? onProgress, int? resetGeneration}) async {
+    await WhoopImporter.importFiles(paths);
+    return 0;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -130,6 +142,19 @@ void main() {
     // Without the map it is still the whole call's error.
     await expectLater(resolveImportCsvPaths([junk, good], flavor: 'WHOOP'),
         throwsA(isA<ImportFormatException>()));
+  });
+
+  test('a CSV that is not a WHOOP export says so in the app language',
+      () async {
+    final de = lookupAppLocalizations(const Locale('de'));
+    final files = [
+      write('a.csv', 'foo,bar\n1,2\n'.codeUnits),
+      write('b.csv', 'foo,bar\n1,2\n'.codeUnits),
+    ];
+    final out = await runImport(_NotWhoop(), files, l: de);
+    final want = de.importErrorNotWhoop('foo, bar');
+    expect(out.files.map((f) => f.summary), [want, want]);
+    expect(out.readError, want);
   });
 
   test('a vendor batch reads the good file beside an unopenable one',

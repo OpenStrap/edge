@@ -5204,5 +5204,10 @@
   "shellBackToSession": "Torna alla sessione: {activity}",
   "initFailedTitle": "Impossibile avviare OpenStrap",
   "initFailedBody": "I tuoi dati sono ancora su questo dispositivo, non è stato eliminato nulla. Un passaggio dell’avvio non riesce e continuerà a non riuscire a ogni apertura finché non viene corretto.",
-  "initFailedNoError": "Nessun errore registrato."
+  "initFailedNoError": "Nessun errore registrato.",
+  "importErrorDamaged": "Il file è incompleto o danneggiato. Se proviene da una cartella cloud, aspetta che finisca di scaricarsi oppure esportalo di nuovo.",
+  "importErrorNoSamples": "In questo file non c'è nulla che siamo riusciti a leggere.",
+  "importErrorCorruptBackup": "Questo backup di NOOP è danneggiato: non è possibile leggere {tables}, ed è tutto ciò che questa app importa. Esporta un nuovo backup da NOOP.",
+  "importErrorNotWhoop": "Questo file non sembra un'esportazione di WHOOP. Riconosciamo i nomi delle colonne in inglese e francese per recupero, sonno e allenamenti. Se la tua esportazione è in un'altra lingua, scaricala di nuovo con WHOOP in inglese.{columns, select, none{} other{ Colonne trovate: {columns}.}}",
+  "importErrorBadDates": "{n, plural, one{{n} riga saltata: non è stato possibile leggere la data.} other{{n} righe saltate: non è stato possibile leggere la data.}} Un foglio di calcolo può riscrivere le date quando salva un file, quindi importa l'esportazione originale."
 }

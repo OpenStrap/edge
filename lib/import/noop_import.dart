@@ -193,6 +193,7 @@ class NoopImporter {
       await resolved.dispose();
       throw const ImportFormatException(
         'That archive holds no NOOP CSV export.',
+        ImportFault.notAnExport,
       );
     }
     // A NOOP raw-sensor export is ONE CSV. An archive holding several is not
@@ -329,6 +330,7 @@ class NoopImporter {
             : 'That file does not look like a NOOP raw-sensor export: no '
                 '"unix_s,…" header row was found$preview. In NOOP, use '
                 'Export → raw sensor CSV, or import a .noopbak backup.',
+        sawHeader ? ImportFault.noSamples : ImportFault.notAnExport,
       );
     }
 

@@ -19,6 +19,8 @@ import 'package:openstrap_edge/state/alarm_schedule.dart' show kAlarmRemoteId, p
 import 'package:openstrap_edge/state/prefs.dart' show Prefs;
 import 'package:openstrap_edge/sync/band_ownership.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
+import 'package:openstrap_edge/ui2/onboarding/pairing.dart'
+    show PairPhase, classifyPairError;
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
@@ -341,6 +343,31 @@ void main() {
         expect(rig.app.alarmConfirmed, isTrue);
         expect(await LocalDb.alarmScheduleRows(), schedule);
         expect((await PairedDevice.load())?.remoteId, replacementId);
+      }));
+    }
+
+    for (final refuses in [true, false]) {
+      // WHY: the rollback wipes the candidate's refusal before any screen can
+      // read it, and the old band's own refusals are not the candidate's.
+      test('a failed replacement names the candidate\'s refusal only '
+          '(refuses=$refuses)', syncCase((rig, timers) async {
+        await rig.openAndSettle();
+        rig.engine.state.bondRefusals = 1; // the old band's
+        rig.engine.connectScript.add(false);
+        var first = true;
+        rig.engine.connectHook = () async {
+          if (first && refuses) rig.engine.state.bondRefusals++;
+          first = false;
+        };
+        Object? error;
+        try {
+          await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+        } catch (e) {
+          error = e;
+        }
+        expect(classifyPairError(error!),
+            refuses ? PairPhase.bondRefused : PairPhase.failed);
+        expect(rig.app.paired?.remoteId, kRemoteId);
       }));
     }
 
