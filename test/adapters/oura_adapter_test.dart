@@ -1172,6 +1172,70 @@ void main() {
         t0 + 105);
   });
 
+  // Ring batches by the cursor they are asked from, then replays.
+  List<List<int>> Function(int, List<int>) ring(
+          Map<int, List<List<int>>> batches) =>
+      (i, v) {
+        if (v.first == 0x2f && v[2] == 0x2b) return [_nonceReply];
+        if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
+        if (v.first != 0x10) return const [];
+        final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
+        return batches[cursor] ?? [_summary(0, 0)];
+      };
+  final temp = _hex('6c0d');
+
+  test('a record with an impossible time is archived and moves nothing',
+      () async {
+    const t0 = 1782043215;
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          startCursorDs: 1001,
+          anchor: (1000, t0),
+          nowSeconds: () => t0 + 600,
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+        ),
+        ring({
+          1001: [
+            _event(kOuraEvtTempPeriod, 2000, temp),
+            // 200 days on, then past any uptime.
+            _event(kOuraEvtTempPeriod, 200 * 864000, temp),
+            _event(kOuraEvtTempPeriod, 0xECAB0000, temp),
+            _summary(3, 0),
+          ],
+        }));
+    final batch = events.whereType<SampleBatch>().first;
+    expect(batch.raw, hasLength(3));
+    expect(batch.samples.single.tsEpoch, t0 + 100);
+    expect(
+        events.whereType<BandNote>().firstWhere(
+            (n) => n.key == 'oura_cursor_ds').value,
+        2001);
+  });
+
+
+  test('a reading after now is not stored by the vendor path either', () async {
+    const t0 = 1782043215;
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          startCursorDs: 1001,
+          anchor: (1000, t0),
+          nowSeconds: () => t0 + 600,
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+        ),
+        ring({
+          1001: [
+            _event(kOuraEvtSpo2, 1000 + 864000, [0, 98, 98]),
+            _summary(1, 0),
+          ],
+        }));
+    expect(events.whereType<VendorScalars>(), isEmpty);
+  });
+
+
   test('a skip of a clock set whose time_sync also arrived is not reported',
       () async {
     const now = 1782043215;
