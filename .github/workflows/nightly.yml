@@ -56,6 +56,15 @@ jobs:
         with:
           flutter-version: '3.41.6'
 
+      # Shown in the app and in issue reports, so a nightly can be told from the
+      # release. Only the name changes: the +BUILD number stays, or the next release
+      # could not install over it.
+      - name: Put the date and commit in the version name
+        run: |
+          set -euo pipefail
+          sed -i -E "s/^(version: *[^+[:space:]]+)\+/\1-nightly.$(date -u +%Y%m%d).${GITHUB_SHA::7}+/" pubspec.yaml
+          grep -E '^version: .+-nightly\.[0-9]{8}\.[0-9a-f]{7}\+[0-9]+' pubspec.yaml
+
       # From here to the APK check: same steps and secrets as the android job in
       # build.yml, so a nightly behaves like the release it is installed over.
       - name: Write .env
@@ -113,7 +122,7 @@ jobs:
 
           - arm64 phones only.
           - It installs over the released app, and the next release installs over it.
-          - The app shows the same version number as a release. Give the commit above when you report a bug.
+          - Settings shows the date and commit of the build, as in 0.15.0-nightly.20270101.7f96f37. Include it when you report a bug.
           NOTES
 
           if gh release view nightly > /dev/null; then
