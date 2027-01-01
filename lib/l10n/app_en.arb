@@ -5845,248 +5845,163 @@
   "@metricDetailWhatMovesItSection": {
     "description": "Section heading above the journal-correlation 'movers' list."
   },
-  "cycleRemoveLogTitle": "Remove {date}?",
-  "@cycleRemoveLogTitle": {
-    "description": "Confirmation dialog title when deleting a logged cycle day.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleRemoveLogBody": "Cycle day, phase and the predicted next date are all counted from the days you log. Only today can be logged, so this one cannot be put back.",
-  "@cycleRemoveLogBody": {
-    "description": "Confirmation dialog body when deleting a logged cycle day."
-  },
   "cycleWhatAppliesToYou": "What applies to you",
   "@cycleWhatAppliesToYou": {
     "description": "Title of the reproductive-state picker sheet, and label of the settings row that opens it."
   },
-  "cyclePreferNotToSay": "Prefer not to say",
-  "@cyclePreferNotToSay": {
-    "description": "Reproductive-state option: decline to answer."
-  },
-  "cyclePreferNotToSayWhy": "The app keeps the phase off.",
-  "@cyclePreferNotToSayWhy": {
-    "description": "Explanation shown under 'Prefer not to say' in the reproductive-state picker."
-  },
-  "cycleReproCyclingLabel": "I have natural cycles",
-  "@cycleReproCyclingLabel": {
-    "description": "Reproductive-state option: has natural menstrual cycles."
-  },
-  "cycleReproCyclingWhy": "Counts a phase from your logged starts.",
-  "@cycleReproCyclingWhy": {
-    "description": "Explanation shown under the 'natural cycles' reproductive-state option."
-  },
-  "cycleReproContraceptionLabel": "Hormonal contraception",
-  "@cycleReproContraceptionLabel": {
-    "description": "Reproductive-state option: uses hormonal contraception."
-  },
-  "cycleReproContraceptionWhy": "No ovulation to count from, so no phase. Bleeds are still logged.",
-  "@cycleReproContraceptionWhy": {
-    "description": "Explanation shown under the 'hormonal contraception' reproductive-state option."
-  },
-  "cycleReproNoneLabel": "Pregnant, postpartum, or not cycling",
-  "@cycleReproNoneLabel": {
-    "description": "Reproductive-state option: pregnant, postpartum, or not cycling."
-  },
-  "cycleReproNoneWhy": "No phase and no predicted next. Your biometrics still show.",
-  "@cycleReproNoneWhy": {
-    "description": "Explanation shown under the 'pregnant/postpartum/not cycling' reproductive-state option."
-  },
-  "cycleReproNotSet": "Not set",
-  "@cycleReproNotSet": {
-    "description": "Fallback label when no reproductive state has been chosen."
-  },
-  "cycleTrackingOffTitle": "Cycle tracking is off",
-  "@cycleTrackingOffTitle": {
-    "description": "Status card title when cycle tracking is disabled."
-  },
-  "cycleTrackingOffBody": "Log period starts to count your cycle day.",
-  "@cycleTrackingOffBody": {
-    "description": "Status card body when cycle tracking is disabled."
-  },
-  "cycleTurnOnTracking": "Turn on cycle tracking",
-  "@cycleTurnOnTracking": {
-    "description": "Button label to enable cycle tracking."
-  },
-  "cycleNoPeriodTitle": "No period logged yet",
-  "@cycleNoPeriodTitle": {
-    "description": "Status card title when no period has ever been logged."
-  },
-  "cycleNoPeriodBody": "Counted from the days you log.",
-  "@cycleNoPeriodBody": {
-    "description": "Status card body when no period has ever been logged."
-  },
-  "cycleLogPeriodButton": "Log a period start today",
-  "@cycleLogPeriodButton": {
-    "description": "Button label to log a period start today (used both as a status-card fix action and the main button)."
-  },
-  "cycleLogKindStart": "Start",
-  "@cycleLogKindStart": {
-    "description": "Recent-logs row: this entry is a period start (shown uppercased already, so translate as-is)"
-  },
-  "cycleLogKindEnd": "End",
-  "@cycleLogKindEnd": {
-    "description": "Recent-logs row: this entry is a period end (shown uppercased already, so translate as-is)"
-  },
-  "cycleAcrossCyclesTitle": "Across your cycles",
-  "@cycleAcrossCyclesTitle": {
-    "description": "Title for the cycle-history deep-dive card and its detail screen."
-  },
-  "cycleUnitCompleteCycle": "complete cycle",
-  "@cycleUnitCompleteCycle": {
-    "description": "Unit label under the completed-cycle count, singular."
-  },
-  "cycleUnitCompleteCycles": "complete cycles",
-  "@cycleUnitCompleteCycles": {
-    "description": "Unit label under the completed-cycle count, plural."
-  },
-  "cycleOpenAction": "Open",
-  "@cycleOpenAction": {
-    "description": "Action label on the 'Across your cycles' deep-dive card."
-  },
-  "cycleWhatYouNoticedToday": "What you noticed today",
-  "@cycleWhatYouNoticedToday": {
-    "description": "Section title above today's symptom chips."
-  },
-  "cycleLoggedDays": "Logged days",
-  "@cycleLoggedDays": {
-    "description": "Section title above the list of recently logged cycle days."
-  },
-  "cycleReproOptionalHint": "Optional. Until you say, the app leaves the phase off.",
-  "@cycleReproOptionalHint": {
-    "description": "Subtitle shown when no reproductive state has been set."
-  },
-  "cycleTurnOffTracking": "Turn off cycle tracking",
-  "@cycleTurnOffTracking": {
-    "description": "Text button to disable cycle tracking."
-  },
-  "cycleDayInThisCycle": "Day in this cycle",
-  "@cycleDayInThisCycle": {
-    "description": "Overline label above the current cycle-day number."
-  },
-  "cycleCountedFromLastStart": "counted from your last logged start",
-  "@cycleCountedFromLastStart": {
-    "description": "Caption shown next to the cycle-day number when no median cycle length is known yet."
-  },
-  "cycleOfAboutDays": "of about {days}",
-  "@cycleOfAboutDays": {
-    "description": "Caption shown next to the cycle-day number, giving the typical cycle length.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cyclePhaseMenstrual": "Menstrual",
-  "@cyclePhaseMenstrual": {
-    "description": "Cycle phase pill label: menstrual."
-  },
-  "cyclePhaseFollicular": "Follicular",
-  "@cyclePhaseFollicular": {
-    "description": "Cycle phase pill label: follicular."
-  },
-  "cyclePhaseOvulation": "Ovulation window",
-  "@cyclePhaseOvulation": {
-    "description": "Cycle phase pill label: ovulation window."
-  },
-  "cyclePhaseLuteal": "Luteal",
-  "@cyclePhaseLuteal": {
-    "description": "Cycle phase pill label: luteal."
-  },
-  "cycleNextPeriodBetween": "Next period, expected between",
-  "@cycleNextPeriodBetween": {
-    "description": "Overline label when the next-period prediction is a date range."
-  },
-  "cycleNextPeriodAround": "Next period, expected around",
-  "@cycleNextPeriodAround": {
-    "description": "Overline label when the next-period prediction is a single point date."
-  },
-  "cycleFromOneMeasuredGap": "from your one measured gap, which cannot show how much your own cycle varies",
-  "@cycleFromOneMeasuredGap": {
-    "description": "Trailing clause of the prediction footnote when only one cycle gap has been measured."
-  },
-  "cyclePastEndOfIt": "{days, plural, one{1 day past the end of it} other{{days} days past the end of it}} · ",
-  "@cyclePastEndOfIt": {
-    "description": "Leading clause of the prediction footnote: the predicted window has already passed.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleInsideItNow": "you are inside it now · ",
-  "@cycleInsideItNow": {
-    "description": "Leading clause of the prediction footnote: today falls inside the predicted window."
-  },
-  "cycleInDaysRange": "in {lo}–{hi} days · ",
-  "@cycleInDaysRange": {
-    "description": "Leading clause of the prediction footnote: the predicted window is still ahead, given as a day range.",
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleHalfOfMeasuredGaps": "half of your {n} measured gaps landed inside a range this wide",
-  "@cycleHalfOfMeasuredGaps": {
-    "description": "Trailing clause of the prediction footnote, stating how many measured gaps back the range.",
+  "cycleNatural": "Natural cycles",
+  "cycleNoPeriodsNow": "No periods right now",
+  "cycleNoPeriodsWho": "Pregnant, after birth or not cycling",
+  "cycleShowsFertile": "Shows your next period and fertile days",
+  "cycleShowsBleed": "Shows your next bleed, no fertile days",
+  "cycleShowsNothing": "Nothing is expected",
+  "cycleShowsPeriod": "Shows your next period, no fertile days",
+  "cycleDayOfPeriod": "Day {n} of your period",
+  "@cycleDayOfPeriod": {
     "placeholders": {
       "n": {
         "type": "int"
       }
     }
   },
-  "cycleLeadDaysLate": "{days, plural, one{1 day late} other{{days} days late}} · ",
-  "@cycleLeadDaysLate": {
-    "description": "Leading clause used when the single measured-gap prediction is overdue.",
+  "cycleMaybeDayOfPeriod": "Probably day {n} of your period",
+  "@cycleMaybeDayOfPeriod": {
     "placeholders": {
-      "days": {
+      "n": {
         "type": "int"
       }
     }
   },
-  "cycleLeadToday": "today · ",
-  "@cycleLeadToday": {
-    "description": "Leading clause used when the single measured-gap prediction is due today."
-  },
-  "cycleLeadInDays": "{days, plural, one{in 1 day} other{in {days} days}} · ",
-  "@cycleLeadInDays": {
-    "description": "Leading clause used when the single measured-gap prediction is still ahead.",
+  "cycleUsuallyDays": "{n, plural, one{Usually 1 day} other{Usually {n} days}}",
+  "@cycleUsuallyDays": {
     "placeholders": {
-      "days": {
+      "n": {
         "type": "int"
       }
     }
   },
-  "cycleWhatYouUsuallyNotice": "What you usually notice",
-  "@cycleWhatYouUsuallyNotice": {
-    "description": "Expandable row label/semantic label for the symptom-shape look-back."
-  },
-  "cycleSymptomShapeSummary": "Each row counts how often it was logged in weeks 1 to 4+ of your cycle, from the starts you logged. Days you logged in each week: {daysByWeek}. Cycles: {cycles}.",
-  "@cycleSymptomShapeSummary": {
-    "description": "Explanatory footer under the symptom-shape breakdown.",
+  "cycleYourMonth": "Your month",
+  "cycleLogNext": "Log your next period to see what’s ahead",
+  "cycleAddLast": "Add your last period to see what’s ahead",
+  "cycleLaterThanUsual": "{n, plural, one{Period 1 day later than usual} other{Period {n} days later than usual}}",
+  "@cycleLaterThanUsual": {
     "placeholders": {
-      "daysByWeek": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleUsuallyBetween": "Usually between {a} and {b}",
+  "@cycleUsuallyBetween": {
+    "placeholders": {
+      "a": {
         "type": "String"
       },
-      "cycles": {
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "cycleAnyDay": "Your period could start any day",
+  "cycleNextIn": "Next period in {a} to {b} days",
+  "@cycleNextIn": {
+    "placeholders": {
+      "a": {
+        "type": "int"
+      },
+      "b": {
         "type": "int"
       }
     }
   },
-  "cycleRemoveLoggedDay": "Remove {date}",
-  "@cycleRemoveLoggedDay": {
-    "description": "Semantic label on the remove (X) button next to a logged cycle day.",
+  "cycleDateRange": "{a} to {b}",
+  "@cycleDateRange": {
     "placeholders": {
-      "date": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
         "type": "String"
       }
     }
+  },
+  "cyclePeriod": "Period",
+  "cycleProbablyPeriod": "Probably your period",
+  "cycleExpectedPeriod": "Expected period",
+  "cycleFertileKey": "Fertile days, estimated. Not for contraception.",
+  "cycleAskStarted": "Has your period started?",
+  "cycleYesToday": "Yes, today",
+  "cycleStartedEarlier": "It started earlier",
+  "cycleWhenLast": "When was your last period?",
+  "cyclePickDate": "Pick a date",
+  "cycleAskOver": "Is your period over?",
+  "cycleTodayIsDay": "Today is day {n}.",
+  "@cycleTodayIsDay": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "cycleYesOver": "Yes, it’s over",
+  "cycleStillGoing": "Still going",
+  "cycleTapStart": "Tap the day it started",
+  "cycleSpotting": "Spotting",
+  "cycleLight": "Light",
+  "cycleMedium": "Medium",
+  "cycleHeavy": "Heavy",
+  "cycleSymptoms": "Symptoms",
+  "cycleBleeding": "Bleeding",
+  "cycleIsOver": "My period is over",
+  "cycleEndedHere": "It ended this day",
+  "cycleStillOn": "It’s still going",
+  "cycleNoPeriodDay": "No period this day",
+  "cycleAskTomorrow": "No problem. We’ll ask again tomorrow.",
+  "cycleFertileDay": "Probably a fertile day. Not for contraception.",
+  "cycleFertileDayAhead": "Probably a fertile day. Sex could lead to pregnancy. Not for contraception.",
+  "cycleProbablyStill": "Your period will probably still be going.",
+  "cycleCouldStart": "Your period could start on this day.",
+  "cycleUsuallyStarts": "Your period usually starts around now.",
+  "cycleNothingForDay": "Nothing to show for this day.",
+  "cycleNoPeriodOnDay": "No period on this day.",
+  "cycleTooFar": "Too far ahead to say.",
+  "cycleExtendToday": "My period is still going",
+  "cycleExtendDay": "Still my period this day",
+  "cycleStartToday": "My period started",
+  "cycleStartDay": "My period started this day",
+  "cycleIsBack": "My period is back",
+  "cycleFertileAlert": "Fertile days alert",
+  "cycleFertileAlertSub": "On Home, once a cycle",
+  "cycleUndo": "Undo",
+  "cycleHomeStarted": "Period started?",
+  "cycleHomeOver": "Period over?",
+  "cycleHomeLater": "Later than usual",
+  "cycleAddBleeding": "Add bleeding",
+  "cycleFertileToday": "Fertile days may start today",
+  "cycleFertileStarted": "Fertile days may have started",
+  "cycleFertileEstimate": "Estimated {a} to {b}. Not for contraception.",
+  "@cycleFertileEstimate": {
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "cyclePeriodAdded": "Period added",
+  "cyclePeriodEnded": "Period ended",
+  "cycleAskTomorrowShort": "We’ll ask tomorrow",
+  "cycleNextPeriod": "Next period",
+  "cycleAnyDayShort": "Any day",
+  "cyclePreferNotToSay": "Prefer not to say",
+  "@cyclePreferNotToSay": {
+    "description": "Reproductive-state option: decline to answer."
+  },
+  "cycleReproContraceptionLabel": "Hormonal contraception",
+  "@cycleReproContraceptionLabel": {
+    "description": "Reproductive-state option: uses hormonal contraception."
   },
   "cycleSymptomCramps": "cramps",
   "@cycleSymptomCramps": {
@@ -6120,49 +6035,9 @@
   "@cycleSymptomNausea": {
     "description": "Symptom chip: nausea."
   },
-  "cycleThisCycle": "This cycle",
-  "@cycleThisCycle": {
-    "description": "Section title for the current-cycle chart on the cycle-history screen."
-  },
-  "cycleByDayOfYourCycle": "By day of your cycle",
-  "@cycleByDayOfYourCycle": {
-    "description": "Section title for the by-cycle-day comparison charts."
-  },
-  "cycleHowLongCyclesBeen": "How long your cycles have been",
-  "@cycleHowLongCyclesBeen": {
-    "description": "Section title for the cycle-lengths-over-time chart."
-  },
-  "cycleRestingHeartRate": "Resting heart rate",
-  "@cycleRestingHeartRate": {
-    "description": "Chart title: resting heart rate."
-  },
-  "cycleUnitBpm": "bpm",
-  "@cycleUnitBpm": {
-    "description": "Unit abbreviation for beats per minute."
-  },
-  "cycleHrvRmssdTitle": "HRV",
-  "@cycleHrvRmssdTitle": {
-    "description": "Chart title: heart-rate variability (RMSSD)."
-  },
   "cycleUnitMs": "ms",
   "@cycleUnitMs": {
     "description": "Unit abbreviation for milliseconds."
-  },
-  "cycleNotEnoughDescribeDayTitle": "Not enough cycles to describe a cycle day yet",
-  "@cycleNotEnoughDescribeDayTitle": {
-    "description": "Status card title when not enough cycles exist to chart cycle-day medians."
-  },
-  "cycleNotEnoughDescribeDayBody": "Every point here is the middle of the same day across two or more of your own cycles. Nothing has two behind it yet.",
-  "@cycleNotEnoughDescribeDayBody": {
-    "description": "Status card body when not enough cycles exist to chart cycle-day medians."
-  },
-  "cycleOwnPastCyclesDescribed": "Your past cycles, described. Days only one cycle reached are left empty.",
-  "@cycleOwnPastCyclesDescribed": {
-    "description": "Explanatory footer under the by-cycle-day charts."
-  },
-  "cycleDayOneLabel": "Day 1",
-  "@cycleDayOneLabel": {
-    "description": "X-axis label: day 1 of the cycle."
   },
   "cycleDayNLabel": "Day {n}",
   "@cycleDayNLabel": {
@@ -6173,186 +6048,9 @@
       }
     }
   },
-  "cycleMiddleOfNCycles": "Middle of {n} cycles at each day.",
-  "@cycleMiddleOfNCycles": {
-    "description": "Chart footnote stating how many cycles each median point is drawn from, when the count is the same for every point.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleMiddleOfRangeCycles": "Middle of between {lo} and {hi} cycles at each day.",
-  "@cycleMiddleOfRangeCycles": {
-    "description": "Chart footnote stating the range of cycles each median point is drawn from, when the count varies.",
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNotEnoughCompareTitle": "Not enough cycles to compare a day against itself",
-  "@cycleNotEnoughCompareTitle": {
-    "description": "Status card title when there aren't enough previous cycles to compare today against."
-  },
-  "cycleCompareBodyGeneric": "This puts today next to the same day of your own previous cycles. It needs three of them that got that far.",
-  "@cycleCompareBodyGeneric": {
-    "description": "Status card body for the day-against-itself comparison when today's cycle day is unknown."
-  },
-  "cycleCompareBodyWithDay": "This puts today next to the same day of your own previous cycles. It needs three of them that reached day {day}.",
-  "@cycleCompareBodyWithDay": {
-    "description": "Status card body for the day-against-itself comparison, naming today's cycle day.",
-    "placeholders": {
-      "day": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNightOfLabel": "Night of {date}",
-  "@cycleNightOfLabel": {
-    "description": "Overline label naming the night the day-against-itself comparison is about.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleCompareHrvLabel": "HRV",
-  "@cycleCompareHrvLabel": {
-    "description": "Short label for HRV used in the day-against-itself comparison line."
-  },
-  "cycleCompareLine": "{label} {z1} vs your last 3 weeks, {z2} vs your last {n} day-{cycleDay}s.",
-  "@cycleCompareLine": {
-    "description": "One line of the day-against-itself comparison, e.g. 'HRV +1.2 vs your last 3 weeks, -0.3 vs your last 4 day-22s.'",
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "z1": {
-        "type": "String"
-      },
-      "z2": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      },
-      "cycleDay": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthsTitle": "Your cycle lengths against a published range",
-  "@cycleLengthsTitle": {
-    "description": "Status card title offering to show cycle-length-vs-published-range chart (opt-in)."
-  },
-  "cycleLengthsBody": "Off unless you turn it on. It shows the days between your logged starts next to the published adult range, and nothing more.",
-  "@cycleLengthsBody": {
-    "description": "Status card body explaining the cycle-length review is opt-in."
-  },
-  "cycleShowIt": "Show it",
-  "@cycleShowIt": {
-    "description": "Button label to opt in and show the cycle-lengths chart."
-  },
-  "cycleNotEnoughLoggedTitle": "Not enough logged cycles yet",
-  "@cycleNotEnoughLoggedTitle": {
-    "description": "Status card title when too few cycle-length gaps have been logged."
-  },
-  "cycleNotEnoughLoggedBody": "This needs a long run: {n} of {total} gaps so far, which is about a year of logging every start.",
-  "@cycleNotEnoughLoggedBody": {
-    "description": "Status card body when too few cycle-length gaps have been logged.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleGapTitle": "There is a gap in your logged starts",
-  "@cycleGapTitle": {
-    "description": "Status card title when a suspiciously long gap breaks the cycle-length chart."
-  },
-  "cycleGapBody": "One start is more than {days} days after the one before. A missed log and a long cycle look the same, so nothing is drawn.",
-  "@cycleGapBody": {
-    "description": "Status card body when a suspiciously long gap breaks the cycle-length chart.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleDaysBetweenStarts": "Days between your logged starts",
-  "@cycleDaysBetweenStarts": {
-    "description": "Chart title: days between logged period starts."
-  },
   "cycleUnitDays": "days",
   "@cycleUnitDays": {
     "description": "Unit label for days."
-  },
-  "cycleLegendYourCycles": "Your cycles",
-  "@cycleLegendYourCycles": {
-    "description": "Chart legend entry for the user's own cycle-length bars."
-  },
-  "cycleLegendPublishedRange": "Published range",
-  "@cycleLegendPublishedRange": {
-    "description": "Chart legend entry for the published cycle-length reference range."
-  },
-  "cycleTwoLinesFootnote": "The two lines are {low} and {high} days.",
-  "@cycleTwoLinesFootnote": {
-    "description": "Chart footnote naming the two published reference-range boundary days.",
-    "placeholders": {
-      "low": {
-        "type": "int"
-      },
-      "high": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthChangesReasons": "Cycle length changes for many reasons, such as thyroid, stress, weight, contraception or PCOS. A reason to ask a clinician, not an answer.",
-  "@cycleLengthChangesReasons": {
-    "description": "Disclaimer under the cycle-length chart about medical causes of variation."
-  },
-  "cycleHideLengths": "Hide cycle lengths",
-  "@cycleHideLengths": {
-    "description": "Button label to opt back out of the cycle-lengths chart."
-  },
-  "cycleDescriptiveOnly": "Descriptive only.",
-  "@cycleDescriptiveOnly": {
-    "description": "Footnote on the current-cycle resting-heart-rate chart."
-  },
-  "cycleNotEnoughDerivedNights": "Not enough scored nights this cycle yet",
-  "@cycleNotEnoughDerivedNights": {
-    "description": "Empty-state message on the current-cycle chart when too few nights have derived data."
-  },
-  "cycleMdcNoteInsideSpread": " Every day here is within your normal night-to-night swing: the biggest gap is {s}, and {n} is the smallest real change.",
-  "@cycleMdcNoteInsideSpread": {
-    "description": "Chart footnote addendum when the drawn swing is smaller than the user's own night-to-night noise.",
-    "placeholders": {
-      "s": {
-        "type": "String"
-      },
-      "n": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleMdcNoteVaries": " Your nights vary by {n} on their own, so days closer together than that are not separated. The biggest gap here is {s}.",
-  "@cycleMdcNoteVaries": {
-    "description": "Chart footnote addendum when the drawn swing exceeds the user's own night-to-night noise.",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      },
-      "s": {
-        "type": "String"
-      }
-    }
   },
   "healthTabOverview": "Overview",
   "@healthTabOverview": {
@@ -6402,10 +6100,6 @@
   "healthWhatLabResults": "lab results",
   "@healthWhatLabResults": {
     "description": "Noun 'lab results' plugged into the read-failure title"
-  },
-  "cycleWhatCycleData": "cycle data",
-  "@cycleWhatCycleData": {
-    "description": "Noun 'cycle data' plugged into the read-failure title on the Cycle tab"
   },
   "healthMeasuresUnit": "measures",
   "@healthMeasuresUnit": {

@@ -132,8 +132,8 @@ void main() {
     expect(l.nutritionPartialExcluded(3), startsWith('3 дня с неполными'));
     expect(l.metricDetailDaysWithWithout(2, 9), '2 дня с записью · 9 без');
     expect(l.metricDetailDaysWithWithout(21, 1), startsWith('21 день '));
-    expect(l.cycleMiddleOfNCycles(2), contains('по 2 циклам'));
-    expect(l.cycleSymptomShapeSummary('3, 4', 3), endsWith('за 3 цикла.'));
+    expect(l.cycleUsuallyDays(5), 'Обычно 5 дней');
+    expect(l.cycleLaterThanUsual(3), contains('на 3 дня'));
     expect(l.homeBackToToday, 'Вернуться к сегодняшнему дню');
   });
 

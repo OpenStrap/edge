@@ -103,6 +103,7 @@ import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
 import '../yearwrap/wrap_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
+import 'cycle_rows.dart' show CycleHomeRow, cycleOn;
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'health_screen.dart' show skinTempText;
 import 'log_sheet.dart' show logRow;
@@ -3801,6 +3802,7 @@ class _HomeScreenState extends State<HomeScreen>
 
         const SizedBox(height: S.x3),
       ],
+      if (isToday && cycleOn(c)) const Fast(child: CycleHomeRow()),
       if (!bare) ...[
         const _RecoveryStallCard(),
         const YearWrapCard(),

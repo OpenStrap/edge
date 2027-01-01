@@ -279,7 +279,8 @@ void main() {
   test('the declared reproductive state never leaves in a settings export',
       () async {
     SharedPreferences.setMockInitialValues({
-      'local_profile_json': '{"sex":"f","track_cycle":true,"repro_state":"cycling"}',
+      'local_profile_json': '{"sex":"f","track_cycle":true,"repro_state":"cycling",'
+          '"cycle_state":{"paused_on":"2026-11-02"}}',
     });
     final csv = await exportSettingsCsv();
     final text = await File(csv!).readAsString();
@@ -531,12 +532,14 @@ void main() {
 
     test('cycle: a marker note and a symptom note on one date both survive',
         () async {
-      await LocalDb.putCycleLog('2026-11-01', 'start', note: 'marker');
       final db = await LocalDb.instance;
+      await LocalDb.addCycleLogIfAbsent(db, '2026-11-01', 'start',
+          note: 'marker', end: '2026-11-05', afterGap: true);
       await db.insert('cycle_symptom', {
         'date': '2026-11-01',
         'symptoms_json': '["cramps"]',
         'note': 'sore',
+        'bleeding': 'heavy',
         'updated_at': 1,
       });
       final csv = await exported('cycle');
@@ -545,7 +548,16 @@ void main() {
 
       final r = await importOwnSheet('cycle', csv);
       expect(r.added, 1);
-      expect((await db.query('cycle_log')).single['note'], 'marker');
+      expect(await db.query('cycle_log'), [
+        {
+          'date': '2026-11-01',
+          'kind': 'start',
+          'note': 'marker',
+          'end_date': '2026-11-05',
+          'after_gap': 1,
+        }
+      ]);
+      expect((await db.query('cycle_symptom')).single['bleeding'], 'heavy');
       expect((await db.query('cycle_symptom')).single['note'], 'sore');
       // the sheet writes `a; b`, the import must read that back
       expect((await db.query('cycle_symptom')).single['symptoms_json'],

@@ -13,3 +13,6 @@ const kCycleSymptoms = <String>[
   'tender breasts',
   'nausea',
 ];
+
+/// How much she bled, lightest first.
+const kCycleBleeding = <String>['spotting', 'light', 'medium', 'heavy'];

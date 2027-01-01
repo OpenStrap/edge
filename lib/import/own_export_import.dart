@@ -726,6 +726,17 @@ Future<(String?, ImportRowFate?)> _cycleRow(
     final unknown = symptoms.where((x) => !kCycleSymptoms.contains(x));
     if (unknown.isNotEmpty) return ('"${unknown.first}" is not a symptom', null);
   }
+  // Absent in an older sheet.
+  final end = row['period_end'], bleeding = row['bleeding'];
+  if (end.isNotEmpty &&
+      (kind != 'start' ||
+          _badDay(end, today) != null ||
+          end.compareTo(date) < 0)) {
+    return ('"$end" is not the end of a period', null);
+  }
+  if (bleeding.isNotEmpty && !kCycleBleeding.contains(bleeding)) {
+    return ('"$bleeding" is not a bleeding level', null);
+  }
   // Current exports carry the two notes apart. An older one merged them into
   // `note`, which was the marker's when the date had a marker.
   final markerNote = kind.isNotEmpty && note.isNotEmpty ? note : null;
@@ -734,16 +745,24 @@ Future<(String?, ImportRowFate?)> _cycleRow(
       : (kind.isEmpty && note.isNotEmpty ? note : null);
   // A date alone says nothing: it would run no lookup and be counted as
   // already here, even on an empty phone.
-  if (kind.isEmpty && symptoms.isEmpty && symNote == null && markerNote == null) {
+  if (kind.isEmpty &&
+      symptoms.isEmpty &&
+      symNote == null &&
+      markerNote == null &&
+      bleeding.isEmpty) {
     return ('nothing on this row besides the date', null);
   }
   // One row, up to two entries (the marker and the symptoms): anything
   // written makes it added; otherwise anything different makes it differ.
   final fates = [
     if (kind.isNotEmpty)
-      await LocalDb.addCycleLogIfAbsent(tx, date, kind, note: markerNote),
-    if (symptoms.isNotEmpty || symNote != null)
-      await LocalDb.addCycleSymptomIfAbsent(tx, date, symptoms, note: symNote),
+      await LocalDb.addCycleLogIfAbsent(tx, date, kind,
+          note: markerNote,
+          end: end.isEmpty ? null : end,
+          afterGap: row['after_gap'] == '1'),
+    if (symptoms.isNotEmpty || symNote != null || bleeding.isNotEmpty)
+      await LocalDb.addCycleSymptomIfAbsent(tx, date, symptoms,
+          note: symNote, bleeding: bleeding.isEmpty ? null : bleeding),
   ];
   return (
     null,

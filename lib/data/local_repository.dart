@@ -15,6 +15,7 @@
 import '../models/activity_suggestion.dart';
 import '../compute/manual_session.dart' show SessionSpan;
 import '../gps/route_models.dart';
+import 'cycle_store.dart';
 import 'journal_fields.dart';
 import 'year_wrap_rows.dart';
 
@@ -400,24 +401,19 @@ abstract class LocalRepository {
       throw UnimplementedError('re-layer: deleteCustomJournalField');
 
   // ── menstrual cycle ────────────────────────────────────────────────────────────
-  Future<Map<String, dynamic>> getCycle() =>
+  Future<CycleRecord> getCycle() =>
       throw UnimplementedError('re-layer: getCycle');
-  Future<void> postCycleLog(
-    String date, {
-    String kind = 'start',
-    String? note,
-  }) => throw UnimplementedError('re-layer: postCycleLog');
-  Future<void> deleteCycleLog(String date) =>
-      throw UnimplementedError('re-layer: deleteCycleLog');
-  Future<void> postCycleSymptoms(
-    String date,
-    List<String> symptoms, {
-    String? note,
-  }) => throw UnimplementedError('re-layer: postCycleSymptoms');
+
+  /// Store what changed between two records of her cycle.
+  Future<void> saveCycle(CycleRecord before, CycleRecord after) =>
+      throw UnimplementedError('re-layer: saveCycle');
+
+  /// A period that started on [date] (the coach). False when it cannot have:
+  /// a future day, or one within or right after a period already logged.
+  Future<bool> logPeriod(String date) =>
+      throw UnimplementedError('re-layer: logPeriod');
   Future<List<String>> toggleCycleSymptom(String date, String symptom) =>
       throw UnimplementedError('re-layer: toggleCycleSymptom');
-  Future<Map<String, List<String>>> getCycleSymptoms() =>
-      throw UnimplementedError('re-layer: getCycleSymptoms');
 
   // ── live HRV spot-check ───────────────────────────────────────────────────────
   /// Was POST /spotcheck (decode collected live RR frames → HRV). The re-layer

@@ -5477,248 +5477,88 @@
   "@metricDetailWhatMovesItSection": {
     "description": "Section heading above the journal-correlation 'movers' list."
   },
-  "cycleRemoveLogTitle": "ลบ {date} หรือไม่?",
-  "@cycleRemoveLogTitle": {
-    "description": "Confirmation dialog title when deleting a logged cycle day.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleRemoveLogBody": "วันในรอบ ระยะ และวันที่คาดว่ารอบถัดไปจะเริ่ม ล้วนคำนวณจากวันที่คุณบันทึก บันทึกได้เฉพาะวันนี้ จึงเพิ่มรายการนี้กลับไม่ได้",
-  "@cycleRemoveLogBody": {
-    "description": "Confirmation dialog body when deleting a logged cycle day."
-  },
   "cycleWhatAppliesToYou": "ข้อมูลที่ตรงกับคุณ",
   "@cycleWhatAppliesToYou": {
     "description": "Title of the reproductive-state picker sheet, and label of the settings row that opens it."
   },
+  "cycleNatural": "รอบเดือนตามธรรมชาติ",
+  "cycleNoPeriodsNow": "ตอนนี้ไม่มีประจำเดือน",
+  "cycleNoPeriodsWho": "ตั้งครรภ์ หลังคลอด หรือไม่มีรอบเดือน",
+  "cycleShowsFertile": "แสดงประจำเดือนครั้งถัดไปและวันที่มีโอกาสตั้งครรภ์",
+  "cycleShowsBleed": "แสดงเลือดออกครั้งถัดไป ไม่แสดงวันที่มีโอกาสตั้งครรภ์",
+  "cycleShowsNothing": "ไม่มีการคาดการณ์",
+  "cycleShowsPeriod": "แสดงประจำเดือนครั้งถัดไป ไม่แสดงวันที่มีโอกาสตั้งครรภ์",
+  "cycleDayOfPeriod": "ประจำเดือนวันที่ {n}",
+  "cycleMaybeDayOfPeriod": "น่าจะเป็นประจำเดือนวันที่ {n}",
+  "cycleUsuallyDays": "{n, plural, other{ปกติ {n} วัน}}",
+  "cycleYourMonth": "เดือนของคุณ",
+  "cycleLogNext": "บันทึกประจำเดือนครั้งถัดไปเพื่อดูสิ่งที่จะมาถึง",
+  "cycleAddLast": "เพิ่มประจำเดือนครั้งล่าสุดเพื่อดูสิ่งที่จะมาถึง",
+  "cycleLaterThanUsual": "{n, plural, other{ประจำเดือนช้ากว่าปกติ {n} วัน}}",
+  "cycleUsuallyBetween": "ปกติระหว่าง {a} ถึง {b}",
+  "cycleAnyDay": "ประจำเดือนอาจมาวันไหนก็ได้",
+  "cycleNextIn": "ประจำเดือนครั้งถัดไปในอีก {a} ถึง {b} วัน",
+  "cycleDateRange": "{a} ถึง {b}",
+  "cyclePeriod": "ประจำเดือน",
+  "cycleProbablyPeriod": "น่าจะเป็นประจำเดือนของคุณ",
+  "cycleExpectedPeriod": "ประจำเดือนที่คาดไว้",
+  "cycleFertileKey": "วันที่มีโอกาสตั้งครรภ์โดยประมาณ ไม่ใช่สำหรับการคุมกำเนิด",
+  "cycleAskStarted": "ประจำเดือนมาแล้วหรือยัง",
+  "cycleYesToday": "มาแล้ว วันนี้",
+  "cycleStartedEarlier": "มาก่อนหน้านี้",
+  "cycleWhenLast": "ประจำเดือนครั้งล่าสุดมาเมื่อไร",
+  "cyclePickDate": "เลือกวันที่",
+  "cycleAskOver": "ประจำเดือนหมดแล้วหรือยัง",
+  "cycleTodayIsDay": "วันนี้เป็นวันที่ {n}",
+  "cycleYesOver": "หมดแล้ว",
+  "cycleStillGoing": "ยังมีอยู่",
+  "cycleTapStart": "แตะวันที่ประจำเดือนเริ่มมา",
+  "cycleSpotting": "กะปริบกะปรอย",
+  "cycleLight": "น้อย",
+  "cycleMedium": "ปานกลาง",
+  "cycleHeavy": "มาก",
+  "cycleSymptoms": "อาการ",
+  "cycleBleeding": "เลือดออก",
+  "cycleIsOver": "ประจำเดือนของฉันหมดแล้ว",
+  "cycleEndedHere": "หมดในวันนี้",
+  "cycleStillOn": "ยังมีอยู่ต่อ",
+  "cycleNoPeriodDay": "วันนี้ไม่มีประจำเดือน",
+  "cycleAskTomorrow": "ไม่เป็นไร พรุ่งนี้เราจะถามอีกครั้ง",
+  "cycleFertileDay": "น่าจะเป็นวันที่มีโอกาสตั้งครรภ์ ไม่ใช่สำหรับการคุมกำเนิด",
+  "cycleFertileDayAhead": "น่าจะเป็นวันที่มีโอกาสตั้งครรภ์ การมีเพศสัมพันธ์อาจทำให้ตั้งครรภ์ได้ ไม่ใช่สำหรับการคุมกำเนิด",
+  "cycleProbablyStill": "ประจำเดือนน่าจะยังมีอยู่",
+  "cycleCouldStart": "ประจำเดือนอาจเริ่มมาในวันนี้",
+  "cycleUsuallyStarts": "ปกติประจำเดือนมักมาช่วงนี้",
+  "cycleNothingForDay": "ไม่มีข้อมูลที่จะแสดงสำหรับวันนี้",
+  "cycleNoPeriodOnDay": "ไม่มีประจำเดือนในวันนี้",
+  "cycleTooFar": "ยังไกลเกินกว่าจะบอกได้",
+  "cycleExtendToday": "ประจำเดือนของฉันยังมีอยู่",
+  "cycleExtendDay": "วันนี้ยังมีประจำเดือนอยู่",
+  "cycleStartToday": "ประจำเดือนของฉันมาแล้ว",
+  "cycleStartDay": "ประจำเดือนของฉันเริ่มมาวันนี้",
+  "cycleIsBack": "ประจำเดือนของฉันกลับมาแล้ว",
+  "cycleFertileAlert": "แจ้งวันที่มีโอกาสตั้งครรภ์",
+  "cycleFertileAlertSub": "บนหน้าหลัก รอบละหนึ่งครั้ง",
+  "cycleUndo": "เลิกทำ",
+  "cycleHomeStarted": "ประจำเดือนมาแล้ว?",
+  "cycleHomeOver": "ประจำเดือนหมดแล้ว?",
+  "cycleHomeLater": "ช้ากว่าปกติ",
+  "cycleAddBleeding": "เพิ่มปริมาณเลือด",
+  "cycleFertileToday": "วันที่มีโอกาสตั้งครรภ์อาจเริ่มวันนี้",
+  "cycleFertileStarted": "วันที่มีโอกาสตั้งครรภ์อาจเริ่มแล้ว",
+  "cycleFertileEstimate": "ประมาณ {a} ถึง {b} ไม่ใช่สำหรับการคุมกำเนิด",
+  "cyclePeriodAdded": "เพิ่มประจำเดือนแล้ว",
+  "cyclePeriodEnded": "ประจำเดือนหมดแล้ว",
+  "cycleAskTomorrowShort": "พรุ่งนี้เราจะถามอีกครั้ง",
+  "cycleNextPeriod": "ประจำเดือนครั้งถัดไป",
+  "cycleAnyDayShort": "วันไหนก็ได้",
   "cyclePreferNotToSay": "ไม่ประสงค์ระบุ",
   "@cyclePreferNotToSay": {
     "description": "Reproductive-state option: decline to answer."
   },
-  "cyclePreferNotToSayWhy": "แอปจะไม่แสดงระยะของรอบเดือน",
-  "@cyclePreferNotToSayWhy": {
-    "description": "Explanation shown under 'Prefer not to say' in the reproductive-state picker."
-  },
-  "cycleReproCyclingLabel": "ฉันมีรอบเดือนตามธรรมชาติ",
-  "@cycleReproCyclingLabel": {
-    "description": "Reproductive-state option: has natural menstrual cycles."
-  },
-  "cycleReproCyclingWhy": "คำนวณระยะจากวันเริ่มที่คุณบันทึก",
-  "@cycleReproCyclingWhy": {
-    "description": "Explanation shown under the 'natural cycles' reproductive-state option."
-  },
   "cycleReproContraceptionLabel": "ใช้ฮอร์โมนคุมกำเนิด",
   "@cycleReproContraceptionLabel": {
     "description": "Reproductive-state option: uses hormonal contraception."
-  },
-  "cycleReproContraceptionWhy": "ไม่มีการตกไข่ให้ใช้นับ จึงไม่แสดงระยะ แต่ยังบันทึกเลือดออกได้",
-  "@cycleReproContraceptionWhy": {
-    "description": "Explanation shown under the 'hormonal contraception' reproductive-state option."
-  },
-  "cycleReproNoneLabel": "ตั้งครรภ์ หลังคลอด หรือไม่มีรอบเดือน",
-  "@cycleReproNoneLabel": {
-    "description": "Reproductive-state option: pregnant, postpartum, or not cycling."
-  },
-  "cycleReproNoneWhy": "ไม่แสดงระยะหรือคาดการณ์รอบถัดไป แต่ยังแสดงค่าทางร่างกายของคุณ",
-  "@cycleReproNoneWhy": {
-    "description": "Explanation shown under the 'pregnant/postpartum/not cycling' reproductive-state option."
-  },
-  "cycleReproNotSet": "ยังไม่ตั้งค่า",
-  "@cycleReproNotSet": {
-    "description": "Fallback label when no reproductive state has been chosen."
-  },
-  "cycleTrackingOffTitle": "ปิดการติดตามรอบเดือนอยู่",
-  "@cycleTrackingOffTitle": {
-    "description": "Status card title when cycle tracking is disabled."
-  },
-  "cycleTrackingOffBody": "บันทึกวันแรกของประจำเดือนเพื่อนับวันของรอบเดือน",
-  "@cycleTrackingOffBody": {
-    "description": "Status card body when cycle tracking is disabled."
-  },
-  "cycleTurnOnTracking": "เปิดการติดตามรอบเดือน",
-  "@cycleTurnOnTracking": {
-    "description": "Button label to enable cycle tracking."
-  },
-  "cycleNoPeriodTitle": "ยังไม่ได้บันทึกประจำเดือน",
-  "@cycleNoPeriodTitle": {
-    "description": "Status card title when no period has ever been logged."
-  },
-  "cycleNoPeriodBody": "คำนวณจากวันที่คุณบันทึก",
-  "@cycleNoPeriodBody": {
-    "description": "Status card body when no period has ever been logged."
-  },
-  "cycleLogPeriodButton": "บันทึกว่าเริ่มมีประจำเดือนวันนี้",
-  "@cycleLogPeriodButton": {
-    "description": "Button label to log a period start today (used both as a status-card fix action and the main button)."
-  },
-  "cycleLogKindStart": "เริ่ม",
-  "@cycleLogKindStart": {
-    "description": "Recent-logs row: this entry is a period start (shown uppercased already, so translate as-is)"
-  },
-  "cycleLogKindEnd": "สิ้นสุด",
-  "@cycleLogKindEnd": {
-    "description": "Recent-logs row: this entry is a period end (shown uppercased already, so translate as-is)"
-  },
-  "cycleAcrossCyclesTitle": "เปรียบเทียบหลายรอบเดือน",
-  "@cycleAcrossCyclesTitle": {
-    "description": "Title for the cycle-history deep-dive card and its detail screen."
-  },
-  "cycleUnitCompleteCycle": "รอบที่ครบแล้ว",
-  "@cycleUnitCompleteCycle": {
-    "description": "Unit label under the completed-cycle count, singular."
-  },
-  "cycleUnitCompleteCycles": "รอบที่ครบแล้ว",
-  "@cycleUnitCompleteCycles": {
-    "description": "Unit label under the completed-cycle count, plural."
-  },
-  "cycleOpenAction": "เปิด",
-  "@cycleOpenAction": {
-    "description": "Action label on the 'Across your cycles' deep-dive card."
-  },
-  "cycleWhatYouNoticedToday": "สิ่งที่คุณสังเกตวันนี้",
-  "@cycleWhatYouNoticedToday": {
-    "description": "Section title above today's symptom chips."
-  },
-  "cycleLoggedDays": "วันที่บันทึก",
-  "@cycleLoggedDays": {
-    "description": "Section title above the list of recently logged cycle days."
-  },
-  "cycleReproOptionalHint": "ไม่บังคับ แอปจะยังไม่แสดงระยะจนกว่าคุณจะระบุ",
-  "@cycleReproOptionalHint": {
-    "description": "Subtitle shown when no reproductive state has been set."
-  },
-  "cycleTurnOffTracking": "ปิดการติดตามรอบเดือน",
-  "@cycleTurnOffTracking": {
-    "description": "Text button to disable cycle tracking."
-  },
-  "cycleDayInThisCycle": "วันในรอบนี้",
-  "@cycleDayInThisCycle": {
-    "description": "Overline label above the current cycle-day number."
-  },
-  "cycleCountedFromLastStart": "นับจากวันเริ่มล่าสุดที่คุณบันทึก",
-  "@cycleCountedFromLastStart": {
-    "description": "Caption shown next to the cycle-day number when no median cycle length is known yet."
-  },
-  "cycleOfAboutDays": "จากประมาณ {days} วัน",
-  "@cycleOfAboutDays": {
-    "description": "Caption shown next to the cycle-day number, giving the typical cycle length.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cyclePhaseMenstrual": "ระยะมีประจำเดือน",
-  "@cyclePhaseMenstrual": {
-    "description": "Cycle phase pill label: menstrual."
-  },
-  "cyclePhaseFollicular": "ระยะฟอลลิคูลาร์",
-  "@cyclePhaseFollicular": {
-    "description": "Cycle phase pill label: follicular."
-  },
-  "cyclePhaseOvulation": "ช่วงตกไข่",
-  "@cyclePhaseOvulation": {
-    "description": "Cycle phase pill label: ovulation window."
-  },
-  "cyclePhaseLuteal": "ระยะลูทีล",
-  "@cyclePhaseLuteal": {
-    "description": "Cycle phase pill label: luteal."
-  },
-  "cycleNextPeriodBetween": "คาดว่าประจำเดือนรอบถัดไปอยู่ระหว่าง",
-  "@cycleNextPeriodBetween": {
-    "description": "Overline label when the next-period prediction is a date range."
-  },
-  "cycleNextPeriodAround": "คาดว่าประจำเดือนรอบถัดไปประมาณ",
-  "@cycleNextPeriodAround": {
-    "description": "Overline label when the next-period prediction is a single point date."
-  },
-  "cycleFromOneMeasuredGap": "จากช่วงห่างเพียงช่วงเดียวที่วัดได้ จึงยังบอกความแปรปรวนของรอบเดือนคุณไม่ได้",
-  "@cycleFromOneMeasuredGap": {
-    "description": "Trailing clause of the prediction footnote when only one cycle gap has been measured."
-  },
-  "cyclePastEndOfIt": "{days, plural, other{เลยช่วงนี้มา {days} วัน}} · ",
-  "@cyclePastEndOfIt": {
-    "description": "Leading clause of the prediction footnote: the predicted window has already passed.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleInsideItNow": "ขณะนี้อยู่ในช่วงนี้ · ",
-  "@cycleInsideItNow": {
-    "description": "Leading clause of the prediction footnote: today falls inside the predicted window."
-  },
-  "cycleInDaysRange": "ในอีก {lo}–{hi} วัน · ",
-  "@cycleInDaysRange": {
-    "description": "Leading clause of the prediction footnote: the predicted window is still ahead, given as a day range.",
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleHalfOfMeasuredGaps": "ครึ่งหนึ่งของช่วงห่างที่วัดได้ {n} ช่วงอยู่ภายในช่วงกว้างเท่านี้",
-  "@cycleHalfOfMeasuredGaps": {
-    "description": "Trailing clause of the prediction footnote, stating how many measured gaps back the range.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLeadDaysLate": "{days, plural, other{ช้าไป {days} วัน}} · ",
-  "@cycleLeadDaysLate": {
-    "description": "Leading clause used when the single measured-gap prediction is overdue.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLeadToday": "วันนี้ · ",
-  "@cycleLeadToday": {
-    "description": "Leading clause used when the single measured-gap prediction is due today."
-  },
-  "cycleLeadInDays": "{days, plural, other{ในอีก {days} วัน}} · ",
-  "@cycleLeadInDays": {
-    "description": "Leading clause used when the single measured-gap prediction is still ahead.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleWhatYouUsuallyNotice": "สิ่งที่คุณมักสังเกตพบ",
-  "@cycleWhatYouUsuallyNotice": {
-    "description": "Expandable row label/semantic label for the symptom-shape look-back."
-  },
-  "cycleSymptomShapeSummary": "แต่ละแถวนับจำนวนครั้งที่บันทึกในสัปดาห์ที่ 1 ถึง 4+ ของรอบเดือน จากวันเริ่มที่คุณบันทึก จำนวนวันที่บันทึกในแต่ละสัปดาห์: {daysByWeek} จำนวนรอบ: {cycles}",
-  "@cycleSymptomShapeSummary": {
-    "description": "Explanatory footer under the symptom-shape breakdown.",
-    "placeholders": {
-      "daysByWeek": {
-        "type": "String"
-      },
-      "cycles": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleRemoveLoggedDay": "ลบวันที่ {date}",
-  "@cycleRemoveLoggedDay": {
-    "description": "Semantic label on the remove (X) button next to a logged cycle day.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
   },
   "cycleSymptomCramps": "ปวดเกร็งท้อง",
   "@cycleSymptomCramps": {
@@ -5752,49 +5592,9 @@
   "@cycleSymptomNausea": {
     "description": "Symptom chip: nausea."
   },
-  "cycleThisCycle": "รอบนี้",
-  "@cycleThisCycle": {
-    "description": "Section title for the current-cycle chart on the cycle-history screen."
-  },
-  "cycleByDayOfYourCycle": "ตามวันในรอบเดือน",
-  "@cycleByDayOfYourCycle": {
-    "description": "Section title for the by-cycle-day comparison charts."
-  },
-  "cycleHowLongCyclesBeen": "ความยาวรอบเดือนที่ผ่านมา",
-  "@cycleHowLongCyclesBeen": {
-    "description": "Section title for the cycle-lengths-over-time chart."
-  },
-  "cycleRestingHeartRate": "อัตราการเต้นหัวใจขณะพัก",
-  "@cycleRestingHeartRate": {
-    "description": "Chart title: resting heart rate."
-  },
-  "cycleUnitBpm": "bpm",
-  "@cycleUnitBpm": {
-    "description": "Unit abbreviation for beats per minute."
-  },
-  "cycleHrvRmssdTitle": "HRV",
-  "@cycleHrvRmssdTitle": {
-    "description": "Chart title: heart-rate variability (RMSSD)."
-  },
   "cycleUnitMs": "ms",
   "@cycleUnitMs": {
     "description": "Unit abbreviation for milliseconds."
-  },
-  "cycleNotEnoughDescribeDayTitle": "จำนวนรอบยังไม่พออธิบายแต่ละวันในรอบเดือน",
-  "@cycleNotEnoughDescribeDayTitle": {
-    "description": "Status card title when not enough cycles exist to chart cycle-day medians."
-  },
-  "cycleNotEnoughDescribeDayBody": "แต่ละจุดคือค่ากลางของวันเดียวกันจากรอบเดือนของคุณอย่างน้อยสองรอบ ยังไม่มีจุดใดมีข้อมูลครบสองรอบ",
-  "@cycleNotEnoughDescribeDayBody": {
-    "description": "Status card body when not enough cycles exist to chart cycle-day medians."
-  },
-  "cycleOwnPastCyclesDescribed": "อธิบายรอบเดือนที่ผ่านมาของคุณ วันที่มีข้อมูลเพียงรอบเดียวจะเว้นว่าง",
-  "@cycleOwnPastCyclesDescribed": {
-    "description": "Explanatory footer under the by-cycle-day charts."
-  },
-  "cycleDayOneLabel": "วันที่ 1",
-  "@cycleDayOneLabel": {
-    "description": "X-axis label: day 1 of the cycle."
   },
   "cycleDayNLabel": "วันที่ {n}",
   "@cycleDayNLabel": {
@@ -5805,186 +5605,9 @@
       }
     }
   },
-  "cycleMiddleOfNCycles": "ค่ากลางจาก {n} รอบในแต่ละวัน",
-  "@cycleMiddleOfNCycles": {
-    "description": "Chart footnote stating how many cycles each median point is drawn from, when the count is the same for every point.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleMiddleOfRangeCycles": "ค่ากลางจาก {lo} ถึง {hi} รอบในแต่ละวัน",
-  "@cycleMiddleOfRangeCycles": {
-    "description": "Chart footnote stating the range of cycles each median point is drawn from, when the count varies.",
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNotEnoughCompareTitle": "จำนวนรอบยังไม่พอเปรียบเทียบวันเดียวกัน",
-  "@cycleNotEnoughCompareTitle": {
-    "description": "Status card title when there aren't enough previous cycles to compare today against."
-  },
-  "cycleCompareBodyGeneric": "เทียบวันนี้กับวันเดียวกันของรอบก่อน ๆ ของคุณ ต้องมีสามรอบที่นับไปถึงวันนั้น",
-  "@cycleCompareBodyGeneric": {
-    "description": "Status card body for the day-against-itself comparison when today's cycle day is unknown."
-  },
-  "cycleCompareBodyWithDay": "เทียบวันนี้กับวันเดียวกันของรอบก่อน ๆ ของคุณ ต้องมีสามรอบที่นับไปถึงวันที่ {day}",
-  "@cycleCompareBodyWithDay": {
-    "description": "Status card body for the day-against-itself comparison, naming today's cycle day.",
-    "placeholders": {
-      "day": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNightOfLabel": "คืนวันที่ {date}",
-  "@cycleNightOfLabel": {
-    "description": "Overline label naming the night the day-against-itself comparison is about.",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleCompareHrvLabel": "HRV",
-  "@cycleCompareHrvLabel": {
-    "description": "Short label for HRV used in the day-against-itself comparison line."
-  },
-  "cycleCompareLine": "{label} {z1} เทียบ 3 สัปดาห์ล่าสุด และ {z2} เทียบวันที่ {cycleDay} จาก {n} รอบล่าสุด",
-  "@cycleCompareLine": {
-    "description": "One line of the day-against-itself comparison, e.g. 'HRV +1.2 vs your last 3 weeks, -0.3 vs your last 4 day-22s.'",
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "z1": {
-        "type": "String"
-      },
-      "z2": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      },
-      "cycleDay": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthsTitle": "ความยาวรอบเดือนของคุณเทียบช่วงที่เผยแพร่",
-  "@cycleLengthsTitle": {
-    "description": "Status card title offering to show cycle-length-vs-published-range chart (opt-in)."
-  },
-  "cycleLengthsBody": "ปิดอยู่จนกว่าคุณจะเปิด แสดงเพียงจำนวนวันระหว่างวันเริ่มที่บันทึก เทียบกับช่วงสำหรับผู้ใหญ่ที่เผยแพร่",
-  "@cycleLengthsBody": {
-    "description": "Status card body explaining the cycle-length review is opt-in."
-  },
-  "cycleShowIt": "แสดง",
-  "@cycleShowIt": {
-    "description": "Button label to opt in and show the cycle-lengths chart."
-  },
-  "cycleNotEnoughLoggedTitle": "ยังบันทึกรอบเดือนไม่เพียงพอ",
-  "@cycleNotEnoughLoggedTitle": {
-    "description": "Status card title when too few cycle-length gaps have been logged."
-  },
-  "cycleNotEnoughLoggedBody": "ต้องมีข้อมูลต่อเนื่องยาวนาน ขณะนี้มี {n} จาก {total} ช่วงห่าง ซึ่งต้องบันทึกทุกครั้งที่เริ่มรอบประมาณหนึ่งปี",
-  "@cycleNotEnoughLoggedBody": {
-    "description": "Status card body when too few cycle-length gaps have been logged.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleGapTitle": "วันเริ่มรอบเดือนที่บันทึกมีช่วงขาดหาย",
-  "@cycleGapTitle": {
-    "description": "Status card title when a suspiciously long gap breaks the cycle-length chart."
-  },
-  "cycleGapBody": "วันเริ่มครั้งหนึ่งห่างจากครั้งก่อนเกิน {days} วัน การลืมบันทึกกับรอบที่ยาวดูเหมือนกัน จึงไม่แสดงกราฟ",
-  "@cycleGapBody": {
-    "description": "Status card body when a suspiciously long gap breaks the cycle-length chart.",
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleDaysBetweenStarts": "จำนวนวันระหว่างวันเริ่มที่บันทึก",
-  "@cycleDaysBetweenStarts": {
-    "description": "Chart title: days between logged period starts."
-  },
   "cycleUnitDays": "วัน",
   "@cycleUnitDays": {
     "description": "Unit label for days."
-  },
-  "cycleLegendYourCycles": "รอบเดือนของคุณ",
-  "@cycleLegendYourCycles": {
-    "description": "Chart legend entry for the user's own cycle-length bars."
-  },
-  "cycleLegendPublishedRange": "ช่วงที่เผยแพร่",
-  "@cycleLegendPublishedRange": {
-    "description": "Chart legend entry for the published cycle-length reference range."
-  },
-  "cycleTwoLinesFootnote": "สองเส้นคือ {low} และ {high} วัน",
-  "@cycleTwoLinesFootnote": {
-    "description": "Chart footnote naming the two published reference-range boundary days.",
-    "placeholders": {
-      "low": {
-        "type": "int"
-      },
-      "high": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthChangesReasons": "ความยาวรอบเปลี่ยนได้จากหลายสาเหตุ เช่น ไทรอยด์ ความเครียด น้ำหนัก การคุมกำเนิด หรือ PCOS เป็นประเด็นให้ปรึกษาแพทย์ ไม่ใช่คำตอบ",
-  "@cycleLengthChangesReasons": {
-    "description": "Disclaimer under the cycle-length chart about medical causes of variation."
-  },
-  "cycleHideLengths": "ซ่อนความยาวรอบเดือน",
-  "@cycleHideLengths": {
-    "description": "Button label to opt back out of the cycle-lengths chart."
-  },
-  "cycleDescriptiveOnly": "ใช้อธิบายข้อมูลเท่านั้น",
-  "@cycleDescriptiveOnly": {
-    "description": "Footnote on the current-cycle resting-heart-rate chart."
-  },
-  "cycleNotEnoughDerivedNights": "รอบนี้ยังมีคืนที่คำนวณคะแนนแล้วไม่เพียงพอ",
-  "@cycleNotEnoughDerivedNights": {
-    "description": "Empty-state message on the current-cycle chart when too few nights have derived data."
-  },
-  "cycleMdcNoteInsideSpread": " ทุกวันที่นี่อยู่ในความผันผวนระหว่างคืนตามปกติของคุณ ต่างกันมากสุด {s} ขณะที่การเปลี่ยนแปลงจริงขั้นต่ำคือ {n}",
-  "@cycleMdcNoteInsideSpread": {
-    "description": "Chart footnote addendum when the drawn swing is smaller than the user's own night-to-night noise.",
-    "placeholders": {
-      "s": {
-        "type": "String"
-      },
-      "n": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleMdcNoteVaries": " คืนของคุณผันผวนได้เอง {n} วันที่ต่างกันน้อยกว่านั้นจึงแยกกันไม่ได้ ความต่างสูงสุดที่นี่คือ {s}",
-  "@cycleMdcNoteVaries": {
-    "description": "Chart footnote addendum when the drawn swing exceeds the user's own night-to-night noise.",
-    "placeholders": {
-      "n": {
-        "type": "String"
-      },
-      "s": {
-        "type": "String"
-      }
-    }
   },
   "healthTabOverview": "ภาพรวม",
   "@healthTabOverview": {
@@ -6034,10 +5657,6 @@
   "healthWhatLabResults": "ผลแล็บ",
   "@healthWhatLabResults": {
     "description": "Noun 'lab results' plugged into the read-failure title"
-  },
-  "cycleWhatCycleData": "ข้อมูลรอบเดือน",
-  "@cycleWhatCycleData": {
-    "description": "Noun 'cycle data' plugged into the read-failure title on the Cycle tab"
   },
   "healthMeasuresUnit": "ค่าที่วัด",
   "@healthMeasuresUnit": {
