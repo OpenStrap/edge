@@ -338,6 +338,10 @@ class OuraAdapter extends BandAdapter {
       var cursor = startCursorDs;
       var steps = 0;
       var polls = 0;
+      // Small batches read since the ring last said it had more, and whether
+      // the next one only checks that nothing is left.
+      var tail = 0;
+      var checking = false;
       // A misbehaving ring that answers every request with the same batch would
       // otherwise spin here forever on a live radio.
       for (var batch = 0; batch < 5000; batch++) {
@@ -350,12 +354,18 @@ class OuraAdapter extends BandAdapter {
           yield const BandNote('oura_write_refused');
           return;
         }
-        final got = await _collectBatch(link, inbox);
+        final got = await _collectBatch(link, inbox,
+            first: checking ? replyTimeout : firstFrameTimeout);
         // No summary = the batch never ended. Leave the cursor put; the next
         // sync re-reads from the last confirmed boundary. `_collectBatch`
         // already logged why. The user-facing category: a protocol timeout /
         // incomplete answer, the ring connected and authenticated.
         if (got == null) {
+          if (checking) {
+            // All the ring had announced is stored already.
+            yield const BandNote('oura_drain_ok');
+            return;
+          }
           yield const BandNote('oura_no_batch_summary');
           return;
         }
@@ -367,6 +377,13 @@ class OuraAdapter extends BandAdapter {
         // ring replays up to exactly cursor - 1, which is not this. Nothing
         // is decoded; the host drops the bookmark and the next sync re-reads
         // from zero, which is idempotent.
+        if (checking &&
+            got.events.isNotEmpty &&
+            got.events.every((e) => e.tsDs < cursor)) {
+          // Only what was read already: the ring had told the truth.
+          yield const BandNote('oura_drain_ok');
+          return;
+        }
         if (got.events.isNotEmpty &&
             got.events.every((e) => e.tsDs < cursor) &&
             got.events.map((e) => e.tsDs).reduce((a, b) => a > b ? a : b) + 1 <
@@ -490,12 +507,25 @@ class OuraAdapter extends BandAdapter {
           }
         }
         yield BandNote('oura_cursor_ds', persist);
-        if (s.bytesLeft > 0) continue;
+        if (s.bytesLeft > 0) {
+          tail = 0;
+          checking = false;
+          continue;
+        }
         // Nothing left NOW, but the ring is still analysing the night: its
         // newest sleep events are not written yet. Ask again shortly from the
         // new cursor instead of leaving them to the next sync.
         if (s.sleepAnalysisProgress > 0 && polls++ < _kMaxAnalysisPolls) {
           await Future<void>.delayed(analysisPollDelay);
+          continue;
+        }
+        // "Nothing left" is not always true: a Gen 3 ring on 3.4.3 is reported
+        // to say it after the first batch, with a night still to come. So ask
+        // once more. The same ring also writes a few records at every request,
+        // so after a few small batches the rest is left to the next sync.
+        tail = got.events.length < _kTailBatch ? tail + 1 : 0;
+        if (tail < _kMaxTailBatches) {
+          checking = true;
           continue;
         }
         yield const BandNote('oura_drain_ok');
@@ -505,6 +535,11 @@ class OuraAdapter extends BandAdapter {
       await sub.cancel();
     }
   }
+
+  /// A batch under this size after "nothing left" is what the ring writes as it
+  /// is read, and how many of them in a row end the drain.
+  static const int _kTailBatch = 32;
+  static const int _kMaxTailBatches = 3;
 
   /// Nonce, encrypt, answer. [ok] is the only way a session may carry on —
   /// a session that continues unauthenticated gets `auth required` to every
@@ -560,7 +595,9 @@ class OuraAdapter extends BandAdapter {
 
   /// Read frames until the batch summary arrives. Null (after logging why)
   /// when the batch never ended.
-  Future<_Batch?> _collectBatch(BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox) async {
+  Future<_Batch?> _collectBatch(
+      BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox,
+      {required Duration first}) async {
     final events = <OuraEvent>[];
     final raw = <Uint8List>[];
     var lastDs = 0;
@@ -570,7 +607,7 @@ class OuraAdapter extends BandAdapter {
     // outer `batch < 5000` guard in `run`.
     for (var frame = 0; frame < 5000; frame++) {
       final rec =
-          await inbox.next(frame == 0 ? firstFrameTimeout : replyTimeout);
+          await inbox.next(frame == 0 ? first : replyTimeout);
       if (rec == null) {
         link.log('oura: no batch summary within the reply window.');
         return null;

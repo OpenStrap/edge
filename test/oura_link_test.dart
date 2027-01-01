@@ -1001,7 +1001,9 @@ void main() {
         if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
         if (v.first == 0x10) {
           final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
-          // The other ring starts from ITS OWN cursor: zero.
+          // The other ring starts from ITS OWN cursor: zero. Then one ask
+          // past what it gave, to check nothing is left.
+          if (cursor == 201) return [_summary(0, 0)];
           expect(cursor, 0,
               reason: 'the new ring\'s first ask is from ITS zero — the '
                   'old ring\'s 5000 bookmark never leaked across ids');
