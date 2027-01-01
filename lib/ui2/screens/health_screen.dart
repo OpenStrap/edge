@@ -2019,10 +2019,13 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     // Null while the user is naming a marker of their own.
     LabMarker? marker = l.markers.first;
     // The unit this marker was last logged in: a lab keeps printing the same.
+    // Last logged, not last drawn: old reports get typed in too.
     String unitFor(LabMarker m) {
-      final last = l.results.firstWhere((r) => r['marker'] == m.key,
-          orElse: () => const <String, dynamic>{})['unit'];
-      return m.otherUnits.any((u) => u.unit == last) ? last as String : m.unit;
+      final mine = l.results.where((r) => r['marker'] == m.key).toList()
+        ..sort((a, b) => ((b['updated_at'] as num?) ?? 0)
+            .compareTo((a['updated_at'] as num?) ?? 0));
+      final last = mine.isEmpty ? '' : '${mine.first['unit'] ?? ''}'.trim();
+      return m.otherUnits.any((u) => u.unit == last) ? last : m.unit;
     }
 
     var unitText = unitFor(l.markers.first);
@@ -2247,21 +2250,21 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final date = takenOnText.trim();
     final own = marker == null;
     try {
-      if (own) {
-        await LocalDb.putLabMarkerDef({
-          'key': customLabMarkerKey(ownName),
-          'label': ownName.trim(),
-          'unit': ownUnit.trim(),
-          'category': LabCategory.blood.name,
-          'ref_low': Typed.of(lowText).value,
-          'ref_high': Typed.of(highText).value,
-        });
-      }
       await LocalDb.putLabResult(
         marker: marker?.key ?? customLabMarkerKey(ownName),
         takenOn: date,
         value: v.value!,
         unit: own ? ownUnit.trim() : unitText,
+        newMarker: own
+            ? {
+                'key': customLabMarkerKey(ownName),
+                'label': ownName.trim(),
+                'unit': ownUnit.trim(),
+                'category': LabCategory.blood.name,
+                'ref_low': Typed.of(lowText).value,
+                'ref_high': Typed.of(highText).value,
+              }
+            : null,
       );
     } catch (e) {
       if (mounted) {

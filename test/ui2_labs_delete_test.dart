@@ -24,6 +24,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/lab_catalogue.dart';
 import 'package:openstrap_edge/ui2/screens/health_screen.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -343,6 +344,21 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Value (g/L)'), findsOneWidget);
     });
+  });
+
+  testWidgets('the form opens on the unit last logged, not last drawn',
+      (t) async {
+    final labs = LabsData(markers: kLabMarkers, results: const [
+      {'marker': 'hemoglobin', 'taken_on': '2026-12-01', 'value': 15.1,
+        'unit': 'g/dL', 'updated_at': 1},
+      // An older report typed in later, with a spreadsheet's stray space.
+      {'marker': 'hemoglobin', 'taken_on': '2026-11-01', 'value': 149.0,
+        'unit': 'g/L ', 'updated_at': 2},
+    ]);
+    await _pumpLabs(t, labs);
+    await t.tap(find.text('Add a result'));
+    await t.pumpAndSettle();
+    expect(find.text('Value (g/L)'), findsOneWidget);
   });
 
   group('naming a marker', () {
