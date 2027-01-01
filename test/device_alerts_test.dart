@@ -43,7 +43,12 @@ class _FakeSink implements DeviceAlertSink {
   }
 
   @override
-  Future<void> cancel(int id) async => cancelled.add(id);
+  Future<void> cancel(int id) async {
+    cancelled.add(id);
+    onCancel?.call(id);
+  }
+
+  void Function(int id)? onCancel;
 
   int countOf(int id) => shown.where((s) => s.id == id).length;
 }
@@ -968,6 +973,110 @@ void main() {
       restarted.onDeviceState(batteryPct: 12);
       await restarted.settled;
       expect(lowShown(), 1);
+    });
+
+    test('a late unplug clears the card of a plug-in that had no timestamp',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      await a.settled;
+      now = now.add(const Duration(hours: 3));
+      a.onDeviceState(
+          batteryPct: 95,
+          charging: false,
+          chargingTs: ago(const Duration(hours: 1)));
+      await a.settled;
+      expect(sink.cancelled, contains(NotificationService.idCharging));
+    });
+
+    test('an unplug from before the newest plug-in keeps the Charging card',
+        () async {
+      final a = alerts();
+      a.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      now = now.add(const Duration(hours: 2));
+      // Too old to announce, but the band is on the charger again since then.
+      a.onDeviceState(
+          batteryPct: 80,
+          charging: true,
+          chargingTs: ago(const Duration(minutes: 20)));
+      await a.settled;
+      final restarted = alerts();
+      restarted.onDeviceState(
+          batteryPct: 80,
+          charging: false,
+          chargingTs: ago(const Duration(minutes: 40)));
+      await restarted.settled;
+      expect(sink.cancelled, isNot(contains(NotificationService.idCharging)));
+    });
+
+    test('an untimed unplug clears the card of a timed plug-in', () async {
+      final a = alerts();
+      a.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      a.onDeviceState(batteryPct: 51, charging: false);
+      await a.settled;
+      expect(sink.cancelled, contains(NotificationService.idCharging));
+    });
+
+    test('a charging flag nobody renewed stops muting after 12 hours',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      await a.settled;
+      // Battery polls repeat the last flag; its unplug never arrived.
+      now = now.add(const Duration(hours: 13));
+      a.onDeviceState(batteryPct: 12, charging: true);
+      await a.settled;
+      expect(lowShown(), 1);
+    });
+
+    test('repeated untimed off flags do not refuse the next plug-in',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 12, charging: false);
+      await a.settled;
+      final plug = now.add(const Duration(minutes: 1));
+      now = now.add(const Duration(minutes: 5));
+      a.onDeviceState(batteryPct: 12, charging: false);
+      await a.settled;
+      sink.cancelled.clear();
+      a.onDeviceState(
+          batteryPct: 12,
+          charging: true,
+          chargingTs: plug.millisecondsSinceEpoch ~/ 1000);
+      await a.settled;
+      expect(sink.cancelled, contains(NotificationService.idLowBattery));
+    });
+
+    test('a restart on the charger is still known to be on the charger',
+        () async {
+      final first = alerts();
+      first.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      await first.settled;
+      expect(await alerts().isOnCharger(), isTrue);
+
+      first.onDeviceState(batteryPct: 51, charging: false);
+      expect(await first.isOnCharger(), isFalse);
+      expect(await alerts().isOnCharger(), isFalse);
+    });
+
+    test('the battery cards go before the plug-in is recorded', () async {
+      // Killed in between, the replayed plug-in must still clear them.
+      final a = alerts();
+      int? markAtCancel;
+      sink.onCancel = (id) {
+        if (id == NotificationService.idLowBattery) {
+          markAtCancel = store.values['device_alerts.on_charger_at'] ?? 0;
+        }
+      };
+      a.onDeviceState(
+          batteryPct: 12, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      expect(markAtCancel, 0);
+      expect(store.values['device_alerts.on_charger_at'], isNonZero);
     });
 
     test('a forgotten band leaves no charging state on disk', () async {

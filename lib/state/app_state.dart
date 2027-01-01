@@ -6233,6 +6233,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The live flag is unknown after a restart; the persisted state is not.
+  Future<bool> _bandOnCharger() async =>
+      device.charging == true || await _deviceAlerts.isOnCharger();
+
   /// "Charge it now or lose tonight" — the one battery warning that is about
   /// DATA rather than about the battery.
   ///
@@ -6294,14 +6298,14 @@ class AppState extends ChangeNotifier {
         samples: samples,
         now: now,
         wakeAt: wakeAt,
-        chargingNow: device.charging == true,
+        chargingNow: await _bandOnCharger(),
       );
       if (!forecaster.willNotSurvive(f)) return;
 
       final day = todayLabel(
         BatteryForecaster.eveningDay(now, prefs.quietStartMin),
       );
-      await NotificationCenter.instance.emit(
+      final shown = await NotificationCenter.instance.emit(
         NotificationEvent(
           dedupeKey: '$day:battery_overnight',
           category: NotifCategory.device,
@@ -6317,9 +6321,13 @@ class AppState extends ChangeNotifier {
         // authorization prompt with no foreground scene to show it in is a
         // prompt the user never sees and cannot answer.
         allowPermissionPrompt: false,
-        // The plug-in clears this card once; one posted after it would stay.
-        stillWanted: () => device.charging != true,
+        stillWanted: () async => !await _bandOnCharger(),
       );
+      // The plug-in clears this card once; one posted just after would stay.
+      if (shown && await _bandOnCharger()) {
+        await NotificationService.instance
+            .cancel(NotificationService.idOvernightBattery);
+      }
     } catch (e) {
       // A forecast is a nicety; it must never take down the state update that
       // carries the actual band data.

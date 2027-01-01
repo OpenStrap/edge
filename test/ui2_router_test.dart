@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
 
+import 'package:openstrap_edge/notify/battery_forecast.dart';
 import 'package:openstrap_edge/app.dart';
 import 'package:openstrap_edge/ble/ble_state.dart';
 import 'package:openstrap_edge/data/models.dart' show DeviceState;
@@ -711,6 +712,36 @@ void main() {
       ));
       expect(find.text('Calibration'), findsOneWidget);
       expect(find.text('WHOOP 5'), findsOneWidget);
+    });
+
+    testWidgets('no time left is shown while the band charges',
+        (tester) async {
+      _tallView(tester);
+      // Read when the page opened, before the plug-in.
+      final forecast = BatteryForecast(
+          samplesUsed: 5,
+          drainPctPerHour: 2,
+          currentPct: 20,
+          predictedEmptyAt: DateTime.now().add(const Duration(hours: 10)));
+      Future<void> pump(bool charging) => tester.pumpWidget(MaterialApp(
+            theme: buildTheme(Brightness.light),
+            home: DeviceDetailView(
+                HealthSource(
+                    name: 'Strap',
+                    kind: 'Strap',
+                    tier: SourceTier.wristOptical,
+                    icon: LucideIcons.watch,
+                    isBand: true,
+                    family: 'gen5',
+                    batteryPct: 20,
+                    charging: charging),
+                forecast: forecast),
+          ));
+      await pump(false);
+      expect(find.textContaining('h left'), findsOneWidget);
+      await pump(true);
+      expect(find.textContaining('Charging'), findsOneWidget);
+      expect(find.textContaining('h left'), findsNothing);
     });
 
     testWidgets('the install-an-image row shows only when handed a callback',

@@ -3039,8 +3039,11 @@ class DeviceDetailView extends StatelessWidget {
                               ? (l?.devicesBatteryNotReported ??
                                   'Not reported since the last connection')
                               : [
-                                  if (s.charging) (l?.devicesCharging ?? 'Charging'),
-                                  ?_timeLeft(forecast, l),
+                                  // The forecast was read before the plug-in.
+                                  if (s.charging)
+                                    (l?.devicesCharging ?? 'Charging')
+                                  else
+                                    ?_timeLeft(forecast, l),
                                   ?_chargeHistory(health, l),
                                 ].join(' · '),
                           chevron: false),

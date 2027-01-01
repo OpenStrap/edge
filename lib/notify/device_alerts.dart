@@ -313,6 +313,14 @@ class DeviceAlerts {
     }).catchError((_) {});
   }
 
+  /// Whether the band is on the charger, also right after a restart, when the
+  /// live flag is not known yet. Waits for the updates already queued.
+  Future<bool> isOnCharger() async {
+    await _queue;
+    await (_restored ??= _restore());
+    return _onCharger(_now().millisecondsSinceEpoch ~/ 1000);
+  }
+
   /// Call with the latest device state. Cheap and safe to call on every update.
   ///
   /// [chargingTs] is the strap timestamp of the event that last set [charging]
@@ -358,7 +366,7 @@ class DeviceAlerts {
     // A STALE chargingOff must not clear it: the strap replays old events, so a
     // chargingOff from a previous session can arrive while the band is genuinely
     // on the charger right now, and cancelling then would hide a card that is
-    // telling the truth. Unless it came after the plug-in that card is about:
+    // telling the truth. Unless it came after the newest plug-in we know of:
     // then it is that session's own removal, learnt late.
     //
     // The "already cancelled" latch is separate from [_wasCharging] on purpose.
@@ -366,11 +374,11 @@ class DeviceAlerts {
     // a stale chargingOff still has to update _wasCharging (it is the latest
     // known state), which consumes the transition, and the real removal that
     // follows would then find nothing to act on and leave the card stranded.
+    final newestOn = math.max(_onChargerAt, _lastAnnouncedEventTs ?? 0);
     final cancelChargingCard = charging == false &&
         !_cancelledForOff &&
         (!ChargeAlertPolicy.isStale(chargingTs, wallNowSec: nowSec) ||
-            (_lastAnnouncedEventTs != null &&
-                chargingTs! >= _lastAnnouncedEventTs!));
+            (newestOn > 0 && chargingTs! >= newestOn));
     if (cancelChargingCard) _cancelledForOff = true;
     // Any chargingOn — even one too stale to announce — means a card may exist
     // again, so the next removal must be free to clear it.
@@ -408,6 +416,7 @@ class DeviceAlerts {
     // Tracks the LATEST KNOWN charging state, including from events too stale to
     // announce — otherwise a stale on/off pair would leave us believing we are
     // still charging and swallow the next genuine plug-in as `alreadyCharging`.
+    final wasCharging = _wasCharging;
     if (charging != null) _wasCharging = charging;
 
     // A battery-only update carries no charging flag; the last known state
@@ -433,7 +442,7 @@ class DeviceAlerts {
         (timed
             ? flagSec > onBefore &&
                 BatteryPolicy.acceptsEventReading(chargingTs, nowSec)
-            : !_onCharger(nowSec));
+            : wasCharging != true && !_onCharger(nowSec));
     if (pluggedIn) {
       _onChargerAt = flagSec;
     } else if (charging == false &&
@@ -441,7 +450,11 @@ class DeviceAlerts {
         (timed ? flagSec > offBefore : onBefore >= offBefore)) {
       _offChargerAt = flagSec;
     }
-    final onCharger = charging == true || _onCharger(nowSec);
+    // Battery polls repeat the last flag, so past the expiry it says nothing
+    // new either.
+    final expired = _onChargerAt > 0 &&
+        nowSec - _onChargerAt > ChargeAlertPolicy.identityExpirySec;
+    final onCharger = _onCharger(nowSec) || (charging == true && !expired);
 
     // Low-battery hysteresis, per level, same precedence as before: a real
     // plug-in re-arms every level for the next drain, and a battery that
@@ -490,17 +503,18 @@ class DeviceAlerts {
     if (armedMask != armedBefore) {
       await _io(() => _store.writeInt(_kLowArmedMask, armedMask));
     }
+    // "Charge it" is wrong the moment the band is on the charger, whether or
+    // not this plug-in is news enough for its own card. Before the plug-in is
+    // recorded: if the process dies in between, its replay clears them.
+    if (pluggedIn || announce) {
+      await _io(() => _notes.cancel(NotificationService.idLowBattery));
+      await _io(() => _notes.cancel(NotificationService.idOvernightBattery));
+    }
     if (_onChargerAt != savedOn) {
       await _io(() => _store.writeInt(_kOnChargerAt, _onChargerAt));
     }
     if (_offChargerAt != savedOff) {
       await _io(() => _store.writeInt(_kOffChargerAt, _offChargerAt));
-    }
-    // "Charge it" is wrong the moment the band is on the charger, whether or
-    // not this plug-in is news enough for its own card.
-    if (pluggedIn || announce) {
-      await _io(() => _notes.cancel(NotificationService.idLowBattery));
-      await _io(() => _notes.cancel(NotificationService.idOvernightBattery));
     }
     if (cancelChargingCard) {
       await _io(() => _notes.cancel(NotificationService.idCharging));
