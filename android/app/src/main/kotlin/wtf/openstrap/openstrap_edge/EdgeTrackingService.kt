@@ -186,7 +186,6 @@ class EdgeTrackingService : Service() {
     override fun onCreate() {
         super.onCreate()
         running = true
-        createChannel()
     }
 
     override fun onDestroy() {
@@ -198,6 +197,9 @@ class EdgeTrackingService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // On every start, not in onCreate: creating it again is how Android takes
+        // the description in a newly chosen language.
+        createChannel()
         val notif = buildNotification()
         // Tri-state (see [locationSessionActive]): only an intent that actually
         // carries the extra may change the mode. A bare start() from CDM /

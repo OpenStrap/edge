@@ -53,6 +53,9 @@ void main() {
     expect(kt, contains('R.string.tracking_notification_text'));
     expect(kt, contains('R.string.tracking_channel_description'));
     expect(RegExp(r'(setContentText\(|description = )"').hasMatch(kt), isFalse);
+    // The channel follows a language change on the next start, like the text.
+    expect(kt.split('fun onStartCommand').last.split('buildNotification()').first,
+        contains('createChannel()'));
     expect(strings('values'), contains('tracking_notification_text'));
     expect(strings('values'), contains('tracking_channel_description'));
   });
