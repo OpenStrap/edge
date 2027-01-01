@@ -156,3 +156,10 @@ String? journalTagsOf(Object? tagsJson) {
           '$v',
   ].join('; ');
 }
+
+/// `LocalDb.recentDaytimeBeats`: the bundle's `daytime_beats`, as JSON text.
+String? daytimeBeatsOf(Object? payload) {
+  final (ok, doc) = _parse(payload);
+  final v = ok ? _lookup(doc, ['daytime_beats']).$2 : null;
+  return v == null ? null : jsonEncode(v);
+}

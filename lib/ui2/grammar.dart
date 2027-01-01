@@ -2042,6 +2042,9 @@ class MetricRow extends StatelessWidget {
   final String? status;
   final VoidCallback? onTap;
 
+  /// Drawn where the value goes, for a reading that is a level and not a number.
+  final Widget? figure;
+
   const MetricRow(
     this.icon,
     this.color,
@@ -2054,6 +2057,7 @@ class MetricRow extends StatelessWidget {
     this.rising = Rising.neither,
     this.status,
     this.onTap,
+    this.figure,
   });
 
   @override
@@ -2082,7 +2086,7 @@ class MetricRow extends StatelessWidget {
       maxLines: big ? null : 1,
       overflow: big ? null : TextOverflow.ellipsis,
     );
-    final amount = Row(
+    final amount = figure ?? Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,

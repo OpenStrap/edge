@@ -37,6 +37,7 @@ import '../compute/onehz_pipeline.dart'
     show kUnknownAbsenceNote, needInputNote, skinTempAbsentNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
+import '../compute/stress_day.dart';
 import '../compute/vendor_sleep.dart'
     show vendorHypnogram, vendorSleepMinutes, vendorStageMinutes;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
@@ -1916,6 +1917,51 @@ class LocalRepositoryImpl extends LocalRepository {
       'daytime_hrv': b['daytime_hrv'],
     };
   }
+
+  @override
+  Future<List<StressDay>> getDaytimeStress({int days = 1}) async {
+    final stored =
+        await LocalDb.recentDaytimeBeats(days + kStressBaselineDays);
+    // A day costs tens of ms (it reads its whole baseline), so five weeks are
+    // split over four isolates.
+    final parts = days < 8 ? 1 : 4;
+    final size = (days / parts).ceil();
+    final out = await Future.wait([
+      for (var end = days; end > 0; end -= size)
+        _stressPart(stored, _daysAgo(end - 1), _daysAgo(math.max(0, end - size))),
+    ]);
+    return [for (final part in out) ...part];
+  }
+
+  static Future<List<StressDay>> _stressPart(
+          List<(String, String?)> stored, String from, String to) =>
+      Isolate.run(() => stressDays(
+          [for (final d in stored) if (d.$1.compareTo(to) <= 0) d],
+          from: from));
+
+  static String _daysAgo(int n) {
+    final t = DateTime.now();
+    return dayLabelOf(DateTime(t.year, t.month, t.day - n));
+  }
+
+  @override
+  Future<List<StressNote>> getStressNotes({required int days}) async => [
+        for (final r in await LocalDb.stressNotesSince(_daysAgo(days - 1)))
+          StressNote((r['start_sec'] as num).toInt(), r['date'] as String,
+              mood: (r['mood'] as num?)?.toInt(),
+              tags: (jsonDecode(r['tags_json'] as String) as List)
+                  .whereType<String>()
+                  .toList()),
+      ];
+
+  @override
+  Future<void> putStressNote(StressNote note, {required int endSec}) =>
+      LocalDb.putStressNote(
+          startSec: note.startSec,
+          endSec: endSec,
+          date: note.day,
+          mood: note.mood,
+          tags: note.tags);
 
   @override
   Future<List<double>> sleepNightsBefore(String day, int n) =>

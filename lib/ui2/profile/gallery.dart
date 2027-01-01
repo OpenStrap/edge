@@ -46,6 +46,7 @@ import '../../data/med_store.dart';
 import '../../data/nutrition_store.dart';
 import '../../ai/nightly_sweep.dart' show SweepFinding;
 import '../../compute/findings.dart';
+import '../../compute/stress_day.dart' show StressDay, StressSlot;
 import '../../models/metric.dart';
 import '../../state/app_state.dart' show AppState;
 import '../../models/activity_suggestion.dart';
@@ -1977,6 +1978,14 @@ Map<String, Widget> _listCases() => {
           ],
         ),
       ),
+      'stress arcs': const Column(children: [
+        StressArc(StressSlot(20, -.8, 0)),
+        StressArc(StressSlot(20, 0, 0), half: false),
+        StressArc(null),
+      ]),
+      'active stress': const ActiveStressCard(
+          day: StressDay('2026-01-01', [StressSlot(20, -.8, 0)],
+              measured: true)),
       'legend': const Surface(
         child: Legend([
           ('Deep', C.indigo),

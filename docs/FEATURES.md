@@ -18,7 +18,7 @@ Everything below is computed and stored on your phone.
 
 ## Health
 
-Heart rate, HRV, sleep staging, recovery/readiness, strain, stress, an HRV spot-check,
+Heart rate, HRV, sleep staging, recovery/readiness, strain, overnight and daytime stress, an HRV spot-check,
 a VO2max estimate, and real-time breathing coherence.
 
 Strain is scored against your own quiet waking heart rate, not a population constant,

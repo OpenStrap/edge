@@ -582,7 +582,9 @@ dependencies:
       #
       # analytics main @ #181 merge (f2bb1ff): resting HR can skip readings with
       # no beats behind them, for kAlgoVersion 164.
-      ref: f2bb1ff18ddbc2f718b95238e76f6b823bd61242
+      #
+      # analytics main @ #182 merge (a0a938a): daytime stress, for kAlgoVersion 165.
+      ref: a0a938afaf2d7b126ef1d74db80534213e8713aa
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
