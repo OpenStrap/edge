@@ -80,8 +80,9 @@ BeatsData _night({List<double>? nn}) => BeatsData(
       deviceFamily: 'gen4',
     );
 
-Future<void> _pump(WidgetTester t, BeatsData d, {double scale = 1}) async {
-  t.view.physicalSize = Size(390 * 3, 6000 * 3 * scale);
+Future<void> _pump(WidgetTester t, BeatsData d,
+    {double scale = 1, double width = 390}) async {
+  t.view.physicalSize = Size(width * 3, 6000 * 3 * scale);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   await t.pumpWidget(MediaQuery(
@@ -325,6 +326,19 @@ void main() {
       isEmpty,
     );
   });
+
+  for (final (width, scale) in const [(360.0, 1.0), (360.0, 2.0)]) {
+    testWidgets('the scatter fills its frame at $width wide, ${scale}x text',
+        (t) async {
+      await _pump(t, _night(), width: width, scale: scale);
+      final size = t.getSize(find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is Poincare));
+      // The square is centred, so any extra height puts the labels off it.
+      expect(size.height, lessThanOrEqualTo(size.width + 1));
+      expect(size.height, greaterThan(size.width - 4));
+      expect(t.takeException(), isNull);
+    });
+  }
 
   // iOS reaches 3.1x effective and this screen is mostly long honest prose, so
   // it is the exact shape that overflows. Nothing here is in the gallery's

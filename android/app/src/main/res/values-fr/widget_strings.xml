@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">Récupération, effort et sommeil en un coup d\'œil.</string>
+    <string name="widget_vitals_label">Signes vitaux</string>
+    <string name="widget_vitals_description">Fréquence cardiaque au repos, VFC et sommeil par rapport à votre habitude.</string>
+    <string name="widget_battery_label">Batterie du bracelet</string>
+    <string name="widget_battery_description">Le niveau de batterie de votre bracelet en un coup d\'œil.</string>
+    <string name="widget_sleep_label">SOMMEIL</string>
+    <string name="widget_sleep_picker_label">Cette nuit</string>
+    <string name="widget_sleep_description">Combien de temps vous avez dormi, par rapport au besoin appris par l\'application.</string>
+    <string name="widget_overnight_label">Pendant la nuit</string>
+    <string name="widget_overnight_description">La VFC de cette nuit par rapport à votre propre référence, et la fréquence cardiaque au repos.</string>
+    <string name="widget_hrv_label">VFC</string>
+    <string name="widget_rhr_label">FC AU REPOS</string>
+    <string name="widget_recovery_label">RÉCUPÉRATION</string>
+    <string name="widget_strain_label">EFFORT</string>
+    <string name="widget_sleep_efficient">%1$d %% d\'efficacité</string>
+    <string name="widget_not_measured">Non mesuré</string>
+    <string name="widget_hrv_base">base %1$d ms</string>
+    <string name="widget_band">Bracelet</string>
+    <string name="widget_battery_never">Pas encore connecté</string>
+    <string name="widget_battery_last_known">dernière valeur</string>
+    <string name="widget_nodata_title">Aucune donnée récente</string>
+    <string name="widget_nodata_body">Ouvrez OpenStrap et synchronisez votre bracelet.</string>
+</resources>

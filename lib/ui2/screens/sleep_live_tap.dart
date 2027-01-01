@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -38,8 +40,12 @@ class SleepLiveTap extends StatefulWidget {
 
 class _SleepLiveTapState extends State<SleepLiveTap> {
   String? _note;
-  /// [_note] talks about the pending start, so it goes when the start does.
-  bool _noteNeedsStart = false;
+  /// True: [_note] talks about the pending start, so it goes when the start
+  /// does. False: it talks about a night already saved, so it goes when the
+  /// next start comes. Null: it stands either way.
+  bool? _noteNeedsStart;
+  /// Home is never disposed, so "Saved" has to end by itself.
+  Timer? _savedNoteTimer;
   bool _busy = false;
 
   @override
@@ -49,10 +55,17 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     context.read<AppState>().dropCommittedSleepLive();
   }
 
+  @override
+  void dispose() {
+    _savedNoteTimer?.cancel();
+    super.dispose();
+  }
+
   Future<void> _start(AppState app, AppLocalizations? l) async {
     final ok = await app.startSleepLive();
     if (!mounted) return;
-    _noteNeedsStart = false;
+    _savedNoteTimer?.cancel();
+    _noteNeedsStart = null;
     setState(() => _note = ok
         ? null
         : l?.sleepLiveStartFailed ??
@@ -60,7 +73,8 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
   }
 
   Future<void> _wake(AppState app, AppLocalizations? l) async {
-    setState(() => (_busy = true, _note = null, _noteNeedsStart = false));
+    _savedNoteTimer?.cancel();
+    setState(() => (_busy = true, _note = null, _noteNeedsStart = null));
     String? note;
     try {
       var r = await app.endSleepLive();
@@ -75,6 +89,11 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
       if (r == null) return;
       switch (r.verdict) {
         case LiveSleepVerdict.ok:
+          _noteNeedsStart = false;
+          if (mounted && !r.reanalysisFailed) {
+            _savedNoteTimer = Timer(LiveSleepPolicy.savedNoteFor,
+                () => setState(() => _note = null));
+          }
           note = r.reanalysisFailed
               ? l?.sleepDetailReanalyseFailed ??
                   'Your change is saved, but this night wasn’t updated. Open Analytics and tap Re-analyze everything.'
@@ -109,6 +128,7 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
           break; // answered above
       }
     } catch (_) {
+      _noteNeedsStart = null;
       note = l?.sleepLiveEndFailed ?? 'Couldn’t save this night. Try again.';
     } finally {
       if (mounted) setState(() => (_busy = false, _note = note));
@@ -148,7 +168,11 @@ class _SleepLiveTapState extends State<SleepLiveTap> {
     final start = c.select<AppState, int?>((a) => a.sleepLiveStart);
     final app = c.read<AppState>();
     final p = P.of(c);
-    final note = _noteNeedsStart && start == null ? null : _note;
+    // Dropped, not hidden: it must not come back with the next change.
+    if (_noteNeedsStart != null && _noteNeedsStart != (start != null)) {
+      _note = null;
+    }
+    final note = _note;
     if (start == null && widget.onlyInBed && note == null) {
       return const SizedBox.shrink();
     }

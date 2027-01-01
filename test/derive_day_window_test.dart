@@ -428,11 +428,36 @@ void main() {
     expect(await imp(2), 0, reason: 'an older shorter file never wins');
   });
 
+  test('a day imported before the profile is scored again once there is one',
+      () async {
+    const day = '2026-04-29';
+    final start = DateTime(2026, 4, 29, 9).millisecondsSinceEpoch ~/ 1000;
+    Future<int> imp(Profile profile) => DerivationEngine()
+        .deriveImportedDays(_synthDay(start, 6 * 3600), profile, {day});
+    const body = Profile(
+        ageYears: 40,
+        weightKg: 70,
+        heightCm: 175,
+        sex: 'm',
+        // No night in this fixture to read one from.
+        restingHrManual: 55);
+
+    expect(await imp(const Profile()), 1);
+    expect(await LocalDb.metricValueOn(day, 'calories'), isNull);
+    expect(await imp(const Profile()), 0, reason: 'still no profile');
+
+    expect(await imp(body), 1);
+    expect(await LocalDb.metricValueOn(day, 'calories'), isNotNull);
+    expect(await imp(body), 0, reason: 'scored once, then locked as before');
+  });
+
   test('a band-derived day never yields to an import', () {
     final row = {
       'payload_json': jsonEncode({'data_edge_sec': 100}),
     };
     expect(DerivationEngine.importReachesFurther(row, 200), isFalse);
+    expect(DerivationEngine.importReachesFurther(row, 200, hasProfile: true),
+        isFalse);
     row['payload_json'] =
         jsonEncode({'data_edge_sec': 100, 'import_snapshot': true});
     expect(DerivationEngine.importReachesFurther(row, 200), isTrue);

@@ -37,12 +37,13 @@ class OpenStrapBatteryWidgetProvider : HomeWidgetProvider() {
     ) {
         val w = StrapWidgets
         val pal = w.pal(prefs)
+        val text = w.localized(context)
 
         val pct = w.readInt(prefs, "batt_pct", -1)
         val charging = prefs.getBoolean("batt_charging", false)
         val at = w.readLong(prefs, "batt_at", 0)
         val rawName = (prefs.getString("batt_name", "") ?: "").trim()
-        val name = rawName.ifEmpty { "Band" }
+        val name = rawName.ifEmpty { text.getString(R.string.widget_band) }
         // Mute window is 24 h MINUS the render cadence: a re-render lands at
         // most ~6 h after the true 24 h line, and inside that gap a 24-30 h
         // old figure would otherwise still render as current. Stale must
@@ -72,8 +73,8 @@ class OpenStrapBatteryWidgetProvider : HomeWidgetProvider() {
         // Dimming alone does not SAY anything — a reading we can no longer
         // vouch for names itself, exactly as it does on iOS.
         val caption = when {
-            pct < 0 -> "Not connected yet"
-            stale -> "$name · last known"
+            pct < 0 -> text.getString(R.string.widget_battery_never)
+            stale -> "$name · ${text.getString(R.string.widget_battery_last_known)}"
             charging -> "⚡ $name"
             else -> name
         }

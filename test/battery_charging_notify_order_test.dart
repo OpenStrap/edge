@@ -15,7 +15,7 @@ typedef _Seen = ({double? pct, bool? charging, int? chargingTs});
 class _Sink implements DeviceAlertSink {
   final List<int> shown = [];
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
     shown.add(e.osId!);
     return true;
   }

@@ -10,10 +10,21 @@
 // opportunistically on the next foreground).
 
 import '../coach/coach_config.dart';
+import '../data/day_label.dart';
 import '../notify/notification_prefs.dart';
 import '../notify/notification_service.dart';
 import '../notify/tap_router.dart';
 import 'ai_prefs.dart';
+
+/// The log day today's journal slot asks about: with a day that ends after
+/// midnight, a 00:30 slot is still about yesterday. Not the log day of [now],
+/// or an entry at 00:10 would silence the coming evening's slot.
+String journalSlotLogDay(AiPrefs prefs, DateTime now, int rolloverMin,
+        {double? bedtimeMinOfDay}) =>
+    logDayLabel(
+        DateTime(now.year, now.month, now.day, 0,
+            prefs.resolvedJournalMin(bedtimeMinOfDay: bedtimeMinOfDay)),
+        rolloverMin);
 
 class AiReminderSlot {
   final int id;

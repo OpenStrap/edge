@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">Восстановление, нагрузка и сон с первого взгляда.</string>
+    <string name="widget_vitals_label">Показатели</string>
+    <string name="widget_vitals_description">Пульс в покое, ВСР и сон в сравнении с вашей нормой.</string>
+    <string name="widget_battery_label">Заряд браслета</string>
+    <string name="widget_battery_description">Заряд вашего браслета с первого взгляда.</string>
+    <string name="widget_sleep_label">СОН</string>
+    <string name="widget_sleep_picker_label">Прошлая ночь</string>
+    <string name="widget_sleep_description">Сколько вы спали в сравнении с потребностью, которую выучило приложение.</string>
+    <string name="widget_overnight_label">Ночью</string>
+    <string name="widget_overnight_description">ВСР прошлой ночи в сравнении с вашей базой и пульс в покое.</string>
+    <string name="widget_hrv_label">ВСР</string>
+    <string name="widget_rhr_label">ПУЛЬС В ПОКОЕ</string>
+    <string name="widget_recovery_label">ВОССТАНОВЛЕНИЕ</string>
+    <string name="widget_strain_label">НАГРУЗКА</string>
+    <string name="widget_sleep_efficient">Эффективность %1$d%%</string>
+    <string name="widget_not_measured">Не измерено</string>
+    <string name="widget_hrv_base">база %1$d ms</string>
+    <string name="widget_band">Браслет</string>
+    <string name="widget_battery_never">Ещё не подключён</string>
+    <string name="widget_battery_last_known">последнее значение</string>
+    <string name="widget_nodata_title">Нет свежих данных</string>
+    <string name="widget_nodata_body">Откройте OpenStrap и синхронизируйте браслет.</string>
+</resources>

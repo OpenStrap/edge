@@ -230,6 +230,12 @@ void main() {
     expect(deviceCategoryBlurb(null, kGarmin), isNot(contains('chest strap')));
   });
 
+  test('a Helio Strap is not described as a workout-only chest strap', () {
+    expect(deviceCategoryBlurb(null, kHelioStrap), contains('sleep'));
+    expect(deviceCategoryBlurb(null, kHelioStrap),
+        isNot(contains('chest strap')));
+  });
+
   testWidgets("the Ultrahuman blurb is localised like every other ring's",
       (t) async {
     late String blurb;

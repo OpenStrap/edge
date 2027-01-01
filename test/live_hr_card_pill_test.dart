@@ -42,5 +42,7 @@ void main() {
     // affordance's own semantic label is the specific, addressable marker.
     expect(find.text('LIVE'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Tap to switch device')), findsNothing);
+    // Let the one-shot stale check fire.
+    await t.pump(AppState.liveHrMaxAge + const Duration(seconds: 1));
   });
 }

@@ -41,6 +41,19 @@ void main() {
     }
   });
 
+  test('Thai reasons for a viewed day do not say tonight or today', () {
+    final th = lookupAppLocalizations(const Locale('th'));
+    for (final s in [
+      th.whySkinTempNotRecorded,
+      th.whyEnergyAboveCeiling,
+      th.whyHrvTooNoisy,
+      th.beatsBeatsGoneTitle,
+    ]) {
+      expect(s, isNot(contains('คืนนี้')));
+      expect(s, isNot(contains('วันนี้')));
+    }
+  });
+
   test('Thai plural and select messages render numbers and dynamic names', () {
     final th = lookupAppLocalizations(const Locale('th'));
     expect(th.localeName, 'th');

@@ -27,6 +27,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
+import '../data/step_calibration.dart';
 
 /// The `SourceTier` a wrist band sits on (the enum name in
 /// `ui2/profile/devices.dart` — measurement quality, which is the only thing
@@ -39,11 +40,17 @@ class PairedDevice {
   static const String _kSerial = 'paired_serial';
   static const String _kGeneration = 'paired_generation';
 
-  /// `[remoteId, wearing, wearing_set_ts]` of a forgotten band's explicit
-  /// wearing choice, or a restored one (remoteId `''`, any band). NOT cleared
-  /// by [clear]: forget-and-re-pair the same band (the usual BLE fix) must not
-  /// silently reset it to the wrist DEFAULT.
+  /// When the current band was paired (ms). The sync cursor survives a change
+  /// of band, so this is what tells a new band from one gone silent.
+  static const String kPairedAtMs = 'paired_at_ms';
+
+  /// One `[remoteId, wearing, wearing_set_ts]` after another, latest forgotten
+  /// band last: each forgotten band's wearing choice, or a restored one
+  /// (remoteId `''`, any band). NOT cleared by [clear]: forget-and-re-pair the
+  /// same band (the usual BLE fix) must not silently reset it to the wrist
+  /// DEFAULT, also when another band was paired in between.
   static const String _kWornOn = LocalDb.kPendingWornOnPref;
+  static const String _kBandSince = LocalDb.kBandSincePref;
 
   final String remoteId; // BLE remote id (iOS: per-install UUID; Android: MAC)
   final String? serial;
@@ -202,6 +209,30 @@ class PairedDevice {
       _kGeneration: prefs.getString(_kGeneration),
     };
     final worn = prefs.getStringList(_kWornOn);
+    final stash = _triples(worn);
+    final own = stash.where((t) => t[0] == remoteId).firstOrNull ??
+        stash.where((t) => t[0].isEmpty).firstOrNull;
+    final lastForgotten = stash.lastOrNull;
+    // The last band paired, which may have left no choice of its own.
+    final lastBand =
+        prefs.getStringList(_kBandSince)?.firstOrNull ?? lastForgotten?[0];
+    // A different band takes over, directly or after a forget (a forgotten
+    // band's choice is then still waiting in the prefs).
+    final replaces = !sameDevice &&
+        (knownRemoteId != null ||
+            (lastForgotten != null &&
+                lastForgotten[0].isNotEmpty &&
+                lastBand != remoteId));
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final forgotten = replaces && row == null ? lastForgotten : null;
+    final prevWearing = (row?['wearing'] as num?)?.toInt() ??
+        int.tryParse(forgotten?[1] ?? '');
+    final prevSetTs = (row?['wearing_set_ts'] as num?)?.toInt() ??
+        int.tryParse(forgotten?[2] ?? '');
+    // Days before a change of location must stay refused; a band worn where
+    // the old one was changes nothing, so its stamp is kept.
+    int? stampFor(int wearing) =>
+        prevWearing == null || prevWearing == wearing ? prevSetTs : nowSec;
 
     Future<bool> putString(String key, String? value) =>
         value == null ? prefs.remove(key) : prefs.setString(key, value);
@@ -234,20 +265,37 @@ class PairedDevice {
           clearAdapterId: !sameDevice,
           executor: txn,
         );
-        if (worn != null &&
-            worn.length == 3 &&
-            (worn[0] == remoteId || worn[0].isEmpty)) {
-          final w = int.tryParse(worn[1]);
-          final ts = int.tryParse(worn[2]);
+        // Nor where it was worn. Before the adoption below, which only fills
+        // a row that has no choice of its own.
+        if (replaces) {
+          await txn.update(
+            'device',
+            {
+              'wearing': Wearing.wrist,
+              'wearing_set_ts': own != null ? null : stampFor(Wearing.wrist),
+            },
+            where: 'id = ?',
+            whereArgs: [LocalDb.kPrimaryDeviceId],
+          );
+        }
+        if (own != null) {
+          final w = int.tryParse(own[1]);
+          final ts = int.tryParse(own[2]);
           if (w != null && ts != null) {
             await LocalDb.adoptDeviceWearing(
               w,
-              ts,
+              replaces ? stampFor(w) ?? ts : ts,
               LocalDb.kPrimaryDeviceId,
               txn,
             );
           }
-          await requireWrite(prefs.remove(_kWornOn));
+          final rest = [
+            for (final t in stash)
+              if (t[0] != remoteId && t[0].isNotEmpty) ...t,
+          ];
+          await requireWrite(rest.isEmpty
+              ? prefs.remove(_kWornOn)
+              : prefs.setStringList(_kWornOn, rest));
         }
         await requireWrite(putString(_kSerial, clean)); // never persist junk
         if (gen != null) {
@@ -275,7 +323,27 @@ class PairedDevice {
         Error.throwWithStackTrace(error, stack);
       }
     }
+    if (prefs.getStringList(_kBandSince)?.first != remoteId) {
+      try {
+        // First sighting of the band already paired (or of any band) has no
+        // earlier band to cut off.
+        final first = !prefs.containsKey(_kBandSince) &&
+            (sameDevice || knownRemoteId == null);
+        await prefs.setStringList(
+            _kBandSince, [remoteId, first ? '0' : '$nowSec']);
+      } catch (_) {/* the pairing itself is saved */}
+    }
+    if (!sameDevice) {
+      try {
+        await prefs.setInt(kPairedAtMs, DateTime.now().millisecondsSinceEpoch);
+      } catch (_) {/* the pairing itself is saved */}
+    }
   }
+
+  static List<List<String>> _triples(List<String>? worn) => [
+        for (var i = 0; i + 3 <= (worn?.length ?? 0); i += 3)
+          worn!.sublist(i, i + 3),
+      ];
 
   /// Forget the primary band. BOTH copies, or the mirror puts it straight back
   /// on the next launch — and the measurements it wrote are untouched, which is
@@ -294,14 +362,19 @@ class PairedDevice {
     final w = row?['wearing'];
     final ts = row?['wearing_set_ts'];
     if (rid != null && w is num && ts is num) {
-      await prefs.setStringList(
-        _kWornOn,
-        [rid, '${w.toInt()}', '${ts.toInt()}'],
-      );
+      await prefs.setStringList(_kWornOn, [
+        for (final t in _triples(prefs.getStringList(_kWornOn)))
+          if (t[0] != rid) ...t,
+        rid, '${w.toInt()}', '${ts.toInt()}',
+      ]);
+    }
+    if (rid != null && !prefs.containsKey(_kBandSince)) {
+      await prefs.setStringList(_kBandSince, [rid, '0']);
     }
     await prefs.remove(_kRemoteId);
     await prefs.remove(_kSerial);
     await prefs.remove(_kGeneration);
+    await prefs.remove(kPairedAtMs);
   }
 }
 

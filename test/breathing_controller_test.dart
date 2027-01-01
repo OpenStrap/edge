@@ -288,6 +288,38 @@ void main() {
     });
   });
 
+  test('a result from the previous session is not written into the next one',
+      () async {
+    final repo = BreathRepo();
+    var clock = DateTime.utc(2026, 10, 5, 8);
+    final controller = BreathingController(
+      isConnected: () => true,
+      repo: () => repo,
+      reconcileLiveStreams: () async {},
+      nudgeLive: () {},
+      buzzPattern: (_) async {},
+      notify: () {},
+      now: () => clock,
+    );
+    final probe = TimerProbe();
+    await probe.run(() async {
+      await controller.startBreathingSession();
+      controller.tapFrame(hr28Frame());
+      repo.gate = Completer<void>();
+      probe.active(kBreathRecompute).single.fire();
+      await until(() => repo.coherenceCalls.isNotEmpty);
+
+      clock = clock.add(const Duration(seconds: 30));
+      await controller.stopBreathingSession();
+      await controller.startBreathingSession();
+      repo.gate!.complete();
+      await settleMs(20);
+      expect(controller.breathingResult, isNull);
+      expect(spies.breathingMethods, isNot(contains('update')));
+      await controller.stopBreathingSession();
+    });
+  });
+
   test('a result that lands after dispose is still accepted, the Live '
       'Activity hears it, and the guarded host notify swallows the tick',
       () async {

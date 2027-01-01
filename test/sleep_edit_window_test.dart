@@ -43,6 +43,14 @@ void main() {
     expect(off, DateTime(2026, 8, 19, 7, 0));
   });
 
+  test('an untouched wake a day late lands on the first morning', () {
+    final onset = DateTime(2026, 8, 17, 23);
+    final (on, off) = correctedSleepWindow(onset, DateTime(2026, 8, 19, 7),
+        const TimeOfDay(hour: 23, minute: 0), seven);
+    expect(on, onset);
+    expect(off, DateTime(2026, 8, 18, 7));
+  });
+
   // "I was asleep" has no measured night to be near: the window ends on the
   // opened day, or it would replace the day before's night.
   test('a typed window always ends on the opened day', () {

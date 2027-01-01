@@ -562,7 +562,8 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   Widget _prediction(BuildContext c, P p, CycleData d) {
     final l = AppLocalizations.of(c);
     final from = d.predictedFrom, to = d.predictedTo;
-    final ranged = from != null && to != null;
+    // Identical gaps have no spread, so both ends are the same day.
+    final ranged = from != null && to != null && from != to;
     final due = _parse(d.predictedNext!);
     final headline = ranged
         ? '${_short(from, l)} – ${_short(to, l)}'
@@ -610,6 +611,9 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
       final days = d.daysUntilNext?.round();
       return '${_lead(l, days)}${l?.cycleFromOneMeasuredGap ?? 'from your one measured gap, which cannot show how '
           'much your own cycle varies'}';
+    }
+    if (d.predictedFrom == d.predictedTo) {
+      return _lead(l, d.daysUntilNext?.round()).replaceFirst(RegExp(r' · $'), '');
     }
     // Offsets off the SAME `days_until_next` the point case uses, never a
     // second read of the clock: the repo already resolved "today" once, and a
@@ -770,10 +774,7 @@ class _CycleTabState extends State<CycleTab> with RevisionReload {
   /// is under two complete cycles, and a shape drawn on one is a shape drawn on
   /// nothing.
   _Shape? _symptomShape(CycleData d) {
-    final starts = <DateTime>[
-      for (final l in d.logs)
-        if (l['kind'] == 'start') ?_parse(l['date'] as String? ?? ''),
-    ]..sort();
+    final starts = startDates(d);
     if (starts.length < 3) return null;
 
     final daysByWeek = List<int>.filled(4, 0);
@@ -951,11 +952,18 @@ int _completedCycles(CycleData d) {
   return n <= 1 ? 0 : n - 1;
 }
 
-/// Every logged start, oldest first.
-List<DateTime> startDates(CycleData d) => <DateTime>[
-  for (final l in d.logs)
-    if (l['kind'] == 'start') ?_parse(l['date'] as String? ?? ''),
-]..sort();
+/// Every logged start, oldest first. A start dated after today is a mistyped
+/// date, not a period that happened; `getCycle` leaves it out of `cycle_index`
+/// too, and the two have to agree.
+List<DateTime> startDates(CycleData d) {
+  final today = todayLabel();
+  return <DateTime>[
+    for (final l in d.logs)
+      if (l['kind'] == 'start' &&
+          (l['date'] as String? ?? '').compareTo(today) <= 0)
+        ?_parse(l['date'] as String? ?? ''),
+  ]..sort();
+}
 
 /// Consecutive gaps between logged starts, in days, oldest first.
 List<int> cycleGaps(List<DateTime> s) => [
@@ -1516,10 +1524,9 @@ String _mdcNote(
                 'that are not separated. The biggest gap here is $s.');
 }
 
-/// A z with its sign always printed — "0.3" and "−0.3" are different findings
+/// A difference with its sign printed — "0.3" and "−0.3" are different findings
 /// and a bare number reads as the first one.
-String _signed(double z, int dp) =>
-    '${z < 0 ? '−' : '+'}${_dec(z.abs(), dp)}';
+String _signed(double z, int dp) => signed(z, _dec(z.abs(), dp));
 
 String _dec(double v, int dp) => NumberFormat.decimalPatternDigits(
   locale: LocaleController.displayLanguageCode,

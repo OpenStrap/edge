@@ -96,6 +96,13 @@ object CompanionBridge {
     @Volatile
     var currentActivity: Activity? = null
 
+    /**
+     * Whether Dart wants the display held on. The flag itself lives on one window, and
+     * the engine outlives the Activity, so MainActivity puts it back on a new one.
+     */
+    @Volatile
+    var keepScreenOn: Boolean = false
+
     private val pending = PendingAssociations()
 
     private fun manager(context: Context): CompanionDeviceManager? =

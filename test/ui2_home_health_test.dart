@@ -579,6 +579,8 @@ void main() {
             row('water_ml', 'Water', 'ml', 0.004),
             row('screens_min', 'Screens before bed', 'min', -0.1),
             row('custom_magnesium', 'Magnesium', 'mg', -0.02),
+            row('custom_juice', 'Juice', 'glass', 2),
+            row('custom_tea', 'Tea', 'cups', 2),
           ],
           weekday: const {},
         ),
@@ -598,6 +600,9 @@ void main() {
             'you logged Magnesium, more of it went with lower HRV'),
         findsOneWidget);
     expect(find.textContaining('0.0 ms'), findsNothing);
+    // A plural is made singular, the user's own singular is left alone.
+    expect(find.textContaining(RegExp(r'higher per glass\b')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'higher per cup\b')), findsOneWidget);
   });
 
   // ── WH-06 ────────────────────────────────────────────────────────────────

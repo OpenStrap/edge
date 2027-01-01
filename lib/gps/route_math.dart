@@ -76,10 +76,13 @@ double haversineMeters(double lat1, double lng1, double lat2, double lng2) =>
 /// Total path length in metres over an ordered list of route points.
 /// Implausible segments (a teleport across a recording gap — see
 /// [isImplausibleSegment]) are treated as SEGMENT BREAKS and contribute no
-/// distance, so a signal gap can't inflate the total.
-double totalDistanceMeters(List<RoutePoint> pts) {
+/// distance, so a signal gap can't inflate the total. [breakBefore] is as for
+/// [computeSplits].
+double totalDistanceMeters(List<RoutePoint> pts,
+    {Set<int> breakBefore = const {}}) {
   var sum = 0.0;
   for (var i = 1; i < pts.length; i++) {
+    if (breakBefore.contains(i)) continue;
     final m = haversineMeters(
         pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
     if (isImplausibleSegment(m, pts[i].tsMs - pts[i - 1].tsMs)) continue;
@@ -387,4 +390,33 @@ HrWindowStats? hrStatsInWindow(
   }
   if (n == 0) return null;
   return HrWindowStats(sum / n, seen.length / nBins);
+}
+
+/// [points] clipped to their session row's CURRENT window, or null when fewer
+/// than two remain.
+///
+/// A route point outside its session's window is not part of that session:
+/// retiming a run that was stopped late keeps every stored fix, so the
+/// distance and splits would otherwise describe the original recording.
+/// Widening cannot conjure GPS that was never recorded, so the route simply
+/// stays as long as it is. A row with no valid end clips nothing.
+///
+/// [padSec]: GPS fixes are millisecond-stamped while the window is whole
+/// seconds, so the very first and last fix can land a hair outside it.
+List<RoutePoint>? clipRouteToSession(
+  List<RoutePoint> points,
+  Map<String, Object?>? session, {
+  int padSec = 5,
+}) {
+  final startTs = (session?['start_ts'] as num?)?.toInt();
+  final endTs = (session?['end_ts'] as num?)?.toInt();
+  if (startTs != null && endTs != null && endTs > startTs) {
+    final lo = (startTs - padSec) * 1000;
+    final hi = (endTs + padSec) * 1000;
+    points = [
+      for (final p in points)
+        if (p.tsMs >= lo && p.tsMs <= hi) p,
+    ];
+  }
+  return points.length < 2 ? null : points;
 }

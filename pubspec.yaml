@@ -576,7 +576,13 @@ dependencies:
       # fixes above are now in main. Adds long workouts kept when the wrist
       # moves (#162), and brings #145, #151 and #159, which do move stored
       # numbers: see kAlgoVersion 160.
-      ref: 12fbd0e54565ac365106a3528da03f4e13d78d13
+      #
+      # analytics main @ #175 merge (75219ea): wrist motion can confirm the
+      # breathing on a night the RMSSD jitter gate refused, for kAlgoVersion 162.
+      #
+      # analytics main @ #181 merge (f2bb1ff): resting HR can skip readings with
+      # no beats behind them, for kAlgoVersion 164.
+      ref: f2bb1ff18ddbc2f718b95238e76f6b823bd61242
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

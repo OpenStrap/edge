@@ -449,10 +449,10 @@ class WrapYear {
   Night? get firstNight =>
       sleep.isEmpty ? null : _night((sleep.keys.toList()..sort()).first);
 
-  /// The evening a night began: its day is the one it ended on.
-  static DateTime eveningOf(Night n) => n.from != null && n.from! < 720
-      ? n.day
-      : DateTime(n.day.year, n.day.month, n.day.day - 1);
+  /// The evening before a night, also when sleep came after midnight: its day
+  /// is the one it ended on.
+  static DateTime eveningOf(Night n) =>
+      DateTime(n.day.year, n.day.month, n.day.day - 1);
 
   /// The usual time of falling asleep in minutes past midnight, give or take
   /// how much, and each month's own; when they keep one.
