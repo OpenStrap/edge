@@ -275,7 +275,7 @@ void main() {
       await _live('w4-tallyrow', ageSec: 7 * 3600);
       await LocalDb.saveLiveWorkoutTally({
         'workout_id': 'w4-tallyrow',
-        'updated_ts': DateTime.now().millisecondsSinceEpoch,
+        'updated_ts': DateTime.now().millisecondsSinceEpoch - 23400000,
         'per_minute_hr': jsonEncode(<double>[]),
         'zone_seconds': jsonEncode(List<double>.filled(6, 0)),
         'seconds_by_bpm': jsonEncode(<String, double>{}),
@@ -285,6 +285,25 @@ void main() {
       await app.debugReconcileOrphanedLiveWorkout();
       await settleMs(100);
       expect(await LocalDb.liveWorkoutTally('w4-tallyrow'), isNull);
+      await finish(app);
+    });
+
+    test('a row past the ceiling that ticked moments ago is resumed, with '
+        'its tally', () async {
+      await _live('w4-long', ageSec: 7 * 3600);
+      await LocalDb.saveLiveWorkoutTally({
+        'workout_id': 'w4-long',
+        'updated_ts': DateTime.now().millisecondsSinceEpoch - 60000,
+        'per_minute_hr': jsonEncode(<double>[]),
+        'zone_seconds': jsonEncode(List<double>.filled(6, 0)),
+        'seconds_by_bpm': jsonEncode(<String, double>{}),
+        'max_hr_seen': 151,
+      });
+      final app = AppState.forTesting();
+      await app.debugReconcileOrphanedLiveWorkout();
+      expect(app.activeWorkout?.workoutId, 'w4-long');
+      expect(app.activeWorkout?.maxHrSeen, 151);
+      expect((await sessionRow('w4-long'))!['status'], 'live');
       await finish(app);
     });
 

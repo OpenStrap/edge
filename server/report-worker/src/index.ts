@@ -307,12 +307,17 @@ export async function cleanup(env: Env, now = new Date()): Promise<{ blobs: numb
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const p = url.pathname;
     try {
       if (p === "/v1/health" && req.method === "GET") return json({ ok: true });
-      if (p === "/v1/reports" && req.method === "POST") return await postReport(req, env);
+      if (p === "/v1/reports" && req.method === "POST") {
+        const done = postReport(req, env);
+        // A client disconnect cancels the request's own work, and with it the undo of a failed upload.
+        ctx.waitUntil(done.catch(() => {}));
+        return await done;
+      }
       const d = p.match(/^\/v1\/reports\/(OS-[0-9A-Z]{6})$/);
       if (d && req.method === "DELETE") return await deleteReport(req, env, d[1]);
       if (p.startsWith("/v1/admin/") && req.method === "GET") return await admin(req, env, url);

@@ -254,9 +254,9 @@ class _GhostLiveState extends _GhostRead<GhostLive, GhostTrack?> {
   );
 }
 
-/// How a race keeps going while its screen is minimised: the race and buzz
-/// state live in [_keeps] under [key], and a one-second timer carries on
-/// from [elapsedSec] (null = the session is over) and [fix].
+/// How a race keeps going while its screen is minimised or the phone is
+/// locked: the race and buzz state live in [_keeps] under [key], and a
+/// one-second timer carries on from [elapsedSec] (null = the session is over) and [fix].
 class GhostKeep {
   final String key;
   final int? Function() elapsedSec;
@@ -275,6 +275,24 @@ class _Keep {
 }
 
 final Map<String, _Keep> _keeps = {};
+
+/// One tick of a race with no panel being drawn.
+void _keepRacing(Timer t, _Keep k, GhostKeep keep,
+    Future<void> Function()? buzz, bool on) {
+  final e = keep.elapsedSec();
+  if (e == null) {
+    t.cancel();
+    _keeps.remove(keep.key);
+    return;
+  }
+  if (keep.paused?.call() ?? false) return;
+  final f = keep.fix();
+  final r = k.race.update(e * 1000, lat: f?.latitude, lng: f?.longitude);
+  if (on && k.policy.shouldBuzz(r, e * 1000)) {
+    HapticFeedback.mediumImpact();
+    if (buzz != null) unawaited(buzz().catchError((_) {}));
+  }
+}
 
 /// The live gap, the mini route and the finish moment. Takes the race clock
 /// and the latest fix; owns the race state, the trail and the buzz debounce.
@@ -318,31 +336,28 @@ class _GhostPanelState extends State<GhostPanel> {
   void initState() {
     super.initState();
     _k.timer?.cancel();
-    _k.timer = null;
+    // No frame is drawn while the phone is locked, so didUpdateWidget stops
+    // with it and this timer runs the race until frames are back.
+    _k.timer = widget.keep == null
+        ? null
+        : Timer.periodic(Motion.tick, (t) {
+            final keep = widget.keep;
+            if (keep == null || WidgetsBinding.instance.framesEnabled) return;
+            _keepRacing(t, _k, keep, widget.buzz, widget.buzzOn);
+          });
     _r = _step();
   }
 
   @override
   void dispose() {
     final keep = widget.keep;
+    _k.timer?.cancel();
     // Minimised, not finished: carry on buzzing from the session clock.
     if (keep != null && keep.elapsedSec() != null) {
       final buzz = widget.buzz, on = widget.buzzOn;
-      _k.timer = Timer.periodic(Motion.tick, (t) {
-        final e = keep.elapsedSec();
-        if (e == null) {
-          t.cancel();
-          _keeps.remove(keep.key);
-          return;
-        }
-        if (keep.paused?.call() ?? false) return;
-        final f = keep.fix();
-        final r = _k.race.update(e * 1000, lat: f?.latitude, lng: f?.longitude);
-        if (on && _k.policy.shouldBuzz(r, e * 1000)) {
-          HapticFeedback.mediumImpact();
-          if (buzz != null) unawaited(buzz().catchError((_) {}));
-        }
-      });
+      final k = _k;
+      k.timer = Timer.periodic(
+          Motion.tick, (t) => _keepRacing(t, k, keep, buzz, on));
     } else if (keep != null) {
       _keeps.remove(keep.key);
     }

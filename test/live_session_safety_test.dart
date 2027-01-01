@@ -48,6 +48,21 @@ void main() {
     expect((b.round, b.work, b.left), (2, true, 30));
   });
 
+  test('one callback after a suspend runs every missed second', () {
+    final e = IntervalEngine(workSec: 45, restSec: 30, rounds: 8)
+      ..restore(null, elapsed: 0);
+    expect(e.advance(120, 1), isFalse);
+    expect(e.left, 44);
+    expect(e.advance(150, 300), isTrue);
+    expect((e.round, e.work, e.left), (5, true, 45));
+    expect(e.done, hasLength(4));
+    // The missed seconds had no reading.
+    expect(e.done[1].avgHr, isNull);
+    // A clock that has not moved still gets its normal tick.
+    expect(e.advance(null, 300), isFalse);
+    expect(e.left, 44);
+  });
+
   testWidgets('finish asks first, and keep going keeps the session', (t) async {
     var finished = 0;
     await _pump(

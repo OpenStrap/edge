@@ -5,6 +5,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:openstrap_edge/coach/coach_actions.dart';
 import 'package:openstrap_edge/data/med_store.dart';
 
 void main() {
@@ -51,6 +52,18 @@ void main() {
     expect(after.createdAt, before.createdAt);
   });
 
+  test('the coach adding a dose does not rename the medication', () async {
+    await MedDb.addScheduledTime(db, 'Vitamin D', const MedSchedule(480, []));
+    for (final (name, time) in [('vitamin d', '20:00'), ('Vitamin-D', '21:00')]) {
+      final out = await CoachActions.addMedication(
+          db, {'name': name, 'time': time});
+      expect(out, contains('"name":"Vitamin D"'));
+    }
+    final med = (await MedDb.defs(db, activeOnly: false)).single;
+    expect(med.label, 'Vitamin D');
+    expect([for (final s in med.schedule) s.minuteOfDay], [480, 1200, 1260]);
+  });
+
   test(
     'the same time of day again takes the new days, not a duplicate',
     () async {
@@ -65,6 +78,20 @@ void main() {
       expect(d.schedule.single.days, [1, 4]);
     },
   );
+
+  test('the coach changing a muted time leaves it muted', () async {
+    await MedDb.addScheduledTime(
+        db, 'Vitamin D', const MedSchedule(480, [], remind: false));
+    await CoachActions.addMedication(db, {
+      'name': 'Vitamin D',
+      'time': '08:00',
+      'weekdays': [1, 2, 3, 4, 5],
+    });
+    await CoachActions.addMedication(db, {'name': 'Vitamin D', 'time': '20:00'});
+    final s = (await MedDb.defs(db)).single.schedule;
+    expect(s.first.days, [1, 2, 3, 4, 5]);
+    expect([for (final e in s) e.remind], [false, true]);
+  });
 
   test('a legacy key is matched by label instead of duplicated', () async {
     await MedDb.putDef(

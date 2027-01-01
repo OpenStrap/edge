@@ -42,6 +42,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../../state/prefs.dart';
+import '../../sync/reset_gate.dart';
 import '../theme.dart';
 
 /// Required on any card that draws [buildRouteMosaic]'s output.
@@ -160,10 +161,24 @@ class RouteMosaic {
   // arithmetic lands 2.5e-8 the wrong side of zero, which is right to eight
   // decimal places and still a negative tile row.
   return (
-    x: (lng.clamp(-180.0, 180.0) + 180) / 360 * n,
+    // Up to 540: a route over the dateline is unrolled past 180 ([unrollLng]).
+    x: (lng.clamp(-180.0, 540.0) + 180) / 360 * n,
     y: ((1 - math.log(math.tan(rad) + 1 / math.cos(rad)) / math.pi) / 2 * n)
         .clamp(0.0, n),
   );
+}
+
+/// A route that crosses the antimeridian has longitudes near both -180 and
+/// 180, which reads as a world-wide extent. For those, western longitudes are
+/// moved past 180 so the route is contiguous. Any other route is unchanged.
+double Function(double) unrollLng(Iterable<double> lngs) {
+  var lo = 180.0, hi = -180.0;
+  for (final x in lngs) {
+    if (x < lo) lo = x;
+    if (x > hi) hi = x;
+  }
+  if (hi - lo <= 180) return (x) => x;
+  return (x) => x < 0 ? x + 360 : x;
 }
 
 /// The input luma window that gets stretched across [bg] → [ink].
@@ -235,7 +250,19 @@ void resetTileCache() {
 }
 
 @visibleForTesting
-Future<File?> tileCacheFile(int z, int x, int y) => _cacheFile(z, x, y);
+Future<File?> tileCacheFile(int z, int x, int y, {int? resetGen}) =>
+    _cacheFile(z, x, y, resetGen: resetGen);
+
+/// Delete every cached tile, for "Delete everything": which tiles are here says
+/// where the routes were. Best effort. The next tile makes the folder again.
+Future<void> clearTileCache() async {
+  _cacheDir = null;
+  _cleanup = null;
+  try {
+    final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles');
+    if (d.existsSync()) await d.delete(recursive: true);
+  } catch (_) {}
+}
 
 // Drop tiles cached before the `carto_` prefix; nothing reads them now.
 Future<void> _dropOldTiles(Directory d) async {
@@ -248,11 +275,13 @@ Future<void> _dropOldTiles(Directory d) async {
   }
 }
 
-Future<File?> _cacheFile(int z, int x, int y) async {
+Future<File?> _cacheFile(int z, int x, int y, {int? resetGen}) async {
   try {
     if (_cacheDir == null) {
-      final d = Directory('${(await getTemporaryDirectory()).path}/osm_tiles')
-        ..createSync(recursive: true);
+      final tmp = await getTemporaryDirectory();
+      // "Delete everything" ran meanwhile: don't make the folder again.
+      if (resetGen != null && ResetGate.changedSince(resetGen)) return null;
+      final d = Directory('${tmp.path}/osm_tiles')..createSync(recursive: true);
       // Set before the cleanup and don't wait on it, so a second caller
       // doesn't rescan and the first tile isn't held up.
       if (_cacheDir == null) {
@@ -270,8 +299,10 @@ Future<File?> _cacheFile(int z, int x, int y) async {
   }
 }
 
-Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
-  final f = await _cacheFile(z, x, y);
+Future<ui.Image?> _tile(
+    int z, int x, int y, http.Client client, int resetGen) async {
+  final f = await _cacheFile(z, x, y, resetGen: resetGen);
+  if (ResetGate.changedSince(resetGen)) return null;
   try {
     if (f != null && f.existsSync() && f.lengthSync() > 0) {
       return await decodeImageFromList(f.readAsBytesSync());
@@ -285,6 +316,7 @@ Future<ui.Image?> _tile(int z, int x, int y, http.Client client) async {
             headers: const {'User-Agent': kTileUserAgent})
         .timeout(Motion.tick * 8);
     if (res.statusCode != 200 || res.bodyBytes.isEmpty) return null;
+    if (ResetGate.changedSince(resetGen)) return null;
     try {
       f?.writeAsBytesSync(res.bodyBytes);
     } catch (_) {/* cache is best-effort */}
@@ -393,10 +425,13 @@ Future<RouteMosaic?> buildRouteMosaic(
   // the user has said it may.
   if (!mapTilesAllowed) return null;
   if (geo.length < 2 || width <= 0 || height <= 0) return null;
+  final resetGen = ResetGate.generation;
 
-  var loLat = geo.first.$1, hiLat = loLat;
-  var loLng = geo.first.$2, hiLng = loLng;
-  for (final (lat, lng) in geo) {
+  final unroll = unrollLng(geo.map((g) => g.$2));
+  final pts = [for (final (lat, lng) in geo) (lat, unroll(lng))];
+  var loLat = pts.first.$1, hiLat = loLat;
+  var loLng = pts.first.$2, hiLng = loLng;
+  for (final (lat, lng) in pts) {
     if (lat.isNaN || lng.isNaN) return null;
     loLat = math.min(loLat, lat);
     hiLat = math.max(hiLat, lat);
@@ -436,13 +471,17 @@ Future<RouteMosaic?> buildRouteMosaic(
     // [_maxParallel] at a time, and stop at the first failure: the card needs
     // every tile, so there is nothing to gain from asking for the rest.
     // Consent is re-read per batch: switching the map off mid-fetch stops the
-    // requests, and the incomplete mosaic is dropped below.
+    // requests, and the incomplete mosaic is dropped below. So does "Delete
+    // everything": a later batch would make the deleted tile folder again.
     for (var i = 0;
-        i < want.length && !missing && mapTilesAllowed;
+        i < want.length &&
+            !missing &&
+            mapTilesAllowed &&
+            !ResetGate.changedSince(resetGen);
         i += _maxParallel) {
       await Future.wait([
         for (final (x, y) in want.skip(i).take(_maxParallel))
-          _tile(z, (x % n + n) % n, y, client).then((img) {
+          _tile(z, (x % n + n) % n, y, client, resetGen).then((img) {
             if (img == null) {
               missing = true;
             } else {
@@ -498,7 +537,7 @@ Future<RouteMosaic?> buildRouteMosaic(
   return RouteMosaic(
     image,
     [
-      for (final (lat, lng) in geo)
+      for (final (lat, lng) in pts)
         () {
           final p = tileXY(lat, lng, z);
           return Offset(

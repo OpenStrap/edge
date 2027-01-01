@@ -152,7 +152,8 @@ class _JournalComposeState extends State<_JournalEditor> {
       } else {
         _values[key] = JournalMetricValue(
           v,
-          atMinuteOfDay: _values[key]?.atMinuteOfDay,
+          // No dose, no time: the row hides the time at zero.
+          atMinuteOfDay: v > 0 ? _values[key]?.atMinuteOfDay : null,
         );
       }
     });
@@ -293,7 +294,15 @@ class _JournalComposeState extends State<_JournalEditor> {
     // the screen mid-save must not leave the stale nudge armed.
     unawaited(app.refreshAiReminders());
     if (!mounted) return;
-    Navigator.of(context).pop(true);
+    // Back is allowed mid-save, and this State outlives its route by the exit
+    // transition: a plain pop then takes the screen underneath.
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive) return;
+    if (route.isCurrent) {
+      Navigator.of(context).pop(true);
+    } else {
+      Navigator.of(context).removeRoute(route, true);
+    }
   }
 
   Future<void> _write(LocalRepository repo) async {
@@ -765,6 +774,12 @@ class FieldStepper extends StatelessWidget {
             enabled: v != null,
             onTap: () {
               final next = (v ?? 0) - spec.step;
+              // A 1-5 rating has no zero, so stepping under 1 clears it. A
+              // yes/no habit is a rating with max 1, where 0 is an answer.
+              if (spec.isRating && spec.max > 1 && next < 1) {
+                onChanged(null);
+                return;
+              }
               onChanged(next <= 0 ? (v == 0 ? null : 0) : next);
             },
           ),

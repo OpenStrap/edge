@@ -92,19 +92,16 @@ class CorosLink {
   /// does not connect, whatever its `_deviceId` says.
   int _forgets = 0;
 
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// Connect to the paired watch, hold the session for [_sessionWindow],
   /// disconnect.
   ///
   /// Returns false when nothing is paired or the connect failed. SERIALISED:
-  /// a second call while one is in flight is a no-op rather than a second
-  /// radio session over the same peripheral.
-  Future<bool> sync() {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync().whenComplete(() => _busy = false);
-  }
+  /// a second call while one is in flight shares its answer rather than
+  /// opening a second radio session over the same peripheral.
+  Future<bool> sync() =>
+      _inflight ??= _sync().whenComplete(() => _inflight = null);
 
   Future<bool> _sync() async {
     // Read before the first await: a "delete everything" that lands while

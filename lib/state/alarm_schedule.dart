@@ -18,6 +18,11 @@ import '../data/day_label.dart' show dayLabelOf;
 /// The physical band that received the persisted SET_ALARM.
 const kAlarmRemoteId = 'alarm_remote_id';
 
+/// `alarm_resend_epoch` is an armed epoch whose cancel the band never answered:
+/// it may or may not still hold it, so the next connect sends the alarm again.
+bool alarmNeedsResend(SharedPreferences prefs, int? armedEpoch) =>
+    armedEpoch != null && prefs.getInt('alarm_resend_epoch') == armedEpoch;
+
 /// CLAIM(alarm-band-ownership): a tagged arm is usable only by its band.
 /// Legacy arms are bound before replacement commits [replacement alarm tests].
 int? persistedAlarmEpoch(SharedPreferences prefs, String? remoteId) {
@@ -63,6 +68,9 @@ Future<bool> saveArmedAlarmEpoch(
   if (stillCurrent != null && !stillCurrent()) return false;
   if (!await prefs.setInt('alarm_epoch', epoch)) {
     throw StateError('Could not save the armed alarm.');
+  }
+  if (prefs.containsKey('alarm_resend_epoch')) {
+    await prefs.remove('alarm_resend_epoch');
   }
   return true;
 }
@@ -309,6 +317,7 @@ Future<AlarmArmResult> _armNextDateTime({
   required BleEngine engine,
   required DateTime? next,
   required int? currentArmedEpoch,
+  bool resend = false,
 }) async {
   if (next == null) {
     // Nothing enabled. Toggling every alarm off (rather than an explicit
@@ -325,7 +334,7 @@ Future<AlarmArmResult> _armNextDateTime({
     return (epoch: null, disabled: true, failed: false, echoed: false);
   }
   final epoch = next.millisecondsSinceEpoch ~/ 1000;
-  if (epoch == currentArmedEpoch) {
+  if (epoch == currentArmedEpoch && !resend) {
     return (epoch: null, disabled: false, failed: false, echoed: false);
   }
   final r = await engine.armAlarm(next);
@@ -949,12 +958,16 @@ List<AlarmItem> migrateLegacyAlarms(
 /// [currentArmedEpoch] is inside [kAlarmSkewGrace] with an enabled alarm in
 /// [alarms] still matching that instant, the strap is left untouched so a slow
 /// RTC is never disarmed or overwritten before it executes the pending alarm.
+///
+/// [resend] writes the alarm even when it matches [currentArmedEpoch]: the
+/// user saved it again because the band never confirmed that arm.
 Future<AlarmArmResult> armNextAlarm({
   required BleEngine engine,
   required List<AlarmItem> alarms,
   required int? currentArmedEpoch,
   DateTime? now,
   bool allowSkewGrace = true,
+  bool resend = false,
 }) {
   final t = now ?? DateTime.now();
   final preserve = allowSkewGrace
@@ -976,6 +989,7 @@ Future<AlarmArmResult> armNextAlarm({
     engine: engine,
     next: nextAlarmHit(alarms, t)?.at,
     currentArmedEpoch: currentArmedEpoch,
+    resend: resend,
   );
 }
 

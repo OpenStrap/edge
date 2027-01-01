@@ -108,13 +108,14 @@ int _otherSleepMin(Object? periods) {
 
   final newOnset = nearest(onset, bed);
   // The picked wake is the first occurrence of `up` after the onset (the
-  // measured instant when the clock is untouched and still follows it), never
-  // the occurrence nearest the old wake: after an overlong live tap that put
-  // the wake a day late and stored a 32 h window.
+  // measured instant when the clock is untouched and still follows it by less
+  // than a day), never the occurrence nearest the old wake: after an overlong
+  // live tap that put the wake a day late and stored a 32 h window.
   var newWake = wake;
   if (!(wake.hour == up.hour &&
       wake.minute == up.minute &&
-      wake.isAfter(newOnset))) {
+      wake.isAfter(newOnset) &&
+      wake.difference(newOnset).inHours < 24)) {
     newWake = newOnset;
     for (var k = 0; !newWake.isAfter(newOnset); k++) {
       newWake = DateTime(newOnset.year, newOnset.month, newOnset.day + k,
@@ -393,6 +394,44 @@ class SleepData {
     return null;
   }
 
+  /// [timeline] with the part of the night before midnight in front. A day's
+  /// lanes start at its own midnight; a night that began earlier has its first
+  /// hours on the day before. Not skin temperature: each day's line is a
+  /// difference from that day's own median, so two days don't join.
+  static Future<Map<String, dynamic>> _withEveningBefore(LocalRepository repo,
+      Map<String, dynamic> timeline, Object? onset) async {
+    final start = timeline['day_start'];
+    if (start is! num || onset is! num || onset >= start) return timeline;
+    final d = DateTime.fromMillisecondsSinceEpoch(start.toInt() * 1000);
+    final evening = dayLabelOf(DateTime(d.year, d.month, d.day - 1));
+    final Map<String, dynamic> before;
+    try {
+      before = await repo.getDayTimeline(evening);
+    } catch (e) {
+      debugPrint('sleep detail: evening before not read: $e');
+      return timeline;
+    }
+    if (before['date'] != evening) return timeline;
+    List<Object?> joined(String key) {
+      final own = timeline[key] is List ? timeline[key] as List : const [];
+      // The sleep-only HRV line already starts at the onset.
+      final end = switch (own.firstOrNull) {
+        {'t': final num first} when first < start => first,
+        _ => start,
+      };
+      return [
+        for (final e in before[key] is List ? before[key] as List : const [])
+          if (e is Map && e['t'] is num && e['t'] >= onset && e['t'] < end) e,
+        ...own,
+      ];
+    }
+
+    return {
+      ...timeline,
+      for (final key in const ['hr', 'hrv', 'resp']) key: joined(key),
+    };
+  }
+
   static Future<SleepData> load(LocalRepository repo, {String? want,
     void Function(SleepSection, SleepData)? onSection,
     void Function(SleepSection)? onSectionFailed,
@@ -431,7 +470,8 @@ class SleepData {
       } on UnimplementedError {
         // A repository without per-device nights: ours only.
       }
-      timeline = await repo.getDayTimeline(day);
+      timeline = await _withEveningBefore(
+          repo, await repo.getDayTimeline(day), night['onset_ts']);
     } catch (_) {
       if (onSectionFailed == null) rethrow;
       signalsFailed = true;
@@ -535,9 +575,9 @@ String? sleepDayAfterOverride(
 ) =>
     current == edited ? sleepStepperDay(edited, latestDay) : current;
 
-/// The scrub card's skin-temperature reading. The timeline value is the
-/// sensor's raw count minus the day's median, already rounded to one decimal:
-/// there is no °C behind it. Printed bare as "-12.40" beside "52 bpm" it read
+/// The scrub card's skin-temperature reading. The timeline value is a
+/// deviation from the day's median: raw sensor counts on gen4, with no °C
+/// behind them, and °C on gen5. Printed bare as "-12.40" beside "52 bpm" it read
 /// as a twelve-degree drop, so it carries an explicit sign and no padding
 /// past the precision it actually has, with the display locale's decimal mark
 /// like the readings beside it.
@@ -1497,12 +1537,12 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
       key,
       () async {
         final app = context.read<AppState>();
-        await app.setSleepOverride(key, newOnset, newWake,
+        final rederived = await app.setSleepOverride(key, newOnset, newWake,
             requireSubstrate: requireSubstrate,
         );
         // Not for a live tap: its day never held a row, and may hold another night's.
         if (key != day && moveFromDay) await app.clearSleepOverride(day);
-        return null;
+        return rederived;
       },
       applied: (n) =>
           n['sleep_source'] == 'manual' &&
@@ -1805,7 +1845,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
           ),
           ),
         ],
-        if (_shape(c, d) case final shape?) ...[
+        // Counted by our own staging, so not under another device's.
+        if (_shape(c, d) case final shape? when device == null) ...[
           const SizedBox(height: S.x2),
           _values(Figure(shape, section: SleepSection.night, style: F.over.copyWith(color: p.ink3, height: 1.5)),
             ),
@@ -1892,30 +1933,6 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     return parts.isEmpty ? null : parts.join(' ');
   }
 
-  /// The night split into stretches we watched and holes we did not:
-  /// `(stages, columns)`, where a null stage list is time the band was not
-  /// recording and is drawn as NOTHING.
-  ///
-  /// A gap is the only honest mark for "not a measurement". There is no fifth
-  /// lane and there should not be one — a lane is a stage, and this is the
-  /// absence of one.
-  static List<(List<SleepStage>?, int)> _runs(List<SleepStage?> st) {
-    final out = <(List<SleepStage>?, int)>[];
-    var i = 0;
-    while (i < st.length) {
-      var j = i;
-      while (j + 1 < st.length && (st[j + 1] == null) == (st[i] == null)) {
-        j++;
-      }
-      out.add(st[i] == null
-          ? (null, j - i + 1)
-          : (st.sublist(i, j + 1).cast<SleepStage>(), j - i + 1),
-      );
-      i = j + 1;
-    }
-    return out;
-  }
-
   /// A [Scrubber], not a drag gesture: what matters is where the pointer IS,
   /// and the 44 pt tap rule does not apply to a continuous readout. What DOES
   /// apply is that the readout has to exist without a pointer — [Scrubber]
@@ -1964,7 +1981,7 @@ builder: (c, _, _) => Scrubber(
             // Every painter gets the same height, so the four lanes stay on the
             // same four lines across the whole night.
             Row(children: [
-              for (final (st, cols) in _runs(stages))
+              for (final (st, cols) in Hypnogram.runs(stages))
                 Expanded(
                   flex: cols,
                   child: st == null
@@ -2883,7 +2900,7 @@ builder: (c, _, _) => Scrubber(
     lane(hrv, loc?.sleepDetailHrv ?? 'HRV', 'ms', p.on(C.green));
     lane(resp, loc?.sleepDetailBreathing ?? 'Breathing', 'br/min', p.on(C.teal),
     );
-    // Skin temperature is ADC-relative — a deviation, never a °C. The unit
+    // Skin temperature is a deviation, and only gen5's is in °C. The unit
     // says so rather than implying a thermometer. No low–high: sensor counts
     // like "-206.6–68.2" read as impossible temperatures.
     lane(temp, loc?.sleepDetailSkinTemp ?? 'Skin temp', 'rel', p.on(C.orange),

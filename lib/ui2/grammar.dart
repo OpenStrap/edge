@@ -102,6 +102,9 @@ class _PressableState extends State<Pressable> {
 
   void _hold(_) {
     setState(() => _down = true);
+    // The long press has already cancelled onTap: step now, or a press let go
+    // before the first tick does nothing.
+    if (widget.onHold?.call() != true) return;
     _held = Timer.periodic(Motion.fast, (_) {
       if (widget.onHold?.call() != true) _held?.cancel();
     });
@@ -2534,21 +2537,18 @@ class Typed {
 /// the point is that the form stops instead of saving a hole.
 void sayUnreadable(BuildContext c, List<String> fields) {
   if (fields.isEmpty) return;
-  ScaffoldMessenger.of(c).showSnackBar(
-    SnackBar(
-      content: Text(
-        fields.length == 1
-            ? AppLocalizations.of(
-                    c)?.supplementUnreadableField(fields.first) ??
-                  '${fields.first} is not a number. Nothing was saved.'
-            : AppLocalizations.of(
-                    c,
-                  )?.supplementUnreadableFields(fields.join(', ')) ??
-                  '${fields.join(', ')} are not numbers. Nothing was saved.',
-      ),
-    ),
-  );
+  ScaffoldMessenger.of(c)
+      .showSnackBar(SnackBar(content: Text(unreadableText(c, fields))));
 }
+
+/// [sayUnreadable]'s line, for a sheet that has to show it itself.
+String unreadableText(BuildContext c, List<String> fields) =>
+    fields.length == 1
+        ? AppLocalizations.of(c)?.supplementUnreadableField(fields.first) ??
+            '${fields.first} is not a number. Nothing was saved.'
+        : AppLocalizations.of(c)
+                ?.supplementUnreadableFields(fields.join(', ')) ??
+            '${fields.join(', ')} are not numbers. Nothing was saved.';
 
 /// Say which fields hold a number that cannot be a real body — a birth year
 /// in the age box, feet.inches in an inches box. Same contract as
@@ -3058,6 +3058,13 @@ class ChartFrame extends StatelessWidget {
   /// labels thin themselves instead (see the note in `build`).
   final double height;
 
+  /// [Poincare] draws a centred square: [height] is lowered to the plot's
+  /// width when that is narrower, so the tick labels line up with it.
+  bool get _square => switch (child) {
+        CustomPaint(painter: Poincare()) => true,
+        _ => false,
+      };
+
   final AxisSpec? yAxis;
   final List<String> xLabels;
   final List<(String, Color)> legend;
@@ -3219,6 +3226,12 @@ class ChartFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
+    if (!_square) return _frame(c, double.infinity);
+    return LayoutBuilder(builder: (c, box) => _frame(c, box.maxWidth));
+  }
+
+  Widget _frame(BuildContext c, double maxWidth) {
+    var height = this.height;
     final p = P.of(c);
     final scaler = MediaQuery.textScalerOf(c);
     final dir = Directionality.of(c);
@@ -3232,6 +3245,12 @@ class ChartFrame extends StatelessWidget {
     var gutter = 0.0, lineH = 0.0;
     if (a != null) {
       lineH = _measure('0', tick, scaler, dir).height;
+      if (_square) {
+        for (final v in a.tickValues) {
+          final w = _measure(a.format(v), tick, scaler, dir).width;
+          height = math.max(0, math.min(height, maxWidth - w - S.x2));
+        }
+      }
       // At 2× text a 120 pt plot fits three labels; a 60 pt one fits two. Thin
       // the LABELS rather than the axis — min and max are unchanged, so the
       // curve keeps the exact scale the caller pinned and the remaining

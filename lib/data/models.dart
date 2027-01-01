@@ -446,6 +446,10 @@ class DeviceState {
   /// band re-delivers, the app reconnects, the battery drains, and the user saw
   /// a sync that never finished with no explanation.
   bool syncChunkQuarantined = false;
+  /// The phone failed to store synced recordings several times in a row
+  /// (storage full). Nothing was ACKed, so the band still holds them. Cleared
+  /// by the next commit that succeeds.
+  bool syncSaveFailed = false;
   /// Strap's own banked-data window from GET_DATA_RANGE (unix sec), for the
   /// session-relative plausibility gate + the UI's "history available" readout.
   int? dataRangeOldest;
@@ -503,6 +507,7 @@ class DeviceState {
     firmware = null;
     strapNeedsReboot = false;
     syncChunkQuarantined = false;
+    syncSaveFailed = false;
     dataRangeOldest = null;
     dataRangeNewest = null;
     dataRangeFresh = false;

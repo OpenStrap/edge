@@ -35,6 +35,9 @@ Future<JournalFieldSpec?> showCustomJournalFieldSheet(
   );
 }
 
+/// The daily ceilings offered, in steps.
+const _ceilingSteps = [10, 20, 50, 100];
+
 class _CustomFieldSheet extends StatefulWidget {
   const _CustomFieldSheet({required this.existingKeys});
   final Set<String> existingKeys;
@@ -216,10 +219,9 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
                                     // The ceiling must stay above the step or
                                     // the field can only ever hold 0 — and it
                                     // must be one of the chips below, or the
-                                    // selected state lies. Anything not an exact
-                                    // multiple of the new step snaps back to the
-                                    // step-derived default.
-                                    if (_max < st || _max % st != 0) {
+                                    // selected state lies. Anything else snaps
+                                    // back to the step-derived default.
+                                    if (!_ceilingSteps.contains(_max / st)) {
                                       _max = st * 20;
                                     }
                                   }),
@@ -241,10 +243,7 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
                           runSpacing: S.x2,
                           children: [
                             for (final m in [
-                              _step * 10,
-                              _step * 20,
-                              _step * 50,
-                              _step * 100,
+                              for (final n in _ceilingSteps) _step * n,
                             ])
                               Semantics(
                                 selected: _max == m,

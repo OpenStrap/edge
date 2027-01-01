@@ -133,6 +133,12 @@ final Map<String, BreathPattern> kBreathPatternsByKey = {
   for (final p in kBreathPatterns) p.key: p,
 };
 
+/// Whether a session can have been banked under [key]: a shipped pattern, or a
+/// resonance pace of the user's own (`resonance_4_5`, see `paceAt`).
+bool isBreathPatternKey(String key) =>
+    kBreathPatternsByKey.containsKey(key) ||
+    RegExp(r'^resonance_\d+_\d$').hasMatch(key);
+
 /// Where a repeating [pattern] is at [elapsed], and how far through that phase.
 ///
 /// Returns null for a non-positive cycle, which would otherwise divide by zero

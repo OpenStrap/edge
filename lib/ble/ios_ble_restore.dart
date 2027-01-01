@@ -24,15 +24,25 @@ class IosBleRestore {
   /// band, so we skip it — the foreground session is already draining.
   static bool foregroundActive = false;
 
+  /// Offered each wake first: a running in-app reconnect loop refuses headless
+  /// work, so the wake is its to use. Answers false when no loop is running;
+  /// on true it has already sent [syncDone].
+  static Future<bool> Function()? reconnectWake;
+
+  /// Called when a headless wake is over (after [syncDone], which leaves native
+  /// idle), so an expired reconnect pause can put the pending connect back.
+  static Future<void> Function()? wakeDone;
+
   /// Register the wake handler and tell native Flutter is ready. Call once at startup.
   static Future<void> init() async {
     if (!Platform.isIOS) return;
     _ch.setMethodCallHandler((call) async {
       if (call.method != 'wake') return null;
       if (foregroundActive) {
-        await _done();
+        await syncDone();
         return null;
       }
+      if (await reconnectWake?.call() ?? false) return null;
       // Shared gate with the BGProcessingTask/BGAppRefreshTask entry points
       // (HeadlessSyncGate): if another headless sync is mid-flight, skip this
       // wake — matching the old private-_busy semantics (no syncDone signal;
@@ -43,7 +53,8 @@ class IosBleRestore {
         } catch (e) {
           debugPrint('[ios-restore] headless sync threw: $e');
         } finally {
-          await _done();
+          await syncDone();
+          await wakeDone?.call();
         }
       });
       return null;
@@ -138,7 +149,8 @@ class IosBleRestore {
     } catch (_) {}
   }
 
-  static Future<void> _done() async {
+  /// Tell native the wake it handed over is finished.
+  static Future<void> syncDone() async {
     try {
       await _ch.invokeMethod('syncDone');
     } catch (_) {}

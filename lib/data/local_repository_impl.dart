@@ -26,7 +26,11 @@ import '../compute/derivation_engine.dart';
 import '../compute/findings.dart' show servedReadiness;
 import '../compute/hr_max.dart';
 import '../compute/inputs/canonical.dart'
-    show deviceFlagOn, withoutWearableEstimates;
+    show
+        activeWearable,
+        deviceFlagOn,
+        wearableSubstrate,
+        withoutWearableEstimates;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
 import '../compute/manual_session.dart';
 import '../compute/onehz_pipeline.dart'
@@ -54,6 +58,7 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
 import 'year_wrap_rows.dart';
 import 'series_codec.dart';
+import '../gps/live_splits.dart' show withoutPauses;
 import '../gps/route_models.dart';
 import '../gps/route_math.dart' as rmath;
 
@@ -802,7 +807,11 @@ class LocalRepositoryImpl extends LocalRepository {
       // `strainTarget` has a recovery value, which the surfaces already handle.
       // Only from a rollup built today: the multi-day families may outlive
       // their day, but an earlier day's readiness must not set this target.
-      'coach': cd?['built_for_day'] == todayDay ? coachToday(cd) : null,
+      // Nor may a night still settling: its partial readiness is withheld
+      // above, so the target built from it is too.
+      'coach': !nightSettling && cd?['built_for_day'] == todayDay
+          ? coachToday(cd)
+          : null,
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
@@ -1236,15 +1245,25 @@ class LocalRepositoryImpl extends LocalRepository {
     // rr_ts_ms == rec_ts * 1000, so `rec_ts >= ceil(on/1000)` and
     // `rec_ts <= floor(off/1000)` is the same set of beats as bounding on
     // rr_ts_ms directly — no beat either side of the window sneaks in.
-    final rows = await LocalDb.decodedRrByRecTsRange(
-      fromRecTs: (on / 1000).ceil(),
-      toRecTs: (off / 1000).floor(),
-    );
+    final from = (on / 1000).ceil(), to = (off / 1000).floor();
+    final ts = <double>[], rr = <double>[];
+    // A night the active wearable supplied was scored off the wearable's own
+    // beats, which the band read below never returns.
+    final wearable = await activeWearable();
+    final ownNight = wearable != null &&
+        _decode(row['payload_json'])?['device_family'] == wearable.$2;
+    if (ownNight) {
+      final sub = await wearableSubstrate(wearable, from, to);
+      ts.addAll(sub.rrTsMs);
+      rr.addAll(sub.rrMs);
+    }
+    final rows = ownNight
+        ? const <Map<String, Object?>>[]
+        : await LocalDb.decodedRrByRecTsRange(fromRecTs: from, toRecTs: to);
     // Beat time is `beat_ts_ms` first, `rr_ts_ms` (the whole-second staircase)
     // only where it is NULL, same as derive_prepare. Order is the query's
     // (detection order) and is the rhythm, so it is never sorted: a modelled
     // beat time that runs backwards is only clamped, see [monotonizeBeatAxis].
-    final ts = <double>[], rr = <double>[];
     for (final r in rows) {
       final t = (r['beat_ts_ms'] ?? r['rr_ts_ms']) as num?;
       final raw = r['rr_ms'] as num?;
@@ -1993,6 +2012,8 @@ class LocalRepositoryImpl extends LocalRepository {
       for (var i = 1; i <= 5; i++) 'z$i': (zones?['z$i'] as num?)?.toInt(),
     };
     return {
+      // Today falls back to the latest complete day, as getDayHeart does.
+      'served_day': (b['date'] as String?) ?? date,
       // Headline 0–21 strain (the detail screen clamps to 0..21). Raw Banister
       // TRIMP is kept as the secondary "training load" figure.
       'strain': strain,
@@ -2199,7 +2220,14 @@ class LocalRepositoryImpl extends LocalRepository {
 
     // Respiratory rate (br/min) + relative skin-temp trend — all-day lines.
     final respLine = (series?['resp_day'] as List?) ?? const [];
-    final tempLine = (series?['skin_temp_day'] as List?) ?? const [];
+    // Stored in the sensor's own unit: centi-°C on gen5, so scale it to °C.
+    final storedTemp = (series?['skin_temp_day'] as List?) ?? const [];
+    final tempLine = b['device_family'] != 'gen5'
+        ? storedTemp
+        : [
+            for (final e in storedTemp)
+              if (e is Map && e['v'] is num) {...e, 'v': (e['v'] as num) / 100},
+          ];
 
     return {
       'hr': hrCurve,
@@ -2296,7 +2324,12 @@ class LocalRepositoryImpl extends LocalRepository {
       // Splits are only stored for a workout that had a heart rate.
       if (s['meters'] == null && s['routed'] == 1) {
         final points = await _sessionRoutePoints(s['id'] as String);
-        if (points != null) s['meters'] = rmath.totalDistanceMeters(points);
+        if (points != null) {
+          final active = withoutPauses(
+              points, const [], await _sessionPauses(s['id'] as String));
+          s['meters'] = rmath.totalDistanceMeters(active.pts,
+              breakBefore: active.breaks);
+        }
       }
       s['meters'] ??= s['entered_distance_m'];
     }
@@ -2432,16 +2465,10 @@ class LocalRepositoryImpl extends LocalRepository {
     // #448: every derive writes today's readiness, partial night or not, and a
     // held night has no pin yet. Leave today's point out while getToday holds
     // it back, or the chart plots the number the ring above it refuses.
-    String? heldDay;
-    if (key == 'readiness') {
-      final fresh = await _freshness('today');
-      final recheckAt = (fresh?['overnight_recheck_at'] as num?)?.toInt();
-      if (recheckAt != null &&
-          _nowSec() < recheckAt &&
-          fresh?['today_day']?.toString() == _todayLocalLabel()) {
-        heldDay = _todayLocalLabel();
-      }
-    }
+    final nightHeld = await _nightHeld();
+    final fresh = nightHeld ? await _freshness('today') : null;
+    final heldDay =
+        key == 'readiness' && nightHeld ? _todayLocalLabel() : null;
 
     // ONE read of metric_series_version, two consumers. `_algoBreaks` used to
     // fetch it privately; `coverage_devices` rides on the same rows because it
@@ -2490,6 +2517,10 @@ class LocalRepositoryImpl extends LocalRepository {
                   : stored[d],
             },
       ],
+      // Today's night while it is still settling, in Home's own words for it.
+      // The point above stays: a night's screen that is about today shows it
+      // marked, and one about history leaves it out.
+      'night_state': fresh?['recovery_state'],
       // L4 — THE DENOMINATOR. Worn minutes for the same days, so a long trend
       // can be read against how much of it was actually measured instead of
       // being an attendance chart wearing a physiology label. Deliberately
@@ -2772,6 +2803,13 @@ class LocalRepositoryImpl extends LocalRepository {
       for (final r in rows)
         r['id']: ?_bankedSeconds(r),
     };
+    // The join below reads the whole window, pauses included; the banked
+    // figures leave them out.
+    final paused = {
+      for (final r in rows)
+        if (r['avg_hr'] != null && pauseSpansOf(r['pauses_json']).isNotEmpty)
+          r['id'],
+    };
 
     // Per-session HR aggregates from the 1 Hz substrate (one indexed join).
     // Sessions have no avg_hr column — without this every workout looked like
@@ -2792,6 +2830,7 @@ class LocalRepositoryImpl extends LocalRepository {
         final raw = rawBySession[w['id']];
         final b = banked[w['id']];
         if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) continue;
+        if (paused.contains(w['id'])) continue;
         // Same abstention as the peak: an all-junk window has no mean either.
         final sqlMaxOk =
             s != null && (s['max_hr'] ?? 0) >= kHrFloorBpm;
@@ -2918,7 +2957,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // Reuse the rows the rescore above already read for this exact window
       // rather than scanning it a second time on every detail open.
       final hrRows =
-          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+          rescored.hrRows ?? await _activeHr(row, startTs, endTs);
       // Fewer seconds than the banked trace was built from = the prune cutoff
       // has cut into this window and only its tail is left. Redrawing from that
       // would swap the full session for its cooldown, so serve the banked trace
@@ -2938,7 +2977,8 @@ class LocalRepositoryImpl extends LocalRepository {
           !_headPruned(row, hrRows)) {
         w.addAll(_sessionTrace(ts, hr, startTs, endTs,
             row['device_family'] as String?, await _zoneAnchors(),
-            caps: _cadencesOf(hrRows)));
+            caps: _cadencesOf(hrRows),
+            pausedSec: _pausedSec(row, startTs, endTs)));
         // Weighted the same way the scorer and the list weight it.
         final avg = spans != null
             ? [for (var i = 0; i < hr.length; i++) hr[i] * spans[i]]
@@ -2983,6 +3023,7 @@ class LocalRepositoryImpl extends LocalRepository {
     String? deviceFamily,
     _ZoneAnchors anchors, {
     List<int>? caps,
+    int pausedSec = 0,
   }) {
     final w = <String, dynamic>{};
     w['hr'] = _minuteHrCurve(ts, hr);
@@ -3013,7 +3054,7 @@ class LocalRepositoryImpl extends LocalRepository {
         : sampleSpansSec(ts, capsSec: caps, endSec: endTs)
             .fold<int>(0, (a, b) => a + b);
     w['trace_seconds'] = covered;
-    final windowSec = endTs - startTs;
+    final windowSec = endTs - startTs - pausedSec;
     if (windowSec > 0) {
       w['trace_coverage_pct'] = math.min(
         100,
@@ -3452,12 +3493,18 @@ class LocalRepositoryImpl extends LocalRepository {
     //
     // A retimed session keeps its id, so the OLD row is replaced rather than
     // orphaned — including its GPS route, which still belongs to it.
-    Future<Map<String, dynamic>> write() => _writeManualSession(
-          startTs: startTs,
-          endTs: endTs,
-          existing: existing,
-          validateAgainstId: id,
-        );
+    Future<Map<String, dynamic>> write() async {
+      final res = await _writeManualSession(
+        startTs: startTs,
+        endTs: endTs,
+        existing: existing,
+        validateAgainstId: id,
+      );
+      // The km splits were cut from the old window. The rescore, due now that
+      // the trace is gone, writes them again.
+      await LocalDb.putWorkoutSplits(id, const []);
+      return res;
+    }
     final oldStart = (existing['start_ts'] as num?)?.toInt();
     final oldEnd = (existing['end_ts'] as num?)?.toInt();
     if (oldStart != null && oldEnd != null) {
@@ -3474,7 +3521,7 @@ class LocalRepositoryImpl extends LocalRepository {
   static Future<void> _assertRecomputable(
       Map<String, dynamic> existing, int startTs, int endTs) async {
     if (!_hasBankedScore(existing)) return;
-    if ((await LocalDb.hrSamplesInRange(startTs, endTs - 1)).isEmpty) {
+    if ((await _activeHr(existing, startTs, endTs)).isEmpty) {
       throw const ManualWindowException(
           ManualWindowError.scoreNotRecomputable);
     }
@@ -3488,7 +3535,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // nearly always carry a trace).
     final banked = _bankedSeconds(existing);
     if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
-      final rows = await LocalDb.hrSamplesInRange(oStart, oEnd - 1);
+      final rows = await _activeHr(existing, oStart, oEnd);
       if (_coveredSeconds(rows, oEnd) < banked || _headPruned(existing, rows)) {
         throw const ManualWindowException(
             ManualWindowError.scoreNotRecomputable);
@@ -3559,6 +3606,29 @@ class LocalRepositoryImpl extends LocalRepository {
   static bool _coversWindow(ManualSessionStats stats, int windowSec) =>
       windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
 
+  /// The heart rate of [startTs, endTs) outside the pauses stored on [row].
+  // ponytail: judged by a sample's own stamp, so a wearable's minute HR can
+  // reach up to a minute into a pause; split its span if that shows.
+  static Future<List<Map<String, dynamic>>> _activeHr(
+      Map<String, dynamic>? row, int startTs, int endTs) async {
+    final rows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+    final spans = pauseSpansOf(row?['pauses_json']);
+    if (spans.isEmpty) return rows;
+    return [
+      for (final r in rows)
+        if (!spans.any((s) =>
+            (r['rec_ts'] as num) * 1000 >= s.$1 &&
+            (r['rec_ts'] as num) * 1000 < s.$2))
+          r,
+    ];
+  }
+
+  static int _pausedSec(Map<String, dynamic>? row, int startTs, int endTs) =>
+      pausedSecIn(pauseSpansOf(row?['pauses_json']), startTs, endTs);
+
+  static Future<List<(int, int)>> _sessionPauses(String id) async =>
+      pauseSpansOf((await LocalDb.session(id))?['pauses_json']);
+
   static List<int> _cadencesOf(List<Map<String, dynamic>> rows) => [
         for (final r in rows) kHrCadenceSec[r['source']] ?? 1,
       ];
@@ -3589,7 +3659,8 @@ class LocalRepositoryImpl extends LocalRepository {
     if (invalid != null) throw ManualWindowException(invalid);
 
     // windows are half-open [start, end): a sample stamped at end is not ours
-    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+    final hrRows = await _activeHr(existing, startTs, endTs);
+    final activeSec = endTs - startTs - _pausedSec(existing, startTs, endTs);
     final hrTs = [for (final e in hrRows) (e['rec_ts'] as num).toInt()];
     final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];
 
@@ -3615,6 +3686,7 @@ class LocalRepositoryImpl extends LocalRepository {
       hrBpm: hrBpm,
       hrCadenceSec: _cadencesOf(hrRows),
       endSec: endTs,
+      pauses: pauseSpansOf(existing?['pauses_json']),
       profile: profile,
       hrMax: _profileMaxHr(deviceFamily)?.toDouble(),
       restingHr: restingHr,
@@ -3654,7 +3726,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // A scored import that covers too little is removed again by the caller,
     // so it retires nothing.
     final kept = source != kScoredImportSessionSource ||
-        (!stats.isUnscored && _coversWindow(stats, endTs - startTs));
+        (!stats.isUnscored && _coversWindow(stats, activeSec));
     var wrote = true;
     if (suggestion != null) {
       wrote = await ActivityStore(await LocalDb.instance).confirm(suggestion,
@@ -3701,7 +3773,7 @@ class LocalRepositoryImpl extends LocalRepository {
     return {
       'workout_id': row['id'],
       'unscored': stats.isUnscored,
-      'covers_window': _coversWindow(stats, endTs - startTs),
+      'covers_window': _coversWindow(stats, activeSec),
       'hr_samples': stats.hrSampleCount,
     };
   }
@@ -3767,7 +3839,9 @@ class LocalRepositoryImpl extends LocalRepository {
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
-      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+      // Outside its pauses, as the live tally counted it.
+      final hrRows = await _activeHr(row, startTs, endTs);
+      final pausedSec = _pausedSec(row, startTs, endTs);
       // Thinner than the banked trace = the prune cut into the window and only
       // its tail is left; scoring that would overwrite the full-window max and
       // avg HR with the tail's, with no rows left to restore them from.
@@ -3799,6 +3873,7 @@ class LocalRepositoryImpl extends LocalRepository {
         hrBpm: hrBpm,
         hrCadenceSec: _cadencesOf(hrRows),
         endSec: endTs,
+        pauses: pauseSpansOf(row['pauses_json']),
         profile: profile,
         hrMax: hrMaxForSession,
         restingHr: restingHrForSession,
@@ -3815,7 +3890,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // "Complete" = the whole window was handed over: the seconds the samples
       // stand for (one each at 1 Hz, a minute each for a wearable's minute
       // HR) against the window; 90% absorbs the usual handful of drops.
-      final windowSec = endTs - startTs;
+      final windowSec = endTs - startTs - pausedSec;
       final complete = _coversWindow(stats, windowSec);
 
       final merged = reconcileSessionScore(
@@ -3918,6 +3993,7 @@ class LocalRepositoryImpl extends LocalRepository {
           row['device_family'] as String?,
           await _zoneAnchors(),
           caps: _cadencesOf(hrRows),
+          pausedSec: pausedSec,
         );
         // The post-end recovery window is outside the session and outside the
         // rows read above, so it costs one more bounded (~205 s) read — only on
@@ -4212,20 +4288,23 @@ class LocalRepositoryImpl extends LocalRepository {
   ) async {
     try {
       if (!await LocalDb.sessionHasRoute(id)) return;
-      final rows = await LocalDb.routePoints(id);
-      if (rows.length < 2) return;
-      final points = [for (final r in rows) RoutePoint.fromRow(r)];
-      final hr = [
+      final stored = await _sessionRoutePoints(id);
+      if (stored == null) {
+        await LocalDb.putWorkoutSplits(id, const []);
+        return;
+      }
+      final (pts: points, :hr, :breaks) = withoutPauses(stored, [
         for (final r in hrRows)
           HrSample(
             tsMs: (r['rec_ts'] as num).toInt() * 1000,
             hr: (r['hr'] as num).toInt(),
           ),
-      ];
+      ], await _sessionPauses(id));
       final splits = rmath.computeSplits(
         points,
         hr,
         unitMeters: rmath.kMetersPerKm,
+        breakBefore: breaks,
       );
       if (splits.isEmpty) return;
       // Splits are CONTIGUOUS in time by construction (each one starts where
@@ -4281,17 +4360,17 @@ class LocalRepositoryImpl extends LocalRepository {
       // pad: after a workout is shortened, points outside its window must not
       // make kms (single or joined) it no longer holds, and a 5 s overhang
       // could still complete the last one.
-      final points = await _sessionRoutePoints(id, exactWindow: true);
-      if (points == null) return null;
-      final hr = [
+      final stored = await _sessionRoutePoints(id, exactWindow: true);
+      if (stored == null) return null;
+      final (pts: points, :hr, :breaks) = withoutPauses(stored, [
         for (final r in hrRows)
           HrSample(
             tsMs: (r['rec_ts'] as num).toInt() * 1000,
             hr: (r['hr'] as num).toInt(),
           ),
-      ];
+      ], await _sessionPauses(id));
       final splits = rmath.computeSplits(points, hr,
-          unitMeters: rmath.kMetersPerKm);
+          unitMeters: rmath.kMetersPerKm, breakBefore: breaks);
       // Full splits only — a trailing partial km has no fixed distance to
       // divide a duration by, so its "speed" is just noise.
       // Running pace only: a walked or hiked km is not a valid bout for the
@@ -4380,11 +4459,6 @@ class LocalRepositoryImpl extends LocalRepository {
     return (first == null || last == null) ? null : last - first;
   }
 
-  /// Tolerance when clipping route points to their session's window. GPS
-  /// timestamps are millisecond-stamped while the session window is whole
-  /// seconds, so the very first and last fix can land a hair outside it.
-  static const int _routeClipPadSec = 5;
-
   /// The session's stored route, clipped to its CURRENT window (± a small
   /// pad), or null when fewer than two points remain. Shared by the route
   /// screen and the VO2max estimate so both describe the same session.
@@ -4394,35 +4468,11 @@ class LocalRepositoryImpl extends LocalRepository {
       {bool exactWindow = false}) async {
     final rows = await LocalDb.routePoints(id);
     if (rows.length < 2) return null;
-    var points = [for (final r in rows) RoutePoint.fromRow(r)];
-
-    // Clip to the session's CURRENT window. A route point outside its
-    // session's window is not part of that session — which only became
-    // reachable once workouts could be retimed: narrowing a live run that was
-    // stopped late (say 90 min down to the 60 you actually ran) otherwise left
-    // the map, distance, moving time and splits describing the full original
-    // 90 minutes while the hero above them read "1h 00m". Two contradictory
-    // accounts of the same session on one card.
-    //
-    // Widening cannot conjure GPS that was never recorded, so the route simply
-    // stays as long as it is — correct, and honest about it.
+    final points = [for (final r in rows) RoutePoint.fromRow(r)];
     final session = await LocalDb.session(id);
-    final startTs = (session?['start_ts'] as num?)?.toInt();
-    final endTs = (session?['end_ts'] as num?)?.toInt();
-    if (startTs != null && endTs != null && endTs > startTs) {
-      final pad = exactWindow ? 0 : _routeClipPadSec;
-      final lo = (startTs - pad) * 1000;
-      final hi = (endTs + pad) * 1000;
-      final clipped = [
-        for (final p in points)
-          if (p.tsMs >= lo && p.tsMs <= hi) p,
-      ];
-      // Fewer than two points is not a route — better no map than a single
-      // orphaned pin and a zero-length "distance".
-      if (clipped.length < 2) return null;
-      points = clipped;
-    }
-    return points;
+    return exactWindow
+        ? rmath.clipRouteToSession(points, session, padSec: 0)
+        : rmath.clipRouteToSession(points, session);
   }
 
   @override
@@ -4443,17 +4493,23 @@ class LocalRepositoryImpl extends LocalRepository {
         ),
     ];
 
+    // The line is the whole recording; its distance and splits leave out what
+    // was covered while paused, as the session's time does.
+    final active = withoutPauses(points, hr, await _sessionPauses(id));
     return WorkoutRoute(
       sessionId: id,
       points: points,
       hr: hr,
-      distanceMeters: rmath.totalDistanceMeters(points),
-      movingSec: rmath.movingSeconds(points),
-      splitsKm: rmath.computeSplits(points, hr, unitMeters: rmath.kMetersPerKm),
+      distanceMeters: rmath.totalDistanceMeters(active.pts,
+          breakBefore: active.breaks),
+      movingSec: rmath.movingSeconds(active.pts),
+      splitsKm: rmath.computeSplits(active.pts, active.hr,
+          unitMeters: rmath.kMetersPerKm, breakBefore: active.breaks),
       splitsMi: rmath.computeSplits(
-        points,
-        hr,
+        active.pts,
+        active.hr,
         unitMeters: rmath.kMetersPerMile,
+        breakBefore: active.breaks,
       ),
     );
   }
@@ -5295,6 +5351,11 @@ class LocalRepositoryImpl extends LocalRepository {
     // fix: no edges at all, edges off the age estimate, or edges off a measured
     // ceiling whose reserve anchor is still short. Name the one that applies.
     final distribution = measured ? _intensity28d(set!, recent) : null;
+    // Counted the way [_intensity28d] counts them, so the reason never quotes
+    // sessions it could not use.
+    final traced = measured && distribution == null
+        ? recent.where(_hasHrTrace).length
+        : 0;
     final distributionNote = distribution != null
         ? null
         : zonesNote ??
@@ -5326,11 +5387,14 @@ class LocalRepositoryImpl extends LocalRepository {
                       have: rhrHistory.length,
                       need: ana.HeartRateZones.reserveMinDays,
                     )
-                  : needInputNote(
+                  : traced < _minDistributionSessions
+                  ? needInputNote(
                       'sessions',
-                      have: recent.length,
+                      have: traced,
                       need: _minDistributionSessions,
-                    ));
+                    )
+                  // Enough sessions, no minute of them in a zone.
+                  : null);
     return {
       'ceiling': ?ceiling?.toJson(),
       // Why there is no ceiling, when there is none. Never set alongside one.
@@ -5390,6 +5454,14 @@ class LocalRepositoryImpl extends LocalRepository {
   /// Sessions in the last 28 days that are worth calling a training pattern.
   /// Below this it is a handful of workouts, not a distribution.
   static const _minDistributionSessions = 8;
+
+  /// Whether [r] is a finished session with a frozen per-minute heart rate,
+  /// the only kind [_intensity28d] can bin.
+  bool _hasHrTrace(Map<String, dynamic> r) {
+    if (r['status'] == 'live') return false;
+    final hr = _frozenTrace(r)['hr'];
+    return hr is List && hr.any((e) => e is Map && e['v'] is num);
+  }
 
   /// TS-05 — where the last 28 days of SESSION minutes actually went.
   ///

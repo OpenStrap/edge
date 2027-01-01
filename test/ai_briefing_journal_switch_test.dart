@@ -14,6 +14,7 @@ import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/screens/ai_briefing.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
@@ -137,6 +138,14 @@ void main() {
       expect(find.text('Add your AI key to enable briefings.'), findsNothing);
     },
   );
+
+  testWidgets('in Vitals only the journal switch names no recovery', (t) async {
+    VitalsOnlyMode.instance.set(true);
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    await _pump(t);
+    expect(find.textContaining('what you logged yesterday'), findsOneWidget);
+    expect(find.textContaining('recovery'), findsNothing);
+  });
 
   testWidgets('a quiet night shows no "what was sent" section', (t) async {
     BriefingStore.write(

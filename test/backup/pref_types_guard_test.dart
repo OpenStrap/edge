@@ -65,7 +65,7 @@ final _constRe = RegExp(
 final _aliasRe = RegExp(
     r'(?:static\s+)?const\s+(?:String\s+)?(\w+)\s*=\s*([A-Za-z_]\w*(?:\.\w+)?)\s*;');
 final _readRe = RegExp(
-    r'\.(getString|getBool|getInt|getDouble|getStringList)\(\s*([^,)]+?)\s*[,)]');
+    r'\.(getString|getBool|getInt|getDouble|getStringList)(?:OrNull)?\(\s*([^,)]+?)\s*[,)]');
 
 const _typeOf = {
   'getString': 'string', 'getBool': 'bool', 'getInt': 'int',

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">रिकवरी, स्ट्रेन और नींद एक नज़र में।</string>
+    <string name="widget_vitals_label">वाइटल्स</string>
+    <string name="widget_vitals_description">आपके सामान्य की तुलना में विश्राम हृदय गति, HRV और नींद।</string>
+    <string name="widget_battery_label">बैंड बैटरी</string>
+    <string name="widget_battery_description">आपके बैंड की बैटरी एक नज़र में।</string>
+    <string name="widget_sleep_label">नींद</string>
+    <string name="widget_sleep_picker_label">पिछली रात</string>
+    <string name="widget_sleep_description">आप कितना सोए, ऐप द्वारा सीखी गई ज़रूरत की तुलना में।</string>
+    <string name="widget_overnight_label">रात भर</string>
+    <string name="widget_overnight_description">पिछली रात का HRV आपके अपने आधार की तुलना में, और विश्राम हृदय गति।</string>
+    <string name="widget_hrv_label">HRV</string>
+    <string name="widget_rhr_label">विश्राम हृदय गति</string>
+    <string name="widget_recovery_label">रिकवरी</string>
+    <string name="widget_strain_label">स्ट्रेन</string>
+    <string name="widget_sleep_efficient">%1$d%% दक्षता</string>
+    <string name="widget_not_measured">नहीं मापा गया</string>
+    <string name="widget_hrv_base">आधार %1$d ms</string>
+    <string name="widget_band">बैंड</string>
+    <string name="widget_battery_never">अभी कनेक्ट नहीं है</string>
+    <string name="widget_battery_last_known">आख़िरी ज्ञात</string>
+    <string name="widget_nodata_title">हाल का कोई डेटा नहीं</string>
+    <string name="widget_nodata_body">OpenStrap खोलें और अपना बैंड सिंक करें।</string>
+</resources>

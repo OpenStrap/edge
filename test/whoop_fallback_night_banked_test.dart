@@ -42,7 +42,7 @@ void main() {
   });
 
   /// A banked night longer than anything this substrate re-stages.
-  Future<void> bank({required bool deviceNight}) =>
+  Future<void> bank({required bool deviceNight, bool openEnded = false}) =>
       LocalDb.putSleepSessionCandidate(
         dayId: _day,
         algoVersion: kAlgoVersion,
@@ -53,9 +53,10 @@ void main() {
           sleepJson: const {'tst_sec': 11 * 3600},
           hypnoStages: const [],
           sleepOnsetSec: SyntheticDay.sec(DateTime(2026, 10, 3, 19)),
-          sleepOffsetSec: SyntheticDay.sec(DateTime(2026, 10, 4, 7)),
+          sleepOffsetSec: SyntheticDay.sec(DateTime(2026, 10, 4, openEnded ? 3 : 7)),
           sleepSource: 'auto_fallback',
           deviceNight: deviceNight,
+          openEnded: openEnded,
         ).toJson()),
       );
 
@@ -73,6 +74,19 @@ void main() {
     expect(got.sleepSource, 'auto_fallback');
     expect(got.sleepJson['tst_sec'], 11 * 3600,
         reason: 'the band\'s own fallback night is kept over a shorter pass');
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  // A sync at 03:00 saw a quiet evening still going and banked it. The night
+  // that ended hours later is the real one, however much shorter.
+  test('a guess banked mid-night gives way to the night that ends later',
+      () async {
+    await bank(deviceNight: false, openEnded: true);
+    await DerivationEngine().runDays(_profile, {_day}, force: true);
+    final got = await stored();
+    expect(got.sleepSource, 'auto');
+    expect(got.sleepOffsetSec,
+        greaterThan(SyntheticDay.sec(DateTime(2026, 10, 4, 6))));
+    expect(got.openEnded, isFalse);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('a banked device night is re-staged, not kept', () async {

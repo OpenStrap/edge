@@ -1314,8 +1314,9 @@ void main() {
       await LocalDb.close();
     });
 
-    test('a restore cut off after the parent resumes and brings the segments',
-        () async {
+    for (final finalized in [false, true]) {
+    test('a restore cut off after the parent resumes and brings the segments '
+        '(finalized: $finalized)', () async {
       final db = await freshDb('hx_resume_src.db');
       final now = DateTime.now();
       final nowSec = now.millisecondsSinceEpoch ~/ 1000;
@@ -1326,6 +1327,11 @@ void main() {
           sessionId: 'hx_resume_1',
           ts: nowSec - 120,
           boundarySource: 'gesture');
+      if (finalized) {
+        await db.update('hyrox_session',
+            {'status': 'abandoned', 'finalized_at': nowSec * 1000},
+            where: 'id = ?', whereArgs: ['hx_resume_1']);
+      }
       final path = await LocalDb.exportDaysDb({dayLabelOf(now)});
       await LocalDb.close();
 
@@ -1354,6 +1360,7 @@ void main() {
       await File(path).delete();
       await LocalDb.close();
     });
+    }
 
     test('retention keeps the taps of a race that is still armed or active',
         () async {

@@ -696,8 +696,10 @@ class _InvestigateState extends DetailState<Investigate, InvestigateData> {
     final p = P.of(c);
     const weeks = 12;
     final grid = _weekGrid(d.rhythmPoints, weeks);
-    final ran = d.rhythmPoints.length;
-    final raised = d.rhythmPoints.where((e) => e.v >= 1).length;
+    // Counted off the squares drawn: the stored series is all history.
+    final drawn = grid.expand((w) => w).nonNulls;
+    final ran = drawn.length;
+    final raised = drawn.where((v) => v >= 1).length;
     return Surface(
       child: ChartFrame(
         section: model.key,
