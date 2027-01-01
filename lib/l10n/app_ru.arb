@@ -3191,6 +3191,21 @@
     }
   },
   "healthRemoveMarkerBody": "Показатель исчезнет из списка, и вводить его будет нельзя. Измеренные значения не удаляются: для него нет результатов.",
+  "healthOwnMarker": "Свой показатель",
+  "healthOwnMarkerName": "Название показателя",
+  "healthUnitLabel": "Единица измерения",
+  "healthOwnMarkerLow": "Нижняя граница (необязательно)",
+  "healthOwnMarkerHigh": "Верхняя граница (необязательно)",
+  "healthOwnMarkerIncomplete": "Показателю нужны название и единица измерения. Ничего не сохранено.",
+  "healthOwnMarkerTaken": "{marker} уже есть в списке. Ничего не сохранено.",
+  "@healthOwnMarkerTaken": {
+    "placeholders": {
+      "marker": {
+        "type": "String"
+      }
+    }
+  },
+  "healthOwnMarkerRangeError": "Для диапазона нужны два числа, сначала меньшее, или оставьте оба поля пустыми. Ничего не сохранено.",
   "healthMarkerLabel": "Показатель",
   "healthValueUnit": "Значение ({unit})",
   "@healthValueUnit": {

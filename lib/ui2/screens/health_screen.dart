@@ -16,6 +16,7 @@ import '../../l10n/display_text.dart';
 // app that are absolute.
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:provider/provider.dart';
@@ -28,6 +29,7 @@ import '../../data/db.dart';
 import '../../data/lab_catalogue.dart';
 import '../../data/local_repository.dart';
 import '../../import/journal_csv_import.dart' show isValidDayLabel;
+import '../../import/lab_csv_import.dart' show kMaxLabUnitChars;
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart';
 import '../../models/metric.dart';
@@ -1764,9 +1766,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
   /// so the row never prints a verdict with no unit beside it.
   /// The catalogue's decimals belong to its own unit: 5.4 mmol/L of glucose
   /// at the mg/dL catalogue's 0 decimals would print as 5. A result in another
-  /// unit prints as it was stored.
+  /// unit prints as it was stored, and so does one under the user's own marker.
   static String _valueOf(LabMarker? m, Map<String, dynamic> r, double v) =>
-      m != null && m.judgesUnit(r['unit'])
+      m != null && !m.custom && m.judgesUnit(r['unit'])
           ? m.format(v)
           : v == v.roundToDouble()
           ? v.round().toString()
@@ -1782,11 +1784,9 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final l = AppLocalizations.of(context);
     final v = (r['value'] as num?)?.toDouble();
     final unit = _unitOf(m, r);
-    // A result in another unit than the catalogue's gets no verdict at all:
-    // the interval is in the catalogue's unit, not the one printed beside it.
-    final judge = m != null && m.judgesUnit(r['unit']) ? m : null;
-    final range = judge?.rangeFor(sex);
-    final inRange = v == null ? null : judge?.inRange(v, sex: sex);
+    // In the unit printed beside it, and judged against the limits as printed.
+    final range = m?.rangeIn(r['unit'], sex: sex);
+    final inRange = v == null ? null : range?.contains(v);
     final drawn = displayDay(r['taken_on'].toString(), l);
 
     // The whole row is the control, with the bin as its affordance — the same
@@ -2008,14 +2008,28 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     await _loadLabs();
   }
 
+  /// A limit as written: rounding 0.74 to 0.7 would print another interval.
   String _num(double v) =>
-      v == v.roundToDouble() ? v.round().toString() : v.toStringAsFixed(1);
+      v == v.roundToDouble() ? v.round().toString() : '$v';
 
   /// Deliberately plain. Entering blood work is a rare, careful act; it does
   /// not need a designed flow, it needs the marker, the number and the date.
   Future<void> _addLab(BuildContext c, LabsData l) async {
     final loc = AppLocalizations.of(c);
-    var marker = l.markers.first;
+    // Null while the user is naming a marker of their own.
+    LabMarker? marker = l.markers.first;
+    // The unit this marker was last logged in: a lab keeps printing the same.
+    String unitFor(LabMarker m) {
+      final last = l.results.firstWhere((r) => r['marker'] == m.key,
+          orElse: () => const <String, dynamic>{})['unit'];
+      return m.otherUnits.any((u) => u.unit == last) ? last as String : m.unit;
+    }
+
+    var unitText = unitFor(l.markers.first);
+    var ownName = '';
+    var ownUnit = '';
+    var lowText = '';
+    var highText = '';
     // Plain strings, not controllers: the fields own theirs, so nothing here
     // is disposed while the dialog is still animating out.
     var valueText = '';
@@ -2041,6 +2055,39 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                     'That date is after today. Nothing was saved.')
                 : null;
 
+    String? checkOwn() {
+      final name = ownName.trim();
+      final key = customLabMarkerKey(name);
+      if (key == 'custom_' || ownUnit.trim().isEmpty) {
+        return loc?.healthOwnMarkerIncomplete ??
+            'Your marker needs a name and a unit. Nothing was saved.';
+      }
+      for (final m in l.markers) {
+        if (m.key == key ||
+            m.label.toLowerCase() == name.toLowerCase() ||
+            _markerName(m, m.label).toLowerCase() == name.toLowerCase()) {
+          final taken = _markerName(m, m.label);
+          return loc?.healthOwnMarkerTaken(taken) ??
+              '$taken is already in the list. Nothing was saved.';
+        }
+      }
+      final low = Typed.of(lowText), high = Typed.of(highText);
+      final ranged = low.value != null &&
+          high.value != null &&
+          low.value! < high.value!;
+      return ranged || (low.blank && high.blank)
+          ? null
+          : (loc?.healthOwnMarkerRangeError ??
+              'The range needs two numbers, the lower one first, or leave '
+                  'both blank. Nothing was saved.');
+    }
+
+    String shownUnit() => marker != null
+        ? unitText
+        : ownUnit.trim().isEmpty
+            ? '…'
+            : ownUnit.trim();
+
     final ok = await showDialog<bool>(
       context: c,
       animationStyle: sheetMotion(c),
@@ -2055,7 +2102,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 // name, with no statement of what the field is.
                 Semantics(
                   label: loc?.healthMarkerLabel ?? 'Marker',
-                  child: DropdownButton<LabMarker>(
+                  child: DropdownButton<LabMarker?>(
                     isExpanded: true,
                     // a long name wraps at large text instead of being cut
                     itemHeight: null,
@@ -2066,19 +2113,88 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                           value: m,
                           child: Text(_markerName(m, m.label)),
                         ),
+                      DropdownMenuItem(
+                        value: null,
+                        child: Text(loc?.healthOwnMarker ?? 'Your own marker'),
+                      ),
                     ],
-                    onChanged: (m) => setLocal(() => marker = m ?? marker),
+                    onChanged: (m) => setLocal(() {
+                      marker = m;
+                      if (m != null) unitText = unitFor(m);
+                      err = null;
+                    }),
+                  ),
+                ),
+              // Keyed, because these come and go: without a key the field
+              // below would take over what was typed here.
+              if (marker == null) ...[
+                TextFormField(
+                  key: const ValueKey('own_name'),
+                  initialValue: ownName,
+                  onChanged: (s) => ownName = s,
+                  inputFormatters: [LengthLimitingTextInputFormatter(60)],
+                  decoration: InputDecoration(
+                      labelText: loc?.healthOwnMarkerName ?? 'Marker name'),
+                ),
+                TextFormField(
+                  key: const ValueKey('own_unit'),
+                  initialValue: ownUnit,
+                  onChanged: (s) => setLocal(() => ownUnit = s),
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(kMaxLabUnitChars)
+                  ],
+                  decoration: InputDecoration(
+                      labelText: loc?.healthUnitLabel ?? 'Unit'),
+                ),
+                TextFormField(
+                  key: const ValueKey('own_low'),
+                  initialValue: lowText,
+                  onChanged: (s) => lowText = s,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                      labelText: loc?.healthOwnMarkerLow ??
+                          'Lower limit (optional)'),
+                ),
+                TextFormField(
+                  key: const ValueKey('own_high'),
+                  initialValue: highText,
+                  onChanged: (s) => highText = s,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                      labelText: loc?.healthOwnMarkerHigh ??
+                          'Upper limit (optional)'),
+                ),
+              ] else if (marker!.otherUnits.isNotEmpty)
+                Semantics(
+                  label: loc?.healthUnitLabel ?? 'Unit',
+                  child: DropdownButton<String>(
+                    key: const ValueKey('unit'),
+                    isExpanded: true,
+                    itemHeight: null,
+                    value: unitText,
+                    items: [
+                      for (final u in [
+                        marker!.unit,
+                        for (final o in marker!.otherUnits) o.unit,
+                      ])
+                        DropdownMenuItem(value: u, child: Text(u)),
+                    ],
+                    onChanged: (u) => setLocal(() => unitText = u ?? unitText),
                   ),
                 ),
               TextFormField(
+                key: const ValueKey('value'),
                 onChanged: (s) => valueText = s,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
-                    labelText: loc?.healthValueUnit(marker.unit) ??
-                        'Value (${marker.unit})'),
+                    labelText: loc?.healthValueUnit(shownUnit()) ??
+                        'Value (${shownUnit()})'),
               ),
               TextFormField(
+                key: const ValueKey('date'),
                 initialValue: takenOnText,
                 onChanged: (s) => takenOnText = s,
                 decoration: InputDecoration(
@@ -2098,11 +2214,12 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 child: Text(loc?.actionCancel ?? 'Cancel')),
             TextButton(
                 onPressed: () {
-                  final e = check();
+                  final e = (marker == null ? checkOwn() : null) ?? check();
                   final date = takenOnText.trim();
+                  final markerKey = marker?.key ?? customLabMarkerKey(ownName);
                   final old = l.results.where((r) =>
-                      r['marker'] == marker.key && r['taken_on'] == date);
-                  final key = '${marker.key}|$date';
+                      r['marker'] == markerKey && r['taken_on'] == date);
+                  final key = '$markerKey|$date';
                   if (e == null && old.isNotEmpty && replacing != key) {
                     // The store replaces on (marker, date): ask first.
                     replacing = key;
@@ -2128,12 +2245,23 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     if (ok != true || !mounted) return;
     final v = Typed.of(valueText);
     final date = takenOnText.trim();
+    final own = marker == null;
     try {
+      if (own) {
+        await LocalDb.putLabMarkerDef({
+          'key': customLabMarkerKey(ownName),
+          'label': ownName.trim(),
+          'unit': ownUnit.trim(),
+          'category': LabCategory.blood.name,
+          'ref_low': Typed.of(lowText).value,
+          'ref_high': Typed.of(highText).value,
+        });
+      }
       await LocalDb.putLabResult(
-        marker: marker.key,
+        marker: marker?.key ?? customLabMarkerKey(ownName),
         takenOn: date,
         value: v.value!,
-        unit: marker.unit,
+        unit: own ? ownUnit.trim() : unitText,
       );
     } catch (e) {
       if (mounted) {

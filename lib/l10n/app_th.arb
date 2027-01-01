@@ -6605,6 +6605,14 @@
   "@healthRemoveMarkerBody": {
     "description": "Confirm-remove dialog body for a custom marker definition"
   },
+  "healthOwnMarker": "ตัวชี้วัดของคุณเอง",
+  "healthOwnMarkerName": "ชื่อตัวชี้วัด",
+  "healthUnitLabel": "หน่วย",
+  "healthOwnMarkerLow": "ค่าต่ำสุดของช่วง (ไม่บังคับ)",
+  "healthOwnMarkerHigh": "ค่าสูงสุดของช่วง (ไม่บังคับ)",
+  "healthOwnMarkerIncomplete": "ตัวชี้วัดของคุณต้องมีชื่อและหน่วย ยังไม่ได้บันทึก",
+  "healthOwnMarkerTaken": "{marker} อยู่ในรายการแล้ว ยังไม่ได้บันทึก",
+  "healthOwnMarkerRangeError": "ช่วงต้องมีตัวเลขสองค่า โดยค่าน้อยอยู่ก่อน หรือเว้นว่างทั้งสองช่อง ยังไม่ได้บันทึก",
   "healthMarkerLabel": "ตัวชี้วัด",
   "@healthMarkerLabel": {
     "description": "Add-result dialog: accessibility label for the marker dropdown"

@@ -295,6 +295,130 @@ void main() {
     });
   });
 
+  group('the unit on the report', () {
+    testWidgets('a result in mmol/L is judged against an interval in mmol/L',
+        (t) async {
+      final labs = await _seed(t, const [
+        ['glucose_fasting', '2026-03-04', 5.4, 'mmol/L'],
+        ['ldl', '2026-03-04', 4.1, 'mmol/L'],
+      ]);
+      await _pumpLabs(t, labs);
+      expect(find.textContaining('Typical 3.9–5.5'), findsOneWidget);
+      expect(find.textContaining('Typical 0–2.6'), findsOneWidget);
+      // The LDL only.
+      expect(find.byIcon(LucideIcons.arrowUp), findsOneWidget);
+      expect(find.byIcon(LucideIcons.arrowDown), findsNothing);
+    });
+
+    testWidgets('a unit the app cannot convert still gets no verdict',
+        (t) async {
+      final labs = await _seed(t, const [
+        ['glucose_fasting', '2026-03-04', 5.4, 'mmol/l'],
+      ]);
+      await _pumpLabs(t, labs);
+      expect(find.textContaining('No reference interval'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.arrowDown), findsNothing);
+    });
+
+    testWidgets('is picked in the form, stored as picked, and offered again',
+        (t) async {
+      await _pumpLabs(t, await _seed(t, const []));
+      await t.tap(find.text('Add a result'));
+      await t.pumpAndSettle();
+      // The form opens on haemoglobin, in g/dL.
+      await t.tap(find.byKey(const ValueKey('unit')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('g/L').last);
+      await t.pumpAndSettle();
+      expect(find.text('Value (g/L)'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('value')), '152');
+      await t.tap(find.text('Save'));
+      await _until(t, find.text('152\u2009g/L'));
+      final row = (await t.runAsync(LocalDb.labResults))!.single;
+      expect((row['marker'], row['value'], row['unit']),
+          ('hemoglobin', 152.0, 'g/L'));
+
+      await t.pumpAndSettle(); // the dialog is still animating out
+      await t.tap(find.text('Add a result'));
+      await t.pumpAndSettle();
+      expect(find.text('Value (g/L)'), findsOneWidget);
+    });
+  });
+
+  group('naming a marker', () {
+    Future<void> open(WidgetTester t) async {
+      await t.tap(find.text('Add a result'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Haemoglobin'));
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(find.text('Your own marker').last, 200,
+          scrollable: find.byType(Scrollable).last);
+      await t.tap(find.text('Your own marker').last);
+      await t.pumpAndSettle();
+    }
+
+    Future<void> type(WidgetTester t, String key, String text) =>
+        t.enterText(find.byKey(ValueKey(key)), text);
+
+    testWidgets('stores it with the range and prints the value as typed',
+        (t) async {
+      await _pumpLabs(t, await _seed(t, const []));
+      await open(t);
+      await type(t, 'own_name', 'Albumin');
+      await type(t, 'own_unit', 'g/L');
+      await type(t, 'own_low', '35,5');
+      await type(t, 'own_high', '52');
+      await type(t, 'value', '34.25');
+      await t.tap(find.text('Save'));
+      await _until(t, find.text('34.25\u2009g/L'));
+
+      expect(find.textContaining('Typical 35.5–52'), findsOneWidget);
+      expect(find.byIcon(LucideIcons.arrowDown), findsOneWidget);
+      expect(find.text('Markers you named'), findsOneWidget);
+      final def = (await t.runAsync(LocalDb.labMarkerDefs))!.single;
+      expect(def['key'], 'custom_albumin');
+    });
+
+    testWidgets('a bad entry says why, keeps what was typed and writes nothing',
+        (t) async {
+      await _pumpLabs(t, await _seed(t, const []));
+      await open(t);
+      await type(t, 'value', '4');
+
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('needs a name and a unit'), findsOneWidget);
+
+      // Already in the catalogue: a second Ferritin would split its history.
+      await type(t, 'own_name', 'ferritin');
+      await type(t, 'own_unit', 'x');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Ferritin is already in the list'),
+          findsOneWidget);
+
+      await type(t, 'own_name', 'Albumin');
+      for (final (low, high) in const [('1', ''), ('5', '2'), ('a', 'b')]) {
+        await type(t, 'own_low', low);
+        await type(t, 'own_high', high);
+        await t.tap(find.text('Save'));
+        await t.pumpAndSettle();
+        expect(find.textContaining('The range needs two numbers'),
+            findsOneWidget,
+            reason: '$low-$high');
+      }
+      expect(find.text('Albumin'), findsOneWidget);
+      expect((await t.runAsync(LocalDb.labMarkerDefs))!, isEmpty);
+      expect((await t.runAsync(LocalDb.labResults))!, isEmpty);
+    });
+
+    testWidgets('the form holds at large text', (t) async {
+      await _pumpLabs(t, await _seed(t, const []), scale: 3);
+      await open(t);
+      expect(t.takeException(), isNull);
+    });
+  });
+
   group('a marker you named yourself', () {
     const lpa = <Map<String, Object?>>[
       {

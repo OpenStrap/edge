@@ -7020,6 +7020,43 @@
   "@healthRemoveMarkerBody": {
     "description": "Confirm-remove dialog body for a custom marker definition"
   },
+  "healthOwnMarker": "Your own marker",
+  "@healthOwnMarker": {
+    "description": "Add-result dialog: last entry of the marker list: name a marker the list does not have"
+  },
+  "healthOwnMarkerName": "Marker name",
+  "@healthOwnMarkerName": {
+    "description": "Add-result dialog: name of the user's own marker"
+  },
+  "healthUnitLabel": "Unit",
+  "@healthUnitLabel": {
+    "description": "Add-result dialog: unit of the result"
+  },
+  "healthOwnMarkerLow": "Lower limit (optional)",
+  "@healthOwnMarkerLow": {
+    "description": "Add-result dialog: optional lower limit of the reference range printed on the report"
+  },
+  "healthOwnMarkerHigh": "Upper limit (optional)",
+  "@healthOwnMarkerHigh": {
+    "description": "Add-result dialog: optional upper limit of the reference range printed on the report"
+  },
+  "healthOwnMarkerIncomplete": "Your marker needs a name and a unit. Nothing was saved.",
+  "@healthOwnMarkerIncomplete": {
+    "description": "Add-result dialog: validation error: own marker without a name or a unit"
+  },
+  "healthOwnMarkerTaken": "{marker} is already in the list. Nothing was saved.",
+  "@healthOwnMarkerTaken": {
+    "description": "Add-result dialog: validation error: a marker with that name is already listed",
+    "placeholders": {
+      "marker": {
+        "type": "String"
+      }
+    }
+  },
+  "healthOwnMarkerRangeError": "The range needs two numbers, the lower one first, or leave both blank. Nothing was saved.",
+  "@healthOwnMarkerRangeError": {
+    "description": "Add-result dialog: validation error: range half filled, not numbers, or in the wrong order"
+  },
   "healthMarkerLabel": "Marker",
   "@healthMarkerLabel": {
     "description": "Add-result dialog: accessibility label for the marker dropdown"
