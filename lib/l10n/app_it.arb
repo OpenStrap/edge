@@ -1,5 +1,30 @@
 {
   "@@locale": "it",
+  "plannerWaiting": "Le stime appariranno dopo il calcolo dello sforzo di oggi.",
+  "plannerCalculating": "Calcolo dello sforzo di oggi in corso. I tempi si aggiorneranno automaticamente.",
+  "plannerReadError": "Impossibile caricare lo sforzo di oggi.",
+  "plannerZonesMissing": "Nell’analisi di oggi mancano le zone di frequenza cardiaca.",
+  "plannerRebuild": "Il punteggio di oggi è disponibile, ma mancano i dati del calcolo. Puoi ricrearli in Profilo → Analisi → Rianalizza tutto.",
+  "plannerMismatch": "Il punteggio di oggi non corrisponde ai dati del calcolo. Una nuova sincronizzazione potrebbe risolvere il problema.",
+  "plannerTime": "L’ultima lettura è al di fuori della giornata odierna. Le stime riprenderanno con una lettura aggiornata.",
+  "plannerTarget": "Obiettivo di sforzo",
+  "plannerAsOf": "Letture fino alle {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Stiamo ancora stimando la tua frequenza cardiaca abituale nei momenti di calma.",
+  "plannerStale": "Sincronizza per includere le attività più recenti.",
+  "plannerCoach": "Coach",
+  "plannerReset": "Usa l’obiettivo del coach",
+  "plannerSet": "Un obiettivo permette di stimare il tempo di allenamento.",
+  "plannerChoose": "Tempo stimato per raggiungere l’obiettivo",
+  "plannerLate": "Oltre la mezzanotte",
+  "plannerFlat": "Nessuno sforzo aggiuntivo",
+  "plannerNote": "Le stime presuppongono una frequenza cardiaca costante ed escludono altre attività.",
   "profileTitle": "Profilo",
   "profileMyDevices": "I miei dispositivi",
   "profileLanguage": "Lingua",

@@ -847,11 +847,14 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final wornMin = wornMinuteBuckets.length;
 
   // ── HR over the SLEEP WINDOW (RHR / dip night-side) ────────────────────────
-  final sleepHr = [for (final h in d.sleepHr) h.toDouble()];
   // The clock for that series — parallel by construction (both are `Substrate`
   // columns, 1:1 with `tsSec`). Seconds as doubles because that is what the
   // analytics window helpers take.
   final sleepTs = [for (final t in d.sleepTsSec) t.toDouble()];
+  // A loose band keeps reporting an HR after it stops finding beats, and the
+  // overnight low lands on it: readings with no beats behind them read 0 here.
+  final sleepHr = beatBackedHr([for (final h in d.sleepHr) h.toDouble()],
+      sleepTs, d.sleepRrMs, d.sleepRrTsMs);
 
   // ── RR over the SLEEP WINDOW → cleaned NN → HRV (the V2 fix) ───────────────
   // HRV/RHR are rest/sleep-only per the catalog. Running correctRr+hrvTime over
@@ -1929,9 +1932,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // HR series (parallel to sleepTsSec); null when no valid sleep HR.
   int? nadirTs;
   {
-    var lo = 1 << 30;
-    for (var i = 0; i < d.sleepHr.length && i < d.sleepTsSec.length; i++) {
-      final h = d.sleepHr[i];
+    var lo = double.infinity;
+    for (var i = 0; i < sleepHr.length && i < d.sleepTsSec.length; i++) {
+      final h = sleepHr[i];
       if (h > 0 && h < lo) {
         lo = h;
         nadirTs = d.sleepTsSec[i];
@@ -2090,6 +2093,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // strap — and `decoded_onehz` is pruned at `rawRetentionDays`, so the
     // derived day is the only place that provenance survives a quiet week.
     'device_family': d.deviceFamily,
+    // Keep fractional thresholds until the final scorer prices whole bpm.
+    if (zoneSet != null)
+      'planner_edges': [for (final z in zoneSet.zones) z.lower],
     'zone_source': zoneSet?.source,
     'zone_max_hr': zoneSet == null ? null : _round(zoneSet.maxHr, 0),
     'zone_lower_bpm': zoneSet == null

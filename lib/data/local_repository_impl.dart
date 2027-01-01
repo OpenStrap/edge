@@ -807,9 +807,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // their day, but an earlier day's readiness must not set this target.
       // Nor may a night still settling: its partial readiness is withheld
       // above, so the target built from it is too.
-      'coach': !nightSettling && cd?['built_for_day'] == todayDay
-          ? coachToday(cd)
-          : null,
+      'coach': nightSettling ? null : coachForDay(cd, todayDay),
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
@@ -1948,6 +1946,24 @@ class LocalRepositoryImpl extends LocalRepository {
       out.add(v.round());
     }
     return out;
+  }
+
+  // Time estimates need today's own scored day. The interim wake row
+  // can already contain a zero before today's analysis is committed.
+  @override
+  Future<Map<String, dynamic>> getStrainPlanner(String date) async {
+    if (!_isTodayLabel(date)) return const {};
+    final b = await _bundle(date);
+    if (b == null) return const {};
+    return {
+      'strain': _scalar(b, 'strain'),
+      'strain_basis': b['strain_basis'],
+      'strain_net': _scalar(b, 'trimp_net'),
+      // Home's own target, so one withheld there is not offered here.
+      'strain_goal': ((await getToday())['coach'] as Map?)?['strain_target'],
+      'note': _absentNote(b, 'strain'),
+      'planner_no_zones': b['zone_lower_bpm'] == null,
+    };
   }
 
   @override
@@ -5557,6 +5573,10 @@ class _ObservedCeiling {
         'held_seconds': ?heldSeconds,
       };
 }
+
+/// A prior day's recommendation expires even if the rollup is still cached.
+Map<String, dynamic>? coachForDay(Map<String, dynamic>? rollup, String day) =>
+    rollup?['built_for_day'] == day ? coachToday(rollup) : null;
 
 /// The /today `coach` block, bridging the cross-day strain target onto the
 /// shape [CoachData] reads. Pure + public so the seam is unit-testable.
