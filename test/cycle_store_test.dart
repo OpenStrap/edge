@@ -203,13 +203,14 @@ void main() {
 
   test('nights: one device, its own unit, no other app\'s days', () async {
     final db = await LocalDb.instance;
-    Future<void> night(int ago, String family, double temp,
-        {int version = 9999}) async {
+    Future<void> night(int ago, String? family, double temp,
+        {int version = 9999, String? source}) async {
       final date = cycleDayLabel(t - ago);
       await db.insert('metric_series_version', {
         'date': date,
         'algo_version': version,
         'device_family': family,
+        'source': source,
       });
       for (final (k, v) in [
         ('skin_temp_adc', temp),
@@ -228,6 +229,12 @@ void main() {
     expect(n[CycleSignal.celsius]![t - 1], closeTo(34.02, 1e-9));
     expect(n[CycleSignal.heartRate]!.length, 2);
     expect(n[CycleSignal.breathing]![t - 2], 14.5);
+
+    // A newer day from another app does not change which device is hers.
+    await night(-1, null, 0, source: 'import');
+    n = await cycleNights(t + 1);
+    expect(n[CycleSignal.celsius]!.keys, [t - 2, t - 1]);
+    expect(n[CycleSignal.heartRate]!.length, 2);
 
     await night(0, 'gen4', 820);
     await night(4, 'gen4', 700, version: 1); // another channel back then

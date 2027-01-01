@@ -251,19 +251,23 @@ const _kNightsBack = 400;
 /// sits elsewhere and reads differently, which would look like a change in her.
 /// Days another app scored are left out.
 Future<CycleNights> cycleNights(int today) async {
-  final versions = await LocalDb.metricSeriesVersions();
+  final imported =
+      await LocalDb.importedDates(executor: await LocalDb.instance);
+  // Imported days first out: they must not decide which device she wears.
+  final versions = [
+    for (final r in await LocalDb.metricSeriesVersions())
+      if (!imported.contains(r['date'])) r
+  ];
   if (versions.isEmpty) return const {};
   // No stamp: the first band generation, before days carried one.
   String familyOf(Map<String, dynamic> r) =>
       r['device_family'] as String? ?? 'gen4';
   final family = familyOf(versions.last);
   final from = cycleDayLabel(today - _kNightsBack);
-  final own = {
+  final measured = {
     for (final r in versions)
       if (familyOf(r) == family) '${r['date']}'
   };
-  final imported =
-      await LocalDb.importedDates(executor: await LocalDb.instance);
   Future<Map<int, double>> read(String key, Set<String> dates,
           [double scale = 1]) async =>
       {
@@ -273,7 +277,6 @@ Future<CycleNights> cycleNights(int today) async {
                 when d <= today)
               d: v * scale
       };
-  final measured = own.difference(imported);
   // The first generation's sensor gives counts, every other device hundredths
   // of a degree.
   final counts = family == 'gen4';
