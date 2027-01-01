@@ -254,6 +254,21 @@ class BriefingStore {
   static void write(Briefing b) =>
       Prefs.setString(_slotKey(b.period), jsonEncode(b.toJson()));
 
+  // ── last night's sleep edited after the morning note was written ───────────
+
+  static const String _kNightEditedDay = 'ai.briefing.night_edited_day';
+
+  /// The user corrected or rejected [day]'s night, so its morning note quotes
+  /// the old one. Only today counts, as in [markJournalDone].
+  static void markNightEdited(String day) {
+    if (day == todayLabel()) Prefs.setString(_kNightEditedDay, day);
+  }
+
+  static bool nightEdited(String day) =>
+      Prefs.getString(_kNightEditedDay, '') == day;
+
+  static void clearNightEdited() => Prefs.setString(_kNightEditedDay, '');
+
   // ── journal "done for today" (suppresses tonight's pre-sleep nudge) ─────────
 
   /// Called by the journal writers (compose screen, coach log_journal). Only

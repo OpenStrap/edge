@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/health/health_export.dart';
 
 void main() {
@@ -114,34 +115,42 @@ void main() {
     expect(apple.first.value, 70);
     expect(apple.last.end, day.last);
 
-    final hc = healthBasalEnergySamples(day, 1680, isApplePlatform: false);
+    // Worn 6 h of the day: 420 kcal of basal is still a 1680 kcal/day rate.
+    final bmr = healthBmrKcalDay(const Profile(
+        ageYears: 30, weightKg: 70, heightCm: 180, sex: 'm'));
+    expect(bmr, 1680);
+    final hc = healthBasalEnergySamples(day, 420,
+        isApplePlatform: false, bmrKcalDay: bmr);
     expect(hc.single.value, 1680);
     expect(hc.single.start, start);
-    // Today, part of the way in: 10.5 h of basal is still a daily rate.
-    final partial = [
-      ...day.take(11),
-      start.add(const Duration(hours: 10, minutes: 30)),
-    ];
     expect(
-      healthBasalEnergySamples(partial, 735, isApplePlatform: false)
-          .single
-          .value,
-      closeTo(1680, 1e-6),
-    );
-    expect(healthBasalEnergySamples([start], 5, isApplePlatform: false),
+        healthBasalEnergySamples([start], 5,
+            isApplePlatform: false, bmrKcalDay: bmr),
+        isEmpty);
+    // No height, no rate, no record.
+    final none =
+        healthBmrKcalDay(const Profile(ageYears: 30, weightKg: 70, sex: 'm'));
+    expect(none, isNull);
+    expect(
+        healthBasalEnergySamples(day, 420,
+            isApplePlatform: false, bmrKcalDay: none),
         isEmpty);
   });
 
   test('Health Connect days behind the cursor are replayed once for basal',
       () async {
-    final stored = <String, String>{'health_export_through': '2026-08-01'};
+    // '1' is an install that already ran the earlier rewrite.
+    final stored = <String, String>{
+      'health_export_through': '2026-08-01',
+      kHealthBasalRateRewriteCursor: '1',
+    };
     Future<void> run({required bool apple}) => ensureHealthBasalRateRewrite(
           getCursor: (name) async => stored[name],
           setCursor: (name, value) async => stored[name] = value,
           isApplePlatform: apple,
         );
     await run(apple: true);
-    expect(stored, {'health_export_through': '2026-08-01'});
+    expect(stored['health_export_through'], '2026-08-01');
     await run(apple: false);
     expect(stored['health_export_through'], '');
     stored['health_export_through'] = '2026-08-03';

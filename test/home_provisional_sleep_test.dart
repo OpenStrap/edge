@@ -260,6 +260,34 @@ void main() {
       expect((t['hrv_provisional'] as Map)['provisional'], true);
     });
 
+    test('the strain target waits for the night to settle', () async {
+      await LocalDb.putBaseline(
+          'crossday',
+          jsonEncode({
+            'algo_version': kAlgoVersion,
+            'built_for_day': todayLabel(),
+            'strain_coach': {
+              'value': {'target_min': 0.0, 'target_max': 5.0},
+            },
+          }));
+      final wake = nowSec - 3 * 3600;
+      await seed(
+          day: todayLabel(),
+          wakeSec: wake,
+          edgeSec: wake,
+          tstSec: 6 * 3600,
+          readiness: 30);
+      await seedFreshness(recoveryState: 'provisional');
+      Future<Object?> plannerGoal() async =>
+          (await LocalRepositoryImpl(getProfileMap: () => const {}).getStrainPlanner(todayLabel()))['strain_goal'];
+      expect((await today())['coach'], isNull);
+      expect(await plannerGoal(), isNull);
+
+      await seedFreshness(recoveryState: 'final');
+      expect((await today())['coach'], isNotNull);
+      expect(await plannerGoal(), isNotNull);
+    });
+
     test('a settled night serves no provisional vitals', () async {
       final wake = nowSec - 3 * 3600;
       await seed(

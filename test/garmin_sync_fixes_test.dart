@@ -894,11 +894,32 @@ void main() {
         contains('strap'));
   });
 
+  test('a watch that answered but kept a file back is unfinished, not '
+      'unreachable', () async {
+    const id = 'garmin-unfinished';
+    await _watch(id);
+    final at = DateTime(2026, 10, 4, 8);
+    final files = {1: (32, _sec(at), _monitorFile(at, 96, 14))};
+    await GarminLink.instance.ingestForTest(
+        id, GarminWatchScript(files, notReady: {1: 999}).reply,
+        nowSeconds: () => _sec(DateTime(2026, 10, 4, 22, 30)));
+    expect(GarminLink.instance.lastSyncUnfinished, isTrue);
+
+    await _sync(id, files);
+    expect(GarminLink.instance.lastSyncUnfinished, isFalse);
+
+    // Never answered at all: that one is unreachable.
+    await GarminLink.instance.ingestForTest(id, (_) => const [],
+        nowSeconds: () => _sec(DateTime(2026, 10, 4, 22, 30)));
+    expect(GarminLink.instance.lastSyncUnfinished, isFalse);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('a failed Garmin sync does not call the watch a ring', () {
     final src = File('lib/ui2/profile/devices.dart').readAsStringSync();
     final body = src.substring(src.indexOf('Future<void> _syncGarminWatch'));
     final fn = body.substring(0, body.indexOf(';\n'));
-    expect(fn, contains('fail: _watchFail'));
+    expect(fn, contains('_watchFail(l)'));
+    expect(fn, contains('lastSyncUnfinished'));
     final w = src.substring(src.indexOf('String _watchFail'));
     expect(w.substring(0, w.indexOf(';\n')),
         isNot(contains('devicesCouldNotReachRing')));

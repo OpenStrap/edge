@@ -72,7 +72,10 @@ void main() {
       final dir = await databaseFactory.getDatabasesPath();
       await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
       await LocalDb.upsertDevice(
-          id: 'helio-1', adapterId: 'helio_strap', label: 'Helio');
+          id: 'helio-1',
+          adapterId: 'helio_strap',
+          remoteId: 'AA:BB',
+          label: 'Helio');
       await LocalDb.setCursor(kActiveWearableCursor, 'helio-1');
       await app.refreshWearableSource();
     });
@@ -94,6 +97,17 @@ void main() {
     await t.pumpWidget(_host(app));
     await t.pump();
     expect(find.text('No band is paired'), findsNothing);
+
+    // A restored backup brings the row without its handle: nothing can
+    // connect to it, so it is not a source until it is paired here.
+    await t.runAsync(() async {
+      final db = await LocalDb.instance;
+      await db.update('device', {'remote_id': null},
+          where: 'id = ?', whereArgs: ['helio-1']);
+      await app.refreshWearableSource();
+    });
+    expect(app.hasSource, isFalse);
+    expect(app.wearableAdapter, isNull);
     await t.runAsync(LocalDb.close);
   });
 

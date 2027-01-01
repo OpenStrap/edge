@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import '../../l10n/date_text.dart';
@@ -186,7 +187,7 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
   /// and falls straight back to the computed default; it is never discarded
   /// silently, only when the user asks for the computed set back.
   Future<void> _editManualZones(BuildContext c, ZonesData d,
-      {List<String>? seed}) async {
+      {List<String>? seed, String? message}) async {
     final app = c.read<AppState>();
     final current = (app.user?['hr_zone_bounds'] as List?)
         ?.map((v) => (v as num).round())
@@ -230,6 +231,17 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
             Text(l?.activityZonesEditYourOwnTitle ?? 'Set your own zones',
                 style: F.head.copyWith(color: P.of(s).ink)),
             const SizedBox(height: S.x2),
+            // Why the last Save was refused. In the sheet, because a snackbar
+            // goes to the page under it; at the top, because the fields can
+            // outgrow the screen.
+            if (message != null) ...[
+              Semantics(
+                liveRegion: true,
+                child: Text(message,
+                    style: F.cap.copyWith(color: P.of(s).on(C.red))),
+              ),
+              const SizedBox(height: S.x2),
+            ],
             Text(
               l?.activityZonesEditYourOwnBody ??
                   'Five bpm thresholds, lowest to highest — where each zone '
@@ -271,56 +283,43 @@ class _ZonesDetailState extends DetailState<ZonesDetail, ZonesData> {
     // Not disposed: the sheet's exit animation still builds the fields after
     // this returns, and a bare controller holds nothing once they are gone.
     if (saved != true || !c.mounted) return;
+    // Refused: the sheet again, with what was typed and why.
+    Future<void> again(String why) => _editManualZones(c, d,
+        seed: [for (final x in ctrls) x.text], message: why);
     final bad = [
       for (var i = 0; i < 5; i++) if (typed[i].bad) 'Z${i + 1}',
     ];
-    if (bad.isNotEmpty) {
-      sayUnreadable(c, bad);
-      return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
-    }
+    if (bad.isNotEmpty) return again(unreadableText(c, bad));
     // A refused prefs write rethrows from updateProfile; say so and put the
     // typed numbers back instead of losing them.
     Future<void> save(Object? bounds) async {
+      final previous = app.user;
       try {
         await app.updateProfile({'hr_zone_bounds': bounds});
       } catch (_) {
         if (!c.mounted) return;
-        ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-          content: Text(l?.wellnessCouldNotSave ?? 'Could not save. Try again.'),
-        ));
-        return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
+        return again(l?.wellnessCouldNotSave ?? 'Could not save. Try again.');
       }
+      unawaited(app.rederiveAfterBodyEdit(previous));
       if (mounted) await load(LoadCause.background);
     }
 
     final allBlank = typed.every((t) => t.blank);
     if (allBlank) return save(null);
     if (typed.any((t) => t.blank)) {
-      if (mounted) {
-        ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-          content: Text(l?.activityZonesNeedAllFive ??
-              'All five thresholds are needed, lowest to highest. Nothing '
-                  'was saved.'),
-        ));
-      }
-      if (!c.mounted) return;
-      return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
+      return again(l?.activityZonesNeedAllFive ??
+          'All five thresholds are needed, lowest to highest. Nothing '
+              'was saved.');
     }
     final vals = [for (final t in typed) t.value!.round()];
     if (!validManualZoneBounds(vals)) {
-      if (mounted) {
-        ScaffoldMessenger.of(c).showSnackBar(SnackBar(
-          content: Text(vals.last > kHrHardCeilBpm
-              ? (l?.activityZonesTooHigh ??
-                  "The top threshold can't be above $kHrHardCeilBpm bpm. "
-                      'Nothing was saved.')
-              : l?.activityZonesMustAscend ??
+      return again(vals.last > kHrHardCeilBpm
+          ? (l?.activityZonesTooHigh ??
+              "The top threshold can't be above $kHrHardCeilBpm bpm. "
+                  'Nothing was saved.')
+          : l?.activityZonesMustAscend ??
               'Each zone must start higher than the last, at 30 bpm or '
-                  'above. Nothing was saved.'),
-        ));
-      }
-      if (!c.mounted) return;
-      return _editManualZones(c, d, seed: [for (final x in ctrls) x.text]);
+                  'above. Nothing was saved.');
     }
     return save(vals);
   }

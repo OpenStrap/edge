@@ -45,9 +45,10 @@ const _lowCoveragePct = 60;
 /// The trace, the score, and everything needed to say what the score is made
 /// of. Every field is nullable: a day the band never saw renders its absence.
 class DayStrainData {
-  /// The local day the curve actually came from. `getDayStrain` falls back to
+  /// The local day the strain actually came from. `getDayStrain` falls back to
   /// the last settled bundle while today is still deriving, so this is read off
-  /// the curve's own timestamps rather than off the label we asked for.
+  /// the curve's own timestamps, or off the payload's `served_day` when there
+  /// is no curve, rather than off the label we asked for.
   final DateTime? day;
 
   /// One slot per minute of [day], null where nothing was recorded. A compacted
@@ -174,9 +175,12 @@ class DayStrainData {
           ((e['t'] as num).toInt(), (e['v'] as num).toDouble()),
     ];
 
-    final (day, grid) = gridCurve(pts);
+    final (curveDay, grid) = gridCurve(pts);
+    // A day can carry a strain with no curve (an import, a rescaled old day):
+    // then the repository's own label says which day was served.
+    final day = curveDay ?? DateTime.tryParse('${s['served_day']}');
 
-    // Wear for THE DAY THE CURVE CAME FROM, not the day we asked for — both
+    // Wear for THE DAY THAT WAS SERVED, not the day we asked for — both
     // reads fall back the same way, so asking for the resolved label is what
     // keeps the coverage figure and the trace describing one day.
     //

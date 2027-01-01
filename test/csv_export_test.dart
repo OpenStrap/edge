@@ -576,7 +576,8 @@ void main() {
     test('sleep stages export through Dart when JSON1 is off',
         () async {
       // LAST in the group, with the newest stamps: runs are pruned newest-first,
-      // so earlier stamps would delete these files before they are read.
+      // so earlier stamps would delete these files before they are read. Far
+      // ahead, because some tests above stamp their runs with the real clock.
       await LocalDb.putDayResult(
         dayId: '2026-03-01',
         algoVersion: kAlgoVersion,
@@ -607,10 +608,10 @@ void main() {
       ];
       try {
         LocalDb.debugJson1 = true;
-        final viaSql = await exportCsvFiles(real, now: DateTime(2027, 1, 1));
+        final viaSql = await exportCsvFiles(real, now: DateTime(2100, 1, 1));
         LocalDb.debugJson1 = false;
         final viaDart =
-            await exportCsvFiles(brokenSql, now: DateTime(2027, 1, 2));
+            await exportCsvFiles(brokenSql, now: DateTime(2100, 1, 2));
         expect(viaDart.failed, isEmpty);
         expect(viaDart.paths, hasLength(1));
         for (var i = 0; i < 1; i++) {
@@ -620,7 +621,7 @@ void main() {
         // And with JSON1 on, the broken SQL does run, and fails.
         LocalDb.debugJson1 = true;
         final broken =
-            await exportCsvFiles(brokenSql, now: DateTime(2027, 1, 3));
+            await exportCsvFiles(brokenSql, now: DateTime(2100, 1, 3));
         expect(broken.failed, hasLength(1));
       } finally {
         LocalDb.debugJson1 = null;
@@ -651,7 +652,7 @@ void main() {
       }
       final sleep = kCsvExportSets.firstWhere((s) => s.name == 'sleep');
       final ranged = await exportCsvFiles([sleep],
-          now: DateTime(2028, 1, 1), from: days[2], to: days[4]);
+          now: DateTime(2100, 2, 1), from: days[2], to: days[4]);
       final dates = (await File(ranged.paths.single).readAsString())
           .trim()
           .split('\n')
@@ -660,7 +661,7 @@ void main() {
       expect(dates, days.sublist(2, 5));
 
       final path = await exportHeartRateCsv(days.first, days.last,
-          now: DateTime(2028, 1, 2));
+          now: DateTime(2100, 2, 2));
       final bytes = await File(path!).readAsBytes();
       expect(bytes.take(3), [0xEF, 0xBB, 0xBF]);
       final lines = utf8.decode(bytes).trim().split('\n');

@@ -629,6 +629,43 @@ void main() {
       expect((d['minutes'] as List)[0], 400);
     });
 
+    test('the too-few-sessions reason counts only sessions with a trace',
+        () async {
+      await seedRhr(28);
+      await LocalDb.putMetricSeriesValue('2026-08-03', 'hr_ceiling_bpm', 196);
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      Future<void> seed(int n, {required int traced, int bpm = 150}) async {
+        for (var i = 0; i < n; i++) {
+          await LocalDb.putSession({
+            'id': 'w-$i',
+            'start_ts': now - (i + 1) * 86400,
+            'end_ts': now - (i + 1) * 86400 + 1800,
+            'type': 'run',
+            'status': 'done',
+            'device_family': 'gen4',
+            'created_at': (now - (i + 1) * 86400) * 1000,
+            if (i < traced)
+              'trace_json': jsonEncode({
+                'hr': [
+                  for (var m = 0; m < 30; m++) {'t': m * 60, 'v': bpm},
+                ],
+              }),
+          });
+        }
+      }
+
+      Future<Object?> note() async =>
+          (((await repo.getZones())['absent'] as Map)['distribution']
+              as Map?)?['note'];
+
+      await seed(10, traced: 6);
+      expect(await note(), 'need_input:name=sessions,have=6,need=8');
+      // Enough traced sessions, all below Z1: no shortage to report.
+      await seed(10, traced: 10, bpm: 70);
+      expect((await repo.getZones())['distribution'], isNull);
+      expect(await note(), isNull);
+    });
+
     test('a session outside the 28-day window is not counted', () async {
       await seedRhr(28);
       await LocalDb.putMetricSeriesValue('2026-08-03', 'hr_ceiling_bpm', 196);

@@ -44,10 +44,13 @@ class _ClearingApp extends LoadingTabsApp {
   bool missingRecordings = false;
   bool clearTakes = true;
   String? overrideDate;
+  // The stored-row answer; null refuses the write.
+  bool? overrideApplied;
   @override
   Future<bool> setSleepOverride(String date, DateTime onset, DateTime offset,
       {String source = 'manual', bool requireSubstrate = true}) {
     overrideDate = date;
+    if (overrideApplied case final applied?) return Future.value(applied);
     return Future.error(StateError('override write refused'));
   }
   @override
@@ -181,6 +184,33 @@ void main() {
         find.text('That correction may not have been saved. Check this night, then try again.'),
         findsOneWidget);
   });
+
+  // why: times stored for a day whose re-derive failed are not waiting for a
+  // sync: the next one doesn't fix them.
+  // catches: dropping setSleepOverride's answer on the way to the verdict.
+  for (final applied in [false, true]) {
+    testWidgets('typed times on a day with no row, re-analysis '
+        '${applied ? 'ran: waiting for a sync' : 'failed: not called waiting'}', (t) async {
+      final repo = _NightRepo()
+        ..empty = true
+        ..days = [];
+      final app = _ClearingApp(repo)..overrideApplied = applied;
+      await mountLoadingTab(t, repo, const SleepDetail(embedded: true), providedApp: app);
+      await loadingFrames(t);
+      await t.ensureVisible(find.text('I was asleep'));
+      await t.tap(find.text('I was asleep'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('OK'));
+      await loadingFrames(t);
+      expect(app.overrideDate, isNotNull);
+      expect(find.textContaining('this night wasn’t updated'),
+          applied ? findsNothing : findsOneWidget);
+      expect(find.textContaining('scores after the next sync'),
+          applied ? findsOneWidget : findsNothing);
+    });
+  }
 
   // why: CodeRabbit on #1212 and #1213: a refresh that started while the time
   // pickers were open made the save return before writing, and nothing said

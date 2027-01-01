@@ -330,6 +330,7 @@ String sourceLine(AppLocalizations l, MetricClass cls, String? method,
     MetricClass.ours when how != null &&
             (method == 'hr_1hz' || method == 'rr_strap') =>
         l.wearableSourceStrap(how),
+    MetricClass.ours when method == kPhoneStepsMethod => l.dataFromYourPhone,
     MetricClass.ours => how == null
         ? l.wearableSourceOursPlain(device)
         : l.wearableSourceOurs(device, how),

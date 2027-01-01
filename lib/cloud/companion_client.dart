@@ -111,8 +111,11 @@ class CompanionClient {
     String? sha256,
   }) async {
     if (!configured) return false;
+    // Its own client, closed below: a timeout alone only abandons the Future,
+    // and the body would go on uploading.
+    final client = http.Client();
     try {
-      final r = await _http
+      final r = await client
           .post(
             _u('/health/upload', {
               ...?sha256 == null ? null : {'sha256': sha256},
@@ -127,10 +130,13 @@ class CompanionClient {
             headers: const {'content-type': 'application/gzip'},
             body: gzBytes,
           )
-          .timeout(const Duration(seconds: 60));
+          // Scales with size, like the issue report upload.
+          .timeout(Duration(seconds: 90 + gzBytes.length ~/ (100 * 1024)));
       return r.statusCode >= 200 && r.statusCode < 300;
     } catch (_) {
       return false;
+    } finally {
+      client.close();
     }
   }
 

@@ -22,7 +22,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
   private static let intKeys = [
     "readiness", "readiness_tier", "hrv", "sleep_min",
     "sleep_need_min", "rhr", "updated_at",
-    "ring_recovery_state",
+    "ring_recovery_state", "ring_sleep_tile_dashes",
   ]
   // The resolved recovery ring and the held-over reason carry what the bare
   // `readiness` int cannot: -1 is written for a calibrating baseline, a

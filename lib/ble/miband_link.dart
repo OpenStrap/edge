@@ -174,20 +174,18 @@ class MiBand234Link {
   /// Wall-clock now, in Unix seconds. A field so a replay is deterministic.
   int Function() _now = () => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// Connect to the paired band, fetch its stored history from the cursor,
   /// collect whatever the optional channels offer, all within [window], then
   /// disconnect.
   ///
   /// Returns false when nothing is paired, the key is unreadable, or the
-  /// connect failed. SERIALISED: a second call while one is in flight is a
-  /// no-op rather than a second radio session over the same peripheral.
-  Future<bool> sync({Duration window = const Duration(seconds: 90)}) {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync(window).whenComplete(() => _busy = false);
-  }
+  /// connect failed. SERIALISED: a second call while one is in flight
+  /// shares its answer rather than opening a second radio session over the
+  /// same peripheral.
+  Future<bool> sync({Duration window = const Duration(seconds: 90)}) =>
+      _inflight ??= _sync(window).whenComplete(() => _inflight = null);
 
   Future<bool> _sync(Duration window) async {
     // Read before the first await: a "delete everything" that lands while

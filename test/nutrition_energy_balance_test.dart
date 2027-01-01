@@ -2,9 +2,13 @@
 // whole days eaten, so a maintenance week read as a large surplus every
 // morning. These pin that both sides now come from the same whole days.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
+import 'package:openstrap_edge/models/metric.dart';
+import 'package:openstrap_edge/ui2/screens/nutrition_screen.dart';
+import 'package:openstrap_edge/ui2/ui2.dart';
 
 FoodEntry _entry(String date, double? kcal, int hour) {
   final p = date.split('-').map(int.parse).toList();
@@ -94,6 +98,25 @@ void main() {
     final b = weeklyEnergyBalance(w, {dst: 2300}, {dst: 1370});
     expect(b?.days, 1);
     expect(weeklyEnergyBalance(w, {dst: 2300}, {dst: 1300}), isNull);
+  });
+
+  testWidgets('the balance is the difference of the figures beside it',
+      (t) async {
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: Scaffold(
+        body: DayEnergyCard(
+          day: _complete('2026-08-14', 2100.4, today),
+          burned: const Metric(
+              value: 1800.6,
+              unit: 'kcal',
+              confidence: .6,
+              tier: MetricTier.estimate),
+        ),
+      ),
+    ));
+    expect(find.textContaining('1801', findRichText: true), findsOneWidget);
+    expect(find.textContaining('299', findRichText: true), findsOneWidget);
   });
 }
 

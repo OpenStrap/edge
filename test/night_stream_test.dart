@@ -42,11 +42,14 @@ void main() {
       session.complete(true);
     }, wanted: () async => wanted);
 
+    expect(n.fetching, isFalse);
     final first = n.sync();
     await pumpEventQueue();
+    expect(n.fetching, isTrue);
     expect(await n.sync(), isFalse, reason: 'history still coming in');
     await n.started(true);
     expect(await first, isTrue);
+    expect(n.fetching, isFalse, reason: 'streaming: a tap may sync again');
 
     binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);

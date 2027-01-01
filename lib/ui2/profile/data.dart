@@ -47,6 +47,7 @@ import '../onboarding/welcome.dart'
         PassphraseCancelled,
         askBackupPassphrase,
         dropPickerCopies,
+        importErrorText,
         runImport;
 import '../screens/home_screen.dart' show dbRebuiltCard, shareRebuiltDb;
 import '../ui2.dart';
@@ -199,7 +200,7 @@ class _DataScreenState extends State<DataScreen> {
       // Closing the passphrase prompt is a decision. "Failed:" over it would
       // report the user's own choice back to them as a fault.
     } catch (e) {
-      _say(l?.dataFailed(e.toString()) ?? 'Failed: $e',
+      _say(l?.dataFailed(importErrorText(e, l)) ?? 'Failed: $e',
           failed: true);
     } finally {
       if (mounted) setState(() => _busy = false);
