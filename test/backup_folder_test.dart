@@ -23,6 +23,8 @@ class _Paths extends PathProviderPlatform {
   Future<String?> getTemporaryPath() async => path;
   @override
   Future<String?> getApplicationDocumentsPath() async => path;
+  @override
+  Future<String?> getApplicationSupportPath() async => path;
 }
 
 class _DeleteFailureFile implements File {

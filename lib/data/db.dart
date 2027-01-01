@@ -66,6 +66,7 @@ import 'live_coverage_policy.dart';
 import '../compute/step_calibration_fit.dart';
 import 'step_calibration.dart';
 import '../sync/reset_gate.dart';
+import '../sync/sync_policy.dart' show maxDataEdgeSec;
 import 'hyrox_store.dart';
 import 'triathlon_store.dart';
 import 'med_store.dart';
@@ -748,7 +749,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 66;
+  static const int schemaVersion = 67;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -853,11 +854,16 @@ class LocalDb {
   /// the band emits across the handshake — never from the link.
   static const String kPrimaryDeviceId = '';
 
-  /// Prefs key holding `[remoteId, wearing, wearing_set_ts]`: an explicit
-  /// wearing choice waiting for the next primary pairing to adopt it. A
+  /// Prefs key holding `[remoteId, wearing, wearing_set_ts]`, repeated once per
+  /// band: a wearing choice waiting for a primary pairing to adopt it. A
   /// forgotten band leaves its own remoteId; a restore onto an install with
   /// no band yet leaves `''`, which whichever band pairs next takes.
   static const String kPendingWornOnPref = 'paired_worn_on';
+
+  /// Prefs key holding `[remoteId, sinceSec]`: the last band paired and when
+  /// it took over from a different one (0 = never replaced one). Survives a
+  /// forget, so re-pairing the same band keeps its charge history.
+  static const String kBandSincePref = 'paired_band_since';
 
   /// The `sync_cursor` name for a per-offloading-device bookmark.
   ///
@@ -1675,6 +1681,10 @@ class LocalDb {
           // existing habit keeps its "every day" behaviour.
           await _addColumnIfMissing(
               db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
+        }
+        if (oldV < 67) {
+          // Nullable, no backfill: no earlier session kept its pauses.
+          await _ensureSessionPausesColumn(db);
         }
       },
       onOpen: (db) async {
@@ -7163,6 +7173,13 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'entered_distance_m', 'REAL');
   }
 
+  /// The pauses of a live session (v67): a JSON list of [startMs, endMs],
+  /// written at stop. Kept whole through a retime, so undoing one finds them
+  /// again. NULL is "not known": no pause, or a session from before this.
+  static Future<void> _ensureSessionPausesColumn(Database db) async {
+    await _addColumnIfMissing(db, 'sessions', 'pauses_json', 'TEXT');
+  }
+
   static Future<void> _ensureSessionSchema(Database db) async {
     await _addColumnIfMissing(db, 'sessions', 'steps', 'INTEGER');
     await _addColumnIfMissing(db, 'sessions', 'hrr_bpm', 'REAL');
@@ -7220,6 +7237,7 @@ class LocalDb {
     await _ensureSessionTraceColumns(db);
     await _ensureSessionLoadColumns(db);
     await _ensureSessionEnteredDistanceColumn(db);
+    await _ensureSessionPausesColumn(db);
     // Which workout sensors scored a session ([stampSessionSensor]), one row
     // each: a strap serving both heart-rate services can hand the live
     // source from one to the other mid-workout. A side table, not a
@@ -9928,12 +9946,21 @@ class LocalDb {
   }) async {
     final db = await instance;
     final rows = await recentBandBatterySamples(limit: lookback);
+    // Every primary band shares one device_id, so an earlier band's rows are
+    // told apart by time only.
+    final since = int.tryParse((await SharedPreferences.getInstance())
+                .getStringList(kBandSincePref)
+                ?.last ??
+            '') ??
+        0;
     final fullCharge = await db.rawQuery(
-      'SELECT MAX(millivolts) AS mv FROM band_battery WHERE charging = 1',
+      'SELECT MAX(millivolts) AS mv FROM band_battery '
+      'WHERE charging = 1 AND ts >= ?',
+      [since],
     );
     final cycleRows = await db.rawQuery(
-      'SELECT COUNT(*) AS n FROM band_events WHERE event_id = ?',
-      [proto.EventId.chargingOn],
+      'SELECT COUNT(*) AS n FROM band_events WHERE event_id = ? AND ts >= ?',
+      [proto.EventId.chargingOn, since],
     );
     final fullChargeMv = (fullCharge.first['mv'] as num?)?.toInt();
     final cycles = (cycleRows.first['n'] as num?)?.toInt() ?? 0;
@@ -15351,7 +15378,8 @@ class LocalDb {
           srcEdge = Sqflite.firstIntValue(
             await src.rawQuery(
               'SELECT MAX(rec_ts) FROM decoded_onehz '
-              'WHERE rec_ts > 0 AND $kPrimaryBandSourceSql',
+              'WHERE rec_ts > 0 AND rec_ts <= ? AND $kPrimaryBandSourceSql',
+              [maxDataEdgeSec()],
             ),
           );
         } on DatabaseException {
@@ -16484,6 +16512,8 @@ class LocalDb {
       // chart half of every session older than the substrate window.
       'trace_json',
       'trace_samples',
+      // Without it the stop's row write throws.
+      'pauses_json',
     ]);
     expect('sync_ledger', syncLedgerCols, [
       'chunk_id',
@@ -19681,7 +19711,8 @@ class LocalDb {
     final band = await lastDecodedRecTs();
     if (band != null) return band;
     final newest = (await substrateArchiveStats())['newest_to_ts'];
-    return newest is num ? newest.toInt() : null;
+    // Newest bucket dated ahead of now: no usable edge, so evict nothing.
+    return newest is num && newest <= maxDataEdgeSec() ? newest.toInt() : null;
   }
 
   /// `{buckets, bytes, raw_bytes, oldest_from_ts, newest_to_ts}` of the
@@ -19832,7 +19863,7 @@ class LocalDb {
   }
 
   /// The DATA EDGE — the timestamp (epoch seconds) of the last canonical 1 Hz
-  /// record we've durably stored.
+  /// record we've durably stored, ignoring rows dated past [maxDataEdgeSec].
   static Future<int?> lastDecodedRecTs() async {
     final db = await instance;
     return Sqflite.firstIntValue(
@@ -19850,7 +19881,8 @@ class LocalDb {
         // added when a second admitted source actually exists; splitting it now
         // would be two names for one query.
         'SELECT MAX(rec_ts) FROM decoded_onehz '
-        'WHERE rec_ts > 0 AND $kPrimaryBandSourceSql',
+        'WHERE rec_ts > 0 AND rec_ts <= ? AND $kPrimaryBandSourceSql',
+        [maxDataEdgeSec()],
       ),
     );
   }

@@ -34,7 +34,7 @@ class _FakePathProvider extends PathProviderPlatform {
 }
 
 // A UTC-midnight-aligned base, so day N is exactly bucket d0 + N.
-const int _d0 = 1900000000 ~/ 86400 * 86400;
+const int _d0 = 1780000000 ~/ 86400 * 86400;
 const int _day = 86400;
 const int _step = 600; // one row every 10 min keeps the test fast
 const String _ring = 'ring-TEST';

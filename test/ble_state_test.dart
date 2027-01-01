@@ -647,6 +647,7 @@ void main() {
             autoReconnectPaused: true,
             bondRefusals: 5),
         bandStatusFor(connection: 'disconnected', needsRepairGuide: true),
+        bandStatusFor(connection: 'connected', syncSaveFailed: true),
         bandStatusFor(connection: 'connected', syncChunkQuarantined: true),
         bandStatusFor(connection: 'connected', strapNeedsReboot: true),
         bandStatusFor(connection: 'connected', syncClockLost: true),

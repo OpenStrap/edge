@@ -821,8 +821,7 @@ String localizedText(AppLocalizations? l, String text) {
       l.activityZonesNeedsMeasuredMax,
     "This chart only works with the zones we calculate. Clear your own zones to use it." =>
       l.supplementYouHaveSetYourZones535d10,
-    "You've been still for a couple of hours." =>
-      l.supplementYouVeBeenStillForbb79a9,
+    "Get up and move for a few minutes." => l.supplementGetUpAndMove,
     "Your age is not on file, and this is worked out from it." =>
       l.supplementYourAgeIsNotOn9fe209,
     "Your band" => l.dayStepsYourBand,

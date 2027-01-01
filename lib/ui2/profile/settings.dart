@@ -1906,7 +1906,7 @@ class NotificationSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.footprints, C.orange,
                         l?.settingsMovementNudgeRowTitle ?? 'Movement nudge',
                         sub: l?.settingsMovementNudgeRowSub ??
-                            'After two hours without moving, or 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected',
+                            'Two hours after the app last picked up movement from your band, or after 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected',
                         toggle: prefs.movementEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(

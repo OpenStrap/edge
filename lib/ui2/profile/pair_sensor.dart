@@ -316,9 +316,7 @@ class _PairSensorScreenState extends State<PairSensorScreen>
     // band (see `IosBleRestore.reacquireCentral`).
     await IosBleRestore.releaseCentralForPicker();
     try {
-      id = await AccessorySetup.showSensorPicker([widget.entry.service],
-          name: kAskSharedServiceNames[widget.entry.id],
-          label: widget.entry.label);
+      id = await AccessorySetup.pickSensor(widget.entry);
     } on PlatformException catch (e) {
       failure = l?.pairSensorCouldNotPair(e.message ?? e.code) ??
           'Could not pair that device: ${e.message ?? e.code}';

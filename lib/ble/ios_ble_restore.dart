@@ -29,6 +29,10 @@ class IosBleRestore {
   /// on true it has already sent [syncDone].
   static Future<bool> Function()? reconnectWake;
 
+  /// Called when a headless wake is over (after [syncDone], which leaves native
+  /// idle), so an expired reconnect pause can put the pending connect back.
+  static Future<void> Function()? wakeDone;
+
   /// Register the wake handler and tell native Flutter is ready. Call once at startup.
   static Future<void> init() async {
     if (!Platform.isIOS) return;
@@ -50,6 +54,7 @@ class IosBleRestore {
           debugPrint('[ios-restore] headless sync threw: $e');
         } finally {
           await syncDone();
+          await wakeDone?.call();
         }
       });
       return null;

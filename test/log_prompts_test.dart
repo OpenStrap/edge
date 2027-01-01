@@ -391,9 +391,27 @@ void main() {
       final mondays = [
         _def('m', const [MedSchedule(9 * 60, [DateTime.monday])])
       ];
-      // Thu 20 Aug + Fri + Sat — no Monday in the horizon.
-      expect(NotificationCenter.medPromptSlots(on, mondays, const {}, now: now),
-          isEmpty);
+      // Thu 20 Aug + Fri + Sat — no Monday in the horizon, so the next one is
+      // armed on its own.
+      final far =
+          NotificationCenter.medPromptSlots(on, mondays, const {}, now: now);
+      expect(far.map((x) => x.date), ['2026-08-24']);
+      // A daily one beside it keeps its three days.
+      final both = NotificationCenter.medPromptSlots(
+          on, [...mondays, _def('d', const [MedSchedule(20 * 60, [])])],
+          const {},
+          now: now);
+      expect(both.map((x) => '${x.def.key} ${x.date}'), [
+        'd 2026-08-20',
+        'd 2026-08-21',
+        'd 2026-08-22',
+        'm 2026-08-24',
+      ]);
+      // Taken early on the Monday itself: that one goes, next week's stands.
+      final taken = NotificationCenter.medPromptSlots(
+          on, mondays, _doses('m', 9 * 60, taken: true),
+          now: DateTime(2026, 8, 24, 8));
+      expect(taken.map((x) => x.date), ['2026-08-31']);
       // From the Sunday, Monday is in it.
       final s = NotificationCenter.medPromptSlots(on, mondays, const {},
           now: DateTime(2026, 8, 23, 10, 0));

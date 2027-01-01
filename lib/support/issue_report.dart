@@ -429,6 +429,7 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
     'syncClockLost': d.syncClockLost,
     'strapNeedsReboot': d.strapNeedsReboot,
     'syncChunkQuarantined': d.syncChunkQuarantined,
+    'syncSaveFailed': d.syncSaveFailed,
     'bandFirmware': d.firmware,
     'initError': app.initError,
     'importRollupError': app.importRollupError,

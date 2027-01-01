@@ -116,6 +116,7 @@ import 'prefs.dart';
 import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/activity/favorites.dart' show FavoriteActivities;
+import '../ui2/activity/tiles.dart' show clearTileCache;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
@@ -149,6 +150,9 @@ import '../health/auto_workout_import.dart';
 import '../health/health_export.dart';
 import '../health/health_permission_status.dart';
 import '../health/phone_pedometer.dart';
+import '../import/held_noop_import.dart';
+import '../import/import_container.dart'
+    show ImportStorageException;
 import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
@@ -812,6 +816,10 @@ class AppState extends ChangeNotifier {
     void Function(int days)? onProgress,
     int? resetGeneration,
   }) async {
+    final resetGen = resetGeneration ?? ResetGate.generation;
+    // Welcome comes before the profile step: these days are scored without
+    // one now, and again once it is saved.
+    final noProfile = _profile.sex == null;
     final NoopImportResult res;
     try {
       res = await NoopImporter.importFile(
@@ -819,13 +827,22 @@ class AppState extends ChangeNotifier {
         _profile,
         _derive,
         onProgress: onProgress,
-        resetGeneration: resetGeneration,
+        resetGeneration: resetGen,
       );
     } on NoopPartialImportException catch (e) {
+      if (noProfile) {
+        await _holdImport(path, resetGen);
+        unawaited(_rescoreHeldImports());
+      }
       lastNoopImport = e.partial;
       bumpInsights();
       notifyListeners();
       rethrow;
+    }
+    if (noProfile) {
+      await _holdImport(path, resetGen);
+      // The profile may have been saved while the import ran.
+      unawaited(_rescoreHeldImports());
     }
     lastNoopImport = res;
     // The rows are durable — tell the screens that read them. Without this an
@@ -835,6 +852,59 @@ class AppState extends ChangeNotifier {
     bumpInsights();
     notifyListeners();
     return res.days;
+  }
+
+  Future<void> _holdImport(String path, int resetGen) async {
+    try {
+      await holdNoopImport(path, resetGeneration: resetGen);
+    } catch (e) {
+      // No room for the copy: the import itself landed and stands.
+      _log('[import] could not keep the file for the profile step: $e');
+    }
+  }
+
+  bool _rescoringHeld = false;
+
+  /// Score the days imported before the profile existed again, now that it
+  /// does. A file is deleted only once all its days are scored: a pass cut
+  /// short by an app kill starts over at the next launch or resume, and one
+  /// that left days unscored is tried again later ([retryHeldLater]). The days
+  /// already scored are then kept as they are.
+  Future<void> _rescoreHeldImports() async {
+    if (_rescoringHeld || _background || _profile.sex == null) return;
+    _rescoringHeld = true;
+    final resetGen = ResetGate.generation;
+    try {
+      File? f;
+      while (!_background && (f = await nextHeldNoopImport()) != null) {
+        Object? failed;
+        try {
+          final res = await NoopImporter.importFile(f!.path, _profile, _derive,
+              resetGeneration: resetGen);
+          if (res.failedDates.isNotEmpty) failed = res.failedDates;
+        } on NoopPartialImportException catch (e) {
+          failed = e.cause;
+        } catch (e) {
+          failed = e;
+        }
+        if (ResetGate.changedSince(resetGen)) return; // the file went with it
+        if (failed != null) {
+          _log('[import] scoring with the new profile did not finish: $failed');
+        }
+        if (failed == null ||
+            !await retryHeldLater(f!,
+                counts: failed is! ImportStorageException &&
+                    !saysDiskFull(failed))) {
+          await f!.delete();
+        }
+        bumpInsights(); // see importNoopCsv
+        notifyListeners();
+      }
+    } catch (e) {
+      _log('[import] scoring with the new profile did not finish: $e');
+    } finally {
+      _rescoringHeld = false;
+    }
   }
 
   /// The most recent NOOP import, so the import screen can report what the
@@ -912,6 +982,7 @@ class AppState extends ChangeNotifier {
     FavoriteActivities.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
+    unawaited(_rescoreHeldImports()); // the backup may have brought a profile
     final prefs = await SharedPreferences.getInstance();
     CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
     await gestureSettings.bootstrap();
@@ -1830,6 +1901,9 @@ class AppState extends ChangeNotifier {
     if (fields.containsKey('sex') && fields['sex'] != sexBefore) {
       unawaited(syncExerciseClips());
     }
+    if (sexBefore == null && merged['sex'] != null) {
+      unawaited(_rescoreHeldImports());
+    }
     return user!;
   }
 
@@ -2162,6 +2236,16 @@ class AppState extends ChangeNotifier {
       throw StateError('a calculation is still running; nothing was '
           'deleted. Try again in a minute.');
     }
+    // Kept import files can write the days back, so the reset stops here too
+    // if they can't be put out of reach: before the gate, which ends the
+    // band's link and every sensor's session.
+    final bool heldDeleted;
+    try {
+      heldDeleted = await dropHeldNoopImports();
+    } catch (_) {
+      DerivationEngine.releaseForReset();
+      rethrow;
+    }
     // 0 · nothing further ENTERS the database either. The band is still
     //     connected and still draining — see [_resetting]. Raised inside
     //     the Helio pairing lock: a pairing mid-persist finishes before the
@@ -2193,7 +2277,8 @@ class AppState extends ChangeNotifier {
       TelemetryService.instance.deviceId = null; // and so does flush
       deviceId = '';
 
-      String? backupCleanupError;
+      String? backupCleanupError =
+          heldDeleted ? null : 'held imports not deleted';
       try {
         await backup.deleteAutomaticBackups();
       } catch (e) {
@@ -2237,6 +2322,8 @@ class AppState extends ChangeNotifier {
       // The copies already handed to share sheets (exports, CSVs, issue
       // reports) are the same records in plaintext, sitting in the cache.
       await purgeSharedHealthCopies();
+      // Map tiles of the workout routes, cached beside them.
+      await clearTileCache();
       // The sync log too, which an issue report attaches.
       logLines.clear();
       await FileLog.clear();
@@ -2331,19 +2418,7 @@ class AppState extends ChangeNotifier {
       _cancelAlarmRetry();
       _schedule = fillDefaultAlarmSchedule(const []);
       _alarms = const [];
-      // The band runs its alarm on its own clock, and the epoch that lets a
-      // later re-arm cancel it is dropped below: cancel it while still linked.
-      if (isConnected && alarmEpoch != null) {
-        try {
-          if (!await engine
-              .disableAlarm()
-              .timeout(const Duration(seconds: 5))) {
-            _log('[reset] the band did not take the alarm cancel');
-          }
-        } catch (e) {
-          _log('[reset] alarm cancel failed: $e');
-        }
-      }
+      await _cancelAlarmOnBand();
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
@@ -2407,7 +2482,9 @@ class AppState extends ChangeNotifier {
       appStatus = null;
       _appStatusGen++;
       _savedAlarm = null;
+      device.alarmEpoch = null; // or unpair below cancels a second time
       _armGen++;
+      _alarmClears++;
       _smartWakeProfile = null;
       _smartWakeProfileDay = null;
       _smartWakeFiredForEpoch = null;
@@ -3789,10 +3866,12 @@ class AppState extends ChangeNotifier {
       final cached = BriefingStore.read(want,
           lang: lang, journalReasons: ai.journalReasons);
       // A morning briefing cached while last night was still building is
-      // provisional: redo it once the night is ready.
+      // provisional: redo it once the night is ready. So is one written before
+      // the user corrected or rejected that night.
       if (cached != null &&
           !(want == BriefingPeriod.morning &&
-              briefingIsProvisional(cached.inputs))) {
+              (briefingIsProvisional(cached.inputs) ||
+                  BriefingStore.nightEdited(cached.day)))) {
         return;
       }
       if (want == BriefingPeriod.morning) {
@@ -3933,9 +4012,9 @@ class AppState extends ChangeNotifier {
   // motion, OS-schedule a ONE-SHOT "time to move" for `now + 2h`
   // (NotificationService.scheduleOnce, same zonedSchedule plumbing wind-down/
   // weekly-recap/hydration already use) and cancel+reschedule it on every
-  // subsequent movement — so it only actually fires if the user stays still,
-  // uninterrupted, for the full 2h window, and it fires from the OS wall-clock
-  // even while the app is closed.
+  // subsequent movement the app sees. It fires from the OS wall-clock even
+  // while the app is closed, when no movement is seen, so firing does not
+  // prove the user was still and the text must not say so.
   int _lastStillnessScheduleMs = 0;
   static const int _stillnessThrottleMs = 10 * 60 * 1000;
   Future<void> _rescheduleStillnessNudge(int nowMs) async {
@@ -3964,7 +4043,9 @@ class AppState extends ChangeNotifier {
         id: NotificationService.idStillness,
         category: NotifCategory.reminders,
         title: 'Time to move',
-        body: "You've been still for a couple of hours.",
+        // Says nothing about the user having been still: the app may have been
+        // closed, and seen none of the movement since this was armed.
+        body: 'Get up and move for a few minutes.',
         at: at,
         route: '/today',
       );
@@ -4449,7 +4530,8 @@ class AppState extends ChangeNotifier {
       offsetTs: offset,
       source: 'confirmed',
     );
-    await _reanalyzeForOverride(date);
+    // The window is the one already shown, so the briefing still holds.
+    await _reanalyzeForOverride(date, false);
   }
 
   /// Reject a day's detected main sleep entirely — "this was not sleep at
@@ -4494,7 +4576,9 @@ class AppState extends ChangeNotifier {
   /// when the prune has cut into the asked-for window — callers check both
   /// first ([sleepCorrectable]).
   /// False when the re-derive threw: the row is stored but not applied.
-  Future<bool> _reanalyzeForOverride([String? editedDay]) async {
+  /// [nightChanged] false leaves this morning's briefing as it is.
+  Future<bool> _reanalyzeForOverride(
+      [String? editedDay, bool nightChanged = true]) async {
     // run() returns 0 without queueing while ANY pass holds the derive latch
     // (a drain's light pass, the post-drain rescan, another edit), and only a
     // force pass reaches a finalized edited day. Wait our turn rather than
@@ -4527,6 +4611,7 @@ class AppState extends ChangeNotifier {
           !_derive.lastRunFailedDayIds.contains(editedDay);
       if (editedDay != null) {
         _reexportHealthFrom(editedDay);
+        if (applied && nightChanged) BriefingStore.markNightEdited(editedDay);
       }
       await LocalDb.refreshComputeFreshness();
       // The day_result rows just changed — without this no RevisionReload screen
@@ -4776,6 +4861,8 @@ class AppState extends ChangeNotifier {
     unawaited(notificationRelay.bootstrap());
     // DB integrity check — see _checkSchemaHealth doc. Best-effort, non-blocking.
     unawaited(_checkSchemaHealth());
+    // A pass the last run did not finish.
+    unawaited(_rescoreHeldImports());
     // Rehydrate/finalize any workout left `status='live'` by a killed previous
     // run (issue: "can't stop workout, only delete"). Best-effort, non-blocking.
     unawaited(_reconcileOrphanedLiveWorkout());
@@ -6780,6 +6867,18 @@ class AppState extends ChangeNotifier {
         PairedDevice(remoteId, serial),
         replacingRemoteId: replacing ? existing?.remoteId : null,
         onStarted: () => started = true,
+        beforeDisconnect: () async {
+          final epoch = alarmEpoch;
+          // Out of reach: it still holds the alarm, so the epoch stays. If the
+          // replacement fails, its next connect needs it to send a cancel.
+          if (!isConnected || epoch == null) return;
+          if (await _cancelAlarmOnBand()) {
+            await _clearArmedAlarmState();
+          } else {
+            await (await SharedPreferences.getInstance())
+                .setInt('alarm_resend_epoch', epoch);
+          }
+        },
         prepare: replacing ? () async {
           // Replacement suppresses disconnect callbacks; bank the old band's
           // still-filling minute before the new session clears its pedometer.
@@ -6928,9 +7027,37 @@ class AppState extends ChangeNotifier {
   Future<void> openOemAutostartSettings() =>
       AndroidBackground.openOemAutostartSettings();
 
+  /// The band runs its alarm on its own clock, and the epoch that lets a later
+  /// re-arm cancel it is dropped with the band: cancel it while still linked.
+  /// The app's own alarms stay. Best effort, never throws. True only when the
+  /// band took the cancel.
+  Future<bool> _cancelAlarmOnBand() async {
+    if (!isConnected || alarmEpoch == null) return false;
+    try {
+      if (await engine.disableAlarm().timeout(const Duration(seconds: 5))) {
+        return true;
+      }
+      _log('[alarm] the band did not take the alarm cancel');
+    } catch (e) {
+      _log('[alarm] cancel on the band failed: $e');
+    }
+    return false;
+  }
+
+  /// A forget is under way: a sync that finishes now must not arm the band
+  /// again after its alarm was cancelled.
+  bool _forgettingBand = false;
+
   Future<void> unpair() async {
     _pairingEpoch++;
-    await _sync.unpairSession();
+    _forgettingBand = true;
+    try {
+      // Mid-replacement the link can already be the candidate's.
+      if (!_replacingBand) await _cancelAlarmOnBand();
+      await _sync.unpairSession();
+    } finally {
+      _forgettingBand = false;
+    }
     // CLAIM(alarm-band-ownership): the armed alarm belonged to the band being
     // forgotten. An upgraded install can hold an epoch with no owner tag, which
     // every band reads as its own: a new band would be treated as already armed
@@ -7069,6 +7196,10 @@ class AppState extends ChangeNotifier {
   /// started for: an epoch comparison can't tell two arms of the same wake
   /// time apart, and a newer arm owns the timer and the pending alert.
   int _armGen = 0;
+
+  /// Moves on every clear from this side. An arm whose reply only comes after
+  /// one was sent before the cancel, so the band no longer holds it.
+  int _alarmClears = 0;
 
   /// The cancel-all in progress, if any. Only a marker for code outside the
   /// alarm queue (the legacy seed skips while a cancel clears the table); the
@@ -7553,7 +7684,7 @@ class AppState extends ChangeNotifier {
   /// confirmed is sent again instead of being skipped as already armed.
   Future<bool> _armNextAlarmOccurrence(
       {int? firedEpoch, bool userSave = false}) async {
-    if (!isConnected) return false;
+    if (!isConnected || _replacingBand || _forgettingBand) return false;
     final resetGen = ResetGate.generation;
     try {
       // A headless re-arm (background_sync.dart) can have rewritten
@@ -7591,6 +7722,7 @@ class AppState extends ChangeNotifier {
       // the write waits for its reply; the result then belongs to a band that
       // is no longer the paired one (see [_onArmed]).
       final armedFor = paired?.remoteId;
+      final clears = _alarmClears;
       final armedEpoch = _savedAlarm ?? device.alarmEpoch;
       final now = alarmRearmFrom(DateTime.now(), firedEpoch);
       final result = await armNextAlarm(
@@ -7599,8 +7731,9 @@ class AppState extends ChangeNotifier {
         currentArmedEpoch: armedEpoch,
         now: now,
         allowSkewGrace: firedEpoch == null,
-        resend: userSave &&
-            _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
+        resend: alarmNeedsResend(prefs, armedEpoch) ||
+            userSave &&
+                _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
       );
       if (result.failed) return false;
       final held = result.epoch == null && !result.disabled && firedEpoch == null
@@ -7640,7 +7773,7 @@ class AppState extends ChangeNotifier {
         return true;
       }
       await _onArmed(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), epoch,
-          echoed: result.echoed, armedFor: armedFor);
+          echoed: result.echoed, armedFor: armedFor, clears: clears);
       return true;
     } catch (e) {
       _log('[alarm] weekly-schedule arm failed: $e');
@@ -8012,6 +8145,7 @@ class AppState extends ChangeNotifier {
     // engine owns the exact on-wire layout). Persist the wall instant the
     // engine reports armed (null = write never reached the band).
     final armedFor = paired?.remoteId;
+    final clears = _alarmClears;
     final (:armed, :echoed) = await engine.armAlarm(when);
     if (armed == null) {
       // Do NOT persist or start the confirmation machine, or we'd strand a
@@ -8025,7 +8159,7 @@ class AppState extends ChangeNotifier {
       throw Exception('Alarm not set');
     }
     await _onArmed(armed, armed.millisecondsSinceEpoch ~/ 1000,
-        echoed: echoed, armedFor: armedFor);
+        echoed: echoed, armedFor: armedFor, clears: clears);
   }
 
   /// Shared bookkeeping for anything that just armed the band: optimistic
@@ -8041,9 +8175,16 @@ class AppState extends ChangeNotifier {
   /// If it is no longer the paired band (a forget or replacement finished while
   /// the reply was pending), this arm is dropped: persisting it would save an
   /// ownerless epoch that any later band reads as its own and is then never
-  /// armed.
+  /// armed. [clears] is [_alarmClears] from the same moment.
   Future<void> _onArmed(DateTime when, int epoch,
-      {bool echoed = false, required String? armedFor}) async {
+      {bool echoed = false,
+      required String? armedFor,
+      required int clears}) async {
+    if (clears != _alarmClears) {
+      _log('[alarm] cleared while this arm was waiting for its reply; '
+          'not recording it.');
+      return;
+    }
     // Lights follow the alarm only once a band holds it; best effort.
     if (armedFor == paired?.remoteId) {
       _requestHueSunrise(when, epoch);
@@ -8466,6 +8607,7 @@ class AppState extends ChangeNotifier {
     }
     _savedAlarm = null;
     _smartWakeFiredForEpoch = null;
+    _alarmClears++;
     final gen = ++_armGen;
     device.alarmEpoch = null;
     _alarm.disable();
@@ -8496,6 +8638,9 @@ class AppState extends ChangeNotifier {
     // armed earlier today must go too.
     unawaited(_ensureRemindersScheduled());
   }
+
+  @visibleForTesting
+  void debugFeedAlarmEvent(int id, int ts) => _handleAlarmEvent(id, ts);
 
   /// Strap alarm-lifecycle events (56 set / 57 fired / 58 buzz / 59 disabled). This is
   /// the authoritative confirmation the SET write actually took. The edge DOES see
@@ -8562,7 +8707,7 @@ class AppState extends ChangeNotifier {
         // indefinitely — with live "Test buzz"/"Clear" affordances for an alarm
         // that is no longer armed. Clear state AND the persisted epoch.
         final firedEpoch = _savedAlarm ?? device.alarmEpoch;
-        _clearArmedAlarmState();
+        _clearArmedAlarmState(byBand: true);
         // ...and arm the schedule's next occurrence now (after auto-disabling
         // any one-time alarm that just fired). Otherwise nothing re-arms until
         // the next reconnect, so a link that stays up all day leaves tomorrow
@@ -8577,7 +8722,7 @@ class AppState extends ChangeNotifier {
       case AlarmEffect.cleared:
         // Same persistence gap on the strap-driven clear (event 59): state was
         // nulled but `alarm_epoch` stayed on disk and came back on next launch.
-        _clearArmedAlarmState();
+        _clearArmedAlarmState(byBand: true);
         _log('[alarm] cleared (event $id).');
         break;
     }
@@ -8587,7 +8732,10 @@ class AppState extends ChangeNotifier {
   /// Drop the armed-alarm state (in-memory + persisted). [AlarmConfirmation]'s
   /// `firedAt` deliberately survives `disable()`, so the fired-notification's
   /// dedupeKey still resolves after this runs.
-  Future<void> _clearArmedAlarmState() async {
+  /// [byBand] for a clear the band reported: that can be an old event, and
+  /// must not discard an arm still waiting for its reply.
+  Future<void> _clearArmedAlarmState({bool byBand = false}) async {
+    if (!byBand) _alarmClears++;
     _savedAlarm = null;
     _hueSunriseEpoch = null;
     // A re-arm of the same occurrence in this process must be able to buzz
@@ -8647,8 +8795,13 @@ class AppState extends ChangeNotifier {
   }
 
   // ── session: drain history, go live, stay connected ──────────────────────────
-  Future<void> openSession({bool foreground = true}) =>
-      _sync.openSession(foreground: foreground);
+  Future<void> openSession({bool foreground = true}) {
+    final opened = _sync.openSession(foreground: foreground);
+    // A process the OS started in the background skipped this at launch. The
+    // call above has already lifted the background flag.
+    if (foreground) unawaited(_rescoreHeldImports());
+    return opened;
+  }
   Future<void> forceResync() => _sync.forceResync();
   Future<void> foregroundCatchUp() => _sync.foregroundCatchUp();
   Future<void> syncNow() => _sync.syncNow();

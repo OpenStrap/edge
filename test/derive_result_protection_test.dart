@@ -28,6 +28,7 @@ import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/derive_prepare.dart';
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/substrate.dart';
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/models.dart';
 
@@ -97,6 +98,49 @@ void main() {
     }
     return out;
   }
+
+  test('rows dated ahead by a wrong phone clock are not the data edge',
+      () async {
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final db = await LocalDb.instance;
+    for (final ts in [now - 600, now + 60 * 86400]) {
+      await db.insert('decoded_onehz', {
+        'ts_ms': ts * 1000,
+        'rec_ts': ts,
+        'counter': 1,
+        'hr': 60,
+        'device_family': 'gen4',
+      });
+    }
+    // Left by a prune that ran while the clock was ahead.
+    await LocalDb.setCursor(
+        LocalDb.kDecodedPrunedBeforeCursor, '${now + 55 * 86400}');
+    expect(await LocalDb.lastDecodedRecTs(), now - 600);
+    expect(await LocalDb.substrateArchiveEdge(), now - 600);
+
+    await DerivationEngine().run(const Profile());
+    final edge = DateTime.fromMillisecondsSinceEpoch((now - 600) * 1000);
+    final cursor =
+        await LocalDb.getCursorInt(LocalDb.kDecodedPrunedBeforeCursor);
+    expect(
+        cursor,
+        DateTime(edge.year, edge.month, edge.day).millisecondsSinceEpoch ~/
+            1000,
+        reason: 'the cut is only ever a local midnight');
+    expect(
+        DerivationEngine.windowTruncatedByPrune(
+            dayLabelOf(DateTime(edge.year, edge.month, edge.day + 1)), cursor),
+        isFalse,
+        reason: 'the coming night must not read as already pruned');
+    expect(
+      await db.query('decoded_onehz', where: 'rec_ts >= ?', whereArgs: [now - 600]),
+      hasLength(2),
+      reason: 'no row is deleted',
+    );
+    await db.delete('decoded_onehz');
+    await db.delete('day_result');
+    await db.delete('sync_cursor');
+  });
 
   // ── 1. an empty (raw-pruned) re-derive must not blank the day ─────────────
 
@@ -459,6 +503,19 @@ void main() {
           night(26640, offset: 1700, bandTrim: 300)), isFalse);
       expect(DerivationEngine.isRicherSleep(night(27000),
           night(26639, offset: 1700, bandTrim: 300)), isTrue);
+    });
+    test('an open-ended guess loses to a shorter night that ends later, and '
+        'keeps against one that ends earlier or none', () {
+      final guess = SleepSessionCandidate.fromJson(
+          {...night(13500).toJson(), 'open_ended': true});
+      expect(guess.openEnded, isTrue);
+      expect(
+          DerivationEngine.isRicherSleep(
+              guess, night(10400, onset: 2500, offset: 5000)),
+          isFalse);
+      expect(DerivationEngine.isRicherSleep(guess, night(10400, offset: 1900)),
+          isTrue);
+      expect(DerivationEngine.isRicherSleep(guess, night(null)), isTrue);
     });
     test('shorter WITHOUT trim still loses (pruning guard intact)', () {
       expect(DerivationEngine.isRicherSleep(night(27000), night(9000)), isTrue);

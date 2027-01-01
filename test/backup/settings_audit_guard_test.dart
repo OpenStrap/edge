@@ -75,7 +75,7 @@ const _mustTravel = {
   'notif_osnext:health', 'ui.metric_tab.sleep',
   'nudge.discord.dismissed', 'nudge.discord.last_shown_ms',
   'nudge.telemetry.dismissed',
-  'ai.briefing.morning',
+  'ai.briefing.morning', 'ai.briefing.night_edited_day',
   // Serial-scoped ECG safety guards must survive so reconnect still cleans up
   // a possibly active publisher. These are separate from alarm arm receipts.
   'ecg.guard.MG123', 'ecg.wrist.MG123', 'ecg.maverick.MG123',
@@ -96,7 +96,7 @@ const _mustStay = {
   'device_alerts.on_charger_at', 'device_alerts.off_charger_at',
   'hr_alert.last_fired_ms',
   'install_device_id', 'paired_remote_id', 'paired_serial', 'paired_generation',
-  'paired_worn_on', 'paired_at_ms', 'ble.ask_add_pending',
+  'paired_worn_on', 'paired_at_ms', 'paired_band_since', 'ble.ask_add_pending',
   'consent_telemetry', 'consent_health_data', 'consent_chosen', 'ai_journal_reasons',
   'coach_api_key_present', 'coach_chatgpt_present', 'coach_chatgpt_client_id',
   'coach_chatgpt_host_id', 'coach_chatgpt_welcomed', 'coach_base_url', 'companion_url',
@@ -106,7 +106,7 @@ const _mustStay = {
   'med_slot_armed', 'habit_slot_armed',
   'alarm_schedule_cleared', 'alarm_epoch', 'alarm_once', 'alarm_epoch_confirmed', 'alarm_set_at_ms',
   'alarm_remote_id',
-  'alarm_pending_until', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
+  'alarm_pending_until', 'alarm_resend_epoch', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
   'alarm_fired_for_epoch',
   'smart_wake_fired_epoch', 'bedtime_guard_budget',
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',
@@ -162,6 +162,7 @@ const _indirectKeys = <String, List<String>>{
   'lib/state/app_state.dart:kSleepHmmStagesPref': ['sleep_hmm_stages'],
   'lib/state/app_state.dart:kHabitRemindersKey': ['habit_reminders'],
   'lib/sync/paired_device.dart:_kWornOn': ['paired_worn_on'],
+  'lib/sync/paired_device.dart:_kBandSince': ['paired_band_since'],
   'lib/sync/paired_device.dart:key': [
     'paired_remote_id', 'paired_serial', 'paired_generation'],
   'lib/ui2/onboarding/pairing.dart:key': [

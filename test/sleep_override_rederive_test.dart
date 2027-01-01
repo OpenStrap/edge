@@ -9,11 +9,13 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:openstrap_edge/ai/briefing.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/health/health_export.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 
 /// One decoded band second at noon on [day], so the day has substrate for a
 /// forced re-derive to reach.
@@ -102,6 +104,26 @@ void main() {
     DerivationEngine.debugRunning = false;
     await edit;
     expect(await LocalDb.frozenHeadline(), isNull);
+  });
+
+  test('correcting or rejecting last night marks the morning briefing for a '
+      'rewrite, another day does not', () async {
+    await Prefs.ensureLoaded();
+    BriefingStore.clearNightEdited();
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    final day = todayLabel();
+    final n = DateTime.now();
+    final y = DateTime(n.year, n.month, n.day - 1);
+    await _seedDay(day);
+    await _seedDay(dayLabelOf(y));
+
+    await app.setSleepOverride(dayLabelOf(y), y, DateTime(y.year, y.month, y.day, 7));
+    expect(BriefingStore.nightEdited(day), isFalse);
+
+    await app.setSleepOverride(day, DateTime(n.year, n.month, n.day, 0, 30),
+        DateTime(n.year, n.month, n.day, 7));
+    expect(BriefingStore.nightEdited(day), isTrue);
   });
 
   test('an edit doesn\'t wait for a health export already running', () async {
