@@ -1419,6 +1419,15 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     // than blocking the rest of the save over one bad field.
     final timeoutSeconds = _isLocal ? int.tryParse(_timeout.text.trim()) : null;
     if (_chatgpt) {
+      // Without plan access the coach would be off: keep the saved provider.
+      if (!cfg.chatgpt.sharing && !cfg.chatgpt.unreadable) {
+        setState(() => _msg = uiText(
+            context,
+            cfg.chatgpt.signedIn
+                ? 'Signed in, but ChatGPT plan usage was not allowed. Continue with ChatGPT again and allow it to use your plan here.'
+                : 'Continue with ChatGPT'));
+        return;
+      }
       // The BYOK fields are left exactly as they were, for switching back.
       await cfg.save(useChatGpt: true, model: chosen);
       guide?.lastActionSucceeded();

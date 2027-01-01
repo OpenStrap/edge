@@ -73,6 +73,35 @@ void main() {
         isNull, reason: 'that night began after midnight');
   });
 
+  test('gen5 skin temperature is served in degrees, gen4 as stored', () async {
+    for (final (day, family) in [
+      ('2026-12-14', 'gen5'),
+      ('2026-12-15', 'gen4'),
+    ]) {
+      await LocalDb.putDayResult(
+        dayId: day,
+        algoVersion: 15,
+        payloadJson: jsonEncode({
+          'device_family': family,
+          'scalars': {'rhr': 52.0},
+          'series': {
+            'skin_temp_day': [
+              {'t': 1000, 'v': 180.0},
+            ],
+          },
+        }),
+        windowJson: '{}',
+      );
+    }
+    final repo = LocalRepositoryImpl(getProfileMap: () => const {});
+    expect((await repo.getDayTimeline('2026-12-14'))['skin_temp'], [
+      {'t': 1000, 'v': 1.8},
+    ]);
+    expect((await repo.getDayTimeline('2026-12-15'))['skin_temp'], [
+      {'t': 1000, 'v': 180.0},
+    ]);
+  });
+
   test(
     'step span at the end of the day before is not named after a midnight workout',
     () async {

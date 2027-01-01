@@ -49,6 +49,13 @@ BandStatus localizedBandStatus(BuildContext c, BandStatus s) {
         l?.bandStatusRepairNeededReason ?? s.reason,
         fix: l?.bandStatusRepairFix ?? s.fix,
       );
+    case BandCondition.saveFailed:
+      return BandStatus(
+        s.condition,
+        l?.bandStatusSaveFailedTitle ?? s.title,
+        l?.bandStatusSaveFailedReason ?? s.reason,
+        fix: l?.bandStatusSaveFailedFix ?? s.fix,
+      );
     case BandCondition.syncStuck:
       return BandStatus(
         s.condition,

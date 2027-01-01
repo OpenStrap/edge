@@ -136,6 +136,18 @@ void main() {
       expect(repo.stored['mood']?.value, 4);
     });
 
+    test('a 1-5 rating of zero is refused, not stored', () async {
+      final repo = _FakeRepo();
+      await expectLater(
+        CoachActions.logJournalFields(repo, {
+          'date': '2026-08-14',
+          'fields': {'mood': 0},
+        }),
+        throwsA(isA<CoachActionError>()),
+      );
+      expect(repo.stored, isEmpty);
+    });
+
     test('a mixed call writes intake to its day and the rest to the log day',
         () async {
       final days = <String, Map<String, JournalMetricValue>>{};

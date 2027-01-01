@@ -231,11 +231,13 @@ void main() {
       expect(take, greaterThan(ids));
       expect(enter, greaterThan(take));
       expect(tryAt, greaterThan(enter));
-      // Nothing between the start and the gate writes anything.
+      // Nothing between the start and the gate writes to the store.
       final before = body.substring(0, enter);
       // The third await is the Helio pairing lock the gate is raised in: it
       // only waits for a pairing's persist to finish, it writes nothing.
-      expect('await '.allMatches(before).length, 3);
+      // The fourth puts the held import files out of reach, or aborts.
+      expect('await '.allMatches(before).length, 4);
+      expect(before.contains('await dropHeldNoopImports();'), isTrue);
       expect(before.contains('await HelioStrapLink.exclusive('), isTrue);
       expect(queue, greaterThan(ids));
       expect(storage, greaterThan(queue));

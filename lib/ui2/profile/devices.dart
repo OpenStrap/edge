@@ -1120,6 +1120,16 @@ HealthSource refreshedSensorSource(
   );
 }
 
+/// Whether [s] has to be paired on this phone before it can sync: a restored
+/// backup brings a sensor's row without its Bluetooth handle, and every link
+/// refuses such a row. Not when another row of the same adapter has a handle,
+/// since that is the one a sync reaches.
+bool sensorNeedsPairing(HealthSource s, List<Map<String, Object?>> rows) {
+  final same = rows.where((r) => r['adapter_id'] == s.family);
+  return same.any((r) => r['id'] == s.deviceId) &&
+      !same.any((r) => ((r['remote_id'] as String?) ?? '').isNotEmpty);
+}
+
 bool _hasReplacementLink(AppState app) {
   final liveAddress = app.device.address;
   return liveAddress != null &&
@@ -1154,13 +1164,13 @@ HealthSource _primaryBandSource(AppState app) {
 /// The sources that actually exist right now. Nothing is listed that cannot
 /// produce a number today — everything else is in [kNotYet], with its reason.
 ///
-/// [liveAdapterIds] names which paired sensors' links are up THIS INSTANT, by
-/// `adapter_id`. It is passed in rather than read off the links here because
+/// [liveDeviceIds] names which paired sensors' links are up THIS INSTANT, by
+/// row id. It is passed in rather than read off the links here because
 /// it changes on every beat: routing it through [AppState] would notify every
 /// listener in the app at 1 Hz for the duration of a workout, which is the
 /// rebuild storm this screen has already been fixed for once.
 List<HealthSource> liveSources(AppState app,
-        {Set<String> liveAdapterIds = const {}}) => [
+        {Set<String> liveDeviceIds = const {}}) => [
   if (app.isPaired) _primaryBandSource(app),
       // Sensors paired alongside the band. One row each, ranked by their own
       // tier like everything else — a beat-to-beat strap sorts ABOVE the wrist
@@ -1181,13 +1191,12 @@ List<HealthSource> liveSources(AppState app,
           // never the nearest rung we happen to know.
           tier: tierNamed(r['tier']),
           icon: sensorIcon(r['adapter_id'] as String?),
-          // `liveAdapterIds` is keyed by adapter so a live PPI stream never
-          // marks an unrelated paired Oura row as connected just because
-          // some sensor happens to be live right now.
+          // `liveDeviceIds` is keyed by row: two sensors of one kind can be
+          // paired, and only the one that is streaming is connected.
           // A ring or watch syncs in sessions, with no link held open between
           // them, so its switch being on and data having landed is what makes
           // it the active source. A live stream still counts for everything.
-          connected: liveAdapterIds.contains(r['adapter_id']) ||
+          connected: liveDeviceIds.contains(r['id']) ||
               (_isEveryDayAdapter(r['adapter_id'] as String?) &&
                   !app.flagOffSensorIds.contains(r['id']) &&
                   sensorRowHasRecentData(r)),
@@ -1295,13 +1304,13 @@ class _MyDevicesState extends State<MyDevices> {
   Widget build(BuildContext c) {
     final app = c.watch<AppState>();
     return _build(c, app, {
-      if (_hrsLive) kBleHrs.id,
-      if (_polarLive) kPolarPmd.id,
+      if (_hrsLive) ?HrsLink.instance.deviceId,
+      if (_polarLive) ?PolarPmdLink.instance.deviceId,
     });
   }
 
-  Widget _build(BuildContext c, AppState app, Set<String> liveAdapterIds) {
-    final sources = rankSources(liveSources(app, liveAdapterIds: liveAdapterIds));
+  Widget _build(BuildContext c, AppState app, Set<String> liveDeviceIds) {
+    final sources = rankSources(liveSources(app, liveDeviceIds: liveDeviceIds));
     return MyDevicesView(
       sources: sources,
       // The band row's dot says connected or not. That covers six different
@@ -2297,7 +2306,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
       // primary band's link, its restore identity and its trim cursor, none of
       // which a sensor has — pointing this at it would have unpaired the
       // WHOOP from a chest strap's page.
-      onSync: switch (s.family) {
+      onSync: _orPairFirst(c, s, sensors, switch (s.family) {
         'oura' => () => _syncRing(c, s.family),
         'coros' => () => _syncCorosWatch(c),
         'garmin' => () => _syncGarminWatch(c),
@@ -2306,7 +2315,20 @@ class _DeviceDetailState extends State<DeviceDetail> {
         'pebble' => () => _syncPebble(c),
         'polar_loop' => () => _syncPolarLoop(c),
         'colmi' => () => _syncColmiRing(c),
-        'helio_strap' => () => _syncSensor(c, HelioStrapLink, HelioStrapLink.instance.sync),
+        'helio_strap' => () => _syncSensor(
+            c, HelioStrapLink, HelioStrapLink.instance.sync,
+            busy: () => HelioStrapLink.instance.fetching,
+            // Same as the Mi Band: a rejected key needs a re-pair.
+            fail: (l) => HelioStrapLink.instance.lastSyncKeyRejected
+                ? (l?.devicesBandKeyRefused ??
+                    'The band rejected the key. Re-pair it to install a key '
+                        'it accepts.')
+                // Connected, but a round failed: moving closer is no remedy.
+                : HelioStrapLink.instance.lastSyncUnfinished
+                    ? (l?.devicesOuraCheckpointUnconfirmed ??
+                        'The sync could not be completed. Please try syncing '
+                            'again.')
+                    : _sensorFail(l)),
         'thermometer' || 'miscale_bc' || 'miscale2' =>
           () => _syncSensor(c, s.family, () async {
                 // The row's own remote id: a bare sync() picks the active
@@ -2318,7 +2340,7 @@ class _DeviceDetailState extends State<DeviceDetail> {
                     .sync(remoteId: row?['remote_id'] as String?);
               }),
         _ => null,
-      },
+      }),
       onForget: s.deviceId != null
           ? () => _confirmForgetSensor(c, s)
           : app == null
@@ -2326,6 +2348,17 @@ class _DeviceDetailState extends State<DeviceDetail> {
               : () => _confirmForget(c, app, s.name),
     );
   }
+}
+
+/// [sync], or the remedy when [s] has no link on this phone to sync over.
+VoidCallback? _orPairFirst(BuildContext c, HealthSource s,
+    List<Map<String, Object?>> rows, VoidCallback? sync) {
+  if (sync == null || !sensorNeedsPairing(s, rows)) return sync;
+  return () => ScaffoldMessenger.maybeOf(c)
+    ?..removeCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+        content: Text(AppLocalizations.of(c)?.devicesSyncNeedsPairing ??
+            'It is not paired with this phone. Pair it again to sync it.')));
 }
 
 /// The devices a manual sync is running for: a link answers a second call with
@@ -2345,7 +2378,8 @@ String forgetSensorBody(AppLocalizations? l, String? adapterId) =>
 /// the [fail] sentence. [fail] runs AFTER the await so it can read post-sync
 /// link state, and [AppLocalizations] is captured before it, as the
 /// per-family handlers did. [target] is the link: a second tap on the same
-/// one is told to wait, another link's still runs.
+/// one is told to wait, another link's still runs. [busy] says the same of a
+/// sync no tap started.
 @visibleForTesting
 Future<void> syncWith(
   BuildContext c, {
@@ -2353,10 +2387,11 @@ Future<void> syncWith(
   required Future<bool> Function() sync,
   required String Function(AppLocalizations?) fail,
   Object? target,
+  bool Function()? busy,
 }) async {
   final l = AppLocalizations.of(c);
   final messenger = ScaffoldMessenger.maybeOf(c);
-  if (!_manualSyncs.add(target)) {
+  if ((busy?.call() ?? false) || !_manualSyncs.add(target)) {
     // Two devices can share a link, so this tap may be for one that is not
     // syncing. The first run reports its own result.
     messenger
@@ -2456,8 +2491,13 @@ Future<void> _syncCorosWatch(BuildContext c) => syncWith(c,
 Future<void> _syncGarminWatch(BuildContext c) => syncWith(c,
     start: (_) => uiText(c, 'Syncing…'),
     target: GarminLink,
+    busy: () => GarminLink.instance.fetching,
     sync: () => GarminLink.instance.sync(),
-    fail: _watchFail);
+    // Connected, but files are left: moving closer is not the remedy.
+    fail: (l) => GarminLink.instance.lastSyncUnfinished
+        ? (l?.devicesOuraCheckpointUnconfirmed ??
+            'The sync could not be completed. Please try syncing again.')
+        : _watchFail(l));
 
 Future<void> _syncUltrahumanRing(BuildContext c) => syncWith(c,
     start: _ringStart,
@@ -2496,20 +2536,29 @@ Future<void> _syncPolarLoop(BuildContext c) => syncWith(c,
         ? (l?.devicesPolarLoopNeedsProfile ??
             'Add your age and sex in your profile first. The Loop needs '
                 'them to start tracking.')
-        : _watchFail(l));
+        // Connected, but not everything came over.
+        : PolarLoopLink.instance.lastSyncHeard
+            ? (l?.devicesOuraCheckpointUnconfirmed ??
+                'The sync could not be completed. Please try syncing again.')
+            : _watchFail(l));
 
 /// Any other paired sensor family: [_syncRing]'s promise without the
 /// ring-specific wording, a thermometer is not a ring.
 Future<void> _syncSensor(
-        BuildContext c, Object? target, Future<bool> Function() sync) =>
+        BuildContext c, Object? target, Future<bool> Function() sync,
+        {bool Function()? busy,
+        String Function(AppLocalizations? l) fail = _sensorFail}) =>
     syncWith(c,
         target: target,
+        busy: busy,
         start: (l) => l?.devicesSyncingTheSensor ?? 'Syncing the sensor…',
         sync: sync,
-        fail: (l) =>
-            l?.devicesCouldNotReachSensor ??
-            'Could not reach the sensor. It has to be nearby, and not '
-                'connected to another app.');
+        fail: fail);
+
+String _sensorFail(AppLocalizations? l) =>
+    l?.devicesCouldNotReachSensor ??
+    'Could not reach the sensor. It has to be nearby, and not '
+        'connected to another app.';
 
 /// Same as [_syncRing], for a paired Colmi ring.
 Future<void> _syncColmiRing(BuildContext c) => syncWith(c,

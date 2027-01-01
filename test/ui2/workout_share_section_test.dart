@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
+import 'package:openstrap_edge/ui2/activity/poster.dart';
 import 'package:openstrap_edge/ui2/activity/summary.dart';
 import 'package:openstrap_edge/ui2/activity/tiles.dart';
 import 'package:openstrap_edge/ui2/paint_activity.dart';
@@ -55,6 +56,21 @@ void main() {
     }
     expect(find.text('Share'), findsOneWidget); // section header
     expect(find.text('Share image'), findsOneWidget);
+  });
+
+  testWidgets('the shared card has no underlined text', (t) async {
+    // Built straight into the overlay, where no Material sits above it.
+    await _pump(t, _run());
+    await t.tap(find.text('Share image'));
+    await t.pump();
+    final texts = find.descendant(
+        of: find.byType(PosterCard), matching: find.byType(RichText));
+    expect(texts, findsWidgets);
+    for (final w in t.widgetList<RichText>(texts)) {
+      expect(w.text.style?.decoration ?? TextDecoration.none,
+          TextDecoration.none,
+          reason: '"${w.text.toPlainText()}" would be underlined');
+    }
   });
 
   testWidgets('no recorded route: no GPX row', (t) async {

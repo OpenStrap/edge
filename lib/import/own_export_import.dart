@@ -33,7 +33,7 @@ import '../data/db.dart';
 import '../data/food_csv_import.dart' show importedFoodIdPrefix;
 import '../data/nutrition_store.dart';
 import '../data/storage_operation.dart' show withStorageOperation;
-import '../stress/breath_phases.dart' show kBreathPatternsByKey;
+import '../stress/breath_phases.dart' show isBreathPatternKey;
 import '../sync/reset_gate.dart';
 import 'import_container.dart';
 import 'journal_csv_import.dart' show RejectedRow, parseCsv, readCsvText;
@@ -673,7 +673,7 @@ Future<(String?, ImportRowFate?)> _breathingRow(
   if (start < -_maxDartDateMs || start > _maxDartDateMs) {
     return ('started_at is outside the range of a date', null);
   }
-  if (!kBreathPatternsByKey.containsKey(pattern)) {
+  if (!isBreathPatternKey(pattern)) {
     return ('"$pattern" is not a breathing pattern', null);
   }
   if (seconds == null || seconds < 0) {

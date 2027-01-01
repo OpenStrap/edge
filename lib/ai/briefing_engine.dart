@@ -151,10 +151,12 @@ Future<Map<String, dynamic>> collectBriefingInputs(
     }
     // While today's night is still building, Today shows the PREVIOUS night's
     // RHR, HRV and sleep. Those must not reach the model as this morning's.
-    // Same ownNight rule as todayHeadlineOf: only showing_prior_overnight says
-    // Today is serving a held-over night.
+    // With no earlier night to hold over (a first night), nothing is shown and
+    // getDaySleep would still hand over the unsettled row, so 'building'
+    // refuses on its own.
     final status = _map(t['status']);
-    final ownNight = status?['showing_prior_overnight'] != true;
+    final ownNight = status?['showing_prior_overnight'] != true &&
+        status?['overnight_state'] != 'building';
     if (!ownNight) {
       withheld.addAll(const [
         'resting_hr (last night not in yet)',
@@ -711,6 +713,9 @@ class BriefingEngine {
     final effectiveNow = now ?? DateTime.now();
     final day = todayLabel(effectiveNow);
     final tod = partOfDay(effectiveNow);
+    // Before the night is read, so an edit made while this runs counts again.
+    // Not put back on failure: one edit is worth one request, never a retry.
+    if (period == BriefingPeriod.morning) BriefingStore.clearNightEdited();
     var scores = !await VitalsOnlyMode.stored();
     final lang = languageCode ?? await _headlessLanguage();
     var jr = journalReasons ?? await _journalReasonsOptIn();

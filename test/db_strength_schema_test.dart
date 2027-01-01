@@ -297,6 +297,32 @@ void main() {
         reason: 'bodyweight history has no fabricated zero-kilo best');
   });
 
+  test('strength history leaves the open session out', () async {
+    final db = await LocalDb.instance;
+    await db.delete('strength_set');
+    await db.insert('sessions', {
+      'id': 'now', 'start_ts': 5000, 'type': 'strength', 'status': 'live',
+      'created_at': 5000,
+    });
+    // 'last' has no session row and still counts.
+    await LocalDb.saveStrengthSets('last', [
+      {'exercise_key': 'bench_press', 'set_index': 1, 'reps': 5, 'load_kg': 80.0, 'at_ts': 100},
+      {'exercise_key': 'plank', 'set_index': 1, 'hold_sec': 30, 'at_ts': 100},
+    ]);
+    await LocalDb.saveStrengthSets('now', [
+      {'exercise_key': 'bench_press', 'set_index': 1, 'reps': 1, 'load_kg': 400.0, 'at_ts': 5001},
+      {'exercise_key': 'plank', 'set_index': 1, 'hold_sec': 90, 'at_ts': 5002},
+    ]);
+    final c = await LocalDb.strengthHistoryCandidates();
+    expect({for (final r in c.previous) r['session_id']}, {'last'});
+    expect({for (final r in c.best) r['session_id']}, {'last'});
+    expect({for (final r in c.best) r['exercise_key']}, {'bench_press', 'plank'});
+
+    await db.update('sessions', {'status': 'done'}, where: "id = 'now'");
+    final after = await LocalDb.strengthHistoryCandidates();
+    expect({for (final r in after.previous) r['session_id']}, {'now'});
+  });
+
   test('exercises logged since a day, newest first', () async {
     final db = await LocalDb.instance;
     await db.delete('strength_set');

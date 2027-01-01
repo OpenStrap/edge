@@ -5,7 +5,7 @@
 // file reuses that same real-crypto script, through `HelioStrapLink`'s real
 // `BandHost` and real sqlite instead of driving the adapter directly).
 
-import 'dart:io' show zlib;
+import 'dart:io' show File, zlib;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -360,6 +360,81 @@ void main() {
     expect(sdnn.single['value'], 175); // 50 and 300 kept
   });
 
+  test('a strap that refuses the key is told apart from one that is silent',
+      () async {
+    final script = _strapScript();
+    final refusals = Huami2021Encoder();
+    var writes = 0;
+    Future<void> run(
+            List<(String, List<int>)> Function(int, String, List<int>) reply) =>
+        HelioStrapLink.instance.ingestForTest(_deviceId, reply,
+            nowSeconds: _nowSec, authKeyReader: () async => _authKey);
+
+    // The public key exchange goes through, then the proof is refused.
+    await run((i, char, value) {
+      final out = script(i, char, value);
+      if (out.isEmpty) return out;
+      if (writes++ == 0) return out;
+      return [
+        for (final chunk in refusals.encode(kHuami2021AuthEndpoint,
+            Uint8List.fromList([0x10, 0x05, 0x25])))
+          (kHuami2021ChunkNotifyChar, chunk),
+      ];
+    });
+    expect(HelioStrapLink.instance.lastSyncFailed, isTrue);
+    expect(HelioStrapLink.instance.lastSyncKeyRejected, isTrue);
+
+    await run(_strapScript());
+    expect(HelioStrapLink.instance.lastSyncKeyRejected, isFalse);
+  });
+
+  test('a round that fails after the handshake is unfinished, not unreachable',
+      () async {
+    Future<void> run(
+            List<(String, List<int>)> Function(int, String, List<int>) reply) =>
+        HelioStrapLink.instance.ingestForTest(_deviceId, reply,
+            nowSeconds: _nowSec, authKeyReader: () async => _authKey);
+
+    final script = _strapScript();
+    await run((i, char, value) {
+      final out = script(i, char, value);
+      // The strap refuses the stress round.
+      return char == kHuami2021FetchControlChar &&
+              value.length > 1 &&
+              value[0] == 0x01 &&
+              value[1] == kHuami2021TypeStress
+          ? [
+              (kHuami2021FetchControlChar, const [0x10, 0x01, 0x02])
+            ]
+          : out;
+    });
+    expect(HelioStrapLink.instance.lastSyncUnfinished, isTrue);
+
+    await run(_strapScript());
+    expect(HelioStrapLink.instance.lastSyncUnfinished, isFalse);
+
+    // Never answered at all: that one is unreachable.
+    await run((_, _, _) => const []);
+    expect(HelioStrapLink.instance.lastSyncFailed, isTrue);
+    expect(HelioStrapLink.instance.lastSyncUnfinished, isFalse);
+  });
+
+  test('the sync button says so for a Helio Strap and a Polar Loop', () {
+    final src = File('lib/ui2/profile/devices.dart').readAsStringSync();
+    String part(String from, String to) {
+      final s = src.substring(src.indexOf(from));
+      return s.substring(0, s.indexOf(to));
+    }
+
+    for (final (fn, flag) in [
+      (part("'helio_strap' => ()", "'thermometer'"), 'lastSyncUnfinished'),
+      (part('Future<void> _syncPolarLoop', ';\n'), 'lastSyncHeard'),
+    ]) {
+      expect(fn, contains(flag));
+      expect(fn, contains('devicesOuraCheckpointUnconfirmed'));
+    }
+  });
+
   test('no auth key: nothing is written and sync reports failure', () async {
     final ok = await HelioStrapLink.instance.ingestForTest(
       _deviceId,
@@ -371,6 +446,7 @@ void main() {
     final db = await LocalDb.instance;
     expect(await db.query('decoded_onehz'), isEmpty);
     expect(HelioStrapLink.instance.lastSyncFailed, isTrue);
+    expect(HelioStrapLink.instance.lastSyncKeyRejected, isFalse);
   });
 
   test('detailed recording: the strap\'s heart rate of every second, then its '

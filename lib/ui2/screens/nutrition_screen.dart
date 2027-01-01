@@ -545,7 +545,7 @@ class _NutritionScreenState extends State<NutritionScreen> with RevisionReload {
                         '${balance.burned.round()} ${uiText(c, 'kcal')}', C.purple),
                     (
                       l?.nutritionLabelBalance ?? 'BALANCE',
-                      '${balance.balance.round()} ${uiText(c, 'kcal')}',
+                      '${balance.eaten.round() - balance.burned.round()} ${uiText(c, 'kcal')}',
                       C.teal,
                     ),
                   ], section: _model.key),
@@ -982,7 +982,7 @@ class DayEnergyCard extends StatelessWidget {
                   k.isFloor
                       ? (l?.nutritionLabelBalanceAtLeast ?? 'BALANCE AT LEAST')
                       : (l?.nutritionLabelBalance ?? 'BALANCE'),
-                  '${(k.value! - burned!.value!).round()} ${uiText(c, 'kcal')}',
+                  '${k.value!.round() - burned!.value!.round()} ${uiText(c, 'kcal')}',
                   C.teal,
                 ),
             ], section: section),

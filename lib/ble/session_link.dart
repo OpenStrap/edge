@@ -52,7 +52,9 @@ class SessionLink {
   /// Upper bound on one session, whatever the adapter waits for.
   static const Duration window = Duration(seconds: 60);
 
-  bool _busy = false;
+  /// The running [sync] and the remote id it was asked for (lower case).
+  Future<bool>? _inflight;
+  String? _inflightId;
   BandHost? _host;
 
   /// Bumped by every [stop]. A sync reads it before its first await and gives
@@ -103,8 +105,6 @@ class SessionLink {
     return true;
   }
 
-  /// One session with the paired device. False when nothing is paired, the
-  /// connect failed, or a session is already running.
   Future<Map<String, Object?>?> _rowByRemoteId(String remoteId) async {
     for (final r in await LocalDb.deviceRows()) {
       if (r['adapter_id'] == entry.id &&
@@ -115,21 +115,30 @@ class SessionLink {
     return null;
   }
 
-  Future<bool> sync({String? remoteId}) async {
-    if (_busy) return false;
-    _busy = true;
+  /// One session with the paired device. False when nothing is paired, the
+  /// connect failed, or a session for another device is already running.
+  Future<bool> sync({String? remoteId}) {
+    final id = remoteId?.toLowerCase();
+    // A second caller for the same device (a manual tap while the scale
+    // watcher syncs it) shares the running session's answer.
+    final running = _inflight;
+    if (running != null) {
+      return id == _inflightId ? running : Future.value(false);
+    }
+    _inflightId = id;
+    return _inflight =
+        _syncOnce(remoteId).whenComplete(() => _inflight = null);
+  }
+
+  Future<bool> _syncOnce(String? remoteId) async {
     // Read before the session: a reset stops it, and a stopped session still
     // returns true once it had connected.
     final resetGen = ResetGate.generation;
-    try {
-      final ok = await _sync(remoteId);
-      if (ok && entry.category == DeviceCategory.healthMeasurement) {
-        runSessionDone(resetGen, tag: _tag);
-      }
-      return ok;
-    } finally {
-      _busy = false;
+    final ok = await _sync(remoteId);
+    if (ok && entry.category == DeviceCategory.healthMeasurement) {
+      runSessionDone(resetGen, tag: _tag);
     }
+    return ok;
   }
 
   Future<bool> _sync(String? wantRemoteId) async {

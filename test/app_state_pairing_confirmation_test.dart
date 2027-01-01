@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/sync/background_sync.dart' show rearmHeadlessAlarm;
@@ -18,6 +19,8 @@ import 'package:openstrap_edge/state/alarm_schedule.dart' show kAlarmRemoteId, p
 import 'package:openstrap_edge/state/prefs.dart' show Prefs;
 import 'package:openstrap_edge/sync/band_ownership.dart';
 import 'package:openstrap_edge/sync/paired_device.dart';
+import 'package:openstrap_edge/ui2/onboarding/pairing.dart'
+    show PairPhase, classifyPairError;
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
@@ -343,6 +346,31 @@ void main() {
       }));
     }
 
+    for (final refuses in [true, false]) {
+      // WHY: the rollback wipes the candidate's refusal before any screen can
+      // read it, and the old band's own refusals are not the candidate's.
+      test('a failed replacement names the candidate\'s refusal only '
+          '(refuses=$refuses)', syncCase((rig, timers) async {
+        await rig.openAndSettle();
+        rig.engine.state.bondRefusals = 1; // the old band's
+        rig.engine.connectScript.add(false);
+        var first = true;
+        rig.engine.connectHook = () async {
+          if (first && refuses) rig.engine.state.bondRefusals++;
+          first = false;
+        };
+        Object? error;
+        try {
+          await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+        } catch (e) {
+          error = e;
+        }
+        expect(classifyPairError(error!),
+            refuses ? PairPhase.bondRefused : PairPhase.failed);
+        expect(rig.app.paired?.remoteId, kRemoteId);
+      }));
+    }
+
     // WHY: background reconnects use the same physical alarm ownership rule.
     // CLAIM(alarm-band-ownership); catches: a headless read bypassing owner checks.
     test('headless reconnect never adopts another band’s persisted alarm',
@@ -412,15 +440,15 @@ void main() {
         syncCase((rig, timers) async {
       await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
       await rig.openAndSettle();
-      final tomorrow = DateTime.now().add(const Duration(days: 1));
-      await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
-          hour: 7, minute: 0, enabled: true);
+      final gate = rig.holdConnect();
+      final replacing = rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+      final failed = expectLater(replacing, throwsA(isA<Object>()));
+      await _ownerlessEpochWhileConnecting(rig);
       final store = SharedPreferencesStorePlatform.instance;
       final held = _HeldPreferences(store, key: 'alarm_remote_id');
       SharedPreferencesStorePlatform.instance = held;
       addTearDown(() => SharedPreferencesStorePlatform.instance = store);
-      final replacing = rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
-      final failed = expectLater(replacing, throwsA(isA<Object>()));
+      gate.complete();
       await held.entered.future;
       try {
         await rig.app.unpair();
@@ -558,16 +586,17 @@ void main() {
         syncCase((rig, timers) async {
       await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
       await rig.openAndSettle();
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(kAlarmRemoteId);
-      await prefs.setInt('alarm_epoch', 1893456000); // makes confirm write the owner
-      final store = SharedPreferencesStorePlatform.instance;
-      SharedPreferencesStorePlatform.instance = _ResetDuring(store, 'flutter.$kAlarmRemoteId');
-      addTearDown(() => SharedPreferencesStorePlatform.instance = store);
-      await expectLater(
+      final gate = rig.holdConnect();
+      final failed = expectLater(
           rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
           throwsA(isA<StateError>().having(
               (e) => e.message, 'message', contains('Pairing was cancelled'))));
+      await _ownerlessEpochWhileConnecting(rig);
+      final store = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _ResetDuring(store, 'flutter.$kAlarmRemoteId');
+      addTearDown(() => SharedPreferencesStorePlatform.instance = store);
+      gate.complete();
+      await failed;
       expect(ResetGate.active, isFalse);
       expect((await PairedDevice.load())?.remoteId, kRemoteId,
           reason: 'the replacement must not be saved after the reset');
@@ -778,8 +807,64 @@ void main() {
       expect(rig.app.liveHrTrace(''), [84]);
     }));
 
+    // WHY: every launch starts with no reading, so a null level is not news.
+    // catches: wiping the widget's last known level before the band answers.
+    test('the battery widget keeps its level until the band is replaced',
+        syncCase((rig, timers) async {
+      const channel = MethodChannel('home_widget');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final pushed = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        final args = call.arguments;
+        if (call.method == 'saveWidgetData' && args['id'] == 'batt_pct') {
+          pushed.add(args['data']);
+        }
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+      rig.app.debugFeedEngineState('', DeviceState());
+      rig.app.debugFeedEngineState('', DeviceState()..batteryPct = 62);
+      await rig.waitFor(() => pushed.isNotEmpty);
+      expect(pushed, [62]);
+
+      await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
+      await rig.waitFor(() => pushed.length > 1);
+      expect(pushed, [62, -1]);
+
+      rig.app.debugFeedEngineState('', DeviceState()..batteryPct = 62);
+      await rig.waitFor(() => pushed.length > 2);
+      await rig.app.unpair();
+      await rig.waitFor(() => pushed.length > 3);
+      expect(pushed, [62, -1, 62, -1]);
+    }));
+
     // WHY: MG's saved ECG remains available while its radio is absent.
     // catches: resetting pairedIsMaverick on a failed replacement rollback.
+    test('a replacement that fails after the user left stays in the background',
+        syncCase((rig, timers) async {
+      final binding = TestWidgetsFlutterBinding.instance;
+      addTearDown(() =>
+          binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+      rig.engine.connectScript.add(false);
+      rig.engine.connectHook = () async {
+        rig.engine.connectHook = null; // only the candidate's connect
+        for (final s in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          binding.handleAppLifecycleStateChanged(s);
+        }
+        rig.app.pauseForBackground();
+      };
+      await expectLater(rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+          throwsA(isA<Exception>()));
+      expect(rig.app.paired?.remoteId, kRemoteId);
+      expect(rig.engine.only('setBackground').last, 'setBackground:true');
+    }));
+
     test('failed replacement restores the absent old MG identity',
         syncCase((rig, timers) async {
       rig.app.pairedIsMaverick = true;
@@ -792,8 +877,9 @@ void main() {
 
     for (final success in [true, false]) {
       // WHY: the epoch and confirmation describe a physical band's arm;
-      // a new band must receive its own write, and failure keeps the old arm.
-      // catches: clearing only RAM, or clearing before replacement commits.
+      // a new band must receive its own write, the old one must not keep
+      // ringing, and a failure arms the old one again on its reconnect.
+      // catches: clearing only RAM, or leaving the old band thought of as armed.
       test('replacement alarm ownership follows commit (success=$success)',
           syncCase((rig, timers) async {
         await rig.openAndSettle();
@@ -805,7 +891,7 @@ void main() {
         expect(rig.app.alarmConfirmed, isTrue);
         final schedule = await LocalDb.alarmScheduleRows();
         rig.engine.events.clear();
-        rig.engine.connectScript.addAll(success ? [true] : [false, false]);
+        rig.engine.connectScript.addAll(success ? [true] : [false, true]);
         if (success) {
           await rig.app.replaceWith(BluetoothDevice.fromId(replacementId));
           expect(rig.engine.count('armAlarm'), greaterThanOrEqualTo(1),
@@ -813,13 +899,145 @@ void main() {
         } else {
           await expectLater(rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
               throwsA(isA<Exception>()));
+          expect(rig.engine.count('armAlarm'), greaterThanOrEqualTo(1),
+              reason: 'the old band was disarmed and must be armed again');
           expect(rig.app.alarmEpoch, epoch);
           expect(rig.app.alarmConfirmed, isTrue);
           expect((await SharedPreferences.getInstance()).getInt('alarm_epoch'), epoch);
         }
+        final events = rig.engine.events;
+        expect(events.where((e) => e == 'disableAlarm'), hasLength(1));
+        expect(events.indexOf('disableAlarm'),
+            lessThan(events.indexWhere((e) => e.startsWith('disconnect'))));
         expect(await LocalDb.alarmScheduleRows(), schedule);
       }));
     }
+
+    // WHY: a band out of reach still holds its alarm. catches: forgetting the
+    // epoch, after which switching the alarm off never reaches the band.
+    test('a failed replacement of an unreachable band can still cancel its alarm',
+        syncCase((rig, timers) async {
+      await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+      await rig.openAndSettle();
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
+          hour: 7, minute: 0, enabled: true);
+      final epoch = rig.app.alarmEpoch;
+      expect(epoch, isNotNull);
+      rig.engine.events.clear();
+      final oldConnect = rig.holdConnect();
+      rig.engine.drop();
+      await rig.waitFor(() => rig.engine.count('connect') == 1);
+      // The held retry, the replacement, then the rollback.
+      rig.engine.connectScript.addAll([false, false, false]);
+      final failed = expectLater(
+          rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+          throwsA(isA<Exception>()));
+      // Busy once the replacement has retired the held retry; released before
+      // that, the retry would connect again and use up the script.
+      await rig.waitFor(() => rig.app.busy);
+      oldConnect.complete();
+      await failed;
+      expect(rig.engine.count('connect'), 3);
+      expect(rig.engine.isConnected, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(rig.app.alarmEpoch, epoch);
+      expect(prefs.getInt('alarm_epoch'), epoch);
+      expect(rig.engine.count('disableAlarm'), 0);
+
+      await rig.app.disableAllAlarms();
+      expect(rig.engine.count('disableAlarm'), 0);
+      await rig.app.openSession();
+      await rig.quiesce();
+      expect(rig.engine.count('disableAlarm'), 1);
+      expect(rig.app.alarmEpoch, isNull);
+    }));
+
+    // WHY: an unanswered cancel leaves the band armed or not, unknown.
+    // catches: dropping the epoch, or skipping the SET as already armed.
+    for (final switchedOff in [true, false]) {
+      test('an unanswered cancel is settled on the old band\'s next connect '
+          '(switchedOff=$switchedOff)', syncCase((rig, timers) async {
+        await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+        await rig.openAndSettle();
+        final tomorrow = DateTime.now().add(const Duration(days: 1));
+        await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
+            hour: 7, minute: 0, enabled: true);
+        final epoch = rig.app.alarmEpoch;
+        expect(epoch, isNotNull);
+        rig.engine.disableAnswer = false;
+        rig.engine.connectScript.addAll([false, false]);
+        await expectLater(
+            rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+            throwsA(isA<Exception>()));
+        expect(rig.app.alarmEpoch, epoch);
+
+        rig.engine.disableAnswer = true;
+        if (switchedOff) await rig.app.disableAllAlarms();
+        rig.engine.events.clear();
+        await rig.app.openSession();
+        await rig.quiesce();
+        expect(rig.engine.count('disableAlarm'), switchedOff ? 1 : 0);
+        expect(rig.engine.count('armAlarm'), switchedOff ? 0 : 1);
+        expect(rig.app.alarmEpoch, switchedOff ? isNull : epoch);
+      }));
+    }
+
+    test('an arm answered only after a failed replacement cancelled it is not '
+        'recorded', syncCase((rig, timers) async {
+      await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+      await rig.openAndSettle();
+      final first = DateTime.now().add(const Duration(days: 1));
+      await rig.app.setAlarm(first);
+      expect(rig.app.alarmEpoch, isNotNull);
+
+      final gate = rig.engine.armGate = Completer<void>();
+      final late = rig.app.setAlarm(first.add(const Duration(hours: 1)));
+      await rig.waitFor(() => rig.engine.count('armAlarm') == 2);
+      rig.engine.connectScript.addAll([false, false]);
+      await expectLater(
+          rig.app.replaceWith(BluetoothDevice.fromId(replacementId)),
+          throwsA(isA<Exception>()));
+      expect(rig.engine.count('disableAlarm'), 1);
+      gate.complete();
+      await late;
+      final prefs = await SharedPreferences.getInstance();
+      expect(rig.app.alarmEpoch, isNull);
+      expect(prefs.getInt('alarm_epoch'), isNull);
+    }));
+
+    test('an old cleared event does not drop an arm waiting for its reply',
+        syncCase((rig, timers) async {
+      await PairedDevice.save(kRemoteId, kSerial, generation: 'gen4');
+      await rig.openAndSettle();
+      final when = DateTime.now().add(const Duration(days: 1));
+      final gate = rig.engine.armGate = Completer<void>();
+      final arm = rig.app.setAlarm(when);
+      await rig.waitFor(() => rig.engine.count('armAlarm') == 1);
+      rig.app.debugFeedAlarmEvent(
+          59, DateTime.now().millisecondsSinceEpoch ~/ 1000 - 60);
+      gate.complete();
+      await arm;
+      expect(rig.app.alarmEpoch, when.millisecondsSinceEpoch ~/ 1000);
+    }));
+
+    test('forgetting a connected band cancels its alarm and keeps the schedule',
+        syncCase((rig, timers) async {
+      await rig.openAndSettle();
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await rig.app.setScheduleDay(weekday: tomorrow.weekday - 1,
+          hour: 7, minute: 0, enabled: true);
+      expect(rig.app.alarmEpoch, isNotNull);
+      final schedule = await LocalDb.alarmRows();
+      final events = rig.engine.events..clear();
+      await rig.app.unpair();
+      expect(events.where((e) => e == 'disableAlarm'), hasLength(1));
+      expect(events.indexOf('disableAlarm'),
+          lessThan(events.indexWhere((e) => e.startsWith('disconnect'))));
+      expect(rig.app.alarmEpoch, isNull);
+      expect(await LocalDb.alarmRows(), schedule);
+      expect(schedule, isNotEmpty);
+    }));
 
     test('held bootstrap keeps old identity; READY switches without losing history',
         syncCase((rig, timers) async {
@@ -971,6 +1189,15 @@ void main() {
 
 
   });
+}
+
+/// Leaves an armed epoch with no owner on disk while the replacement's connect
+/// is held, so the confirm step has an owner to write.
+Future<void> _ownerlessEpochWhileConnecting(SyncRig rig) async {
+  await rig.waitFor(() => rig.engine.count('connect') == 2);
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.remove(kAlarmRemoteId);
+  await prefs.setInt('alarm_epoch', 1893456000);
 }
 
 // Hold the actual preference write, keeping PairedDevice's real transaction.

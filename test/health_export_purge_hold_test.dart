@@ -21,6 +21,9 @@ void main() {
   final day = '${y.year}-${two(y.month)}-${two(y.day)}';
   final noon = DateTime(y.year, y.month, y.day, 12).millisecondsSinceEpoch ~/ 1000;
   final writes = <String>[];
+  const auth = MethodChannel('openstrap/health_auth');
+  // Per-type write access; a type not listed reads as unknown.
+  final grants = <String, String>{};
   var purgeFails = false;
   Completer<bool>? hangRhr;
 
@@ -63,6 +66,18 @@ void main() {
     });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(appleSleep, (_) async => true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+            auth,
+            (_) async => [
+                  for (final e in grants.entries)
+                    {'type': e.key, 'status': e.value},
+                ]);
+  });
+
+  setUp(() async {
+    grants.clear();
+    await LocalDb.setCursor('health_export_retry_state', '');
   });
 
   tearDownAll(() async {
@@ -70,6 +85,8 @@ void main() {
         .setMockMethodCallHandler(channel, null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(appleSleep, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(auth, null);
     await LocalDb.close();
     await databaseFactory.deleteDatabase(
       p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName),
@@ -116,5 +133,37 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     await exporter.exportAll(forceRetry: true);
     expect(writes, contains('RESTING_HEART_RATE'));
+  });
+
+  test('Health Connect: a day exports without steps while Steps is denied, '
+      'and gets them once it is granted', () async {
+    await LocalDb.setCursor(kHealthStepsPrefixPurgeCursor, '');
+    final exporter = HealthExporter(isApple: false);
+    await putDay({
+      'scalars': {'rhr': 55},
+      'steps': {
+        'source': 'strap_counter',
+        'band_measured': 400,
+        'spans': [
+          {'start_ts': noon, 'end_ts': noon + 3600, 'steps': 400},
+        ],
+      },
+    });
+    writes.clear();
+    purgeFails = true;
+    grants.addAll({'steps': 'denied', 'resting_hr': 'authorized'});
+    expect(await exporter.exportAll(), 1);
+    expect(writes, ['RESTING_HEART_RATE']);
+    expect(await exporter.exportAll(), 0);
+    expect(writes, ['RESTING_HEART_RATE'], reason: 'not rewritten every pass');
+    expect(await LocalDb.getCursor(kHealthStepsPrefixPurgeCursor), isEmpty,
+        reason: 'the purge still has to run after a grant');
+
+    purgeFails = false;
+    grants['steps'] = 'authorized';
+    expect(await exporter.exportAll(), 1);
+    expect(writes, contains('STEPS'));
+    expect(
+        await LocalDb.getCursor(kHealthStepsPrefixPurgeCursor), isNotEmpty);
   });
 }

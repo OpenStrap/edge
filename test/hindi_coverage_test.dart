@@ -45,6 +45,8 @@ void main() {
   });
 
   test('counts agree with their noun', () {
+    expect(hi.homeFirstWeekSoFar(0), 'अब तक 0 दिन रिकॉर्ड हुए');
+    expect(hi.connectedAppsIntervalsConnected(0), contains('0 दिन'));
     expect(hi.homeFirstWeekSoFar(1), 'अब तक 1 दिन रिकॉर्ड हुआ');
     expect(hi.homeFirstWeekSoFar(3), 'अब तक 3 दिन रिकॉर्ड हुए');
     expect(hi.homeRecoveryStartsIn(1), 'रिकवरी 1 रात में शुरू होगी');

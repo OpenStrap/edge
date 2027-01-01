@@ -50,7 +50,7 @@ import '../ble/live_step_runs.dart';
 import '../ble/ble_state.dart'
     show AlarmConfirmation, AlarmEffect, BleUnavailableException, LiveStreamOwners;
 import '../ble/ios_ble_restore.dart';
-import '../ble/scale_presence.dart' show ScalePresenceWatcher;
+import '../ble/scale_presence.dart' show ScalePresenceWatcher, kAutoSyncAdapters;
 import '../ble/session_link.dart' show SessionLink;
 import '../ble/colmi_link.dart' show ColmiLink;
 import '../ble/coros_link.dart' show CorosLink;
@@ -117,6 +117,7 @@ import 'prefs.dart';
 import 'vitals_only.dart';
 import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/activity/favorites.dart' show FavoriteActivities;
+import '../ui2/activity/tiles.dart' show clearTileCache;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
 import '../data/activity_store.dart' show ActivityStore;
 import '../data/db.dart';
@@ -151,6 +152,9 @@ import '../health/auto_workout_import.dart';
 import '../health/health_export.dart';
 import '../health/health_permission_status.dart';
 import '../health/phone_pedometer.dart';
+import '../import/held_noop_import.dart';
+import '../import/import_container.dart'
+    show ImportStorageException;
 import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
@@ -220,7 +224,7 @@ PairedDevice? healedPairing(PairedDevice? current, String? reportedSerial) {
 
 /// Whether [dayId]'s night is settled enough to announce its recovery: today's
 /// row goes through the same [overnightSettled] gate Home uses (#448), older
-/// rows are past it.
+/// rows are past it. [dataEdgeSec] is for a row with no edge of its own.
 @visibleForTesting
 bool recoveryNightSettled({
   required String dayId,
@@ -234,9 +238,12 @@ bool recoveryNightSettled({
   final window = sleep is Map ? sleep['window'] : null;
   final value = window is Map ? window['value'] : null;
   final offsetMs = value is Map ? value['offset_ms'] : null;
+  // The edge the row was derived from, as Home reads it: records stored while
+  // the pass ran must not settle a row still holding the partial night.
+  final rowEdge = payload?['data_edge_sec'];
   return overnightSettled(
     sleepOffsetSec: offsetMs is num ? offsetMs ~/ 1000 : null,
-    dataEdgeSec: dataEdgeSec,
+    dataEdgeSec: rowEdge is num ? rowEdge.toInt() : dataEdgeSec,
     nowSec: nowSec,
   );
 }
@@ -430,6 +437,7 @@ class AppState extends ChangeNotifier {
     buzz: () => engine.buzz(),
     repo: () => repo,
     hostDisposed: () => _disposed,
+    needsKeepAlive: () => needsKeepAlive,
     liveSensor: () {
       final from = liveHrDeviceId;
       if (from == null) return null;
@@ -573,6 +581,7 @@ class AppState extends ChangeNotifier {
     resetActivityReviewAttempts: () =>
         _deriveCoordinator.resetActivityReviewAttempts(),
     refreshActivityReviews: () => refreshActivityReviews(retry: true),
+    needsKeepAlive: () => needsKeepAlive,
   );
 
   int? get _lastRecTs => _sync.lastRecTs;
@@ -593,10 +602,23 @@ class AppState extends ChangeNotifier {
 
   /// Whether ANYTHING measures: the band, or the active wearable with its flag
   /// on. The gates that mean "this install has data coming" (onboarding, the
-  /// cadence checks and reminders, Home's no-device card, pull-to-sync) read
+  /// data-driven cadence checks, Home's no-device card, pull-to-sync) read
   /// this; the ones that mean "the band" (its session, alarm, battery, find)
   /// keep [isPaired]. A flag-off wearable is not a source (rule R6).
   bool get hasSource => isPaired || _wearableSource;
+
+  /// Whether Android's foreground service has work with the app in the
+  /// background: a source, a live workout or its sensors' tail, the phone's
+  /// step counter, or a paired scale to listen for.
+  bool get needsKeepAlive =>
+      hasSource ||
+      activeWorkout != null ||
+      _workoutController.strapTailRunning ||
+      phoneStepsEnabled ||
+      // A restored row has no handle until it is paired again.
+      _sensors.any((r) =>
+          kAutoSyncAdapters.contains(r['adapter_id']) &&
+          ((r['remote_id'] as String?) ?? '').isNotEmpty);
 
   /// The active wearable's adapter id (`pebble`, …), or null with none.
   /// Cached with [_wearableSource]; Home's first-week card reads it so it
@@ -612,7 +634,13 @@ class AppState extends ChangeNotifier {
   /// that a newer one (or a reset) overtook while it awaited writes nothing.
   Future<void> refreshWearableSource() async {
     final seq = ++_wearableSourceSeq;
-    final adapter = (await activeWearable())?.$2;
+    final active = await activeWearable();
+    // A row a backup restore brought has no handle: it names old data, and
+    // nothing can connect to it until it is paired here.
+    final handle = active == null
+        ? null
+        : (await LocalDb.deviceRow(active.$1))?['remote_id'] as String?;
+    final adapter = (handle ?? '').isEmpty ? null : active?.$2;
     final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
     if (on == _wearableSource && adapter == _wearableAdapter) return;
@@ -654,18 +682,23 @@ class AppState extends ChangeNotifier {
         if (!_disposed) await refreshSensors().catchError((_) {});
       }));
     });
+    final resetGen = ResetGate.generation;
     final rows = await LocalDb.deviceRows();
+    // Rows read before a "Delete everything" must not come back after it.
+    if (ResetGate.changedSince(resetGen)) return;
     _sensors = [
       for (final r in rows)
         if (r['id'] != LocalDb.kPrimaryDeviceId) r,
     ];
     final ids = [for (final r in _sensors) r['id'] as String];
     final kept = (await flagOnOrPrimary(ids)).toSet();
+    if (ResetGate.changedSince(resetGen)) return;
     _flagOffSensorIds = {...ids}.difference(kept);
     // Same reason `_sensors` does not poll: a `signal_priority` row changes
     // only when the user changes it.
-    _hrPriority =
-        (await LocalDb.signalPriorities())[InputSignal.hr1Hz.name] ?? const [];
+    final priorities = await LocalDb.signalPriorities();
+    if (ResetGate.changedSince(resetGen)) return;
+    _hrPriority = priorities[InputSignal.hr1Hz.name] ?? const [];
     await refreshWearableSource();
     // The scale watcher ends itself while no scale is paired; one may be now.
     if (initialized && !_background && _sensors.isNotEmpty) startScaleWatcher();
@@ -785,13 +818,34 @@ class AppState extends ChangeNotifier {
     void Function(int days)? onProgress,
     int? resetGeneration,
   }) async {
-    final res = await NoopImporter.importFile(
-      path,
-      _profile,
-      _derive,
-      onProgress: onProgress,
-      resetGeneration: resetGeneration,
-    );
+    final resetGen = resetGeneration ?? ResetGate.generation;
+    // Welcome comes before the profile step: these days are scored without
+    // one now, and again once it is saved.
+    final noProfile = _profile.sex == null;
+    final NoopImportResult res;
+    try {
+      res = await NoopImporter.importFile(
+        path,
+        _profile,
+        _derive,
+        onProgress: onProgress,
+        resetGeneration: resetGen,
+      );
+    } on NoopPartialImportException catch (e) {
+      if (noProfile) {
+        await _holdImport(path, resetGen);
+        unawaited(_rescoreHeldImports());
+      }
+      lastNoopImport = e.partial;
+      bumpInsights();
+      notifyListeners();
+      rethrow;
+    }
+    if (noProfile) {
+      await _holdImport(path, resetGen);
+      // The profile may have been saved while the import ran.
+      unawaited(_rescoreHeldImports());
+    }
     lastNoopImport = res;
     // The rows are durable — tell the screens that read them. Without this an
     // import landed days, sessions and journal rows into a database every live
@@ -800,6 +854,59 @@ class AppState extends ChangeNotifier {
     bumpInsights();
     notifyListeners();
     return res.days;
+  }
+
+  Future<void> _holdImport(String path, int resetGen) async {
+    try {
+      await holdNoopImport(path, resetGeneration: resetGen);
+    } catch (e) {
+      // No room for the copy: the import itself landed and stands.
+      _log('[import] could not keep the file for the profile step: $e');
+    }
+  }
+
+  bool _rescoringHeld = false;
+
+  /// Score the days imported before the profile existed again, now that it
+  /// does. A file is deleted only once all its days are scored: a pass cut
+  /// short by an app kill starts over at the next launch or resume, and one
+  /// that left days unscored is tried again later ([retryHeldLater]). The days
+  /// already scored are then kept as they are.
+  Future<void> _rescoreHeldImports() async {
+    if (_rescoringHeld || _background || _profile.sex == null) return;
+    _rescoringHeld = true;
+    final resetGen = ResetGate.generation;
+    try {
+      File? f;
+      while (!_background && (f = await nextHeldNoopImport()) != null) {
+        Object? failed;
+        try {
+          final res = await NoopImporter.importFile(f!.path, _profile, _derive,
+              resetGeneration: resetGen);
+          if (res.failedDates.isNotEmpty) failed = res.failedDates;
+        } on NoopPartialImportException catch (e) {
+          failed = e.cause;
+        } catch (e) {
+          failed = e;
+        }
+        if (ResetGate.changedSince(resetGen)) return; // the file went with it
+        if (failed != null) {
+          _log('[import] scoring with the new profile did not finish: $failed');
+        }
+        if (failed == null ||
+            !await retryHeldLater(f!,
+                counts: failed is! ImportStorageException &&
+                    !saysDiskFull(failed))) {
+          await f!.delete();
+        }
+        bumpInsights(); // see importNoopCsv
+        notifyListeners();
+      }
+    } catch (e) {
+      _log('[import] scoring with the new profile did not finish: $e');
+    } finally {
+      _rescoringHeld = false;
+    }
   }
 
   /// The most recent NOOP import, so the import screen can report what the
@@ -877,6 +984,7 @@ class AppState extends ChangeNotifier {
     FavoriteActivities.instance.reloaded();
     // Keep the active import on its report until Continue is chosen.
     await _loadProfile(loadOnboardChoice: false);
+    unawaited(_rescoreHeldImports()); // the backup may have brought a profile
     final prefs = await SharedPreferences.getInstance();
     CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
     await gestureSettings.bootstrap();
@@ -1006,6 +1114,12 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       importRollupError ??= '$e';
       _importSetupFailed = true; // a re-analysis does not redo these reads
+    }
+    // Restored sensor rows and the heart-rate order fire no row event.
+    try {
+      await refreshSensors();
+    } catch (e) {
+      _log('[import] sensor refresh failed: $e');
     }
     bumpInsights(); // see importNoopCsv — imported rows have to reach the tabs
     notifyListeners();
@@ -1227,7 +1341,10 @@ class AppState extends ChangeNotifier {
 
   Future<int> _runHealthExport({bool forceRetry = false}) =>
       _healthExportSingleFlight.run(
-        () => _healthExport.exportAll(forceRetry: forceRetry),
+        () => _healthExport.exportAll(
+          forceRetry: forceRetry,
+          stillEnabled: () => healthSyncEnabled,
+        ),
         force: forceRetry,
       );
 
@@ -1548,10 +1665,7 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       deviceId = prefs.getString(_kDeviceId) ?? '';
-      if (deviceId.isEmpty) {
-        deviceId = const Uuid().v4();
-        await prefs.setString(_kDeviceId, deviceId);
-      }
+      if (deviceId.isEmpty) await _mintInstallId();
       // Diagnostics are ON unless the user switched them off; Home shows a
       // one-time notice (TelemetryNotice). Health-data sharing stays default OFF.
       telemetryConsent = prefs.getBool(_kTelemetryConsent) ?? true;
@@ -1583,6 +1697,15 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       _log('[companion] init failed (non-fatal): $e');
     }
+  }
+
+  /// A new install id, in every place that sends one, then saved.
+  Future<void> _mintInstallId() async {
+    deviceId = const Uuid().v4();
+    TelemetryService.instance.deviceId = deviceId;
+    HealthUploader.instance.deviceId = deviceId;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kDeviceId, deviceId);
   }
 
   /// Best-effort fetch of the live Terms version into every consent stamp.
@@ -1696,14 +1819,39 @@ class AppState extends ChangeNotifier {
     if (fromMs.isEmpty) return;
     final from = dayLabelOf(
         DateTime.fromMillisecondsSinceEpoch(fromMs.reduce(math.min)));
+    await _rederiveOpenDays(from, resetGen);
+  }
+
+  /// Re-derives the days from [from] on that are not finalized yet, unless a
+  /// reset has started since [resetGen].
+  Future<void> _rederiveOpenDays(String from, int resetGen) async {
     final open = await LocalDb.recentDayResultsMeta(14);
-    if (reset()) return;
+    if (ResetGate.changedSince(resetGen)) return;
     await rederiveDays({
       for (final r in open)
         if (r['finalized'] != 1 &&
             (r['day_id'] as String).compareTo(from) >= 0)
           r['day_id'] as String,
     });
+  }
+
+  /// After a profile edit: re-derives the open days when the body or the
+  /// manual heart rate zones they were computed from ([before], the profile
+  /// until then) changed. Best effort,
+  /// the next derive picks the profile up too.
+  Future<void> rederiveAfterBodyEdit(Map<String, dynamic>? before) async {
+    final now = user;
+    if (!const ['weight_kg', 'height_cm', 'age', 'sex', 'max_hr']
+            .any((k) => now?[k] != before?[k]) &&
+        listEquals<Object?>(now?['hr_zone_bounds'] as List?,
+            before?['hr_zone_bounds'] as List?)) {
+      return;
+    }
+    try {
+      await _rederiveOpenDays('', ResetGate.generation);
+    } catch (e) {
+      _log('[derive] re-derive after a profile edit failed: $e');
+    }
   }
 
   /// Merge + persist local profile fields. Returns the updated map. Replaces the
@@ -1754,6 +1902,9 @@ class AppState extends ChangeNotifier {
     // The exercise figures come in the body of the profile's sex.
     if (fields.containsKey('sex') && fields['sex'] != sexBefore) {
       unawaited(syncExerciseClips());
+    }
+    if (sexBefore == null && merged['sex'] != null) {
+      unawaited(_rescoreHeldImports());
     }
     return user!;
   }
@@ -2087,6 +2238,16 @@ class AppState extends ChangeNotifier {
       throw StateError('a calculation is still running; nothing was '
           'deleted. Try again in a minute.');
     }
+    // Kept import files can write the days back, so the reset stops here too
+    // if they can't be put out of reach: before the gate, which ends the
+    // band's link and every sensor's session.
+    final bool heldDeleted;
+    try {
+      heldDeleted = await dropHeldNoopImports();
+    } catch (_) {
+      DerivationEngine.releaseForReset();
+      rethrow;
+    }
     // 0 · nothing further ENTERS the database either. The band is still
     //     connected and still draining — see [_resetting]. Raised inside
     //     the Helio pairing lock: a pairing mid-persist finishes before the
@@ -2115,9 +2276,11 @@ class AppState extends ChangeNotifier {
       countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
+      TelemetryService.instance.deviceId = null; // and so does flush
       deviceId = '';
 
-      String? backupCleanupError;
+      String? backupCleanupError =
+          heldDeleted ? null : 'held imports not deleted';
       try {
         await backup.deleteAutomaticBackups();
       } catch (e) {
@@ -2139,6 +2302,13 @@ class AppState extends ChangeNotifier {
       // holds the derive latch from before the gate went up, so no pass that
       // read the substrate before the wipe can write its days back after it.
       await LocalDb.wipeAll();
+      // An old database a rebuild set aside is a file, not rows.
+      try {
+        final left = await LocalDb.deleteQuarantinedFiles();
+        if (left > 0) _log('[reset] $left old database files not deleted');
+      } catch (e) {
+        _log('[reset] old database delete failed: $e');
+      }
       // The Android step counter keeps its own store and listener outside the
       // database, so turning the flag off alone left deleted steps to come
       // back. Off first: a sync starting now would arm the counter again.
@@ -2154,11 +2324,21 @@ class AppState extends ChangeNotifier {
       // The copies already handed to share sheets (exports, CSVs, issue
       // reports) are the same records in plaintext, sitting in the cache.
       await purgeSharedHealthCopies();
+      // Map tiles of the workout routes, cached beside them.
+      await clearTileCache();
+      // The sync log too, which an issue report attaches.
+      logLines.clear();
+      await FileLog.clear();
 
       // Surfaces outside the database that were still showing it. Neither
       // may stop the reset short of [signOut]: the primary band is still
       // connected and still draining, and only the end of this method
       // disconnects it.
+      // Passes already running finish first, or they arm again after the
+      // cancel. A pass that starts from here on arms nothing: the gate is up.
+      // Both catch their own errors.
+      await _ensureRemindersScheduled();
+      await armHabitReminders();
       try {
         await NotificationService.instance.cancelAll();
         focusTimer.confirmClearedByReset();
@@ -2239,13 +2419,16 @@ class AppState extends ChangeNotifier {
       // process would otherwise arm the deleted schedule on the new band.
       _cancelAlarmRetry();
       _schedule = fillDefaultAlarmSchedule(const []);
-      _alarms = const []; // before the settings signal: its locale reload runs a reminder pass
+      _alarms = const [];
+      await _cancelAlarmOnBand();
 
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
-      // fresh install has no preferences. The install id regenerates on the next
-      // launch, which is the point: the old anonymous id must not follow the
-      // user through a "delete everything".
+      // fresh install has no preferences. The install id is replaced below: the
+      // old anonymous id must not follow the user through a "delete everything".
+      // The unsent diagnostics are in memory too, and the next record would
+      // write the whole list back under the new id.
+      TelemetryService.instance.clearOutbox();
       try {
         final prefs = await SharedPreferences.getInstance();
         final cleared = await prefs.clear();
@@ -2256,6 +2439,27 @@ class AppState extends ChangeNotifier {
         AppLock.instance.resetAfterWipe();
         // theme, locale, units and clock format reload from the cleared prefs
         settingsRestoredSignal.value++;
+        // The relay's app list lives in memory too, and the next post from a
+        // new app would write the deleted list back.
+        try {
+          await notificationRelay.reloadFromPrefs();
+        } catch (e) {
+          _log('[reset] notification relay reload failed: $e');
+        }
+        // So do the double-tap action and the low-battery levels, and the next
+        // band would run them.
+        try {
+          await gestureSettings.bootstrap();
+        } catch (e) {
+          _log('[reset] double-tap reload failed: $e');
+        }
+        _deviceAlerts.refreshThreshold();
+        // The water buzz re-arms itself from the slots it holds in memory.
+        try {
+          await armWaterReminder();
+        } catch (e) {
+          _log('[reset] water reminder reload failed: $e');
+        }
         if (Platform.isAndroid && folderToRelease != null) {
           try {
             await AndroidBackupStorage.release(folderToRelease);
@@ -2271,10 +2475,18 @@ class AppState extends ChangeNotifier {
           backupCleanupError ??= e.toString();
         }
       }
+      // Always a new id, never re-read: a failed clear leaves the old one.
+      try {
+        await _mintInstallId();
+      } catch (e) {
+        _log('[reset] install id not saved: $e');
+      }
       appStatus = null;
       _appStatusGen++;
       _savedAlarm = null;
+      device.alarmEpoch = null; // or unpair below cancels a second time
       _armGen++;
+      _alarmClears++;
       _smartWakeProfile = null;
       _smartWakeProfileDay = null;
       _smartWakeFiredForEpoch = null;
@@ -2301,6 +2513,11 @@ class AppState extends ChangeNotifier {
       _wearableSource = false;
       _wearableAdapter = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
+      // The sensor rows went with the wipe, which fires no row event. Left
+      // here, a deleted ring refused the next wearable's pairing.
+      _sensors = const [];
+      _flagOffSensorIds = const {};
+      _hrPriority = const [];
 
       // signOut() unpairs, so by the time it returns nothing is delivering.
       await signOut();
@@ -2454,8 +2671,11 @@ class AppState extends ChangeNotifier {
   /// NOTHING — cycle entries already logged stay on disk and come back intact
   /// if it is switched on again.
   static const String _kCycleTracking = 'cycle_tracking_enabled';
-  bool get cycleTrackingEnabled => Prefs.getBool(
-      _kCycleTracking, '${user?['sex'] ?? ''}'.toLowerCase() == 'f');
+  bool get cycleTrackingEnabled =>
+      cycleTrackingChoice ?? '${user?['sex'] ?? ''}'.toLowerCase() == 'f';
+
+  /// The explicit choice, or null when none was ever made.
+  bool? get cycleTrackingChoice => Prefs.getBoolOrNull(_kCycleTracking);
 
   Future<void> setCycleTrackingEnabled(bool on) async {
     Prefs.setBool(_kCycleTracking, on);
@@ -3084,6 +3304,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _stayAwakeTimer?.cancel();
+    _liveHrStaleTimer?.cancel();
     _stopBackToSleep(release: false);
     unawaited(_scaleWatcher?.stop());
     _deriveCoordinator.cancelActivityReviewRetry();
@@ -3297,7 +3518,7 @@ class AppState extends ChangeNotifier {
       final reminders =
           parseHabitReminders(prefs.getString(kHabitRemindersKey));
       if (stale()) return;
-      if (reminders.isEmpty) {
+      if (reminders.isEmpty || _resetting) {
         await NotificationCenter.instance.armHabitReminders(const []);
         if (!stale()) _habitBuzzer.configure(slotInstants: const []);
         return;
@@ -3315,23 +3536,39 @@ class AppState extends ChangeNotifier {
       final todayLog = logDayLabel(null, rollover);
       final today = await LocalDb.journalMetricsForDay(todayLog);
       if (stale()) return;
+      final doneToday = {
+        for (final e in today.entries)
+          if (e.value.value >= 1) e.key,
+      };
+      String logDayOf(DateTime at) => logDayLabel(at, rollover);
+      final now = DateTime.now();
       final slots = habitReminderSlots(
         reminders: reminders,
         labels: labels,
         schedules: schedules,
-        doneToday: {
-          for (final e in today.entries)
-            if (e.value.value >= 1) e.key,
-        },
+        doneToday: doneToday,
         todayLog: todayLog,
-        logDayOf: (at) => logDayLabel(at, rollover),
-        now: DateTime.now(),
+        logDayOf: logDayOf,
+        now: now,
         max: NotificationService.maxHabitSlots,
       );
       if (stale()) return;
       // How many fit is decided inside the notification lock; the buzzer is
       // armed from the list that was actually armed.
-      final armed = await NotificationCenter.instance.armHabitReminders(slots);
+      final armed = await NotificationCenter.instance.armHabitReminders(
+        slots,
+        owed: (key, at) => habitReminderOwed(
+          key: key,
+          at: at,
+          reminders: reminders,
+          labels: labels,
+          schedules: schedules,
+          doneToday: doneToday,
+          todayLog: todayLog,
+          logDayOf: logDayOf,
+          now: now,
+        ),
+      );
       if (stale()) return;
       _habitBuzzer.configure(slotInstants: [for (final s in armed) s.at]);
     } catch (e) {
@@ -3511,8 +3748,9 @@ class AppState extends ChangeNotifier {
   /// any prefs change), then run the data-driven foreground nudges.
   Future<void> runCadenceChecks() async {
     try {
-      if (!hasSource) return;
+      // Medication and habit reminders need no band or wearable.
       await _ensureRemindersScheduled();
+      if (!hasSource) return;
       await _maybeNotifyStepGoal();
       await _maybeNotifyInactivity();
       // Auto-import of Health workouts (on by default; self-gates on
@@ -3630,10 +3868,12 @@ class AppState extends ChangeNotifier {
       final cached = BriefingStore.read(want,
           lang: lang, journalReasons: ai.journalReasons);
       // A morning briefing cached while last night was still building is
-      // provisional: redo it once the night is ready.
+      // provisional: redo it once the night is ready. So is one written before
+      // the user corrected or rejected that night.
       if (cached != null &&
           !(want == BriefingPeriod.morning &&
-              briefingIsProvisional(cached.inputs))) {
+              (briefingIsProvisional(cached.inputs) ||
+                  BriefingStore.nightEdited(cached.day)))) {
         return;
       }
       if (want == BriefingPeriod.morning) {
@@ -3774,9 +4014,9 @@ class AppState extends ChangeNotifier {
   // motion, OS-schedule a ONE-SHOT "time to move" for `now + 2h`
   // (NotificationService.scheduleOnce, same zonedSchedule plumbing wind-down/
   // weekly-recap/hydration already use) and cancel+reschedule it on every
-  // subsequent movement — so it only actually fires if the user stays still,
-  // uninterrupted, for the full 2h window, and it fires from the OS wall-clock
-  // even while the app is closed.
+  // subsequent movement the app sees. It fires from the OS wall-clock even
+  // while the app is closed, when no movement is seen, so firing does not
+  // prove the user was still and the text must not say so.
   int _lastStillnessScheduleMs = 0;
   static const int _stillnessThrottleMs = 10 * 60 * 1000;
   Future<void> _rescheduleStillnessNudge(int nowMs) async {
@@ -3805,7 +4045,9 @@ class AppState extends ChangeNotifier {
         id: NotificationService.idStillness,
         category: NotifCategory.reminders,
         title: 'Time to move',
-        body: "You've been still for a couple of hours.",
+        // Says nothing about the user having been still: the app may have been
+        // closed, and seen none of the movement since this was armed.
+        body: 'Get up and move for a few minutes.',
         at: at,
         route: '/today',
       );
@@ -3843,8 +4085,10 @@ class AppState extends ChangeNotifier {
       // runDays swallows a failing day and counts it instead. Read the count
       // before any further await: another pass resets it as it starts.
       final failedDays = _derive.lastRunFailedDays;
+      _reexportHealthFrom(days.reduce((a, b) => a.compareTo(b) <= 0 ? a : b));
       await LocalDb.refreshComputeFreshness();
       bumpInsights();
+      unawaited(WidgetService.refresh(repo));
       return failedDays == 0;
     } catch (e) {
       _log('[derive] wearable re-derive failed: $e');
@@ -4297,7 +4541,8 @@ class AppState extends ChangeNotifier {
       offsetTs: offset,
       source: 'confirmed',
     );
-    await _reanalyzeForOverride(date);
+    // The window is the one already shown, so the briefing still holds.
+    await _reanalyzeForOverride(date, false);
   }
 
   /// Reject a day's detected main sleep entirely — "this was not sleep at
@@ -4342,7 +4587,9 @@ class AppState extends ChangeNotifier {
   /// when the prune has cut into the asked-for window — callers check both
   /// first ([sleepCorrectable]).
   /// False when the re-derive threw: the row is stored but not applied.
-  Future<bool> _reanalyzeForOverride([String? editedDay]) async {
+  /// [nightChanged] false leaves this morning's briefing as it is.
+  Future<bool> _reanalyzeForOverride(
+      [String? editedDay, bool nightChanged = true]) async {
     // run() returns 0 without queueing while ANY pass holds the derive latch
     // (a drain's light pass, the post-drain rescan, another edit), and only a
     // force pass reaches a finalized edited day. Wait our turn rather than
@@ -4374,20 +4621,14 @@ class AppState extends ChangeNotifier {
       final applied = editedDay == null ||
           !_derive.lastRunFailedDayIds.contains(editedDay);
       if (editedDay != null) {
-        // A finalized day behind the export cursor is never re-written, so
-        // the corrected (or rejected) night would never reach the health store.
-        // Not awaited: the rewind waits out any export already running, and
-        // the edit shouldn't spin for that long.
-        unawaited(
-          HealthExporter.reexportFrom(editedDay).then((_) {
-            if (healthSyncEnabled) unawaited(_runHealthExport());
-          }),
-        );
+        _reexportHealthFrom(editedDay);
+        if (applied && nightChanged) BriefingStore.markNightEdited(editedDay);
       }
       await LocalDb.refreshComputeFreshness();
       // The day_result rows just changed — without this no RevisionReload screen
       // re-reads, so an override/nap edit only showed up after a restart.
       bumpInsights();
+      unawaited(WidgetService.refresh(repo));
       return applied;
     } catch (e) {
       _log('[derive] sleep-override re-derive failed: $e');
@@ -4396,6 +4637,19 @@ class AppState extends ChangeNotifier {
       reanalyzing = false;
       notifyListeners();
     }
+  }
+
+  /// Sends [day] and every day after it to the health store again after a
+  /// forced re-derive. A finalized day behind the export cursor is never
+  /// re-written, so its new values (or a rejected night) would not get there.
+  /// Not awaited: the rewind waits out any export already running, and the
+  /// edit shouldn't spin for that long.
+  void _reexportHealthFrom(String day) {
+    unawaited(
+      HealthExporter.reexportFrom(day).then((_) {
+        if (healthSyncEnabled) unawaited(_runHealthExport());
+      }),
+    );
   }
 
   Future<void> refreshActivityReviews({bool retry = false}) =>
@@ -4420,7 +4674,10 @@ class AppState extends ChangeNotifier {
     // RevisionReload screen showing days that are gone until some unrelated
     // bump or a restart — and this is the one write where the stale copy is of
     // data the user explicitly asked to destroy.
-    if (deleted > 0) bumpInsights();
+    if (deleted > 0) {
+      bumpInsights();
+      unawaited(WidgetService.refresh(repo));
+    }
     notifyListeners();
     return deleted;
   }
@@ -4552,7 +4809,7 @@ class AppState extends ChangeNotifier {
     await refreshSessionSensorSources();
     onWearableDaysChanged = rederiveDays;
     // A wearable's sync queues the derive of every pending day it banked.
-    BandHost.onWearableStored = _deriveScheduler.requestHeavy;
+    BandHost.onWearableStored = wearableStored;
     // A scale's newest weighing becomes the profile's weight: after each
     // session, and now for one a background pass took.
     SessionLink.onSessionDone = adoptWeighing;
@@ -4615,6 +4872,8 @@ class AppState extends ChangeNotifier {
     unawaited(notificationRelay.bootstrap());
     // DB integrity check — see _checkSchemaHealth doc. Best-effort, non-blocking.
     unawaited(_checkSchemaHealth());
+    // A pass the last run did not finish.
+    unawaited(_rescoreHeldImports());
     // Rehydrate/finalize any workout left `status='live'` by a killed previous
     // run (issue: "can't stop workout, only delete"). Best-effort, non-blocking.
     unawaited(_reconcileOrphanedLiveWorkout());
@@ -4806,6 +5065,11 @@ class AppState extends ChangeNotifier {
   Future<void> _ensureRemindersScheduled() => _reminderRunner.run();
 
   Future<void> _ensureRemindersScheduledLocked() async {
+    // "Delete everything" cancels these while the old settings still load.
+    if (_resetting) {
+      _medBuzzer.configure(slotInstants: const []);
+      return;
+    }
     try {
       final prefs = await NotificationPrefs.load();
       // ONE crossday read feeds every schedule that hangs off the rollup:
@@ -4819,7 +5083,8 @@ class AppState extends ChangeNotifier {
         prefs,
         bedtimeMinOfDay: cd.bedtimeMin,
         weeklyFinding: prefs.remindersEnabled
-            ? NotificationCenter.weeklyLookbackFinding(cd.recent)
+            ? NotificationCenter.weeklyLookbackFinding(cd.recent,
+                today: NotificationCenter.weeklyLookbackEnd(DateTime.now()))
             : null,
         checkInDoneToday: await _checkInDoneToday(),
         medDefs: meds.defs,
@@ -4858,8 +5123,9 @@ class AppState extends ChangeNotifier {
         lastNightDataReady: await _lastNightDataReady(cd.recent),
         bedtimeMinOfDay: cd.bedtimeMin,
         typicalWakeMinOfDay: cd.wakeMin,
-        journalDoneToday:
-            BriefingStore.journalDoneToday(dayLabelOf(DateTime.now())),
+        journalDoneToday: BriefingStore.journalDoneToday(journalSlotLogDay(
+            ai, DateTime.now(), Prefs.logDayRollover,
+            bedtimeMinOfDay: cd.bedtimeMin)),
         sweepHeadline: await _sweepHeadlineNow(),
       );
     } catch (e) {
@@ -5175,8 +5441,15 @@ class AppState extends ChangeNotifier {
   /// future by a validated movement-reminder scheduler. See
   /// [LiveStreamController.setMovementSamplingWindow] for why the reminder
   /// preference itself must not hold this.
-  void setMovementSamplingWindow(bool active) =>
-      _liveStreamController.setMovementSamplingWindow(active);
+  ///
+  /// Opening it is an explicit user action that needs the 100 Hz stream, like
+  /// a workout start, so it also clears the sticky radio fallback, which would
+  /// otherwise mask this owner and leave the count at 0.
+  void setMovementSamplingWindow(bool active) {
+    final opening = active && !_liveOwners().movementSampling;
+    _liveStreamController.setMovementSamplingWindow(active);
+    if (opening) unawaited(engine.clearRadioFallbackAndReconcile());
+  }
 
   LiveStreamOwners _liveOwners() => _liveStreamController.owners;
 
@@ -6085,6 +6358,9 @@ class AppState extends ChangeNotifier {
   /// otherwise re-append that pre-drop sample to the new session.
   final Map<String, int> _liveHrClearedAt = {};
 
+  /// One-shot, re-armed by every sample; see [_appendLiveHr].
+  Timer? _liveHrStaleTimer;
+
   /// One device's recent readings, newest last, bpm only — the shape
   /// `LiveHrCard` already draws. Null [deviceId] means [liveHrDeviceId], the
   /// device the priority order says wins.
@@ -6195,6 +6471,11 @@ class AppState extends ChangeNotifier {
       return false;
     }
     _liveHrTraceAt[deviceId] = at;
+    // A stream that stalls sends nothing to rebuild on, so say when the last
+    // reading stops being live.
+    _liveHrStaleTimer?.cancel();
+    _liveHrStaleTimer =
+        Timer(liveHrMaxAge + const Duration(seconds: 1), notifyListeners);
     _liveHrTrace.add((at: at, hr: hr, deviceId: deviceId));
     _hrAlertTick(deviceId);
     // The cap is PER DEVICE, so a second band cannot evict the first band's
@@ -6385,27 +6666,24 @@ class AppState extends ChangeNotifier {
     // Keep the lock-screen Band Battery widget current — when it changed, or
     // on a heartbeat while connected so a reading that sits still (100% on
     // the charger overnight) doesn't age into "last known".
-    final battPct = roundedPct ?? -1;
+    // No reading yet (every launch starts that way) leaves the last known
+    // level up; only [_clearBatteryWidget] takes it down.
     final now = DateTime.now();
-    if (battPct != _widgetBattPct ||
-        s.charging != _widgetBattCharging ||
-        s.strapName != _widgetBattName ||
-        (s.batteryPct != null &&
+    if (roundedPct != null &&
+        (roundedPct != _widgetBattPct ||
+            s.charging != _widgetBattCharging ||
+            s.strapName != _widgetBattName ||
             WidgetService.batteryHeartbeatDue(
               _widgetBattAt,
               now,
               connected: s.connection == 'connected',
             ))) {
       _widgetBattAt = now;
-      _widgetBattPct = battPct;
+      _widgetBattPct = roundedPct;
       _widgetBattCharging = s.charging;
       _widgetBattName = s.strapName;
       unawaited(
-        WidgetService.pushBattery(
-          s.batteryPct == null ? null : battPct,
-          s.charging,
-          s.strapName,
-        ),
+        WidgetService.pushBattery(roundedPct, s.charging, s.strapName),
       );
     }
     if (_prevConn != 'disconnected' && s.connection == 'disconnected') {
@@ -6524,6 +6802,12 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The band the Band Battery widget describes is no longer ours.
+  void _clearBatteryWidget() {
+    _widgetBattPct = -1;
+    unawaited(WidgetService.pushBattery(null, null, null));
+  }
+
   /// Forget what the link knows about the band it was on, so a new bootstrap
   /// starts clean. The remembered strap name is a separate, persisted thing:
   /// it is also what the old band is shown under while it is still the paired
@@ -6567,6 +6851,8 @@ class AppState extends ChangeNotifier {
     _replacingBand = replacing;
     var committed = false;
     var started = false;
+    // The device state, bond refusals included, is the candidate's from here.
+    var candidateState = false;
     try {
       // The primary peripheral must never also hold a secondary connection. A
       // candidate that is already a workout sensor here would be saved as the
@@ -6583,11 +6869,24 @@ class AppState extends ChangeNotifier {
         PairedDevice(remoteId, serial),
         replacingRemoteId: replacing ? existing?.remoteId : null,
         onStarted: () => started = true,
+        beforeDisconnect: () async {
+          final epoch = alarmEpoch;
+          // Out of reach: it still holds the alarm, so the epoch stays. If the
+          // replacement fails, its next connect needs it to send a cancel.
+          if (!isConnected || epoch == null) return;
+          if (await _cancelAlarmOnBand()) {
+            await _clearArmedAlarmState();
+          } else {
+            await (await SharedPreferences.getInstance())
+                .setInt('alarm_resend_epoch', epoch);
+          }
+        },
         prepare: replacing ? () async {
           // Replacement suppresses disconnect callbacks; bank the old band's
           // still-filling minute before the new session clears its pedometer.
           await _finalizeLivePedometer();
           _resetBandIdentity(clearSavedName: false);
+          candidateState = true;
         } : null,
         confirm: () async {
           // Only READY proves we can talk to this band. Until then neither
@@ -6641,6 +6940,7 @@ class AppState extends ChangeNotifier {
           // its own as soon as it reports it.
           if (committed && replacing) {
             Prefs.setString(_kStrapName, '');
+            _clearBatteryWidget();
             // An epoch confirms the OLD physical band, never the replacement.
             // Clear persistence before openSession can reload it and skip SET.
             await _clearArmedAlarmState();
@@ -6650,6 +6950,11 @@ class AppState extends ChangeNotifier {
       if (!confirmed) {
         final blocker = engine.bluetoothBlocker;
         if (blocker != null) throw BleUnavailableException(blocker);
+        // Said here: the rollback below wipes the count before the screen can
+        // read it.
+        if (candidateState && device.bondRefusals > 0) {
+          throw Exception('The band refused the bond.');
+        }
         throw Exception('Connection setup did not complete.');
       }
       if (replacing && committed) {
@@ -6669,7 +6974,10 @@ class AppState extends ChangeNotifier {
         pairedIsMaverick = existingIsMaverick;
         try {
           await IosBleRestore.provisioned(existing!.remoteId);
-          await openSession();
+          // As below: the user can leave during the connect.
+          await openSession(
+              foreground: WidgetsBinding.instance.lifecycleState !=
+                  AppLifecycleState.paused);
         } catch (restoreError) {
           _log('Replacement failed; old band is still paired: $restoreError');
         }
@@ -6689,7 +6997,10 @@ class AppState extends ChangeNotifier {
     // Fire-and-forget: logging happens inside; pairing must never block on it.
     unawaited(AndroidBackground.associateCompanion(remoteId));
     notifyListeners();
-    await openSession();
+    // The user can leave during the connect; no second pause arrives after this.
+    await openSession(
+        foreground: WidgetsBinding.instance.lifecycleState !=
+            AppLifecycleState.paused);
   }
 
   // ── Android background keep-alive (battery-optimization exemption) ──────────
@@ -6718,9 +7029,37 @@ class AppState extends ChangeNotifier {
   Future<void> openOemAutostartSettings() =>
       AndroidBackground.openOemAutostartSettings();
 
+  /// The band runs its alarm on its own clock, and the epoch that lets a later
+  /// re-arm cancel it is dropped with the band: cancel it while still linked.
+  /// The app's own alarms stay. Best effort, never throws. True only when the
+  /// band took the cancel.
+  Future<bool> _cancelAlarmOnBand() async {
+    if (!isConnected || alarmEpoch == null) return false;
+    try {
+      if (await engine.disableAlarm().timeout(const Duration(seconds: 5))) {
+        return true;
+      }
+      _log('[alarm] the band did not take the alarm cancel');
+    } catch (e) {
+      _log('[alarm] cancel on the band failed: $e');
+    }
+    return false;
+  }
+
+  /// A forget is under way: a sync that finishes now must not arm the band
+  /// again after its alarm was cancelled.
+  bool _forgettingBand = false;
+
   Future<void> unpair() async {
     _pairingEpoch++;
-    await _sync.unpairSession();
+    _forgettingBand = true;
+    try {
+      // Mid-replacement the link can already be the candidate's.
+      if (!_replacingBand) await _cancelAlarmOnBand();
+      await _sync.unpairSession();
+    } finally {
+      _forgettingBand = false;
+    }
     // CLAIM(alarm-band-ownership): the armed alarm belonged to the band being
     // forgotten. An upgraded install can hold an epoch with no owner tag, which
     // every band reads as its own: a new band would be treated as already armed
@@ -6755,6 +7094,7 @@ class AppState extends ChangeNotifier {
     _lastSeenGeneration = null;
     _lastSeenStrapNameRaw = null;
     paired = null;
+    _clearBatteryWidget();
     notifyListeners();
   }
 
@@ -6858,6 +7198,10 @@ class AppState extends ChangeNotifier {
   /// started for: an epoch comparison can't tell two arms of the same wake
   /// time apart, and a newer arm owns the timer and the pending alert.
   int _armGen = 0;
+
+  /// Moves on every clear from this side. An arm whose reply only comes after
+  /// one was sent before the cancel, so the band no longer holds it.
+  int _alarmClears = 0;
 
   /// The cancel-all in progress, if any. Only a marker for code outside the
   /// alarm queue (the legacy seed skips while a cancel clears the table); the
@@ -6965,10 +7309,10 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     unawaited(_ensureRemindersScheduled());
     if (!isConnected) {
-      if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+      if (!_alarms.any((a) => a.enabled)) _cancelHueSunrise();
       return false;
     }
-    return _armNextAlarmOccurrence();
+    return _armNextAlarmOccurrence(userSave: true);
   }
 
   /// Create or update an [AlarmItem] (recurring or one-time) and re-arm the
@@ -7017,7 +7361,7 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) {
-          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          if (!_alarms.any((a) => a.enabled)) _cancelHueSunrise();
           return false;
         }
         return _armNextAlarmOccurrence();
@@ -7047,7 +7391,7 @@ class AppState extends ChangeNotifier {
         // The bridge is independent of BLE. A background sync may disarm
         // the band before the next foreground connection.
         if (!isConnected) {
-          unawaited(hueSunriseFor(null));
+          _cancelHueSunrise();
           return false;
         }
         return _armNextAlarmOccurrence();
@@ -7170,7 +7514,7 @@ class AppState extends ChangeNotifier {
         // on must be.
         unawaited(_ensureRemindersScheduled());
         if (!isConnected) {
-          if (!_alarms.any((a) => a.enabled)) unawaited(hueSunriseFor(null));
+          if (!_alarms.any((a) => a.enabled)) _cancelHueSunrise();
           return false;
         }
         return _armNextAlarmOccurrence();
@@ -7295,10 +7639,18 @@ class AppState extends ChangeNotifier {
       _log('[alarm] retry could not reload the schedule: $e');
     }
     if (!isConnected || _resetOrDisposed(gen) || paired?.remoteId != owner) return;
-    _alarmRetry?.cancel();
-    if (_alarmRetryAttempt >= 12) return;
+    if (_alarmRetryAttempt >= 12) {
+      _alarmRetry?.cancel();
+      return;
+    }
     _alarmRetryAttempt++;
-    final delay = alarmExpiryRetryDelay(_alarmRetryAttempt);
+    _scheduleRearm(alarmExpiryRetryDelay(_alarmRetryAttempt), gen, owner,
+        firedEpoch: firedEpoch);
+  }
+
+  void _scheduleRearm(Duration delay, int gen, String? owner,
+      {int? firedEpoch}) {
+    _alarmRetry?.cancel();
     late final Timer timer;
     _alarmRetry = timer = Timer(delay, () {
       unawaited(_onceSerial((_) async {
@@ -7330,8 +7682,12 @@ class AppState extends ChangeNotifier {
         return _armNextAlarmOccurrence(firedEpoch: firedEpoch);
       });
 
-  Future<bool> _armNextAlarmOccurrence({int? firedEpoch}) async {
-    if (!isConnected) return false;
+  /// [userSave]: the user just saved an alarm, so an arm the band never
+  /// confirmed is sent again instead of being skipped as already armed.
+  Future<bool> _armNextAlarmOccurrence(
+      {int? firedEpoch, bool userSave = false}) async {
+    if (!isConnected || _replacingBand || _forgettingBand) return false;
+    final resetGen = ResetGate.generation;
     try {
       // A headless re-arm (background_sync.dart) can have rewritten
       // `alarm_epoch`/`alarm_epoch_confirmed` under this same live process
@@ -7351,6 +7707,14 @@ class AppState extends ChangeNotifier {
         device.alarmEpoch = null;
         if (onDisk != null) {
           _seedAlarmFromPrefs(onDisk, prefs);
+          // The band never confirmed it, and an epoch already armed is not
+          // sent again below: give it the re-send and alert of a fresh arm.
+          final when = DateTime.fromMillisecondsSinceEpoch(onDisk * 1000);
+          if (!_alarm.confirmed && when.isAfter(DateTime.now())) {
+            _alarmAutoRetried = false;
+            _alarmGraceExtensions = 0;
+            _armAlarmGraceTimer(when);
+          }
         } else {
           _alarm.disable();
         }
@@ -7360,20 +7724,43 @@ class AppState extends ChangeNotifier {
       // the write waits for its reply; the result then belongs to a band that
       // is no longer the paired one (see [_onArmed]).
       final armedFor = paired?.remoteId;
+      final clears = _alarmClears;
+      final armedEpoch = _savedAlarm ?? device.alarmEpoch;
+      final now = alarmRearmFrom(DateTime.now(), firedEpoch);
       final result = await armNextAlarm(
         engine: engine,
         alarms: _alarms,
-        currentArmedEpoch: _savedAlarm ?? device.alarmEpoch,
-        now: alarmRearmFrom(DateTime.now(), firedEpoch),
+        currentArmedEpoch: armedEpoch,
+        now: now,
         allowSkewGrace: firedEpoch == null,
+        resend: alarmNeedsResend(prefs, armedEpoch) ||
+            userSave &&
+                _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
       );
       if (result.failed) return false;
+      final held = result.epoch == null && !result.disabled && firedEpoch == null
+          ? armedEpochWithinSkewGrace(
+              connected: true, armedEpoch: armedEpoch, now: now)
+          : null;
+      if (held != null) {
+        // Left alone: the slot just passed and a slow band clock may still
+        // ring it. What the user just saved is armed once that grace is over,
+        // since event 57 may only come with a later sync. A sync pass in
+        // between keeps the pending timer.
+        if (userSave && !_resetOrDisposed(resetGen)) {
+          final graceEnd = DateTime.fromMillisecondsSinceEpoch(held * 1000)
+              .add(kAlarmSkewGrace);
+          _cancelAlarmRetry();
+          _scheduleRearm(graceEnd.difference(now), resetGen, armedFor);
+        }
+        return true;
+      }
       _cancelAlarmRetry();
       if (result.disabled) {
         // Every weekday got disabled since the last arm — the strap doesn't
         // give up its old alarm on its own (PR #329 review).
         _clearArmedAlarmState();
-        unawaited(hueSunriseFor(null)); // the bridge's sunrise goes with the alarm
+        _cancelHueSunrise(); // the bridge's sunrise goes with the alarm
         notifyListeners();
         return true;
       }
@@ -7382,17 +7769,51 @@ class AppState extends ChangeNotifier {
         // Headless disarm clears the epoch without contacting the bridge.
         // Hue retains the schedule ID until cancellation succeeds.
         if (onDisk == null && !_alarms.any((a) => a.enabled)) {
-          unawaited(hueSunriseFor(null));
+          _cancelHueSunrise();
         }
+        _scheduleHeldSunrise();
         return true;
       }
       await _onArmed(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), epoch,
-          echoed: result.echoed, armedFor: armedFor);
+          echoed: result.echoed, armedFor: armedFor, clears: clears);
       return true;
     } catch (e) {
       _log('[alarm] weekly-schedule arm failed: $e');
       return false;
     }
+  }
+
+  /// The armed epoch the bridge was last asked to run a sunrise for.
+  int? _hueSunriseEpoch;
+
+  /// The sunrise for an alarm the band already holds: one a background sync
+  /// armed never went through [_onArmed]. Once per epoch, since every sync
+  /// comes here, and not once the ramp has begun, since a new schedule would
+  /// restart the lights.
+  void _scheduleHeldSunrise() {
+    final epoch = _savedAlarm;
+    if (epoch == null || epoch == _hueSunriseEpoch) return;
+    final at = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+    if (at.difference(DateTime.now()) <= const Duration(minutes: 30) ||
+        !_alarms.any((a) => a.enabled && a.matchesInstant(at))) {
+      return;
+    }
+    _requestHueSunrise(at, epoch);
+  }
+
+  void _requestHueSunrise(DateTime at, int epoch) {
+    _hueSunriseEpoch = epoch;
+    unawaited(hueSunriseFor(at).then((ok) {
+      // The bridge was not reached: the next sync asks again.
+      if (!ok && _hueSunriseEpoch == epoch) _hueSunriseEpoch = null;
+    }));
+  }
+
+  /// Forgets the epoch too, so the same alarm switched back on is asked for
+  /// again.
+  void _cancelHueSunrise() {
+    _hueSunriseEpoch = null;
+    unawaited(hueSunriseFor(null));
   }
 
   /// The armed epoch (unix sec) a Smart Wake Window early-fire already ran
@@ -7726,6 +8147,7 @@ class AppState extends ChangeNotifier {
     // engine owns the exact on-wire layout). Persist the wall instant the
     // engine reports armed (null = write never reached the band).
     final armedFor = paired?.remoteId;
+    final clears = _alarmClears;
     final (:armed, :echoed) = await engine.armAlarm(when);
     if (armed == null) {
       // Do NOT persist or start the confirmation machine, or we'd strand a
@@ -7739,7 +8161,7 @@ class AppState extends ChangeNotifier {
       throw Exception('Alarm not set');
     }
     await _onArmed(armed, armed.millisecondsSinceEpoch ~/ 1000,
-        echoed: echoed, armedFor: armedFor);
+        echoed: echoed, armedFor: armedFor, clears: clears);
   }
 
   /// Shared bookkeeping for anything that just armed the band: optimistic
@@ -7755,11 +8177,20 @@ class AppState extends ChangeNotifier {
   /// If it is no longer the paired band (a forget or replacement finished while
   /// the reply was pending), this arm is dropped: persisting it would save an
   /// ownerless epoch that any later band reads as its own and is then never
-  /// armed.
+  /// armed. [clears] is [_alarmClears] from the same moment.
   Future<void> _onArmed(DateTime when, int epoch,
-      {bool echoed = false, required String? armedFor}) async {
+      {bool echoed = false,
+      required String? armedFor,
+      required int clears}) async {
+    if (clears != _alarmClears) {
+      _log('[alarm] cleared while this arm was waiting for its reply; '
+          'not recording it.');
+      return;
+    }
     // Lights follow the alarm only once a band holds it; best effort.
-    if (armedFor == paired?.remoteId) unawaited(hueSunriseFor(when));
+    if (armedFor == paired?.remoteId) {
+      _requestHueSunrise(when, epoch);
+    }
     if (armedFor != paired?.remoteId) {
       _log('[alarm] the band that took this alarm is no longer paired; '
           'not recording it.');
@@ -8032,14 +8463,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  @visibleForTesting
+  Future<bool> debugStayAwakeBuzz(int level) => _stayAwakeBuzz(level);
+
   /// Short double, then a long pulse, then the alarm haptic. A gen5 band
   /// ignores the pattern number and sends one waveform, so there the first two
   /// steps feel the same.
   Future<bool> _stayAwakeBuzz(int level) async {
     try {
       if (level >= 3) return await engine.runAlarm();
-      await engine.buzzPattern(level == 1 ? 2 : 1);
-      return true;
+      return await engine.buzzPatternDelivered(level == 1 ? 2 : 1);
     } catch (_) {
       return false; // the caller keeps the level pending and tries again
     }
@@ -8159,7 +8592,7 @@ class AppState extends ChangeNotifier {
       _disableInFlight = done.future;
       try {
         await _disableAlarmNow();
-        unawaited(hueSunriseFor(null));
+        _cancelHueSunrise();
       } finally {
         if (identical(_disableInFlight, done.future)) _disableInFlight = null;
         done.complete();
@@ -8176,6 +8609,7 @@ class AppState extends ChangeNotifier {
     }
     _savedAlarm = null;
     _smartWakeFiredForEpoch = null;
+    _alarmClears++;
     final gen = ++_armGen;
     device.alarmEpoch = null;
     _alarm.disable();
@@ -8206,6 +8640,9 @@ class AppState extends ChangeNotifier {
     // armed earlier today must go too.
     unawaited(_ensureRemindersScheduled());
   }
+
+  @visibleForTesting
+  void debugFeedAlarmEvent(int id, int ts) => _handleAlarmEvent(id, ts);
 
   /// Strap alarm-lifecycle events (56 set / 57 fired / 58 buzz / 59 disabled). This is
   /// the authoritative confirmation the SET write actually took. The edge DOES see
@@ -8272,7 +8709,7 @@ class AppState extends ChangeNotifier {
         // indefinitely — with live "Test buzz"/"Clear" affordances for an alarm
         // that is no longer armed. Clear state AND the persisted epoch.
         final firedEpoch = _savedAlarm ?? device.alarmEpoch;
-        _clearArmedAlarmState();
+        _clearArmedAlarmState(byBand: true);
         // ...and arm the schedule's next occurrence now (after auto-disabling
         // any one-time alarm that just fired). Otherwise nothing re-arms until
         // the next reconnect, so a link that stays up all day leaves tomorrow
@@ -8287,7 +8724,7 @@ class AppState extends ChangeNotifier {
       case AlarmEffect.cleared:
         // Same persistence gap on the strap-driven clear (event 59): state was
         // nulled but `alarm_epoch` stayed on disk and came back on next launch.
-        _clearArmedAlarmState();
+        _clearArmedAlarmState(byBand: true);
         _log('[alarm] cleared (event $id).');
         break;
     }
@@ -8297,8 +8734,12 @@ class AppState extends ChangeNotifier {
   /// Drop the armed-alarm state (in-memory + persisted). [AlarmConfirmation]'s
   /// `firedAt` deliberately survives `disable()`, so the fired-notification's
   /// dedupeKey still resolves after this runs.
-  Future<void> _clearArmedAlarmState() async {
+  /// [byBand] for a clear the band reported: that can be an old event, and
+  /// must not discard an arm still waiting for its reply.
+  Future<void> _clearArmedAlarmState({bool byBand = false}) async {
+    if (!byBand) _alarmClears++;
     _savedAlarm = null;
+    _hueSunriseEpoch = null;
     // A re-arm of the same occurrence in this process must be able to buzz
     // again; the persisted latch goes below, the in-memory one goes now.
     _smartWakeFiredForEpoch = null;
@@ -8347,15 +8788,22 @@ class AppState extends ChangeNotifier {
 
   Future<void> renameStrap(String name) async {
     if (!isConnected) throw Exception('Connect to your strap first');
-    await engine.setStrapName(name);
+    if (!await engine.setStrapName(name)) {
+      throw Exception('The write did not reach the strap');
+    }
     device.strapName = name; // optimistic
     await engine.getStrapName();
     notifyListeners();
   }
 
   // ── session: drain history, go live, stay connected ──────────────────────────
-  Future<void> openSession({bool foreground = true}) =>
-      _sync.openSession(foreground: foreground);
+  Future<void> openSession({bool foreground = true}) {
+    final opened = _sync.openSession(foreground: foreground);
+    // A process the OS started in the background skipped this at launch. The
+    // call above has already lifted the background flag.
+    if (foreground) unawaited(_rescoreHeldImports());
+    return opened;
+  }
   Future<void> forceResync() => _sync.forceResync();
   Future<void> foregroundCatchUp() => _sync.foregroundCatchUp();
   Future<void> syncNow() => _sync.syncNow();
@@ -8457,6 +8905,20 @@ class AppState extends ChangeNotifier {
   String get status => _sync.status;
   DateTime? get lastDataAt => _sync.lastDataAt;
   bool get syncingNow => _sync.syncingNow;
+  int get completedSyncs => _sync.completedSyncs;
+
+  /// A wearable's session banked something to derive. With no band paired
+  /// Home's Sync is the wearable's, so this also ends an earlier failed one;
+  /// with a band it says nothing about the band's.
+  @visibleForTesting
+  void wearableStored() {
+    if (!isPaired) {
+      _sync.completedSyncs++;
+      notifyListeners();
+    }
+    _deriveScheduler.requestHeavy();
+  }
+
   DateTime? get lastRecordAt => _sync.lastRecordAt;
 
   /// The raw record frontier (`rec_ts_hw`), including a sub-floor value from a
@@ -8768,7 +9230,8 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> stopWorkout() => _workoutController.stopWorkout();
+  Future<void> stopWorkout({DateTime? endedAt}) =>
+      _workoutController.stopWorkout(endedAt: endedAt);
 
   /// The last session a stop dropped as under a minute with nothing typed.
   String? get droppedSessionId => _workoutController.droppedSessionId;

@@ -381,6 +381,27 @@ void main() {
     );
   });
 
+  test('recovery push judges the row by its own edge, not the live one', () {
+    final wake = nowSec - 2 * 60 * 60;
+    expect(
+      recoveryNightSettled(
+        dayId: todayLabel(),
+        payload: {
+          'data_edge_sec': wake,
+          'sleep': {
+            'window': {
+              'value': {'offset_ms': wake * 1000},
+            },
+          },
+        },
+        // The drain went on while the row was being computed.
+        dataEdgeSec: nowSec,
+        nowSec: nowSec,
+      ),
+      isFalse,
+    );
+  });
+
   test("recovery push reads a no-sleep window ('—') as no window", () {
     expect(
       recoveryNightSettled(

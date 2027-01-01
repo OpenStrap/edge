@@ -25,6 +25,7 @@ import '../../import/own_export_import.dart';
 import '../../import/import_container.dart';
 import '../../import/journal_csv_import.dart';
 import '../../import/lab_csv_import.dart';
+import '../../import/noop_import.dart' show NoopPartialImportException;
 import '../../import/whoop_import.dart' show WhoopPartialImportException;
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
@@ -395,7 +396,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         setState(() =>
             _outcome = ImportOutcome(
                 source: l?.importSourceImport ?? 'Import',
-                error: '$e'));
+                error: importErrorText(e, l)));
       }
     } finally {
       if (mounted) {
@@ -510,9 +511,10 @@ Future<ImportOutcome> _runImport(
   // rows from earlier files are already durable, so throwing would report a
   // failed import over history that did land.
   final fileErrors = <String>[];
-  void fail(String p, Object why) {
+  void fail(String p, Object e) {
+    final why = importErrorText(e, l);
     fileErrors.add('${nameOf(p)}: $why');
-    files.add(ImportFileResult(nameOf(p), '$why', problem: true));
+    files.add(ImportFileResult(nameOf(p), why, problem: true));
   }
   void say(String step) => onProgress?.call(step);
   var entriesAdded = 0, entriesHere = 0, entriesDiffering = 0, rowsRestored = 0;
@@ -732,6 +734,18 @@ Future<ImportOutcome> _runImport(
             onProgress: (n) => say(l?.importStepDaysScored(n) ??
                 '$n day${n == 1 ? '' : 's'} scored so far'));
         days += got;
+      } on NoopPartialImportException catch (e) {
+        // Days before the failure are committed: counted, not lost.
+        final r = e.partial;
+        days += r.days;
+        skipped += r.keptDates.length;
+        late += r.lateRows;
+        stranded += r.strandedDates.length;
+        corruptTables.addAll(r.corruptTables);
+        final s = l?.importSourceRawSensor ?? 'Raw sensor export';
+        if (!sources.contains(s)) sources.add(s);
+        fail(p, e.cause);
+        continue;
       } catch (e) {
         fail(p, e);
         continue;
@@ -740,6 +754,7 @@ Future<ImportOutcome> _runImport(
       if (!sources.contains(rawSrc)) sources.add(rawSrc);
       final r = app.lastNoopImport;
       if (r != null) {
+        if (r.finalizeError != null) rollupError ??= '${r.finalizeError}';
         late += r.lateRows;
         stranded += r.strandedDates.length;
         corruptTables.addAll(r.corruptTables);
@@ -987,9 +1002,9 @@ Future<ImportOutcome> _runImport(
         workouts += e.partial.workouts;
         skipped += e.partial.skippedExistingDays;
         sources.add(l?.importSourceVendorCsv ?? 'Vendor CSV export');
-        readError = '${e.cause}';
+        final why = readError = importErrorText(e.cause, l);
         for (final p in vendor) {
-          files.add(ImportFileResult(nameOf(p), '${e.cause}', problem: true));
+          files.add(ImportFileResult(nameOf(p), why, problem: true));
         }
       } else {
         // Something already named (a journal export that isn't UTF-8) keeps its
@@ -1008,9 +1023,9 @@ Future<ImportOutcome> _runImport(
             fileErrors.isEmpty) {
           rethrow;
         }
-        readError = '$e';
+        final why = readError = importErrorText(e, l);
         for (final p in vendor) {
-          files.add(ImportFileResult(nameOf(p), '$e', problem: true));
+          files.add(ImportFileResult(nameOf(p), why, problem: true));
         }
       }
     }
@@ -1138,6 +1153,24 @@ Future<bool> _isOwnCsvExport(String path) async {
   } catch (_) {
     return false;
   }
+}
+
+/// Why a file could not be imported, in the app's language when the importer
+/// named the reason. English keeps the importer's own, fuller sentence.
+String importErrorText(Object e, AppLocalizations? l) {
+  if (l == null || l.localeName == 'en' || e is! ImportFormatException) {
+    return '$e';
+  }
+  return switch (e.fault) {
+    ImportFault.notAnExport => l.importFileNotRecognised,
+    ImportFault.damaged => l.importErrorDamaged,
+    ImportFault.notUtf8 => l.welcomeNotUtf8('${e.detail}'),
+    ImportFault.noSamples => l.importErrorNoSamples,
+    ImportFault.corruptBackup => l.importErrorCorruptBackup('${e.detail}'),
+    ImportFault.notWhoop => l.importErrorNotWhoop('${e.detail ?? 'none'}'),
+    ImportFault.badDates => l.importErrorBadDates(e.detail! as int),
+    null => e.message,
+  };
 }
 
 String _notUtf8(String path, AppLocalizations? l) {

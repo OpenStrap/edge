@@ -49,6 +49,33 @@ void main() {
     expect(saved!['weight_kg'], 72.5);
   });
 
+  testWidgets('a weighing stored while the form is open survives a rename',
+      (t) async {
+    Map<String, dynamic>? saved;
+    num? stored = 80.0;
+    await _pump(
+        t,
+        EditProfileView(
+          initial: const {'name': 'A', 'sex': 'f', 'age': 34, 'weight_kg': 80.0},
+          units: UnitsController.seed(UnitSystem.metric),
+          liveWeightKg: () => stored,
+          onSave: (f) async => saved = f,
+        ));
+    stored = 78.4;
+
+    await t.enterText(find.widgetWithText(TextField, 'A'), 'B');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(saved!['weight_kg'], 78.4);
+
+    // A weight the user cleared is still cleared.
+    await t.enterText(find.widgetWithText(TextField, '80'), '');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(saved!.containsKey('weight_kg'), isTrue);
+    expect(saved!['weight_kg'], isNull);
+  });
+
   testWidgets('an edited imperial weight is still converted', (t) async {
     Map<String, dynamic>? saved;
     await _pump(

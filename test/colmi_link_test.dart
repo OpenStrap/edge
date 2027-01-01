@@ -10,8 +10,14 @@ import 'package:openstrap_edge/ble/adapters/gatt_link.dart';
 import 'package:openstrap_edge/ble/ble_state.dart'
     show acquireSecondaryLinkSlot, releaseSecondaryLinkSlot;
 import 'package:openstrap_edge/ble/colmi_link.dart';
+import 'package:openstrap_edge/ble/coros_link.dart';
 import 'package:openstrap_edge/ble/hrs_link.dart';
+import 'package:openstrap_edge/ble/miband_link.dart';
+import 'package:openstrap_edge/ble/ultrahuman_link.dart';
+import 'package:openstrap_edge/compute/inputs/canonical.dart'
+    show kActiveWearableCursor, wearableEnabledCursor;
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/ui2/screens/screens.dart' show syncWearables;
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -183,6 +189,39 @@ void main() {
   test('nothing paired means nothing to sync', () async {
     expect(await ColmiLink.pairedRingRow(), isNull);
     expect(await ColmiLink.instance.sync(), isFalse);
+  });
+
+  test("Home's sync fails only when the active wearable was not reached",
+      () async {
+    await syncWearables(); // nothing paired, nothing to fail
+
+    await LocalDb.upsertDevice(
+      id: _deviceId,
+      adapterId: kColmi.id,
+      remoteId: 'AA:BB:CC:DD:EE:FF',
+      label: 'Ring',
+    );
+    await syncWearables(); // paired, but nothing is read from it
+
+    await LocalDb.setCursor(kActiveWearableCursor, _deviceId);
+    await LocalDb.setCursor(wearableEnabledCursor(kColmi.id), '1');
+    await expectLater(syncWearables(), throwsStateError);
+  });
+
+  test('a second sync shares the running one\'s answer', () async {
+    for (final sync in [
+      ColmiLink.instance.sync,
+      UltrahumanLink.instance.sync,
+      MiBand234Link.instance.sync,
+      CorosLink.instance.sync,
+    ]) {
+      final first = sync();
+      expect(sync(), same(first));
+      await first;
+      final later = sync();
+      expect(later, isNot(same(first)));
+      await later;
+    }
   });
 
   group('forgetRing', () {

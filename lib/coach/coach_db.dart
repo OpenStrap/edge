@@ -676,7 +676,8 @@ class CoachDb {
       "'skin_temp_z', 'dip_pct', 'lf_hf', 'hrv_cv', 'brv_cv', 'odi_per_hour', "
       "'ln_rmssd', 'ln_rmssd_dev', 'readiness_z', 'sol_min', 'awakenings', "
       "'longest_sleep_min', 'unobserved_min', 'midsleep_sec', "
-      "'sleep_onset_sec', 'skin_temp_adc', 'skin_temp_coverage_frac', 'prsa_dc', 'stress', 'stress_si'";
+      "'sleep_onset_sec', 'skin_temp_adc', 'skin_temp_coverage_frac', 'prsa_dc', 'stress', 'stress_si', "
+      "'spo2'";
   static const _overnightSeries =
       "'hrv_day', 'hrv_timeline', 'resp_day', 'skin_temp_day'";
 

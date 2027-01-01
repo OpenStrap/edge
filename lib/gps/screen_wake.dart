@@ -116,8 +116,9 @@ class ScreenWake {
     try {
       if (_isAndroid) {
         final ok = await _android.invokeMethod<bool>('keepAwake', {'on': on});
-        // Android answers false when there is no attached activity. Leave the
-        // flag alone so the next call retries rather than assuming success.
+        // Android remembers the request and puts it on the next window when no
+        // activity is attached, so it answers true then as well. On anything
+        // else leave the flag alone so the next call retries.
         if (ok != true) return;
       } else if (_isIOS) {
         await _ios.invokeMethod<bool>('keepAwake', {'on': on});
