@@ -2166,6 +2166,25 @@ Future<void> fillDraftSets(LiveDraft? d, String? id) async {
   d.put('sets', loggedSetsToDraft(sets));
 }
 
+/// The [rounds] whose work was over by [ranSec], the stop's clock, on a plan of
+/// [workSec]/[restSec]. A screen woken after a lock-screen Finish has counted
+/// on past the stop: later rounds go, and the last rest ends at the stop.
+/// The stop's clock can sit a second behind the screen's, so a round that the
+/// screen saw end within that second stays.
+@visibleForTesting
+List<IntervalRound> roundsRunBy(
+    int ranSec, List<IntervalRound> rounds, int workSec, int restSec) {
+  final cycle = math.max(1, workSec + restSec);
+  final kept = rounds.take((ranSec + 1 + restSec) ~/ cycle).toList();
+  if (kept.isEmpty) return kept;
+  final last = kept.last;
+  final rested = math.max(0, ranSec - (kept.length - 1) * cycle - workSec);
+  if (last.restSec > rested + 1) {
+    kept.last = IntervalRound(last.workSec, rested, avgHr: last.avgHr);
+  }
+  return kept;
+}
+
 /// Close it: finalize the session, persist the sets the user typed and the
 /// privacy flag against its id, then hand back the result with the recorded
 /// route folded in.
@@ -2174,6 +2193,10 @@ Future<void> fillDraftSets(LiveDraft? d, String? id) async {
 /// [activityHost].
 Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
     String? id, LiveWorkoutState? session, DateTime endedAt) async {
+  // Read before the first await: the draft is only this session's until then.
+  // The defaults are liveFor's, for a session opened with no plan.
+  final workSec = LiveDraft.current?.workSec ?? 45;
+  final restSec = LiveDraft.current?.restSec ?? 30;
   // Idempotent: on a retry the session is already stopped and this is a no-op,
   // and a session started since is not this one's to stop.
   final running = app.activeWorkout?.workoutId;
@@ -2201,16 +2224,12 @@ Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
   // So are the rounds: a screen woken after a lock-screen Finish has counted
   // on past it.
   final ran = session?.elapsed.inSeconds;
-  final rounds = draft.rounds;
   draft = draft.copyWith(
       sessionId: id,
       duration: session?.elapsed,
-      rounds: ran == null || rounds.isEmpty
+      rounds: ran == null
           ? null
-          : rounds
-              .take(ran ~/
-                  math.max(1, rounds.first.workSec + rounds.first.restSec))
-              .toList(),
+          : roundsRunBy(ran, draft.rounds, workSec, restSec),
       steps: (row?['steps'] as num?)?.toInt());
 
   // A pack weight corrected on the row while the session was live is newer

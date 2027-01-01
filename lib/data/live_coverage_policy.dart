@@ -213,12 +213,7 @@ List<CoverageSpan> _vetoAgainstConfirmedStill(List<CoverageSpan> rows) {
       if (!r.fromBand && r.steps == 0 && r.endTs > r.startTs) r,
   ];
   if (stillWindows.isEmpty) return rows;
-  // ponytail: sums overlap against every still window rather than merging
-  // them first, so two OVERLAPPING zero-phone rows over the same band span
-  // would double-void it. Phone rows are hourly and non-overlapping by
-  // construction (`replacePhoneCoverageForDay` is delete-then-insert per
-  // day), so this cannot happen today; merge stillWindows first if that ever
-  // changes (e.g. sub-hour phone buckets).
+  stillWindows.sort((a, b) => a.startTs.compareTo(b.startTs));
   final out = <CoverageSpan>[];
   for (final r in rows) {
     if (!r.fromBand || r.steps <= 0 || r.endTs <= r.startTs) {
@@ -231,27 +226,34 @@ List<CoverageSpan> _vetoAgainstConfirmedStill(List<CoverageSpan> rows) {
       out.add(r); // looks like real gait — the phone's zero does not win
       continue;
     }
-    var voidedSec = 0;
+    // Keep only the pieces OUTSIDE the still windows, each with its share of
+    // the count. One row over the old extent would spread the kept steps back
+    // across the voided time, and the ladder would then take too few of them
+    // off the phone where the two really overlap.
+    var from = r.startTs, keptSec = 0, keptSteps = 0;
+    void keep(int to) {
+      if (to <= from) return;
+      keptSec += to - from;
+      // Cumulative, so the pieces' rounding never adds up to a different count.
+      final upTo = (r.steps * keptSec / dur).round();
+      if (upTo > keptSteps) {
+        out.add(CoverageSpan(
+          startTs: from,
+          endTs: to,
+          steps: upTo - keptSteps,
+          fromBand: true,
+          deviceId: r.deviceId,
+        ));
+      }
+      keptSteps = upTo;
+    }
+
     for (final z in stillWindows) {
-      final int lo = math.max(r.startTs, z.startTs);
-      final int hi = math.min(r.endTs, z.endTs);
-      if (hi > lo) voidedSec += hi - lo;
+      if (z.endTs <= from || z.startTs >= r.endTs) continue;
+      keep(z.startTs);
+      from = z.endTs;
     }
-    if (voidedSec <= 0) {
-      out.add(r);
-      continue;
-    }
-    final keptSec = math.max(0, dur - voidedSec);
-    if (keptSec <= 0) continue; // fully inside a confirmed-still hour — drop
-    final keptSteps = (r.steps * keptSec / dur).round();
-    if (keptSteps <= 0) continue;
-    out.add(CoverageSpan(
-      startTs: r.startTs,
-      endTs: r.endTs,
-      steps: keptSteps,
-      fromBand: true,
-      deviceId: r.deviceId,
-    ));
+    keep(r.endTs);
   }
   return out;
 }

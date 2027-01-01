@@ -15,8 +15,10 @@ const int _t0 = 1786700000;
 const int _nightSec = 7 * 3600;
 
 /// 7 h of RSA at HR 60 / 12 br/min (the jitter screen keeps it), optionally
-/// with every (rr, ts) pair stored twice.
-Map<String, dynamic> _night({bool duplicateBeats = false}) {
+/// with every (rr, ts) pair stored twice, or with a second, faster stream
+/// interleaved over two of its 5-minute windows.
+Map<String, dynamic> _night(
+    {bool duplicateBeats = false, bool secondStream = false}) {
   final rr = <double>[], ts = <double>[];
   var tSec = 0.0;
   var t = _t0 * 1000.0;
@@ -26,6 +28,10 @@ Map<String, dynamic> _night({bool duplicateBeats = false}) {
     t += v;
     rr.add(v);
     ts.add(t);
+    if (secondStream && tSec > 3002 && tSec < 3598) {
+      rr.add(850);
+      ts.add(t);
+    }
   }
   final sleepTs = <int>[for (var i = 0; i < _nightSec; i++) _t0 + i];
   final hr = List<int>.filled(_nightSec, 60);
@@ -71,6 +77,18 @@ void main() {
     final coverage = _m(b, 'coverage');
     expect(coverage['rr_coverage'] as num, closeTo(1.0, 0.02));
     expect(coverage['rr_duplicate_beats'], 0);
+  });
+
+  test('a stretch the headline drops as over-counted is not in the SDNN index',
+      () {
+    final honest = _m(_night(), 'scalars');
+    final b = _night(secondStream: true);
+    final session = _m(_m(b, 'clinical'), 'rmssd_sleep_session');
+    expect(session['overcounted_windows'], 2);
+    final scalars = _m(b, 'scalars');
+    expect(scalars['rmssd'] as num, closeTo(honest['rmssd'] as num, 0.2));
+    expect(scalars['sdnn_window'] as num,
+        closeTo(honest['sdnn_window'] as num, 0.2));
   });
 
   test('every beat duplicated: every RMSSD is refused as an over-count', () {

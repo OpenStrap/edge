@@ -21,6 +21,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/poster.dart';
 import 'package:openstrap_edge/ui2/activity/share.dart' show photoDecodeSize;
@@ -456,6 +457,27 @@ void main() {
     // West to east, across a good part of the card.
     expect(m.path[1].dx, greaterThan(m.path[0].dx));
     expect(m.path[2].dx - m.path[0].dx, greaterThan(100));
+
+    // A cache lookup under way when it ran must not make the folder again.
+    resetTileCache();
+    final late = tileCacheFile(1, 0, 0, resetGen: ResetGate.generation);
+    ResetGate.enter();
+    await clearTileCache();
+    ResetGate.leave();
+    expect(await late, isNull);
+    expect(Directory('${tmp.path}/osm_tiles').existsSync(), isFalse);
+
+    // "Delete everything" during the fetch stops it: a later batch would put
+    // tiles of the deleted route back.
+    final cut = buildRouteMosaic(
+        const [(-16.80, 179.99), (-16.81, -179.99)],
+        width: 300,
+        height: 300,
+        bg: C.n900,
+        ink: C.white);
+    ResetGate.enter();
+    ResetGate.leave();
+    expect(await cut, isNull);
   });
 
   test('tile cache init drops pre-carto tiles and keeps carto ones', () async {
@@ -471,6 +493,12 @@ void main() {
     await tileCacheSettled();
     expect(f!.path, endsWith('carto_1_2_3.png'));
     expect(File('${dir.path}/1_2_3.png').existsSync(), isFalse);
+    expect(f.existsSync(), isTrue);
+
+    // "Delete everything" takes them too, and the cache works again after it.
+    await clearTileCache();
+    expect(dir.existsSync(), isFalse);
+    (await tileCacheFile(1, 2, 3))!.writeAsBytesSync([1]);
     expect(f.existsSync(), isTrue);
   });
 }

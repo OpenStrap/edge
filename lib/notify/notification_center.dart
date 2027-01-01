@@ -549,7 +549,7 @@ class NotificationCenter {
   /// know whether today's dose was already taken, and a reminder for a pill
   /// already swallowed is exactly the notification people turn everything off
   /// over. The cost of the one-shot is that cover only reaches as far as
-  /// [medPromptSlots]' horizon from the last foreground pass; the reminder
+  /// [medPromptSlots] looks from the last foreground pass; the reminder
   /// re-arms on every resume, which for anyone who opens the app daily is
   /// always ahead of the doses.
   ///
@@ -1091,10 +1091,15 @@ class NotificationCenter {
   /// are one-shots: nothing re-arms them while the app is closed, and a
   /// weekend without opening the app should not silently drop a prescription.
   /// Not more, because a slot armed days out cannot know it was taken early.
+  ///
+  /// A medication with NO dose in those days gets its next single one armed,
+  /// up to a week out: a once-a-week dose would otherwise be missed by anyone
+  /// who did not open the app in the days before it.
   static const int medHorizonDays = 3;
 
-  /// The doses to arm: every slot still UPCOMING across [medHorizonDays],
-  /// soonest first, capped at [NotificationService.maxMedSlots].
+  /// The doses to arm: every slot still UPCOMING across [medHorizonDays], then
+  /// the next dose of any medication with none there, soonest first, capped at
+  /// [NotificationService.maxMedSlots].
   ///
   /// `DoseState.upcoming` is the whole rule-4 answer and it is already
   /// computed by [slotsForDay]: a dose marked taken, a dose deliberately
@@ -1110,7 +1115,9 @@ class NotificationCenter {
     if (!prefs.medsEnabled || defs.isEmpty) return const [];
     final at = now ?? DateTime.now();
     final out = <MedSlot>[];
-    for (var d = 0; d < medHorizonDays; d++) {
+    final covered = <String>{};
+    // Through the same weekday next week: today's own dose may be done.
+    for (var d = 0; d <= 7; d++) {
       final day = dayLabelOf(DateTime(at.year, at.month, at.day + d));
       for (final s in slotsForDay(defs, day, d == 0 ? dosesToday : const {},
           now: at)) {
@@ -1119,6 +1126,7 @@ class NotificationCenter {
         // one-shot is armed at HH:MM:00, which may already be seconds past.
         final due = medSlotInstant(s);
         if (due == null || !due.isAfter(at)) continue;
+        if (!covered.add(s.def.key) && d >= medHorizonDays) continue;
         // Two pills at 08:00 are ONE interruption. The list is in time order,
         // so an instant equal to the last kept one is the same moment — and
         // the notification names nothing anyway, so a second copy of it would

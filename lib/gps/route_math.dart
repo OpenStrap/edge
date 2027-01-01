@@ -76,10 +76,13 @@ double haversineMeters(double lat1, double lng1, double lat2, double lng2) =>
 /// Total path length in metres over an ordered list of route points.
 /// Implausible segments (a teleport across a recording gap — see
 /// [isImplausibleSegment]) are treated as SEGMENT BREAKS and contribute no
-/// distance, so a signal gap can't inflate the total.
-double totalDistanceMeters(List<RoutePoint> pts) {
+/// distance, so a signal gap can't inflate the total. [breakBefore] is as for
+/// [computeSplits].
+double totalDistanceMeters(List<RoutePoint> pts,
+    {Set<int> breakBefore = const {}}) {
   var sum = 0.0;
   for (var i = 1; i < pts.length; i++) {
+    if (breakBefore.contains(i)) continue;
     final m = haversineMeters(
         pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
     if (isImplausibleSegment(m, pts[i].tsMs - pts[i - 1].tsMs)) continue;

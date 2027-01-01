@@ -455,8 +455,9 @@ class DayBundleInput {
   final double dayConfidence;
   final List<String> dayFlags;
 
-  /// The day's resolved `live_coverage` spans as `[startSec, endSec, steps]`
-  /// — credited, never raw rows (band/phone overlap already settled). The
+  /// The day's step answer as `[startSec, endSec, steps]` spans
+  /// (`DerivationEngine.energyStepSpans`) — credited, never raw rows
+  /// (band/phone/counter overlap already settled). The
   /// energy mirror prices sub-flex-gate walking minutes off these, through
   /// the SAME `cadenceSpmForMinutes` mapping the coordinator's canonical
   /// `wakeDayEnergy` pass uses, so the early read and the derived day bill
@@ -846,11 +847,14 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final wornMin = wornMinuteBuckets.length;
 
   // ── HR over the SLEEP WINDOW (RHR / dip night-side) ────────────────────────
-  final sleepHr = [for (final h in d.sleepHr) h.toDouble()];
   // The clock for that series — parallel by construction (both are `Substrate`
   // columns, 1:1 with `tsSec`). Seconds as doubles because that is what the
   // analytics window helpers take.
   final sleepTs = [for (final t in d.sleepTsSec) t.toDouble()];
+  // A loose band keeps reporting an HR after it stops finding beats, and the
+  // overnight low lands on it: readings with no beats behind them read 0 here.
+  final sleepHr = beatBackedHr([for (final h in d.sleepHr) h.toDouble()],
+      sleepTs, d.sleepRrMs, d.sleepRrTsMs);
 
   // ── RR over the SLEEP WINDOW → cleaned NN → HRV (the V2 fix) ───────────────
   // HRV/RHR are rest/sleep-only per the catalog. Running correctRr+hrvTime over
@@ -937,6 +941,12 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final sessionDetail = sleepSessionRmssdMetric.value;
   final sleepSessionRmssd =
       sleepSessionRmssdMetric.present ? sessionDetail!.rmssd : null;
+  // The beats `sdnn_window` reads: the night's own unless some windows are
+  // over-counted. Those have to go BEFORE the correction, because its clock
+  // sums RR and so stretches over doubled beats instead of showing them.
+  final kept = withoutOverCountedWindows(d.sleepRrMs, d.sleepRrTsMs,
+      startSec: d.sleepOnsetSec, endSec: d.sleepOffsetSec);
+  final sdnnNight = kept == null ? corrected : nightRrBatch(kept.$1, kept.$2);
   final hrvF = nn.length >= 20
       ? nightMemo('frequency', artifactFraction, () {
           if (streams != null) return streams.nightHrvFreq(artifactFraction);
@@ -1191,7 +1201,16 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // oscillating between two adjacent ADC counts has a nonzero but
     // sub-quantum SD, which standardizes ordinary quantization noise into
     // an inflated z. Below 1 ADC count of dispersion, abstain instead.
-    if (sd != null && sd >= 1) skinTempZ = (skinTempBanked - base) / sd;
+    //
+    // Only gen4 (and an unstamped night, most likely one) is in counts. Every
+    // other family is in centi-°C, where 1 is 0.01 °C and refuses nothing, and
+    // a few alike nights gave a spread far under the real night-to-night one
+    // (near 0.3 °C, see below). The spread is taken as at least 0.25 °C there.
+    // ESTIMATE, on the low side of that so a real rise still shows.
+    final counts = d.deviceFamily == null || d.deviceFamily == 'gen4';
+    if (sd != null && sd >= (counts ? 1.0 : 0.01)) {
+      skinTempZ = (skinTempBanked - base) / (counts ? sd : math.max(sd, 25.0));
+    }
   }
 
   // WHOOP 5 stores skin temperature in real °C (centi-°C in this array), so
@@ -1913,9 +1932,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // HR series (parallel to sleepTsSec); null when no valid sleep HR.
   int? nadirTs;
   {
-    var lo = 1 << 30;
-    for (var i = 0; i < d.sleepHr.length && i < d.sleepTsSec.length; i++) {
-      final h = d.sleepHr[i];
+    var lo = double.infinity;
+    for (var i = 0; i < sleepHr.length && i < d.sleepTsSec.length; i++) {
+      final h = sleepHr[i];
       if (h > 0 && h < lo) {
         lo = h;
         nadirTs = d.sleepTsSec[i];
@@ -2191,10 +2210,11 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       // NN). The whole-night `sdnn` above folds hours of HR drift into the
       // spread (~2x on a real night), which is not what Apple Health's HRV
       // SDNN means; this is what the iOS export writes. Absent with the
-      // headline RMSSD's own refusal of an over-counted stream.
+      // headline RMSSD's own refusal of an over-counted stream, and without
+      // the over-counted windows the headline drops from a kept one.
       'sdnn_window': rrCov?.overCounted == true
           ? null
-          : sleepSdnnIndex(nn, nnTimes),
+          : sleepSdnnIndex(sdnnNight.nn, sdnnNight.nnTimesMs),
       // CV-03 — deceleration capacity (ms). Personal trend only: PRSA anchors on
       // decelerations and pulse-arrival jitter attenuates DC by an amount that
       // varies with signal quality night to night, so a rising line can be a
@@ -2528,6 +2548,49 @@ List<Map<String, num>> _strainCurve(
     for (var i = 0; i < wakeHr.length; i++)
       {'t': wakeHr[i].tsSec, 'v': _round(curve[i], 2)},
   ];
+}
+
+/// The raw (rr, beat end) streams without the 5-minute session windows that
+/// bank more beat-time than they last, or null when there are none. The same
+/// windows and ceiling as `sleepSessionRmssdDetail`, so the SDNN index and the
+/// headline RMSSD leave out the same stretches.
+(List<double>, List<double>)? withoutOverCountedWindows(
+  List<double> rrMs,
+  List<double> rrTsMs, {
+  required int startSec,
+  required int endSec,
+}) {
+  const windowSec = 300;
+  if (rrMs.length != rrTsMs.length) return null;
+  final windows = <int, List<int>>{};
+  for (var i = 0; i < rrMs.length; i++) {
+    if (!rrTsMs[i].isFinite) return null;
+    final ts = (rrTsMs[i] / 1000.0).round();
+    if (ts < startSec || ts >= endSec) continue;
+    (windows[(ts - startSec) ~/ windowSec] ??= []).add(i);
+  }
+  // Beat-time an interval counts for: a glitch outside 300-2400 ms is none.
+  double banked(int i) => rrMs[i] >= 300 && rrMs[i] <= 2400 ? rrMs[i] : 0;
+  final dropped = <int>{};
+  windows.forEach((w, beats) {
+    final from = startSec + w * windowSec;
+    final sec = math.min(from + windowSec, endSec) - from;
+    var sum = 0.0;
+    var first = beats.first;
+    for (final i in beats) {
+      if (rrTsMs[i] < rrTsMs[first]) first = i;
+      sum += banked(i);
+    }
+    // The earliest beat's own interval began before the window did.
+    if (sum > kRrCoverageCeiling * (sec * 1000 + banked(first))) {
+      dropped.addAll(beats);
+    }
+  });
+  if (dropped.isEmpty) return null;
+  return (
+    [for (var i = 0; i < rrMs.length; i++) if (!dropped.contains(i)) rrMs[i]],
+    [for (var i = 0; i < rrMs.length; i++) if (!dropped.contains(i)) rrTsMs[i]],
+  );
 }
 
 /// SDNN index over the night: the arithmetic mean of the SDNNs of consecutive

@@ -96,7 +96,10 @@ enum AccessorySetup {
             switch res {
             case .success(let id): result(id)
             case .failure(let err):
-              result(FlutterError(code: "ask_picker", message: err.message, details: nil))
+              // Dart acts on the difference: only `ask_cancelled` means a sheet was
+              // shown and closed with nothing picked (`AccessorySetup.pickSensor`).
+              result(FlutterError(code: err.sheetClosed ? "ask_cancelled" : "ask_picker",
+                                  message: err.message, details: nil))
             }
           }
           // A `{"services": [...]}` map is a SENSOR picker (see `showSensorPicker`). A Bool
@@ -108,7 +111,8 @@ enum AccessorySetup {
             // name it advertises and the label its approval was made under.
             Impl.shared.showSensorPicker(services: services,
                                          name: args["name"] as? String,
-                                         label: args["label"] as? String, reply)
+                                         label: args["label"] as? String,
+                                         skip: args["skip"] as? [String] ?? [], reply)
             return
           }
           let addAnother = (call.arguments as? Bool) ?? false
@@ -187,7 +191,11 @@ private final class Impl {
   // The id `.accessoryAdded` reported for the current sheet, held until it dismisses.
   private var awaitingAddedId: String?
 
-  struct PickerError: Error { let message: String }
+  struct PickerError: Error {
+    let message: String
+    // The sheet was up and ended with no pick, as opposed to never opening.
+    var sheetClosed = false
+  }
   static let notReady = FlutterError(code: "ask_not_ready",
                                      message: "Accessory setup is not ready yet.", details: nil)
 
@@ -257,7 +265,7 @@ private final class Impl {
           if let id = id {
             cb(.success(id))
           } else {
-            cb(.failure(PickerError(message: "Pairing cancelled.")))
+            cb(.failure(PickerError(message: "Pairing cancelled.", sheetClosed: true)))
           }
         }
         return
@@ -266,7 +274,7 @@ private final class Impl {
       // accessory WAS added, showPicker's completion handler already resolved it.)
       if let cb = pickerResult {
         pickerResult = nil
-        cb(.failure(PickerError(message: "Pairing cancelled.")))
+        cb(.failure(PickerError(message: "Pairing cancelled.", sheetClosed: true)))
       }
     default:
       break
@@ -426,16 +434,20 @@ private final class Impl {
   /// straight to the existing Dart pairing step.
   ///
   /// Already approved → its id comes back with no sheet, like the band picker's early
-  /// return. Every service must be declared under `OSAskSensorServices`; anything else
-  /// is refused here rather than handed to ASK, whose descriptor validation traps.
+  /// return, unless it is in [skip] (a sensor the user forgot): then the sheet opens, so a
+  /// different one can be paired. The approval itself is never revoked for that.
+  ///
+  /// Every service must be declared under `OSAskSensorServices`; anything else is refused
+  /// here rather than handed to ASK, whose descriptor validation traps.
   func showSensorPicker(services: [String],
                         name: String? = nil,
                         label: String? = nil,
+                        skip: [String] = [],
                         _ completion: @escaping (Result<String, PickerError>) -> Void) {
     // Same as showPicker: the already-approved check needs the activated accessory list.
     whenActivated({ [weak self] in
       self?.showSensorPickerActivated(services: services, name: name, label: label,
-                                      completion)
+                                      skip: Set(skip.map { $0.uppercased() }), completion)
     }, timedOut: {
       completion(.failure(PickerError(message: "Accessory setup is not ready yet. Try again.")))
     })
@@ -444,6 +456,7 @@ private final class Impl {
   private func showSensorPickerActivated(services: [String],
                                          name: String?,
                                          label: String?,
+                                         skip: Set<String>,
                                          _ completion: @escaping (Result<String, PickerError>) -> Void) {
     let wanted = Set(services.map { $0.uppercased() })
     guard !wanted.isEmpty, wanted.isSubset(of: sensorServices) else {
@@ -458,6 +471,9 @@ private final class Impl {
     // label of the sensor it shares the service with.
     if let existing = session.accessories.first(where: { a in
       guard let svc = service(of: a), wanted.contains(svc) else { return false }
+      if let id = a.bluetoothIdentifier?.uuidString.uppercased(), skip.contains(id) {
+        return false
+      }
       if name == nil { return a.descriptor.bluetoothNameSubstring == nil }
       return a.displayName == label
     }), let id = existing.bluetoothIdentifier?.uuidString.uppercased() {
@@ -523,7 +539,9 @@ private final class Impl {
           return
         }
         self.pickerResult = nil
-        cb(.failure(PickerError(message: message)))
+        // A search that ran out of time also had its sheet up.
+        let timedOut = (error as? ASError)?.code == .discoveryTimeout
+        cb(.failure(PickerError(message: message, sheetClosed: cancelled || timedOut)))
         return
       }
       // Picker succeeded — return the accessory THIS run added, not `accessories.first`:

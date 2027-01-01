@@ -173,9 +173,12 @@ class _Engine implements BleEngine {
   @override
   void clearReconnecting() => trace.add('clearReconnecting');
 
+  bool pauseExpired = false;
+
   @override
   bool refreshAutoReconnectPause() {
     trace.add('refreshPause');
+    if (pauseExpired) state.autoReconnectPaused = false;
     return state.autoReconnectPaused;
   }
 
@@ -1070,6 +1073,24 @@ void main() {
       expect(r.engine.link, isTrue);
       expect(timers.activeOneShot(backoff), isEmpty);
       await until(() => r.trace.contains('sched.heavy'));
+    }));
+
+    test('a background wake after the bond-refusal pause ran out reconnects, '
+        'one inside the pause does not', _rigCase((r, timers) async {
+      await r.openAndSettle();
+      r.c.background = true;
+      r.engine.state.autoReconnectPaused = true;
+      r.engine.link = false;
+      r.c.onLinkDropped();
+
+      await r.c.onWakeDone();
+      await pumpEventQueue();
+      expect(r.engine.count('connect'), 0, reason: 'still paused');
+
+      r.engine.pauseExpired = true;
+      await r.c.onWakeDone();
+      await until(() => r.engine.count('connect') == 1);
+      await until(() => r.engine.link);
     }));
 
     test('a restore wake during a failing connect does not hold back the next one',

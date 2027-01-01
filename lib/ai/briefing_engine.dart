@@ -713,6 +713,9 @@ class BriefingEngine {
     final effectiveNow = now ?? DateTime.now();
     final day = todayLabel(effectiveNow);
     final tod = partOfDay(effectiveNow);
+    // Before the night is read, so an edit made while this runs counts again.
+    // Not put back on failure: one edit is worth one request, never a retry.
+    if (period == BriefingPeriod.morning) BriefingStore.clearNightEdited();
     var scores = !await VitalsOnlyMode.stored();
     final lang = languageCode ?? await _headlessLanguage();
     var jr = journalReasons ?? await _journalReasonsOptIn();

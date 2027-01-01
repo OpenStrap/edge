@@ -277,6 +277,33 @@ void main() {
       expect(s.avgHr, isNull);
     });
 
+    test('60 active seconds beside a pause are one strain minute, wherever in '
+        'a minute the workout began', () {
+      double? strain(int start, List<(int, int)> pauses) {
+        final ts = [
+          for (var t = start; t < start + (pauses.isEmpty ? 60 : 120); t++)
+            if (!pauses.any((p) => t * 1000 >= p.$1 && t * 1000 < p.$2)) t,
+        ];
+        return computeManualSessionStats(
+          hrTs: ts,
+          hrBpm: List.filled(ts.length, 150),
+          pauses: pauses,
+          profile: _profile,
+          hrMax: _hrMax,
+          restingHr: 55,
+          quietHrr: 0.20,
+        ).strain;
+      }
+
+      final one = strain(6000, const []);
+      expect(one, isNotNull);
+      for (final start in [6000, 6015, 6059]) {
+        expect(
+            strain(start, [((start + 30) * 1000, (start + 90) * 1000)]), one,
+            reason: 'started at second ${start % 60}');
+      }
+    });
+
     test('no resting HR → neither strain nor calories', () {
       final w = _flat(0, 30, 150);
       final s = computeManualSessionStats(
@@ -636,6 +663,34 @@ void main() {
       expect(minutes(39660), 60);
     });
 
+    test('with its pauses stored, a trim keeps the ones left inside and '
+        'undoing it restores the active time', () {
+      // 10:00-11:20, paused 10:30-10:50.
+      var row = <String, dynamic>{
+        'id': 'w1',
+        'start_ts': 36000,
+        'end_ts': 40800,
+        'duration_min': 60,
+        'pauses_json': '[[37800000,39000000]]',
+      };
+      int retime(int startSec, int endSec) {
+        row = buildManualSessionRow(
+            startSec: startSec,
+            endSec: endSec,
+            type: 'run',
+            stats: scored,
+            createdAtMs: 1,
+            existing: row);
+        return row['duration_min'] as int;
+      }
+
+      expect(retime(36000, 39600), 40); // to 11:00
+      expect(retime(36000, 40800), 60); // and back
+      expect(retime(36000, 38400), 30); // ends inside the pause
+      expect(retime(39000, 40800), 30); // starts after it
+      expect(retime(36000, 40800), 60);
+    });
+
     test('absent stats are written as explicit nulls, not omitted', () {
       // putSession is INSERT-OR-REPLACE: an omitted key on an edit would let a
       // stale value computed for the OLD window survive into the new one.
@@ -790,6 +845,30 @@ void main() {
         hrMax: 190,
       );
       expect(s.zoneMinutes.fold<double>(0, (a, b) => a + b), closeTo(0.05, 1e-9));
+    });
+
+    test('a pause across a minute boundary adds no strain minute', () {
+      // 2 min from a whole minute, paused 30-90 s: one active minute, not two.
+      const t0 = 1_699_999_980;
+      double? strain(List<int> secs, List<(int, int)> pauses) =>
+          computeManualSessionStats(
+            hrTs: [for (final s in secs) t0 + s],
+            hrBpm: List<int>.filled(secs.length, 160),
+            hrCadenceSec: List<int>.filled(secs.length, 1),
+            pauses: pauses,
+            profile: _profile,
+            hrMax: _hrMax,
+            restingHr: 55,
+            quietHrr: 0.2,
+          ).strain;
+      final minute = strain([for (var i = 0; i < 60; i++) i], const []);
+      expect(minute, greaterThan(0));
+      expect(
+          strain([
+            for (var i = 0; i < 30; i++) i,
+            for (var i = 90; i < 120; i++) i,
+          ], const [((t0 + 30) * 1000, (t0 + 90) * 1000)]),
+          minute);
     });
 
     test('a window mixing minute HR and a 1 Hz strap weights each by its own source', () {

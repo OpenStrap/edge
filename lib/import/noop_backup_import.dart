@@ -330,7 +330,8 @@ class NoopBackupImporter {
     // only after this walk had read and grouped every row of every day: a
     // re-import of a backup the app already has spent minutes reading
     // millions of rows to derive nothing.
-    final skip = await _heldDatesToSkip(src, readable, ids, minTs);
+    final skip = await _heldDatesToSkip(src, readable, ids, minTs,
+        hasProfile: profile.sex != null);
 
     // Walk LOCAL days. Built through the DateTime(y, m, d + 1) constructor
     // rather than `add(Duration(days: 1))` so a DST boundary lands on real local
@@ -492,8 +493,9 @@ class NoopBackupImporter {
     Database src,
     Set<String> readable,
     Map<String, List<Object>> ids,
-    int minTs,
-  ) async {
+    int minTs, {
+    required bool hasProfile,
+  }) async {
     if (debugSkipHeldDatePreflight) return {};
     if (readable.isEmpty || !readable.every(ids.containsKey)) return {};
     final dates = <String>[];
@@ -558,6 +560,8 @@ class NoopBackupImporter {
         // A day from a damaged file is read again too; the engine decides.
         if (edge == null ||
             p['import_incomplete'] == true ||
+            // So is one scored before there was a profile, once there is.
+            (hasProfile && p['import_no_profile'] == true) ||
             await _hasRowsIn(src, readable, ids, edge + 1, to)) {
           continue;
         }
