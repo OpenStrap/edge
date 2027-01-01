@@ -296,7 +296,9 @@ dependencies:
       # stage (needs the sleep-start event passed in, see garmin.dart), Garmin
       # minutes count on from the last monitoring record, faster Zepp OS key
       # exchange with the same results.
-      ref: 3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8
+      # protocol feat/gen5-hello-lock-state (#151), on main: GET_HELLO revision
+      # 3, the data-lock flag and the certificate time left.
+      ref: dda7dcadbdd20946ed1f3ee44539a6b16b1064c2
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
