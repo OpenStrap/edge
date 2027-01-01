@@ -18,7 +18,7 @@ void main() {
     final arb = jsonDecode(f.readAsStringSync()) as Map<String, dynamic>;
     for (final key in ['dataImportFileSub', 'welcomeImportFooterNote']) {
       test('${f.uri.pathSegments.last}: $key names the sources', () {
-        for (final name in ['WHOOP', 'NOOP', 'OpenStrap']) {
+        for (final name in ['WHOOP', 'NOOP', 'OpenStrap', '.db']) {
           expect(arb[key], contains(name));
         }
       });

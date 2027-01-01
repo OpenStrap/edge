@@ -594,7 +594,7 @@
   "@dataImportFile": {
     "description": "Row title."
   },
-  "dataImportFileSub": "A WHOOP export (CSV or ZIP), a NOOP backup or raw CSV, or an OpenStrap backup or export. Days the band already measured are never overwritten",
+  "dataImportFileSub": "A WHOOP export (CSV or ZIP), a NOOP backup or raw CSV, or an OpenStrap backup or database (.db) export. Days the band already measured are never overwritten",
   "@dataImportFileSub": {
     "description": "Row sub."
   },
@@ -1641,7 +1641,7 @@
   "@welcomeBringMyHistoryFirst": {
     "description": "Button label: idle."
   },
-  "welcomeImportFooterNote": "A WHOOP export (CSV or ZIP), a NOOP backup or raw CSV, or an OpenStrap backup or export. Imported days count toward your usual range, and never overwrite a day the band measured.",
+  "welcomeImportFooterNote": "A WHOOP export (CSV or ZIP), a NOOP backup or raw CSV, or an OpenStrap backup or database (.db) export. Imported days count toward your usual range, and never overwrite a day the band measured.",
   "@welcomeImportFooterNote": {
     "description": "Footer note about imports."
   },

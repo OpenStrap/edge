@@ -1123,7 +1123,7 @@ class _DataScreenState extends State<DataScreen> {
                     SetRow(LucideIcons.upload, C.orange,
                         l?.dataImportFile ?? 'Import a file',
                         sub: l?.dataImportFileSub ??
-                            'A WHOOP export (CSV or ZIP), a NOOP backup or raw CSV, or an OpenStrap backup or export. Days the band already measured are never overwritten',
+                            'A WHOOP export (CSV or ZIP), a NOOP backup or raw CSV, or an OpenStrap backup or database (.db) export. Days the band already measured are never overwritten',
                         onTap: _busy ? null : () => _run(() => _import(app))),
                     // Another tracker's food log (MyNetDiary, MyFitnessPal…)
                     // as a CSV; those apps have no open API to read live.
