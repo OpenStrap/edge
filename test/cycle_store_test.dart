@@ -1,12 +1,14 @@
 // What is stored about her cycle: an upgrade from the schema before v68 with
 // the rows real installs hold, and every kind of change read back.
 
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_analytics/onehz.dart';
 import 'package:openstrap_edge/data/cycle_store.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -310,6 +312,45 @@ void main() {
     expect(await repo.logPeriod(date), isTrue);
     expect((await LocalDb.cycleLogs()).last['date'], date);
     expect(profile['repro_state'], isNot('none'));
+  });
+
+  test('a failed save takes back only itself, and nothing after a reset',
+      () async {
+    await rows([
+      {'date': '2026-11-08', 'kind': 'start'},
+    ]);
+    final start = cycleDayOf('2026-11-08');
+    final a = await read();
+    final b = a.withLog(a.log.endOn(start + 2, t), homeDoneOn: t);
+    final c = b.withLog(b.log.endOn(start + 1, t));
+    var gate = Completer<void>();
+    final first = expectLater(
+        saveCycleRecord(a, b, (_) => gate.future), throwsStateError);
+    final second = saveCycleRecord(b, c, null);
+    await pumpEventQueue();
+    gate.completeError(StateError('full'));
+    await first;
+    await second;
+    expect((await LocalDb.cycleLogs()).single['end_date'], '2026-11-09');
+
+    gate = Completer<void>();
+    final wiped = expectLater(
+        saveCycleRecord(
+            c, c.withLog(c.log.extendTo(start + 3), homeDoneOn: t - 1),
+            (_) => gate.future),
+        throwsStateError);
+    final queued =
+        saveCycleRecord(c, c.withLog(c.log.extendTo(start + 4)), null);
+    while ((await LocalDb.cycleLogs()).single['end_date'] != '2026-11-11') {
+      await pumpEventQueue();
+    }
+    ResetGate.enter();
+    await (await LocalDb.instance).delete('cycle_log');
+    ResetGate.leave();
+    gate.completeError(StateError('gone'));
+    await wiped;
+    await queued;
+    expect(await LocalDb.cycleLogs(), isEmpty);
   });
 
   test('a note left without its period does not block that period on import',

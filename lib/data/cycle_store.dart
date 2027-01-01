@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:openstrap_analytics/onehz.dart';
 
 import '../compute/derivation_engine.dart' show skinTempAdmittedDates;
+import '../sync/reset_gate.dart';
 import 'cycle_symptoms.dart' show kCycleBled;
 import 'db.dart';
 
@@ -197,13 +198,30 @@ Future<void> _saveRows(CycleLog a, CycleLog b) async {
   }
 }
 
+Future<void> _saving = Future.value();
+
 /// Store what differs between [a] and [b]. [saveProfile] is the profile writer.
-/// When it fails the rows go back too, so nothing is left half saved.
+/// When it fails the rows go back too, so nothing is left half saved. One save
+/// at a time: taking one back must not take a later one with it.
 Future<void> saveCycleRecord(
   CycleRecord a,
   CycleRecord b,
   Future<Object?> Function(Map<String, dynamic>)? saveProfile,
+) {
+  final reset = ResetGate.generation;
+  final save = _saving.then((_) => _save(a, b, saveProfile, reset));
+  _saving = save.then((_) {}, onError: (_) {});
+  return save;
+}
+
+Future<void> _save(
+  CycleRecord a,
+  CycleRecord b,
+  Future<Object?> Function(Map<String, dynamic>)? saveProfile,
+  int reset,
 ) async {
+  // Everything was deleted since: nothing of hers is written back.
+  if (ResetGate.changedSince(reset)) return;
   final patch = <String, dynamic>{
     if (a.log.mode != b.log.mode) 'repro_state': _modeKey(b.log.mode),
     if (!mapEquals(_stateOf(a), _stateOf(b))) 'cycle_state': _stateOf(b),
@@ -216,7 +234,7 @@ Future<void> saveCycleRecord(
     try {
       await saveProfile!(patch);
     } catch (_) {
-      await _saveRows(b.log, a.log);
+      if (!ResetGate.changedSince(reset)) await _saveRows(b.log, a.log);
       rethrow;
     }
   }
