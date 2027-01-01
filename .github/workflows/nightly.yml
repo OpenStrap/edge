@@ -130,6 +130,16 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk \
             --variant arm64-v8a --aapt2 "$aapt2"
 
+      # The release below holds one APK, replaced every night. These stay with
+      # their runs, to find the night a bug came in.
+      - name: Keep this build for 14 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: openstrap-edge-nightly-arm64-v8a-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Publish the nightly
         env:
           GH_TOKEN: ${{ github.token }}
@@ -152,6 +162,7 @@ jobs:
           - arm64 phones only.
           - It installs over the released app, and the next release installs over it.
           - Settings shows the date and commit of the build, as in 0.15.0-20270101.g7f96f37. Include it when you report a bug.
+          - Each night's APK is kept for 14 days in the [nightly runs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/nightly.yml), under Artifacts (GitHub sign-in needed).
           NOTES
 
           if gh release view nightly > /dev/null; then
