@@ -504,6 +504,19 @@ void main() {
       expect(DerivationEngine.isRicherSleep(night(27000),
           night(26639, offset: 1700, bandTrim: 300)), isTrue);
     });
+    test('an open-ended guess loses to a shorter night that ends later, and '
+        'keeps against one that ends earlier or none', () {
+      final guess = SleepSessionCandidate.fromJson(
+          {...night(13500).toJson(), 'open_ended': true});
+      expect(guess.openEnded, isTrue);
+      expect(
+          DerivationEngine.isRicherSleep(
+              guess, night(10400, onset: 2500, offset: 5000)),
+          isFalse);
+      expect(DerivationEngine.isRicherSleep(guess, night(10400, offset: 1900)),
+          isTrue);
+      expect(DerivationEngine.isRicherSleep(guess, night(null)), isTrue);
+    });
     test('shorter WITHOUT trim still loses (pruning guard intact)', () {
       expect(DerivationEngine.isRicherSleep(night(27000), night(9000)), isTrue);
     });

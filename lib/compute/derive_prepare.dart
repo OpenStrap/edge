@@ -234,6 +234,10 @@ class SleepSessionCandidate {
   /// The paired device whose records staged a [deviceNight], when known.
   final String? deviceId;
 
+  /// An HR-led night ('auto_fallback') whose dip was still going when the
+  /// record ran out: a guess made mid-sync, not a night that was seen to end.
+  final bool openEnded;
+
   const SleepSessionCandidate({
     required this.dayId,
     required this.confidence,
@@ -245,6 +249,7 @@ class SleepSessionCandidate {
     this.sleepSource = 'auto',
     this.deviceNight = false,
     this.deviceId,
+    this.openEnded = false,
   });
 
   bool get present => sleepJson['tst_sec'] != null;
@@ -260,6 +265,7 @@ class SleepSessionCandidate {
     'sleep_source': sleepSource,
     if (deviceNight) 'device_night': true,
     if (deviceId != null) 'device_id': deviceId,
+    if (openEnded) 'open_ended': true,
   };
 
   static SleepSessionCandidate fromJson(Map<String, dynamic> m) {
@@ -276,6 +282,7 @@ class SleepSessionCandidate {
       sleepSource: m['sleep_source'] as String? ?? 'auto',
       deviceNight: m['device_night'] == true,
       deviceId: m['device_id'] as String?,
+      openEnded: m['open_ended'] == true,
     );
   }
 
@@ -604,6 +611,8 @@ SleepSessionCandidate prepareSleepSessionCandidate(
     sleepOnsetSec: day.sleepOnsetSec,
     sleepOffsetSec: day.sleepOffsetSec,
     sleepSource: day.sleepSource,
+    openEnded: day.sleepSource == 'auto_fallback' &&
+        sub.lastTs! - day.sleepOffsetSec <= ana.kUnfinishedNightEdgeSec,
   );
 }
 
