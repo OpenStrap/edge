@@ -122,7 +122,12 @@ void main() {
             ..circle(radius: outer, style: PaintingStyle.fill)
             ..circle(radius: outer, style: PaintingStyle.stroke)
             ..circle(
-                radius: mark, style: PaintingStyle.stroke, strokeWidth: 2));
+                x: 120,
+                y: 120,
+                radius: mark,
+                style: PaintingStyle.stroke,
+                strokeWidth: 2,
+                color: Colors.teal.withValues(alpha: .45)));
     });
 
     test('the disc shrinks exactly onto that mark', () {
@@ -133,7 +138,12 @@ void main() {
             ..circle(radius: mark, style: PaintingStyle.fill)
             ..circle(radius: mark, style: PaintingStyle.stroke)
             ..circle(
-                radius: mark, style: PaintingStyle.stroke, strokeWidth: 2));
+                x: 120,
+                y: 120,
+                radius: mark,
+                style: PaintingStyle.stroke,
+                strokeWidth: 2,
+                color: Colors.teal.withValues(alpha: .45)));
     });
   });
 }
