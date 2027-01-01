@@ -6234,21 +6234,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// "Charge it now or lose tonight" — the one battery warning that is about
-  /// DATA rather than about the battery.
-  ///
-  /// A band that dies at 03:00 costs the whole night: no nocturnal HRV, no
-  /// stages, no recovery score in the morning, and a hole in the rolling
-  /// baselines that quietly degrades baseline-relative metrics for days. The
-  /// band has been reporting battery every few minutes and we have been
-  /// persisting it all along, so the drain rate needed to see this coming was
-  /// already on disk.
-  ///
-  /// Deliberately conservative. It fires only in the evening run-up to bedtime
-  /// (while there is still time to act), only when the projection actually
-  /// lands under the reserve, and never on an abstention — an unknown rate must
-  /// stay silent, because the user can always read the battery number
-  /// themselves and a false "you're fine" is worse than no message at all.
   /// Hour of the last data-access check, and the end time it was about.
   (int hour, int until)? _lastDataAccessCheck;
 
@@ -6268,6 +6253,21 @@ class AppState extends ChangeNotifier {
         NotificationCenter.instance.emit(e, allowPermissionPrompt: false));
   }
 
+  /// "Charge it now or lose tonight" — the one battery warning that is about
+  /// DATA rather than about the battery.
+  ///
+  /// A band that dies at 03:00 costs the whole night: no nocturnal HRV, no
+  /// stages, no recovery score in the morning, and a hole in the rolling
+  /// baselines that quietly degrades baseline-relative metrics for days. The
+  /// band has been reporting battery every few minutes and we have been
+  /// persisting it all along, so the drain rate needed to see this coming was
+  /// already on disk.
+  ///
+  /// Deliberately conservative. It fires only in the evening run-up to bedtime
+  /// (while there is still time to act), only when the projection actually
+  /// lands under the reserve, and never on an abstention — an unknown rate must
+  /// stay silent, because the user can always read the battery number
+  /// themselves and a false "you're fine" is worse than no message at all.
   Future<void> _maybeWarnOvernightBattery() async {
     try {
       final now = DateTime.now();
