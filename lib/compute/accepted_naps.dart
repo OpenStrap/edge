@@ -108,11 +108,15 @@ bool _absorbed(Map<String, dynamic> nap, num? onset, num? offset,
   if (nap['source'] == 'legacy') {
     return onset != null && offset != null && start >= onset && end <= offset;
   }
-  if (nap['auto_logged'] != true || end <= start) return false;
-  bool covers(num on, num off) {
-    final inside = (end < off ? end : off) - (start > on ? start : on);
-    return inside * 2 >= end - start;
-  }
+  if (nap['auto_logged'] != true) return false;
+  bool covers(num on, num off) => coversHalfOfNap(start, end, on, off);
   if (onset != null && offset != null && covers(onset, offset)) return true;
   return nearby.any((w) => covers(w.onsetMs, w.offsetMs));
+}
+
+/// Shared by nap composition and sleep corrections. Use the same time unit
+/// for all four bounds (milliseconds in the bundle, seconds in the store).
+bool coversHalfOfNap(num start, num end, num onset, num offset) {
+  final inside = (end < offset ? end : offset) - (start > onset ? start : onset);
+  return end > start && inside * 2 >= end - start;
 }
