@@ -320,6 +320,7 @@ Future<RoughNight?> loadRoughNight(
   String day, {
   BuildContext? c,
   DateTime? now,
+  bool cycle = true,
 }) async {
   final l = c == null ? null : AppLocalizations.of(c);
   final revision = _answers.revision;
@@ -387,22 +388,24 @@ Future<RoughNight?> loadRoughNight(
 
   // LUTEAL PHASE of TODAY, which is one of the reasons the host offers this
   // card for last night alone.
-  try {
-    final today = ana.cycleDayOf(todayLabel());
-    final v = (await repo.getCycle()).view(today);
-    // Null unless her cycles are natural, and null once her period is late.
-    final ovulation = v.ovulation;
-    if (v.log.periods.length > 1 &&
-        ovulation != null &&
-        today > ovulation.day + 1 &&
-        v.kindOf(today) != ana.CycleDayKind.period) {
-      knows.add(
-        l?.roughNightLuteal ??
-            'You are in the luteal phase, which lifts resting heart rate and '
-                'skin temperature by itself.',
-      );
-    }
-  } catch (_) {/* cycle tracking off, or nothing logged */}
+  if (cycle) {
+    try {
+      final today = ana.cycleDayOf(todayLabel());
+      final v = (await repo.getCycle()).view(today);
+      // Null unless her cycles are natural, and null once her period is late.
+      final ovulation = v.ovulation;
+      if (v.log.periods.length > 1 &&
+          ovulation != null &&
+          today > ovulation.day + 1 &&
+          v.kindOf(today) != ana.CycleDayKind.period) {
+        knows.add(
+          l?.roughNightLuteal ??
+              'You are in the luteal phase, which lifts resting heart rate and '
+                  'skin temperature by itself.',
+        );
+      }
+    } catch (_) {/* nothing logged */}
+  }
 
   // WARM ROOM — only when the temp sign is one of the ones that fired. The
   // channel is relative ADC, so this is "warmer than your usual", never a

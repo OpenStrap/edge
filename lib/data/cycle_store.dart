@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:openstrap_analytics/onehz.dart';
 
 import '../compute/derivation_engine.dart' show skinTempAdmittedDates;
+import 'cycle_symptoms.dart' show kCycleBled;
 import 'db.dart';
 
 /// Bumped on every save, so Home, Health and Cycle agree.
@@ -31,6 +32,10 @@ class CycleRecord {
       symptoms: symptoms,
       nights: nights,
       homeDoneOn: homeDoneOn ?? this.homeDoneOn);
+
+  /// Back to [was], except her symptoms: those are not part of what is undone.
+  CycleRecord undoneTo(CycleRecord was) => CycleRecord(was.log,
+      symptoms: symptoms, nights: nights, homeDoneOn: was.homeDoneOn);
 
   CycleView view(int today) => CycleView(log, today, nights: nights);
 }
@@ -88,7 +93,9 @@ CycleRecord cycleRecordOf(
   for (final r in symptoms) {
     final d = _day(r['date']);
     if (d == null) continue;
-    if (r['bleeding'] case final String b) bleeding[d] = b;
+    if (r['bleeding'] case final String b) {
+      bleeding[d] = b == kCycleBled ? '' : b;
+    }
     try {
       said[d] = [
         for (final x in jsonDecode('${r['symptoms_json']}') as List)
@@ -174,29 +181,44 @@ Map<String, Object?> _stateOf(CycleRecord r) => {
       'home': _label(r.homeDoneOn),
     };
 
+Map<String, String?> _bleedingChanges(CycleLog a, CycleLog b, bool replaced) =>
+    {
+      for (final d in {...a.bleeding.keys, ...b.bleeding.keys})
+        // A day known only from a marker goes with that marker: write it out.
+        if (a.bleeding[d] != b.bleeding[d] || replaced && b.bleeding[d] == '')
+          cycleDayLabel(d): b.bleeding[d] == '' ? kCycleBled : b.bleeding[d],
+    };
+
+Future<void> _saveRows(CycleLog a, CycleLog b) async {
+  final periods = _periodChanges(a, b);
+  final bled = _bleedingChanges(a, b, periods.isNotEmpty);
+  if (periods.isNotEmpty || bled.isNotEmpty) {
+    await LocalDb.saveCycle(periods, bled);
+  }
+}
+
 /// Store what differs between [a] and [b]. [saveProfile] is the profile writer.
+/// When it fails the rows go back too, so nothing is left half saved.
 Future<void> saveCycleRecord(
   CycleRecord a,
   CycleRecord b,
   Future<Object?> Function(Map<String, dynamic>)? saveProfile,
 ) async {
-  final periods = _periodChanges(a.log, b.log);
-  final bled = <String, String?>{
-    for (final d in {...a.log.bleeding.keys, ...b.log.bleeding.keys})
-      if (a.log.bleeding[d] != b.log.bleeding[d])
-        cycleDayLabel(d):
-            b.log.bleeding[d]?.isEmpty ?? true ? null : b.log.bleeding[d],
-  };
-  if (periods.isNotEmpty || bled.isNotEmpty) {
-    await LocalDb.saveCycle(periods, bled);
-  }
   final patch = <String, dynamic>{
     if (a.log.mode != b.log.mode) 'repro_state': _modeKey(b.log.mode),
     if (!mapEquals(_stateOf(a), _stateOf(b))) 'cycle_state': _stateOf(b),
   };
+  if (patch.isNotEmpty && saveProfile == null) {
+    throw StateError('no profile to save to');
+  }
+  await _saveRows(a.log, b.log);
   if (patch.isNotEmpty) {
-    if (saveProfile == null) throw StateError('no profile to save to');
-    await saveProfile(patch);
+    try {
+      await saveProfile!(patch);
+    } catch (_) {
+      await _saveRows(b.log, a.log);
+      rethrow;
+    }
   }
   cycleChanged.value++;
 }

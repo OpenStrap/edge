@@ -30,6 +30,10 @@ bool cycleOn(BuildContext c) {
 AppLocalizations cycleL10n(BuildContext c) =>
     AppLocalizations.of(c) ?? lookupAppLocalizations(const Locale('en'));
 
+/// Today's day number. Replaced in tests.
+@visibleForTesting
+int Function() cycleToday = () => cycleDayOf(todayLabel());
+
 DateTime cycleDate(int day) =>
     DateTime.utc(1970, 1, 1 + day);
 
@@ -46,7 +50,7 @@ mixin CycleHolder<T extends StatefulWidget> on State<T>, RevisionReload<T> {
   CycleRecord? get given;
   int? get givenToday;
 
-  int get today => givenToday ?? cycleDayOf(todayLabel());
+  int get today => givenToday ?? cycleToday();
 
   CycleView? _view;
   CycleRecord? _viewOf;
@@ -60,6 +64,11 @@ mixin CycleHolder<T extends StatefulWidget> on State<T>, RevisionReload<T> {
   }
 
   int _saving = 0;
+  Timer? _midnight;
+  AppLifecycleListener? _life;
+
+  /// Her record was changed from somewhere else: an Undo held here is stale.
+  void changedElsewhere() {}
 
   @override
   bool get revisionReloads => given == null;
@@ -72,17 +81,39 @@ mixin CycleHolder<T extends StatefulWidget> on State<T>, RevisionReload<T> {
       cycleChanged.addListener(_changed);
       reload();
     }
+    if (givenToday == null) {
+      _life = AppLifecycleListener(onResume: _newDay);
+      _untilMidnight();
+    }
   }
 
   @override
   void dispose() {
     cycleChanged.removeListener(_changed);
+    _midnight?.cancel();
+    _life?.dispose();
     super.dispose();
+  }
+
+  // What is asked and shown depends on the day, also with the app left open.
+  void _untilMidnight() {
+    final now = DateTime.now();
+    _midnight?.cancel();
+    _midnight = Timer(
+        DateTime(now.year, now.month, now.day + 1).difference(now), _newDay);
+  }
+
+  void _newDay() {
+    if (!mounted) return;
+    setState(() {});
+    _untilMidnight();
   }
 
   // Its own save is already on screen.
   void _changed() {
-    if (_saving == 0) reload();
+    if (_saving > 0) return;
+    changedElsewhere();
+    reload();
   }
 
   @override
@@ -124,6 +155,8 @@ mixin CycleHolder<T extends StatefulWidget> on State<T>, RevisionReload<T> {
       messenger?.showSnackBar(SnackBar(content: Text(failed)));
     } finally {
       _saving--;
+      // A read from before this save must not replace it.
+      if (mounted) beginRead(#cycle);
     }
     if (!ok && mounted) await reload();
   }
@@ -151,6 +184,9 @@ class _CycleHomeRowState extends State<CycleHomeRow>
   Timer? _timer;
 
   @override
+  void changedElsewhere() => setState(() => _answered = null);
+
+  @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
@@ -174,7 +210,7 @@ class _CycleHomeRowState extends State<CycleHomeRow>
     _timer?.cancel();
     final before = _answered!.$2;
     setState(() => _answered = null);
-    change(before);
+    change(record!.undoneTo(before));
   }
 
   void _told() => change(record!.withLog(view.log.toldFertile()));

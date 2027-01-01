@@ -18260,8 +18260,9 @@ class LocalDb {
   // ── cycle log I/O ─────────────────────────────────────────────────────────────
 
   /// Save what changed about her periods and her bleeding, all or nothing. Each
-  /// of [periods] replaces the rows in `[from, before)` by `row`, null to only
-  /// delete them; the note of the first row replaced moves to the new one.
+  /// of [periods] replaces the markers in `[from, before)` by `row`, null to
+  /// only take them away. Her notes stay on their dates: a marker with one
+  /// becomes a 'note' row, which a later marker on that date takes over.
   /// A null in [bleeding] clears that day's.
   static Future<void> saveCycle(
     List<({String from, String before, Map<String, Object?>? row})> periods,
@@ -18269,20 +18270,20 @@ class LocalDb {
   ) async {
     final db = await instance;
     await db.transaction((txn) async {
-      final notes = <Object?>[];
       for (final p in periods) {
-        final old = await txn.query('cycle_log',
-            where: 'date >= ? AND date < ?',
-            whereArgs: [p.from, p.before],
-            orderBy: 'date ASC');
-        notes.add(old.isEmpty ? null : old.first['note']);
+        const inRange = 'date >= ? AND date < ?';
         await txn.delete('cycle_log',
-            where: 'date >= ? AND date < ?', whereArgs: [p.from, p.before]);
+            where: "$inRange AND (note IS NULL OR TRIM(note) = '')",
+            whereArgs: [p.from, p.before]);
+        await txn.update(
+            'cycle_log', {'kind': 'note', 'end_date': null, 'after_gap': 0},
+            where: inRange, whereArgs: [p.from, p.before]);
       }
-      for (final (i, p) in periods.indexed) {
+      for (final p in periods) {
         if (p.row case final row?) {
-          await txn.insert('cycle_log', {...row, 'note': notes[i]},
-              conflictAlgorithm: ConflictAlgorithm.replace);
+          final n = await txn.update('cycle_log', row,
+              where: 'date = ?', whereArgs: [row['date']]);
+          if (n == 0) await txn.insert('cycle_log', row);
         }
       }
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -18322,6 +18323,13 @@ class LocalDb {
         [date]);
     if (here.isNotEmpty) {
       final h = here.single;
+      if (h['kind'] == 'note' && kind != 'note') {
+        // Only her note is left here: the marker joins it.
+        await tx.update('cycle_log',
+            {'kind': kind, 'end_date': end, 'after_gap': afterGap ? 1 : 0},
+            where: 'date = ?', whereArgs: [date]);
+        return ImportRowFate.added;
+      }
       return h['kind'] == kind &&
               _sameNote(h['note'], note) &&
               h['end_date'] == end &&

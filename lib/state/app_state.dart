@@ -2684,6 +2684,7 @@ class AppState extends ChangeNotifier {
       await updateProfile({'track_cycle': true});
     }
     notifyListeners();
+    bumpInsights(); // screens kept alive drop, or pick up, what it gates
   }
 
   /// Whether this install checks for updates. Only meaningful on a sideload

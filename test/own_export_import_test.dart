@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/csv_export.dart';
+import 'package:openstrap_edge/data/cycle_symptoms.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/nutrition_store.dart';
 import 'package:openstrap_edge/data/storage_operation.dart';
@@ -562,6 +563,22 @@ void main() {
       // the sheet writes `a; b`, the import must read that back
       expect((await db.query('cycle_symptom')).single['symptoms_json'],
           '["cramps"]');
+    });
+
+    test('cycle: a note without a marker and bleeding of unknown strength '
+        'come back', () async {
+      final db = await LocalDb.instance;
+      await db.insert('cycle_log',
+          {'date': '2026-11-01', 'kind': 'note', 'note': 'mine'});
+      await LocalDb.saveCycle(const [], {'2026-11-02': kCycleBled});
+      final csv = await exported('cycle');
+      await db.delete('cycle_log');
+      await db.delete('cycle_symptom');
+      final r = await importOwnSheet('cycle', csv);
+      expect(r.added, 2);
+      final note = (await db.query('cycle_log')).single;
+      expect((note['kind'], note['note']), ('note', 'mine'));
+      expect((await db.query('cycle_symptom')).single['bleeding'], kCycleBled);
     });
 
     test('cycle: a symptoms cell holding a non-string is refused by line, '

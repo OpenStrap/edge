@@ -839,6 +839,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 value: d,
                 shape: () => const HealthData(athlete: AthleteReadings()),
                 body: (d) => _overview(c, d, v)),
+        // Cycle has its own read too, and is the way to log a period.
+        if (healthFailed != null && cycleOn(c)) ...[
+          const SizedBox(height: S.x3),
+          _rowList(P.of(c), const [CycleHealthRow()]),
+        ],
         // The heart and wear rows have their own read, and it can have worked.
         if (healthFailed != null && vitalsFailed == null) ...[
           const SizedBox(height: S.x3),

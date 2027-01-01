@@ -3,6 +3,7 @@
 //
 // CYCLE_SHOTS=<dir> also writes the real screens there as PNGs.
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -16,6 +17,7 @@ import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/models/metric.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/theme/theme_controller.dart';
 import 'package:openstrap_edge/ui2/screens/screens.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
@@ -80,13 +82,22 @@ class _Repo extends LocalRepository {
   CycleRecord record;
   final saved = <CycleRecord>[];
   bool fails = false;
+  Completer<CycleRecord>? held;
 
   @override
   Future<CycleRecord> getCycle() async =>
-      fails ? throw StateError('closed') : record;
+      fails ? throw StateError('closed') : await held?.future ?? record;
   @override
   Future<void> saveCycle(CycleRecord before, CycleRecord after) async =>
       saved.add(record = after);
+  @override
+  Future<List<String>> toggleCycleSymptom(String date, String symptom) async {
+    final day = cycleDayOf(date), now = [...?record.symptoms[day]];
+    now.contains(symptom) ? now.remove(symptom) : now.add(symptom);
+    record = CycleRecord(record.log,
+        symptoms: {...record.symptoms, day: now}, homeDoneOn: record.homeDoneOn);
+    return now;
+  }
 }
 
 final _shot = GlobalKey();
@@ -321,6 +332,109 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.textContaining('Next period in'), findsOneWidget);
+  });
+
+  testWidgets('Undo on Home goes once something else changed her cycle',
+      (t) async {
+    final repo = await home(t, _her(31), 31);
+    await t.tap(find.text('Not yet'));
+    await t.pump();
+    expect(find.text('Undo'), findsOneWidget);
+    final r = repo.record;
+    repo.record =
+        r.withLog(r.log.start(_jan1 + 29, r.view(_jan1 + 30)));
+    cycleChanged.value++;
+    await t.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+    expect(repo.record.log.periods.last.start, _jan1 + 29);
+  });
+
+  testWidgets('Undo on Cycle keeps the symptoms of now', (t) async {
+    final repo = await screen(t, _her(20), 20, sel: 3);
+    await t.tap(find.text('Light'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cramps, Fatigue'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Headache'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Undo'));
+    await t.pumpAndSettle();
+    expect(repo.record.log.bleeding[_jan1 + 2], 'heavy');
+    expect(repo.record.symptoms[_jan1 + 2], contains('headache'));
+  });
+
+  testWidgets('a read from before a save never replaces it', (t) async {
+    final repo = await home(t, _her(31), 31);
+    final old = repo.record;
+    final held = repo.held = Completer<CycleRecord>();
+    cycleChanged.value++;
+    await t.pump();
+    repo.held = null;
+    await t.tap(find.text('Yes'));
+    await t.pump();
+    held.complete(old);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('Period started?'), findsNothing);
+  });
+
+  testWidgets('Home asks again on a new day: open past midnight, or resumed',
+      (t) async {
+    var day = _jan1 + 30;
+    final was = cycleToday;
+    cycleToday = () => day;
+    addTearDown(() => cycleToday = was);
+    _size(t, 390, 844);
+    final r = _her(31);
+    await t.pumpWidget(_app(_on(const CycleHomeRow()),
+        repo: _Repo(r.withLog(r.log.notYet(day)))));
+    await t.pumpAndSettle();
+    expect(find.text('Period started?'), findsNothing);
+    day++;
+    await t.pump(const Duration(hours: 25));
+    await t.pumpAndSettle();
+    expect(find.text('Period started?'), findsOneWidget);
+    await t.tap(find.text('Not yet'));
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('Period started?'), findsNothing);
+    day++;
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(find.text('Period started?'), findsOneWidget);
+  });
+
+  testWidgets('Health: the Cycle row stays when the other readings fail',
+      (t) async {
+    _size(t, 390, 844);
+    await t.pumpWidget(_app(
+        const Scaffold(body: SafeArea(child: HealthScreen())),
+        repo: _Repo(_her(20))));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsWidgets);
+    expect(find.byType(CycleHealthRow), findsOneWidget);
+  });
+
+  test('switching tracking makes kept-alive screens read again', () async {
+    final app = AppState.forTesting()..user = {'sex': 'f'};
+    addTearDown(app.dispose);
+    await Prefs.ensureLoaded();
+    addTearDown(() => app.setCycleTrackingEnabled(true));
+    final seen = app.insightsRevision.value;
+    await app.setCycleTrackingEnabled(false);
+    expect(app.cycleTrackingEnabled, isFalse);
+    expect(app.insightsRevision.value, greaterThan(seen));
+  });
+
+  testWidgets('no usual length before she has ended a period', (t) async {
+    await screen(
+        t,
+        CycleRecord(CycleLog(periods: [CyclePeriod(_jan1 + 1, null)])), 3);
+    expect(find.text('Day 2 of your period'), findsWidgets);
+    expect(find.textContaining('Usually'), findsNothing);
+    await screen(t, _her(3, open: true), 3);
+    expect(find.text('Usually 5 days'), findsOneWidget);
   });
 
   testWidgets('choosing what applies changes what is shown', (t) async {

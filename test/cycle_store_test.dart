@@ -233,4 +233,97 @@ void main() {
     expect(n[CycleSignal.counts], {t - 3: 812.0, t: 820.0});
     expect(n.containsKey(CycleSignal.celsius), isFalse);
   });
+
+  Future<void> rows(List<Map<String, Object?>> all) async {
+    final db = await LocalDb.instance;
+    for (final r in all) {
+      await db.insert('cycle_log', r);
+    }
+  }
+
+  Future<List<Object?>> notes() async => [
+        for (final r in await LocalDb.cycleLogs())
+          if (r['note'] != null) r['note']
+      ];
+
+  test('every note survives an edit, a removal and Undo', () async {
+    await rows([
+      {'date': '2026-12-06', 'kind': 'start', 'note': 'first'},
+      {'date': '2026-12-08', 'kind': 'start', 'note': 'second'},
+      {'date': '2026-12-10', 'kind': 'end', 'note': 'third'},
+    ]);
+    final r = await read();
+    expect(shown(r), [('2026-12-06', '2026-12-10')]);
+
+    final edited = r.withLog(r.log.endOn(cycleDayOf('2026-12-09'), t));
+    await saveCycleRecord(r, edited, null);
+    expect(await notes(), ['first', 'second', 'third']);
+    expect(shown(await read()), [('2026-12-06', '2026-12-09')]);
+
+    // Moved a day earlier, then taken out, then back.
+    final moved = edited.withLog(
+        edited.log.start(cycleDayOf('2026-12-05'), edited.view(t)));
+    await saveCycleRecord(edited, moved, null);
+    expect(await notes(), ['first', 'second', 'third']);
+    final gone = moved.withLog(moved.log.copyWith(periods: const []));
+    await saveCycleRecord(moved, gone, null);
+    expect(shown(await read()), isEmpty);
+    await saveCycleRecord(gone, edited, null);
+    expect(shown(await read()), [('2026-12-06', '2026-12-09')]);
+    final first = (await LocalDb.cycleLogs()).first;
+    expect((first['kind'], first['note']), ('start', 'first'));
+    expect(await notes(), ['first', 'second', 'third']);
+  });
+
+  test('a day logged twice as a start stays a day she bled', () async {
+    await rows([
+      {'date': '2026-11-08', 'kind': 'start'},
+      {'date': '2026-11-14', 'kind': 'start'},
+    ]);
+    final r = await read(), at = cycleDayOf('2026-11-14');
+    expect(r.log.isGuess(at, t), isFalse);
+    final moved = r.withLog(r.log.start(cycleDayOf('2026-11-07'), r.view(t)));
+    await saveCycleRecord(r, moved, null);
+    final back = await read();
+    expect(shown(back), [('2026-11-07', '2026-11-14')]);
+    expect(back.log.isGuess(at, t), isFalse);
+    await saveCycleRecord(back, r, null);
+    expect((await read()).log.isGuess(at, t), isFalse);
+  });
+
+  test('a profile that cannot be saved leaves no half-logged period', () async {
+    await rows([
+      {'date': '2026-11-08', 'kind': 'start', 'note': 'mine'},
+    ]);
+    Map<String, dynamic> profile = {'repro_state': 'none'};
+    var fails = true;
+    final repo = LocalRepositoryImpl(
+        getProfileMap: () => profile,
+        saveProfileFields: (x) async => fails
+            ? throw StateError('full')
+            : profile = {...profile, ...x});
+    final date = todayLabel();
+    final before = await LocalDb.cycleLogs();
+    await expectLater(repo.logPeriod(date), throwsStateError);
+    expect(await LocalDb.cycleLogs(), before);
+    fails = false;
+    expect(await repo.logPeriod(date), isTrue);
+    expect((await LocalDb.cycleLogs()).last['date'], date);
+    expect(profile['repro_state'], isNot('none'));
+  });
+
+  test('a note left without its period does not block that period on import',
+      () async {
+    final db = await LocalDb.instance;
+    await rows([
+      {'date': '2026-11-08', 'kind': 'note', 'note': 'mine'},
+    ]);
+    expect(shown(await read()), isEmpty);
+    expect(
+        await LocalDb.addCycleLogIfAbsent(db, '2026-11-08', 'start',
+            note: 'mine', end: '2026-11-12'),
+        ImportRowFate.added);
+    expect(shown(await read()), [('2026-11-08', '2026-11-12')]);
+    expect(await notes(), ['mine']);
+  });
 }

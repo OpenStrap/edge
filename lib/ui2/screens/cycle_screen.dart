@@ -83,6 +83,9 @@ class _CycleScreenState extends State<CycleScreen>
   bool _picking = false, _symptomsOpen = false;
   CycleRecord? _undo;
 
+  @override
+  void changedElsewhere() => setState(() => _undo = null);
+
   final _panel = GlobalKey();
   PageController? _pages;
   int _pagesFrom = 0;
@@ -269,8 +272,10 @@ class _CycleScreenState extends State<CycleScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: F.t1.copyWith(color: p.ink)),
-                const SizedBox(height: S.x1),
-                Text(sub, style: F.body.copyWith(color: p.ink2)),
+                if (sub.isNotEmpty) ...[
+                  const SizedBox(height: S.x1),
+                  Text(sub, style: F.body.copyWith(color: p.ink2)),
+                ],
               ]),
         ),
       if (askFirst) ...panel,
@@ -310,7 +315,10 @@ class _CycleScreenState extends State<CycleScreen>
     if (last != null && last.end == null) {
       return (
         l.cycleDayOfPeriod(t - last.start + 1),
-        l.cycleUsuallyDays(v.log.usualBleeding)
+        // Hers, so only once she has ended one.
+        v.log.periods.any((p) => p.end != null && !p.guessedEnd)
+            ? l.cycleUsuallyDays(v.log.usualBleeding)
+            : ''
       );
     }
     if (v.log.mode == CycleMode.none) return (l.cycleNoPeriodsNow, '');
@@ -566,7 +574,7 @@ class _CycleScreenState extends State<CycleScreen>
           Pressable(
               onTap: () {
                 setState(() => _undo = null);
-                change(was);
+                change(record!.undoneTo(was));
               },
               child: Text(l.cycleUndo, style: link)),
       ]),

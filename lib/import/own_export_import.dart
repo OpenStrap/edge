@@ -704,7 +704,7 @@ Future<(String?, ImportRowFate?)> _cycleRow(
   final bad = _badDay(date, today);
   if (bad != null) return (bad, null);
   final kind = row['kind'];
-  if (kind.isNotEmpty && kind != 'start' && kind != 'end') {
+  if (!const {'', 'start', 'end', 'note'}.contains(kind)) {
     return ('"$kind" is not a cycle marker', null);
   }
   final note = row['note'];
@@ -734,7 +734,7 @@ Future<(String?, ImportRowFate?)> _cycleRow(
           end.compareTo(date) < 0)) {
     return ('"$end" is not the end of a period', null);
   }
-  if (bleeding.isNotEmpty && !kCycleBleeding.contains(bleeding)) {
+  if (!const {'', kCycleBled, ...kCycleBleeding}.contains(bleeding)) {
     return ('"$bleeding" is not a bleeding level', null);
   }
   // Current exports carry the two notes apart. An older one merged them into
