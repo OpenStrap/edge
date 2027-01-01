@@ -366,7 +366,7 @@ Future<void> setHueRoom(String? id) async {
 // leave a schedule behind.
 Future<void> _hueTail = Future.value();
 
-Future<void> _hueSerial(Future<void> Function() f) {
+Future<T> _hueSerial<T>(Future<T> Function() f) {
   final r = _hueTail.then((_) => f());
   _hueTail = r.then((_) {}, onError: (_) {});
   return r;
@@ -374,15 +374,18 @@ Future<void> _hueSerial(Future<void> Function() f) {
 
 /// Best effort, all of these: a bridge that is off, moved or unpaired must
 /// never get in the way of the alarm or the reminder that called it.
-Future<void> hueSunriseFor(DateTime? wake) => _hueSerial(() async {
+/// False when the bridge did not take it; true with no bridge or room set.
+Future<bool> hueSunriseFor(DateTime? wake) => _hueSerial(() async {
       HueBridge? b;
       try {
         b = await HueBridge.load();
         final room = await hueRoom();
-        if (b == null || room == null) return;
+        if (b == null || room == null) return true;
         wake == null ? await b.clearSunrise() : await b.scheduleSunrise(wake: wake, groupId: room);
+        return true;
       } catch (e) {
         debugPrint('[hue] sunrise: $e');
+        return false;
       } finally {
         b?.close();
       }

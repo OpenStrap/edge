@@ -71,6 +71,10 @@ const String kPolarLoopAutosCursor = 'polar_loop_autos_cursor';
 /// not recording for us.
 const String kPolarLoopRecCursor = 'polar_loop_rec_start';
 
+/// Every recording start of the last days, `second:offset` apart by spaces: the
+/// offset is the minutes east of UTC the device was set to when it began.
+const String kPolarLoopRecOffsetsCursor = 'polar_loop_rec_offsets';
+
 /// The device answered at least once. A connect alone is not a sync.
 const String kPolarLoopHeardNote = 'polar_loop_heard';
 
@@ -154,9 +158,13 @@ class PolarLoopAdapter extends BandAdapter {
   /// [kPolarLoopRecCursor] as the last session left it, or null.
   final int? recordingSince;
 
+  /// [kPolarLoopRecOffsetsCursor] as the last session left it, or null.
+  final String? recordingOffsets;
+
   PolarLoopAdapter({
     this.record = false,
     this.recordingSince,
+    this.recordingOffsets,
     int Function()? nowSeconds,
     this.tzOffsetMinutes = 0,
     this.tzOffsetAt,
@@ -556,12 +564,21 @@ class PolarLoopAdapter extends BandAdapter {
       }
       link.log('polar_loop: recording types $started');
       if (started.isNotEmpty) {
-        yield VendorScalars(const [],
-            cursors: {kPolarLoopRecCursor: '${nowSeconds()}'});
+        final now = nowSeconds();
+        yield VendorScalars(const [], cursors: {
+          kPolarLoopRecCursor: '$now',
+          kPolarLoopRecOffsetsCursor: [
+            // As far back as the folders above are searched, and a day.
+            for (final (at, tz) in _starts)
+              if (now - at < 15 * 86400) '$at:$tz',
+            '$now:$tzOffsetMinutes',
+          ].join(' '),
+        });
       }
     }
 
-    int? shift;
+    // Which clocks the recording we know the start of fits.
+    ({int shift, bool utc, bool local})? clock;
     final unreadable = <int>{};
     for (final dir in dirs) {
       final r = await io.request(pftpGetRequest(dir), what: 'GET $dir');
@@ -584,6 +601,8 @@ class PolarLoopAdapter extends BandAdapter {
         });
       var left = entries.length - files.length;
       int? hrNext;
+      // One per recording: the device keeps the offset it was started under.
+      int? shift;
       for (final f in files) {
         final type = polarRecType(f.name)!;
         final path = '$dir${f.name}';
@@ -605,7 +624,14 @@ class PolarLoopAdapter extends BandAdapter {
             rec.skinTempC.isEmpty) {
           rec = null; // not one frame of it read
         }
-        shift ??= rec == null ? null : _clockShift(rec.startSec);
+        if (rec != null && shift == null) {
+          if (clock == null) {
+            clock = _clockOf(rec.startSec);
+            shift = clock?.shift;
+          } else {
+            shift = _shiftOn(clock, rec.startSec);
+          }
+        }
         if (rec == null || shift == null) {
           // Left on the device, whose own memory bounds what can pile up. One
           // file a type is tried a session, not megabytes of them.
@@ -680,20 +706,57 @@ class PolarLoopAdapter extends BandAdapter {
     // Only now: until every file has been through, the next sync still needs to
     // know when this recording began.
     if (!record) {
-      yield const VendorScalars([], cursors: {kPolarLoopRecCursor: ''});
+      yield const VendorScalars([],
+          cursors: {kPolarLoopRecCursor: '', kPolarLoopRecOffsetsCursor: ''});
     }
   }
 
-  /// Seconds to add to a recording's own clock to get Unix time, or null when
-  /// its start is neither when we started it nor that moment on a local clock.
-  int? _clockShift(int startSec) {
+  /// The recordings we started, each with its offset in minutes.
+  late final List<(int, int)> _starts = [
+    for (final e in (recordingOffsets ?? '').split(' '))
+      if (e.split(':') case [final at, final tz])
+        if ((int.tryParse(at), int.tryParse(tz)) case (final int a, final int t))
+          (a, t),
+  ];
+
+  /// The clock of the recording we started at [recordingSince], and the seconds
+  /// to add to it to get Unix time. Null when its start is neither that moment
+  /// in UTC nor on the local clock of then. Both fit where the offset was 0.
+  ({int shift, bool utc, bool local})? _clockOf(int startSec) {
     final since = recordingSince;
     if (since == null) return null;
-    final tz = tzOffsetMinutes * 60;
-    for (final shift in [0, -tz]) {
-      if ((startSec + shift - since).abs() <= 300) return shift;
+    final at = DateTime.fromMillisecondsSinceEpoch(since * 1000);
+    var min = tzOffsetAt?.call(at) ?? tzOffsetMinutes;
+    for (final (a, t) in _starts) {
+      if (a == since) min = t;
     }
-    return null;
+    final tz = min * 60;
+    final utc = (startSec - since).abs() <= 300;
+    final local = (startSec - tz - since).abs() <= 300;
+    if (!utc && !local) return null;
+    return (shift: utc ? 0 : -tz, utc: utc, local: local);
+  }
+
+  /// The same for an older recording on that [clock]: a local one ran at the
+  /// offset of its own start. Null when it could be either and they differ.
+  int? _shiftOn(({int shift, bool utc, bool local}) clock, int startSec) {
+    if (!clock.local) return 0;
+    // One whose start we noted: the phone may have changed zone since. Starts
+    // under two offsets can read the same, so the closest one, if it is clear.
+    final fits = [
+      for (final (at, tz) in _starts)
+        for (final shift in [-tz * 60, if (clock.utc) 0])
+          if ((startSec + shift - at).abs() <= 300)
+            ((startSec + shift - at).abs(), shift),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (fits.isNotEmpty) {
+      final (gap, shift) = fits.first;
+      return fits.any((f) => f.$2 != shift && f.$1 - gap < 30) ? null : shift;
+    }
+    final w = DateTime.fromMillisecondsSinceEpoch(startSec * 1000, isUtc: true);
+    final tz =
+        _offsetMin(w.year, w.month, w.day, w.hour, w.minute, w.second) * 60;
+    return clock.utc && tz != 0 ? null : -tz;
   }
 
   List<NeutralSample> _recSamples(PolarRecording rec, int shift) {

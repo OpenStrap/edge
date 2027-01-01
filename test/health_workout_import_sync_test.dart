@@ -42,11 +42,19 @@ HealthDataPoint _w(
 /// Stubs the platform channel calls sync() makes so it never leaves Dart:
 /// no route fetch (routesSupported is false for a non-Apple fake here).
 class _FakeHealth extends Health {
-  _FakeHealth(this.points);
+  _FakeHealth(this.points, {this.granted = true});
   final List<HealthDataPoint> points;
+  final bool granted;
 
   @override
   Future<void> configure() async {}
+
+  @override
+  Future<bool?> hasPermissions(
+    List<HealthDataType> types, {
+    List<HealthDataAccess>? permissions,
+  }) async =>
+      granted;
 
   @override
   Future<List<HealthDataPoint>> getHealthDataFromTypes({
@@ -460,6 +468,57 @@ void main() {
       ).sync(now: now);
 
       expect(await LocalDb.importedWorkouts(), isEmpty);
+    });
+
+    test('health connect: only our own exports and no read grant deletes nothing',
+        () async {
+      const app = 'wtf.openstrap.openstrap_edge';
+      PackageInfo.setMockInitialValues(
+        appName: 'OpenStrap',
+        packageName: app,
+        version: '1.0.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      await LocalDb.putImportedWorkouts([
+        row('garmin', DateTime(2026, 8, 1, 9)),
+      ]);
+
+      await HealthWorkoutImporter(
+        health: _FakeHealth(
+          [_w('ours', sourceId: '', sourceName: app)],
+          granted: false,
+        ),
+        isApple: false,
+      ).sync(now: now);
+
+      final stored = await LocalDb.importedWorkouts();
+      expect(stored.map((r) => r['uuid']), ['garmin']);
+    });
+
+    test('apple: a read of only our own exports deletes nothing', () async {
+      // Read access denied: HealthKit still returns what we wrote ourselves.
+      const app = 'wtf.openstrap.openstrap_edge';
+      PackageInfo.setMockInitialValues(
+        appName: 'OpenStrap',
+        packageName: app,
+        version: '1.0.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+      await LocalDb.putImportedWorkouts([
+        row('garmin', DateTime(2026, 8, 1, 9)),
+      ]);
+
+      await HealthWorkoutImporter(
+        health: _FakeHealth([
+          _w('ours', sourceId: app, sourceName: 'OpenStrap'),
+        ]),
+        isApple: true,
+      ).sync(now: now);
+
+      final stored = await LocalDb.importedWorkouts();
+      expect(stored.map((r) => r['uuid']), ['garmin']);
     });
 
     test('an empty read (a denied HealthKit read) deletes nothing', () async {

@@ -1,6 +1,6 @@
-<?xml version="1.0" encoding="utf-8"?><!-- Widget-picker labels/descriptions. -->
+<?xml version="1.0" encoding="utf-8"?><!-- Widget-picker labels/descriptions, and the words the widgets draw. -->
 <resources>
-    <string name="widget_openstrap_label">OpenStrap</string>
+    <string name="widget_openstrap_label" translatable="false">OpenStrap</string>
     <string name="widget_openstrap_description">Recovery, strain and sleep at a glance.</string>
     <string name="widget_vitals_label">Vitals</string>
     <string name="widget_vitals_description">Resting heart rate, HRV and sleep against your usual.</string>
@@ -13,4 +13,14 @@
     <string name="widget_overnight_description">Last night\'s HRV against your own baseline, and resting heart rate.</string>
     <string name="widget_hrv_label">HRV</string>
     <string name="widget_rhr_label">RESTING HR</string>
+    <string name="widget_recovery_label">RECOVERY</string>
+    <string name="widget_strain_label">STRAIN</string>
+    <string name="widget_sleep_efficient">%1$d%% efficient</string>
+    <string name="widget_not_measured">Not measured</string>
+    <string name="widget_hrv_base">base %1$d ms</string>
+    <string name="widget_band">Band</string>
+    <string name="widget_battery_never">Not connected yet</string>
+    <string name="widget_battery_last_known">last known</string>
+    <string name="widget_nodata_title">No recent data</string>
+    <string name="widget_nodata_body">Open OpenStrap and sync your band.</string>
 </resources>

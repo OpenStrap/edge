@@ -7,8 +7,21 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/live_sleep_policy.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/screens/sleep_live_tap.dart';
+
+/// The wake tap stores the night without a database.
+class _SavingApp extends AppState {
+  _SavingApp() : super.forTesting();
+  @override
+  Future<LiveSleepResult?> endSleepLive(
+      [DateTime? now, (int, int)? replacing]) async {
+    final start = sleepLiveStart!;
+    cancelSleepLive();
+    return LiveSleepPolicy.resolve(start, start + 8 * 3600);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -68,6 +81,45 @@ void main() {
     await t.pumpAndSettle();
     expect(app.sleepLiveStart, isNull);
     expect(find.text('Going to bed'), findsOneWidget);
+  });
+
+  testWidgets('"Saved" on Home ends by itself, and with the next bedtime',
+      (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    final app = _SavingApp();
+    addTearDown(app.dispose);
+    await t.pumpWidget(ChangeNotifierProvider<AppState>.value(
+      value: app,
+      child: MaterialApp(
+        home: Scaffold(
+          body: SleepLiveTap(
+              onlyInBed: true, onSaved: () {}, onTooLong: (_) {}),
+        ),
+      ),
+    ));
+    Future<void> sleepAndWake() async {
+      await app.startSleepLive();
+      await t.pump();
+      await t.tap(find.text('I’m awake'));
+      await t.pump();
+      await t.pump();
+      expect(find.textContaining('Saved.'), findsOneWidget);
+    }
+
+    await sleepAndWake();
+    await t.pump(const Duration(minutes: 2));
+    expect(find.textContaining('Saved.'), findsNothing);
+
+    await sleepAndWake();
+    // The Sleep tab's own button starts the next night.
+    await app.startSleepLive();
+    await t.pump();
+    expect(find.text('In bed since'), findsOneWidget);
+    expect(find.textContaining('Saved.'), findsNothing);
+    app.cancelSleepLive();
+    await t.pump();
+    expect(find.textContaining('Saved.'), findsNothing);
   });
 
   testWidgets('the too-long note goes with the start it was about', (t) async {

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 
 import 'support/app_state_derive_harness.dart';
 
@@ -23,5 +24,21 @@ void main() {
     app.dispose();
     await app.refreshSensors();
     expect(LocalDb.deviceRowChanged.hasListener, before);
+  });
+
+  test('a refresh that began before a reset does not restore the old rows',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    addTearDown(ResetGate.resetForTest);
+    await LocalDb.upsertDevice(
+        id: 'ring', adapterId: 'oura', remoteId: 'r', label: 'Ring');
+    final stale = app.refreshSensors();
+    ResetGate.enter();
+    ResetGate.leave();
+    await stale;
+    expect(app.sensors, isEmpty);
+    await app.refreshSensors();
+    expect(app.sensors.single['id'], 'ring');
   });
 }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">恢复、消耗和睡眠，一目了然。</string>
+    <string name="widget_vitals_label">生命体征</string>
+    <string name="widget_vitals_description">静息心率、HRV 和睡眠，与你的平常相比。</string>
+    <string name="widget_battery_label">手环电量</string>
+    <string name="widget_battery_description">手环电量，一目了然。</string>
+    <string name="widget_sleep_label">睡眠</string>
+    <string name="widget_sleep_picker_label">昨晚</string>
+    <string name="widget_sleep_description">你睡了多久，对比应用学到的睡眠需求。</string>
+    <string name="widget_overnight_label">整夜</string>
+    <string name="widget_overnight_description">昨晚的 HRV 与你自己的基线对比，以及静息心率。</string>
+    <string name="widget_hrv_label">HRV</string>
+    <string name="widget_rhr_label">静息心率</string>
+    <string name="widget_recovery_label">恢复</string>
+    <string name="widget_strain_label">消耗</string>
+    <string name="widget_sleep_efficient">效率 %1$d%%</string>
+    <string name="widget_not_measured">未测量</string>
+    <string name="widget_hrv_base">基线 %1$d ms</string>
+    <string name="widget_band">手环</string>
+    <string name="widget_battery_never">尚未连接</string>
+    <string name="widget_battery_last_known">最后已知</string>
+    <string name="widget_nodata_title">暂无最新数据</string>
+    <string name="widget_nodata_body">打开 OpenStrap 并同步你的手环。</string>
+</resources>

@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/state/app_state.dart';
@@ -134,4 +135,19 @@ void main() {
     expect(repo.writes, [1.0, null]);
     expect(check('Mark done'), findsOneWidget);
   }, timeout: const Timeout(Duration(seconds: 60)));
+
+  // The clock cannot be moved here; a new key is what makes the Cycle page
+  // read again once the day changes.
+  testWidgets('the Cycle page belongs to the day it was opened on', (t) async {
+    final app = _App()..repo = _Repo();
+    addTearDown(app.dispose);
+    await t.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: ChangeNotifierProvider<AppState>.value(
+        value: app,
+        child: const Scaffold(body: WellnessScreen(tab: WellnessScreen.cycleTab)),
+      ),
+    ));
+    expect(t.widget(find.byType(CycleTab)).key, ValueKey(todayLabel()));
+  });
 }

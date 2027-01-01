@@ -584,6 +584,9 @@ enum _HpsTerminalKind {
   /// burst, so without ending the task the band re-offers the marker every
   /// ~2.5 s indefinitely and the idle watchdog never gets to fire.
   noDurableProgress,
+
+  /// The phone keeps failing to store the burst (storage full).
+  commitFailed,
 }
 
 class _HpsTerminal {
@@ -1559,6 +1562,10 @@ class BleEngine {
   /// cancel it.
   int _osArmSeq = 0;
 
+  /// The wait on the current arm and the band it is for, so a direct connect
+  /// that fails (and cancels the pending connect on its way out) can end it.
+  ({String remoteId, Completer<bool> done})? _osWait;
+
   /// Upper bounds on the two platform calls made under the op lock. They are
   /// chained on one queue, so a call that never returns would hold every later
   /// transport operation behind it, reconnects included.
@@ -1651,6 +1658,7 @@ class BleEngine {
     _log('OS autoConnect armed for $remoteId — waiting (max '
         '${wait.inMinutes} min) for the band to reappear.');
     final done = Completer<bool>();
+    _osWait = (remoteId: remoteId, done: done);
     final sub = device.connectionState.listen((s) {
       if (s == BluetoothConnectionState.connected && !done.isCompleted) {
         done.complete(true);
@@ -1665,6 +1673,7 @@ class BleEngine {
       if (!done.isCompleted) done.complete(false);
     });
     final ok = await done.future;
+    if (identical(_osWait?.done, done)) _osWait = null;
     await sub.cancel();
     poll.cancel();
     deadline.cancel();
@@ -1685,8 +1694,8 @@ class BleEngine {
       _log(cancelled
           ? 'OS autoConnect window ended without a link after ${waited}s '
               '— cancelled.'
-          : 'OS autoConnect window of a superseded loop ended after '
-              '${waited}s — a newer arm is live, not cancelling it.');
+          : 'OS autoConnect window ended after ${waited}s — its arm was '
+              'already cancelled or replaced, nothing to cancel.');
     } else {
       _log('OS autoConnect completed — running the normal setup path.');
     }
@@ -2801,6 +2810,19 @@ class BleEngine {
 
   bool get offloadActive => _offloadActive;
 
+  /// The last history task on this link ran to HISTORY_COMPLETE so recently
+  /// that [requestForegroundSync] is floored: refused because there is nothing
+  /// to do, not because the band could not be asked.
+  bool get foregroundSyncJustCompleted {
+    final d = _drain;
+    return d != null &&
+        !_offloadActive &&
+        d._complete &&
+        !d._taskTerminal &&
+        !BackfillPolicy.shouldRun(BackfillTrigger.foreground, _wallSecs(),
+            _lastBackfillAt, _emptyStreak);
+  }
+
   /// True once this connection's history hit the terminal `Stuck` boundary
   ///: a burst failed validation
   /// [kBurstValidationAttemptLimit] times and the abort went out. Nothing may
@@ -2960,6 +2982,7 @@ class BleEngine {
         blocker: _blocker,
         autoReconnectPaused: state.autoReconnectPaused,
         needsRepairGuide: state.needsRepairGuide,
+        syncSaveFailed: state.syncSaveFailed,
         syncChunkQuarantined: state.syncChunkQuarantined,
         strapNeedsReboot: state.strapNeedsReboot,
         syncClockLost: state.syncClockLost,
@@ -3048,7 +3071,9 @@ class BleEngine {
     // Any prior session is dead to us now — tear it down before a new one.
     await _teardownSession(intentional: true);
     try {
-      return await _doConnect(device, generationHint: generationHint);
+      final ok = await _doConnect(device, generationHint: generationHint);
+      if (!ok) _endOsWait(device.remoteId.str);
+      return ok;
     } catch (e) {
       // _doConnect guards its own known failure modes, but anything thrown
       // OUTSIDE those guards (e.g. the connectionState subscription setup, which
@@ -3059,9 +3084,23 @@ class BleEngine {
       // one failure exit.
       _log('connect failed (unhandled): $e');
       await _failConnect();
+      _endOsWait(device.remoteId.str);
       return false;
     }
   });
+
+  /// A failed direct connect disconnects the device, which also drops an armed
+  /// OS pending connect for it. End the wait on that arm so the reconnect loop
+  /// arms again now, not when the window runs out. The arm is spent, so the
+  /// wait must not send a disconnect of its own: it could hit a newer link.
+  void _endOsWait(String remoteId) {
+    final wait = _osWait;
+    if (wait == null || wait.remoteId != remoteId || wait.done.isCompleted) {
+      return;
+    }
+    _osArmSeq++;
+    wait.done.complete(false);
+  }
 
   /// Common exit for every failed-connect path: tear the half-built session
   /// down, drop to `idle`, AND RELEASE THE BAND CLAIM.
@@ -3134,6 +3173,11 @@ class BleEngine {
       // silently forever against a stack that will never answer.
       final blocker = classifyBleBlocker(error: e);
       if (blocker != null) _noteBlocker(blocker);
+      if (e is FlutterBluePlusException &&
+          isPeerPairingRemoved(
+              apple: e.platform == ErrorPlatform.apple, code: e.code)) {
+        _recordBondRefusal();
+      }
       _log('connect failed: $e');
       await _failConnect();
       return false;
@@ -3976,7 +4020,7 @@ class BleEngine {
         await _failConnect();
         return false;
       }
-      _log('[BOOT gen5] Android native name present ("$name").');
+      _log('[BOOT gen5] Android native name present.');
     }
     // Family refinement: a recognized discriminator refines the stored type;
     // an unrecognized/null mapping is NOT by itself a rejection.
@@ -4993,6 +5037,11 @@ class BleEngine {
       _feedReconnectDetectors(
         timedOut: isTimeoutDisconnect(reason?.description),
       );
+      if (isPeerPairingRemoved(
+          apple: reason?.platform == ErrorPlatform.apple,
+          code: reason?.code)) {
+        _recordBondRefusal();
+      }
       _log('Link down (reason=${reason?.description ?? "unknown"}).');
     }
     // The caller (AppState) listens for the 'disconnected' phase to drive its
@@ -6591,6 +6640,9 @@ class BleEngine {
           state.batteryPct = h.batteryPct!.toDouble();
           _batterySession = _session;
         }
+        // This reading is live. The time of an earlier event is not its time,
+        // and would make a band off the charger read as a stale report of it.
+        if (!h.charging || state.charging != true) state.chargingTs = null;
         state.charging = h.charging;
         state.wristOn = h.wristOn;
         _chargingMark = _wristMark = _nowSec();
@@ -6598,7 +6650,7 @@ class BleEngine {
         state.firmware = h.firmwareVersion;
         onState(state);
         unawaited(LocalDb.noteBandFirmware(h.firmwareVersion));
-        _log('[HELLO gen5] serial=${h.serial} fw=${h.firmwareVersion} '
+        _log('[HELLO gen5] fw=${h.firmwareVersion} '
             'battery=${h.batteryPct}% charging=${h.charging} '
             'wrist=${h.wristOn} whoop5=${h.isWhoop5}');
       } else {
@@ -7336,15 +7388,14 @@ class BleEngine {
     required int droppedThisBurst,
   }) async {
     // Store what did arrive, without the token.
-    final durable = await d.commit(null);
-    if (!durable) {
-      _log('[SYNC] short-count burst ALSO failed to commit — bouncing the '
-          'link so the next session retries from a clean batch.');
-      if (!_sessionIsStale(session)) {
-        _bounceLink();
-      }
+    final stored = await d.flushCounted();
+    if (stored == null) {
+      _log('[SYNC] short-count burst ALSO failed to commit — nothing ACKed.');
+      await _onCommitFailed(d, session);
       return;
     }
+    // Nothing buffered means nothing was written: no proof storage is back.
+    if (stored > 0) _noteCommitSaved();
     if (_sessionIsStale(session)) return;
     // The task ended while the commit was parked — this continuation may not
     // send a result or an abort on behalf of a task that is over.
@@ -7452,6 +7503,50 @@ class BleEngine {
         ));
   }
 
+  /// Durable commits that failed in a row. Lives across reconnects: each
+  /// bounce starts a new session, so a per-session count would never grow.
+  int _commitFailures = 0;
+  static const int _maxCommitFailureBounces = 2;
+
+  /// A burst could not be stored. Never ACKed, so the band still holds it.
+  ///
+  /// The first failures bounce the link rather than retry in place: a commit
+  /// that failed on a large batch (the observed production OOM inside
+  /// commitSyncBatch) only gets bigger if we keep appending to the same
+  /// buffer. A reconnect drops the buffer, and the band re-delivers from its
+  /// un-advanced cursor.
+  ///
+  /// When it keeps failing (phone storage full) that was an endless reconnect
+  /// and re-flood every ~2 s. So drop the buffer and end the history task on
+  /// the live link instead, and say so: the next scheduled sync tries again.
+  Future<void> _onCommitFailed(DrainController d, _Session session) async {
+    if (_sessionIsStale(session)) return;
+    _commitFailures++;
+    if (_commitFailures <= _maxCommitFailureBounces) {
+      _bounceLink();
+      return;
+    }
+    _log('[SYNC] $_commitFailures commits failed in a row — not bouncing '
+        'again; the next scheduled sync retries.');
+    d.discardOpenChunk();
+    if (!state.syncSaveFailed) {
+      state.syncSaveFailed = true;
+      onState(state);
+    }
+    await _endHistoryTaskWithAbort(
+      session: session,
+      kind: _HpsTerminalKind.commitFailed,
+      reason: 'durable_commit_failed',
+    );
+  }
+
+  void _noteCommitSaved() {
+    _commitFailures = 0;
+    if (!state.syncSaveFailed) return;
+    state.syncSaveFailed = false;
+    onState(state);
+  }
+
   Future<void> _refuseHistoryEndTrim(
     TrimAckVerdict verdict, {
     required DrainController d,
@@ -7522,8 +7617,7 @@ class BleEngine {
         // path where records existed nowhere, permanently and silently.
         _log(
           '[SYNC] DURABLE COMMIT FAILED for token=$tokenHex — NOT ACKing (the '
-          'band must keep this chunk). Records were re-buffered; bouncing the '
-          'link so the next session retries the commit from a clean batch.',
+          'band must keep this chunk).',
         );
         await _bestEffortLedgerWrite(() => LocalDb.upsertSyncLedgerEntry(
           chunkId: 'batch:$tokenHex',
@@ -7532,13 +7626,7 @@ class BleEngine {
           lastError: 'durable_commit_failed',
           metaPatch: {'batch_id': batchId, 'records': d.records},
         ));
-        // Bounce rather than retry in place: a commit that failed on a large
-        // batch (the observed production OOM inside commitSyncBatch) only gets
-        // bigger if we keep appending to the same buffer. A reconnect drops
-        // the buffer, and the band re-delivers from its un-advanced cursor.
-        if (!_sessionIsStale(session)) {
-          _bounceLink();
-        }
+        await _onCommitFailed(d, session);
         return;
       case TrimAckVerdict.blockedNoDurableProgress:
         // Gate rejected every historical sample this burst and nothing was
@@ -8013,6 +8101,7 @@ class BleEngine {
       // re-delivers the chunk. Echo the 8-byte slice the band acks verbatim —
       // a mangled echo is the "Groundhog Day" re-flood bug.
       final durable = await d.commit(m.token); // raw+samples+cursor, atomic
+      if (durable) _noteCommitSaved();
       // The task ended while the commit was parked (idle-watchdog abort above
       // all): the rows are durable — that is never undone — but this
       // continuation may not ACK for a task that is over. The band was told to
@@ -8371,7 +8460,8 @@ class BleEngine {
     // same reason.
     if (_emptySync.recordCompletedSync(
       bankedSensorRecords: banked,
-      consoleOnly: !banked,
+      // Off the wrist the band records nothing, so an empty offload is normal.
+      consoleOnly: !banked && state.wristOn != false,
     )) {
       state.syncClockLost = true;
       onState(state);
@@ -9302,7 +9392,8 @@ class BleEngine {
 
   /// Rename the strap. Payload: [0x01][name length u8][ASCII name bytes][u32 0].
   /// Same body on both generations; only the opcode differs.
-  Future<void> setStrapName(String name) async {
+  /// Returns whether the write reached the band.
+  Future<bool> setStrapName(String name) async {
     // Cap at 20 ASCII chars (matches the reference + the GET decoder's length
     // assumption); the length byte then always stays < 0x20.
     final ascii = name.codeUnits
@@ -9310,11 +9401,12 @@ class BleEngine {
         .take(20)
         .toList();
     final payload = <int>[0x01, ascii.length, ...ascii, 0, 0, 0, 0];
-    await _send(
+    final ok = await _send(
       (_session?.entry ?? kWhoopGen4).commands.setAdvertisingName,
       payload,
     );
-    _log('SET_ADVERTISING_NAME → "$name"');
+    if (ok) _log('SET_ADVERTISING_NAME → "$name"');
+    return ok;
   }
 
   /// True when the active connection is a WHOOP strap (Gen4 or Gen5/MG).

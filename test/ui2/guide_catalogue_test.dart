@@ -4,7 +4,7 @@
 // none of the shipped guides has a WHOOP 4 / WHOOP 5 split (see the per-guide tests); the shipped catalogue is pinned separately.
 import 'package:flutter_test/flutter_test.dart'; import 'package:flutter/widgets.dart' show Locale;
 import 'package:openstrap_edge/l10n/app_localizations.dart'; import 'package:openstrap_edge/sync/paired_device.dart';
-import 'package:openstrap_edge/ui2/guides/guide.dart'; import 'package:openstrap_edge/ui2/guides/guide_target.dart'; import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart'; import '../support/guide_text.dart';
+import 'package:openstrap_edge/ui2/guides/guide.dart'; import 'package:openstrap_edge/ui2/guides/guide_target.dart'; import 'package:openstrap_edge/ui2/guides/guide_catalogue.dart'; import 'package:openstrap_edge/state/prefs.dart'; import 'package:openstrap_edge/state/vitals_only.dart'; import 'package:shared_preferences/shared_preferences.dart'; import '../support/guide_text.dart';
 // why: main rejects empty variants; band-filter fixtures need a runnable step.
 Guide _guide(String id, List<Set<BandGeneration>> variants) => Guide( id: id, title: fnText((_) => 'Title $id'), start: GuideStart.today,
       variants: [for (final d in variants) GuideVariant(devices: d, steps: [GuideStep(id: 'only', target: GuideTarget.label(fnText((_) => 'Target')), anchor: GuideTarget.label(fnText((_) => 'Target')), action: GuideAction.tap, caption: fnText((_) => 'Caption'))])], );
@@ -60,6 +60,21 @@ void main() { group('helpGroups', () { final entries = [ GuideEntry(GuideTopic.a
     test('every guide has at most one missing-target footer', () {
       // why: "the" footer behind the link must be unambiguous.
       for (final e in kGuideCatalogue) { expect(e.guide.footers.where((f) => f.kind == GuideFooterKind.missingTarget).length, lessThanOrEqualTo(1), reason: e.guide.id); } }); });
+  test('log a past workout says nothing about a score while Vitals only is on', () async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    Guide guide() => kGuideCatalogue.firstWhere((e) => e.guide.id == 'log-past-workout').guide;
+    expect(guide().doneFooters, hasLength(1));
+    VitalsOnlyMode.instance.set(true);
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    expect(guide().doneFooters, isEmpty);
+    expect(guide().missingTargetHelp, isNotNull);
+  });
+  test('the alarm guide\'s missing-row help covers an older night, not only an unpaired band', () {
+    // why: the Alarm row is drawn on the latest night only; a paired user on an older night was told to pair.
+    final help = kGuideCatalogue.firstWhere((e) => e.guide.id == 'alarm-schedule').guide.missingTargetHelp!;
+    expect(help.body.of(lookupAppLocalizations(const Locale('en'))), contains('older night'));
+  });
   group('bandGenerationOf', () { test('gen4 and gen5 map; anything else is unknown, never guessed', () {
       // why: PairedDevice.generation is null until a link has identified the band, and holds only 'gen4' / 'gen5' (paired_device.dart:60). Guessing
       // WHOOP 4 would show a WHOOP 5 owner the wrong steps.

@@ -993,8 +993,9 @@ void main() {
     });
 
 
-    test('a restore cut off after the parent resumes and brings the segments',
-        () async {
+    for (final finalized in [false, true]) {
+    test('a restore cut off after the parent resumes and brings the segments '
+        '(finalized: $finalized)', () async {
       final db = await freshDb('tri_resume_source.db');
       final now = DateTime.now();
       final nowSec = now.millisecondsSinceEpoch ~/ 1000;
@@ -1022,6 +1023,11 @@ void main() {
         ts: nowSec - 60,
         boundarySource: 'gesture',
       );
+      if (finalized) {
+        await db.update('triathlon_session',
+            {'status': 'abandoned', 'finalized_at': nowSec * 1000},
+            where: 'id = ?', whereArgs: ['tri_resume_1']);
+      }
       final path = await LocalDb.exportDaysDb({dayLabelOf(now)});
 
       await LocalDb.close();
@@ -1050,6 +1056,7 @@ void main() {
       await File(path).delete();
       await LocalDb.close();
     });
+    }
 
     test('retention keeps the taps of a race that is still armed or active',
         () async {

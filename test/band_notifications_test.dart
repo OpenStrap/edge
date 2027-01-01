@@ -14,6 +14,7 @@ import 'package:notification_listener_service/notification_event.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/notify/notification_relay.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 import 'package:openstrap_edge/ui2/profile/band_notifications.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 
@@ -185,6 +186,16 @@ void main() {
       relay.debugOnNotification(post('com.whatsapp'));
       await Future<void>.delayed(Duration.zero);
       expect(buzzes, 0);
+    });
+
+    test('a post during a data reset is not noted', () async {
+      final relay =
+          NotificationRelay(buzz: () async {}, isConnected: () => true);
+      addTearDown(ResetGate.resetForTest);
+      ResetGate.enter();
+      relay.debugOnNotification(post('com.whatsapp'));
+      expect(relay.seenPackages, isEmpty);
+      ResetGate.leave();
     });
 
     test('outside quiet hours it still buzzes', () async {

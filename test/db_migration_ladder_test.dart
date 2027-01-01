@@ -1681,6 +1681,28 @@ void main() {
     },
   );
 
+  test('v67 adds sessions.pauses_json, null on a session from before it',
+      () async {
+    const name = 'migrate_v67_session_pauses_test.db';
+    created.add(name);
+    await _seedOldDb(name, 50, _v5DerivedDdl);
+    expect(await _openThroughLocalDb(name), LocalDb.schemaVersion);
+    await LocalDb.putSession({
+      'id': 'old',
+      'start_ts': 1782000000,
+      'end_ts': 1782003600,
+      'type': 'run',
+      'status': 'done',
+      'source': 'manual',
+      'created_at': 1782000000000,
+    });
+    final row = (await LocalDb.session('old'))!;
+    expect(row.containsKey('pauses_json'), isTrue);
+    expect(row['pauses_json'], isNull);
+    final health = await LocalDb.schemaHealth();
+    expect(health['ok'], isTrue, reason: '$health');
+  });
+
   test('v64 drops stale skinTempRaw coverage built from @68', () async {
     const name = 'migrate_v64_skin_temp_coverage_test.db';
     created.add(name);

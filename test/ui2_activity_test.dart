@@ -634,6 +634,9 @@ void main() {
       expect(oneRepMax(LoggedSet('pull_up', 5, loadKg: 20, at: _start)), isNull,
           reason: 'the belt is not the whole load, and the body is not known');
       expect(oneRepMax(null), isNull);
+      expect(oneRepMax(LoggedSet('leg_press', 30, loadKg: 100, at: _start)),
+          isNull,
+          reason: 'the equation does not hold for a set of thirty');
     });
 
   });
@@ -2229,6 +2232,68 @@ void main() {
       expect(handed!.rounds.first.workSec, 2);
     });
 
+    testWidgets('a run finished during a rest keeps that round',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+
+      final a = activityByName('running')!;
+      LiveDraft.begin(a, workSec: 2, restSec: 30, rounds: 1);
+      ActivityResult? handed;
+      await tester.pumpWidget(_frame(
+          liveFor(a,
+              weightKg: 72.4,
+              host: ActivityHost(onFinish: (draft) async {
+                handed = draft;
+                return draft;
+              })),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+
+      expect(handed!.rounds.single.workSec, 2);
+      expect(handed!.rounds.single.restSec, lessThan(30));
+    });
+
+    testWidgets('a run whose recorder never got a fix finishes with no '
+        'distance, not 0 km', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+
+      ActivityResult? handed;
+      await tester.pumpWidget(_frame(
+          liveFor(activityByName('running')!,
+              weightKg: 72.4,
+              host: ActivityHost(
+                  feed: () => const LiveFeed(distanceKm: 0, gpsActive: true),
+                  onFinish: (draft) async {
+                    handed = draft;
+                    return draft;
+                  })),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+      expect(find.textContaining('0.00'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Finish session'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+
+      expect(handed!.distanceKm, isNull);
+    });
+
     testWidgets('a failed save keeps the draft until a retry lands',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2400 * 3);
@@ -2783,6 +2848,25 @@ void main() {
       await ctrl.close();
     });
 
+    test('a route over the antimeridian keeps its shape', () async {
+      final ctrl = StreamController<GpsSample>();
+      final t = RouteTracker(sink: (_) async {}, batchSize: 100);
+      t.start(ctrl.stream);
+      // Due east in equal steps, over the line after the second fix.
+      const lngs = [179.9997, 179.9999, -179.9999, -179.9997];
+      for (var i = 0; i < lngs.length; i++) {
+        ctrl.add(GpsSample(lat: 0, lng: lngs[i], tsMs: i * 5000));
+      }
+      await pumpEventQueue();
+      final xs = [for (final o in routeFeedOf(t).route) o.dx];
+      expect(xs, hasLength(4));
+      for (var i = 0; i < 4; i++) {
+        expect(xs[i], closeTo(i / 3, .001));
+      }
+      await t.stop();
+      await ctrl.close();
+    });
+
     group('live map', () {
       final m = haversineMeters(1, 0, 0, 0);
       final pts = [
@@ -3134,6 +3218,47 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('metres walked while paused stay out of the headline pace',
+        (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 2600 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      addTearDown(LiveDraft.clear);
+      final a = activityByName('running')!;
+      final start = DateTime.now().subtract(const Duration(minutes: 20));
+      final t0 = start.millisecondsSinceEpoch;
+      // 2 km in 12 min, then 500 m walked in an 8 min pause.
+      final m = haversineMeters(1, 0, 0, 0);
+      final pts = [
+        for (var i = 0; i <= 72; i++)
+          RoutePoint(
+              seq: i, tsMs: t0 + i * 10000, lat: i * 2000 / 72 / m, lng: 0),
+        for (var i = 1; i <= 47; i++)
+          RoutePoint(
+              seq: 72 + i,
+              tsMs: t0 + 720000 + i * 10000,
+              lat: (2000 + i * 500 / 47) / m,
+              lng: 0),
+      ];
+      LiveDraft.begin(a, startedAt: start).pausedAt =
+          start.add(const Duration(minutes: 12));
+      await tester.pumpWidget(_frame(
+          LiveMeasured(a,
+              feed: () => LiveFeed(
+                    bandConnected: true,
+                    gpsActive: true,
+                    distanceKm: 2.5,
+                    points: pts,
+                  )),
+          Brightness.light,
+          1.0));
+      await tester.pump();
+      expect(find.textContaining('2.50', findRichText: true), findsWidgets);
+      expect(find.textContaining('6:00', findRichText: true), findsWidgets);
+      expect(find.textContaining('4:48', findRichText: true), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('the gap before the tiles exists only with tiles',
         (tester) async {
       tester.view.physicalSize = const Size(390 * 3, 2200 * 3);
@@ -3370,9 +3495,10 @@ void main() {
       }
       await finger.up();
       await tester.pumpAndSettle();
-      expect(find.text('12'), findsOneWidget);
+      // One step as the hold starts, then one per tick.
+      expect(find.text('13'), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('12'), findsOneWidget);
+      expect(find.text('13'), findsOneWidget);
     });
 
     test('a stored 0 kg on a bodyweight lift is a bodyweight set', () {
@@ -3774,6 +3900,17 @@ void main() {
       expect(find.textContaining('MET and your weight'), findsNothing);
       // A figure needs no method note under it.
       expect(find.textContaining('Estimated from your'), findsNothing);
+
+      // The same session with no weight set: the figure is there, so nothing
+      // says it needs one.
+      await tester.pumpWidget(_frame(
+          ActivitySummary(ActivityResult(general,
+              start: base.start, duration: base.duration, calories: 402)),
+          Brightness.light,
+          1.0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('402'), findsWidgets);
+      expect(find.textContaining('Calories need your weight'), findsNothing);
 
       // WITHOUT calories: the missing-anchors explanation is the one that
       // applies, and it is about heart rate, not about a MET either.

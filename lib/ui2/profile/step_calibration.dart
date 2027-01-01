@@ -295,10 +295,12 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
     // whatever the last tick happened to see — and so it is taken while the
     // wearer is still standing there, which is the difference between a measured
     // reference and a refused routine.
+    var phoneRead = true;
     if (s.category.referenceIsPhone) {
       // Android delivers step counts in batches up to a minute late; without a
       // flush the last stretch of the routine is missing from its reference.
-      if (!await _finalPhoneRead(s)) s.clearPhoneSteps();
+      phoneRead = await _finalPhoneRead(s);
+      if (!phoneRead) s.clearPhoneSteps();
     }
     // §4.5: `context` may not be used after an await without this.
     if (!mounted) return;
@@ -321,7 +323,13 @@ class _StepCalibrationScreenState extends State<StepCalibrationScreen> {
       setState(() {
         _busy = false;
         _session = null;
-        _outcome = _describeRefusal(out.refusal!, l);
+        // A failed read is not a phone that counted nothing.
+        _outcome = !phoneRead &&
+                out.refusal == StepRunRejection.noReferenceSteps
+            ? l?.stepCalPhoneNotReady ??
+                'Your phone\u2019s step counter did not answer. Try again in a '
+                    'moment.'
+            : _describeRefusal(out.refusal!, l);
       });
       return;
     }

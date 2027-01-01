@@ -359,6 +359,14 @@ void main() {
         ),
       );
       expect(_allText(t), contains('two minutes'));
+      await _pump(
+        t,
+        _body(
+          const EcgCaptureState(phase: EcgCapturePhase.failed, reason: 'save'),
+        ),
+      );
+      expect(_allText(t), contains('Could not save'));
+      expect(_allText(t), isNot(contains('did not accept')));
     });
 
     testWidgets('incompatible, disconnected and busy are status cards', (

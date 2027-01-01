@@ -25,11 +25,6 @@ import 'exercise_figure.dart';
 import 'exercise_icon.dart';
 import 'summary.dart';
 
-/// Rep-based 1RM equations hold up to about ten reps and drift apart above it
-/// (LeSuer et al. 1997, J Strength Cond Res 11(4):211-213), so a set of thirty
-/// never sets a 1RM record.
-const kOneRepMaxReps = 10;
-
 /// How many sessions a chart draws. The records and the list under it cover
 /// all of them.
 const kProgressChartSessions = 30;
