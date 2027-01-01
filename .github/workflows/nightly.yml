@@ -24,12 +24,14 @@ jobs:
       actions: read   # the result of the test workflow
     outputs:
       changed: ${{ steps.compare.outputs.changed }}
+      previous: ${{ steps.compare.outputs.previous }}
       tests: ${{ steps.tests.outputs.conclusion }}
     steps:
       - name: Has main moved since the last nightly
         id: compare
         run: |
           published=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/tags/nightly)
+          echo "previous=${published%%[[:space:]]*}" >> "$GITHUB_OUTPUT"
           if [ "${published%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
             echo "Nightly is already at $GITHUB_SHA."
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -132,13 +134,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          PREVIOUS: ${{ needs.check.outputs.previous }}
         run: |
           set -euo pipefail
           apk="$RUNNER_TEMP/openstrap-edge-nightly-arm64-v8a.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           title="Nightly $(date -u +%F)"
+          changes=""
+          if [ -n "$PREVIOUS" ]; then
+            changes="[Changes since the previous nightly]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$PREVIOUS...$GITHUB_SHA)."
+          fi
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
-          Automatic Android build of main at $GITHUB_SHA. For testing, not a finished release.
+          Automatic Android build of main at $GITHUB_SHA. For testing, not a finished release. $changes
 
           **Export the full database before you install it** (Settings, Data & storage). A nightly can upgrade the app's database, and going back to an older release after that is not safe.
 
