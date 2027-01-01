@@ -273,6 +273,32 @@ void main() {
     expect(secs, isEmpty);
   });
 
+  test('a clock correction does not delete beats the batch before wrote',
+      () async {
+    const syncUnix = 1782043215;
+    await _run([
+      [
+        _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix)),
+        irBeats(1010),
+        irBeats(1079), // second +7
+        _summary(3, 1),
+      ],
+      [
+        // Two seconds back: +6 and +8, either side of it.
+        _event(kOuraEvtTimeSync, 1100, _syncBody(syncUnix + 8)),
+        irBeats(1080),
+        irBeats(1100),
+        _summary(4, 0),
+      ],
+    ]);
+    final db = await LocalDb.instance;
+    final secs = {
+      for (final r in await db.query('decoded_rr'))
+        (r['ts_ms'] as int) ~/ 1000 - syncUnix
+    };
+    expect(secs, containsAll([1, 6, 7, 8]));
+  });
+
   test('a ring is asked for its whole history once more, and only once',
       () async {
     const id = 'ring-reread';

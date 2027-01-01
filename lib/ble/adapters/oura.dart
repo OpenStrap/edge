@@ -222,8 +222,9 @@ class OuraAdapter extends BandAdapter {
   /// First and last beat event of each batch, for [SampleBatch.beatSpans].
   final List<(int fromDs, int toDs)> _heldBeatSpans = [];
 
-  /// The last second the span before reached. A batch that starts in it must
-  /// leave it alone: the batch before just wrote beats there. Null before the
+  /// The last second any span before reached. A batch that starts at or before
+  /// it (a clock correction can move one back) must leave those seconds alone:
+  /// the batches before just wrote beats there. Null before the
   /// first one, whose first second the sync before may have written.
   int? _beatSpanEnd;
   final List<(int ds, String key, num value, String unit)> _heldValues = [];
@@ -650,9 +651,10 @@ class OuraAdapter extends BandAdapter {
       for (final (fromDs, toDs) in _heldBeatSpans) {
         var from = _secondOf(a, fromDs);
         final to = _secondOf(a, toDs);
-        if (_beatSpanEnd == null || from == _beatSpanEnd) from++;
+        final end = _beatSpanEnd ?? from;
+        if (from <= end) from = end + 1;
         if (from <= to) spans.add((from, to));
-        _beatSpanEnd = to;
+        _beatSpanEnd = to > end ? to : end;
       }
       _heldBeatSpans.clear();
     }
