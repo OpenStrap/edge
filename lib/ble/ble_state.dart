@@ -13,7 +13,11 @@ import 'dart:math';
 
 // Pure byte-layer package (zero deps, no I/O) — purity of this file holds.
 import 'package:openstrap_protocol/openstrap_protocol.dart'
-    show alarmRev1Payload, alarmSetEventEpoch, setAlarmReplyEchoEpoch;
+    show
+        Gen5HelloInfo,
+        alarmRev1Payload,
+        alarmSetEventEpoch,
+        setAlarmReplyEchoEpoch;
 
 import '../sync/sync_policy.dart'
     show
@@ -346,6 +350,7 @@ BandStatus bandStatusFor({
   bool syncClockLost = false,
   int bondRefusals = 0,
   String? bandFirmware,
+  bool? dataLocked,
   bool liveHrRecent = false,
 }) {
   const repairFix = 'Forget the band in the phone’s Bluetooth settings, '
@@ -435,6 +440,8 @@ BandStatus bandStatusFor({
   // The absence of live HR proves nothing (the stream only runs on demand).
   if ((strapNeedsReboot || syncClockLost) &&
       !liveHrRecent &&
+      // The band's own word beats the version number.
+      dataLocked != false &&
       isDataLockedFirmware(bandFirmware)) {
     return const BandStatus(
       BandCondition.firmwareLocked,
@@ -2442,14 +2449,11 @@ Future<T> withSecondaryLinkSlot<T>(
   }
 }
 
-/// Firmware version from a revision-3 gen5 HELLO body (hex): bytes 96..99 are
-/// major, minor, patch, build. Null when the body is too short. Diagnostics
-/// only — the revision-1 map stays the only one anything is published from.
-String? gen5HelloRev3Firmware(String bodyHex) {
-  if (bodyHex.length < 200) return null;
-  int b(int i) => int.parse(bodyHex.substring(i * 2, i * 2 + 2), radix: 16);
-  return '${b(96)}.${b(97)}.${b(98)}.${b(99)}';
-}
+/// Whether to ask a gen5 band for its data-lock state (HELLO revision 3).
+/// Firmware before 50.42 refuses that revision, so there is nothing to ask.
+bool gen5ReportsDataLock(Gen5HelloInfo h) =>
+    h.helloRevision == 1 &&
+    (h.fwMajor > 50 || (h.fwMajor == 50 && h.fwMinor >= 42));
 
 /// Per-session inbound notification tally plus an optional capped capture
 /// window, so a log can say what (if anything) arrived after a request the

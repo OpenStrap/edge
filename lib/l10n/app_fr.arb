@@ -5216,5 +5216,13 @@
   "importErrorNoSamples": "Ce fichier ne contient rien que nous ayons pu lire.",
   "importErrorCorruptBackup": "Cette sauvegarde NOOP est corrompue : {tables} est illisible, et c’est tout ce que cette app importe. Exportez une nouvelle sauvegarde depuis NOOP.",
   "importErrorNotWhoop": "Ce fichier ne ressemble pas à un export WHOOP. Nous reconnaissons les noms de colonnes anglais et français pour la récupération, le sommeil et les entraînements. Si votre export est dans une autre langue, téléchargez-le à nouveau avec WHOOP en anglais.{columns, select, none{} other{ Colonnes trouvées : {columns}.}}",
-  "importErrorBadDates": "{n, plural, one{{n} ligne ignorée : la date est illisible.} other{{n} lignes ignorées : la date est illisible.}} Un tableur peut réécrire les dates en enregistrant un fichier, importez donc l’export d’origine."
+  "importErrorBadDates": "{n, plural, one{{n} ligne ignorée : la date est illisible.} other{{n} lignes ignorées : la date est illisible.}} Un tableur peut réécrire les dates en enregistrant un fichier, importez donc l’export d’origine.",
+  "devicesDataAccess": "Accès aux données",
+  "devicesDataAccessSub": "Durée restante du certificat WHOOP. Sans lui, le bracelet peut cesser d’envoyer ses enregistrements.",
+  "devicesDataAccessUnderDay": "Moins d’un jour",
+  "devicesDataAccessLocked": "Bloqué",
+  "devicesDataAccessLockedSub": "Le bracelet retient ses enregistrements tant que WHOOP n’a pas renouvelé le certificat. OpenStrap ne peut pas le renouveler.",
+  "notifDataAccessTitle": "Les données du bracelet pourraient bientôt s’arrêter",
+  "notifDataAccessWeekBody": "Il reste moins d’une semaine au certificat WHOOP de votre bracelet. Sans lui, le bracelet peut cesser d’envoyer ses enregistrements.",
+  "notifDataAccessDayBody": "Il reste moins d’un jour au certificat WHOOP de votre bracelet. Sans lui, le bracelet peut cesser d’envoyer ses enregistrements."
 }

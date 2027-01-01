@@ -885,6 +885,18 @@ void main() {
       expect(isDataLockedFirmware('5.43.0.0'), isFalse);
     });
 
+    test('a band that says it is not locked is not blamed on its firmware', () {
+      BandCondition on(bool? locked) => bandStatusFor(
+            connection: 'connected',
+            strapNeedsReboot: true,
+            bandFirmware: '50.43.1.0',
+            dataLocked: locked,
+          ).condition;
+      expect(on(false), BandCondition.strapUnresponsive);
+      expect(on(true), BandCondition.firmwareLocked);
+      expect(on(null), BandCondition.firmwareLocked);
+    });
+
     test('the ordinary link states are not faults', () {
       for (final c in ['connected', 'connecting', 'scanning', 'disconnected']) {
         expect(bandStatusFor(connection: c).isFault, isFalse, reason: c);

@@ -5216,5 +5216,13 @@
   "importErrorNoSamples": "In questo file non c'è nulla che siamo riusciti a leggere.",
   "importErrorCorruptBackup": "Questo backup di NOOP è danneggiato: non è possibile leggere {tables}, ed è tutto ciò che questa app importa. Esporta un nuovo backup da NOOP.",
   "importErrorNotWhoop": "Questo file non sembra un'esportazione di WHOOP. Riconosciamo i nomi delle colonne in inglese e francese per recupero, sonno e allenamenti. Se la tua esportazione è in un'altra lingua, scaricala di nuovo con WHOOP in inglese.{columns, select, none{} other{ Colonne trovate: {columns}.}}",
-  "importErrorBadDates": "{n, plural, one{{n} riga saltata: non è stato possibile leggere la data.} other{{n} righe saltate: non è stato possibile leggere la data.}} Un foglio di calcolo può riscrivere le date quando salva un file, quindi importa l'esportazione originale."
+  "importErrorBadDates": "{n, plural, one{{n} riga saltata: non è stato possibile leggere la data.} other{{n} righe saltate: non è stato possibile leggere la data.}} Un foglio di calcolo può riscrivere le date quando salva un file, quindi importa l'esportazione originale.",
+  "devicesDataAccess": "Accesso ai dati",
+  "devicesDataAccessSub": "Tempo rimasto al certificato WHOOP. Senza, la fascia può smettere di inviare le registrazioni.",
+  "devicesDataAccessUnderDay": "Meno di un giorno",
+  "devicesDataAccessLocked": "Bloccato",
+  "devicesDataAccessLockedSub": "La fascia trattiene le registrazioni finché WHOOP non rinnova il certificato. OpenStrap non può rinnovarlo.",
+  "notifDataAccessTitle": "I dati della fascia potrebbero fermarsi",
+  "notifDataAccessWeekBody": "Al certificato WHOOP della tua fascia resta meno di una settimana. Senza, la fascia può smettere di inviare le registrazioni.",
+  "notifDataAccessDayBody": "Al certificato WHOOP della tua fascia resta meno di un giorno. Senza, la fascia può smettere di inviare le registrazioni."
 }

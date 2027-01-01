@@ -2988,6 +2988,7 @@ class BleEngine {
         syncClockLost: state.syncClockLost,
         bondRefusals: state.bondRefusals,
         bandFirmware: state.firmware,
+        dataLocked: state.dataLocked,
         liveHrRecent: liveHrIsRecent(
             _liveHrMono == null ? null : _monotonicSecs() - _liveHrMono!),
       );
@@ -3487,6 +3488,8 @@ class BleEngine {
       // Live toggles only AFTER the INIT sequence: the caller reconciles the
       // owners' intent once this returns (see `_liveReady`).
       if (ok && identical(_session, session)) _liveReady = true;
+      // After INIT, and not awaited: it gates nothing.
+      if (ok) unawaited(_readDataLock(session));
       return ok;
     } catch (e) {
       _log('connect setup failed: $e');
@@ -4400,6 +4403,50 @@ class BleEngine {
     _log('[PACK] no usable GET_BATTERY_PACK_INFO reply after '
         '$kBatteryPackInfoAttempts attempts — nothing changes; the band stays '
         'READY.');
+  }
+
+  /// Request sequence of this link's revision-3 HELLO, so its reply is never
+  /// taken for the connection's own HELLO. Kept after the await gives up: a
+  /// late reply must still land here. Cleared at teardown.
+  int? _lockReadSeq;
+
+  /// Ask the band whether it holds its data back and how long its certificate
+  /// lasts. One try per connection; no answer leaves both unknown.
+  Future<void> _readDataLock(_Session session) async {
+    final hello = _gen5Hello;
+    if (!session.band.isGen5 || hello == null || !gen5ReportsDataLock(hello)) {
+      return;
+    }
+    if (_sessionIsStale(session)) return;
+    final out = await _sendAwaited(
+      Cmd.getHello,
+      const [0x03],
+      // Mid-offload a reply can take longer than the default 5 s.
+      timeout: const Duration(seconds: 15),
+      frameBuilder: (seq) {
+        _lockReadSeq = seq;
+        return gen5HelloRev3(seq: seq);
+      },
+      owner: session,
+    );
+    final resp = await out.response;
+    if (_sessionIsStale(session)) return;
+    if (resp == null || !resp.success) {
+      _log('[LOCK] the band did not give its data-lock state '
+          '(status=${resp?.status ?? 'timeout'}).');
+    }
+  }
+
+  void _applyDataLock(Gen5HelloInfo h) {
+    final locked = h.dataLocked;
+    final left = h.certSecondsLeft;
+    state.dataLocked = locked;
+    state.dataAccessUntil = locked == false && left != null && left > 0
+        ? _wallSecs().round() + left
+        : null;
+    onState(state);
+    _log('[LOCK] data locked=${locked ?? 'unknown'} '
+        'certificate left=${left ?? 'unknown'}s.');
   }
 
   // ── keep-alive + periodic backfill ──────────────────────────────────────────
@@ -6617,7 +6664,15 @@ class BleEngine {
     // here. It used to be diagnostics-only
     // because those offsets were unconfirmed, which left gen5 with no serial,
     // no battery-at-connect and no wrist state.
-    if (d.kind == 'cmd_response' && f['gen5_hello'] is Gen5HelloInfo) {
+    //
+    // The revision-3 reply [_readDataLock] asked for is not the connection's
+    // HELLO: kept as one it would clear the firmware and hide the MG's ECG.
+    if (d.kind == 'cmd_response' &&
+        f['gen5_hello'] is Gen5HelloInfo &&
+        _lockReadSeq != null &&
+        f['req_seq'] == _lockReadSeq) {
+      _applyDataLock(f['gen5_hello'] as Gen5HelloInfo);
+    } else if (d.kind == 'cmd_response' && f['gen5_hello'] is Gen5HelloInfo) {
       final h = f['gen5_hello'] as Gen5HelloInfo;
       _gen5Hello = h;
       // PUBLISH ONLY WHAT THE REVISION-1 MAP IS KNOWN TO DESCRIBE. An unknown
@@ -6662,15 +6717,14 @@ class BleEngine {
         // length are the two things true at any layout.
         //
         // Firmware is CLEARED, not kept: a version from an earlier HELLO must
-        // not survive to drive the 50.43 lock status for this one. The rev-3
-        // reader below stays diagnostics-only.
+        // not survive to drive the 50.43 lock status for this one.
         state.firmware = null;
         _log('[HELLO gen5] revision ${h.helloRevision} is not the revision-1 '
             'layout these offsets read (body ${h.rawHex.length ~/ 2}B) — '
             'serial, battery, charge and wrist state are NOT published or '
             'logged; the connection continues.');
         _log('[HELLO gen5] rev${h.helloRevision} '
-            'fw=${(h.helloRevision == 3 ? gen5HelloRev3Firmware(h.rawHex) : null) ?? '?'} '
+            'fw=${h.helloRevision == 3 ? h.firmwareVersion : '?'} '
             'body=${h.rawHex}');
       }
     }
@@ -10001,6 +10055,9 @@ class BleEngine {
     // the previous band's 50.43 and name a firmware lock for it. The same band
     // reconnecting gets it back from its next revision-1 HELLO.
     state.firmware = null;
+    state.dataLocked = null;
+    state.dataAccessUntil = null;
+    _lockReadSeq = null;
     if (_flashLock) {
       // A held lock would refuse every ACK on the next link.
       _flashLock = false;

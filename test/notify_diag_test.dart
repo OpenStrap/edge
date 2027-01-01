@@ -2,15 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/ble/ble_state.dart';
 
 void main() {
-  test('rev3 hello firmware reads bytes 96..99', () {
-    final body = List<int>.filled(111, 0);
-    body.setAll(96, [50, 43, 2, 0]);
-    final hex =
-        body.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    expect(gen5HelloRev3Firmware(hex), '50.43.2.0');
-    expect(gen5HelloRev3Firmware(hex.substring(0, 198)), isNull);
-  });
-
   test('notify diag captures only inside the window, capped', () {
     final d = NotifyDiag();
     d.chunk('data', [1, 2, 3]);

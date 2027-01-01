@@ -5202,5 +5202,13 @@
   "importErrorNoSamples": "Não há nada neste arquivo que tenhamos conseguido ler.",
   "importErrorCorruptBackup": "Este backup do NOOP está corrompido: não é possível ler {tables}, e isso é tudo o que este app importa. Exporte um novo backup do NOOP.",
   "importErrorNotWhoop": "Isto não parece uma exportação do WHOOP. Reconhecemos os nomes de colunas em inglês e francês para recuperação, sono e treinos. Se a sua exportação está em outro idioma, baixe de novo com o WHOOP em inglês.{columns, select, none{} other{ Colunas encontradas: {columns}.}}",
-  "importErrorBadDates": "{n, plural, one{{n} linha ignorada: não foi possível ler a data.} other{{n} linhas ignoradas: não foi possível ler a data.}} Uma planilha pode reescrever as datas ao salvar um arquivo, então importe a exportação original."
+  "importErrorBadDates": "{n, plural, one{{n} linha ignorada: não foi possível ler a data.} other{{n} linhas ignoradas: não foi possível ler a data.}} Uma planilha pode reescrever as datas ao salvar um arquivo, então importe a exportação original.",
+  "devicesDataAccess": "Acesso aos dados",
+  "devicesDataAccessSub": "Tempo restante do certificado da WHOOP. Sem ele, a pulseira pode parar de enviar as gravações.",
+  "devicesDataAccessUnderDay": "Menos de um dia",
+  "devicesDataAccessLocked": "Bloqueado",
+  "devicesDataAccessLockedSub": "A pulseira retém as gravações até a WHOOP renovar o certificado. O OpenStrap não consegue renová-lo.",
+  "notifDataAccessTitle": "Os dados da pulseira podem parar em breve",
+  "notifDataAccessWeekBody": "O certificado da WHOOP na sua pulseira vence em menos de uma semana. Sem ele, a pulseira pode parar de enviar as gravações.",
+  "notifDataAccessDayBody": "O certificado da WHOOP na sua pulseira vence em menos de um dia. Sem ele, a pulseira pode parar de enviar as gravações."
 }

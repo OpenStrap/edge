@@ -42,6 +42,8 @@ Uint8List _helloBody({
   required int tsSeconds,
   String serial = 'W5AB12CD34',
   bool charging = false,
+  int fwMinor = 40,
+  int optical = 82,
 }) {
   final body = Uint8List(Gen5HelloInfo.semanticBodyLen);
   final v = ByteData.sublistView(body);
@@ -52,9 +54,9 @@ Uint8List _helloBody({
   for (var i = 0; i < serial.length && 14 + i < 25; i++) {
     body[14 + i] = serial.codeUnitAt(i);
   }
-  v.setUint32(87, 82, Endian.little); // optical discriminator ⇒ WHOOP 5
+  v.setUint32(87, optical, Endian.little); // 82 ⇒ WHOOP 5, 0 ⇒ MG
   body[91] = 50;
-  body[92] = 40;
+  body[92] = fwMinor;
   body[93] = 1;
   body[102] = 1;
   return body;
@@ -506,6 +508,125 @@ void main() {
         async.elapse(const Duration(seconds: 13));
         expect(connected, isFalse);
         expect(t.rig.logged('not waiting longer'), isTrue);
+      });
+    });
+  });
+
+  group('the data-lock read (HELLO revision 3) after READY', () {
+    Gen5HelloInfo rev3({int flags = 0, int cert = 0}) {
+      final body = Uint8List(Gen5HelloInfo.rev3BodyLen)
+        ..setAll(0, _helloBody(tsSeconds: _wallNow(), fwMinor: 43))
+        ..[0] = 3
+        ..[103] = flags;
+      ByteData.sublistView(body).setUint32(107, cert, Endian.little);
+      return Gen5HelloInfo.parse(body)!;
+    }
+
+    // Answers the connection's own HELLO on 50.[fwMinor], and [lock] to the
+    // second one.
+    _Rig rig({
+      int fwMinor = 43,
+      int optical = 82,
+      Decoded? Function(int seq)? lock,
+    }) {
+      final r = _Rig()..answerAll();
+      final base = r.replyTo!;
+      var hellos = 0;
+      r.replyTo = (seq, op) {
+        if (op != Cmd.getHello) return base(seq, op);
+        if (hellos++ > 0) return lock?.call(seq);
+        return _helloReply(
+          seq,
+          hello: Gen5HelloInfo.parse(_helloBody(
+              tsSeconds: _wallNow(), fwMinor: fwMinor, optical: optical))!,
+        );
+      };
+      return r;
+    }
+
+    List<List<int>> helloBodies(_Rig r) => [
+          for (final c in r.commands)
+            if (c.opcode == Cmd.getHello) c.body.sublist(0, 1),
+        ];
+
+    test('the time left is published, and the first HELLO stays in charge', () {
+      fakeAsync((async) {
+        final r = rig(
+          optical: 0,
+          lock: (seq) => _helloReply(seq, hello: rev3(cert: 20 * 86400)),
+        );
+        expect(_run(r, async), isTrue);
+        async.elapse(const Duration(seconds: 20));
+
+        expect(helloBodies(r), [
+          [0x01],
+          [0x03],
+        ]);
+        expect(r.trace.lastIndexOf('cmd:${Cmd.getHello}'),
+            greaterThan(r.trace.indexOf('ready')));
+        final s = r.engine.state;
+        expect(s.dataLocked, isFalse);
+        expect(s.dataAccessUntil! - _wallNow(), closeTo(20 * 86400, 5));
+        expect(s.firmware, '50.43.1.0');
+        expect(r.engine.isMaverick, isTrue,
+            reason: 'the MG keeps its ECG after a revision-3 reply');
+        expect(r.logs.any((l) => l.contains('body=')), isFalse,
+            reason: 'the raw body holds the serial');
+      });
+    });
+
+    test('a locked band is published as locked, with no end time', () {
+      fakeAsync((async) {
+        final r = rig(lock: (seq) => _helloReply(seq, hello: rev3(flags: 0x40)));
+        expect(_run(r, async), isTrue);
+        async.elapse(const Duration(seconds: 20));
+        expect(r.engine.state.dataLocked, isTrue);
+        expect(r.engine.state.dataAccessUntil, isNull);
+      });
+    });
+
+    test('firmware before 50.42 is never asked', () {
+      fakeAsync((async) {
+        final r = rig(fwMinor: 41);
+        expect(_run(r, async), isTrue);
+        async.elapse(const Duration(seconds: 20));
+        expect(helloBodies(r), [
+          [0x01],
+        ]);
+      });
+    });
+
+    test('a refusal or no answer changes nothing', () {
+      for (final status in [CommandAwaiter.statusFailure, null]) {
+        fakeAsync((async) {
+          final r = rig(
+            lock: (seq) =>
+                status == null ? null : _helloReply(seq, status: status),
+          );
+          expect(_run(r, async), isTrue);
+          async.elapse(const Duration(seconds: 20));
+          expect(r.engine.state.dataLocked, isNull);
+          expect(r.engine.state.dataAccessUntil, isNull);
+          expect(r.engine.state.firmware, '50.43.1.0');
+          expect(r.engine.helloFailureCount, 0);
+          expect(r.engine.isConnected, isTrue);
+        });
+      }
+    });
+
+    test('a reply after the wait gave up is still not taken for the HELLO', () {
+      fakeAsync((async) {
+        int? asked;
+        final r = rig(lock: (seq) {
+          asked = seq;
+          return null;
+        });
+        expect(_run(r, async), isTrue);
+        async.elapse(const Duration(seconds: 20));
+        r.engine.debugAbsorbDecoded(
+            _helloReply(asked!, hello: rev3(cert: 86400)));
+        expect(r.engine.state.firmware, '50.43.1.0');
+        expect(r.engine.state.dataLocked, isFalse);
       });
     });
   });

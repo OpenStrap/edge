@@ -157,6 +157,7 @@ import '../import/noop_import.dart';
 import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
 import '../data/models.dart';
+import '../notify/data_access_alert.dart';
 import '../notify/device_alerts.dart';
 import '../notify/notification_relay.dart';
 import '../notify/notification_service.dart';
@@ -6248,6 +6249,25 @@ class AppState extends ChangeNotifier {
   /// lands under the reserve, and never on an abstention — an unknown rate must
   /// stay silent, because the user can always read the battery number
   /// themselves and a false "you're fine" is worse than no message at all.
+  /// Hour of the last data-access check, and the end time it was about.
+  (int hour, int until)? _lastDataAccessCheck;
+
+  /// Warn under a week and under a day before the band's certificate runs out.
+  /// Looked at once an hour: a link can stay up past either point, and a
+  /// warning dropped in quiet hours needs another try.
+  void _maybeWarnDataAccess(DeviceState s) {
+    final until = s.dataAccessUntil;
+    if (until == null) return;
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final check = (nowSec ~/ 3600, until);
+    if (check == _lastDataAccessCheck) return;
+    _lastDataAccessCheck = check;
+    final e = dataAccessWarning(untilSec: until, nowSec: nowSec);
+    if (e == null) return;
+    unawaited(
+        NotificationCenter.instance.emit(e, allowPermissionPrompt: false));
+  }
+
   Future<void> _maybeWarnOvernightBattery() async {
     try {
       final now = DateTime.now();
@@ -6620,6 +6640,7 @@ class AppState extends ChangeNotifier {
     // A fresh battery reading is exactly when the overnight forecast is worth
     // re-running — and only then, so this costs nothing on idle ticks.
     unawaited(_maybeWarnOvernightBattery());
+    _maybeWarnDataAccess(s);
     // Heal a stale/garbled persisted serial: once the band reports a clean serial
     // (HELLO body, fixed offset), persist it so the disconnected display stops
     // showing any old "?*" junk left by a previous build. HEAL ONLY — see

@@ -435,6 +435,13 @@ class DeviceState {
   /// Firmware the gen5 HELLO reported on this connection (`50.43.2.0`), null
   /// until one has. Read by `bandStatusFor` to name a firmware data lock.
   String? firmware;
+  /// Whether the band says it is holding its data back, from a revision-3
+  /// HELLO on this connection. Null when it has not said (older firmware,
+  /// WHOOP 4, no reply yet).
+  bool? dataLocked;
+  /// When the certificate that lets the band hand over its data runs out
+  /// (unix sec, phone clock), from the same reply. Null when unknown.
+  int? dataAccessUntil;
   /// StuckStrapDetector tripped: frontier frozen while the strap is ahead — a
   /// defensive reboot/clock-reset was attempted.
   bool strapNeedsReboot = false;
@@ -505,6 +512,8 @@ class DeviceState {
     autoReconnectPaused = false;
     syncClockLost = false;
     firmware = null;
+    dataLocked = null;
+    dataAccessUntil = null;
     strapNeedsReboot = false;
     syncChunkQuarantined = false;
     syncSaveFailed = false;

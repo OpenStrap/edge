@@ -5216,5 +5216,13 @@
   "importErrorNoSamples": "此文件中没有我们能读取的内容。",
   "importErrorCorruptBackup": "此 NOOP 备份已损坏：无法读取 {tables}，而本应用只导入这些内容。请从 NOOP 导出新的备份。",
   "importErrorNotWhoop": "这看起来不是 WHOOP 的导出文件。我们识别恢复、睡眠和训练的英文和法文列名。如果你的导出使用其他语言，请将 WHOOP 设为英文后重新下载。{columns, select, none{} other{找到的列：{columns}。}}",
-  "importErrorBadDates": "{n, plural, other{已跳过 {n} 行：无法读取日期。}}电子表格保存文件时可能会改写日期，请导入原始导出文件。"
+  "importErrorBadDates": "{n, plural, other{已跳过 {n} 行：无法读取日期。}}电子表格保存文件时可能会改写日期，请导入原始导出文件。",
+  "devicesDataAccess": "数据访问",
+  "devicesDataAccessSub": "WHOOP 证书的剩余时间。证书失效后，手环可能会停止发送记录。",
+  "devicesDataAccessUnderDay": "不到一天",
+  "devicesDataAccessLocked": "已锁定",
+  "devicesDataAccessLockedSub": "在 WHOOP 更新证书之前，手环不会交出记录。OpenStrap 无法更新该证书。",
+  "notifDataAccessTitle": "手环数据可能很快中断",
+  "notifDataAccessWeekBody": "手环上的 WHOOP 证书剩余不到一周。证书失效后，手环可能会停止发送记录。",
+  "notifDataAccessDayBody": "手环上的 WHOOP 证书剩余不到一天。证书失效后，手环可能会停止发送记录。"
 }

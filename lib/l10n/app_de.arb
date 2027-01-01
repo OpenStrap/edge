@@ -5216,5 +5216,13 @@
   "importErrorNoSamples": "In dieser Datei gibt es nichts, was wir lesen konnten.",
   "importErrorCorruptBackup": "Dieses NOOP-Backup ist beschädigt: {tables} kann nicht gelesen werden, und mehr importiert diese App nicht. Exportiere ein neues Backup aus NOOP.",
   "importErrorNotWhoop": "Das sieht nicht nach einem WHOOP-Export aus. Wir erkennen die englischen und französischen Spaltennamen für Erholung, Schlaf und Workouts. Wenn dein Export eine andere Sprache verwendet, stelle WHOOP auf Englisch und lade ihn erneut herunter.{columns, select, none{} other{ Gefundene Spalten: {columns}.}}",
-  "importErrorBadDates": "{n, plural, one{{n} Zeile übersprungen: Das Datum konnte nicht gelesen werden.} other{{n} Zeilen übersprungen: Das Datum konnte nicht gelesen werden.}} Eine Tabellenkalkulation kann Datumsangaben beim Speichern umschreiben, importiere daher den Originalexport."
+  "importErrorBadDates": "{n, plural, one{{n} Zeile übersprungen: Das Datum konnte nicht gelesen werden.} other{{n} Zeilen übersprungen: Das Datum konnte nicht gelesen werden.}} Eine Tabellenkalkulation kann Datumsangaben beim Speichern umschreiben, importiere daher den Originalexport.",
+  "devicesDataAccess": "Datenzugriff",
+  "devicesDataAccessSub": "Restzeit des WHOOP-Zertifikats. Ohne es kann das Band aufhören, seine Aufzeichnungen zu senden.",
+  "devicesDataAccessUnderDay": "Unter einem Tag",
+  "devicesDataAccessLocked": "Gesperrt",
+  "devicesDataAccessLockedSub": "Das Band hält seine Aufzeichnungen zurück, bis WHOOP das Zertifikat erneuert. OpenStrap kann es nicht erneuern.",
+  "notifDataAccessTitle": "Banddaten könnten bald ausbleiben",
+  "notifDataAccessWeekBody": "Das WHOOP-Zertifikat auf deinem Band läuft in weniger als einer Woche ab. Ohne es kann das Band aufhören, seine Aufzeichnungen zu senden.",
+  "notifDataAccessDayBody": "Das WHOOP-Zertifikat auf deinem Band läuft in weniger als einem Tag ab. Ohne es kann das Band aufhören, seine Aufzeichnungen zu senden."
 }

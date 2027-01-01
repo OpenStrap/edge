@@ -939,6 +939,12 @@ class HealthSource {
   final bool syncing;
   final double? batteryPct;
   final String? bandFirmware;
+
+  /// The band says it is holding its recordings back.
+  final bool dataLocked;
+
+  /// When the band's WHOOP certificate runs out, or null when unknown.
+  final DateTime? dataAccessUntil;
   final bool charging;
 
   /// The battery pack's own charge, while one sits on the band. Null when
@@ -994,6 +1000,8 @@ class HealthSource {
     this.syncing = false,
     this.batteryPct,
     this.bandFirmware,
+    this.dataLocked = false,
+    this.dataAccessUntil,
     this.charging = false,
     this.batteryPackPct,
     this.lastData,
@@ -1152,6 +1160,11 @@ HealthSource _primaryBandSource(AppState app) {
     syncing: device != null && app.syncingNow,
     batteryPct: device?.batteryPct,
     bandFirmware: connected && device.address != null ? device.firmware : null,
+    dataLocked: connected && device.dataLocked == true,
+    dataAccessUntil: switch (connected ? device.dataAccessUntil : null) {
+      final sec? => DateTime.fromMillisecondsSinceEpoch(sec * 1000),
+      null => null,
+    },
     charging: device?.charging ?? false,
     batteryPackPct: device?.batteryPackPct,
     lastData: app.lastRecordAt,
@@ -2811,6 +2824,34 @@ class DeviceDetailView extends StatelessWidget {
         chevron: false,
       );
 
+  /// How long the band will go on handing over its recordings. Null when it
+  /// has not said, which hides the row.
+  Widget? _dataAccessRow(AppLocalizations? l) {
+    final until = s.dataAccessUntil;
+    if (!s.dataLocked && until == null) return null;
+    final left = until?.difference(DateTime.now()) ?? Duration.zero;
+    if (!s.dataLocked && left <= Duration.zero) return null;
+    return SetRow(
+      s.dataLocked ? LucideIcons.lock : LucideIcons.lockOpen,
+      s.dataLocked ? C.red : C.green,
+      l?.devicesDataAccess ?? 'Data access',
+      value: s.dataLocked
+          ? (l?.devicesDataAccessLocked ?? 'Locked')
+          : left.inDays < 1
+              ? (l?.devicesDataAccessUnderDay ?? 'Under a day')
+              : (l?.streakDaysCount(left.inDays) ??
+                  '${left.inDays} ${left.inDays == 1 ? 'day' : 'days'}'),
+      sub: s.dataLocked
+          ? (l?.devicesDataAccessLockedSub ??
+              'The band holds back its recordings until WHOOP renews its '
+                  'certificate. OpenStrap cannot renew it.')
+          : (l?.devicesDataAccessSub ??
+              'Time left on the WHOOP certificate. Without it, the band can '
+                  'stop sending its recordings.'),
+      chevron: false,
+    );
+  }
+
   @override
   Widget build(BuildContext c) {
     final p = P.of(c);
@@ -3047,6 +3088,10 @@ class DeviceDetailView extends StatelessWidget {
                       Divider(color: p.line, height: 1),
                       _firmwareRow(l, s.bandFirmware),
                       Divider(color: p.line, height: 1),
+                      if (_dataAccessRow(l) case final row?) ...[
+                        row,
+                        Divider(color: p.line, height: 1),
+                      ],
                       if (s.batteryPackPct case final pack?) ...[
                         SetRow(LucideIcons.batteryCharging, C.green,
                             l?.devicesBatteryPack ?? 'Battery pack',

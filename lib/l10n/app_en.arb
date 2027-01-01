@@ -21153,5 +21153,21 @@
   "importErrorNotWhoop": "This does not look like a WHOOP export. We match the English and French column names for recovery, sleep and workouts. If your export uses another language, download it again with WHOOP set to English.{columns, select, none{} other{ Columns found: {columns}.}}",
   "@importErrorNotWhoop": {"description": "Import report: a CSV without WHOOP's column names. {columns} is the header found, or none.", "placeholders": {"columns": {"type": "String"}}},
   "importErrorBadDates": "{n, plural, one{{n} row skipped: the date could not be read.} other{{n} rows skipped: the date could not be read.}} A spreadsheet can rewrite dates when it saves a file, so import the original export.",
-  "@importErrorBadDates": {"description": "Import report: rows of a WHOOP export skipped because their date is unreadable.", "placeholders": {"n": {"type": "int"}}}
+  "@importErrorBadDates": {"description": "Import report: rows of a WHOOP export skipped because their date is unreadable.", "placeholders": {"n": {"type": "int"}}},
+  "devicesDataAccess": "Data access",
+  "@devicesDataAccess": {"description": "Band page row: how long the band keeps handing over its recordings."},
+  "devicesDataAccessSub": "Time left on the WHOOP certificate. Without it, the band can stop sending its recordings.",
+  "@devicesDataAccessSub": {"description": "Under the Data access row when time is left."},
+  "devicesDataAccessUnderDay": "Under a day",
+  "@devicesDataAccessUnderDay": {"description": "Value of the Data access row with less than 24 hours left."},
+  "devicesDataAccessLocked": "Locked",
+  "@devicesDataAccessLocked": {"description": "Value of the Data access row when the band holds its recordings back."},
+  "devicesDataAccessLockedSub": "The band holds back its recordings until WHOOP renews its certificate. OpenStrap cannot renew it.",
+  "@devicesDataAccessLockedSub": {"description": "Under the Data access row when the band holds its recordings back."},
+  "notifDataAccessTitle": "Band data may stop soon",
+  "@notifDataAccessTitle": {"description": "OS notification title: the WHOOP certificate on the band runs out soon."},
+  "notifDataAccessWeekBody": "The WHOOP certificate on your band has less than a week left. Without it, the band can stop sending its recordings.",
+  "@notifDataAccessWeekBody": {"description": "OS notification body, under a week left."},
+  "notifDataAccessDayBody": "The WHOOP certificate on your band has less than a day left. Without it, the band can stop sending its recordings.",
+  "@notifDataAccessDayBody": {"description": "OS notification body, under a day left."}
 }
