@@ -314,12 +314,17 @@ class DeviceAlerts {
   }
 
   /// Whether the band is on the charger, also right after a restart, when the
-  /// live flag is not known yet. Waits for the updates already queued.
+  /// live flag is not known yet. Waits for the updates already queued, so never
+  /// call it from a `stillWanted`: that runs inside the notification lock, and
+  /// a queued low-battery alert waits for the same lock. Use [onChargerNow].
   Future<bool> isOnCharger() async {
     await _queue;
     await (_restored ??= _restore());
-    return _onCharger(_now().millisecondsSinceEpoch ~/ 1000);
+    return onChargerNow;
   }
+
+  /// The same answer from the updates applied so far, without waiting.
+  bool get onChargerNow => _onCharger(_now().millisecondsSinceEpoch ~/ 1000);
 
   /// Call with the latest device state. Cheap and safe to call on every update.
   ///

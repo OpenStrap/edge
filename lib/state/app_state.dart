@@ -6321,7 +6321,9 @@ class AppState extends ChangeNotifier {
         // authorization prompt with no foreground scene to show it in is a
         // prompt the user never sees and cannot answer.
         allowPermissionPrompt: false,
-        stillWanted: () async => !await _bandOnCharger(),
+        // Not [_bandOnCharger]: waiting for the alert queue in here can deadlock.
+        stillWanted: () =>
+            device.charging != true && !_deviceAlerts.onChargerNow,
       );
       // The plug-in clears this card once; one posted just after would stay.
       if (shown && await _bandOnCharger()) {
