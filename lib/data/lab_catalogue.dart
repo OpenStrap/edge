@@ -193,6 +193,42 @@ const kLabMarkers = <LabMarker>[
       LabRefRange(low: 34.9, high: 44.5, scope: LabRefScope.female),
     ],
   ),
+  // MCV and RDW: https://www.statpearls.com/AdultLabNormals.html
+  // White cells and lymphocytes: MedlinePlus,
+  // https://medlineplus.gov/ency/article/003643.htm and 003657.htm
+  LabMarker(
+    key: 'mcv',
+    label: 'MCV',
+    unit: 'fL',
+    category: LabCategory.blood,
+    ranges: [LabRefRange(low: 80, high: 100)],
+  ),
+  LabMarker(
+    key: 'rdw',
+    label: 'RDW',
+    unit: '%',
+    category: LabCategory.blood,
+    ranges: [LabRefRange(low: 11.5, high: 14.5)],
+  ),
+  LabMarker(
+    key: 'wbc',
+    label: 'White blood cells',
+    unit: '10⁹/L',
+    otherUnits: [
+      LabUnit('10³/µL', 1, decimals: 1),
+      LabUnit('/µL', 1000, decimals: 0),
+    ],
+    category: LabCategory.blood,
+    ranges: [LabRefRange(low: 4.5, high: 11.0)],
+  ),
+  // The share of white cells, not the absolute count.
+  LabMarker(
+    key: 'lymphocytes_pct',
+    label: 'Lymphocytes',
+    unit: '%',
+    category: LabCategory.blood,
+    ranges: [LabRefRange(low: 20, high: 40)],
+  ),
   // ── Iron ─────────────────────────────────────────────────────────────────
   LabMarker(
     key: 'ferritin',
@@ -417,6 +453,24 @@ const kLabMarkers = <LabMarker>[
     decimals: 0,
     category: LabCategory.organ,
     ranges: [LabRefRange(low: 8, high: 48)],
+  ),
+  // ALP and albumin: MedlinePlus,
+  // https://medlineplus.gov/ency/article/003470.htm and 003480.htm
+  LabMarker(
+    key: 'alp',
+    label: 'Alkaline phosphatase',
+    unit: 'U/L',
+    decimals: 0,
+    category: LabCategory.organ,
+    ranges: [LabRefRange(low: 40, high: 129)],
+  ),
+  LabMarker(
+    key: 'albumin',
+    label: 'Albumin',
+    unit: 'g/dL',
+    otherUnits: [LabUnit('g/L', 10, decimals: 0)],
+    category: LabCategory.organ,
+    ranges: [LabRefRange(low: 3.4, high: 5.4)],
   ),
   LabMarker(
     key: 'creatinine',

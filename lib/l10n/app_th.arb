@@ -6613,6 +6613,10 @@
   "healthOwnMarkerIncomplete": "ตัวชี้วัดของคุณต้องมีชื่อและหน่วย ยังไม่ได้บันทึก",
   "healthOwnMarkerTaken": "{marker} อยู่ในรายการแล้ว ยังไม่ได้บันทึก",
   "healthOwnMarkerRangeError": "ช่วงต้องมีตัวเลขสองค่า โดยค่าน้อยอยู่ก่อน หรือเว้นว่างทั้งสองช่อง ยังไม่ได้บันทึก",
+  "healthMarkerWbc": "เม็ดเลือดขาว",
+  "healthMarkerLymphocytes": "ลิมโฟไซต์",
+  "healthMarkerAlp": "อัลคาไลน์ฟอสฟาเตส",
+  "healthMarkerAlbumin": "อัลบูมิน",
   "healthMarkerLabel": "ตัวชี้วัด",
   "@healthMarkerLabel": {
     "description": "Add-result dialog: accessibility label for the marker dropdown"

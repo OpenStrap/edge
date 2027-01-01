@@ -380,7 +380,7 @@ void main() {
         (t) async {
       await _pumpLabs(t, await _seed(t, const []));
       await open(t);
-      await type(t, 'own_name', 'Albumin');
+      await type(t, 'own_name', 'Uric acid');
       await type(t, 'own_unit', 'g/L');
       await type(t, 'own_low', '35,5');
       await type(t, 'own_high', '52');
@@ -392,7 +392,7 @@ void main() {
       expect(find.byIcon(LucideIcons.arrowDown), findsOneWidget);
       expect(find.text('Markers you named'), findsOneWidget);
       final def = (await t.runAsync(LocalDb.labMarkerDefs))!.single;
-      expect(def['key'], 'custom_albumin');
+      expect(def['key'], 'custom_uric_acid');
     });
 
     testWidgets('a bad entry says why, keeps what was typed and writes nothing',
@@ -413,7 +413,7 @@ void main() {
       expect(find.textContaining('Ferritin is already in the list'),
           findsOneWidget);
 
-      await type(t, 'own_name', 'Albumin');
+      await type(t, 'own_name', 'Uric acid');
       for (final (low, high) in const [('1', ''), ('5', '2'), ('a', 'b')]) {
         await type(t, 'own_low', low);
         await type(t, 'own_high', high);
@@ -423,7 +423,7 @@ void main() {
             findsOneWidget,
             reason: '$low-$high');
       }
-      expect(find.text('Albumin'), findsOneWidget);
+      expect(find.text('Uric acid'), findsOneWidget);
       expect((await t.runAsync(LocalDb.labMarkerDefs))!, isEmpty);
       expect((await t.runAsync(LocalDb.labResults))!, isEmpty);
     });

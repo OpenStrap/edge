@@ -5,8 +5,11 @@
 // alarms — so these tests are mostly about the ranges being coherent, applied
 // to the right sex, and absent rather than guessed when there isn't one.
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/lab_catalogue.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/l10n/display_text.dart';
 
 void main() {
   group('the catalogue', () {
@@ -38,6 +41,18 @@ void main() {
         for (final r in m.ranges) {
           expect(r.low, lessThan(r.high),
               reason: '${m.key} has a range that excludes everything');
+        }
+      }
+    });
+
+    test('a marker spelled out in English has a name in other languages', () {
+      for (final code in ['it', 'ru']) {
+        final l = lookupAppLocalizations(Locale(code));
+        for (final m in kLabMarkers) {
+          // Abbreviations (MCV, TSH, ApoB, hs-CRP) are the same everywhere.
+          if (!RegExp(r'^[A-Z][a-z]{3}').hasMatch(m.label)) continue;
+          expect(localizedText(l, m.label), isNot(m.label),
+              reason: '${m.key} in $code');
         }
       }
     });
@@ -94,6 +109,8 @@ void main() {
       expect(r('cholesterol_total', 'mmol/L')!.high, 5.2);
       expect(r('ldl', 'mmol/L')!.high, 2.6);
       expect(r('triglycerides', 'mmol/L')!.high, 1.7);
+      expect((r('albumin', 'g/L')!.low, r('albumin', 'g/L')!.high), (34, 54));
+      expect((r('wbc', '/µL')!.low, r('wbc', '/µL')!.high), (4500, 11000));
       expect((r('hba1c', 'mmol/mol')!.low, r('hba1c', 'mmol/mol')!.high),
           (20, 38));
       expect(r('vitamin_d', 'nmol/L')!.low, 75);

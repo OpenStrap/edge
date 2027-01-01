@@ -3206,6 +3206,10 @@
     }
   },
   "healthOwnMarkerRangeError": "Для диапазона нужны два числа, сначала меньшее, или оставьте оба поля пустыми. Ничего не сохранено.",
+  "healthMarkerWbc": "Лейкоциты",
+  "healthMarkerLymphocytes": "Лимфоциты",
+  "healthMarkerAlp": "Щелочная фосфатаза",
+  "healthMarkerAlbumin": "Альбумин",
   "healthMarkerLabel": "Показатель",
   "healthValueUnit": "Значение ({unit})",
   "@healthValueUnit": {

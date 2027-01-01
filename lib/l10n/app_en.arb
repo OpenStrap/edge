@@ -7057,6 +7057,22 @@
   "@healthOwnMarkerRangeError": {
     "description": "Add-result dialog: validation error: range half filled, not numbers, or in the wrong order"
   },
+  "healthMarkerWbc": "White blood cells",
+  "@healthMarkerWbc": {
+    "description": "Lab marker name"
+  },
+  "healthMarkerLymphocytes": "Lymphocytes",
+  "@healthMarkerLymphocytes": {
+    "description": "Lab marker name"
+  },
+  "healthMarkerAlp": "Alkaline phosphatase",
+  "@healthMarkerAlp": {
+    "description": "Lab marker name"
+  },
+  "healthMarkerAlbumin": "Albumin",
+  "@healthMarkerAlbumin": {
+    "description": "Lab marker name"
+  },
   "healthMarkerLabel": "Marker",
   "@healthMarkerLabel": {
     "description": "Add-result dialog: accessibility label for the marker dropdown"
