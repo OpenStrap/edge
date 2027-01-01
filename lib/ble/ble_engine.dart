@@ -6666,7 +6666,7 @@ class BleEngine {
     // no battery-at-connect and no wrist state.
     //
     // The revision-3 reply [_readDataLock] asked for is not the connection's
-    // HELLO: kept as one it would clear the firmware and hide the MG's ECG.
+    // HELLO: kept as one it would clear the firmware version.
     if (d.kind == 'cmd_response' &&
         f['gen5_hello'] is Gen5HelloInfo &&
         _lockReadSeq != null &&
