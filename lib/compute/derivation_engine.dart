@@ -3625,6 +3625,9 @@ class CompactResult {
 /// The experimental HMM sleep staging switch (Settings), default off.
 const kSleepHmmStagesPref = 'sleep_hmm_stages';
 
+/// The newer light / deep / REM split (Settings), default off.
+const kSleepStagesV2Pref = 'sleep_stages_v2';
+
 /// The observation of the night [onsetSec, offsetSec): the recorded one whose
 /// staged window overlaps it most, or null when none does. An observation with
 /// no window (an older analytics) never matches, and the night folds nothing
@@ -3944,13 +3947,15 @@ class DerivationEngine {
   /// classifier inside [deriveDayBundle]. Read from the pref on every pass so
   /// the foreground engine and every headless one agree, and a toggle takes
   /// effect without a relaunch. Any failure reads as off.
-  static Future<bool> _hmmStagesOn() async {
+  static Future<bool> _hmmStagesOn() => _switchOn(kSleepHmmStagesPref);
+
+  static Future<bool> _switchOn(String key) async {
     try {
       // reload(): a headless isolate caches its instance, so without it a
       // toggle made in the app is not seen until that isolate restarts.
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
-      return prefs.getBool(kSleepHmmStagesPref) ?? false;
+      return prefs.getBool(key) ?? false;
     } catch (_) {
       return false;
     }
@@ -4240,6 +4245,7 @@ class DerivationEngine {
     final head = [
       'v${debugFingerprintAlgoVersion ?? kAlgoVersion}',
       if (await _hmmStagesOn()) 'hmm',
+      if (await _switchOn(kSleepStagesV2Pref)) 'stages2',
       // Holds the day unfinalized, so the day has one more derive to run.
       if (await LocalDb.archiveRedriveUnfinished()) 'replaying',
       dataNowSec,
@@ -7866,6 +7872,7 @@ class DerivationEngine {
       // forced window.
       sleepSource: day.sleepSource,
       useHmmStages: day.useHmmStages,
+      useStagesV2: await _switchOn(kSleepStagesV2Pref),
       deviceLnRmssd: deviceRmssd?.lnRmssd,
       deviceRmssdRefusal: deviceRmssd?.refusal,
     );

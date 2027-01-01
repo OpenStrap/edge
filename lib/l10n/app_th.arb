@@ -16198,6 +16198,14 @@
       }
     }
   },
+  "settingsSleepStagesV2Title": "ระยะการนอนแบบใหม่",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "ทดลองใช้ แบ่งหลับตื้น หลับลึก และ REM ด้วยวิธีใหม่ เวลานอนรวมเท่าเดิม",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "การแบ่งระยะการนอนแบบทดลอง (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."

@@ -298,6 +298,7 @@ class _MoreSettingsState extends State<MoreSettings>
           a.hrBroadcastBusy,
           a.phoneStepsEnabled,
           a.sleepHmmStagesEnabled,
+          a.sleepStagesV2Enabled,
           a.countRepsEnabled,
           a.telemetryConsent,
           a.healthShareConsent,
@@ -382,6 +383,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onOpenOemAutostart: app.openOemAutostartSettings,
       phoneSteps: app.phoneStepsEnabled,
       sleepHmm: app.sleepHmmStagesEnabled,
+      sleepStagesV2: app.sleepStagesV2Enabled,
       countReps: app.countRepsEnabled,
       showCountReps: !app.isConnected || app.engine.isWhoopLink,
       telemetry: app.telemetryConsent,
@@ -449,6 +451,8 @@ class _MoreSettingsState extends State<MoreSettings>
                       'Allow it in system settings.')));
         }
       },
+      onToggleSleepStagesV2: () =>
+          app.setSleepStagesV2(!app.sleepStagesV2Enabled),
       onToggleSleepHmm: () =>
           app.setSleepHmmStages(!app.sleepHmmStagesEnabled),
       onToggleCountReps: () => app.setCountReps(!app.countRepsEnabled),
@@ -976,6 +980,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
+  final bool sleepStagesV2;
   final bool countReps, showCountReps;
 
   /// The live-workout HR-zone-crossing haptic. Off by default; [zoneAlertZone]
@@ -1056,6 +1061,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleVitalsOnly,
       onTogglePhoneSteps,
       onToggleSleepHmm,
+      onToggleSleepStagesV2,
       onToggleCountReps,
       onToggleTelemetry,
       onToggleBarcodeLookup,
@@ -1091,6 +1097,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onOpenOemAutostart,
     this.phoneSteps = false,
     this.sleepHmm = false,
+    this.sleepStagesV2 = false,
     this.countReps = false,
     this.showCountReps = true,
     this.telemetry = false,
@@ -1131,6 +1138,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleVitalsOnly,
     this.onTogglePhoneSteps,
     this.onToggleSleepHmm,
+    this.onToggleSleepStagesV2,
     this.onToggleCountReps,
     this.onToggleTelemetry,
     this.onToggleBarcodeLookup,
@@ -1400,6 +1408,14 @@ class MoreSettingsView extends StatelessWidget {
                 // sources and calibration, and re-scoring stored days.
                 if (show(SettingsSection.analytics))
                 settingsGroup(c, l?.profileSettingsAnalytics ?? 'Analytics', [
+                  SetRow(LucideIcons.bedDouble, C.indigo,
+                      l?.settingsSleepStagesV2Title ?? 'New sleep stages',
+                      sub: l?.settingsSleepStagesV2Sub ??
+                          'Experimental. Sorts light, deep and REM a new way. '
+                              'Time asleep stays the same',
+                      toggle: sleepStagesV2,
+                      chevron: false,
+                      onTap: onToggleSleepStagesV2),
                   SetRow(LucideIcons.moonStar, C.indigo,
                       l?.settingsSleepHmmRowTitle ??
                           'Experimental sleep staging (HMM)',

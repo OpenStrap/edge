@@ -735,6 +735,7 @@ class AppState extends ChangeNotifier {
     healthSyncEnabled = prefs.getBool(_kHealthSync) ?? false;
     phoneStepsEnabled = prefs.getBool(_kPhoneSteps) ?? false;
     sleepHmmStagesEnabled = prefs.getBool(kSleepHmmStagesPref) ?? false;
+    sleepStagesV2Enabled = prefs.getBool(kSleepStagesV2Pref) ?? false;
     countRepsEnabled = prefs.getBool(_kCountReps) ?? false;
     // Pull early without delaying launch. syncPhoneSteps queues a fresh light
     // derive AFTER the sensor rows land, including when an earlier band pass
@@ -1150,6 +1151,9 @@ class AppState extends ChangeNotifier {
   /// window with the HMM classifier (it reads the pref itself on every pass).
   bool sleepHmmStagesEnabled = false;
 
+  /// Default off: light / deep / REM from the newer split.
+  bool sleepStagesV2Enabled = false;
+
   /// EXPERIMENTAL, default off: count reps from the band in strength sessions.
   bool countRepsEnabled = false;
 
@@ -1169,32 +1173,63 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// Toggle the experimental HMM sleep staging. The field moves only once the
-  /// pref write is accepted, since the engine reads the pref: a failed write
-  /// leaves the switch showing what the engine will actually use. Then every
-  /// day still on disk is re-derived, so the switch shows up on recent nights
-  /// rather than only on the next one.
-  Future<bool> setSleepHmmStages(bool on) async {
-    bool saved;
+  /// Toggle the experimental HMM sleep staging.
+  Future<bool> setSleepHmmStages(bool on) => _setSleepStaging(
+      hmm: on, v2: on ? false : sleepStagesV2Enabled);
+
+  /// Toggle the newer light / deep / REM split.
+  Future<bool> setSleepStagesV2(bool on) => _setSleepStaging(
+      hmm: on ? false : sleepHmmStagesEnabled, v2: on);
+
+  /// Whether the switch is on, and nothing about the nights.
+  void _recordSleepStagesV2(String from) {
+    if (!telemetryConsent) return;
+    TelemetryService.instance.record(
+        kind: 'event',
+        message: 'sleep_stages_v2',
+        context: {'on': sleepStagesV2Enabled ? 1 : 0, 'from': from});
+  }
+
+  /// One stager at a time. The fields move only once the pref writes are
+  /// accepted, since the engine reads the prefs: a failed write leaves the
+  /// switches showing what the engine will actually use. Then every day still
+  /// on disk is re-derived, so the change shows up on recent nights rather than
+  /// only on the next one.
+  Future<bool> _setSleepStaging({required bool hmm, required bool v2}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      saved = await prefs.setBool(kSleepHmmStagesPref, on);
+      // The switch going off first: a failure between the two leaves neither.
+      final writes = [
+        if (hmm != sleepHmmStagesEnabled) (kSleepHmmStagesPref, hmm),
+        if (v2 != sleepStagesV2Enabled) (kSleepStagesV2Pref, v2),
+      ]..sort((a, b) => a.$2 == b.$2 ? 0 : (a.$2 ? 1 : -1));
+      for (final (key, on) in writes) {
+        if (!await prefs.setBool(key, on)) {
+          _log('[settings] $key not saved');
+          return false;
+        }
+        if (key == kSleepHmmStagesPref) {
+          sleepHmmStagesEnabled = on;
+        } else {
+          sleepStagesV2Enabled = on;
+          _recordSleepStagesV2('switch');
+        }
+      }
     } catch (e) {
-      _log('[settings] sleep HMM switch not saved: $e');
-      saved = false;
+      _log('[settings] sleep staging switch not saved: $e');
+      return false;
+    } finally {
+      notifyListeners();
     }
-    if (!saved) return false;
-    sleepHmmStagesEnabled = on;
-    notifyListeners();
     // run(force: true) skips finalized nights; rederiveDays does not.
     unawaited(() async {
       try {
         if (!await rederiveDays(await substrateDays())) {
-          _log('[settings] sleep HMM re-derive failed; finalized nights keep '
-              'their old stager until Re-analyze data');
+          _log('[settings] sleep staging re-derive failed; finalized nights '
+              'keep their old stager until Re-analyze data');
         }
       } catch (e) {
-        _log('[settings] sleep HMM re-derive failed: $e');
+        _log('[settings] sleep staging re-derive failed: $e');
       }
     }());
     return true;
@@ -1684,6 +1719,7 @@ class AppState extends ChangeNotifier {
       notifyListeners(); // reflect loaded consent flags in the UI
 
       await t.load();
+      if (sleepStagesV2Enabled) _recordSleepStagesV2('open');
       if (telemetryConsent) unawaited(t.flush()); // ship last session's records
 
       // Learn the live Terms version — best-effort, and ONLY for an install
