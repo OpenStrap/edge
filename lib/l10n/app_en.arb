@@ -1,5 +1,64 @@
 {
   "@@locale": "en",
+  "plannerWaiting": "Estimates will appear after today’s strain is calculated.",
+  "@plannerWaiting": {
+    "description": "Activity planner placeholder while today's estimate cannot be calculated."
+  },
+  "plannerCalculating": "Today’s strain is still being calculated. Time estimates will update automatically.",
+  "plannerReadError": "Today’s strain couldn’t be loaded.",
+  "plannerZonesMissing": "Heart rate zones are missing from today’s analysis.",
+  "plannerRebuild": "Today’s score is available, but the calculation details are missing. They can be rebuilt in Profile → Analytics → Re-analyze everything.",
+  "plannerMismatch": "Today’s score and calculation details don’t match. A new sync may resolve this.",
+  "plannerTime": "The latest reading is outside today’s time range. Estimates will resume with a current reading.",
+  "plannerTarget": "Strain target",
+  "plannerAsOf": "Based on readings through {time}",
+  "plannerCalibrating": "Still learning your usual heart rate during quiet periods.",
+  "plannerStale": "Sync to include more recent activity.",
+  "plannerCoach": "Coach",
+  "plannerReset": "Use coach target",
+  "plannerSet": "Set a target to estimate training time.",
+  "plannerChoose": "Estimated time to reach your target",
+  "plannerLate": "Beyond today",
+  "plannerFlat": "No added strain",
+  "plannerNote": "Estimates assume constant heart rate and exclude other activity.",
+  "@plannerTarget": {
+    "description": "Day strain planner. Strain target"
+  },
+  "@plannerAsOf": {
+    "description": "Day strain planner. Based on readings through {time}",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@plannerCalibrating": {
+    "description": "Day strain planner. Still learning your usual heart rate during quiet periods."
+  },
+  "@plannerStale": {
+    "description": "Day strain planner. Sync to include more recent activity."
+  },
+  "@plannerCoach": {
+    "description": "Day strain planner. Coach"
+  },
+  "@plannerReset": {
+    "description": "Day strain planner. Use coach target"
+  },
+  "@plannerSet": {
+    "description": "Day strain planner. Set a target to estimate training time."
+  },
+  "@plannerChoose": {
+    "description": "Heading above alternative time estimates for reaching the same daily strain target at each heart rate."
+  },
+  "@plannerLate": {
+    "description": "Day strain planner. Beyond today"
+  },
+  "@plannerFlat": {
+    "description": "Day strain planner. No added strain"
+  },
+  "@plannerNote": {
+    "description": "Day strain planner. Estimates assume constant heart rate and exclude other activity."
+  },
   "deviceFirmwareLabel": "Firmware version",
   "bandFirmwareLabel": "Band firmware",
   "bandFirmwareUnavailable": "Unavailable",

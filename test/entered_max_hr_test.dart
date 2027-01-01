@@ -146,6 +146,8 @@ void main() {
       expect(entered['max_hr_source'], 'entered');
       expect(entered['zone_source'], 'entered');
       expect(entered['workout_suggestions'], isEmpty);
+      final rates = entered['strain_basis']['rates'] as List;
+      expect(rates.map((row) => row['bpm']), [130, 150, 170]);
 
       num strain(Map b) => (b['scalars'] as Map)['strain'] as num;
       expect(strain(entered), lessThan(strain(byAge)));

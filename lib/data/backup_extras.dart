@@ -12,6 +12,7 @@ import '../coach/coach_config.dart' show CoachConfig;
 import '../notify/notification_prefs.dart' show NotificationPrefs;
 
 const Map<String, String> kPrefsNotBackedUp = {
+  'strain_planner_daily_goal': 'a temporary workout plan for this local day expires at midnight',
   'ui.load_memory.v1': 'anonymous presentation estimates belong to this install',
   'install_device_id': 'identifies this install; a restore must not clone it',
   'paired_remote_id': 'BLE address bonded to this phone; pair again',
