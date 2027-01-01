@@ -956,7 +956,7 @@ void main() {
     expect(syncWrite(anchored)[1], 0x09);
   });
 
-  test('a skipped clock set is reported, and never becomes an origin',
+  test('a skipped clock set is reported, and stands in for a missing origin',
       () async {
     final (events, _) = await _drive(
       OuraAdapter(
@@ -983,8 +983,10 @@ void main() {
             .firstWhere((n) => n.key == 'oura_time_sync_skipped')
             .value,
         kOuraSkipReasonPpgMeasuring);
-    expect(notes.any((n) => n.key == 'oura_anchor'), isFalse);
-    expect(events.whereType<SampleBatch>().single.samples, isEmpty);
+    expect(notes.singleWhere((n) => n.key == 'oura_anchor').value,
+        '900,1782043215');
+    expect(events.whereType<SampleBatch>().single.samples.single.tsEpoch,
+        1782043215 + 5);
   });
 
   test('a ring start that restarted the counter drops the old origin; the '
@@ -1152,25 +1154,83 @@ void main() {
     expect(rows, unorderedEquals([(t0 + 200, 91), (t1 + 10, 98)]));
   });
 
-  test('a ring start with the reset bit clear above the origin keeps it',
+  // Ring batches by the cursor they are asked from, then replays.
+  List<List<int>> Function(int, List<int>) ring(
+          Map<int, List<List<int>>> batches) =>
+      (i, v) {
+        if (v.first == 0x2f && v[2] == 0x2b) return [_nonceReply];
+        if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
+        if (v.first != 0x10) return const [];
+        final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
+        return batches[cursor] ?? [_summary(0, 0)];
+      };
+  final temp = _hex('6c0d');
+  List<int> secondsOf(List<BandEvent> events) => [
+        for (final b in events.whereType<SampleBatch>())
+          for (final s in b.samples) s.tsEpoch,
+      ];
+
+  test('a flat battery stops the clock: what follows a ring start waits for '
+      'the next clock set, in the same batch or a later one', () async {
+    const t0 = 1782043215;
+    // Off for 821 s between 2000 and 2001, as measured.
+    const t1 = t0 + 110 + 821;
+    for (final apart in [false, true]) {
+      final after = [
+        _event(kOuraEvtTimeSync, 2100, _syncBody(t1)),
+        _summary(1, 0),
+      ];
+      final (events, _) = await _drive(
+          _adapter(),
+          ring({
+            0: [
+              _event(kOuraEvtTimeSync, 1000, _syncBody(t0)),
+              _event(kOuraEvtTempPeriod, 1900, temp),
+              // Written by the ring itself as it starts: not trusted.
+              _event(kOuraEvtTimeSync, 2000, _syncBody(t0 + 7)),
+              _event(kOuraEvtRingStart, 2001, const [4, 0, 0, 0, 0x00]),
+              _event(kOuraEvtTempPeriod, 2050, temp),
+              if (apart) _summary(5, 4096) else ...after,
+            ],
+            if (apart) 2051: after,
+          }));
+      expect(secondsOf(events), [t0 + 90, t1 - 5], reason: 'apart: $apart');
+      // The bookmark waits for the one still held.
+      if (apart) {
+        expect(
+            events
+                .whereType<BandNote>()
+                .where((n) => n.key == 'oura_cursor_ds')
+                .map((n) => n.value),
+            [2050, 2101]);
+      }
+    }
+  });
+
+
+  test('a saved origin dates what was read before a flat battery, not after',
       () async {
     const t0 = 1782043215;
-    final (events, _) = await _drive(_adapter(), (i, v) {
-      if (v.first == 0x2f && v[2] == 0x2b) return [_nonceReply];
-      if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
-      if (v.first != 0x10) return const [];
-      final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
-      if (cursor != 0) return [_summary(0, 0)];
-      return [
-        _event(kOuraEvtTimeSync, 1000, _syncBody(t0)),
-        _event(kOuraEvtRingStart, 2000, const [4, 0, 0, 0, 0x00]),
-        _event(kOuraEvtTempPeriod, 2050, _hex('6c0d')),
-        _summary(3, 0),
-      ];
-    });
-    expect(events.whereType<SampleBatch>().single.samples.single.tsEpoch,
-        t0 + 105);
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          startCursorDs: 1500,
+          anchor: (1000, t0),
+          anchorBoot: 10,
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+        ),
+        ring({
+          1500: [
+            _event(kOuraEvtTempPeriod, 1900, temp),
+            _event(kOuraEvtRingStart, 2001, const [4, 0, 0, 0, 0x00]),
+            _event(kOuraEvtTempPeriod, 2050, temp),
+            _summary(3, 0),
+          ],
+        }));
+    expect(secondsOf(events), [t0 + 90]);
   });
+
 
   test('a skip of a clock set whose time_sync also arrived is not reported',
       () async {

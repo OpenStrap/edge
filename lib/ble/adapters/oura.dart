@@ -195,6 +195,15 @@ class OuraAdapter extends BandAdapter {
   /// now reaching, so it must not stamp the older boot's held readings.
   bool _anchorFromRun = false;
 
+  /// What [_anchor] was before the last `time_sync` replaced it. The one a ring
+  /// writes as it starts comes just before its start record, and must not date
+  /// what was read before the ring went off.
+  (int ds, int unix)? _anchorBefore;
+
+  /// How long before its start record a ring writes that `time_sync`, at most:
+  /// one tick on a Gen 3 ring.
+  static const int _kBootSyncDs = 600;
+
   /// Boot identity of [_anchor] (see [anchorBoot]), and the start of the boot
   /// this run is currently reading.
   int? _anchorBoot;
@@ -628,24 +637,41 @@ class OuraAdapter extends BandAdapter {
     int? skipReason;
     for (final e in got.events) {
       if (e.tsDs == skipDs) continue;
-      // A RING START THAT RESTARTED THE COUNTER ENDS AN EPOCH. Everything held
+      // A RING START ENDS AN EPOCH, even when the counter goes on: it stands
+      // still while the ring is flat, so the origin from before is late by all
+      // that time (821 s measured on a Gen 3 ring). The
+      // `time_sync` the ring writes itself as it starts comes just BEFORE this
+      // record and is not trusted either: after a flat battery nobody knows
+      // what its clock holds. The one this session asked for comes at the end
+      // of the history. Everything held
       // so far belongs to the boot before it: stamp it with that boot's origin
       // now, or drop it if there is none, then forget the origin. What follows
       // waits for the new boot's own `time_sync`. A ring start stamped below
       // the origin means the same thing (the counter went backwards).
       final a = _anchor;
-      if (e.tag == kOuraEvtRingStart &&
-          (ouraRingStartResetsClock(e) || (a != null && e.tsDs < a.$1))) {
+      if (e.tag == kOuraEvtRingStart) {
+        final restarted =
+            ouraRingStartResetsClock(e) || (a != null && e.tsDs < a.$1);
         flushSpo2();
+        if (!restarted &&
+            _anchorFromRun &&
+            a != null &&
+            e.tsDs - a.$1 <= _kBootSyncDs) {
+          final before = _anchorBefore;
+          _anchor = before != null && before.$1 <= e.tsDs ? before : null;
+        }
+        _anchorBefore = null;
         // A persisted anchor of a KNOWN boot never saw the boot being closed
         // here (it is this start's boot or a later one): those readings are
         // dropped, not stamped with it. An anchor of unknown boot (saved before
         // boots were tracked) stamps what was held, as it always did.
-        if (_anchorFromRun || _anchorBoot == null) {
+        // When the counter goes on, an anchor below this start is of the boot
+        // being closed, whoever saved it, unless all is being read again.
+        if (_anchorFromRun ||
+            _anchorBoot == null ||
+            (!restarted && startCursorDs > 0)) {
           _stampHeld(samples, stageEpochs, hypnogram, values);
         }
-        // It cannot reach past this start either way.
-        if (!_anchorFromRun) _anchor = null;
         _bootStartDs = e.tsDs;
         _held.clear();
         _heldHr.clear();
@@ -654,8 +680,8 @@ class OuraAdapter extends BandAdapter {
         _heldStages.clear();
         _anchorFromRun = false;
         _anchorBoot = null;
+        _anchor = null;
         if (a != null) {
-          _anchor = null;
           yield const BandNote('oura_anchor', null);
         }
         continue;
@@ -666,6 +692,7 @@ class OuraAdapter extends BandAdapter {
           if (unix == null) break;
           // A better origin for this record, every one after it in this boot,
           // and everything still held from it.
+          _anchorBefore = _anchor;
           _anchor = (e.tsDs, unix);
           _anchorFromRun = true;
           _anchorBoot = _bootStartDs;
@@ -675,12 +702,23 @@ class OuraAdapter extends BandAdapter {
           yield BandNote('oura_anchor',
               '${e.tsDs},$unix${_bootStartDs == null ? '' : ',$_bootStartDs'}');
         case kOuraEvtTimeSyncSkipped:
-          // Never an anchor. Reported (after the batch) when it is about THIS
+          // Second choice as an origin: it holds the second the host sent and
+          // the decisecond it came at, whether or not the ring took it.
+          final skipped = decodeTimeSyncSkipped(e);
+          if (skipped != null && _anchor == null) {
+            _anchor = (e.tsDs, skipped.unix);
+            _anchorFromRun = true;
+            _anchorBoot = _bootStartDs;
+            yield BandNote('oura_anchor',
+                '${e.tsDs},${skipped.unix}${_bootStartDs == null ? '' : ',$_bootStartDs'}');
+          }
+          // Reported (after the batch) when it is about THIS
           // session's write and no `time_sync` from it arrived, so "no origin
           // this session" is said rather than inferred. 5 minutes of slack for
           // a ring clock that runs behind ours.
-          final sk = decodeTimeSyncSkipped(e);
-          if (sk != null && sk.unix >= sentAt - 300) skipReason = sk.reason;
+          if (skipped != null && skipped.unix >= sentAt - 300) {
+            skipReason = skipped.reason;
+          }
         case kOuraEvtSleepSummary1:
           _period++;
         case kOuraEvtTemp:
