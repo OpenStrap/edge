@@ -251,6 +251,10 @@ class BandHost {
   int? _lastBeatEndMs;
   final List<ArchiveRecord> _pendingArchive = [];
 
+  /// [SampleBatch.beatSpans] not yet applied. They go with the first commit
+  /// after they arrive, which is never later than the rows they came with.
+  final List<(int, int)> _pendingBeatSpans = [];
+
   Timer? _flushTimer;
   StreamSubscription<BandEvent>? _runSub;
 
@@ -396,7 +400,12 @@ class BandHost {
 
   void _onEvent(BandEvent e) {
     switch (e) {
-      case SampleBatch(:final samples, :final raw, :final ephemeral):
+      case SampleBatch(
+          :final samples,
+          :final raw,
+          :final ephemeral,
+          :final beatSpans
+        ):
         // EPHEMERAL IS NEVER PERSISTED, and this check is the HOST's, not the
         // adapter's promise — the one place that decides what reaches the
         // database is the one place that reads the flag.
@@ -405,6 +414,10 @@ class BandHost {
           return;
         }
         _bufferArchive(raw);
+        // A stretch whose own beats would be refused deletes nothing.
+        final admit = _admitSample;
+        _pendingBeatSpans.addAll(beatSpans.where(
+            (s) => admit == null || (admit(s.$1) && admit(s.$2))));
         for (final s in samples) {
           _bufferSample(s);
         }
@@ -749,6 +762,8 @@ class BandHost {
     if (ready.isEmpty && archive.isEmpty) return true;
     final batchRows = [for (final s in ready) (s, _pending.remove(s)!)];
     _pendingArchive.clear();
+    final beatSpans = List<(int, int)>.from(_pendingBeatSpans);
+    _pendingBeatSpans.clear();
     final neutrals = [
       for (final (sec, slot) in batchRows)
         NeutralSample(
@@ -774,6 +789,7 @@ class BandHost {
             deviceId: deviceId,
             deviceFamily: adapter.id,
             neutrals: neutrals,
+            beatSpans: beatSpans,
             archives: archive.isEmpty ? null : archive,
             extraCursors: extra == null || extra.isEmpty ? null : extra,
             onCheckpoint: onLog,
@@ -807,6 +823,7 @@ class BandHost {
       // `DrainController.commit`'s own restore-on-failure.
       _foldBack(batchRows, all: true);
       _pendingArchive.insertAll(0, archive);
+      _pendingBeatSpans.insertAll(0, beatSpans);
       onLog('[${adapter.id}] commit failed, ${batchRows.length} second(s) '
           'and ${archive.length} archived frame(s) re-buffered: $e');
       return false;

@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/strain_duration.dart';
@@ -31,7 +32,7 @@ void main() {
     final slider = find.byType(Slider);
     Future<void> reopen() async {
       await t.pumpWidget(const SizedBox.shrink());
-      await t.pumpWidget(frame(DateTime.now()));
+      await t.pumpWidget(frame(clock.now()));
       await t.pumpAndSettle();
     }
 
@@ -49,7 +50,7 @@ void main() {
   });
 
   testWidgets('coach midpoint, manual edit and reset', (t) async {
-    await t.pumpWidget(frame(DateTime.now()));
+    await t.pumpWidget(frame(clock.now()));
     await t.pumpAndSettle();
     final slider = find.byType(Slider);
     expect(t.widget<Slider>(slider).value, 9);
@@ -65,7 +66,7 @@ void main() {
   });
 
   testWidgets('no recommendation requires a choice, stale days are hidden', (t) async {
-    final now = DateTime.now();
+    final now = clock.now();
     await t.pumpWidget(frame(now, coach: false));
     await t.pumpAndSettle();
     expect(find.textContaining('bpm'), findsNothing);

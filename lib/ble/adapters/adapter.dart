@@ -233,7 +233,15 @@ class SampleBatch extends BandEvent {
   /// answered by the host from the bytes.
   final bool ephemeral;
 
-  const SampleBatch(this.samples, {this.raw, this.ephemeral = false});
+  /// Stretches (whole Unix seconds, both ends included) whose beats this batch
+  /// holds IN FULL. The host drops the beats this device already stored there,
+  /// in the same transaction, before it writes these: a second replaces its
+  /// own beats, but cannot reach the ones an earlier read put in seconds this
+  /// one leaves empty.
+  final List<(int fromSec, int toSec)> beatSpans;
+
+  const SampleBatch(this.samples,
+      {this.raw, this.ephemeral = false, this.beatSpans = const []});
 }
 
 /// The band is holding data it will only forget once told to.

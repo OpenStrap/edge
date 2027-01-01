@@ -2166,7 +2166,10 @@ import 'vendor_sleep.dart';
 // the evening before. Nights without either keep their numbers.
 // 164 → 165: retain the load split and zone rates for the day planner.
 // Measured scores and the saved-session floor are unchanged.
-const int kAlgoVersion = 165;
+// 165 → 166: an Oura ring times the same beats on two light sensors, and both
+// were stored on top of each other. One sensor stands per five minutes now, so
+// HRV, breathing rate and stress move on ring days. Nothing moves without a ring.
+const int kAlgoVersion = 166;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
