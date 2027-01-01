@@ -178,3 +178,36 @@ jobs:
             gh release create nightly "$apk" --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+
+  # A scheduled run that fails tells nobody but whoever last edited the cron
+  # line. One issue, commented on while the nightly keeps failing and closed by
+  # the next one that publishes. No secrets and no checkout in this job.
+  # OpenStrap/edge only: a fork with the schedule on should not get an issue
+  # each time its own nightly fails.
+  report:
+    needs: [check, android]
+    if: always() && github.repository == 'OpenStrap/edge' && (contains(needs.*.result, 'failure') || needs.android.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the "Nightly build failed" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+        run: |
+          set -euo pipefail
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          issue=$(gh issue list --state open --search 'in:title "Nightly build failed"' --json number,title \
+            --jq 'map(select(.title == "Nightly build failed"))[0].number // empty')
+          if [ "$FAILED" = true ]; then
+            body="The nightly build of $GITHUB_SHA failed: $run"
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" --body "$body"
+            else
+              gh issue create --title "Nightly build failed" --body "$body"
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "A nightly was published again: $run"
+          fi
