@@ -314,7 +314,10 @@ String? expectedPrefType(String key) {
   return null;
 }
 
-bool _backedUp(String key) => !kPrefsNotBackedUp.containsKey(key);
+bool _backedUp(String key) =>
+    !kPrefsNotBackedUp.containsKey(key) &&
+    // The same latches, one per wearable (`DeviceAlerts`).
+    !key.startsWith('device_alerts.low_armed_mask.');
 
 (String, String)? _encode(Object? value) => switch (value) {
   bool b => ('bool', '$b'),

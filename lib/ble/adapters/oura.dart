@@ -716,7 +716,9 @@ class OuraAdapter extends BandAdapter {
           final d = decodeDebugData(e.body);
           if (d == null) break;
           if (d.text != null) link.log('oura fw: ${d.text}');
-          if (d.batteryPct != null) yield BandNote('battery', d.batteryPct);
+          if (d.batteryPct != null) {
+            yield BandNote('battery', d.batteryPct, _anchorUnixFor(e.tsDs) ?? 0);
+          }
           if (d.batteryMv != null) yield BandNote('battery_mv', d.batteryMv);
         case kOuraEvtHrv:
           // One pair per 5-minute window, the last ending as the event is

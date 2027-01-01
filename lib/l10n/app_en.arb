@@ -16149,6 +16149,18 @@
       }
     }
   },
+  "notifWearableLowBatteryBody": "{name} is at {percent}%. Charge it soon.",
+  "@notifWearableLowBatteryBody": {
+    "description": "OS notification body when a paired ring or watch is low on battery. {name} is the device's name.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "notifLowBatteryBody": "Your band is at {percent}%. Charge it soon.",
   "@notifLowBatteryBody": {
     "description": "OS notification body when the band's battery is low.",

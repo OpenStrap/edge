@@ -3474,6 +3474,7 @@
   "notifRecoveryReadyBody": "Erholung {score}.",
   "notifRecoveryReadySleptBody": "Erholung {score}, geschlafen {hours} h {minutes} min.",
   "notifStepGoalBody": "Du hast etwa {steps} Schritte erreicht – mindestens dein Ziel von {goal}.",
+  "notifWearableLowBatteryBody": "{name} ist bei {percent} %. Bald aufladen.",
   "notifLowBatteryBody": "Dein Band ist bei {percent} %. Lade es bald auf.",
   "profileImplausibleFields": "Bitte {fields} prüfen: außerhalb des gültigen Bereichs, daher wurde nichts gespeichert.",
   "notifBatteryForecastBeforeWakeBody": "Bei {rate} %/h ist der Akku gegen {time} leer – bevor du aufwachst. Lade ihn jetzt, damit die Nacht aufgezeichnet wird.",

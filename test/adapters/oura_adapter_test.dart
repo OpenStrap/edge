@@ -451,6 +451,20 @@ void main() {
     final notes = events.whereType<BandNote>().toList();
     expect(notes.any((n) => n.key == 'battery' && n.value == 86), isTrue);
     expect(notes.any((n) => n.key == 'battery_mv' && n.value == 4040), isTrue);
+    expect(notes.firstWhere((n) => n.key == 'battery').atSec, 0,
+        reason: 'no clock yet: not passed off as a reading of now');
+  });
+
+  test('battery out of the history carries when the ring read it', () async {
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      final r = ringWithOneBatch(i, v);
+      if (v.first != 0x10 || r.length < 2) return r;
+      return [_event(kOuraEvtTimeSync, 50, _syncBody(1782043215)), ...r];
+    });
+    // Logged 50 deciseconds after the clock record.
+    expect(
+        events.whereType<BandNote>().firstWhere((n) => n.key == 'battery').atSec,
+        1782043220);
   });
 
   test('the checkpoint advances a cursor — it does not authorise a delete',

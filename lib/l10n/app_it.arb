@@ -2810,6 +2810,7 @@
   "notifRecoveryReadyBody": "Recupero {score}.",
   "notifRecoveryReadySleptBody": "Recupero {score}, hai dormito {hours}h {minutes}m.",
   "notifStepGoalBody": "Hai fatto circa {steps} passi: pari o superiori al tuo obiettivo di {goal}.",
+  "notifWearableLowBatteryBody": "{name} è al {percent}%. Da ricaricare presto.",
   "notifLowBatteryBody": "La tua fascia è al {percent}%. Ricaricala presto.",
   "settingsBedtimeGuardRowTitle": "Guardiano della buonanotte",
   "settingsBedtimeGuardRowSub": "Vibra se la frequenza cardiaca resta tra 15 e 44 bpm sopra quella a riposo per 10 minuti, in qualsiasi momento nelle 3 ore dopo il tuo solito orario di andata a letto. Non durante gli allenamenti. Solo frequenza cardiaca. Richiede l'app in esecuzione e la fascia connessa. Al massimo due avvisi a notte.",

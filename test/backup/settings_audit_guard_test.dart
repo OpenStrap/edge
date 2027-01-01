@@ -88,6 +88,9 @@ const _mustTravel = {
   'future.setting',
 };
 
+// Written under a device id, so no entry of kPrefsNotBackedUp names them.
+const _mustStayPerDevice = {'device_alerts.low_armed_mask.ring-1'};
+
 const _mustStay = {
   // Layout estimates depend on this phone's display.
   'strain_planner_daily_goal',
@@ -249,7 +252,7 @@ void main() {
     await env.wipe();
     // Typed as the app reads them: restore refuses a row of another type.
     await setPrefs({
-      for (final key in {..._mustTravel, ..._mustStay}) key: switch (expectedPrefType(key)) {
+      for (final key in {..._mustTravel, ..._mustStay, ..._mustStayPerDevice}) key: switch (expectedPrefType(key)) {
         'bool' => true,
         'int' => 1,
         'double' => 1.5,
@@ -259,13 +262,13 @@ void main() {
     });
     final path = await LocalDb.exportCopy();
     final prefs = (await exportedPrefs(path))!;
-    for (final key in _mustStay) {
+    for (final key in {..._mustStay, ..._mustStayPerDevice}) {
       expect(prefs, isNot(contains(key)), reason: '$key stays on the phone');
     }
     // Even an old or foreign export that carries blocked state cannot inject it.
     final copy = await databaseFactoryFfi.openDatabase(path,
         options: OpenDatabaseOptions(singleInstance: false));
-    for (final key in _mustStay) {
+    for (final key in {..._mustStay, ..._mustStayPerDevice}) {
       await copy.insert('backup_prefs',
           {'key': key, 'type': 'string', 'value': 'foreign state'},
           conflictAlgorithm: ConflictAlgorithm.replace);

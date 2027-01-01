@@ -4408,6 +4408,11 @@ class LocalDb {
     );
   }
 
+  /// A number no other `device` row has, or null when [id] has no row.
+  static Future<int?> deviceRowNumber(String id) async => Sqflite.firstIntValue(
+      await (await instance)
+          .rawQuery('SELECT rowid FROM device WHERE id = ?', [id]));
+
   /// One device row, or null when this phone has never seen it.
   static Future<Map<String, Object?>?> deviceRow([
     String id = kPrimaryDeviceId,
