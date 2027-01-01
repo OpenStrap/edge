@@ -91,6 +91,15 @@ void main() {
     expect(await shown(), (1410, 465));
   });
 
+  test('an unreadable alarm table leaves the learned times', () async {
+    await store(learned);
+    final db = await LocalDb.instance;
+    await db.execute('ALTER TABLE alarms RENAME TO alarms_gone');
+    addTearDown(
+        () => db.execute('ALTER TABLE alarms_gone RENAME TO alarms'));
+    expect(await shown(), (1410, 465));
+  });
+
   test('an alarm never makes up a bedtime that was not learned', () async {
     await store(const {
       'bedtime': {'value': null, 'note': 'need_input:sleep_need'},

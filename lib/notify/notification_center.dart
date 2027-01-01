@@ -467,7 +467,8 @@ class NotificationCenter {
         final held = await svc.heldIds();
         keep = held == null || held.contains(NotificationService.idWindDown);
       }
-      await _armWindDown(svc, windDownMin, bedtimeMinOfDay!, keep: keep);
+      await _armWindDown(svc, windDownMin, bedtimeMinOfDay!,
+          keep: keep, due: due);
     }
     if (checkIn != null) await _armCheckIn(svc, checkIn);
     await _armMedSlots(svc, meds);
@@ -735,7 +736,8 @@ class NotificationCenter {
   ///
   /// A daily REPEAT is right here (unlike the weekly lookback's one-shot):
   /// the body names a TIME, not one week's facts, so it stays true every day.
-  /// [keep] leaves the registered one alone (see [windDownStands]).
+  /// [keep] leaves the registered one, first due at [due], at its own time
+  /// (see [windDownStands]).
   /// No skip-today: a user who opts in mid-evening should get TONIGHT's
   /// reminder if the slot is still ahead — `nextInstanceOf` already resolves
   /// to the next occurrence strictly after now, and same-id re-scheduling
@@ -745,8 +747,17 @@ class NotificationCenter {
     int minuteOfDay,
     double bedtimeMinOfDay, {
     required bool keep,
+    int? due,
   }) async {
-    if (!keep) {
+    // A kept one still ahead stays at its minute, with the current bedtime: an
+    // alarm set after it was armed moves that.
+    final fire = keep && due != null
+        ? DateTime.fromMillisecondsSinceEpoch(due * 1000)
+        : null;
+    final fireMin =
+        fire == null ? minuteOfDay : fire.hour * 60 + fire.minute;
+    final today = DateTime.now();
+    if (!keep || fireMin > today.hour * 60 + today.minute) {
       await svc.scheduleDaily(
         id: NotificationService.idWindDown,
         category: NotifCategory.reminders,
@@ -756,8 +767,8 @@ class NotificationCenter {
         // store: this also arms from background paths.
         body: windDownBody(bedtimeMinOfDay,
             scores: !await VitalsOnlyMode.stored()),
-        hour: minuteOfDay ~/ 60,
-        minute: minuteOfDay % 60,
+        hour: fireMin ~/ 60,
+        minute: fireMin % 60,
         route: kRouteBreathing,
       );
     }

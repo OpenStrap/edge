@@ -916,9 +916,14 @@ class LocalRepositoryImpl extends LocalRepository {
     final bedMin = (bed?['bedtime_min_of_day'] as num?)?.toDouble();
     final wakeMin = (wake?['wake_min_of_day'] as num?)?.toDouble();
     if (bedMin == null || wakeMin == null) return;
-    final alarmMin = tomorrowMorningAlarmMin(
-        [for (final r in await LocalDb.alarmRows()) AlarmItem.fromRow(r)],
-        DateTime.now());
+    final int? alarmMin;
+    try {
+      alarmMin = tomorrowMorningAlarmMin(
+          [for (final r in await LocalDb.alarmRows()) AlarmItem.fromRow(r)],
+          DateTime.now());
+    } catch (_) {
+      return; // the learned times still stand without the alarms
+    }
     if (alarmMin == null) return;
     bed!['bedtime_min_of_day'] = bedtimeForAlarm(bedMin, wakeMin, alarmMin);
     wake!['wake_min_of_day'] = alarmMin.toDouble();
