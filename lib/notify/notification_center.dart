@@ -756,8 +756,10 @@ class NotificationCenter {
         : null;
     final fireMin =
         fire == null ? minuteOfDay : fire.hour * 60 + fire.minute;
+    // A minute to spare: once its time passes, scheduling means tomorrow, and
+    // would replace tonight's.
     final today = DateTime.now();
-    if (!keep || fireMin > today.hour * 60 + today.minute) {
+    if (!keep || fireMin > today.hour * 60 + today.minute + 1) {
       await svc.scheduleDaily(
         id: NotificationService.idWindDown,
         category: NotifCategory.reminders,
