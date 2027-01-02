@@ -56,6 +56,8 @@ const Map<String, String> kPrefsNotBackedUp = {
   'telemetry_outbox': 'queued diagnostics belong to this install and its consent',
   'hr_alert.last_fired_ms': 'a presented-alert time from the old phone; '
       'restoring it silences the first alert here',
+  'call_buzz_since_sec': 'when call alerts were switched on this phone; it '
+      'bounds this band\'s battery readings',
   'device_alerts.low_armed': 'low-battery latch belongs to the old band; '
       'the new band must establish its own battery state',
   'device_alerts.low_armed_mask': 'low-battery level latches belong to the '
@@ -227,6 +229,7 @@ const Map<String, String> kPrefTypes = {
   'notif_quiet_start': 'int',
   'notif_recovery': 'bool',
   'notif_relay_enabled': 'bool',
+  'call_buzz_enabled': 'bool',
   'notif_relay_packages': 'stringList',
   'notif_relay_seen': 'stringList',
   'notif_reminders': 'bool',

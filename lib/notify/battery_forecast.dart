@@ -23,6 +23,7 @@
 // noticeably; the median of slopes ignores it. It also degrades honestly — with
 // too few points the median is simply not computed and we abstain.
 
+import 'dart:math' show max;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -123,6 +124,11 @@ class BatteryForecaster {
   /// trigger did without the two drifting.
   static const double defaultReservePct = 5.0;
 
+  /// [minSpan] for a battery life in days with call alerts on. On a WHOOP 5.0
+  /// draining about half a point an hour, two-hour windows put a full charge
+  /// anywhere from 6 to 32 days; eight-hour windows, from 8 to 12.
+  static const Duration callBuzzMinSpan = Duration(hours: 8);
+
   /// Fewer points than this and the median slope is not meaningful.
   final int minSamples;
 
@@ -146,18 +152,21 @@ class BatteryForecaster {
   ///
   /// [samples] may be in any order and may span charge cycles; only the CURRENT
   /// uninterrupted discharge run is used, because a rate measured across a
-  /// charge is not a rate at all.
+  /// charge is not a rate at all. [since] drops everything before a change in
+  /// how the band is used, for the same reason.
   BatteryForecast forecast({
     required List<BatterySample> samples,
     required DateTime now,
     required DateTime wakeAt,
+    DateTime? since,
   }) {
     if (samples.isEmpty) {
       return BatteryForecast.abstain(ForecastNote.needHistory(0, minSamples));
     }
 
     final nowSec = now.millisecondsSinceEpoch ~/ 1000;
-    final oldestAllowed = nowSec - maxSampleAge.inSeconds;
+    final oldestAllowed = max(nowSec - maxSampleAge.inSeconds,
+        since == null ? 0 : since.millisecondsSinceEpoch ~/ 1000);
 
     // Newest first, recent only.
     final fresh = [
@@ -421,5 +430,12 @@ class BatteryForecaster {
           'tonight\'s sleep.';
     }
     return '$head, after your usual wake time.';
+  }
+
+  /// What a full charge lasts at the current rate. Null when the forecast
+  /// abstained.
+  static Duration? fullChargeLife(BatteryForecast f) {
+    final rate = f.drainPctPerHour;
+    return rate == null ? null : Duration(minutes: (6000 / rate).round());
   }
 }

@@ -160,6 +160,7 @@ import '../import/whoop_import.dart';
 import '../platform/tasker_bridge.dart';
 import '../data/models.dart';
 import '../notify/device_alerts.dart';
+import '../notify/call_buzzer.dart';
 import '../notify/notification_relay.dart';
 import '../notify/notification_service.dart';
 import '../notify/tap_router.dart';
@@ -473,6 +474,14 @@ class AppState extends ChangeNotifier {
   late final NotificationRelay notificationRelay = NotificationRelay(
     buzz: () => engine.buzz(),
     isConnected: () => engine.isConnected,
+  );
+
+  /// Buzzes the strap while an incoming call rings (iOS only, off by default).
+  late final CallBuzzer callBuzzer = CallBuzzer(
+    buzz: engine.buzzIf,
+    isConnected: () => engine.isConnected,
+    retainWake: () => _liveStreamController.retainHrHold(),
+    releaseWake: () => _liveStreamController.releaseHrHold(),
   );
 
   /// Fires a strap haptic at each water-reminder slot (best-effort, only when
@@ -1030,6 +1039,7 @@ class AppState extends ChangeNotifier {
     CompanionClient.overrideUrl = prefs.getString(_kCompanionUrl);
     await gestureSettings.bootstrap();
     await notificationRelay.reloadFromPrefs();
+    await callBuzzer.reloadFromPrefs(restored: true);
     _deviceAlerts.refreshThreshold();
     await armWaterReminder();
     // Restored reminder choices take effect now; the coach and locale
@@ -2526,6 +2536,9 @@ class AppState extends ChangeNotifier {
       _alarms = const [];
       await _cancelAlarmOnBand();
 
+      // Its switch and HR hold live in memory, which the clear below misses.
+      await callBuzzer.stopForReset();
+
       // 3 · the whole preference namespace, not a remembered subset — same
       // reason as wipeAll. A fresh install is the state being restored, and a
       // fresh install has no preferences. The install id is replaced below: the
@@ -3466,6 +3479,7 @@ class AppState extends ChangeNotifier {
     // WidgetsBindingObserver, a 120 s Timer.periodic and a StreamSubscription —
     // its observer accumulated on the binding across every hot restart.
     notificationRelay.dispose();
+    callBuzzer.dispose();
     gestureSettings.dispose();
     navRequest.dispose();
     screenRequest.dispose();
@@ -4982,6 +4996,7 @@ class AppState extends ChangeNotifier {
     unawaited(gestureSettings.bootstrap());
     // Notification relay (Android only; inert + invisible elsewhere). Best-effort.
     unawaited(notificationRelay.bootstrap());
+    unawaited(callBuzzer.bootstrap());
     // DB integrity check — see _checkSchemaHealth doc. Best-effort, non-blocking.
     unawaited(_checkSchemaHealth());
     // A pass the last run did not finish.
@@ -6425,7 +6440,11 @@ class AppState extends ChangeNotifier {
 
       const forecaster = BatteryForecaster();
       final wakeAt = BatteryForecaster.nextWakeTime(now, prefs.quietEndMin);
-      final f = forecaster.forecast(samples: samples, now: now, wakeAt: wakeAt);
+      final f = forecaster.forecast(
+          samples: samples,
+          now: now,
+          wakeAt: wakeAt,
+          since: callBuzzer.since);
       if (!forecaster.willNotSurvive(f)) return;
 
       final day = todayLabel(
@@ -6694,6 +6713,7 @@ class AppState extends ChangeNotifier {
   void _onEngineState(String deviceId, DeviceState s) {
     if (_resetting || _replacingBand) return; // candidate is not the primary yet
     _appendLiveHr(deviceId, s.liveHr, s.liveHrAt);
+    callBuzzer.poll();
     // Bank the name the moment the band says it, so it survives the
     // disconnect. Written through `cleanDeviceLabel` for the same reason the
     // BLE side reads through it: a garbled response must never become the
@@ -7180,6 +7200,10 @@ class AppState extends ChangeNotifier {
     try {
       // Mid-replacement the link can already be the candidate's.
       if (!_replacingBand) await _cancelAlarmOnBand();
+      // No band to buzz, and its switch is hidden until one is paired again.
+      if (callBuzzer.enabled && !await callBuzzer.setEnabled(false)) {
+        _log('[call-buzz] off for now, but the setting could not be saved');
+      }
       await _sync.unpairSession();
     } finally {
       _forgettingBand = false;

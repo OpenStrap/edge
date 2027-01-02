@@ -5331,6 +5331,10 @@
   "settingsGroupTheStrap": "Браслет",
   "settingsBuzzOnAppNotificationsRowTitle": "Вибрация при уведомлениях",
   "settingsBuzzOnAppNotificationsRowSub": "Выберите приложения телефона, вызывающие вибрацию браслета",
+  "settingsCallBuzzRowTitle": "Вибрация при входящих звонках",
+  "settingsCallBuzzRowSub": "Браслет вибрирует, пока звонит телефон",
+  "settingsCallBuzzWarnTitle": "Батарея будет садиться быстрее",
+  "settingsCallBuzzWarnBody": "Чтобы замечать звонки при заблокированном экране, приложение держит пульс постоянно включённым. Браслет и телефон придётся заряжать чаще. Если смахнуть приложение, вибрации не будет.",
   "settingsGroupQuietHours": "Тихие часы",
   "settingsQuietHoursRowTitle": "Тихие часы",
   "settingsQuietHoursStartsRowTitle": "Начало",
@@ -6681,6 +6685,33 @@
   "devicesBatteryUnderAnHourLeft": "меньше часа",
   "devicesBatteryHoursLeft": "осталось около {hours} ч",
   "@devicesBatteryHoursLeft": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesBatteryCallBuzzLeft": "С вибрацией на звонки: {left}",
+  "@devicesBatteryCallBuzzLeft": {
+    "description": "Band page battery row while the band buzzes on incoming calls. left is devicesBatteryDaysLeft or devicesBatteryHoursLeft.",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesBatteryFullChargeDays": "полного заряда хватает примерно на {days} дн.",
+  "@devicesBatteryFullChargeDays": {
+    "description": "Band page battery row, after devicesBatteryCallBuzzLeft: what a full charge lasts at the same drain.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesBatteryCallBuzzMeasuring": "Прогноз батареи с вибрацией на звонки: нужно около {hours} ч замеров",
+  "@devicesBatteryCallBuzzMeasuring": {
+    "description": "Band page battery row while there are too few readings to estimate battery life with call alerts on.",
     "placeholders": {
       "hours": {
         "type": "int"

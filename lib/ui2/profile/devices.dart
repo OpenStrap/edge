@@ -39,7 +39,8 @@
 import 'dart:async' show unawaited;
 
 import '../../l10n/display_text.dart';
-import 'package:flutter/foundation.dart' show ValueListenable, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, ValueListenable, defaultTargetPlatform, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart'
     show BluetoothDevice;
@@ -104,7 +105,7 @@ import '../onboarding/profile_setup.dart' show formatDay;
 import '../screens/detail_load.dart';
 import '../ui2.dart';
 import 'profile.dart';
-import 'settings.dart' show backToRoot;
+import 'settings.dart' show NotificationSettings, backToRoot;
 import 'wearable_numbers.dart' show DeviceUseSwitch, WearableDayScreen;
 
 /// Measurement quality, which is the ONLY thing that decides precedence.
@@ -2194,6 +2195,9 @@ class _DeviceDetailState extends State<DeviceDetail> {
   /// notification they may have dismissed.
   BatteryForecast? _forecast;
 
+  /// Whether [_forecast] is the one with call alerts on.
+  bool _callBuzz = false;
+
   /// This page shows the band's live BPM, so it owns the HR stream while
   /// mounted. Captured for `dispose`, which must not read `context`.
   AppState? _liveHrOwner;
@@ -2224,9 +2228,15 @@ class _DeviceDetailState extends State<DeviceDetail> {
 
   Future<void> _loadForecast() async {
     try {
+      final calls = context.read<AppState>().callBuzzer;
+      final callBuzz = calls.enabled;
       final rows = await LocalDb.recentBandBatterySamples(limit: 400);
       final now = DateTime.now();
-      final f = const BatteryForecaster().forecast(
+      final f = (callBuzz
+              ? const BatteryForecaster(minSpan: BatteryForecaster.callBuzzMinSpan)
+              : const BatteryForecaster())
+          .forecast(
+        since: calls.since,
         samples: [
           for (final r in rows)
             if (r['battery_pct'] != null && r['ts'] != null)
@@ -2242,7 +2252,12 @@ class _DeviceDetailState extends State<DeviceDetail> {
         // question, not this screen's.
         wakeAt: now,
       );
-      if (mounted) setState(() => _forecast = f);
+      if (mounted) {
+        setState(() {
+          _forecast = f;
+          _callBuzz = callBuzz;
+        });
+      }
     } catch (_) {
       // A projection is a nicety. The screen's real job is the band's state.
     }
@@ -2288,7 +2303,15 @@ class _DeviceDetailState extends State<DeviceDetail> {
             },
       health: _health,
       forecast: _forecast,
+      // Live as well: a switch-on that could not be saved is undone late.
+      callBuzz: _callBuzz && (app?.callBuzzer.enabled ?? false),
       onFind: app?.buzzBand,
+      onCallBuzz: s.isBand && defaultTargetPlatform == TargetPlatform.iOS
+          ? () async {
+              await goto(c, const NotificationSettings());
+              if (mounted) await _loadForecast();
+            }
+          : null,
       onInstallImage: (s.isBand && family == 'gen5')
           ? () => goto(c, const FirmwareFlashScreen())
           : null,
@@ -2779,9 +2802,15 @@ class DeviceDetailView extends StatelessWidget {
   /// nothing.
   final BatteryForecast? forecast;
 
+  /// Incoming-call buzz is on, and [forecast] covers only the time since.
+  final bool callBuzz;
+
   /// Opens the image-install screen. Non-null only on a WHOOP 5 band's page;
   /// null hides the row.
   final VoidCallback? onInstallImage;
+
+  /// Opens the incoming-call buzz setting. iOS only, null hides the row.
+  final VoidCallback? onCallBuzz;
 
   final ValueListenable<Map<String, String>>? sensorFirmwareReports;
 
@@ -2789,6 +2818,7 @@ class DeviceDetailView extends StatelessWidget {
       {super.key,
       this.onFind,
       this.onInstallImage,
+      this.onCallBuzz,
       this.onForget,
       this.onSync,
       this.onRename,
@@ -2799,6 +2829,7 @@ class DeviceDetailView extends StatelessWidget {
       this.onWearing,
       this.health,
       this.forecast,
+      this.callBuzz = false,
       this.sensorFirmwareReports});
 
   Widget _firmwareRow(AppLocalizations? l, String? version) => SetRow(
@@ -3040,7 +3071,10 @@ class DeviceDetailView extends StatelessWidget {
                                   'Not reported since the last connection')
                               : [
                                   if (s.charging) (l?.devicesCharging ?? 'Charging'),
-                                  ?_timeLeft(forecast, l),
+                                  if (callBuzz)
+                                    ..._callBuzzLife(forecast, l)
+                                  else
+                                    ?_timeLeft(forecast, l),
                                   ?_chargeHistory(health, l),
                                 ].join(' · '),
                           chevron: false),
@@ -3110,6 +3144,15 @@ class DeviceDetailView extends StatelessWidget {
                             sub: l?.devicesFindItByFeel ?? 'Find it by feel',
                             chevron: false,
                             onTap: onFind),
+                      ],
+                      if (onCallBuzz != null) ...[
+                        Divider(color: p.line, height: 1),
+                        SetRow(LucideIcons.phoneIncoming, C.green,
+                            l?.settingsCallBuzzRowTitle ??
+                                'Buzz on incoming calls',
+                            sub: l?.settingsCallBuzzRowSub ??
+                                'The band vibrates while a call rings',
+                            onTap: onCallBuzz),
                       ],
                       if (onInstallImage != null) ...[
                         Divider(color: p.line, height: 1),
@@ -3264,3 +3307,26 @@ Future<int?> _pickWearing(BuildContext c, int current) async {
 /// month name is the whole point; `formatDay` already writes one.
 String formatDayTime(DateTime d, [AppLocalizations? l]) =>
     '${formatDay(d, l)}, ${formatClockOf(d)}';
+
+/// The battery line while call alerts are on. Unlike [_timeLeft] this says when
+/// it is still measuring: the switch warns that it costs battery, and this is
+/// where someone looks for how much.
+List<String> _callBuzzLife(BatteryForecast? f, AppLocalizations? l) {
+  if (f == null || f.note == ForecastNote.charging) return const [];
+  final left = _timeLeft(f, l);
+  if (left == null) {
+    final h = BatteryForecaster.callBuzzMinSpan.inHours;
+    return [
+      l?.devicesBatteryCallBuzzMeasuring(h) ??
+          'Battery life with call alerts on: needs about $h h of readings'
+    ];
+  }
+  final full = BatteryForecaster.fullChargeLife(f)?.inHours ?? 0;
+  final days = (full / 24).round();
+  return [
+    l?.devicesBatteryCallBuzzLeft(left) ?? 'With call alerts on: $left',
+    if (full >= 36)
+      l?.devicesBatteryFullChargeDays(days) ??
+          'a full charge lasts about $days days',
+  ];
+}

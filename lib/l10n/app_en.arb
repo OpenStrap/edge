@@ -1084,6 +1084,33 @@
       }
     }
   },
+  "devicesBatteryCallBuzzLeft": "With call alerts on: {left}",
+  "@devicesBatteryCallBuzzLeft": {
+    "description": "Band page battery row while the band buzzes on incoming calls. left is devicesBatteryDaysLeft or devicesBatteryHoursLeft.",
+    "placeholders": {
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "devicesBatteryFullChargeDays": "a full charge lasts about {days} days",
+  "@devicesBatteryFullChargeDays": {
+    "description": "Band page battery row, after devicesBatteryCallBuzzLeft: what a full charge lasts at the same drain.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "devicesBatteryCallBuzzMeasuring": "Battery life with call alerts on: needs about {hours} h of readings",
+  "@devicesBatteryCallBuzzMeasuring": {
+    "description": "Band page battery row while there are too few readings to estimate battery life with call alerts on.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
   "devicesBatteryDaysLeft": "about {days} days left",
   "@devicesBatteryDaysLeft": {
     "description": "Band page battery/calibration row sub-line.",
@@ -11600,6 +11627,22 @@
   "settingsBuzzOnAppNotificationsRowSub": "Pick which phone apps make the strap buzz",
   "@settingsBuzzOnAppNotificationsRowSub": {
     "description": "Settings row subtitle for the band-notification relay screen entry"
+  },
+  "settingsCallBuzzRowTitle": "Buzz on incoming calls",
+  "@settingsCallBuzzRowTitle": {
+    "description": "Settings toggle: buzz the strap while an incoming call rings (iOS)"
+  },
+  "settingsCallBuzzRowSub": "The band vibrates while a call rings",
+  "@settingsCallBuzzRowSub": {
+    "description": "Subtitle of the incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnTitle": "Batteries will drain faster",
+  "@settingsCallBuzzWarnTitle": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnBody": "To notice calls with the screen locked, the app keeps live heart rate on all the time. The band and the phone will need charging more often. Swiping the app away stops call alerts.",
+  "@settingsCallBuzzWarnBody": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
   },
   "settingsGroupQuietHours": "Quiet hours",
   "@settingsGroupQuietHours": {

@@ -913,6 +913,9 @@
   },
   "devicesBatteryUnderAnHourLeft": "เหลือไม่ถึงหนึ่งชั่วโมง",
   "devicesBatteryHoursLeft": "เหลือประมาณ {hours} ชม.",
+  "devicesBatteryCallBuzzLeft": "เมื่อเปิดแจ้งเตือนสายเข้า: {left}",
+  "devicesBatteryFullChargeDays": "ชาร์จเต็มใช้ได้ประมาณ {days} วัน",
+  "devicesBatteryCallBuzzMeasuring": "อายุแบตเตอรี่เมื่อเปิดแจ้งเตือนสายเข้า: ต้องใช้ข้อมูลประมาณ {hours} ชม.",
   "devicesBatteryDaysLeft": "เหลือประมาณ {days} วัน",
   "devicesChargesLogged": "{n, plural, other{บันทึกการชาร์จ {n} ครั้ง}}",
   "devicesChargeUpToMv": "สูงสุด {mv} mV",
@@ -10870,6 +10873,22 @@
   "settingsBuzzOnAppNotificationsRowSub": "เลือกแอปในโทรศัพท์ที่ทำให้สายรัดสั่น",
   "@settingsBuzzOnAppNotificationsRowSub": {
     "description": "Settings row subtitle for the band-notification relay screen entry"
+  },
+  "settingsCallBuzzRowTitle": "สั่นเมื่อมีสายเรียกเข้า",
+  "@settingsCallBuzzRowTitle": {
+    "description": "Incoming-call buzz toggle"
+  },
+  "settingsCallBuzzRowSub": "สายรัดจะสั่นขณะมีสายเรียกเข้า",
+  "@settingsCallBuzzRowSub": {
+    "description": "Incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnTitle": "แบตเตอรี่จะหมดเร็วขึ้น",
+  "@settingsCallBuzzWarnTitle": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
+  },
+  "settingsCallBuzzWarnBody": "เพื่อให้รู้ว่ามีสายเข้าขณะล็อกหน้าจอ แอปจะเปิดอัตราการเต้นของหัวใจแบบสดไว้ตลอดเวลา คุณจะต้องชาร์จสายรัดและโทรศัพท์บ่อยขึ้น หากปัดแอปทิ้ง จะไม่มีการแจ้งเตือนสายเข้า",
+  "@settingsCallBuzzWarnBody": {
+    "description": "Battery warning card under the incoming-call buzz toggle"
   },
   "settingsGroupQuietHours": "ช่วงเงียบ",
   "@settingsGroupQuietHours": {

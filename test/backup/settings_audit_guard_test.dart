@@ -48,7 +48,7 @@ const _mustTravel = {
   'notif_checkin', 'notif_battery_pct', 'notif_battery_levels',
   'notif_stepgoal', 'notif_winddown',
   'notif_alarm_latch_failed', 'notif_alarm_night_check',
-  'notif_relay_enabled', 'notif_relay_packages',
+  'notif_relay_enabled', 'notif_relay_packages', 'call_buzz_enabled',
   'ui.shell_tab.v2', 'ui.recap_range', 'ui.workouts_range',
   'ui.wearable_show_estimates', 'ui.wearable_side_by_side',
   // Settings › Vitals only: the user's choice, restored with the rest.
@@ -92,6 +92,7 @@ const _mustTravel = {
 const _mustStayPerDevice = {'device_alerts.low_armed_mask.ring-1'};
 
 const _mustStay = {
+  'call_buzz_since_sec',
   // Layout estimates depend on this phone's display.
   'strain_planner_daily_goal',
   'ui.load_memory.v1',
