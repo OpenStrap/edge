@@ -805,10 +805,11 @@ class NotificationCenter {
     if (past < 0 || past >= 12 * 60) return false;
     final due = DateTime.fromMillisecondsSinceEpoch(dueSec * 1000);
     final dueMin = due.hour * 60 + due.minute;
+    // Counted from the slot, so a time past midnight comes after one before it.
+    final dueIn = (dueMin - slotMin) % 1440;
     if (bedtimeMin != null &&
-        dueMin > now.hour * 60 + now.minute &&
-        (dueMin - slotMin) % 1440 >
-            (bedtimeMin - slotMin) % 1440) {
+        dueIn > past &&
+        dueIn > (bedtimeMin - slotMin) % 1440) {
       return false;
     }
     return dayLabelOf(due).compareTo(dayLabelOf(now)) <= 0 &&

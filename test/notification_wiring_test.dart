@@ -197,6 +197,9 @@ void main() {
       // Nor as the daily repeat armed days ago.
       expect(stands(20 * 60, due(11, 21, 30), 20, 30, bed: 20 * 60 + 45),
           isFalse);
+      // Nor one past midnight, later than the clock only by wrapping.
+      expect(stands(20 * 60, due(15, 0, 30), 20, 30, bed: 20 * 60 + 45),
+          isFalse);
       // Still before the bedtime, or past midnight: left alone.
       expect(stands(20 * 60, due(15, 20, 40), 20, 30, bed: 20 * 60 + 45),
           isTrue);

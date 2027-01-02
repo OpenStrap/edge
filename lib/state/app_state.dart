@@ -1148,6 +1148,8 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       importRollupError ??= '$e';
     }
+    // The bedtime reminders follow the alarms, which can arrive without settings.
+    unawaited(_ensureRemindersScheduled());
     try {
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) _lastRecTs = recTsHw;

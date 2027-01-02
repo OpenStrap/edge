@@ -826,7 +826,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (revisionReloads) {
       _armMidnight();
       _lifecycle = AppLifecycleListener(onResume: () {
-        if (todayLabel() != _armedOn) _newDay();
+        // Armed again on the same day too: the phone may have changed zone.
+        todayLabel() != _armedOn ? _newDay() : _armMidnight();
       });
     }
     if (widget.data == null) {
