@@ -12,6 +12,7 @@
 // run server-side. The screen DATA layer is therefore a clean, localized seam:
 // nothing above this file references HTTP, JWT, or a backend URL anymore.
 
+import '../compute/stress_day.dart' show StressDay, StressNote;
 import '../models/activity_suggestion.dart';
 import '../compute/manual_session.dart' show SessionSpan;
 import '../gps/route_models.dart';
@@ -137,6 +138,17 @@ abstract class LocalRepository {
   /// notifications read. Empty map when no rollup has been computed yet.
   Future<Map<String, dynamic>> getInsights() =>
       throw UnimplementedError('re-layer: getInsights');
+
+  /// Daytime stress for the newest [days] calendar days, oldest first. Days the
+  /// strap stored no daytime beats for are left out.
+  Future<List<StressDay>> getDaytimeStress({int days = 1}) =>
+      throw UnimplementedError('re-layer: getDaytimeStress');
+
+  Future<List<StressNote>> getStressNotes({required int days}) =>
+      throw UnimplementedError('re-layer: getStressNotes');
+
+  Future<void> putStressNote(StressNote note) =>
+      throw UnimplementedError('re-layer: putStressNote');
 
   // ── day drill-down detail ────────────────────────────────────────────────────
   Future<Map<String, dynamic>> getDaySleepV2(String date) =>

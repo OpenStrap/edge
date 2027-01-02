@@ -585,7 +585,7 @@ dependencies:
       #
       # analytics feat/cycle-and-stages: #185's own commit (f49df4b:
       # sleepStagesV2, called only when the Settings switch is on, and daytime
-      # stress, which nothing here calls) plus #183 (the cycle engine). No
+      # stress (#182), for kAlgoVersion 167) plus #183 (the cycle engine). No
       # stored number moves. Analytics main also holds #174 and #177, which
       # change stored nights: taking those needs a kAlgoVersion bump of its own.
       ref: 5895975c5135ec9ccd96386b015ed70d6fb332b3

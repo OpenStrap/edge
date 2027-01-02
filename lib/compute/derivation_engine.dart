@@ -33,6 +33,7 @@ import 'dart:math' as math;
 
 import 'quiet_level_seed.dart' show seedQuietHrrHistoryOnce;
 import 'strain_backfill.dart' show backfillStrainScale;
+import 'stress_archive_fill.dart' show fillStressFromArchive;
 import 'stress_backfill.dart' show backfillStressScale;
 import 'readiness_calibration_backfill.dart'
     show backfillReadinessCalibration, seedRecentReadinessZ;
@@ -2169,7 +2170,9 @@ import 'vendor_sleep.dart';
 // 165 → 166: an Oura ring times the same beats on two light sensors, and both
 // were stored on top of each other. One sensor stands per five minutes now, so
 // HRV, breathing rate and stress move on ring days. Nothing moves without a ring.
-const int kAlgoVersion = 166;
+// 166 → 167: each WHOOP day also stores `daytime_beats`, the 5-min beat sums the
+// daytime stress screen reads. No stored number moves.
+const int kAlgoVersion = 167;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2435,6 +2438,7 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ f49df4b: analytics main, #185 (sleepStagesV2, off by default). No
 // stored number moves, so no bump.
 // REPIN @ 5895975: the same plus #183 (cycle engine). No stored number moves, so no bump.
+// Holds #182 (daytime stress) too, for v167.
 const String kAnalyticsPin = '5895975c5135ec9ccd96386b015ed70d6fb332b3';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
@@ -4816,6 +4820,19 @@ class DerivationEngine {
             await _runCrossDay(profile);
           } catch (e) {
             _log('[derive] cross-day refresh after the strain rescale failed: $e');
+          }
+        }
+        // Older days' beats out of the archive, for the stress screen. Never in
+        // a background window or beside an offload: each day is a big inflate.
+        if (!background && !(offloadActive?.call() ?? false)) {
+          _diag['stage'] = 'stress_archive';
+          try {
+            final n = await fillStressFromArchive(
+                budget: Duration(seconds: heavy || force ? 20 : 5),
+                shouldStop: offloadActive);
+            if (n > 0) _log('[derive] daytime beats read back for $n day(s)');
+          } catch (e) {
+            _log('[derive] stress archive fill stopped, will retry: $e');
           }
         }
         // Restamp Today's freshness here, not in each caller: the iOS
@@ -9265,6 +9282,7 @@ class DerivationEngine {
     'wrist_orientation',
     'advanced_sleep',
     'daytime_hrv',
+    'daytime_beats',
   };
 
   /// Whether the main sleep window in [next] (isolate 1's, always present)
@@ -12468,34 +12486,18 @@ class DerivationEngine {
   /// Absent accel is NOT stillness (see [Substrate.accelPresentAt]), and an
   /// unknown device family has no cut we can stand behind. Both refuse.
   ///
-  /// THIS IS ONE RELABEL AWAY FROM A BODY BATTERY, AND IT MUST NOT TAKE THE
-  /// STEP. quiet windows described as variability is the honest residue; a
-  /// continuous all-day stress score or a depleting battery icon built on this
-  /// series is refused, and the pressure to relabel will arrive from outside
-  /// the code rather than from anything here. two independent reasons:
-  ///   * the signal. wrist PPG beat timing collapses under motion without
-  ///     aggressive quality gating — which is why this function gates at all —
-  ///     so the waking hours a stress score would describe are exactly the
-  ///     hours its input is worst. gen4 has no per-beat quality flag at all.
-  ///     CORRECTION, schema 43: gen5's `signalQualityLogVariance` is no longer
-  ///     dropped — it is decoded, mapped and written to
-  ///     `decoded_onehz.signal_quality_logvar`, and this comment claimed
-  ///     otherwise for three schema versions. It is still not READ (it is in
-  ///     neither substrate column list), and wiring it would not rescue a
-  ///     stress score: it exists on gen5/MG only, so gating on it means the
-  ///     same night measured by two straps answers differently — which is the
-  ///     one thing a metric that enters a cross-device baseline may never do.
-  ///     A gen5-only within-night RANK or WEIGHT is defensible; a percentage,
-  ///     a bar, or anything a gen4 user could compare against is not, because
-  ///     the scale is the band's own with no units and no calibration.
-  ///   * the construct. the systematic evaluation of 14 vendor composite
-  ///     scores found NONE with independent peer-reviewed validation. the
-  ///     inputs validate; the composite does not, and a depleting battery
-  ///     invents a physiological quantity that does not exist — which teaches
-  ///     the user to distrust a real body for disagreeing with a made-up one.
-  /// so: no score, no 0-100, no battery, no gauge, no "current stress". a
-  /// timeline of RMSSD over still minutes, labelled as variability, is the
-  /// whole allowed surface.
+  /// WHAT MAY BE BUILT ON DAYTIME BEATS, AND WHAT MAY NOT. This series is raw
+  /// variability and stays labelled as that. The daytime stress reading does not
+  /// come from it: it uses [_daytimeBeats] and analytics' `daytimeStress`, which
+  /// takes the beat-timing error out and compares a person only with their own
+  /// last days on the same strap. The limits that go with it:
+  ///   * three levels (stressed, steady, calm), never a 0-100 and never a
+  ///     battery that drains. No vendor composite of that kind has independent
+  ///     validation.
+  ///   * moving, asleep, napping or in a workout is a GAP, not a low reading:
+  ///     wrist beat timing falls apart under motion.
+  ///   * never gate it on gen5's own signal quality. gen4 has none, and one
+  ///     person on two straps would then get two answers.
   static Map<String, dynamic> _daytimeHrv(Substrate s, int onsetSec, int offsetSec,
       {int tonightSleepOnsetSec = 0, List<bool>? still}) {
     const binSec = 300;
@@ -12582,6 +12584,47 @@ class DerivationEngine {
       'n_buckets': timeline.length,
     };
   }
+
+  /// The day's still, awake beats as 5-min sums, what `daytimeStress` reads.
+  /// Stored per day so later days can be compared with this one after its beats
+  /// are pruned. [away] is every `[start, end)` of night sleep. Naps and workouts
+  /// are taken out when it is read (`stressDays`): they can be logged or edited
+  /// long after these beats are gone. Null for a strap with no quiet cut.
+  static Map<String, dynamic>? _daytimeBeats(
+      Substrate s, List<(int, int)> away, List<bool>? still) {
+    if (still == null) return null;
+    final quiet = <int>{
+      for (var i = 0; i < s.length; i++)
+        if (still[i]) s.tsSec[i],
+    };
+    final beats = <(double, double)>[
+      for (var k = 0; k < s.rrMs.length; k++)
+        if (quiet.contains(s.rrTsMs[k] ~/ 1000) &&
+            !away.any((w) =>
+                s.rrTsMs[k] >= w.$1 * 1000 && s.rrTsMs[k] < w.$2 * 1000))
+          (s.rrTsMs[k], s.rrMs[k]),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return {
+      'family': s.deviceFamily,
+      'blocks': [
+        for (final b in ana.daytimeBeatBlocks(
+            [for (final b in beats) b.$2], [for (final b in beats) b.$1]))
+          b.toJson(),
+      ],
+    };
+  }
+
+  /// [_daytimeBeats] for a day read back from the archive.
+  static Map<String, dynamic>? archivedDaytimeBeats(
+      Substrate s, List<(int, int)> away) {
+    final cut = ana.calibrationFor(_quietEnmoCutG, s.deviceFamily);
+    return _daytimeBeats(s, away, cut == null ? null : _stillSeconds(s, cut));
+  }
+
+  @visibleForTesting
+  static Map<String, dynamic>? daytimeBeats(
+          Substrate s, List<(int, int)> away, List<bool>? still) =>
+      _daytimeBeats(s, away, still);
 
   /// 5-min movement density over [s] (the sleep window), 0..1 per bucket.
   @visibleForTesting
@@ -13402,6 +13445,15 @@ class DerivationEngine {
       napPeriods,
       mainTstMin: inp.mainTstMin,
       mainEfficiency: inp.mainEfficiency,
+    );
+    bundlePatch['daytime_beats'] = _daytimeBeats(
+      daySub,
+      [
+        if (offset > onset) (onset, offset),
+        if (inp.tonightSleepOnsetSec > 0)
+          (inp.tonightSleepOnsetSec, inp.dayEndSec + 1),
+      ],
+      still,
     );
     bundlePatch['sleep_charging'] = sleepChargingBlock(
       inp.chargingSpans,

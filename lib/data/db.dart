@@ -353,6 +353,7 @@ class LocalDb {
     'med_dose',
     'cycle_log',
     'cycle_symptom',
+    'stress_note',
     'sleep_override',
     'sleep_nap',
     // The alarm schedule the user chose; a rebuild re-arms it like a restore.
@@ -749,7 +750,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 68;
+  static const int schemaVersion = 69;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1692,6 +1693,9 @@ class LocalDb {
           await _createCycleLog(db);
           await _createCycleSymptom(db);
         }
+        if (oldV < 69) {
+          await _createStressNote(db);
+        }
       },
       onOpen: (db) async {
         await _repairOpenSchema(db);
@@ -1774,6 +1778,7 @@ class LocalDb {
     await _createImportedWorkout(db);
     await _createObservation(db);
     await _createCycleSymptom(db);
+    await _createStressNote(db);
     await _ensureSessionSchema(db);
     await _ensureSyncStateSchema(db);
     await _createWorkoutSuggestions(db);
@@ -2265,6 +2270,89 @@ class LocalDb {
         'partial',
         'INTEGER NOT NULL DEFAULT 0',
       );
+
+  // ── STRESS NOTES ───────────────────────────────────────────────────────────
+  /// What the user said about one stressed stretch of a day. Keyed by where
+  /// the stretch starts; `tags_json` holds stable keys, never display text.
+  static Future<void> _createStressNote(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS stress_note (
+        start_sec INTEGER PRIMARY KEY,
+        end_sec INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        mood INTEGER,
+        tags_json TEXT NOT NULL DEFAULT '[]',
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  /// Save the note on [startSec]..[endSec]; nothing said clears it. A note
+  /// that overlaps the stretch is this same note, its stretch redrawn.
+  static Future<void> putStressNote({
+    required int startSec,
+    required int endSec,
+    required String date,
+    int? mood,
+    List<String> tags = const [],
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      await txn.delete('stress_note',
+          where: 'end_sec > ? AND start_sec < ?',
+          whereArgs: [startSec, endSec]);
+      if (mood == null && tags.isEmpty) return;
+      await txn.insert('stress_note', {
+        'start_sec': startSec,
+        'end_sec': endSec,
+        'date': date,
+        'mood': mood,
+        'tags_json': jsonEncode(tags),
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      });
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> stressNotesSince(
+          String date) async =>
+      (await instance).query('stress_note',
+          where: 'date >= ?', whereArgs: [date], orderBy: 'start_sec');
+
+  /// `(day_id, daytime_beats, sleep periods)`, the last two as JSON text, of the
+  /// newest [limit] served days, oldest first. Extracted in SQLite so no whole bundle crosses the channel.
+  static Future<List<(String, String?, String?)>> recentDaytimeBeats(int limit) async {
+    final db = await instance;
+    if (!await hasJson1(db)) {
+      final rows = await db.rawQuery(
+        'SELECT r.day_id, r.payload_json FROM day_result r '
+        '$_servedNewestDaysJoin ORDER BY r.day_id',
+        [limit],
+      );
+      final payloads = [for (final r in rows) r['payload_json']];
+      final beats = await Isolate.run(
+          () => [for (final p in payloads) daytimeBeatsOf(p)]);
+      return [
+        for (var i = 0; i < rows.length; i++)
+          (rows[i]['day_id'] as String, beats[i].$1, beats[i].$2),
+      ];
+    }
+    final rows = await db.rawQuery(
+      'SELECT r.day_id, CASE WHEN json_valid(r.payload_json) THEN '
+      "json_extract(r.payload_json, '\$.daytime_beats') END AS beats, "
+      'CASE WHEN json_valid(r.payload_json) THEN '
+      "json_extract(r.payload_json, '\$.sleep_periods.periods') END AS periods "
+      'FROM day_result r $_servedNewestDaysJoin ORDER BY r.day_id',
+      [limit],
+    );
+    return [
+      for (final r in rows)
+        (
+          r['day_id'] as String,
+          r['beats'] as String?,
+          r['periods'] as String?,
+        ),
+    ];
+  }
 
   // ── MENSTRUAL SYMPTOM LOG ──────────────────────────────────────────────────
   static Future<void> _createCycleSymptom(Database db) async {
@@ -11634,6 +11722,10 @@ class LocalDb {
   static const String kStressRescaleKey = 'stress_rescale_v125';
   static const String kStrainRescaleKey = 'strain_rescale_v63';
 
+  /// Which days compute/stress_archive_fill.dart is done with. Cleared by an
+  /// import, which may bring older days.
+  static const String kStressArchiveKey = 'stress_archive_v167';
+
   /// The readiness one (compute/readiness_calibration_backfill.dart).
   static const String kReadinessCalibrationKey = 'readiness_calibration_v125';
 
@@ -13119,6 +13211,7 @@ class LocalDb {
         await copyRows('cycle_log', where: 'date = ?', whereArgs: [dayId]);
         // deleteDays removes these too, so the export has to carry them.
         await copyRows('cycle_symptom', where: 'date = ?', whereArgs: [dayId]);
+        await copyRows('stress_note', where: 'date = ?', whereArgs: [dayId]);
         await copyRows('workout_suggestions',
             where: 'date = ?', whereArgs: [dayId]);
         await copyRows('sleep_override',
@@ -13506,6 +13599,7 @@ class LocalDb {
       // Day-keyed USER rows. Same class of leak as workout_route: "delete this
       // day" must not leave the user's own logged health data behind.
       await deleteByIn(txn, 'cycle_symptom', 'date', sorted);
+      await deleteByIn(txn, 'stress_note', 'date', sorted);
       await deleteByIn(txn, 'workout_suggestions', 'date', sorted);
       await deleteByIn(txn, 'sleep_override', 'day_id', sorted);
       await deleteByIn(txn, 'sleep_nap', 'day_id', sorted);
@@ -14108,6 +14202,7 @@ class LocalDb {
       'med_dose',
       'cycle_log',
       'cycle_symptom',
+      'stress_note',
       'breathing_session',
       // Vendor-computed, typed-in and imported scalars. In the hand-entered
       // block because a third of it IS hand-entered and nothing regenerates
@@ -14218,6 +14313,7 @@ class LocalDb {
     'journal_field_def': (['key'], null),
     'lab_result': (['marker', 'taken_on'], 'updated_at'),
     'cycle_symptom': (['date'], 'updated_at'),
+    'stress_note': (['start_sec'], 'updated_at'),
     'sleep_override': (['day_id'], 'created_at'),
     // A dose slot is re-marked in place (taken, skipped, cleared), so an older
     // backup would flip a dose logged since back to what it said then.
@@ -14668,9 +14764,10 @@ class LocalDb {
       _dayRestores++;
       return x.delete(
         'compute_freshness',
-        where: 'key IN (?, ?, ?, ?, ?)',
+        where: 'key IN (?, ?, ?, ?, ?, ?)',
         whereArgs: const [
           kReencodeCursorKey,
+          kStressArchiveKey,
           kStressRescaleKey,
           kStrainRescaleKey,
           kReadinessCalibrationKey,
@@ -16030,6 +16127,22 @@ class LocalDb {
                   }
                   if (!haveCoverage.add(coverageKey(row))) continue;
                 }
+                // A note whose stretch was redrawn has another start, so the key
+                // alone does not find it: overlap does. The later edit stays.
+                if (t == 'stress_note') {
+                  const over = 'start_sec != ? AND start_sec < ? AND end_sec > ?';
+                  final span = [
+                    row['start_sec'],
+                    row['end_sec'],
+                    row['start_sec'],
+                  ];
+                  final mine = await txn.query(t,
+                      where: '$over AND updated_at >= ?',
+                      whereArgs: [...span, row['updated_at']],
+                      limit: 1);
+                  if (mine.isNotEmpty) continue;
+                  batch.delete(t, where: over, whereArgs: span);
+                }
                 // A LEGACY export's decoded_rr carries no rec_ts column; derive
                 // it from rr_ts_ms (= rec_ts*1000) so the NOT NULL PK column is
                 // always populated. SQLite storage classes are per VALUE, not per
@@ -16465,6 +16578,7 @@ class LocalDb {
       'journal_field_def',
       'lab_result',
       'lab_marker_def',
+      'stress_note',
       'breathing_session',
       'food_entry',
       'food_def',
@@ -18813,6 +18927,14 @@ class LocalDb {
       orderBy: 'start_ts DESC',
     ), executor: db);
   }
+
+  /// Every session that ended after [fromTs], or has not ended.
+  static Future<List<Map<String, dynamic>>> sessionsEndingAfter(
+          int fromTs) async =>
+      (await instance).query('sessions',
+          columns: ['start_ts', 'end_ts', 'status'],
+          where: 'end_ts > ? OR end_ts IS NULL',
+          whereArgs: [fromTs]);
 
   /// The most-used finished sessions' activity keys, most-used first — rows
   /// of `{'type', 'n', 'last_ts'}` for the activity picker's quick row.

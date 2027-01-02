@@ -302,6 +302,10 @@ class Scrubber extends StatelessWidget {
   /// which is about a twenty-minute resolution on a night.
   final double step;
 
+  /// Where an increase or a decrease lands, when that is not one [step] away:
+  /// a strip with gaps would otherwise hold a screen reader at the first one.
+  final double? up, down;
+
   final Widget child;
 
   /// PRESS AND HOLD instead of touch-and-drag, for a chart that sits inside a
@@ -318,6 +322,8 @@ class Scrubber extends StatelessWidget {
     required this.describe,
     required this.child,
     this.step = .05,
+    this.up,
+    this.down,
     this.hold = false,
     this.onEnd,
   });
@@ -327,8 +333,8 @@ class Scrubber extends StatelessWidget {
     final v = value;
     // From nothing, increase enters at the start and decrease at the end —
     // either direction places the cursor rather than doing nothing.
-    final up = ((v ?? -step) + step).clamp(0.0, 1.0);
-    final down = ((v ?? 1 + step) - step).clamp(0.0, 1.0);
+    final up = this.up ?? ((v ?? -step) + step).clamp(0.0, 1.0);
+    final down = this.down ?? ((v ?? 1 + step) - step).clamp(0.0, 1.0);
     // A local function so the heavy-work guard can follow the callback.
     void end() => onEnd?.call();
     return Semantics(
@@ -2042,6 +2048,9 @@ class MetricRow extends StatelessWidget {
   final String? status;
   final VoidCallback? onTap;
 
+  /// Drawn where the value goes, for a reading that is a level and not a number.
+  final Widget? figure;
+
   const MetricRow(
     this.icon,
     this.color,
@@ -2054,6 +2063,7 @@ class MetricRow extends StatelessWidget {
     this.rising = Rising.neither,
     this.status,
     this.onTap,
+    this.figure,
   });
 
   @override
@@ -2082,7 +2092,7 @@ class MetricRow extends StatelessWidget {
       maxLines: big ? null : 1,
       overflow: big ? null : TextOverflow.ellipsis,
     );
-    final amount = Row(
+    final amount = figure ?? Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,

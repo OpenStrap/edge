@@ -111,6 +111,7 @@ import 'metric_detail.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
 import 'sleep_live_tap.dart' show SleepLiveTap;
+import 'stress_screen.dart' show ActiveStressCard;
 
 // ═══════════════════ shared plumbing ═══════════════════
 
@@ -3801,6 +3802,8 @@ class _HomeScreenState extends State<HomeScreen>
               ),
 
         const SizedBox(height: S.x3),
+        // Not const, see there.
+        if (isToday) ActiveStressCard(),
       ],
       if (isToday && cycleOn(c)) const Fast(child: CycleHomeRow()),
       if (!bare) ...[

@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 import '../../compute/athlete_type.dart';
 import '../../compute/findings.dart';
 import '../../compute/vo2max_standing_read.dart';
+import '../../compute/stress_day.dart' show StressDay;
 import '../../data/day_label.dart';
 import '../../data/db.dart';
 import '../../data/lab_catalogue.dart';
@@ -59,6 +60,7 @@ import 'home_screen.dart';
 import 'investigate.dart';
 import 'journal_compose.dart';
 import 'metric_detail.dart';
+import 'stress_screen.dart' show stressRow, stressToday;
 import 'wellness_screen.dart';
 import 'what_changed.dart';
 
@@ -120,6 +122,9 @@ class HealthData {
   /// read, which leaves its card out rather than claiming nothing is measured.
   final AthleteReadings? athlete;
 
+  /// Today's daytime stress, or null when the strap stores no daytime beats.
+  final StressDay? stressNow;
+
   const HealthData({
     this.today = const {},
     this.insights = const {},
@@ -133,6 +138,7 @@ class HealthData {
     this.findings = const [],
     this.vo2max,
     this.athlete,
+    this.stressNow,
   });
 
   /// The stored points for [key].
@@ -267,6 +273,7 @@ class HealthData {
           findingsHistory(cd, readiness: ready, irregularDays: irregular),
       vo2max: athlete?.vo2max,
       athlete: athlete,
+      stressNow: await stressToday(repo),
     );
   }
 }
@@ -1062,7 +1069,14 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     final stressScore =
         stressBlock is Map ? (stressBlock['score'] as num?) : null;
     // Stress is a 0–100 score, not a measurement: no row and no gap card.
-    if (!vitalsOnly) {
+    final stressNow = d.stressNow;
+    // Nothing read yet today: last night's level stays.
+    if (!vitalsOnly &&
+        stressNow != null &&
+        stressNow.day == todayLabel() &&
+        (stressNow.slots.isNotEmpty || stressNow.learning)) {
+      rows.add(stressRow(c, stressNow));
+    } else if (!vitalsOnly) {
     row(
         d.stress,
         LucideIcons.brain,
