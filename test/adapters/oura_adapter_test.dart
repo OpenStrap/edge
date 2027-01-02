@@ -1235,6 +1235,42 @@ void main() {
     expect(events.whereType<VendorScalars>(), isEmpty);
   });
 
+  test('a sleep page after now is dropped, one before now is not', () async {
+    const t0 = 1782043215;
+    Future<List<BandEvent>> read(int ds) async => (await _drive(
+            OuraAdapter(
+              key: _kKey,
+              startCursorDs: 1001,
+              anchor: (1000, t0),
+              nowSeconds: () => t0 + 600,
+              confirmTimeout: _kFast,
+              replyTimeout: _kFast,
+            ),
+            ring({
+              1001: [
+                _event(kOuraEvtSleepPhaseDetails, ds, hypnogramBody()),
+                _summary(1, 0),
+              ],
+            })))
+        .$1;
+    final future = await read(1000 + 864000);
+    expect(future.whereType<VendorHypnogram>(), isEmpty);
+    expect(future.whereType<VendorScalars>(), isEmpty);
+    expect((await read(1100)).whereType<VendorHypnogram>(), isNotEmpty);
+  });
+
+  test('a ring that has counted for six years is read', () async {
+    const ds = 6 * 365 * 864000;
+    final (events, _) = await _drive(_adapter(), ring({
+      0: [
+        _event(kOuraEvtTempPeriod, ds, temp),
+        _summary(1, 0),
+      ],
+    }));
+    expect(
+        events.whereType<BandNote>().any((n) => n.key == 'oura_cursor_ds'),
+        isTrue);
+  });
 
   test('a skip of a clock set whose time_sync also arrived is not reported',
       () async {
