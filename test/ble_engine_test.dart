@@ -163,6 +163,65 @@ void main() {
         ),
         isFalse,
       );
+
+      // Slack does not apply when disallowed (marker-only END repeats) or
+      // when the burst delivered zero frames against a non-zero expectation.
+      expect(
+        burstPacketCountMatches(
+          expectedPacketCount: 50,
+          receivedTrafficCount: 48,
+          droppedThisBurst: 0,
+          consecutiveFailedValidations: 3,
+          allowSlack: false,
+        ),
+        isFalse,
+      );
+      expect(
+        burstPacketCountMatches(
+          expectedPacketCount: 2,
+          receivedTrafficCount: 0,
+          droppedThisBurst: 0,
+          consecutiveFailedValidations: 3,
+        ),
+        isFalse,
+      );
+      expect(
+        burstPacketCountMatches(
+          expectedPacketCount: 0,
+          receivedTrafficCount: 0,
+          droppedThisBurst: 0,
+          consecutiveFailedValidations: 3,
+        ),
+        isTrue,
+      );
+    });
+
+    test('BurstStats ignores repeated frames within a burst until reset', () {
+      final stats = BurstStats();
+      stats.onHistoricalData(proto.PacketType.historicalData, 10, 18,
+          frameKey: 'hist-10');
+      stats.onHistoricalData(proto.PacketType.historicalData, 10, 18,
+          frameKey: 'hist-10');
+      stats.onEvent(frameKey: 'evt-1');
+      stats.onEvent(frameKey: 'evt-1');
+      stats.onConsole(frameKey: 'con-1');
+      stats.onConsole(frameKey: 'con-1');
+      stats.onGateDropped(frameKey: 'drop-1');
+      stats.onGateDropped(frameKey: 'drop-1');
+
+      expect(stats.historicalPacketCount, 1);
+      expect(stats.eventCount, 1);
+      expect(stats.consoleCount, 1);
+      expect(stats.totalTrafficPacketCount, 3);
+      expect(stats.gateDroppedCount, 1);
+      expect(stats.duplicateCount, 4);
+      expect(stats.intraBurstBackward, 0);
+
+      // A fresh burst resets the seen-frame set so re-delivered frames count.
+      stats.reset();
+      stats.onConsole(frameKey: 'con-1');
+      expect(stats.consoleCount, 1);
+      expect(stats.duplicateCount, 0);
     });
 
     test('the retry boundary is bounded, so a short burst cannot loop forever',
