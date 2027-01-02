@@ -304,22 +304,26 @@ void main() {
           log: (_) {},
         );
 
-    test('startFreshTask resets the failure counter', () {
+    test('startFreshTask resets the failure counters', () {
       final d = drain();
       d.consecutiveValidationFailures = 7;
+      d.consecutiveFailedDeliveries = 4;
       d.startFreshTask();
       expect(d.consecutiveValidationFailures, 0);
+      expect(d.consecutiveFailedDeliveries, 0);
     });
 
-    test('beginBurst (replacement HISTORY_START) KEEPS the failure counter '
-        'while rearm keeps it too', () {
+    test('beginBurst (replacement HISTORY_START) KEEPS the failure counters '
+        'while rearm keeps them too', () {
       final d = drain();
       d.consecutiveValidationFailures = 4;
+      d.consecutiveFailedDeliveries = 3;
       d.rearm();
       d.beginBurst();
       expect(d.consecutiveValidationFailures, 4,
           reason: 'doc 05: a replacement START discards the partial '
               'accumulator but keeps the failure counter');
+      expect(d.consecutiveFailedDeliveries, 3);
     });
 
     test('successful validation resets the counter (the one in-task reset)',
@@ -578,11 +582,11 @@ void main() {
         'two-packet slack', () async {
       final r = _Rig();
       r.claim();
-      // Task A: one short burst, judged three times via marker-only
-      // re-offers — the counter climbs to 3 (slack would be 2 from here).
-      r.rx(_historyStart());
-      r.rx(_gen5V18Inner(ts: ts, counter: 100));
+      // Task A: three real failed burst deliveries — consecutiveFailedDeliveries
+      // climbs to 3 (slack would be 2 on the next redelivery within task A).
       for (var i = 0; i < 3; i++) {
+        r.rx(_historyStart());
+        r.rx(_gen5V18Inner(ts: ts, counter: 100));
         r.rx(_historyEnd(expected: 5, token: 0x9100));
         await pumpEventQueue();
       }

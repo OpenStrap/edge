@@ -1683,10 +1683,10 @@ void _burstOrdering() {
         () async {
       final b = _Burst();
       b.claim();
-      // Burst A fails three times (slack stays 0 through attempt 3).
-      b.rx(_historyStart());
-      b.rx(_gen5V18Inner(ts: ts, counter: 4100));
+      // Burst A fails three real deliveries (slack stays 0 through attempt 3).
       for (var i = 0; i < 3; i++) {
+        b.rx(_historyStart());
+        b.rx(_gen5V18Inner(ts: ts, counter: 4100));
         b.rx(_historyEnd(expected: 5, token: 0x8620));
         await pumpEventQueue();
       }
@@ -1729,6 +1729,183 @@ void _burstOrdering() {
       expect(b.shortLines, hasLength(2),
           reason: 're-validation judges the tally frozen at the terminal');
       expect(b.acceptedCounts, isEmpty);
+    });
+
+    test(
+        'repeated HISTORY_END without redelivery never earns the two-packet '
+        'slack (#1522)', () async {
+      final b = _Burst();
+      b.claim();
+      b.rx(_historyStart());
+      for (var i = 0; i < 16; i++) {
+        b.rx(_gen5V18Inner(ts: ts + i, counter: 4400 + i));
+      }
+      for (var i = 0; i < 19; i++) {
+        b.rx(_eventInner(29, <int>[i, 0, 0, 0], ts: ts + i), role: 'events');
+      }
+      for (var i = 0; i < 56; i++) {
+        b.rx(_consoleInner(i, ts: ts + i), role: 'events');
+      }
+      for (var i = 0; i < 4; i++) {
+        b.rx(_historyEnd(expected: 92, token: 0x8640));
+        await pumpEventQueue();
+      }
+      expect(b.shortLines, hasLength(4),
+          reason: 'marker-only repeats must never trigger slack');
+      expect(b.acceptedCounts, isEmpty);
+
+      // Marker-only re-offers still hit the 15-attempt Stuck abort boundary.
+      for (var i = 4; i < kBurstValidationAttemptLimit; i++) {
+        b.rx(_historyEnd(expected: 92, token: 0x8640));
+        await pumpEventQueue();
+      }
+      expect(b.shortLines, hasLength(kBurstValidationAttemptLimit));
+      expect(b.acceptedCounts, isEmpty);
+      expect(b.engine.historyStuckThisSession, isTrue);
+    });
+
+    test(
+        'slack requires three failed redeliveries and a fresh delivery with '
+        'data (#1522)', () async {
+      // Bare END repeats cannot charge up slack for a single redelivery.
+      final b1 = _Burst();
+      b1.claim();
+      b1.rx(_historyStart());
+      b1.rx(_gen5V18Inner(ts: ts, counter: 4500));
+      for (var i = 0; i < 3; i++) {
+        b1.rx(_historyEnd(expected: 3, token: 0x8641));
+        await pumpEventQueue();
+      }
+      expect(b1.shortLines, hasLength(3));
+      b1.rx(_historyStart());
+      b1.rx(_gen5V18Inner(ts: ts + 1, counter: 4501));
+      b1.rx(_historyEnd(expected: 3, token: 0x8641));
+      await pumpEventQueue();
+      expect(b1.shortLines, hasLength(4),
+          reason: 'only one prior delivery failed; bare ENDs do not count '
+              'toward the three-refusal slack threshold');
+      expect(b1.acceptedCounts, isEmpty);
+
+      // After three real failed deliveries, a bare END repeat STILL gets no
+      // slack; the fourth real delivery with data does.
+      final b2 = _Burst();
+      b2.claim();
+      for (var attempt = 0; attempt < 3; attempt++) {
+        b2.rx(_historyStart());
+        b2.rx(_gen5V18Inner(ts: ts, counter: 4510));
+        b2.rx(_historyEnd(expected: 3, token: 0x8642));
+        await pumpEventQueue();
+      }
+      expect(b2.shortLines, hasLength(3));
+      b2.rx(_historyEnd(expected: 3, token: 0x8642));
+      await pumpEventQueue();
+      expect(b2.shortLines, hasLength(4),
+          reason: 'a bare repeat of the third END marker has no fresh data');
+      expect(b2.acceptedCounts, isEmpty);
+
+      b2.rx(_historyStart());
+      b2.rx(_gen5V18Inner(ts: ts, counter: 4510));
+      b2.rx(_historyEnd(expected: 3, token: 0x8642));
+      await pumpEventQueue();
+      expect(b2.shortLines, hasLength(4));
+      expect(b2.acceptedCounts, <int>[1]);
+
+      // Empty bursts (HISTORY_START + 0 frames + HISTORY_END) never earn or
+      // pass on slack.
+      final b3 = _Burst();
+      b3.claim();
+      for (var i = 0; i < 4; i++) {
+        b3.rx(_historyStart());
+        b3.rx(_historyEnd(expected: 2, token: 0x8643));
+        await pumpEventQueue();
+      }
+      expect(b3.shortLines, hasLength(4));
+      expect(b3.acceptedCounts, isEmpty);
+    });
+
+    test('repeated frames within a burst do not count toward the total (#1522)',
+        () async {
+      // Duplicate console frame masking a missing V18 reading (92/92 raw,
+      // 91 distinct).
+      final bConsole = _Burst();
+      bConsole.claim();
+      bConsole.rx(_historyStart());
+      for (var i = 0; i < 16; i++) {
+        bConsole.rx(_gen5V18Inner(ts: ts + i, counter: 4600 + i));
+      }
+      for (var i = 0; i < 19; i++) {
+        bConsole.rx(_eventInner(29, <int>[i, 0, 0, 0], ts: ts + i),
+            role: 'events');
+      }
+      for (var i = 0; i < 56; i++) {
+        bConsole.rx(_consoleInner(i, ts: ts + i), role: 'events');
+      }
+      // Repeat of the last console frame instead of the 17th V18 reading.
+      bConsole.rx(_consoleInner(55, ts: ts + 55), role: 'events');
+      bConsole.rx(_historyEnd(expected: 92, token: 0x8650));
+      await pumpEventQueue();
+      expect(bConsole.shortLines, hasLength(1));
+      expect(bConsole.shortLines.single, contains('traffic=91'));
+      expect(bConsole.acceptedCounts, isEmpty);
+
+      // Duplicate historical V18 frame.
+      final bHist = _Burst();
+      bHist.claim();
+      bHist.rx(_historyStart());
+      bHist.rx(_gen5V18Inner(ts: ts, counter: 4700));
+      bHist.rx(_gen5V18Inner(ts: ts + 1, counter: 4701));
+      bHist.rx(_gen5V18Inner(ts: ts + 1, counter: 4701));
+      bHist.rx(_historyEnd(expected: 3, token: 0x8651));
+      await pumpEventQueue();
+      expect(bHist.shortLines, hasLength(1));
+      expect(bHist.shortLines.single, contains('traffic=2'));
+      expect(bHist.acceptedCounts, isEmpty);
+
+      // Duplicate event frame.
+      final bEvent = _Burst();
+      bEvent.claim();
+      bEvent.rx(_historyStart());
+      bEvent.rx(_gen5V18Inner(ts: ts, counter: 4710));
+      bEvent.rx(_eventInner(29, <int>[1, 0, 0, 0], ts: ts), role: 'events');
+      bEvent.rx(_eventInner(29, <int>[1, 0, 0, 0], ts: ts), role: 'events');
+      bEvent.rx(_historyEnd(expected: 3, token: 0x8652));
+      await pumpEventQueue();
+      expect(bEvent.shortLines, hasLength(1));
+      expect(bEvent.shortLines.single, contains('traffic=2'));
+      expect(bEvent.acceptedCounts, isEmpty);
+
+      // Duplicate gate-dropped historical frame.
+      final bDropped = _Burst();
+      bDropped.claim();
+      bDropped.rx(_historyStart());
+      bDropped.rx(_gen5V18Inner(ts: ts, counter: 4720));
+      final futureDrop =
+          _gen5V18Inner(ts: _wallNow() + 2 * 86400, counter: 4721);
+      bDropped.rx(futureDrop);
+      bDropped.rx(futureDrop);
+      bDropped.rx(_historyEnd(expected: 3, token: 0x8653));
+      await pumpEventQueue();
+      expect(bDropped.shortLines, hasLength(1));
+      expect(bDropped.shortLines.single, contains('dropped_this_burst=1'));
+      expect(bDropped.acceptedCounts, isEmpty);
+
+      // Intact 92-packet control passes on the first try.
+      final bOk = _Burst();
+      bOk.claim();
+      bOk.rx(_historyStart());
+      for (var i = 0; i < 17; i++) {
+        bOk.rx(_gen5V18Inner(ts: ts + i, counter: 4800 + i));
+      }
+      for (var i = 0; i < 19; i++) {
+        bOk.rx(_eventInner(29, <int>[i, 0, 0, 0], ts: ts + i), role: 'events');
+      }
+      for (var i = 0; i < 56; i++) {
+        bOk.rx(_consoleInner(i, ts: ts + i), role: 'events');
+      }
+      bOk.rx(_historyEnd(expected: 92, token: 0x8654));
+      await pumpEventQueue();
+      expect(bOk.shortLines, isEmpty);
+      expect(bOk.acceptedCounts, <int>[92]);
     });
 
     test('console chatter does not keep a stalled offload alive', () {

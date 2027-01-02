@@ -470,9 +470,11 @@ bool shouldPauseMaintenanceTraffic({
 ///   * SURPLUS PASSES. There is no upper bound. The strap re-offers an
 ///     unacknowledged burst and can re-deliver frames, so tallying MORE than
 ///     expected is normal and must not fail — under equality it did.
-///   * The first three attempts demand every frame; from the fourth, up to two
-///     missing are tolerated so a burst with a persistently unreadable frame
-///     can still make progress instead of looping to the 15-attempt abort.
+///   * The first three deliveries demand every frame; from the fourth fresh
+///     delivery with data, up to two missing are tolerated so a burst with a
+///     persistently unreadable frame can still make progress instead of looping
+///     to the 15-attempt abort. Marker-only HISTORY_END repeats never earn or
+///     trigger this slack, and repeated frames within a burst are counted once.
 /// The pinned Sensor-HPS boundary: attempts 1..14 send a failure result and
 /// wait for the strap to re-offer; the 15th is terminal and aborts instead of
 /// sending a fifteenth failure. Bounding it is what stops a permanently-short burst becoming an
@@ -507,9 +509,14 @@ bool burstPacketCountMatches({
   required int receivedTrafficCount,
   required int droppedThisBurst,
   int consecutiveFailedValidations = 0,
-}) =>
-    expectedPacketCount - burstCountSlack(consecutiveFailedValidations) <=
-    receivedTrafficCount + droppedThisBurst;
+  bool allowSlack = true,
+}) {
+  final actual = receivedTrafficCount + droppedThisBurst;
+  final slack = allowSlack && actual > 0
+      ? burstCountSlack(consecutiveFailedValidations)
+      : 0;
+  return expectedPacketCount - slack <= actual;
+}
 
 /// Honest burst-completeness signal for TELEMETRY ONLY — this NEVER gates the
 /// commit/ACK decision (see the log-only call site).
@@ -6060,8 +6067,9 @@ class BleEngine {
     final d = _drain;
     if (d == null) return;
     final pt = frame.packetType;
+    final frameKey = _innerHex(frame.inner);
     if (pt == PacketType.consoleLogs) {
-      d.onBurstConsole();
+      d.onBurstConsole(frameKey: frameKey);
       return;
     }
     // Type 48 events and the battery-pack ("puffin") wrappers 53/54/55 all
@@ -6069,7 +6077,7 @@ class BleEngine {
     // nowhere at all before the count gate landed: a retained capture has a
     // checkpoint of 24 ordinary packets plus three type-54 wrappers reported as
     // `expected = 27`, which fails 27/24 forever until they are counted.
-    d.onBurstEvent();
+    d.onBurstEvent(frameKey: frameKey);
     if (pt != PacketType.event) {
       _log('[SYNC] puffin wrapper type=$pt counted as a burst member');
     }
@@ -7875,10 +7883,14 @@ class BleEngine {
       final droppedThisBurst = _recordGate.dropped - _burstDroppedAtStart;
       final droppedBelowFloorThisBurst =
           _recordGate.droppedBelowFloor - _burstDroppedBelowFloorAtStart;
-      // Read before validateBurst, which zeroes the counter on a pass — this is
-      // the attempt number, and the slack, the gate actually judged this burst
-      // under.
+      // Deduplicated, burst-windowed gate drops for the count gate: repeated
+      // gate-dropped frames (or post-END drops) must not inflate the tally.
+      final burstGateDrops = d.currentBurstGateDroppedCount;
+      // Read before validateBurst, which zeroes the counters on a pass — this
+      // is the attempt number, and the slack, the gate actually judged this
+      // burst under.
       final failuresBefore = d.consecutiveValidationFailures;
+      final deliveryFailuresBefore = d.consecutiveFailedDeliveries;
       // The count-gate membership rules and the failure-result retry cycle
       // are pinned on gen5 hardware only. On gen4 the gap between expected
       // and actual varies run to run with no fixed offset, and a hard gate
@@ -7897,13 +7909,14 @@ class BleEngine {
         d.consecutiveValidationFailures++;
       } else if (!gateEnforced) {
         d.consecutiveValidationFailures = 0;
+        d.consecutiveFailedDeliveries = 0;
       }
       final validated = !crcLoss &&
           (expected == null ||
               !gateEnforced ||
               d.validateBurst(
                 expectedPacketCount: expected,
-                droppedThisBurst: droppedThisBurst,
+                droppedThisBurst: burstGateDrops,
               ));
       // The band computed `expected` for the window that just closed; count
       // members arriving after this marker (re-offer-cycle chatter) must not
@@ -7921,7 +7934,7 @@ class BleEngine {
           : burstPacketShortfall(
               expectedPacketCount: expected,
               receivedTrafficCount: d.currentBurstTrafficCount,
-              droppedThisBurst: droppedThisBurst,
+              droppedThisBurst: burstGateDrops,
             );
       // THE COUNT GATE. A short burst must NOT be acknowledged.
       //
@@ -7950,7 +7963,7 @@ class BleEngine {
           '[SYNC] Burst packet-count SHORT — refusing the trim ACK '
           '(attempt ${d.consecutiveValidationFailures}, '
           'streak=$_burstMismatchStreak): expected=$expected, '
-          'dropped_this_burst=$droppedThisBurst, '
+          'dropped_this_burst=$burstGateDrops, '
           'historical=${d.currentBurstHistoricalPacketCount}, '
           'traffic=${d.currentBurstTrafficCount}, '
           'breakdown=${d.currentBurstBreakdown}',
@@ -7960,7 +7973,7 @@ class BleEngine {
           lastError: 'burst_packet_mismatch',
           metaPatch: {
             'expected_burst_packets': expected,
-            'dropped_this_burst': droppedThisBurst,
+            'dropped_this_burst': burstGateDrops,
             'historical_burst_packets': d.currentBurstHistoricalPacketCount,
             'traffic_burst_packets': d.currentBurstTrafficCount,
             'burst_validation_failures': d.consecutiveValidationFailures,
@@ -7975,7 +7988,7 @@ class BleEngine {
           tokenHex: tokenHex,
           batchId: m.batchId,
           expected: expected,
-          droppedThisBurst: droppedThisBurst,
+          droppedThisBurst: burstGateDrops,
         );
         return;
       } else if (gateEnforced) {
@@ -7988,7 +8001,7 @@ class BleEngine {
         _log(
           '[SYNC] burst packet-count mismatch (ADVISORY, gen4): '
           'expected=$expected counted=${d.currentBurstTrafficCount} '
-          'dropped_this_burst=$droppedThisBurst short_by=$shortfall — '
+          'dropped_this_burst=$burstGateDrops short_by=$shortfall — '
           'ACKing as always; the gen4 count semantics are unpinned.',
         );
         await _bestEffortLedgerWrite(() => LocalDb.upsertSyncLedgerEntry(
@@ -7996,7 +8009,7 @@ class BleEngine {
               lastError: 'burst_packet_mismatch_advisory',
               metaPatch: {
                 'expected_burst_packets': expected,
-                'dropped_this_burst': droppedThisBurst,
+                'dropped_this_burst': burstGateDrops,
                 'traffic_burst_packets': d.currentBurstTrafficCount,
                 'burst_shortfall': shortfall,
               },
@@ -8021,9 +8034,9 @@ class BleEngine {
         _log(
           '[SYNC] burst passed the count gate ON SLACK: expected=$expected '
           'counted=${d.currentBurstTrafficCount} '
-          'dropped_this_burst=$droppedThisBurst short_by=$shortfall '
+          'dropped_this_burst=$burstGateDrops short_by=$shortfall '
           '(attempt ${failuresBefore + 1}, slack '
-          '${burstCountSlack(failuresBefore)}) — committing '
+          '${burstCountSlack(deliveryFailuresBefore)}) — committing '
           'and ACKing; the band will trim frames we did not count.',
         );
       }
@@ -10328,6 +10341,7 @@ class DrainController {
         PacketType.historicalData,
         counter,
         LabradorR16Raw.revision,
+        frameKey: p.hex.isEmpty ? null : p.hex,
       );
     }
     _markProgress();
@@ -10404,6 +10418,11 @@ class DrainController {
   // was committed but never ACKed can be put back ([ackNotSent]).
   ({String? token, bool advanced})? _beforeTokenCommit;
   int consecutiveValidationFailures = 0;
+  // Consecutive failed validations where the band actually delivered burst
+  // data behind a fresh HISTORY_START. Marker-only HISTORY_END repeats still
+  // advance [consecutiveValidationFailures] toward the 15-attempt Stuck abort,
+  // but never earn or trigger the two-packet slack.
+  int consecutiveFailedDeliveries = 0;
 
   // Poison latch for the burst currently open (see BurstTrimGuard): once its
   // records have been discarded un-committed, its straggler HISTORY_END must
@@ -10425,6 +10444,7 @@ class DrainController {
   /// labels as if the two were independent.
   int get currentBurstTrafficCount => burstStats.totalTrafficPacketCount;
   int get currentBurstHistoricalPacketCount => burstStats.historicalPacketCount;
+  int get currentBurstGateDroppedCount => burstStats.gateDroppedCount;
   String get currentBurstBreakdown => burstStats.breakdownString;
 
   /// [revision] is the record version byte the ingest path already read off
@@ -10437,7 +10457,12 @@ class DrainController {
     // The tally covers the marker-to-marker window only ([closeBurstTally]) —
     // the record itself is still banked either way.
     if (!_burstTallyClosed) {
-      burstStats.onHistoricalData(raw.packetType, raw.counter, revision);
+      burstStats.onHistoricalData(
+        raw.packetType,
+        raw.counter,
+        revision,
+        frameKey: raw.hex.isEmpty ? null : raw.hex,
+      );
     }
     if (_buffering) {
       _raws.add(raw);
@@ -10501,8 +10526,11 @@ class DrainController {
           // ArchiveRecord.counter as null.
           a.counter ?? 0,
           hex.length < 4 ? -1 : int.parse(hex.substring(2, 4), radix: 16),
+          frameKey: hex.isEmpty ? null : hex,
         );
       }
+    } else if (a.packetType == PacketType.historicalData && !_burstTallyClosed) {
+      burstStats.onGateDropped(frameKey: a.hex.isEmpty ? null : a.hex);
     }
     _markProgress();
     if (_buffering) {
@@ -10521,12 +10549,12 @@ class DrainController {
     _batchesThisTask++;
   }
 
-  void onBurstEvent() {
-    if (!_burstTallyClosed) burstStats.onEvent();
+  void onBurstEvent({String? frameKey}) {
+    if (!_burstTallyClosed) burstStats.onEvent(frameKey: frameKey);
   }
 
-  void onBurstConsole() {
-    if (!_burstTallyClosed) burstStats.onConsole();
+  void onBurstConsole({String? frameKey}) {
+    if (!_burstTallyClosed) burstStats.onConsole(frameKey: frameKey);
   }
 
   /// [droppedThisBurst] = records the plausibility gate rejected during this
@@ -10541,16 +10569,23 @@ class DrainController {
     required int expectedPacketCount,
     int droppedThisBurst = 0,
   }) {
+    final actual = currentBurstTrafficCount + droppedThisBurst;
+    final freshDeliveryWithData = !_burstTallyClosed && actual > 0;
     if (burstPacketCountMatches(
       expectedPacketCount: expectedPacketCount,
       receivedTrafficCount: currentBurstTrafficCount,
       droppedThisBurst: droppedThisBurst,
-      consecutiveFailedValidations: consecutiveValidationFailures,
+      consecutiveFailedValidations: consecutiveFailedDeliveries,
+      allowSlack: freshDeliveryWithData,
     )) {
       consecutiveValidationFailures = 0;
+      consecutiveFailedDeliveries = 0;
       return true;
     }
     consecutiveValidationFailures++;
+    if (freshDeliveryWithData) {
+      consecutiveFailedDeliveries++;
+    }
     return false;
   }
 
@@ -10665,6 +10700,7 @@ class DrainController {
     _reportedRecords = 0;
     _reportedBatches = 0;
     consecutiveValidationFailures = 0;
+    consecutiveFailedDeliveries = 0;
     _taskTerminal = false;
     _taskGeneration++;
     rearm();
@@ -10986,9 +11022,12 @@ class BurstStats {
 
   final Map<int, int> _dataPacketCountsByRevision = <int, int>{};
   final Map<int, SequenceState> _sequenceByRevision = <int, SequenceState>{};
+  final Set<String> _seenFrameKeys = <String>{};
   int _eventCount = 0;
   int _consoleCount = 0;
   int _unknownCount = 0;
+  int _gateDroppedCount = 0;
+  int _duplicateCount = 0;
   int _revision16Count = 0;
   int _revision19Count = 0;
   int _revision22Count = 0;
@@ -11002,6 +11041,8 @@ class BurstStats {
   int get eventCount => _eventCount;
   int get consoleCount => _consoleCount;
   int get unknownCount => _unknownCount;
+  int get gateDroppedCount => _gateDroppedCount;
+  int get duplicateCount => _duplicateCount;
   int get revision16Count => _revision16Count;
   int get revision19Count => _revision19Count;
   int get revision22Count => _revision22Count;
@@ -11051,6 +11092,7 @@ class BurstStats {
     if (_eventCount > 0) parts.add('events=$_eventCount');
     if (_consoleCount > 0) parts.add('console=$_consoleCount');
     if (_unknownCount > 0) parts.add('unknown=$_unknownCount');
+    if (_duplicateCount > 0) parts.add('dups=$_duplicateCount');
     final seq = sequenceSummary;
     if (seq.isNotEmpty) parts.add(seq);
     return '{${parts.join(', ')}}';
@@ -11070,12 +11112,25 @@ class BurstStats {
     return parts.join(', ');
   }
 
+  bool _admitFrame(String? frameKey) {
+    if (frameKey == null) return true;
+    if (_seenFrameKeys.add(frameKey)) return true;
+    _duplicateCount++;
+    return false;
+  }
+
   /// [revision] is the record version byte (inner[1]), which the caller has
   /// already read off the frame. This used to take the record's hex and parse
   /// the whole thing back into bytes to reach that one byte — a throwaway
   /// buffer per record, on every record of every offload.
-  void onHistoricalData(int packetType, int counter, int revision) {
+  void onHistoricalData(
+    int packetType,
+    int counter,
+    int revision, {
+    String? frameKey,
+  }) {
     if (packetType != PacketType.historicalData) return;
+    if (!_admitFrame(frameKey)) return;
     if (revision < 0) {
       _unknownCount++;
       return;
@@ -11112,21 +11167,35 @@ class BurstStats {
     }
   }
 
-  void onEvent() => _eventCount++;
+  void onEvent({String? frameKey}) {
+    if (!_admitFrame(frameKey)) return;
+    _eventCount++;
+  }
 
-  void onConsole() => _consoleCount++;
+  void onConsole({String? frameKey}) {
+    if (!_admitFrame(frameKey)) return;
+    _consoleCount++;
+  }
+
+  void onGateDropped({String? frameKey}) {
+    if (!_admitFrame(frameKey)) return;
+    _gateDroppedCount++;
+  }
 
   BurstStats snapshot() {
     final c = BurstStats()
       .._eventCount = _eventCount
       .._consoleCount = _consoleCount
       .._unknownCount = _unknownCount
+      .._gateDroppedCount = _gateDroppedCount
+      .._duplicateCount = _duplicateCount
       .._revision16Count = _revision16Count
       .._revision19Count = _revision19Count
       .._revision22Count = _revision22Count
       .._revision25Count = _revision25Count
       .._revision26Count = _revision26Count;
     c._dataPacketCountsByRevision.addAll(_dataPacketCountsByRevision);
+    c._seenFrameKeys.addAll(_seenFrameKeys);
     _sequenceByRevision.forEach((k, v) {
       c._sequenceByRevision[k] = SequenceState(firstSequence: v.firstSequence)
         ..lastSequence = v.lastSequence
@@ -11140,9 +11209,12 @@ class BurstStats {
   void reset() {
     _dataPacketCountsByRevision.clear();
     _sequenceByRevision.clear();
+    _seenFrameKeys.clear();
     _eventCount = 0;
     _consoleCount = 0;
     _unknownCount = 0;
+    _gateDroppedCount = 0;
+    _duplicateCount = 0;
     _revision16Count = 0;
     _revision19Count = 0;
     _revision22Count = 0;
