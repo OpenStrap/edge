@@ -580,7 +580,8 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
             note: note,
             save: (n) async {
               await repo!.putStressNote(n);
-              if (mounted) unawaited(load(LoadCause.background));
+              // Before the sheet closes, so it never reopens on the old note.
+              if (mounted) await load(LoadCause.background);
             },
           ),
         );
@@ -621,7 +622,8 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
     final worst = by.lastOrNull, best = by.firstOrNull;
 
     return [
-      _headline(
+      if (read.isEmpty) _unread(c, d, l?.stressLast7 ?? 'in the last 7 days')
+      else _headline(
         c,
         !fair
             ? (l?.stressWeekTotal(hm(stress)) ?? '${hm(stress)} stressed')
@@ -679,8 +681,10 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
               ),
             ],
           ]),
-          const SizedBox(height: S.x5),
-          _totals(c, (x) => sum(week, x)),
+          if (read.isNotEmpty) ...[
+            const SizedBox(height: S.x5),
+            _totals(c, (x) => sum(week, x)),
+          ],
         ]),
       ),
       if (worst != null &&
@@ -737,7 +741,9 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
         .toList();
 
     return [
-      _headline(c, l?.stressMonthDays(n) ?? (n == 1 ? '1 stressed day' : '$n stressed days'),
+      if (read.isEmpty)
+        _unread(c, d, l?.stressLast5Weeks ?? 'in the last 5 weeks')
+      else _headline(c, l?.stressMonthDays(n) ?? (n == 1 ? '1 stressed day' : '$n stressed days'),
           l?.stressLast5Weeks ?? 'in the last 5 weeks'),
       Surface(
         pad: const EdgeInsets.symmetric(horizontal: S.x3, vertical: S.x4),
@@ -912,6 +918,15 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
     DaytimeStressLevel.steady,
     DaytimeStressLevel.stressed,
   ];
+
+  /// The headline with nothing to count: none is not zero.
+  Widget _unread(BuildContext c, StressData d, String when) {
+    final l = AppLocalizations.of(c);
+    return d.days.every((x) => x.slots.isEmpty)
+        ? _headline(c, l?.stressLearning ?? 'Getting to know you',
+            l?.stressLearningSub ?? 'Ready after a few days of wear')
+        : _headline(c, l?.stressNoReading ?? 'No reading', when);
+  }
 
   Widget _headline(BuildContext c, String big, String rest) {
     final p = P.of(c);

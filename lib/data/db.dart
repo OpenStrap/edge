@@ -18932,7 +18932,7 @@ class LocalDb {
   static Future<List<Map<String, dynamic>>> sessionsEndingAfter(
           int fromTs) async =>
       (await instance).query('sessions',
-          columns: ['start_ts', 'end_ts'],
+          columns: ['start_ts', 'end_ts', 'status'],
           where: 'end_ts > ? OR end_ts IS NULL',
           whereArgs: [fromTs]);
 

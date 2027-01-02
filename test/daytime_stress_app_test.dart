@@ -310,7 +310,10 @@ void main() {
     // Started the day before and ran past midnight.
     expect(read([{'start_ts': at(-2), 'end_ts': at(7)}]), isNot(contains(14)));
     // Still going, two days in.
-    expect(read([{'start_ts': at(-48)}]), isEmpty);
+    expect(read([{'start_ts': at(-48), 'status': 'live'}]), isEmpty);
+    // Done, with an end nobody wrote down.
+    expect(read([{'start_ts': at(-48), 'status': 'done'}]),
+        containsAll([20, 21]));
     expect(read([{'start_ts': at(10)}]).last, lessThan(20));
   });
 
@@ -589,6 +592,19 @@ void main() {
         ]),
     ])));
     expect(find.textContaining('As much stress'), findsOneWidget);
+  });
+
+  testWidgets('a week or month with nothing read is not zero stress',
+      (t) async {
+    for (final tab in [1, 2]) {
+      for (final (i, want) in [(0, 'Getting to know you'), (20, 'No reading')]) {
+        if (tab == 2 && i == 20) continue; // in the month
+        await show(t, StressScreen(key: UniqueKey(), tab: tab, data: StressData(
+            days: [StressDay(_ago(i), [if (i > 0) const StressSlot(20, 0, 0)])])));
+        expect(find.textContaining(want), findsOneWidget);
+        expect(find.textContaining(RegExp('^0')), findsNothing);
+      }
+    }
   });
 
   testWidgets('a day half stressed, half calm is steady, not unread',
