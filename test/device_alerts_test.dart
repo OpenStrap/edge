@@ -47,7 +47,12 @@ class _FakeSink implements DeviceAlertSink {
   }
 
   @override
-  Future<void> cancel(int id) async => cancelled.add(id);
+  Future<void> cancel(int id) async {
+    cancelled.add(id);
+    onCancel?.call(id);
+  }
+
+  void Function(int id)? onCancel;
 
   int countOf(int id) => shown.where((s) => s.id == id).length;
 }
@@ -762,6 +767,334 @@ void main() {
     });
   });
 
+  group('DeviceAlerts low battery on the charger (#1441)', () {
+    late _FakeSink sink;
+    late _FakeStore store;
+    late DateTime now;
+
+    setUp(() {
+      sink = _FakeSink();
+      store = _FakeStore();
+      now = DateTime(2026, 12, 30, 14);
+    });
+
+    DeviceAlerts alerts() =>
+        DeviceAlerts(sink: sink, store: store, now: () => now);
+    int ago(Duration d) =>
+        now.subtract(d).millisecondsSinceEpoch ~/ 1000;
+    int lowShown() => sink.countOf(NotificationService.idLowBattery);
+
+    test('a plug-in too old to announce still clears the low card', () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      sink.cancelled.clear();
+      a.onDeviceState(
+          batteryPct: 14,
+          charging: true,
+          chargingTs: ago(const Duration(minutes: 20)));
+      await a.settled;
+      expect(sink.countOf(NotificationService.idCharging), 0);
+      expect(
+          sink.cancelled.where((id) => id == NotificationService.idLowBattery),
+          hasLength(1));
+    });
+
+    test('a late plug-in warns again if the band comes off still low',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 4);
+      await a.settled;
+      expect(lowShown(), 1);
+      now = now.add(const Duration(minutes: 40));
+      final on = ago(const Duration(minutes: 20));
+      a.onDeviceState(batteryPct: 6, charging: true, chargingTs: on);
+      now = now.add(const Duration(minutes: 2));
+      final off = ago(Duration.zero);
+      a.onDeviceState(batteryPct: 8, charging: false, chargingTs: off);
+      await a.settled;
+      expect(lowShown(), 2);
+
+      // The strap re-sends that ended session: no new alert, and the card
+      // that is telling the truth stays.
+      sink.cancelled.clear();
+      for (final d in [a, alerts()]) {
+        d.onDeviceState(batteryPct: 8, charging: true, chargingTs: on);
+        d.onDeviceState(batteryPct: 8, charging: false, chargingTs: off);
+        await d.settled;
+      }
+      expect(lowShown(), 2);
+      expect(sink.cancelled, isNot(contains(NotificationService.idLowBattery)));
+    });
+
+    test('marks left ahead of a corrected clock do not refuse a plug-in',
+        () async {
+      final a = alerts();
+      final on = ago(const Duration(minutes: 5));
+      a.onDeviceState(batteryPct: 40, charging: true, chargingTs: on);
+      a.onDeviceState(
+          batteryPct: 40, charging: false, chargingTs: ago(Duration.zero));
+      await a.settled;
+
+      now = now.subtract(const Duration(hours: 1));
+      a.onDeviceState(
+          batteryPct: 10, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      // Restarted on the charger, before and after the clock passes the marks.
+      for (var i = 0; i < 2; i++) {
+        final b = alerts();
+        b.onDeviceState(batteryPct: 10);
+        await b.settled;
+        now = now.add(const Duration(hours: 2));
+      }
+      expect(lowShown(), 0);
+    });
+
+    test('a plug-in inside the untimed cooldown still clears the low card',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      a.onDeviceState(batteryPct: 50, charging: false);
+      await a.settled;
+      now = now.add(const Duration(minutes: 30));
+      a.onDeviceState(batteryPct: 12);
+      await a.settled;
+      sink.cancelled.clear();
+      a.onDeviceState(batteryPct: 12, charging: true);
+      // Later updates on the charger have nothing left to clear.
+      a.onDeviceState(batteryPct: 13, charging: true);
+      await a.settled;
+      expect(
+          sink.cancelled.where((id) => id == NotificationService.idLowBattery),
+          hasLength(1));
+    });
+
+    test('a restart on the charger does not warn, and unplugging does',
+        () async {
+      final first = alerts();
+      first.onDeviceState(
+          batteryPct: 12,
+          charging: true,
+          chargingTs: ago(const Duration(seconds: 5)));
+      await first.settled;
+
+      now = now.add(const Duration(minutes: 3));
+      final restarted = alerts();
+      // WHOOP 4.0's battery poll carries no charging flag.
+      restarted.onDeviceState(batteryPct: 13);
+      await restarted.settled;
+      expect(lowShown(), 0);
+
+      restarted.onDeviceState(
+          batteryPct: 13, charging: false, chargingTs: ago(Duration.zero));
+      await restarted.settled;
+      expect(lowShown(), 1);
+    });
+
+    test('a plug-in clears the bedtime battery card too', () async {
+      final a = alerts();
+      a.onDeviceState(
+          batteryPct: 40, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      expect(sink.cancelled,
+          contains(NotificationService.idOvernightBattery));
+    });
+
+    test('an old unplug clears the Charging card of its own session',
+        () async {
+      final first = alerts();
+      first.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      await first.settled;
+      expect(sink.countOf(NotificationService.idCharging), 1);
+
+      now = now.add(const Duration(hours: 3));
+      final restarted = alerts();
+      restarted.onDeviceState(
+          batteryPct: 95,
+          charging: false,
+          chargingTs: ago(const Duration(hours: 1)));
+      await restarted.settled;
+      expect(sink.cancelled, contains(NotificationService.idCharging));
+    });
+
+    test('a plug-in after a missed unplug still clears the low card',
+        () async {
+      final a = alerts();
+      a.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      now = now.add(const Duration(hours: 13)); // its unplug never arrived
+      final restarted = alerts();
+      restarted.onDeviceState(batteryPct: 12);
+      await restarted.settled;
+      expect(lowShown(), 1);
+      sink.cancelled.clear();
+      final plug = ago(const Duration(minutes: 20));
+      restarted.onDeviceState(batteryPct: 14, charging: true, chargingTs: plug);
+      await restarted.settled;
+      expect(sink.cancelled, contains(NotificationService.idLowBattery));
+
+      // And the next restart knows about this plug-in, not the old one.
+      final again = alerts();
+      again.onDeviceState(batteryPct: 4);
+      await again.settled;
+      expect(lowShown(), 1);
+    });
+
+    test('unplugged before a restart stays unplugged', () async {
+      final first = alerts();
+      first.onDeviceState(batteryPct: 50, charging: true);
+      first.onDeviceState(batteryPct: 50, charging: false);
+      await first.settled;
+      final restarted = alerts();
+      restarted.onDeviceState(batteryPct: 12);
+      await restarted.settled;
+      expect(lowShown(), 1);
+    });
+
+    test('an old unplug that followed the plug-in lifts the gate', () async {
+      final a = alerts();
+      a.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      now = now.add(const Duration(hours: 5));
+      a.onDeviceState(
+          batteryPct: 12,
+          charging: false,
+          chargingTs: ago(const Duration(hours: 3)));
+      await a.settled;
+      expect(lowShown(), 1);
+    });
+
+    test('an unplug that never arrives does not silence alerts forever',
+        () async {
+      final first = alerts();
+      first.onDeviceState(batteryPct: 50, charging: true);
+      await first.settled;
+      now = now.add(const Duration(hours: 13));
+      final restarted = alerts();
+      restarted.onDeviceState(batteryPct: 12);
+      await restarted.settled;
+      expect(lowShown(), 1);
+    });
+
+    test('a late unplug clears the card of a plug-in that had no timestamp',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      await a.settled;
+      now = now.add(const Duration(hours: 3));
+      a.onDeviceState(
+          batteryPct: 95,
+          charging: false,
+          chargingTs: ago(const Duration(hours: 1)));
+      await a.settled;
+      expect(sink.cancelled, contains(NotificationService.idCharging));
+    });
+
+    test('an unplug from before the newest plug-in keeps the Charging card',
+        () async {
+      final a = alerts();
+      a.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      now = now.add(const Duration(hours: 2));
+      // Too old to announce, but the band is on the charger again since then.
+      a.onDeviceState(
+          batteryPct: 80,
+          charging: true,
+          chargingTs: ago(const Duration(minutes: 20)));
+      await a.settled;
+      final restarted = alerts();
+      restarted.onDeviceState(
+          batteryPct: 80,
+          charging: false,
+          chargingTs: ago(const Duration(minutes: 40)));
+      await restarted.settled;
+      expect(sink.cancelled, isNot(contains(NotificationService.idCharging)));
+    });
+
+    test('an untimed unplug clears the card of a timed plug-in', () async {
+      final a = alerts();
+      a.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      a.onDeviceState(batteryPct: 51, charging: false);
+      await a.settled;
+      expect(sink.cancelled, contains(NotificationService.idCharging));
+    });
+
+    test('a charging flag nobody renewed stops muting after 12 hours',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 50, charging: true);
+      await a.settled;
+      // Battery polls repeat the last flag; its unplug never arrived.
+      now = now.add(const Duration(hours: 13));
+      a.onDeviceState(batteryPct: 12, charging: true);
+      await a.settled;
+      expect(lowShown(), 1);
+    });
+
+    test('repeated untimed off flags do not refuse the next plug-in',
+        () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 12, charging: false);
+      await a.settled;
+      final plug = now.add(const Duration(minutes: 1));
+      now = now.add(const Duration(minutes: 5));
+      a.onDeviceState(batteryPct: 12, charging: false);
+      await a.settled;
+      sink.cancelled.clear();
+      a.onDeviceState(
+          batteryPct: 12,
+          charging: true,
+          chargingTs: plug.millisecondsSinceEpoch ~/ 1000);
+      await a.settled;
+      expect(sink.cancelled, contains(NotificationService.idLowBattery));
+    });
+
+    test('a restart on the charger is still known to be on the charger',
+        () async {
+      final first = alerts();
+      first.onDeviceState(
+          batteryPct: 50, charging: true, chargingTs: ago(Duration.zero));
+      await first.settled;
+      expect(await alerts().isOnCharger(), isTrue);
+
+      first.onDeviceState(batteryPct: 51, charging: false);
+      expect(await first.isOnCharger(), isFalse);
+      expect(await alerts().isOnCharger(), isFalse);
+    });
+
+    test('the battery cards go before the plug-in is recorded', () async {
+      // Killed in between, the replayed plug-in must still clear them.
+      final a = alerts();
+      int? markAtCancel;
+      sink.onCancel = (id) {
+        if (id == NotificationService.idLowBattery) {
+          markAtCancel = store.values['device_alerts.on_charger_at'] ?? 0;
+        }
+      };
+      a.onDeviceState(
+          batteryPct: 12, charging: true, chargingTs: ago(Duration.zero));
+      await a.settled;
+      expect(markAtCancel, 0);
+      expect(store.values['device_alerts.on_charger_at'], isNonZero);
+    });
+
+    test('a forgotten band leaves no charging state on disk', () async {
+      final first = alerts();
+      first.onDeviceState(batteryPct: 50, charging: true);
+      first.forgetBand();
+      await first.settled;
+      final restarted = alerts();
+      restarted.onDeviceState(batteryPct: 12);
+      await restarted.settled;
+      expect(lowShown(), 1);
+    });
+  });
+
   group('DeviceAlerts low battery levels, review fixes', () {
     late _FakeSink sink;
     late _FakeStore store;
@@ -974,6 +1307,16 @@ void main() {
       expect(sink.events.map((e) => e.osId).toSet(), hasLength(3),
           reason: 'a card each: no warning takes another away');
       expect(sink.countOf(NotificationService.idLowBattery), 1);
+    });
+
+    test('is still warned while the band sits on its charger', () async {
+      final band = DeviceAlerts(sink: sink, store: store)
+        ..onDeviceState(batteryPct: 50, charging: true);
+      await band.settled;
+      expect(store.values['device_alerts.on_charger_at'], isNonZero);
+      await synced(10);
+      expect(sink.countOf(NotificationService.idWearableLowBatteryBase + 1), 1,
+          reason: 'the charger mark is the band\'s, not the ring\'s');
     });
 
     test('is asked again at the next sync when quiet hours refused it',

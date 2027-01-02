@@ -6285,6 +6285,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// The live flag is unknown after a restart; the persisted state is not.
+  Future<bool> _bandOnCharger() async =>
+      device.charging == true || await _deviceAlerts.isOnCharger();
+
   /// "Charge it now or lose tonight" — the one battery warning that is about
   /// DATA rather than about the battery.
   ///
@@ -6342,13 +6346,18 @@ class AppState extends ChangeNotifier {
 
       const forecaster = BatteryForecaster();
       final wakeAt = BatteryForecaster.nextWakeTime(now, prefs.quietEndMin);
-      final f = forecaster.forecast(samples: samples, now: now, wakeAt: wakeAt);
+      final f = forecaster.forecast(
+        samples: samples,
+        now: now,
+        wakeAt: wakeAt,
+        chargingNow: await _bandOnCharger(),
+      );
       if (!forecaster.willNotSurvive(f)) return;
 
       final day = todayLabel(
         BatteryForecaster.eveningDay(now, prefs.quietStartMin),
       );
-      await NotificationCenter.instance.emit(
+      final shown = await NotificationCenter.instance.emit(
         NotificationEvent(
           dedupeKey: '$day:battery_overnight',
           category: NotifCategory.device,
@@ -6356,13 +6365,23 @@ class AppState extends ChangeNotifier {
           body: BatteryForecaster.describe(f, wakeAt: wakeAt),
           date: day,
           route: '/profile',
+          // Fixed, so DeviceAlerts can clear it when the band is plugged in.
+          osId: NotificationService.idOvernightBattery,
         ),
         // This runs off the BLE state pipeline, which is headless on both
         // platforms — the same reason DeviceAlerts' sink passes false. An OS
         // authorization prompt with no foreground scene to show it in is a
         // prompt the user never sees and cannot answer.
         allowPermissionPrompt: false,
+        // Not [_bandOnCharger]: waiting for the alert queue in here can deadlock.
+        stillWanted: () =>
+            device.charging != true && !_deviceAlerts.onChargerNow,
       );
+      // The plug-in clears this card once; one posted just after would stay.
+      if (shown && await _bandOnCharger()) {
+        await NotificationService.instance
+            .cancel(NotificationService.idOvernightBattery);
+      }
     } catch (e) {
       // A forecast is a nicety; it must never take down the state update that
       // carries the actual band data.

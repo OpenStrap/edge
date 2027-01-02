@@ -28,8 +28,11 @@
 // nothing. Both are properties of the shared gate, which is why the fix is to
 // use it rather than to re-implement it here.
 //
-// These two alerts keep FIXED OS ids (see NotificationEvent.osId) because this
-// file also has to CANCEL the "Charging" card when the puck comes off.
+// These alerts keep FIXED OS ids (see NotificationEvent.osId) because this file
+// also has to CANCEL them: "Charging" when the puck comes off, and the low and
+// bedtime battery cards when it goes on.
+
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,6 +41,7 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import '../ble/hrs_link.dart' show HrsLink;
 import '../data/day_label.dart';
 import '../data/db.dart';
+import '../sync/sync_policy.dart' show BatteryPolicy;
 import 'charge_alert_policy.dart';
 import 'notification_center.dart';
 import 'notification_event.dart';
@@ -144,6 +148,14 @@ class DeviceAlerts {
   /// drain over (see [_restore]) and no longer written.
   static const String _kLowArmedMask = 'device_alerts.low_armed_mask';
 
+  /// Newest reading that had the band on the charger, and the newest that had
+  /// it off (epoch sec). Persisted because WHOOP 4.0's battery poll carries no
+  /// charging flag: after a restart on the charger nothing else says why a low
+  /// reading is fine. The band's only: a ring or watch reports no charging
+  /// state, and the band on its charger says nothing about theirs.
+  static const String _kOnChargerAt = 'device_alerts.on_charger_at';
+  static const String _kOffChargerAt = 'device_alerts.off_charger_at';
+
   /// The paired wearable these alerts are about, and the name its alert
   /// carries. Both null for the band.
   final String? _wearableId, _wearableName;
@@ -185,7 +197,14 @@ class DeviceAlerts {
   int? _lowDroppedSec; // when the gate last refused the low alert
   static const int _lowRetrySec = 60; // then leave it alone this long
   bool? _wasCharging; // previous charging state (null = not seen yet)
-  bool? _onChargerForLow; // last fresh charging state, for the low-battery gate
+  int _onChargerAt = 0; // see [_kOnChargerAt]; 0 = never seen
+  int _offChargerAt = 0;
+
+  /// On the charger as far as we know. Expires, so that an unplug that never
+  /// arrives cannot silence the low alert for good.
+  bool _onCharger(int nowSec) =>
+      _onChargerAt > _offChargerAt &&
+      nowSec - _onChargerAt <= ChargeAlertPolicy.identityExpirySec;
   bool _cancelledForOff = false; // already cleared the card for this off-state
   int? _lastAnnouncedEventTs; // strap ts of the last announced charge session
   int? _lastAnnouncedWallSec; // wall time of that announcement
@@ -285,6 +304,10 @@ class DeviceAlerts {
               ? await _store.readInt(_kLowArmed)
               : null;
       _chargeShownDay = await _store.readInt(_kChargeShownDay);
+      if (_wearableId == null) {
+        _onChargerAt = await _store.readInt(_kOnChargerAt) ?? 0;
+        _offChargerAt = await _store.readInt(_kOffChargerAt) ?? 0;
+      }
       // Assigned together so the identity pair is never half-applied by a read
       // that throws part-way. (With the read order above the dangerous
       // half — wall set, event ts null, which would disable the identity check
@@ -344,12 +367,27 @@ class DeviceAlerts {
   void forgetBand() {
     _queue = _queue.then((_) async {
       _wasCharging = null;
-      _onChargerForLow = null;
+      _onChargerAt = _offChargerAt = 0;
       _lowDroppedSec = null;
       _armedMask = _allArmed;
+      await _io(() => _store.writeInt(_kOnChargerAt, 0));
+      await _io(() => _store.writeInt(_kOffChargerAt, 0));
       await _io(() => _store.writeInt(_maskKey, _allArmed));
     }).catchError((_) {});
   }
+
+  /// Whether the band is on the charger, also right after a restart, when the
+  /// live flag is not known yet. Waits for the updates already queued, so never
+  /// call it from a `stillWanted`: that runs inside the notification lock, and
+  /// a queued low-battery alert waits for the same lock. Use [onChargerNow].
+  Future<bool> isOnCharger() async {
+    await _queue;
+    await (_restored ??= _restore());
+    return onChargerNow;
+  }
+
+  /// The same answer from the updates applied so far, without waiting.
+  bool get onChargerNow => _onCharger(_now().millisecondsSinceEpoch ~/ 1000);
 
   /// Call with the latest device state. Cheap and safe to call on every update.
   ///
@@ -396,16 +434,19 @@ class DeviceAlerts {
     // A STALE chargingOff must not clear it: the strap replays old events, so a
     // chargingOff from a previous session can arrive while the band is genuinely
     // on the charger right now, and cancelling then would hide a card that is
-    // telling the truth.
+    // telling the truth. Unless it came after the newest plug-in we know of:
+    // then it is that session's own removal, learnt late.
     //
     // The "already cancelled" latch is separate from [_wasCharging] on purpose.
     // Keying the cancel off the charging TRANSITION looks equivalent and isn't:
     // a stale chargingOff still has to update _wasCharging (it is the latest
     // known state), which consumes the transition, and the real removal that
     // follows would then find nothing to act on and leave the card stranded.
+    final newestOn = math.max(_onChargerAt, _lastAnnouncedEventTs ?? 0);
     final cancelChargingCard = charging == false &&
         !_cancelledForOff &&
-        !ChargeAlertPolicy.isStale(chargingTs, wallNowSec: nowSec);
+        (!ChargeAlertPolicy.isStale(chargingTs, wallNowSec: nowSec) ||
+            (newestOn > 0 && chargingTs! >= newestOn));
     if (cancelChargingCard) _cancelledForOff = true;
     // Any chargingOn — even one too stale to announce — means a card may exist
     // again, so the next removal must be free to clear it.
@@ -443,31 +484,57 @@ class DeviceAlerts {
     // Tracks the LATEST KNOWN charging state, including from events too stale to
     // announce — otherwise a stale on/off pair would leave us believing we are
     // still charging and swallow the next genuine plug-in as `alreadyCharging`.
+    final wasCharging = _wasCharging;
     if (charging != null) _wasCharging = charging;
+
+    // A battery-only update carries no charging flag; the last known state
+    // still says the band is on the dock, so it must not read as "not charging"
+    // (the "charging" card followed seconds later by "charge it" report).
+    // The strap re-sends its flash log, so both flags are judged by order, not
+    // age: a plug-in counts only after the last unplug, an unplug only after
+    // the last plug-in (the band may have come off the dock hours ago, away
+    // from the phone). A repeated untimed flag is not a new event.
+    final timed =
+        ChargeAlertPolicy.timestampUsable(chargingTs, wallNowSec: nowSec);
+    final flagSec = timed ? chargingTs! : nowSec;
+    final savedOn = _onChargerAt, savedOff = _offChargerAt;
+    // Marks ahead of the phone were made before its clock was set back. Kept,
+    // they would refuse every new session until the clock caught up.
+    if (math.max(savedOn, savedOff) >
+        nowSec + ChargeAlertPolicy.futureSlackSec) {
+      _onChargerAt = _offChargerAt = 0;
+    }
+    final onBefore = _onChargerAt, offBefore = _offChargerAt;
+    final pluggedIn = charging == true &&
+        flagSec > offBefore &&
+        (timed
+            ? flagSec > onBefore &&
+                BatteryPolicy.acceptsEventReading(chargingTs, nowSec)
+            : wasCharging != true && !_onCharger(nowSec));
+    if (pluggedIn) {
+      _onChargerAt = flagSec;
+    } else if (charging == false &&
+        flagSec >= onBefore &&
+        (timed ? flagSec > offBefore : onBefore >= offBefore)) {
+      _offChargerAt = flagSec;
+    }
+    // Battery polls repeat the last flag, so past the expiry it says nothing
+    // new either.
+    final expired = _onChargerAt > 0 &&
+        nowSec - _onChargerAt > ChargeAlertPolicy.identityExpirySec;
+    final onCharger = _onCharger(nowSec) || (charging == true && !expired);
 
     // Low-battery hysteresis, per level, same precedence as before: a real
     // plug-in re-arms every level for the next drain, and a battery that
     // recovered past a level by the gap re-arms that level.
     final choices = NotificationPrefs.batteryLevelChoices;
     var armedMask = _armedMask;
-    if (announce) armedMask = _allArmed;
+    if (announce || pluggedIn) armedMask = _allArmed;
     if (batteryPct != null) {
       for (var i = 0; i < choices.length; i++) {
         if (batteryPct >= choices[i] + _rearmGapPct) armedMask |= 1 << i;
       }
     }
-    // A battery-only update carries no charging flag; the last known state
-    // still says the band is on the dock, so it must not read as "not charging"
-    // (the "charging" card followed seconds later by "charge it" report).
-    // A stale chargingOff (replayed from the strap's flash log) is not proof
-    // the band came off the dock, so only a fresh one clears it.
-    if (charging == true) {
-      _onChargerForLow = true;
-    } else if (charging == false &&
-        !ChargeAlertPolicy.isStale(chargingTs, wallNowSec: nowSec)) {
-      _onChargerForLow = false;
-    }
-    final onCharger = _onChargerForLow;
     // The armed, turned-on levels this reading is under. All of them are
     // spent by ONE alert: a drain the app only saw at 12% has crossed 30% and
     // 15% together, and two notes about one reading is noise.
@@ -476,7 +543,7 @@ class DeviceAlerts {
     // abs: a wall clock set backwards must not stall the retry.
     final retryDue = _lowDroppedSec == null ||
         (nowSec - _lowDroppedSec!).abs() >= _lowRetrySec;
-    if (batteryPct != null && onCharger != true && retryDue) {
+    if (batteryPct != null && !onCharger && retryDue) {
       for (final level in _levels) {
         final i = choices.indexOf(level);
         if (i < 0) continue;
@@ -503,6 +570,19 @@ class DeviceAlerts {
     // because the same plug-in is deduplicated after a restart.
     if (armedMask != armedBefore) {
       await _io(() => _store.writeInt(_maskKey, armedMask));
+    }
+    // "Charge it" is wrong the moment the band is on the charger, whether or
+    // not this plug-in is news enough for its own card. Before the plug-in is
+    // recorded: if the process dies in between, its replay clears them.
+    if (pluggedIn || announce) {
+      await _io(() => _notes.cancel(NotificationService.idLowBattery));
+      await _io(() => _notes.cancel(NotificationService.idOvernightBattery));
+    }
+    if (_onChargerAt != savedOn) {
+      await _io(() => _store.writeInt(_kOnChargerAt, _onChargerAt));
+    }
+    if (_offChargerAt != savedOff) {
+      await _io(() => _store.writeInt(_kOffChargerAt, _offChargerAt));
     }
     if (cancelChargingCard) {
       await _io(() => _notes.cancel(NotificationService.idCharging));
@@ -536,8 +616,6 @@ class DeviceAlerts {
       if (persistEventTs != null) {
         await _io(() => _store.writeInt(_kLastChargeTs, persistEventTs!));
       }
-      // A real plug-in clears any stale low alert.
-      await _io(() => _notes.cancel(NotificationService.idLowBattery));
     }
     if (fireLow) {
       // Persist the disarm BEFORE showing: the key below is unique per call, so

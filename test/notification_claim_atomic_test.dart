@@ -21,6 +21,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/notify/device_alerts.dart';
 import 'package:openstrap_edge/notify/fired_keys.dart';
 import 'package:openstrap_edge/notify/notification_center.dart';
 import 'package:openstrap_edge/notify/notification_event.dart';
@@ -34,6 +35,30 @@ NotificationEvent _ev(String dedupeKey) => NotificationEvent(
       // critical so quiet hours can never mask a failure to dedupe.
       priority: NotifPriority.critical,
     );
+
+/// Posts through the real center, like the shipped sink, minus the OS cancel.
+class _CenterSink implements DeviceAlertSink {
+  @override
+  Future<bool> show(NotificationEvent e, {bool replace = false}) =>
+      NotificationCenter.instance.emit(NotificationEvent(
+        dedupeKey: e.dedupeKey,
+        category: e.category,
+        title: e.title,
+        body: e.body,
+        date: e.date,
+        priority: NotifPriority.critical,
+      ));
+  @override
+  Future<void> cancel(int id) async {}
+}
+
+class _MemStore implements DeviceAlertStore {
+  final _v = <String, int>{};
+  @override
+  Future<int?> readInt(String key) async => _v[key];
+  @override
+  Future<void> writeInt(String key, int value) async => _v[key] = value;
+}
 
 /// A local YYYY-MM-DD offset from today — same convention the store's retention
 /// cutoff uses (day labels are LOCAL everywhere; see data/day_label.dart).
@@ -62,6 +87,31 @@ void main() {
   });
 
   tearDownAll(() async => LocalDb.close());
+
+  test('a bedtime warning and a low-battery alert at once do not lock up',
+      () async {
+    final c = NotificationCenter.instance;
+    final real = c.presentSink;
+    addTearDown(() => c.presentSink = real);
+    final shown = <String>[];
+    c.presentSink = (e, {allowPermissionPrompt = true}) async {
+      shown.add(e.title);
+      return true;
+    };
+    final alerts = DeviceAlerts(sink: _CenterSink(), store: _MemStore());
+    await alerts.isOnCharger(); // restored, as before the real emit
+
+    final warning = c.emit(_ev('$_today:battery_overnight'), stillWanted: () async {
+      // The low reading lands while the warning holds the lock.
+      alerts.onDeviceState(batteryPct: 9, charging: false);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      return !alerts.onChargerNow;
+    });
+
+    expect(await warning.timeout(const Duration(seconds: 5)), isTrue);
+    await alerts.settled.timeout(const Duration(seconds: 5));
+    expect(shown, ['t', 'Low battery']);
+  });
 
   group('atomic claim', () {
     test('exactly one of two concurrent claimants for the same key wins',
