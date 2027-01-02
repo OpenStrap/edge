@@ -106,4 +106,44 @@ void main() {
           returnsNormally);
     });
   });
+
+  group('BreathRing', () {
+    // A 240 box: the fixed outer circle sits at 240 / 2 - 8.
+    const outer = 112.0;
+    const mark = outer * .55;
+    void Function(Canvas) ring(double t) =>
+        (cv) => BreathRing(t, Colors.teal).paint(cv, const Size(240, 240));
+
+    test('the end of the exhale stays marked over the expanded disc', () {
+      expect(
+          ring(1),
+          paints
+            ..circle(radius: outer, style: PaintingStyle.stroke)
+            ..circle(radius: outer, style: PaintingStyle.fill)
+            ..circle(radius: outer, style: PaintingStyle.stroke)
+            ..circle(
+                x: 120,
+                y: 120,
+                radius: mark,
+                style: PaintingStyle.stroke,
+                strokeWidth: 2,
+                color: Colors.teal.withValues(alpha: .45)));
+    });
+
+    test('the disc shrinks exactly onto that mark', () {
+      expect(
+          ring(0),
+          paints
+            ..circle(radius: outer, style: PaintingStyle.stroke)
+            ..circle(radius: mark, style: PaintingStyle.fill)
+            ..circle(radius: mark, style: PaintingStyle.stroke)
+            ..circle(
+                x: 120,
+                y: 120,
+                radius: mark,
+                style: PaintingStyle.stroke,
+                strokeWidth: 2,
+                color: Colors.teal.withValues(alpha: .45)));
+    });
+  });
 }

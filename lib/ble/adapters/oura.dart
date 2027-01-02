@@ -263,6 +263,30 @@ class OuraAdapter extends BandAdapter {
   /// longer to finish a night.
   static const int _kMaxAnalysisPolls = 20;
 
+  /// Whether [ds] is a time this ring's counter can have reached. A damaged
+  /// record would otherwise carry the bookmark years ahead, and the next sync
+  /// would read everything again. Wide on purpose: a new
+  /// ring's counter can be weeks ahead of the clock.
+  bool _reachable(int ds) {
+    if (ds > _kMaxUptimeDs) return false;
+    final a = _anchor;
+    // A saved origin says nothing about a whole history read again, which may
+    // start in an earlier boot whose counter had gone further.
+    if (a == null || (!_anchorFromRun && startCursorDs == 0)) return true;
+    final since = nowSeconds() - a.$2;
+    return ds <= a.$1 + (since > 0 ? since : 0) * 10 + _kMaxAheadDs;
+  }
+
+  /// Ten years, and half a year, in deciseconds. The counter goes on after a
+  /// flat battery, so a ring bought years ago can be that far; the tag's 32
+  /// bits end at 13.6 years.
+  static const int _kMaxUptimeDs = 10 * 365 * 864000;
+  static const int _kMaxAheadDs = 180 * 864000;
+
+  /// Whether the current origin puts [ds] after now: nothing was measured then.
+  bool _inFuture(int ds) =>
+      (_anchorUnixFor(ds) ?? 0) > nowSeconds() + 300;
+
   /// The Unix second [ds] falls on, or null when no origin is known.
   int? _anchorUnixFor(int ds) {
     final a = _anchor;
@@ -655,6 +679,10 @@ class OuraAdapter extends BandAdapter {
       if (rawBytes != null) raw.add(rawBytes);
       final e = parseOuraEvent(f);
       if (e == null) continue;
+      if (!_reachable(e.tsDs)) {
+        link.log('oura: a record with an impossible time is only archived.');
+        continue;
+      }
       events.add(e);
       lastDs = e.tsDs;
     }
@@ -900,6 +928,11 @@ class OuraAdapter extends BandAdapter {
     List<VendorEpoch> hypnogram,
     List<Observation> values,
   ) {
+    // The host refuses a reading from the future; these do not pass by it.
+    if (_anchor != null) {
+      _heldValues.removeWhere((h) => _inFuture(h.$1));
+      _heldStages.removeWhere((_, h) => _inFuture(h.$1));
+    }
     _held.removeWhere((h) {
       final unix = _anchorUnixFor(h.$1);
       if (unix == null) return false;
