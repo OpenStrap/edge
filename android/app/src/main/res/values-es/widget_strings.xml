@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">último conocido</string>
     <string name="widget_nodata_title">No hay datos recientes</string>
     <string name="widget_nodata_body">Abre OpenStrap y sincroniza tu banda.</string>
+    <string name="tracking_notification_text">Manteniendo tu banda sincronizada</string>
+    <string name="tracking_channel_description">Mantiene tu banda sincronizada en segundo plano</string>
 </resources>

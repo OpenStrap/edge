@@ -45,4 +45,18 @@ void main() {
           isFalse, reason: f.path);
     }
   });
+
+  test('the sync foreground notification takes its text from the resources', () {
+    final kt = File('android/app/src/main/kotlin/wtf/openstrap/openstrap_edge/'
+            'EdgeTrackingService.kt')
+        .readAsStringSync();
+    expect(kt, contains('R.string.tracking_notification_text'));
+    expect(kt, contains('R.string.tracking_channel_description'));
+    expect(RegExp(r'(setContentText\(|description = )"').hasMatch(kt), isFalse);
+    // The channel follows a language change on the next start, like the text.
+    expect(kt.split('fun onStartCommand').last.split('buildNotification()').first,
+        contains('createChannel()'));
+    expect(strings('values'), contains('tracking_notification_text'));
+    expect(strings('values'), contains('tracking_channel_description'));
+  });
 }
