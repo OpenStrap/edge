@@ -750,7 +750,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 68;
+  static const int schemaVersion = 69;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -1688,6 +1688,12 @@ class LocalDb {
           await _ensureSessionPausesColumn(db);
         }
         if (oldV < 68) {
+          // Additive, no backfill: every stored start stays the start of a
+          // period whose end was never said.
+          await _createCycleLog(db);
+          await _createCycleSymptom(db);
+        }
+        if (oldV < 69) {
           await _createStressNote(db);
         }
       },
@@ -2312,9 +2318,9 @@ class LocalDb {
       (await instance).query('stress_note',
           where: 'date >= ?', whereArgs: [date], orderBy: 'start_sec');
 
-  /// `{day_id, daytime_beats}` JSON text of the newest [limit] served days,
-  /// oldest first. Extracted in SQLite so no whole bundle crosses the channel.
-  static Future<List<(String, String?)>> recentDaytimeBeats(int limit) async {
+  /// `(day_id, daytime_beats, sleep periods)`, the last two as JSON text, of the
+  /// newest [limit] served days, oldest first. Extracted in SQLite so no whole bundle crosses the channel.
+  static Future<List<(String, String?, String?)>> recentDaytimeBeats(int limit) async {
     final db = await instance;
     if (!await hasJson1(db)) {
       final rows = await db.rawQuery(
@@ -2327,17 +2333,24 @@ class LocalDb {
           () => [for (final p in payloads) daytimeBeatsOf(p)]);
       return [
         for (var i = 0; i < rows.length; i++)
-          (rows[i]['day_id'] as String, beats[i]),
+          (rows[i]['day_id'] as String, beats[i].$1, beats[i].$2),
       ];
     }
     final rows = await db.rawQuery(
       'SELECT r.day_id, CASE WHEN json_valid(r.payload_json) THEN '
-      "json_extract(r.payload_json, '\$.daytime_beats') END AS beats "
+      "json_extract(r.payload_json, '\$.daytime_beats') END AS beats, "
+      'CASE WHEN json_valid(r.payload_json) THEN '
+      "json_extract(r.payload_json, '\$.sleep_periods.periods') END AS periods "
       'FROM day_result r $_servedNewestDaysJoin ORDER BY r.day_id',
       [limit],
     );
     return [
-      for (final r in rows) (r['day_id'] as String, r['beats'] as String?),
+      for (final r in rows)
+        (
+          r['day_id'] as String,
+          r['beats'] as String?,
+          r['periods'] as String?,
+        ),
     ];
   }
 
@@ -2348,33 +2361,34 @@ class LocalDb {
         date TEXT PRIMARY KEY,
         symptoms_json TEXT NOT NULL,
         note TEXT,
-        updated_at INTEGER
+        updated_at INTEGER,
+        bleeding TEXT
       )
     ''');
+    await _addColumnIfMissing(db, 'cycle_symptom', 'bleeding', 'TEXT');
   }
 
-  /// Upsert the symptom set for [date] (empty list clears the row).
-  static Future<void> putCycleSymptoms(
-    String date,
-    List<String> symptoms, {
-    String? note,
-  }) async {
-    final db = await instance;
-    if (symptoms.isEmpty && (note == null || note.isEmpty)) {
-      await db.delete('cycle_symptom', where: 'date = ?', whereArgs: [date]);
-      return;
-    }
-    await db.insert('cycle_symptom', {
-      'date': date,
-      'symptoms_json': jsonEncode(symptoms),
-      'note': note,
-      'updated_at': DateTime.now().millisecondsSinceEpoch,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  /// Her periods, one row per start (`kind` 'start'). `end_date` only when she
+  /// said when it ended; `after_gap` when a pause or a missed period came
+  /// before it. Imported sheets may also hold 'end' rows.
+  static Future<void> _createCycleLog(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cycle_log (
+        date TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        note TEXT,
+        end_date TEXT,
+        after_gap INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await _addColumnIfMissing(db, 'cycle_log', 'end_date', 'TEXT');
+    await _addColumnIfMissing(
+        db, 'cycle_log', 'after_gap', 'INTEGER NOT NULL DEFAULT 0');
   }
 
   /// Flip one symptom on [date] against what is STORED, inside one
   /// transaction. The screen used to toggle against its last loaded snapshot
-  /// and hand the whole list to [putCycleSymptoms]; a second chip tapped before
+  /// and hand the whole list to be saved; a second chip tapped before
   /// the reload landed was computed from the same snapshot, and its REPLACE
   /// wiped the first. It also passed no note, so every tap erased the day's
   /// note. Returns the list now stored.
@@ -2386,7 +2400,7 @@ class LocalDb {
     return db.transaction((txn) async {
       final rows = await txn.query(
         'cycle_symptom',
-        columns: ['symptoms_json', 'note'],
+        columns: ['symptoms_json', 'note', 'bleeding'],
         where: 'date = ?',
         whereArgs: [date],
         limit: 1,
@@ -2404,13 +2418,15 @@ class LocalDb {
       }
       final note = row?['note'] as String?;
       now.contains(symptom) ? now.remove(symptom) : now.add(symptom);
-      if (now.isEmpty && (note == null || note.isEmpty)) {
+      final bleeding = row?['bleeding'] as String?;
+      if (now.isEmpty && (note == null || note.isEmpty) && bleeding == null) {
         await txn.delete('cycle_symptom', where: 'date = ?', whereArgs: [date]);
       } else {
         await txn.insert('cycle_symptom', {
           'date': date,
           'symptoms_json': jsonEncode(now),
           'note': note,
+          'bleeding': bleeding,
           'updated_at': DateTime.now().millisecondsSinceEpoch,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
@@ -2418,7 +2434,7 @@ class LocalDb {
     });
   }
 
-  /// All symptom rows (newest first): {date, symptoms_json, note}.
+  /// All symptom rows (newest first): {date, symptoms_json, note, bleeding}.
   static Future<List<Map<String, dynamic>>> cycleSymptoms() async {
     final db = await instance;
     return db.query('cycle_symptom', orderBy: 'date DESC');
@@ -7068,14 +7084,7 @@ class LocalDb {
     await createHyroxTables(db);
     // Triathlon sessions and their segments, same reasoning.
     await createTriathlonTables(db);
-    // cycle_log — menstrual cycle markers; `kind` is 'start' (cycle start) etc.
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS cycle_log (
-        date TEXT PRIMARY KEY,
-        kind TEXT NOT NULL,
-        note TEXT
-      )
-    ''');
+    await _createCycleLog(db);
     // sessions — manual/live/auto workouts; status 'live'|'done', zone tallies JSON.
     await db.execute('''
       CREATE TABLE IF NOT EXISTS sessions (
@@ -16118,6 +16127,22 @@ class LocalDb {
                   }
                   if (!haveCoverage.add(coverageKey(row))) continue;
                 }
+                // A note whose stretch was redrawn has another start, so the key
+                // alone does not find it: overlap does. The later edit stays.
+                if (t == 'stress_note') {
+                  const over = 'start_sec != ? AND start_sec < ? AND end_sec > ?';
+                  final span = [
+                    row['start_sec'],
+                    row['end_sec'],
+                    row['start_sec'],
+                  ];
+                  final mine = await txn.query(t,
+                      where: '$over AND updated_at >= ?',
+                      whereArgs: [...span, row['updated_at']],
+                      limit: 1);
+                  if (mine.isNotEmpty) continue;
+                  batch.delete(t, where: over, whereArgs: span);
+                }
                 // A LEGACY export's decoded_rr carries no rec_ts column; derive
                 // it from rr_ts_ms (= rec_ts*1000) so the NOT NULL PK column is
                 // always populated. SQLite storage classes are per VALUE, not per
@@ -18365,22 +18390,54 @@ class LocalDb {
 
   // ── cycle log I/O ─────────────────────────────────────────────────────────────
 
-  static Future<void> putCycleLog(
-    String date,
-    String kind, {
-    String? note,
-  }) async {
+  /// Save what changed about her periods and her bleeding, all or nothing. Each
+  /// of [periods] replaces the markers in `[from, before)` by `row`, null to
+  /// only take them away. Her notes stay on their dates: a marker with one
+  /// becomes a 'note' row, which a later marker on that date takes over.
+  /// A null in [bleeding] clears that day's.
+  static Future<void> saveCycle(
+    List<({String from, String before, Map<String, Object?>? row})> periods,
+    Map<String, String?> bleeding,
+  ) async {
     final db = await instance;
-    await db.insert('cycle_log', {
-      'date': date,
-      'kind': kind,
-      'note': note,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  static Future<void> deleteCycleLog(String date) async {
-    final db = await instance;
-    await db.delete('cycle_log', where: 'date = ?', whereArgs: [date]);
+    await db.transaction((txn) async {
+      for (final p in periods) {
+        const inRange = 'date >= ? AND date < ?';
+        await txn.delete('cycle_log',
+            where: "$inRange AND (note IS NULL OR TRIM(note) = '')",
+            whereArgs: [p.from, p.before]);
+        await txn.update(
+            'cycle_log', {'kind': 'note', 'end_date': null, 'after_gap': 0},
+            where: inRange, whereArgs: [p.from, p.before]);
+      }
+      for (final p in periods) {
+        if (p.row case final row?) {
+          final n = await txn.update('cycle_log', row,
+              where: 'date = ?', whereArgs: [row['date']]);
+          if (n == 0) await txn.insert('cycle_log', row);
+        }
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final MapEntry(key: date, value: how) in bleeding.entries) {
+        final n = await txn.update(
+            'cycle_symptom', {'bleeding': how, 'updated_at': now},
+            where: 'date = ?', whereArgs: [date]);
+        if (n == 0 && how != null) {
+          await txn.insert('cycle_symptom', {
+            'date': date,
+            'symptoms_json': '[]',
+            'bleeding': how,
+            'updated_at': now,
+          });
+        }
+        if (how == null) {
+          await txn.delete('cycle_symptom',
+              where: "date = ? AND symptoms_json = '[]' "
+                  "AND (note IS NULL OR note = '')",
+              whereArgs: [date]);
+        }
+      }
+    });
   }
 
   /// Add a cycle marker for [date] unless that date already has one. Inside
@@ -18389,16 +18446,35 @@ class LocalDb {
   /// answer says whether that marker is the same one or a different one, so
   /// the report never calls a different entry "already here".
   static Future<ImportRowFate> addCycleLogIfAbsent(DatabaseExecutor tx,
-      String date, String kind, {String? note}) async {
+      String date, String kind,
+      {String? note, String? end, bool afterGap = false}) async {
     final here = await tx.rawQuery(
-        'SELECT kind, note FROM cycle_log WHERE date = ? LIMIT 1', [date]);
+        'SELECT kind, note, end_date, after_gap FROM cycle_log '
+        'WHERE date = ? LIMIT 1',
+        [date]);
     if (here.isNotEmpty) {
       final h = here.single;
-      return h['kind'] == kind && _sameNote(h['note'], note)
+      if (h['kind'] == 'note' && kind != 'note') {
+        // Only her note is left here: the marker joins it.
+        await tx.update('cycle_log',
+            {'kind': kind, 'end_date': end, 'after_gap': afterGap ? 1 : 0},
+            where: 'date = ?', whereArgs: [date]);
+        return ImportRowFate.added;
+      }
+      return h['kind'] == kind &&
+              _sameNote(h['note'], note) &&
+              h['end_date'] == end &&
+              (h['after_gap'] == 1) == afterGap
           ? ImportRowFate.alreadyHere
           : ImportRowFate.differs;
     }
-    await tx.insert('cycle_log', {'date': date, 'kind': kind, 'note': note});
+    await tx.insert('cycle_log', {
+      'date': date,
+      'kind': kind,
+      'note': note,
+      'end_date': end,
+      'after_gap': afterGap ? 1 : 0,
+    });
     return ImportRowFate.added;
   }
 
@@ -18410,9 +18486,10 @@ class LocalDb {
   /// Add [date]'s symptoms unless that date already has an entry. Same
   /// contract as [addCycleLogIfAbsent]; the symptoms compare as a set.
   static Future<ImportRowFate> addCycleSymptomIfAbsent(DatabaseExecutor tx,
-      String date, List<String> symptoms, {String? note}) async {
+      String date, List<String> symptoms,
+      {String? note, String? bleeding}) async {
     final here = await tx.rawQuery(
-        'SELECT symptoms_json, note FROM cycle_symptom WHERE date = ? LIMIT 1',
+        'SELECT symptoms_json, note, bleeding FROM cycle_symptom WHERE date = ? LIMIT 1',
         [date]);
     if (here.isNotEmpty) {
       final h = here.single;
@@ -18427,13 +18504,15 @@ class LocalDb {
       final same = stored != null &&
           stored.length == symptoms.toSet().length &&
           stored.containsAll(symptoms) &&
-          _sameNote(h['note'], note);
+          _sameNote(h['note'], note) &&
+          h['bleeding'] == bleeding;
       return same ? ImportRowFate.alreadyHere : ImportRowFate.differs;
     }
     await tx.insert('cycle_symptom', {
       'date': date,
       'symptoms_json': jsonEncode(symptoms),
       'note': note,
+      'bleeding': bleeding,
       'updated_at': DateTime.now().millisecondsSinceEpoch,
     });
     return ImportRowFate.added;
@@ -18848,6 +18927,14 @@ class LocalDb {
       orderBy: 'start_ts DESC',
     ), executor: db);
   }
+
+  /// Every session that ended after [fromTs], or has not ended.
+  static Future<List<Map<String, dynamic>>> sessionsEndingAfter(
+          int fromTs) async =>
+      (await instance).query('sessions',
+          columns: ['start_ts', 'end_ts'],
+          where: 'end_ts > ? OR end_ts IS NULL',
+          whereArgs: [fromTs]);
 
   /// The most-used finished sessions' activity keys, most-used first — rows
   /// of `{'type', 'n', 'last_ts'}` for the activity picker's quick row.

@@ -2436,8 +2436,10 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // REPIN @ 75219ea: analytics main, #175 merge (wrist motion confirms breathing), for v162.
 // REPIN @ f2bb1ff: analytics main, #181 merge (HR with no beats behind it), for v164.
 // REPIN @ f49df4b: analytics main, #185 (sleepStagesV2, off by default). No
-// stored number moves, so no bump. Holds #182 (daytime stress) too, for v167.
-const String kAnalyticsPin = 'f49df4b61c1d843894bfc2631a2edb0f409f2e83';
+// stored number moves, so no bump.
+// REPIN @ 5895975: the same plus #183 (cycle engine). No stored number moves, so no bump.
+// Holds #182 (daytime stress) too, for v167.
+const String kAnalyticsPin = '5895975c5135ec9ccd96386b015ed70d6fb332b3';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -8409,8 +8411,6 @@ class DerivationEngine {
         quietHrrHistory: history.valuesBefore('quiet_hrr', day.date,
             family: _baselineFamily('quiet_hrr', daySub.deviceFamily)),
         savedSessions: savedSessions,
-        yesterdayNaps: storedNapSpans((await LocalDb.dayResult(
-            dayLabelBefore(day.date, 1) ?? ''))?['payload_json']),
         wristOffSpans: wristOffSpans,
         chargingSpans: chargingSpans,
         mainTstMin: (scMap?['tst_min'] as num?)?.round(),
@@ -12587,9 +12587,9 @@ class DerivationEngine {
 
   /// The day's still, awake beats as 5-min sums, what `daytimeStress` reads.
   /// Stored per day so later days can be compared with this one after its beats
-  /// are pruned. [away] is every `[start, end)` asleep, naps too. Workouts are
-  /// taken out when it is read (`stressDays`): they can be logged or edited long
-  /// after these beats are gone. Null for a strap with no quiet cut.
+  /// are pruned. [away] is every `[start, end)` of night sleep. Naps and workouts
+  /// are taken out when it is read (`stressDays`): they can be logged or edited
+  /// long after these beats are gone. Null for a strap with no quiet cut.
   static Map<String, dynamic>? _daytimeBeats(
       Substrate s, List<(int, int)> away, List<bool>? still) {
     if (still == null) return null;
@@ -12612,27 +12612,6 @@ class DerivationEngine {
           b.toJson(),
       ],
     };
-  }
-
-  /// `[onset, wake)` of each nap or sleep in a `sleep_periods` list.
-  static List<(int, int)> napSpans(Object? periods) => [
-        if (periods is List)
-          for (final n in periods)
-            if (n is Map && n['onset_ts'] is num && n['wake_ts'] is num)
-              ((n['onset_ts'] as num).toInt(), (n['wake_ts'] as num).toInt()),
-      ];
-
-  /// [napSpans] of a stored day. A nap that runs past midnight is on the day it
-  /// started, so the next day has to ask for it.
-  static List<(int, int)> storedNapSpans(Object? payloadJson) {
-    if (payloadJson is! String) return const [];
-    try {
-      final p = jsonDecode(payloadJson);
-      final s = p is Map ? p['sleep_periods'] : null;
-      return napSpans(s is Map ? s['periods'] : null);
-    } on FormatException {
-      return const [];
-    }
   }
 
   /// [_daytimeBeats] for a day read back from the archive.
@@ -13473,8 +13452,6 @@ class DerivationEngine {
         if (offset > onset) (onset, offset),
         if (inp.tonightSleepOnsetSec > 0)
           (inp.tonightSleepOnsetSec, inp.dayEndSec + 1),
-        ...napSpans(napPeriods),
-        ...inp.yesterdayNaps,
       ],
       still,
     );
@@ -14278,9 +14255,6 @@ class _DayBlocksInput {
 
   final List<Map<String, dynamic>> savedSessions;
 
-  /// The day before's naps, for one that ran past midnight.
-  final List<(int, int)> yesterdayNaps;
-
   /// The user's nap edits for this day, replayed over the detector's output.
   final List<NapEdit> napEdits;
 
@@ -14347,7 +14321,6 @@ class _DayBlocksInput {
     required this.dynHistoryDays,
     this.quietHrrHistory = const [],
     required this.savedSessions,
-    this.yesterdayNaps = const [],
     this.napEdits = const [],
     this.rejectedSleepSpans = const [],
     required this.wristOffSpans,

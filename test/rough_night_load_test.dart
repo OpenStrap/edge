@@ -2,6 +2,10 @@
 // settled night is asked about, and one the user already logged is not.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_analytics/onehz.dart'
+    show CycleLog, CyclePeriod, cycleDayOf;
+import 'package:openstrap_edge/data/cycle_store.dart';
+import 'package:openstrap_edge/data/day_label.dart' show todayLabel;
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
@@ -14,6 +18,16 @@ class _Repo extends LocalRepository {
   double? units;
   String overnight = 'ready';
   bool failReads = false;
+
+  var cycleReads = 0;
+  @override
+  Future<CycleRecord> getCycle() async {
+    cycleReads++;
+    final t = cycleDayOf(todayLabel());
+    return CycleRecord(CycleLog(periods: [
+      for (final ago in [110, 82, 54, 26]) CyclePeriod(t - ago, t - ago + 4),
+    ]));
+  }
 
   @override
   Future<Map<String, dynamic>> getToday() async => {
@@ -92,5 +106,20 @@ void main() {
     // On the wake day it belongs to the night that follows.
     final later = _Repo()..journal['2026-09-10'] = ['alcohol'];
     expect(await read(later), RoughNightDrink.ask);
+  });
+
+  test('with cycle tracking off, her cycle is neither read nor mentioned',
+      () async {
+    final repo = _Repo();
+    Future<Iterable<String>> luteal(bool cycle) async => (await loadRoughNight(
+          repo,
+          '2026-09-10',
+          now: DateTime(2026, 9, 10, 12),
+          cycle: cycle,
+        ))!.knows.where((k) => k.contains('luteal'));
+    expect(await luteal(true), hasLength(1));
+    repo.cycleReads = 0;
+    expect(await luteal(false), isEmpty);
+    expect(repo.cycleReads, 0);
   });
 }

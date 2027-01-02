@@ -23,6 +23,7 @@ import 'package:openstrap_edge/compute/substrate.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
+import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
@@ -34,6 +35,15 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Nothing can be read.
+class _Broken implements LocalRepository {
+  @override
+  Future<Map<String, dynamic>> getDayStress(String d) async =>
+      throw StateError('closed');
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 /// Its notes cannot be written.
 class _Full implements LocalRepository {
@@ -213,6 +223,12 @@ void main() {
         algoVersion: kAlgoVersion,
         payloadJson: jsonEncode({
           'scalars': {'rhr': 50},
+          if (i == 1)
+            'sleep_periods': {
+              'periods': [
+                {'onset_ts': 100, 'wake_ts': 200},
+              ],
+            },
           if (i == 1) 'daytime_beats': jsonDecode(_stored(_ago(1), (_) => 40)),
         }),
         windowJson: '{}',
@@ -227,6 +243,9 @@ void main() {
     expect(a.first.$2, isNull);
     expect(b.first.$2, isNull);
     expect(jsonDecode(a.last.$2!), jsonDecode(b.last.$2!));
+    expect(sleepSpans(a.last.$3), [(100, 200)]);
+    expect(sleepSpans(b.last.$3), [(100, 200)]);
+    expect(sleepSpans(a.first.$3), isEmpty);
   });
 
   test('a note follows its stretch, is replaced, cleared and deleted', () async {
@@ -293,6 +312,50 @@ void main() {
     expect(read([{'start_ts': at(10)}]).last, lessThan(20));
   });
 
+  test('the screen read leaves out naps and workouts, old and edited ones too',
+      () async {
+    final db = await LocalDb.instance;
+    final d = DateTime.parse(_ago(0));
+    int at(int h) =>
+        DateTime(d.year, d.month, d.day, h).millisecondsSinceEpoch ~/ 1000;
+    Future<void> put(int i, {List<Object> naps = const []}) =>
+        LocalDb.putDayResult(
+          dayId: _ago(i),
+          algoVersion: kAlgoVersion,
+          payloadJson: jsonEncode({
+            'scalars': {'rhr': 50},
+            'sleep_periods': {'periods': naps},
+            'daytime_beats': jsonDecode(_stored(_ago(i), _usual(_ago(i)))),
+          }),
+          windowJson: '{}',
+        );
+    for (var i = 12; i >= 0; i--) {
+      await put(i);
+    }
+    Future<List<int>> read() async => [
+          for (final s in (await LocalRepositoryImpl(getProfileMap: () => {}).getDaytimeStress())
+              .single
+              .slots)
+            s.index,
+        ];
+    expect(await read(), containsAll([14, 20, 21]));
+    await put(0, naps: [{'onset_ts': at(10), 'wake_ts': at(11)}]);
+    expect(await read(), isNot(anyElement(anyOf(20, 21))));
+    await put(0); // the nap was taken back
+    expect(await read(), containsAll([20, 21]));
+    await put(1, naps: [{'onset_ts': at(-1), 'wake_ts': at(8)}]);
+    expect(await read(), isNot(anyElement(anyOf(14, 15))));
+    await put(1);
+    // Started months back and ended just inside today's first half hour.
+    await db.insert('sessions', {
+      'id': 'w1', 'type': 'hiking', 'status': 'done', 'created_at': 0,
+      'start_ts': at(-90 * 24), 'end_ts': at(7) + 60,
+    });
+    expect(await read(), isNot(contains(14)));
+    await db.delete('sessions');
+    await LocalDb.deleteDays({for (var i = 0; i <= 12; i++) _ago(i)});
+  });
+
   test('an older day gets its beats back from the archive, nothing else moves',
       () async {
     final day = _ago(20), d = DateTime.parse(day);
@@ -313,7 +376,7 @@ void main() {
       });
     }
     await b.commit(noResult: true);
-    // What a derive of this day stores, with a nap over the first 50 min.
+    // What a derive of this day stores, with the night over the first 50 min.
     final live = DerivationEngine.archivedDaytimeBeats(
         substrateFromDecodedPage(
           await LocalDb.decodedOneHzBatchByRecTsRange(
@@ -329,18 +392,12 @@ void main() {
     };
     Future<void> put(String id, Map<String, Object?> v) => LocalDb.putDayResult(
         dayId: id, algoVersion: 150, payloadJson: jsonEncode(v),
-        windowJson: '{}', finalized: true);
+        windowJson: id != day
+            ? '{}'
+            : jsonEncode({'onset_ms': (ten - 3600) * 1000, 'offset_ms': (ten + 50 * 60) * 1000}),
+        finalized: true);
     await put(day, payload);
-    // The nap is on the day before, where it started.
-    await put(_ago(21), {
-      ...payload,
-      'imported': true,
-      'sleep_periods': {
-        'periods': [
-          {'onset_ts': ten - 86400, 'wake_ts': ten + 50 * 60},
-        ],
-      },
-    });
+    await put(_ago(21), {...payload, 'imported': true});
     await put(_ago(22), payload); // nothing archived
     // Looked at while its rows are still live: not given up on.
     expect(await fillStressFromArchive(budget: const Duration(minutes: 1)), 0);
@@ -481,6 +538,14 @@ void main() {
     await shot(t, 'note');
     expect(find.text('How did you feel?'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('a failed read says so and can be tried again', (t) async {
+    final app = AppState.forTesting()..repo = _Broken();
+    addTearDown(app.dispose);
+    await show(t, ChangeNotifierProvider<AppState>.value(
+        value: app, child: const StressScreen()));
+    expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('no reading today is not the first days', (t) async {

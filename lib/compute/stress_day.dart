@@ -31,6 +31,15 @@ const int kStressSlotMin = 30;
 /// Vagal tone stays down after exercise, which would read as stress.
 const int kAfterWorkoutSec = 30 * 60;
 
+/// `[start, end)` of each sleep in a stored day's `sleep_periods.periods`.
+List<(int, int)> sleepSpans(String? periodsJson) => [
+      if (periodsJson != null)
+        if (jsonDecode(periodsJson) case final List periods)
+          for (final n in periods)
+            if (n is Map && n['onset_ts'] is num && n['wake_ts'] is num)
+              ((n['onset_ts'] as num).toInt(), (n['wake_ts'] as num).toInt()),
+    ];
+
 /// `[start, end)` of each `sessions` row with the half hour after it. One with
 /// no end yet is still running.
 List<(int, int)> workoutSpans(List<Map<String, dynamic>> sessions) => [
@@ -125,7 +134,7 @@ class StressDay {
 }
 
 /// [stored] is `LocalDb.recentDaytimeBeats`, oldest first. Blocks that touch a
-/// span in [away] ([workoutSpans]) are not read. Returns the days from [from]
+/// span in [away] ([workoutSpans], [sleepSpans]) are not read. Returns the days from [from]
 /// on. Runs off the UI isolate.
 List<StressDay> stressDays(List<(String, String?)> stored,
     {required String from, List<(int, int)> away = const []}) {

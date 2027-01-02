@@ -43,7 +43,9 @@ import '../compute/vendor_sleep.dart'
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'session_load.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import 'package:openstrap_analytics/onehz.dart' show CycleMode, cycleDayOf;
 
+import 'cycle_store.dart';
 import 'day_label.dart';
 import 'db.dart';
 import 'json_fallback.dart' show crossdayInputFirstDateOf;
@@ -1918,14 +1920,15 @@ class LocalRepositoryImpl extends LocalRepository {
 
   @override
   Future<List<StressDay>> getDaytimeStress({int days = 1}) async {
-    final stored =
-        await LocalDb.recentDaytimeBeats(days + kStressBaselineDays);
-    // From the day before the oldest, for one that ran past midnight.
-    final oldest = stored.isEmpty ? null : localDayStartSec(stored.first.$1);
-    final away = oldest == null
-        ? const <(int, int)>[]
-        : workoutSpans(await LocalDb.sessionsInRange(oldest - 86400,
-            DateTime.now().millisecondsSinceEpoch ~/ 1000));
+    final rows = await LocalDb.recentDaytimeBeats(days + kStressBaselineDays);
+    if (rows.isEmpty) return const [];
+    final stored = [for (final r in rows) (r.$1, r.$2)];
+    final oldest = localDayStartSec(rows.first.$1) ?? 0;
+    final away = [
+      for (final r in rows) ...sleepSpans(r.$3),
+      ...workoutSpans(
+          await LocalDb.sessionsEndingAfter(oldest - kAfterWorkoutSec)),
+    ];
     // A day costs tens of ms (it reads its whole baseline), so five weeks are
     // split over four isolates.
     final parts = days < 8 ? 1 : 4;
@@ -5023,268 +5026,39 @@ class LocalRepositoryImpl extends LocalRepository {
     return dayLabelOf(DateTime(now.year, now.month, now.day - days));
   }
 
-  // ── menstrual cycle — local log + honest phase/prediction ───────────────────
+  // ── menstrual cycle ─────────────────────────────────────────────────────────
 
   @override
-  Future<Map<String, dynamic>> getCycle() async {
-    final profile = getProfileMap();
-    final enabled = profile?['track_cycle'] == true;
-    // WH-07 — DECLARED reproductive state. The app never guesses it, and unset
-    // is not "assume she cycles": it is the conservative reading, which means
-    // no phase. A phase needs an ovulation to count from and we do not measure
-    // one — under hormonal contraception there isn't one at all. What survives
-    // every state is arithmetic over her own logged dates and the biometric
-    // overlay, because neither assumes anything about what her body is doing.
-    //
-    // This is a feature that makes the app say LESS. It is never pregnancy
-    // support and never contraception support.
-    final repro = profile?['repro_state'] as String?;
-    final phaseOk = repro == 'cycling';
-    // 'none' covers pregnant / postpartum / not currently cycling: there is no
-    // next period to predict, so we do not print a date for one.
-    final predictOk = repro != 'none';
-    if (!enabled) {
-      return {
-        'enabled': false,
-        'note': 'Enable cycle tracking in your profile.',
-      };
-    }
-    final rows = await LocalDb.cycleLogs(); // oldest first
-    final logs = [
-      for (final r in rows) {'date': r['date'], 'kind': r['kind']},
-    ];
-    // A start dated after today (a mistyped date through the coach) is not a
-    // period that happened: counting from it gives a cycle day of 0 or less
-    // and passes every phase check as 'menstrual'.
-    final todayLabel = _todayLocalLabel();
-    final startDates = [
-      for (final r in rows)
-        if (r['kind'] == 'start' &&
-            (r['date'] as String).compareTo(todayLabel) <= 0)
-          r['date'] as String,
-    ];
-
-    // WH-09 — MEDIAN gap, and the spread around it.
-    //
-    // The mean rounded to one date was a precision we never had: one mis-tapped
-    // start drags it, and printing a single day hides how wide her own gaps
-    // actually are. Median is the robust centre; the UNSCALED MAD is the half
-    // width of the band half her gaps fell inside, which is a claim the data
-    // supports and a claim we can print. It is embarrassingly wide for an
-    // irregular cycler, and that width IS the answer.
-    //
-    // One gap has no spread — MAD of a single number is 0, which would print
-    // the same false single date wearing a range's clothes. So the band needs
-    // two gaps (three logged starts); below that the screen says a point and
-    // says why it can't say a width.
-    double? medianLength, gapSpread, longestGap;
-    var gapCount = 0;
-    if (startDates.length >= 2) {
-      final gaps = <double>[];
-      for (var i = 1; i < startDates.length; i++) {
-        final a = DateTime.tryParse(startDates[i - 1]);
-        final b = DateTime.tryParse(startDates[i]);
-        if (a != null && b != null) {
-          gaps.add(calendarDaysBetween(a, b).toDouble());
-        }
-      }
-      if (gaps.isNotEmpty) {
-        gapCount = gaps.length;
-        medianLength = ana.median(gaps);
-        longestGap = gaps.reduce(math.max);
-        if (gaps.length >= 2) gapSpread = ana.mad(gaps, scaled: false);
-      }
-    }
-
-    final lastStartStr = startDates.isEmpty ? null : startDates.last;
-    final lastStart = lastStartStr == null
-        ? null
-        : DateTime.tryParse(lastStartStr);
-    final today = DateTime.now();
-    int? cycleDay;
-    if (lastStart != null) {
-      cycleDay = calendarDaysBetween(lastStart, today) + 1; // day 1 = start day
-    }
-
-    String? predictedNext, predictedFrom, predictedTo;
-    num? daysUntilNext;
-    if (predictOk && lastStart != null && medianLength != null) {
-      // Calendar days, not Duration(days:): a 25 h fall-back day inside the
-      // span lands a Duration add at 23:00 the day before.
-      DateTime plusDays(int n) =>
-          DateTime(lastStart.year, lastStart.month, lastStart.day + n);
-      final n = medianLength.round();
-      final next = plusDays(n);
-      predictedNext = dayLabelOf(next);
-      daysUntilNext = calendarDaysBetween(today, next);
-      if (gapSpread != null) {
-        final w = gapSpread.round();
-        predictedFrom = dayLabelOf(plusDays(n - w));
-        predictedTo = dayLabelOf(plusDays(n + w));
-      }
-    }
-
-    // Phase — only when the median length is known (else honest unknown).
-    //
-    // WH-09: THERE IS NO FERTILE WINDOW HERE ANY MORE. It was `ovDay ± 2` where
-    // `ovDay = median − 14`, i.e. a textbook population constant printed as her
-    // own dates with "Not contraception." underneath. We do not measure
-    // ovulation, so we do not date it. Do not put it back.
-    //
-    // A cycle shorter than the 10-day ovulation floor makes the clamp bounds
-    // cross — `clamp(10, 8)` THROWS ArgumentError (lowerLimit > upperLimit),
-    // and it threw straight out of getCycle() so the entire cycle screen
-    // errored instead of degrading. Two logged `start` markers 8 days apart is
-    // enough: a mis-tap the user then corrected, or a genuinely short cycle.
-    // Below the floor there is no defensible day to split on, so be honest —
-    // leave `phase: 'unknown'` (prediction / cycleDay / the biometric overlay
-    // still render).
-    String phase = 'unknown';
-    final ovDay = (medianLength == null || medianLength.round() < 10)
-        ? null
-        : (medianLength - 14).round().clamp(10, medianLength.round());
-    // Past the longest cycle she has ever logged, the last start is no basis
-    // for a phase (a late period, or she stopped logging): stay unknown.
-    if (phaseOk &&
-        ovDay != null &&
-        cycleDay != null &&
-        lastStart != null &&
-        cycleDay <= longestGap! + 1) {
-      if (cycleDay <= 5) {
-        phase = 'menstrual';
-      } else if (cycleDay < ovDay) {
-        phase = 'follicular';
-      } else if (cycleDay <= ovDay + 1) {
-        phase = 'ovulation';
-      } else {
-        phase = 'luteal';
-      }
-    }
-
-    // NO ovulation estimate. `menstrualCoverline` is unit-agnostic and cannot
-    // check what it is handed; this called it with skin-temp Z-SCORES while
-    // leaving `threshold` at its 1.0 default, which is the classic 3-over-6
-    // rule's ~0.2 °F reinterpreted as a full standard deviation above the max
-    // of the prior six nights. The dates it produced were not wrong by a
-    // little, and nothing rendered them anyway.
-    //
-    // Restoring it needs a threshold defensible in z, on this sensor, with a
-    // stated basis — not a number chosen to make events appear. Until then the
-    // key does not exist, because absent-forever is deleted, not explained.
-    // See docs/internal/UI_ROADMAP.md.
-    // Biometric overlay across the cycle — how resting HR / HRV / skin-temp shift
-    // (descriptive context; the prediction is from logged periods, not these).
-    //
-    // WH-02 — EVERY logged start, not just the last one. `cycle_day` used to be
-    // counted from `lastStart` for every row in the window, so a day that fell
-    // inside an older cycle came back numbered past that cycle's own length
-    // ("cycle day 97") and only the newest cycle could ever be drawn. Each day
-    // is now placed against the start that actually preceded it, and carries
-    // the INDEX of that start, so "the same day of a different cycle" is a
-    // thing the caller can express at all. Days before the first logged start
-    // carry neither key — there is no cycle to number them in, and a day 0 or a
-    // negative day is a fabricated position, not an absent one.
-    final cycleStarts = <DateTime>[
-      for (final s in startDates)
-        if (DateTime.tryParse(s) case final d?) DateTime(d.year, d.month, d.day),
-    ]..sort();
-    final overlay = <Map<String, dynamic>>[];
-    // Three scalars per day, read in SQL. Decoding 120 full bundles here ran on
-    // the UI isolate and repeated after every derive pass while this tab sat
-    // in the shell's IndexedStack.
-    final derived = await LocalDb.recentDayScalars(
-      120,
-      const ['rhr', 'rmssd', 'skin_temp_z'],
-    );
-    if (derived.isNotEmpty) {
-      // recentDerivedDays is newest-first; coverline wants oldest-first.
-      final ordered = derived.reversed.toList();
-      final dates = <String>[];
-      final temps = <double?>[];
-      for (final r in ordered) {
-        final dt = r['date'] as String;
-        dates.add(dt);
-        final z = (r['skin_temp_z'] as num?)?.toDouble();
-        temps.add(z);
-        // (cycle index, cycle day) for this row — see WH-02 above.
-        int? cd, ci;
-        final d = DateTime.tryParse(dt);
-        if (d != null) {
-          final day = DateTime(d.year, d.month, d.day);
-          final i = cycleStarts.lastIndexWhere((s) => !s.isAfter(day));
-          if (i >= 0) {
-            ci = i;
-            cd = calendarDaysBetween(cycleStarts[i], day) + 1;
-          }
-        }
-        overlay.add({
-          'date': dt,
-          'cycle_day': ?cd,
-          'cycle_index': ?ci,
-          'resting_hr': (r['rhr'] as num?)?.toDouble(),
-          'hrv_rmssd': (r['rmssd'] as num?)?.toDouble(),
-          'skin_temp_idx': z,
-        });
-      }
-    }
-
-    final confidence = (startDates.length / 3.0).clamp(0.0, 1.0);
-
-    return {
-      'enabled': true,
-      // Null = never declared. Stays out of every export: it lives in the
-      // profile prefs, and `kCsvExportExclusions` keeps the whole profile out.
-      'repro_state': repro,
-      'phase': phase,
-      'cycle_day': cycleDay,
-      'days_until_next': daysUntilNext,
-      'predicted_next': predictedNext,
-      // The band half her gaps fell inside. Null until two gaps exist.
-      'predicted_from': predictedFrom,
-      'predicted_to': predictedTo,
-      'gap_n': gapCount,
-      'median_length': medianLength,
-      'note': null,
-      'confidence': confidence,
-      'logs': logs,
-      'overlay': overlay,
-    };
+  Future<CycleRecord> getCycle() async {
+    final today = cycleDayOf(_todayLocalLabel());
+    return cycleRecordOf(await LocalDb.cycleLogs(),
+        await LocalDb.cycleSymptoms(), getProfileMap(), today,
+        nights: await cycleNights(today));
   }
 
   @override
-  Future<void> postCycleLog(
-    String date, {
-    String kind = 'start',
-    String? note,
-  }) async {
-    await LocalDb.putCycleLog(date, kind, note: note);
+  Future<void> saveCycle(CycleRecord before, CycleRecord after) =>
+      saveCycleRecord(before, after, saveProfileFields);
+
+  @override
+  Future<bool> logPeriod(String date) async {
+    final today = cycleDayOf(_todayLocalLabel()), day = cycleDayOf(date);
+    final was = await getCycle();
+    if (!was.log.canStart(day, today)) return false;
+    var now = was;
+    // A period after she paused: she is back.
+    if (was.log.mode == CycleMode.none && day >= was.log.pausedOn!) {
+      now = was.withLog(was.log.withMode(was.log.modeBefore, today));
+    }
+    await saveCycle(was, now.withLog(now.log.start(day, now.view(today))));
+    return true;
   }
 
   @override
-  Future<void> deleteCycleLog(String date) async =>
-      LocalDb.deleteCycleLog(date);
-
-  @override
-  Future<void> postCycleSymptoms(
-    String date,
-    List<String> symptoms, {
-    String? note,
-  }) async => LocalDb.putCycleSymptoms(date, symptoms, note: note);
-
-  @override
-  Future<List<String>> toggleCycleSymptom(String date, String symptom) async =>
-      LocalDb.toggleCycleSymptom(date, symptom);
-
-  @override
-  Future<Map<String, List<String>>> getCycleSymptoms() async {
-    final rows = await LocalDb.cycleSymptoms();
-    final out = <String, List<String>>{};
-    for (final r in rows) {
-      final d = r['date'] as String?;
-      if (d == null) continue;
-      out[d] = _decodeStrList(r['symptoms_json']);
-    }
-    return out;
+  Future<List<String>> toggleCycleSymptom(String date, String symptom) async {
+    final now = await LocalDb.toggleCycleSymptom(date, symptom);
+    cycleChanged.value++;
+    return now;
   }
 
   // ── live HRV spot-check (on-device decode + HRV) ────────────────────────────

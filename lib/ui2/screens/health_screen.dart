@@ -51,6 +51,7 @@ import 'blood_pressure.dart' show CuffBpEntryCard;
 import 'ecg.dart' show EcgEntryCard, pairedIsMaverickOf;
 import 'calm_breathing.dart';
 import 'compare_days.dart';
+import 'cycle_rows.dart' show CycleHealthRow, cycleOn;
 import 'findings_log.dart';
 import 'focus_timer.dart';
 import 'slot_scrub.dart';
@@ -437,8 +438,6 @@ class _Cat {
 ///   has no entry, no card and no key, and an index that listed them to
 ///   explain their absence would be the exact thing the absent-forever rule
 ///   forbids.
-/// - Cycle. It is a Wellness tab with its own door and its own on/off switch;
-///   a second entrance from Health would be a duplicate route, not a feature.
 /// - `rmssd_whole`, `stress_si`, `brv_slope`. Real numbers, but single-night
 ///   with no series ever. They had written specs for a while and nothing could
 ///   open them; the specs are gone now, so there is nothing to route to either.
@@ -847,6 +846,11 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
                 value: d,
                 shape: () => const HealthData(athlete: AthleteReadings()),
                 body: (d) => _overview(c, d, v)),
+        // Cycle has its own read too, and is the way to log a period.
+        if (healthFailed != null && cycleOn(c)) ...[
+          const SizedBox(height: S.x3),
+          _rowList(P.of(c), const [CycleHealthRow()]),
+        ],
         // The heart and wear rows have their own read, and it can have worked.
         if (healthFailed != null && vitalsFailed == null) ...[
           const SizedBox(height: S.x3),
@@ -888,11 +892,6 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         SetRow(LucideIcons.repeat, C.blue, l?.wellnessTabHabits ?? 'Habits',
             onTap: () =>
                 go(c, const WellnessScreen(tab: WellnessScreen.habitsTab))),
-        if (_cycleTrackingOn(c))
-          SetRow(LucideIcons.calendarHeart, C.red,
-              l?.wellnessTabCycle ?? 'Cycle',
-              onTap: () =>
-                  go(c, const WellnessScreen(tab: WellnessScreen.cycleTab))),
         SetRow(LucideIcons.chartLine, C.domMind,
             l?.healthLogsAndNumbers ?? 'Your logs and your numbers',
             onTap: () => go(c, const JournalFindings())),
@@ -1042,6 +1041,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
             l?.healthWhySleepNotLongEnough ??
             'No sleep period long enough to score was recorded.',
     );
+    if (cycleOn(c)) rows.add(const CycleHealthRow());
 
     final vo2 = d.vo2max;
     if (vo2 != null) {
@@ -1073,6 +1073,7 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
     // Nothing read yet today: last night's level stays.
     if (!vitalsOnly &&
         stressNow != null &&
+        stressNow.day == todayLabel() &&
         (stressNow.slots.isNotEmpty || stressNow.learning)) {
       rows.add(stressRow(c, stressNow));
     } else if (!vitalsOnly) {
@@ -2166,15 +2167,5 @@ Map<String, dynamic>? _liveProfile(BuildContext c) {
     return c.select<AppState, Map<String, dynamic>?>((a) => a.user);
   } on ProviderNotFoundException {
     return null;
-  }
-}
-
-/// Whether the wellness screen shows its Cycle tab. False where no AppState
-/// is provided (widget tests that build the Health tab on its own).
-bool _cycleTrackingOn(BuildContext c) {
-  try {
-    return c.select<AppState, bool>((a) => a.cycleTrackingEnabled);
-  } on ProviderNotFoundException {
-    return false;
   }
 }

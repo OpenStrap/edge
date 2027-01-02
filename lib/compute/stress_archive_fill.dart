@@ -101,10 +101,9 @@ Future<bool?> _fillDay(String day) async {
       orderBy: 'utc_day');
   if (archived.isEmpty) return false;
 
-  // The day, the one before for a nap that ran past midnight, and the one after
-  // for the night that starts tonight.
+  // The night that ended this morning and the one that starts tonight.
   Future<List<Map<String, dynamic>?>> rows(DatabaseExecutor? x) async => [
-        for (final i in [0, -1, 1])
+        for (final i in [0, 1])
           await LocalDb.dayResult(
               dayLabelOf(DateTime(d.year, d.month, d.day + i)),
               executor: x),
@@ -122,11 +121,9 @@ Future<bool?> _fillDay(String day) async {
   if (blobs.isEmpty) return false;
 
   final asleep = [
-    for (final r in read) ...[
+    for (final r in read)
       if (DerivationEngine.storedWindowSpan(r?['window_json']) case final w?)
         (w.startSec, w.endSec),
-      ...DerivationEngine.storedNapSpans(r?['payload_json']),
-    ],
   ];
 
   final beats = await _read(blobs, from, to, asleep, payload['device_family']);

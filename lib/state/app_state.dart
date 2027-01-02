@@ -2774,15 +2774,22 @@ class AppState extends ChangeNotifier {
   /// NOTHING — cycle entries already logged stay on disk and come back intact
   /// if it is switched on again.
   static const String _kCycleTracking = 'cycle_tracking_enabled';
+  /// `track_cycle` is the Cycle page's own old switch: off there stays off.
   bool get cycleTrackingEnabled =>
-      cycleTrackingChoice ?? '${user?['sex'] ?? ''}'.toLowerCase() == 'f';
+      (cycleTrackingChoice ??
+          '${user?['sex'] ?? ''}'.toLowerCase() == 'f') &&
+      user?['track_cycle'] != false;
 
   /// The explicit choice, or null when none was ever made.
   bool? get cycleTrackingChoice => Prefs.getBoolOrNull(_kCycleTracking);
 
   Future<void> setCycleTrackingEnabled(bool on) async {
     Prefs.setBool(_kCycleTracking, on);
+    if (on && user?['track_cycle'] == false) {
+      await updateProfile({'track_cycle': true});
+    }
     notifyListeners();
+    bumpInsights(); // screens kept alive drop, or pick up, what it gates
   }
 
   /// Whether this install checks for updates. Only meaningful on a sideload

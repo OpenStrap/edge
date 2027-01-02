@@ -336,7 +336,16 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
         _at = null;
       }), color: C.purple),
       const SizedBox(height: S.x3),
-      detailBody(
+      if (Shown.failed(c, model.key))
+        StatusCard(
+          l?.wellnessLoadFailedTitle ?? 'This could not be read',
+          l?.homeLoadFailedBody ?? 'Nothing was deleted.',
+          fix: l?.homeTryAgain ?? 'Try again',
+          icon: LucideIcons.databaseZap,
+          onFix: () => load(LoadCause.retry),
+        )
+      else
+        detailBody(
           c,
           (d) => switch (_tab) {
                 0 => _dayView(c, d),

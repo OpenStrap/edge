@@ -583,12 +583,12 @@ dependencies:
       # analytics main @ #181 merge (f2bb1ff): resting HR can skip readings with
       # no beats behind them, for kAlgoVersion 164.
       #
-      # analytics main, the #185 commit itself (f49df4b): adds sleepStagesV2,
-      # called only when the Settings switch is on, and daytime stress (#182),
-      # for kAlgoVersion 167. No stored number moves. The #185 merge commit also
-      # holds #174 and #177, which change stored nights: taking those needs a
-      # kAlgoVersion bump of its own.
-      ref: f49df4b61c1d843894bfc2631a2edb0f409f2e83
+      # analytics feat/cycle-and-stages: #185's own commit (f49df4b:
+      # sleepStagesV2, called only when the Settings switch is on, and daytime
+      # stress (#182), for kAlgoVersion 167) plus #183 (the cycle engine). No
+      # stored number moves. Analytics main also holds #174 and #177, which
+      # change stored nights: taking those needs a kAlgoVersion bump of its own.
+      ref: 5895975c5135ec9ccd96386b015ed70d6fb332b3
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
