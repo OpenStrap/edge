@@ -555,6 +555,7 @@ Future<EditSetResult?> showEditSetDialog(
                 ],
                 Semantics(
                   checked: isBodyweight,
+                  enabled: true, // iOS dims a checkbox that leaves this out
                   child: Pressable(
                   onTap: () {
                     setDialogState(() {

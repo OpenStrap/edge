@@ -859,6 +859,7 @@ class _Setup extends StatelessWidget {
     final on = windows && connected;
     return Semantics(
       toggled: on,
+      enabled: connected, // iOS dims a switch that leaves this out
       child: Surface(
         onTap: connected ? () => onWindows(!windows) : null,
         color: on ? p.wash(C.domMind) : null,

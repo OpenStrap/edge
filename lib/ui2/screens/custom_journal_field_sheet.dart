@@ -261,6 +261,8 @@ class _CustomFieldSheetState extends State<_CustomFieldSheet> {
                         const SizedBox(height: S.x4),
                         Semantics(
                           toggled: _hasTime,
+                          // iOS dims a switch that leaves this out.
+                          enabled: true,
                           child: Pressable(
                             onTap: () =>
                                 setState(() => _hasTime = !_hasTime),

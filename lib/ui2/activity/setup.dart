@@ -766,6 +766,7 @@ class _ActivitySetupState extends State<ActivitySetup> {
           VoidCallback onTap, AppLocalizations? l) =>
       Semantics(
         toggled: on,
+        enabled: true, // iOS dims a switch that leaves this out
         child: Pressable(
         onTap: onTap,
         child: Padding(

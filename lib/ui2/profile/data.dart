@@ -771,7 +771,10 @@ class _DataScreenState extends State<DataScreen> {
     // screen reader hears "Full database, checked" as one control.
     Widget choice(bool on, Widget row, {bool radio = true}) => MergeSemantics(
         child: Semantics(
-            checked: on, inMutuallyExclusiveGroup: radio, child: row));
+            checked: on,
+            enabled: !_busy, // iOS dims a checkbox that leaves this out
+            inMutuallyExclusiveGroup: radio,
+            child: row));
 
     Widget scopeRow(ExportScope s, IconData icon, Color color, String title,
             String sub) =>
