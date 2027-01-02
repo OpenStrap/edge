@@ -40,16 +40,20 @@ responsibility; it is not covered by this policy.
 Aside from the optional, user-initiated things described here and the live
 workout map's tile requests to CARTO (described below), the App sends
 basic crash/error and performance monitoring off your device, via Firebase
-(Google) — Crashlytics, Performance Monitoring, and Analytics. This is **off by
-default**: nothing is collected until you turn it on in Settings › Privacy ›
-"Crash reports", and turning it back off stops any further collection
+(Google) — Crashlytics, Performance Monitoring, and Analytics. This is **on by
+default**. Home tells you so once, and you can turn it off any time in
+Settings › Privacy › "Crash reports", which stops any further collection
 immediately. It never includes your health data — only crash reports, basic
 device info (OS/model/app version), your phone's and band's battery level,
-whether the band is connected, and coarse performance timing. It does not
-include the band's serial number or any other hardware identifier. This data is
-handled under Firebase's own privacy and security practices, not a system we
-built or operate ourselves — see Google's Firebase privacy & security
-documentation: https://firebase.google.com/support/privacy.
+whether the band is connected, whether the experimental "New sleep stages"
+switch is on (sent when you change it and, while it is on, each time the app
+opens), and coarse performance timing. It does not
+include the band's serial number or any other hardware identifier. What goes to
+Firebase is handled under Firebase's own privacy and security practices, not a
+system we built or operate ourselves — see Google's Firebase privacy & security
+documentation: https://firebase.google.com/support/privacy. The App's own error
+and event records, including the "New sleep stages" one, also go to our server
+with the device info above and a random install ID. The same switch stops both.
 
 **Issue reports**
 Settings › Privacy › "Report an issue" lets you send us a problem report. Nothing
@@ -87,10 +91,11 @@ address (and therefore your approximate location) and the time you opened the
 App. It runs when the App starts and when you bring it back to the foreground.
 
 You can turn it off in Settings › Privacy › "Check for updates", and then the
-App makes no network request of its own accord at all, apart from the live
-workout map, the share card's map and the weather lookup below if you leave
-them on, and the exercise figures if you log
-strength sets or open the component gallery. This check is on by default
+App makes no network request of its own accord at all, apart from crash reports
+(which have their own switch, "Crash reports"), the live workout map, the share
+card's map and the weather lookup below if you leave them on, the exercise
+figures if you log strength sets or open the component gallery, and anything
+you turned on yourself, such as contributing your health data. This check is on by default
 because a sideloaded app has no store to tell you a security fix exists.
 
 **Exercise figures**
@@ -315,7 +320,7 @@ report you choose to send with your database attached (see Issue reports).
 **Your controls**
 These are rows in Settings (Live map is under App, the rest are under Privacy)
 unless another place is named, and each takes effect the moment you tap it:
-- **Crash reports** — off by default; turning it off stops any further
+- **Crash reports** — on by default; turning it off stops any further
   collection immediately.
 - **Contribute my health data** — off by default; turning it off stops any
   further upload immediately, and the App tells you when the last one was.
@@ -350,10 +355,9 @@ covers. It is not reversible and the band cannot re-send history it has already
 handed over, so export first if you want a copy.
 
 Uninstalling the App deletes all of your locally stored data immediately.
-That's the whole picture *unless* you had separately enabled one of the
-optional integrations above — in that case, uninstalling stops the App from
-sending anything further, but does not reach back and delete data already
-sent:
+Uninstalling also stops the App from sending anything further, but it does not
+reach back and delete data already sent, by crash reports (on by default) or by
+an optional integration you enabled:
 - Anonymous diagnostics already sent to Firebase are retained and governed by
   Firebase's own practices (linked above), not by us.
 - Data already sent to your configured AI Coach provider (e.g. OpenAI) is

@@ -125,6 +125,10 @@ enum OuraSyncCategory {
 String _cursorItem(String deviceId) => 'oura_cursor_ds:$deviceId';
 String _anchorItem(String deviceId) => 'oura_anchor:$deviceId';
 
+/// Set once the ring's stored history has been asked for again from the start,
+/// because the beats read before were two light sensors' laid together.
+String _oneSensorItem(String deviceId) => 'oura_one_sensor_beats:$deviceId';
+
 /// Where the key last sent to the ring at [remoteId] waits until that ring is
 /// paired. The ring may have taken it even when the pairing failed after that,
 /// and it takes no second one without a factory reset.
@@ -459,18 +463,16 @@ class OuraLink {
   Future<void> Function(Future<void> Function() commit)? _commitFaultForTest;
   Future<void> Function(String item, String value)? _cursorFaultForTest;
 
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// Connect to the paired ring, drain its history to the end, disconnect.
   ///
   /// Returns false when nothing is paired, the key is unreadable, or the
-  /// connect failed. SERIALISED: a second call while one is in flight is a
-  /// no-op rather than a second radio session over the same peripheral.
-  Future<bool> sync() {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync().whenComplete(() => _busy = false);
-  }
+  /// connect failed. SERIALISED: a second call while one is in flight
+  /// shares its answer rather than opening a second radio session over the
+  /// same peripheral.
+  Future<bool> sync() =>
+      _inflight ??= _sync().whenComplete(() => _inflight = null);
 
   Future<bool> _sync() async {
     _resetGen = ResetGate.generation;
@@ -522,6 +524,7 @@ class OuraLink {
         // cursor and anchor. Re-read all of it now, THEN check the forget and
         // reset guards, so nothing that changed during these reads slips by.
         final freshKey = await _readKey(deviceId);
+        await rereadTwoSensorBeats(deviceId);
         await _loadAnchor(deviceId);
         final freshCursor =
             await LocalDb.getCursorInt(_cursorItem(deviceId)) ?? 0;
@@ -662,7 +665,8 @@ class OuraLink {
     // drain counts as done: a cursor that never persisted is a broken
     // checkpoint chain, not a sync.
     await _cursorWrites;
-    if (_cursorWriteFailed) {
+    // A failed vendor write holds back every note that would have named it.
+    if (_cursorWriteFailed || host.vendorWriteFailed) {
       _drainOk = false;
       _category = OuraSyncCategory.storageFailed;
     }
@@ -725,7 +729,7 @@ class OuraLink {
 
   /// Drop the link, flush what the session can still stamp, disconnect.
   /// Safe to call when nothing is connected. NO EPOCH GUARD is needed: the
-  /// production path serializes sessions on `[_busy]`, and the replay
+  /// production path serializes sessions on [_inflight], and the replay
   /// harness never surfaces its verdict while the session body is still
   /// live — `close()` releases every await boundary the fixture owns
   /// (write gate, buffered channels), so the session ALWAYS unwinds and
@@ -1006,6 +1010,18 @@ class OuraLink {
       throw StateError('data reset in progress');
     }
     await LocalDb.setCursor(_cursorItem(deviceId), '$ds');
+  }
+
+  /// Once per ring: ask again for everything it still holds, so beats stored
+  /// from both light sensors are replaced. The bookmark goes back first and the
+  /// mark is set last: cut in between, the next sync does it again, and a drain
+  /// cut after it carries on from its own bookmark.
+  @visibleForTesting
+  Future<void> rereadTwoSensorBeats(String deviceId) async {
+    if (await LocalDb.getCursor(_oneSensorItem(deviceId)) != null) return;
+    await LocalDb.deleteCursor(_anchorItem(deviceId));
+    await _persistCursor(0, deviceId);
+    await LocalDb.setCursor(_oneSensorItem(deviceId), '1');
   }
 
   Future<void> _loadAnchor(String deviceId) async {

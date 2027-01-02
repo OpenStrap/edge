@@ -309,6 +309,84 @@ void main() {
     expect(await LocalDb.getSleepOverride('2026-12-05'), isNull);
   });
 
+  group('sleep corrections over confirmed naps (#1496)', () {
+    const day = '2026-12-05';
+    final onset = DateTime(2026, 12, 5, 1);
+    int sec(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+    late AppState app;
+
+    setUp(() {
+      app = AppState.forTesting();
+      addTearDown(app.dispose);
+      addTearDown(() async => (await LocalDb.instance).delete('sleep_nap'));
+    });
+
+    Future<void> nap(int start, int end, {bool auto = true}) async {
+      await (await LocalDb.instance).insert('sleep_nap', {
+        'day_id': day,
+        'start_ts': sec(onset) + start * 60,
+        'end_ts': sec(onset) + end * 60,
+        'source': 'confirmed',
+        'created_at': sec(onset) + end * 60,
+        'payload_json': auto
+            ? '{"source":"confirmed","auto_logged":true}'
+            : '{"source":"confirmed"}',
+      });
+    }
+
+    Future<bool> save(DateTime end) =>
+        app.setSleepOverride(day, onset, end, requireSubstrate: false);
+
+    final conflict = throwsA(isA<SleepCorrectionUnavailable>()
+        .having((e) => e.napOverlap, 'napOverlap', isTrue));
+
+    test('absorbed automatic naps allow unchanged, shorter and longer nights',
+        () async {
+      await nap(15, 60);
+      await nap(75, 120);
+      for (final hour in [5, 4, 6]) {
+        final end = DateTime(2026, 12, 5, hour);
+        await save(end);
+        expect((await LocalDb.getSleepOverride(day))?['offset_ts'], sec(end));
+      }
+      expect(await LocalDb.napEdits(day), hasLength(2));
+    });
+
+    test('an automatic nap must be at least half covered', () async {
+      await nap(180, 240);
+      final halfway = DateTime(2026, 12, 5, 4, 30);
+      await expectLater(save(halfway.subtract(const Duration(seconds: 1))), conflict);
+      expect(await LocalDb.getSleepOverride(day), isNull);
+      await save(halfway);
+      expect((await LocalDb.getSleepOverride(day))?['offset_ts'], sec(halfway));
+    });
+
+    test('Put it back protects an auto-logged nap from a sleep correction',
+        () async {
+      await nap(15, 60);
+      final start = sec(onset) + 15 * 60;
+      await LocalDb.putNapEdit(
+        dayId: day,
+        startTs: start,
+        endTs: sec(onset) + 60 * 60,
+        source: 'rejected',
+      );
+      expect((await LocalDb.napEdits(day)).single['source'], 'rejected');
+
+      await LocalDb.deleteNapEdit(day, start);
+      expect((await LocalDb.napEdits(day)).single['source'], 'confirmed');
+      await expectLater(save(wake), conflict);
+      expect(await LocalDb.getSleepOverride(day), isNull);
+    });
+
+    test('a tapped confirmation still blocks after an absorbed nap', () async {
+      await nap(15, 60);
+      await nap(75, 120, auto: false);
+      await expectLater(save(wake), conflict);
+      expect(await LocalDb.getSleepOverride(day), isNull);
+    });
+  });
+
   test('a start already saved as a confirmed nap is dropped', () async {
     final app = AppState.forTesting();
     addTearDown(app.dispose);

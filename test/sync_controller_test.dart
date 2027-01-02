@@ -43,6 +43,7 @@ class _Engine implements BleEngine {
 
   bool link = false;
   void Function()? onBackoff;
+  Duration delay = Duration.zero;
   final connectScript = <Object>[];
 
   /// Holds the NEXT connect until completed (taken at call time, then cleared).
@@ -52,6 +53,10 @@ class _Engine implements BleEngine {
   Future<void> Function()? onRunSync;
   Future<void> Function()? batteryHook;
   bool foregroundSyncAllowed = true;
+
+  /// The engine floored the request because its last task just completed.
+  @override
+  bool foregroundSyncJustCompleted = false;
   bool probeAnswer = true;
   Duration quiet = Duration.zero;
   bool liveArmed = false;
@@ -98,6 +103,7 @@ class _Engine implements BleEngine {
     if (gate != null) await gate.future;
     if (r is bool) {
       link = r;
+      if (r) historyStuck = false; // the real engine starts a new session
       return r;
     }
     throw r;
@@ -158,7 +164,7 @@ class _Engine implements BleEngine {
   Duration reconnectDelay(int attempt) {
     trace.add('backoff:$attempt');
     onBackoff?.call();
-    return Duration.zero;
+    return delay;
   }
 
   @override
@@ -167,9 +173,12 @@ class _Engine implements BleEngine {
   @override
   void clearReconnecting() => trace.add('clearReconnecting');
 
+  bool pauseExpired = false;
+
   @override
   bool refreshAutoReconnectPause() {
     trace.add('refreshPause');
+    if (pauseExpired) state.autoReconnectPaused = false;
     return state.autoReconnectPaused;
   }
 
@@ -194,6 +203,13 @@ class _Scheduler extends DeriveScheduler {
   void markStoredData() => trace.add('sched.stored');
   @override
   void requestHeavy() => trace.add('sched.heavy');
+
+  @override
+  Future<void> requestHeavyAndWait({
+    required Future<void> retired,
+    required Duration idleTimeout,
+    void Function(Future<bool> saved)? onQueued,
+  }) async => requestHeavy();
 }
 
 /// A controller plus the host it is wired to. Engine calls, host callbacks and
@@ -214,7 +230,7 @@ class _Rig {
         if (l.contains('acquired foreground lease')) trace.add('lease+');
         if (l.contains('releasing foreground lease')) trace.add('lease-');
       },
-      notify: () => notifies++,
+      notify: () { notifies++; onNotify?.call(); },
       isDisposed: () => hostDisposed,
       initialized: () => initialized,
       initError: () => initError,
@@ -233,6 +249,7 @@ class _Rig {
       armNextAlarmOccurrence: () async => trace.add('alarm'),
       resetActivityReviewAttempts: () => trace.add('reviews.reset'),
       refreshActivityReviews: () async => trace.add('reviews.refresh'),
+      needsKeepAlive: () => true,
     );
   }
 
@@ -243,6 +260,7 @@ class _Rig {
   late final SyncController c;
   PairedDevice? pairedDevice;
   int notifies = 0;
+  void Function()? onNotify;
   bool hostDisposed = false;
   bool initialized = true;
   String? initError;
@@ -335,6 +353,16 @@ void main() {
   });
 
   group('openSession and the busy early return', () {
+    test('with no band paired, coming back still lifts the background hold on '
+        'derivation', _rigCase((r, timers) async {
+      r.c.background = true;
+      await r.c.openSession();
+      expect(r.c.background, isFalse);
+      expect(r.trace, ['setBackground:false', 'sched.background:false']);
+      expect(r.c.busy, isFalse);
+      expect(BandOwnership.owner, isNull);
+    }, paired: false));
+
     test('the foreground flip lands before the busy return, with the nudge',
         _rigCase((r, timers) async {
       r.c.background = true;
@@ -384,13 +412,41 @@ void main() {
       ]);
     }));
 
-    test('unpaired: nothing happens, not even the foreground flip',
+    test('a resume that reuses the link keeps the live step count',
         _rigCase((r, timers) async {
-      r.c.background = true;
+      await r.openAndSettle();
+      await r.c.openSession(); // notification shade: no pause came first
+      await until(() => r.trace.contains('sched.heavy'));
+      expect(r.engine.count('reconcile'), 1);
+      expect(r.trace, isNot(contains('recover')));
+      expect(r.trace, isNot(contains('resetPedometer')));
+
+      r.engine.link = false;
+      r.trace.clear();
       await r.c.openSession();
-      expect(r.c.background, isTrue);
-      expect(r.trace, isEmpty);
-    }, paired: false));
+      expect(r.engine.count('resetPedometer'), 1, reason: 'a new link starts at 0');
+      await until(() => r.trace.contains('sched.heavy'));
+    }));
+
+    test('a resume on a live link re-arms the alarm, and finishes past days once',
+        _rigCase((r, timers) async {
+      await r.c.pauseForBackground();
+      await r.c.startBackgroundSession();
+      r.trace.clear();
+      await r.c.openSession();
+      await until(() => r.trace.contains('sched.heavy'));
+      expect(r.engine.count('connect'), 0);
+      expect(r.trace, contains('alarm'));
+      expect(r.trace.indexOf('sched.heavy'),
+          greaterThan(r.trace.indexOf('sched.stored')));
+
+      await r.c.pauseForBackground();
+      r.trace.clear();
+      await r.c.openSession();
+      await until(() => r.trace.contains('sched.stored'));
+      await pumpEventQueue();
+      expect(r.trace, isNot(contains('sched.heavy')), reason: 'once per day');
+    }));
   });
 
   group('the band lease against connect and disconnect', () {
@@ -499,6 +555,7 @@ void main() {
         'resetPedometer',
         'reconcile',
         'wake',
+        'alarm',
       ]);
       expect(timers.activePeriodic(kBackfillEvery), hasLength(1));
       expect(timers.activePeriodic(kSuperviseEvery), hasLength(1));
@@ -601,6 +658,18 @@ void main() {
       expect(r.logged('the history task is still running'), isTrue);
     }));
 
+    test('only a burst that got everything counts as a completed sync',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      r.engine.runSyncScript.add(SyncReport(0, 0, false));
+      await r.c.foregroundCatchUp();
+      expect(r.c.completedSyncs, 0);
+      r.engine.runSyncScript.add(SyncReport(0, 1, true));
+      await r.c.foregroundCatchUp();
+      expect(r.c.completedSyncs, 1);
+      expect(r.notifies, 1, reason: 'Home has to hear it with no new records');
+    }));
+
     test('the single-flight slot frees whenComplete, success or failure',
         _rigCase((r, timers) async {
       r.engine.link = true;
@@ -642,7 +711,7 @@ void main() {
         _rigCase((r, timers) async {
       r.engine.link = true;
       r.engine.foregroundSyncAllowed = false;
-      await r.c.syncNow();
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncRefused>()));
       expect(r.trace, ['requestForegroundSync', 'sched.heavy']);
       r.trace.clear();
       r.engine.foregroundSyncAllowed = true;
@@ -651,8 +720,65 @@ void main() {
         'requestForegroundSync',
         'runSync:180',
         'sched.stored',
+        'alarm',
         'sched.heavy',
       ]);
+    }));
+
+    test('a sync tapped right after a complete one succeeds without another pull',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      await r.c.syncNow();
+      r.trace.clear();
+      r.engine.foregroundSyncAllowed = false;
+      r.engine.foregroundSyncJustCompleted = true;
+      await r.c.syncNow();
+      expect(r.trace, ['requestForegroundSync', 'alarm', 'sched.heavy']);
+    }));
+
+    test('a sync tapped right after an incomplete one still fails',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      r.engine.runSyncScript.add(SyncReport(0, 0, false, ended: true));
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncIncomplete>()));
+      r.engine.foregroundSyncAllowed = false;
+      r.engine.foregroundSyncJustCompleted = true;
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncRefused>()));
+    }));
+
+    test('leaving the app while a sync waits for the connect keeps it backgrounded',
+        _rigCase((r, timers) async {
+      final gate = r.engine.nextConnectGate = Completer<void>();
+      final open = r.c.openSession();
+      await until(() => r.engine.count('connect') == 1);
+      final sync = r.c.syncNow();
+      await pumpEventQueue();
+      await r.c.pauseForBackground();
+      r.trace.clear();
+      gate.complete();
+      await Future.wait([open, sync]);
+      expect(r.c.background, isTrue);
+      expect(r.trace, isNot(contains('setBackground:false')));
+      expect(r.engine.count('connect'), 0, reason: 'the live link is reused');
+    }));
+
+    test('an observation listener re-enters the accepted manual request',
+        _rigCase((r, timers) async {
+      r.engine.link = true;
+      final gate = r.engine.syncGate = Completer<void>();
+      var observed = false;
+      Future<void>? joined;
+      r.onNotify = () {
+        if (observed) return;
+        observed = true;
+        joined = r.c.syncNow();
+      };
+      final first = r.c.syncNow();
+      await until(() => r.engine.count('runSync') == 1);
+      gate.complete();
+      await first;
+      expect(identical(first, joined), isTrue);
+      expect(r.engine.count('runSync'), 1);
     }));
 
     test('manual sync starts phone steps and BLE together, joins repeated taps, '
@@ -717,6 +843,15 @@ void main() {
       await r.c.syncNow();
       expect(r.engine.count('steps'), 2,
           reason: 'the single-flight slot cleared after the timeout');
+      r.phoneStepsGate = Completer<void>();
+      final retired = expectLater(r.c.syncNow(), throwsStateError);
+      await until(() => r.engine.count('steps') == 3);
+      expect(timers.activeOneShot(SyncController.manualPhoneStepsTimeout), hasLength(1));
+      ResetGate.enter();
+      ResetGate.leave();
+      await retired;
+      await Future<void>.delayed(Duration.zero);
+      expect(timers.activeOneShot(SyncController.manualPhoneStepsTimeout), isEmpty);
     }));
 
     test('manual sync reconnects a silent link with a live stream armed',
@@ -748,7 +883,7 @@ void main() {
       r.engine.flashActive = true;
       r.engine.quiet = const Duration(minutes: 5);
       r.engine.historyStuck = true;
-      await r.c.syncNow();
+      await expectLater(r.c.syncNow(), throwsA(isA<ManualSyncRefused>()));
       expect(r.engine.count('probe'), 0);
       expect(r.engine.count('disconnect'), 0);
       expect(r.engine.count('connect'), 0);
@@ -765,11 +900,11 @@ void main() {
       await until(() => r.engine.count('probe') == 1);
       r.engine.flashActive = true; // claimed while the probe is in flight
       probe.complete(false); // the probe says reconnect
-      await sync;
+      await expectLater(sync, throwsA(isA<ManualSyncRefused>()));
       expect(r.engine.count('disconnect'), 0);
       expect(r.engine.count('connect'), 0);
       expect(r.engine.count('requestForegroundSync'), 0);
-      expect(r.logged('an image install started'), isTrue);
+      expect(r.logged('image install is using the link'), isTrue);
     }));
 
     test('a session ended during the link probe is not reopened or dropped again',
@@ -777,7 +912,7 @@ void main() {
       r.engine.link = true;
       r.engine.quiet = const Duration(minutes: 5);
       final probe = r.engine.probeGate = Completer<bool>();
-      final sync = r.c.syncNow();
+      final sync = expectLater(r.c.syncNow(), throwsStateError);
       await until(() => r.engine.count('probe') == 1);
       await r.c.endSession();
       final disconnects = r.engine.count('disconnect');
@@ -786,7 +921,7 @@ void main() {
       expect(r.engine.count('disconnect'), disconnects,
           reason: 'the stale sync did not drop the link again');
       expect(r.engine.count('connect'), 0, reason: 'and did not reopen it');
-      expect(r.logged('the session changed while the link was probed'), isTrue);
+      expect(r.logged('sync request retired'), isTrue);
     }));
 
     test('a session ended while the recovery disconnect is awaited is not '
@@ -795,7 +930,7 @@ void main() {
       r.engine.quiet = const Duration(minutes: 5);
       r.engine.probeAnswer = false;
       final gate = r.engine.disconnectGate = Completer<void>();
-      final sync = r.c.syncNow();
+      final sync = expectLater(r.c.syncNow(), throwsStateError);
       await until(() => r.engine.count('disconnect') == 1);
       await r.c.endSession(); // the user ends the session mid-recovery
       gate.complete();
@@ -834,7 +969,7 @@ void main() {
       r.engine.link = true;
       await r.c.syncNow();
       expect(r.c.background, isFalse);
-      expect(r.engine.count('requestForegroundSync'), 0);
+      expect(r.engine.count('requestForegroundSync'), 1);
       expect(r.trace, contains('setBackground:false'));
     }));
 
@@ -846,20 +981,22 @@ void main() {
       r.c.background = true;
       tick.fire();
       await until(() => r.logged('Periodic history refresh skipped — backgrounded'));
-      expect(r.trace, ['wake']);
+      expect(r.trace, ['wake', 'alarm']);
       r.trace.clear();
       tick.fire();
       await until(() => r.logs.where((l) =>
           l.contains('Periodic history refresh skipped — backgrounded')).length == 2);
-      expect(r.trace, isEmpty, reason: 'the re-plan is throttled to 25 minutes');
+      expect(r.trace, ['alarm'], reason: 'the re-plan is throttled to 25 minutes');
+      r.trace.clear();
 
       r.c.background = false;
       tick.fire();
-      await until(() => r.trace.contains('sched.stored'));
+      await until(() => r.trace.contains('alarm'));
       expect(r.trace, [
         'requestHistorySync',
         'runSync:180',
         'sched.stored',
+        'alarm',
       ], reason: 'the foreground tick shares the 25-minute re-plan throttle');
       expect(r.logged('Periodic backlog check: 3 records (complete).'), isTrue);
     }));
@@ -908,6 +1045,79 @@ void main() {
       await until(() => r.trace.contains('clearReconnecting'));
       expect(r.engine.count('connect'), 0);
       expect(r.engine.count('reconcile'), 0);
+    }));
+
+    test('an iOS restore wake ends the backoff and waits for that attempt, '
+        'and a repeat wake waits a short floor', _rigCase((r, timers) async {
+      const backoff = Duration(seconds: 30);
+      expect(await r.c.onRestoreWake(), isFalse, reason: 'no loop to use it');
+      await r.openAndSettle();
+      r.engine
+        ..delay = backoff
+        ..connectScript.addAll([false, true])
+        ..link = false;
+      r.c.onLinkDropped();
+      await until(() => r.engine.count('backoff') == 1);
+      expect(r.engine.count('connect'), 0);
+
+      expect(await r.c.onRestoreWake(), isTrue);
+      expect(r.engine.count('connect'), 1);
+
+      await until(() => timers.activeOneShot(backoff).isNotEmpty);
+      final second = r.c.onRestoreWake();
+      await pumpEventQueue();
+      expect(r.engine.count('connect'), 1, reason: 'not with no delay');
+      timers.activeOneShot(const Duration(seconds: 5)).single.fire();
+      expect(await second, isTrue);
+      expect(r.engine.count('connect'), 2);
+      expect(r.engine.link, isTrue);
+      expect(timers.activeOneShot(backoff), isEmpty);
+      await until(() => r.trace.contains('sched.heavy'));
+    }));
+
+    test('a background wake after the bond-refusal pause ran out reconnects, '
+        'one inside the pause does not', _rigCase((r, timers) async {
+      await r.openAndSettle();
+      r.c.background = true;
+      r.engine.state.autoReconnectPaused = true;
+      r.engine.link = false;
+      r.c.onLinkDropped();
+
+      await r.c.onWakeDone();
+      await pumpEventQueue();
+      expect(r.engine.count('connect'), 0, reason: 'still paused');
+
+      r.engine.pauseExpired = true;
+      await r.c.onWakeDone();
+      await until(() => r.engine.count('connect') == 1);
+      await until(() => r.engine.link);
+    }));
+
+    test('a restore wake during a failing connect does not hold back the next one',
+        _rigCase((r, timers) async {
+      const backoff = Duration(seconds: 30);
+      await r.openAndSettle();
+      final gate = Completer<void>();
+      r.engine
+        ..delay = backoff
+        ..connectScript.addAll([false, true])
+        ..nextConnectGate = gate
+        ..link = false;
+      r.c.onLinkDropped();
+      await until(() => timers.activeOneShot(backoff).isNotEmpty);
+      timers.activeOneShot(backoff).single.fire();
+      await until(() => r.engine.count('connect') == 1);
+      final first = r.c.onRestoreWake();
+      gate.complete();
+      expect(await first, isTrue);
+
+      await until(() => timers.activeOneShot(backoff).isNotEmpty);
+      final second = r.c.onRestoreWake();
+      await pumpEventQueue();
+      expect(r.engine.count('connect'), 2, reason: 'the wake ends the backoff');
+      expect(await second, isTrue);
+      expect(r.engine.link, isTrue);
+      await until(() => r.trace.contains('sched.heavy'));
     }));
 
     test('a superseded loop leaves the replacement\'s flags alone',

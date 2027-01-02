@@ -25,7 +25,8 @@ import 'package:provider/provider.dart';
 import '../../data/db.dart';
 import '../../gps/gps_source.dart';
 import '../../gps/ghost_math.dart' show ghostUnusableReason;
-import '../../gps/route_math.dart' show kMetersPerMile, totalDistanceMeters;
+import '../../gps/route_math.dart'
+    show clipRouteToSession, kMetersPerMile, totalDistanceMeters;
 import '../../gps/route_models.dart';
 import '../../gps/route_tracker.dart' show RouteTracker;
 import '../../health/health_import_state.dart';
@@ -47,8 +48,10 @@ import '../activity/live.dart';
 import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
+import '../activity/strain_planner.dart';
 import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
+import '../activity/tiles.dart' show unrollLng;
 import '../activity/zones.dart' show ZonesDetail;
 import 'slot_scrub.dart';
 import '../charts.dart';
@@ -155,9 +158,16 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
 
   bool _unlockDeferred = false;
 
-  /// The streak rolls over at midnight with no database change to say so, so it
-  /// is re-read when the app comes back to the foreground.
+  /// The streak and "This week" roll over at midnight with no database change
+  /// to say so, so they are re-read when the app comes back to the foreground.
   AppLifecycleListener? _lifecycle;
+
+  void _onRestart() {
+    if (_model.section(_model.key)?.about != _about) {
+      _load(LoadCause.lifecycle);
+    }
+    _loadStreak();
+  }
 
   /// Reads the streak, then offers the unlock sheet when a new tier was
   /// reached. A reload (a workout just saved) comes through here too.
@@ -438,14 +448,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             _tonnageCard(c, p, d),
           ],
         ]),
-        // TS-02 — the door onto the day's own strain trace. `getDayStrain` and
-        // `series.strain_curve` were both fully implemented and read by no
-        // screen. A link, not a card: this tab is about the fortnight, and the
-        // shape of one day belongs behind a tap.
+        // The full day trace stays behind the link.
         action: loc?.workoutTodaysStrainAction ?? "Today's strain",
         onAction: () => Navigator.of(c)
             .push(MaterialPageRoute(builder: (_) => const DayStrainDetail())),
       ),
+      if (!VitalsOnlyMode.instance.on) const ActivityStrainPlanner(),
     ];
   }
 
@@ -1203,7 +1211,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
       await context.read<AppState>().deleteWorkout(w.id);
     }
     if (!mounted) return;
-    reload();
+    // Home's streak counts this row too; this screen re-reads on the same bump.
+    bumpInsights(context);
   }
 
   /// Bring in what another app recorded. On History because that is the list
@@ -1279,7 +1288,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onRestart: _loadStreak);
+    _lifecycle = AppLifecycleListener(onRestart: _onRestart);
     VitalsOnlyMode.instance.addListener(_onNoScores);
     FavoriteActivities.instance.addListener(_onFavorites);
     () async {
@@ -1867,6 +1876,9 @@ ActivityHost activityHost(AppState app,
   // the sets lost — used to read a null id, return the draft untouched, throw
   // nothing, and be reported to the user as saved.
   String? sessionId;
+  // When Finish was first tapped: a retry after a failed save still ends the
+  // session there, not when the retry lands.
+  DateTime? finishedAt;
   // The session this host started or reopened. A stop from the lock screen or
   // the band has already cleared `activeWorkout` when the live screen asks.
   // Its tallies outlive the stop, so the summary of a session ended elsewhere
@@ -1890,10 +1902,12 @@ ActivityHost activityHost(AppState app,
         opened = app.activeWorkout;
         // The last session's id: a finish of this one must not write there.
         sessionId = null;
+        finishedAt = null;
       }
       return ok;
     },
     onFinish: (draft) {
+      final endedAt = finishedAt ??= DateTime.now();
       // Kept on the draft too: a retry from a reopened draft has a new host.
       // This host's own session before whatever is running now: a session
       // started since is not the one being finished.
@@ -1909,7 +1923,7 @@ ActivityHost activityHost(AppState app,
         LiveDraft.current?.put('session_id', sessionId);
       }
       return _finishSession(app, draft, sessionId,
-          opened?.workoutId == sessionId ? opened : null);
+          opened?.workoutId == sessionId ? opened : null, endedAt);
     },
     onSets: (sets) => _bankSets(app, sets),
     countReps: app.countReps,
@@ -1926,6 +1940,7 @@ ActivityHost activityHost(AppState app,
       // session, that session is the one this host will finish, whatever ran
       // when it was built.
       final running = app.activeWorkout, d = LiveDraft.current;
+      finishedAt = null; // resumed: its next Finish is a new stop
       if (d == null ||
           (running != null && !d.startedAt.isBefore(running.startTime))) {
         opened = running;
@@ -1974,11 +1989,15 @@ Future<List<GhostCandidate>> ghostCandidatesFor(String typeKey) async {
   return [...out, ...refused];
 }
 
-/// A session's stored route points in order, or null when it has none.
+/// A session's stored route points in order, clipped to its current window as
+/// its own route screen is, or null when it has none.
 Future<List<RoutePoint>?> ghostRouteOf(String sessionId) async {
   final rows = await LocalDb.routePoints(sessionId);
   if (rows.length < 2) return null;
-  return [for (final r in rows) RoutePoint.fromRow(r)];
+  return clipRouteToSession(
+    [for (final r in rows) RoutePoint.fromRow(r)],
+    await LocalDb.session(sessionId),
+  );
 }
 
 /// The band, as the live screens see it. Read on every tick rather than
@@ -2137,13 +2156,32 @@ Future<void> _bankSets(AppState app, List<LoggedSet> sets) async {
 Future<void> fillDraftSets(LiveDraft? d, String? id) async {
   if (d == null || id == null || d.data.containsKey('sets')) return;
   if (!identical(LiveDraft.current, d)) return;
-  final sets = _logFrom(await LocalDb.strengthSets(id)).sets;
+  final sets = strengthLogFrom(await LocalDb.strengthSets(id)).sets;
   if (sets.isEmpty ||
       !identical(LiveDraft.current, d) ||
       d.data.containsKey('sets')) {
     return;
   }
   d.put('sets', loggedSetsToDraft(sets));
+}
+
+/// The [rounds] whose work was over by [ranSec], the stop's clock, on a plan of
+/// [workSec]/[restSec]. A screen woken after a lock-screen Finish has counted
+/// on past the stop: later rounds go, and the last rest ends at the stop.
+/// The stop's clock can sit a second behind the screen's, so a round that the
+/// screen saw end within that second stays.
+@visibleForTesting
+List<IntervalRound> roundsRunBy(
+    int ranSec, List<IntervalRound> rounds, int workSec, int restSec) {
+  final cycle = math.max(1, workSec + restSec);
+  final kept = rounds.take((ranSec + 1 + restSec) ~/ cycle).toList();
+  if (kept.isEmpty) return kept;
+  final last = kept.last;
+  final rested = math.max(0, ranSec - (kept.length - 1) * cycle - workSec);
+  if (last.restSec > rested + 1) {
+    kept.last = IntervalRound(last.workSec, rested, avgHr: last.avgHr);
+  }
+  return kept;
 }
 
 /// Close it: finalize the session, persist the sets the user typed and the
@@ -2153,11 +2191,17 @@ Future<void> fillDraftSets(LiveDraft? d, String? id) async {
 /// [id] is passed rather than read here so a retry still has one — see
 /// [activityHost].
 Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
-    String? id, LiveWorkoutState? session) async {
+    String? id, LiveWorkoutState? session, DateTime endedAt) async {
+  // Read before the first await: the draft is only this session's until then.
+  // The defaults are liveFor's, for a session opened with no plan.
+  final workSec = LiveDraft.current?.workSec ?? 45;
+  final restSec = LiveDraft.current?.restSec ?? 30;
   // Idempotent: on a retry the session is already stopped and this is a no-op,
   // and a session started since is not this one's to stop.
   final running = app.activeWorkout?.workoutId;
-  if (id == null || running == null || running == id) await app.stopWorkout();
+  if (id == null || running == null || running == id) {
+    await app.stopWorkout(endedAt: endedAt);
+  }
   if (id == null) return draft;
   // Under a minute with nothing typed, the stop dropped the session: nothing
   // below has a row to write against, and the live screen shows a notice
@@ -2176,9 +2220,15 @@ Future<ActivityResult> _finishSession(AppState app, ActivityResult draft,
   // what TS-09's rating is written against. A draft that never reached the
   // database keeps a null id and is never offered the prompt. The clock is the
   // stop's, not this screen's: the two differ when it was ended elsewhere.
+  // So are the rounds: a screen woken after a lock-screen Finish has counted
+  // on past it.
+  final ran = session?.elapsed.inSeconds;
   draft = draft.copyWith(
       sessionId: id,
       duration: session?.elapsed,
+      rounds: ran == null
+          ? null
+          : roundsRunBy(ran, draft.rounds, workSec, restSec),
       steps: (row?['steps'] as num?)?.toInt());
 
   // A pack weight corrected on the row while the session was live is newer
@@ -2229,12 +2279,12 @@ Future<Map<String, SetHistory>> loadSetHistory() async {
     for (final row in candidates.previous) {
       final key = row['exercise_key'] as String?;
       if (key == null || previous.containsKey(key)) continue;
-      previous[key] = _logFrom([row]).sets.single;
+      previous[key] = strengthLogFrom([row]).sets.single;
     }
     for (final row in candidates.best) {
       final key = row['exercise_key'] as String?;
       if (key == null || best.containsKey(key)) continue;
-      best[key] = _logFrom([row]).sets.single;
+      best[key] = strengthLogFrom([row]).sets.single;
     }
     for (final key in {...previous.keys, ...best.keys}) {
       history[key] = SetHistory(previous: previous[key], best: best[key]);
@@ -2317,13 +2367,15 @@ const double _kClimbStepM = 3;
 /// cosine on longitude because a degree of it is not a degree of latitude.
 List<Offset> _normalise(List<RoutePoint> pts) {
   if (pts.length < 2) return const [];
+  final unroll = unrollLng(pts.map((p) => p.lng));
   var loLat = pts.first.lat, hiLat = loLat;
-  var loLng = pts.first.lng, hiLng = loLng;
+  var loLng = unroll(pts.first.lng), hiLng = loLng;
   for (final p in pts) {
+    final lng = unroll(p.lng);
     loLat = math.min(loLat, p.lat);
     hiLat = math.max(hiLat, p.lat);
-    loLng = math.min(loLng, p.lng);
-    hiLng = math.max(hiLng, p.lng);
+    loLng = math.min(loLng, lng);
+    hiLng = math.max(hiLng, lng);
   }
   final k = math.cos((loLat + hiLat) / 2 * math.pi / 180).abs().clamp(.01, 1.0);
   final w = (hiLng - loLng) * k, h = hiLat - loLat;
@@ -2332,7 +2384,8 @@ List<Offset> _normalise(List<RoutePoint> pts) {
   final dx = (1 - w / span) / 2, dy = (1 - h / span) / 2;
   return [
     for (final p in pts)
-      Offset(dx + (p.lng - loLng) * k / span, dy + (hiLat - p.lat) / span),
+      Offset(dx + (unroll(p.lng) - loLng) * k / span,
+          dy + (hiLat - p.lat) / span),
   ];
 }
 
@@ -2561,7 +2614,7 @@ Future<ActivityResult> _detailOf(AppState app, _PastWorkout w) async {
   }
   try {
     final sets = await LocalDb.strengthSets(w.id);
-    if (sets.isNotEmpty) out = out.copyWith(strength: _logFrom(sets));
+    if (sets.isNotEmpty) out = out.copyWith(strength: strengthLogFrom(sets));
   } catch (_) {
     /* no sets is a normal session */
   }
@@ -2588,13 +2641,19 @@ String _parseNote(Object? val) {
 }
 
 /// `strength_set` rows → the log the summary renders. `load_kg` stays null
-/// when it was null: a bodyweight set is not a zero-kilo set.
-StrengthLog _logFrom(List<Map<String, Object?>> rows) => StrengthLog([
+/// when it was null: a bodyweight set is not a zero-kilo set. On a lift where the
+/// load comes on top of the body a stored zero is one too, as in the progress
+/// screen.
+@visibleForTesting
+StrengthLog strengthLogFrom(List<Map<String, Object?>> rows) => StrengthLog([
       for (final r in rows)
         LoggedSet(
           (r['exercise_key'] as String?) ?? '',
           (r['reps'] as num?)?.toInt() ?? 0,
-          loadKg: (r['load_kg'] as num?)?.toDouble(),
+          loadKg: switch ((r['load_kg'] as num?)?.toDouble()) {
+            0 when isAddedLoad((r['exercise_key'] as String?) ?? '') => null,
+            final kg => kg,
+          },
           rpe: (r['rpe'] as num?)?.toInt(),
           restSec: (r['rest_sec'] as num?)?.toInt(),
           holdSec: (r['hold_sec'] as num?)?.toInt(),
@@ -2915,7 +2974,7 @@ class _WorkoutData {
 /// One pass over the repo. Every call is defensive: this screen must render on
 /// a device that has never synced, and a throw in any one of them must not
 /// take the whole tab down.
-Future<List<Activity>> _mostUsedActivities() async {
+Future<List<Activity>> mostUsedActivities() async {
   // The picker's quick row: the MOST-USED activities, not the most recent
   // ones — hunting for an unusual activity is what the search and the
   // collapsed groups are for. Counted over the last 90 days so a seasonal
@@ -2954,7 +3013,7 @@ Future<void> startWorkout(BuildContext c) async {
   try {
     weight = (await app.repo?.getProfile())?['weight_kg'] as double?;
   } catch (_) {/* no calorie hints */}
-  final mostUsed = await _mostUsedActivities();
+  final mostUsed = await mostUsedActivities();
   final history = await loadSetHistory();
   if (!c.mounted) return;
   await Navigator.of(c).push(MaterialPageRoute<void>(
@@ -3054,7 +3113,8 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
       final rows = (await repo.getWorkouts(range: range))['workouts'];
       if (rows is List) {
         for (final r in rows) {
-          if (r is! Map) continue;
+          // A session still running is not a past one: no end, no stats yet.
+          if (r is! Map || r['status'] == 'live') continue;
           final ts = (r['start_ts'] as num?)?.toInt();
           if (ts == null) continue;
           // An unknown type keeps its own name: a scored import is saved
@@ -3068,8 +3128,11 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
             a,
             DateTime.fromMillisecondsSinceEpoch(ts * 1000),
             // duration_min is minutes; Motion.tick × 60 × n keeps the one
-            // Duration literal in theme.dart.
-            Motion.tick * 60 * ((r['duration_min'] as num?)?.toInt() ?? 0),
+            // Duration literal in theme.dart. A session finalized after an app
+            // kill has none, only its start and end.
+            r['duration_min'] == null && endTs != null && endTs > ts
+                ? Motion.tick * (endTs - ts)
+                : Motion.tick * 60 * ((r['duration_min'] as num?)?.toInt() ?? 0),
             end: endTs == null
                 ? null
                 : DateTime.fromMillisecondsSinceEpoch(endTs * 1000),
@@ -3178,7 +3241,7 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
       if (slot == null || w.id.isEmpty || w.importedFrom != null) continue;
       tonnageJobs.add(LocalDb.strengthSets(w.id).then((rows) {
         if (rows.isEmpty) return;
-        final log = _logFrom(rows);
+        final log = strengthLogFrom(rows);
         if (log.hasUnloadedSets) tonnagePartial = true;
         final v = log.volumeKg;
         if (v == null) return; // bodyweight-only session: no kilos to add
@@ -3209,14 +3272,14 @@ Future<_WorkoutData> _loadWorkoutData(AppState app,
         .where((w) => w.strain != null)
         .fold<double?>(null, (a, w) => (a ?? 0) + w.strain!);
 
-    final mostUsed = await _mostUsedActivities();
+    final mostUsed = await mostUsedActivities();
 
     // The live screen has to have previous/best in hand before the first set;
     // "First time on this lift" was showing forever because nothing loaded
     // them.
     final history = await loadSetHistory();
-    // The progress screen's own rows, not [history], which also holds the open
-    // session. A failed read keeps the door: the screen behind it can retry.
+    // The progress screen's own rows, not [history]. A failed read keeps the
+    // door: the screen behind it can retry.
     var hasStrengthProgress = true;
     try {
       hasStrengthProgress =

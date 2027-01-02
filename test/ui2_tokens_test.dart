@@ -26,12 +26,22 @@ const _tokenFile = 'lib/ui2/theme.dart';
 /// Where `Pressable` is defined — the one place a raw gesture is legal.
 const _gestureFile = 'lib/ui2/grammar.dart';
 
+/// The year wrap: a full-screen story, the same in both themes, with its own
+/// palette, headlines fitted to the screen, and two halves to tap. It stands
+/// still with reduced motion and gives a screen reader real buttons, pinned by
+/// year_wrap_story_test.dart.
+const _yearWrap = {
+  'lib/ui2/yearwrap/wrap_pen.dart',
+  'lib/ui2/yearwrap/wrap_pictures.dart',
+  'lib/ui2/yearwrap/wrap_screen.dart',
+};
+
 final _rules = <_Rule>[
   _Rule(
     'raw fontSize:',
     RegExp(r'\bfontSize\s*:'),
     'Type comes from F (F.body, F.cap, F.n34 …). Seven steps, no eighth.',
-    allow: {_tokenFile},
+    allow: {_tokenFile, ..._yearWrap},
   ),
   _Rule(
     'raw Color(0x…)',
@@ -40,12 +50,13 @@ final _rules = <_Rule>[
     RegExp(r'Color\(0x(?!00000000\))'),
     'Colour comes from C / P. If a new pigment is genuinely needed it is '
         'declared in theme.dart and swept by ui2_contrast_test.',
-    allow: {_tokenFile},
+    allow: {_tokenFile, ..._yearWrap},
   ),
   _Rule(
     'Colors.white / Colors.black',
     RegExp(r'\bColors\.(white|black)\b'),
     'Hard white is a hole in a dark card. Use p.card / p.ink / p.inkOnFill.',
+    allow: _yearWrap,
   ),
   _Rule(
     'numeric BorderRadius.circular',
@@ -71,7 +82,7 @@ final _rules = <_Rule>[
     // long a network round trip gets before the button gives up on it, and
     // `Timer` has no non-`Duration` constructor to dodge this the way
     // beats.dart's wall-clock math does.
-    allow: {_tokenFile, 'lib/ui2/screens/home_screen.dart'},
+    allow: {_tokenFile, 'lib/ui2/screens/home_screen.dart', ..._yearWrap},
   ),
   _Rule(
     'raw gesture detector',
@@ -90,7 +101,7 @@ final _rules = <_Rule>[
     // carries no information and no action, so there is nothing for a slider
     // role or a 44 pt target to give access to.
     allow: {_gestureFile, 'lib/ui2/guides/live_guide_overlay.dart', 'lib/ui2/skeleton/skeleton.dart', 'lib/ui2/activity/stopwatch.dart',
-      'lib/ui2/athlete/athlete_emblem.dart'},
+      'lib/ui2/athlete/athlete_emblem.dart', ..._yearWrap},
   ),
 ];
 
@@ -199,6 +210,10 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Activity's planner reads the daily repository and owns a midnight timer
+  // and a persisted target. Editing it in the gallery would change today's
+  // target. strain_planner_screen_test.dart pumps both with isolated prefs.
+  'ActivityStrainPlanner', 'StrainPlanner',
   // Ghost run: live panel and summary cards read old routes through a loader
   // and own a race (GhostPanel is pumped by test/ghost_live_test.dart).
   'GhostLive', 'GhostPanel', 'GhostSummary', 'GhostSummaryCard',
@@ -212,6 +227,9 @@ const _notComponents = {
   'CompareDays',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
+  // Stress: a pushed screen that loads its days through the repository (pumped
+  // by test/daytime_stress_app_test.dart).
+  'StressScreen',
   // The streak screen: a pushed page around StreakSheetBody, which the
   // gallery holds (streak_gallery_screens.dart); pumped by
   // test/ui2/streak_screen_test.dart.
@@ -268,6 +286,10 @@ const _notComponents = {
   // sleep window through AppState and the database.
   // sleep_live_tap_widget_test.dart pumps it against a test store.
   'SleepLiveTap',
+  // The year wrap and its way in from Home: one reads the stored year, the
+  // other is a full-screen story. year_wrap_card_test.dart and
+  // year_wrap_story_test.dart pump them.
+  'YearWrapCard', 'WrapPlayer',
   // The coach's three ways in and the tab header they sit in: each reads
   // CoachConfig and opens a route. ui2_wiring_r2_test.dart and
   // ui2/coach_flow_test.dart pump them.
@@ -379,7 +401,8 @@ const _notComponents = {
   'DeviceSlotCard',
   // tabs and drill-downs
   'HomeScreen', 'HealthScreen', 'WorkoutScreen', 'NutritionScreen',
-  'WellnessScreen', 'CycleTab', 'MetricDetail', 'ReadinessDetail',
+  'WellnessScreen', 'CycleScreen', 'CycleApplies',
+  'CycleHomeRow', 'CycleHealthRow', 'MetricDetail', 'ReadinessDetail',
   'SleepDetail', 'SleepTab', 'CircadianDetail', 'DayStrainDetail',
   'DayStepsDetail',
   'ZonesDetail',

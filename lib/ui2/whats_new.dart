@@ -22,6 +22,12 @@ import 'ui2.dart';
 ///
 /// MAINTAINERS: add the current release here when it ships. No entry = no sheet.
 const Map<String, List<String>> kWhatsNew = {
+  '0.15.0': [
+    'Your year in OpenStrap: a short story from your own data, with a card to share.',
+    'Strength workouts show many exercises in 3D and time your holds. On WHOOP straps, rep counting for curls and triceps is experimental, turn it on in Settings.',
+    'Several alarms, an activity streak, a quit tracker and your athlete type.',
+    'Log food, water, medication or a past workout from Home.',
+  ],
   '0.14.0': [
     'One-time alarms, plus reminders for medication and habits.',
     'Optional app lock with Face ID, fingerprint or your passcode.',
@@ -68,6 +74,9 @@ Future<void> maybeShowWhatsNew(BuildContext context,
   // Shell gone while the version resolved: leave the marker alone so the sheet
   // can still show next launch.
   if (!context.mounted) return;
+  // A nightly (0.15.0-20270101.g7f96f37) has no notes. Recording it would show
+  // the release's notes again to someone who goes back to that release.
+  if (current.contains('-')) return;
   final seen = Prefs.getString(Prefs.whatsNewSeenVersion, '');
   final show = whatsNewToShow(
     seen: seen,

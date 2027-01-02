@@ -202,6 +202,9 @@ const _inputWhy = {
   'manual_zones':
       'This chart only works with the zones we calculate. Clear your own '
           'zones to use it.',
+  'entered_max_hr':
+      'This chart needs a maximum heart rate the band has measured. Your zones '
+          'use the one you entered.',
   'sessions':
       'Too few recorded sessions to describe a pattern rather than noise.',
 };

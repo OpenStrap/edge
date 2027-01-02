@@ -36,13 +36,24 @@ const String _day = '2026-10-04';
 int _sec(DateTime t) => SyntheticDay.sec(t);
 
 /// A sleep file: each (start, level) begins a stage; [end] closes the last.
-Uint8List _sleepFile(List<(DateTime, int)> levels, DateTime end) {
+/// On the wire that is a sleep-start event, then each level at its end.
+Uint8List _sleepFile(List<(DateTime, int)> levels, DateTime end) =>
+    _levelFile([
+      for (var i = 0; i < levels.length; i++)
+        (i + 1 < levels.length ? levels[i + 1].$1 : end, levels[i].$2),
+    ], start: levels.first.$1);
+
+/// The raw sleep level records (time, level), after a sleep-start event at
+/// [start] when given.
+Uint8List _levelFile(List<(DateTime, int)> records, {DateTime? start}) {
   final w = FitWriter()
-    ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)]);
-  for (final (t, level) in levels) {
+    ..define(0, kFitMsgSleepLevel, [(253, 4, 0x86), (0, 1, 0x00)])
+    ..define(1, kFitMsgEvent, [(253, 4, 0x86), (0, 1, 0x00), (1, 1, 0x00)]);
+  if (start != null) w.data(1, [...u32le(fitSec(_sec(start))), 74, 0]);
+  for (final (t, level) in records) {
     w.data(0, [...u32le(fitSec(_sec(t))), level]);
   }
-  return (w..data(0, [...u32le(fitSec(_sec(end))), 0xff])).build();
+  return w.build();
 }
 
 /// A monitoring file carrying one SpO2 and one respiration sample at [t].
@@ -211,6 +222,33 @@ void main() {
     expect(await _served('sleep_stages'), 90);
   });
 
+  test('a first stage whose start moves as the file grows is not added twice',
+      () async {
+    const id = 'garmin-sleep-regrow-invalid';
+    await _watch(id);
+    final start = DateTime(2026, 10, 4, 1);
+    final first = [
+      (DateTime(2026, 10, 4, 1, 1), 0),
+      (DateTime(2026, 10, 4, 1, 40), 3),
+    ];
+    // Records a minute apart so far: the stage reaches back 5 at most.
+    await _sync(id, {
+      2: (kGarminFitSleep, _sec(DateTime(2026, 10, 4, 2)),
+          _levelFile(first, start: start)),
+    });
+    expect(await _served('sleep_stages'), 5);
+    // Longer spacing later in the night: now it reaches the record before it.
+    await _sync(id, {
+      2: (kGarminFitSleep, _sec(DateTime(2026, 10, 4, 7)),
+          _levelFile([
+            ...first,
+            for (var i = 1; i <= 5; i++)
+              (DateTime(2026, 10, 4, 1, 40 + 30 * i), 2),
+          ], start: start)),
+    });
+    expect(await _served('sleep_stages'), 39);
+  });
+
   test('a file stamped with device uptime stores nothing at 1990', () async {
     const id = 'garmin-uptime-stamp';
     await _watch(id);
@@ -267,21 +305,24 @@ void main() {
     await _watch(id);
     await _sync(id, {
       2: (kGarminFitSleep, 2,
-          _sleepFile([(DateTime(2026, 10, 4, 1), 3)], DateTime(2026, 10, 5, 5))),
+          _levelFile([
+            (DateTime(2026, 10, 4, 1), 3),
+            (DateTime(2026, 10, 5, 5), 2),
+          ])),
     });
     expect(await _served('sleep_stages'), 1);
   });
 
-  test('a bad stamp between two stages does not stretch the first', () async {
+  test('a bad stamp between two stages does not stretch the second', () async {
     const id = 'garmin-sleep-badmid';
     await _watch(id);
     await _sync(id, {
       2: (kGarminFitSleep, 2,
-          _sleepFile([
+          _levelFile([
             (DateTime(2026, 10, 4, 1), 3),
             (DateTime(2026, 10, 7, 1), 2),
             (DateTime(2026, 10, 4, 3), 3),
-          ], DateTime(2026, 10, 4, 3, 1))),
+          ])),
     });
     expect(await _served('sleep_stages'), 2);
   });
@@ -853,11 +894,32 @@ void main() {
         contains('strap'));
   });
 
+  test('a watch that answered but kept a file back is unfinished, not '
+      'unreachable', () async {
+    const id = 'garmin-unfinished';
+    await _watch(id);
+    final at = DateTime(2026, 10, 4, 8);
+    final files = {1: (32, _sec(at), _monitorFile(at, 96, 14))};
+    await GarminLink.instance.ingestForTest(
+        id, GarminWatchScript(files, notReady: {1: 999}).reply,
+        nowSeconds: () => _sec(DateTime(2026, 10, 4, 22, 30)));
+    expect(GarminLink.instance.lastSyncUnfinished, isTrue);
+
+    await _sync(id, files);
+    expect(GarminLink.instance.lastSyncUnfinished, isFalse);
+
+    // Never answered at all: that one is unreachable.
+    await GarminLink.instance.ingestForTest(id, (_) => const [],
+        nowSeconds: () => _sec(DateTime(2026, 10, 4, 22, 30)));
+    expect(GarminLink.instance.lastSyncUnfinished, isFalse);
+  }, timeout: const Timeout(Duration(minutes: 3)));
+
   test('a failed Garmin sync does not call the watch a ring', () {
     final src = File('lib/ui2/profile/devices.dart').readAsStringSync();
     final body = src.substring(src.indexOf('Future<void> _syncGarminWatch'));
     final fn = body.substring(0, body.indexOf(';\n'));
-    expect(fn, contains('fail: _watchFail'));
+    expect(fn, contains('_watchFail(l)'));
+    expect(fn, contains('lastSyncUnfinished'));
     final w = src.substring(src.indexOf('String _watchFail'));
     expect(w.substring(0, w.indexOf(';\n')),
         isNot(contains('devicesCouldNotReachRing')));

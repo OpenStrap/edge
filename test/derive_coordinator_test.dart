@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show FlutterError;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/compute/derivation_engine.dart';
-import 'package:openstrap_edge/compute/derive_scheduler.dart' show DeriveRunOutcome;
+import 'package:openstrap_edge/compute/derive_scheduler.dart' show DeriveJobKind, DeriveRunOutcome;
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/state/derive_coordinator.dart';
 
@@ -141,15 +141,27 @@ void main() {
     expect(finished, isTrue);
   });
 
-  test('a rescan that throws is logged and the pass carries on', () async {
+  test('cleanup failure cannot undo a saved and published calculation',
+      () async {
+    final coordinator = make(reclaim: () async => throw StateError('vacuum'));
+    addTearDown(coordinator.dispose);
+    coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 1;
+    coordinator.debugRescanRecent = (_) async => 1;
+    expect(await coordinator.afterDrain(heavy: true), DeriveRunOutcome.done);
+    expect(coordinator.insightsRevision.value, 1);
+    expect(logs.any((line) => line.contains('vacuum')), isTrue);
+  });
+
+  test('a required rescan failure retries while best-effort exports carry on', () async {
     final coordinator = make(healthSync: true);
     addTearDown(coordinator.dispose);
     coordinator.debugDeriveRun = (profile, {heavy = false, onDayDone}) async => 0;
     coordinator.debugRescanRecent = (_) async => throw StateError('boom');
 
-    await coordinator.afterDrain(heavy: true);
+    final outcome = await coordinator.afterDrain(heavy: true);
     await Future<void>.delayed(Duration.zero);
 
+    expect(outcome, DeriveRunOutcome.failed);
     expect(logs.any((l) => l.startsWith('[derive] rescan failed')), isTrue);
     expect(logs.any((l) => l.contains('post-drain failed')), isFalse);
     expect(exports, 1);
@@ -340,6 +352,38 @@ void main() {
     expect(calls, 1);
     expect(coordinator.insightsRevision.value, 1);
   });
+
+  for (final fails in [false, true]) {
+    test('nap edit waits for standalone rescan and review (fails: $fails)',
+        () async {
+      final coordinator = make();
+      addTearDown(coordinator.dispose);
+      final rescan = Completer<int>();
+      final review = Completer<bool>();
+      var reviews = 0;
+      coordinator.debugRescanRecent = (_) => rescan.future;
+      coordinator.debugRefreshActivityReviews = (_) {
+        reviews++;
+        return review.future;
+      };
+      final pass = coordinator.scheduler.run(kind: DeriveJobKind.rescan);
+      var finished = false;
+      final edit = coordinator.reanalyzeForNapEdit().then((_) => finished = true);
+      await Future<void>.delayed(Duration.zero);
+      expect(reviews, 0);
+      if (fails) {
+        rescan.completeError(StateError('write refused'));
+      } else {
+        rescan.complete(1);
+      }
+      expect(await pass, fails ? DeriveRunOutcome.failed : DeriveRunOutcome.done);
+      expect(reviews, 1);
+      expect(finished, isFalse);
+      review.complete(true);
+      await edit;
+      expect(finished, isTrue);
+    });
+  }
 
   test('reanalyzeForNapEdit is a fresh, non-retry review refresh', () async {
     final coordinator = make();

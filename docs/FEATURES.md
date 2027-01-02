@@ -18,7 +18,7 @@ Everything below is computed and stored on your phone.
 
 ## Health
 
-Heart rate, HRV, sleep staging, recovery/readiness, strain, stress, an HRV spot-check,
+Heart rate, HRV, sleep staging, recovery/readiness, strain, overnight and daytime stress, an HRV spot-check,
 a VO2max estimate, and real-time breathing coherence.
 
 Strain is scored against your own quiet waking heart rate, not a population constant,
@@ -39,8 +39,14 @@ high up or the air quality was poor, since each can raise heart rate for the sam
 never changes them (the heat and air parts need the weather integration, on by default).
 
 Strength progress: every exercise you log sets for gets its own history, with the heaviest
-set, the best 1RM estimate, volume per session and most bodyweight reps. Open it from
-**Activity** > **History**, or from an exercise on a finished session.
+set, the best 1RM estimate, volume per session and most bodyweight reps. For pull-ups, dips and
+muscle-ups the estimate counts your body weight and shows the weight you could add. Open it from
+**Activity** > **History**, or from an exercise on a finished session. The list under History
+opens with this week's sets per muscle group beside last week's: a set counts 1 for the main
+muscle and ½ for the ones that help.
+
+Holds: planks, L-sits, levers and the like are logged in seconds. Time one with **Start** and
+**Stop**, which logs the set, or type the seconds. Each keeps its longest hold as a record.
 
 Rest between sets: pick it for each exercise, from 15 seconds to 10 minutes. It is remembered for
 next time, and the countdown keeps going while the workout is minimised.
@@ -76,7 +82,7 @@ control to tap, on your own data. Start one from **Profile** > **Help**. See
 
 - Trends and history
 - A journal with on-device correlation insights ("what actually moves your numbers")
-- Lab-result CSV import
+- Lab results in the unit your lab prints, markers of your own, and CSV import
 - Cycle tracking
 - A deterministic coach and a bring-your-own-key AI assistant (see
   [guides/AI_COACH.md](../guides/AI_COACH.md))

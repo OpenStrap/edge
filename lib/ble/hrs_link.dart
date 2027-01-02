@@ -58,7 +58,12 @@ import 'package:openstrap_protocol/openstrap_protocol.dart'
     show polarPmdSupportsPpi;
 
 import '../compute/inputs/canonical.dart'
-    show adoptPairedWearable, pairedRowOf, wearableEnabled;
+    show
+        adoptPairedWearable,
+        kWorkoutArmedSensors,
+        nextSensorRow,
+        noteSensorPaired,
+        wearableEnabled;
 import '../data/db.dart';
 import '../sync/file_log.dart';
 import '../sync/paired_device.dart' show cleanDeviceLabel, kBandSourceTier;
@@ -197,7 +202,7 @@ class HrsLink {
   /// into N identities. `remote_id` is the column that may change under the
   /// same row, and that is what this reads to connect.
   static Future<Map<String, Object?>?> pairedSensorRow() =>
-      pairedRowOf(kBleHrsAdapter.id);
+      nextSensorRow(kBleHrsAdapter.id);
 
   // ── pairing: scan ─────────────────────────────────────────────────────────
 
@@ -948,7 +953,10 @@ class HrsLink {
     instance._forgetting[id] = (instance._forgetting[id] ?? 0) + 1;
     PolarPmdLink.instance.forgetStarted(id);
     try {
+      final row = await LocalDb.deviceRow(id);
       await _forgetDevice(id);
+      await AccessorySetup.noteForgotten(
+          row?['adapter_id'] as String?, row?['remote_id'] as String?);
     } finally {
       PolarPmdLink.instance.forgetEnded(id);
       final n = (instance._forgetting[id] ?? 1) - 1;
@@ -960,6 +968,10 @@ class HrsLink {
     }
   }
 
+  /// Whether [id] is being forgotten right now: the session that ends for it
+  /// has nothing left to say about the device.
+  static bool isForgetting(String id) => instance._forgetting.containsKey(id);
+
   static Future<void> _forgetDevice(String id) async {
     final row = (await LocalDb.deviceRows())
         .where((r) => r['id'] == id)
@@ -967,9 +979,9 @@ class HrsLink {
     // THE ASK APPROVAL IS DELIBERATELY LEFT ALONE — do not "fix" this by
     // dropping it here.
     //
-    // An ASK-paired sensor keeps its approval after its row goes, and the
-    // sensor picker will keep handing that id back, which is annoying. Revoking
-    // it is worse. `ASAccessorySession.removeAccessory` does not just withdraw
+    // An ASK-paired sensor keeps its approval after its row goes; the next
+    // pairing opens the sheet past it ([AccessorySetup.pickSensor]). Revoking
+    // it would be worse. `ASAccessorySession.removeAccessory` does not just withdraw
     // this app's grant: Apple's answer is that it removes the accessory "from
     // the system and for all apps … this call will always remove it from the
     // system", bond included. So forgetting a ring HERE would unpair it from
@@ -1034,7 +1046,7 @@ class HrsLink {
     // session while forgetting an unrelated device (e.g. a Colmi ring paired
     // alongside one). AND ON THE ARMED SESSION BEING THIS ROW'S: two straps of
     // the same family can both be paired (each remote id mints its own row),
-    // and only the newest-seen one is armed — forgetting the old strap must
+    // and only one is armed at a time — forgetting the old strap must
     // not drop the new one's live session mid-workout.
     // "This row's" covers an arm still connecting for it, not only a
     // published session — see [ownsSession].
@@ -1137,6 +1149,10 @@ class HrsLink {
   /// Cleared with `_arming`. See [ownsSession].
   String? _armingDeviceId;
 
+  /// The sensor whose connect just failed, so the next [arm] tries another
+  /// paired one first. Cleared by [disarm]: a new workout starts at the newest.
+  String? _failedId;
+
   /// The in-flight [disarm] chain, or null when nothing is being torn down.
   /// [arm] waits on it; see its doc for what goes wrong otherwise.
   Future<void>? _disarming;
@@ -1165,7 +1181,7 @@ class HrsLink {
     // Rule R6: a sensor whose flag is off is never armed, so nothing it
     // reads reaches a live trace, a workout's score or the day.
     if (!await wearableEnabled(kBleHrsAdapter.id)) return false;
-    final row = await pairedSensorRow();
+    final row = await nextSensorRow(kBleHrsAdapter.id, failed: _failedId);
     await afterRowReadForTest?.call();
     if (row == null) return false;
     final deviceId = row['id'] as String?;
@@ -1234,7 +1250,7 @@ class HrsLink {
       if (missing.isNotEmpty) {
         debugPrint('[hrs] ${kBleHrsAdapter.label}: missing required '
             'characteristic(s) ${missing.map((u) => u.substring(0, 8)).join(", ")}.');
-        await _teardownQuietly();
+        await _teardownFailed(deviceId);
         return false;
       }
       final host = BandHost(
@@ -1286,7 +1302,7 @@ class HrsLink {
         debugPrint('[hrs] arm failed after it was already disarmed: $e');
         await _disconnectAbandoned(device);
       } else {
-        await _teardownQuietly();
+        await _teardownFailed(deviceId);
       }
       return false;
     }
@@ -1305,6 +1321,15 @@ class HrsLink {
     } catch (e) {
       debugPrint('[hrs] teardown after a failed arm threw: $e');
     }
+  }
+
+  /// [_teardownQuietly] for an attempt on [id] that did not connect. The id is
+  /// set after [disarm]'s synchronous part has cleared it, and before the
+  /// first await, so an [arm] waiting on this teardown already sees it.
+  Future<void> _teardownFailed(String id) {
+    final done = _teardownQuietly();
+    _failedId = id;
+    return done;
   }
 
   /// Disconnect [device] on behalf of an arm generation that has been
@@ -1354,6 +1379,7 @@ class HrsLink {
     // strand a LATER attempt's memo.
     _arming = null;
     _armingDeviceId = null;
+    _failedId = null;
     final prev = _disarming;
     late final Future<void> mine;
     mine = _disarmAfter(prev).whenComplete(() {
@@ -1526,6 +1552,9 @@ class _DevicePairingIo implements PairingIo {
       label: d.label,
       tier: d.tier,
     );
+    if (kWorkoutArmedSensors.contains(d.adapterId)) {
+      await noteSensorPaired(d.id, d.adapterId);
+    }
     await adoptPairedWearable(d.id, d.adapterId);
   }
 

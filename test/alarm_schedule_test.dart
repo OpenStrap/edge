@@ -415,6 +415,65 @@ void main() {
     });
   });
 
+  group('nextMorningAlarmMin', () {
+    // Friday 2026-03-06, 21:00.
+    final friday = DateTime(2026, 3, 6, 21);
+    const weekdays = AlarmItem(
+        id: 'w', hour: 7, minute: 0, weekdaysMask: kAlarmWeekdaysMask);
+    AlarmItem once(String date, int hour, [int minute = 0]) => AlarmItem(
+        id: '$date $hour', hour: hour, minute: minute, onceDate: date);
+
+    test('a weekday alarm counts the evening before, not on Friday', () {
+      expect(nextMorningAlarmMin(const [weekdays], friday), isNull);
+      expect(
+          nextMorningAlarmMin(const [weekdays], DateTime(2026, 3, 8, 21)),
+          7 * 60);
+    });
+
+    test('an alarm later today does not hide or replace the morning one', () {
+      final pill = once('2026-03-06', 23);
+      expect(nextMorningAlarmMin([pill], friday), isNull);
+      expect(
+          nextMorningAlarmMin([pill, once('2026-03-07', 6, 30)], friday),
+          6 * 60 + 30);
+    });
+
+    test('past midnight the night ahead still ends this morning', () {
+      final early = once('2026-03-06', 7); // Friday
+      final later = once('2026-03-07', 9);
+      int? at(int h, int m) =>
+          nextMorningAlarmMin([early, later], DateTime(2026, 3, 6, h, m));
+      expect(nextMorningAlarmMin([early], DateTime(2026, 3, 5, 23)), 7 * 60);
+      expect(at(0, 10), 7 * 60);
+      expect(at(4, 59), 7 * 60);
+      expect(at(5, 0), 9 * 60);
+      // Tomorrow's is not tonight's.
+      expect(nextMorningAlarmMin([later], DateTime(2026, 3, 6, 0, 10)), isNull);
+      // One that has rung keeps its place until the night turns.
+      int? two(int h, int m) => nextMorningAlarmMin(
+          [once('2026-03-06', 3), early], DateTime(2026, 3, 6, h, m));
+      expect(two(2, 0), 3 * 60);
+      expect(two(3, 30), 3 * 60);
+      expect(two(5, 0), isNull);
+    });
+
+    test('the night turns at five, across a month end', () {
+      expect(nextNightTurn(DateTime(2026, 3, 31, 23)), DateTime(2026, 4, 1, 5));
+      expect(nextNightTurn(DateTime(2026, 4, 1, 0, 10)), DateTime(2026, 4, 1, 5));
+      expect(nextNightTurn(DateTime(2026, 4, 1, 5)), DateTime(2026, 4, 2, 5));
+    });
+
+    test('midnight is in, noon is out', () {
+      expect(nextMorningAlarmMin([once('2026-03-07', 0)], friday), 0);
+      expect(nextMorningAlarmMin([once('2026-03-07', 12)], friday), isNull);
+    });
+
+    test('the bedtime wraps across midnight both ways', () {
+      expect(bedtimeForAlarm(30, 510, 420), 1380); // 00:30/08:30 → 23:00
+      expect(bedtimeForAlarm(1410, 465, 540), 45); // 23:30/07:45 → 00:45
+    });
+  });
+
   group('unified AlarmItem model', () {
     // Monday 2026-12-14 09:00.
     final mon = DateTime(2026, 12, 14, 9, 0);
@@ -429,6 +488,31 @@ void main() {
       expect(a.repeatsOn(DateTime.monday), isTrue);
       expect(a.repeatsOn(DateTime.tuesday), isFalse);
       expect(a.nextOccurrence(mon), DateTime(2026, 12, 16, 6, 30)); // Wed
+    });
+
+    test('a 60-minute smart wake window round-trips from a row', () {
+      // The alarm editor offers 60 min; the row reader must hand it back
+      // unchanged (it clamps 0..120, so 60 is inside the range).
+      final fromRow = AlarmItem.fromRow({
+        'id': 's60',
+        'hour': 6,
+        'minute': 30,
+        'weekdays_mask': kAlarmWeekdaysMask,
+        'enabled': 1,
+        'smart_window_minutes': 60,
+      });
+      expect(fromRow.smartWindowMinutes, 60);
+      expect(fromRow.toRow()['smart_window_minutes'], 60);
+      // Nothing near the ceiling may pass through: a 180-min value clamps.
+      final tooBig = AlarmItem.fromRow({
+        'id': 's180',
+        'hour': 6,
+        'minute': 30,
+        'weekdays_mask': kAlarmWeekdaysMask,
+        'enabled': 1,
+        'smart_window_minutes': 180,
+      });
+      expect(tooBig.smartWindowMinutes, 120);
     });
 
     test('multiple alarms on the same day pick the earliest and flag same-day',

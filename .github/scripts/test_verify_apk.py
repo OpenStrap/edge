@@ -70,9 +70,9 @@ class VerifyApkTest(unittest.TestCase):
         self.package(("arm64-v8a", "armeabi-v7a", "x86_64"))
         contents = self.apk.read_bytes()
         with self.apk.open("wb") as apk:
-            apk.seek(150_000_001 - len(contents))  # a sparse hole keeps the ZIP readable
+            apk.seek(200_000_001 - len(contents))  # a sparse hole keeps the ZIP readable
             apk.write(contents)
-        self.verify("portable", error="maximum is 150000000")
+        self.verify("portable", error="maximum is 200000000")
 
 
 if __name__ == "__main__":

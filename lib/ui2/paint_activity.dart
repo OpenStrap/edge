@@ -254,6 +254,9 @@ class BreathRing extends CustomPainter implements GuideRing {
 
   BreathRing(this.t, this.color);
 
+  /// The disc at the end of the exhale, as a share of the outer circle.
+  static const _exhaled = .55;
+
   @override
   void paint(Canvas cv, Size s) {
     final c = Offset(s.width / 2, s.height / 2);
@@ -267,7 +270,7 @@ class BreathRing extends CustomPainter implements GuideRing {
         ..strokeWidth = 2
         ..color = color.withValues(alpha: .25),
     );
-    final r = base * (.55 + .45 * t.clamp(0, 1));
+    final r = base * (_exhaled + (1 - _exhaled) * t.clamp(0, 1));
     cv.drawCircle(c, r, Paint()..color = color.withValues(alpha: .14));
     cv.drawCircle(
       c,
@@ -276,6 +279,15 @@ class BreathRing extends CustomPainter implements GuideRing {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4
         ..color = color,
+    );
+    // Over the disc, or the expanded disc would hide where the exhale ends.
+    cv.drawCircle(
+      c,
+      base * _exhaled,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = color.withValues(alpha: .45),
     );
   }
 

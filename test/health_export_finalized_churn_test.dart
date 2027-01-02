@@ -88,4 +88,48 @@ void main() {
     expect(writes[days[1]], afterFirst[days[1]]);
     expect(writes[days[2]], afterFirst[days[2]]);
   });
+
+  test('switching sync off mid-pass leaves the remaining days pending',
+      () async {
+    writes.clear();
+    var on = true;
+    final n = await HealthExporter().exportAll(
+      reset: true,
+      onProgress: (_) => on = false,
+      stillEnabled: () => on,
+    );
+    expect(n, 1);
+    expect(writes.keys, [days.first]);
+    expect(await LocalDb.getCursor('health_export_through'), days.first);
+  });
+
+  test('days given up without a grant are exported once it is given', () async {
+    const auth = MethodChannel('openstrap/health_auth');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    var status = 'denied';
+    messenger.setMockMethodCallHandler(
+        auth,
+        (_) async => [
+              {'type': 'resting_hr', 'status': status},
+            ]);
+    addTearDown(() => messenger.setMockMethodCallHandler(auth, null));
+    final exporter = HealthExporter(isApple: true);
+
+    failFirstDay = false;
+    // An unset epoch clears the cursor on the first Apple pass.
+    await LocalDb.setCursor(
+        kHealthSleepExportEpochCursor, kHealthSleepExportEpoch);
+    // Denied while the cursor already sits past every day.
+    await LocalDb.setCursor('health_export_through', days.last);
+    writes.clear();
+    expect(await exporter.exportAll(), 0);
+    status = 'unreadable';
+    expect(await exporter.exportAll(), 0);
+
+    status = 'authorized';
+    expect(await exporter.exportAll(), 3);
+    expect(writes.keys, days);
+    expect(await exporter.exportAll(), 0, reason: 'one replay per grant');
+  });
 }

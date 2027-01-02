@@ -75,7 +75,8 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
      *  are positions (left, middle, right), whichever ring fills them. */
     internal class Slot(
         val key: String,
-        val label: String,
+        /** String resource. */
+        val label: Int,
         val iconRes: Int,
         val dial: Int,
         val cap: Int,
@@ -84,11 +85,11 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
     )
 
     internal open val slots = listOf(
-        Slot("recovery", "RECOVERY", R.drawable.ic_widget_recovery,
+        Slot("recovery", R.string.widget_recovery_label, R.drawable.ic_widget_recovery,
             R.id.dial_recovery, R.id.cap_recovery, R.id.val_recovery, R.id.sub_recovery),
-        Slot("strain", "STRAIN", R.drawable.ic_widget_strain,
+        Slot("strain", R.string.widget_strain_label, R.drawable.ic_widget_strain,
             R.id.dial_strain, R.id.cap_strain, R.id.val_strain, R.id.sub_strain),
-        Slot("sleep", "SLEEP", R.drawable.ic_widget_sleep,
+        Slot("sleep", R.string.widget_sleep_label, R.drawable.ic_widget_sleep,
             R.id.dial_sleep, R.id.cap_sleep, R.id.val_sleep, R.id.sub_sleep),
     )
 
@@ -118,6 +119,7 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
         views.setOnClickPendingIntent(R.id.widget_root, w.openAppIntent(context))
 
+        val text = w.localized(context)
         var gap: Pair<String, String>? = null
 
         for (slot in slots) {
@@ -125,7 +127,8 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
             val accent = accent(slot.key, prefs, pal)
             val tint = r.color(accent, pal)
             views.setImageViewBitmap(slot.dial, dial(context, prefs, slot, r, dialDp, strokeDp, pal, tint))
-            views.setTextViewText(slot.cap, slot.label)
+            val label = text.getString(slot.label)
+            views.setTextViewText(slot.cap, label)
             views.setTextColor(slot.cap, pal.inkMuted)
             // The absence takes the SENTENCE colour rather than the numeral
             // one, because it is a sentence: "No sleep" in full-weight ink
@@ -136,7 +139,7 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
                 views.setTextViewText(slot.sub, sub(prefs, slot, r))
                 views.setTextColor(slot.sub, pal.inkMuted)
             }
-            if (gap == null && r.why.isNotEmpty()) gap = slot.label to r.why
+            if (gap == null && r.why.isNotEmpty()) gap = label to r.why
         }
 
         // The first ring that is missing and said why. One line is what a
@@ -186,11 +189,9 @@ open class OpenStrapWidgetProvider : HomeWidgetProvider() {
         }
 
     private fun buildNoData(context: Context, pal: StrapWidgets.Pal): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_openstrap_nodata)
+        val views = StrapWidgets.noData(context, pal)
         views.setInt(R.id.widget_root, "setBackgroundResource", pal.bgRes)
         views.setOnClickPendingIntent(R.id.widget_root, StrapWidgets.openAppIntent(context))
-        views.setTextColor(R.id.nodata_title, pal.ink)
-        views.setTextColor(R.id.nodata_body, pal.inkMuted)
         return views
     }
 }

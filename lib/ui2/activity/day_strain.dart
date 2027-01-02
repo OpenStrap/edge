@@ -45,9 +45,10 @@ const _lowCoveragePct = 60;
 /// The trace, the score, and everything needed to say what the score is made
 /// of. Every field is nullable: a day the band never saw renders its absence.
 class DayStrainData {
-  /// The local day the curve actually came from. `getDayStrain` falls back to
+  /// The local day the strain actually came from. `getDayStrain` falls back to
   /// the last settled bundle while today is still deriving, so this is read off
-  /// the curve's own timestamps rather than off the label we asked for.
+  /// the curve's own timestamps, or off the payload's `served_day` when there
+  /// is no curve, rather than off the label we asked for.
   final DateTime? day;
 
   /// One slot per minute of [day], null where nothing was recorded. A compacted
@@ -62,6 +63,9 @@ class DayStrainData {
   /// The HR ceiling the pipeline integrated against — `max_hr_used`, the same
   /// number the maths saw.
   final num? maxHrUsed;
+
+  /// Whether [maxHrUsed] is the maximum the user typed, not the age estimate.
+  final bool maxHrEntered;
 
   /// TS-04 — which anchors THIS day's zone bars were binned on: 'karvonen'
   /// (observed ceiling + measured resting HR), 'observed' (measured ceiling
@@ -95,6 +99,7 @@ class DayStrainData {
     this.strain,
     this.zoneMin,
     this.maxHrUsed,
+    this.maxHrEntered = false,
     this.zoneSource,
     this.zoneMaxHr,
     this.zoneLowerBpm,
@@ -170,9 +175,12 @@ class DayStrainData {
           ((e['t'] as num).toInt(), (e['v'] as num).toDouble()),
     ];
 
-    final (day, grid) = gridCurve(pts);
+    final (curveDay, grid) = gridCurve(pts);
+    // A day can carry a strain with no curve (an import, a rescaled old day):
+    // then the repository's own label says which day was served.
+    final day = curveDay ?? DateTime.tryParse('${s['served_day']}');
 
-    // Wear for THE DAY THE CURVE CAME FROM, not the day we asked for — both
+    // Wear for THE DAY THAT WAS SERVED, not the day we asked for — both
     // reads fall back the same way, so asking for the resolved label is what
     // keeps the coverage figure and the trace describing one day.
     //
@@ -200,6 +208,7 @@ class DayStrainData {
       strain: (s['strain'] as num?)?.toDouble(),
       zoneMin: zoneMin,
       maxHrUsed: s['max_hr_used'] as num?,
+      maxHrEntered: s['max_hr_source'] == 'entered',
       zoneSource: s['zone_source'] as String?,
       zoneMaxHr: s['zone_max_hr'] as num?,
       zoneLowerBpm: switch (s['zone_lower_bpm']) {
@@ -472,7 +481,11 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
         [
           l?.dayStrainInputsBase ??
               'How hard your heart worked while awake, by minutes in each heart-rate zone, on a 0–21 scale.',
-          if (max != null)
+          if (max != null && d.maxHrEntered)
+            l?.dayStrainInputsMaxHrEntered(max.round()) ??
+                'Strain uses the maximum heart rate you entered, '
+                    '${max.round()} bpm.'
+          else if (max != null)
             l?.dayStrainInputsMaxHr(max.round()) ??
                 'It assumes a maximum of ${max.round()} bpm, estimated '
                     'from your age, not measured.',
@@ -481,6 +494,7 @@ class _DayStrainDetailState extends DetailState<DayStrainDetail, DayStrainData> 
           // two different ceilings on one screen with nothing saying so is
           // exactly the defect TS-03a removed.
           if (max != null &&
+              !d.maxHrEntered &&
               (d.zoneSource == 'karvonen' || d.zoneSource == 'observed'))
             l?.dayStrainInputsMeasuredCeilingNote ??
                 'The zone bar uses your measured maximum. Strain uses the estimate.',

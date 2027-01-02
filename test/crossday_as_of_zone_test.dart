@@ -18,6 +18,7 @@ import 'package:openstrap_edge/data/db.dart';
 Map<String, dynamic> _day(String date, int onset) => {
       'date': date,
       'rhr': 52,
+      'skin_temp_adc': 3000,
       'rmssd': 60,
       'readiness': 70,
       'onset_sec': onset,
@@ -92,6 +93,19 @@ void main() {
   test('inputs built in this zone rebuild a past day', () async {
     await _putInput(DerivationEngine.crossDayZoneStamp());
     expect(await crossDayAsOf('2026-09-05'), isNotEmpty);
+  });
+
+  test('a past day knows the cycle too', () async {
+    await _putInput(DerivationEngine.crossDayZoneStamp());
+    Future<Object?> luteal() async => ((await crossDayAsOf('2026-09-05'))
+        ['temp_illness'] as Map)['luteal'];
+    expect(await luteal(), isNot(true));
+    final db = await LocalDb.instance;
+    for (final start in ['2026-07-25', '2026-08-22']) {
+      await LocalDb.addCycleLogIfAbsent(db, start, 'start');
+    }
+    expect(await luteal(), isTrue);
+    await db.delete('cycle_log');
   });
 
   test('inputs built in another zone abstain', () async {

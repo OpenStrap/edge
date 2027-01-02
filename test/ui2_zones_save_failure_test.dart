@@ -20,12 +20,19 @@ class _Repo extends LocalRepository {
 class _RefusingApp extends AppState {
   _RefusingApp() : super.forTesting();
   int writes = 0;
+  bool refuse = true;
+  final rederived = <Object?>[];
+
+  @override
+  Future<void> rederiveAfterBodyEdit(Map<String, dynamic>? before) async =>
+      rederived.add(before?['hr_zone_bounds']);
 
   @override
   Future<Map<String, dynamic>> updateProfile(Map<String, dynamic> fields,
       {int? resetGeneration}) async {
     writes++;
-    throw StateError('prefs write refused');
+    if (refuse) throw StateError('prefs write refused');
+    return user = {...?user, ...fields};
   }
 }
 
@@ -73,5 +80,26 @@ void main() {
     // sheet is back, typed values kept
     expect(find.byType(TextField), findsNWidgets(5));
     expect(find.text('160'), findsOneWidget);
+    // in the sheet: a snackbar would sit on the page under it
+    Finder inSheet(String text) => find.descendant(
+        of: find.byType(BottomSheet), matching: find.textContaining(text));
+    expect(inSheet('Could not save. Try again.'), findsOneWidget);
+    expect(app.rederived, isEmpty);
+
+    await t.enterText(find.byType(TextField).at(4), '90');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(app.writes, 1);
+    expect(inSheet('Each zone must start higher'), findsOneWidget);
+    expect(inSheet('Could not save'), findsNothing);
+
+    // The stored days hold zone minutes, so a saved set re-derives them.
+    app.refuse = false;
+    await t.enterText(find.byType(TextField).at(4), '165');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(app.writes, 2);
+    expect(find.byType(TextField), findsNothing);
+    expect(app.rederived, [null]);
   }, timeout: const Timeout(Duration(seconds: 60)));
 }

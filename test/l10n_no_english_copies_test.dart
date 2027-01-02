@@ -72,7 +72,18 @@ final _sameOnPurpose = <String>{
   for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'th', 'zh'])
     '$code:bpUnit',
   'th:bpBandRecovery', // Thai keeps metric names in English
+  // placeholder-only patterns: the smart wake interval and its range-only
+  // variant carry no words of their own (the brand name around them is
+  // localized where the language has one)
+  for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh'])
+    '$code:alarmSmartWakeRange',
+  // the German brand name the feature carries in every German sentence
+  'de:alarmSmartWakeRangeOnly',
   'it:dataExportFormatDb', // spelled the same in Italian
+  // Year wrap: units, and patterns whose words are in the arguments.
+  for (final code in ['de', 'es', 'fr', 'it', 'pt']) '$code:wrapHm',
+  for (final code in ['de', 'es', 'it', 'pt', 'ru']) '$code:wrapLiftBody',
+  'de:wrapYearHead',
 };
 
 Map<String, dynamic> _arb(String code) =>

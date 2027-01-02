@@ -93,6 +93,7 @@ Future<(List<BandEvent>, ReplayBandLink)> _drive(
   OuraAdapter adapter,
   List<List<int>> Function(int writeIndex, List<int> value) reply, {
   bool confirmBatches = true,
+  Duration tick = Duration.zero,
 }) async {
   final link = ReplayBandLink();
   final events = <BandEvent>[];
@@ -106,7 +107,7 @@ Future<(List<BandEvent>, ReplayBandLink)> _drive(
       );
   var served = 0;
   for (var spin = 0; spin < 400 && !done.isCompleted; spin++) {
-    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(tick);
     while (served < link.writes.length) {
       final w = link.writes[served];
       for (final f in reply(served, w.$2)) {
@@ -179,6 +180,84 @@ void main() {
     expect(link.writes.any((w) => w.$2.first == 0x10), isFalse);
     expect(events, isEmpty,
         reason: 'silence must not drive the re-pair remedy');
+  });
+
+  test('one light sensor per five minutes: the one with more beats', () {
+    const ir = [900, 900, 900], green = [900, 900, 900, 900];
+    expect(
+        ouraBeatsOfOneSensor([
+          (0, false, ir), (40, true, green), // green has more
+          (3000, false, ir), (3040, true, ir), // a tie is infrared's
+          (6000, true, ir), // green alone stands
+        ]),
+        [(40, green), (3000, ir), (6000, ir)]);
+  });
+
+  test('an unanswered request for the challenge is made once more', () async {
+    var asked = 0;
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      if (v.first == 0x2f && v[2] == 0x2b) {
+        return ++asked == 1 ? const [] : [_nonceReply];
+      }
+      if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
+      if (v.first == 0x10) return [_summary(0, 0)];
+      return const [];
+    }, tick: const Duration(milliseconds: 1)); // outlasts the reply timeout
+    expect(asked, 2);
+    expect(events.whereType<BandNote>().any((n) => n.key == 'oura_drain_ok'),
+        isTrue);
+  });
+
+  test('a key refused on the second request is still a refused key', () async {
+    var asked = 0;
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      if (v.first == 0x2f && v[2] == 0x2b) {
+        return ++asked == 1 ? const [] : [_nonceReply];
+      }
+      if (v.first == 0x2f && v[2] == 0x2d) {
+        return [_frame(0x2f, _hex('2e01'))];
+      }
+      return const [];
+    }, tick: const Duration(milliseconds: 1));
+    expect(asked, 2);
+    expect(events.whereType<BandNote>().map((n) => n.key),
+        contains('oura_auth_refused'));
+  });
+
+  test('when the late first challenge turns up too, the newer one counts',
+      () async {
+    final late = _frame(0x2f, [0x2c, ...List<int>.filled(15, 7)]);
+    var asked = 0;
+    var proofs = 0;
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      if (v.first == 0x2f && v[2] == 0x2b) {
+        return ++asked == 1 ? const [] : [late, _nonceReply];
+      }
+      // The first proof answers the void challenge.
+      if (v.first == 0x2f && v[2] == 0x2d) {
+        return [++proofs == 1 ? _frame(0x2f, _hex('2e01')) : _authOk];
+      }
+      if (v.first == 0x10) return [_summary(0, 0)];
+      return const [];
+    }, tick: const Duration(milliseconds: 1));
+    expect((asked, proofs), (2, 2));
+    final notes = events.whereType<BandNote>().map((n) => n.key);
+    expect(notes, contains('oura_drain_ok'));
+    expect(notes, isNot(contains('oura_auth_refused')));
+  });
+
+  test('an unanswered proof is not asked for again', () async {
+    var asked = 0;
+    var proofs = 0;
+    await _drive(_adapter(), (i, v) {
+      if (v.first == 0x2f && v[2] == 0x2b) {
+        asked++;
+        return [_nonceReply];
+      }
+      if (v.first == 0x2f && v[2] == 0x2d) proofs++;
+      return const [];
+    }, tick: const Duration(milliseconds: 1));
+    expect((asked, proofs), (1, 1));
   });
 
   test('every event frame reaches raw, decoded or not', () async {
@@ -383,6 +462,20 @@ void main() {
     final notes = events.whereType<BandNote>().toList();
     expect(notes.any((n) => n.key == 'battery' && n.value == 86), isTrue);
     expect(notes.any((n) => n.key == 'battery_mv' && n.value == 4040), isTrue);
+    expect(notes.firstWhere((n) => n.key == 'battery').atSec, 0,
+        reason: 'no clock yet: not passed off as a reading of now');
+  });
+
+  test('battery out of the history carries when the ring read it', () async {
+    final (events, _) = await _drive(_adapter(), (i, v) {
+      final r = ringWithOneBatch(i, v);
+      if (v.first != 0x10 || r.length < 2) return r;
+      return [_event(kOuraEvtTimeSync, 50, _syncBody(1782043215)), ...r];
+    });
+    // Logged 50 deciseconds after the clock record.
+    expect(
+        events.whereType<BandNote>().firstWhere((n) => n.key == 'battery').atSec,
+        1782043220);
   });
 
   test('the checkpoint advances a cursor — it does not authorise a delete',
@@ -443,7 +536,8 @@ void main() {
     // 700, not 701 — the boundary decisecond is read again. Then 701 once the
     // batch came back short, which is what ends the drain.
     expect(cursors, <Object?>[700, 701]);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
+    // The third only checks that nothing is left.
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(3));
     // The cap is on the wire, not left to a default that could drift from the
     // number the advance compares against.
     expect(link.writes.firstWhere((w) => w.$2.first == 0x10).$2[6], 255);
@@ -644,8 +738,8 @@ void main() {
         .whereType<BandNote>()
         .firstWhere((n) => n.key == 'oura_cursor_ds');
     expect(cursor.value, 1101);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(1),
-        reason: 'bytesLeft 0 ends the drain after this batch');
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2),
+        reason: 'bytesLeft 0 is checked once, and a replay is the end');
   });
 
   test('a batch crossing a reboot archives every frame and moves the cursor '
@@ -794,7 +888,7 @@ void main() {
       for (final w in link.writes)
         if (w.$2.first == 0x10) w.$2[2] | (w.$2[3] << 8),
     ];
-    expect(cursors, [700, 701]);
+    expect(cursors, [700, 701, 721]);
     expect(
       events.whereType<BandNote>().any((n) => n.key == 'oura_cursor_stranded'),
       isFalse,
@@ -835,7 +929,7 @@ void main() {
         .where((n) => n.key == 'oura_cursor_ds')
         .map((n) => n.value);
     expect(cursors, [201, 301]);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(3));
   });
 
   test('a summary too short to carry bytes-left still ends the batch', () async {
@@ -850,7 +944,7 @@ void main() {
     });
     expect(events.whereType<SampleBatch>().single.raw, hasLength(1));
     expect(link.logs.any((l) => l.contains('no batch summary')), isFalse);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(1));
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
   });
 
   test('a GetEvent the ring rejects as unsupported ends at once, by name',
@@ -1170,6 +1264,237 @@ void main() {
     });
     expect(events.whereType<SampleBatch>().single.samples.single.tsEpoch,
         t0 + 105);
+  });
+
+  // Ring batches by the cursor they are asked from, then replays.
+  List<List<int>> Function(int, List<int>) ring(
+          Map<int, List<List<int>>> batches) =>
+      (i, v) {
+        if (v.first == 0x2f && v[2] == 0x2b) return [_nonceReply];
+        if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
+        if (v.first != 0x10) return const [];
+        final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
+        return batches[cursor] ?? [_summary(0, 0)];
+      };
+  final temp = _hex('6c0d');
+  List<int> secondsOf(List<BandEvent> events) => [
+        for (final b in events.whereType<SampleBatch>())
+          for (final s in b.samples) s.tsEpoch,
+      ];
+
+  test('"nothing left" is not taken at its word', () async {
+    const t0 = 1782043215;
+    List<List<int>> big(int ds) => [
+          for (var n = 0; n < 40; n++)
+            _event(kOuraEvtTempPeriod, ds + n * 10, temp),
+          _summary(40, 0),
+        ];
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          startCursorDs: 1001,
+          anchor: (1000, t0),
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+        ),
+        ring({1001: big(2000), 2391: big(3000)}));
+    expect(secondsOf(events), hasLength(80));
+    expect(events.whereType<BandNote>().last.key, 'oura_drain_ok');
+  });
+
+
+  test('a ring that writes as it is read does not hold the sync, and one that '
+      'goes silent once all is read is no failure', () async {
+    var ds = 1000;
+    final (events, link) = await _drive(_adapter(), (i, v) {
+      if (v.first != 0x10) return ring({})(i, v);
+      return [_event(kOuraEvtTempPeriod, ds += 10, temp), _summary(1, 0)];
+    });
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(3));
+    expect(events.whereType<BandNote>().last.key, 'oura_drain_ok');
+
+    var asked = 0;
+    final (silent, _) = await _drive(_adapter(), (i, v) {
+      if (v.first != 0x10) return ring({})(i, v);
+      return asked++ > 0
+          ? const []
+          : [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)];
+    }, tick: const Duration(milliseconds: 2));
+    expect(asked, 2, reason: 'it was asked once more');
+    expect(silent.whereType<BandNote>().last.key, 'oura_drain_ok');
+  });
+
+  /// What the ring answers to its first, second, ... history request, and then
+  /// nothing.
+  Future<List<BandEvent>> answers(List<List<List<int>>> batches) async {
+    var asked = 0;
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          anchor: (900, 1782043215),
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+          analysisPollDelay: Duration.zero,
+        ),
+        (i, v) => v.first != 0x10
+            ? ring({})(i, v)
+            : asked < batches.length
+                ? batches[asked++]
+                : const [],
+        tick: const Duration(milliseconds: 2));
+    return events;
+  }
+
+  String lastNote(List<BandEvent> events) =>
+      events.whereType<BandNote>().last.key;
+
+  test('a check that breaks off midway is not a finished sync', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_event(kOuraEvtTempPeriod, 2000, temp)],
+    ]);
+    expect(lastNote(events), 'oura_no_batch_summary');
+  });
+
+  test('a replay does not end the sync while the night is analysed', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0, progress: 50)],
+      [_event(kOuraEvtTempPeriod, 2000, temp), _summary(1, 0)],
+    ]);
+    expect(
+        events
+            .whereType<BandNote>()
+            .where((n) => n.key == 'oura_cursor_ds')
+            .map((n) => n.value),
+        [1001, 2001]);
+  });
+
+  test('bytes left end the check, even with nothing new in the batch', () async {
+    // The next request after that is an ordinary one: silence is a failure.
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_summary(0, 500)],
+    ]);
+    expect(lastNote(events), 'oura_no_batch_summary');
+  });
+
+  test('a large batch during the analysis starts the small ones over',
+      () async {
+    List<List<int>> small(int ds) =>
+        [_event(kOuraEvtTempPeriod, ds, temp), _summary(1, 0)];
+    final events = await answers([
+      small(1000),
+      small(2000),
+      [_event(kOuraEvtTempPeriod, 3000, temp), _summary(40, 0, progress: 50)],
+      small(4000),
+      small(5000),
+      small(6000),
+    ]);
+    expect(
+        events.whereType<BandNote>().where((n) => n.key == 'oura_cursor_ds'),
+        hasLength(6));
+  });
+
+  test('a frame that is not decoded is kept from a replay too', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [
+        _event(kOuraEvtTempPeriod, 1000, temp),
+        _frame(0x60, [1, 2]), // too short to be a record
+        _summary(2, 0),
+      ],
+    ]);
+    expect(events.whereType<SampleBatch>().last.raw, hasLength(2));
+    expect(lastNote(events), 'oura_drain_ok');
+  });
+
+  test('a record with an impossible time is archived and moves nothing',
+      () async {
+    const t0 = 1782043215;
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          startCursorDs: 1001,
+          anchor: (1000, t0),
+          nowSeconds: () => t0 + 600,
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+        ),
+        ring({
+          1001: [
+            _event(kOuraEvtTempPeriod, 2000, temp),
+            // 200 days on, then past any uptime.
+            _event(kOuraEvtTempPeriod, 200 * 864000, temp),
+            _event(kOuraEvtTempPeriod, 0xECAB0000, temp),
+            _summary(3, 0),
+          ],
+        }));
+    final batch = events.whereType<SampleBatch>().first;
+    expect(batch.raw, hasLength(3));
+    expect(batch.samples.single.tsEpoch, t0 + 100);
+    expect(
+        events.whereType<BandNote>().firstWhere(
+            (n) => n.key == 'oura_cursor_ds').value,
+        2001);
+  });
+
+
+  test('a reading after now is not stored by the vendor path either', () async {
+    const t0 = 1782043215;
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          startCursorDs: 1001,
+          anchor: (1000, t0),
+          nowSeconds: () => t0 + 600,
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+        ),
+        ring({
+          1001: [
+            _event(kOuraEvtSpo2, 1000 + 864000, [0, 98, 98]),
+            _summary(1, 0),
+          ],
+        }));
+    expect(events.whereType<VendorScalars>(), isEmpty);
+  });
+
+  test('a sleep page after now is dropped, one before now is not', () async {
+    const t0 = 1782043215;
+    Future<List<BandEvent>> read(int ds) async => (await _drive(
+            OuraAdapter(
+              key: _kKey,
+              startCursorDs: 1001,
+              anchor: (1000, t0),
+              nowSeconds: () => t0 + 600,
+              confirmTimeout: _kFast,
+              replyTimeout: _kFast,
+            ),
+            ring({
+              1001: [
+                _event(kOuraEvtSleepPhaseDetails, ds, hypnogramBody()),
+                _summary(1, 0),
+              ],
+            })))
+        .$1;
+    final future = await read(1000 + 864000);
+    expect(future.whereType<VendorHypnogram>(), isEmpty);
+    expect(future.whereType<VendorScalars>(), isEmpty);
+    expect((await read(1100)).whereType<VendorHypnogram>(), isNotEmpty);
+  });
+
+  test('a ring that has counted for six years is read', () async {
+    const ds = 6 * 365 * 864000;
+    final (events, _) = await _drive(_adapter(), ring({
+      0: [
+        _event(kOuraEvtTempPeriod, ds, temp),
+        _summary(1, 0),
+      ],
+    }));
+    expect(
+        events.whereType<BandNote>().any((n) => n.key == 'oura_cursor_ds'),
+        isTrue);
   });
 
   test('a skip of a clock set whose time_sync also arrived is not reported',
@@ -1536,7 +1861,7 @@ void main() {
         .where((n) => n.key == 'oura_cursor_ds')
         .map((n) => n.value);
     expect(cursors, <Object?>[1301]);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(1));
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
   });
 
   test('a hypnogram no origin ever reaches is dropped, not guessed', () async {

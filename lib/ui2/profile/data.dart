@@ -47,6 +47,7 @@ import '../onboarding/welcome.dart'
         PassphraseCancelled,
         askBackupPassphrase,
         dropPickerCopies,
+        importErrorText,
         runImport;
 import '../screens/home_screen.dart' show dbRebuiltCard, shareRebuiltDb;
 import '../ui2.dart';
@@ -199,7 +200,7 @@ class _DataScreenState extends State<DataScreen> {
       // Closing the passphrase prompt is a decision. "Failed:" over it would
       // report the user's own choice back to them as a fault.
     } catch (e) {
-      _say(l?.dataFailed(e.toString()) ?? 'Failed: $e',
+      _say(l?.dataFailed(importErrorText(e, l)) ?? 'Failed: $e',
           failed: true);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -1122,7 +1123,7 @@ class _DataScreenState extends State<DataScreen> {
                     SetRow(LucideIcons.upload, C.orange,
                         l?.dataImportFile ?? 'Import a file',
                         sub: l?.dataImportFileSub ??
-                            'An OpenStrap backup, a journal CSV, a raw sensor export or a vendor CSV. Days the band already measured are never overwritten',
+                            'A WHOOP export (CSV or ZIP), a NOOP backup or raw CSV, or an OpenStrap backup or database (.db) export. Days the band already measured are never overwritten',
                         onTap: _busy ? null : () => _run(() => _import(app))),
                     // Another tracker's food log (MyNetDiary, MyFitnessPal…)
                     // as a CSV; those apps have no open API to read live.

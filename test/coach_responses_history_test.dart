@@ -293,6 +293,8 @@ void main() {
         {'role': 'user', 'content': 'What did the table show?'},
       ]);
       expect(resumed.transcript.last.text, 'The saved table showed ok.');
+      // send leaves a save running; the folder goes at teardown.
+      await resumed.persist();
     },
   );
 

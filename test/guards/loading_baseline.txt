@@ -65,9 +65,6 @@ unkeyed lib/ui2/screens/circadian_detail.dart _CircadianDetailState._stillness C
 unkeyed lib/ui2/screens/circadian_detail.dart _CircadianDetailState.detail ChartFrame e9e0c3374ed7
 unkeyed lib/ui2/screens/coach_figures.dart CoachFigure._frame ChartFrame 6dc6c3e6980a
 unkeyed lib/ui2/screens/coach_figures.dart CoachFigure._kpis SignalCard 1ce00a5ac5df
-unkeyed lib/ui2/screens/cycle_screen.dart _CycleHistoryState._cycleDayChart ChartFrame 0c6555558531
-unkeyed lib/ui2/screens/cycle_screen.dart _CycleHistoryState._lengths ChartFrame 1a041163371a
-unkeyed lib/ui2/screens/cycle_screen.dart _currentCycleChart ChartFrame 73e29d24ff38
 unkeyed lib/ui2/screens/day_timeline.dart dayGraphCard ChartFrame a1bf56e39272
 unkeyed lib/ui2/screens/health_screen.dart _HealthScreenState._hrvPreview ChartFrame 8a3861acc355
 unkeyed lib/ui2/screens/home_screen.dart _CaptionSpec.build Figure d12e5ba10226
@@ -75,7 +72,6 @@ unkeyed lib/ui2/screens/journal_compose.dart _WeightTrendState._chart ChartFrame
 unkeyed lib/ui2/screens/metric_detail.dart _MetricDetailState._hero ChartFrame c88b0817fa71
 unkeyed lib/ui2/screens/metric_detail.dart _MetricDetailState._hero Figure 3450f7434c78
 unkeyed lib/ui2/screens/nutrition_screen.dart _NutritionScreenState._weekChart ChartFrame 1964cd522246
-unkeyed lib/ui2/screens/readiness_detail.dart _ReadinessDetailState.detail Figure f4caff3e360a
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure 7fc6d1cca050
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure abdd2b104db0
 unkeyed lib/ui2/screens/sleep_detail.dart _Compare.build Figure d37e2cca8794

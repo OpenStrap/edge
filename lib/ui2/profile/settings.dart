@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import '../../l10n/display_text.dart';
 import 'step_calibration.dart';
 import 'voice_cues_screen.dart';
@@ -24,6 +26,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../compute/hr_max.dart' show plausibleMaxHr;
 import '../../compute/profile.dart'
     show plausibleAgeYears, plausibleHeightCm, plausibleWeightKg;
 import '../../data/off_lookup.dart';
@@ -295,6 +298,7 @@ class _MoreSettingsState extends State<MoreSettings>
           a.hrBroadcastBusy,
           a.phoneStepsEnabled,
           a.sleepHmmStagesEnabled,
+          a.sleepStagesV2Enabled,
           a.countRepsEnabled,
           a.telemetryConsent,
           a.healthShareConsent,
@@ -379,6 +383,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onOpenOemAutostart: app.openOemAutostartSettings,
       phoneSteps: app.phoneStepsEnabled,
       sleepHmm: app.sleepHmmStagesEnabled,
+      sleepStagesV2: app.sleepStagesV2Enabled,
       countReps: app.countRepsEnabled,
       showCountReps: !app.isConnected || app.engine.isWhoopLink,
       telemetry: app.telemetryConsent,
@@ -446,6 +451,8 @@ class _MoreSettingsState extends State<MoreSettings>
                       'Allow it in system settings.')));
         }
       },
+      onToggleSleepStagesV2: () =>
+          app.setSleepStagesV2(!app.sleepStagesV2Enabled),
       onToggleSleepHmm: () =>
           app.setSleepHmmStages(!app.sleepHmmStagesEnabled),
       onToggleCountReps: () => app.setCountReps(!app.countRepsEnabled),
@@ -973,6 +980,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
+  final bool sleepStagesV2;
   final bool countReps, showCountReps;
 
   /// The live-workout HR-zone-crossing haptic. Off by default; [zoneAlertZone]
@@ -1053,6 +1061,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleVitalsOnly,
       onTogglePhoneSteps,
       onToggleSleepHmm,
+      onToggleSleepStagesV2,
       onToggleCountReps,
       onToggleTelemetry,
       onToggleBarcodeLookup,
@@ -1088,6 +1097,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onOpenOemAutostart,
     this.phoneSteps = false,
     this.sleepHmm = false,
+    this.sleepStagesV2 = false,
     this.countReps = false,
     this.showCountReps = true,
     this.telemetry = false,
@@ -1128,6 +1138,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleVitalsOnly,
     this.onTogglePhoneSteps,
     this.onToggleSleepHmm,
+    this.onToggleSleepStagesV2,
     this.onToggleCountReps,
     this.onToggleTelemetry,
     this.onToggleBarcodeLookup,
@@ -1397,6 +1408,13 @@ class MoreSettingsView extends StatelessWidget {
                 // sources and calibration, and re-scoring stored days.
                 if (show(SettingsSection.analytics))
                 settingsGroup(c, l?.profileSettingsAnalytics ?? 'Analytics', [
+                  SetRow(LucideIcons.bedDouble, C.indigo,
+                      l?.settingsSleepStagesV2Title ?? 'New sleep stages',
+                      sub: l?.settingsSleepStagesV2Sub ??
+                          'Experimental. Sorts light, deep and REM a new way.',
+                      toggle: sleepStagesV2,
+                      chevron: false,
+                      onTap: onToggleSleepStagesV2),
                   SetRow(LucideIcons.moonStar, C.indigo,
                       l?.settingsSleepHmmRowTitle ??
                           'Experimental sleep staging (HMM)',
@@ -1710,7 +1728,16 @@ class _NotificationSettingsState extends State<NotificationSettings>
 
   Future<void> _apply(NotificationPrefs next) async {
     setState(() => _prefs = next);
+    // Read now: none of this may be skipped because the screen was left while
+    // the save or the reminder pass was still running.
+    final app = context.read<AppState>();
     await next.save();
+    // the water buzz is an in-memory timer, not an OS slot — re-arm it here or
+    // the switch only takes effect at the next launch.
+    await app.armWaterReminder(next);
+    // the low-battery threshold is restored once per process — push the new
+    // value into the alert pipeline or it applies only after a restart.
+    await app.refreshBatteryThreshold(next);
     // Re-run the scheduler so a switch that was just turned off actually
     // cancels what it was standing for, rather than taking effect at some
     // later resume.
@@ -1720,15 +1747,7 @@ class _NotificationSettingsState extends State<NotificationSettings>
     // only AppState can read either. Calling the centre directly cancels what
     // the switch turned off and arms nothing back, so meds stayed silent until
     // the next foreground pass.
-    if (mounted) await context.read<AppState>().refreshAiReminders();
-    // the water buzz is an in-memory timer, not an OS slot — re-arm it here or
-    // the switch only takes effect at the next launch.
-    if (mounted) await context.read<AppState>().armWaterReminder(next);
-    // the low-battery threshold is restored once per process — push the new
-    // value into the alert pipeline or it applies only after a restart.
-    if (mounted) {
-      await context.read<AppState>().refreshBatteryThreshold(next);
-    }
+    await app.refreshAiReminders();
   }
 
   /// The one contextual moment left where prompting is honest: the user is
@@ -1959,7 +1978,7 @@ class NotificationSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.footprints, C.orange,
                         l?.settingsMovementNudgeRowTitle ?? 'Movement nudge',
                         sub: l?.settingsMovementNudgeRowSub ??
-                            'After two hours without moving, or 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected',
+                            'Two hours after the app last picked up movement from your band, or after 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected',
                         toggle: prefs.movementEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
@@ -2221,6 +2240,7 @@ class EditProfile extends StatelessWidget {
     return EditProfileView(
       initial: app.user ?? const {},
       photo: true,
+      liveWeightKg: () => app.user?['weight_kg'] as num?,
       // The app SHOWED lb and EDITED kg: Health converted on the way out, this
       // form did not convert on the way in, so typing back the 172 lb the app
       // had just printed stored 172 kg.
@@ -2289,7 +2309,9 @@ class EditProfile extends StatelessWidget {
           for (final e in merged.entries)
             if (before[e.key] != e.value) e.key: e.value,
         };
+        final previous = app.user;
         await app.updateProfile(changed);
+        unawaited(app.rederiveAfterBodyEdit(previous));
         return (
           l?.settingsImportUpdated(changes.join(', '), storeName) ??
               'Updated ${changes.join(', ')} from $storeName.',
@@ -2302,6 +2324,7 @@ class EditProfile extends StatelessWidget {
         // profile map is a merge, so writing only what is present would keep
         // a stale value alive and score the day against a body that is no
         // longer described.
+        final previous = app.user;
         await app.updateProfile({
           for (final k in const [
             'name',
@@ -2309,9 +2332,11 @@ class EditProfile extends StatelessWidget {
             'age',
             'height_cm',
             'weight_kg',
+            'max_hr',
           ])
             k: fields[k],
         });
+        unawaited(app.rederiveAfterBodyEdit(previous));
         // Awaited: the pop must run while the form still counts as saving, or
         // it asks to discard what was just saved.
         if (c.mounted) await Navigator.of(c).maybePop();
@@ -2338,6 +2363,11 @@ class EditProfileView extends StatefulWidget {
           Function()?
       onImport;
 
+  /// The profile's weight right now. A paired scale can store a weighing while
+  /// the form is open; an untouched weight field saves this, not the value it
+  /// opened with.
+  final num? Function()? liveWeightKg;
+
   /// Show the profile-photo picker. It reads and saves through [AppState],
   /// which the gallery and the golden sweep do not provide.
   final bool photo;
@@ -2348,6 +2378,7 @@ class EditProfileView extends StatefulWidget {
       this.initial = const {},
       this.units,
       this.onImport,
+      this.liveWeightKg,
       this.photo = false});
 
   @override
@@ -2365,6 +2396,8 @@ class _EditProfileViewState extends State<EditProfileView> {
       TextEditingController(text: _u.heightField(widget.initial['height_cm'] as num?));
   late final _weight =
       TextEditingController(text: _u.weightField(widget.initial['weight_kg'] as num?));
+  late final _maxHr =
+      TextEditingController(text: _s(widget.initial['max_hr']));
   late String? _sex = (widget.initial['sex'] as String?)?.toLowerCase();
 
   /// The metric values the height/weight fields were last filled from, so an
@@ -2386,14 +2419,14 @@ class _EditProfileViewState extends State<EditProfileView> {
   /// What the form was last filled from, to tell an edit apart on the way out.
   late final List<String?> _clean;
   List<String?> get _fields =>
-      [_name.text, _age.text, _height.text, _weight.text, _sex];
+      [_name.text, _age.text, _height.text, _weight.text, _sex, _maxHr.text];
   bool get _dirty => !listEquals(_fields, _clean);
 
   @override
   void initState() {
     super.initState();
     _clean = _fields;
-    for (final t in [_name, _age, _height, _weight]) {
+    for (final t in [_name, _age, _height, _weight, _maxHr]) {
       t.addListener(() => setState(() {}));
     }
     if (widget.onImport == null) return;
@@ -2465,6 +2498,7 @@ class _EditProfileViewState extends State<EditProfileView> {
     _age.dispose();
     _height.dispose();
     _weight.dispose();
+    _maxHr.dispose();
     super.dispose();
   }
 
@@ -2482,10 +2516,13 @@ class _EditProfileViewState extends State<EditProfileView> {
     final age = Typed.of(_age.text);
     final height = Typed.of(_height.text);
     final weight = Typed.of(_weight.text);
+    final maxHr = Typed.of(_maxHr.text);
+    final maxHrName = l?.settingsMaxHrFieldName ?? 'Maximum heart rate';
     final bad = [
       if (age.bad) (l?.settingsAgeFieldLabel ?? 'Age'),
       if (height.bad) uiText(context, _u.heightLabel),
       if (weight.bad) uiText(context, _u.weightLabel),
+      if (maxHr.bad) maxHrName,
     ];
     if (bad.isNotEmpty) {
       sayUnreadable(context, bad);
@@ -2499,8 +2536,10 @@ class _EditProfileViewState extends State<EditProfileView> {
         height.value == null
             ? null
             : _u.heightToCmKeeping(_height.text, _shownHeightCm);
-    final weightKg =
-        weight.value == null
+    final live = widget.liveWeightKg;
+    final weightKg = live != null && _weight.text == _clean[3]
+        ? live()?.toDouble()
+        : weight.value == null
             ? null
             : _u.weightToKgKeeping(_weight.text, _shownWeightKg);
     final off = [
@@ -2510,6 +2549,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         uiText(context, _u.heightLabel),
       if (weightKg != null && !plausibleWeightKg(weightKg))
         uiText(context, _u.weightLabel),
+      if (maxHr.value case final m? when !plausibleMaxHr(m)) maxHrName,
     ];
     if (off.isNotEmpty) {
       sayImplausible(context, off);
@@ -2526,6 +2566,7 @@ class _EditProfileViewState extends State<EditProfileView> {
         // Typed in the units on the label, stored in metric.
         'height_cm': heightCm,
         'weight_kg': weightKg,
+        'max_hr': maxHr.value?.round(),
       });
     } catch (e) {
       if (mounted) {
@@ -2644,6 +2685,20 @@ class _EditProfileViewState extends State<EditProfileView> {
                           'unavailable.',
                   icon: LucideIcons.info,
                 ),
+                const SizedBox(height: S.x6),
+                _text(
+                    c,
+                    _maxHr,
+                    l?.settingsMaxHrFieldLabel ?? 'MAXIMUM HEART RATE (BPM)',
+                    TextInputType.number),
+                const SizedBox(height: S.x2),
+                Text(
+                    l?.settingsMaxHrFieldHelp ??
+                        'Only if you know yours, for example from a test. It '
+                            'replaces the estimate from your age in strain, '
+                            'zones, calories and workout detection. Leave it '
+                            'blank to keep the estimate.',
+                    style: F.cap.copyWith(color: p.ink3, height: 1.45)),
                 ],
               ),
             ),

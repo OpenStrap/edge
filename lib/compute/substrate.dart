@@ -447,6 +447,43 @@ class Substrate {
     return present / (b - a);
   }
 
+  /// The minutes (epoch seconds ~/ 60) the wrist was moving in: at least 20%
+  /// of their seconds turned it by more than 5°. Orientation, not |a| - 1 g:
+  /// the band's 1 Hz accel is a fused gravity vector whose length stays near
+  /// 1.03 g while the wrist moves. Seconds [skip] accepts are not looked at.
+  /// Null, not empty, when no second could be judged.
+  ///
+  /// [adjacentOnly] judges a turn only between two seconds in a row, neither
+  /// skipped: a new posture after a gap is not movement in that second.
+  Set<int>? movingMinutes(
+      {required bool Function(int sec) skip, bool adjacentOnly = false}) {
+    const moveDeg = 5.0;
+    const activeFrac = 0.20;
+    final moveSec = <int, int>{};
+    final totSec = <int, int>{};
+    for (var i = 1; i < length; i++) {
+      // A second with no gravity vector contributes to NEITHER count: it has a
+      // z-angle of exactly 0.0°, so counting it as denominator would read as
+      // stillness and the fraction below would be diluted by missing data.
+      if (!accelPresentAt(i) || !accelPresentAt(i - 1)) continue;
+      if (skip(tsSec[i])) continue;
+      if (adjacentOnly &&
+          (tsSec[i] - tsSec[i - 1] > 1 || skip(tsSec[i - 1]))) {
+        continue;
+      }
+      final m = tsSec[i] ~/ 60;
+      totSec[m] = (totSec[m] ?? 0) + 1;
+      final turn = ana.zAngle(ax[i], ay[i], az[i]) -
+          ana.zAngle(ax[i - 1], ay[i - 1], az[i - 1]);
+      if (turn.abs() > moveDeg) moveSec[m] = (moveSec[m] ?? 0) + 1;
+    }
+    if (totSec.isEmpty) return null;
+    return {
+      for (final e in moveSec.entries)
+        if (e.value / totSec[e.key]! >= activeFrac) e.key,
+    };
+  }
+
   /// 1 Hz HR as doubles (0 = off-skin). Parallel to [tsSec] / [accelSamples].
   List<double> hr1hz() => [for (final h in hr) h.toDouble()];
 
@@ -942,10 +979,14 @@ class CounterDeltas {
   final int sampleCount;
 }
 
+/// [asleepMinutes] (`epochSec ~/ 60`) are the minutes a night scored as sleep:
+/// a tick that can only have fallen in them is an arm moving, not a step, and
+/// is not credited. The same minutes must go to [hardwareStepSpansFromCounter].
 CounterDeltas? counterDeltasFromSubstrate(
   Substrate sub, {
   required int? cumulativeCounterModulus,
   int maxStepsPerSecond = 5,
+  Set<int> asleepMinutes = const {},
 }) {
   final wrap = cumulativeCounterModulus;
   if (wrap == null || wrap <= 0) return null;
@@ -968,7 +1009,7 @@ CounterDeltas? counterDeltasFromSubstrate(
       final delta = _creditedCounterDelta(prev, c, gap, wrap, maxStepsPerSecond);
       if (delta == null) {
         dropped++;
-      } else {
+      } else if (!_allAsleep(asleepMinutes, prevTs, ts)) {
         total += delta;
       }
     }
@@ -994,6 +1035,14 @@ int? _creditedCounterDelta(
   if (delta < 0) delta += wrap; // wrap candidate; a reset overshoots below
   if (delta > budget) return null;
   return delta > 0 ? delta : 0;
+}
+
+/// Whether every second in `(fromTs, toTs]` is in one of [asleepMinutes].
+bool _allAsleep(Set<int> asleepMinutes, int fromTs, int toTs) {
+  for (var k = (fromTs + 1) ~/ 60; k <= toTs ~/ 60; k++) {
+    if (!asleepMinutes.contains(k)) return false;
+  }
+  return true;
 }
 
 /// Counter ticks inside each `[start, end)` window, credited like
@@ -1062,11 +1111,17 @@ List<int?>? counterTicksPerWindow(
 /// so a UTC-hour span would push steps into the wrong local hour.
 /// The spans sum to exactly [hardwareStepsFromCounter]'s total (raw ticks,
 /// before any calibration). Null whenever that is null.
+///
+/// [perMinute] groups by clock minute instead, for the walking-cadence energy
+/// term: an hour's average hides a ten-minute walk.
 List<({int startTs, int endTs, int steps})>? hardwareStepSpansFromCounter(
   Substrate sub, {
   required int? cumulativeCounterModulus,
   int maxStepsPerSecond = 5,
+  Set<int> asleepMinutes = const {},
+  bool perMinute = false,
 }) {
+  int bucketOf(int ts) => perMinute ? ts ~/ 60 : _localHourStart(ts);
   final wrap = cumulativeCounterModulus;
   if (wrap == null || wrap <= 0) return null;
   final out = <({int startTs, int endTs, int steps})>[];
@@ -1081,12 +1136,14 @@ List<({int startTs, int endTs, int steps})>? hardwareStepSpansFromCounter(
     if (prev != null && prevTs != null && ts > prevTs) {
       final delta =
           _creditedCounterDelta(prev, c, ts - prevTs, wrap, maxStepsPerSecond);
-      if (delta != null && delta > 0) {
+      if (delta != null &&
+          delta > 0 &&
+          !_allAsleep(asleepMinutes, prevTs, ts)) {
         final last = out.isEmpty ? null : out.last;
-        final hour = _localHourStart(ts);
+        final bucket = bucketOf(ts);
         if (last != null &&
-            _localHourStart(last.endTs) == hour &&
-            _localHourStart(last.startTs) == hour) {
+            bucketOf(last.endTs) == bucket &&
+            bucketOf(last.startTs) == bucket) {
           out[out.length - 1] =
               (startTs: last.startTs, endTs: ts, steps: last.steps + delta);
         } else {

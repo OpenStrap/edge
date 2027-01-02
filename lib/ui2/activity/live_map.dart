@@ -21,7 +21,7 @@ import '../../l10n/app_localizations.dart';
 import '../charts.dart' show ZoneRows;
 import '../grammar.dart';
 import '../theme.dart';
-import 'tiles.dart' show kTileUserAgent, mapTileFilter;
+import 'tiles.dart' show kTileUserAgent, mapTileFilter, unrollLng;
 
 const _tileUrl =
     'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
@@ -35,20 +35,12 @@ const _maxNativeZoom = 19;
 
 bool _finite(LatLng p) => p.latitude.isFinite && p.longitude.isFinite;
 
-/// A route that crosses the antimeridian has longitudes near both -180 and
-/// 180, which reads as a world-wide extent and a line straight across the map.
-/// For those, western longitudes are moved past 180 so the route is contiguous;
-/// the tile layer repeats horizontally, so the map looks the same. Any other
-/// route is returned unchanged.
+/// [unrollLng] for map points. The tile layer repeats horizontally, so the map
+/// looks the same.
 @visibleForTesting
 LatLng Function(LatLng) unrollDateline(Iterable<LatLng> pts) {
-  var lo = 180.0, hi = -180.0;
-  for (final p in pts) {
-    if (p.longitude < lo) lo = p.longitude;
-    if (p.longitude > hi) hi = p.longitude;
-  }
-  if (hi - lo <= 180) return (p) => p;
-  return (p) => p.longitude < 0 ? LatLng(p.latitude, p.longitude + 360) : p;
+  final f = unrollLng(pts.map((p) => p.longitude));
+  return (p) => LatLng(p.latitude, f(p.longitude));
 }
 
 /// Coordinates, not a [LatLngBounds]: its constructor refuses a longitude past

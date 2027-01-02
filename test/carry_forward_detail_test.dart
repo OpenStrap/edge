@@ -66,6 +66,22 @@ Map<String, dynamic> _storedCompleteRow() {
 }
 
 void main() {
+  test('failed pass recovers detail but never prices a fresh score with old zones', () {
+    final previous = <String, dynamic>{
+      'scalars': {'strain': 0.0, 'trimp_net': 0.0},
+      'strain_basis': {'exercise': 0.0, 'living': 0.0, 'as_of': _t0},
+      'naps': [1],
+    };
+    final next = <String, dynamic>{'scalars': {'strain': 8.0}};
+    expect(DerivationEngine.carryForwardDetail(previous, next), isTrue);
+    expect(next['scalars'], {'strain': 8.0, 'trimp_net': 0.0});
+    expect(next['naps'], previous['naps']);
+    expect(next.containsKey('strain_basis'), isFalse);
+    expect(DerivationEngine.carryForwardDetail(
+      {'strain_basis': previous['strain_basis']}, <String, dynamic>{},
+    ), isFalse, reason: 'an old basis alone cannot count as recovered detail');
+  });
+
   _suggestionsCarryTest();
   test('a failed second half carries a complete row\'s detail forward', () {
     final prev = _storedCompleteRow();
@@ -92,6 +108,13 @@ void main() {
     expect(series['hr_curve'], same(freshHr));
     // And the recovered bundle still serializes for `putDayResult`.
     expect(() => jsonEncode(next), returnsNormally);
+  });
+
+  test('an entered maximum that was cleared is not carried', () {
+    final next = _freshBundle();
+    DerivationEngine.carryForwardDetail(
+        {..._freshBundle(), 'max_hr_source': 'entered'}, next);
+    expect(next.containsKey('max_hr_source'), isFalse);
   });
 
   test('nothing to carry leaves the fresh maps untouched', () {

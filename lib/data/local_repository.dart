@@ -12,10 +12,13 @@
 // run server-side. The screen DATA layer is therefore a clean, localized seam:
 // nothing above this file references HTTP, JWT, or a backend URL anymore.
 
+import '../compute/stress_day.dart' show StressDay, StressNote;
 import '../models/activity_suggestion.dart';
 import '../compute/manual_session.dart' show SessionSpan;
 import '../gps/route_models.dart';
+import 'cycle_store.dart';
 import 'journal_fields.dart';
+import 'year_wrap_rows.dart';
 
 /// The single source of truth for "no step goal configured yet" (8k/day is
 /// the commonly-cited optimal benefit/cost ratio for step count). Both the
@@ -126,15 +129,33 @@ abstract class LocalRepository {
   Future<List<({int startTs, int? minutes})>> workoutStartsForStreak() =>
       throw UnimplementedError('re-layer: workoutStartsForStreak');
 
+  /// What the year wrap adds up for [year].
+  Future<YearWrapRows> yearWrapRows(int year) =>
+      throw UnimplementedError('re-layer: yearWrapRows');
+
   /// Cross-day analytics rollup (illness/anomaly/load/SRI/jetlag/chronotype/
   /// sleep-debt/percentile/glass-box/BRV) — the seam the cross-day screens and
   /// notifications read. Empty map when no rollup has been computed yet.
   Future<Map<String, dynamic>> getInsights() =>
       throw UnimplementedError('re-layer: getInsights');
 
+  /// Daytime stress for the newest [days] calendar days, oldest first. Days the
+  /// strap stored no daytime beats for are left out.
+  Future<List<StressDay>> getDaytimeStress({int days = 1}) =>
+      throw UnimplementedError('re-layer: getDaytimeStress');
+
+  Future<List<StressNote>> getStressNotes({required int days}) =>
+      throw UnimplementedError('re-layer: getStressNotes');
+
+  Future<void> putStressNote(StressNote note) =>
+      throw UnimplementedError('re-layer: putStressNote');
+
   // ── day drill-down detail ────────────────────────────────────────────────────
   Future<Map<String, dynamic>> getDaySleepV2(String date) =>
       throw UnimplementedError('re-layer: getDaySleepV2');
+  /// Today's scored snapshot only. A repository with no planner data must
+  /// never fall back to a prior day's strain detail.
+  Future<Map<String, dynamic>> getStrainPlanner(String date) async => const {};
   Future<Map<String, dynamic>> getDayStrain(String date) =>
       throw UnimplementedError('re-layer: getDayStrain');
 
@@ -395,24 +416,19 @@ abstract class LocalRepository {
       throw UnimplementedError('re-layer: deleteCustomJournalField');
 
   // ── menstrual cycle ────────────────────────────────────────────────────────────
-  Future<Map<String, dynamic>> getCycle() =>
+  Future<CycleRecord> getCycle() =>
       throw UnimplementedError('re-layer: getCycle');
-  Future<void> postCycleLog(
-    String date, {
-    String kind = 'start',
-    String? note,
-  }) => throw UnimplementedError('re-layer: postCycleLog');
-  Future<void> deleteCycleLog(String date) =>
-      throw UnimplementedError('re-layer: deleteCycleLog');
-  Future<void> postCycleSymptoms(
-    String date,
-    List<String> symptoms, {
-    String? note,
-  }) => throw UnimplementedError('re-layer: postCycleSymptoms');
+
+  /// Store what changed between two records of her cycle.
+  Future<void> saveCycle(CycleRecord before, CycleRecord after) =>
+      throw UnimplementedError('re-layer: saveCycle');
+
+  /// A period that started on [date] (the coach). False when it cannot have:
+  /// a future day, or one within or right after a period already logged.
+  Future<bool> logPeriod(String date) =>
+      throw UnimplementedError('re-layer: logPeriod');
   Future<List<String>> toggleCycleSymptom(String date, String symptom) =>
       throw UnimplementedError('re-layer: toggleCycleSymptom');
-  Future<Map<String, List<String>>> getCycleSymptoms() =>
-      throw UnimplementedError('re-layer: getCycleSymptoms');
 
   // ── live HRV spot-check ───────────────────────────────────────────────────────
   /// Was POST /spotcheck (decode collected live RR frames → HRV). The re-layer

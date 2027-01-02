@@ -56,7 +56,7 @@ import 'attach_copy.dart';
 import 'backup_extras.dart';
 import '../models/activity_suggestion.dart';
 import '../compute/accepted_naps.dart';
-import '../compute/nap_edits.dart' show NapEditKind;
+import '../compute/nap_edits.dart' show NapEdit, NapEditKind;
 import '../compute/inputs/garmin_inputs.dart' show kHrCadenceSec;
 import '../compute/inputs/raw_inputs.dart' show kRawFamilies;
 import '../compute/manual_session.dart' show sampleSpansSec;
@@ -66,6 +66,7 @@ import 'live_coverage_policy.dart';
 import '../compute/step_calibration_fit.dart';
 import 'step_calibration.dart';
 import '../sync/reset_gate.dart';
+import '../sync/sync_policy.dart' show maxDataEdgeSec;
 import 'hyrox_store.dart';
 import 'triathlon_store.dart';
 import 'med_store.dart';
@@ -74,6 +75,7 @@ import 'nutrition_store.dart';
 import 'observation.dart';
 import 'series_codec.dart';
 import 'substrate_archive.dart';
+import 'year_wrap_rows.dart';
 
 part 'db_input_revisions.dart';
 part 'db_session_ceiling_revisions.dart';
@@ -351,6 +353,7 @@ class LocalDb {
     'med_dose',
     'cycle_log',
     'cycle_symptom',
+    'stress_note',
     'sleep_override',
     'sleep_nap',
     // The alarm schedule the user chose; a rebuild re-arms it like a restore.
@@ -747,7 +750,7 @@ class LocalDb {
   /// pass it: sqflite throws `ArgumentError('onCreate must be null if no
   /// version is specified')` BEFORE opening anything when `onCreate` is given
   /// without `version` (sqflite_common database_mixin.dart).
-  static const int schemaVersion = 66;
+  static const int schemaVersion = 69;
 
   /// In-memory cache identity, advanced after open, wipe or committed import.
   /// It is local to this isolate; no cache survives a process restart.
@@ -852,11 +855,16 @@ class LocalDb {
   /// the band emits across the handshake — never from the link.
   static const String kPrimaryDeviceId = '';
 
-  /// Prefs key holding `[remoteId, wearing, wearing_set_ts]`: an explicit
-  /// wearing choice waiting for the next primary pairing to adopt it. A
+  /// Prefs key holding `[remoteId, wearing, wearing_set_ts]`, repeated once per
+  /// band: a wearing choice waiting for a primary pairing to adopt it. A
   /// forgotten band leaves its own remoteId; a restore onto an install with
   /// no band yet leaves `''`, which whichever band pairs next takes.
   static const String kPendingWornOnPref = 'paired_worn_on';
+
+  /// Prefs key holding `[remoteId, sinceSec]`: the last band paired and when
+  /// it took over from a different one (0 = never replaced one). Survives a
+  /// forget, so re-pairing the same band keeps its charge history.
+  static const String kBandSincePref = 'paired_band_since';
 
   /// The `sync_cursor` name for a per-offloading-device bookmark.
   ///
@@ -1675,6 +1683,19 @@ class LocalDb {
           await _addColumnIfMissing(
               db, 'journal_field_def', 'weekdays', 'INTEGER NOT NULL DEFAULT 0');
         }
+        if (oldV < 67) {
+          // Nullable, no backfill: no earlier session kept its pauses.
+          await _ensureSessionPausesColumn(db);
+        }
+        if (oldV < 68) {
+          // Additive, no backfill: every stored start stays the start of a
+          // period whose end was never said.
+          await _createCycleLog(db);
+          await _createCycleSymptom(db);
+        }
+        if (oldV < 69) {
+          await _createStressNote(db);
+        }
       },
       onOpen: (db) async {
         await _repairOpenSchema(db);
@@ -1757,6 +1778,7 @@ class LocalDb {
     await _createImportedWorkout(db);
     await _createObservation(db);
     await _createCycleSymptom(db);
+    await _createStressNote(db);
     await _ensureSessionSchema(db);
     await _ensureSyncStateSchema(db);
     await _createWorkoutSuggestions(db);
@@ -2249,6 +2271,89 @@ class LocalDb {
         'INTEGER NOT NULL DEFAULT 0',
       );
 
+  // ── STRESS NOTES ───────────────────────────────────────────────────────────
+  /// What the user said about one stressed stretch of a day. Keyed by where
+  /// the stretch starts; `tags_json` holds stable keys, never display text.
+  static Future<void> _createStressNote(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS stress_note (
+        start_sec INTEGER PRIMARY KEY,
+        end_sec INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        mood INTEGER,
+        tags_json TEXT NOT NULL DEFAULT '[]',
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+  }
+
+  /// Save the note on [startSec]..[endSec]; nothing said clears it. A note
+  /// that overlaps the stretch is this same note, its stretch redrawn.
+  static Future<void> putStressNote({
+    required int startSec,
+    required int endSec,
+    required String date,
+    int? mood,
+    List<String> tags = const [],
+  }) async {
+    final db = await instance;
+    await db.transaction((txn) async {
+      await txn.delete('stress_note',
+          where: 'end_sec > ? AND start_sec < ?',
+          whereArgs: [startSec, endSec]);
+      if (mood == null && tags.isEmpty) return;
+      await txn.insert('stress_note', {
+        'start_sec': startSec,
+        'end_sec': endSec,
+        'date': date,
+        'mood': mood,
+        'tags_json': jsonEncode(tags),
+        'updated_at': DateTime.now().millisecondsSinceEpoch,
+      });
+    });
+  }
+
+  static Future<List<Map<String, dynamic>>> stressNotesSince(
+          String date) async =>
+      (await instance).query('stress_note',
+          where: 'date >= ?', whereArgs: [date], orderBy: 'start_sec');
+
+  /// `(day_id, daytime_beats, sleep periods)`, the last two as JSON text, of the
+  /// newest [limit] served days, oldest first. Extracted in SQLite so no whole bundle crosses the channel.
+  static Future<List<(String, String?, String?)>> recentDaytimeBeats(int limit) async {
+    final db = await instance;
+    if (!await hasJson1(db)) {
+      final rows = await db.rawQuery(
+        'SELECT r.day_id, r.payload_json FROM day_result r '
+        '$_servedNewestDaysJoin ORDER BY r.day_id',
+        [limit],
+      );
+      final payloads = [for (final r in rows) r['payload_json']];
+      final beats = await Isolate.run(
+          () => [for (final p in payloads) daytimeBeatsOf(p)]);
+      return [
+        for (var i = 0; i < rows.length; i++)
+          (rows[i]['day_id'] as String, beats[i].$1, beats[i].$2),
+      ];
+    }
+    final rows = await db.rawQuery(
+      'SELECT r.day_id, CASE WHEN json_valid(r.payload_json) THEN '
+      "json_extract(r.payload_json, '\$.daytime_beats') END AS beats, "
+      'CASE WHEN json_valid(r.payload_json) THEN '
+      "json_extract(r.payload_json, '\$.sleep_periods.periods') END AS periods "
+      'FROM day_result r $_servedNewestDaysJoin ORDER BY r.day_id',
+      [limit],
+    );
+    return [
+      for (final r in rows)
+        (
+          r['day_id'] as String,
+          r['beats'] as String?,
+          r['periods'] as String?,
+        ),
+    ];
+  }
+
   // ── MENSTRUAL SYMPTOM LOG ──────────────────────────────────────────────────
   static Future<void> _createCycleSymptom(Database db) async {
     await db.execute('''
@@ -2256,33 +2361,34 @@ class LocalDb {
         date TEXT PRIMARY KEY,
         symptoms_json TEXT NOT NULL,
         note TEXT,
-        updated_at INTEGER
+        updated_at INTEGER,
+        bleeding TEXT
       )
     ''');
+    await _addColumnIfMissing(db, 'cycle_symptom', 'bleeding', 'TEXT');
   }
 
-  /// Upsert the symptom set for [date] (empty list clears the row).
-  static Future<void> putCycleSymptoms(
-    String date,
-    List<String> symptoms, {
-    String? note,
-  }) async {
-    final db = await instance;
-    if (symptoms.isEmpty && (note == null || note.isEmpty)) {
-      await db.delete('cycle_symptom', where: 'date = ?', whereArgs: [date]);
-      return;
-    }
-    await db.insert('cycle_symptom', {
-      'date': date,
-      'symptoms_json': jsonEncode(symptoms),
-      'note': note,
-      'updated_at': DateTime.now().millisecondsSinceEpoch,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  /// Her periods, one row per start (`kind` 'start'). `end_date` only when she
+  /// said when it ended; `after_gap` when a pause or a missed period came
+  /// before it. Imported sheets may also hold 'end' rows.
+  static Future<void> _createCycleLog(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS cycle_log (
+        date TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        note TEXT,
+        end_date TEXT,
+        after_gap INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await _addColumnIfMissing(db, 'cycle_log', 'end_date', 'TEXT');
+    await _addColumnIfMissing(
+        db, 'cycle_log', 'after_gap', 'INTEGER NOT NULL DEFAULT 0');
   }
 
   /// Flip one symptom on [date] against what is STORED, inside one
   /// transaction. The screen used to toggle against its last loaded snapshot
-  /// and hand the whole list to [putCycleSymptoms]; a second chip tapped before
+  /// and hand the whole list to be saved; a second chip tapped before
   /// the reload landed was computed from the same snapshot, and its REPLACE
   /// wiped the first. It also passed no note, so every tap erased the day's
   /// note. Returns the list now stored.
@@ -2294,7 +2400,7 @@ class LocalDb {
     return db.transaction((txn) async {
       final rows = await txn.query(
         'cycle_symptom',
-        columns: ['symptoms_json', 'note'],
+        columns: ['symptoms_json', 'note', 'bleeding'],
         where: 'date = ?',
         whereArgs: [date],
         limit: 1,
@@ -2312,13 +2418,15 @@ class LocalDb {
       }
       final note = row?['note'] as String?;
       now.contains(symptom) ? now.remove(symptom) : now.add(symptom);
-      if (now.isEmpty && (note == null || note.isEmpty)) {
+      final bleeding = row?['bleeding'] as String?;
+      if (now.isEmpty && (note == null || note.isEmpty) && bleeding == null) {
         await txn.delete('cycle_symptom', where: 'date = ?', whereArgs: [date]);
       } else {
         await txn.insert('cycle_symptom', {
           'date': date,
           'symptoms_json': jsonEncode(now),
           'note': note,
+          'bleeding': bleeding,
           'updated_at': DateTime.now().millisecondsSinceEpoch,
         }, conflictAlgorithm: ConflictAlgorithm.replace);
       }
@@ -2326,7 +2434,7 @@ class LocalDb {
     });
   }
 
-  /// All symptom rows (newest first): {date, symptoms_json, note}.
+  /// All symptom rows (newest first): {date, symptoms_json, note, bleeding}.
   static Future<List<Map<String, dynamic>>> cycleSymptoms() async {
     final db = await instance;
     return db.query('cycle_symptom', orderBy: 'date DESC');
@@ -4397,6 +4505,11 @@ class LocalDb {
     );
   }
 
+  /// A number no other `device` row has, or null when [id] has no row.
+  static Future<int?> deviceRowNumber(String id) async => Sqflite.firstIntValue(
+      await (await instance)
+          .rawQuery('SELECT rowid FROM device WHERE id = ?', [id]));
+
   /// One device row, or null when this phone has never seen it.
   static Future<Map<String, Object?>?> deviceRow([
     String id = kPrimaryDeviceId,
@@ -5734,6 +5847,29 @@ class LocalDb {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  static const _heldSuggestion = 'held_suggestion:';
+
+  /// [day] has a workout that may still be going, as of data up to [edgeSec].
+  static Future<void> holdSuggestion(String day, int edgeSec) =>
+      setCursor('$_heldSuggestion$day', '$edgeSec');
+
+  /// Nothing on [day] waits any more, unless a pass with newer data than
+  /// [edgeSec] says so.
+  static Future<void> releaseSuggestion(String day, int edgeSec) async {
+    await (await instance).delete('sync_cursor',
+        where: 'name = ? AND CAST(value AS INTEGER) <= ?',
+        whereArgs: ['$_heldSuggestion$day', edgeSec]);
+  }
+
+  /// The days whose workout suggestion waits for the workout to be over.
+  static Future<Set<String>> heldSuggestionDays() async => {
+        for (final r in await (await instance).query('sync_cursor',
+            columns: ['name'],
+            where: 'name LIKE ?',
+            whereArgs: ['$_heldSuggestion%']))
+          (r['name'] as String).substring(_heldSuggestion.length),
+      };
+
   /// Garmin vendor rows stored before the FIT range checks (a 200 byte in
   /// spo2_avg, a 0 resting_hr); dropped once so the files are rebuilt. Value
   /// only: a day mean skewed by one bad byte but still in range is left, and
@@ -5756,8 +5892,8 @@ class LocalDb {
   /// Drop a sync-cursor row so a later [getCursor] sees it as unset again.
   /// Used when forgetting a device whose cursor must not outlive the row it
   /// was tracking — a re-paired device otherwise inherits stale progress.
-  static Future<void> deleteCursor(String name) async {
-    final db = await instance;
+  static Future<void> deleteCursor(String name, {DatabaseExecutor? txn}) async {
+    final db = txn ?? await instance;
     await db.delete('sync_cursor', where: 'name = ?', whereArgs: [name]);
   }
 
@@ -5984,6 +6120,8 @@ class LocalDb {
     /// path and the one conflict policy. Null on every WHOOP commit, where it
     /// costs exactly one null check.
     List<NeutralSample>? neutrals,
+    /// `SampleBatch.beatSpans`: stretches whose stored beats [neutrals] replace.
+    List<(int, int)> beatSpans = const [],
     // WHOOP MG raw ECG (R16) records recovered by this burst. Same
     // transaction as everything else here — they have no other durable home.
     List<EcgRawPacket>? ecgRawPackets,
@@ -6010,6 +6148,7 @@ class LocalDb {
             extraCursors: extraCursors,
             archives: archives,
             neutrals: neutrals,
+            beatSpans: beatSpans,
             ecgRawPackets: ecgRawPackets,
             onCheckpoint: onCheckpoint,
             deviceFamily: deviceFamily,
@@ -6025,6 +6164,7 @@ class LocalDb {
     Map<String, String>? extraCursors,
     List<ArchiveRecord>? archives,
     List<NeutralSample>? neutrals,
+    List<(int, int)> beatSpans = const [],
     // WHOOP MG raw ECG (R16) records recovered by this burst. Same
     // transaction as everything else here — they have no other durable home.
     List<EcgRawPacket>? ecgRawPackets,
@@ -6237,6 +6377,14 @@ class LocalDb {
         // NEUTRAL ROWS. No flash counter to advance maxCounter from — both
         // current writers (ble_hrs, oura) hard-code counter: 0 and leave a
         // ponytail note saying so; maxCounter stays a WHOOP-only concept.
+        for (final (from, to) in beatSpans) {
+          batch.rawDelete(
+            'DELETE FROM decoded_rr '
+            'WHERE device_id = ? AND ts_ms BETWEEN ? AND ?',
+            [deviceId, from * 1000, to * 1000],
+          );
+          ops++;
+        }
         if (neutrals != null) {
           for (final n in neutrals) {
             ops += _queueNeutralOneHz(
@@ -6816,11 +6964,12 @@ class LocalDb {
       {String? exerciseKey, int? limit}) async {
     final db = await instance;
     return db.rawQuery('''
-      SELECT s.*, COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
+      SELECT s.*, se.body_kg,
+             COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) AS session_ts
       FROM strength_set s
       LEFT JOIN sessions se ON se.id = s.session_id
       WHERE se.status IS NOT 'live'
-        AND s.reps > 0
+        AND (s.reps > 0 OR s.hold_sec > 0)
         AND COALESCE(se.start_ts, NULLIF(s.at_ts, 0)) IS NOT NULL
         ${exerciseKey == null ? '' : 'AND s.exercise_key = ?'}
       ORDER BY session_ts ASC, s.session_id ASC, s.seq ASC
@@ -6843,20 +6992,29 @@ class LocalDb {
     return [for (final r in rows) r['exercise_key'] as String];
   }
 
-  /// Newest-set and heaviest-set candidates per logged exercise, in two
-  /// queries. The caller keeps the first row per key (most reps wins a tie).
+  /// Newest-set and best-set candidates per logged exercise. The best is the
+  /// longest hold where there is one, else the heaviest set. The caller keeps
+  /// the first row per key (most reps wins a tie).
+  /// Sets of the open session are left out: they are not last time's.
   /// No window functions: minSdk 26 can ship SQLite older than 3.25.
   static Future<({
     List<Map<String, Object?>> previous,
     List<Map<String, Object?>> best,
   })> strengthHistoryCandidates() async {
     final db = await instance;
+    const logged = '''
+      WITH logged AS (
+        SELECT s.* FROM strength_set s
+        LEFT JOIN sessions se ON se.id = s.session_id
+        WHERE se.status IS NOT 'live'
+      )''';
     final previous = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(COALESCE(at_ts, 0)) AS newest_at
-        FROM strength_set
+        FROM logged
         GROUP BY exercise_key
       ) newest
         ON newest.exercise_key = s.exercise_key
@@ -6865,11 +7023,12 @@ class LocalDb {
                s.session_id DESC, s.seq DESC
     ''');
     final best = await db.rawQuery('''
+      $logged
       SELECT s.*
-      FROM strength_set s
+      FROM logged s
       JOIN (
         SELECT exercise_key, MAX(load_kg) AS best_load
-        FROM strength_set
+        FROM logged
         WHERE load_kg IS NOT NULL
         GROUP BY exercise_key
       ) heaviest
@@ -6878,7 +7037,22 @@ class LocalDb {
       ORDER BY s.exercise_key ASC, COALESCE(s.reps, 0) DESC,
                COALESCE(s.at_ts, 0) DESC, s.session_id DESC, s.seq DESC
     ''');
-    return (previous: previous, best: best);
+    final holds = await db.rawQuery('''
+      $logged
+      SELECT s.*
+      FROM logged s
+      JOIN (
+        SELECT exercise_key, MAX(hold_sec) AS longest_sec
+        FROM logged
+        WHERE hold_sec > 0
+        GROUP BY exercise_key
+      ) longest
+        ON longest.exercise_key = s.exercise_key
+       AND longest.longest_sec = s.hold_sec
+      ORDER BY s.exercise_key ASC, COALESCE(s.load_kg, 0) DESC,
+               COALESCE(s.at_ts, 0) DESC, s.session_id DESC, s.seq DESC
+    ''');
+    return (previous: previous, best: [...holds, ...best]);
   }
 
   // ── USER-DATA STORE (journal / cycle / workouts / notifications) ────────────
@@ -6910,14 +7084,7 @@ class LocalDb {
     await createHyroxTables(db);
     // Triathlon sessions and their segments, same reasoning.
     await createTriathlonTables(db);
-    // cycle_log — menstrual cycle markers; `kind` is 'start' (cycle start) etc.
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS cycle_log (
-        date TEXT PRIMARY KEY,
-        kind TEXT NOT NULL,
-        note TEXT
-      )
-    ''');
+    await _createCycleLog(db);
     // sessions — manual/live/auto workouts; status 'live'|'done', zone tallies JSON.
     await db.execute('''
       CREATE TABLE IF NOT EXISTS sessions (
@@ -7089,6 +7256,9 @@ class LocalDb {
     await _addColumnIfMissing(db, 'sessions', 'trace_samples', 'INTEGER');
   }
 
+  /// `body_kg` is also kept by strength sessions, for the 1RM of a pull-up or
+  /// dip, see `keepsBodyWeight`.
+  ///
   /// The weight carried on a ruck (v63), and the body weight it was carried
   /// at, both in kg and both typed by the user: `load_kg` on the setup screen,
   /// `body_kg` in the profile, as the setup screen read it when the session
@@ -7108,6 +7278,13 @@ class LocalDb {
   /// has no other way to know one. NULL on every session nobody typed it for.
   static Future<void> _ensureSessionEnteredDistanceColumn(Database db) async {
     await _addColumnIfMissing(db, 'sessions', 'entered_distance_m', 'REAL');
+  }
+
+  /// The pauses of a live session (v67): a JSON list of [startMs, endMs],
+  /// written at stop. Kept whole through a retime, so undoing one finds them
+  /// again. NULL is "not known": no pause, or a session from before this.
+  static Future<void> _ensureSessionPausesColumn(Database db) async {
+    await _addColumnIfMissing(db, 'sessions', 'pauses_json', 'TEXT');
   }
 
   static Future<void> _ensureSessionSchema(Database db) async {
@@ -7167,6 +7344,7 @@ class LocalDb {
     await _ensureSessionTraceColumns(db);
     await _ensureSessionLoadColumns(db);
     await _ensureSessionEnteredDistanceColumn(db);
+    await _ensureSessionPausesColumn(db);
     // Which workout sensors scored a session ([stampSessionSensor]), one row
     // each: a strap serving both heart-rate services can hand the live
     // source from one to the other mid-workout. A side table, not a
@@ -7275,6 +7453,7 @@ class LocalDb {
     await db.execute('''
       CREATE VIEW IF NOT EXISTS v_metric AS
       SELECT date, key, value FROM metric_series
+      WHERE key <> 'spo2' OR (key = 'spo2'${_validSql('spo2')})
     ''');
     // One row per day, common scalars pivoted from metric_series (no JSON path
     // drift; metric_series is the canonical scalar store).
@@ -7439,6 +7618,7 @@ class LocalDb {
       WHERE private = 0
     ''');
     // Rolling personal baselines (json_extract; missing paths return NULL safely).
+    // Stored in milliseconds; the coach is told every timestamp is in seconds.
     await db.execute('''
       CREATE VIEW IF NOT EXISTS v_baselines AS
       SELECT key,
@@ -7448,7 +7628,7 @@ class LocalDb {
              json_extract(payload_json,'\$.delta')           AS delta,
              json_extract(payload_json,'\$.ratio')           AS ratio,
              json_extract(payload_json,'\$.n')               AS n,
-             updated_at
+             updated_at / 1000                               AS updated_at
       FROM baselines
     ''');
     // Locally-generated insight / notification feed.
@@ -9873,12 +10053,21 @@ class LocalDb {
   }) async {
     final db = await instance;
     final rows = await recentBandBatterySamples(limit: lookback);
+    // Every primary band shares one device_id, so an earlier band's rows are
+    // told apart by time only.
+    final since = int.tryParse((await SharedPreferences.getInstance())
+                .getStringList(kBandSincePref)
+                ?.last ??
+            '') ??
+        0;
     final fullCharge = await db.rawQuery(
-      'SELECT MAX(millivolts) AS mv FROM band_battery WHERE charging = 1',
+      'SELECT MAX(millivolts) AS mv FROM band_battery '
+      'WHERE charging = 1 AND ts >= ?',
+      [since],
     );
     final cycleRows = await db.rawQuery(
-      'SELECT COUNT(*) AS n FROM band_events WHERE event_id = ?',
-      [proto.EventId.chargingOn],
+      'SELECT COUNT(*) AS n FROM band_events WHERE event_id = ? AND ts >= ?',
+      [proto.EventId.chargingOn, since],
     );
     final fullChargeMv = (fullCharge.first['mv'] as num?)?.toInt();
     final cycles = (cycleRows.first['n'] as num?)?.toInt() ?? 0;
@@ -10024,6 +10213,7 @@ class LocalDb {
   static Future<int> redriveArchiveOnce({
     Duration budget = const Duration(seconds: 20),
   }) async {
+    final restores = dayRestores;
     Map<String, dynamic> state = {};
     if ((await computeFreshness(kArchiveRedriveKey))?['payload_json']
         case final String j) {
@@ -10068,6 +10258,8 @@ class LocalDb {
           'after_device': d,
         },
       }),
+      // Frames restored meanwhile re-armed the replay: leave that standing.
+      ifRestores: restores,
     );
     return r.recovered;
   }
@@ -11275,12 +11467,20 @@ class LocalDb {
         incoming = jsonDecode(payloadJson);
       } catch (_) {}
       Map<String, dynamic>? bundle;
-      if (source == 'band') {
-        if (old != null) await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+      if (source == 'band' && old != null) {
+        await ActivityStore.preserveLegacyNaps(txn, dayId, old);
+      }
+      // A WHOOP import replaces the whole day too, and one without recordings
+      // never derives again to get a nap the user logged on it back. A day with
+      // no nap edits is stored exactly as imported.
+      final edits = source == 'band' || source == 'whoop_export'
+          ? await ActivityStore.napEdits(txn, dayId)
+          : const <NapEdit>[];
+      if (source == 'band' || edits.isNotEmpty) {
         // Shallow copy: composing replaces top-level keys only, so [incoming]
         // keeps the night window as it arrived.
         bundle = Map<String, dynamic>.from(incoming as Map);
-        composeAcceptedNaps(bundle, await ActivityStore.napEdits(txn, dayId),
+        composeAcceptedNaps(bundle, edits,
             nearbyWindows: await ActivityStore.nextNightWindows(txn, dayId));
         reviewedSeries = {...series, 'nap_min': ((bundle['scalars'] as Map?)?['nap_min'] as num?)?.toDouble()};
       }
@@ -11521,6 +11721,10 @@ class LocalDb {
   /// one is a new one-shot rather than a no-op.
   static const String kStressRescaleKey = 'stress_rescale_v125';
   static const String kStrainRescaleKey = 'strain_rescale_v63';
+
+  /// Which days compute/stress_archive_fill.dart is done with. Cleared by an
+  /// import, which may bring older days.
+  static const String kStressArchiveKey = 'stress_archive_v167';
 
   /// The readiness one (compute/readiness_calibration_backfill.dart).
   static const String kReadinessCalibrationKey = 'readiness_calibration_v125';
@@ -13007,6 +13211,7 @@ class LocalDb {
         await copyRows('cycle_log', where: 'date = ?', whereArgs: [dayId]);
         // deleteDays removes these too, so the export has to carry them.
         await copyRows('cycle_symptom', where: 'date = ?', whereArgs: [dayId]);
+        await copyRows('stress_note', where: 'date = ?', whereArgs: [dayId]);
         await copyRows('workout_suggestions',
             where: 'date = ?', whereArgs: [dayId]);
         await copyRows('sleep_override',
@@ -13394,6 +13599,7 @@ class LocalDb {
       // Day-keyed USER rows. Same class of leak as workout_route: "delete this
       // day" must not leave the user's own logged health data behind.
       await deleteByIn(txn, 'cycle_symptom', 'date', sorted);
+      await deleteByIn(txn, 'stress_note', 'date', sorted);
       await deleteByIn(txn, 'workout_suggestions', 'date', sorted);
       await deleteByIn(txn, 'sleep_override', 'day_id', sorted);
       await deleteByIn(txn, 'sleep_nap', 'day_id', sorted);
@@ -13469,6 +13675,27 @@ class LocalDb {
     });
     _markStoreReplaced();
     return deleted;
+  }
+
+  /// Delete the old files [_openOrRebuild] parked, with their -wal/-shm. Only
+  /// for "delete everything": they hold the same health record [wipeAll] just
+  /// removed. Returns how many could not be deleted; [lastRebuild] stays while
+  /// one is left, because the file it names may still be there.
+  static Future<int> deleteQuarantinedFiles() async {
+    var left = 0;
+    for (final f in Directory(await getDatabasesPath()).listSync()) {
+      if (f is! File ||
+          !p.basename(f.path).startsWith('$dbName.unopenable-')) {
+        continue;
+      }
+      try {
+        await f.delete();
+      } catch (_) {
+        left++;
+      }
+    }
+    if (left == 0) lastRebuild = null;
+    return left;
   }
 
   /// Every table this database owns, for callers that need to reason about the
@@ -13975,6 +14202,7 @@ class LocalDb {
       'med_dose',
       'cycle_log',
       'cycle_symptom',
+      'stress_note',
       'breathing_session',
       // Vendor-computed, typed-in and imported scalars. In the hand-entered
       // block because a third of it IS hand-entered and nothing regenerates
@@ -14085,6 +14313,7 @@ class LocalDb {
     'journal_field_def': (['key'], null),
     'lab_result': (['marker', 'taken_on'], 'updated_at'),
     'cycle_symptom': (['date'], 'updated_at'),
+    'stress_note': (['start_sec'], 'updated_at'),
     'sleep_override': (['day_id'], 'created_at'),
     // A dose slot is re-marked in place (taken, skipped, cleared), so an older
     // backup would flip a dose logged since back to what it said then.
@@ -14093,6 +14322,9 @@ class LocalDb {
     // backup's old schedule would leave every dose logged since at a minute
     // no slot reads, and bring the old reminder back. No edit stamp: local wins.
     'med_def': (['key'], null),
+    // A signal's device order is a SET, rewritten whole by [setSignalPriority]:
+    // a row-by-row merge brings back old ranks or two devices at rank 0.
+    'signal_priority': (['signal'], null),
     // Edited in place from the food log; `update` restamps `updated_at`.
     'food_entry': (['id'], 'updated_at'),
     // Refit from every admissible finalized day, so an older backup's profile
@@ -14104,6 +14336,46 @@ class LocalDb {
     'strength_set': (['session_id'], null),
   };
 
+  /// Adds [src]'s deleted-day windows ([kRedriveExcludedKey]) to this
+  /// database's. A list that cannot be read, on either side, is kept
+  /// unreadable: the replay then waits instead of refilling a deleted day.
+  static Future<void> _mergeRedriveExclusions(
+    Database src,
+    Database db, {
+    required bool tolerant,
+  }) async {
+    if (await _objectType(src, 'compute_freshness') != 'table') return;
+    String theirs;
+    try {
+      final rows = await src.query('compute_freshness',
+          columns: ['payload_json'],
+          where: 'key = ?', whereArgs: [kRedriveExcludedKey], limit: 1);
+      if (rows.isEmpty) return;
+      theirs = '${rows.first['payload_json']}';
+    } on DatabaseException {
+      if (!tolerant) rethrow;
+      theirs = 'unreadable';
+    }
+    final add = _parseWindows(theirs);
+    await db.transaction((txn) async {
+      final rows = await txn.query('compute_freshness',
+          where: 'key = ?', whereArgs: [kRedriveExcludedKey], limit: 1);
+      final ours = rows.isEmpty
+          ? const <(int, int)>[]
+          : _parseWindows(rows.first['payload_json']);
+      if (ours == null) return;
+      await putComputeFreshness(
+        kRedriveExcludedKey,
+        add == null
+            ? theirs
+            : jsonEncode([
+                for (final w in _mergeWindows([...ours, ...add])) [w.$1, w.$2],
+              ]),
+        txn: txn,
+      );
+    });
+  }
+
   /// `raw_archive` out of a backup, whichever layout wrote it: the frame
   /// store of this build, the hex-keyed table of an older one, or both (a
   /// file saved mid-move). Every row is rebuilt through [rawArchiveRow], so a
@@ -14113,7 +14385,10 @@ class LocalDb {
     required Future<void> Function(Transaction) beforePageCommit,
     required void Function() onPageCommitted,
     void Function(int added)? onRowsAdded,
+    bool tolerant = false,
   }) async {
+    // Ahead of the first frame, so no replay can refill a day deleted there.
+    await _mergeRedriveExclusions(src, db, tolerant: tolerant);
     var copied = 0;
     Future<void> pageFrom(String table, String hexSql) async {
       if (await _objectType(src, table) != 'table') return;
@@ -14136,9 +14411,11 @@ class LocalDb {
         await db.transaction((txn) async {
           await beforePageCommit(txn);
           final batch = txn.batch();
+          final reasons = <Object?>[];
           for (final r in page) {
             final hex = r['hex'];
             if (hex is! String) continue;
+            reasons.add(r['reason']);
             batch.insert(
               rawArchiveTable,
               rawArchiveRow(
@@ -14155,9 +14432,21 @@ class LocalDb {
             copied++;
           }
           // An ignored insert (a frame already here) returns no row id.
-          added = (await batch.commit())
-              .where((id) => id is int && id > 0)
-              .length;
+          final ids = await batch.commit();
+          var redrivable = false;
+          for (var i = 0; i < ids.length; i++) {
+            final id = ids[i];
+            if (id is! int || id <= 0) continue;
+            added++;
+            redrivable |= redrivableArchiveReasons.contains(reasons[i]);
+          }
+          // The replay may already be done here. Unfinished rather than
+          // absent, so no day is locked before it has run again.
+          if (redrivable) {
+            _dayRestores++;
+            await putComputeFreshness(
+                kArchiveRedriveKey, jsonEncode({'recovered': 0}), txn: txn);
+          }
         });
         onPageCommitted();
         onRowsAdded?.call(added);
@@ -14475,9 +14764,10 @@ class LocalDb {
       _dayRestores++;
       return x.delete(
         'compute_freshness',
-        where: 'key IN (?, ?, ?, ?, ?)',
+        where: 'key IN (?, ?, ?, ?, ?, ?)',
         whereArgs: const [
           kReencodeCursorKey,
+          kStressArchiveKey,
           kStressRescaleKey,
           kStrainRescaleKey,
           kReadinessCalibrationKey,
@@ -14532,13 +14822,15 @@ class LocalDb {
         // Finalization is one-way: a finalized local race is a record and is
         // never replaced by an import, not even a newer backup's unfinalized
         // copy. Discarded is an explicit local decision and always wins too.
-        if (r['status'] == 'discarded' || r['finalized_at'] != null) {
+        // The exception is a finalized race an interrupted import left without
+        // all its segments: the next import has to be able to finish it.
+        final planned = plannedHyroxSegments(r['plan_json']);
+        final cutOff = planned != null && (haveHyroxSegments[id] ?? 0) < planned;
+        if (r['status'] == 'discarded' ||
+            (r['finalized_at'] != null && !cutOff)) {
           protectedHyrox.add(id);
         }
-        final planned = plannedHyroxSegments(r['plan_json']);
-        if (planned == null || (haveHyroxSegments[id] ?? 0) < planned) {
-          continue; // an interrupted import: let the next one finish it
-        }
+        if (planned == null || cutOff) continue;
         hyroxLastEdit[id] = (r['updated_at'] as num?)?.toInt() ?? 0;
       }
     } on DatabaseException {
@@ -14609,13 +14901,15 @@ class LocalDb {
         final id = '${r['id']}';
         // Same rule as hyrox: finalization is one-way, so a finalized local
         // race is never replaced by an import, however new.
-        if (r['status'] == 'discarded' || r['finalized_at'] != null) {
+        // The exception is a finalized race an interrupted import left without
+        // all its segments: the next import has to be able to finish it.
+        final planned = plannedSegments(r['plan_json']);
+        final cutOff = planned != null && (haveSegments[id] ?? 0) < planned;
+        if (r['status'] == 'discarded' ||
+            (r['finalized_at'] != null && !cutOff)) {
           protectedTriathlons.add(id);
         }
-        final planned = plannedSegments(r['plan_json']);
-        if (planned == null || (haveSegments[id] ?? 0) < planned) {
-          continue; // an interrupted import: let the next one finish it
-        }
+        if (planned == null || cutOff) continue;
         triLastEdit[id] = (r['updated_at'] as num?)?.toInt() ?? 0;
       }
     } on DatabaseException {
@@ -15200,7 +15494,8 @@ class LocalDb {
           srcEdge = Sqflite.firstIntValue(
             await src.rawQuery(
               'SELECT MAX(rec_ts) FROM decoded_onehz '
-              'WHERE rec_ts > 0 AND $kPrimaryBandSourceSql',
+              'WHERE rec_ts > 0 AND rec_ts <= ? AND $kPrimaryBandSourceSql',
+              [maxDataEdgeSec()],
             ),
           );
         } on DatabaseException {
@@ -15223,7 +15518,8 @@ class LocalDb {
             counts[t] = await _mergeRawArchive(src, db,
                 beforePageCommit: beforePageCommit,
                 onPageCommitted: onPageCommitted,
-                onRowsAdded: (n) => addChanged(t, n));
+                onRowsAdded: (n) => addChanged(t, n),
+                tolerant: tolerant);
           } catch (_) {
             if (!tolerant) rethrow;
             counts[t] = 0;
@@ -15831,6 +16127,22 @@ class LocalDb {
                   }
                   if (!haveCoverage.add(coverageKey(row))) continue;
                 }
+                // A note whose stretch was redrawn has another start, so the key
+                // alone does not find it: overlap does. The later edit stays.
+                if (t == 'stress_note') {
+                  const over = 'start_sec != ? AND start_sec < ? AND end_sec > ?';
+                  final span = [
+                    row['start_sec'],
+                    row['end_sec'],
+                    row['start_sec'],
+                  ];
+                  final mine = await txn.query(t,
+                      where: '$over AND updated_at >= ?',
+                      whereArgs: [...span, row['updated_at']],
+                      limit: 1);
+                  if (mine.isNotEmpty) continue;
+                  batch.delete(t, where: over, whereArgs: span);
+                }
                 // A LEGACY export's decoded_rr carries no rec_ts column; derive
                 // it from rr_ts_ms (= rec_ts*1000) so the NOT NULL PK column is
                 // always populated. SQLite storage classes are per VALUE, not per
@@ -16266,6 +16578,7 @@ class LocalDb {
       'journal_field_def',
       'lab_result',
       'lab_marker_def',
+      'stress_note',
       'breathing_session',
       'food_entry',
       'food_def',
@@ -16332,6 +16645,8 @@ class LocalDb {
       // chart half of every session older than the substrate window.
       'trace_json',
       'trace_samples',
+      // Without it the stop's row write throws.
+      'pauses_json',
     ]);
     expect('sync_ledger', syncLedgerCols, [
       'chunk_id',
@@ -17309,13 +17624,13 @@ class LocalDb {
     );
   }
 
-  static Future<void> enqueueDeriveJob({
+  static Future<String> enqueueDeriveJob({
     required String type,
     required String reason,
   }) async {
     final db = await instance;
     final now = DateTime.now().millisecondsSinceEpoch;
-    await db.transaction((txn) async {
+    return db.transaction((txn) async {
       // Only a QUEUED job covers a new request. A running pass may have
       // loaded its substrate before the batch behind this request landed, so
       // it queues behind it and drains when the pass finishes.
@@ -17325,22 +17640,24 @@ class LocalDb {
         where: 'scope = ? AND state = ?',
         whereArgs: ['derive', 'queued'],
       );
-      bool hasType(String t) =>
-          active.any((row) => row['type']?.toString() == t);
-      if (type == 'derive_light') {
-        if (hasType('derive_light') || hasType('derive_heavy')) return;
-      } else if (type == 'derive_heavy') {
-        if (hasType('derive_heavy')) return;
+      for (final row in active) {
+        if (row['type'] == type ||
+            (type == 'derive_light' && row['type'] == 'derive_heavy')) {
+          return row['id'] as String;
+        }
+      }
+      if (type == 'derive_heavy') {
         await txn.delete(
           'compute_jobs',
           where: 'scope = ? AND state = ? AND type = ?',
           whereArgs: ['derive', 'queued', 'derive_light'],
         );
       }
+      final id = 'derive_${type}_${DateTime.now().microsecondsSinceEpoch}';
       await txn.insert('compute_jobs', {
         // Microseconds: the running job this one may queue behind can share
         // its millisecond, and a PK collision would throw.
-        'id': 'derive_${type}_${DateTime.now().microsecondsSinceEpoch}',
+        'id': id,
         'type': type,
         'scope': 'derive',
         'priority': type == 'derive_heavy' ? 200 : 100,
@@ -17355,6 +17672,7 @@ class LocalDb {
         'created_at': now,
         'updated_at': now,
       });
+      return id;
     });
   }
 
@@ -17385,6 +17703,10 @@ class LocalDb {
     });
   }
 
+  // Older schedulers dispatch by type but merge fresh downloads by scope.
+  // A heavy job in its own scope safely repeats the sweep on downgrade.
+  static const rescanScope = 'baseline_rescan';
+
   /// Put a claimed job back on the queue without counting it as an attempt.
   ///
   /// Used when a gate closes DURING acquisition: `_drain()` clears the gate,
@@ -17392,17 +17714,21 @@ class LocalDb {
   /// have started. The job is already marked `running`, so it has to be handed
   /// back explicitly or it sits claimed until the next [recoverComputeJobs].
   /// The attempt increment is undone too — being deferred is not a failure.
-  /// [countAttempt] keeps it, for a pass that ran and failed.
+  /// [countAttempt] keeps it, for a pass that ran and failed. A completed
+  /// sweep awaiting only its rescan cannot cover newly arrived data, so
+  /// [rescanOnly] changes the scope in the same write that reopens the job.
   static Future<void> requeueComputeJob(
     String id, {
     bool countAttempt = false,
+    bool rescanOnly = false,
   }) async {
     final db = await instance;
     await db.rawUpdate(
-      'UPDATE compute_jobs SET state = ?, '
+      'UPDATE compute_jobs SET state = ?, scope = COALESCE(?, scope), '
       'attempts = MAX(attempts - ?, 0), updated_at = ? WHERE id = ?',
       [
         'queued',
+        rescanOnly ? rescanScope : null,
         countAttempt ? 0 : 1,
         DateTime.now().millisecondsSinceEpoch,
         id,
@@ -17412,7 +17738,12 @@ class LocalDb {
 
   static Future<void> completeComputeJob(String id) async {
     final db = await instance;
-    await db.delete('compute_jobs', where: 'id = ?', whereArgs: [id]);
+    final removed = await db.delete(
+      'compute_jobs',
+      where: 'id = ? AND state = ?',
+      whereArgs: [id, 'running'],
+    );
+    if (removed != 1) throw StateError('compute job $id was not retired');
   }
 
   static Future<void> failComputeJob(String id, String error) async {
@@ -17773,6 +18104,13 @@ class LocalDb {
     });
   }
 
+  /// Whether [dayId] has a confirmed, logged or removed activity that its
+  /// stored day result may not carry yet.
+  static Future<bool> activityReviewQueued(String dayId) async =>
+      (await (await instance).query('activity_review_days',
+              where: 'day_id = ?', whereArgs: [dayId]))
+          .isNotEmpty;
+
   static Future<void> finishActivityReviews(Map<String, int> revisions) async {
     final db = await instance;
     await db.transaction((tx) async {
@@ -17981,23 +18319,32 @@ class LocalDb {
   // ── lab results ───────────────────────────────────────────────────────────
 
   /// Upsert one result. Idempotent on (marker, date drawn), so re-entering a
-  /// value corrects it instead of stacking a near-duplicate.
+  /// value corrects it instead of stacking a near-duplicate. [newMarker] is the
+  /// definition of the marker when it is logged for the first time: both rows
+  /// land or neither does.
   static Future<void> putLabResult({
     required String marker,
     required String takenOn,
     required double value,
     required String unit,
     String note = '',
+    Map<String, dynamic>? newMarker,
   }) async {
     final db = await instance;
-    await db.insert('lab_result', {
-      'marker': marker,
-      'taken_on': takenOn,
-      'value': value,
-      'unit': unit,
-      'note': note,
-      'updated_at': DateTime.now().millisecondsSinceEpoch,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      if (newMarker != null) {
+        await txn.insert('lab_marker_def', {...newMarker, 'created_at': now});
+      }
+      await txn.insert('lab_result', {
+        'marker': marker,
+        'taken_on': takenOn,
+        'value': value,
+        'unit': unit,
+        'note': note,
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
   }
 
   static Future<void> deleteLabResult(String marker, String takenOn) async {
@@ -18052,22 +18399,54 @@ class LocalDb {
 
   // ── cycle log I/O ─────────────────────────────────────────────────────────────
 
-  static Future<void> putCycleLog(
-    String date,
-    String kind, {
-    String? note,
-  }) async {
+  /// Save what changed about her periods and her bleeding, all or nothing. Each
+  /// of [periods] replaces the markers in `[from, before)` by `row`, null to
+  /// only take them away. Her notes stay on their dates: a marker with one
+  /// becomes a 'note' row, which a later marker on that date takes over.
+  /// A null in [bleeding] clears that day's.
+  static Future<void> saveCycle(
+    List<({String from, String before, Map<String, Object?>? row})> periods,
+    Map<String, String?> bleeding,
+  ) async {
     final db = await instance;
-    await db.insert('cycle_log', {
-      'date': date,
-      'kind': kind,
-      'note': note,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
-
-  static Future<void> deleteCycleLog(String date) async {
-    final db = await instance;
-    await db.delete('cycle_log', where: 'date = ?', whereArgs: [date]);
+    await db.transaction((txn) async {
+      for (final p in periods) {
+        const inRange = 'date >= ? AND date < ?';
+        await txn.delete('cycle_log',
+            where: "$inRange AND (note IS NULL OR TRIM(note) = '')",
+            whereArgs: [p.from, p.before]);
+        await txn.update(
+            'cycle_log', {'kind': 'note', 'end_date': null, 'after_gap': 0},
+            where: inRange, whereArgs: [p.from, p.before]);
+      }
+      for (final p in periods) {
+        if (p.row case final row?) {
+          final n = await txn.update('cycle_log', row,
+              where: 'date = ?', whereArgs: [row['date']]);
+          if (n == 0) await txn.insert('cycle_log', row);
+        }
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final MapEntry(key: date, value: how) in bleeding.entries) {
+        final n = await txn.update(
+            'cycle_symptom', {'bleeding': how, 'updated_at': now},
+            where: 'date = ?', whereArgs: [date]);
+        if (n == 0 && how != null) {
+          await txn.insert('cycle_symptom', {
+            'date': date,
+            'symptoms_json': '[]',
+            'bleeding': how,
+            'updated_at': now,
+          });
+        }
+        if (how == null) {
+          await txn.delete('cycle_symptom',
+              where: "date = ? AND symptoms_json = '[]' "
+                  "AND (note IS NULL OR note = '')",
+              whereArgs: [date]);
+        }
+      }
+    });
   }
 
   /// Add a cycle marker for [date] unless that date already has one. Inside
@@ -18076,16 +18455,35 @@ class LocalDb {
   /// answer says whether that marker is the same one or a different one, so
   /// the report never calls a different entry "already here".
   static Future<ImportRowFate> addCycleLogIfAbsent(DatabaseExecutor tx,
-      String date, String kind, {String? note}) async {
+      String date, String kind,
+      {String? note, String? end, bool afterGap = false}) async {
     final here = await tx.rawQuery(
-        'SELECT kind, note FROM cycle_log WHERE date = ? LIMIT 1', [date]);
+        'SELECT kind, note, end_date, after_gap FROM cycle_log '
+        'WHERE date = ? LIMIT 1',
+        [date]);
     if (here.isNotEmpty) {
       final h = here.single;
-      return h['kind'] == kind && _sameNote(h['note'], note)
+      if (h['kind'] == 'note' && kind != 'note') {
+        // Only her note is left here: the marker joins it.
+        await tx.update('cycle_log',
+            {'kind': kind, 'end_date': end, 'after_gap': afterGap ? 1 : 0},
+            where: 'date = ?', whereArgs: [date]);
+        return ImportRowFate.added;
+      }
+      return h['kind'] == kind &&
+              _sameNote(h['note'], note) &&
+              h['end_date'] == end &&
+              (h['after_gap'] == 1) == afterGap
           ? ImportRowFate.alreadyHere
           : ImportRowFate.differs;
     }
-    await tx.insert('cycle_log', {'date': date, 'kind': kind, 'note': note});
+    await tx.insert('cycle_log', {
+      'date': date,
+      'kind': kind,
+      'note': note,
+      'end_date': end,
+      'after_gap': afterGap ? 1 : 0,
+    });
     return ImportRowFate.added;
   }
 
@@ -18097,9 +18495,10 @@ class LocalDb {
   /// Add [date]'s symptoms unless that date already has an entry. Same
   /// contract as [addCycleLogIfAbsent]; the symptoms compare as a set.
   static Future<ImportRowFate> addCycleSymptomIfAbsent(DatabaseExecutor tx,
-      String date, List<String> symptoms, {String? note}) async {
+      String date, List<String> symptoms,
+      {String? note, String? bleeding}) async {
     final here = await tx.rawQuery(
-        'SELECT symptoms_json, note FROM cycle_symptom WHERE date = ? LIMIT 1',
+        'SELECT symptoms_json, note, bleeding FROM cycle_symptom WHERE date = ? LIMIT 1',
         [date]);
     if (here.isNotEmpty) {
       final h = here.single;
@@ -18114,13 +18513,15 @@ class LocalDb {
       final same = stored != null &&
           stored.length == symptoms.toSet().length &&
           stored.containsAll(symptoms) &&
-          _sameNote(h['note'], note);
+          _sameNote(h['note'], note) &&
+          h['bleeding'] == bleeding;
       return same ? ImportRowFate.alreadyHere : ImportRowFate.differs;
     }
     await tx.insert('cycle_symptom', {
       'date': date,
       'symptoms_json': jsonEncode(symptoms),
       'note': note,
+      'bleeding': bleeding,
       'updated_at': DateTime.now().millisecondsSinceEpoch,
     });
     return ImportRowFate.added;
@@ -18230,6 +18631,9 @@ class LocalDb {
         whereArgs: [id],
       );
       if (n > 0) {
+        // Cut from the old window too; a re-score writes them again.
+        await tx.delete('workout_split',
+            where: 'session_id = ?', whereArgs: [id]);
         await ActivityStore.supersede(tx, ActivityKind.workout, startTs,
             endTs ?? DateTime.now().millisecondsSinceEpoch ~/ 1000);
       }
@@ -18408,6 +18812,74 @@ class LocalDb {
     return out;
   }
 
+  /// Everything the year wrap adds up for [year], plus the first two weeks of
+  /// the next one. Days a wearable only estimated are left out, as trends do,
+  /// and so are private sessions.
+  static Future<YearWrapRows> yearWrapRows(int year) =>
+      withReadExecutor((db) async {
+        final from = '$year-01-01', to = '${year + 1}-01-14';
+        final fromTs = DateTime(year).millisecondsSinceEpoch ~/ 1000;
+        final toTs = DateTime(year + 1, 1, 15).millisecondsSinceEpoch ~/ 1000;
+        final series = <String, Map<String, double>>{};
+        for (final key in const [
+          'steps', 'tst_min', 'rhr', 'active_min', 'sleep_onset_sec', //
+          'midsleep_sec', 'readiness',
+        ]) {
+          final notOurs = await metricNotOursDates(key, executor: db);
+          series[key] = {
+            for (final r in await metricSeries(key, from: from, executor: db))
+              if ((r['date'] as String).compareTo(to) <= 0 &&
+                  !notOurs.contains(r['date']))
+                r['date'] as String: (r['value'] as num).toDouble(),
+          };
+        }
+        const mine = "se.status IS NOT 'live' AND se.private = 0 "
+            'AND se.start_ts >= ? AND se.start_ts < ?';
+        final span = [fromTs, toTs];
+        final before = await db.rawQuery(
+          "SELECT 1 FROM metric_series WHERE date < ? AND value IS NOT NULL "
+          'AND key IN (\'steps\', \'tst_min\', \'rhr\') '
+          'UNION ALL SELECT 1 FROM sessions WHERE start_ts < ? LIMIT 1',
+          [from, fromTs],
+        );
+        return (
+          hasEarlier: before.isNotEmpty,
+          series: series,
+          sessions: [
+            for (final s in await db.rawQuery(
+                'SELECT se.id, se.start_ts, se.end_ts, se.type, '
+                'se.duration_min, se.entered_distance_m, '
+                '(SELECT SUM(w.meters) FROM workout_split w '
+                'WHERE w.session_id = se.id) AS meters, '
+                'EXISTS (SELECT 1 FROM workout_route r '
+                'WHERE r.session_id = se.id) AS routed '
+                'FROM sessions se WHERE $mine ORDER BY se.start_ts',
+                span))
+              {...s},
+          ],
+          sets: await db.rawQuery(
+              'SELECT s.session_id, s.exercise_key, s.reps, s.load_kg, '
+              's.rest_sec FROM strength_set s '
+              'JOIN sessions se ON se.id = s.session_id '
+              'WHERE $mine ORDER BY se.start_ts, s.seq',
+              span),
+          naps: await db.rawQuery(
+              'SELECT start_ts, end_ts FROM sleep_nap '
+              "WHERE start_ts >= ? AND start_ts < ? AND source IS NOT 'rejected'",
+              span),
+          foods: await db.rawQuery(
+              'SELECT label, date, COUNT(*) AS n FROM food_entry '
+              'WHERE date >= ? AND date <= ? GROUP BY label, date',
+              [from, to]),
+          breathing: await db.rawQuery(
+              // Stored in milliseconds, unlike the rest; served in seconds.
+              'SELECT started_at / 1000 AS started_at, seconds '
+              'FROM breathing_session '
+              'WHERE started_at >= ? AND started_at < ?',
+              [fromTs * 1000, toTs * 1000]),
+        );
+      });
+
   /// TS-03 — the highest heart rate the band has ever OBSERVED on this user,
   /// and the local day it was held on. Null when no day ever produced one.
   ///
@@ -18464,6 +18936,14 @@ class LocalDb {
       orderBy: 'start_ts DESC',
     ), executor: db);
   }
+
+  /// Every session that ended after [fromTs], or has not ended.
+  static Future<List<Map<String, dynamic>>> sessionsEndingAfter(
+          int fromTs) async =>
+      (await instance).query('sessions',
+          columns: ['start_ts', 'end_ts', 'status'],
+          where: 'end_ts > ? OR end_ts IS NULL',
+          whereArgs: [fromTs]);
 
   /// The most-used finished sessions' activity keys, most-used first — rows
   /// of `{'type', 'n', 'last_ts'}` for the activity picker's quick row.
@@ -19435,7 +19915,8 @@ class LocalDb {
     final band = await lastDecodedRecTs();
     if (band != null) return band;
     final newest = (await substrateArchiveStats())['newest_to_ts'];
-    return newest is num ? newest.toInt() : null;
+    // Newest bucket dated ahead of now: no usable edge, so evict nothing.
+    return newest is num && newest <= maxDataEdgeSec() ? newest.toInt() : null;
   }
 
   /// `{buckets, bytes, raw_bytes, oldest_from_ts, newest_to_ts}` of the
@@ -19586,7 +20067,7 @@ class LocalDb {
   }
 
   /// The DATA EDGE — the timestamp (epoch seconds) of the last canonical 1 Hz
-  /// record we've durably stored.
+  /// record we've durably stored, ignoring rows dated past [maxDataEdgeSec].
   static Future<int?> lastDecodedRecTs() async {
     final db = await instance;
     return Sqflite.firstIntValue(
@@ -19604,7 +20085,8 @@ class LocalDb {
         // added when a second admitted source actually exists; splitting it now
         // would be two names for one query.
         'SELECT MAX(rec_ts) FROM decoded_onehz '
-        'WHERE rec_ts > 0 AND $kPrimaryBandSourceSql',
+        'WHERE rec_ts > 0 AND rec_ts <= ? AND $kPrimaryBandSourceSql',
+        [maxDataEdgeSec()],
       ),
     );
   }

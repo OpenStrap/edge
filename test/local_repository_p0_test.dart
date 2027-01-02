@@ -1,11 +1,6 @@
 // Repository-layer P0 regressions, against the REAL LocalRepositoryImpl +
 // LocalDb over sqflite_ffi.
 //
-//  7. getCycle() crashed the whole cycle screen whenever the mean cycle length
-//     came out below the 10-day ovulation floor: `(mean - 14).round().clamp(10,
-//     mean.round())` THROWS ArgumentError when lowerLimit > upperLimit. Two
-//     logged `start` markers 8 days apart is enough (a correction the user
-//     made, or a genuinely short cycle).
 // 10. getRecords() computes only `workouts_tracked` — the one key its only
 //     caller reads. It used to `recentDayResults(3650)` (SELECT r.*, hr_curve
 //     + hypnogram + HRV series for TEN YEARS) and jsonDecode every one on the
@@ -15,7 +10,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/journal_fields.dart';
 import 'package:openstrap_edge/data/local_repository_impl.dart';
@@ -55,188 +49,6 @@ void main() {
     await db.delete('metric_series');
     await db.delete('sessions');
   });
-
-  // ── fix 7 ────────────────────────────────────────────────────────────────
-  test(
-    'getCycle degrades to phase "unknown" on a sub-10-day mean cycle instead '
-    'of throwing ArgumentError out of clamp()',
-    () async {
-      // Two starts 8 days apart → median 8 → clamp(10, 8) used to throw.
-      await LocalDb.putCycleLog('2026-06-01', 'start');
-      await LocalDb.putCycleLog('2026-06-09', 'start');
-
-      final cycle = await repo.getCycle();
-
-      expect(cycle['enabled'], isTrue);
-      expect(cycle['phase'], 'unknown', reason: 'honest, not invented');
-      // Everything that IS knowable still comes back.
-      expect(cycle['median_length'], 8);
-      expect(cycle['predicted_next'], isNotNull);
-      expect(cycle['cycle_day'], isNotNull);
-    },
-  );
-
-  test(
-    'a normal-length cycle gets a real phase once she has declared one',
-    () async {
-      profile['repro_state'] = 'cycling';
-      // Relative to today: a phase is only given inside her longest cycle.
-      final n = DateTime.now();
-      String ago(int d) => dayLabelOf(DateTime(n.year, n.month, n.day - d));
-      await LocalDb.putCycleLog(ago(38), 'start');
-      await LocalDb.putCycleLog(ago(10), 'start'); // 28 days
-
-      final cycle = await repo.getCycle();
-      expect(cycle['median_length'], 28);
-      expect(cycle['phase'], 'follicular');
-    },
-  );
-
-  test(
-    'a last start older than her longest cycle gives no phase',
-    () async {
-      profile['repro_state'] = 'cycling';
-      // Stopped logging ~3 months ago: day 95 used to read "luteal".
-      final n = DateTime.now();
-      String ago(int d) => dayLabelOf(DateTime(n.year, n.month, n.day - d));
-      await LocalDb.putCycleLog(ago(122), 'start');
-      await LocalDb.putCycleLog(ago(94), 'start'); // 28 days
-
-      final cycle = await repo.getCycle();
-      expect(cycle['cycle_day'], 95);
-      expect(cycle['phase'], 'unknown');
-    },
-  );
-
-  test('a start dated in the future is not the last start', () async {
-    profile['repro_state'] = 'cycling';
-    // A mistyped coach date a month ahead used to give cycle day <= 0 and
-    // 'menstrual'.
-    final n = DateTime.now();
-    String ago(int d) => dayLabelOf(DateTime(n.year, n.month, n.day - d));
-    await LocalDb.putCycleLog(ago(38), 'start');
-    await LocalDb.putCycleLog(ago(10), 'start'); // 28 days
-    await LocalDb.putCycleLog(ago(-30), 'start');
-
-    final cycle = await repo.getCycle();
-    expect(cycle['cycle_day'], 11);
-    expect(cycle['median_length'], 28);
-    expect(cycle['phase'], 'follicular');
-  });
-
-  test('exactly 10 days — the clamp boundary — does not throw', () async {
-    profile['repro_state'] = 'cycling';
-    await LocalDb.putCycleLog('2026-06-01', 'start');
-    await LocalDb.putCycleLog('2026-06-11', 'start');
-    final cycle = await repo.getCycle();
-    expect(cycle['median_length'], 10);
-    expect(cycle['phase'], isNotNull);
-  });
-
-  // ── WH-07 ────────────────────────────────────────────────────────────────
-  test(
-    'declared state gates what the screen may say, and UNSET is the quiet one',
-    () async {
-      await LocalDb.putCycleLog('2026-06-01', 'start');
-      await LocalDb.putCycleLog('2026-06-29', 'start');
-
-      // Never declared → no phase. Not "assume she cycles".
-      var cycle = await repo.getCycle();
-      expect(cycle['repro_state'], isNull);
-      expect(cycle['phase'], 'unknown');
-      expect(cycle['predicted_next'], isNotNull);
-
-      // No ovulation under hormonal contraception, so no phase — but her own
-      // logged bleeds still predict the next one.
-      profile['repro_state'] = 'contraception';
-      cycle = await repo.getCycle();
-      expect(cycle['phase'], 'unknown');
-      expect(cycle['predicted_next'], isNotNull);
-
-      // Pregnant / postpartum / not cycling: nothing to predict, and the
-      // biometric overlay is all that survives.
-      profile['repro_state'] = 'none';
-      cycle = await repo.getCycle();
-      expect(cycle['phase'], 'unknown');
-      expect(cycle['predicted_next'], isNull);
-      expect(cycle['predicted_from'], isNull);
-      expect(cycle['days_until_next'], isNull);
-      expect(cycle['cycle_day'], isNotNull);
-    },
-  );
-
-  // ── WH-09 ────────────────────────────────────────────────────────────────
-  test('no fertile window is published, ever', () async {
-    await LocalDb.putCycleLog('2026-06-01', 'start');
-    await LocalDb.putCycleLog('2026-06-29', 'start');
-    await LocalDb.putCycleLog('2026-07-27', 'start');
-    final cycle = await repo.getCycle();
-    expect(cycle.containsKey('fertile_start'), isFalse);
-    expect(cycle.containsKey('fertile_end'), isFalse);
-  });
-
-  test(
-    'the prediction is a MEDIAN-gap range whose width is her own MAD, and it '
-    'has no width at all from a single gap',
-    () async {
-      // One gap: a point, no band — a single gap has no spread to state.
-      await LocalDb.putCycleLog('2026-06-01', 'start');
-      await LocalDb.putCycleLog('2026-06-29', 'start');
-      var cycle = await repo.getCycle();
-      expect(cycle['gap_n'], 1);
-      expect(cycle['predicted_from'], isNull);
-      expect(cycle['predicted_to'], isNull);
-
-      // Gaps 28, 21, 35 → median 28, MAD 7. The mean would also be 28 here;
-      // the width is the point, and ±7 days is what her own log supports.
-      await LocalDb.putCycleLog('2026-07-20', 'start'); // +21
-      await LocalDb.putCycleLog('2026-08-24', 'start'); // +35
-      cycle = await repo.getCycle();
-      expect(cycle['gap_n'], 3);
-      expect(cycle['median_length'], 28);
-      expect(cycle['predicted_next'], '2026-09-21');
-      expect(cycle['predicted_from'], '2026-09-14');
-      expect(cycle['predicted_to'], '2026-09-28');
-    },
-  );
-
-  // ── WH-02 ────────────────────────────────────────────────────────────────
-  test(
-    'the overlay numbers every day against the start that PRECEDED it, not '
-    'the last one logged',
-    () async {
-      await LocalDb.putCycleLog('2026-06-01', 'start');
-      await LocalDb.putCycleLog('2026-07-01', 'start');
-      for (final d in ['2026-05-30', '2026-06-05', '2026-07-05']) {
-        await LocalDb.putDayResult(
-          dayId: d,
-          algoVersion: 41,
-          payloadJson: '{"scalars":{"rhr":52.0}}',
-          windowJson: '{}',
-        );
-      }
-
-      final overlay = (await repo.getCycle())['overlay'] as List;
-      final byDate = {
-        for (final o in overlay) (o as Map)['date']: o,
-      };
-
-      // Day 5 of the FIRST cycle. Counted off the last start it would have
-      // been day −25; counted off the last start with the old code it came
-      // back as a day past the cycle's own length and the screen could only
-      // ever draw one series.
-      expect(byDate['2026-06-05']!['cycle_index'], 0);
-      expect(byDate['2026-06-05']!['cycle_day'], 5);
-      // Day 5 of the SECOND. Same day number, different cycle — which is the
-      // comparison the whole feature exists to make.
-      expect(byDate['2026-07-05']!['cycle_index'], 1);
-      expect(byDate['2026-07-05']!['cycle_day'], 5);
-      // Before she ever logged a start there is no cycle to be on day N of.
-      // Absent, not day 0 and not a negative day.
-      expect(byDate['2026-05-30']!.containsKey('cycle_day'), isFalse);
-      expect(byDate['2026-05-30']!.containsKey('cycle_index'), isFalse);
-    },
-  );
 
   // ── fix 10 ───────────────────────────────────────────────────────────────
   test(

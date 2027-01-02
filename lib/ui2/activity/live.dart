@@ -459,6 +459,8 @@ class LiveDraft {
         data.remove('pause_auto');
       }
       pausedAt ??= DateTime.now();
+      // Time spent paused was not held, however short the pause.
+      data.remove('hold_from');
     } else if (pausedAt != null) {
       data.remove('pause_auto');
       final now = DateTime.now();
@@ -1349,6 +1351,14 @@ Widget? _routeIssueCard(
         onFix: onFix,
         icon: LucideIcons.mapPin,
       ),
+    GpsPermissionStatus.approximate => StatusCard(
+        l?.activityLiveNoRouteApproximateTitle ??
+            'No route: precise location is off',
+        '',
+        fix: l?.activityLiveOpenSettings ?? 'Open Settings',
+        onFix: onFix,
+        icon: LucideIcons.mapPin,
+      ),
     // `granted` cannot reach here: it is never stored as an issue.
     _ => StatusCard(
         l?.activityLiveNoRouteFailedTitle ?? 'No route: location failed',
@@ -1374,18 +1384,24 @@ int? _kcal(Activity a, LiveFeed feed, double? weightKg, int elapsed) =>
 /// something like 1000 min/km, which [UnitsController.formatPace] refuses by
 /// returning null. A stat that has no value is not drawn.
 List<Widget> _distanceStats(BuildContext ctx, P p, LiveFeed f, Activity a,
-    double? weightKg, int elapsed) {
+    double? weightKg, int elapsed, LiveSplitView sp) {
   final u = unitsOf(ctx);
-  final km = f.distanceKm;
+  // A recorder with no accepted fix reads 0: not measured yet, so not drawn.
+  final km = f.distanceKm == 0 && f.points.length < 2 ? null : f.distanceKm;
   final meters = km == null ? null : km * 1000;
   final value = meters == null
       ? null
       : (u == null ? meters / 1000 : u.distanceValue(meters));
   final unit = u?.distanceUnit ?? 'km';
-  final pacePerUnit = (meters == null || meters <= 0)
+  // [elapsed] leaves pauses out, so the metres under it must too: the tracker
+  // keeps recording through a pause, the splits drop it.
+  final moving = LiveDraft.current?.pauseSpansMs.isNotEmpty ?? false
+      ? sp.completed.fold(sp.currentMeters, (m, s) => m + s.meters)
+      : meters;
+  final pacePerUnit = (meters == null || moving == null || moving <= 0)
       ? null
       : UnitsController.formatPace(
-          elapsed / (u == null ? meters / 1000 : u.distanceValue(meters)));
+          elapsed / (u == null ? moving / 1000 : u.distanceValue(moving)));
   return [
     statRow(p, [
       if (value != null) (displayFixed(value, 2), unit),
@@ -1562,7 +1578,7 @@ ActivityResult _baseResult(
       private: private,
       // What the setup screen was told, and the body weight it was told beside.
       loadKg: (LiveDraft.current?.data['load_kg'] as num?)?.toDouble(),
-      bodyKg: loadCarried.contains(a.name) ? weightKg : null,
+      bodyKg: keepsBodyWeight(a) ? weightKg : null,
       // The AVERAGE, from the per-minute curve. This used to be `feed.hr` —
       // the single instantaneous sample that happened to be on screen when
       // the user pressed stop, labelled "Avg HR" on the summary.
@@ -1581,7 +1597,8 @@ ActivityResult _baseResult(
       // same before and after it is stored.
       steps: feed.steps,
       route: feed.route,
-      distanceKm: feed.distanceKm,
+      // A recorder that never held a path measured no distance: absent, not 0.
+      distanceKm: feed.points.length < 2 ? null : feed.distanceKm,
       strength: strength,
       lapSecs: lapSecs,
       poolLengthM: poolLengthM,
@@ -1658,8 +1675,13 @@ class LiveMeasured extends StatelessWidget {
           // session does. Empty for a plain measured session.
           rounds: _intervalPlan == null
               ? const []
-              : IntervalEngine.roundsFromDraft(
-                  LiveDraft.current?.data['interval'])),
+              : (IntervalEngine(
+                      workSec: _intervalPlan!.$1,
+                      restSec: _intervalPlan!.$2,
+                      rounds: _intervalPlan!.$3)
+                    ..restore(LiveDraft.current?.data['interval'],
+                        elapsed: elapsed))
+                  .finished),
       body: (ctx, elapsed) {
         final p = P.of(ctx);
         final l = AppLocalizations.of(ctx);
@@ -1721,7 +1743,7 @@ class LiveMeasured extends StatelessWidget {
           const SizedBox(height: S.x8),
           // The user's own unit system, not km hardcoded. `unitsOf` is null in
           // a golden, and the metric fallback there is what the store holds.
-          ..._distanceStats(ctx, p, f, a, weightKg, elapsed),
+          ..._distanceStats(ctx, p, f, a, weightKg, elapsed, sp),
           const SizedBox(height: S.x8),
           LiveHeart(f),
           ..._liveTiles(ctx, p, f, sp),
@@ -1814,8 +1836,20 @@ class _LiveStrengthState extends State<LiveStrength> {
   final plan = <String>[];
   int index = 0;
 
-  double kg = 40;
+  /// The load on the pad. A bodyweight lift has its own, what is added to the
+  /// body, so a dip never opens on the bench press's kilos, nor the bench on
+  /// the dip belt's.
+  double get kg => _added ? _addedKg : _barKg;
+  set kg(double v) => _added ? _addedKg = v : _barKg = v;
+  double _barKg = 40;
+  double _addedKg = 0;
+  bool get _added => plan.isNotEmpty && isAddedLoad(key);
+
   int reps = 8;
+
+  /// Seconds, for an exercise that is a hold.
+  int hold = 30;
+
   /// Null until the lifter picks one; a pre-selected default would be stored
   /// on every set as a self-report nobody gave.
   int? rpe;
@@ -1842,12 +1876,21 @@ class _LiveStrengthState extends State<LiveStrength> {
   int? _restEnd;
   int _restTotal = kDefaultRestSec;
 
+  /// When the running hold started (epoch ms), null when none is. Wall time and
+  /// in the draft, for the same reasons as [_restEnd].
+  int? _holdFrom;
+  Timer? _holdTick;
+
+  /// Its seconds so far, a listenable like [restLeft].
+  final held = ValueNotifier<int>(0);
+
   @override
   void initState() {
     super.initState();
     _restore();
     _restoreRest();
     _seedFromHistory();
+    _restoreHold();
     _tellPlan();
   }
 
@@ -1856,6 +1899,8 @@ class _LiveStrengthState extends State<LiveStrength> {
     widget.countReps?.call(null, null);
     _rest?.cancel();
     restLeft.dispose();
+    _holdTick?.cancel();
+    held.dispose();
     _sets.dispose();
     super.dispose();
   }
@@ -1909,7 +1954,7 @@ class _LiveStrengthState extends State<LiveStrength> {
   void _persist() {
     // Ended elsewhere while a set was being edited: finish writes the log, and
     // the draft and row now current are another session's.
-    if (_draft != null && !identical(LiveDraft.current, _draft)) return;
+    if (_draftGone) return;
     LiveDraft.current?.put('sets', loggedSetsToDraft(logged));
     _persistPlan();
     widget.onSets?.call(List.of(logged));
@@ -1946,26 +1991,34 @@ class _LiveStrengthState extends State<LiveStrength> {
       [for (final s in logged) if (s.exerciseKey == key) s];
   StrengthLog get log => StrengthLog(logged);
 
-  /// Open each exercise at what the user did last time. Nothing to go on →
-  /// leave the stepper where it is rather than guessing a load, but take the
-  /// mode from this session's sets, else from the exercise itself, so a first
-  /// push-up after bench does not log the bench load.
+  /// Open each exercise at its newest set of this session, else at what the
+  /// user did last time. Nothing to go on → leave the stepper where it is
+  /// rather than guessing a load, but take the mode from the exercise itself,
+  /// so a first push-up after bench does not log the bench load. A bodyweight
+  /// lift with nothing to go on has nothing added.
   void _seedFromHistory() {
-    _armReps(); // every exercise change comes through here
+    // Every exercise change comes through here.
+    _armReps();
+    _setHold(null);
     if (plan.isEmpty) return;
-    final prev = widget.history[key]?.previous;
+    final here = setsHere;
+    final prev = here.isEmpty ? widget.history[key]?.previous : here.last;
     if (prev == null) {
-      final here = setsHere;
-      final bw = here.isNotEmpty
-          ? here.last.loadKg == null
-          : def?.bodyweight ?? false;
-      if (bw != bodyweight) setState(() => bodyweight = bw);
+      setState(() {
+        bodyweight = def?.bodyweight ?? false;
+        if (_added) kg = 0;
+      });
       return;
     }
     setState(() {
       bodyweight = prev.loadKg == null;
-      kg = prev.loadKg ?? kg;
-      reps = prev.reps;
+      kg = prev.loadKg ?? (_added ? 0 : kg);
+      // A plank from before holds has reps, and they are not seconds.
+      if (prev.isHold) {
+        hold = prev.holdSec!;
+      } else {
+        reps = prev.reps;
+      }
     });
   }
 
@@ -1977,7 +2030,8 @@ class _LiveStrengthState extends State<LiveStrength> {
     // what the timer counted down, the gap is what happened.
     final prior = logged.isEmpty ? null : logged.last.at;
     setState(() {
-      logged.add(LoggedSet(key, reps,
+      logged.add(LoggedSet(key, _isHold ? 0 : reps,
+          holdSec: _isHold ? hold : null,
           loadKg: bodyweight ? null : kg,
           rpe: rpe,
           restSec: prior == null ? null : now.difference(prior).inSeconds,
@@ -1993,6 +2047,76 @@ class _LiveStrengthState extends State<LiveStrength> {
     _setRest(_nowMs + rest * 1000, rest);
     if (liveCueAllowed()) unawaited(VoiceCues.say('rest'));
     _runRest();
+  }
+
+  bool get _isHold => def?.hold ?? false;
+
+  int _heldNow() => _holdFrom == null
+      ? 0
+      : ((_nowMs - _holdFrom!) ~/ 1000).clamp(0, kMaxHoldSec);
+
+  /// Ended elsewhere: the draft now current, if any, is another session's.
+  bool get _draftGone =>
+      _draft != null && !identical(LiveDraft.current, _draft);
+
+  /// A pause took the running hold off the draft, or the session ended, maybe
+  /// between two ticks.
+  bool get _holdLost {
+    final d = LiveDraft.current;
+    return _draftGone || d != null && d.data['hold_from'] != _holdFrom;
+  }
+
+  void _setHold(int? from) {
+    if (from == null && _holdFrom == null) return;
+    _holdTick?.cancel();
+    _holdFrom = from;
+    held.value = _heldNow();
+    if (!_draftGone) LiveDraft.current?.put('hold_from', from);
+    if (from == null) return;
+    _saveHoldEntry();
+    _holdTick = Timer.periodic(Motion.tick, (_) {
+      if (_holdLost) {
+        setState(() => _setHold(null));
+        return;
+      }
+      held.value = _heldNow();
+    });
+  }
+
+  /// The load and effort the running hold will be logged with.
+  void _saveHoldEntry() {
+    if (_draftGone) return;
+    LiveDraft.current?.put('hold_entry', [kg, bodyweight, rpe]);
+  }
+
+  /// A hold still running after the screen was away carries on. One past the
+  /// longest there can be was left behind, not held.
+  void _restoreHold() {
+    final from = LiveDraft.current?.data['hold_from'];
+    if (plan.isEmpty || from is! int || !_isHold) return;
+    if (LiveDraft.current?.data['hold_entry']
+        case [final num load, final bool bw, final int? effort]) {
+      kg = load.toDouble();
+      bodyweight = bw;
+      rpe = effort;
+    }
+    _setHold(from);
+    if (from > _nowMs || held.value >= kMaxHoldSec) _setHold(null);
+  }
+
+  void _startHold() {
+    if (_draftGone) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _setHold(_nowMs));
+  }
+
+  /// Logs what was held. A wrong time is fixed by tapping the logged set.
+  void _stopHold() {
+    final sec = _holdLost ? 0 : _heldNow();
+    setState(() => _setHold(null));
+    if (sec < 1) return; // a double tap, or paused
+    hold = sec;
+    logSet();
   }
 
   /// A rest noticed this long after it ended gets no cue: the moment has gone.
@@ -2043,7 +2167,7 @@ class _LiveStrengthState extends State<LiveStrength> {
       if (!mounted) return;
       // Ended elsewhere while a dialog holds the screen open: the rest is over
       // with it, and says nothing.
-      if (_draft != null && !identical(LiveDraft.current, _draft)) {
+      if (_draftGone) {
         t.cancel();
         return;
       }
@@ -2349,12 +2473,13 @@ class _LiveStrengthState extends State<LiveStrength> {
     final volume = log.volumeKg;
     final sets = log.setCount, reps = log.repCount;
     return [
-      volume == null
-          ? uiText(c, 'Bodyweight')
-          : '${grouped(u?.weightValue(volume) ?? volume)} '
-              '${uiText(c, u?.weightUnit ?? 'kg')}',
+      if (volume != null)
+        '${grouped(u?.weightValue(volume) ?? volume)} '
+            '${uiText(c, u?.weightUnit ?? 'kg')}'
+      else if (logged.every((s) => s.loadKg == null))
+        uiText(c, 'Bodyweight'),
       '$sets ${l?.activitySummarySetUnit(sets) ?? 'sets'}',
-      l?.activityLiveRepsOnly(reps) ?? '$reps reps',
+      if (reps > 0) l?.activityLiveRepsOnly(reps) ?? '$reps reps',
     ].join(' · ');
   }
 
@@ -2522,6 +2647,8 @@ class _LiveStrengthState extends State<LiveStrength> {
   /// The figure moves while it is your turn and holds still while you rest.
   Widget _arena(BuildContext c, P p, LiveShellState shell) {
     final resting = restLeft.value > 0;
+    // The big number: the rest counting down, or a hold counting up.
+    final counting = resting || _holdFrom != null;
     final beside = bigText(c);
     final still = resting || shell.paused || !Motion.enabled(c);
     final figure = KeyedSubtree(
@@ -2543,12 +2670,12 @@ class _LiveStrengthState extends State<LiveStrength> {
         left: S.x3,
         right: S.x3,
         // Clear of the countdown above it, or next to it with large text.
-        top: resting && !beside ? 128 : S.x2,
+        top: counting && !beside ? 128 : S.x2,
         bottom: S.x3,
         child: Align(
           alignment: Alignment.centerRight,
           child: FractionallySizedBox(
-            widthFactor: resting && beside ? .5 : 1,
+            widthFactor: counting && beside ? .5 : 1,
             child: AnimatedOpacity(
               opacity: shell.paused ? .3 : 1,
               duration: motion(c, Motion.slow),
@@ -2557,7 +2684,7 @@ class _LiveStrengthState extends State<LiveStrength> {
           ),
         ),
       ),
-      if (resting)
+      if (counting)
         Positioned.fill(
           left: S.x4,
           right: S.x4,
@@ -2567,14 +2694,26 @@ class _LiveStrengthState extends State<LiveStrength> {
               widthFactor: beside ? .5 : 1,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                // Silent every second; the end of the rest is announced.
-                child: ExcludeSemantics(
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: restLeft,
-                    builder: (_, left, _) => Text(_short(math.max(0, left)),
-                        textScaler: TextScaler.noScaling,
-                        style: F.n120.copyWith(color: p.ink)),
-                  ),
+                // Silent every second; the end of the rest is announced, and
+                // a hold says its time when it is focused.
+                child: ValueListenableBuilder<int>(
+                  valueListenable: resting ? restLeft : held,
+                  builder: (_, left, _) {
+                    final number = ExcludeSemantics(
+                      child: Text(_short(math.max(0, left)),
+                          textScaler: TextScaler.noScaling,
+                          style: F.n120.copyWith(color: p.ink)),
+                    );
+                    return resting
+                        ? number
+                        : _DurationSem(
+                            elapsed: left,
+                            label: AppLocalizations.of(c)
+                                    ?.activityLiveHoldLabel ??
+                                'HOLD',
+                            minutes: '',
+                            child: number);
+                  },
                 ),
               ),
             ),
@@ -2589,14 +2728,23 @@ class _LiveStrengthState extends State<LiveStrength> {
     final u = unitsOf(c);
     final rail = _rail(c, p, u);
     final pad = _SetPad(
-      (kg: kg, bodyweight: bodyweight, reps: reps, rpe: rpe),
+      (
+        kg: kg,
+        bodyweight: bodyweight,
+        reps: reps,
+        hold: _isHold ? hold : null,
+        rpe: rpe,
+      ),
       onChanged: (e) => setState(() {
         kg = e.kg;
         bodyweight = e.bodyweight;
         reps = e.reps;
+        hold = e.hold ?? hold;
         rpe = e.rpe;
+        if (_holdFrom != null) _saveHoldEntry();
       }),
       step: def?.step ?? 2.5,
+      added: _added,
       // A set just logged can still get its effort: tap it.
       showRpe: restLeft.value <= 0,
     );
@@ -2740,7 +2888,7 @@ class _LiveStrengthState extends State<LiveStrength> {
                     if (s.volume case final v?)
                       '${grouped(u?.weightValue(v) ?? v)} '
                           '${uiText(c, u?.weightUnit ?? 'kg')}'
-                    else
+                    else if (s.loadKg == null)
                       uiText(c, 'Bodyweight'),
                     if (s.rpe case final r?)
                       l?.activitySummaryRpeValue(r) ?? 'RPE $r',
@@ -2759,11 +2907,16 @@ class _LiveStrengthState extends State<LiveStrength> {
     );
   }
 
-  String _load(BuildContext c, LoggedSet s, UnitsController? u) =>
-      s.loadKg == null
+  String _load(BuildContext c, LoggedSet s, UnitsController? u) => s.isHold
+      ? [
+          if (s.loadKg != null)
+            '${loadSign(s.exerciseKey)}${_loadText(s.loadKg!, u)}',
+          holdText(c, s.holdSec!),
+        ].join(' × ')
+      : s.loadKg == null
           ? (AppLocalizations.of(c)?.activityLiveRepsOnly(s.reps) ??
               '${s.reps} reps')
-          : '${_loadText(s.loadKg!, u)} × ${s.reps}';
+          : '${loadSign(s.exerciseKey)}${_loadText(s.loadKg!, u)} × ${s.reps}';
 
   Future<void> _editLoggedSet(BuildContext c, LoggedSet target, int n) async {
     final title = '${_name(c)}, '
@@ -2787,13 +2940,18 @@ class _LiveStrengthState extends State<LiveStrength> {
         loadKg: res.loadKg,
         clearLoadKg: res.loadKg == null,
         reps: res.reps,
+        holdSec: res.holdSec,
         rpe: res.rpe,
         clearRpe: res.rpe == null,
       );
       if (latest) {
         kg = res.loadKg ?? kg;
         bodyweight = res.loadKg == null;
-        reps = res.reps;
+        if (res.holdSec case final sec?) {
+          hold = sec;
+        } else {
+          reps = res.reps;
+        }
       }
     });
     _persist();
@@ -2845,9 +3003,32 @@ class _LiveStrengthState extends State<LiveStrength> {
             onTap: () => setState(_clearRest)),
       );
     }
+    if (_holdFrom != null) {
+      return pair(
+        BigButton(l?.actionCancel ?? 'Cancel',
+            color: C.purple,
+            soft: true,
+            height: S.x16,
+            onTap: () => setState(() => _setHold(null))),
+        BigButton(l?.stopwatchStop ?? 'Stop',
+            icon: LucideIcons.square,
+            color: C.purple,
+            height: S.x16,
+            onTap: _stopHold),
+      );
+    }
     final n = setsHere.length + 1;
-    return BigButton(l?.activityLiveLogSetNumber(n) ?? 'Log set $n',
-        color: C.purple, height: S.x16, onTap: logSet);
+    final logIt = BigButton(l?.activityLiveLogSetNumber(n) ?? 'Log set $n',
+        color: C.purple, soft: _isHold, height: S.x16, onTap: logSet);
+    if (!_isHold) return logIt;
+    return pair(
+      logIt,
+      BigButton(l?.stopwatchStart ?? 'Start',
+          icon: LucideIcons.timer,
+          color: C.purple,
+          height: S.x16,
+          onTap: _startHold),
+    );
   }
 
   Future<void> _confirmFinish(BuildContext c, LiveShellState shell) async {
@@ -2911,41 +3092,67 @@ Future<T?> _liveSheet<T>(BuildContext c, WidgetBuilder body) =>
       ),
     );
 
-typedef _Entry = ({double kg, bool bodyweight, int reps, int? rpe});
+/// A set being entered: [hold] seconds where that is set, else [reps].
+typedef _Entry = ({
+  double kg,
+  bool bodyweight,
+  int reps,
+  int? hold,
+  int? rpe,
+});
 
-/// Weight and reps, each with a step down and up, and the effort.
+/// Weight and reps (or seconds held), each with a step down and up, and the effort.
 class _SetPad extends StatelessWidget {
   final _Entry entry;
   final ValueChanged<_Entry> onChanged;
 
   /// Of the exercise, in kg.
   final double step;
+
+  /// The weight comes on top of the body: it starts from nothing, and nothing
+  /// is bodyweight.
+  final bool added;
   final bool showRpe;
   const _SetPad(this.entry,
-      {required this.onChanged, required this.step, this.showRpe = true});
+      {required this.onChanged,
+      required this.step,
+      required this.added,
+      this.showRpe = true});
 
-  void _set({double? kg, bool? bodyweight, int? reps}) => onChanged((
+  void _set({double? kg, bool? bodyweight, int? reps, int? hold}) =>
+      onChanged((
         kg: kg ?? entry.kg,
         bodyweight: bodyweight ?? entry.bodyweight,
         reps: reps ?? entry.reps,
+        hold: hold ?? entry.hold,
         rpe: entry.rpe,
       ));
 
   /// False at the limit, which is said once and ends a held press.
   bool _stepLoad(BuildContext c, UnitsController? u, int way) {
-    // Touching the weight means there is one.
+    // A lift with no step of its own (a leg raise) moves in 2.5 kg once it is
+    // loaded; a zero step would leave the buttons dead.
+    final own = step > 0 ? step : 2.5;
+    final by = u?.loadStepKg(own) ?? own;
     if (entry.bodyweight) {
-      _set(bodyweight: false);
+      if (added && way < 0) {
+        _hint(c, strengthLoadRangeText(c, u));
+        return false;
+      }
+      // Touching the weight means there is one.
+      _set(
+          kg: added && entry.kg == 0 ? stepStrengthLoad(0, by, u) : null,
+          bodyweight: false);
       return false;
     }
-    final next =
-        stepStrengthLoad(entry.kg, way * (u?.loadStepKg(step) ?? step), u);
+    final next = stepStrengthLoad(entry.kg, way * by, u);
     if (way > 0 ? next <= entry.kg : next >= entry.kg) {
       _hint(c, strengthLoadRangeText(c, u));
       return false;
     }
-    _set(kg: next);
-    return true;
+    final none = added && next == 0;
+    _set(kg: next, bodyweight: none);
+    return !none;
   }
 
   bool _stepReps(BuildContext c, int way) {
@@ -2955,6 +3162,18 @@ class _SetPad extends StatelessWidget {
       return false;
     }
     _set(reps: next);
+    return true;
+  }
+
+  /// To the next multiple of five.
+  bool _stepHold(BuildContext c, int now, int way) {
+    final next = (way > 0 ? (now ~/ 5 + 1) * 5 : (now - 1) ~/ 5 * 5)
+        .clamp(1, kMaxHoldSec);
+    if (next == now) {
+      _hint(c, holdRangeText(c));
+      return false;
+    }
+    _set(hold: next);
     return true;
   }
 
@@ -2986,25 +3205,38 @@ class _SetPad extends StatelessWidget {
       ),
     );
     if (typed == null || !c.mounted) return;
-    _set(kg: typed.value, bodyweight: typed.value == null);
+    _set(
+        kg: typed.value,
+        bodyweight: typed.value == null || (added && typed.value == 0));
   }
 
-  Future<void> _typeReps(BuildContext c) async {
+  /// The reps, or the seconds of a hold.
+  Future<void> _typeCount(BuildContext c) async {
+    final hold = entry.hold;
     final typed = await _liveSheet<_Typed>(
       c,
       (s) => _NumberPad(
-        initial: '${entry.reps}',
-        unit: AppLocalizations.of(s)?.activityLiveRepsUnit ?? 'reps',
+        initial: '${hold ?? entry.reps}',
+        unit: hold != null
+            ? holdUnit(s)
+            : AppLocalizations.of(s)?.activityLiveRepsUnit ?? 'reps',
         check: (text) {
           final n = int.tryParse(text);
-          return n == null || n < 1 || n > kMaxStrengthReps
-              ? (value: null, error: uiText(s, 'Must be 1–200 reps'))
+          final max = hold != null ? kMaxHoldSec : kMaxStrengthReps;
+          return n == null || n < 1 || n > max
+              ? (
+                  value: null,
+                  error: hold != null
+                      ? holdRangeText(s)
+                      : uiText(s, 'Must be 1–200 reps')
+                )
               : (value: n.toDouble(), error: null);
         },
       ),
     );
     if (typed == null || !c.mounted) return;
-    _set(reps: typed.value!.round());
+    final n = typed.value!.round();
+    hold != null ? _set(hold: n) : _set(reps: n);
   }
 
   @override
@@ -3019,27 +3251,33 @@ class _SetPad extends StatelessWidget {
       label: l?.activityLiveWeightLabel ?? 'WEIGHT',
       value: entry.bodyweight
           ? (l?.activityLiveBwAbbrev ?? 'BW')
-          : _loadText(entry.kg, u),
+          : '${added ? '+' : ''}${_loadText(entry.kg, u)}',
       unit: entry.bodyweight ? '' : uiText(c, u?.weightUnit ?? 'kg'),
       onType: () => _typeWeight(c, u),
       onStep: (way) => _stepLoad(c, u, way),
     );
-    final reps = _column(
+    final hold = entry.hold;
+    final count = _column(
       c,
       p,
-      label: l?.activityLiveRepsLabel ?? 'REPS',
-      value: '${entry.reps}',
-      unit: l?.activityLiveRepsUnit ?? 'reps',
-      onType: () => _typeReps(c),
-      onStep: (way) => _stepReps(c, way),
+      label: hold != null
+          ? (l?.activityLiveHoldLabel ?? 'HOLD')
+          : (l?.activityLiveRepsLabel ?? 'REPS'),
+      value: '${hold ?? entry.reps}',
+      unit: hold != null
+          ? holdUnit(c)
+          : (l?.activityLiveRepsUnit ?? 'reps'),
+      onType: () => _typeCount(c),
+      onStep: (way) =>
+          hold != null ? _stepHold(c, hold, way) : _stepReps(c, way),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (big) ...[weight, const SizedBox(height: S.x4), reps]
+      if (big) ...[weight, const SizedBox(height: S.x4), count]
       else
         Row(children: [
           Expanded(child: weight),
           const SizedBox(width: S.x3),
-          Expanded(child: reps),
+          Expanded(child: count),
         ]),
       if (showRpe) ...[const SizedBox(height: S.x3), _effort(c, p, l, big)],
     ]);
@@ -3128,6 +3366,7 @@ class _SetPad extends StatelessWidget {
                 kg: entry.kg,
                 bodyweight: entry.bodyweight,
                 reps: entry.reps,
+                hold: entry.hold,
                 rpe: entry.rpe == v ? null : v,
               )),
               child: Container(
@@ -3334,10 +3573,12 @@ class _EditSet extends StatefulWidget {
 }
 
 class _EditSetState extends State<_EditSet> {
+  late final _added = isAddedLoad(widget.set.exerciseKey);
   late _Entry entry = (
-    kg: widget.set.loadKg ?? 40,
+    kg: widget.set.loadKg ?? (_added ? 0 : 40),
     bodyweight: widget.set.loadKg == null,
     reps: widget.set.reps,
+    hold: widget.set.isHold ? widget.set.holdSec : null,
     rpe: widget.set.rpe,
   );
 
@@ -3348,7 +3589,9 @@ class _EditSetState extends State<_EditSet> {
           Text(widget.title, style: F.t2.copyWith(color: P.of(c).ink)),
           const SizedBox(height: S.x4),
           _SetPad(entry,
-              step: widget.step, onChanged: (e) => setState(() => entry = e)),
+              step: widget.step,
+              added: _added,
+              onChanged: (e) => setState(() => entry = e)),
           const SizedBox(height: S.x5),
           Row(children: [
             Expanded(
@@ -3368,6 +3611,7 @@ class _EditSetState extends State<_EditSet> {
                   onTap: () => Navigator.of(c).pop(EditSetResult(
                         loadKg: entry.bodyweight ? null : entry.kg,
                         reps: entry.reps,
+                        holdSec: entry.hold,
                         rpe: entry.rpe,
                       ))),
             ),
@@ -4086,10 +4330,7 @@ class IntervalEngine {
       work = false;
       left = restSec;
     } else {
-      done.add(IntervalRound(workSec, restSec,
-          avgHr: _roundHr.isEmpty
-              ? null
-              : (_roundHr.reduce((x, y) => x + y) / _roundHr.length).round()));
+      done.add(IntervalRound(workSec, restSec, avgHr: _roundAvgHr));
       _roundHr.clear();
       work = true;
       left = workSec;
@@ -4099,6 +4340,30 @@ class IntervalEngine {
     }
     return true;
   }
+
+  /// One timer callback: [tick], after any seconds up to [elapsed] (the session
+  /// clock) that a suspended app never ticked. Those have no reading. Returns
+  /// true when a phase flipped, once however many did.
+  bool advance(int? hr, int? elapsed) {
+    var flipped = false;
+    if (elapsed != null) {
+      while (_at != null && _at! + 1 < elapsed) {
+        if (tick(null)) flipped = true;
+      }
+    }
+    return tick(hr) || flipped;
+  }
+
+  int? get _roundAvgHr => _roundHr.isEmpty
+      ? null
+      : (_roundHr.reduce((x, y) => x + y) / _roundHr.length).round();
+
+  /// The rounds of a session finished right now: [done], plus the current one
+  /// when its work is over, with the rest taken so far.
+  List<IntervalRound> get finished => [
+        ...done,
+        if (!work) IntervalRound(workSec, restSec - left, avgHr: _roundAvgHr),
+      ];
 
   /// Pips to draw: at least [rounds], more once the session has done more.
   int get pips => round > rounds ? round : rounds;
@@ -4115,8 +4380,8 @@ class IntervalEngine {
         ],
       };
 
-  /// The rounds banked so far, decoded from the draft blob. A measured session
-  /// has no engine at result time, so its summary reads them back here.
+  /// The rounds banked so far, decoded from the draft blob. [restore] reads
+  /// them back here.
   static List<IntervalRound> roundsFromDraft(Object? saved) {
     final out = <IntervalRound>[];
     if (saved is! Map) return out;
@@ -4242,14 +4507,13 @@ class _LiveIntervalState extends State<LiveInterval> {
       // The heart-rate sample is skipped too: readings taken while you stand
       // still would drag the round's mean down toward resting.
       if (LiveDraft.current?.pausedAt != null) return;
-      if (_engine.tick(widget.feed?.call().hr)) {
-        _onFlip(_engine, context, widget.buzz, widget.buzzOn);
-      }
+      final flipped =
+          _engine.advance(widget.feed?.call().hr, _host?.elapsedSec);
+      if (flipped) _onFlip(_engine, context, widget.buzz, widget.buzzOn);
       _ticked.value++;
       // Phase flips and every fifth second: a kill replays at most 4 s, and
       // the whole draft is not re-encoded and written on every tick.
-      if (_engine.left % 5 == 0 ||
-          _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
+      if (flipped || _engine.left % 5 == 0) {
         _persist();
       }
     });
@@ -4279,7 +4543,7 @@ class _LiveIntervalState extends State<LiveInterval> {
       result: (elapsed) => _baseResult(widget.a,
           widget.feed?.call() ?? LiveFeed.none, widget.weightKg, elapsed,
           widget.private,
-          rounds: _engine.done),
+          rounds: _engine.finished),
       body: (_, elapsed) => ValueListenableBuilder<int>(
           valueListenable: _ticked,
           builder: (ctx, _, _) {
@@ -4360,7 +4624,7 @@ class _LiveIntervalState extends State<LiveInterval> {
 /// persistence) as the full-screen [LiveInterval], but renders a compact
 /// work/rest card instead of taking over the screen, so the host keeps drawing
 /// its duration, distance, route and HR. Rounds are persisted to the draft and
-/// the host reads them back into its summary via [IntervalEngine.roundsFromDraft].
+/// the host reads them back into its summary via [IntervalEngine.restore].
 class IntervalOverlay extends StatefulWidget {
   final LiveFeedSource? feed;
   final Future<void> Function()? buzz;
@@ -4406,12 +4670,11 @@ class _IntervalOverlayState extends State<IntervalOverlay> {
       // Pause stops the engine — same reason as LiveInterval: never bank or buzz
       // rounds the user never performed. The host's elapsed clock also pauses.
       if (LiveDraft.current?.pausedAt != null) return;
-      if (_engine.tick(widget.feed?.call().hr)) {
-        _onFlip(_engine, context, widget.buzz, widget.buzzOn);
-      }
+      final flipped =
+          _engine.advance(widget.feed?.call().hr, _host?.elapsedSec);
+      if (flipped) _onFlip(_engine, context, widget.buzz, widget.buzzOn);
       setState(() {});
-      if (_engine.left % 5 == 0 ||
-          _engine.left == (_engine.work ? widget.workSec : widget.restSec)) {
+      if (flipped || _engine.left % 5 == 0) {
         _host?.put('interval', _engine.toDraft(elapsed: _host.elapsedSec));
       }
     });

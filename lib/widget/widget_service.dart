@@ -6,6 +6,7 @@
 // The App Group id MUST match the one set in Xcode (Runner + widget targets) and
 // in the Swift suite name. See guides/IOS_INSTALLATION.md.
 
+import 'dart:math' show min;
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'package:flutter/widgets.dart' show Color, Locale;
 
 import '../data/day_label.dart' show calendarDaysBetween, todayLabel;
 import '../l10n/app_localizations.dart';
+import '../l10n/decimal_text.dart';
 import '../l10n/display_text.dart';
 import '../state/locale_controller.dart';
 import '../state/vitals_only.dart';
@@ -21,7 +23,8 @@ import '../models/metric.dart';
 import '../models/payloads.dart';
 import '../ui2/baseline_gauge.dart' show baselineNights, usualZ;
 import '../ui2/charts.dart' show Hypnogram, SleepStage;
-import '../ui2/screens/home_screen.dart' show readinessBand, sleepStagesOf;
+import '../ui2/screens/home_screen.dart'
+    show readinessBand, sleepStagesOf, unsettledNightNote;
 import '../ui2/sleep_ring_model.dart';
 import '../ui2/theme.dart' show P;
 import '../ui2/trend.dart' show Side, UsualRange, kUsualMinDays, usualWord;
@@ -150,12 +153,23 @@ class WidgetService {
   static bool isStale(TodayData t, {DateTime? now}) {
     final s = t.status;
     if (s == null) return false;
-    final day = _parseDay(s.overnightDay ?? s.activityDay ?? s.todayDay);
+    final day = _parseDay(_snapshotDay(s));
     if (day == null) return false;
     // Counted in calendar days, not elapsed hours: across a spring-forward
     // night two local midnights are only 47 h apart, which floors to one day
     // and kept a two-day-old snapshot looking fresh for a whole extra day.
     return calendarDaysBetween(day, now ?? DateTime.now()) > 1;
+  }
+
+  /// The newest day the snapshot has numbers for. A held-over night can be
+  /// days old while today's activity is current; [_heldOverWhy] already
+  /// refuses that night's figures.
+  static String? _snapshotDay(TodayStatus? s) {
+    final night = s?.overnightDay, activity = s?.activityDay;
+    if (night == null || activity == null) {
+      return night ?? activity ?? s?.todayDay;
+    }
+    return activity.compareTo(night) > 0 ? activity : night;
   }
 
   /// 'yyyy-mm-dd' → local midnight. Null for anything else.
@@ -363,10 +377,7 @@ class WidgetService {
       // clean current-day sync. Including it guarantees a new day always
       // pushes while keeping the within-day skip that is the point of the
       // gate.
-      final statusDay = t.status?.overnightDay ??
-          t.status?.activityDay ??
-          t.status?.todayDay ??
-          '';
+      final statusDay = _snapshotDay(t.status) ?? '';
 
       // THE THREE HOME RINGS, RESOLVED HERE. Recovery · Strain · Sleep, the
       // same trio and the same four states as `RingTrio` on Home. Resolved in
@@ -410,7 +421,7 @@ class WidgetService {
                   sub: l?.homeSleepPctOfAverageCompact(
                           avgModel.pct, _hm(avgModel.targetMin, l)) ??
                       '${avgModel.pct}% of ${_hm(avgModel.targetMin)} avg',
-                  frac: avgModel.sweep);
+                  frac: min(1.0, avgModel.sweep));
       final rings = [
         // Vitals only: no recovery or strain ring at all. The slots go empty
         // (state 2, no words) and the main widget draws the vitals face.
@@ -440,7 +451,8 @@ class WidgetService {
         ],
         sleep.isEmpty
             ? _gapRing('sleep', sleep, 'No sleep', l,
-                fallbackWhy: 'No night long enough to score was recorded.')
+                fallbackWhy: unsettledNightNote(t.status?.overnightState) ??
+                    'No night long enough to score was recorded.')
             // Vitals only: the Sleep and main widgets read the night against
             // your average, as Home does, never a need.
             : vitalsOnly
@@ -734,7 +746,7 @@ class WidgetService {
   }
 
   /// Sets `end_session` back after a Finish whose stop failed, so the next
-  /// resume tries again.
+  /// resume tries again. The tap's time is still stored beside it.
   static Future<void> relatchEndSessionFlag() async {
     try {
       await init();
@@ -742,9 +754,10 @@ class WidgetService {
     } catch (_) {}
   }
 
-  /// True once (and clears) if the Live Activity's Finish button was tapped.
+  /// Non-null once (and clears) if the Live Activity's Finish button was
+  /// tapped; `at` is when, null if the tap carried no time.
   /// The App Intent sets `end_session` in the App Group; we consume it on resume.
-  static Future<bool> consumeEndSessionFlag() async {
+  static Future<({DateTime? at})?> consumeEndSessionFlag() async {
     try {
       await init();
       final v = await HomeWidget.getWidgetData<bool>(
@@ -752,11 +765,19 @@ class WidgetService {
         defaultValue: false,
       );
       if (v == true) {
+        final ms = await HomeWidget.getWidgetData<int>(
+          'end_session_at_ms',
+          defaultValue: 0,
+        );
         await HomeWidget.saveWidgetData<bool>('end_session', false);
-        return true;
+        return (
+          at: ms == null || ms <= 0
+              ? null
+              : DateTime.fromMillisecondsSinceEpoch(ms),
+        );
       }
     } catch (_) {}
-    return false;
+    return null;
   }
 
   /// Non-null once (and clears) if a Siri/Shortcuts App Intent asked to open a
@@ -961,14 +982,15 @@ class WidgetService {
   /// drawing order. The colours are `Hypnogram.cols` for each theme, solved
   /// here once so the widget never re-derives a stage colour. A ring with no
   /// stage split is one solid arc in the light-sleep shade's place: '' here,
-  /// and the widget draws its plain sleep arc.
+  /// and the widget draws its plain sleep arc. One lap at most: the widgets have
+  /// no sign for a night past the average, only the percent under the ring.
   static String _sleepArcs(SleepRingModel m) {
     if (m.arcs.every((a) => a.kind == SleepArcKind.solid)) return '';
     final light = Hypnogram.cols(const P(false)),
         dark = Hypnogram.cols(const P(true));
     String argb(Color c) => c.toARGB32().toString();
     return [
-      for (final a in m.arcs)
+      for (final a in m.oneLap)
         if (a.kind != SleepArcKind.solid)
           () {
             final s = switch (a.kind) {
@@ -997,8 +1019,8 @@ class WidgetService {
     if (c.plan.isNotEmpty) return localizedText(l, c.plan.first.title);
     final tgt = c.strainTarget;
     if (tgt != null) {
-      final n = tgt.value.toStringAsFixed(0);
-      return l?.homeAimForStrain(n) ?? 'Aim for strain $n';
+      final n = displayFixed(tgt.value, 1);
+      return l?.homeAimForStrain(n) ?? 'Aim for $n strain';
     }
     return localizedText(l, c.summary);
   }

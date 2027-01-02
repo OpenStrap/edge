@@ -106,6 +106,12 @@ class Activity {
 /// outing to the next and nothing can measure it.
 const loadCarried = {'Rucking', 'Treadmill ruck'};
 
+/// Whether a session keeps the body weight it was done at
+/// (`sessions.body_kg`): a ruck for its share of body weight, a strength
+/// session for the lifts in [wholeBodyLifts], and only when it has one.
+bool keepsBodyWeight(Activity a) =>
+    loadCarried.contains(a.name) || a.track == Track.sets;
+
 /// Activities done on a machine that shows its own distance. Nothing in this
 /// app can measure it, so the summary takes what the machine said, typed by
 /// the user, and keeps it apart from any measured distance
@@ -334,7 +340,7 @@ String zonesWhyFootnote([AppLocalizations? l]) => l?.catalogueZonesWhy ?? kZones
 
 /// THE sentence a zone chart carries, for the anchors THAT chart was banded on.
 ///
-/// [source] is the set's own stamp (`karvonen` · `observed` · `tanaka`) and
+/// [source] is the set's own stamp (`karvonen` · `observed` · `entered` · `tanaka`) and
 /// [maxHr] the ceiling it is 100 % of. One function because the day-strain
 /// detail and a session's summary card draw the same bands off the same
 /// `trainingZones` set, and only one of them was reading the stamp: the summary
@@ -367,6 +373,10 @@ String zonesWhy(String? source, num? maxHr, [AppLocalizations? l]) => source ==
           l?.dayStrainZoneFootnoteObserved(maxHr.round()) ??
               'Zone edges are percentages of the highest heart rate we have seen '
                   '(${maxHr.round()} bpm) — measured, not estimated.',
+        'entered' =>
+          l?.activityZonesAnchorEntered(maxHr.round()) ??
+              'Zone edges are percentages of the maximum heart rate you '
+                  'entered (${maxHr.round()} bpm).',
         _ => zonesWhyFootnote(l),
       };
 
@@ -409,6 +419,33 @@ class ExerciseCredit {
   const ExerciseCredit(this.licenseName, this.licenseUrl, this.author);
 }
 
+/// Lifts that move the whole body, so the load is body weight plus whatever
+/// hangs from it. Other bodyweight lifts (push-ups, squats) move a share of it
+/// that nobody measured.
+const wholeBodyLifts = {
+  'pull_up',
+  'neutral_grip_pull_up',
+  'archer_pull_up',
+  'chin_up',
+  'muscle_up',
+  'dip',
+  'straight_bar_dip',
+};
+
+/// wger lifts that also move part of the body, where the logged weight is not
+/// the load either (on the pull-up machine it is even the help). Their rows do
+/// not say so, and the generated file is not for editing.
+const _partBodyWgerLifts = {
+  'wger:37abbe32-2fab-4818-8355-fffcff2dc3e3', // Weighted push-ups
+  'wger:8d333b94-148c-48f8-9154-8b13279500d1', // Weighted Crunch
+  'wger:591992cb-48ee-4b39-b790-e05b4a2c11e3', // Weighted Step-ups
+  'wger:7f834f07-fa7b-46b6-8ffa-45930b0602db', // Pull Ups on Machine
+};
+
+/// Whether [e] moves the body as well as the logged weight.
+bool movesBody(ExerciseDef e) =>
+    e.bodyweight || _partBodyWgerLifts.contains(e.key);
+
 class ExerciseDef {
   final String key;
   final String label;
@@ -436,6 +473,9 @@ class ExerciseDef {
   /// starts as bodyweight instead of inheriting the last lift's kilos.
   final bool bodyweight;
 
+  /// Held still and logged in seconds instead of reps.
+  final bool hold;
+
   const ExerciseDef(
     this.key,
     this.label,
@@ -450,6 +490,7 @@ class ExerciseDef {
     this.sourceUpdatedAt,
     this.sourceCredits = const [],
     this.bodyweight = false,
+    this.hold = false,
   });
 
   bool get fromWger => sourceId != null;
@@ -474,8 +515,7 @@ class ExerciseDef {
   }
 
   bool matches(String query, String languageCode) {
-    final q = searchFold(query.trim());
-    if (q.isEmpty) return true;
+    if (query.trim().isEmpty) return true;
     return <String>{
       labelFor(languageCode),
       label,
@@ -485,7 +525,7 @@ class ExerciseDef {
       ...secondaryMuscles,
       ...equipment,
       category,
-    }.any((v) => searchFold(v).contains(q));
+    }.any((v) => searchHit(v, query));
   }
 }
 
@@ -517,6 +557,27 @@ String searchFold(String s) {
     out.write(_searchFoldMap[ch] ?? ch);
   }
   return out.toString();
+}
+
+final _searchGap = RegExp(r"[\s\-]+");
+final _beforeWord = RegExp(r'^[^\p{L}\p{N}]+', unicode: true);
+
+/// Whether [text] answers a search for [query]. "pullup", "pull up" and
+/// "pull-up" are one search: past a plain match, spaces and hyphens don't
+/// count, as long as the match starts at a word ("dip" is not in "and ips").
+bool searchHit(String text, String query) {
+  final t = searchFold(text);
+  final q = searchFold(query.trim());
+  if (t.contains(q)) return true;
+  final joined = q.replaceAll(_searchGap, '').replaceFirst(_beforeWord, '');
+  if (joined.isEmpty) return false;
+  // "(Single Arm)" starts a word at its S.
+  final words = [
+    for (final w in t.split(_searchGap)) w.replaceFirst(_beforeWord, ''),
+  ];
+  return [
+    for (var i = 0; i < words.length; i++) words.skip(i).join(),
+  ].any((v) => v.startsWith(joined));
 }
 
 final _arbExerciseLocalizations = {
@@ -835,6 +896,7 @@ const _edgeExerciseLibrary = <ExerciseDef>[
       'zh': '平板支撑',
     },
     bodyweight: true,
+    hold: true,
   ),
   ExerciseDef(
     'hanging_leg_raise',
@@ -860,8 +922,8 @@ const _edgeExerciseLibrary = <ExerciseDef>[
     'Dip',
     ['chest', 'triceps', 'shoulders'],
     category: 'Chest',
-    equipment: ['none (bodyweight exercise)'],
-    aliases: ['dips', 'parallel bar dip', 'bar dip', 'chest dip'],
+    equipment: ['Parallel bars'],
+    aliases: ['dips', 'parallel bar dip', 'chest dip'],
     localizedLabels: {
       'de': 'Dips am Barren',
       'es': 'Fondos en paralelas',
@@ -1005,7 +1067,7 @@ const _calisthenicsExerciseLibrary = <ExerciseDef>[
     secondaryMuscles: ['shoulders'],
     category: 'Chest',
     equipment: ['Pull-up bar'],
-    aliases: ['straight-bar dip', 'bar dip'],
+    aliases: ['straight-bar dip'],
     localizedLabels: {
       'de': 'Dips an der geraden Stange',
       'es': 'Fondos en barra recta',
@@ -1557,6 +1619,225 @@ const _calisthenicsExerciseLibrary = <ExerciseDef>[
       'pt': 'Elevação de joelhos na barra',
     },
     bodyweight: true,
+  ),
+  ExerciseDef(
+    'one_arm_push_up',
+    'One-arm push-up',
+    ['chest', 'triceps'],
+    secondaryMuscles: ['shoulders', 'core'],
+    category: 'Chest',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['one arm push up', 'single-arm push-up'],
+    localizedLabels: {
+      'de': 'Einarmiger Liegestütz',
+      'es': 'Flexión a una mano',
+      'fr': 'Pompe à un bras',
+      'it': 'Piegamenti a un braccio',
+      'pt': 'Flexão com um braço',
+    },
+    bodyweight: true,
+  ),
+  ExerciseDef(
+    'burpee',
+    'Burpee',
+    ['legs', 'chest'],
+    secondaryMuscles: ['triceps', 'shoulders', 'core'],
+    category: 'Legs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['burpees'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Burpee',
+      'es': 'Burpee',
+      'fr': 'Burpee',
+      'it': 'Burpee',
+      'pt': 'Burpee',
+    },
+    bodyweight: true,
+  ),
+  ExerciseDef(
+    'mountain_climber',
+    'Mountain climber',
+    ['core'],
+    secondaryMuscles: ['shoulders', 'legs'],
+    category: 'Abs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['mountain climbers'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Bergsteiger',
+      'es': 'Escaladores',
+      'fr': 'Mountain climber',
+      'it': 'Mountain climber',
+      'pt': 'Escalador',
+    },
+    bodyweight: true,
+  ),
+  ExerciseDef(
+    'side_plank',
+    'Side plank',
+    ['core'],
+    secondaryMuscles: ['shoulders', 'glutes'],
+    category: 'Abs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['side bridge'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Seitstütz',
+      'es': 'Plancha lateral',
+      'fr': 'Planche latérale',
+      'it': 'Plank laterale',
+      'pt': 'Prancha lateral',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'hollow_hold',
+    'Hollow hold',
+    ['core'],
+    category: 'Abs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['hollow body hold'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Hollow Hold',
+      'es': 'Hollow hold',
+      'fr': 'Hollow hold',
+      'it': 'Hollow hold',
+      'pt': 'Hollow hold',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'l_sit',
+    'L-sit',
+    ['core'],
+    secondaryMuscles: ['shoulders', 'triceps'],
+    category: 'Abs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['l sit'],
+    step: 0,
+    localizedLabels: {
+      'de': 'L-Sitz',
+      'es': 'L-sit',
+      'fr': 'L-sit',
+      'it': 'L-sit',
+      'pt': 'L-sit',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'wall_sit',
+    'Wall sit',
+    ['legs'],
+    secondaryMuscles: ['glutes'],
+    category: 'Legs',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['wall squat hold'],
+    localizedLabels: {
+      'de': 'Wandsitzen',
+      'es': 'Sentadilla isométrica en la pared',
+      'fr': 'Chaise contre le mur',
+      'it': 'Sedia al muro',
+      'pt': 'Agachamento isométrico na parede',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'dead_hang',
+    'Dead hang',
+    ['back'],
+    secondaryMuscles: ['shoulders'],
+    category: 'Back',
+    equipment: ['Pull-up bar'],
+    aliases: ['bar hang'],
+    localizedLabels: {
+      'de': 'Aushängen an der Stange',
+      'es': 'Suspensión en barra',
+      'fr': 'Suspension à la barre',
+      'it': 'Sospensione alla sbarra',
+      'pt': 'Suspensão na barra',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'handstand_hold',
+    'Handstand hold',
+    ['shoulders'],
+    secondaryMuscles: ['triceps', 'core'],
+    category: 'Shoulders',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['handstand'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Handstand halten',
+      'es': 'Pino mantenido',
+      'fr': 'Équilibre sur les mains',
+      'it': 'Tenuta in verticale',
+      'pt': 'Parada de mãos',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'front_lever',
+    'Front lever',
+    ['back'],
+    secondaryMuscles: ['core'],
+    category: 'Back',
+    equipment: ['Pull-up bar'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Front Lever',
+      'es': 'Front lever',
+      'fr': 'Front lever',
+      'it': 'Front lever',
+      'pt': 'Front lever',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'back_lever',
+    'Back lever',
+    ['back'],
+    secondaryMuscles: ['shoulders', 'core'],
+    category: 'Back',
+    equipment: ['Pull-up bar'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Back Lever',
+      'es': 'Back lever',
+      'fr': 'Back lever',
+      'it': 'Back lever',
+      'pt': 'Back lever',
+    },
+    bodyweight: true,
+    hold: true,
+  ),
+  ExerciseDef(
+    'planche',
+    'Planche',
+    ['shoulders'],
+    secondaryMuscles: ['chest', 'triceps', 'core'],
+    category: 'Shoulders',
+    equipment: ['none (bodyweight exercise)'],
+    aliases: ['full planche', 'tuck planche'],
+    step: 0,
+    localizedLabels: {
+      'de': 'Planche',
+      'es': 'Planche',
+      'fr': 'Planche',
+      'it': 'Planche',
+      'pt': 'Planche',
+    },
+    bodyweight: true,
+    hold: true,
   ),
 ];
 

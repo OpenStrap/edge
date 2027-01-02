@@ -19,9 +19,9 @@ import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/ui2/activity/catalogue.dart';
 import 'package:openstrap_edge/ui2/activity/live.dart' show LiveDraft, liveFor;
 import 'package:openstrap_edge/ui2/activity/summary.dart'
-    show ActivityResult, ActivitySummary, LoggedSet, StrengthLog;
+    show ActivityResult, ActivitySummary, IntervalRound, LoggedSet, StrengthLog;
 import 'package:openstrap_edge/ui2/screens/workout_screen.dart'
-    show activityHost;
+    show activityHost, roundsRunBy;
 
 import 'support/app_state_workout_harness.dart';
 
@@ -518,6 +518,30 @@ void main() {
       await finish(app);
     });
 
+    test('a strength session keeps the body weight for a dip, not a bench',
+        () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final a = allActivities.firstWhere((a) => a.track == Track.sets);
+      for (final (key, kept) in [('dip', 72.5), ('bench_press', null)]) {
+        final app = AppState.forTesting();
+        final id = 'w4-lift-$key';
+        app.startWorkout(workoutId: id, type: a.typeKey);
+        LiveDraft.begin(a, weightKg: 72.5).put('sets', [
+          {'k': key, 'reps': 5, 'kg': 20.0}
+        ]);
+        await sessionLanded(id);
+        backdate(app, const Duration(minutes: 1));
+        await app.stopWorkout();
+        await settleMs(300);
+        final row = (await sessionRow(id))!;
+        expect(row['load_kg'], isNull);
+        expect(row['body_kg'], kept);
+        await finish(app);
+        LiveDraft.clear();
+      }
+    });
+
     test('a retried stop keeps what the row already holds', () async {
       await Prefs.ensureLoaded();
       addTearDown(LiveDraft.clear);
@@ -697,6 +721,88 @@ void main() {
     expect([for (final r in await LocalDb.strengthSets('w4-sets')) r['reps']],
         [8, 6]);
     await finish(app);
+  });
+
+  test('a lock-screen Finish read hours later ends the draft clock and the '
+      'interval rounds at the tap', () async {
+    await Prefs.ensureLoaded();
+    addTearDown(LiveDraft.clear);
+    final app = AppState.forTesting();
+    final hiit = activityByName('HIIT')!;
+    app.startWorkout(workoutId: 'w4-late', type: hiit.typeKey);
+    await sessionLanded('w4-late');
+    backdate(app, const Duration(hours: 3));
+    final start = app.activeWorkout!.startTime;
+    final draft = LiveDraft.begin(hiit, startedAt: start);
+    final host = activityHost(app);
+    spies.widgetFlags['end_session_at_ms'] =
+        start.add(const Duration(minutes: 20, seconds: 5)).millisecondsSinceEpoch;
+    spies.widgetFlags['end_session'] = true;
+    await app.maybeFinishFromLiveActivity();
+    expect(app.activeWorkout, isNull);
+    expect(draft.elapsedSec, closeTo(1205, 1));
+
+    final saved = await LiveDraft.readAs(
+        draft,
+        () => host.onFinish!(ActivityResult(hiit,
+            start: start,
+            duration: const Duration(hours: 3),
+            rounds: List.filled(24, const IntervalRound(45, 30)))));
+    await settleMs(300);
+    expect(saved.duration.inMinutes, 20);
+    expect(saved.rounds, hasLength(16));
+    await finish(app);
+  });
+
+  test('finishing during the last rest keeps that round on the saved result',
+      () async {
+    await Prefs.ensureLoaded();
+    addTearDown(LiveDraft.clear);
+    final app = AppState.forTesting();
+    final hiit = activityByName('HIIT')!;
+    app.startWorkout(workoutId: 'w4-rest', type: hiit.typeKey);
+    await sessionLanded('w4-rest');
+    // 10 s into the 8th rest of 50/20.
+    backdate(app, const Duration(seconds: 7 * 70 + 50 + 10));
+    final start = app.activeWorkout!.startTime;
+    LiveDraft.begin(hiit,
+        workSec: 50, restSec: 20, rounds: 8, startedAt: start);
+    final saved = await activityHost(app).onFinish!(ActivityResult(hiit,
+        start: start,
+        duration: const Duration(seconds: 550),
+        rounds: [
+          ...List.filled(7, const IntervalRound(50, 20)),
+          const IntervalRound(50, 10),
+        ]));
+    await settleMs(300);
+    expect(saved.rounds, hasLength(8));
+    expect(saved.rounds.last.restSec, 10);
+    await finish(app);
+  });
+
+  group('roundsRunBy, 45/30', () {
+    List<int> rests(int ran, List<int> rest) => [
+          for (final r in roundsRunBy(
+              ran, [for (final x in rest) IntervalRound(45, x)], 45, 30))
+            r.restSec
+        ];
+    final full = List.filled(24, 30);
+
+    test('a round finished in its rest is kept with the rest taken', () {
+      expect(rests(580, [...full.take(7), 10]), [...full.take(7), 10]);
+      expect(rests(55, [10]), [10]);
+    });
+    test('rounds counted on after the stop go, and the last rest is cut', () {
+      expect(rests(580, full), [...full.take(7), 10]);
+      expect(rests(560, full), full.take(7)); // mid-work of round 8
+      expect(rests(600, full), full.take(8));
+      expect(rests(20, full), isEmpty);
+    });
+    test('a stop clock one second behind the screen loses nothing', () {
+      expect(rests(44, [0]), [0]); // the flip to rest
+      expect(rests(54, [10]), [10]);
+      expect(rests(599, full.take(8).toList()), full.take(8));
+    });
   });
 
   // B7: a session finished under a minute with nothing typed is not stored,
@@ -1152,6 +1258,27 @@ void main() {
       expect(saved.duration.inMinutes, 2, reason: 'the stop\'s clock');
       expect(await LocalDb.strengthSets('w4-ext'), hasLength(1));
       expect(app.activeWorkout?.workoutId, 'w4-next');
+      await finish(app);
+    });
+
+    test('a retried finish ends the session at the first tap', () async {
+      await Prefs.ensureLoaded();
+      addTearDown(LiveDraft.clear);
+      final app = AppState.forTesting();
+      app.startWorkout(workoutId: 'w4-retry-end', type: 'walking');
+      await sessionLanded('w4-retry-end');
+      backdate(app, const Duration(minutes: 5));
+      final host = activityHost(app);
+      final result = ActivityResult(activityByName('walking')!,
+          start: DateTime.now(), duration: const Duration(minutes: 5));
+      final restore = await breakSessionInserts();
+      await expectLater(host.onFinish!(result), throwsA(anything));
+      final failedBy = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await restore();
+      await settleMs(2100);
+      await host.onFinish!(result);
+      expect((await sessionRow('w4-retry-end'))!['end_ts'],
+          lessThanOrEqualTo(failedBy));
       await finish(app);
     });
 

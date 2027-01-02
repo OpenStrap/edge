@@ -46,6 +46,7 @@ import '../../data/med_store.dart';
 import '../../data/nutrition_store.dart';
 import '../../ai/nightly_sweep.dart' show SweepFinding;
 import '../../compute/findings.dart';
+import '../../compute/stress_day.dart' show StressDay, StressSlot;
 import '../../models/metric.dart';
 import '../../state/app_state.dart' show AppState;
 import '../../models/activity_suggestion.dart';
@@ -73,6 +74,7 @@ import '../onboarding/welcome.dart' show ImportFileResult, ImportOutcome, Import
 // Screens are deliberately not re-exported from the ui2 barrel (see the
 // barrel test), so their components are imported by path.
 import '../screens/screens.dart';
+import '../screens/detail_load.dart' show OwnLoading;
 import '../skeleton/async_section.dart';
 import '../skeleton/load_memory.dart';
 import '../skeleton/reading_actions.dart';
@@ -194,6 +196,15 @@ Map<String, Widget> componentCases() => {
       // swept: they are the two components a regression would be noticed in
       // last and cost the most.
       'rings': const RingTrio(d: _ringsMeasured),
+      'ring_dial': const OwnLoading(
+        child: RingDial(
+          RingReading(color: C.green, frac: .82),
+          section: null,
+          placeholder: C.green,
+          stroke: 14,
+          size: 150,
+        ),
+      ),
       // The two states that decide whether the trio is honest, in one picture:
       // recovery still filling its baseline (progress, not a bad score), and a
       // real duration with no computed need to draw it against.
@@ -280,14 +291,17 @@ Map<String, Widget> componentCases() => {
       ),
       'action': const ActionCard('Charge the strap', '18% remaining',
           'Remind me', LucideIcons.batteryLow, C.orange, onTap: _noop),
-      'reading_pending': const TickerMode(
-        enabled: false,
-        child: PendingContent(
-          pending: true,
-          child: RememberedLayout(
-            id: 'gallery.readings',
+      'reading_pending': const LoadMotionRegion(
+        motion: LoadMotion.fade,
+        child: TickerMode(
+          enabled: false,
+          child: PendingContent(
             pending: true,
-            child: Text('Overnight respiratory rate'),
+            child: RememberedLayout(
+              id: 'gallery.readings',
+              pending: true,
+              child: Text('Overnight respiratory rate'),
+            ),
           ),
         ),
       ),
@@ -957,11 +971,17 @@ Map<String, Widget> extraCases() => {
           startTs: 1787157000, endTs: 1787160600, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
         highlighted: true, onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+      'activity_proposal_second_sleep': ActivityProposalCard(
+        suggestion: ActivitySuggestion(id: 'second-sleep-fixture', kind: ActivityKind.nap,
+          startTs: 1787157000, endTs: 1787171400, revision: 0,
+          status: ActivityReviewStatus.pending, details: const {}),
+        onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
       'activity_proposal_workout': ActivityProposalCard(
         suggestion: ActivitySuggestion(id: 'workout-fixture', kind: ActivityKind.workout,
           startTs: 1787157000, endTs: 1787164200, revision: 0,
           status: ActivityReviewStatus.pending, details: const {}),
-        onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
+        sports: [for (final n in ['running', 'cycling', 'padel']) ?activityByName(n)],
+        onSport: (_) {}, onConfirm: () {}, onEdit: () {}, onDiscard: () {}),
       'activity_merge_link': MergeWorkoutsLink(gapMin: 20, onTap: () {}),
       'activity_merge_group': MergeGroupCard(workouts: [
         for (final (i, start) in [1787163000, 1787159400, 1787157000].indexed)
@@ -1124,10 +1144,9 @@ Map<String, Widget> extraCases() => {
           )),
         );
       }),
-      // Past 100% a ring is an eased spiral, one lap inside the last with a
-      // thin separator; StageRing draws the same spiral split into stages.
-      // Home's sleep ring stops at one lap, so this shows the painter only.
-      'chart_ring_spiral': Builder(builder: (c) {
+      // Past 100% a ring stays on one lap, opens at 12 o'clock and shows a plus;
+      // StageRing draws the same lap split into stages at their share.
+      'chart_ring_stages_over': Builder(builder: (c) {
         final p = P.of(c);
         return Surface(
           child: ChartFrame(
@@ -1959,6 +1978,13 @@ Map<String, Widget> _listCases() => {
           ],
         ),
       ),
+      'stress arcs': const Column(children: [
+        StressArc(StressSlot(20, -.8, 0)),
+        StressArc(StressSlot(20, 0, 0), half: false),
+        StressArc(null),
+      ]),
+      'active stress': const ActiveStressCard(
+          day: StressDay('2026-01-01', [StressSlot(20, -.8, 0)])),
       'legend': const Surface(
         child: Legend([
           ('Deep', C.indigo),

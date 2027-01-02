@@ -16,6 +16,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openstrap_analytics/onehz.dart'
+    show CycleLog, CyclePeriod, cycleDayOf;
+import 'package:openstrap_edge/data/cycle_store.dart';
 import 'package:provider/provider.dart';
 
 import 'package:openstrap_edge/ai/nightly_sweep.dart' show SweepFinding;
@@ -299,21 +302,12 @@ Map<String, Widget Function()> _screens() => {
               hadToday: true,
             ),
           ),
-      'cycle': () => const CycleTab(
-            data: CycleData(
-              enabled: true,
-              phase: 'luteal',
-              cycleDay: 23,
-              medianLength: 29,
-              predictedNext: '2026-12-01',
-              predictedFrom: '2026-11-28',
-              predictedTo: '2026-12-03',
-              gapN: 4,
-              logs: [
-                {'date': '2026-11-09', 'kind': 'start'},
-                {'date': '2026-10-11', 'kind': 'start'},
-              ],
-            ),
+      'cycle': () => CycleScreen(
+            today: cycleDayOf('2026-11-30'),
+            record: CycleRecord(CycleLog(periods: [
+              for (final d in ['2026-10-11', '2026-11-09'])
+                CyclePeriod(cycleDayOf(d), cycleDayOf(d) + 4),
+            ])),
           ),
       'voice_cues': () => VoiceCuesScreen(
             store: VoiceStore(baseDir: () async => Directory.systemTemp),

@@ -38,6 +38,18 @@ enum EcgCategory {
   highHeartRateNoAfib,
   inconclusive;
 
+  /// English wording, for reports that are not localised.
+  String get label => switch (this) {
+    sinusRhythm => 'Sinus rhythm',
+    lowHeartRate => 'Low heart rate',
+    possibleAfib => 'Possible AFib',
+    afibHighHeartRate => 'AFib with high heart rate',
+    highHeartRate => 'High heart rate',
+    highHeartRateNoAfib => 'High heart rate, no AFib detected',
+    inconclusive => 'Inconclusive',
+    unreadable => 'Unreadable',
+  };
+
   static EcgCategory? parse(String? s) {
     for (final c in values) {
       if (c.name == s) return c;

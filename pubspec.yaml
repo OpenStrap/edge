@@ -6,7 +6,7 @@ publish_to: 'none'
 # Watch App" targets in ios/Runner.xcodeproj/project.pbxproj — they aren't wired
 # to FLUTTER_BUILD_NAME/FLUTTER_BUILD_NUMBER. See guides/IOS_INSTALLATION.md
 # "Version Numbers".
-version: 0.14.0+86
+version: 0.15.0+88
 
 environment:
   sdk: ^3.11.4
@@ -291,8 +291,12 @@ dependencies:
       # tail, incl. the u16@72 temperature candidate). R24.toMap() unchanged.
       # protocol feat/raw-wearables (PR #140): the Polar recording files, the
       # Helio's per-second heart rate and live acceleration, Garmin's live
-      # services. Re-point at the merge commit once it lands.
-      ref: 4e16567d78d2b98c89a7b559b3cf49c6644be56c
+      # services.
+      # protocol fix/garmin-long-stage, on main's #137 merge: a Garmin sleep record marks the END of its
+      # stage (needs the sleep-start event passed in, see garmin.dart), Garmin
+      # minutes count on from the last monitoring record, faster Zepp OS key
+      # exchange with the same results.
+      ref: 3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
@@ -567,7 +571,27 @@ dependencies:
       #
       # a4949bf is ae654f8 plus the rep counter (analytics #171) and nothing
       # else, so no stored number moves.
-      ref: bf56d67e812cf63e5395a1445ec42af1fdf2a63a
+      #
+      # analytics main @ #171 merge (12fbd0e): the rep counter and the cool-down
+      # fixes above are now in main. Adds long workouts kept when the wrist
+      # moves (#162), and brings #145, #151 and #159, which do move stored
+      # numbers: see kAlgoVersion 160.
+      #
+      # analytics main @ #175 merge (75219ea): wrist motion can confirm the
+      # breathing on a night the RMSSD jitter gate refused, for kAlgoVersion 162.
+      #
+      # analytics main @ #181 merge (f2bb1ff): resting HR can skip readings with
+      # no beats behind them, for kAlgoVersion 164.
+      #
+      # analytics feat/cycle-and-stages: #185's own commit (f49df4b:
+      # sleepStagesV2, called only when the Settings switch is on, and daytime
+      # stress (#182), for kAlgoVersion 167) plus #183 (the cycle engine). No
+      # stored number moves. Analytics main also holds #174 and #177, which
+      # change stored nights: taking those needs a kAlgoVersion bump of its own.
+      #
+      # analytics main @ #187 merge (cefa1d5): the first-night illness watch, and
+      # the #174 and #177 held back above, for kAlgoVersion 168.
+      ref: cefa1d54bbdc3d70ac1db2dcff2e2ed5efcb68bd
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8
@@ -808,6 +832,11 @@ flutter:
   # SIL Open Font License (OFL.txt alongside the .ttf files, from
   # https://github.com/google/fonts).
   fonts:
+    # Headlines of the year wrap and its share card. SIL OFL 1.1 (OFL.txt).
+    - family: Barlow Condensed
+      fonts:
+        - asset: assets/fonts/BarlowCondensed/BarlowCondensed-ExtraBold.ttf
+          weight: 800
     - family: Manrope
       fonts:
         - asset: assets/fonts/Manrope/Manrope-400.ttf

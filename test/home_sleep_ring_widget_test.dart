@@ -258,9 +258,13 @@ void main() {
           if (w.painter case final Ring r) r.color,
       ];
       expect(colors, containsAll([_p(t).mark(C.green), _p(t).mark(C.purple)]));
+      final icons = [
+        for (final icon in t.widgetList<Icon>(find.byType(Icon))) icon.color,
+      ];
+      expect(icons, containsAll([_p(t).on(C.green), _p(t).on(C.purple)]));
     });
 
-    testWidgets('a night past the target fills one full circle', (t) async {
+    testWidgets('a night past the target retains its earned ratio for the plus renderer', (t) async {
       await _pump(
         t,
         _slept(
@@ -270,7 +274,7 @@ void main() {
       );
       final ring = _sleepPainter(t) as StageRing;
       final sweep = ring.arcs.fold<double>(0, (s, a) => s + a.fraction);
-      expect(sweep, closeTo(1.0, 1e-9));
+      expect(sweep, closeTo(540 / 480, 1e-9));
       _caption('113% of 8h 00m (default)', ['113% of 8h · default target', '113% of default 8h']);
     });
 
@@ -382,6 +386,23 @@ void main() {
   });
 
   group('no scored night', () {
+    test('an unsettled first night says so, not that none was recorded',
+        () async {
+      Future<String?> note(String state) async => (await HomeData.load(_Repo(
+            today: {
+              'daily': const {},
+              'sleep': const {},
+              'status': {'today_day': '2026-10-09', 'overnight_state': state},
+            },
+          )))
+              .sleepMin
+              .note;
+      expect(await note('building'), 'Last night is still being worked out.');
+      expect(await note('missing'),
+          'Nothing from last night has reached the app yet.');
+      expect(await note('ready'), isNull);
+    });
+
     testWidgets('an honest absence and an empty ring — never a guessed time',
         (t) async {
       await _pump(t, _unslept());

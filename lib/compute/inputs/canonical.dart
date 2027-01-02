@@ -28,6 +28,7 @@ import '../../ble/adapters/_registry.dart'
 import '../../ble/adapters/signals.dart' show InputSignal;
 import '../../data/day_label.dart';
 import '../../data/db.dart';
+import '../../sync/sync_policy.dart' show maxDataEdgeSec;
 import '../crossday_pipeline.dart' show buildCrossDayBundle;
 import '../derivation_engine.dart' show DerivationEngine, kAlgoVersion, runCancellableIsolate;
 import '../onehz_pipeline.dart' show kDeviceRmssdHrvSource;
@@ -226,6 +227,41 @@ Future<Map<String, Object?>?> pairedRowOf(String adapterId) async {
     newest ??= r;
   }
   return newest;
+}
+
+String _sensorPairedCursor(String adapterId) => 'sensor_paired:$adapterId';
+
+/// The user just paired (or re-paired) workout sensor [id]: it is the newest
+/// one of its kind until another of them records something. A re-pair does not
+/// move the row's `last_seen`, which only says when data last arrived.
+Future<void> noteSensorPaired(String id, String adapterId) => LocalDb.setCursor(
+    _sensorPairedCursor(adapterId),
+    '${DateTime.now().millisecondsSinceEpoch ~/ 1000} $id');
+
+/// The paired workout sensor of [adapterId] to connect next: the newest one,
+/// or, when [failed] just did not connect, the next one after it (back to the
+/// newest after the last), so a strap left at home does not block the other.
+Future<Map<String, Object?>?> nextSensorRow(String adapterId,
+    {String? failed}) async {
+  final rows = [
+    for (final r in await LocalDb.deviceRows())
+      // A restored row has no handle until it is paired again.
+      if (r['adapter_id'] == adapterId &&
+          ((r['remote_id'] as String?) ?? '').isNotEmpty)
+        r,
+  ];
+  if (rows.isEmpty) return null;
+  final note =
+      (await LocalDb.getCursor(_sensorPairedCursor(adapterId)))?.split(' ');
+  if (note != null && note.length == 2) {
+    final at = int.tryParse(note[0]) ?? 0;
+    final i = rows.indexWhere((r) => r['id'] == note[1]);
+    if (i > 0 && (rows.first['last_seen'] as num) <= at) {
+      rows.insert(0, rows.removeAt(i));
+    }
+  }
+  // Not found (or nothing failed) is -1, so the newest.
+  return rows[(rows.indexWhere((r) => r['id'] == failed) + 1) % rows.length];
 }
 
 /// The active wearable as (device id, adapter id) when one is chosen AND its
@@ -851,8 +887,9 @@ Future<int?> wearableLastTs() async {
   final wearable = await activeWearable();
   if (wearable == null) return null;
   final byDay = await wearableRecTsMaxByDay(wearable);
-  if (byDay.isEmpty) return null;
-  return byDay.values.reduce(math.max);
+  final cap = maxDataEdgeSec();
+  final usable = byDay.values.where((t) => t <= cap);
+  return usable.isEmpty ? null : usable.reduce(math.max);
 }
 
 /// Our own night off a sparse watch's HR, for the day `[dayStart, dayEnd)`
@@ -1045,6 +1082,12 @@ Cell strapBeatCell(String key, {String? device, required Why reason}) => Cell(
   reason: reason,
 );
 
+/// The method of a day's steps the phone alone counted: no wearable's number.
+const String kPhoneStepsMethod = 'phone_steps';
+
+String? _phoneStepsMethod(Map day) =>
+    (day['steps'] as Map?)?['source'] == 'phone' ? kPhoneStepsMethod : null;
+
 /// Steps on a wearable that counts them: the day's steps (`scalars.steps`,
 /// the larger of the phone's count and the wearable's own whole-day total,
 /// `DerivationEngine._writeSteps`), with the wearable's own count beside it.
@@ -1053,6 +1096,7 @@ Cell strapBeatCell(String key, {String? device, required Why reason}) => Cell(
 final Cell wearableStepsCell = Cell(
   ours: (d, _) => scalar(d, 'steps'),
   ourMethod: 'steps',
+  ourMethodOf: _phoneStepsMethod,
   device: 'steps',
   reason: Why.noDeviceSteps,
 );
@@ -1063,6 +1107,7 @@ final Cell wearableStepsCell = Cell(
 Cell phoneStepsCell(Why reason) => Cell(
   ours: (d, _) => scalar(d, 'steps'),
   ourMethod: 'steps',
+  ourMethodOf: _phoneStepsMethod,
   best: MetricClass.unavailable,
   reason: reason,
 );
@@ -1666,6 +1711,10 @@ Future<Map> crossDayAsOf(String date) async {
   final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
   if (raw is! String) return const {};
   final reviewRevision = await LocalDb.activityReviewRevision();
+  final cycleStarts = <String>[
+    for (final r in await LocalDb.cycleLogs())
+      if (r['kind'] == 'start' && r['date'] is String) r['date'] as String,
+  ];
   return Isolate.run(() {
     final input = jsonDecode(raw);
     if (input is! Map ||
@@ -1686,6 +1735,7 @@ Future<Map> crossDayAsOf(String date) async {
     return days.length < 3
         ? const <String, dynamic>{}
         : buildCrossDayBundle(days, const {},
+            cycleStartDates: cycleStarts,
             methodFamilies: kMethodFamily, asOfDay: date);
   });
 }

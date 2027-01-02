@@ -125,12 +125,19 @@ const _sameInItalian = {
 
 /// Exercises whose Italian name is the English one, as used in Italian gyms.
 const _sameExerciseNameInItalian = {
+  'burpee',
+  'hollow_hold',
+  'l_sit',
+  'front_lever',
+  'back_lever',
+  'planche',
   'calf_raise',
   'crunch',
   'dragon_flag',
   'front_squat',
   'hip_thrust',
   'leg_press',
+  'mountain_climber',
   'muscle_up',
   'pistol_squat',
   'plank',

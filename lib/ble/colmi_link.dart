@@ -72,7 +72,7 @@ class ColmiLink {
   /// Bumped by every forget. A sync that saw it move since it started
   /// does not connect, whatever its `_deviceId` says.
   int _forgets = 0;
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// How many syncs got past the slot wait to a connect attempt. Under a test
   /// `connect()` has no plugin and fails, so the return value alone cannot
@@ -94,13 +94,10 @@ class ColmiLink {
   ///
   /// Returns false when nothing is paired, the connect failed, or the ring
   /// answered nothing ([lastSyncUnanswered]). SERIALISED:
-  /// a second call while one is in flight is a no-op rather than a second
-  /// radio session over the same peripheral.
-  Future<bool> sync() {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync().whenComplete(() => _busy = false);
-  }
+  /// a second call while one is in flight shares its answer rather than
+  /// opening a second radio session over the same peripheral.
+  Future<bool> sync() =>
+      _inflight ??= _sync().whenComplete(() => _inflight = null);
 
   Future<bool> _sync() async {
     // Read before the first await: a "delete everything" that lands while

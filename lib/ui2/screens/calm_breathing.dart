@@ -186,14 +186,18 @@ List<BreathPattern> patternsFor(double? yours, [AppLocalizations? l]) {
 }
 
 class CalmBreathing extends StatefulWidget {
-  const CalmBreathing({super.key});
+  const CalmBreathing({super.key, this.pattern, this.minutes});
+
+  /// Key and length to open on, for a door that names them. Null: the usual.
+  final String? pattern;
+  final int? minutes;
 
   @override
   State<CalmBreathing> createState() => _CalmBreathingState();
 }
 
 class _CalmBreathingState extends State<CalmBreathing>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   Ticker? _ticker;
 
   /// The reduced-motion clock. The rendered ring is already pinned by
@@ -206,7 +210,7 @@ class _CalmBreathingState extends State<CalmBreathing>
 
   final _elapsed = ValueNotifier(Duration.zero);
   BreathPattern _pattern = kBreathPatterns.first;
-  int _minutes = 5;
+  late int _minutes = widget.minutes ?? 5;
   BreathPhaseKind? _lastPhase;
   bool _running = false;
   bool _finished = false;
@@ -253,6 +257,14 @@ class _CalmBreathingState extends State<CalmBreathing>
 
   Duration? get _target => sessionEnd(_pattern, _rounds);
   int get _rounds => (_minutes * 60 / _pattern.cycleSeconds).round();
+
+  /// Bumped by every start and stop. Both await the band, so one that finds
+  /// the number moved on after its await was overtaken by a tap and drops out.
+  int _seq = 0;
+
+  /// A start is waiting on the band. The setup view is still up, so its
+  /// buttons ignore taps until it lands.
+  bool _starting = false;
 
   bool _paceRead = false;
 
@@ -303,7 +315,9 @@ class _CalmBreathingState extends State<CalmBreathing>
     _paceRead = true;
     final l = AppLocalizations.of(context);
     final yours = agreedPace(_app?.user?[kPaceWinsKey]);
-    _pattern = yours != null ? paceAt(yours, l) : localizedBreathPatterns(l).first;
+    _pattern = patternsFor(yours, l).firstWhere(
+        (p) => p.key == widget.pattern,
+        orElse: () => patternsFor(yours, l).first);
   }
 
   @override
@@ -332,6 +346,7 @@ class _CalmBreathingState extends State<CalmBreathing>
   /// pacer does not start until it finishes — the point of the window is that
   /// it is not paced.
   Future<void> _begin() async {
+    if (_starting) return;
     if (!_windows) return _start();
     final app = context.read<AppState>();
     await app.openBreathingWindow();
@@ -411,7 +426,13 @@ class _CalmBreathingState extends State<CalmBreathing>
     final app = context.read<AppState>();
     // Another screen's live session makes the start a no-op; don't own it.
     final owned = !app.breathingActive;
-    await app.startBreathingSession(pattern: _pattern, target: _target);
+    final seq = ++_seq;
+    _starting = true;
+    try {
+      await app.startBreathingSession(pattern: _pattern, target: _target);
+    } finally {
+      _starting = false;
+    }
     // Closed (X or swipe) while the start was in flight: neither `_running`
     // nor `_quiet` was set yet, so nothing tore it down. Stop it here or the
     // session, Live Activity and streams outlive the screen.
@@ -422,6 +443,8 @@ class _CalmBreathingState extends State<CalmBreathing>
       }
       return;
     }
+    // Stopped while the start was in flight: that stop ended the session.
+    if (seq != _seq) return;
     setState(() {
       _banded = app.breathingActive;
       _running = true;
@@ -443,6 +466,11 @@ class _CalmBreathingState extends State<CalmBreathing>
 
   void _onTick(Duration elapsed) {
     if (!mounted) return;
+    // Ended from the Live Activity: stop pacing, and start no next block.
+    if (_banded && !context.read<AppState>().breathingActive) {
+      _stop(abort: true);
+      return;
+    }
     final target = _target;
     if (target != null && elapsed >= target) {
       _stop();
@@ -461,6 +489,7 @@ class _CalmBreathingState extends State<CalmBreathing>
   /// the entire output is a comparison of beat timing and six minutes of
   /// breathing that cannot produce one is six minutes taken for nothing.
   Future<void> _startSweep() async {
+    if (_starting) return;
     final l = AppLocalizations.of(context);
     setState(() {
       _block = 0;
@@ -479,15 +508,24 @@ class _CalmBreathingState extends State<CalmBreathing>
   /// and hands over to the next pace, and a sweep the user stopped is a
   /// half-measured comparison that must never be banked as one.
   Future<void> _stop({bool abort = false}) async {
+    final seq = ++_seq;
     _ticker?.stop();
     _slowTick?.cancel();
     _watch.stop();
     final app = context.read<AppState>();
+    // On resume the target tick can beat the read of the Live Activity's end
+    // tap. Settle that first: a session ended there is the user stopping, not
+    // a block that finished.
+    if (_banded) {
+      await app.maybeStopBreathingFromLiveActivity();
+      if (!app.breathingActive) abort = true;
+    }
     // Read BEFORE stopping: the next block's `startBreathingSession` clears
     // `breathingResult`, and the block that just ended owns this one.
     final res = app.breathingResult;
     await app.stopBreathingSession();
-    if (!mounted) return;
+    // Overtaken: Stop was tapped while a finished block was being handed over.
+    if (!mounted || seq != _seq) return;
 
     final block = _block;
     if (block != null && !abort) {
@@ -617,6 +655,7 @@ class _CalmBreathingState extends State<CalmBreathing>
                       : _Setup(
                           pattern: _pattern,
                           minutes: _minutes,
+                          asked: widget.minutes,
                           windows: _windows,
                           effect: _effect,
                           onPattern: (v) => setState(() => _pattern = v),
@@ -666,6 +705,7 @@ class _Setup extends StatelessWidget {
   const _Setup({
     required this.pattern,
     required this.minutes,
+    this.asked,
     required this.windows,
     required this.effect,
     required this.onPattern,
@@ -676,6 +716,9 @@ class _Setup extends StatelessWidget {
 
   final BreathPattern pattern;
   final int minutes;
+
+  /// The length this screen was opened on, offered with the usual ones.
+  final int? asked;
   final bool windows;
   final BreathingEffect? effect;
   final ValueChanged<BreathPattern> onPattern;
@@ -690,6 +733,7 @@ class _Setup extends StatelessWidget {
     final user = c.select<AppState, Map?>((a) => a.user);
     final connected = c.select<AppState, bool>((a) => a.isConnected);
     final yours = agreedPace(user?[kPaceWinsKey]);
+    final options = {..._minuteOptions, ?asked}.toList()..sort();
     return ListView(
       children: [
         const SizedBox(height: S.x4),
@@ -767,7 +811,7 @@ class _Setup extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  for (final m in _minuteOptions) ...[
+                  for (final m in options) ...[
                     Expanded(
                       child: Semantics(
                         selected: m == minutes,
@@ -793,7 +837,7 @@ class _Setup extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (m != _minuteOptions.last) const SizedBox(width: S.x3),
+                    if (m != options.last) const SizedBox(width: S.x3),
                   ],
                 ],
               ),

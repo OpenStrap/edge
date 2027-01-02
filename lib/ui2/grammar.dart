@@ -102,6 +102,9 @@ class _PressableState extends State<Pressable> {
 
   void _hold(_) {
     setState(() => _down = true);
+    // The long press has already cancelled onTap: step now, or a press let go
+    // before the first tick does nothing.
+    if (widget.onHold?.call() != true) return;
     _held = Timer.periodic(Motion.fast, (_) {
       if (widget.onHold?.call() != true) _held?.cancel();
     });
@@ -299,6 +302,10 @@ class Scrubber extends StatelessWidget {
   /// which is about a twenty-minute resolution on a night.
   final double step;
 
+  /// Where an increase or a decrease lands, when that is not one [step] away:
+  /// a strip with gaps would otherwise hold a screen reader at the first one.
+  final double? up, down;
+
   final Widget child;
 
   /// PRESS AND HOLD instead of touch-and-drag, for a chart that sits inside a
@@ -315,6 +322,8 @@ class Scrubber extends StatelessWidget {
     required this.describe,
     required this.child,
     this.step = .05,
+    this.up,
+    this.down,
     this.hold = false,
     this.onEnd,
   });
@@ -324,8 +333,8 @@ class Scrubber extends StatelessWidget {
     final v = value;
     // From nothing, increase enters at the start and decrease at the end —
     // either direction places the cursor rather than doing nothing.
-    final up = ((v ?? -step) + step).clamp(0.0, 1.0);
-    final down = ((v ?? 1 + step) - step).clamp(0.0, 1.0);
+    final up = this.up ?? ((v ?? -step) + step).clamp(0.0, 1.0);
+    final down = this.down ?? ((v ?? 1 + step) - step).clamp(0.0, 1.0);
     // A local function so the heavy-work guard can follow the callback.
     void end() => onEnd?.call();
     return Semantics(
@@ -976,7 +985,8 @@ class SignalCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   /// A small dial in the header row's slack — steps is the only caller today,
-  /// showing progress toward its goal without a second card.
+  /// showing progress toward its goal without a second card. It brings its own
+  /// loading boundary: the card's fade covers the figures only.
   final Widget? trailing;
 
   /// A figure that can still move (the night is still settling): the value is
@@ -1023,9 +1033,7 @@ class SignalCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-              if (trailing != null) Slow(section: section,
-                  child: trailing!,
-                ),
+              ?trailing,
             ],
           ),
           const SizedBox(height: S.x3),
@@ -2040,6 +2048,9 @@ class MetricRow extends StatelessWidget {
   final String? status;
   final VoidCallback? onTap;
 
+  /// Drawn where the value goes, for a reading that is a level and not a number.
+  final Widget? figure;
+
   const MetricRow(
     this.icon,
     this.color,
@@ -2052,6 +2063,7 @@ class MetricRow extends StatelessWidget {
     this.rising = Rising.neither,
     this.status,
     this.onTap,
+    this.figure,
   });
 
   @override
@@ -2080,7 +2092,7 @@ class MetricRow extends StatelessWidget {
       maxLines: big ? null : 1,
       overflow: big ? null : TextOverflow.ellipsis,
     );
-    final amount = Row(
+    final amount = figure ?? Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
@@ -2535,21 +2547,18 @@ class Typed {
 /// the point is that the form stops instead of saving a hole.
 void sayUnreadable(BuildContext c, List<String> fields) {
   if (fields.isEmpty) return;
-  ScaffoldMessenger.of(c).showSnackBar(
-    SnackBar(
-      content: Text(
-        fields.length == 1
-            ? AppLocalizations.of(
-                    c)?.supplementUnreadableField(fields.first) ??
-                  '${fields.first} is not a number. Nothing was saved.'
-            : AppLocalizations.of(
-                    c,
-                  )?.supplementUnreadableFields(fields.join(', ')) ??
-                  '${fields.join(', ')} are not numbers. Nothing was saved.',
-      ),
-    ),
-  );
+  ScaffoldMessenger.of(c)
+      .showSnackBar(SnackBar(content: Text(unreadableText(c, fields))));
 }
+
+/// [sayUnreadable]'s line, for a sheet that has to show it itself.
+String unreadableText(BuildContext c, List<String> fields) =>
+    fields.length == 1
+        ? AppLocalizations.of(c)?.supplementUnreadableField(fields.first) ??
+            '${fields.first} is not a number. Nothing was saved.'
+        : AppLocalizations.of(c)
+                ?.supplementUnreadableFields(fields.join(', ')) ??
+            '${fields.join(', ')} are not numbers. Nothing was saved.';
 
 /// Say which fields hold a number that cannot be a real body — a birth year
 /// in the age box, feet.inches in an inches box. Same contract as
@@ -3059,6 +3068,13 @@ class ChartFrame extends StatelessWidget {
   /// labels thin themselves instead (see the note in `build`).
   final double height;
 
+  /// [Poincare] draws a centred square: [height] is lowered to the plot's
+  /// width when that is narrower, so the tick labels line up with it.
+  bool get _square => switch (child) {
+        CustomPaint(painter: Poincare()) => true,
+        _ => false,
+      };
+
   final AxisSpec? yAxis;
   final List<String> xLabels;
   final List<(String, Color)> legend;
@@ -3220,6 +3236,12 @@ class ChartFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
+    if (!_square) return _frame(c, double.infinity);
+    return LayoutBuilder(builder: (c, box) => _frame(c, box.maxWidth));
+  }
+
+  Widget _frame(BuildContext c, double maxWidth) {
+    var height = this.height;
     final p = P.of(c);
     final scaler = MediaQuery.textScalerOf(c);
     final dir = Directionality.of(c);
@@ -3233,6 +3255,12 @@ class ChartFrame extends StatelessWidget {
     var gutter = 0.0, lineH = 0.0;
     if (a != null) {
       lineH = _measure('0', tick, scaler, dir).height;
+      if (_square) {
+        for (final v in a.tickValues) {
+          final w = _measure(a.format(v), tick, scaler, dir).width;
+          height = math.max(0, math.min(height, maxWidth - w - S.x2));
+        }
+      }
       // At 2× text a 120 pt plot fits three labels; a 60 pt one fits two. Thin
       // the LABELS rather than the axis — min and max are unchanged, so the
       // curve keeps the exact scale the caller pinned and the remaining

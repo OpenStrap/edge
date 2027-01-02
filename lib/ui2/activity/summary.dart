@@ -43,6 +43,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:file_picker/file_picker.dart';
 import '../../data/day_label.dart' show dayLabelOf;
 import '../../gps/gpx_export.dart';
+import '../../health/health_export.dart' show HealthExporter;
 import '../../integrations/intervals_icu.dart';
 import '../../integrations/tcx.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -143,6 +144,8 @@ String archLabel(Arch a) => switch (a) {
 /// (UI_WIRING §5.4).
 class LoggedSet {
   final String exerciseKey;
+
+  /// 0 for a hold, which has seconds instead ([holdSec]).
   final int reps;
   final double? loadKg;
   final int? rpe;
@@ -182,8 +185,11 @@ class LoggedSet {
         at: at ?? this.at,
       );
 
-  /// Volume for this set, or null when the load was never recorded.
-  double? get volume => loadKg == null ? null : loadKg! * reps;
+  bool get isHold => (holdSec ?? 0) > 0;
+
+  /// Volume for this set, or null when the load was never recorded or the set
+  /// is a hold: a time has no reps to multiply.
+  double? get volume => loadKg == null || isHold ? null : loadKg! * reps;
 }
 
 /// A strength session's sets, in log order.
@@ -220,13 +226,14 @@ class StrengthLog {
 
   /// Whether any set was logged without a load — the total is then a floor,
   /// not a total, and the screen says so.
-  bool get hasUnloadedSets => sets.any((s) => s.loadKg == null);
+  bool get hasUnloadedSets => sets.any((s) => s.loadKg == null && !s.isHold);
 
   /// Heaviest set by load, ties broken by reps. Null when nothing was loaded.
+  /// Holds stay out: 20 kg held is not 20 kg lifted.
   LoggedSet? get topSet {
     LoggedSet? best;
     for (final s in sets) {
-      if (s.loadKg == null) continue;
+      if (s.loadKg == null || s.isHold) continue;
       if (best == null ||
           s.loadKg! > best.loadKg! ||
           (s.loadKg == best.loadKg && s.reps > best.reps)) {
@@ -249,7 +256,7 @@ List<Map<String, Object?>> strengthSetsToRows(List<LoggedSet> sets) {
         'exercise_key': s.exerciseKey,
         'set_index':
             perExercise[s.exerciseKey] = (perExercise[s.exerciseKey] ?? 0) + 1,
-        'reps': s.reps,
+        'reps': s.isHold ? null : s.reps,
         'load_kg': s.loadKg,
         'rpe': s.rpe,
         'rest_sec': s.restSec,
@@ -263,18 +270,23 @@ List<Map<String, Object?>> strengthSetsToRows(List<LoggedSet> sets) {
 class EditSetResult {
   final double? loadKg;
   final int reps;
+
+  /// Seconds, for a hold.
+  final int? holdSec;
   final int? rpe;
   final bool deleted;
 
   const EditSetResult({
     this.loadKg,
     required this.reps,
+    this.holdSec,
     this.rpe,
     this.deleted = false,
   });
   const EditSetResult.delete()
       : loadKg = null,
         reps = 0,
+        holdSec = null,
         rpe = null,
         deleted = true;
 }
@@ -293,6 +305,18 @@ const kMaxStrengthKg = 500.0;
 const kMaxStrengthLb = 1100.0;
 const kMaxStrengthReps = 200;
 
+/// An hour, so a hold left running by accident cannot become a record of days.
+const kMaxHoldSec = 3600;
+
+String holdRangeText(BuildContext c) =>
+    AppLocalizations.of(c)?.strengthHoldRange ?? 'Must be 1–3600 seconds';
+
+String holdUnit(BuildContext c) =>
+    AppLocalizations.of(c)?.strengthHoldUnit ?? 's';
+
+/// "45 s".
+String holdText(BuildContext c, int seconds) => '$seconds ${holdUnit(c)}';
+
 /// Cap on a set's load, in the user's display unit.
 bool strengthLoadInRange(double kg, UnitsController? u) {
   final imperial = u?.isImperial ?? false;
@@ -308,12 +332,9 @@ double roundLbHalf(double lb) => (lb * 2).roundToDouble() / 2;
 
 /// A set's load with its unit. Null [u] (a golden) is metric.
 String loadText(BuildContext c, double v, UnitsController? u) {
-  if (u == null) {
-    return v == v.roundToDouble()
-        ? '${v.round()} ${uiText(c, 'kg')}'
-        : '${displayFixed(v, 1)} ${uiText(c, 'kg')}';
+  if (u == null || !u.isImperial) {
+    return '${formatStrengthWeight(v, u)} ${uiText(c, 'kg')}';
   }
-  if (!u.isImperial) return '${u.weightField(v)} ${uiText(c, u.weightUnit)}';
   // Same half-pound steps the logger and the live list use.
   final lb = roundLbHalf(u.weightValue(v));
   final n = lb == lb.roundToDouble()
@@ -428,7 +449,8 @@ Future<EditSetResult?> showEditSetDialog(
   final initialWeightText =
       set.loadKg != null ? formatStrengthWeight(set.loadKg!, units) : '';
   final weightCtrl = TextEditingController(text: initialWeightText);
-  final repsCtrl = TextEditingController(text: '${set.reps}');
+  final repsCtrl = TextEditingController(
+      text: '${set.isHold ? set.holdSec : set.reps}');
   int? selectedRpe = set.rpe;
   String? weightError;
   String? repsError;
@@ -473,15 +495,23 @@ Future<EditSetResult?> showEditSetDialog(
 
           final rText = repsCtrl.text.trim();
           final parsedReps = int.tryParse(rText);
-          if (parsedReps == null || parsedReps < 1 || parsedReps > kMaxStrengthReps) {
-            setDialogState(
-                () => repsError = uiText(context, 'Must be 1–200 reps'));
+          if (parsedReps == null ||
+              parsedReps < 1 ||
+              parsedReps > (set.isHold ? kMaxHoldSec : kMaxStrengthReps)) {
+            setDialogState(() => repsError = set.isHold
+                ? holdRangeText(context)
+                : uiText(context, 'Must be 1–200 reps'));
             return;
           }
 
           Navigator.of(dc).pop(EditSetResult(
-            loadKg: isBodyweight ? null : parsedKg,
-            reps: parsedReps,
+            // nothing added to the body is a bodyweight set
+            loadKg: isBodyweight ||
+                    (parsedKg == 0 && isAddedLoad(set.exerciseKey))
+                ? null
+                : parsedKg,
+            reps: set.isHold ? 0 : parsedReps,
+            holdSec: set.isHold ? parsedReps : null,
             rpe: selectedRpe,
           ));
         }
@@ -565,7 +595,10 @@ Future<EditSetResult?> showEditSetDialog(
                   style: F.body.copyWith(color: p.ink),
                   cursorColor: p.on(C.purple),
                   decoration: InputDecoration(
-                    labelText: l?.activityLiveRepsLabel ?? 'Reps',
+                    labelText: set.isHold
+                        ? (l?.activityLiveHoldLabel ?? 'HOLD')
+                        : (l?.activityLiveRepsLabel ?? 'Reps'),
+                    suffixText: set.isHold ? holdUnit(context) : null,
                     labelStyle: F.over.copyWith(color: p.ink3),
                     errorText: repsError,
                     enabledBorder: UnderlineInputBorder(
@@ -695,11 +728,41 @@ Future<EditSetResult?> showEditSetDialog(
   return result;
 }
 
+/// Rep-based 1RM equations hold up to about ten reps and drift apart above it
+/// (LeSuer et al. 1997, J Strength Cond Res 11(4):211-213), so a set of thirty
+/// never sets a 1RM record.
+const kOneRepMaxReps = 10;
+
 /// Epley 1RM estimate — ALWAYS an estimate, never shown without saying so.
 /// Epley B. (1985), Poundage Chart. Boone's/Brzycki disagree by a few kg; at
 /// six reps or fewer they are all within noise of each other.
-double? oneRepMax(LoggedSet? s) =>
-    s?.loadKg == null || s!.reps < 1 ? null : s.loadKg! * (1 + s.reps / 30);
+///
+/// Always in the unit of [LoggedSet.loadKg], the weight on the bar or belt. A
+/// pull-up or dip lifts the body too, so for [wholeBodyLifts] the equation runs
+/// on body weight plus load, as their 1RM is tested (Coyne et al. 2015,
+/// "Reliability of pull up and dip maximal strength tests"), and [bodyKg] is
+/// taken off again. Null without a body weight, and for the other bodyweight
+/// lifts: the plate alone is not the load. Null above [kOneRepMaxReps] reps.
+double? oneRepMax(LoggedSet? s, {double? bodyKg}) {
+  final load = s?.loadKg;
+  if (load == null || s!.reps < 1 || s.reps > kOneRepMaxReps) return null;
+  final factor = 1 + s.reps / 30;
+  final def = exerciseByKey(s.exerciseKey);
+  if (def == null || !movesBody(def)) return load * factor;
+  // 0 kg added is a bodyweight set, as in the progress screen.
+  if (!wholeBodyLifts.contains(def.key) || load <= 0 || (bodyKg ?? 0) <= 0) {
+    return null;
+  }
+  return (load + bodyKg!) * factor - bodyKg;
+}
+
+/// Whether a load on this lift comes on top of the body.
+bool isAddedLoad(String exerciseKey) =>
+    exerciseByKey(exerciseKey)?.bodyweight ?? false;
+
+/// "+" before a load that comes on top of the body: "+20 kg" on a pull-up is
+/// not a 20 kg pull-up.
+String loadSign(String exerciseKey) => isAddedLoad(exerciseKey) ? '+' : '';
 
 /// One HIIT round.
 class IntervalRound {
@@ -936,6 +999,7 @@ class ActivityResult {
     List<KmSplit>? splits,
     List<KmSplit>? splitsMi,
     StrengthLog? strength,
+    List<IntervalRound>? rounds,
   }) =>
       ActivityResult(
         activity,
@@ -979,7 +1043,7 @@ class ActivityResult {
         lapSecs: lapSecs,
         poolLengthM: poolLengthM,
         stroke: stroke,
-        rounds: rounds,
+        rounds: rounds ?? this.rounds,
         poses: poses,
         breathsPerMin: breathsPerMin,
         gameScore: gameScore,
@@ -1218,7 +1282,8 @@ List<(String, String)> sessionStats(ActivityResult r, UnitsController? u) {
       // directly under the card saying nothing was logged, and the share card
       // for the same session — which does gate on this — printed neither.
       add('Sets', r.strength.isEmpty ? null : '${r.strength.setCount}');
-      add('Reps', r.strength.isEmpty ? null : '${r.strength.repCount}');
+      // Nothing but holds has no reps to count.
+      add('Reps', r.strength.repCount == 0 ? null : '${r.strength.repCount}');
     case Arch.laps:
       add('Laps', r.lapCount?.toString());
     case Arch.journey:
@@ -1919,6 +1984,9 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           }
           return;
         }
+        // A finalized day is never exported again, so the health store needs the
+        // new type now. No-ops when health sync is off.
+        unawaited(HealthExporter.exportWorkoutId(id));
         picked = true;
         if (!pc.mounted) {
           // The picker was left while the write was queued, so the push
@@ -2366,9 +2434,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
   /// Why there is no calorie figure, and what to set to get one. A session
   /// that has a figure says nothing.
   Widget _basisNote(P p) {
-    if (widget.weightKg != null && r.calories != null) {
-      return const SizedBox.shrink();
-    }
+    if (r.calories != null) return const SizedBox.shrink();
     return Surface(
       elevation: 0,
       color: p.card2,
@@ -2423,8 +2489,11 @@ class _ActivitySummaryState extends State<ActivitySummary> {
               '${r.strength.setCount}',
               l?.activitySummarySetUnit(r.strength.setCount) ??
                   (r.strength.setCount == 1 ? 'set' : 'sets'),
-              l?.activitySummaryNothingLoggedWithLoad ??
-                  'Nothing was logged with a load'
+              // A weighted hold has a load and still no volume.
+              r.strength.sets.any((s) => s.loadKg != null)
+                  ? a.displayName(context)
+                  : l?.activitySummaryNothingLoggedWithLoad ??
+                      'Nothing was logged with a load'
             )
           : (
               grouped(_u?.weightValue(r.strength.volumeKg!) ??
@@ -2994,7 +3063,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
     switch (arch) {
       case Arch.strength:
         final top = r.strength.topSet;
-        final rm = oneRepMax(top);
+        final rm = oneRepMax(top, bodyKg: r.bodyKg);
         return [
           if (top != null)
             Section(
@@ -3020,16 +3089,22 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                                   top.exerciseKey,
                               style: F.body.copyWith(
                                   color: p.ink, fontWeight: FontWeight.w600)),
-                          Row(children: [
+                          if (rm != null) Row(children: [
                             Flexible(
                                 child: Text(
                                     () {
                                       final imp = _u?.isImperial == true;
                                       final n = (imp
-                                              ? _u!.weightValue(rm!)
-                                              : rm!)
+                                              ? _u!.weightValue(rm)
+                                              : rm)
                                           .round();
                                       final unit = imp ? 'lb' : 'kg';
+                                      if (wholeBodyLifts
+                                          .contains(top.exerciseKey)) {
+                                        return l?.activitySummaryOneRepMaxAdded(
+                                                n, unit) ??
+                                            '1RM estimate +$n $unit';
+                                      }
                                       return l?.activitySummaryOneRepMax(
                                               n, unit) ??
                                           '1RM estimate $n $unit';
@@ -3044,7 +3119,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
                     // The row rule: the name gives way, the measurement keeps
                     // its natural width and sits flush at the card edge.
                     Text(
-                      '${_kg(c, top.loadKg!)} × ${top.reps}',
+                      '${loadSign(top.exerciseKey)}${_kg(c, top.loadKg!)} × ${top.reps}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: F.n17.copyWith(color: p.ink)),
@@ -3480,6 +3555,7 @@ class _ActivitySummaryState extends State<ActivitySummary> {
         loadKg: res.loadKg,
         clearLoadKg: res.loadKg == null,
         reps: res.reps,
+        holdSec: res.holdSec,
         rpe: res.rpe,
         clearRpe: res.rpe == null,
       );
@@ -3552,10 +3628,13 @@ class _ActivitySummaryState extends State<ActivitySummary> {
           const SizedBox(width: S.x3),
           Expanded(
             child: Text(
-              s.loadKg == null
-                  ? (l?.activitySummaryBodyweightReps(s.reps) ??
-                      '${s.reps} reps · bodyweight')
-                  : '${_kg(context, s.loadKg!)} × ${s.reps}',
+              s.isHold
+                  ? '${holdText(context, s.holdSec!)} · '
+                      '${s.loadKg == null ? uiText(context, 'Bodyweight') : '${loadSign(s.exerciseKey)}${_kg(context, s.loadKg!)}'}'
+                  : s.loadKg == null
+                      ? (l?.activitySummaryBodyweightReps(s.reps) ??
+                          '${s.reps} reps · bodyweight')
+                      : '${loadSign(s.exerciseKey)}${_kg(context, s.loadKg!)} × ${s.reps}',
               style: F.body.copyWith(color: p.ink),
             ),
           ),

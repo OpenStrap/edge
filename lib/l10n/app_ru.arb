@@ -1,5 +1,30 @@
 {
   "@@locale": "ru",
+  "plannerWaiting": "Оценки появятся после расчёта нагрузки за сегодня.",
+  "plannerCalculating": "Нагрузка за сегодня ещё рассчитывается. Оценки времени обновятся автоматически.",
+  "plannerReadError": "Не удалось загрузить нагрузку за сегодня.",
+  "plannerZonesMissing": "В сегодняшнем анализе нет пульсовых зон.",
+  "plannerRebuild": "Оценка за сегодня доступна, но не хватает данных расчёта. Их можно восстановить в разделе «Профиль → Аналитика → Пересчитать всё».",
+  "plannerMismatch": "Оценка за сегодня не соответствует данным расчёта. Может помочь повторная синхронизация.",
+  "plannerTime": "Последнее измерение выходит за пределы текущего дня. Оценки появятся после получения актуальных данных.",
+  "plannerTarget": "Цель по нагрузке",
+  "plannerAsOf": "По данным до {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Пока определяем ваш обычный пульс в спокойные периоды.",
+  "plannerStale": "Синхронизируйте данные, чтобы учесть недавнюю активность.",
+  "plannerCoach": "Тренер",
+  "plannerReset": "Использовать цель тренера",
+  "plannerSet": "Чтобы оценить время тренировки, нужна цель.",
+  "plannerChoose": "Примерное время до цели",
+  "plannerLate": "После полуночи",
+  "plannerFlat": "Без роста нагрузки",
+  "plannerNote": "Расчёт предполагает постоянный пульс и не учитывает другую активность.",
   "profileTitle": "Профиль",
   "profileMyDevices": "Мои устройства",
   "profileLanguage": "Язык",
@@ -168,7 +193,7 @@
   "dataBackUpNow": "Создать копию сейчас",
   "dataBringDataInGroup": "Импорт данных",
   "dataImportFile": "Импортировать файл",
-  "dataImportFileSub": "Резервная копия или экспорт OpenStrap, экспорт сырых данных датчиков или CSV другого производителя. Дни, уже измеренные браслетом, никогда не перезаписываются",
+  "dataImportFileSub": "Экспорт WHOOP (CSV или ZIP), резервная копия или CSV с сырыми данными NOOP либо резервная копия или экспорт базы данных (.db) OpenStrap. Дни, уже измеренные браслетом, никогда не перезаписываются",
   "dataFromYourPhone": "С телефона",
   "dataFromYourPhoneSub": "Пульс в покое, артериальное давление, глюкоза и температура тела.",
   "dataRebuildGroup": "Пересчёт",
@@ -628,7 +653,7 @@
   "welcomeSetUpMyBand": "Настроить браслет",
   "welcomeImporting": "Импорт…",
   "welcomeBringMyHistoryFirst": "Сначала импортировать историю",
-  "welcomeImportFooterNote": "Выгрузка датчиков, резервная копия OpenStrap или CSV производителя. Импортированные дни учитываются в обычном диапазоне и не заменяют дни, измеренные браслетом.",
+  "welcomeImportFooterNote": "Экспорт WHOOP (CSV или ZIP), резервная копия или CSV с сырыми данными NOOP либо резервная копия или экспорт базы данных (.db) OpenStrap. Импортированные дни учитываются в обычном диапазоне и не заменяют дни, измеренные браслетом.",
   "welcomeChoosePassphrase": "Задайте парольную фразу",
   "welcomePassphrase": "Парольная фраза",
   "welcomePassphraseCreateNote": "Без неё файл не открыть. Ни аккаунта, ни сервера с копией нет, поэтому забытый пароль означает потерю резервной копии.",
@@ -2602,123 +2627,89 @@
   },
   "metricDetailNormalRangeSection": "Ваш обычный диапазон",
   "metricDetailWhatMovesItSection": "Что связано с изменениями",
-  "cycleRemoveLogTitle": "Удалить {date}?",
-  "@cycleRemoveLogTitle": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleRemoveLogBody": "День цикла, фаза и следующая предполагаемая дата рассчитываются по отмеченным дням. Отметить можно только сегодня, поэтому эту запись нельзя будет восстановить.",
   "cycleWhatAppliesToYou": "Что относится к вам",
+  "cycleNatural": "Естественный цикл",
+  "cycleNoPeriodsNow": "Сейчас нет месячных",
+  "cycleNoPeriodsWho": "Беременность, после родов или нет цикла",
+  "cycleShowsFertile": "Показывает следующие месячные и фертильные дни",
+  "cycleShowsBleed": "Показывает следующее кровотечение, без фертильных дней",
+  "cycleShowsNothing": "Ничего не ожидается",
+  "cycleShowsPeriod": "Показывает следующие месячные, без фертильных дней",
+  "cycleDayOfPeriod": "{n}-й день месячных",
+  "@cycleDayOfPeriod": {"placeholders": {"n": {"type": "int"}}},
+  "cycleMaybeDayOfPeriod": "Вероятно, {n}-й день месячных",
+  "@cycleMaybeDayOfPeriod": {"placeholders": {"n": {"type": "int"}}},
+  "cycleUsuallyDays": "{n, plural, one{Обычно {n} день} few{Обычно {n} дня} many{Обычно {n} дней} other{Обычно {n} дня}}",
+  "@cycleUsuallyDays": {"placeholders": {"n": {"type": "int"}}},
+  "cycleYourMonth": "Ваш месяц",
+  "cycleLogNext": "Отметьте следующие месячные, чтобы увидеть, что впереди",
+  "cycleAddLast": "Добавьте последние месячные, чтобы увидеть, что впереди",
+  "cycleLaterThanUsual": "{n, plural, one{Месячные на {n} день позже обычного} few{Месячные на {n} дня позже обычного} many{Месячные на {n} дней позже обычного} other{Месячные на {n} дня позже обычного}}",
+  "@cycleLaterThanUsual": {"placeholders": {"n": {"type": "int"}}},
+  "cycleUsuallyBetween": "Обычно между {a} и {b}",
+  "@cycleUsuallyBetween": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "cycleAnyDay": "Месячные могут начаться в любой день",
+  "cycleNextIn": "Следующие месячные через {a}–{b} дн.",
+  "@cycleNextIn": {"placeholders": {"a": {"type": "int"}, "b": {"type": "int"}}},
+  "cycleDateRange": "{a} – {b}",
+  "@cycleDateRange": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "cyclePeriod": "Месячные",
+  "cycleProbablyPeriod": "Вероятно, месячные",
+  "cycleExpectedPeriod": "Ожидаемые месячные",
+  "cycleFertileKey": "Фертильные дни, примерно. Не для контрацепции.",
+  "cycleAskStarted": "Месячные начались?",
+  "cycleYesToday": "Да, сегодня",
+  "cycleStartedEarlier": "Начались раньше",
+  "cycleWhenLast": "Когда были последние месячные?",
+  "cyclePickDate": "Выбрать дату",
+  "cycleAskOver": "Месячные закончились?",
+  "cycleTodayIsDay": "Сегодня {n}-й день.",
+  "@cycleTodayIsDay": {"placeholders": {"n": {"type": "int"}}},
+  "cycleYesOver": "Да, закончились",
+  "cycleStillGoing": "Ещё идут",
+  "cycleTapStart": "Нажмите на день, когда они начались",
+  "cycleSpotting": "Мазня",
+  "cycleLight": "Слабые",
+  "cycleMedium": "Средние",
+  "cycleHeavy": "Сильные",
+  "cycleSymptoms": "Симптомы",
+  "cycleBleeding": "Кровотечение",
+  "cycleIsOver": "Месячные закончились",
+  "cycleEndedHere": "Закончились в этот день",
+  "cycleStillOn": "Они ещё идут",
+  "cycleNoPeriodDay": "В этот день месячных нет",
+  "cycleAskTomorrow": "Ничего страшного. Спросим снова завтра.",
+  "cycleFertileDay": "Вероятно, фертильный день. Не для контрацепции.",
+  "cycleFertileDayAhead": "Вероятно, фертильный день. Секс может привести к беременности. Не для контрацепции.",
+  "cycleProbablyStill": "Месячные, вероятно, ещё будут идти.",
+  "cycleCouldStart": "Месячные могут начаться в этот день.",
+  "cycleUsuallyStarts": "Месячные обычно начинаются примерно сейчас.",
+  "cycleNothingForDay": "Для этого дня нечего показать.",
+  "cycleNoPeriodOnDay": "В этот день месячных не было.",
+  "cycleTooFar": "Слишком далеко, чтобы сказать.",
+  "cycleExtendToday": "Месячные ещё идут",
+  "cycleExtendDay": "В этот день месячные ещё шли",
+  "cycleStartToday": "Месячные начались",
+  "cycleStartDay": "Месячные начались в этот день",
+  "cycleIsBack": "Месячные вернулись",
+  "cycleFertileAlert": "Напоминание о фертильных днях",
+  "cycleFertileAlertSub": "На главной, раз за цикл",
+  "cycleUndo": "Отменить",
+  "cycleHomeStarted": "Месячные начались?",
+  "cycleHomeOver": "Месячные закончились?",
+  "cycleHomeLater": "Позже обычного",
+  "cycleAddBleeding": "Добавить кровотечение",
+  "cycleFertileToday": "Фертильные дни могут начаться сегодня",
+  "cycleFertileStarted": "Фертильные дни могли начаться",
+  "cycleFertileEstimate": "Примерно {a} – {b}. Не для контрацепции.",
+  "@cycleFertileEstimate": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "cyclePeriodAdded": "Месячные добавлены",
+  "cyclePeriodEnded": "Месячные завершены",
+  "cycleAskTomorrowShort": "Спросим завтра",
+  "cycleNextPeriod": "Следующие месячные",
+  "cycleAnyDayShort": "В любой день",
   "cyclePreferNotToSay": "Не указывать",
-  "cyclePreferNotToSayWhy": "Приложение не определяет фазу.",
-  "cycleReproCyclingLabel": "У меня естественный цикл",
-  "cycleReproCyclingWhy": "Определяет фазу по записанным началам цикла.",
   "cycleReproContraceptionLabel": "Гормональная контрацепция",
-  "cycleReproContraceptionWhy": "Нет овуляции как точки отсчёта, поэтому фаза не определяется. Кровотечения по-прежнему записываются.",
-  "cycleReproNoneLabel": "Беременность, после родов или без цикла",
-  "cycleReproNoneWhy": "Без фазы и следующей предполагаемой даты. Биометрические данные по-прежнему отображаются.",
-  "cycleReproNotSet": "Не задано",
-  "cycleTrackingOffTitle": "Отслеживание цикла выключено",
-  "cycleTrackingOffBody": "Отмечайте начало менструации, чтобы считать день цикла.",
-  "cycleTurnOnTracking": "Включить отслеживание цикла",
-  "cycleNoPeriodTitle": "Менструация пока не записана",
-  "cycleNoPeriodBody": "Подсчёт по записанным вами дням.",
-  "cycleLogPeriodButton": "Записать начало менструации сегодня",
-  "cycleLogKindStart": "Начало",
-  "cycleLogKindEnd": "Конец",
-  "cycleAcrossCyclesTitle": "По вашим циклам",
-  "cycleUnitCompleteCycle": "полный цикл",
-  "cycleUnitCompleteCycles": "полных циклов",
-  "cycleOpenAction": "Открыть",
-  "cycleWhatYouNoticedToday": "Что вы заметили сегодня",
-  "cycleLoggedDays": "Дни с записями",
-  "cycleReproOptionalHint": "Необязательно. Пока вы не выберете, приложение не показывает фазу.",
-  "cycleTurnOffTracking": "Выключить отслеживание цикла",
-  "cycleDayInThisCycle": "День цикла",
-  "cycleCountedFromLastStart": "от последнего записанного начала",
-  "cycleOfAboutDays": "из примерно {days}",
-  "@cycleOfAboutDays": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cyclePhaseMenstrual": "Менструальная",
-  "cyclePhaseFollicular": "Фолликулярная",
-  "cyclePhaseOvulation": "Период овуляции",
-  "cyclePhaseLuteal": "Лютеиновая",
-  "cycleNextPeriodBetween": "Следующая менструация ожидается между",
-  "cycleNextPeriodAround": "Следующая менструация ожидается около",
-  "cycleFromOneMeasuredGap": "по единственному измеренному промежутку: он не показывает изменчивость вашего цикла",
-  "cyclePastEndOfIt": "после конца диапазона прошло {days} дн. · ",
-  "@cyclePastEndOfIt": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleInsideItNow": "вы сейчас в этом периоде · ",
-  "cycleInDaysRange": "через {lo}–{hi} дн. · ",
-  "@cycleInDaysRange": {
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleHalfOfMeasuredGaps": "половина из {n} измеренных промежутков попала в диапазон такой ширины",
-  "@cycleHalfOfMeasuredGaps": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLeadDaysLate": "позже на {days} дн. · ",
-  "@cycleLeadDaysLate": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLeadToday": "сегодня · ",
-  "cycleLeadInDays": "через {days} дн. · ",
-  "@cycleLeadInDays": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleWhatYouUsuallyNotice": "Что вы обычно замечаете",
-  "cycleSymptomShapeSummary": "В каждой строке — сколько раз это отмечено в неделях цикла с 1 по 4+, от отмеченных вами начал. Отмеченные дни по неделям: {daysByWeek}. Всё за {cycles, plural, one{{cycles} цикл} few{{cycles} цикла} many{{cycles} циклов} other{{cycles} цикла}}.",
-  "@cycleSymptomShapeSummary": {
-    "placeholders": {
-      "daysByWeek": {
-        "type": "String"
-      },
-      "cycles": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleRemoveLoggedDay": "Удалить {date}",
-  "@cycleRemoveLoggedDay": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "cycleSymptomCramps": "спазмы",
   "cycleSymptomHeadache": "головная боль",
   "cycleSymptomBloating": "вздутие",
@@ -2727,17 +2718,7 @@
   "cycleSymptomAcne": "акне",
   "cycleSymptomTenderBreasts": "болезненность груди",
   "cycleSymptomNausea": "тошнота",
-  "cycleThisCycle": "Этот цикл",
-  "cycleByDayOfYourCycle": "По дням цикла",
-  "cycleHowLongCyclesBeen": "Длительность ваших циклов",
-  "cycleRestingHeartRate": "Пульс в покое",
-  "cycleUnitBpm": "уд/мин",
-  "cycleHrvRmssdTitle": "ВСР",
   "cycleUnitMs": "мс",
-  "cycleNotEnoughDescribeDayTitle": "Пока недостаточно циклов для описания дня",
-  "cycleNotEnoughDescribeDayBody": "Каждая точка — центральное значение одного и того же дня как минимум двух ваших циклов. Пока ни для одной точки нет двух циклов.",
-  "cycleOwnPastCyclesDescribed": "Описание ваших прошлых циклов. Дни, до которых дошёл только один цикл, пустые.",
-  "cycleDayOneLabel": "День 1",
   "cycleDayNLabel": "День {n}",
   "@cycleDayNLabel": {
     "placeholders": {
@@ -2746,129 +2727,7 @@
       }
     }
   },
-  "cycleMiddleOfNCycles": "Центральное значение по {n, plural, one{{n} циклу} few{{n} циклам} many{{n} циклам} other{{n} цикла}} для каждого дня.",
-  "@cycleMiddleOfNCycles": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleMiddleOfRangeCycles": "Центральное значение от {lo} до {hi} циклов для каждого дня.",
-  "@cycleMiddleOfRangeCycles": {
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNotEnoughCompareTitle": "Недостаточно циклов для сравнения одного и того же дня",
-  "cycleCompareBodyGeneric": "Сегодняшний день сравнивается с тем же днём ваших предыдущих циклов. Нужны три цикла, которые дошли до этого дня.",
-  "cycleCompareBodyWithDay": "Сегодняшний день сравнивается с тем же днём ваших предыдущих циклов. Нужны три цикла, которые дошли до дня {day}.",
-  "@cycleCompareBodyWithDay": {
-    "placeholders": {
-      "day": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNightOfLabel": "Ночь на {date}",
-  "@cycleNightOfLabel": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleCompareHrvLabel": "ВСР",
-  "cycleCompareLine": "{label}: {z1} относительно последних 3 недель, {z2} относительно дня {cycleDay} в последних {n} циклах.",
-  "@cycleCompareLine": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "z1": {
-        "type": "String"
-      },
-      "z2": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      },
-      "cycleDay": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthsTitle": "Длительность циклов и опубликованный диапазон",
-  "cycleLengthsBody": "Выключено, пока вы не включите. Показывает дни между отмеченными началами рядом с опубликованным диапазоном для взрослых, и только.",
-  "cycleShowIt": "Показать",
-  "cycleNotEnoughLoggedTitle": "Пока недостаточно записанных циклов",
-  "cycleNotEnoughLoggedBody": "Нужна длительная история: пока {n} из {total} промежутков. Это примерно год записей каждого начала.",
-  "@cycleNotEnoughLoggedBody": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleGapTitle": "В записях начала циклов есть пробел",
-  "cycleGapBody": "Одно начало отмечено позже чем через {days} дн. после предыдущего. Пропуск записи и длинный цикл выглядят одинаково, поэтому график не строится.",
-  "@cycleGapBody": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleDaysBetweenStarts": "Дни между записанными началами",
   "cycleUnitDays": "дней",
-  "cycleLegendYourCycles": "Ваши циклы",
-  "cycleLegendPublishedRange": "Опубликованный диапазон",
-  "cycleTwoLinesFootnote": "Две линии обозначают {low} и {high} дн.",
-  "@cycleTwoLinesFootnote": {
-    "placeholders": {
-      "low": {
-        "type": "int"
-      },
-      "high": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthChangesReasons": "Длительность цикла меняется по многим причинам: щитовидная железа, стресс, вес, контрацепция, СПКЯ. Это повод спросить врача, а не ответ.",
-  "cycleHideLengths": "Скрыть длительность циклов",
-  "cycleDescriptiveOnly": "Только описание.",
-  "cycleNotEnoughDerivedNights": "За этот цикл пока мало ночей с оценкой",
-  "cycleMdcNoteInsideSpread": " Все дни здесь в пределах вашего обычного разброса между ночами: наибольший разрыв — {s}, а {n} — наименьшее реальное изменение.",
-  "@cycleMdcNoteInsideSpread": {
-    "placeholders": {
-      "s": {
-        "type": "String"
-      },
-      "n": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleMdcNoteVaries": " Ваши ночи сами по себе различаются на {n}, поэтому меньшие различия между днями неразличимы. Наибольший разрыв здесь — {s}.",
-  "@cycleMdcNoteVaries": {
-    "placeholders": {
-      "n": {
-        "type": "String"
-      },
-      "s": {
-        "type": "String"
-      }
-    }
-  },
   "healthTabOverview": "Обзор",
   "healthTabExplore": "Подробнее",
   "healthTabTrends": "Динамика",
@@ -2887,7 +2746,6 @@
   "healthTryAgain": "Повторить",
   "healthWhatVitals": "показатели",
   "healthWhatLabResults": "результаты анализов",
-  "cycleWhatCycleData": "данные цикла",
   "healthMeasuresUnit": "измерения",
   "healthRowRestingHr": "Пульс в покое",
   "healthRowHrv": "ВСР",
@@ -3191,6 +3049,25 @@
     }
   },
   "healthRemoveMarkerBody": "Показатель исчезнет из списка, и вводить его будет нельзя. Измеренные значения не удаляются: для него нет результатов.",
+  "healthOwnMarker": "Свой показатель",
+  "healthOwnMarkerName": "Название показателя",
+  "healthUnitLabel": "Единица измерения",
+  "healthOwnMarkerLow": "Нижняя граница (необязательно)",
+  "healthOwnMarkerHigh": "Верхняя граница (необязательно)",
+  "healthOwnMarkerIncomplete": "Показателю нужны название и единица измерения. Ничего не сохранено.",
+  "healthOwnMarkerTaken": "{marker} уже есть в списке. Ничего не сохранено.",
+  "@healthOwnMarkerTaken": {
+    "placeholders": {
+      "marker": {
+        "type": "String"
+      }
+    }
+  },
+  "healthOwnMarkerRangeError": "Для диапазона нужны два числа, сначала меньшее, или оставьте оба поля пустыми. Ничего не сохранено.",
+  "healthMarkerWbc": "Лейкоциты",
+  "healthMarkerLymphocytes": "Лимфоциты",
+  "healthMarkerAlp": "Щелочная фосфатаза",
+  "healthMarkerAlbumin": "Альбумин",
   "healthMarkerLabel": "Показатель",
   "healthValueUnit": "Значение ({unit})",
   "@healthValueUnit": {
@@ -4861,6 +4738,17 @@
   },
   "activitySummaryTimeInZonesTitle": "Время в зонах",
   "activitySummaryTopSet": "Лучший подход",
+  "activitySummaryOneRepMaxAdded": "Оценка 1RM: +{value} {unit, select, lb{фунт.} other{кг}}",
+  "@activitySummaryOneRepMaxAdded": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
   "activitySummaryOneRepMax": "Оценка 1RM: {value} {unit, select, lb{фунт.} other{кг}}",
   "@activitySummaryOneRepMax": {
     "placeholders": {
@@ -4961,7 +4849,7 @@
       }
     }
   },
-  "activityExerciseEquipment": "{key, select, Barbell{Штанга} Bench{Скамья} Cablemachine{Блочный тренажёр} Dumbbell{Гантель} Gymmat{Коврик} Inclinebench{Наклонная скамья} Kettlebell{Гиря} nonebodyweightexercise{Собственный вес} Pullupbar{Турник} SZBar{Изогнутый гриф} other{{name}}}",
+  "activityExerciseEquipment": "{key, select, Barbell{Штанга} Bench{Скамья} Cablemachine{Блочный тренажёр} Dumbbell{Гантель} Gymmat{Коврик} Inclinebench{Наклонная скамья} Kettlebell{Гиря} nonebodyweightexercise{Собственный вес} Parallelbars{Брусья} Pullupbar{Турник} SZBar{Изогнутый гриф} other{{name}}}",
   "@activityExerciseEquipment": {
     "placeholders": {
       "key": {
@@ -5096,6 +4984,7 @@
   "activityLiveWarmupBody": "За несколько минут вы перешли от покоя в тяжёлую зону. Сбавьте темп и дайте пульсу успокоиться.",
   "activityLiveNoHrYetTitle": "Пульс пока не получен",
   "activityLiveNoneYet": "Пока нет",
+  "activityLiveNoRouteApproximateTitle": "Нет маршрута: точная геолокация выключена",
   "activityLiveNoRouteFailedBody": "Телефон не смог определить ваше местоположение.",
   "activityLiveNoRouteFailedTitle": "Нет маршрута: ошибка геолокации",
   "activityLiveNoRouteNotAllowedTitle": "Нет маршрута: геолокация запрещена",
@@ -5427,7 +5316,7 @@
   "settingsWeeklyLookbackRowSub": "Вечером в воскресенье и только при наличии наблюдений за неделю. Большинство недель проходят без уведомления",
   "settingsDetectedWorkoutsRowTitle": "Обнаруженные тренировки",
   "settingsMovementNudgeRowTitle": "Напоминание подвигаться",
-  "settingsMovementNudgeRowSub": "После двух часов без движения или 90 минут за столом. Уведомление на телефоне и вибрация подключённого браслета",
+  "settingsMovementNudgeRowSub": "Через два часа после последнего движения, которое приложение получило от браслета, или после 90 минут за столом. Уведомление на телефоне и вибрация подключённого браслета",
   "settingsWindDownRowTitle": "Подготовка ко сну",
   "settingsWindDownRowSub": "Примерно за 45 минут до времени сна, определённого по вашим ночам, вне тихих часов. Появляется примерно после недели ношения",
   "settingsStepGoalAlertsRowTitle": "Цель по шагам",
@@ -5502,6 +5391,26 @@
       }
     }
   },
+  "settingsMaxHrFieldLabel": "МАКСИМАЛЬНЫЙ ПУЛЬС (УД/МИН)",
+  "settingsMaxHrFieldName": "Максимальный пульс",
+  "settingsMaxHrFieldHelp": "Только если вы знаете свой, например по результатам теста. Он заменяет оценку по возрасту в нагрузке, зонах, калориях и распознавании тренировок. Оставьте пустым, чтобы использовать оценку.",
+  "activityZonesNeedsMeasuredMax": "Для этого графика нужен максимальный пульс, измеренный браслетом. Ваши зоны используют введённое вами значение.",
+  "activityZonesAnchorEntered": "Границы зон — это проценты от введённого вами максимального пульса ({maxHr} уд/мин).",
+  "@activityZonesAnchorEntered": {
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
+  "dayStrainInputsMaxHrEntered": "Нагрузка рассчитана по введённому вами максимальному пульсу, {maxHr} уд/мин.",
+  "@dayStrainInputsMaxHrEntered": {
+    "placeholders": {
+      "maxHr": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAgeFieldLabel": "Возраст",
   "settingsEditProfileNavTitle": "Изменить профиль",
   "settingsNameFieldLabel": "ИМЯ",
@@ -5559,6 +5468,9 @@
   "bandStatusRepairNeededReason": "Браслет отклоняет ключ шифрования телефона, поэтому данные не передаются. Записи на браслете в сохранности; сопрягите его заново.",
   "bandStatusReconnectPausedFix": "Если пауза повторится, забудьте браслет в настройках Bluetooth телефона, затем выполните сопряжение здесь заново",
   "bandStatusRepairFix": "Забудьте браслет в настройках Bluetooth телефона, затем выполните сопряжение здесь заново",
+  "bandStatusSaveFailedTitle": "Телефон не смог сохранить записи браслета",
+  "bandStatusSaveFailedReason": "Возможно, память телефона заполнена. Записи по-прежнему хранятся на браслете.",
+  "bandStatusSaveFailedFix": "Освободите место на телефоне. Следующая синхронизация повторит попытку сама.",
   "bandStatusSyncStuckTitle": "Передача одного пакета записей не завершается",
   "bandStatusSyncStuckReason": "Браслет снова и снова отправляет тот же пакет: подтверждение приложения не доходит. Ничего не потеряно, всё уже сохранено здесь.",
   "bandStatusSyncStuckFix": "Переподключите браслет; если завтра повторится, выполните сопряжение заново",
@@ -5764,6 +5676,7 @@
   "activityConfirm": "Подтвердить",
   "activityEdit": "Изменить",
   "activityDiscard": "Отклонить",
+  "activityLogAs": "Записать как",
   "activityChangeSport": "Сменить вид спорта",
   "activityNotAWorkout": "Не тренировка",
   "activityMerge": "Объединить в одну тренировку",
@@ -5833,6 +5746,12 @@
   "activityEnd": "Конец",
   "activityCheckTimes": "Проверьте время",
   "activityNapWindow": "Выберите прошедший период от 5 минут до 3 часов.",
+  "activityPossibleSecondSleep": "Возможный второй сон",
+  "activitySecondSleepNotificationTitle": "Вы спали ещё раз?",
+  "activitySecondSleepNotificationBody": "Можно проверить возможный второй сон.",
+  "activityEditSecondSleep": "Изменить второй сон",
+  "activityDiscardSleepTitle": "Это был не сон?",
+  "activitySecondSleepWindow": "Выберите прошедший период от 5 минут до 6 часов.",
   "activityEditNap": "Изменить дневной сон",
   "activityEditWorkout": "Изменить тренировку",
   "activityNapAlerts": "Обнаруженный дневной сон",
@@ -5983,7 +5902,7 @@
       }
     }
   },
-  "exerciseCatalogueName": "{key, select, kbench_press{Жим лёжа} kincline_db_press{Жим гантелей на наклонной скамье} kcable_fly{Сведение рук в кроссовере} kpush_up{Отжимания} koverhead_press{Жим над головой} ktriceps_pushdown{Разгибание рук на блоке} koverhead_extension{Разгибание рук над головой} kbarbell_row{Тяга штанги в наклоне} klat_pulldown{Тяга верхнего блока} kpull_up{Подтягивания} kbarbell_curl{Сгибание рук со штангой} kback_squat{Приседания со штангой на спине} kfront_squat{Фронтальные приседания} kdeadlift{Становая тяга} kromanian_deadlift{Румынская тяга} khip_thrust{Ягодичный мост} kleg_press{Жим ногами} kplank{Планка} khanging_leg_raise{Подъём ног в висе} kdip{Отжимания на брусьях} khandstand_push_up{Отжимания в стойке на руках} kpike_push_up{Отжимания пайк} kdiamond_push_up{Алмазные отжимания} kdecline_push_up{Отжимания с ногами на возвышении} karcher_push_up{Отжимания лучника} kpseudo_planche_push_up{Отжимания псевдопланш} kbench_dip{Обратные отжимания от скамьи} kstraight_bar_dip{Отжимания на прямой перекладине} kchin_up{Подтягивания обратным хватом} karcher_pull_up{Подтягивания лучника} kmuscle_up{Выход силой} kinverted_row{Австралийские подтягивания} kbodyweight_squat{Приседания без веса} kjump_squat{Приседания с выпрыгиванием} kpistol_squat{Пистолетик} kshrimp_squat{Приседания «креветка»} knordic_curl{Нордические сгибания} ktoes_to_bar{Подъём ног к перекладине} kdragon_flag{Флаг дракона} kv_up{Складка} kincline_push_up{Отжимания с руками на возвышении} kknee_push_up{Отжимания с колен} kwide_push_up{Отжимания широким хватом} kneutral_grip_pull_up{Подтягивания нейтральным хватом} ksuperman{Супермен} klunge{Выпады} kreverse_lunge{Выпады назад} klateral_lunge{Боковые выпады} kbulgarian_split_squat{Болгарские приседания} kstep_up{Зашагивания} kglute_bridge{Ягодичный мост на полу} ksingle_leg_glute_bridge{Ягодичный мост на полу на одной ноге} kcalf_raise{Подъём на носки} kcrunch{Скручивания} ksit_up{Подъём туловища} kreverse_crunch{Обратные скручивания} kbicycle_crunch{Велосипед} krussian_twist{Русский твист} klying_leg_raise{Подъём ног лёжа} khanging_knee_raise{Подъём коленей в висе} kwgera8a4ea81953148e1b6dcf7621c7b9283{Тяга верхнего блока одной рукой с опорой на колено} kwger1b020b3a37324c7e92fda0cec90ed69b{Махи гирей двумя руками} kwgereb9476ac2c004f49a40ff81682161a75{Попеременный молотковый подъём гантелей} kwgerf24cb7589c0d42d4ad9e6025c527dd13{Жим Арнольда} kwgerdae6f6ed94084e62a59a1a33f4e8ab36{Гакк-приседания со штангой} kwger04e7d7e4f8d2406d97df3df3bceec22c{Выпады со штангой на месте} kwger072a9fa8102847b3b958d8052c6b8661{Выпады со штангой в ходьбе} kwger67c26c9b32f34b8bb13a4d8be4803975{Разгибание запястий со штангой} kwger3c2b5e2dbd9d43e88b5fe6363331faa1{Тяга штанги в наклоне обратным хватом} kwger928eeae3d8494605a470048ca259a8c5{Выпады назад со штангой} kwger13234b53ea0c41f19069776865ea8eff{Разгибание рук со штангой на трицепс} kwgercfb6a75457be431bb8d0d9963120bd5a{Сгибание запястий со штангой} kwger06968051a818489c9fbbddb94a001245{Сгибание руки на блоке с рукой позади корпуса} kwger57018827f344462788e503e4f2f49859{Подъём руки в сторону на блоке из-за спины} kwgere9f3446fca984bf2817c0dacd123cecd{Приседания с поясом} kwger3db63138a0474a4db6161a0b7dfca105{Жим лёжа узким хватом} kwger28321cf370e648a4ade1d11382180cb3{Жим гантелей лёжа} kwger94a5c4067bcd47f39687bdf92a763932{Тяга гантели одной рукой в наклоне} kwger3642933cd0784fb6a544d1772fa0cc9d{Тяга двух гантелей в наклоне} kwger563203ce18674376aa7fa0356808c0ae{Разгибание руки с гантелью в наклоне} kwger6f79b38198a440d58a453bb0558be6fe{Разведение рук в наклоне} kwgere68f6d51fe024175b277dec0c1521f36{Сгибание рук в тренажёре} kwger422271319b1e4220b082c523f0651057{Сгибание рук с изогнутым грифом} kwger60d2c34b43a148a3b43b160e4c0157f2{Болгарские приседания с гантелями} kwger99449eae0eae44aba57ffc094bbdda13{Сведение рук в тренажёре «бабочка»} kwgera6605e9c887d45e08282617a8ec5fea2{Обратная «бабочка»} kwgerb2865908b93e4507ada4a5bb9317566c{Жим на блоках с наклоном вниз} kwgere22c4320775349c6b7f74be21b025fb6{Жим на блоках с наклоном вверх} kwgerb1bf02cf17b24bfca5b04ff7a2768dbb{Концентрированное сгибание руки на блоке} kwgerb16e3e5d84014d2b919c15b536f9ec5e{Сведение рук в кроссовере} kwger479ef6f052744da7b5ad67528ff3c8fd{Сгибание рук на блоке} kwgerae6956607cee46018241edd3e2a6d896{Сведение рук на блоках для низа груди} kwgerb16a28c440bf42d494b3bf3f56fab743{Сведение рук на блоках для верха груди} kwger6e03ecb36bfe4b34be9de5c33e820cc6{Подъём рук перед собой на блоке с коротким грифом} kwger19a9f67b60f543679134b805f3e73956{Отведение ноги назад на блоке} kwger81942f3dd92c431cb9d00da12918d1e4{Подъём одной руки в сторону на блоке} kwger821e289ebd394410b4366f2a43bc3649{Тяга блока между ног} kwger5d244235cd56472a876e6e530a899ef2{Разведение рук на блоках для задних дельт} kwger1ea7357808a54f3e92553c58b29b170d{Разгибание руки назад на блоке} kwgerc867836d29294977b23c014bc21ec08d{Дровосек на блоке} kwger0d79f2593b2842588a08cffec062a710{Подъём на носки в тренажёре для жима ногами} kwger95a9cc46270e45f28a175665a23ff70b{Подъём на носки в гакк-тренажёре} kwger25cbc266aa8444f5989b53c9cc8fdc77{Разведение рук для задних дельт с опорой грудью} kwgera8f76bebb6d8430b8e45cc03d4959043{Взятие штанги на грудь} kwger8c509754c86f4c1bbfa929c906ffc409{Толчок штанги} kwger2a125f641d10492695ad33a48e61b3d6{Взятие штанги на грудь и жим} kwger63fbb8e56ebc4def88443e65e097213b{Тяга верхнего блока узким хватом} kwger4eb41bfbcbeb4683b9c6902ee7e028e0{Тяга верхнего блока узким обратным хватом} kwger401989e064c3459dbc472c171ab4f41d{Скручивания в тренажёре} kwger29175281afaf4ffd85e8cfc38493e304{Скручивания на блоке} kwgerbcd801f09a384615a91c900153c8c234{Жим штанги на скамье с наклоном вниз} kwgerdda69c9662d44690aa07a4a0f6ceb63a{Жим гантелей на скамье с наклоном вниз} kwgere7a964cde68e4926bc7c577065137e18{Становая тяга с возвышения} kwgerfe249e2f5856420f8a341b02c7fde141{Взятие двух гирь на грудь и жим} kwgera030a4e9970c4442b0b3e49b42143de0{Фронтальные приседания с двумя гирями} kwger0f648dbf9ddc44d9a10c1aa97537ea91{Разведение гантелей в наклоне} kwger456f078130c64f58a5b43da8f4878065{Подъём на носки с гантелями} kwger428112f3391845ba870adc58cf3959cf{Жим гантелей лёжа узким хватом} kwger46e0f60cfdc0489a82e4a5b7476a5c21{Концентрированное сгибание руки с гантелью} kwger99846da55dc84de1ba55ae2b4c03c30d{Сгибание рук с гантелями} kwgerb199baca73534deebbcf620f96dba5b4{Становая тяга с гантелями} kwgere4966cb8908945959c7899a27821e6ff{Жим гантелей на полу} kwger4621b41f0d324033acffdc079c792606{Фронтальные приседания с гантелями} kwgerb7c6a44490ea4f5b9fea748311606eaa{Гоблет-приседания с гантелью} kwgerf0f53b8e01364195baf3781903651359{Взятие гантелей на грудь с виса в стойку} kwger587af8f1516b44c3866070f262e1bef8{Жим гантелей со сжатием} kwgeraf77220c098c47c29f8c92a651998903{Ягодичный мост с гантелью} kwger43e85cb851d04892b1bf80a3cb111ff6{Сгибание рук с гантелями на наклонной скамье} kwgerc8b182c39dfd40ca87b2ef25f19aa181{Подъём гантелей в стороны} kwger2f1a2707e7ff46ac91123e31e6e961ee{Выпады с гантелями на месте} kwgerdcc6e237a8bb4ecabbc57fb852636f6a{Выпады с гантелями в ходьбе} kwgeradb6067ffd484a25a9b40793c5f158fa{Тяга гантелей для задних дельт} kwger75e34967b0ec40d5811eb474b234a7a9{Выпады назад с гантелями} kwger65d12ecf54b8466da412e55c396cad69{Румынская тяга с гантелями} kwger3e9b3bb07958483689a5ed0c5f7eeb03{Наклоны в сторону с гантелью} kwger7cc24acf3fc94d14a461cd00d1d18f0e{Ягодичный мост на одной ноге с гантелью} kwger51fe087113904755bd0401a93e32f533{Рывок гантели} kwger8a3e08ab4e974aee897a60d8693b9b43{Сплит-приседания с гантелями} kwger0c30c543e2cc499bbc318c28db445ed2{Становая тяга сумо с гантелями} kwgerd8bddb5891b04d7b8ec1cd742584b607{Разгибание рук с гантелями на трицепс} kwger2affa71f73084448af57dc44b424090e{Жим Тейта с гантелями} kwgerd7a418d4d0cb4f858a7c1e9d97152cbd{Тяга блока к лицу} kwger03f7fc27e64f4417ab0ca52adac60fda{Горизонтальный жим в тренажёре} kwger6b68043ca90041f489fbea5c8193f216{Французский жим на полу} kwger95d226ad3bf74cd6aa642f26b526d8b6{Разведение гантелей лёжа} kwger55d0a5ecb14740c3aa77314e61c93689{Разведение гантелей на скамье с наклоном вниз} kwger9c35594cbbcc4656bdcb376814c90e96{Подъём рук перед собой} kwger66ed6788a1d849a2af4d397107fbf5fb{Отведение ноги назад в тренажёре} kwgerf462df26326448c2b5aa2374d0670c24{Гакк-приседания} kwgerc0d9fe98f4fe49f3803705e1984e7d2d{Молотковые сгибания рук} kwger04365177e078489b983a8ac61b7346f1{Молотковые сгибания рук на блоке} kwger920692b20842428ab925ba0daf6b41db{Жим с наклоном вниз в тренажёре Hammer Strength} kwgerf80468f27c5d45c5947046a88c1a75c2{Высокая тяга} kwgerecba2395f3644e5fa34c04f178c8b822{Жим в Смите на скамье с большим наклоном} kwger275fb49f975c4d6e9d632c86ed740f40{Жим штанги на наклонной скамье} kwger70c99a4e33404993a7f12d2709dada1a{Обратное разведение рук на наклонной скамье} kwger51a2d520b5104b6ebd659fc40365e8de{Тяга гантелей с опорой грудью на наклонную скамью} kwgerfca05168721242ec8927efb1e8dd0971{Жим штанги узким хватом на наклонной скамье} kwger55ff32e624ab43039b50176d60d48796{Разведение гантелей на наклонной скамье} kwger27eb3d4a86774c1fbf34251e2b4741cb{Тяга гантелей на наклонной скамье} kwger85c28424ab4740d49a27e1b9bfb01e7c{Толчок штанги с груди} kwger67c2fe41f1e94f75b2cb72d1f2e092f7{Жим JM} kwger9b5f8c6e24364dedaea98c698b0c8768{Становая тяга с гирей} kwger20b17b716d914b56978a04b7f94c04cc{Становая тяга с гирей на одной ноге} kwger5cbaa028114d4a159a9570d9b3146f30{Становая тяга сумо с гирей} kwger107ea68ad97649edbe753b0cf253c36a{Румынская тяга с опорой на носок второй ноги} kwger91c47c8b629048858921df9aa7958c00{Жим одного конца штанги} kwger73c1e130fba9473ba093a5712e2ae34d{Повороты с одним концом штанги} kwger87f30f6ddc8a4b268c4f640b66ecacf0{Жим Ларсена} kwger28d1814287774dbaa3a16151cec94500{Подъём руки в сторону на блоке с наклоном корпуса} kwger3bc8b411a28d4e1ca6d1769e18fe9881{Сгибание ног лёжа} kwger440a5184de584a86a7ba76ddeafaa855{Сгибание ног сидя} kwger49189e8840b64c0da7840cc3abbb8e75{Сгибание ног стоя} kwger6217047790ec463c907e9e523abc0a15{Разгибание ног} kwger5f0b757c0d6a430b9d5e3bfba202878e{Жим ногами с узкой постановкой} kwger661287d4d1dc485c896b73f90b000536{Жим ногами с широкой постановкой} kwgerfd595232b9ad4216bba192298f993ea9{Тяга в рычажном тренажёре с независимыми руками} kwger183e7279f0524c708381bbbda3bb9afe{Приседания на низкий ящик с широкой постановкой} kwger8a356e9a00584f60b8d789147c3c371f{Разгибание рук на трицепс лёжа} kwger1e827ef80a014b269e26eff9d200acca{Сведение рук в тренажёре} kwgerfc9d4980c6a14786b9827ff56ca773f9{Жим от груди в тренажёре} kwgerb1eed626112f401ca61dbfe168fdedc7{Отжимания или разгибание рук на трицепс в тренажёре} kwgerb572656282ed451a89d88c8b13c5019a{Разведение ног в тренажёре} kwgerfe0c2a17fad94235878684bb1de93530{Наклонный жим от груди в тренажёре} kwgere6bf0364ccce4053afe1eef206a50291{Тяга верхнего блока в тренажёре} kwger3d2adf998fe945cbb669c5b18242e282{Подъём рук в стороны в тренажёре} kwger8aae635bcb154129bc096951fa376274{Подъём на носки сидя в тренажёре} kwger28b65190cae24d158f4edde0d9cc4d4b{Тяга Мидоуза} kwger3cad7b92a16b45dca53ed6a01a158f8e{Тяга верхнего блока нейтральным хватом} kwger5ed12527c8be4e868f2acf9dd4781f5b{Разгибание одной руки над головой на блоке} kwgerc7058ff8ca3b4822abdb6341ce37c4d1{Сгибание рук на блоке прямым хватом} kwgerf2e17c8d72854fd5bfe826f407802850{Разгибание рук над головой на блоке} kwgere56f2970e4c945eb8e8c52abb590e7a6{Жим Паллофа} kwger6441ff9e037e48d9880067b430dc8e37{Жим лёжа с паузой} kwgera4c97a23f0444095a04194d92ffe44bd{Приседания с паузой} kwger748e963579584a41b1ed93de74c7ef72{Тяга Пендлея} kwgerabd2854b114a4584874630bd40127863{Жим штанги лёжа с упоров} kwger96f9d74a7bf44ec19cd6c62c13cf7b67{Приседания со штангой с упоров} kwger5d5122e065f34afcac3621955e2c7dde{Тяга сверху в тренажёре с дисками} kwger52dec48d25a44a78b66bad6a773e143a{Взятие штанги на грудь в стойку} kwger7eb529390e334319829dd8e142fc74d9{Сгибание рук в тренажёре со скамьёй Скотта} kwgerdd52fb9994264a78b44620a8e3e4ec47{Сгибание рук на скамье Скотта} kwger7f834f07fa7b46b68ffa45930b0602db{Подтягивания в тренажёре} kwger9ccd53e083924e6191aae4e5f4ea339c{Пуловер} kwgerad20ef5ee36048599110668ee0c24721{Пуловер в тренажёре} kwger2b6c09f7dbf145eabaf69a12e0b12396{Тяга гантели в упоре лёжа} kwger2cd5e3c6a8c0456aab475e7b3a435407{Сгибание рук обратным хватом} kwger1b95d9611d5c4dedb25ec090295ffe37{Жим лёжа обратным хватом} kwgeredc44b1a35d74c37ab2005842fb40576{Сгибание рук на скамье Скотта узким обратным хватом} kwger849f2fa642f94c5990f6275c8ada6725{Повороты корпуса в тренажёре} kwger139772c6e40142818aa6c7ff7fb49f6a{Сведение рук на блоках сидя} kwger0ecfec6f5d0f4e8a8d37f6203a8923b8{Тяга нижнего блока сидя} kwger6995c30a037f4de3ac4a45384a1f38f9{Подъём на носки сидя с гантелями} kwger19fba43a83634da382c6d8a14628b5e7{Сгибание рук с гантелями сидя} kwger9bcc7b4f41724db7be95d7b659c486f5{Тяга сидя в тренажёре} kwgercc5bf1a329b54c5a86005e35c79ab4bf{Жим на трицепс сидя} kwger87affa4b395b437c95812bd20ea5aa7c{Жим гантелей над головой} kwger5912d7ed6a0e4b4cb30afc9f3f890fc1{Жим над головой в тренажёре} kwger141bc87056be4749a3b9e56d5d5618b4{Жим над головой в Смите} kwger6199b3c73ccb47fa89bbef7fef12c0e3{Шраги в Смите} kwger270e108d3cd245a9807bc357317eb15c{Шраги со штангой} kwger72a945ec3a7f424b9a051616ef7dce91{Шраги с гантелями} kwger046fce4569f246f7a5b679a25a485af1{Разгибание одной ноги} kwger9dfce8f039fc42049f84500ec42074e9{Жим гантели над головой одной рукой} kwgerb86fd8dfe7264998a7ee000de0f70bf0{Тяга верхнего блока одной рукой} kwgerc85e613725774e2882c2427407d534eb{Сгибание одной руки на скамье Скотта} kwgera630de179170434cb48696a6b8705506{Становая тяга с гантелью на одной ноге} kwger893c07ea2e2449b692e4d0033eedec62{Французский жим с гантелями} kwger95a7e546e8f84521a76b983d94161b25{Французский жим с изогнутым грифом} kwger092d0fbb0409470ea087beb9a378f3f7{Жим лёжа узким хватом в Смите} kwgeref2df6a241df4a25b2e04808dc2c3305{Жим в Смите с небольшим наклоном} kwgerb382dcb260a8412db0ee6afe9c9f36d7{Сплит-приседания в Смите} kwgerf3ef220ba070449ca463876d30cd9b14{Приседания в Смите} kwger8161de8b780246c09bd4db60f39b7677{Рывок штанги} kwger93b9b84c7b724712a7c20e14a5fab32a{Приведение ноги стоя на блоке} kwger22c59ede970b43e1bb51ac1c2be0b0e0{Становая тяга на прямых ногах} kwger0f5fc602afb6450087daf115f3ef3f47{Тяга верхнего блока прямыми руками с грифом} kwger2f7149c377ce4313a59caef82b5a730a{Тяга верхнего блока прямыми руками с канатом} kwger1eeccede29c54f389ba7d77c7c47993d{Тяга Т-грифа} kwger5915fabec9414dacb196bc4e8c7ce57b{Разгибание руки назад с гантелью} kwgerfc608f0ed7544911ae598856952e7064{Разгибание рук на блоке с канатом} kwger6c671e43497f48638d78b592f3b5e7c6{Разгибание рук на трицепс в тренажёре} kwger19133a0de6b24d578a848aac3d962a99{Разгибание рук над головой с гантелью} kwger90e9f5907d684afb9f958429246ea4aa{Повороты корпуса на блоке} kwger309bfd2b1af449dbb64bd7d7c7dd39bb{Турецкий подъём} kwger01976085670145eab1525c46ba60550d{Тяга гантелей к подбородку} kwger738137c053874215b457ea7af113b3ba{Тяга к подбородку в Смите} kwger5d40c67dbe5940929c9c301ca5310e2b{Тяга изогнутого грифа к подбородку} kwger8d333b94148c48f891548b13279500d1{Скручивания с весом} kwger37abbe322fab48188355fffcff2dc3e3{Отжимания с весом} kwger591992cb48ee4b39b790e05b4a2c11e3{Зашагивания с весом} kwger55b9d286c4cc4a2997ad58cb13c2bb7e{Тяга верхнего блока широким хватом} kwgerf6471f4a02904a719580bf3d046fdb9d{Сгибание запястий на блоке} kwger2cc92db8b24544b8b1d6bf91c78c2ab9{Сгибание запястий с гантелями} kwger9564ab2d25344b47bdf7f2f653aae3de{Сгибание Зоттмана} other{{name}}}",
+  "exerciseCatalogueName": "{key, select, kbench_press{Жим лёжа} kincline_db_press{Жим гантелей на наклонной скамье} kcable_fly{Сведение рук в кроссовере} kpush_up{Отжимания} koverhead_press{Жим над головой} ktriceps_pushdown{Разгибание рук на блоке} koverhead_extension{Разгибание рук над головой} kbarbell_row{Тяга штанги в наклоне} klat_pulldown{Тяга верхнего блока} kpull_up{Подтягивания} kbarbell_curl{Сгибание рук со штангой} kback_squat{Приседания со штангой на спине} kfront_squat{Фронтальные приседания} kdeadlift{Становая тяга} kromanian_deadlift{Румынская тяга} khip_thrust{Ягодичный мост} kleg_press{Жим ногами} kplank{Планка} khanging_leg_raise{Подъём ног в висе} kdip{Отжимания на брусьях} khandstand_push_up{Отжимания в стойке на руках} kpike_push_up{Отжимания пайк} kdiamond_push_up{Алмазные отжимания} kdecline_push_up{Отжимания с ногами на возвышении} karcher_push_up{Отжимания лучника} kpseudo_planche_push_up{Отжимания псевдопланш} kbench_dip{Обратные отжимания от скамьи} kstraight_bar_dip{Отжимания на прямой перекладине} kchin_up{Подтягивания обратным хватом} karcher_pull_up{Подтягивания лучника} kmuscle_up{Выход силой} kinverted_row{Австралийские подтягивания} kbodyweight_squat{Приседания без веса} kjump_squat{Приседания с выпрыгиванием} kpistol_squat{Пистолетик} kshrimp_squat{Приседания «креветка»} knordic_curl{Нордические сгибания} ktoes_to_bar{Подъём ног к перекладине} kdragon_flag{Флаг дракона} kv_up{Складка} kincline_push_up{Отжимания с руками на возвышении} kknee_push_up{Отжимания с колен} kwide_push_up{Отжимания широким хватом} kneutral_grip_pull_up{Подтягивания нейтральным хватом} ksuperman{Супермен} klunge{Выпады} kreverse_lunge{Выпады назад} klateral_lunge{Боковые выпады} kbulgarian_split_squat{Болгарские приседания} kstep_up{Зашагивания} kglute_bridge{Ягодичный мост на полу} ksingle_leg_glute_bridge{Ягодичный мост на полу на одной ноге} kcalf_raise{Подъём на носки} kcrunch{Скручивания} ksit_up{Подъём туловища} kreverse_crunch{Обратные скручивания} kbicycle_crunch{Велосипед} krussian_twist{Русский твист} klying_leg_raise{Подъём ног лёжа} khanging_knee_raise{Подъём коленей в висе} kone_arm_push_up{Отжимания на одной руке} kburpee{Бёрпи} kmountain_climber{Скалолаз} kside_plank{Боковая планка} khollow_hold{Лодочка на спине} kl_sit{Уголок} kwall_sit{Стульчик у стены} kdead_hang{Вис на перекладине} khandstand_hold{Стойка на руках} kfront_lever{Передний вис} kback_lever{Задний вис} kplanche{Горизонт} kwgera8a4ea81953148e1b6dcf7621c7b9283{Тяга верхнего блока одной рукой с опорой на колено} kwger1b020b3a37324c7e92fda0cec90ed69b{Махи гирей двумя руками} kwgereb9476ac2c004f49a40ff81682161a75{Попеременный молотковый подъём гантелей} kwgerf24cb7589c0d42d4ad9e6025c527dd13{Жим Арнольда} kwgerdae6f6ed94084e62a59a1a33f4e8ab36{Гакк-приседания со штангой} kwger04e7d7e4f8d2406d97df3df3bceec22c{Выпады со штангой на месте} kwger072a9fa8102847b3b958d8052c6b8661{Выпады со штангой в ходьбе} kwger67c26c9b32f34b8bb13a4d8be4803975{Разгибание запястий со штангой} kwger3c2b5e2dbd9d43e88b5fe6363331faa1{Тяга штанги в наклоне обратным хватом} kwger928eeae3d8494605a470048ca259a8c5{Выпады назад со штангой} kwger13234b53ea0c41f19069776865ea8eff{Разгибание рук со штангой на трицепс} kwgercfb6a75457be431bb8d0d9963120bd5a{Сгибание запястий со штангой} kwger06968051a818489c9fbbddb94a001245{Сгибание руки на блоке с рукой позади корпуса} kwger57018827f344462788e503e4f2f49859{Подъём руки в сторону на блоке из-за спины} kwgere9f3446fca984bf2817c0dacd123cecd{Приседания с поясом} kwger3db63138a0474a4db6161a0b7dfca105{Жим лёжа узким хватом} kwger28321cf370e648a4ade1d11382180cb3{Жим гантелей лёжа} kwger94a5c4067bcd47f39687bdf92a763932{Тяга гантели одной рукой в наклоне} kwger3642933cd0784fb6a544d1772fa0cc9d{Тяга двух гантелей в наклоне} kwger563203ce18674376aa7fa0356808c0ae{Разгибание руки с гантелью в наклоне} kwger6f79b38198a440d58a453bb0558be6fe{Разведение рук в наклоне} kwgere68f6d51fe024175b277dec0c1521f36{Сгибание рук в тренажёре} kwger422271319b1e4220b082c523f0651057{Сгибание рук с изогнутым грифом} kwger60d2c34b43a148a3b43b160e4c0157f2{Болгарские приседания с гантелями} kwger99449eae0eae44aba57ffc094bbdda13{Сведение рук в тренажёре «бабочка»} kwgera6605e9c887d45e08282617a8ec5fea2{Обратная «бабочка»} kwgerb2865908b93e4507ada4a5bb9317566c{Жим на блоках с наклоном вниз} kwgere22c4320775349c6b7f74be21b025fb6{Жим на блоках с наклоном вверх} kwgerb1bf02cf17b24bfca5b04ff7a2768dbb{Концентрированное сгибание руки на блоке} kwgerb16e3e5d84014d2b919c15b536f9ec5e{Сведение рук в кроссовере} kwger479ef6f052744da7b5ad67528ff3c8fd{Сгибание рук на блоке} kwgerae6956607cee46018241edd3e2a6d896{Сведение рук на блоках для низа груди} kwgerb16a28c440bf42d494b3bf3f56fab743{Сведение рук на блоках для верха груди} kwger6e03ecb36bfe4b34be9de5c33e820cc6{Подъём рук перед собой на блоке с коротким грифом} kwger19a9f67b60f543679134b805f3e73956{Отведение ноги назад на блоке} kwger81942f3dd92c431cb9d00da12918d1e4{Подъём одной руки в сторону на блоке} kwger821e289ebd394410b4366f2a43bc3649{Тяга блока между ног} kwger5d244235cd56472a876e6e530a899ef2{Разведение рук на блоках для задних дельт} kwger1ea7357808a54f3e92553c58b29b170d{Разгибание руки назад на блоке} kwgerc867836d29294977b23c014bc21ec08d{Дровосек на блоке} kwger0d79f2593b2842588a08cffec062a710{Подъём на носки в тренажёре для жима ногами} kwger95a9cc46270e45f28a175665a23ff70b{Подъём на носки в гакк-тренажёре} kwger25cbc266aa8444f5989b53c9cc8fdc77{Разведение рук для задних дельт с опорой грудью} kwgera8f76bebb6d8430b8e45cc03d4959043{Взятие штанги на грудь} kwger8c509754c86f4c1bbfa929c906ffc409{Толчок штанги} kwger2a125f641d10492695ad33a48e61b3d6{Взятие штанги на грудь и жим} kwger63fbb8e56ebc4def88443e65e097213b{Тяга верхнего блока узким хватом} kwger4eb41bfbcbeb4683b9c6902ee7e028e0{Тяга верхнего блока узким обратным хватом} kwger401989e064c3459dbc472c171ab4f41d{Скручивания в тренажёре} kwger29175281afaf4ffd85e8cfc38493e304{Скручивания на блоке} kwgerbcd801f09a384615a91c900153c8c234{Жим штанги на скамье с наклоном вниз} kwgerdda69c9662d44690aa07a4a0f6ceb63a{Жим гантелей на скамье с наклоном вниз} kwgere7a964cde68e4926bc7c577065137e18{Становая тяга с возвышения} kwgerfe249e2f5856420f8a341b02c7fde141{Взятие двух гирь на грудь и жим} kwgera030a4e9970c4442b0b3e49b42143de0{Фронтальные приседания с двумя гирями} kwger0f648dbf9ddc44d9a10c1aa97537ea91{Разведение гантелей в наклоне} kwger456f078130c64f58a5b43da8f4878065{Подъём на носки с гантелями} kwger428112f3391845ba870adc58cf3959cf{Жим гантелей лёжа узким хватом} kwger46e0f60cfdc0489a82e4a5b7476a5c21{Концентрированное сгибание руки с гантелью} kwger99846da55dc84de1ba55ae2b4c03c30d{Сгибание рук с гантелями} kwgerb199baca73534deebbcf620f96dba5b4{Становая тяга с гантелями} kwgere4966cb8908945959c7899a27821e6ff{Жим гантелей на полу} kwger4621b41f0d324033acffdc079c792606{Фронтальные приседания с гантелями} kwgerb7c6a44490ea4f5b9fea748311606eaa{Гоблет-приседания с гантелью} kwgerf0f53b8e01364195baf3781903651359{Взятие гантелей на грудь с виса в стойку} kwger587af8f1516b44c3866070f262e1bef8{Жим гантелей со сжатием} kwgeraf77220c098c47c29f8c92a651998903{Ягодичный мост с гантелью} kwger43e85cb851d04892b1bf80a3cb111ff6{Сгибание рук с гантелями на наклонной скамье} kwgerc8b182c39dfd40ca87b2ef25f19aa181{Подъём гантелей в стороны} kwger2f1a2707e7ff46ac91123e31e6e961ee{Выпады с гантелями на месте} kwgerdcc6e237a8bb4ecabbc57fb852636f6a{Выпады с гантелями в ходьбе} kwgeradb6067ffd484a25a9b40793c5f158fa{Тяга гантелей для задних дельт} kwger75e34967b0ec40d5811eb474b234a7a9{Выпады назад с гантелями} kwger65d12ecf54b8466da412e55c396cad69{Румынская тяга с гантелями} kwger3e9b3bb07958483689a5ed0c5f7eeb03{Наклоны в сторону с гантелью} kwger7cc24acf3fc94d14a461cd00d1d18f0e{Ягодичный мост на одной ноге с гантелью} kwger51fe087113904755bd0401a93e32f533{Рывок гантели} kwger8a3e08ab4e974aee897a60d8693b9b43{Сплит-приседания с гантелями} kwger0c30c543e2cc499bbc318c28db445ed2{Становая тяга сумо с гантелями} kwgerd8bddb5891b04d7b8ec1cd742584b607{Разгибание рук с гантелями на трицепс} kwger2affa71f73084448af57dc44b424090e{Жим Тейта с гантелями} kwgerd7a418d4d0cb4f858a7c1e9d97152cbd{Тяга блока к лицу} kwger03f7fc27e64f4417ab0ca52adac60fda{Горизонтальный жим в тренажёре} kwger6b68043ca90041f489fbea5c8193f216{Французский жим на полу} kwger95d226ad3bf74cd6aa642f26b526d8b6{Разведение гантелей лёжа} kwger55d0a5ecb14740c3aa77314e61c93689{Разведение гантелей на скамье с наклоном вниз} kwger9c35594cbbcc4656bdcb376814c90e96{Подъём рук перед собой} kwger66ed6788a1d849a2af4d397107fbf5fb{Отведение ноги назад в тренажёре} kwgerf462df26326448c2b5aa2374d0670c24{Гакк-приседания} kwgerc0d9fe98f4fe49f3803705e1984e7d2d{Молотковые сгибания рук} kwger04365177e078489b983a8ac61b7346f1{Молотковые сгибания рук на блоке} kwger920692b20842428ab925ba0daf6b41db{Жим с наклоном вниз в тренажёре Hammer Strength} kwgerf80468f27c5d45c5947046a88c1a75c2{Высокая тяга} kwgerecba2395f3644e5fa34c04f178c8b822{Жим в Смите на скамье с большим наклоном} kwger275fb49f975c4d6e9d632c86ed740f40{Жим штанги на наклонной скамье} kwger70c99a4e33404993a7f12d2709dada1a{Обратное разведение рук на наклонной скамье} kwger51a2d520b5104b6ebd659fc40365e8de{Тяга гантелей с опорой грудью на наклонную скамью} kwgerfca05168721242ec8927efb1e8dd0971{Жим штанги узким хватом на наклонной скамье} kwger55ff32e624ab43039b50176d60d48796{Разведение гантелей на наклонной скамье} kwger27eb3d4a86774c1fbf34251e2b4741cb{Тяга гантелей на наклонной скамье} kwger85c28424ab4740d49a27e1b9bfb01e7c{Толчок штанги с груди} kwger67c2fe41f1e94f75b2cb72d1f2e092f7{Жим JM} kwger9b5f8c6e24364dedaea98c698b0c8768{Становая тяга с гирей} kwger20b17b716d914b56978a04b7f94c04cc{Становая тяга с гирей на одной ноге} kwger5cbaa028114d4a159a9570d9b3146f30{Становая тяга сумо с гирей} kwger107ea68ad97649edbe753b0cf253c36a{Румынская тяга с опорой на носок второй ноги} kwger91c47c8b629048858921df9aa7958c00{Жим одного конца штанги} kwger73c1e130fba9473ba093a5712e2ae34d{Повороты с одним концом штанги} kwger87f30f6ddc8a4b268c4f640b66ecacf0{Жим Ларсена} kwger28d1814287774dbaa3a16151cec94500{Подъём руки в сторону на блоке с наклоном корпуса} kwger3bc8b411a28d4e1ca6d1769e18fe9881{Сгибание ног лёжа} kwger440a5184de584a86a7ba76ddeafaa855{Сгибание ног сидя} kwger49189e8840b64c0da7840cc3abbb8e75{Сгибание ног стоя} kwger6217047790ec463c907e9e523abc0a15{Разгибание ног} kwger5f0b757c0d6a430b9d5e3bfba202878e{Жим ногами с узкой постановкой} kwger661287d4d1dc485c896b73f90b000536{Жим ногами с широкой постановкой} kwgerfd595232b9ad4216bba192298f993ea9{Тяга в рычажном тренажёре с независимыми руками} kwger183e7279f0524c708381bbbda3bb9afe{Приседания на низкий ящик с широкой постановкой} kwger8a356e9a00584f60b8d789147c3c371f{Разгибание рук на трицепс лёжа} kwger1e827ef80a014b269e26eff9d200acca{Сведение рук в тренажёре} kwgerfc9d4980c6a14786b9827ff56ca773f9{Жим от груди в тренажёре} kwgerb1eed626112f401ca61dbfe168fdedc7{Отжимания или разгибание рук на трицепс в тренажёре} kwgerb572656282ed451a89d88c8b13c5019a{Разведение ног в тренажёре} kwgerfe0c2a17fad94235878684bb1de93530{Наклонный жим от груди в тренажёре} kwgere6bf0364ccce4053afe1eef206a50291{Тяга верхнего блока в тренажёре} kwger3d2adf998fe945cbb669c5b18242e282{Подъём рук в стороны в тренажёре} kwger8aae635bcb154129bc096951fa376274{Подъём на носки сидя в тренажёре} kwger28b65190cae24d158f4edde0d9cc4d4b{Тяга Мидоуза} kwger3cad7b92a16b45dca53ed6a01a158f8e{Тяга верхнего блока нейтральным хватом} kwger5ed12527c8be4e868f2acf9dd4781f5b{Разгибание одной руки над головой на блоке} kwgerc7058ff8ca3b4822abdb6341ce37c4d1{Сгибание рук на блоке прямым хватом} kwgerf2e17c8d72854fd5bfe826f407802850{Разгибание рук над головой на блоке} kwgere56f2970e4c945eb8e8c52abb590e7a6{Жим Паллофа} kwger6441ff9e037e48d9880067b430dc8e37{Жим лёжа с паузой} kwgera4c97a23f0444095a04194d92ffe44bd{Приседания с паузой} kwger748e963579584a41b1ed93de74c7ef72{Тяга Пендлея} kwgerabd2854b114a4584874630bd40127863{Жим штанги лёжа с упоров} kwger96f9d74a7bf44ec19cd6c62c13cf7b67{Приседания со штангой с упоров} kwger5d5122e065f34afcac3621955e2c7dde{Тяга сверху в тренажёре с дисками} kwger52dec48d25a44a78b66bad6a773e143a{Взятие штанги на грудь в стойку} kwger7eb529390e334319829dd8e142fc74d9{Сгибание рук в тренажёре со скамьёй Скотта} kwgerdd52fb9994264a78b44620a8e3e4ec47{Сгибание рук на скамье Скотта} kwger7f834f07fa7b46b68ffa45930b0602db{Подтягивания в тренажёре} kwger9ccd53e083924e6191aae4e5f4ea339c{Пуловер} kwgerad20ef5ee36048599110668ee0c24721{Пуловер в тренажёре} kwger2b6c09f7dbf145eabaf69a12e0b12396{Тяга гантели в упоре лёжа} kwger2cd5e3c6a8c0456aab475e7b3a435407{Сгибание рук обратным хватом} kwger1b95d9611d5c4dedb25ec090295ffe37{Жим лёжа обратным хватом} kwgeredc44b1a35d74c37ab2005842fb40576{Сгибание рук на скамье Скотта узким обратным хватом} kwger849f2fa642f94c5990f6275c8ada6725{Повороты корпуса в тренажёре} kwger139772c6e40142818aa6c7ff7fb49f6a{Сведение рук на блоках сидя} kwger0ecfec6f5d0f4e8a8d37f6203a8923b8{Тяга нижнего блока сидя} kwger6995c30a037f4de3ac4a45384a1f38f9{Подъём на носки сидя с гантелями} kwger19fba43a83634da382c6d8a14628b5e7{Сгибание рук с гантелями сидя} kwger9bcc7b4f41724db7be95d7b659c486f5{Тяга сидя в тренажёре} kwgercc5bf1a329b54c5a86005e35c79ab4bf{Жим на трицепс сидя} kwger87affa4b395b437c95812bd20ea5aa7c{Жим гантелей над головой} kwger5912d7ed6a0e4b4cb30afc9f3f890fc1{Жим над головой в тренажёре} kwger141bc87056be4749a3b9e56d5d5618b4{Жим над головой в Смите} kwger6199b3c73ccb47fa89bbef7fef12c0e3{Шраги в Смите} kwger270e108d3cd245a9807bc357317eb15c{Шраги со штангой} kwger72a945ec3a7f424b9a051616ef7dce91{Шраги с гантелями} kwger046fce4569f246f7a5b679a25a485af1{Разгибание одной ноги} kwger9dfce8f039fc42049f84500ec42074e9{Жим гантели над головой одной рукой} kwgerb86fd8dfe7264998a7ee000de0f70bf0{Тяга верхнего блока одной рукой} kwgerc85e613725774e2882c2427407d534eb{Сгибание одной руки на скамье Скотта} kwgera630de179170434cb48696a6b8705506{Становая тяга с гантелью на одной ноге} kwger893c07ea2e2449b692e4d0033eedec62{Французский жим с гантелями} kwger95a7e546e8f84521a76b983d94161b25{Французский жим с изогнутым грифом} kwger092d0fbb0409470ea087beb9a378f3f7{Жим лёжа узким хватом в Смите} kwgeref2df6a241df4a25b2e04808dc2c3305{Жим в Смите с небольшим наклоном} kwgerb382dcb260a8412db0ee6afe9c9f36d7{Сплит-приседания в Смите} kwgerf3ef220ba070449ca463876d30cd9b14{Приседания в Смите} kwger8161de8b780246c09bd4db60f39b7677{Рывок штанги} kwger93b9b84c7b724712a7c20e14a5fab32a{Приведение ноги стоя на блоке} kwger22c59ede970b43e1bb51ac1c2be0b0e0{Становая тяга на прямых ногах} kwger0f5fc602afb6450087daf115f3ef3f47{Тяга верхнего блока прямыми руками с грифом} kwger2f7149c377ce4313a59caef82b5a730a{Тяга верхнего блока прямыми руками с канатом} kwger1eeccede29c54f389ba7d77c7c47993d{Тяга Т-грифа} kwger5915fabec9414dacb196bc4e8c7ce57b{Разгибание руки назад с гантелью} kwgerfc608f0ed7544911ae598856952e7064{Разгибание рук на блоке с канатом} kwger6c671e43497f48638d78b592f3b5e7c6{Разгибание рук на трицепс в тренажёре} kwger19133a0de6b24d578a848aac3d962a99{Разгибание рук над головой с гантелью} kwger90e9f5907d684afb9f958429246ea4aa{Повороты корпуса на блоке} kwger309bfd2b1af449dbb64bd7d7c7dd39bb{Турецкий подъём} kwger01976085670145eab1525c46ba60550d{Тяга гантелей к подбородку} kwger738137c053874215b457ea7af113b3ba{Тяга к подбородку в Смите} kwger5d40c67dbe5940929c9c301ca5310e2b{Тяга изогнутого грифа к подбородку} kwger8d333b94148c48f891548b13279500d1{Скручивания с весом} kwger37abbe322fab48188355fffcff2dc3e3{Отжимания с весом} kwger591992cb48ee4b39b790e05b4a2c11e3{Зашагивания с весом} kwger55b9d286c4cc4a2997ad58cb13c2bb7e{Тяга верхнего блока широким хватом} kwgerf6471f4a02904a719580bf3d046fdb9d{Сгибание запястий на блоке} kwger2cc92db8b24544b8b1d6bf91c78c2ab9{Сгибание запястий с гантелями} kwger9564ab2d25344b47bdf7f2f653aae3de{Сгибание Зоттмана} other{{name}}}",
   "@exerciseCatalogueName": {
     "placeholders": {
       "key": {
@@ -6554,10 +6473,10 @@
   "supplementWorking13b7bf": "Выполнение…",
   "supplementYouHaveNoWakeAlarmaf3d5a": "На эту ночь не установлен будильник пробуждения.",
   "supplementYouHaveSetYourZones535d10": "Этот график работает только с зонами, которые рассчитываем мы. Очистите свои зоны, чтобы пользоваться им.",
-  "supplementYouVeBeenStillForbb79a9": "Вы почти не двигались около двух часов.",
+  "supplementGetUpAndMove": "Встаньте и подвигайтесь несколько минут.",
   "supplementYourAgeIsNotOn9fe209": "Возраст не указан, а он нужен для расчёта.",
   "supplementYourBandHasnTSynced0a4dfd": "Браслет давно не синхронизировался",
-  "supplementYourBeatToBeatPatternfed8f0": "Сегодня межударные интервалы выглядели нерегулярными. Это предварительная проверка, а не диагноз: при симптомах обратитесь к врачу.",
+  "supplementYourBeatToBeatPatternfed8f0": "Межударные интервалы выглядели нерегулярными. Это предварительная проверка, а не диагноз: при симптомах обратитесь к врачу.",
   "supplementYourHeightIsNotOn733908": "Рост не указан, а он нужен для расчёта.",
   "supplementYourMorningBriefingIsReadydd0ae8": "Утренняя сводка готова",
   "supplementYourNightlySignalsDeviateFromc8d20a": "Ночные показатели отличаются от обычных.",
@@ -6876,6 +6795,7 @@
   "devicesOuraWriteRefused": "Не удалось отправить команду кольцу. Попробуйте синхронизировать ещё раз.",
   "devicePickerBlurbPebble": "Только Pebble 2 или Pebble 2 SE. Синхронизирует шаги и сон, а на Pebble 2 и пульс (у SE нет датчика пульса).",
   "devicePickerBlurbPolarLoop": "Polar Loop или Polar 360. Синхронизирует пульс, шаги и сон. Работает только с одним телефоном: после подключения здесь он пропадает из приложения Polar, пока не сбросите его до заводских настроек. Экспериментально.",
+  "devicePickerBlurbHelioStrap": "Amazfit Helio Strap. Синхронизирует пульс, шаги, температуру кожи и сон. Нужен ключ из приложения Zepp. Экспериментально.",
   "devicePickerBlurbUltrahuman": "Кольцо Ultrahuman. Синхронизирует пульс, шаги, температуру кожи, ВСР и SpO2. Экспериментально.",
   "devicesWhatItDoesBeats": "Интервалы между ударами сохраняются под его именем во время тренировки и несколько минут после. Оценка тренировок по нему экспериментальна и пока выключена.",
   "devicesWhatItDoesStored": "Показания сохраняются. В ваши оценки они пока не входят.",
@@ -7530,7 +7450,7 @@
   "reportDatabaseRow": "Приложить данные о здоровье за последние 2 недели",
   "reportDatabaseWarning": "Ваш сон, пульс и другие данные о здоровье за последние 14 дней (посекундные данные могут охватывать меньше дней, если тикет окажется слишком большим), а также ежедневные оценки и настройки. Они отправляются только если это включено, и сервер удаляет их через 14 дней. Тикет с данными о здоровье может весить до 95 МБ, поэтому по возможности используйте Wi-Fi.",
   "reportIncludedGroup": "Что будет отправлено",
-  "reportIncludedNote": "Категория, заголовок, описание, версия приложения, платформа, версия системы, модель телефона, идентификатор установки и отметки о приложенной базе данных и скриншоте передаются без шифрования, чтобы мы могли отслеживать сообщение, и хранятся 90 дней. Всё остальное шифруется на этом телефоне до отправки, поэтому прочитать это могут только разработчики; это удаляется через 30 дней, а если приложена база данных — через 14 дней. «Поделиться локально» работает иначе: ZIP-архив, который передаётся в меню «Поделиться», не зашифрован.",
+  "reportIncludedNote": "Категория, заголовок, описание, версия приложения, платформа, версия системы, модель телефона, модель и версия прошивки браслета, идентификатор установки, отметки о приложенной базе данных и скриншоте, а также число дней подробных данных в этой базе передаются без шифрования, чтобы мы могли отслеживать сообщение, и хранятся 90 дней. Всё остальное шифруется на этом телефоне до отправки, поэтому прочитать это могут только разработчики; это удаляется через 30 дней, а если приложена база данных — через 14 дней. «Поделиться локально» работает иначе: ZIP-архив, который передаётся в меню «Поделиться», не зашифрован.",
   "reportFileManifest": "Этот список файлов",
   "reportFileMeta": "Версия приложения, модель телефона, версия системы, язык, часовой пояс и случайный идентификатор установки",
   "reportFileDevice": "Подключённые браслет и датчики: тип, соединение, заряд и время последней синхронизации",
@@ -7693,6 +7613,17 @@
         "type": "int"
       },
       "goal": {
+        "type": "int"
+      }
+    }
+  },
+  "notifWearableLowBatteryBody": "{name}: заряд {percent}%. Скоро потребуется зарядка.",
+  "@notifWearableLowBatteryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
         "type": "int"
       }
     }
@@ -8259,6 +8190,14 @@
     }
   },
   "guideExpandAccordion": "Развернуть {title}",
+  "settingsSleepStagesV2Title": "Новые фазы сна",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "Экспериментально. По-новому делит сон на лёгкий, глубокий и REM.",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "Экспериментальное определение стадий сна (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."
@@ -8871,6 +8810,16 @@
       }
     }
   },
+  "notifHabitTitle": "Привычка",
+  "notifFindingsCountTitle": "{count, plural, one{Стоит взглянуть: {count} пункт} few{Стоит взглянуть: {count} пункта} many{Стоит взглянуть: {count} пунктов} other{Стоит взглянуть: {count} пункта}}",
+  "@notifFindingsCountTitle": {
+    "description": "OS notification title when one night has several health findings, listed in the body.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "notifSyncStaleBody": "Новых данных нет примерно {hours} ч. Откройте OpenStrap, чтобы переподключиться, — фоновая синхронизация могла остановиться.",
   "@notifSyncStaleBody": {
     "description": "OS notification body when the band has not synced for several hours.",
@@ -9206,6 +9155,7 @@
   "settingsLogDayMidnight": "Полночь",
   "wellnessDayChanged": "Пока экран был открыт, день сменился. Данные обновлены; примените правку ещё раз.",
   "aiBriefingJournalReasonsTitle": "Учитывать дневник в объяснении",
+  "aiBriefingJournalReasonsBodyVitals": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя сон, ВСР или пульс покоя. Эта запись отправляется на настроенный хост модели. Выключено: в новые сводки она не добавляется.",
   "aiBriefingJournalReasonsBody": "Сводка сможет упомянуть то, что вы записали вчера, например алкоголь, объясняя восстановление. Эта запись отправляется на настроенный хост модели. Выключено: в новые сводки она не добавляется.",
   "aiBriefingJournalReasonsSaveFailed": "Не удалось сохранить настройку. Попробуйте ещё раз.",
   "settingsHrAlertRowTitle": "Оповещение о пульсе",
@@ -9866,7 +9816,7 @@
   "bpLoadFailed": "Не удалось прочитать измерения давления.",
   "bpLoadFailedWhy": "Они по-прежнему сохранены. Попробуйте прочитать их ещё раз.",
   "findingPossibleIllnessTitle": "Возможные признаки болезни",
-  "findingPossibleIllnessDetail": "Две независимые проверки совпадают: в последние ночи пульс в покое выше обычного, и температура кожи тоже поднялась выше обычного. Это может быть ранним признаком болезни, но жара, алкоголь или тяжёлый день могут дать то же самое. Температура кожи здесь относительная, это не измерение жара. Это не диагноз: если вы чувствуете себя плохо, точнее покажет термометр.",
+  "findingPossibleIllnessDetail": "Температура кожи поднялась выше обычного, и в последние ночи пульс в покое или частота дыхания тоже выше обычного. Это может быть ранним признаком болезни, но жара, алкоголь или тяжёлый день могут дать то же самое. Температура кожи здесь относительная, это не измерение жара. Это не диагноз: если вы чувствуете себя плохо, точнее покажет термометр.",
   "dataExportWhatGroup": "Что экспортировать",
   "dataExportScopeFull": "Вся база данных",
   "dataExportScopeFullSub": "Все данные и настройки в одном файле — для переезда на новый телефон или переустановки. Пароли, ключи сопряжения, блокировка приложения, чаты с тренером и ещё несколько настроек остаются здесь",
@@ -10020,6 +9970,36 @@
     }
   },
   "alarmSmartWakeSheetHint": "Сработает раньше в фазе лёгкого сна, но в любом случае разбудит в заданное время.",
+  "alarmSmartWakeSheetOffHint": "Выкл. — будильник сработает в заданное время.",
+  "alarmSmartWakeTitle": "Умный будильник",
+  "alarmSmartWakeOnceOnly": "Умный будильник доступен только для повторяющихся будильников. Разовые будильники срабатывают в заданное время.",
+  "alarmSmartWakeRange": "{start} – {end}",
+  "@alarmSmartWakeRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "alarmSmartWakeWindowNote": "Умный будильник · {range} · может вибрировать раньше в лёгком сне и всё равно разбудит в назначенное время подъёма.",
+  "@alarmSmartWakeWindowNote": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "alarmSmartWakeRangeOnly": "Умный будильник · {range}",
+  "@alarmSmartWakeRangeOnly": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "alarmTurnOffAll": "Выключить все будильники",
   "alarmAllTurnedOff": "Все будильники выключены",
   "alarmNotConnectedOfflineBody": "Изменения сохранятся сейчас и отправятся при следующем подключении браслета. Проверка вибрации требует связи.",
@@ -10067,6 +10047,13 @@
   "strengthProgressRecords": "Рекорды",
   "strengthProgressHeaviest": "Самый тяжёлый подход",
   "strengthProgressOneRepMax": "Оценка 1RM",
+  "strengthWeekSets": "Подходы по мышцам за эту неделю",
+  "strengthLastWeek": "на прошлой неделе {n}",
+  "@strengthLastWeek": {"placeholders": {"n": {"type": "String"}}},
+  "strengthWeekSetsNote": "Подход считается за 1 для основной мышцы и за ½ для помогающих. Неделя начинается с понедельника.",
+  "strengthMuscleGroup": "{group, select, chest{Грудь} back{Спина} shoulders{Плечи} biceps{Бицепс} triceps{Трицепс} core{Кор} glutes{Ягодицы} legs{Ноги} other{{group}}}",
+  "@strengthMuscleGroup": {"placeholders": {"group": {"type": "String"}}},
+  "strengthProgressOneRepMaxAddedNote": "Она учитывает ваш вес тела на тот момент и показывает, сколько веса можно добавить.",
   "strengthProgressOneRepMaxNote": "1RM — это оценка (по Эпли) по подходам не более чем из {n} повторов, а не вес, который вы подняли.",
   "@strengthProgressOneRepMaxNote": {
     "placeholders": {
@@ -10076,6 +10063,10 @@
     }
   },
   "strengthProgressMostVolume": "Наибольший объём за тренировку",
+  "activityLiveHoldLabel": "УДЕРЖАНИЕ",
+  "strengthHoldUnit": "с",
+  "strengthHoldRange": "От 1 до 3600 секунд",
+  "strengthProgressLongestHold": "Самое долгое удержание",
   "strengthProgressMostReps": "Больше всего повторов с собственным весом",
   "strengthProgressVolume": "Объём",
   "coachExtraSugar": "сахар",
@@ -10159,7 +10150,7 @@
   "@guideStartStep4Short": {"placeholders": {"finish": {"type": "String"}, "pause": {"type": "String"}}},
   "guideAlarmNoRowTitle": "Не видите «{row}»?",
   "@guideAlarmNoRowTitle": {"placeholders": {"row": {"type": "String"}}},
-  "guideAlarmNoRowBody": "**{row}** появляется после сопряжения с браслетом. Подключите браслет и запустите эту инструкцию снова.",
+  "guideAlarmNoRowBody": "**{row}** появляется на экране последней ночи после сопряжения с браслетом. Если открыта более ранняя ночь, вернитесь к последней. Если браслет не подключён, подключите его. Затем запустите эту инструкцию снова.",
   "@guideAlarmNoRowBody": {"placeholders": {"row": {"type": "String"}}},
   "guideFixTimesNoButtonTitle": "Не видите «{change}» или «{set}»?",
   "@guideFixTimesNoButtonTitle": {"placeholders": {"change": {"type": "String"}, "set": {"type": "String"}}},
@@ -10242,6 +10233,26 @@
   "connectedAppsHomeGroup": "Дом",
   "connectedAppsHueSub": "Рассвет перед будильником, приглушённый свет перед сном",
   "connectedAppsHueLinked": "Мост подключён. Выберите комнату.",
+  "connectedAppsIntervalsKeyRejected": "intervals.icu не принял этот ID спортсмена или ключ API.",
+  "connectedAppsIntervalsNoAnswer": "intervals.icu не ответил. Повторите попытку чуть позже.",
+  "connectedAppsIntervalsSignInEnded": "intervals.icu больше не принимает этот вход. Подключитесь заново в настройках.",
+  "connectedAppsSignInCancelled": "Вход отменён.",
+  "connectedAppsSignInTimedOut": "Время входа истекло. Повторите попытку.",
+  "connectedAppsNoBrowser": "Не удалось открыть браузер.",
+  "connectedAppsHuePressAgain": "Нажмите круглую кнопку на мосте и повторите попытку.",
+  "connectedAppsHueUnreachable": "Мост Hue недоступен. Вы в той же сети Wi-Fi?",
+  "connectedAppsHueNoAnswerAt": "Мост по адресу {ip} недоступен. Проверьте адрес и что вы в той же сети Wi-Fi.",
+  "@connectedAppsHueNoAnswerAt": {"placeholders": {"ip": {"type": "String"}}},
+  "connectedAppsHueLinkExpired": "Связь с Hue истекла. Подключите мост заново.",
+  "connectedAppsIntervalsError": "intervals.icu вернул ошибку ({code}).",
+  "@connectedAppsIntervalsError": {"placeholders": {"code": {"type": "String"}}},
+  "connectedAppsHueLinkRefused": "Мост отклонил подключение: {detail}",
+  "@connectedAppsHueLinkRefused": {"placeholders": {"detail": {"type": "String"}}},
+  "connectedAppsHueBridgeError": "Ошибка моста Hue: {detail}",
+  "@connectedAppsHueBridgeError": {"placeholders": {"detail": {"type": "String"}}},
+  "connectedAppsSignInFailed": "Не удалось войти: {detail}",
+  "@connectedAppsSignInFailed": {"placeholders": {"detail": {"type": "String"}}},
+  "connectedAppsHueAllLights": "Весь свет",
   "workoutLbLiftedUnit": "фунты поднято",
   "dayPartSmallHours": "глубокую ночь",
   "dayPartEarlyMorning": "раннее утро",
@@ -10348,6 +10359,7 @@
   "investigateNoRestingNoSleepWindow": "Период сна за этот день не найден, поэтому дневные измерения нельзя отделить от ночных.",
   "homeNoBandBody": "Для пульса в течение всего дня и сна нужен браслет, кольцо или часы.",
   "devicesSyncBusy": "Синхронизация ещё идёт. Повторите, когда она закончится.",
+  "devicesSyncNeedsPairing": "Устройство не сопряжено с этим телефоном. Подключите его заново, чтобы синхронизировать.",
   "deviceUseReadingsSub": "Вес в профиле заменяется самым новым взвешиванием, которое отличается от него не более чем на 10%. Если веса в профиле ещё нет, берётся любое взвешивание.",
   "focusTimerAndroidDelay": "Режим экономии заряда может задержать уведомление.",
   "homeDbRebuiltKeptHere": "Исходный файл сохранён на этом телефоне. Ничего не удалено.",
@@ -10610,6 +10622,9 @@
   "airNightsErrorBody": "Данные о качестве воздуха для вашего места не загрузились. Проверьте подключение и доступ к геопозиции.",
   "airNightsOffTitle": "«Погода и воздух» выключено",
   "airNightsOffBody": "Включите в разделе «Профиль > Подключения», чтобы сравнить ночи.",
+  "whySkinTempNotRecorded": "За эту ночь температура кожи не записана.",
+  "whyRestingHrOutOfRange": "Пульс в покое вне диапазона, который можно здесь использовать.",
+  "whyEnergyAboveCeiling": "Расчётный расход энергии за этот день выше того, что правдоподобно потратить за сутки, поэтому значение не показано.",
   "whyHrvTooNoisy": "Интервалы между ударами слишком зашумлены, чтобы измерить ВСР за эту ночь.",
   "activityLivePreviousPose": "Предыдущая поза",
   "activityLiveLogSetNumber": "Записать подход {n}",
@@ -10712,5 +10727,336 @@
   "healthTools": "Инструменты",
   "healthCompare": "Сравнение",
   "healthLogsAndNumbers": "Ваши записи и ваши цифры",
-  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным"
+  "healthWhatChangedSub": "Любой день по сравнению с вашим обычным",
+  "wrapTitle": "Твой {year}",
+  "@wrapTitle": {"placeholders": {"year": {"type": "String"}}},
+  "wrapBody": "Посмотри, что было у тебя в {year}.",
+  "@wrapBody": {"placeholders": {"year": {"type": "String"}}},
+  "wrapWatch": "Смотреть",
+  "wrapShare": "Поделиться",
+  "wrapAgain": "Смотреть ещё раз",
+  "wrapPreview": "Твоя карточка",
+  "wrapHm": "{h} ч {m} мин",
+  "@wrapHm": {"placeholders": {"h": {"type": "String"}, "m": {"type": "String"}}},
+  "wrapMin": "{m} мин",
+  "@wrapMin": {"placeholders": {"m": {"type": "String"}}},
+  "wrapCount": "{kind, select, run{{n, plural, one{{s} пробежка} few{{s} пробежки} many{{s} пробежек} other{{s} пробежки}}} ride{{n, plural, one{{s} велопоездка} few{{s} велопоездки} many{{s} велопоездок} other{{s} велопоездки}}} swim{{n, plural, one{{s} заплыв} few{{s} заплыва} many{{s} заплывов} other{{s} заплыва}}} walk{{n, plural, one{{s} прогулка} few{{s} прогулки} many{{s} прогулок} other{{s} прогулки}}} dog{{n, plural, one{{s} прогулка с собакой} few{{s} прогулки с собакой} many{{s} прогулок с собакой} other{{s} прогулки с собакой}}} other{{n, plural, one{{s} тренировка} few{{s} тренировки} many{{s} тренировок} other{{s} тренировки}}}}",
+  "@wrapCount": {"placeholders": {"kind": {"type": "String"}, "n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapMonths": "{w, select, 3{три месяца} other{{n, plural, =1{месяц} =2{два месяца} few{{n} месяца} many{{n} месяцев} other{{n} месяца}}}}",
+  "@wrapMonths": {"placeholders": {"n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapWeeks": "{w, select, 3{три недели} other{{n, plural, =1{неделю} =2{две недели} few{{n} недели} many{{n} недель} other{{n} недели}}}}",
+  "@wrapWeeks": {"placeholders": {"n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapDays": "{w, select, 3{три дня} 4{четыре дня} 5{пять дней} 6{шесть дней} other{{n, plural, =2{два дня} few{{n} дня} many{{n} дней} other{{n} дня}}}}",
+  "@wrapDays": {"placeholders": {"n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapHi": "Привет,",
+  "wrapHiAlone": "{span}\nвместе",
+  "@wrapHiAlone": {"placeholders": {"span": {"type": "String"}}},
+  "wrapJoined": "Ты с нами с {date}. Смотри, сколько всего с тех пор.",
+  "@wrapJoined": {"placeholders": {"date": {"type": "String"}}},
+  "wrapJoinedNow": "Ты с нами с {date}. Хорошее начало.",
+  "@wrapJoinedNow": {"placeholders": {"date": {"type": "String"}}},
+  "wrapOnlySpan": "И всё это за {span}.",
+  "@wrapOnlySpan": {"placeholders": {"span": {"type": "String"}}},
+  "wrapFirstLatest": "{a} минут,\nпотом {b}",
+  "@wrapFirstLatest": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "wrapFirstLatestBody": "Первый раз и последний.",
+  "wrapFirst": "в первый раз",
+  "wrapLatest": "в последний",
+  "wrapStepsDay": "{n} шагов\nза день",
+  "@wrapStepsDay": {"placeholders": {"n": {"type": "String"}}},
+  "wrapStepsDaySmall": "шагов за день",
+  "wrapDaysAsleep": "{n, plural, one{{s} день} few{{s} дня} many{{s} дней} other{{s} дня}}\nсна",
+  "@wrapDaysAsleep": {"placeholders": {"n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapAsleepNew": "Все записанные ночи с первого дня, вместе.",
+  "wrapAsleepYear": "Все записанные ночи {year} года, вместе.",
+  "@wrapAsleepYear": {"placeholders": {"year": {"type": "String"}}},
+  "wrapAsleepShort": "сна",
+  "wrapHoursAsleep": "часов\nсна",
+  "wrapFirstNights": "{w, select, other{Ночей с начала: {n}}}",
+  "@wrapFirstNights": {"placeholders": {"n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapFirstNight": "в первую ночь",
+  "wrapSince": "С {date}",
+  "@wrapSince": {"placeholders": {"date": {"type": "String"}}},
+  "wrapBeat": "{a}\nобгоняет {b}",
+  "@wrapBeat": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "wrapBeatBody": "{a} активных минут, было {b}.",
+  "@wrapBeatBody": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "wrapEveryMonth": "{kind, select, run{Бег\nкаждый месяц} ride{Велосипед\nкаждый месяц} swim{Плавание\nкаждый месяц} other{Движение\nкаждый месяц}}",
+  "@wrapEveryMonth": {"placeholders": {"kind": {"type": "String"}}},
+  "wrapQuietest": "Даже самый тихий месяц, {month}: {x}. Неплохо{name}.",
+  "@wrapQuietest": {"placeholders": {"month": {"type": "String"}, "x": {"type": "String"}, "name": {"type": "String"}}},
+  "wrapYearDone": "{year} год позади{name}.",
+  "@wrapYearDone": {"placeholders": {"year": {"type": "String"}, "name": {"type": "String"}}},
+  "wrapYearWent": "Вот каким был твой год.",
+  "wrapBiggest": "{month}:\nбольше всего",
+  "@wrapBiggest": {"placeholders": {"month": {"type": "String"}}},
+  "wrapClose": "{x}. Рядом {month}: {y}.",
+  "@wrapClose": {"placeholders": {"x": {"type": "String"}, "month": {"type": "String"}, "y": {"type": "String"}}},
+  "wrapLaps": "Столько же, сколько {n} кругов по стадиону.",
+  "@wrapLaps": {"placeholders": {"n": {"type": "String"}}},
+  "wrapInOneGo": "{x}\nза один раз",
+  "@wrapInOneGo": {"placeholders": {"x": {"type": "String"}}},
+  "wrapOneGoShort": "за один раз",
+  "wrapLongest": "{date}. {kind, select, run{Самая длинная пробежка} ride{Самая длинная велопоездка} swim{Самый длинный заплыв} other{Самая длинная тренировка}}.",
+  "@wrapLongest": {"placeholders": {"date": {"type": "String"}, "kind": {"type": "String"}}},
+  "wrapThenSlept": "А потом сон:\n{x}",
+  "@wrapThenSlept": {"placeholders": {"x": {"type": "String"}}},
+  "wrapSameNight": "В ту же ночь. Самый долгий сон за год.",
+  "wrapThenSleptShort": "потом сон {x}",
+  "@wrapThenSleptShort": {"placeholders": {"x": {"type": "String"}}},
+  "wrapBeats": "{n} ударов\nв минуту",
+  "@wrapBeats": {"placeholders": {"n": {"type": "String"}}},
+  "wrapHeart": "Твой пульс в покое. {b}: {m}. {a}: {n}.",
+  "@wrapHeart": {"placeholders": {"a": {"type": "String"}, "n": {"type": "String"}, "b": {"type": "String"}, "m": {"type": "String"}}},
+  "wrapToBeat": "{x}\nпланка на год",
+  "@wrapToBeat": {"placeholders": {"x": {"type": "String"}}},
+  "wrapToBeatBody": "Твой лучший результат на старте {year}.",
+  "@wrapToBeatBody": {"placeholders": {"year": {"type": "String"}}},
+  "wrapReach": "{x}\nдо {target}",
+  "@wrapReach": {"placeholders": {"x": {"type": "String"}, "target": {"type": "String"}}},
+  "wrapYouHave": "{n, plural, =0{Сегодня последний день.} one{Остался {n} день.} few{Осталось {n} дня.} many{Осталось {n} дней.} other{Осталось {n} дня.}}",
+  "@wrapYouHave": {"placeholders": {"n": {"type": "int"}}},
+  "wrapToGo": "{n, plural, =0{{year}, последний день} one{{year}, ещё {n} день} few{{year}, ещё {n} дня} many{{year}, ещё {n} дней} other{{year}, ещё {n} дня}}",
+  "@wrapToGo": {"placeholders": {"year": {"type": "String"}, "n": {"type": "int"}}},
+  "wrapAllOf": "Весь {year}",
+  "@wrapAllOf": {"placeholders": {"year": {"type": "String"}}},
+  "wrapEndDistance": "{kind, select, run{{unit, select, mi{миль} other{километров}}\nбегом} ride{{unit, select, mi{миль} other{километров}}\nна велосипеде} swim{{unit, select, mi{миль} other{километров}}\nвплавь} other{{unit, select, mi{миль} other{километров}}\nпройдено}}",
+  "@wrapEndDistance": {"placeholders": {"kind": {"type": "String"}, "unit": {"type": "String"}}},
+  "wrapAWeek": "Это примерно {n} в неделю.",
+  "@wrapAWeek": {"placeholders": {"n": {"type": "String"}}},
+  "wrapThats": "Вот и весь {year},",
+  "@wrapThats": {"placeholders": {"year": {"type": "String"}}},
+  "wrapThatsAlone": "Вот и весь\n{year}",
+  "@wrapThatsAlone": {"placeholders": {"year": {"type": "String"}}},
+  "wrapBarDown": "Штангу можно опустить.",
+  "wrapTonnes": "{unit, select, mi{{s} кор. т} other{{s} т}}",
+  "@wrapTonnes": {"placeholders": {"s": {"type": "String"}, "unit": {"type": "String"}}},
+  "wrapElephants": "{n, plural, one{Все повторения вместе. Это примерно {s} слон.} few{Все повторения вместе. Это примерно {s} слона.} many{Все повторения вместе. Это примерно {s} слонов.} other{Все повторения вместе. Это примерно {s} слона.}}",
+  "@wrapElephants": {"placeholders": {"n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapYourDay": "{day}:\nтвой день",
+  "@wrapYourDay": {"placeholders": {"day": {"type": "String"}}},
+  "wrapLanded": "Сюда попали {n} из {m} тренировок.",
+  "@wrapLanded": {"placeholders": {"n": {"type": "String"}, "m": {"type": "String"}}},
+  "wrapLiftedX": "Поднято\n{x}",
+  "@wrapLiftedX": {"placeholders": {"x": {"type": "String"}}},
+  "wrapLiftBody": "{lift}, {date}. {month}: {x}.",
+  "@wrapLiftBody": {"placeholders": {"lift": {"type": "String"}, "date": {"type": "String"}, "month": {"type": "String"}, "x": {"type": "String"}}},
+  "wrapResting": "{n, plural, one{{s} час} few{{s} часа} many{{s} часов} other{{s} часа}}\nотдыха",
+  "@wrapResting": {"placeholders": {"n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapRestingBody": "Между подходами. Всего тренировок: {n} ч.",
+  "@wrapRestingBody": {"placeholders": {"n": {"type": "String"}}},
+  "wrapRestShort": "отдых между подходами",
+  "wrapHoursShort": "{n} ч",
+  "@wrapHoursShort": {"placeholders": {"n": {"type": "String"}}},
+  "wrapTimes": "{n, plural, one{{x}\n{s} раз} few{{x}\n{s} раза} many{{x}\n{s} раз} other{{x}\n{s} раза}}",
+  "@wrapTimes": {"placeholders": {"x": {"type": "String"}, "n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapFoodBody": "Чаще всего в твоём дневнике.",
+  "wrapLiftedEnd": "{unit, select, mi{кор. тонн\nподнято} other{тонн\nподнято}}",
+  "@wrapLiftedEnd": {"placeholders": {"unit": {"type": "String"}}},
+  "wrapAverageSteps": "Около {n}\nшагов в день",
+  "@wrapAverageSteps": {"placeholders": {"n": {"type": "String"}}},
+  "wrapAverageBody": "Это твоё среднее за {year}{name}.",
+  "@wrapAverageBody": {"placeholders": {"year": {"type": "String"}, "name": {"type": "String"}}},
+  "wrapSteps": "{n}\nшагов",
+  "@wrapSteps": {"placeholders": {"n": {"type": "String"}}},
+  "wrapWalkingDays": "{n, plural, one{По шагу в секунду это {s} день ходьбы.} few{По шагу в секунду это {s} дня ходьбы.} many{По шагу в секунду это {s} дней ходьбы.} other{По шагу в секунду это {s} дня ходьбы.}}",
+  "@wrapWalkingDays": {"placeholders": {"n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapWalkedMost": "{month}:\nбольше всего шагов",
+  "@wrapWalkedMost": {"placeholders": {"month": {"type": "String"}}},
+  "wrapStepsPlain": "Шагов: {n}.",
+  "@wrapStepsPlain": {"placeholders": {"n": {"type": "String"}}},
+  "wrapDogReady": "Собака готова к прогулке номер {n}.",
+  "@wrapDogReady": {"placeholders": {"n": {"type": "String"}}},
+  "wrapNaps": "{n, plural, one{{s} дневной сон} few{{s} дневных сна} many{{s} дневных снов} other{{s} дневного сна}}",
+  "@wrapNaps": {"placeholders": {"n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapLongestNap": "Самый долгий: {x}.",
+  "@wrapLongestNap": {"placeholders": {"x": {"type": "String"}}},
+  "wrapHello": "Привет,\n{year}",
+  "@wrapHello": {"placeholders": {"year": {"type": "String"}}},
+  "wrapDogOut": "Собака хочет гулять.",
+  "wrapStepsADay": "шагов\nв день",
+  "wrapDogEnd": "{n, plural, one{прогулка\nс собакой} few{прогулки\nс собакой} many{прогулок\nс собакой} other{прогулки\nс собакой}}",
+  "@wrapDogEnd": {"placeholders": {"n": {"type": "int"}}},
+  "wrapANight": "{x}\nза ночь",
+  "@wrapANight": {"placeholders": {"x": {"type": "String"}}},
+  "wrapANightBody": "Столько сна в среднем{name}.",
+  "@wrapANightBody": {"placeholders": {"name": {"type": "String"}}},
+  "wrapMorning": "Доброе\nутро",
+  "wrapItsYear": "Уже {year}{name}.",
+  "@wrapItsYear": {"placeholders": {"year": {"type": "String"}, "name": {"type": "String"}}},
+  "wrapAsleepAt": "Сон\nв {time}",
+  "@wrapAsleepAt": {"placeholders": {"time": {"type": "String"}}},
+  "wrapGiveTake": "Обычно плюс-минус {n} мин.",
+  "@wrapGiveTake": {"placeholders": {"n": {"type": "String"}}},
+  "wrapGiveTakeShort": "сон, ± {n} мин",
+  "@wrapGiveTakeShort": {"placeholders": {"n": {"type": "String"}}},
+  "wrapBestMorning": "{date},\nлучшее утро",
+  "@wrapBestMorning": {"placeholders": {"date": {"type": "String"}}},
+  "wrapBestMorningShort": "лучшее утро",
+  "wrapWokeWith": "Восстановление с утра: {n}.",
+  "@wrapWokeWith": {"placeholders": {"n": {"type": "String"}}},
+  "wrapEasyDay": "День перед этим был спокойным, шагов: {n}.",
+  "@wrapEasyDay": {"placeholders": {"n": {"type": "String"}}},
+  "wrapBreathing": "{n, plural, one{{s} минута} few{{s} минуты} many{{s} минут} other{{s} минуты}}\nдыхания",
+  "@wrapBreathing": {"placeholders": {"n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapBreathingBody": "Считаем только упражнения.",
+  "wrapBreathingShort": "дыхательных упражнений",
+  "wrapNightsLeft": "{w, select, other{{n, plural, one{Ещё\n{n} ночь} few{Ещё\n{n} ночи} many{Ещё\n{n} ночей} other{Ещё\n{n} ночи}}}}",
+  "@wrapNightsLeft": {"placeholders": {"n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapSeeYou": "До встречи в {time}.",
+  "@wrapSeeYou": {"placeholders": {"time": {"type": "String"}}},
+  "wrapAsleepAlready": "{n, plural, one{Уже {s} час} few{Уже {s} часа} many{Уже {s} часов} other{Уже {s} часа}}\nсна",
+  "@wrapAsleepAlready": {"placeholders": {"n": {"type": "int"}, "s": {"type": "String"}}},
+  "wrapDaysOld": "{w, select, other{{n, plural, one{А {year} идёт всего {n} день.} few{А {year} идёт всего {n} дня.} many{А {year} идёт всего {n} дней.} other{А {year} идёт всего {n} дня.}}}}",
+  "@wrapDaysOld": {"placeholders": {"year": {"type": "String"}, "n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapDaysAsleepEnd": "{n, plural, one{день\nсна} few{дня\nсна} many{дней\nсна} other{дня\nсна}}",
+  "@wrapDaysAsleepEnd": {"placeholders": {"n": {"type": "int"}}},
+  "wrapSwitching": "И всё время разный спорт.",
+  "wrapDifferent": "{n, plural, one{{n} разный\nвид спорта} few{{n} разных\nвида спорта} many{{n} разных\nвидов спорта} other{{n} разных\nвида спорта}}",
+  "@wrapDifferent": {"placeholders": {"n": {"type": "int"}}},
+  "wrapMostly": "Чаще всего\n{sport}",
+  "@wrapMostly": {"placeholders": {"sport": {"type": "String"}}},
+  "wrapMostlyBody": "Раз: {n}. Дальше {sport}: {m}.",
+  "@wrapMostlyBody": {"placeholders": {"n": {"type": "String"}, "sport": {"type": "String"}, "m": {"type": "String"}}},
+  "wrapOnce": "{sport}:\nодин раз",
+  "@wrapOnce": {"placeholders": {"sport": {"type": "String"}}},
+  "wrapOnceShort": "один раз",
+  "wrapSportsDay": "{w, select, other{{n, plural, one{{n} вид спорта} few{{n} вида спорта} many{{n} видов спорта} other{{n} вида спорта}}\nза день}}",
+  "@wrapSportsDay": {"placeholders": {"n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapSportsShort": "{n, plural, one{{n} вид спорта} few{{n} вида спорта} many{{n} видов спорта} other{{n} вида спорта}}",
+  "@wrapSportsShort": {"placeholders": {"n": {"type": "int"}}},
+  "wrapOneDayShort": "за один день",
+  "wrapStillTime": "Ещё есть время\nна номер {n}",
+  "@wrapStillTime": {"placeholders": {"n": {"type": "String"}}},
+  "wrapNextUp": "Дальше\nномер {n}",
+  "@wrapNextUp": {"placeholders": {"n": {"type": "String"}}},
+  "wrapNextUpBody": "Впереди весь {year}, чтобы его найти.",
+  "@wrapNextUpBody": {"placeholders": {"year": {"type": "String"}}},
+  "wrapSportsEnd": "{n, plural, one{вид спорта\nза год} few{вида спорта\nза год} many{видов спорта\nза год} other{вида спорта\nза год}}",
+  "@wrapSportsEnd": {"placeholders": {"n": {"type": "int"}}},
+  "wrapNewYear": "С Новым годом,",
+  "wrapNewYearAlone": "С Новым\nгодом",
+  "wrapInYear": "{x} за {year} год.",
+  "@wrapInYear": {"placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}},
+  "wrapCameBack": "{w, select, other{{n, plural, one{{n} раз\nснова в деле} few{{n} раза\nснова в деле} many{{n} раз\nснова в деле} other{{n} раза\nснова в деле}}}}",
+  "@wrapCameBack": {"placeholders": {"n": {"type": "int"}, "w": {"type": "String"}}},
+  "wrapKeptGoing": "{n, plural, one{Дольше всего, {month}: {n} день.} few{Дольше всего, {month}: {n} дня.} many{Дольше всего, {month}: {n} дней.} other{Дольше всего, {month}: {n} дня.}}",
+  "@wrapKeptGoing": {"placeholders": {"month": {"type": "String"}, "n": {"type": "int"}}},
+  "wrapOneWorkout": "{x}\nза тренировку",
+  "@wrapOneWorkout": {"placeholders": {"x": {"type": "String"}}},
+  "wrapNotMorning": "Утро\nне для тебя",
+  "wrapMorningPerson": "Утро\nдля тебя",
+  "wrapAfter": "{n} из {m} тренировок начались после {time}.",
+  "@wrapAfter": {"placeholders": {"n": {"type": "String"}, "m": {"type": "String"}, "time": {"type": "String"}}},
+  "wrapBefore": "{n} из {m} тренировок начались до {time}.",
+  "@wrapBefore": {"placeholders": {"n": {"type": "String"}, "m": {"type": "String"}, "time": {"type": "String"}}},
+  "wrapOutOf": "{n} из {m}",
+  "@wrapOutOf": {"placeholders": {"n": {"type": "String"}, "m": {"type": "String"}}},
+  "wrapAfterShort": "тренировок после {time}",
+  "@wrapAfterShort": {"placeholders": {"time": {"type": "String"}}},
+  "wrapBeforeShort": "тренировок до {time}",
+  "@wrapBeforeShort": {"placeholders": {"time": {"type": "String"}}},
+  "wrapYouSlept": "Сон\n{x}",
+  "@wrapYouSlept": {"placeholders": {"x": {"type": "String"}}},
+  "wrapNightOf": "Ночь {date}. Самая долгая.",
+  "@wrapNightOf": {"placeholders": {"date": {"type": "String"}}},
+  "wrapOneNightShort": "сна за одну ночь",
+  "wrapAlready": "Уже\n{x}",
+  "@wrapAlready": {"placeholders": {"x": {"type": "String"}}},
+  "wrapDaysLeft": "{n, plural, =0{Последний\nдень} one{Ещё\n{n} день} few{Ещё\n{n} дня} many{Ещё\n{n} дней} other{Ещё\n{n} дня}}",
+  "@wrapDaysLeft": {"placeholders": {"n": {"type": "int"}}},
+  "wrapTakeItEasy": "Можно и отдохнуть.",
+  "wrapComebacksEnd": "{n, plural, one{возвращение} few{возвращения} many{возвращений} other{возвращения}}",
+  "@wrapComebacksEnd": {"placeholders": {"n": {"type": "int"}}},
+  "wrapLongestShort": "самая долгая тренировка",
+  "wrapCountIn": "{kind, select, run{{n, plural, one{пробежка\nза {span}} few{пробежки\nза {span}} many{пробежек\nза {span}} other{пробежки\nза {span}}}} ride{{n, plural, one{велопоездка\nза {span}} few{велопоездки\nза {span}} many{велопоездок\nза {span}} other{велопоездки\nза {span}}}} swim{{n, plural, one{заплыв\nза {span}} few{заплыва\nза {span}} many{заплывов\nза {span}} other{заплыва\nза {span}}}} walk{{n, plural, one{прогулка\nза {span}} few{прогулки\nза {span}} many{прогулок\nза {span}} other{прогулки\nза {span}}}} dog{{n, plural, one{прогулка с собакой\nза {span}} few{прогулки с собакой\nза {span}} many{прогулок с собакой\nза {span}} other{прогулки с собакой\nза {span}}}} other{{n, plural, one{тренировка\nза {span}} few{тренировки\nза {span}} many{тренировок\nза {span}} other{тренировки\nза {span}}}}}",
+  "@wrapCountIn": {"placeholders": {"kind": {"type": "String"}, "n": {"type": "int"}, "span": {"type": "String"}}},
+  "wrapYearHead": "{x}, {year}",
+  "@wrapYearHead": {"placeholders": {"x": {"type": "String"}, "year": {"type": "String"}}},
+  "shellSessionRunning": "Идёт тренировка",
+  "shellSessionRunningFinish": "Идёт тренировка — нажмите, чтобы завершить",
+  "shellBackToSession": "Вернуться к тренировке: {activity}",
+  "@shellBackToSession": {"placeholders": {"activity": {"type": "String"}}},
+  "initFailedTitle": "Не удалось запустить OpenStrap",
+  "initFailedBody": "Ваши данные по-прежнему на этом устройстве, ничего не удалено. Один из шагов запуска не выполнен.",
+  "initFailedNoError": "Ошибка не записана.",
+  "importErrorDamaged": "Файл неполный или повреждён. Если он из облачной папки, дождитесь окончания загрузки или экспортируйте его снова.",
+  "importErrorNoSamples": "В этом файле нет ничего, что удалось бы прочитать.",
+  "importErrorCorruptBackup": "Эта резервная копия NOOP повреждена: не удаётся прочитать {tables}, а больше это приложение ничего не импортирует. Экспортируйте новую копию из NOOP.",
+  "@importErrorCorruptBackup": {"placeholders": {"tables": {"type": "String"}}},
+  "importErrorNotWhoop": "Это не похоже на экспорт WHOOP. Мы распознаём английские и французские названия столбцов для восстановления, сна и тренировок. Если ваш экспорт на другом языке, скачайте его снова, переключив WHOOP на английский.{columns, select, none{} other{ Найденные столбцы: {columns}.}}",
+  "@importErrorNotWhoop": {"placeholders": {"columns": {"type": "String"}}},
+  "importErrorBadDates": "{n, plural, one{Пропущена {n} строка: не удалось прочитать дату.} few{Пропущены {n} строки: не удалось прочитать дату.} many{Пропущено {n} строк: не удалось прочитать дату.} other{Пропущено {n} строки: не удалось прочитать дату.}} Редактор таблиц может изменить даты при сохранении файла, поэтому импортируйте исходный экспорт.",
+  "@importErrorBadDates": {"placeholders": {"n": {"type": "int"}}},
+  "stressActive": "Стресс сейчас",
+  "stressCalm": "Спокойствие",
+  "stressSteady": "Ровно",
+  "stressStressed": "Стресс",
+  "stressLearning": "Знакомимся с вами",
+  "stressLearningSub": "Будет готово через несколько дней ношения",
+  "stressNoReading": "Нет данных",
+  "stressTabDay": "День",
+  "stressTabWeek": "Неделя",
+  "stressTabMonth": "Месяц",
+  "stressPrevDay": "Предыдущий день",
+  "stressNextDay": "Следующий день",
+  "stressYourDay": "Ваш день",
+  "stressBreathing": "Дыхание 4-7-8",
+  "stressTimes": "Периоды стресса",
+  "stressRange": "{from} – {to}",
+  "@stressRange": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "stressRangeNow": "С {from}",
+  "@stressRangeNow": {"placeholders": {"from": {"type": "String"}}},
+  "stressSoFar": "Пока {time}",
+  "@stressSoFar": {"placeholders": {"time": {"type": "String"}}},
+  "stressForTime": "Стресс {time}",
+  "@stressForTime": {"placeholders": {"time": {"type": "String"}}},
+  "stressAddNote": "Добавить заметку",
+  "stressWeekLess": "На {time} меньше стресса",
+  "@stressWeekLess": {"placeholders": {"time": {"type": "String"}}},
+  "stressWeekMore": "На {time} больше стресса",
+  "@stressWeekMore": {"placeholders": {"time": {"type": "String"}}},
+  "stressWeekSame": "Столько же стресса",
+  "stressThanLastWeek": "чем к этому времени на прошлой неделе",
+  "stressAsLastWeek": "как к этому времени на прошлой неделе",
+  "stressWeekTotal": "{time} стресса",
+  "@stressWeekTotal": {"placeholders": {"time": {"type": "String"}}},
+  "stressLast7": "за последние 7 дней",
+  "stressMostOn": "Больше всего стресса",
+  "stressCalmestOn": "Спокойнее всего",
+  "stressLongest": "Самый долгий: {range}",
+  "@stressLongest": {"placeholders": {"range": {"type": "String"}}},
+  "stressMonthDays": "{count, plural, one{{count} день со стрессом} few{{count} дня со стрессом} many{{count} дней со стрессом} other{{count} дня со стрессом}}",
+  "@stressMonthDays": {"placeholders": {"count": {"type": "int"}}},
+  "stressLast5Weeks": "за последние 5 недель",
+  "stressWhen": "Когда это бывает",
+  "stressMostlyMorning": "Чаще всего: {day}, утро",
+  "@stressMostlyMorning": {"placeholders": {"day": {"type": "String"}}},
+  "stressMostlyMidday": "Чаще всего: {day}, полдень",
+  "@stressMostlyMidday": {"placeholders": {"day": {"type": "String"}}},
+  "stressMostlyAfternoon": "Чаще всего: {day}, день",
+  "@stressMostlyAfternoon": {"placeholders": {"day": {"type": "String"}}},
+  "stressMostlyEvening": "Чаще всего: {day}, вечер",
+  "@stressMostlyEvening": {"placeholders": {"day": {"type": "String"}}},
+  "stressMorning": "Утро",
+  "stressMidday": "Полдень",
+  "stressAfternoon": "День",
+  "stressEvening": "Вечер",
+  "stressInNotes": "В ваших заметках",
+  "stressHowFeel": "Как вы себя чувствовали?",
+  "stressMoodAwful": "Ужасно",
+  "stressMoodBad": "Плохо",
+  "stressMoodOkay": "Нормально",
+  "stressMoodGood": "Хорошо",
+  "stressMoodGreat": "Отлично",
+  "stressWhatGoing": "Что происходило?",
+  "stressTagWork": "Работа",
+  "stressTagMeeting": "Встреча",
+  "stressTagTravel": "Поездка",
+  "stressTagCaffeine": "Кофеин",
+  "stressTagArgument": "Ссора",
+  "stressTagExcited": "Волнение",
+  "stressTagUnwell": "Нездоровится",
+  "stressTagOther": "Другое",
+  "stressSave": "Сохранить"
 }

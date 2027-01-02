@@ -119,6 +119,36 @@ void main() {
     }
   });
 
+  test('blood oxygen reads as a percentage or not at all', () async {
+    final db = await LocalDb.instance;
+    for (final (d, v) in [
+      ('2026-12-01', 96.0),
+      ('2026-12-02', 12.0), // not a percentage
+      ('2026-12-03', 88.0), // a relative index, see the bundle below
+      ('2026-12-04', 97.0),
+    ]) {
+      await db.insert('metric_series', {'date': d, 'key': 'spo2', 'value': v});
+    }
+    await db.insert('day_result', {
+      'day_id': '2026-12-03',
+      'algo_version': 1,
+      'payload_json': jsonEncode({'source': 'cloud_v2'}),
+      'window_json': '{}',
+      'computed_at': 0,
+      'finalized': 1,
+    });
+    for (final scores in [true, false]) {
+      final out = jsonDecode(await CoachDb.runCoachSql(
+          "SELECT date, value FROM v_metric WHERE key='spo2' ORDER BY date",
+          scores: scores,
+          today: (day: '2026-12-04', readiness: null, pending: true))) as Map;
+      expect(out['rows'], [
+        {'date': '2026-12-01', 'value': 96.0},
+        {'date': '2026-12-04', 'value': null}, // the night is not final yet
+      ], reason: '$out');
+    }
+  });
+
   test("today's overnight columns wait for a final headline", () async {
     final db = await LocalDb.instance;
     for (final r in [

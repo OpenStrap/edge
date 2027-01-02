@@ -98,7 +98,37 @@ class NoopImportResult {
       this.strandedDates = const {},
       this.corruptTables = const {},
       this.keptDates = const {},
-      this.failedDates = const {}]);
+      this.failedDates = const {},
+      this.finalizeError]);
+
+  /// What [ingest] has stored so far.
+  NoopImportResult.of(NoopIngest ingest, [Set<String> corruptTables = const {}])
+      : this(ingest.days, ingest.rows, ingest.lateRows, ingest.steps,
+            ingest.strandedDates, corruptTables,
+            Set.unmodifiable(ingest.keptDates),
+            Map.unmodifiable(ingest.failedDates), ingest.finalizeError);
+
+  /// The cross-day rollup after the days landed threw. The days are in.
+  final Object? finalizeError;
+}
+
+/// Thrown when a NOOP import stored some days before failing.
+class NoopPartialImportException implements Exception {
+  final Object cause;
+  final NoopImportResult partial;
+  const NoopPartialImportException(this.cause, this.partial);
+
+  /// [e] as it should leave an import: with the days that landed, or as it
+  /// is when none did or a reset deleted them.
+  static Object wrap(Object e, NoopIngest ingest,
+          [Set<String> corruptTables = const {}]) =>
+      ingest.wasReset || (ingest.days == 0 && ingest.keptDates.isEmpty)
+          ? e
+          : NoopPartialImportException(
+              e, NoopImportResult.of(ingest, corruptTables));
+
+  @override
+  String toString() => '$cause';
 }
 
 class NoopImporter {
@@ -163,6 +193,7 @@ class NoopImporter {
       await resolved.dispose();
       throw const ImportFormatException(
         'That archive holds no NOOP CSV export.',
+        ImportFault.notAnExport,
       );
     }
     // A NOOP raw-sensor export is ONE CSV. An archive holding several is not
@@ -207,6 +238,7 @@ class NoopImporter {
     final ingest = NoopIngest(profile, engine,
         onProgress: onProgress, resetGeneration: resetGeneration);
 
+    try {
     // Column name → index, parsed from the header row. Reading by NAME (not
     // fixed position) means added/reordered columns in a future export don't
     // misparse — as long as the known column names persist. Falls back to the
@@ -298,13 +330,15 @@ class NoopImporter {
             : 'That file does not look like a NOOP raw-sensor export: no '
                 '"unix_s,…" header row was found$preview. In NOOP, use '
                 'Export → raw sensor CSV, or import a .noopbak backup.',
+        sawHeader ? ImportFault.noSamples : ImportFault.notAnExport,
       );
     }
 
     await ingest.finish();
-    return NoopImportResult(ingest.days, ingest.rows, ingest.lateRows,
-        ingest.steps, ingest.strandedDates, const {},
-        Set.unmodifiable(ingest.keptDates), Map.unmodifiable(ingest.failedDates));
+    return NoopImportResult.of(ingest);
+    } catch (e, st) {
+      Error.throwWithStackTrace(NoopPartialImportException.wrap(e, ingest), st);
+    }
   }
 
   /// Documented default column order (used only if the export omits its header).

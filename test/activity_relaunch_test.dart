@@ -6,8 +6,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart'
+    show AndroidFlutterLocalNotificationsPlugin;
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:openstrap_edge/notify/notification_service.dart';
 import 'package:openstrap_edge/platform/activity_relaunch.dart';
 
 void main() {
@@ -69,6 +72,35 @@ void main() {
 
     expect(find.text('help'), findsNothing);
     expect(find.text('capture'), findsOneWidget);
+  });
+
+  testWidgets('a notification tap that opened a new Activity is routed',
+      (tester) async {
+    const plugin = MethodChannel('dexterous.com/flutter/local_notifications');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(plugin, (call) async {
+      if (call.method != 'getNotificationAppLaunchDetails') return null;
+      return {
+        'notificationLaunchedApp': true,
+        'notificationResponse': {
+          'notificationId': 1,
+          'notificationResponseType': 0,
+          'payload': '/meds',
+        },
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(plugin, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final taps = <String>[];
+    final sub = NotificationService.instance.taps.listen(taps.add);
+    addTearDown(sub.cancel);
+    await openTwoScreens(tester);
+    ActivityRelaunch.listen(nav);
+
+    await fromNative(tester, 'notificationTap');
+
+    expect(taps, ['/meds']);
+    expect(find.text('detail'), findsOneWidget);
   });
 
   testWidgets('any other call leaves the screens alone', (tester) async {

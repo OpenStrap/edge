@@ -57,7 +57,8 @@ void main() {
     'idle workout': WorkoutController.idleNudgeBody(20),
     'lookback flagged': NotificationCenter.weeklyLookbackFinding([
       {'date': '2026-10-15', 'illness': true, 'anomaly': true},
-      {'date': '2026-10-16', 'illness': true, 'temp': true},
+      {'date': '2026-10-16', 'temp': true},
+      {'date': '2026-10-17', 'illness_watch': true},
     ], today: '2026-10-18')!,
     'lookback rhr up': lookback([50, 51, 52, 53, 56, 57, 58]),
     'lookback rhr down': lookback([58, 57, 56, 53, 50, 49, 48]),
@@ -93,7 +94,8 @@ void main() {
         contains('4,1'));
     final flagged =
         localizedNotificationText(l('de'), bodies()['lookback flagged']!);
-    expect(flagged, contains('Ruhepuls erhöht ×2'));
+    expect(flagged, contains('Mögliche Krankheitsanzeichen ×1'));
+    expect(flagged, contains('Ruhepuls erhöht ×1'));
     expect(flagged, contains('ungewöhnliche Werte ×1'));
     expect(flagged, contains('erhöhte Hauttemperatur ×1'));
     expect(localizedNotificationText(ru, bodies()['sync stale']!),
@@ -112,6 +114,8 @@ void main() {
         'Charge your strap before bed',
         'Wind down',
         'Still working out?',
+        '2 things to look at',
+        'Habit',
       ]) {
         final out = localizedNotificationText(l(code), title);
         expect(out, isNotEmpty, reason: '$code $title');

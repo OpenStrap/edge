@@ -353,6 +353,48 @@ void main() {
       return pokes;
     }
 
+    // WHY: returning a job ID must not turn a logged headless enqueue failure
+    // into a teardown exception that prevents the link owner disconnecting.
+    test('headless stop tolerates refused enqueue and next session queues',
+        () async {
+      // # catches: returning void from error recovery on a job-ID future.
+      BandHost.onWearableStored = null;
+      final db = await LocalDb.instance;
+      final logs = <String>[];
+      Future<void> session() async {
+        final host = BandHost(
+          adapter: _WearableAdapter(withSample: true),
+          deviceId: deviceId,
+          onLog: logs.add,
+        );
+        final link = ReplayBandLink();
+        await host.run(link);
+        try {
+          await host.stop();
+        } finally {
+          await link.close();
+        }
+      }
+
+      await db.execute("CREATE TRIGGER refuse_wearable_derive BEFORE INSERT "
+          "ON compute_jobs BEGIN SELECT RAISE(ABORT, 'derive queue full'); END");
+      await expectLater(session(), completes);
+      expect(logs.any((line) => line.contains('derive not queued:') &&
+          line.contains('derive queue full')), isTrue);
+      expect(await db.query('compute_jobs'), isEmpty);
+      final rows = await db.query('decoded_onehz',
+          where: 'device_id = ?', whereArgs: [deviceId]);
+      expect(rows, hasLength(1));
+      expect(rows.single['hr'], 60);
+      await db.execute('DROP TRIGGER refuse_wearable_derive');
+      await session();
+      final jobs = await db.query('compute_jobs');
+      expect(jobs, hasLength(1));
+      expect(jobs.single['reason'], 'wearable_sync');
+      expect(jobs.single['type'], 'derive_heavy');
+      expect(jobs.single['state'], 'queued');
+    });
+
     test('not when only archive frames were banked', () async {
       final db = await LocalDb.instance;
       final before = (await db.query(LocalDb.rawArchiveTable)).length;
@@ -419,6 +461,65 @@ void main() {
       expect(host.sessionFailed, isTrue);
     });
   });
+
+  test('a wearable\'s session reports the last battery level it read, once',
+      () async {
+    final was = BandHost.onWearableBattery;
+    final seen = <(String, int)>[];
+    BandHost.onWearableBattery = (id, pct) async => seen.add((id, pct));
+    addTearDown(() => BandHost.onWearableBattery = was);
+
+    // Its history replays older readings: 9 % was hours ago, before a charge.
+    final host =
+        BandHost(adapter: _BatteryAdapter(const [9, 80]), deviceId: 'ring-1');
+    await host.run(ReplayBandLink());
+    expect(seen, isEmpty);
+    await host.stop();
+    await host.stop();
+    expect(seen, [('ring-1', 80)]);
+
+    // Out of its history, only a recent one is news.
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    for (final (at, says) in [
+      (now - 3600, true),
+      (now - 3 * 3600, false),
+      (0, false),
+    ]) {
+      seen.clear();
+      final h = BandHost(
+          adapter: _BatteryAdapter(const [9], atSec: at), deviceId: 'ring-1');
+      await h.run(ReplayBandLink());
+      await h.stop();
+      expect(seen, says ? [('ring-1', 9)] : isEmpty, reason: 'read at $at');
+    }
+    seen.clear();
+
+    final none =
+        BandHost(adapter: _BatteryAdapter(const []), deviceId: 'ring-1');
+    await none.run(ReplayBandLink());
+    await none.stop();
+    expect(seen, isEmpty);
+  });
+}
+
+/// A wearable that reports battery [levels], oldest first.
+class _BatteryAdapter extends BandAdapter {
+  final List<int> levels;
+  final int? atSec;
+  _BatteryAdapter(this.levels, {this.atSec});
+
+  @override
+  BandEntry get entry => kPebble;
+
+  @override
+  Map<InputSignal, Duration> get signals => const {};
+
+  @override
+  Stream<BandEvent> run(BandLink link) async* {
+    for (final v in levels) {
+      yield BandNote('battery', v, atSec);
+    }
+  }
 }
 
 /// Minimal adapter for the checkpoint-contract tests: one batch with one
