@@ -2172,7 +2172,13 @@ import 'vendor_sleep.dart';
 // HRV, breathing rate and stress move on ring days. Nothing moves without a ring.
 // 166 → 167: each WHOOP day also stores `daytime_beats`, the 5-min beat sums the
 // daytime stress screen reads. No stored number moves.
-const int kAlgoVersion = 167;
+// 167 → 168: analytics repin to #187. The cross-day bundle gains `illness_watch`,
+// a first-night check that skin temperature is up along with resting HR or
+// breathing. Two sleep changes come with the pin: a lie-in no longer keeps the
+// night open because the band called part of it still (analytics#174), so some
+// detected nights end earlier, and an awakening over 90 min inside a typed or
+// confirmed night is wake (analytics#177). Nights with neither keep their numbers.
+const int kAlgoVersion = 168;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2439,7 +2445,8 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // stored number moves, so no bump.
 // REPIN @ 5895975: the same plus #183 (cycle engine). No stored number moves, so no bump.
 // Holds #182 (daytime stress) too, for v167.
-const String kAnalyticsPin = '5895975c5135ec9ccd96386b015ed70d6fb332b3';
+// REPIN @ cefa1d5: analytics main, #187 merge (illness watch, #174, #177), for v168.
+const String kAnalyticsPin = 'cefa1d54bbdc3d70ac1db2dcff2e2ed5efcb68bd';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both

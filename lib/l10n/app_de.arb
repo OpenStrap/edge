@@ -4435,7 +4435,7 @@
   "bpLoadFailed": "Die Blutdruckmessungen konnten nicht gelesen werden.",
   "bpLoadFailedWhy": "Sie sind weiterhin gespeichert. Versuche es noch einmal.",
   "findingPossibleIllnessTitle": "Mögliche Krankheitsanzeichen",
-  "findingPossibleIllnessDetail": "Zwei getrennte Prüfungen stimmen überein: In den letzten Nächten lag dein Ruhepuls über deinem üblichen Wert, und auch deine Hauttemperatur ist über ihren üblichen Wert gestiegen. Das kann ein frühes Anzeichen einer Krankheit sein, aber Hitze, Alkohol oder ein harter Tag können dasselbe bewirken. Die Hauttemperatur ist hier relativ, kein Fieberwert. Keine Diagnose – wenn du dich unwohl fühlst, sagt dir ein Thermometer mehr.",
+  "findingPossibleIllnessDetail": "Deine Hauttemperatur ist über deinen üblichen Wert gestiegen, und in den letzten Nächten lag auch dein Ruhepuls oder deine Atemfrequenz über dem üblichen Wert. Das kann ein frühes Anzeichen einer Krankheit sein, aber Hitze, Alkohol oder ein harter Tag können dasselbe bewirken. Die Hauttemperatur ist hier relativ, kein Fieberwert. Keine Diagnose – wenn du dich unwohl fühlst, sagt dir ein Thermometer mehr.",
   "dataExportWhatGroup": "Was exportieren",
   "dataExportScopeFull": "Gesamte Datenbank",
   "dataExportScopeFullSub": "Alle Daten und Einstellungen in einer Datei, für ein neues Telefon oder eine Neuinstallation. Passwörter, Kopplungsschlüssel, App-Sperre, Coach-Chats und einige weitere Einstellungen bleiben hier",

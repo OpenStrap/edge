@@ -4435,7 +4435,7 @@
   "bpLoadFailed": "Impossible de lire les mesures de tension.",
   "bpLoadFailedWhy": "Elles sont toujours enregistrées. Réessayez de les lire.",
   "findingPossibleIllnessTitle": "Signes possibles de maladie",
-  "findingPossibleIllnessDetail": "Deux contrôles distincts concordent : les dernières nuits placent votre fréquence cardiaque au repos au-dessus de l’habitude, et votre température cutanée est elle aussi montée au-dessus de son habitude. Cela peut être un signe précoce de maladie, mais la chaleur, l’alcool ou une journée difficile peuvent produire le même effet. Ici, la température cutanée est relative, ce n’est pas une mesure de fièvre. Ce n’est pas un diagnostic : si vous ne vous sentez pas bien, un thermomètre vous en dira plus.",
+  "findingPossibleIllnessDetail": "Votre température cutanée est montée au-dessus de votre habitude, et les dernières nuits placent aussi votre fréquence cardiaque au repos ou votre fréquence respiratoire au-dessus de l’habitude. Cela peut être un signe précoce de maladie, mais la chaleur, l’alcool ou une journée difficile peuvent produire le même effet. Ici, la température cutanée est relative, ce n’est pas une mesure de fièvre. Ce n’est pas un diagnostic : si vous ne vous sentez pas bien, un thermomètre vous en dira plus.",
   "dataExportWhatGroup": "Quoi exporter",
   "dataExportScopeFull": "Base de données complète",
   "dataExportScopeFullSub": "Toutes vos données et réglages dans un seul fichier, pour changer de téléphone ou réinstaller. Mots de passe, clés d’appairage, verrouillage de l’app, discussions avec le coach et quelques autres réglages restent ici",
