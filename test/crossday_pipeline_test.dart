@@ -671,6 +671,45 @@ void main() {
     });
   });
 
+  group('the first-night illness watch', () {
+    const sick = {'rhr': 63.0, 'skin_temp_adc': 3070.0};
+
+    bool flagged(Map<String, dynamic> last, {List<String> starts = const []}) {
+      final days = _synthDays(30);
+      for (final (i, d) in days.indexed) {
+        d['rhr'] = 54.3 + i % 3;
+        d['resp_rate'] = 15 + .2 * (i % 3);
+        d['skin_temp_adc'] = 3000.1 + 8 * (i % 3);
+      }
+      days.last.addAll(last);
+      final out = buildCrossDayBundle(days, const {}, cycleStartDates: starts);
+      final row = (out['recent'] as List).last as Map;
+      final latest = out['illness_watch'] as Map;
+      expect(row['illness_watch'],
+          latest['date'] == row['date'] && latest['flagged'] == true);
+      return row['illness_watch'] as bool;
+    }
+
+    test('flags the night itself', () => expect(flagged(sick), isTrue));
+
+    test('not on temperature alone, nor without it', () {
+      expect(flagged(const {'skin_temp_adc': 3200.0}), isFalse);
+      expect(flagged(const {'rhr': 63.0, 'skin_temp_adc': null}), isFalse);
+    });
+
+    test('not from a night still settling', () {
+      expect(flagged({...sick, 'unsettled': true}), isFalse);
+    });
+
+    test('not when the band only followed a warm room', () {
+      expect(flagged({...sick, 'skin_temp_illness_ok': false}), isFalse);
+    });
+
+    test('not where the cycle explains the warmth', () {
+      expect(flagged(sick, starts: const ['2023-12-04', '2024-01-01']), isFalse);
+    });
+  });
+
   _wiredFamilies();
 }
 

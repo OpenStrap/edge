@@ -150,6 +150,31 @@ void main() {
       );
     });
 
+    test('a new marker is not left behind when its result fails', () async {
+      final db = await LocalDb.instance;
+      await db.execute('CREATE TEMP TRIGGER no_result BEFORE INSERT ON '
+          "lab_result BEGIN SELECT RAISE(ABORT, 'no'); END");
+      Future<void> save() => LocalDb.putLabResult(
+            marker: 'custom_lp_a',
+            takenOn: '2026-03-04',
+            value: 90,
+            unit: 'nmol/L',
+            newMarker: {
+              'key': 'custom_lp_a',
+              'label': 'Lp(a)',
+              'unit': 'nmol/L',
+              'category': LabCategory.lipids.name,
+            },
+          );
+      await expectLater(save(), throwsA(anything));
+      await db.execute('DROP TRIGGER no_result');
+      expect(await LocalDb.labMarkerDefs(), isEmpty);
+
+      await save();
+      expect(await LocalDb.labMarkerDefs(), hasLength(1));
+      expect(await LocalDb.labResults(marker: 'custom_lp_a'), hasLength(1));
+    });
+
     test('deleting a definition keeps the readings', () async {
       await LocalDb.putLabMarkerDef({
         'key': 'custom_lp_a',

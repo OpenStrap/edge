@@ -227,6 +227,9 @@ const _notComponents = {
   'CompareDays',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
+  // Stress: a pushed screen that loads its days through the repository (pumped
+  // by test/daytime_stress_app_test.dart).
+  'StressScreen',
   // The streak screen: a pushed page around StreakSheetBody, which the
   // gallery holds (streak_gallery_screens.dart); pumped by
   // test/ui2/streak_screen_test.dart.
@@ -398,7 +401,8 @@ const _notComponents = {
   'DeviceSlotCard',
   // tabs and drill-downs
   'HomeScreen', 'HealthScreen', 'WorkoutScreen', 'NutritionScreen',
-  'WellnessScreen', 'CycleTab', 'MetricDetail', 'ReadinessDetail',
+  'WellnessScreen', 'CycleScreen', 'CycleApplies',
+  'CycleHomeRow', 'CycleHealthRow', 'MetricDetail', 'ReadinessDetail',
   'SleepDetail', 'SleepTab', 'CircadianDetail', 'DayStrainDetail',
   'DayStepsDetail',
   'ZonesDetail',

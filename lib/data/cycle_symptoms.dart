@@ -13,3 +13,9 @@ const kCycleSymptoms = <String>[
   'tender breasts',
   'nausea',
 ];
+
+/// How much she bled, lightest first.
+const kCycleBleeding = <String>['spotting', 'light', 'medium', 'heavy'];
+
+/// Stored for a day she logged as bleeding without saying how much.
+const kCycleBled = 'unknown';

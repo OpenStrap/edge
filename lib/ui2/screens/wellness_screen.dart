@@ -36,13 +36,13 @@ import '../../l10n/display_text.dart' show localizedText;
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../notify/habit_reminders.dart';
+import '../../state/alarm_schedule.dart' show nextNightTurn;
 import '../../state/app_state.dart';
 import '../../state/vitals_only.dart';
 import '../../state/prefs.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import 'driver_breakdown.dart';
-import 'cycle_screen.dart';
 import 'home_screen.dart'
     show
         envValue,
@@ -62,7 +62,7 @@ class WellnessScreen extends StatefulWidget {
   /// as a block inside the Sleep tab rather than a page.
   final bool sleepPlanOnly;
 
-  /// Which section this page is: [habitsTab], [medsTab] or [cycleTab]. Each is
+  /// Which section this page is: [habitsTab] or [medsTab]. Each is
   /// its own page, opened by its own row; the reminders name one too.
   final int tab;
 
@@ -71,7 +71,6 @@ class WellnessScreen extends StatefulWidget {
 
   static const int habitsTab = 2;
   static const int medsTab = 3;
-  static const int cycleTab = 4;
 
   @override
   State<WellnessScreen> createState() => _WellnessScreenState();
@@ -308,6 +307,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
 
   Timer? _boundary;
   DateTime? _boundaryAt;
+  Duration? _boundaryZone;
   int _boundaryFor = -1;
   late final AppLifecycleListener _lifecycle;
 
@@ -316,7 +316,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   void _onRestart() {
     final at = _boundaryAt;
     if (at == null) return;
-    if (DateTime.now().isBefore(at)) {
+    final now = DateTime.now();
+    // Another zone moves every boundary, and can move the alarm.
+    if (now.isBefore(at) && now.timeZoneOffset == _boundaryZone) {
       _armBoundary(Prefs.logDayRollover);
     } else {
       _onBoundary();
@@ -339,9 +341,12 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     if (!at.isAfter(now)) at = DateTime(now.year, now.month, now.day + 1, 0, rolloverMin);
     final midnight = DateTime(now.year, now.month, now.day + 1);
     if (midnight.isBefore(at)) at = midnight;
+    final turn = nextNightTurn(now); // the target wake follows the alarm
+    if (turn.isBefore(at)) at = turn;
     final missed = nextMissedAt(_model.last?.slots ?? const [], now);
     if (missed != null && missed.isBefore(at)) at = missed;
     _boundaryAt = at;
+    _boundaryZone = now.timeZoneOffset;
     _boundary = Timer(at.difference(now), _onBoundary);
   }
 
@@ -391,15 +396,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       c,
       switch (tab) {
         WellnessScreen.habitsTab => l?.wellnessTabHabits ?? 'Habits',
-        WellnessScreen.cycleTab => l?.wellnessTabCycle ?? 'Cycle',
         _ => l?.wellnessTabMedication ?? 'Medication',
       },
       [
         const SizedBox(height: S.x2),
-        if (tab == WellnessScreen.cycleTab)
-          // Keyed by day: past midnight it mounts again and reads the new day.
-          CycleTab(key: ValueKey(_date))
-        else if (failed)
+        if (failed)
           _loadFailed(l)
         else
           detailRegion<_WellnessData>(c, _model.key,

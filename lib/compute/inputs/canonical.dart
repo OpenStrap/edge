@@ -1711,6 +1711,10 @@ Future<Map> crossDayAsOf(String date) async {
   final raw = (await LocalDb.baseline('crossday_input'))?['payload_json'];
   if (raw is! String) return const {};
   final reviewRevision = await LocalDb.activityReviewRevision();
+  final cycleStarts = <String>[
+    for (final r in await LocalDb.cycleLogs())
+      if (r['kind'] == 'start' && r['date'] is String) r['date'] as String,
+  ];
   return Isolate.run(() {
     final input = jsonDecode(raw);
     if (input is! Map ||
@@ -1731,6 +1735,7 @@ Future<Map> crossDayAsOf(String date) async {
     return days.length < 3
         ? const <String, dynamic>{}
         : buildCrossDayBundle(days, const {},
+            cycleStartDates: cycleStarts,
             methodFamilies: kMethodFamily, asOfDay: date);
   });
 }

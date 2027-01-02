@@ -103,14 +103,14 @@ class Finding {
           'Recent nights put your resting heart rate above your usual, from '
               'one very high night or a few slightly raised ones. One signal: a '
               'pattern, not a cause.',
-        // Each half claims no more than its own detector's sentence does: no
-        // streak for the RHR half (red is accumulated evidence), and no fever,
-        // because the band reads skin temperature relative to your own
+        // True of both ways here: the illness and temperature detectors
+        // agreeing on a night, and the first-night watch. No streak, and no
+        // fever, because the band reads skin temperature relative to your own
         // nights, not core temperature.
         FindingKind.possibleIllness =>
-          'Two separate checks agree: recent nights put your resting heart '
-              'rate above your usual, and your skin temperature rose above its '
-              'usual too. That can be an early sign of illness, but heat, '
+          'Your skin temperature rose above your usual, and recent nights put '
+              'your resting heart rate or breathing rate above your usual too. '
+              'That can be an early sign of illness, but heat, '
               'alcohol or a hard day can do the same. Skin temperature here is '
               'relative, not a fever reading. Not a diagnosis — if you feel '
               'unwell, a thermometer tells you more.',
@@ -160,6 +160,12 @@ Finding? lowReadinessFinding(String date, double? readiness) =>
     (readiness != null && readiness < kLowReadiness)
         ? Finding(FindingKind.lowReadiness, date, score: readiness.round())
         : null;
+
+/// Whether a `recent[]` night is a [FindingKind.possibleIllness]: the first-night
+/// watch flagged it, or the illness and temperature detectors both did.
+bool isPossibleIllness(Map night) =>
+    night['illness_watch'] == true ||
+    night['illness'] == true && night['temp'] == true;
 
 /// Every finding the rollup holds, newest day first, and within a day in the
 /// order the detectors are listed above.
@@ -227,7 +233,7 @@ List<Finding> findingsHistory(
     final date = r['date'] as String;
     // Same rule as the push ([corroboratedIllness]): both on the same day
     // read as one finding, so the log and the notification name it alike.
-    final both = r['illness'] == true && r['temp'] == true;
+    final both = isPossibleIllness(r);
     if (both) {
       out.add(Finding(FindingKind.possibleIllness, date));
     } else if (r['illness'] == true) {
@@ -265,25 +271,26 @@ ExceptionAnchor? exceptionAnchor(Map<String, dynamic> cd) {
 ///
 /// A red illness state and an elevated skin temperature about the SAME night
 /// are reported once, as [FindingKind.possibleIllness] ([corroboratedIllness]),
-/// instead of as two separate findings.
+/// instead of as two separate findings. So is a night the first-night watch
+/// flagged, which needs temperature and a second signal by itself.
 List<Finding> crossDayAlertFindings(Map<String, dynamic> cd) {
   Map? entry(String k) => cd[k] is Map ? cd[k] as Map : null;
   String? dateOf(Map? e) => e?['date'] is String ? e!['date'] as String : null;
-  final ill = entry('illness'), an = entry('anomaly'), tmp = entry('temp_illness');
+  final ill = entry('illness'), an = entry('anomaly'), tmp = entry('temp_illness'), watch = entry('illness_watch');
   final rhrUp = ill?['state'] == 'red' && dateOf(ill) != null;
   final tempUp = tmp?['flag'] == 'elevated' && dateOf(tmp) != null;
   final both = corroboratedIllness(
     rhrDate: rhrUp ? dateOf(ill) : null,
     tempDate: tempUp ? dateOf(tmp) : null,
   );
+  final possible = {?both, if (watch?['flagged'] == true) ?dateOf(watch)};
   return [
-    if (both != null)
-      Finding(FindingKind.possibleIllness, both)
-    else if (rhrUp)
+    for (final d in possible) Finding(FindingKind.possibleIllness, d),
+    if (rhrUp && !possible.contains(dateOf(ill)))
       Finding(FindingKind.illness, dateOf(ill)!),
     if (an?['flagged'] == true && dateOf(an) != null)
       Finding(FindingKind.anomaly, dateOf(an)!),
-    if (tempUp && both == null)
+    if (tempUp && !possible.contains(dateOf(tmp)))
       Finding(FindingKind.tempElevated, dateOf(tmp)!),
   ];
 }

@@ -10,7 +10,6 @@ import 'package:openstrap_edge/ui2/screens/beats.dart';
 import 'package:openstrap_edge/ui2/screens/circadian_detail.dart';
 import 'package:openstrap_edge/ui2/screens/compare_days.dart';
 import 'package:openstrap_edge/ui2/screens/custom_chart.dart';
-import 'package:openstrap_edge/ui2/screens/cycle_screen.dart';
 import 'package:openstrap_edge/ui2/screens/day_steps.dart';
 import 'package:openstrap_edge/ui2/screens/day_timeline.dart';
 import 'package:openstrap_edge/ui2/screens/detail_load.dart';
@@ -99,7 +98,6 @@ void main() {
     DayTimelineScreen(),
     CompareDays(),
     CustomChartScreen(),
-    CycleTab(),
     HealthScreen(),
   ]) {
     // why: an unread history must not announce absence or offer a retry.
@@ -119,7 +117,6 @@ void main() {
               child: Scaffold(
                 body: switch (screen) {
                   CustomChartScreen() => CustomChartScreen(source: repo),
-                  CycleTab() => CycleTab(loader: repo._read),
                   _ => screen,
                 },
               ),

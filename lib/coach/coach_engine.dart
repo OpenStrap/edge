@@ -1319,7 +1319,9 @@ class CoachEngine {
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log period',
             summary: 'Log a period start on $periodDate.', args: args,
-          ), () async { await api.postCycleLog(periodDate, kind: 'start'); return 'Period logged.'; });
+          ), () async => await api.logPeriod(periodDate)
+              ? 'Period logged.'
+              : 'Not logged: that day cannot be the start of a new period.');
         case 'start_workout':
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Start workout',

@@ -124,6 +124,20 @@ class C {
   ];
 }
 
+/// ── DAYTIME STRESS ────────────────────────────────────────────────────────
+///
+/// One pigment per level, used only for that level. [mark] draws bars and arcs
+/// on a card, [fill] sits behind text, and text on it is [ink].
+enum StressHue {
+  calm(Color(0xFF8FC24A), Color(0xFFB9DC78), Color(0xFFC6E58B), Color(0xFF26380C)),
+  steady(Color(0xFFA794EE), Color(0xFFB9A9F5), Color(0xFFD2C7F8), Color(0xFF2F2459)),
+  stressed(Color(0xFFF9703B), Color(0xFFFF8A5B), Color(0xFFFF8A5B), Color(0xFF431603));
+
+  const StressHue(this._light, this._dark, this.fill, this.ink);
+  final Color _light, _dark, fill, ink;
+  Color mark(P p) => p.dark ? _dark : _light;
+}
+
 /// ── SURFACES + LEGIBLE INK ────────────────────────────────────────────────
 ///
 /// Brightness-resolved. `P.of(context)` in every build method.
@@ -437,6 +451,10 @@ class Motion {
   static const searchToast = Duration(seconds: 30);
   static const syncToast = Duration(minutes: 2);
   static const secondBuzz = Duration(seconds: 1);
+
+  /// How long Undo stays after an answer on Home; longer with a screen reader.
+  static const undoHold = Duration(seconds: 4);
+  static const undoHoldA11y = Duration(seconds: 15);
 
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion

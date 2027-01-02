@@ -778,6 +778,7 @@ class AppState extends ChangeNotifier {
     healthSyncEnabled = prefs.getBool(_kHealthSync) ?? false;
     phoneStepsEnabled = prefs.getBool(_kPhoneSteps) ?? false;
     sleepHmmStagesEnabled = prefs.getBool(kSleepHmmStagesPref) ?? false;
+    sleepStagesV2Enabled = prefs.getBool(kSleepStagesV2Pref) ?? false;
     countRepsEnabled = prefs.getBool(_kCountReps) ?? false;
     // Pull early without delaying launch. syncPhoneSteps queues a fresh light
     // derive AFTER the sensor rows land, including when an earlier band pass
@@ -1148,6 +1149,8 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       importRollupError ??= '$e';
     }
+    // The bedtime reminders follow the alarms, which can arrive without settings.
+    unawaited(_ensureRemindersScheduled());
     try {
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) _lastRecTs = recTsHw;
@@ -1193,6 +1196,9 @@ class AppState extends ChangeNotifier {
   /// window with the HMM classifier (it reads the pref itself on every pass).
   bool sleepHmmStagesEnabled = false;
 
+  /// Default off: light / deep / REM from the newer split.
+  bool sleepStagesV2Enabled = false;
+
   /// EXPERIMENTAL, default off: count reps from the band in strength sessions.
   bool countRepsEnabled = false;
 
@@ -1212,35 +1218,91 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// Toggle the experimental HMM sleep staging. The field moves only once the
-  /// pref write is accepted, since the engine reads the pref: a failed write
-  /// leaves the switch showing what the engine will actually use. Then every
-  /// day still on disk is re-derived, so the switch shows up on recent nights
-  /// rather than only on the next one.
-  Future<bool> setSleepHmmStages(bool on) async {
-    bool saved;
+  /// Toggle the experimental HMM sleep staging.
+  Future<bool> setSleepHmmStages(bool on) =>
+      _setSleepStaging(kSleepHmmStagesPref, on);
+
+  /// Toggle the newer light / deep / REM split.
+  Future<bool> setSleepStagesV2(bool on) =>
+      _setSleepStaging(kSleepStagesV2Pref, on);
+
+  /// Whether the switch is on, and nothing about the nights.
+  void _recordSleepStagesV2(String from) {
+    if (!telemetryConsent) return;
+    TelemetryService.instance.record(
+        kind: 'event',
+        message: 'sleep_stages_v2',
+        context: {'on': sleepStagesV2Enabled ? 1 : 0, 'from': from});
+  }
+
+  Future<void> _stagingWrites = Future.value();
+
+  /// One tap at a time, so two quick ones cannot both end up on.
+  Future<bool> _setSleepStaging(String stager, bool on) {
+    final done = _stagingWrites.then((_) => _writeSleepStaging(stager, on));
+    _stagingWrites = done;
+    return done;
+  }
+
+  /// One stager at a time. The fields move only once the pref writes are
+  /// accepted, since the engine reads the prefs: a failed write leaves the
+  /// switches showing what the engine will actually use. Then every day still
+  /// on disk is re-derived, so the change shows up on recent nights rather than
+  /// only on the next one.
+  Future<bool> _writeSleepStaging(String stager, bool on) async {
+    final hmm = stager == kSleepHmmStagesPref;
+    // The other one goes off first: a failure between the two leaves neither.
+    final writes = [
+      if (on && (hmm ? sleepStagesV2Enabled : sleepHmmStagesEnabled))
+        (hmm ? kSleepStagesV2Pref : kSleepHmmStagesPref, false),
+      (stager, on),
+    ];
+    var changed = false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      saved = await prefs.setBool(kSleepHmmStagesPref, on);
+      // Cleared before the write, so an app killed mid re-derive still owes the
+      // nights a rescan, even when the switch is back where it started.
+      try {
+        await LocalDb.deleteCursor('baseline_sig');
+      } catch (e) {
+        _log('[settings] rescan not queued: $e');
+      }
+      for (final (key, value) in writes) {
+        if (!await prefs.setBool(key, value)) {
+          _log('[settings] $key not saved');
+          return false;
+        }
+        changed = true;
+        if (key == kSleepHmmStagesPref) {
+          sleepHmmStagesEnabled = value;
+        } else {
+          sleepStagesV2Enabled = value;
+          _recordSleepStagesV2('switch');
+        }
+      }
+      return true;
     } catch (e) {
-      _log('[settings] sleep HMM switch not saved: $e');
-      saved = false;
+      _log('[settings] sleep staging switch not saved: $e');
+      return false;
+    } finally {
+      notifyListeners();
+      // Also when only the first write went through: that one counts.
+      if (changed) _restageStoredNights();
     }
-    if (!saved) return false;
-    sleepHmmStagesEnabled = on;
-    notifyListeners();
+  }
+
+  void _restageStoredNights() {
     // run(force: true) skips finalized nights; rederiveDays does not.
     unawaited(() async {
       try {
         if (!await rederiveDays(await substrateDays())) {
-          _log('[settings] sleep HMM re-derive failed; finalized nights keep '
-              'their old stager until Re-analyze data');
+          _log('[settings] sleep staging re-derive failed; finalized nights '
+              'keep their old stager until Re-analyze data');
         }
       } catch (e) {
-        _log('[settings] sleep HMM re-derive failed: $e');
+        _log('[settings] sleep staging re-derive failed: $e');
       }
     }());
-    return true;
   }
 
   /// "Apple Health" (iOS) or "Health Connect" (Android).
@@ -1727,6 +1789,7 @@ class AppState extends ChangeNotifier {
       notifyListeners(); // reflect loaded consent flags in the UI
 
       await t.load();
+      if (sleepStagesV2Enabled) _recordSleepStagesV2('open');
       if (telemetryConsent) unawaited(t.flush()); // ship last session's records
 
       // Learn the live Terms version — best-effort, and ONLY for an install
@@ -2314,6 +2377,7 @@ class AppState extends ChangeNotifier {
       telemetryConsent = false;
       healthShareConsent = false;
       sleepHmmStagesEnabled = false;
+      sleepStagesV2Enabled = false;
       countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
@@ -2713,15 +2777,22 @@ class AppState extends ChangeNotifier {
   /// NOTHING — cycle entries already logged stay on disk and come back intact
   /// if it is switched on again.
   static const String _kCycleTracking = 'cycle_tracking_enabled';
+  /// `track_cycle` is the Cycle page's own old switch: off there stays off.
   bool get cycleTrackingEnabled =>
-      cycleTrackingChoice ?? '${user?['sex'] ?? ''}'.toLowerCase() == 'f';
+      (cycleTrackingChoice ??
+          '${user?['sex'] ?? ''}'.toLowerCase() == 'f') &&
+      user?['track_cycle'] != false;
 
   /// The explicit choice, or null when none was ever made.
   bool? get cycleTrackingChoice => Prefs.getBoolOrNull(_kCycleTracking);
 
   Future<void> setCycleTrackingEnabled(bool on) async {
     Prefs.setBool(_kCycleTracking, on);
+    if (on && user?['track_cycle'] == false) {
+      await updateProfile({'track_cycle': true});
+    }
     notifyListeners();
+    bumpInsights(); // screens kept alive drop, or pick up, what it gates
   }
 
   /// Whether this install checks for updates. Only meaningful on a sideload
@@ -3897,7 +3968,7 @@ class AppState extends ChangeNotifier {
       // tonight's sweep at 20:00 for a user whose slot is 21:45, off a day
       // that was not over yet.
       final eveningMin = ai.resolvedEveningMin(
-        bedtimeMinOfDay: (await _readCrossdaySummary()).bedtimeMin,
+        bedtimeMinOfDay: _bedtimeTonight(await _readCrossdaySummary()),
       );
       if (ai.eveningEnabled && minOfDay >= eveningMin) {
         want = BriefingPeriod.evening;
@@ -5123,7 +5194,7 @@ class AppState extends ChangeNotifier {
       final meds = await _medScheduleToday(prefs);
       await NotificationCenter.instance.scheduleStandingReminders(
         prefs,
-        bedtimeMinOfDay: cd.bedtimeMin,
+        bedtimeMinOfDay: _bedtimeTonight(cd),
         weeklyFinding: prefs.remindersEnabled
             ? NotificationCenter.weeklyLookbackFinding(cd.recent,
                 today: NotificationCenter.weeklyLookbackEnd(DateTime.now()))
@@ -5163,7 +5234,7 @@ class AppState extends ChangeNotifier {
         ai,
         aiConfigured: aiRemindersConfigured(coachConfig),
         lastNightDataReady: await _lastNightDataReady(cd.recent),
-        bedtimeMinOfDay: cd.bedtimeMin,
+        bedtimeMinOfDay: _bedtimeTonight(cd),
         typicalWakeMinOfDay: cd.wakeMin,
         journalDoneToday: BriefingStore.journalDoneToday(journalSlotLogDay(
             ai, DateTime.now(), Prefs.logDayRollover,
@@ -5178,7 +5249,19 @@ class AppState extends ChangeNotifier {
   /// The resolved nightly-sweep slot (minutes from midnight), same value the
   /// notification and [_maybeGenerateBriefing] use.
   Future<int> eveningSlotMin() async => (await AiPrefs.load())
-      .resolvedEveningMin(bedtimeMinOfDay: (await _readCrossdaySummary()).bedtimeMin);
+      .resolvedEveningMin(bedtimeMinOfDay: _bedtimeTonight(await _readCrossdaySummary()));
+
+  /// The learned bedtime, moved to the alarm that ends the night ahead, if any:
+  /// the reminders must name the time the screens show (`getInsights`). The
+  /// bedtime guard and the morning brief keep the learned times.
+  double? _bedtimeTonight(
+      ({double? bedtimeMin, double? wakeMin, List<Map<String, dynamic>> recent})
+          cd) {
+    final bed = cd.bedtimeMin, wake = cd.wakeMin;
+    final alarm = nextMorningAlarmMin(_alarms, DateTime.now());
+    if (bed == null || wake == null || alarm == null) return bed;
+    return bedtimeForAlarm(bed, wake, alarm);
+  }
 
   /// The last [_readCrossdaySummary] and the `updated_at` it was parsed from.
   (
@@ -7301,9 +7384,12 @@ class AppState extends ChangeNotifier {
       if (_resetOrDisposed(gen)) return;
       final rows = await LocalDb.alarmScheduleRows();
       if (_resetOrDisposed(gen)) return;
+      final changed = !listEquals(_alarms, loaded);
       _alarms = loaded;
       _schedule = fillDefaultAlarmSchedule(
           [for (final r in rows) AlarmScheduleEntry.fromRow(r)]);
+      // The bedtime on screen follows the alarm: re-read it.
+      if (changed) insightsRevision.value++;
     } catch (e) {
       _log('[alarm] schedule load failed: $e');
       if (rethrowOnError) rethrow;
