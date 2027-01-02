@@ -146,7 +146,7 @@ abstract class LocalRepository {
   Future<List<StressNote>> getStressNotes({required int days}) =>
       throw UnimplementedError('re-layer: getStressNotes');
 
-  Future<void> putStressNote(StressNote note, {required int endSec}) =>
+  Future<void> putStressNote(StressNote note) =>
       throw UnimplementedError('re-layer: putStressNote');
 
   // ── day drill-down detail ────────────────────────────────────────────────────

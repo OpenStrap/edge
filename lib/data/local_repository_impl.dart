@@ -1920,22 +1920,30 @@ class LocalRepositoryImpl extends LocalRepository {
   Future<List<StressDay>> getDaytimeStress({int days = 1}) async {
     final stored =
         await LocalDb.recentDaytimeBeats(days + kStressBaselineDays);
+    // From the day before the oldest, for one that ran past midnight.
+    final oldest = stored.isEmpty ? null : localDayStartSec(stored.first.$1);
+    final away = oldest == null
+        ? const <(int, int)>[]
+        : workoutSpans(await LocalDb.sessionsInRange(oldest - 86400,
+            DateTime.now().millisecondsSinceEpoch ~/ 1000));
     // A day costs tens of ms (it reads its whole baseline), so five weeks are
     // split over four isolates.
     final parts = days < 8 ? 1 : 4;
     final size = (days / parts).ceil();
     final out = await Future.wait([
       for (var end = days; end > 0; end -= size)
-        _stressPart(stored, _daysAgo(end - 1), _daysAgo(math.max(0, end - size))),
+        _stressPart(stored, away, _daysAgo(end - 1),
+            _daysAgo(math.max(0, end - size))),
     ]);
     return [for (final part in out) ...part];
   }
 
   static Future<List<StressDay>> _stressPart(
-          List<(String, String?)> stored, String from, String to) =>
+          List<(String, String?)> stored, List<(int, int)> away, String from,
+          String to) =>
       Isolate.run(() => stressDays(
           [for (final d in stored) if (d.$1.compareTo(to) <= 0) d],
-          from: from));
+          from: from, away: away));
 
   static String _daysAgo(int n) {
     final t = DateTime.now();
@@ -1945,7 +1953,8 @@ class LocalRepositoryImpl extends LocalRepository {
   @override
   Future<List<StressNote>> getStressNotes({required int days}) async => [
         for (final r in await LocalDb.stressNotesSince(_daysAgo(days - 1)))
-          StressNote((r['start_sec'] as num).toInt(), r['date'] as String,
+          StressNote((r['start_sec'] as num).toInt(),
+              (r['end_sec'] as num).toInt(), r['date'] as String,
               mood: (r['mood'] as num?)?.toInt(),
               tags: (jsonDecode(r['tags_json'] as String) as List)
                   .whereType<String>()
@@ -1953,10 +1962,10 @@ class LocalRepositoryImpl extends LocalRepository {
       ];
 
   @override
-  Future<void> putStressNote(StressNote note, {required int endSec}) =>
+  Future<void> putStressNote(StressNote note) =>
       LocalDb.putStressNote(
           startSec: note.startSec,
-          endSec: endSec,
+          endSec: note.endSec,
           date: note.day,
           mood: note.mood,
           tags: note.tags);

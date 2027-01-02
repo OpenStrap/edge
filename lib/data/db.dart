@@ -2282,7 +2282,7 @@ class LocalDb {
   }
 
   /// Save the note on [startSec]..[endSec]; nothing said clears it. A note
-  /// that started inside the stretch is this same note, its stretch redrawn.
+  /// that overlaps the stretch is this same note, its stretch redrawn.
   static Future<void> putStressNote({
     required int startSec,
     required int endSec,
@@ -2293,7 +2293,7 @@ class LocalDb {
     final db = await instance;
     await db.transaction((txn) async {
       await txn.delete('stress_note',
-          where: 'start_sec >= ? AND start_sec < ?',
+          where: 'end_sec > ? AND start_sec < ?',
           whereArgs: [startSec, endSec]);
       if (mood == null && tags.isEmpty) return;
       await txn.insert('stress_note', {
@@ -11713,9 +11713,9 @@ class LocalDb {
   static const String kStressRescaleKey = 'stress_rescale_v125';
   static const String kStrainRescaleKey = 'strain_rescale_v63';
 
-  /// How far back compute/stress_archive_fill.dart has read. Cleared by an
+  /// Which days compute/stress_archive_fill.dart is done with. Cleared by an
   /// import, which may bring older days.
-  static const String kStressArchiveKey = 'stress_archive_v165';
+  static const String kStressArchiveKey = 'stress_archive_v167';
 
   /// The readiness one (compute/readiness_calibration_backfill.dart).
   static const String kReadinessCalibrationKey = 'readiness_calibration_v125';

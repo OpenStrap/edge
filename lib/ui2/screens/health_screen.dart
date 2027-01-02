@@ -1070,7 +1070,10 @@ class _HealthScreenState extends State<HealthScreen> with RevisionReload {
         stressBlock is Map ? (stressBlock['score'] as num?) : null;
     // Stress is a 0–100 score, not a measurement: no row and no gap card.
     final stressNow = d.stressNow;
-    if (!vitalsOnly && stressNow != null) {
+    // Nothing read yet today: last night's level stays.
+    if (!vitalsOnly &&
+        stressNow != null &&
+        (stressNow.slots.isNotEmpty || stressNow.learning)) {
       rows.add(stressRow(c, stressNow));
     } else if (!vitalsOnly) {
     row(

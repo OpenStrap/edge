@@ -8,7 +8,7 @@
 import 'dart:convert';
 
 import 'package:openstrap_analytics/onehz.dart'
-    show DaytimeBeatBlock, DaytimeStressLevel, daytimeStress;
+    show DaytimeBeatBlock, DaytimeStressLevel, daytimeBlockSec, daytimeStress;
 
 import '../data/day_label.dart' show calendarDaysBetween;
 
@@ -27,6 +27,22 @@ const int kStressDayMin = 180;
 const double _steadyWithin = 0.4;
 
 const int kStressSlotMin = 30;
+
+/// Vagal tone stays down after exercise, which would read as stress.
+const int kAfterWorkoutSec = 30 * 60;
+
+/// `[start, end)` of each `sessions` row with the half hour after it. One with
+/// no end yet is still running.
+List<(int, int)> workoutSpans(List<Map<String, dynamic>> sessions) => [
+      for (final w in sessions)
+        if (w['start_ts'] case final num start)
+          (
+            start.toInt(),
+            w['end_ts'] is num
+                ? (w['end_ts'] as num).toInt() + kAfterWorkoutSec
+                : start.toInt() + 86400,
+          ),
+    ];
 
 /// One half hour that had at least one reading.
 class StressSlot {
@@ -52,16 +68,16 @@ class StressSlot {
 typedef StressRun = ({int start, int end});
 
 class StressDay {
-  const StressDay(this.day, this.slots, {this.measured = false});
+  const StressDay(this.day, this.slots, {this.learning = false});
 
   final String day;
 
   /// Oldest first, only the half hours that were read.
   final List<StressSlot> slots;
 
-  /// The strap is one we can read stress from and stored beats for this day,
-  /// whether or not there are enough earlier days to compare with yet.
-  final bool measured;
+  /// Too few earlier days to compare with yet. False with no [slots] means
+  /// only that nothing was read.
+  final bool learning;
 
   int minutes(DaytimeStressLevel l) =>
       slots.where((s) => s.level == l).length * kStressSlotMin;
@@ -105,13 +121,14 @@ class StressDay {
   /// This day as it stood at [slot], for a like-for-like comparison.
   StressDay before(int slot) => StressDay(
       day, [for (final s in slots) if (s.index < slot) s],
-      measured: measured);
+      learning: learning);
 }
 
-/// [stored] is `LocalDb.recentDaytimeBeats`, oldest first. Returns the days
-/// from [from] on. Runs off the UI isolate.
+/// [stored] is `LocalDb.recentDaytimeBeats`, oldest first. Blocks that touch a
+/// span in [away] ([workoutSpans]) are not read. Returns the days from [from]
+/// on. Runs off the UI isolate.
 List<StressDay> stressDays(List<(String, String?)> stored,
-    {required String from}) {
+    {required String from, List<(int, int)> away = const []}) {
   final days = <({String day, String? family, List<DaytimeBeatBlock> blocks})>[];
   for (final (day, json) in stored) {
     final v = json == null ? null : jsonDecode(json);
@@ -121,29 +138,36 @@ List<StressDay> stressDays(List<(String, String?)> stored,
       family: v['family'] as String?,
       blocks: [
         for (final b in v['blocks'] as List)
-          DaytimeBeatBlock.fromJson((b as Map).cast<String, dynamic>()),
+          if (DaytimeBeatBlock.fromJson((b as Map).cast<String, dynamic>())
+              case final x
+              when !away.any((w) =>
+                  x.startSec < w.$2 && x.startSec + daytimeBlockSec > w.$1))
+            x,
       ],
     ));
   }
+  StressDay read(int i) {
+    final m = daytimeStress(
+      baselineDays: [
+        for (final d in days.take(i))
+          if (d.family == days[i].family &&
+              calendarDaysBetween(
+                      DateTime.parse(d.day), DateTime.parse(days[i].day)) <=
+                  kStressBaselineDays)
+            d.blocks,
+      ],
+      today: days[i].blocks,
+    );
+    return StressDay(
+      days[i].day,
+      _slots(m.value?.map((r) => (r.startSec, r.position)) ?? const []),
+      learning: m.note?.startsWith('need_baseline') ?? false,
+    );
+  }
+
   return [
     for (var i = 0; i < days.length; i++)
-      if (days[i].day.compareTo(from) >= 0)
-        StressDay(
-          days[i].day,
-          _slots(daytimeStress(
-            baselineDays: [
-              for (final d in days.take(i))
-                if (d.family == days[i].family &&
-                    calendarDaysBetween(DateTime.parse(d.day),
-                            DateTime.parse(days[i].day)) <=
-                        kStressBaselineDays)
-                  d.blocks,
-            ],
-            today: days[i].blocks,
-          ).value?.map((r) => (r.startSec, r.position)) ??
-              const []),
-          measured: true,
-        ),
+      if (days[i].day.compareTo(from) >= 0) read(i),
   ];
 }
 
@@ -165,11 +189,29 @@ List<StressSlot> _slots(Iterable<(int, double)> readings) {
 
 /// What the user said about a stressed stretch. [tags] are keys.
 class StressNote {
-  const StressNote(this.startSec, this.day, {this.mood, this.tags = const []});
-  final int startSec;
+  const StressNote(this.startSec, this.endSec, this.day,
+      {this.mood, this.tags = const []});
+  final int startSec, endSec;
   final String day;
 
   /// 0 awful .. 4 great.
   final int? mood;
   final List<String> tags;
+}
+
+/// The note on `[from, to)`: whatever was said about any part of it, since new
+/// readings can move where a stretch starts and ends. It keeps the range it was
+/// written for, so it stays on every stretch that range became.
+StressNote stressNoteOn(List<StressNote> notes, String day, int from, int to) {
+  int? mood;
+  final tags = <String>{};
+  var (start, end) = (from, to);
+  for (final n in notes) {
+    if (n.startSec >= to || n.endSec <= from) continue;
+    mood = n.mood ?? mood;
+    tags.addAll(n.tags);
+    if (n.startSec < start) start = n.startSec;
+    if (n.endSec > end) end = n.endSec;
+  }
+  return StressNote(start, end, day, mood: mood, tags: [...tags]);
 }

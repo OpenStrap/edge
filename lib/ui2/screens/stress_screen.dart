@@ -43,6 +43,9 @@ double _fraction(double position) => (1 - position) / 2;
 
 String _slotClock(int slot) => clock((slot % 48) * kStressSlotMin);
 
+/// The half hour [t] falls in.
+int _slotOf(DateTime t) => (t.hour * 60 + t.minute) ~/ kStressSlotMin;
+
 bool _isNow(StressSlot s) =>
     DateTime.now().millisecondsSinceEpoch ~/ 1000 - s.lastSec < _nowSec;
 
@@ -138,7 +141,8 @@ class _ArcPainter extends CustomPainter implements GuideDecoration {
 // ── Home and Health ────────────────────────────────────────────────────────
 
 /// Today's latest level. Draws nothing until the strap has stored daytime
-/// beats, and nothing with Vitals only on.
+/// beats, nothing once its day is over, and nothing with Vitals only on. Not
+/// built const: a rebuild of Home is what brings those checks up to date.
 class ActiveStressCard extends StatefulWidget {
   const ActiveStressCard({super.key, this.day});
 
@@ -178,7 +182,9 @@ class _ActiveStressCardState extends State<ActiveStressCard>
   @override
   Widget build(BuildContext c) {
     final day = _day;
-    if (day == null || VitalsOnlyMode.instance.on) {
+    if (day == null ||
+        VitalsOnlyMode.instance.on ||
+        (widget.day == null && day.day != todayLabel())) {
       return const SizedBox.shrink();
     }
     final p = P.of(c);
@@ -186,7 +192,9 @@ class _ActiveStressCardState extends State<ActiveStressCard>
     final last = day.slots.lastOrNull;
     final label = l?.stressActive ?? 'Active stress';
     final word = last == null
-        ? (l?.stressLearning ?? 'Getting to know you')
+        ? (day.learning
+            ? (l?.stressLearning ?? 'Getting to know you')
+            : (l?.stressNoReading ?? 'No reading'))
         : _name(last.level, l);
     final when = last == null || _isNow(last)
         ? label
@@ -229,12 +237,13 @@ Future<StressDay?> stressToday(LocalRepository repo) async {
     final today = todayLabel();
     final days = await repo.getDaytimeStress();
     return days.where((d) => d.day == today).firstOrNull;
-  } catch (_) {
+  } catch (e) {
+    debugPrint('daytime stress read failed: $e');
     return null;
   }
 }
 
-/// The Health overview row.
+/// The Health overview row, for a [day] with a reading or still learning.
 Widget stressRow(BuildContext c, StressDay day) {
   final l = AppLocalizations.of(c);
   final last = day.slots.lastOrNull;
@@ -349,7 +358,8 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
     final at = day.slots.where((s) => s.index == _at).firstOrNull;
     final shown = at ?? (today ? last : _typical(day));
     // Nothing read yet today is not the same as nothing to compare with yet.
-    final learning = today && d.days.every((x) => x.slots.isEmpty);
+    final learning = today &&
+        (day.learning || d.days.every((x) => x.slots.isEmpty));
     final when = [
       dayNavLabel(_day, l),
       if (at != null || (today && now == null && last != null))
@@ -423,7 +433,7 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
           _rows(c, [
             for (final r in runs)
               _runRow(c, d, day, r,
-                  open: now != null && r.end == now.index + 1),
+                  open: today && r.end > _slotOf(DateTime.now())),
           ]),
         ),
       if (today && d.night != null) ...[
@@ -505,13 +515,11 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
     final p = P.of(c);
     final l = AppLocalizations.of(c);
     final length = hm((r.end - r.start) * kStressSlotMin);
-    final from = day.secAt(r.start), to = day.secAt(r.end);
-    final note = d.notes
-        .where((n) => n.startSec >= from && n.startSec < to)
-        .firstOrNull;
+    final note = stressNoteOn(
+        d.notes, day.day, day.secAt(r.start), day.secAt(r.end));
     final said = [
-      if (note?.mood != null) _moods(l)[note!.mood!.clamp(0, 4)],
-      for (final t in note?.tags ?? const <String>[]) ?_tags(l)[t]?.$2,
+      if (note.mood != null) _moods(l)[note.mood!.clamp(0, 4)],
+      for (final t in note.tags) ?_tags(l)[t]?.$2,
     ];
     return _row(
       c,
@@ -542,7 +550,7 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
       chevron: false,
       onTap: () async {
         final repo = repoOf(c);
-        final saved = await showModalBottomSheet<StressNote>(
+        await showModalBottomSheet<void>(
           context: c,
           isScrollControlled: true,
           useSafeArea: true,
@@ -557,12 +565,13 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
                     '${_slotClock(r.start)} to now')
                 : _range(r, l),
             length: length,
-            note: note ?? StressNote(from, day.day),
+            note: note,
+            save: (n) async {
+              await repo!.putStressNote(n);
+              if (mounted) unawaited(load(LoadCause.background));
+            },
           ),
         );
-        if (saved == null || repo == null) return;
-        await repo.putStressNote(saved, endSec: to);
-        if (mounted) await load(LoadCause.background);
       },
     );
   }
@@ -575,19 +584,21 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
     final t = DateTime.now();
     String ago(int n) => dayLabelOf(DateTime(t.year, t.month, t.day - n));
     final week = [for (var i = 6; i >= 0; i--) d.on(ago(i))];
-    final slotNow = (t.hour * 60 + t.minute) ~/ kStressSlotMin;
+    // Same weekday as today, both up to the last full half hour.
+    final slotNow = _slotOf(t);
     final before = [
       for (var i = 13; i >= 8; i--) d.on(ago(i)),
-      // Same weekday as today, up to the same time of day.
       d.on(ago(7)).before(slotNow),
     ];
+    final sofar = [...week.take(6), week.last.before(slotNow)];
     int sum(List<StressDay> w, DaytimeStressLevel x) =>
         w.fold(0, (a, e) => a + e.minutes(x));
     final read = week.where((e) => e.slots.isNotEmpty).toList();
     final stress = sum(week, DaytimeStressLevel.stressed);
-    final change = stress - sum(before, DaytimeStressLevel.stressed);
+    final change = sum(sofar, DaytimeStressLevel.stressed) -
+        sum(before, DaytimeStressLevel.stressed);
     // Two weeks worn for different lengths of time do not compare.
-    final readNow = week.fold(0, (a, e) => a + e.readMin);
+    final readNow = sofar.fold(0, (a, e) => a + e.readMin);
     final readThen = before.fold(0, (a, e) => a + e.readMin);
     final fair = math.min(readNow, readThen) >= 20 * 60 &&
         math.min(readNow, readThen) >= .7 * math.max(readNow, readThen);
@@ -1032,12 +1043,22 @@ class _DayBars extends StatelessWidget {
       return best;
     }
 
+    final now = slots.indexWhere((s) => s.index == at);
+    // The next half hour that was read, a screen reader's one step.
+    double? beside(int by) {
+      if (now < 0) return null;
+      final i = slots[(now + by).clamp(0, slots.length - 1)].index;
+      return (i - lo + .5) / (hi - lo);
+    }
+
     final ticks = [for (var i = 0; i < 4; i++) lo + (hi - lo) * i ~/ 4];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Scrubber(
         label: l?.stressYourDay ?? 'Your day',
         value: at == null ? null : (at! - lo + .5) / (hi - lo),
         step: 1 / (hi - lo),
+        up: beside(1),
+        down: beside(-1),
         describe: (v) {
           final s = near(v);
           return s == null
@@ -1153,9 +1174,13 @@ Map<String, (IconData, String)> _tags(AppLocalizations? l) => {
 
 class _NoteSheet extends StatefulWidget {
   const _NoteSheet(
-      {required this.title, required this.length, required this.note});
+      {required this.title,
+      required this.length,
+      required this.note,
+      required this.save});
   final String title, length;
   final StressNote note;
+  final Future<void> Function(StressNote) save;
   @override
   State<_NoteSheet> createState() => _NoteSheetState();
 }
@@ -1163,6 +1188,28 @@ class _NoteSheet extends StatefulWidget {
 class _NoteSheetState extends State<_NoteSheet> {
   late int? _mood = widget.note.mood;
   late final Set<String> _picked = {...widget.note.tags};
+  bool _saving = false, _failed = false;
+
+  /// Closes only once it is stored, so a failed write keeps what was picked.
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _failed = false;
+    });
+    try {
+      final n = widget.note;
+      await widget.save(StressNote(n.startSec, n.endSec, n.day,
+          mood: _mood, tags: _picked.toList()));
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      debugPrint('stress note not saved: $e');
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _failed = true;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext c) {
@@ -1239,11 +1286,16 @@ class _NoteSheetState extends State<_NoteSheet> {
                       icon: e.value.$1),
               ]),
               const SizedBox(height: S.x6),
+              if (_failed)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: S.x3),
+                  child: Text(
+                      l?.journalComposeSaveFailed ??
+                          'Could not save it — check storage and retry.',
+                      style: F.cap.copyWith(color: p.ink2)),
+                ),
               BigButton(l?.stressSave ?? 'Save',
-                  color: C.purple,
-                  onTap: () => Navigator.of(c).pop(StressNote(
-                      widget.note.startSec, widget.note.day,
-                      mood: _mood, tags: _picked.toList()))),
+                  color: C.purple, busy: _saving, onTap: _saving ? null : _save),
             ]),
       ),
     );

@@ -25,12 +25,23 @@ import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/local_repository.dart';
 import 'package:openstrap_edge/l10n/app_localizations.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:openstrap_edge/state/prefs.dart';
+import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/screens/calm_breathing.dart';
 import 'package:openstrap_edge/ui2/screens/stress_screen.dart';
 import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+/// Its notes cannot be written.
+class _Full implements LocalRepository {
+  @override
+  Future<void> putStressNote(StressNote note) async => throw StateError('full');
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
 
 /// Reads that never come back.
 class _Slow implements LocalRepository {
@@ -186,7 +197,7 @@ void main() {
     ];
     final short = stressDays(mine, from: _ago(0)).single;
     expect(short.slots, isEmpty);
-    expect(short.measured, isTrue);
+    expect(short.learning, isTrue);
     final other = (_ago(7), _stored(_ago(7), _usual(_ago(7)), family: 'gen4'));
     expect(stressDays([other, ...mine], from: _ago(0)).single.slots, isEmpty);
     final same = (_ago(7), _stored(_ago(7), _usual(_ago(7))));
@@ -227,12 +238,59 @@ void main() {
     await LocalDb.putStressNote(
         startSec: 400, endSec: 2800, date: _ago(1), mood: 2, tags: ['work']);
     expect((await all()).single['start_sec'], 400);
-    await LocalDb.putStressNote(startSec: 400, endSec: 2800, date: _ago(1));
+    // And now later: the old one does not stay behind.
+    await LocalDb.putStressNote(
+        startSec: 1900, endSec: 2800, date: _ago(1), mood: 2, tags: ['work']);
+    expect((await all()).single['start_sec'], 1900);
+    await LocalDb.putStressNote(startSec: 1000, endSec: 2000, date: _ago(1));
     expect(await all(), isEmpty);
     await LocalDb.putStressNote(
         startSec: 400, endSec: 2800, date: _ago(1), tags: ['travel']);
     await LocalDb.deleteDays({_ago(1)});
     expect(await all(), isEmpty);
+  });
+
+  test('a note stays on a stretch that moved or split', () {
+    const n = StressNote(1000, 4600, 'd', mood: 1, tags: ['work']);
+    for (final (from, to) in [(2800, 4600), (1000, 1900), (400, 1900)]) {
+      final on = stressNoteOn(const [n], 'd', from, to);
+      expect(on.mood, 1);
+      expect(on.tags, ['work']);
+      expect((on.startSec, on.endSec), (math.min(from, 1000), 4600));
+    }
+    expect(stressNoteOn(const [n], 'd', 4600, 6400).tags, isEmpty);
+    // Two stretches that became one keep what was said on both.
+    expect(
+        stressNoteOn(const [
+          n,
+          StressNote(6400, 8200, 'd', tags: ['travel']),
+        ], 'd', 1000, 8200).tags,
+        ['work', 'travel']);
+  });
+
+  test('a workout and the half hour after it are not read, whenever it is '
+      'logged', () {
+    final stored = [
+      for (var i = 20; i >= 0; i--) (_ago(i), _stored(_ago(i), _usual(_ago(i)))),
+    ];
+    final d = DateTime.parse(_ago(0));
+    int at(int h, [int m = 0]) =>
+        DateTime(d.year, d.month, d.day, h, m).millisecondsSinceEpoch ~/ 1000;
+    List<int> read(List<Map<String, dynamic>> w) => [
+          for (final s in stressDays(stored,
+              from: _ago(0), away: workoutSpans(w)).single.slots)
+            s.index,
+        ];
+    expect(read(const []), containsAll([20, 21, 22, 23]));
+    final after = read([{'start_ts': at(10), 'end_ts': at(11)}]);
+    for (final i in [20, 21, 22]) {
+      expect(after, isNot(contains(i)));
+    }
+    expect(after, contains(23));
+    // Started the day before and ran past midnight.
+    expect(read([{'start_ts': at(-2), 'end_ts': at(7)}]), isNot(contains(14)));
+    // Still going.
+    expect(read([{'start_ts': at(10)}]).last, lessThan(20));
   });
 
   test('an older day gets its beats back from the archive, nothing else moves',
@@ -255,7 +313,7 @@ void main() {
       });
     }
     await b.commit(noResult: true);
-    // What a derive of this day stores, with a workout over the first 20 min.
+    // What a derive of this day stores, with a nap over the first 50 min.
     final live = DerivationEngine.archivedDaytimeBeats(
         substrateFromDecodedPage(
           await LocalDb.decodedOneHzBatchByRecTsRange(
@@ -265,9 +323,6 @@ void main() {
         ),
         [(ten, ten + 50 * 60)]);
     expect((live!['blocks'] as List).length, inInclusiveRange(13, 15));
-    await db.insert('sessions', {
-      'id': 'w1', 'type': 'running', 'status': 'ended', 'created_at': 0, 'start_ts': ten, 'end_ts': ten + 1200,
-    });
     final payload = {
       'scalars': {'rhr': 50, 'strain': 11.2},
       'device_family': 'gen4',
@@ -276,8 +331,19 @@ void main() {
         dayId: id, algoVersion: 150, payloadJson: jsonEncode(v),
         windowJson: '{}', finalized: true);
     await put(day, payload);
-    await put(_ago(21), {...payload, 'imported': true});
+    // The nap is on the day before, where it started.
+    await put(_ago(21), {
+      ...payload,
+      'imported': true,
+      'sleep_periods': {
+        'periods': [
+          {'onset_ts': ten - 86400, 'wake_ts': ten + 50 * 60},
+        ],
+      },
+    });
     await put(_ago(22), payload); // nothing archived
+    // Looked at while its rows are still live: not given up on.
+    expect(await fillStressFromArchive(budget: const Duration(minutes: 1)), 0);
     expect(await LocalDb.pruneDecodedBeforeRecTs(ten + 7200), greaterThan(0));
     expect(await db.query('decoded_rr'), isEmpty);
 
@@ -285,8 +351,13 @@ void main() {
         await fillStressFromArchive(
             budget: const Duration(minutes: 1), shouldStop: () => true),
         0);
+    // A second call beside it does nothing.
     expect(
-        await fillStressFromArchive(budget: const Duration(minutes: 1)), 1);
+        await Future.wait([
+          for (var i = 0; i < 2; i++)
+            fillStressFromArchive(budget: const Duration(minutes: 1)),
+        ]),
+        [1, 0]);
     final row = (await LocalDb.dayResult(day))!;
     expect(row['algo_version'], 150);
     final now = jsonDecode(row['payload_json'] as String) as Map;
@@ -337,7 +408,8 @@ void main() {
     final bad = days.lastWhere((d) => d.day != _ago(0) &&
         d.level == _Day.stressed);
     return StressData(days: days, night: 'low', notes: [
-      StressNote(bad.secAt(bad.stressedRuns.first.start), bad.day,
+      StressNote(bad.secAt(bad.stressedRuns.first.start),
+          bad.secAt(bad.stressedRuns.first.end), bad.day,
           mood: 1, tags: const ['work', 'caffeine']),
     ]);
   }
@@ -376,7 +448,7 @@ void main() {
   });
 
   testWidgets('first days, and the Home card', (t) async {
-    final fresh = StressDay(_ago(0), const [], measured: true);
+    final fresh = StressDay(_ago(0), const [], learning: true);
     await show(t, StressScreen(data: StressData(days: [fresh])));
     await shot(t, 'learning');
     expect(find.text('Getting to know you'), findsOneWidget);
@@ -409,6 +481,85 @@ void main() {
     await shot(t, 'note');
     expect(find.text('How did you feel?'), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('no reading today is not the first days', (t) async {
+    await show(t, Scaffold(body: ActiveStressCard(day: StressDay(_ago(0), const []))));
+    expect(find.text('No reading'), findsOneWidget);
+  });
+
+  testWidgets('the card follows Vitals only on a rebuild', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    await Prefs.reload();
+    addTearDown(() => VitalsOnlyMode.instance.set(false));
+    late StateSetter again;
+    await show(t, Scaffold(body: StatefulBuilder(builder: (_, set) {
+      again = set;
+      return ActiveStressCard(day: days.last);
+    })));
+    expect(find.textContaining('Active stress'), findsOneWidget);
+    VitalsOnlyMode.instance.set(true);
+    again(() {});
+    await t.pump();
+    expect(find.textContaining('Active stress'), findsNothing);
+  });
+
+  testWidgets('a stretch that ended is not open, and this half hour counts in '
+      'neither week', (t) async {
+    final n = DateTime.now();
+    final now = (n.hour * 60 + n.minute) ~/ 30;
+    if (now == 0) return; // nothing earlier today to draw
+    final sec = n.millisecondsSinceEpoch ~/ 1000;
+    await show(t, StressScreen(data: StressData(days: [
+      StressDay(_ago(0), [StressSlot(now - 1, -.9, sec - 1200)]),
+    ])));
+    expect(find.textContaining('to now'), findsNothing);
+    await show(t, StressScreen(key: UniqueKey(), tab: 1, data: StressData(days: [
+      for (var i = 13; i >= 0; i--)
+        StressDay(_ago(i), [
+          for (var s = 0; s < (i == 0 ? now + 1 : 48); s++)
+            StressSlot(s, s == now ? -.9 : .9, 0),
+        ]),
+    ])));
+    expect(find.textContaining('As much stress'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader steps over a gap', (t) async {
+    final h = t.ensureSemantics();
+    await show(t, StressScreen(data: StressData(days: [
+      StressDay(_ago(0), const [
+        StressSlot(20, -.9, 0), StressSlot(24, .9, 0), StressSlot(30, 0, 0),
+      ]),
+    ])));
+    final bars = find.byType(Scrubber);
+    String value() => t.getSemantics(bars).value;
+    final it = find.semantics.byLabel('Your day');
+    for (final (a, want) in [
+      (t.semantics.increase, 'Stressed'),
+      (t.semantics.increase, 'Calm'),
+      (t.semantics.increase, 'Steady'),
+      (t.semantics.decrease, 'Calm'),
+    ]) {
+      a(it);
+      await t.pump();
+      expect(value(), endsWith(want));
+    }
+    h.dispose();
+  });
+
+  testWidgets('a note that fails to save keeps its draft', (t) async {
+    final app = AppState.forTesting()..repo = _Full();
+    addTearDown(app.dispose);
+    await show(t, ChangeNotifierProvider<AppState>.value(
+        value: app, child: StressScreen(data: data())));
+    await t.tap(find.text('Add a note').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Awful'));
+    await t.ensureVisible(find.text('Save'));
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Could not save it'), findsOneWidget);
+    expect(find.text('How did you feel?'), findsOneWidget);
   });
 
   test('the breathing pattern the button asks for exists', () {

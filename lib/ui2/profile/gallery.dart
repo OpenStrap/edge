@@ -1984,8 +1984,7 @@ Map<String, Widget> _listCases() => {
         StressArc(null),
       ]),
       'active stress': const ActiveStressCard(
-          day: StressDay('2026-01-01', [StressSlot(20, -.8, 0)],
-              measured: true)),
+          day: StressDay('2026-01-01', [StressSlot(20, -.8, 0)])),
       'legend': const Surface(
         child: Legend([
           ('Deep', C.indigo),

@@ -3801,7 +3801,8 @@ class _HomeScreenState extends State<HomeScreen>
               ),
 
         const SizedBox(height: S.x3),
-        if (isToday) const ActiveStressCard(),
+        // Not const, see there.
+        if (isToday) ActiveStressCard(),
       ],
       if (!bare) ...[
         const _RecoveryStallCard(),

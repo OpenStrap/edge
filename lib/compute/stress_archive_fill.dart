@@ -8,12 +8,16 @@
 // on the day is touched and its version stays, so nothing else counts the day
 // as re-derived.
 //
-// Newest first, a few days per pass, resuming where the last pass stopped. Only
-// as far back as the stress screen and its baseline look.
+// Newest first, a few days per pass. A day is looked at until it is filled or
+// turns out unreadable; one whose rows are still live stays open, its derive or
+// its archiving comes later. Only as far back as the stress screen and its
+// baseline look.
 
 import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
+
+import 'package:sqflite/sqflite.dart' show DatabaseExecutor;
 
 import '../data/day_label.dart';
 import '../data/db.dart';
@@ -25,87 +29,124 @@ import 'derive_prepare.dart' show substrateFromDecodedPage;
 import 'stress_day.dart' show kStressBaselineDays, kStressScreenDays;
 
 /// Adds daytime beats to archived days until [budget] is spent or [shouldStop]
-/// says so. Returns how many days got them. The cursor
-/// ([LocalDb.kStressArchiveKey]) is the oldest day already looked at.
+/// says so. Returns how many days got them. [LocalDb.kStressArchiveKey] holds
+/// the days that are done. A call while another runs does nothing.
 Future<int> fillStressFromArchive({
   required Duration budget,
   bool Function()? shouldStop,
 }) async {
+  if (_running) return 0;
+  _running = true;
+  try {
+    return await _fill(budget, shouldStop);
+  } finally {
+    _running = false;
+  }
+}
+
+bool _running = false;
+
+Future<int> _fill(Duration budget, bool Function()? shouldStop) async {
   final restores = LocalDb.dayRestores;
-  final cursor = _map(
+  final state = _map(
       (await LocalDb.computeFreshness(LocalDb.kStressArchiveKey))?['payload_json']);
   final t = DateTime.now();
   final oldest = dayLabelOf(DateTime(
       t.year, t.month, t.day - kStressScreenDays - kStressBaselineDays + 1));
   final db = await LocalDb.instance;
+  final done = {
+    for (final d in state?['done'] as List? ?? const [])
+      if (d is String && d.compareTo(oldest) >= 0) d,
+  };
   final days = [
     for (final r in await db.rawQuery(
         'SELECT DISTINCT day_id FROM day_result WHERE day_id >= ? '
-        'AND day_id < ? ORDER BY day_id DESC',
-        [oldest, cursor?['before'] as String? ?? '9999']))
-      r['day_id'] as String,
+        'ORDER BY day_id DESC',
+        [oldest]))
+      if (!done.contains(r['day_id'])) r['day_id'] as String,
   ];
   final clock = Stopwatch()..start();
   var filled = 0;
   for (final day in days) {
     if (clock.elapsed > budget || (shouldStop?.call() ?? false)) break;
-    if (await _fillDay(day)) filled++;
+    final got = await _fillDay(day);
+    if (got == null) continue;
+    if (got) filled++;
+    done.add(day);
     await LocalDb.putComputeFreshness(
-        LocalDb.kStressArchiveKey, jsonEncode({'before': day}),
+        LocalDb.kStressArchiveKey, jsonEncode({'done': [...done]}),
         ifRestores: restores);
   }
   return filled;
 }
 
-Future<bool> _fillDay(String day) async {
-  final row = await LocalDb.dayResult(day);
-  final payload = _map(row?['payload_json']);
-  if (row == null || payload == null || !_wants(payload)) return false;
-
-  final d = DateTime.parse(day);
+/// True when the day got its beats, false when it never will, null to ask again.
+Future<bool?> _fillDay(String day) async {
+  final d = DateTime.parse(day); // local midnight
   final from = d.millisecondsSinceEpoch ~/ 1000;
   final to = DateTime(d.year, d.month, d.day + 1).millisecondsSinceEpoch ~/ 1000;
   final db = await LocalDb.instance;
-  final blobs = <(Uint8List, int)>[];
-  for (final r in await db.query(SubstrateArchive.table,
+  if ((await db.query('decoded_onehz',
+          columns: ['ts_ms'],
+          where: 'device_id = ? AND ts_ms >= ? AND ts_ms < ?',
+          whereArgs: [LocalDb.kPrimaryDeviceId, from * 1000, to * 1000],
+          limit: 1))
+      .isNotEmpty) {
+    return null;
+  }
+  final archived = await db.query(SubstrateArchive.table,
       columns: ['utc_day', 'codec'],
       where: 'device_id = ? AND utc_day BETWEEN ? AND ?',
       whereArgs: [LocalDb.kPrimaryDeviceId, from ~/ 86400, (to - 1) ~/ 86400],
-      orderBy: 'utc_day')) {
+      orderBy: 'utc_day');
+  if (archived.isEmpty) return false;
+
+  // The day, the one before for a nap that ran past midnight, and the one after
+  // for the night that starts tonight.
+  Future<List<Map<String, dynamic>?>> rows(DatabaseExecutor? x) async => [
+        for (final i in [0, -1, 1])
+          await LocalDb.dayResult(
+              dayLabelOf(DateTime(d.year, d.month, d.day + i)),
+              executor: x),
+      ];
+  final read = await rows(null);
+  final payload = _map(read.first?['payload_json']);
+  if (payload == null || !_wants(payload)) return false;
+
+  final blobs = <(Uint8List, int)>[];
+  for (final r in archived) {
     final blob = await SubstrateArchive.readBlob(
         db, LocalDb.kPrimaryDeviceId, (r['utc_day'] as num).toInt());
     if (blob != null) blobs.add((blob, (r['codec'] as num).toInt()));
   }
   if (blobs.isEmpty) return false;
 
-  // The night that ended this morning, the one that starts tonight, and naps.
-  final next = await LocalDb.dayResult(dayLabelOf(DateTime(d.year, d.month, d.day + 1)));
-  final away = DerivationEngine.stressAwaySpans([
-    for (final (r, p) in [(row, payload), (next, _map(next?['payload_json']))]) ...[
+  final asleep = [
+    for (final r in read) ...[
       if (DerivationEngine.storedWindowSpan(r?['window_json']) case final w?)
         (w.startSec, w.endSec),
-      for (final n in p?['sleep_periods'] is Map
-          ? ((p!['sleep_periods'] as Map)['periods'] as List? ?? const [])
-          : const [])
-        if (n is Map && n['onset_ts'] is num && n['wake_ts'] is num)
-          ((n['onset_ts'] as num).toInt(), (n['wake_ts'] as num).toInt()),
+      ...DerivationEngine.storedNapSpans(r?['payload_json']),
     ],
-  ], await LocalDb.sessionsInRange(from, to - 1), to);
+  ];
 
-  final beats = await _read(blobs, from, to, away, payload['device_family']);
+  final beats = await _read(blobs, from, to, asleep, payload['device_family']);
   if (beats == null) return false;
 
-  return db.transaction((txn) async {
-    // Read again inside the write: a derive may have replaced it meanwhile.
-    final now = await LocalDb.dayResult(day, executor: txn);
-    final p = _map(now?['payload_json']);
-    if (p == null || !_wants(p)) return false;
-    p['daytime_beats'] = beats;
+  return db.transaction<bool?>((txn) async {
+    // Read again inside the write: a derive or a sleep edit may have landed.
+    final now = await rows(txn);
+    for (final (i, r) in now.indexed) {
+      if (r?['payload_json'] != read[i]?['payload_json'] ||
+          r?['window_json'] != read[i]?['window_json']) {
+        return null;
+      }
+    }
+    final p = {...payload, 'daytime_beats': beats};
     await txn.update(
       'day_result',
       {'payload_json': SeriesCodec.encodePayloadJson(jsonEncode(p))},
       where: 'day_id = ? AND algo_version = ?',
-      whereArgs: [day, now!['algo_version']],
+      whereArgs: [day, now.first!['algo_version']],
     );
     return true;
   });
