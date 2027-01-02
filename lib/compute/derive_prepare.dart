@@ -457,8 +457,8 @@ void derivationPrepareWorker(SendPort mainSendPort) {
 
 /// One decoded page + its beats through the accumulator, the way the worker
 /// feeds it. Exists so the page seam — the `beat_ts_ms` coalesce and the
-/// frame/beat union — is testable without spinning an isolate.
-@visibleForTesting
+/// frame/beat union — is testable without spinning an isolate, and for a day
+/// read back from the archive (stress_archive_fill.dart).
 Substrate substrateFromDecodedPage(
   List<Map<String, dynamic>> frames,
   List<Map<String, dynamic>> rrRows,

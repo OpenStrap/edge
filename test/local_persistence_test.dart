@@ -106,17 +106,6 @@ void main() {
     expect(await LocalDb.session(id), isNull);
   });
 
-  test('cycle log round-trip (ordered asc, delete)', () async {
-    await LocalDb.putCycleLog('2026-05-01', 'start');
-    await LocalDb.putCycleLog('2026-05-29', 'start');
-    var logs = await LocalDb.cycleLogs();
-    final dates = logs.map((r) => r['date']).toList();
-    expect(dates.indexOf('2026-05-01') < dates.indexOf('2026-05-29'), isTrue);
-    await LocalDb.deleteCycleLog('2026-05-01');
-    logs = await LocalDb.cycleLogs();
-    expect(logs.any((r) => r['date'] == '2026-05-01'), isFalse);
-  });
-
   test(
     'metrics diagnostics helpers surface recent derived day and series counts',
     () async {

@@ -13,6 +13,21 @@ import 'package:openstrap_edge/ui2/ui2.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// TargetPlatformVariant changes Flutter's platform, but HealthExporter reads
+// dart:io Platform, which still identifies the test host on macOS.
+class _AndroidApp extends AppState {
+  _AndroidApp() : super.forTesting();
+
+  @override
+  bool get healthIsApple => false;
+
+  @override
+  String get healthStoreName => 'Health Connect';
+
+  @override
+  Future<void> refreshHealthPermissions() async {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -43,7 +58,7 @@ void main() {
 
   testWidgets('the health store row is on Connections and opens its screen',
       (t) async {
-    final app = AppState.forTesting();
+    final app = _AndroidApp();
     addTearDown(app.dispose);
     await pump(t, app: app);
     expect(find.text('Health Connect'), findsOneWidget);
@@ -55,7 +70,7 @@ void main() {
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('tapping the row text does not turn writing off', (t) async {
-    final app = AppState.forTesting()
+    final app = _AndroidApp()
       ..healthSyncEnabled = true
       ..healthState = HealthLinkState.ready;
     addTearDown(app.dispose);

@@ -54,7 +54,7 @@ const _mustTravel = {
   // Settings › Vitals only: the user's choice, restored with the rest.
   'ui.vitals_only',
   'ui.whats_new_seen_version', 'ui.year_wrap_watched',
-  'sleep.bedtime_guard_enabled', 'sleep_hmm_stages',
+  'sleep.bedtime_guard_enabled', 'sleep_hmm_stages', 'sleep_stages_v2',
   'rough_night.ask', 'rough_night.dismissed', 'rough_night.no_drink',
   // What the user stopped and when: their own entry, kept on a new phone.
   'quit.kind', 'quit.date',
@@ -88,8 +88,12 @@ const _mustTravel = {
   'future.setting',
 };
 
+// Written under a device id, so no entry of kPrefsNotBackedUp names them.
+const _mustStayPerDevice = {'device_alerts.low_armed_mask.ring-1'};
+
 const _mustStay = {
   // Layout estimates depend on this phone's display.
+  'strain_planner_daily_goal',
   'ui.load_memory.v1',
   'onboard.completed', 'onboard.skipped_pairing', 'onboard.saw_profile_setup',
   'device_alerts.low_armed', 'device_alerts.low_armed_mask',
@@ -155,9 +159,8 @@ const _indirectKeys = <String, List<String>>{
   'lib/health/health_import_state.dart:what.key': [
     'health_import_profile_at', 'health_import_workouts_at'],
   'lib/notify/notification_prefs.dart:_kBatteryLevels': ['notif_battery_levels'],
-  'lib/state/app_state.dart:key': ['band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:_kHealthSync': ['health_sync'],
-  'lib/state/app_state.dart:kSleepHmmStagesPref': ['sleep_hmm_stages'],
+  'lib/state/app_state.dart:key': ['sleep_hmm_stages', 'sleep_stages_v2', 'band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:kHabitRemindersKey': ['habit_reminders'],
   'lib/sync/paired_device.dart:_kWornOn': ['paired_worn_on'],
   'lib/sync/paired_device.dart:_kBandSince': ['paired_band_since'],
@@ -248,7 +251,7 @@ void main() {
     await env.wipe();
     // Typed as the app reads them: restore refuses a row of another type.
     await setPrefs({
-      for (final key in {..._mustTravel, ..._mustStay}) key: switch (expectedPrefType(key)) {
+      for (final key in {..._mustTravel, ..._mustStay, ..._mustStayPerDevice}) key: switch (expectedPrefType(key)) {
         'bool' => true,
         'int' => 1,
         'double' => 1.5,
@@ -258,13 +261,13 @@ void main() {
     });
     final path = await LocalDb.exportCopy();
     final prefs = (await exportedPrefs(path))!;
-    for (final key in _mustStay) {
+    for (final key in {..._mustStay, ..._mustStayPerDevice}) {
       expect(prefs, isNot(contains(key)), reason: '$key stays on the phone');
     }
     // Even an old or foreign export that carries blocked state cannot inject it.
     final copy = await databaseFactoryFfi.openDatabase(path,
         options: OpenDatabaseOptions(singleInstance: false));
-    for (final key in _mustStay) {
+    for (final key in {..._mustStay, ..._mustStayPerDevice}) {
       await copy.insert('backup_prefs',
           {'key': key, 'type': 'string', 'value': 'foreign state'},
           conflictAlgorithm: ConflictAlgorithm.replace);

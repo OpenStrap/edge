@@ -20,13 +20,18 @@ jobs:
     # A manual run can pick any branch; only main may be signed and published.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      actions: read   # the result of the test workflow
     outputs:
       changed: ${{ steps.compare.outputs.changed }}
+      previous: ${{ steps.compare.outputs.previous }}
+      tests: ${{ steps.tests.outputs.conclusion }}
     steps:
       - name: Has main moved since the last nightly
         id: compare
         run: |
           published=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/tags/nightly)
+          echo "previous=${published%%[[:space:]]*}" >> "$GITHUB_OUTPUT"
           if [ "${published%%[[:space:]]*}" = "$GITHUB_SHA" ]; then
             echo "Nightly is already at $GITHUB_SHA."
             echo "changed=false" >> "$GITHUB_OUTPUT"
@@ -34,9 +39,26 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # A commit whose tests failed is not signed and published. Only a failure
+      # blocks: on main a newer push cancels the test run of the one before it,
+      # and a lookup that fails must not cost a night.
+      - name: Did the tests fail on this commit
+        id: tests
+        if: steps.compare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?head_sha=$GITHUB_SHA&per_page=1" \
+            --jq '.workflow_runs[0].conclusion // "none"') || conclusion=unknown
+          echo "Test workflow on $GITHUB_SHA: $conclusion"
+          if [ "$conclusion" = failure ]; then
+            echo "::warning::The tests failed on $GITHUB_SHA. No nightly until main passes."
+          fi
+          echo "conclusion=$conclusion" >> "$GITHUB_OUTPUT"
+
   android:
     needs: check
-    if: needs.check.outputs.changed == 'true'
+    if: needs.check.outputs.changed == 'true' && needs.check.outputs.tests != 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -45,6 +67,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      # Same guard as test.yml and the preflight job in build.yml. Before
+      # `pub get`, so it reads the committed lock.
+      - name: Guard — the lock pins sibling commits
+        run: bash .github/scripts/check_sibling_pins.sh
 
       - uses: actions/setup-java@v4
         with:
@@ -55,6 +82,12 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.6'
+
+      # Shown in the app and in issue reports, so a nightly can be told from the
+      # release. Only the name changes: the +BUILD number stays, or the next release
+      # could not install over it.
+      - name: Put the date and commit in the version name
+        run: python3 .github/scripts/nightly_version.py "$GITHUB_SHA"
 
       # From here to the APK check: same steps and secrets as the android job in
       # build.yml, so a nightly behaves like the release it is installed over.
@@ -97,23 +130,39 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk \
             --variant arm64-v8a --aapt2 "$aapt2"
 
+      # The release below holds one APK, replaced every night. These stay with
+      # their runs, to find the night a bug came in.
+      - name: Keep this build for 14 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: openstrap-edge-nightly-arm64-v8a-${{ github.sha }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Publish the nightly
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          PREVIOUS: ${{ needs.check.outputs.previous }}
         run: |
           set -euo pipefail
           apk="$RUNNER_TEMP/openstrap-edge-nightly-arm64-v8a.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           title="Nightly $(date -u +%F)"
+          changes=""
+          if [ -n "$PREVIOUS" ]; then
+            changes="[Changes since the previous nightly]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$PREVIOUS...$GITHUB_SHA)."
+          fi
           cat > "$RUNNER_TEMP/notes.md" <<NOTES
-          Automatic Android build of main at $GITHUB_SHA. For testing, not a finished release.
+          Automatic Android build of main at $GITHUB_SHA. For testing, not a finished release. $changes
 
           **Export the full database before you install it** (Settings, Data & storage). A nightly can upgrade the app's database, and going back to an older release after that is not safe.
 
           - arm64 phones only.
           - It installs over the released app, and the next release installs over it.
-          - The app shows the same version number as a release. Give the commit above when you report a bug.
+          - Settings shows the date and commit of the build, as in 0.15.0-20270101.g7f96f37. Include it when you report a bug.
+          - Each night's APK is kept for 14 days in the [nightly runs]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/nightly.yml), under Artifacts (GitHub sign-in needed).
           NOTES
 
           if gh release view nightly > /dev/null; then
@@ -128,4 +177,37 @@ jobs:
           else
             gh release create nightly "$apk" --target "$GITHUB_SHA" --prerelease --latest=false \
               --title "$title" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
+  # A scheduled run that fails tells nobody but whoever last edited the cron
+  # line. One issue, commented on while the nightly keeps failing and closed by
+  # the next one that publishes. No secrets and no checkout in this job.
+  # OpenStrap/edge only: a fork with the schedule on should not get an issue
+  # each time its own nightly fails.
+  report:
+    needs: [check, android]
+    if: always() && github.repository == 'OpenStrap/edge' && (contains(needs.*.result, 'failure') || needs.android.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the "Nightly build failed" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
+        run: |
+          set -euo pipefail
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          issue=$(gh issue list --state open --search 'in:title "Nightly build failed"' --json number,title \
+            --jq 'map(select(.title == "Nightly build failed"))[0].number // empty')
+          if [ "$FAILED" = true ]; then
+            body="The nightly build of $GITHUB_SHA failed: $run"
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" --body "$body"
+            else
+              gh issue create --title "Nightly build failed" --body "$body"
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "A nightly was published again: $run"
           fi

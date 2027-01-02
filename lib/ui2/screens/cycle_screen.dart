@@ -1,1539 +1,1115 @@
-// CYCLE — the domain that was fully built in the data layer and dark in the UI.
-//
-// Three rules shape every line of it:
-//
-//   1. Everything on this screen is COUNTED from days you logged. The phase
-//      and the prediction are arithmetic over your own dates — no threshold,
-//      no population norm, no diagnosis. THERE IS NO FERTILE WINDOW: it was
-//      `(median − 14) ± 2`, a textbook population constant printed as her own
-//      dates, and WH-09 deleted it. The one thing the repo derives from a
-//      sensor (`ovulation_est`, a temperature coverline) is deliberately NOT
-//      rendered either: it compares an ADC-count threshold against a z-score
-//      series, a live unit mismatch.
-//   2. A prediction states its evidence and never hardens into a promise. It
-//      is a RANGE — the median gap ± the MAD of her own gaps — with the number
-//      of measured gaps behind it on the same row. It is often very wide, and
-//      that width is the finding. It disappears entirely below two logged
-//      starts, and below THREE it can only give the point and say why it has
-//      no width.
-//   3. The biometric overlay is descriptive and comparative to YOU. Resting
-//      heart rate across the current cycle, drawn from `day_result`, with no
-//      claim about what it means.
-//
-// Tracking is off until the user turns it on, and the switch lives here rather
-// than in a settings screen — the toggle and the thing it toggles are one tap
-// apart.
-//
-//   4. NO ANOMALY SURFACE MAY BE RENDERED ON THIS SCREEN. not the health
-//      exception, not the illness CUSUM, not a multivariate-anomaly card, not
-//      an "elevated for N nights" row — however it is worded and whatever the
-//      strings say. "your resting heart rate has been elevated for 10
-//      consecutive nights" placed next to a late period IS a pregnancy
-//      inference; the layout does the inferring and no copy edit undoes it.
-//      the app must never infer, display, store or export a pregnancy
-//      probability: a false positive is cruel, a false negative reaching
-//      someone deciding about medication, alcohol or imaging is dangerous, and
-//      an inferred-pregnancy field is a category of data with real legal
-//      exposure in several jurisdictions even when it never leaves the phone.
-//      keep the anomaly surfaces on their own screens. the only honest
-//      pregnancy feature is a DECLARED state whose entire function is to make
-//      the app say less, and a declared state stays out of exports and out of
-//      any AI-briefing prompt — exports are allow-listed to views, so keeping
-//      it out is one line, and it is worth a test.
+// Cycle: one month at a time, the day she tapped under it, and the question of
+// the day when there is one. Her own dates always win over an estimate.
 
-import '../../data/cycle_symptoms.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:openstrap_analytics/onehz.dart' show mdc, robustBaseline;
-import 'package:provider/provider.dart';
+import 'package:openstrap_analytics/onehz.dart';
 
-import '../../data/day_label.dart';
+import '../../data/cycle_store.dart';
+import '../../data/cycle_symptoms.dart';
 import '../../l10n/app_localizations.dart';
-import '../../state/app_state.dart';
-import '../../state/locale_controller.dart';
+import '../../l10n/date_text.dart';
+import '../profile/profile.dart' show SetRow;
+import '../skeleton/guide_plot.dart' show GuidePlot;
 import '../ui2.dart';
-import 'detail_load.dart';
-import '../onboarding/profile_setup.dart' show formatDay;
+import 'cycle_rows.dart';
+import 'home_screen.dart' show go;
 import 'metric_detail.dart' show detailScaffold;
 
-/// WH-08 — the published range for an adult menstrual cycle, in days.
-///
-/// It is drawn as two lines and NOTHING ELSE. There is no verdict text on that
-/// chart, no label for being outside it, and no vocabulary anywhere in this
-/// file — strings, identifiers or otherwise — for any life stage. The code is
-/// named after the arithmetic it does, because a variable name leaks into
-/// logs, exports and eventually into copy.
-const kPublishedCycleDays = (low: 24.0, high: 38.0);
-
-/// How many consecutive measured gaps WH-08 needs before it will draw. Roughly
-/// a year of unbroken logging: the chart is a description of a long run, and a
-/// short run of it says nothing that the next three months would not overturn.
-const kCycleLengthReviewMinGaps = 12;
-
-/// A gap longer than this is far more likely a start that was never logged than
-/// a cycle that genuinely ran that long, and from here the two are
-/// indistinguishable. REFUSING ON HOLES IS THE FEATURE: one missed tap
-/// manufactures a 60-day "cycle", and a chart that draws it has invented the
-/// most alarming bar on the screen.
-const kCycleLengthUnloggableGapDays = 60;
-
-
-/// WH-07 — what she may declare, and nothing beyond it. There is no "trying to
-/// conceive" and no due date: this list exists to switch things OFF, and every
-/// entry that would switch something on is a claim we cannot back.
-const kReproStates = <(String, String, String)>[
-  (
-    'cycling',
-    'I have natural cycles',
-    'Counts a phase from your logged starts.',
-  ),
-  (
-    'contraception',
-    'Hormonal contraception',
-    'No ovulation to count from, so no phase. Bleeds are still logged.',
-  ),
-  (
-    'none',
-    'Pregnant, postpartum, or not cycling',
-    'No phase and no predicted next. Your biometrics still show.',
-  ),
-];
-
-class CycleData {
-  final bool enabled;
-  final String phase;
-  final int? cycleDay;
-  final num? daysUntilNext, medianLength;
-  final String? predictedNext;
-
-  /// The band half her logged gaps fell inside — median gap ± MAD. Both null
-  /// until two gaps exist, because one gap has no spread to state.
-  final String? predictedFrom, predictedTo;
-
-  /// Measured gaps behind the prediction. One fewer than logged starts.
-  final int gapN;
-
-  /// WH-07 — what she told the app, or null if she never did. Null is not
-  /// "cycling": it is the conservative reading, and it keeps the phase off.
-  final String? reproState;
-
-  /// `{date, kind}`, oldest first.
-  final List<Map<String, dynamic>> logs;
-
-  /// `{date, cycle_day, resting_hr, hrv_rmssd, skin_temp_idx}` — 120 days of
-  /// derived days, so most rows fall outside the current cycle.
-  final List<Map<String, dynamic>> overlay;
-
-  final Map<String, List<String>> symptoms;
-
-  const CycleData({
-    this.enabled = false,
-    this.phase = 'unknown',
-    this.cycleDay,
-    this.daysUntilNext,
-    this.medianLength,
-    this.predictedNext,
-    this.predictedFrom,
-    this.predictedTo,
-    this.gapN = 0,
-    this.reproState,
-    this.logs = const [],
-    this.overlay = const [],
-    this.symptoms = const {},
-  });
-
-  static Future<CycleData> load(AppState app) async {
-    final repo = app.repo;
-    if (repo == null) return const CycleData();
-    final c = await repo.getCycle();
-    if (c['enabled'] != true) return const CycleData();
-    return CycleData(
-      enabled: true,
-      phase: (c['phase'] ?? 'unknown').toString(),
-      cycleDay: (c['cycle_day'] as num?)?.round(),
-      daysUntilNext: c['days_until_next'] as num?,
-      medianLength: c['median_length'] as num?,
-      predictedNext: c['predicted_next'] as String?,
-      predictedFrom: c['predicted_from'] as String?,
-      predictedTo: c['predicted_to'] as String?,
-      gapN: (c['gap_n'] as num?)?.round() ?? 0,
-      reproState: c['repro_state'] as String?,
-      logs: [
-        for (final l in (c['logs'] as List? ?? const []))
-          if (l is Map) l.cast<String, dynamic>(),
-      ],
-      overlay: [
-        for (final o in (c['overlay'] as List? ?? const []))
-          if (o is Map) o.cast<String, dynamic>(),
-      ],
-      symptoms: await repo.getCycleSymptoms(),
-    );
-  }
+int _monthOf(int day) {
+  final d = cycleDate(day);
+  return d.year * 12 + d.month - 1;
 }
 
-/// The Wellness sub-tab. Renders a `Column`, so it drops straight into the
-/// screen's own `ListView` the way the other four tabs do.
-class CycleTab extends StatefulWidget {
-  final CycleData? data;
+int _firstOf(int month) =>
+    DateTime.utc(month ~/ 12, month % 12 + 1).millisecondsSinceEpoch ~/
+    Duration.millisecondsPerDay;
 
-  /// Replaces the repository read, so a test can make it throw.
-  @visibleForTesting
-  final Future<CycleData> Function()? loader;
+String _upper(String s) =>
+    s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-  const CycleTab({super.key, this.data, this.loader});
+String cycleModeName(AppLocalizations l, CycleMode m) => switch (m) {
+      CycleMode.natural => l.cycleNatural,
+      CycleMode.hormonal => l.cycleReproContraceptionLabel,
+      CycleMode.none => l.cycleNoPeriodsNow,
+      CycleMode.unsaid => l.cyclePreferNotToSay,
+    };
+
+String cycleSymptomName(AppLocalizations l, String key) => _upper(switch (key) {
+      'cramps' => l.cycleSymptomCramps,
+      'headache' => l.cycleSymptomHeadache,
+      'bloating' => l.cycleSymptomBloating,
+      'fatigue' => l.cycleSymptomFatigue,
+      'low mood' => l.cycleSymptomLowMood,
+      'acne' => l.cycleSymptomAcne,
+      'tender breasts' => l.cycleSymptomTenderBreasts,
+      'nausea' => l.cycleSymptomNausea,
+      _ => key,
+    });
+
+String? cycleBleedingName(AppLocalizations l, String? key) => switch (key) {
+      'spotting' => l.cycleSpotting,
+      'light' => l.cycleLight,
+      'medium' => l.cycleMedium,
+      'heavy' => l.cycleHeavy,
+      _ => null,
+    };
+
+class CycleScreen extends StatefulWidget {
+  const CycleScreen({super.key, this.record, this.today, this.selected});
+
+  /// Handed in by a test; null reads the phone.
+  final CycleRecord? record;
+  final int? today;
+
+  /// The day it opens on; today when null.
+  final int? selected;
 
   @override
-  State<CycleTab> createState() => _CycleTabState();
+  State<CycleScreen> createState() => _CycleScreenState();
 }
 
-class _CycleTabState extends State<CycleTab> with RevisionReload {
-  final _model = DetailLoad<CycleData>('cycle');
+class _CycleScreenState extends State<CycleScreen>
+    with RevisionReload, CycleHolder {
+  @override
+  CycleRecord? get given => widget.record;
+  @override
+  int? get givenToday => widget.today;
 
-  /// The symptom look-back is folded away by default — the chips above it are
-  /// what she opened the tab to tap.
-  bool _showShape = false;
-
-  /// Read on every use. The tab lives in the shell's IndexedStack, so a field
-  /// initialiser would still be yesterday after midnight and a period start
-  /// would be logged against the wrong day.
-  String get _date => todayLabel();
+  late int _sel = widget.selected ?? today;
+  late int _month = _monthOf(_sel);
+  bool _picking = false, _symptomsOpen = false;
+  CycleRecord? _undo;
 
   @override
-  void initState() {
-    super.initState();
-    final data = widget.data;
-    if (data == null) {
-      _load(LoadCause.initial);
-    } else {
-      _model.accept(About.day(_model.key, _date), LoadCause.initial, data);
-    }
-  }
+  void changedElsewhere() => setState(() => _undo = null);
+
+  final _panel = GlobalKey();
+  PageController? _pages;
+  int _pagesFrom = 0;
 
   @override
   void dispose() {
-    _model.dispose();
+    _pages?.dispose();
     super.dispose();
   }
 
-  @override
-  bool get revisionReloads => widget.data == null;
+  // ── months ──
 
-  @override
-  void reload() => _load();
-
-  Future<void> _load([LoadCause cause = LoadCause.background]) {
-    if (!mounted) return Future.value();
-    final about = About.day(_model.key, _date);
-    return _model.refresh(about, cause, () =>
-        widget.loader?.call() ?? CycleData.load(context.read<AppState>()),
-        (_) => about);
+  int get _minMonth {
+    final now = _monthOf(today), first = view.log.periods.firstOrNull;
+    // Nothing logged yet: room to find her last period.
+    return first == null ? now - 3 : math.min(now, _monthOf(first.start));
   }
 
-  Future<void> _setEnabled(bool on) async {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
-        'Could not save it — check storage and retry.';
-    try {
-      await context.read<AppState>().updateProfile({'track_cycle': on});
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(failed)));
-    }
-    if (!mounted) return;
-    await _load();
+  int get _maxMonth {
+    final now = _monthOf(today), n = view.next;
+    return n == null ? now : math.max(now, _monthOf(n.last));
   }
 
-  Future<void> _logStart() async {
-    final repo = context.read<AppState>().repo;
-    if (repo == null) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
-        'Could not save it — check storage and retry.';
-    try {
-      await repo.postCycleLog(_date);
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(failed)));
-    }
-    if (!mounted) return;
-    await _load();
-  }
-
-  /// Confirmed, because it cannot be undone OR redone: the only writer on this
-  /// screen logs TODAY, so a start deleted off an older date has no way back.
-  Future<void> _deleteLog(String date) async {
-    final l = AppLocalizations.of(context);
-    final ok = await confirmRemove(
-      context,
-      title:
-          l?.cycleRemoveLogTitle(_short(date, l)) ?? 'Remove ${_short(date, l)}?',
-      body:
-          l?.cycleRemoveLogBody ??
-          'Cycle day, phase and the predicted next date are all counted from '
-              'the days you log. Only today can be logged, so this one cannot be '
-              'put back.',
-    );
-    if (!ok || !mounted) return;
-    final repo = context.read<AppState>().repo;
-    if (repo == null) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
-        'Could not save it — check storage and retry.';
-    try {
-      await repo.deleteCycleLog(date);
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(failed)));
-    }
-    await _load();
-  }
-
-  /// Pick, or clear back to unset. Clearing is a real answer — it returns the
-  /// screen to the conservative reading rather than trapping her in a state she
-  /// tapped once.
-  Future<void> _pickRepro() async {
-    final p = P.of(context);
-    final l = AppLocalizations.of(context);
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      sheetAnimationStyle: sheetMotion(context),
-      backgroundColor: p.card,
-      shape: const RoundedRectangleBorder(borderRadius: R.rXl),
-      builder: (c) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(S.x4),
-              child: Text(
-                l?.cycleWhatAppliesToYou ?? 'What applies to you',
-                style: F.head.copyWith(color: P.of(c).ink),
-              ),
-            ),
-            for (final key in [...kReproStates.map((r) => r.$1), ''])
-              Pressable(
-                onTap: () => Navigator.pop(c, key),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: S.x4,
-                    vertical: S.x3,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _reproDisplayLabel(l, key),
-                        style: F.body.copyWith(color: P.of(c).ink),
-                      ),
-                      Text(
-                        _reproDisplayWhy(l, key),
-                        style: F.over.copyWith(
-                          color: P.of(c).ink3,
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
-        'Could not save it — check storage and retry.';
-    try {
-      await context.read<AppState>().updateProfile({
-        'repro_state': picked.isEmpty ? null : picked,
-      });
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(failed)));
-    }
-    if (!mounted) return;
-    await _load();
-  }
-
-  /// The toggle happens against the stored row, in the store, so two chips
-  /// tapped before the reload lands both count — toggling against the displayed copy here let
-  /// the second write REPLACE the first.
-  Future<void> _toggleSymptom(String s) async {
-    final repo = context.read<AppState>().repo;
-    if (repo == null || _model.last == null) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final failed = AppLocalizations.of(context)?.journalComposeSaveFailed ??
-        'Could not save it — check storage and retry.';
-    try {
-      await repo.toggleCycleSymptom(_date, s);
-    } catch (_) {
-      messenger?.showSnackBar(SnackBar(content: Text(failed)));
-    }
-    if (!mounted) return;
-    await _load();
-  }
-
-  @override
-  Widget build(BuildContext c) => ShownScope(source: _model, builder: _build);
-
-  Widget _build(BuildContext c) {
-    final l = AppLocalizations.of(c);
-    if (Shown.failed(c, _model.key)) {
-      return StatusCard(
-        l == null
-            ? 'Could not read your cycle data'
-            : l.healthCouldNotRead(l.cycleWhatCycleData),
-        l?.healthReadFailedBody ??
-            'Nothing was deleted.',
-        fix: l?.healthTryAgain ?? 'Try again',
-        icon: LucideIcons.databaseZap,
-        onFix: () => _load(LoadCause.retry),
-      );
-    }
-    // A tracked cycle on a placeholder day, so the cycle cards mount.
-    return detailRegion<CycleData>(c, _model.key,
-        value: Shown.data<CycleData>(c, _model.key),
-        shape: () => const CycleData(enabled: true, cycleDay: 1),
-        body: (d) => _body(c, d));
-  }
-
-  Widget _body(BuildContext c, CycleData d) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    if (!d.enabled) {
-      return StatusCard(
-        l?.cycleTrackingOffTitle ?? 'Cycle tracking is off',
-        l?.cycleTrackingOffBody ??
-            'Log period starts to count your cycle day.',
-        fix: l?.cycleTurnOnTracking ?? 'Turn on cycle tracking',
-        icon: LucideIcons.circleDot,
-        onFix: () => _setEnabled(true),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (d.cycleDay == null)
-          StatusCard(
-            l?.cycleNoPeriodTitle ?? 'No period logged yet',
-            l?.cycleNoPeriodBody ?? 'Counted from the days you log.',
-            fix: l?.cycleLogPeriodButton ?? 'Log a period start today',
-            icon: LucideIcons.calendarPlus,
-            onFix: _logStart,
-          )
-        else
-          _today(c, p, d),
-
-        if (d.predictedNext != null) ...[
-          const SizedBox(height: S.x4),
-          _prediction(c, p, d),
-        ],
-
-        // The current-cycle chart used to live here. It moved BEHIND this card
-        // rather than sitting above three more of them: WH-02, WH-03 and WH-08
-        // are all look-backs, and the tab itself is for logging today.
-        const SizedBox(height: S.x5),
-        DeepDiveCard(
-          l?.cycleAcrossCyclesTitle ?? 'Across your cycles',
-          '${_completedCycles(d)}',
-          _completedCycles(d) == 1
-              ? (l?.cycleUnitCompleteCycle ?? 'complete cycle')
-              : (l?.cycleUnitCompleteCycles ?? 'complete cycles'),
-          l?.cycleOpenAction ?? 'Open',
-          C.pink,
-          onTap: () => Navigator.of(
-            c,
-          ).push(MaterialPageRoute<void>(builder: (_) => _CycleHistory(d))),
-        ),
-
-        Section(
-          l?.cycleWhatYouNoticedToday ?? 'What you noticed today',
-          _symptoms(c, p, d),
-        ),
-
-        if (d.logs.isNotEmpty)
-          Section(l?.cycleLoggedDays ?? 'Logged days', _logs(c, p, d)),
-
-        // WH-07 — the one control that makes the screen say less. It sits in
-        // this tab's settings gutter, next to the switch that turns the whole
-        // thing off, because that is what it is: not a reading, a declaration.
-        const SizedBox(height: S.x5),
-        Surface(
-          pad: const EdgeInsets.symmetric(horizontal: S.x4),
-          child: MetricRow(
-            LucideIcons.circleDot,
-            C.pink,
-            l?.cycleWhatAppliesToYou ?? 'What applies to you',
-            // The answer is a sentence, so it goes on the sub line, which wraps.
-            '',
-            sub: d.reproState == null
-                ? '${_reproDisplayLabel(l, d.reproState)}\n'
-                    '${l?.cycleReproOptionalHint ?? 'Optional. Until you say, the app leaves the phase off.'}'
-                : _reproDisplayLabel(l, d.reproState),
-            onTap: _pickRepro,
-          ),
-        ),
-        const SizedBox(height: S.x5),
-        if (d.cycleDay != null) ...[
-          BigButton(
-            l?.cycleLogPeriodButton ?? 'Log a period start today',
-            icon: LucideIcons.calendarPlus,
-            color: C.pink,
-            onTap: _logStart,
-          ),
-          const SizedBox(height: S.x3),
-        ],
-        Pressable(
-          onTap: () => _setEnabled(false),
-          child: Text(
-            l?.cycleTurnOffTracking ?? 'Turn off cycle tracking',
-            textAlign: TextAlign.center,
-            style: F.cap.copyWith(color: p.ink3),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ── today ────────────────────────────────────────────────────────────────
-
-  Widget _today(BuildContext c, P p, CycleData d) {
-    final l = AppLocalizations.of(c);
-    return Surface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // A Wrap, not a Row with a Spacer: at large text sizes or in a
-          // longer language the label and the phase pill do not fit one
-          // line, and the row overflowed. Side by side when they fit, the
-          // pill on its own line when they don't.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: S.x2,
-            runSpacing: S.x2,
-            children: [
-              Text(
-                l?.cycleDayInThisCycle ?? 'Day in this cycle',
-                style: F.cap.copyWith(color: p.ink3),
-              ),
-              if (d.phase != 'unknown')
-                // Wraps at large text rather than cutting a long phase name
-                // short with an ellipsis; one line at default sizes.
-                Pill(_phaseLabel(l, d.phase), C.pink, wrap: bigText(c)),
-            ],
-          ),
-          const SizedBox(height: S.x2),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text('${d.cycleDay}', style: F.n34.copyWith(color: p.ink)),
-              const SizedBox(width: S.x2),
-              // Wraps under itself rather than running off the card:
-              // "counted from your last logged start" is most of a line at
-              // the default size already.
-              Flexible(
-                child: Text(
-                  d.medianLength == null
-                      ? (l?.cycleCountedFromLastStart ??
-                            'counted from your last logged start')
-                      : (l?.cycleOfAboutDays(d.medianLength!.round()) ??
-                            'of about ${d.medianLength!.round()}'),
-                  style: F.cap.copyWith(color: p.ink3),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── prediction ───────────────────────────────────────────────────────────
-
-  /// A RANGE, not a date — median gap ± the MAD of her own gaps.
-  ///
-  /// It is wide, often very wide, and that is the finding rather than a defect
-  /// to tune away: a cycle that varies by six days cannot be predicted to one.
-  /// Below two measured gaps there is no spread to state, so it falls back to
-  /// the point and says why it has no width.
-  Widget _prediction(BuildContext c, P p, CycleData d) {
-    final l = AppLocalizations.of(c);
-    final from = d.predictedFrom, to = d.predictedTo;
-    // Identical gaps have no spread, so both ends are the same day.
-    final ranged = from != null && to != null && from != to;
-    final due = _parse(d.predictedNext!);
-    final headline = ranged
-        ? '${_short(from, l)} – ${_short(to, l)}'
-        : due == null
-        ? d.predictedNext!
-        : formatDay(due, l);
-    return Surface(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  ranged
-                      ? (l?.cycleNextPeriodBetween ??
-                            'Next period, expected between')
-                      : (l?.cycleNextPeriodAround ??
-                            'Next period, expected around'),
-                  style: F.cap.copyWith(color: p.ink3),
-                ),
-                const SizedBox(height: S.x1),
-                Text(
-                  headline,
-                  style: (ranged ? F.n17 : F.n24).copyWith(color: p.ink),
-                ),
-                const SizedBox(height: S.x1),
-                Text(
-                  _when(l, d),
-                  style: F.over.copyWith(color: p.ink3, height: 1.4),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// When, and what the number is made of. The evidence rides on the same row
-  /// as the claim — never a date on its own.
-  String _when(AppLocalizations? l, CycleData d) {
-    final n = d.gapN;
-    if (d.predictedFrom == null || d.predictedTo == null) {
-      final days = d.daysUntilNext?.round();
-      return '${_lead(l, days)}${l?.cycleFromOneMeasuredGap ?? 'from your one measured gap, which cannot show how '
-          'much your own cycle varies'}';
-    }
-    if (d.predictedFrom == d.predictedTo) {
-      return _lead(l, d.daysUntilNext?.round()).replaceFirst(RegExp(r' · $'), '');
-    }
-    // Offsets off the SAME `days_until_next` the point case uses, never a
-    // second read of the clock: the repo already resolved "today" once, and a
-    // screen that resolves it again can disagree with itself over midnight.
-    final w = _spanDays(d.predictedNext!, d.predictedTo!);
-    final centre = d.daysUntilNext?.round();
-    final lo = (centre == null || w == null) ? null : centre - w;
-    final hi = (centre == null || w == null) ? null : centre + w;
-    final String when;
-    if (lo == null || hi == null) {
-      when = '';
-    } else if (hi < 0) {
-      when = l?.cyclePastEndOfIt(-hi) ?? '${-hi} days past the end of it · ';
-    } else if (lo <= 0) {
-      when = l?.cycleInsideItNow ?? 'you are inside it now · ';
-    } else {
-      when = l?.cycleInDaysRange(lo, hi) ?? 'in $lo–$hi days · ';
-    }
-    return '$when${l?.cycleHalfOfMeasuredGaps(n) ?? 'half of your $n measured gaps landed inside a range this '
-        'wide'}';
-  }
-
-  String _lead(AppLocalizations? l, int? days) => days == null
-      ? ''
-      : days < 0
-      ? (l?.cycleLeadDaysLate(-days) ?? '${-days} days late · ')
-      : days == 0
-      ? (l?.cycleLeadToday ?? 'today · ')
-      : (l?.cycleLeadInDays(days) ?? 'in $days days · ');
-
-  int? _spanDays(String from, String to) {
-    final a = _parse(from), b = _parse(to);
-    return (a == null || b == null) ? null : calendarDaysBetween(a, b);
-  }
-
-  // ── symptoms ─────────────────────────────────────────────────────────────
-
-  Widget _symptoms(BuildContext c, P p, CycleData d) {
-    final l = AppLocalizations.of(c);
-    final on = d.symptoms[_date] ?? const <String>[];
-    return Surface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: S.x2,
-            runSpacing: S.x2,
-            children: [
-              for (final s in kCycleSymptoms)
-                Pressable(
-                  onTap: () => _toggleSymptom(s),
-                  child: Semantics(
-                    selected: on.contains(s),
-                    child: AnimatedContainer(
-                    duration: motion(c, Motion.fast),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: S.x3,
-                      vertical: S.x2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: on.contains(s) ? p.wash(C.pink) : p.card2,
-                      borderRadius: R.rPill,
-                    ),
-                    child: Text(
-                      _symptomLabel(l, s),
-                      style: F.cap.copyWith(
-                        color: on.contains(s) ? p.on(C.pink) : p.ink2,
-                        fontWeight: on.contains(s)
-                            ? FontWeight.w600
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          _shape(c, p, d),
-        ],
-      ),
-    );
-  }
-
-  /// WH-06 — the shape of what she has been ticking, under the chips that
-  /// write it. COUNTING ONLY. It is behind a tap because it is a look back and
-  /// the chips above are the thing she came here to do.
-  ///
-  /// THE DENOMINATOR IS DAYS SHE LOGGED, never days elapsed. Symptom logging is
-  /// bursty and self-selecting — three tagged days in a fortnight she opened
-  /// the app twice is not "21% of days", it is three of two. A rate over the
-  /// calendar would be a fabrication wearing a frequency's clothes.
-  ///
-  /// Nothing here says a week of the cycle CAUSES anything, and nothing is
-  /// ranked by significance — these tags never go near a correlation. ~20 tags
-  /// against a handful of tagged days is a p-hacking machine at this n.
-  Widget _shape(BuildContext c, P p, CycleData d) {
-    final l = AppLocalizations.of(c);
-    final s = _symptomShape(d);
-    if (s == null) return const SizedBox.shrink();
-    final usuallyNotice =
-        l?.cycleWhatYouUsuallyNotice ?? 'What you usually notice';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: S.x3),
-        Pressable(
-          semanticLabel: usuallyNotice,
-          onTap: () => setState(() => _showShape = !_showShape),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  usuallyNotice,
-                  style: F.cap.copyWith(color: p.ink2),
-                ),
-              ),
-              Icon(
-                _showShape ? LucideIcons.chevronUp : LucideIcons.chevronDown,
-                size: 18,
-                color: p.ink3,
-              ),
-            ],
-          ),
-        ),
-        if (_showShape) ...[
-          const SizedBox(height: S.x2),
-          for (final e in s.counts)
-            Padding(
-              padding: const EdgeInsets.only(bottom: S.x2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Text(_symptomLabel(l, e.$1),
-                        style: F.cap.copyWith(color: p.ink)),
-                  ),
-                  Text(e.$2.join(' · '), style: F.n17.copyWith(color: p.ink2)),
-                ],
-              ),
-            ),
-          Text(
-            l?.cycleSymptomShapeSummary(
-                  s.daysByWeek.join(' · '),
-                  s.cycles,
-                ) ??
-                'Each row counts how often it was logged in weeks 1 to 4+ of '
-                    'your cycle, from the starts you logged. Days you logged '
-                    'in each week: '
-                    '${s.daysByWeek.join(' · ')}. Cycles: ${s.cycles}.',
-            style: F.over.copyWith(color: p.ink3, height: 1.5),
-          ),
-        ],
-      ],
-    );
-  }
-
-  /// `null` when there is not enough to count over: under three logged starts
-  /// is under two complete cycles, and a shape drawn on one is a shape drawn on
-  /// nothing.
-  _Shape? _symptomShape(CycleData d) {
-    final starts = startDates(d);
-    if (starts.length < 3) return null;
-
-    final daysByWeek = List<int>.filled(4, 0);
-    final byTag = <String, List<int>>{};
-    var daysLogged = 0;
-    for (final e in d.symptoms.entries) {
-      if (e.value.isEmpty) continue;
-      final day = _parse(e.key);
-      if (day == null || day.isBefore(starts.first)) continue;
-      // Nearest PRECEDING start, not the last one — a day from March belongs to
-      // March's cycle, and counting it from the newest start puts it in week 40.
-      final from = starts.lastWhere((s) => !s.isAfter(day));
-      final week = (calendarDaysBetween(from, day) ~/ 7).clamp(0, 3);
-      daysLogged++;
-      daysByWeek[week]++;
-      for (final tag in e.value) {
-        (byTag[tag] ??= List<int>.filled(4, 0))[week]++;
+  PageController _controller() {
+    final from = _minMonth;
+    _month = _month.clamp(from, _maxMonth);
+    if (_pages == null || _pagesFrom != from) {
+      final old = _pages;
+      if (old != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
       }
+      _pagesFrom = from;
+      _pages = PageController(initialPage: _month - from);
     }
-    if (daysLogged == 0) return null;
-    // Ordered by how often she ticked it. Frequency, not "significance" — one
-    // is a count she can check, the other is a test we are not running.
-    final counts = byTag.entries.map((e) => (e.key, e.value)).toList()
-      ..sort(
-        (a, b) => b.$2
-            .reduce((x, y) => x + y)
-            .compareTo(a.$2.reduce((x, y) => x + y)),
-      );
-    return _Shape(counts, daysByWeek, starts.length - 1);
+    return _pages!;
   }
 
-  // ── logs ─────────────────────────────────────────────────────────────────
-
-  Widget _logs(BuildContext c, P p, CycleData d) {
-    final l = AppLocalizations.of(c);
-    final recent = d.logs.reversed.take(6).toList();
-    return Surface(
-      pad: const EdgeInsets.symmetric(horizontal: S.x4),
-      child: Column(
-        children: [
-          for (var i = 0; i < recent.length; i++) ...[
-            if (i > 0) Divider(color: p.line, height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: S.x2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _parse(recent[i]['date'] as String? ?? '') == null
-                          ? '${recent[i]['date']}'
-                          : formatDay(_parse(recent[i]['date'] as String)!, l),
-                      style: F.body.copyWith(color: p.ink),
-                    ),
-                  ),
-                  Text(
-                    recent[i]['kind'] == 'start'
-                        ? (l?.cycleLogKindStart ?? 'Start')
-                        : (l?.cycleLogKindEnd ?? 'End'),
-                    style: F.cap.copyWith(color: p.ink3),
-                  ),
-                  const SizedBox(width: S.x3),
-                  Pressable(
-                    semanticLabel:
-                        l?.cycleRemoveLoggedDay(
-                          _short('${recent[i]['date']}', l),
-                        ) ??
-                        'Remove ${_short('${recent[i]['date']}', l)}',
-                    onTap: () => _deleteLog(recent[i]['date'] as String),
-                    child: Icon(LucideIcons.x, size: 18, color: p.ink3),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
+  void _toMonth(int month) {
+    final pages = _pages;
+    if (pages == null || !pages.hasClients) return;
+    final to = month.clamp(_minMonth, _maxMonth) - _pagesFrom;
+    Motion.enabled(context)
+        ? pages.animateToPage(to,
+            duration: Motion.slow, curve: Curves.easeOutCubic)
+        : pages.jumpToPage(to);
   }
-}
 
-/// WH-06 — per-tag counts by week of the cycle, and the denominators they sit
-/// on. Counts, nothing else: no rate over the calendar, no test, no cause.
-class _Shape {
-  /// `(tag, [week1, week2, week3, week4])`, most-ticked first.
-  final List<(String, List<int>)> counts;
+  // ── changes ──
 
-  /// Days she logged ANYTHING, per week. The denominator — and the reason a
-  /// zero in week 3 may mean "not that week" or "did not open the app".
-  final List<int> daysByWeek;
-
-  /// Measured cycles behind it (logged starts − 1).
-  final int cycles;
-
-  const _Shape(this.counts, this.daysByWeek, this.cycles);
-}
-
-DateTime? _parse(String ymd) => DateTime.tryParse(ymd);
-
-String _short(String ymd, [AppLocalizations? l]) {
-  final d = _parse(ymd);
-  return d == null ? ymd : formatDay(d, l);
-}
-
-/// Localized display label for a `repro_state` key ('' = prefer not to say,
-/// null/unrecognised = never set).
-String _reproDisplayLabel(AppLocalizations? l, String? key) => switch (key) {
-  'cycling' => l?.cycleReproCyclingLabel ?? 'I have natural cycles',
-  'contraception' =>
-    l?.cycleReproContraceptionLabel ?? 'Hormonal contraception',
-  'none' =>
-    l?.cycleReproNoneLabel ?? 'Pregnant, postpartum, or not cycling',
-  '' => l?.cyclePreferNotToSay ?? 'Prefer not to say',
-  _ => l?.cycleReproNotSet ?? 'Not set',
-};
-
-/// Localized "why" copy shown under a `repro_state` option in the picker.
-String _reproDisplayWhy(AppLocalizations? l, String key) => switch (key) {
-  'cycling' =>
-    l?.cycleReproCyclingWhy ?? 'Counts a phase from your logged starts.',
-  'contraception' =>
-    l?.cycleReproContraceptionWhy ??
-        'No ovulation to count from, so no phase. Bleeds are still logged.',
-  'none' =>
-    l?.cycleReproNoneWhy ??
-        'No phase and no predicted next. Your biometrics still show.',
-  _ => l?.cyclePreferNotToSayWhy ?? 'The app keeps the phase off.',
-};
-
-/// Localized display label for a `kCycleSymptoms` key. The key itself stays
-/// English — it is the storage value posted to the repo — only the label
-/// shown on the chip is localized.
-String _symptomLabel(AppLocalizations? l, String key) => switch (key) {
-  'cramps' => l?.cycleSymptomCramps ?? 'cramps',
-  'headache' => l?.cycleSymptomHeadache ?? 'headache',
-  'bloating' => l?.cycleSymptomBloating ?? 'bloating',
-  'fatigue' => l?.cycleSymptomFatigue ?? 'fatigue',
-  'low mood' => l?.cycleSymptomLowMood ?? 'low mood',
-  'acne' => l?.cycleSymptomAcne ?? 'acne',
-  'tender breasts' => l?.cycleSymptomTenderBreasts ?? 'tender breasts',
-  'nausea' => l?.cycleSymptomNausea ?? 'nausea',
-  _ => key,
-};
-
-String _phaseLabel(AppLocalizations? l, String p) => switch (p) {
-  'menstrual' => l?.cyclePhaseMenstrual ?? 'Menstrual',
-  'follicular' => l?.cyclePhaseFollicular ?? 'Follicular',
-  'ovulation' => l?.cyclePhaseOvulation ?? 'Ovulation window',
-  'luteal' => l?.cyclePhaseLuteal ?? 'Luteal',
-  _ => p,
-};
-
-// ══════════════════════ ACROSS YOUR CYCLES ══════════════════════
-//
-// Density 3. Everything on this screen is a LOOK BACK over days she logged
-// herself, and it is behind one tap because the tab in front of it is for
-// logging today, not for reading history.
-//
-// WH-02 · the (cycle index, cycle day) fix. `getCycle` numbers every derived
-//   day against the LAST logged start, so a night from March came back as
-//   "cycle day 214" and only the newest cycle could ever be drawn. Here each
-//   day is placed against the start that actually preceded it, which is the
-//   whole feature — the medians and the day-against-itself comparison both
-//   ride on it.
-// WH-03 · a COMPARISON, never a correction. Nothing here rescales readiness.
-// WH-08 · cycle lengths against a published range. Bars, two lines, no verdict.
-//
-// AND NOTHING ELSE GOES HERE. In particular no anomaly surface — an elevated
-// resting-HR card rendered next to a late period IS a pregnancy inference no
-// matter what its strings say.
-
-/// Complete cycles behind everything on this screen: one fewer than her logged
-/// starts, because the newest one has not finished.
-int _completedCycles(CycleData d) {
-  final n = startDates(d).length;
-  return n <= 1 ? 0 : n - 1;
-}
-
-/// Every logged start, oldest first. A start dated after today is a mistyped
-/// date, not a period that happened; `getCycle` leaves it out of `cycle_index`
-/// too, and the two have to agree.
-List<DateTime> startDates(CycleData d) {
-  final today = todayLabel();
-  return <DateTime>[
-    for (final l in d.logs)
-      if (l['kind'] == 'start' &&
-          (l['date'] as String? ?? '').compareTo(today) <= 0)
-        ?_parse(l['date'] as String? ?? ''),
-  ]..sort();
-}
-
-/// Consecutive gaps between logged starts, in days, oldest first.
-List<int> cycleGaps(List<DateTime> s) => [
-  for (var i = 1; i < s.length; i++) calendarDaysBetween(s[i - 1], s[i]),
-];
-
-/// WH-02 — `cycleDay -> {cycleIndex: value}` for one overlay key.
-///
-/// The index is the start the day actually followed, found by walking every
-/// logged start rather than assuming the last one. That is what stops an old
-/// day from being numbered in the 200s, and it is what makes "the same day of
-/// a different cycle" a thing this screen can talk about at all.
-Map<int, Map<int, double>> byCycleDay(CycleData d, String key) {
-  final starts = startDates(d);
-  final out = <int, Map<int, double>>{};
-  if (starts.isEmpty) return out;
-  for (final o in d.overlay) {
-    final v = o[key];
-    if (v is! num || !v.toDouble().isFinite) continue;
-    final day = _parse(o['date'] as String? ?? '');
-    if (day == null) continue;
-    final i = starts.lastIndexWhere((s) => !s.isAfter(day));
-    if (i < 0) continue; // before she ever logged a start
-    final cd = calendarDaysBetween(starts[i], day) + 1;
-    if (cd < 1) continue;
-    (out[cd] ??= {})[i] = v.toDouble();
+  /// [next] with Undo offered.
+  void _do(CycleLog next) {
+    final before = record!;
+    change(before.withLog(next));
+    setState(() => _undo = before);
+    _reveal();
   }
-  return out;
-}
 
-/// WH-02 — her own night-to-night noise in this metric, as a minimal
-/// detectable change, or null when there is nothing to estimate it from.
-///
-/// Taken over EVERY overlay value, not over the per-cycle-day medians: the
-/// medians are the thing being tested, and testing a series against its own
-/// spread passes anything. `mdc` is 1.96·√2·MAD, so this is deliberately the
-/// conservative reading — it will call a real small shift undetectable long
-/// before it will call noise a finding.
-double? cycleDayNoise(CycleData d, String key) {
-  final all = <double>[
-    for (final o in d.overlay)
-      if (o[key] is num && (o[key] as num).toDouble().isFinite)
-        (o[key] as num).toDouble(),
-  ];
-  if (all.length < 3) return null;
-  return mdc(robustBaseline(all));
-}
-
-double _median(List<double> v) {
-  final s = [...v]..sort();
-  final n = s.length;
-  return n.isOdd ? s[n ~/ 2] : (s[n ~/ 2 - 1] + s[n ~/ 2]) / 2;
-}
-
-/// Plain mean, null under two values: one night is not a baseline.
-double? _mean(List<double> v) =>
-    v.length < 2 ? null : v.reduce((a, b) => a + b) / v.length;
-
-class _CycleHistory extends StatefulWidget {
-  const _CycleHistory(this.data);
-  final CycleData data;
-
-  @override
-  State<_CycleHistory> createState() => _CycleHistoryState();
-}
-
-class _CycleHistoryState extends State<_CycleHistory> {
-  CycleData get d => widget.data;
-
-  /// The store, or null in a golden — the same defence `unitsOf` uses. A build
-  /// that throws because a provider is missing is a screen nobody can add to
-  /// the gallery.
-  AppState? get _app {
-    try {
-      return context.read<AppState>();
-    } catch (_) {
-      return null;
+  void _select(int day) {
+    if (_picking) {
+      if (!view.log.canStart(day, today)) return;
+      _picking = false;
+      _do(view.log.start(day, view));
+      setState(() => _sel = today);
+      return;
     }
+    setState(() {
+      if (day != _sel) _symptomsOpen = false;
+      _sel = day;
+      _undo = null;
+    });
+    if (_monthOf(day) != _month) _toMonth(_monthOf(day));
+    _reveal();
   }
 
-  /// WH-08 is OPT IN. It is never turned on by an age read off the profile —
-  /// that would be the app deciding what stage of life she is in, which is the
-  /// one thing this screen must never do.
-  ///
-  /// Narrowed via `select` (not `_app`'s plain `read`) so this subtree only
-  /// rebuilds when this one profile field flips — not on every AppState
-  /// change (live HR/sync ticks fire far more often than this toggles).
-  bool get _lengthReview {
-    try {
-      return context.select<AppState, bool>(
-          (a) => a.user?['cycle_length_review'] == true);
-    } catch (_) {
-      return false;
-    }
+  void _today() {
+    setState(() {
+      _sel = today;
+      _undo = null;
+    });
+    _toMonth(_monthOf(today));
   }
+
+  void _reveal() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final at = _panel.currentContext;
+        if (at == null || !at.mounted) return;
+        for (final p in [
+          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ]) {
+          Scrollable.ensureVisible(at,
+              duration: motion(context, Motion.slow), alignmentPolicy: p);
+        }
+      });
+
+  void _symptom(String key) {
+    final r = record!, day = _sel;
+    final now = [...?r.symptoms[day]];
+    now.contains(key) ? now.remove(key) : now.add(key);
+    store(
+        CycleRecord(r.log,
+            symptoms: {...r.symptoms, day: now},
+            nights: r.nights,
+            homeDoneOn: r.homeDoneOn),
+        (repo, _) => repo.toggleCycleSymptom(cycleDayLabel(day), key));
+  }
+
+  void _setMode(CycleMode to) {
+    setState(() {
+      _sel = today;
+      _undo = null;
+      _symptomsOpen = false;
+    });
+    change(record!.withLog(view.log.withMode(to, today)));
+  }
+
+  void _back() {
+    final r = record!, t = today;
+    final on = r.withLog(view.log.withMode(view.log.modeBefore, t));
+    final v = on.view(t);
+    setState(() => _sel = t);
+    _toMonth(_monthOf(t));
+    _do(v.log.canStart(t, t) ? v.log.start(t, v) : v.log);
+  }
+
+  bool _paused(int day) =>
+      view.log.mode == CycleMode.none && day >= (view.log.pausedOn ?? today);
+
+  // ── screen ──
 
   @override
   Widget build(BuildContext c) {
-    final l = AppLocalizations.of(c);
-    return detailScaffold(c, l?.cycleAcrossCyclesTitle ?? 'Across your cycles', [
-      const SizedBox(height: S.x2),
-      Section(l?.cycleThisCycle ?? 'This cycle', _currentCycleChart(c, d)),
-      Section(l?.cycleByDayOfYourCycle ?? 'By day of your cycle', _byDay(c)),
-      Section(
-        l?.cycleHowLongCyclesBeen ?? 'How long your cycles have been',
-        _lengths(c),
-      ),
+    final l = cycleL10n(c);
+    return detailScaffold(c, l.wellnessTabCycle, [
+      if (record == null)
+        if (readFailed)
+          StatusCard(l.wellnessLoadFailedTitle, l.homeLoadFailedBody,
+              fix: l.homeTryAgain,
+              icon: LucideIcons.databaseZap,
+              onFix: reload)
+        else
+          const SizedBox.shrink()
+      else
+        ..._body(c, l),
     ]);
   }
 
-  // ── WH-02 ────────────────────────────────────────────────────────────────
-
-  Widget _byDay(BuildContext c) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    final rhr = byCycleDay(d, 'resting_hr');
-    final rmssd = byCycleDay(d, 'hrv_rmssd');
-    // TWO SERIES, NOT THREE. The third would be `skin_temp_idx`, which is the
-    // generic `skin_temp_z` under a name that implies a cycle temperature
-    // index. It is not one, so it is not drawn.
-    final charts = [
-      _cycleDayChart(
-        c,
-        l?.cycleRestingHeartRate ?? 'Resting heart rate',
-        l?.cycleUnitBpm ?? 'bpm',
-        C.pink,
-        rhr,
-        cycleDayNoise(d, 'resting_hr'),
-      ),
-      _cycleDayChart(
-        c,
-        l?.cycleHrvRmssdTitle ?? 'HRV',
-        l?.cycleUnitMs ?? 'ms',
-        C.purple,
-        rmssd,
-        cycleDayNoise(d, 'hrv_rmssd'),
-      ),
+  List<Widget> _body(BuildContext c, AppLocalizations l) {
+    final p = P.of(c), v = view, t = today;
+    final resting = v.log.mode == CycleMode.none;
+    final (said, sub) = _headline(l);
+    // Never one word alone on the last line.
+    final title = said.replaceFirst(RegExp(r' (?=\S+$)'), '\u00a0');
+    final asking = _picking ||
+        _sel == t && (v.ask != null || v.lost || v.log.periods.isEmpty);
+    // On a short phone the question would sit below the fold.
+    final askFirst =
+        !resting && asking && MediaQuery.sizeOf(c).height < 700;
+    final panel = [
+      if (resting) ...[
+        if (!_paused(_sel)) ...[
+          Surface(child: _readOnly(c, l)),
+          const SizedBox(height: S.x3),
+        ],
+        _Btn(l.cycleIsBack, _back, key: _panel, card: true),
+      ] else
+        Surface(key: _panel, child: _day(c, l)),
+      const SizedBox(height: S.x3),
     ];
-    if (charts.every((w) => w == null)) {
-      return StatusCard(
-        l?.cycleNotEnoughDescribeDayTitle ??
-            'Not enough cycles to describe a cycle day yet',
-        l?.cycleNotEnoughDescribeDayBody ??
-            'Every point here is the middle of the same day across two or more of '
-                'your own cycles. Nothing has two behind it yet.',
-        icon: LucideIcons.circleDot,
+    return [
+      if (resting)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(S.x1, S.x2, S.x1, 18),
+          child: Row(children: [
+            _Disc(LucideIcons.pause, p.on(C.orange), p.wash(C.orange)),
+            const SizedBox(width: 14),
+            Expanded(
+                child: Text(title, style: F.t1.copyWith(color: p.ink))),
+          ]),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.fromLTRB(S.x1, S.x2, S.x1, S.x4),
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: F.t1.copyWith(color: p.ink)),
+                if (sub.isNotEmpty) ...[
+                  const SizedBox(height: S.x1),
+                  Text(sub, style: F.body.copyWith(color: p.ink2)),
+                ],
+              ]),
+        ),
+      if (askFirst) ...panel,
+      _calendar(c, l),
+      const SizedBox(height: S.x3),
+      if (!askFirst) ...panel,
+      if (!_picking)
+        Surface(
+          pad: const EdgeInsets.symmetric(horizontal: S.x4),
+          child: Column(children: [
+            SetRow(LucideIcons.slidersHorizontal, C.red,
+                l.cycleWhatAppliesToYou,
+                sub: cycleModeName(l, v.log.mode),
+                onTap: () => go(
+                    c,
+                    CycleApplies(
+                        mode: () => view.log.mode, onPick: _setMode))),
+            if (v.log.mode == CycleMode.natural) ...[
+              Divider(color: p.line, height: 1),
+              SetRow(LucideIcons.calendarHeart, C.teal, l.cycleFertileAlert,
+                  sub: l.cycleFertileAlertSub,
+                  toggle: v.log.tellFertile,
+                  onTap: () {
+                setState(() => _undo = null);
+                change(record!.withLog(
+                    v.log.copyWith(tellFertile: !v.log.tellFertile)));
+              }),
+            ],
+          ]),
+        ),
+    ];
+  }
+
+  (String, String) _headline(AppLocalizations l) {
+    final v = view, n = v.next, t = today;
+    final last = v.log.periods.lastOrNull;
+    if (last != null && last.end == null) {
+      return (
+        l.cycleDayOfPeriod(t - last.start + 1),
+        // Hers, so only once she has ended one.
+        v.log.periods.any((p) => p.end != null && !p.guessedEnd)
+            ? l.cycleUsuallyDays(v.log.usualBleeding)
+            : ''
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final w in charts)
-          if (w != null) ...[w, const SizedBox(height: S.x3)],
-        Text(
-          l?.cycleOwnPastCyclesDescribed ??
-              'Your past cycles, described. Days only one cycle reached are left empty.',
-          style: F.over.copyWith(color: p.ink3, height: 1.5),
+    if (v.log.mode == CycleMode.none) return (l.cycleNoPeriodsNow, '');
+    if (last == null || v.lost) return (l.cycleYourMonth, l.cycleAddLast);
+    if (n == null) return (l.cycleYourMonth, l.cycleLogNext);
+    final a = cycleMd(l, n.first), b = cycleMd(l, n.last);
+    if (v.daysLate > 0) {
+      return (
+        l.cycleLaterThanUsual(v.daysLate),
+        l.cycleUsuallyBetween(a, b)
+      );
+    }
+    if (t >= n.first) return (l.cycleAnyDay, l.cycleDateRange(a, b));
+    return (l.cycleNextIn(n.first - t, n.last - t), l.cycleDateRange(a, b));
+  }
+
+  // ── the month ──
+
+  Widget _calendar(BuildContext c, AppLocalizations l) {
+    final p = P.of(c), v = view, t = today;
+    final ml = MaterialLocalizations.of(c);
+    final cell = MediaQuery.sizeOf(c).height < 700 ? 38.0 : S.tap;
+    final pages = _controller();
+    final away = _month != _monthOf(t) || _sel != t;
+    final link = F.cap.copyWith(color: p.on(C.blue), fontWeight: FontWeight.w600);
+
+    Widget arrow(IconData icon, String label, int by) {
+      final on = _month + by >= _minMonth && _month + by <= _maxMonth;
+      return Pressable(
+        onTap: on ? () => _toMonth(_month + by) : null,
+        semanticLabel: label,
+        child: Icon(icon, size: 20, color: on ? p.ink : p.line),
+      );
+    }
+
+    final kinds = <(CycleDayKind, bool)>{
+      for (var d = _firstOf(_month); d < _firstOf(_month + 1); d++)
+        if (!_paused(d)) (v.kindOf(d), v.log.isGuess(d, t)),
+    };
+    return Surface(
+      pad: const EdgeInsets.fromLTRB(S.x3, S.x2, S.x3, 14),
+      child: Column(children: [
+        Row(children: [
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+                _upper(localizedDate(cycleDate(_firstOf(_month)), l.localeName,
+                    pattern: 'yMMMM')),
+                style: F.head.copyWith(color: p.ink)),
+          ),
+          if (away)
+            Pressable(
+                onTap: _today, child: Text(l.monthGridToday, style: link)),
+          arrow(LucideIcons.chevronLeft, ml.previousMonthTooltip, -1),
+          arrow(LucideIcons.chevronRight, ml.nextMonthTooltip, 1),
+        ]),
+        const SizedBox(height: S.x1),
+        ExcludeSemantics(
+          child: Row(children: [
+            for (var i = 1; i <= 7; i++)
+              Expanded(
+                child: Text(ml.narrowWeekdays[i % 7],
+                    textAlign: TextAlign.center,
+                    textScaler: TextScaler.noScaling,
+                    style: F.over.copyWith(color: p.ink3)),
+              ),
+          ]),
         ),
-        const SizedBox(height: S.x4),
-        _dayAgainstItself(c),
-      ],
+        const SizedBox(height: 6),
+        SizedBox(
+          height: cell * 6,
+          child: PageView.builder(
+            key: ValueKey(_pagesFrom),
+            controller: pages,
+            itemCount: _maxMonth - _pagesFrom + 1,
+            onPageChanged: (i) => setState(() => _month = _pagesFrom + i),
+            itemBuilder: (c, i) => _grid(c, l, _pagesFrom + i, cell),
+          ),
+        ),
+        if (kinds.any((k) => k.$1 != CycleDayKind.none))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 0),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: _Key([
+                if (kinds.contains((CycleDayKind.period, false)))
+                  (CycleDayKind.period, false),
+                if (kinds.contains((CycleDayKind.period, true)))
+                  (CycleDayKind.period, true),
+                for (final k in [CycleDayKind.expected, CycleDayKind.fertile])
+                  if (kinds.contains((k, false))) (k, false),
+              ]),
+            ),
+          ),
+      ]),
     );
   }
 
-  /// One chart, or null when fewer than three cycle days had two cycles behind
-  /// them — which is not enough to plot and is the normal state for months.
-  ///
-  /// [noise] is her own minimal detectable change in this metric. THE WHOLE
-  /// CHART IS A NON-FINDING while the biggest gap between two of its days is
-  /// smaller than that, and the footnote says so in those words: a 1 bpm
-  /// "shift" drawn from two cycles is a line the eye reads as a cycle and the
-  /// sensor cannot resolve. Null noise (too few nights to estimate a spread)
-  /// prints nothing rather than an unqualified claim.
-  Widget? _cycleDayChart(
-    BuildContext c,
-    String title,
-    String unit,
-    Color color,
-    Map<int, Map<int, double>> byDay,
-    double? noise,
-  ) {
-    final med = <int, double>{
-      for (final e in byDay.entries)
-        if (e.value.length >= 2) e.key: _median(e.value.values.toList()),
-    };
-    if (med.length < 3) return null;
-    final last = med.keys.reduce((a, b) => a > b ? a : b);
-    // Indexed by cycle day, never compacted: a day with no median is a HOLE,
-    // and a compacted series quietly joins day 4 to day 9 as if adjacent.
-    final vals = <double?>[for (var i = 1; i <= last; i++) med[i]];
-    final axis = AxisSpec.of(med.values);
-    if (axis == null) return null;
-    final ns = [for (final k in med.keys) byDay[k]!.length]..sort();
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    return Surface(
-      child: ChartFrame(
-        title: title,
-        unit: unit,
-        yAxis: axis,
-        xLabels: [
-          l?.cycleDayOneLabel ?? 'Day 1',
-          l?.cycleDayNLabel(last) ?? 'Day $last',
+  Widget _grid(BuildContext c, AppLocalizations l, int month, double cell) {
+    final p = P.of(c), v = view, t = today;
+    final first = _firstOf(month);
+    final lead = cycleDate(first).weekday - 1;
+    final from = first - (lead == 0 ? 7 : lead);
+    return CustomPaint(
+      painter: _Runs(
+        p,
+        cell,
+        [
+          for (var i = 0; i < 42; i++)
+            (
+              v.kindOf(from + i),
+              v.log.isGuess(from + i, t),
+              _monthOf(from + i) == month
+                  ? (_picking && !v.log.canStart(from + i, t) ? .25 : 1.0)
+                  : (_picking && v.log.canStart(from + i, t) ? 1.0 : .45)
+            )
         ],
-        // n, on every point — as the range it actually spans, because thirty
-        // little numbers along a line is not a readable chart and a single
-        // headline n would be false for most of the points under it. Then the
-        // MDC line, which is what stops the shape being read as a finding.
-        footnote:
-            '${ns.first == ns.last ? (l?.cycleMiddleOfNCycles(ns.first) ?? 'Middle of ${ns.first} cycles at each day.') : (l?.cycleMiddleOfRangeCycles(ns.first, ns.last) ?? 'Middle of between ${ns.first} and ${ns.last} cycles at each day.')}'
-            '${_mdcNote(l, med.values, unit, noise)}',
-        series: vals,
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: LineChart(
-            vals,
-            p.on(color),
-            fill: false,
-            t: animate(c, 1),
-            axis: axis,
+      ),
+      child: Column(children: [
+        for (var w = 0; w < 6; w++)
+          SizedBox(
+            height: cell,
+            child: Row(children: [
+              for (var i = 0; i < 7; i++)
+                Expanded(
+                    child: _cell(c, l, from + w * 7 + i,
+                        _monthOf(from + w * 7 + i) == month, cell)),
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _cell(
+      BuildContext c, AppLocalizations l, int day, bool inMonth, double cell) {
+    final p = P.of(c), v = view, t = today;
+    final kind = v.kindOf(day), guess = v.log.isGuess(day, t);
+    final now = day == t, sel = day == _sel && !_picking;
+    final paused = _paused(day);
+    final solid = kind == CycleDayKind.period && !guess;
+    final can = !_picking || v.log.canStart(day, t);
+    final ink = now
+        ? (solid ? p.fill(C.red) : p.bg)
+        : switch (kind) {
+            CycleDayKind.period => guess ? p.ink : p.inkOnFill,
+            CycleDayKind.fertile => p.on(C.teal),
+            CycleDayKind.expected => p.on(C.red),
+            CycleDayKind.none => p.ink,
+          };
+    final ring = solid && now ? 28.0 : cell - 8;
+    final name = _kindName(l, kind, guess);
+    return Semantics(
+      selected: sel,
+      child: Pressable(
+        onTap: paused || !can ? null : () => _select(day),
+        semanticLabel: [
+          localizedDate(cycleDate(day), l.localeName, weekday: true),
+          if (now) l.monthGridToday,
+          ?name,
+        ].join(', '),
+        child: ExcludeSemantics(
+          child: Opacity(
+            opacity: paused
+                ? .38
+                : _picking
+                    ? (can ? 1 : .25)
+                    : (inMonth ? 1 : .45),
+            child: Container(
+              width: ring,
+              height: ring,
+              alignment: Alignment.center,
+              foregroundDecoration: sel && !(solid && now)
+                  ? BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          width: 2,
+                          color: now
+                              ? p.card
+                              : solid
+                                  ? p.inkOnFill
+                                  : p.ink))
+                  : null,
+              decoration: now
+                  ? BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: solid ? p.inkOnFill : p.ink,
+                      border: sel && !solid
+                          ? Border.all(
+                              width: 2,
+                              color: p.ink,
+                              strokeAlign: BorderSide.strokeAlignOutside)
+                          : null)
+                  : null,
+              child: Text('${cycleDate(day).day}',
+                  textScaler: TextScaler.noScaling,
+                  style: F.body.copyWith(
+                      color: ink,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontWeight: now || solid
+                          ? FontWeight.w700
+                          : kind == CycleDayKind.none
+                              ? FontWeight.w500
+                              : FontWeight.w600)),
+            ),
           ),
         ),
       ),
     );
   }
 
-  // ── WH-03 ────────────────────────────────────────────────────────────────
+  // ── the day under it ──
 
-  /// Two numbers with their baselines named, and NOTHING RESCALED.
-  ///
-  /// A readiness composite quietly re-based on a calendar count is a hidden
-  /// model, and the glass box exists precisely so that no composite in this app
-  /// gets to be one. So this is a sentence in a detail screen, never a second
-  /// hero, and it never appears next to the readiness number itself.
-  ///
-  /// It needs three previous cycles that reached the same day, so the empty
-  /// state is the common one for most of a year.
-  Widget _dayAgainstItself(BuildContext c) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    final lines = [
-      for (final (key, label, dp) in [
-        ('hrv_rmssd', l?.cycleCompareHrvLabel ?? 'HRV', 1),
-        ('resting_hr', l?.cycleRestingHeartRate ?? 'Resting heart rate', 1),
-      ])
-        ?_compareLine(l, key, label, dp),
-    ];
-    if (lines.isEmpty) {
-      final cd = d.cycleDay;
-      return StatusCard(
-        l?.cycleNotEnoughCompareTitle ??
-            'Not enough cycles to compare a day against itself',
-        cd == null
-            ? (l?.cycleCompareBodyGeneric ??
-                  'This puts today next to the same day of your own previous '
-                      'cycles. It needs three of them that got that far.')
-            : (l?.cycleCompareBodyWithDay(cd) ??
-                  'This puts today next to the same day of your own previous '
-                      'cycles. It needs three of them that reached day $cd.'),
-        icon: LucideIcons.circleDot,
-      );
-    }
-    // Which night each number is about: its newest DERIVED night, which is
-    // often not today, and not always the other line's. One heading when they
-    // share it.
-    return Surface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final (i, line) in lines.indexed) ...[
-            if (i > 0) const SizedBox(height: S.x2),
-            if (i == 0 || line.night != lines[i - 1].night) ...[
-              Text(
-                l?.cycleNightOfLabel(_short(line.night, l)) ??
-                    'Night of ${_short(line.night, l)}',
-                style: F.cap.copyWith(color: p.ink3),
-              ),
-              const SizedBox(height: S.x2),
-            ],
-            Text(line.text, style: F.body.copyWith(color: p.ink, height: 1.4)),
-          ],
-        ],
-      ),
-    );
+  String _dayTitle(AppLocalizations l, int day) => day == today
+      ? '${l.monthGridToday}, ${cycleMd(l, day)}'
+      : localizedDate(cycleDate(day), l.localeName, weekday: true);
+
+  Widget _readOnly(BuildContext c, AppLocalizations l) {
+    final v = view, r = record!, per = v.log.periodOn(_sel, today);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ..._head(
+          c,
+          _dayTitle(l, _sel),
+          per != null
+              ? (v.log.isGuess(_sel, today)
+                  ? l.cycleMaybeDayOfPeriod(_sel - per.start + 1)
+                  : l.cycleDayOfPeriod(_sel - per.start + 1))
+              : v.kindOf(_sel) == CycleDayKind.fertile
+                  ? l.cycleFertileDay
+                  : l.cycleNoPeriodOnDay),
+      if (cycleBleedingName(l, v.log.bleeding[_sel]) case final b?
+          when per != null)
+        _Line(l.cycleBleeding, b),
+      if (r.symptoms[_sel] case final s? when s.isNotEmpty)
+        _Line(l.cycleSymptoms,
+            s.map((k) => cycleSymptomName(l, k)).join(', ')),
+    ]);
   }
 
-  /// "HRV −6.0 ms vs your last 3 weeks, −1.5 ms vs your last 3 day-22s."
-  ({String night, String text})? _compareLine(
-      AppLocalizations? l, String key, String label, int dp) {
-    final starts = startDates(d);
-    if (starts.isEmpty) return null;
-    // Newest row that carries this key. `overlay` is oldest first.
-    final dated = <(DateTime, int, double)>[];
-    for (final o in d.overlay) {
-      final v = o[key];
-      final day = _parse(o['date'] as String? ?? '');
-      if (v is! num || !v.toDouble().isFinite || day == null) continue;
-      final i = starts.lastIndexWhere((s) => !s.isAfter(day));
-      if (i < 0) continue;
-      dated.add((day, i, v.toDouble()));
-    }
-    if (dated.isEmpty) return null;
-    dated.sort((a, b) => a.$1.compareTo(b.$1));
-    final (latest, cycleIndex, value) = dated.last;
-    final cycleDay = calendarDaysBetween(starts[cycleIndex], latest) + 1;
-
-    // Baseline one: her trailing three weeks, ending the day before this one.
-    // Straddles the follicular/luteal boundary by construction, which is the
-    // whole reason the second baseline exists.
-    final trailing = [
-      for (final (day, _, v) in dated)
-        if (day.isBefore(latest) && calendarDaysBetween(day, latest) <= 21) v,
+  List<Widget> _head(BuildContext c, String title, [String sub = '']) {
+    final p = P.of(c), l = cycleL10n(c);
+    final link = F.cap.copyWith(color: p.on(C.blue), fontWeight: FontWeight.w600);
+    return [
+      Row(children: [
+        Expanded(
+            child: Semantics(
+                header: true,
+                child: Text(title, style: F.head.copyWith(color: p.ink)))),
+        if (_picking)
+          Pressable(
+              onTap: () => setState(() => _picking = false),
+              child: Text(l.actionCancel, style: link))
+        else if (_undo case final was?)
+          Pressable(
+              onTap: () {
+                setState(() => _undo = null);
+                change(record!.undoneTo(was));
+              },
+              child: Text(l.cycleUndo, style: link)),
+      ]),
+      if (sub.isNotEmpty) Text(sub, style: F.body.copyWith(color: p.ink2)),
     ];
-    // Baseline two: the SAME cycle day, in her own earlier cycles.
-    final sameDay = [
-      for (final (day, i, v) in dated)
-        if (i != cycleIndex &&
-            calendarDaysBetween(starts[i], day) + 1 == cycleDay)
-          v,
-    ];
-    if (sameDay.length < 3) return null;
-    final a = _mean(trailing), b = _mean(sameDay);
-    if (a == null || b == null) return null;
-    // Raw differences with their unit. A z-score here read as ms or bpm.
-    final unit = key == 'resting_hr'
-        ? (l?.cycleUnitBpm ?? 'bpm')
-        : (l?.cycleUnitMs ?? 'ms');
-    final d1 = '${_signed(value - a, dp)} $unit';
-    final d2 = '${_signed(value - b, dp)} $unit';
-    return (
-      night: dayLabelOf(latest),
-      text: l?.cycleCompareLine(label, d1, d2, sameDay.length, cycleDay) ??
-          '$label $d1 vs your last 3 weeks, '
-              '$d2 vs your last ${sameDay.length} day-${cycleDay}s.',
-    );
   }
 
-  // ── WH-08 ────────────────────────────────────────────────────────────────
-
-  /// Days between consecutive logged starts, drawn as bars against the two
-  /// published lines. There is no sentence under it that says whether they meet
-  /// the criterion, because the chart already shows that and a sentence would
-  /// be a verdict.
-  Widget _lengths(BuildContext c) {
-    final p = P.of(c);
-    final l = AppLocalizations.of(c);
-    final starts = startDates(d);
-    final gaps = cycleGaps(starts);
-
-    if (!_lengthReview) {
-      return StatusCard(
-        l?.cycleLengthsTitle ?? 'Your cycle lengths against a published range',
-        l?.cycleLengthsBody ??
-            'Off unless you turn it on. It shows the days between your logged starts next to the published adult range, and nothing more.',
-        fix: l?.cycleShowIt ?? 'Show it',
-        icon: LucideIcons.ruler,
-        onFix: _app == null
-            ? null
-            : () => _app!.updateProfile({'cycle_length_review': true}),
-      );
-    }
-    if (gaps.length < kCycleLengthReviewMinGaps) {
-      return StatusCard(
-        l?.cycleNotEnoughLoggedTitle ?? 'Not enough logged cycles yet',
-        l?.cycleNotEnoughLoggedBody(
-              gaps.length,
-              kCycleLengthReviewMinGaps,
-            ) ??
-            'This needs a long run: ${gaps.length} of '
-                '$kCycleLengthReviewMinGaps gaps so far, which is about a year of '
-                'logging every start.',
-        icon: LucideIcons.ruler,
-      );
-    }
-    // REFUSING ON HOLES IS THE FEATURE.
-    if (gaps.any((g) => g > kCycleLengthUnloggableGapDays)) {
-      return StatusCard(
-        l?.cycleGapTitle ?? 'There is a gap in your logged starts',
-        l?.cycleGapBody(kCycleLengthUnloggableGapDays) ??
-            'One start is more than $kCycleLengthUnloggableGapDays days after the one before. A missed log and a long cycle look the same, so nothing is drawn.',
-        icon: LucideIcons.ruler,
-      );
-    }
-
-    final vals = [for (final g in gaps) g.toDouble()];
-    // FROM ZERO. A bar is drawn from the canvas floor, so an axis that starts
-    // at 20 makes a 26-day cycle look a third the length of a 38-day one —
-    // the truncated-bar form, and on this chart the exaggeration lands on the
-    // most frightening reading. `ceil` only EXTENDS, so a cycle longer than
-    // the published range still sets the top of the scale.
-    final axis = AxisSpec.of(
-      vals,
-      floor: 0,
-      ceil: kPublishedCycleDays.high + 4,
-    );
-    if (axis == null) return const SizedBox.shrink();
-    return Column(
+  Widget _day(BuildContext c, AppLocalizations l) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Surface(
-          child: ChartFrame(
-            title: l?.cycleDaysBetweenStarts ?? 'Days between your logged starts',
-            unit: l?.cycleUnitDays ?? 'days',
-            yAxis: axis,
-            xLabels: [
-              _short(_ymdOf(starts[1]), l),
-              _short(_ymdOf(starts.last), l),
-            ],
-            legend: [
-              (l?.cycleLegendYourCycles ?? 'Your cycles', p.on(C.pink)),
-              (l?.cycleLegendPublishedRange ?? 'Published range', p.ink3),
-            ],
-            footnote:
-                l?.cycleTwoLinesFootnote(
-                  kPublishedCycleDays.low.round(),
-                  kPublishedCycleDays.high.round(),
-                ) ??
-                'The two lines are ${kPublishedCycleDays.low.round()} and '
-                    '${kPublishedCycleDays.high.round()} days.',
-            series: vals,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                CustomPaint(
-                  painter: Bars(
-                    vals,
-                    p.on(C.pink),
-                    t: animate(c, 1),
-                    axis: axis,
+      children: _dayRows(c, l));
+
+  List<Widget> _dayRows(BuildContext c, AppLocalizations l) {
+    final v = view, log = v.log, t = today, d = _sel;
+    if (_picking) return _head(c, l.cycleTapStart);
+    void pick() => setState(() => _picking = true);
+
+    final ask = d == t ? v.ask : null;
+    if (ask == CycleAsk.started) {
+      return [
+        ..._head(c, l.cycleAskStarted),
+        _Btn(l.cycleYesToday, () => _do(log.start(t, v)), fill: true),
+        _Two(_Btn(l.cycleStartedEarlier, pick, small: true),
+            _Btn(l.workoutNotYet, () => _do(log.notYet(t)), small: true)),
+      ];
+    }
+    if (d == t && (v.lost || log.periods.isEmpty)) {
+      return [
+        ..._head(c, l.cycleWhenLast),
+        _Btn(l.cyclePickDate, pick, fill: true),
+      ];
+    }
+    final per = log.periodOn(d, t);
+    if (ask == CycleAsk.over) {
+      return [
+        ..._head(c, l.cycleAskOver, l.cycleTodayIsDay(t - per!.start + 1)),
+        _Two(_Btn(l.cycleYesOver, () => _do(log.endOn(t, t)), small: true),
+            _Btn(l.cycleStillGoing, () => _do(log.stillGoing(t)), small: true)),
+      ];
+    }
+
+    if (per != null) {
+      final n = d - per.start + 1, end = per.end ?? t;
+      final guess = log.isGuess(d, t);
+      final newest = identical(per, log.periods.last);
+      final acts = [
+        if (d == t && per.end == null)
+          (l.cycleIsOver, () => _do(log.endOn(t, t)))
+        else if (d < end || guess)
+          (l.cycleEndedHere, () => _do(log.endOn(d, t)))
+        else if (newest && per.end != null && t - per.end! <= 3)
+          (l.cycleStillOn, () => _do(log.reopen(t))),
+        if (d == per.start || d == end || guess)
+          (l.cycleNoPeriodDay, () => _do(log.remove(d, t))),
+      ];
+      final said = log.bleeding[d];
+      Widget tiles(List<String> keys) => ChoiceTiles<String>(
+          options: [for (final k in keys) (k, cycleBleedingName(l, k)!)],
+          selected: said,
+          color: C.red,
+          onPick: (k) => _do(log.bled(d, k)));
+      return [
+        ..._head(c, _dayTitle(l, d),
+            guess ? l.cycleMaybeDayOfPeriod(n) : l.cycleDayOfPeriod(n)),
+        const SizedBox(height: S.x3),
+        Semantics(
+          container: true,
+          label: l.cycleBleeding,
+          // Two rows when a word would break in a quarter of the width.
+          child: LayoutBuilder(builder: (c, box) {
+            final room = (box.maxWidth - 3 * S.x2) / 4 - 2 * S.x2 - 2;
+            return kCycleBleeding.every((k) => _fits(c, l, k, room))
+                ? tiles(kCycleBleeding)
+                : Column(children: [
+                    tiles(kCycleBleeding.sublist(0, 2)),
+                    const SizedBox(height: S.x2),
+                    tiles(kCycleBleeding.sublist(2)),
+                  ]);
+          }),
+        ),
+        ..._symptoms(c, l),
+        if (acts.length == 2)
+          _Two(_Btn(acts[0].$1, acts[0].$2, small: true),
+              _Btn(acts[1].$1, acts[1].$2, small: true))
+        else if (acts.length == 1)
+          _Btn(acts[0].$1, acts[0].$2),
+      ];
+    }
+
+    final kind = v.kindOf(d), n = v.next;
+    final late = v.daysLate > 0, quiet = late || v.lost || n == null;
+    final open = log.periods.lastOrNull?.end == null;
+    final say = d == t && log.notYetOn == t
+        ? l.cycleAskTomorrow
+        : switch (kind) {
+            CycleDayKind.fertile =>
+              d < t ? l.cycleFertileDay : l.cycleFertileDayAhead,
+            CycleDayKind.expected => d <= t
+                ? l.cycleUsuallyStarts
+                : open && d < n!.first
+                    ? l.cycleProbablyStill
+                    : l.cycleCouldStart,
+            _ => d <= t
+                ? l.cycleNoPeriodOnDay
+                : !quiet && d > n.last
+                    ? l.cycleTooFar
+                    : l.cycleNothingForDay,
+          };
+    return [
+      ..._head(c, _dayTitle(l, d), say),
+      ..._symptoms(c, l),
+      if (log.canExtend(d, t))
+        _Btn(d == t ? l.cycleExtendToday : l.cycleExtendDay,
+            () => _do(log.extendTo(d)))
+      else if (log.canStart(d, t))
+        _Btn(d == t ? l.cycleStartToday : l.cycleStartDay,
+            () => _do(log.start(d, v)),
+            fill: late && d == t),
+    ];
+  }
+
+  List<Widget> _symptoms(BuildContext c, AppLocalizations l) {
+    final v = view, last = v.log.periods.lastOrNull;
+    // None while late: they could read as a hint.
+    if (_sel > today ||
+        (v.daysLate > 0 || v.lost) && _sel > (last?.end ?? today)) {
+      return const [];
+    }
+    final p = P.of(c), on = record!.symptoms[_sel] ?? const <String>[];
+    final names = on.map((k) => cycleSymptomName(l, k)).join(', ');
+    return [
+      const SizedBox(height: S.x2),
+      _Line(
+        l.cycleSymptoms,
+        _symptomsOpen ? l.actionDone : (names.isEmpty ? l.nutritionAddAction : names),
+        link: _symptomsOpen || names.isEmpty,
+        onTap: () => setState(() => _symptomsOpen = !_symptomsOpen),
+      ),
+      if (_symptomsOpen)
+        Wrap(spacing: S.x2, runSpacing: S.x2, children: [
+          for (final k in kCycleSymptoms)
+            Semantics(
+              selected: on.contains(k),
+              child: Pressable(
+                onTap: () => _symptom(k),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: S.tap),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: S.x2),
+                  decoration: BoxDecoration(
+                      color: on.contains(k) ? p.ink : p.card2,
+                      borderRadius: R.rMd),
+                  child: Align(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(cycleSymptomName(l, k),
+                        style: F.cap.copyWith(
+                            color: on.contains(k) ? p.bg : p.ink2,
+                            fontWeight: FontWeight.w600)),
                   ),
                 ),
-                for (final v in [
-                  kPublishedCycleDays.low,
-                  kPublishedCycleDays.high,
-                ])
-                  Align(
-                    alignment: Alignment(0, 1 - 2 * axis.t(v)),
-                    child: Container(height: 1, color: p.ink3),
-                  ),
-              ],
+              ),
             ),
+        ]),
+    ];
+  }
+}
+
+String? _kindName(AppLocalizations l, CycleDayKind k, bool guess) =>
+    switch (k) {
+      CycleDayKind.none => null,
+      CycleDayKind.period => guess ? l.cycleProbablyPeriod : l.cyclePeriod,
+      CycleDayKind.expected => l.cycleExpectedPeriod,
+      CycleDayKind.fertile => l.cycleFertileKey,
+    };
+
+/// A day she confirmed is solid, a guessed one lighter, one still to come an
+/// outline. Every mark in the screen and in the key comes from here.
+Color _fillOf(P p, CycleDayKind k, bool guess) => switch (k) {
+      CycleDayKind.period => guess
+          ? Color.lerp(p.card, p.fill(C.red), .36)!
+          : p.fill(C.red),
+      CycleDayKind.fertile => p.wash(C.teal),
+      _ => Colors.transparent,
+    };
+
+/// The marks behind a month's numbers, joined along each week.
+class _Runs extends CustomPainter implements GuidePlot {
+  _Runs(this.p, this.cell, this.days);
+  final P p;
+  final double cell;
+  final List<(CycleDayKind, bool guess, double alpha)> days;
+
+  @override
+  Color get guideLineColor => C.red;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width / 7;
+    for (var i = 0; i < days.length;) {
+      final kind = days[i].$1;
+      var j = i + 1;
+      while (j % 7 != 0 && days[j].$1 == kind) {
+        j++;
+      }
+      if (kind != CycleDayKind.none) {
+        final top = (i ~/ 7) * cell;
+        final run = RRect.fromRectAndRadius(
+            Rect.fromLTRB((i % 7) * w + 3, top + 4, ((j - 1) % 7 + 1) * w - 3,
+                top + cell - 4),
+            const Radius.circular(18));
+        for (var k = i; k < j; k++) {
+          final (_, guess, alpha) = days[k];
+          canvas.save();
+          // Hard edges, or a seam shows where two days of a run meet.
+          canvas.clipRect(Rect.fromLTWH((k % 7) * w, top, w, cell),
+              doAntiAlias: false);
+          final outline = kind == CycleDayKind.expected;
+          final color = outline ? p.on(C.red) : _fillOf(p, kind, guess);
+          canvas.drawRRect(
+              outline ? run.deflate(.75) : run,
+              Paint()
+                ..color = color.withValues(alpha: color.a * alpha)
+                ..style = outline ? PaintingStyle.stroke : PaintingStyle.fill
+                ..strokeWidth = 1.5);
+          canvas.restore();
+        }
+      }
+      i = j;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Runs old) => true;
+}
+
+/// What the marks mean, only the ones on screen.
+class _Key extends StatelessWidget {
+  const _Key(this.kinds);
+  final List<(CycleDayKind, bool guess)> kinds;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c), l = cycleL10n(c);
+    return Wrap(spacing: S.x4, runSpacing: S.x1, children: [
+      for (final (k, guess) in kinds)
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 18,
+            height: 10,
+            margin: const EdgeInsets.only(right: 7),
+            decoration: _mark(p, k, guess),
           ),
-        ),
-        const SizedBox(height: S.x3),
-        // Non-dismissible, and deliberately not a card that can be closed.
-        Text(
-          l?.cycleLengthChangesReasons ??
-              'Cycle length changes for many reasons, such as thyroid, stress, weight, contraception or PCOS. A reason to ask a clinician, not an answer.',
-          style: F.over.copyWith(color: p.ink3, height: 1.5),
-        ),
-        const SizedBox(height: S.x3),
-        Pressable(
-          onTap: _app == null
-              ? null
-              : () => _app!.updateProfile({'cycle_length_review': false}),
-          child: Text(
-            l?.cycleHideLengths ?? 'Hide cycle lengths',
-            textAlign: TextAlign.center,
-            style: F.cap.copyWith(color: p.ink3),
+          Flexible(
+            child: Text(_kindName(l, k, guess) ?? '',
+                style: F.cap.copyWith(color: p.ink2)),
           ),
+        ]),
+    ]);
+  }
+}
+
+BoxDecoration _mark(P p, CycleDayKind k, [bool guess = false]) => BoxDecoration(
+      color: _fillOf(p, k, guess),
+      borderRadius: R.rPill,
+      border: switch (k) {
+        CycleDayKind.expected => Border.all(color: p.on(C.red), width: 1.5),
+        CycleDayKind.fertile => Border.all(color: p.on(C.teal)),
+        _ => null,
+      },
+    );
+
+class _Btn extends StatelessWidget {
+  const _Btn(this.label, this.onTap,
+      {super.key, this.fill = false, this.small = false, this.card = false});
+  final String label;
+  final VoidCallback onTap;
+  final bool fill, small, card;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Padding(
+      padding: EdgeInsets.only(top: card ? 0 : small ? S.x2 : S.x3),
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.all(S.x2),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+              color: fill ? p.fill(C.red) : card ? p.card : p.card2,
+              borderRadius: R.rMd,
+              boxShadow: card ? p.el(1) : null),
+          child: Text(label,
+              textAlign: TextAlign.center,
+              style: (small
+                      ? F.body.copyWith(fontWeight: FontWeight.w600)
+                      : F.head)
+                  .copyWith(color: fill ? p.inkOnFill : p.ink)),
         ),
-      ],
+      ),
     );
   }
 }
 
-/// Resting HR against cycle day, for the CURRENT cycle only.
-///
-/// WH-02 changed what `cycle_day` means: it is now counted off the start that
-/// actually preceded the row, and the row carries the `cycle_index` of that
-/// start. So an old cycle's day 4 is now a real day 4 and no longer excludes
-/// itself by being out of range — the current cycle is the LAST index, and
-/// that is what this filters on. `cycle_index` absent (older repo, fixtures)
-/// falls back to the range check, which is what the numbering used to mean.
-Widget _currentCycleChart(BuildContext c, CycleData d) {
-  final today = d.cycleDay;
-  final current = startDates(d).length - 1;
-  final byDay = <int, double>{};
-  for (final o in d.overlay) {
-    final cd = o['cycle_day'], v = o['resting_hr'], ci = o['cycle_index'];
-    if (cd is! num || v is! num) continue;
-    if (ci is num && ci.round() != current) continue;
-    if (cd < 1 || (today != null && cd > today)) continue;
-    byDay[cd.round()] = v.toDouble();
+/// Two answers side by side, one under the other at large text.
+class _Two extends StatelessWidget {
+  const _Two(this.a, this.b);
+  final Widget a, b;
+
+  @override
+  Widget build(BuildContext c) => bigText(c)
+      ? Column(children: [a, b])
+      : IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: a),
+          const SizedBox(width: S.x2),
+          Expanded(child: b),
+        ]));
+}
+
+/// A name and what is said about it, or a link to say it.
+class _Line extends StatelessWidget {
+  const _Line(this.name, this.value, {this.link = false, this.onTap});
+  final String name, value;
+  final bool link;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Pressable(
+      onTap: onTap,
+      child: Row(children: [
+        Text(name,
+            style: F.body.copyWith(color: p.ink, fontWeight: FontWeight.w600)),
+        const SizedBox(width: S.x4),
+        Expanded(
+          child: Text(value,
+              textAlign: TextAlign.end,
+              style: link
+                  ? F.cap.copyWith(
+                      color: p.on(C.blue), fontWeight: FontWeight.w600)
+                  : F.body.copyWith(color: p.ink2)),
+        ),
+      ]),
+    );
   }
-  // Indexed by cycle day, not compacted: a night the band was off is a HOLE in
-  // the line, and a compacted series would quietly join Day 4 to Day 9 as if
-  // they were adjacent.
-  final last = byDay.isEmpty
-      ? 0
-      : today ?? byDay.keys.reduce((a, b) => a > b ? a : b);
-  final vals = <double?>[for (var i = 1; i <= last; i++) byDay[i]];
-  final present = byDay.values.toList();
-  final axis = present.length < 3 ? null : AxisSpec.of(present);
-  final p = P.of(c);
-  final l = AppLocalizations.of(c);
-  return Surface(
-    child: ChartFrame(
-      title: l?.cycleRestingHeartRate ?? 'Resting heart rate',
-      unit: l?.cycleUnitBpm ?? 'bpm',
-      height: 120,
-      yAxis: axis,
-      xLabels: axis == null
-          ? const []
-          : [
-              l?.cycleDayOneLabel ?? 'Day 1',
-              l?.cycleDayNLabel(last) ?? 'Day $last',
-            ],
-      footnote: l?.cycleDescriptiveOnly ?? 'Descriptive only.',
-      empty: axis == null
-          ? NoData(
-              message:
-                  l?.cycleNotEnoughDerivedNights ??
-                  'Not enough scored nights this cycle yet',
-            )
-          : null,
-      series: vals,
-      child: axis == null
-          ? const SizedBox.shrink()
-          // No fill: a filled area under a heart-rate axis that starts at 52 is
-          // the truncated-axis form with the truncation hidden.
-          : CustomPaint(
-              size: Size.infinite,
-              painter: LineChart(
-                vals,
-                p.on(C.pink),
-                fill: false,
-                t: animate(c, 1),
-                axis: axis,
-              ),
-            ),
-    ),
-  );
 }
 
-/// WH-02 — what the drawn cycle-day medians are worth against her own noise.
-///
-/// The chart's whole visual claim is "this day differs from that one", and the
-/// only number that can back it is the minimal detectable change. So the swing
-/// across the drawn days is stated next to the MDC, in the metric's own units,
-/// and when the swing is the smaller of the two the sentence says so. Returns '' when there is no MDC to state — an unqualified
-/// claim is worse than a quiet one, but so is a fabricated threshold.
-String _mdcNote(
-  AppLocalizations? l,
-  Iterable<double> medians,
-  String unit,
-  double? noise,
-) {
-  if (noise == null || noise <= 0 || medians.isEmpty) return '';
-  final swing = medians.reduce(math.max) - medians.reduce(math.min);
-  final s = '${_dec(swing, 1)} $unit';
-  final n = '${_dec(noise, 1)} $unit';
-  return swing < noise
-      ? (l?.cycleMdcNoteInsideSpread(s, n) ??
-            ' Every day here is within your normal night-to-night swing: the biggest gap is $s, and $n is the smallest real change.')
-      : (l?.cycleMdcNoteVaries(n, s) ??
-            ' Your nights vary by $n on their own, so days closer together than '
-                'that are not separated. The biggest gap here is $s.');
+class _Disc extends StatelessWidget {
+  const _Disc(this.icon, this.ink, this.fill);
+  final IconData icon;
+  final Color ink, fill;
+
+  @override
+  Widget build(BuildContext c) => Container(
+        width: 56,
+        height: 56,
+        decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
+        child: Icon(icon, size: 26, color: ink),
+      );
 }
 
-/// A difference with its sign printed — "0.3" and "−0.3" are different findings
-/// and a bare number reads as the first one.
-String _signed(double z, int dp) => signed(z, _dec(z.abs(), dp));
+/// What applies to her, as four pictures.
+class CycleApplies extends StatefulWidget {
+  const CycleApplies({super.key, required this.mode, required this.onPick});
+  final CycleMode Function() mode;
+  final ValueChanged<CycleMode> onPick;
 
-String _dec(double v, int dp) => NumberFormat.decimalPatternDigits(
-  locale: LocaleController.displayLanguageCode,
-  decimalDigits: dp,
-).format(v);
+  @override
+  State<CycleApplies> createState() => _CycleAppliesState();
+}
 
-String _ymdOf(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-'
-    '${d.month.toString().padLeft(2, '0')}-'
-    '${d.day.toString().padLeft(2, '0')}';
+class _CycleAppliesState extends State<CycleApplies> {
+  @override
+  Widget build(BuildContext c) {
+    final l = cycleL10n(c);
+    Widget tile(CycleMode m, IconData icon, Color tint, String say,
+        List<CycleDayKind> shows,
+        {String sub = ''}) {
+      return _Tile(
+          name: cycleModeName(l, m),
+          sub: sub,
+          say: say,
+          icon: icon,
+          tint: tint,
+          shows: shows,
+          on: widget.mode() == m,
+          onTap: () {
+            widget.onPick(m);
+            setState(() {});
+          });
+    }
+
+    const period = CycleDayKind.period,
+        expected = CycleDayKind.expected,
+        fertile = CycleDayKind.fertile;
+    final tiles = [
+      tile(CycleMode.natural, LucideIcons.droplet, C.red, l.cycleShowsFertile,
+          const [period, fertile, expected]),
+      tile(CycleMode.hormonal, LucideIcons.pill, C.purple, l.cycleShowsBleed,
+          const [period, expected]),
+      tile(CycleMode.none, LucideIcons.pause, C.orange, l.cycleShowsNothing,
+          const [],
+          sub: l.cycleNoPeriodsWho),
+      tile(CycleMode.unsaid, LucideIcons.eyeOff, C.n500, l.cycleShowsPeriod,
+          const [period, expected]),
+    ];
+    return detailScaffold(c, l.cycleWhatAppliesToYou, [
+      const SizedBox(height: S.x2),
+      if (bigText(c))
+        for (final t in tiles) ...[t, const SizedBox(height: S.x3)]
+      else
+        for (var i = 0; i < 4; i += 2) ...[
+          IntrinsicHeight(
+            child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: tiles[i]),
+                  const SizedBox(width: S.x3),
+                  Expanded(child: tiles[i + 1]),
+                ]),
+          ),
+          const SizedBox(height: S.x3),
+        ],
+      const SizedBox(height: S.x1),
+      const _Key([(period, false), (expected, false), (fertile, false)]),
+    ]);
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.name,
+    required this.sub,
+    required this.say,
+    required this.icon,
+    required this.tint,
+    required this.shows,
+    required this.on,
+    required this.onTap,
+  });
+  final String name, sub, say;
+  final IconData icon;
+  final Color tint;
+  final List<CycleDayKind> shows;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c), ink = p.on(tint);
+    Widget part(CycleDayKind k, int flex) => Expanded(
+        flex: flex,
+        child: shows.contains(k)
+            ? Container(height: 12, decoration: _mark(p, k))
+            : const SizedBox.shrink());
+    return Semantics(
+      checked: on,
+      inMutuallyExclusiveGroup: true,
+      child: Pressable(
+        onTap: onTap,
+        semanticLabel: [name, if (sub.isNotEmpty) sub, say].join('. '),
+        child: ExcludeSemantics(
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 196),
+            padding: const EdgeInsets.all(S.x4),
+            foregroundDecoration: BoxDecoration(
+                borderRadius: R.rLg,
+                border: on ? Border.all(color: ink, width: 2) : null),
+            decoration: BoxDecoration(
+                color: p.card, borderRadius: R.rLg, boxShadow: p.el(1)),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              _Disc(icon, ink, p.wash(tint)),
+                              if (on)
+                                Container(
+                                  width: 24,
+                                  height: 24,
+                                  decoration: BoxDecoration(
+                                      color: ink, shape: BoxShape.circle),
+                                  child: Icon(LucideIcons.check,
+                                      size: 15, color: p.card),
+                                ),
+                            ]),
+                        const SizedBox(height: 14),
+                        Text(name,
+                            style: F.body.copyWith(
+                                color: p.ink, fontWeight: FontWeight.w600)),
+                        if (sub.isNotEmpty)
+                          Text(sub, style: F.cap.copyWith(color: p.ink2)),
+                        const SizedBox(height: 14),
+                      ]),
+                  Container(
+                    height: 12,
+                    decoration: BoxDecoration(
+                        color: p.card2, borderRadius: R.rPill),
+                    child: Row(children: [
+                      part(CycleDayKind.period, 20),
+                      const Spacer(flex: 14),
+                      part(CycleDayKind.fertile, 30),
+                      const Spacer(flex: 16),
+                      part(CycleDayKind.expected, 20),
+                    ]),
+                  ),
+                ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+bool _fits(BuildContext c, AppLocalizations l, String bleeding, double room) {
+  final tp = TextPainter(
+    text: TextSpan(
+        text: cycleBleedingName(l, bleeding),
+        style: DefaultTextStyle.of(c)
+            .style
+            .merge(F.cap.copyWith(fontWeight: FontWeight.w600))),
+    textDirection: TextDirection.ltr,
+    textScaler: MediaQuery.textScalerOf(c),
+  )..layout();
+  final fits = tp.width <= room;
+  tp.dispose();
+  return fits;
+}

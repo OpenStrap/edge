@@ -336,8 +336,12 @@ const kCsvExportSets = <CsvExportSet>[
     title: 'Cycle log',
     // `note` is the marker's, `symptom_note` the symptom entry's: merged into
     // one cell, a date with both lost one of them on the way back in.
-    columns: ['date', 'kind', 'note', 'symptoms', 'symptom_note'],
+    columns: [
+      'date', 'kind', 'note', 'symptoms', 'symptom_note', //
+      'period_end', 'after_gap', 'bleeding',
+    ],
     olderColumns: [
+      ['date', 'kind', 'note', 'symptoms', 'symptom_note'],
       ['date', 'kind', 'note', 'symptoms'],
     ],
     // DRIVEN OFF BOTH TABLES. cycle_log's `date` PK is a period-START marker
@@ -350,7 +354,10 @@ const kCsvExportSets = <CsvExportSet>[
              COALESCE(c.kind, '') AS kind,
              COALESCE(c.note, '') AS note,
              COALESCE(s.symptoms_json, '') AS symptoms,
-             COALESCE(s.note, '') AS symptom_note
+             COALESCE(s.note, '') AS symptom_note,
+             COALESCE(c.end_date, '') AS period_end,
+             COALESCE(c.after_gap, '') AS after_gap,
+             COALESCE(s.bleeding, '') AS bleeding
       FROM (SELECT date FROM cycle_log UNION SELECT date FROM cycle_symptom) d
       LEFT JOIN cycle_log c ON c.date = d.date
       LEFT JOIN cycle_symptom s ON s.date = d.date

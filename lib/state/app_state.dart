@@ -63,6 +63,7 @@ import '../ble/pebble_link.dart' show PebbleLink;
 import '../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../ble/ultrahuman_link.dart' show UltrahumanLink;
 import '../cloud/companion_client.dart';
+import '../compute/accepted_naps.dart' show coversHalfOfNap;
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
@@ -118,6 +119,7 @@ import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/activity/favorites.dart' show FavoriteActivities;
 import '../ui2/activity/tiles.dart' show clearTileCache;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
+import '../data/activity_store.dart' show ActivityStore;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
 import '../data/storage_operation.dart' show withStorageOperation;
@@ -164,7 +166,7 @@ import '../notify/tap_router.dart';
 import '../notify/focus_timer.dart';
 import '../notify/water_buzzer.dart';
 import '../sync/background_sync.dart'
-    show checkSyncStaleness, loadPersistedAlarms;
+    show checkSyncStaleness, loadPersistedAlarms, syncPairedWearables;
 import '../sync/band_ownership.dart';
 import '../sync/high_freq_wake_window.dart';
 import '../sync/ios_bg_task.dart';
@@ -176,6 +178,7 @@ import '../sync/sync_policy.dart'
     show
         BandPromptPolicy,
         BandPromptRequest,
+        WearableOpenSync,
         recordTimestampUntrusted;
 import '../sync/update_service.dart';
 import '../telemetry/telemetry_service.dart';
@@ -624,6 +627,9 @@ class AppState extends ChangeNotifier {
   String? _wearableAdapter;
   String? get wearableAdapter => _wearableAdapter;
 
+  /// Its device id, so one ring replacing another of the same make is seen.
+  String? _wearableId;
+
   /// Bumped by every [refreshWearableSource] and by a reset, so only the
   /// newest read may write [_wearableSource].
   int _wearableSourceSeq = 0;
@@ -641,10 +647,46 @@ class AppState extends ChangeNotifier {
     final adapter = (handle ?? '').isEmpty ? null : active?.$2;
     final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
+    final id = on ? active?.$1 : null;
+    final other = on && id != _wearableId;
+    _wearableId = id;
+    // Read at launch, or just paired: neither has synced it yet, and the
+    // floor is about the device before it.
+    if (other) {
+      _wearableOpenSyncAt = null;
+      unawaited(Future(syncWearableOnOpen));
+    }
     if (on == _wearableSource && adapter == _wearableAdapter) return;
     _wearableSource = on;
     _wearableAdapter = adapter;
     if (!_disposed) notifyListeners();
+  }
+
+  DateTime? _wearableOpenSyncAt;
+
+  /// Sync the paired wearable because the app was opened (or it was just
+  /// paired). Without this only a pull on Home, its Sync button or a
+  /// background wake ever did, so a ring's night was missing until asked for.
+  ///
+  /// Wearable-only installs: with a band, its own session drains on opening
+  /// and the wearables follow in the background wakes. Quiet on failure: the
+  /// user asked for nothing, and the Sync button says what went wrong.
+  Future<void> syncWearableOnOpen({
+    Future<void> Function() sync = syncPairedWearables,
+    DateTime Function() clock = DateTime.now,
+  }) async {
+    if (_disposed || _resetting) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return; // headless or behind another app; opening it calls this again
+    }
+    if (isPaired || !_wearableSource) return;
+    if (!WearableOpenSync.due(clock(), _wearableOpenSyncAt)) return;
+    _wearableOpenSyncAt = clock();
+    try {
+      await sync();
+    } catch (e) {
+      _log('[wearable] sync on open failed: $e');
+    }
   }
 
   /// Sensors paired ALONGSIDE the primary band — a chest strap, a ring.
@@ -735,6 +777,7 @@ class AppState extends ChangeNotifier {
     healthSyncEnabled = prefs.getBool(_kHealthSync) ?? false;
     phoneStepsEnabled = prefs.getBool(_kPhoneSteps) ?? false;
     sleepHmmStagesEnabled = prefs.getBool(kSleepHmmStagesPref) ?? false;
+    sleepStagesV2Enabled = prefs.getBool(kSleepStagesV2Pref) ?? false;
     countRepsEnabled = prefs.getBool(_kCountReps) ?? false;
     // Pull early without delaying launch. syncPhoneSteps queues a fresh light
     // derive AFTER the sensor rows land, including when an earlier band pass
@@ -1150,6 +1193,9 @@ class AppState extends ChangeNotifier {
   /// window with the HMM classifier (it reads the pref itself on every pass).
   bool sleepHmmStagesEnabled = false;
 
+  /// Default off: light / deep / REM from the newer split.
+  bool sleepStagesV2Enabled = false;
+
   /// EXPERIMENTAL, default off: count reps from the band in strength sessions.
   bool countRepsEnabled = false;
 
@@ -1169,35 +1215,91 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// Toggle the experimental HMM sleep staging. The field moves only once the
-  /// pref write is accepted, since the engine reads the pref: a failed write
-  /// leaves the switch showing what the engine will actually use. Then every
-  /// day still on disk is re-derived, so the switch shows up on recent nights
-  /// rather than only on the next one.
-  Future<bool> setSleepHmmStages(bool on) async {
-    bool saved;
+  /// Toggle the experimental HMM sleep staging.
+  Future<bool> setSleepHmmStages(bool on) =>
+      _setSleepStaging(kSleepHmmStagesPref, on);
+
+  /// Toggle the newer light / deep / REM split.
+  Future<bool> setSleepStagesV2(bool on) =>
+      _setSleepStaging(kSleepStagesV2Pref, on);
+
+  /// Whether the switch is on, and nothing about the nights.
+  void _recordSleepStagesV2(String from) {
+    if (!telemetryConsent) return;
+    TelemetryService.instance.record(
+        kind: 'event',
+        message: 'sleep_stages_v2',
+        context: {'on': sleepStagesV2Enabled ? 1 : 0, 'from': from});
+  }
+
+  Future<void> _stagingWrites = Future.value();
+
+  /// One tap at a time, so two quick ones cannot both end up on.
+  Future<bool> _setSleepStaging(String stager, bool on) {
+    final done = _stagingWrites.then((_) => _writeSleepStaging(stager, on));
+    _stagingWrites = done;
+    return done;
+  }
+
+  /// One stager at a time. The fields move only once the pref writes are
+  /// accepted, since the engine reads the prefs: a failed write leaves the
+  /// switches showing what the engine will actually use. Then every day still
+  /// on disk is re-derived, so the change shows up on recent nights rather than
+  /// only on the next one.
+  Future<bool> _writeSleepStaging(String stager, bool on) async {
+    final hmm = stager == kSleepHmmStagesPref;
+    // The other one goes off first: a failure between the two leaves neither.
+    final writes = [
+      if (on && (hmm ? sleepStagesV2Enabled : sleepHmmStagesEnabled))
+        (hmm ? kSleepStagesV2Pref : kSleepHmmStagesPref, false),
+      (stager, on),
+    ];
+    var changed = false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      saved = await prefs.setBool(kSleepHmmStagesPref, on);
+      // Cleared before the write, so an app killed mid re-derive still owes the
+      // nights a rescan, even when the switch is back where it started.
+      try {
+        await LocalDb.deleteCursor('baseline_sig');
+      } catch (e) {
+        _log('[settings] rescan not queued: $e');
+      }
+      for (final (key, value) in writes) {
+        if (!await prefs.setBool(key, value)) {
+          _log('[settings] $key not saved');
+          return false;
+        }
+        changed = true;
+        if (key == kSleepHmmStagesPref) {
+          sleepHmmStagesEnabled = value;
+        } else {
+          sleepStagesV2Enabled = value;
+          _recordSleepStagesV2('switch');
+        }
+      }
+      return true;
     } catch (e) {
-      _log('[settings] sleep HMM switch not saved: $e');
-      saved = false;
+      _log('[settings] sleep staging switch not saved: $e');
+      return false;
+    } finally {
+      notifyListeners();
+      // Also when only the first write went through: that one counts.
+      if (changed) _restageStoredNights();
     }
-    if (!saved) return false;
-    sleepHmmStagesEnabled = on;
-    notifyListeners();
+  }
+
+  void _restageStoredNights() {
     // run(force: true) skips finalized nights; rederiveDays does not.
     unawaited(() async {
       try {
         if (!await rederiveDays(await substrateDays())) {
-          _log('[settings] sleep HMM re-derive failed; finalized nights keep '
-              'their old stager until Re-analyze data');
+          _log('[settings] sleep staging re-derive failed; finalized nights '
+              'keep their old stager until Re-analyze data');
         }
       } catch (e) {
-        _log('[settings] sleep HMM re-derive failed: $e');
+        _log('[settings] sleep staging re-derive failed: $e');
       }
     }());
-    return true;
   }
 
   /// "Apple Health" (iOS) or "Health Connect" (Android).
@@ -1684,6 +1786,7 @@ class AppState extends ChangeNotifier {
       notifyListeners(); // reflect loaded consent flags in the UI
 
       await t.load();
+      if (sleepStagesV2Enabled) _recordSleepStagesV2('open');
       if (telemetryConsent) unawaited(t.flush()); // ship last session's records
 
       // Learn the live Terms version — best-effort, and ONLY for an install
@@ -2271,6 +2374,7 @@ class AppState extends ChangeNotifier {
       telemetryConsent = false;
       healthShareConsent = false;
       sleepHmmStagesEnabled = false;
+      sleepStagesV2Enabled = false;
       countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one
@@ -2510,6 +2614,7 @@ class AppState extends ChangeNotifier {
       // a wiped install out of the welcome screen until the next refresh.
       _wearableSource = false;
       _wearableAdapter = null;
+      _wearableId = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
       // The sensor rows went with the wipe, which fires no row event. Left
       // here, a deleted ring refused the next wearable's pairing.
@@ -2669,15 +2774,22 @@ class AppState extends ChangeNotifier {
   /// NOTHING — cycle entries already logged stay on disk and come back intact
   /// if it is switched on again.
   static const String _kCycleTracking = 'cycle_tracking_enabled';
+  /// `track_cycle` is the Cycle page's own old switch: off there stays off.
   bool get cycleTrackingEnabled =>
-      cycleTrackingChoice ?? '${user?['sex'] ?? ''}'.toLowerCase() == 'f';
+      (cycleTrackingChoice ??
+          '${user?['sex'] ?? ''}'.toLowerCase() == 'f') &&
+      user?['track_cycle'] != false;
 
   /// The explicit choice, or null when none was ever made.
   bool? get cycleTrackingChoice => Prefs.getBoolOrNull(_kCycleTracking);
 
   Future<void> setCycleTrackingEnabled(bool on) async {
     Prefs.setBool(_kCycleTracking, on);
+    if (on && user?['track_cycle'] == false) {
+      await updateProfile({'track_cycle': true});
+    }
     notifyListeners();
+    bumpInsights(); // screens kept alive drop, or pick up, what it gates
   }
 
   /// Whether this install checks for updates. Only meaningful on a sideload
@@ -4297,7 +4409,8 @@ class AppState extends ChangeNotifier {
     // Under the nap lock, like the live tap: an hour counts as a nap or as the
     // night, never both.
     await HealthNapExporter.shared.synchronized(() async {
-      if (await _overlapsNap(onsetSec, offsetSec)) {
+      if (await _overlapsNap(onsetSec, offsetSec,
+          correctingNight: true)) {
         throw SleepCorrectionUnavailable(date, napOverlap: true);
       }
       await _storeSleepOverride(date, onsetSec, offsetSec,
@@ -4454,17 +4567,25 @@ class AppState extends ChangeNotifier {
       n['source'] == 'manual' || n['source'] == 'confirmed';
 
   /// Whether a kept nap on any day the stretch touches covers part of it.
-  Future<bool> _overlapsNap(int startSec, int endSec) async {
+  Future<bool> _overlapsNap(int startSec, int endSec,
+      {bool correctingNight = false}) async {
     for (final day in {
       for (final t in [startSec, endSec])
         dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000)),
     }) {
       for (final n in await LocalDb.napEdits(day)) {
-        if (_isKeptNap(n) &&
-            (n['start_ts'] as num) < endSec &&
-            (n['end_ts'] as num) > startSec) {
-          return true;
+        if (!_isKeptNap(n)) continue;
+        final start = n['start_ts'] as int, end = n['end_ts'] as int;
+        if (start >= endSec || end <= startSec) continue;
+        // The proposed night will absorb this automatic nap (#1496). Keep
+        // its row so it can reappear if the night is later shortened.
+        if (correctingNight &&
+            n['source'] == 'confirmed' &&
+            ActivityStore.snapshotOf(n['payload_json'])?['auto_logged'] == true &&
+            coversHalfOfNap(start, end, startSec, endSec)) {
+          continue;
         }
+        return true;
       }
     }
     return false;

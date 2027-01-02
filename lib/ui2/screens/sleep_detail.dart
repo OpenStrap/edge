@@ -699,7 +699,9 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     observation: (repo, day) async =>
         Prefs.getString(kRoughNightDismissed, '') == day
             ? null
-            : loadRoughNight(repo, day, c: context),
+            : loadRoughNight(repo, day,
+                c: context,
+                cycle: context.read<AppState?>()?.cycleTrackingEnabled ?? false),
     day: widget.day,
     handed: widget.data,
   )..addListener(_nightChanged);

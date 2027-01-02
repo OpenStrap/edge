@@ -278,10 +278,14 @@ void main() {
           tstSec: 6 * 3600,
           readiness: 30);
       await seedFreshness(recoveryState: 'provisional');
+      Future<Object?> plannerGoal() async =>
+          (await LocalRepositoryImpl(getProfileMap: () => const {}).getStrainPlanner(todayLabel()))['strain_goal'];
       expect((await today())['coach'], isNull);
+      expect(await plannerGoal(), isNull);
 
       await seedFreshness(recoveryState: 'final');
       expect((await today())['coach'], isNotNull);
+      expect(await plannerGoal(), isNotNull);
     });
 
     test('a settled night serves no provisional vitals', () async {
