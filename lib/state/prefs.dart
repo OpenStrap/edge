@@ -233,6 +233,9 @@ class Prefs {
   /// before this shipped. Advanced on every launch so the sheet is one-time.
   static const String whatsNewSeenVersion = 'ui.whats_new_seen_version';
 
+  /// Local day label (YYYY-MM-DD) on which the "How was yesterday?" prompt was
+  /// last shown, so it appears at most once a day. Empty until first shown.
+  static const String dailyLogPromptShownOn = 'ui.daily_log_prompt_shown_on';
   /// The finished year whose wrap was watched, so its card leaves Home.
   static const String yearWrapWatched = 'ui.year_wrap_watched';
 }

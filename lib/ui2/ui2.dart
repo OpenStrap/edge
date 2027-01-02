@@ -9,6 +9,7 @@ export 'app_shell.dart';
 export 'baseline_gauge.dart';
 export 'charts.dart';
 export 'community_links.dart';
+export 'daily_log_prompt.dart';
 export 'discard_dialog.dart';
 export 'grammar.dart';
 export 'live_hr.dart';

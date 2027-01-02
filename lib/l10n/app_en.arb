@@ -20412,6 +20412,30 @@
   "@streakDaysCount": {"description": "A number of days with its unit, for example 1 day or 12 days. Used for the best streak.", "placeholders": {"n": {"type": "int"}}},
   "streakTopTier": "Top tier",
   "@streakTopTier": {"description": "Share card line when the top tier is held."},
+  "settingsDailyLogPromptTitle": "Ask about yesterday",
+  "@settingsDailyLogPromptTitle": {
+    "description": "Settings row title for the opt-in in-app prompt to log yesterday"
+  },
+  "settingsDailyLogPromptSub": "The first time you open the app each day, offer to log yesterday. In the app, not a notification. Skipped if yesterday is already written",
+  "@settingsDailyLogPromptSub": {
+    "description": "Settings row subtitle for the opt-in in-app prompt to log yesterday"
+  },
+  "dailyLogPromptTitle": "How was yesterday?",
+  "@dailyLogPromptTitle": {
+    "description": "Title of the opt-in in-app sheet offering to log yesterday"
+  },
+  "dailyLogPromptBody": "Mood, caffeine, water — a minute while you still remember it.",
+  "@dailyLogPromptBody": {
+    "description": "Body of the sheet offering to log yesterday"
+  },
+  "dailyLogPromptLog": "Log yesterday",
+  "@dailyLogPromptLog": {
+    "description": "Button that opens the journal on yesterday"
+  },
+  "dailyLogPromptNotToday": "Not today",
+  "@dailyLogPromptNotToday": {
+    "description": "Button that dismisses the sheet until tomorrow"
+  },
   "sleepLiveReplaceTitle": "Replace this day’s sleep?",
   "@sleepLiveReplaceTitle": {"description": "Title of the question asked when the wake tap would overwrite a night the day already has."},
   "sleepLiveReplaceBody": "This day already has sleep at {saved}. Saving {tapped} replaces it. To add a nap, use Naps.",

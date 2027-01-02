@@ -17737,6 +17737,20 @@ class LocalDb {
     return db.query('journal', orderBy: 'date DESC');
   }
 
+  /// Whether [date] has a written journal entry: a note or at least one tag.
+  /// An empty row (saved then cleared) does not count.
+  static Future<bool> journalHasEntry(String date) async {
+    final db = await instance;
+    final rows = await db.query(
+      'journal',
+      columns: ['date'],
+      where: "date = ? AND (note != '' OR tags_json != '[]')",
+      whereArgs: [date],
+      limit: 1,
+    );
+    return rows.isNotEmpty;
+  }
+
   /// Replace one day's numeric journal fields.
   ///
   /// The map IS the day: a field that is absent from [fields] is DELETED for
