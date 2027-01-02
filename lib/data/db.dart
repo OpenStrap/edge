@@ -70,6 +70,7 @@ import '../sync/sync_policy.dart' show maxDataEdgeSec;
 import 'hyrox_store.dart';
 import 'triathlon_store.dart';
 import 'med_store.dart';
+import 'gen4_touch_state.dart';
 import 'models.dart';
 import 'nutrition_store.dart';
 import 'observation.dart';
@@ -2143,6 +2144,10 @@ class LocalDb {
       // See Sample.bandSleepState for the evidence that it varies and means
       // what it says.
       'band_sleep_state': 'INTEGER',
+      // The WHOOP 4 touch sensor's own state: 0 not touching, 1 touching,
+      // 2 undecided (gen4TouchStateCode). NULL is unknown, on older rows too.
+      // Not a wear decision, and read by nothing: see Sample.touchState.
+      'touch_state': 'INTEGER',
       // A wearable's OWN RMSSD (ms) and breathing-rate (breaths/min)
       // readings, as raw timestamped samples ([NeutralSample.deviceRmssdMs]).
       // Policy exception PE-1: read ONLY by device_night_samples.dart, for an
@@ -8768,6 +8773,7 @@ class LocalDb {
             // as the live drain's sampleFromGen4Historical, which this
             // duplicates because lib/data must not depend on lib/ble.
             bandSleepState: v24?.activityState.index,
+            touchState: gen4TouchStateCode(bytes),
           );
         }
       } catch (_) {}
@@ -8903,6 +8909,8 @@ class LocalDb {
       // named on the mid-ladder replay: the column does not exist yet there,
       // and the later rebuilds copy an explicit column list that omits it.
       if (!preDeviceKey) 'skin_temp_cand': ?decoded.skinTempCand,
+      // Left off the mid-ladder replay for the same reason.
+      if (!preDeviceKey) 'touch_state': ?decoded.touchState,
       // Which strap measured this second. Stamped from the live link; unknown
       // provenance is NULL, never a guess. See _ensureDeviceFamilyColumns.
       //

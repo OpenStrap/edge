@@ -161,6 +161,17 @@ class Sample {
   /// (analytics `band_offset.dart`) — never to create, extend or stage one.
   final int? bandSleepState;
 
+  /// The capacitive touch sensor's own verdict for this second, gen4 v24 only
+  /// (inner[14]): 0 not touching, 1 touching, 2 undecided. Null is UNKNOWN, on
+  /// every other record and on rows written before the column existed: never
+  /// read it as 0.
+  ///
+  /// NOT A WEAR DECISION. The band decides wear optically (events 9 / 10), and
+  /// the two disagree at length in both directions: see protocol's
+  /// `V24Contact`. Stored so that can be studied; nothing reads it, and no
+  /// score may until it has been checked against labelled wear.
+  final int? touchState;
+
   /// The gen5 v18 SpO2 candidate byte (protocol `spo2CandidateRaw`,
   /// inner[74]) — GEN5/MG ONLY, raw and unvalidated.
   ///
@@ -198,6 +209,7 @@ class Sample {
     this.dynAccelG,
     this.tsSubsec,
     this.bandSleepState,
+    this.touchState,
     this.spo2CandidateRaw,
   });
 
@@ -231,6 +243,7 @@ class Sample {
     dynAccelG: dynAccelG,
     tsSubsec: tsSubsec,
     bandSleepState: bandSleepState,
+    touchState: touchState,
     spo2CandidateRaw: spo2CandidateRaw,
   );
 
@@ -278,6 +291,7 @@ class Sample {
       dynAccelG: (m['dyn_accel_g'] as num?)?.toDouble(),
       tsSubsec: (m['ts_subsec'] as num?)?.toInt(),
       bandSleepState: (m['band_sleep_state'] as num?)?.toInt(),
+      touchState: (m['touch_state'] as num?)?.toInt(),
     );
   }
 }
