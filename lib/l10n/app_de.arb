@@ -1,5 +1,30 @@
 {
   "@@locale": "de",
+  "plannerWaiting": "Die Schätzungen erscheinen, sobald der heutige Strain berechnet ist.",
+  "plannerCalculating": "Der heutige Strain wird noch berechnet. Die Zeitangaben aktualisieren sich automatisch.",
+  "plannerReadError": "Der heutige Strain konnte nicht geladen werden.",
+  "plannerZonesMissing": "In der heutigen Analyse fehlen die Herzfrequenzzonen.",
+  "plannerRebuild": "Der heutige Wert liegt vor, aber die Berechnungsdaten fehlen. Sie lassen sich hier neu erstellen: Profil → Analysen → Alles neu analysieren.",
+  "plannerMismatch": "Der heutige Wert stimmt nicht mit den Berechnungsdaten überein. Eine erneute Synchronisierung kann helfen.",
+  "plannerTime": "Die letzte Messung liegt außerhalb des heutigen Zeitraums. Die Schätzungen erscheinen mit der nächsten aktuellen Messung.",
+  "plannerTarget": "Strain-Ziel",
+  "plannerAsOf": "Messwerte bis {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Dein üblicher Puls in ruhigen Phasen wird noch ermittelt.",
+  "plannerStale": "Zum Einbeziehen neuer Aktivitäten synchronisieren.",
+  "plannerCoach": "Coach",
+  "plannerReset": "Coach-Ziel übernehmen",
+  "plannerSet": "Mit einem Ziel lässt sich die Trainingszeit schätzen.",
+  "plannerChoose": "Geschätzte Zeit bis zum Ziel",
+  "plannerLate": "Heute nicht mehr erreichbar",
+  "plannerFlat": "Kein zusätzlicher Strain",
+  "plannerNote": "Die Schätzungen gehen von einer konstanten Herzfrequenz aus und berücksichtigen keine weiteren Aktivitäten.",
   "profileTitle": "Profil",
   "profileMyDevices": "Meine Geräte",
   "profileLanguage": "Sprache",
@@ -3439,6 +3464,7 @@
   "notifRecoveryReadyBody": "Erholung {score}.",
   "notifRecoveryReadySleptBody": "Erholung {score}, geschlafen {hours} h {minutes} min.",
   "notifStepGoalBody": "Du hast etwa {steps} Schritte erreicht – mindestens dein Ziel von {goal}.",
+  "notifWearableLowBatteryBody": "{name} ist bei {percent} %. Bald aufladen.",
   "notifLowBatteryBody": "Dein Band ist bei {percent} %. Lade es bald auf.",
   "profileImplausibleFields": "Bitte {fields} prüfen: außerhalb des gültigen Bereichs, daher wurde nichts gespeichert.",
   "notifBatteryForecastBeforeWakeBody": "Bei {rate} %/h ist der Akku gegen {time} leer – bevor du aufwachst. Lade ihn jetzt, damit die Nacht aufgezeichnet wird.",
@@ -3771,6 +3797,14 @@
   },
   "guideTapOneOf": "eins antippen",
   "guideExpandAccordion": "{title} aufklappen",
+  "settingsSleepStagesV2Title": "Neue Schlafphasen",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "Experimentell. Teilt Leicht-, Tief- und REM-Schlaf neu ein.",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "Experimentelles Schlaf-Staging (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."

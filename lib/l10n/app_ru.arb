@@ -1,5 +1,30 @@
 {
   "@@locale": "ru",
+  "plannerWaiting": "Оценки появятся после расчёта нагрузки за сегодня.",
+  "plannerCalculating": "Нагрузка за сегодня ещё рассчитывается. Оценки времени обновятся автоматически.",
+  "plannerReadError": "Не удалось загрузить нагрузку за сегодня.",
+  "plannerZonesMissing": "В сегодняшнем анализе нет пульсовых зон.",
+  "plannerRebuild": "Оценка за сегодня доступна, но не хватает данных расчёта. Их можно восстановить в разделе «Профиль → Аналитика → Пересчитать всё».",
+  "plannerMismatch": "Оценка за сегодня не соответствует данным расчёта. Может помочь повторная синхронизация.",
+  "plannerTime": "Последнее измерение выходит за пределы текущего дня. Оценки появятся после получения актуальных данных.",
+  "plannerTarget": "Цель по нагрузке",
+  "plannerAsOf": "По данным до {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Пока определяем ваш обычный пульс в спокойные периоды.",
+  "plannerStale": "Синхронизируйте данные, чтобы учесть недавнюю активность.",
+  "plannerCoach": "Тренер",
+  "plannerReset": "Использовать цель тренера",
+  "plannerSet": "Чтобы оценить время тренировки, нужна цель.",
+  "plannerChoose": "Примерное время до цели",
+  "plannerLate": "После полуночи",
+  "plannerFlat": "Без роста нагрузки",
+  "plannerNote": "Расчёт предполагает постоянный пульс и не учитывает другую активность.",
   "profileTitle": "Профиль",
   "profileMyDevices": "Мои устройства",
   "profileLanguage": "Язык",
@@ -7542,6 +7567,17 @@
       }
     }
   },
+  "notifWearableLowBatteryBody": "{name}: заряд {percent}%. Скоро потребуется зарядка.",
+  "@notifWearableLowBatteryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "notifLowBatteryBody": "Заряд браслета {percent}%. Скоро зарядите его.",
   "@notifLowBatteryBody": {
     "placeholders": {
@@ -8104,6 +8140,14 @@
     }
   },
   "guideExpandAccordion": "Развернуть {title}",
+  "settingsSleepStagesV2Title": "Новые фазы сна",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "Экспериментально. По-новому делит сон на лёгкий, глубокий и REM.",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "Экспериментальное определение стадий сна (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."

@@ -483,6 +483,11 @@ class DayBundleInput {
   /// shipped heuristic stays the source of truth until the HMM is validated.
   final bool useHmmStages;
 
+  /// Opt in, default off: sort the asleep seconds into light / deep / REM with
+  /// `sleepStagesV2`. Awake and unobserved seconds stay as they were. Wins over
+  /// [useHmmStages] when both are set.
+  final bool useStagesV2;
+
   const DayBundleInput({
     required this.date,
     required this.dayTsSec,
@@ -522,6 +527,7 @@ class DayBundleInput {
     this.sleepSource = 'auto',
     this.stepSpans = const [],
     this.useHmmStages = false,
+    this.useStagesV2 = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -563,6 +569,7 @@ class DayBundleInput {
     'device_family': deviceFamily,
     'sleep_source': sleepSource,
     'use_hmm_stages': useHmmStages,
+    if (useStagesV2) 'use_stages_v2': true,
   };
 
   static DayBundleInput fromJson(Map<String, dynamic> m) {
@@ -628,6 +635,7 @@ class DayBundleInput {
       deviceFamily: m['device_family'] as String?,
       sleepSource: m['sleep_source'] as String? ?? 'auto',
       useHmmStages: m['use_hmm_stages'] as bool? ?? false,
+      useStagesV2: m['use_stages_v2'] == true,
       stepSpans: [
         for (final r in (m['step_spans'] as List? ?? const []))
           [for (final v in (r as List)) (v as num).toInt()],
@@ -644,7 +652,7 @@ class DayBundleInput {
   /// efficiency. Figures `segmentSleep` derives that edge does not recompute
   /// here are dropped rather than left describing the old labels. Null when
   /// the labels hold no sleep at all: the caller keeps the original night.
-  DayBundleInput? withHypnoStages(List<String> stages, {bool atypical = false, double? enmoMedian}) {
+  DayBundleInput? withHypnoStages(List<String> stages, {bool atypical = false, double? enmoMedian, String source = 'hmm'}) {
     var light = 0, deep = 0, rem = 0, wake = 0, unobserved = 0;
     var firstSleep = -1, lastSleep = -1;
     for (var i = 0; i < stages.length; i++) {
@@ -675,11 +683,15 @@ class DayBundleInput {
     }
     final observedSec = stages.length - unobserved;
     final json = {...sleepJson}
-      ..remove('sustained_awakenings')
-      ..remove('longest_sleep_run_sec')
       ..remove('light_range_sec')
       ..remove('deep_range_sec')
       ..remove('rem_range_sec');
+    // v2 never moves a wake second, so these two still describe the night.
+    if (source != 'v2') {
+      json
+        ..remove('sustained_awakenings')
+        ..remove('longest_sleep_run_sec');
+    }
     json
       ..['tst_sec'] = tst
       ..['waso_sec'] = waso
@@ -689,7 +701,7 @@ class DayBundleInput {
       ..['rem_sec'] = rem
       ..['wake_sec'] = wake
       ..['efficiency_pct'] = observedSec > 0 ? 100.0 * tst / observedSec : null
-      ..['stager_source'] = 'hmm'
+      ..['stager_source'] = source
       // Multi-night calibration flag: tonight's baseline deviated >2 robust z
       // from the user's long-term baseline (illness, alcohol, travel...) —
       // the staging is still published, but consumers can treat it as lower
@@ -740,6 +752,7 @@ class DayBundleInput {
     deviceFamily: deviceFamily,
     sleepSource: sleepSource,
     useHmmStages: useHmmStages,
+    useStagesV2: useStagesV2,
   );
   }
 }
@@ -778,7 +791,20 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // not watch stays unobserved. The night's accounting is then recomputed
   // from the final labels and the night is tagged `stager_source: hmm`.
   var stagingProvenance = const <String, Object>{};
-  if (d.useHmmStages && d.hypnoStages.isNotEmpty) {
+  if (d.useStagesV2 &&
+      d.hypnoStages.isNotEmpty &&
+      // A device's own stages are its answer, not ours to re-sort.
+      d.sleepSource != 'vendor_staged') {
+    final labels = _stagesV2(d);
+    final replaced =
+        labels == null ? null : d.withHypnoStages(labels, source: 'v2');
+    stagingProvenance = {
+      'staging_method': 'v2',
+      'staging_effective_method': replaced == null ? 'cardio' : 'v2',
+      if (replaced == null) 'staging_fallback': 'v2_unavailable',
+    };
+    d = replaced ?? d;
+  } else if (d.useHmmStages && !d.useStagesV2 && d.hypnoStages.isNotEmpty) {
     final observedSec = d.hypnoStages.where((s) =>
         s == 'light' || s == 'nrem' || s == 'deep' || s == 'rem' ||
         s == 'wake').length;
@@ -1757,6 +1783,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     ...stagingProvenance,
     // Present only when the experimental re-staging labelled this night (PR
     // #628), so a night of the shipped stager is stored exactly as before.
+    if (d.sleepJson['stager_source'] == 'v2') 'stager_source': 'v2',
     if (d.sleepJson['stager_source'] == 'hmm') ...{
       'stager_source': 'hmm',
       // Forward the atypical-night (outlier) flag alongside, so the persisted
@@ -2093,6 +2120,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // strap — and `decoded_onehz` is pruned at `rawRetentionDays`, so the
     // derived day is the only place that provenance survives a quiet week.
     'device_family': d.deviceFamily,
+    // Keep fractional thresholds until the final scorer prices whole bpm.
+    if (zoneSet != null)
+      'planner_edges': [for (final z in zoneSet.zones) z.lower],
     'zone_source': zoneSet?.source,
     'zone_max_hr': zoneSet == null ? null : _round(zoneSet.maxHr, 0),
     'zone_lower_bpm': zoneSet == null
@@ -2852,6 +2882,25 @@ List<double> _rmssdPerSecond(
     out[i] = math.sqrt(sumSq / diffs);
   }
   return out;
+}
+
+/// The night through `sleepStagesV2`, or null when it has too few beats.
+List<String>? _stagesV2(DayBundleInput d) {
+  final n = d.sleepTsSec.length;
+  final xyz = d.sleepAccel;
+  final moved = xyz.length == 3 && xyz.every((a) => a.length == n);
+  final none = moved ? const <double>[] : List<double>.filled(n, 0);
+  return sleepStagesV2(
+    labels: d.hypnoStages,
+    onsetSec: d.sleepOnsetSec,
+    tsSec: d.sleepTsSec,
+    hr: d.sleepHr,
+    ax: moved ? xyz[0] : none,
+    ay: moved ? xyz[1] : none,
+    az: moved ? xyz[2] : none,
+    rrMs: d.sleepRrMs,
+    rrTsMs: d.sleepRrTsMs,
+  );
 }
 
 /// EXPERIMENTAL HMM/Viterbi re-staging (gated by [DayBundleInput.useHmmStages]).

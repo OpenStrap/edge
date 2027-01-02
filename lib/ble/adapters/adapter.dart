@@ -233,7 +233,15 @@ class SampleBatch extends BandEvent {
   /// answered by the host from the bytes.
   final bool ephemeral;
 
-  const SampleBatch(this.samples, {this.raw, this.ephemeral = false});
+  /// Stretches (whole Unix seconds, both ends included) whose beats this batch
+  /// holds IN FULL. The host drops the beats this device already stored there,
+  /// in the same transaction, before it writes these: a second replaces its
+  /// own beats, but cannot reach the ones an earlier read put in seconds this
+  /// one leaves empty.
+  final List<(int fromSec, int toSec)> beatSpans;
+
+  const SampleBatch(this.samples,
+      {this.raw, this.ephemeral = false, this.beatSpans = const []});
 }
 
 /// The band is holding data it will only forget once told to.
@@ -284,7 +292,11 @@ class OffloadCheckpoint extends BandEvent {
 class BandNote extends BandEvent {
   final String key;
   final Object? value;
-  const BandNote(this.key, [this.value]);
+
+  /// When [value] was read (Unix seconds), for one out of the device's stored
+  /// history; 0 when that is not known. Null: read just now.
+  final int? atSec;
+  const BandNote(this.key, [this.value, this.atSec]);
 }
 
 /// Numbers the band computed ITSELF — its own RMSSD, its own sleep score.

@@ -1,5 +1,30 @@
 {
   "@@locale": "fr",
+  "plannerWaiting": "Les estimations apparaîtront une fois l’effort du jour calculé.",
+  "plannerCalculating": "Le calcul de l’effort du jour est en cours. Les durées seront mises à jour automatiquement.",
+  "plannerReadError": "Impossible de charger l’effort du jour.",
+  "plannerZonesMissing": "Les zones de fréquence cardiaque manquent dans l’analyse du jour.",
+  "plannerRebuild": "Le score du jour est disponible, mais les données de calcul manquent. Pour les rétablir, allez dans Profil → Analyses → Réanalyser tout.",
+  "plannerMismatch": "Le score du jour ne correspond pas aux données de calcul. Une nouvelle synchronisation peut résoudre le problème.",
+  "plannerTime": "La dernière mesure se situe en dehors de la journée en cours. Les estimations reprendront à la prochaine mesure valide.",
+  "plannerTarget": "Objectif d’effort",
+  "plannerAsOf": "Mesures jusqu’à {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Votre fréquence cardiaque habituelle dans les moments calmes est encore en cours d’évaluation.",
+  "plannerStale": "Synchronisez pour inclure les activités récentes.",
+  "plannerCoach": "Coach",
+  "plannerReset": "Utiliser l’objectif du coach",
+  "plannerSet": "Un objectif permet d’estimer la durée de l’entraînement.",
+  "plannerChoose": "Durée estimée pour atteindre votre objectif",
+  "plannerLate": "Après minuit",
+  "plannerFlat": "Aucun effort supplémentaire",
+  "plannerNote": "Les estimations supposent une fréquence cardiaque constante et excluent toute autre activité.",
   "profileTitle": "Profil",
   "profileMyDevices": "Mes appareils",
   "profileLanguage": "Langue",
@@ -2710,6 +2735,7 @@
   "notifRecoveryReadyBody": "Récupération {score}.",
   "notifRecoveryReadySleptBody": "Récupération {score}, sommeil {hours} h {minutes} min.",
   "notifStepGoalBody": "Vous avez fait environ {steps} pas, au moins votre objectif de {goal}.",
+  "notifWearableLowBatteryBody": "{name} est à {percent} %. À recharger bientôt.",
   "notifLowBatteryBody": "Votre bracelet est à {percent} %. Rechargez-le bientôt.",
   "settingsBedtimeGuardRowTitle": "Garde du coucher",
   "settingsBedtimeGuardRowSub": "Vibre si ta fréquence cardiaque reste 15 à 44 bpm au-dessus du repos pendant 10 minutes, dans les 3 heures suivant l'heure habituelle du coucher. Pas pendant un entraînement. Fréquence cardiaque uniquement. Nécessite l'app active et le bracelet connecté. Deux alertes par nuit au maximum.",
@@ -3421,6 +3447,14 @@
   "bandStatusFirmwareLockedTitle": "Le firmware du bracelet retient probablement ses données",
   "bandStatusFirmwareLockedReason": "Ce bracelet utilise le firmware WHOOP 50.43/50.44, qui peut se connecter et répondre à l’application sans envoyer ni enregistrements ni fréquence cardiaque en direct tant qu’un jeton d’abonnement signé par WHOOP n’est pas présent sur le bracelet. C’est une raison possible pour laquelle aucune donnée n’arrive. OpenStrap ne peut pas émettre ce jeton. Tout ce qui est déjà enregistré ici est en sécurité.",
   "bandStatusFirmwareLockedFix": "Si c’est le firmware, l’application n’y peut rien et ce message disparaît dès que le bracelet renvoie des enregistrements",
+  "settingsSleepStagesV2Title": "Nouvelles phases de sommeil",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "Expérimental. Répartit autrement le sommeil léger, profond et REM.",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "Stadification du sommeil expérimentale (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."

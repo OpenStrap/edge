@@ -1,5 +1,30 @@
 {
   "@@locale": "hi",
+  "plannerWaiting": "आज के स्ट्रेन की गणना पूरी होने पर अनुमान दिखेंगे।",
+  "plannerCalculating": "आज के स्ट्रेन की गणना चल रही है। समय के अनुमान अपने आप अपडेट हो जाएँगे।",
+  "plannerReadError": "आज का स्ट्रेन लोड नहीं हो सका।",
+  "plannerZonesMissing": "आज के विश्लेषण में हृदय गति के ज़ोन नहीं हैं।",
+  "plannerRebuild": "आज का स्कोर उपलब्ध है, लेकिन गणना का विवरण नहीं है। इसे फिर से पाने के लिए प्रोफ़ाइल → एनालिटिक्स → सब कुछ फिर से विश्लेषण करें पर जाएँ।",
+  "plannerMismatch": "आज का स्कोर और गणना का विवरण मेल नहीं खाते। दोबारा सिंक करने से यह ठीक हो सकता है।",
+  "plannerTime": "आखिरी रीडिंग आज की समय सीमा से बाहर है। नई रीडिंग मिलने पर अनुमान फिर दिखेंगे।",
+  "plannerTarget": "स्ट्रेन लक्ष्य",
+  "plannerAsOf": "{time} तक की रीडिंग के आधार पर",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "शांत समय में आपकी सामान्य हृदय गति का अनुमान अभी लगाया जा रहा है।",
+  "plannerStale": "हाल की गतिविधि शामिल करने के लिए सिंक करें।",
+  "plannerCoach": "कोच",
+  "plannerReset": "कोच का लक्ष्य अपनाएँ",
+  "plannerSet": "ट्रेनिंग के समय का अनुमान लगाने के लिए लक्ष्य ज़रूरी है।",
+  "plannerChoose": "लक्ष्य तक पहुँचने का अनुमानित समय",
+  "plannerLate": "आज के बाद",
+  "plannerFlat": "स्ट्रेन नहीं बढ़ेगा",
+  "plannerNote": "अनुमान में हृदय गति स्थिर मानी गई है और अन्य गतिविधियाँ शामिल नहीं हैं।",
   "profileTitle": "प्रोफ़ाइल",
   "profileMyDevices": "मेरे डिवाइस",
   "profileLanguage": "भाषा",
@@ -2710,6 +2735,7 @@
   "notifRecoveryReadyBody": "रिकवरी {score}.",
   "notifRecoveryReadySleptBody": "रिकवरी {score}, नींद {hours} घं {minutes} मि.",
   "notifStepGoalBody": "आपने लगभग {steps} कदम पूरे किए — आपके {goal} के लक्ष्य जितने या उससे ज़्यादा।",
+  "notifWearableLowBatteryBody": "{name} {percent}% पर है। इसे जल्द चार्ज करें।",
   "notifLowBatteryBody": "आपका बैंड {percent}% पर है। जल्द चार्ज करें।",
   "settingsBedtimeGuardRowTitle": "सोने का पहरेदार",
   "settingsBedtimeGuardRowSub": "आपके सोने के सामान्य समय के बाद 3 घंटे में, हृदय गति 10 मिनट तक आराम की गति से 15 से 44 bpm ऊपर रहे तो कंपन करे। वर्कआउट के दौरान नहीं। केवल हृदय गति। ऐप चालू और बैंड कनेक्टेड होना ज़रूरी है। हर रात अधिकतम दो अलर्ट।",
@@ -3421,6 +3447,14 @@
   "bandStatusFirmwareLockedTitle": "बैंड का फ़र्मवेयर शायद उसका डेटा रोक रहा है",
   "bandStatusFirmwareLockedReason": "यह बैंड WHOOP फ़र्मवेयर 50.43/50.44 पर चल रहा है, जो कनेक्ट होकर ऐप को जवाब दे सकता है, लेकिन जब तक बैंड पर WHOOP द्वारा साइन किया गया सदस्यता टोकन न हो, तब तक हो सकता है कि कोई रिकॉर्डिंग या लाइव हृदय गति न भेजे। डेटा न आने का एक संभावित कारण यह हो सकता है। OpenStrap वह टोकन जारी नहीं कर सकता। यहाँ पहले से सहेजा गया सब कुछ सुरक्षित है।",
   "bandStatusFirmwareLockedFix": "अगर वजह फ़र्मवेयर है, तो ऐप इसे बदल नहीं सकता और बैंड के फिर से रिकॉर्डिंग भेजते ही यह संदेश हट जाएगा",
+  "settingsSleepStagesV2Title": "नींद के नए चरण",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "प्रायोगिक। हल्की, गहरी और REM नींद को नए तरीके से बाँटता है।",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "प्रायोगिक नींद चरण विश्लेषण (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."
