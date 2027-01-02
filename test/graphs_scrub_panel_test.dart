@@ -488,9 +488,10 @@ void main() {
 
     Future<void> pump(WidgetTester t,
         {double scale = 1,
+        double width = 390,
         bool signals = true,
         Brightness b = Brightness.light}) async {
-      _phone(t, 390, 6200 * scale);
+      _phone(t, width, 6200 * scale);
       await t.pumpWidget(_scaled(
           scale, SleepDetail(data: data(signals: signals)),
           b: b));
@@ -549,6 +550,33 @@ void main() {
         }
       });
     }
+
+    testWidgets('the times sit under the bars, not under the stage names',
+        (t) async {
+      await pump(t);
+      final bars = t.getRect(plot('Hypnogram'));
+      final frame =
+          find.ancestor(of: plot('Hypnogram'), matching: find.byType(ChartFrame));
+      Rect time(String s) =>
+          t.getRect(find.descendant(of: frame, matching: find.text(s)));
+      expect(time('23:00').left, moreOrLessEquals(bars.left));
+      expect(time('03:00').center.dx, moreOrLessEquals(bars.center.dx));
+      expect(time('07:00').right, moreOrLessEquals(bars.right));
+    });
+
+    testWidgets('where three times do not fit, the middle one gives way',
+        (t) async {
+      ClockFormatController.seed(ClockFormat.h12);
+      addTearDown(() => ClockFormatController.seed(ClockFormat.system));
+      await pump(t, width: 320);
+      final frame =
+          find.ancestor(of: plot('Hypnogram'), matching: find.byType(ChartFrame));
+      Finder time(String s) =>
+          find.descendant(of: frame, matching: find.text(s));
+      expect(time(clockOfTs(onset)), findsOneWidget);
+      expect(time(clockOfTs(wake)), findsOneWidget);
+      expect(time(clockOfTs((onset + wake) ~/ 2)), findsNothing);
+    });
 
     testWidgets('SELECTED shows the stage and EVERY signal at that instant, '
         'and a dash where one was not recorded', (t) async {

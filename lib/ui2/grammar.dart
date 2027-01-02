@@ -3067,6 +3067,10 @@ class ChartFrame extends StatelessWidget {
 
   final AxisSpec? yAxis;
   final List<String> xLabels;
+
+  /// What [child] itself keeps beside its plot, such as a column of lane
+  /// names: [xLabels] stay under the plot.
+  final EdgeInsets xInsets;
   final List<(String, Color)> legend;
   final String? footnote;
 
@@ -3111,6 +3115,7 @@ class ChartFrame extends StatelessWidget {
     this.height = 120,
     this.yAxis,
     this.xLabels = const [],
+    this.xInsets = EdgeInsets.zero,
     this.legend = const [],
     this.footnote,
     this.empty,
@@ -3413,7 +3418,8 @@ class ChartFrame extends StatelessWidget {
           if (empty == null && xLabels.isNotEmpty)
             ExcludeSemantics(
               child: Padding(
-                padding: EdgeInsets.only(top: S.x1, left: inset),
+                padding:
+                    xInsets + EdgeInsets.only(top: S.x1, left: inset),
                 child: Row(
                   children: [
                     for (var i = 0; i < xLabels.length; i++)
