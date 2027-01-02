@@ -91,6 +91,10 @@ control to tap, on your own data. Start one from **Profile** > **Help**. See
   [Sync Data](../guides/IOS_SHORTCUTS.md) for on-demand or scheduled sync
 - A smart alarm that buzzes the device on a weekly repeating schedule, with a wake
   window that catches you in light sleep
+- Opt-in **Auto Wake** (free days): after detecting sleep onset from your band's 1 Hz
+  heart rate and movement, moves the band's alarm to your sleep need up to a chosen max
+  sleep, with an emergency fallback time that stays armed until a trusted onset is
+  detected. Off by default; no wake floor or one-off override yet
 - Languages: English, German, Spanish, French, Italian, Hindi, Portuguese (Brazil), Russian, Thai and Chinese
 
 ## Known limits

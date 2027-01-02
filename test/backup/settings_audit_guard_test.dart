@@ -22,6 +22,8 @@ const _mustTravel = {
   // alert_after_ts, so a restored timestamp cannot log old naps.
   'activity.nap_auto_log_since_sec',
   'alarm.back_to_sleep_enabled',
+  // The opt-in Auto Wake rule travels in backups; tonight's plan does not.
+  'alarm.auto_wake_config',
   // A reminder time the user set on their own habit; the habits travel too.
   'habit_reminders',
   'coach_api', 'coach_model', 'coach_timeout_seconds',
@@ -112,6 +114,7 @@ const _mustStay = {
   'alarm_pending_until', 'alarm_resend_epoch', 'alarm_latch_alert', 'alarm_probe_pending', 'alarm_fired_at',
   'alarm_fired_for_epoch',
   'smart_wake_fired_epoch', 'bedtime_guard_budget',
+  'auto_wake.active_plan', 'auto_wake.spent_night',
   'live.session_draft', 'live_session_checkpoint', 'telemetry_outbox',
   'sleep_live_start_ts',
   // Permission and grant are per install.
@@ -162,6 +165,14 @@ const _indirectKeys = <String, List<String>>{
   'lib/state/app_state.dart:_kHealthSync': ['health_sync'],
   'lib/state/app_state.dart:key': ['sleep_hmm_stages', 'sleep_stages_v2', 'band.hr_broadcast.AA:BB'],
   'lib/state/app_state.dart:kHabitRemindersKey': ['habit_reminders'],
+  'lib/state/auto_wake_runtime.dart:kAutoWakeConfigKey': [
+    'alarm.auto_wake_config'],
+  'lib/state/auto_wake_runtime.dart:kAutoWakeActivePlanKey': [
+    'auto_wake.active_plan'],
+  'lib/state/auto_wake_runtime.dart:kAutoWakeSpentNightKey': [
+    'auto_wake.spent_night'],
+  'lib/sync/background_sync.dart:kAutoWakeSpentNightKey': [
+    'auto_wake.spent_night'],
   'lib/sync/paired_device.dart:_kWornOn': ['paired_worn_on'],
   'lib/sync/paired_device.dart:_kBandSince': ['paired_band_since'],
   'lib/sync/paired_device.dart:key': [

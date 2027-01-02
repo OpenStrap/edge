@@ -973,6 +973,45 @@ Future<AlarmArmResult> armNextAlarm({
   );
 }
 
+/// Arms the wake target already resolved by `resolveActiveWakeContext`
+/// (`null` disables when nothing is expected). Shares the same same-epoch
+/// dedupe and skew-grace preservation as [armNextAlarm]: while an earlier
+/// alarm's slot is inside [kAlarmSkewGrace], [preserveIf] decides whether the
+/// strap's current arm is still that expected target and must not be
+/// overwritten before it fires.
+Future<AlarmArmResult> armWakeTarget({
+  required BleEngine engine,
+  required DateTime? target,
+  required int? currentArmedEpoch,
+  DateTime? now,
+  bool allowSkewGrace = true,
+  bool resend = false,
+  bool Function(DateTime armedAt)? preserveIf,
+}) {
+  final t = now ?? DateTime.now();
+  final preserve = allowSkewGrace
+      ? armedEpochWithinSkewGrace(
+          connected: true,
+          armedEpoch: currentArmedEpoch,
+          now: t,
+        )
+      : null;
+  if (preserve != null) {
+    final armedAt = DateTime.fromMillisecondsSinceEpoch(preserve * 1000);
+    if (preserveIf?.call(armedAt) == true) {
+      return Future.value(
+        (epoch: null, disabled: false, failed: false, echoed: false),
+      );
+    }
+  }
+  return _armNextDateTime(
+    engine: engine,
+    next: target,
+    currentArmedEpoch: currentArmedEpoch,
+    resend: resend,
+  );
+}
+
 /// Target local date for a Siri "enable tomorrow's alarm" request made at
 /// [requestedAt] (local time) against [alarms]. Asked at 00:40 the user means
 /// the morning still ahead, not the next calendar day's: before noon, if any

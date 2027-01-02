@@ -31,8 +31,10 @@ import 'package:provider/provider.dart';
 import '../../data/day_label.dart' show calendarDaysBetween, dayLabelOf;
 import '../../l10n/app_localizations.dart';
 import '../../state/alarm_schedule.dart';
+import '../../state/auto_wake.dart';
 import '../../state/app_state.dart';
 import '../../state/clock_format.dart' show formatClock, use24HourClock;
+import '../../state/wake_context.dart';
 import '../screens/home_screen.dart' show go, weekdayShortName;
 import '../screens/metric_detail.dart' show detailLinkRow;
 import '../skeleton/shown.dart' show Fast;
@@ -206,6 +208,16 @@ class _AlarmScreenState extends State<AlarmScreen> {
   int _expiryRetries = 0;
   Timer? _expiryRetryTimer;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        unawaited(context.read<AppState>().refreshAutoWakeSleepNeed());
+      }
+    });
+  }
+
   void _triggerOnceExpiry() {
     if (!mounted) return;
     if (_expiryInFlight) {
@@ -316,10 +328,15 @@ class _AlarmScreenState extends State<AlarmScreen> {
       firedAt: app.alarmFiredAt,
       connected: app.isConnected,
       alarms: app.alarms,
+      autoWake: app.autoWakeConfig,
+      autoWakePlan: app.autoWakePlan,
+      autoWakeSpentNight: app.autoWakeSpentNight,
+      autoWakeSleepNeed: app.autoWakeSleepNeed,
       onSaveAlarm: (alarm) => onBand(app.saveAlarm(alarm)),
       onToggleAlarm: (id, enabled) => onBand(app.toggleAlarm(id, enabled)),
       onDeleteAlarm: (id) => onBand(app.deleteAlarm(id)),
       onDisableAll: () => onBand(app.disableAllAlarms()),
+      onSaveAutoWake: (config) => onBand(app.saveAutoWakeConfig(config)),
       onTest: app.testAlarmBuzz,
       backToSleep: app.backToSleepEnabled,
       onToggleBackToSleep: () async =>
@@ -352,6 +369,12 @@ class AlarmScreenView extends StatelessWidget {
   /// Re-buzz if the heart rate settles back to sleep after the alarm fired.
   final bool backToSleep;
   final Future<void> Function()? onToggleBackToSleep;
+  final AutoWakeConfig? autoWake;
+  final AutoWakeActivePlan? autoWakePlan;
+  final String? autoWakeSpentNight;
+  final AutoWakeSleepNeed? autoWakeSleepNeed;
+  final ActiveWakeContext? wakeContext;
+  final Future<void> Function(AutoWakeConfig config)? onSaveAutoWake;
 
   const AlarmScreenView({
     super.key,
@@ -368,6 +391,12 @@ class AlarmScreenView extends StatelessWidget {
     this.onTest,
     this.backToSleep = false,
     this.onToggleBackToSleep,
+    this.autoWake,
+    this.autoWakePlan,
+    this.autoWakeSpentNight,
+    this.autoWakeSleepNeed,
+    this.wakeContext,
+    this.onSaveAutoWake,
   });
 
   @override
@@ -377,13 +406,37 @@ class AlarmScreenView extends StatelessWidget {
     final currentNow = now ?? clock.now();
     final at = armedAt;
     final fired = firedAt;
-    final anyEnabled = alarms.any((a) => a.enabled);
+    final autoConfig = autoWake ?? AutoWakeConfig.defaults;
+    final autoOn = autoConfig.isEffective;
+    final wake = wakeContext ??
+        resolveActiveWakeContext(
+          alarms: alarms,
+          config: autoConfig,
+          plan: autoWakePlan,
+          spentNightLabel: autoWakeSpentNight,
+          pairedRemoteId: autoWakePlan?.armedRemoteId,
+          now: currentNow,
+        );
+    final anyEnabled = alarms.any((a) => a.enabled) || autoOn;
     final armedLabel = labelForArmedAlarm(at, alarms);
     final showSameDayNote = hasMultipleAlarmsSameDay(alarms, currentNow);
+    final wakeAtMatches = at != null &&
+        wake.targetArmAt != null &&
+        at.millisecondsSinceEpoch ~/ 1000 ==
+            wake.targetArmAt!.millisecondsSinceEpoch ~/ 1000;
     // Turned off, deleted or changed here, but the band was not told yet.
     final stale = at != null &&
         at.isAfter(currentNow) &&
-        !alarms.any((a) => a.enabled && a.matchesInstant(at));
+        !alarms.any((a) => a.enabled && a.matchesInstant(at)) &&
+        !(wakeAtMatches && wake.source != WakeSource.none) &&
+        !autoWakeArmedInstantIsCurrent(
+          armedAt: at,
+          config: autoConfig,
+          plan: autoWakePlan,
+          pairedRemoteId: autoWakePlan?.armedRemoteId ?? '',
+          spentNightLabel: autoWakeSpentNight,
+          now: currentNow,
+        );
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -450,7 +503,28 @@ class AlarmScreenView extends StatelessWidget {
                           _stateColor(state),
                           icon: _stateIcon(state),
                         ),
-                        if (armedSmartWakeWindowForAlarms(
+                        if (wakeAtMatches &&
+                            wake.source == WakeSource.autoPlanned &&
+                            autoWakePlan != null) ...[
+                          const SizedBox(height: S.x3),
+                          _AutoWakePlannedNote(
+                            plan: autoWakePlan!,
+                            windowStart: wake.smartWindowStart,
+                            windowEnd: wake.smartWindowEnd,
+                            smartWindowMinutes: wake.smartWindowMinutes,
+                            // Only an arm still ahead of us AND confirmed by
+                            // the band may repeat the wake-time promise.
+                            confirmed: state == AlarmArmState.confirmed &&
+                                at.isAfter(n),
+                          ),
+                        ] else if (wakeAtMatches &&
+                            wake.source == WakeSource.autoEmergency) ...[
+                          const SizedBox(height: S.x3),
+                          _AutoWakeNoteLine(
+                            l?.autoWakeEmergencyNote ??
+                                'Auto Wake · Emergency fallback armed — updates after sleep onset.',
+                          ),
+                        ] else if (armedSmartWakeWindowForAlarms(
                                 epoch: at.millisecondsSinceEpoch ~/ 1000,
                                 alarms: alarms) case final smart?) ...[
                           const SizedBox(height: S.x3),
@@ -484,6 +558,21 @@ class AlarmScreenView extends StatelessWidget {
                       icon: _stateIcon(state),
                     ),
                   ],
+                  const SizedBox(height: S.x4),
+                ],
+                if (wake.collision case final collision?) ...[
+                  StatusCard(
+                    l?.autoWakeCollisionTitle ?? 'Two wake alarms this morning',
+                    l?.autoWakeCollisionBody(
+                          _hhmm(collision.fixedAt),
+                          _hhmm(collision.autoAt),
+                          _hhmm(collision.winnerAt),
+                        ) ??
+                        'Fixed at ${_hhmm(collision.fixedAt)}, Auto Wake at '
+                            '${_hhmm(collision.autoAt)}. The band holds the '
+                            'earlier one: ${_hhmm(collision.winnerAt)}.',
+                    icon: LucideIcons.alarmClock,
+                  ),
                   const SizedBox(height: S.x4),
                 ],
                 if (!connected) ...[
@@ -623,6 +712,14 @@ class AlarmScreenView extends StatelessWidget {
                     },
                   ),
                 ],
+                const SizedBox(height: S.x4),
+                _AutoWakeCard(
+                  config: autoConfig,
+                  enabled: autoOn,
+                  sleepNeed: autoWakeSleepNeed,
+                  onTap: () =>
+                      _openAutoWakeEditor(c, autoConfig, currentNow),
+                ),
               ],
             ),
           ),
@@ -670,6 +767,40 @@ class AlarmScreenView extends StatelessWidget {
       // An alarm that stays off sends nothing.
       alarm.enabled ? l?.alarmSentToBand ?? 'Alarm sent to the band' : null,
     );
+  }
+
+  Future<void> _openAutoWakeEditor(
+    BuildContext c,
+    AutoWakeConfig existing,
+    DateTime currentNow,
+  ) async {
+    final p = P.of(c);
+    final result = await showModalBottomSheet<AutoWakeConfig>(
+      context: c,
+      backgroundColor: p.bg,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      sheetAnimationStyle: sheetMotion(c),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
+      ),
+      builder: (_) => _AutoWakeEditorSheet(existing: existing),
+    );
+    if (result == null || !c.mounted) return;
+    await _run(
+      c,
+      onSaveAutoWake == null ? null : () => onSaveAutoWake!(result),
+      null,
+    );
+  }
+
+  /// "8 h" / "8 h 15 min" — localized unit words, no invented precision.
+  static String autoWakeLengthText(AppLocalizations? l, int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    if (m == 0) return l?.autoWakeHoursOnly(h) ?? '$h h';
+    return l?.autoWakeHoursMinutes(h, m) ?? '$h h $m min';
   }
 
   /// Run a band/schedule write and report what happened.
@@ -812,6 +943,636 @@ class AlarmScreenView extends StatelessWidget {
           'This is the time the app last sent, but the band never confirmed it. Set it again while connected if you need to be sure.',
       AlarmArmState.none => null,
     };
+  }
+}
+
+/// A one-line Auto Wake status note inside the armed-alarm hero card.
+class _AutoWakeNoteLine extends StatelessWidget {
+  final String text;
+
+  const _AutoWakeNoteLine(this.text);
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: S.x1 / 2),
+          child: Icon(LucideIcons.moon, size: 14, color: p.on(C.purple)),
+        ),
+        const SizedBox(width: S.x2),
+        Expanded(
+          child: Text(text, style: F.cap.copyWith(color: p.ink2)),
+        ),
+      ],
+    );
+  }
+}
+
+/// The Auto Wake planned-deadline note: asleep since onset, the light-sleep
+/// window when smart wake is on, and the wake promise only while the band
+/// actually confirmed the arm and the deadline is still ahead.
+class _AutoWakePlannedNote extends StatelessWidget {
+  final AutoWakeActivePlan plan;
+  final DateTime? windowStart;
+  final DateTime? windowEnd;
+  final int smartWindowMinutes;
+  final bool confirmed;
+
+  const _AutoWakePlannedNote({
+    required this.plan,
+    required this.windowStart,
+    required this.windowEnd,
+    required this.smartWindowMinutes,
+    required this.confirmed,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final onsetText = AlarmScreenView._hhmm(plan.onset);
+    final deadlineText = AlarmScreenView._hhmm(plan.deadline);
+    final pieces = <String>[
+      l?.autoWakePlannedAsleep(onsetText) ??
+          'Auto Wake · Asleep since $onsetText',
+    ];
+    if (smartWindowMinutes > 0 && windowStart != null && windowEnd != null) {
+      final startText = AlarmScreenView._hhmm(windowStart!);
+      final endText = AlarmScreenView._hhmm(windowEnd!);
+      final range = l?.alarmSmartWakeRange(startText, endText) ??
+          '$startText – $endText';
+      pieces.add(
+          l?.autoWakePlannedWindow(range) ?? 'Light-sleep window $range');
+    }
+    if (confirmed) {
+      pieces.add(l?.autoWakeGuaranteedBy(deadlineText) ??
+          'Guaranteed by $deadlineText');
+    }
+    return _AutoWakeNoteLine(pieces.join(' · '));
+  }
+}
+
+/// Entry card below the fixed alarms list. Tapping opens the setup editor.
+class _AutoWakeCard extends StatelessWidget {
+  final AutoWakeConfig config;
+  final bool enabled;
+  final AutoWakeSleepNeed? sleepNeed;
+  final VoidCallback onTap;
+
+  const _AutoWakeCard({
+    required this.config,
+    required this.enabled,
+    required this.sleepNeed,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext c) {
+    final l = AppLocalizations.of(c);
+    final String sub;
+    if (!enabled || !config.isComplete) {
+      sub = l?.autoWakeOffSub ??
+          'Off · Wake after your sleep need instead of a fixed time';
+    } else {
+      final days = AlarmScreenView._daysSummary(
+          c, alarmDaysFromMask(config.weekdaysMask));
+      final maxSleep = AlarmScreenView.autoWakeLengthText(
+          l, config.maxSleepMinutes!);
+      final emergency = AlarmScreenView._hhmmOf(
+          config.emergencyHour!, config.emergencyMinute!);
+      final summary = l?.autoWakeSummary(days, maxSleep, emergency) ??
+          '$days · Max sleep $maxSleep · Fallback $emergency';
+      final need = sleepNeed;
+      final needLine = need == null
+          ? ''
+          : '\n${need.isEstimate ? (l?.autoWakeSleepNeedEstimate(AlarmScreenView.autoWakeLengthText(l, need.minutes)) ?? 'Sleep need: ${AlarmScreenView.autoWakeLengthText(l, need.minutes)} estimate') : (l?.autoWakeSleepNeed(AlarmScreenView.autoWakeLengthText(l, need.minutes)) ?? 'Sleep need: ${AlarmScreenView.autoWakeLengthText(l, need.minutes)}')}';
+      sub = '$summary$needLine';
+    }
+    return Surface(
+      pad: const EdgeInsets.symmetric(horizontal: S.x4),
+      child: SetRow(
+        LucideIcons.moon,
+        C.purple,
+        l?.autoWakeTitle ?? 'Auto Wake',
+        sub: sub,
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+/// Opt-in editor for the single Auto Wake rule. Every field must be chosen
+/// explicitly before Save is enabled (strict opt-in, no hidden defaults).
+class _AutoWakeEditorSheet extends StatefulWidget {
+  final AutoWakeConfig existing;
+
+  const _AutoWakeEditorSheet({required this.existing});
+
+  @override
+  State<_AutoWakeEditorSheet> createState() => _AutoWakeEditorSheetState();
+}
+
+class _AutoWakeEditorSheetState extends State<_AutoWakeEditorSheet> {
+  late Set<int> _days;
+  int? _emergencyHour;
+  int? _emergencyMinute;
+  int? _maxSleep;
+  int? _smartWindow;
+  late bool _enabled;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    final hasAnyRule = e.weekdaysMask != 0 ||
+        e.emergencyHour != null ||
+        e.emergencyMinute != null ||
+        e.maxSleepMinutes != null ||
+        e.smartWindowMinutes != null;
+    _enabled = hasAnyRule ? e.enabled : true;
+    _days = alarmDaysFromMask(e.weekdaysMask).toSet();
+    _emergencyHour = e.emergencyHour;
+    _emergencyMinute = e.emergencyMinute;
+    _maxSleep = e.maxSleepMinutes;
+    _smartWindow = e.smartWindowMinutes;
+  }
+
+  bool get _canSave =>
+      _days.isNotEmpty &&
+      _emergencyHour != null &&
+      _emergencyMinute != null &&
+      _maxSleep != null &&
+      _maxSleep! >= kAutoWakeMinSleepNeedMin &&
+      _smartWindow != null;
+
+  void _save() {
+    if (!_canSave) return;
+    Navigator.of(context).pop(AutoWakeConfig(
+      enabled: _enabled,
+      weekdaysMask: alarmMaskFromDays(_days),
+      emergencyHour: _emergencyHour,
+      emergencyMinute: _emergencyMinute,
+      maxSleepMinutes: _maxSleep,
+      smartWindowMinutes: _smartWindow,
+    ));
+  }
+
+  Future<void> _pickEmergencyTime() async {
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      backgroundColor: P.of(context).bg,
+      showDragHandle: true,
+      useSafeArea: true,
+      sheetAnimationStyle: sheetMotion(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(R.xxl)),
+      ),
+      builder: (_) => _AutoWakeTimePickerSheet(
+        initialHour: _emergencyHour ?? 10,
+        initialMinute: _emergencyMinute ?? 0,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _emergencyHour = picked.hour;
+      _emergencyMinute = picked.minute;
+    });
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    final insets = MediaQuery.viewInsetsOf(c);
+
+    final maxSleepOptions = <int>{
+      for (var m = kAutoWakeMaxSleepMinMinutes;
+          m <= kAutoWakeMaxSleepMaxMinutes;
+          m += kAutoWakeMaxSleepStepMinutes)
+        m,
+      ?_maxSleep,
+    }.toList()
+      ..sort();
+
+    Widget pill({
+      required String text,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      return Semantics(
+        selected: selected,
+        child: Pressable(
+          semanticLabel: text,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: S.x2 + 2,
+              vertical: S.x1 + 2,
+            ),
+            decoration: BoxDecoration(
+              color: selected ? p.wash(C.domSleep) : p.card2,
+              borderRadius: R.rPill,
+            ),
+            child: Text(
+              text,
+              style: F.cap.copyWith(
+                color: selected ? p.on(C.domSleep) : p.ink2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final isWeekdays =
+        _days.length == 5 && !_days.contains(6) && !_days.contains(7);
+    final isWeekends =
+        _days.length == 2 && _days.contains(6) && _days.contains(7);
+    final isEveryDay = _days.length == 7;
+    final repeatSummary = _days.isEmpty
+        ? (l?.autoWakeChooseDays ?? 'Choose days')
+        : AlarmScreenView._daysSummary(c, _days.toList());
+    final emergencySummary = _emergencyHour == null || _emergencyMinute == null
+        ? (l?.autoWakeChooseTime ?? 'Choose time')
+        : AlarmScreenView._hhmmOf(_emergencyHour!, _emergencyMinute!);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: insets.bottom),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Pressable(
+                    semanticLabel: l?.actionCancel ?? 'Cancel',
+                    onTap: () => Navigator.of(c).pop(),
+                    child: Text(
+                      l?.actionCancel ?? 'Cancel',
+                      style: F.body.copyWith(color: p.ink2),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      l?.autoWakeTitle ?? 'Auto Wake',
+                      textAlign: TextAlign.center,
+                      style: F.head.copyWith(color: p.ink),
+                    ),
+                  ),
+                  Pressable(
+                    semanticLabel: l?.actionSave ?? 'Save',
+                    onTap: _canSave ? _save : null,
+                    child: Text(
+                      l?.actionSave ?? 'Save',
+                      style: F.body.copyWith(
+                        color: _canSave ? p.on(C.domSleep) : p.ink3,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: S.x2),
+              Surface(
+                pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                child: SetRow(
+                  LucideIcons.moon,
+                  C.purple,
+                  l?.autoWakeTitle ?? 'Auto Wake',
+                  sub: _enabled
+                      ? (l?.stateOn ?? 'On')
+                      : (l?.stateOff ?? 'Off'),
+                  toggle: _enabled,
+                  chevron: false,
+                  onTap: () => setState(() => _enabled = !_enabled),
+                ),
+              ),
+              const SizedBox(height: S.x3),
+              Surface(
+                pad: const EdgeInsets.symmetric(horizontal: S.x4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: S.x3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                l?.alarmRepeatRow ?? 'Repeat',
+                                style: F.body.copyWith(color: p.ink),
+                              ),
+                              const SizedBox(width: S.x2),
+                              Expanded(
+                                child: Text(
+                                  repeatSummary,
+                                  textAlign: TextAlign.end,
+                                  style: F.cap.copyWith(
+                                    color: _days.isEmpty
+                                        ? p.ink3
+                                        : p.on(C.domSleep),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: S.x3),
+                          Row(
+                            children: [
+                              for (var d = 1; d <= 7; d++)
+                                Expanded(
+                                  child: Center(
+                                    child: Semantics(
+                                      selected: _days.contains(d),
+                                      child: Pressable(
+                                        semanticLabel: weekdayShortName(d, l),
+                                        onTap: () => setState(() {
+                                          _days.contains(d)
+                                              ? _days.remove(d)
+                                              : _days.add(d);
+                                        }),
+                                        child: Container(
+                                          width: 36,
+                                          height: 36,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: _days.contains(d)
+                                                ? p.fill(C.domSleep)
+                                                : p.card2,
+                                          ),
+                                          child: Text(
+                                            MaterialLocalizations.of(c)
+                                                .narrowWeekdays[d % 7],
+                                            style: F.cap.copyWith(
+                                              color: _days.contains(d)
+                                                  ? p.inkOnFill
+                                                  : p.ink2,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: S.x3),
+                          Wrap(
+                            spacing: S.x1 + 2,
+                            runSpacing: S.x2,
+                            children: [
+                              pill(
+                                text: l?.wellnessWeekdays ?? 'Weekdays',
+                                selected: isWeekdays,
+                                onTap: () => setState(
+                                    () => _days = {1, 2, 3, 4, 5}),
+                              ),
+                              pill(
+                                text: l?.wellnessWeekends ?? 'Weekends',
+                                selected: isWeekends,
+                                onTap: () => setState(() => _days = {6, 7}),
+                              ),
+                              pill(
+                                text: l?.wellnessEveryDay ?? 'Every day',
+                                selected: isEveryDay,
+                                onTap: () => setState(
+                                    () => _days = {1, 2, 3, 4, 5, 6, 7}),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(color: p.line, height: 1),
+                    Pressable(
+                      semanticLabel:
+                          l?.autoWakeEmergencyLabel ?? 'Emergency fallback',
+                      onTap: _pickEmergencyTime,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: S.x3),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l?.autoWakeEmergencyLabel ??
+                                        'Emergency fallback',
+                                    style: F.body.copyWith(color: p.ink),
+                                  ),
+                                ),
+                                const SizedBox(width: S.x2),
+                                Text(
+                                  emergencySummary,
+                                  style: F.body.copyWith(
+                                    color: _emergencyHour == null
+                                        ? p.ink3
+                                        : p.on(C.domSleep),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: S.x1),
+                                Icon(LucideIcons.chevronRight,
+                                    size: 16, color: p.ink3),
+                              ],
+                            ),
+                            const SizedBox(height: S.x1),
+                            Text(
+                              l?.autoWakeEmergencyHint ??
+                                  "Only used if sleep onset isn't detected or the band disconnects.",
+                              style: F.cap.copyWith(color: p.ink3),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Divider(color: p.line, height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: S.x3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l?.autoWakeMaxSleepLabel ?? 'Max sleep',
+                            style: F.body.copyWith(color: p.ink),
+                          ),
+                          const SizedBox(height: S.x2),
+                          Wrap(
+                            spacing: S.x1 + 2,
+                            runSpacing: S.x2,
+                            children: [
+                              for (final m in maxSleepOptions)
+                                pill(
+                                  text: AlarmScreenView.autoWakeLengthText(
+                                      l, m),
+                                  selected: _maxSleep == m,
+                                  onTap: () => setState(() => _maxSleep = m),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(color: p.line, height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: S.x3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(LucideIcons.moon,
+                                  size: 16, color: p.on(C.purple)),
+                              const SizedBox(width: S.x2),
+                              Expanded(
+                                child: Text(
+                                  l?.alarmSmartWakeTitle ?? 'Smart Wake',
+                                  style: F.body.copyWith(
+                                      color: p.ink,
+                                      fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: S.x2),
+                          ChoiceTiles<int>(
+                            color: C.purple,
+                            selected: _smartWindow,
+                            options: [
+                              (0, l?.stateOff ?? 'Off'),
+                              (15, l?.focusTimerMinutes(15) ?? '15 min'),
+                              (30, l?.focusTimerMinutes(30) ?? '30 min'),
+                              (45, l?.focusTimerMinutes(45) ?? '45 min'),
+                              (60, l?.focusTimerMinutes(60) ?? '60 min'),
+                            ],
+                            onPick: (m) => setState(() => _smartWindow = m),
+                          ),
+                          const SizedBox(height: S.x2),
+                          Text(
+                            _smartWindow == null
+                                ? (l?.autoWakeSmartWindowRequired ??
+                                    'Choose a smart wake window (off is fine).')
+                                : _smartWindow! > 0
+                                    ? (l?.alarmSmartWakeSheetHint ??
+                                        'Buzzes early during light sleep — still fires at the wake time either way.')
+                                    : (l?.alarmSmartWakeSheetOffHint ??
+                                        'Off — the alarm wakes you at the set time.'),
+                            style: F.cap.copyWith(color: p.ink3),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: S.x3),
+              Text(
+                l?.autoWakeSafetyNote ??
+                    'The band always keeps a real alarm: your emergency fallback until sleep onset is detected, then the computed wake time. An early buzz never moves or cancels it.',
+                style: F.cap.copyWith(color: p.ink3),
+              ),
+              if (!_canSave) ...[
+                const SizedBox(height: S.x2),
+                Text(
+                  l?.autoWakeCompleteHint ??
+                      'Choose days, a fallback time, max sleep, and a smart wake window to turn Auto Wake on.',
+                  style: F.cap.copyWith(color: p.on(C.red)),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AutoWakeTimePickerSheet extends StatefulWidget {
+  final int initialHour;
+  final int initialMinute;
+
+  const _AutoWakeTimePickerSheet({
+    required this.initialHour,
+    required this.initialMinute,
+  });
+
+  @override
+  State<_AutoWakeTimePickerSheet> createState() =>
+      _AutoWakeTimePickerSheetState();
+}
+
+class _AutoWakeTimePickerSheetState extends State<_AutoWakeTimePickerSheet> {
+  late DateTime _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    _picked = DateTime(2000, 1, 15, widget.initialHour, widget.initialMinute);
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final p = P.of(c);
+    final l = AppLocalizations.of(c);
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(S.x4, 0, S.x4, S.x5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l?.autoWakeEmergencyLabel ?? 'Emergency fallback',
+              textAlign: TextAlign.center,
+              style: F.head.copyWith(color: p.ink),
+            ),
+            const SizedBox(height: S.x2),
+            SizedBox(
+              height: 190,
+              child: CupertinoTheme(
+                data: CupertinoThemeData(
+                  brightness: Theme.of(c).brightness,
+                  textTheme: CupertinoTextThemeData(
+                    dateTimePickerTextStyle: F.n24.copyWith(
+                      color: p.ink,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                child: CupertinoDatePicker(
+                  mode: CupertinoDatePickerMode.time,
+                  use24hFormat: use24HourClock,
+                  initialDateTime: _picked,
+                  onDateTimeChanged: (dt) => _picked = dt,
+                ),
+              ),
+            ),
+            const SizedBox(height: S.x2),
+            BigButton(
+              l?.actionSave ?? 'Save',
+              color: C.domSleep,
+              onTap: () => Navigator.of(c).pop(_picked),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

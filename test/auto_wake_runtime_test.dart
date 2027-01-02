@@ -1,0 +1,383 @@
+// Runtime glue for Auto Wake: the SQL 1-minute aggregate, SharedPreferences
+// persistence (config travels, plan does not), plan reconciliation from real
+// decoded_onehz rows, re-arm bookkeeping and false-onset discard.
+
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/state/auto_wake.dart';
+import 'package:openstrap_edge/state/auto_wake_runtime.dart';
+
+AutoWakeConfig _config({
+  int mask = 0x7F,
+  int maxSleep = 600,
+  int smart = 30,
+  int eh = 10,
+  int em = 0,
+}) => AutoWakeConfig(
+  enabled: true,
+  weekdaysMask: mask,
+  emergencyHour: eh,
+  emergencyMinute: em,
+  maxSleepMinutes: maxSleep,
+  smartWindowMinutes: smart,
+);
+
+/// Insert [minutes] of 1 Hz rows from [start] (local minute). [dev] sets the
+/// constant accel deviation from 1 g via az = sqrt(1 + dev), var = 0.
+Future<void> _addMinutes(
+  Database db,
+  DateTime start,
+  int minutes, {
+  int perMinute = 30,
+  double hr = 58,
+  double dev = 0.01,
+  int startCounter = 0,
+}) async {
+  final batch = db.batch();
+  var counter = startCounter;
+  final az = math.sqrt(1 + dev);
+  for (var m = 0; m < minutes; m++) {
+    final minuteSec =
+        start.add(Duration(minutes: m)).millisecondsSinceEpoch ~/ 1000;
+    for (var s = 0; s < perMinute; s++) {
+      final recTs = minuteSec + s;
+      batch.insert('decoded_onehz', {
+        'device_id': '',
+        'ts_ms': recTs * 1000,
+        'rec_ts': recTs,
+        'counter': counter++,
+        'hr': hr,
+        'ax': 0.0,
+        'ay': 0.0,
+        'az': az,
+      });
+    }
+  }
+  await batch.commit(noResult: true);
+}
+
+void main() {
+  late Database db;
+  late String dir;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  setUp(() async {
+    LocalDb.dbName = 'openstrap_auto_wake_runtime_test.db';
+    dir = await databaseFactory.getDatabasesPath();
+    await LocalDb.close();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+    db = await LocalDb.instance;
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  tearDown(() async {
+    await LocalDb.close();
+    await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
+  });
+
+  group('onehzMinuteBucketsBetween', () {
+    test(
+      'aggregates per minute, filters invalid rows and keeps the SQL shape',
+      () async {
+        final start = DateTime(2026, 6, 1, 22, 0);
+        await _addMinutes(db, start, 2, perMinute: 30, hr: 60, dev: 0.01);
+        // Invalid HR and null accelerometer rows in the same first minute must
+        // not count toward n or the mean.
+        final firstSec = start.millisecondsSinceEpoch ~/ 1000;
+        await db.insert('decoded_onehz', {
+          'device_id': '',
+          'ts_ms': (firstSec + 40) * 1000,
+          'rec_ts': firstSec + 40,
+          'counter': 9000,
+          'hr': 250,
+          'ax': 0.0,
+          'ay': 0.0,
+          'az': 1.0,
+        });
+        await db.insert('decoded_onehz', {
+          'device_id': '',
+          'ts_ms': (firstSec + 41) * 1000,
+          'rec_ts': firstSec + 41,
+          'counter': 9001,
+          'hr': 60,
+          'ax': null,
+          'ay': null,
+          'az': null,
+        });
+
+        final rows = await LocalDb.onehzMinuteBucketsBetween(
+          firstSec,
+          firstSec + 119,
+        );
+        expect(rows, hasLength(2));
+        final first = AutoWakeMinuteBucket.tryFromRow(rows.first)!;
+        expect(first.minTs, firstSec);
+        expect(first.n, 30);
+        expect(first.hrMean, closeTo(60, 0.001));
+        expect(first.accelDev, closeTo(0.01, 0.001));
+        expect(first.accelVar, closeTo(0, 0.001));
+        final second = AutoWakeMinuteBucket.tryFromRow(rows.last)!;
+        expect(second.minTs, firstSec + 60);
+        expect(second.n, 30);
+      },
+    );
+  });
+
+  group('persistence helpers', () {
+    test(
+      'config travels and malformed stored JSON falls back to off',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        expect(readAutoWakeConfig(prefs).isEffective, isFalse);
+        await writeAutoWakeConfig(prefs, _config());
+        expect(readAutoWakeConfig(prefs).isEffective, isTrue);
+        await prefs.setString(kAutoWakeConfigKey, '{"enabled":true}');
+        final broken = readAutoWakeConfig(prefs);
+        expect(broken.enabled, isFalse);
+        expect(broken.isEffective, isFalse);
+      },
+    );
+
+    test('active plan persist/read/clear and spent night marker', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final plan = AutoWakeActivePlan(
+        nightDayLabel: '2026-06-02',
+        onsetTsSec: DateTime(2026, 6, 1, 22).millisecondsSinceEpoch ~/ 1000,
+        trusted: true,
+        windowStartEpoch:
+            DateTime(2026, 6, 2, 6).millisecondsSinceEpoch ~/ 1000,
+        deadlineEpoch:
+            DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+        emergencyEpoch: DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+        sleepNeedMin: 480,
+        sleepNeedIsEstimate: false,
+        armedRemoteId: 'BAND-A',
+      );
+      await writeAutoWakeActivePlan(prefs, plan);
+      expect(readAutoWakeActivePlan(prefs), plan);
+
+      final rearmed = await updateAutoWakePlanRearmed(
+        prefs,
+        plan.deadlineEpoch,
+      );
+      expect(rearmed!.rearmedToDeadline, isTrue);
+      expect(readAutoWakeActivePlan(prefs)!.rearmedToDeadline, isTrue);
+
+      final notRearmed = await updateAutoWakePlanRearmed(
+        prefs,
+        plan.emergencyEpoch,
+      );
+      expect(notRearmed!.rearmedToDeadline, isFalse);
+
+      await clearAutoWakeActivePlan(prefs);
+      expect(readAutoWakeActivePlan(prefs), isNull);
+
+      await markAutoWakeNightSpent(prefs, DateTime(2026, 6, 2, 6, 30));
+      expect(readAutoWakeSpentNight(prefs), '2026-06-02');
+      expect(prefs.getString(kAutoWakeSpentNightKey), '2026-06-02');
+    });
+  });
+
+  group('reconcileAutoWakeNight', () {
+    test(
+      'trusted onset persists a plan, then a false onset clears it',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        await writeAutoWakeConfig(prefs, _config());
+
+        // Awake 21:40–21:59 (HR 80, movement), asleep from 22:00 (HR 58).
+        await _addMinutes(
+          db,
+          DateTime(2026, 6, 1, 21, 40),
+          20,
+          hr: 80,
+          dev: 0.12,
+        );
+        await _addMinutes(
+          db,
+          DateTime(2026, 6, 1, 22, 0),
+          41,
+          hr: 58,
+          dev: 0.01,
+          startCounter: 100000,
+        );
+
+        final now = DateTime(2026, 6, 1, 23);
+        final r = await reconcileAutoWakeNight(
+          prefs: prefs,
+          pairedRemoteId: 'BAND-A',
+          now: now,
+        );
+        expect(r.planChanged, isTrue);
+        expect(r.plan, isNotNull);
+        final plan = r.plan!;
+        expect(plan.nightDayLabel, '2026-06-02');
+        expect(plan.trusted, isTrue);
+        expect(plan.armedRemoteId, 'BAND-A');
+        expect(plan.rearmedToDeadline, isFalse);
+        expect(plan.onset, DateTime(2026, 6, 1, 22));
+        expect(plan.sleepNeedMin, kAutoWakeDefaultSleepNeedMin);
+        expect(plan.sleepNeedIsEstimate, isTrue);
+        // 22:00 + 8 h need = 06:00, + 30 min smart window = 06:30;
+        // 22:00 + 10 h max sleep = 08:00, so the deadline is 06:30.
+        expect(plan.windowStart, DateTime(2026, 6, 2, 6));
+        expect(plan.deadline, DateTime(2026, 6, 2, 6, 30));
+        expect(plan.emergency, DateTime(2026, 6, 2, 10));
+        expect(readAutoWakeActivePlan(prefs), plan);
+
+        // Re-running with no new data keeps the same plan and its rearm flag.
+        await updateAutoWakePlanRearmed(prefs, plan.deadlineEpoch);
+        final again = await reconcileAutoWakeNight(
+          prefs: prefs,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 1, 23, 5),
+        );
+        expect(again.planChanged, isFalse);
+        expect(again.plan!.rearmedToDeadline, isTrue);
+
+        // Getting back up at 22:41 (within 90 min) rejects the onset and clears
+        // the plan so the caller can restore the emergency fallback.
+        await _addMinutes(
+          db,
+          DateTime(2026, 6, 1, 22, 41),
+          25,
+          hr: 80,
+          dev: 0.12,
+          startCounter: 300000,
+        );
+        final discarded = await reconcileAutoWakeNight(
+          prefs: prefs,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 1, 23, 15),
+        );
+        expect(discarded.planChanged, isTrue);
+        expect(discarded.plan, isNull);
+        expect(readAutoWakeActivePlan(prefs), isNull);
+      },
+    );
+
+    test('a plan owned by another band is cleared, never reused', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await writeAutoWakeConfig(prefs, _config());
+      final foreign = AutoWakeActivePlan(
+        nightDayLabel: '2026-06-02',
+        onsetTsSec: DateTime(2026, 6, 1, 22).millisecondsSinceEpoch ~/ 1000,
+        trusted: true,
+        windowStartEpoch:
+            DateTime(2026, 6, 2, 6).millisecondsSinceEpoch ~/ 1000,
+        deadlineEpoch:
+            DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+        emergencyEpoch: DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+        sleepNeedMin: 480,
+        sleepNeedIsEstimate: true,
+        armedRemoteId: 'BAND-OLD',
+      );
+      await writeAutoWakeActivePlan(prefs, foreign);
+      final r = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-NEW',
+        now: DateTime(2026, 6, 2, 1),
+      );
+      expect(r.plan, isNull);
+      expect(r.planChanged, isTrue);
+      expect(readAutoWakeActivePlan(prefs), isNull);
+    });
+
+    test(
+      'after 90 min the trusted plan is locked and not re-detected',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        await writeAutoWakeConfig(prefs, _config());
+        final plan = AutoWakeActivePlan(
+          nightDayLabel: '2026-06-02',
+          onsetTsSec: DateTime(2026, 6, 1, 22).millisecondsSinceEpoch ~/ 1000,
+          trusted: true,
+          windowStartEpoch:
+              DateTime(2026, 6, 2, 6).millisecondsSinceEpoch ~/ 1000,
+          deadlineEpoch:
+              DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+          emergencyEpoch:
+              DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+          sleepNeedMin: 480,
+          sleepNeedIsEstimate: true,
+          armedRemoteId: 'BAND-A',
+          rearmedToDeadline: true,
+        );
+        await writeAutoWakeActivePlan(prefs, plan);
+        // No buckets at all: past the 90-minute guard detection is skipped, so
+        // the locked plan survives instead of being wiped by an empty read.
+        final r = await reconcileAutoWakeNight(
+          prefs: prefs,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 1, 23, 41),
+        );
+        expect(r.plan, plan);
+        expect(r.planChanged, isFalse);
+      },
+    );
+
+    test('sanitize drops wrong night/emergency/disabled plans', () async {
+      final config = _config();
+      final plan = AutoWakeActivePlan(
+        nightDayLabel: '2026-06-02',
+        onsetTsSec: DateTime(2026, 6, 1, 22).millisecondsSinceEpoch ~/ 1000,
+        trusted: true,
+        windowStartEpoch:
+            DateTime(2026, 6, 2, 6).millisecondsSinceEpoch ~/ 1000,
+        deadlineEpoch:
+            DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+        emergencyEpoch: DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+        sleepNeedMin: 480,
+        sleepNeedIsEstimate: true,
+        armedRemoteId: 'BAND-A',
+      );
+      expect(
+        sanitizeAutoWakeActivePlan(
+          plan: plan,
+          config: config,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 2, 1),
+        ),
+        plan,
+      );
+      expect(
+        sanitizeAutoWakeActivePlan(
+          plan: plan,
+          config: config.copyWith(enabled: false),
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 2, 1),
+        ),
+        isNull,
+      );
+      expect(
+        sanitizeAutoWakeActivePlan(
+          plan: plan,
+          config: config.copyWith(emergencyHour: 9),
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 2, 1),
+        ),
+        isNull,
+      );
+      expect(
+        sanitizeAutoWakeActivePlan(
+          plan: plan,
+          config: config,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 2, 13),
+        ),
+        isNull,
+        reason: 'after noon the cycle belongs to the next morning',
+      );
+    });
+  });
+}

@@ -3925,6 +3925,35 @@ class LocalDb {
     ];
   }
 
+  /// Retrospective Auto Wake onset input: one aggregate row per minute over
+  /// `decoded_onehz` (`rec_ts` in `[sinceEpochSec, untilEpochSec]`), instead of
+  /// pulling ~28,800 raw 1 Hz rows onto the UI isolate. Valid rows only
+  /// (realistic HR, all three accel axes present). `accel_dev` is the mean
+  /// absolute deviation from 1 g (`|ax²+ay²+az²-1|`), `accel_var` is the sum of
+  /// the per-axis variances. Pure SQL arithmetic — no math extensions.
+  static Future<List<Map<String, Object?>>> onehzMinuteBucketsBetween(
+    int sinceEpochSec,
+    int untilEpochSec,
+  ) async {
+    final db = await instance;
+    return db.rawQuery(
+      'SELECT (rec_ts / 60) * 60 AS min_ts, '
+      'COUNT(*) AS n, '
+      'AVG(hr) AS hr_mean, '
+      'AVG(ABS(ax * ax + ay * ay + az * az - 1.0)) AS accel_dev, '
+      '(AVG(ax * ax) - AVG(ax) * AVG(ax)) + '
+      '(AVG(ay * ay) - AVG(ay) * AVG(ay)) + '
+      '(AVG(az * az) - AVG(az) * AVG(az)) AS accel_var '
+      'FROM decoded_onehz '
+      'WHERE rec_ts >= ? AND rec_ts <= ? '
+      'AND hr IS NOT NULL AND hr > 30 AND hr < 200 '
+      'AND ax IS NOT NULL AND ay IS NOT NULL AND az IS NOT NULL '
+      'GROUP BY (rec_ts / 60) '
+      'ORDER BY min_ts ASC',
+      [sinceEpochSec, untilEpochSec],
+    );
+  }
+
   /// sleep_nap — the user's edits to a day's naps.
   ///
   /// Separate from `sleep_override` on purpose: that table means "the main

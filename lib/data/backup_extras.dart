@@ -79,6 +79,10 @@ const Map<String, String> kPrefsNotBackedUp = {
       'would silence or repeat tonight\'s alerts',
   'smart_wake_fired_epoch': 'records that the early buzz fired for one arm on the old band; '
       'a restored latch would suppress the buzz on the next night\'s arm',
+  'auto_wake.active_plan': 'tonight\'s computed Auto Wake deadline belongs to '
+      'this phone and band; a restore arms a fresh fallback',
+  'auto_wake.spent_night': 'records which morning\'s alarm already fired on the '
+      'old phone; restoring it could skip a real wake alarm',
   'health_upload_last_ts': 'upload cursor for this installation',
   'health_weight_perm_asked': 'WEIGHT write access is asked per install; '
       'the new install has not asked yet',
@@ -170,6 +174,7 @@ class RestoreProgress {
 const Map<String, String> kPrefTypes = {
   'activity.nap_auto_log_since_sec': 'int',
   'alarm.back_to_sleep_enabled': 'bool',
+  'alarm.auto_wake_config': 'string',
   'ai.journal_done_day': 'string',
   'ai_evening_enabled': 'bool',
   'ai_evening_min': 'int',
