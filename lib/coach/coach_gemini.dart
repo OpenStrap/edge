@@ -47,6 +47,7 @@ class CoachGemini {
     final model = body['model'] as String? ?? '';
     final system = <String>[];
     final contents = <Map<String, dynamic>>[];
+    var syntheticCallIds = const <String>{};
 
     void add(String role, List<Map<String, dynamic>> parts) {
       if (parts.isEmpty) return;
@@ -77,12 +78,19 @@ class CoachGemini {
             {
               'functionResponse': {
                 'name': name,
-                if (callId != null && callId.isNotEmpty) 'id': callId,
+                if (callId != null &&
+                    callId.isNotEmpty &&
+                    !syntheticCallIds.contains(callId))
+                  'id': callId,
                 'response': _toolResponseObject(content),
               },
             },
           ]);
         case 'assistant':
+          final rawSynthetic = message['_gemini_synthetic_call_ids'];
+          syntheticCallIds = rawSynthetic is List
+              ? rawSynthetic.map((id) => id.toString()).toSet()
+              : const <String>{};
           // Replay Gemini's exact model parts when staying on the same model
           // and endpoint so thought signatures survive multi-turn tool calls.
           if (message['_gemini_parts'] is List &&
@@ -105,7 +113,10 @@ class CoachGemini {
             final callId = call['id']?.toString();
             parts.add({
               'functionCall': {
-                if (callId != null && callId.isNotEmpty) 'id': callId,
+                if (callId != null &&
+                    callId.isNotEmpty &&
+                    !syntheticCallIds.contains(callId))
+                  'id': callId,
                 'name': function['name'],
                 'args': _arguments(function['arguments']),
               },
@@ -194,6 +205,7 @@ class CoachGemini {
 
     final text = <String>[];
     final calls = <Map<String, dynamic>>[];
+    final syntheticCallIds = <String>[];
     for (final part in parts) {
       // Thinking summaries carry `thought: true`; keep them in `_gemini_parts`
       // for replay, but never show them as the assistant's final answer.
@@ -210,9 +222,9 @@ class CoachGemini {
           );
         }
         final rawId = fc['id']?.toString();
-        final id = (rawId != null && rawId.isNotEmpty)
-            ? rawId
-            : 'gemini_call_${calls.length}';
+        final hasOriginalId = rawId != null && rawId.isNotEmpty;
+        final id = hasOriginalId ? rawId : 'gemini_call_${calls.length}';
+        if (!hasOriginalId) syntheticCallIds.add(id);
         calls.add({
           'id': id,
           'type': 'function',
@@ -236,6 +248,8 @@ class CoachGemini {
       'role': 'assistant',
       'content': text.join('\n'),
       if (calls.isNotEmpty) 'tool_calls': calls,
+      if (syntheticCallIds.isNotEmpty)
+        '_gemini_synthetic_call_ids': syntheticCallIds,
       '_gemini_parts': parts,
       '_gemini_model': model,
       '_gemini_api_base': ?apiBase,
@@ -301,9 +315,63 @@ class CoachGemini {
     return {
       'name': function['name'],
       'description': function['description']?.toString() ?? '',
-      'parametersJsonSchema':
-          function['parameters'] ?? const {'type': 'object', 'properties': {}},
+      'parametersJsonSchema': _normalizeSchema(function['parameters']),
     };
+  }
+
+  /// Normalizes JSON Schema constructs that Gemini rejects — notably
+  /// array-valued `type` declarations such as `['number', 'null']` — into
+  /// `anyOf` unions while preserving every other schema keyword recursively.
+  static Map<String, dynamic> _normalizeSchema(Object? schema) {
+    if (schema is! Map) {
+      return const {'type': 'object', 'properties': <String, dynamic>{}};
+    }
+    final out = <String, dynamic>{};
+    List<String>? unionTypes;
+    for (final entry in schema.entries) {
+      final key = entry.key.toString();
+      final value = entry.value;
+      if (key == 'type' && value is List) {
+        final types = value
+            .map((t) => t?.toString() ?? '')
+            .where((t) => t.isNotEmpty)
+            .toSet()
+            .toList();
+        if (types.length == 1) {
+          out['type'] = types.single;
+        } else if (types.length > 1) {
+          unionTypes = types;
+        }
+      } else if (key == 'properties' && value is Map) {
+        out[key] = {
+          for (final prop in value.entries)
+            prop.key.toString(): _normalizeSchema(prop.value),
+        };
+      } else if (key == 'items' && value is Map) {
+        out[key] = _normalizeSchema(value);
+      } else if ((key == 'anyOf' || key == 'oneOf' || key == 'allOf') &&
+          value is List) {
+        out[key] = [
+          for (final item in value)
+            item is Map ? _normalizeSchema(item) : item,
+        ];
+      } else if (key == 'additionalProperties' && value is Map) {
+        out[key] = _normalizeSchema(value);
+      } else {
+        out[key] = value;
+      }
+    }
+    if (unionTypes != null) {
+      final branches = [
+        for (final t in unionTypes) <String, dynamic>{'type': t},
+      ];
+      if (out['anyOf'] is List) {
+        out['anyOf'] = [...(out['anyOf'] as List), ...branches];
+      } else {
+        out['anyOf'] = branches;
+      }
+    }
+    return out;
   }
 
   static String _toolMode(Object? choice) => switch (choice) {

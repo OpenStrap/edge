@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/coach/coach_chat_completions.dart';
 import 'package:openstrap_edge/coach/coach_config.dart';
 import 'package:openstrap_edge/coach/coach_engine.dart';
 import 'package:openstrap_edge/coach/coach_gemini.dart';
@@ -262,33 +263,38 @@ void main() {
       final client = MockClient((request) async {
         seen.add(request);
         final token = request.url.queryParameters['pageToken'];
-        return http.Response(
-          jsonEncode(
-            token == null
-                ? {
-                    'models': [
-                      {
-                        'name': 'models/gemini-2.5-pro',
-                        'supportedGenerationMethods': ['generateContent'],
-                      },
-                      {
-                        'name': 'models/text-embedding-004',
-                        'supportedGenerationMethods': ['embedContent'],
-                      },
-                    ],
-                    'nextPageToken': 'page2',
-                  }
-                : {
-                    'models': [
-                      {
-                        'name': 'models/gemini-2.5-flash',
-                        'supportedGenerationMethods': ['generateContent'],
-                      },
-                    ],
-                  },
-          ),
-          200,
-        );
+        if (token == null) {
+          return http.Response(
+            jsonEncode({
+              'models': [
+                {
+                  'name': 'models/gemini-2.5-pro',
+                  'supportedGenerationMethods': ['generateContent'],
+                },
+                {
+                  'name': 'models/text-embedding-004',
+                  'supportedGenerationMethods': ['embedContent'],
+                },
+              ],
+              'nextPageToken': 'page2',
+            }),
+            200,
+          );
+        }
+        if (token == 'page2') {
+          return http.Response(
+            jsonEncode({
+              'models': [
+                {
+                  'name': 'models/gemini-2.5-flash',
+                  'supportedGenerationMethods': ['generateContent'],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('unexpected pageToken: $token', 400);
       });
 
       final ids = await CoachEngine.fetchModels(
@@ -299,6 +305,8 @@ void main() {
       );
       expect(ids, ['gemini-2.5-flash', 'gemini-2.5-pro']);
       expect(seen, hasLength(2));
+      expect(seen[0].url.queryParameters['pageToken'], isNull);
+      expect(seen[1].url.queryParameters['pageToken'], 'page2');
       for (final r in seen) {
         expect(r.headers['x-goog-api-key'], 'AIzaTestKey');
         expect(r.headers.containsKey('authorization'), isFalse);
@@ -306,18 +314,176 @@ void main() {
       }
     });
 
-    test('Gemini choice survives reload', () async {
+    test('normalizes array-valued JSON Schema types like plot_chart values', () {
+      final plotChart = {
+        'type': 'function',
+        'function': {
+          'name': 'plot_chart',
+          'description': 'Render a chart',
+          'parameters': {
+            'type': 'object',
+            'properties': {
+              'series': {
+                'type': 'array',
+                'items': {
+                  'type': 'object',
+                  'properties': {
+                    'values': {
+                      'type': 'array',
+                      'items': {
+                        'type': ['number', 'null'],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+
+      final req = CoachGemini.request({
+        'model': 'gemini-2.5-flash',
+        'messages': [
+          {'role': 'user', 'content': 'Plot my HRV'},
+        ],
+        'tools': [plotChart],
+      });
+      final decl =
+          ((req['tools'] as List).single as Map)['functionDeclarations'][0]
+              as Map;
+      final schema = decl['parametersJsonSchema'] as Map;
+      final valueItems =
+          schema['properties']['series']['items']['properties']['values']['items']
+              as Map;
+      expect(valueItems.containsKey('type'), isFalse);
+      expect(valueItems['anyOf'], [
+        {'type': 'number'},
+        {'type': 'null'},
+      ]);
+    });
+
+    test('omits functionResponse.id when Gemini functionCall had no id', () {
+      final reply = CoachGemini.reply({
+        'candidates': [
+          {
+            'finishReason': 'STOP',
+            'content': {
+              'role': 'model',
+              'parts': [
+                {
+                  'functionCall': {
+                    'name': 'lookup',
+                    'args': {'key': 'hrv'},
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }, 'gemini-2.5-flash', apiBase: CoachGemini.kDefaultBaseUrl);
+
+      final call = (reply['tool_calls'] as List).single as Map;
+      final syntheticId = call['id'] as String;
+      expect(syntheticId, isNotEmpty);
+      expect(reply['_gemini_synthetic_call_ids'], [syntheticId]);
+
+      final nextReq = CoachGemini.request({
+        'model': 'gemini-2.5-flash',
+        'messages': [
+          {'role': 'user', 'content': 'Check HRV'},
+          reply,
+          {
+            'role': 'tool',
+            'tool_call_id': syntheticId,
+            'name': 'lookup',
+            'content': '{"value":62}',
+          },
+        ],
+      }, apiBase: CoachGemini.kDefaultBaseUrl);
+
+      final toolPart =
+          ((nextReq['contents'] as List).last as Map)['parts'][0] as Map;
+      final fnResp = toolPart['functionResponse'] as Map;
+      expect(fnResp['name'], 'lookup');
+      expect(fnResp.containsKey('id'), isFalse);
+      expect(fnResp['response'], {'value': 62});
+
+      // Fallback replay (different model) also omits the synthetic call id.
+      final switchedReq = CoachGemini.request({
+        'model': 'gemini-2.5-pro',
+        'messages': [
+          {'role': 'user', 'content': 'Check HRV'},
+          reply,
+          {
+            'role': 'tool',
+            'tool_call_id': syntheticId,
+            'name': 'lookup',
+            'content': '{"value":62}',
+          },
+        ],
+      }, apiBase: CoachGemini.kDefaultBaseUrl);
+      final replayedCall =
+          (((switchedReq['contents'] as List)[1] as Map)['parts'][0]
+              as Map)['functionCall'] as Map;
+      expect(replayedCall.containsKey('id'), isFalse);
+
+      // Chat Completions strips all _gemini_* replay metadata.
+      final cc = CoachChatCompletions.request({
+        'model': 'gpt-4o',
+        'messages': [reply],
+      });
+      final ccMsg = (cc['messages'] as List).single as Map;
+      expect(ccMsg.containsKey('_gemini_synthetic_call_ids'), isFalse);
+      expect(ccMsg.containsKey('_gemini_parts'), isFalse);
+    });
+
+    test('explicit API choice different from URL default survives reload', () async {
+      // Non-Google URL (default chatCompletions) explicitly set to Gemini.
+      final cfg1 = CoachConfig();
+      addTearDown(cfg1.dispose);
+      await cfg1.save(
+        baseUrl: 'https://proxy.example/v1beta',
+        api: CoachApi.gemini,
+        model: 'gemini-2.5-flash',
+      );
+      final reloaded1 = CoachConfig();
+      addTearDown(reloaded1.dispose);
+      await reloaded1.load();
+      expect(reloaded1.api, CoachApi.gemini);
+
+      // Google native URL (default gemini) explicitly set to Chat Completions.
+      final cfg2 = CoachConfig();
+      addTearDown(cfg2.dispose);
+      await cfg2.save(
+        baseUrl: CoachGemini.kDefaultBaseUrl,
+        api: CoachApi.chatCompletions,
+        model: 'gemini-2.5-flash',
+      );
+      final reloaded2 = CoachConfig();
+      addTearDown(reloaded2.dispose);
+      await reloaded2.load();
+      expect(reloaded2.api, CoachApi.chatCompletions);
+    });
+
+    test('saving same-origin Gemini path change between native and /openai updates API', () async {
       final cfg = CoachConfig();
       addTearDown(cfg.dispose);
       await cfg.save(
         baseUrl: CoachGemini.kDefaultBaseUrl,
-        api: CoachApi.gemini,
         model: 'gemini-2.5-flash',
       );
-      final reloaded = CoachConfig();
-      addTearDown(reloaded.dispose);
-      await reloaded.load();
-      expect(reloaded.api, CoachApi.gemini);
+      expect(cfg.api, CoachApi.gemini);
+
+      await cfg.save(
+        baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      );
+      expect(cfg.api, CoachApi.chatCompletions);
+
+      await cfg.save(
+        baseUrl: CoachGemini.kDefaultBaseUrl,
+      );
+      expect(cfg.api, CoachApi.gemini);
     });
   });
 }

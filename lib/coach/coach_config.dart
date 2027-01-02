@@ -575,7 +575,9 @@ class CoachConfig extends ChangeNotifier {
       final previous = _baseUrl;
       final previousOrigin = coachEndpointOrigin(previous);
       _baseUrl = baseUrl.trim().isEmpty ? defaultBaseUrl : baseUrl.trim();
-      if (api == null && coachEndpointOrigin(_baseUrl) != previousOrigin) {
+      if (api == null &&
+          (coachEndpointOrigin(_baseUrl) != previousOrigin ||
+              CoachApi.defaultFor(_baseUrl) != CoachApi.defaultFor(previous))) {
         api = CoachApi.defaultFor(_baseUrl);
       }
       try {

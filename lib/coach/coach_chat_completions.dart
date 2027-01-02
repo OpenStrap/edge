@@ -16,7 +16,8 @@ class CoachChatCompletions {
             ..remove('_responses_api_base')
             ..remove('_gemini_parts')
             ..remove('_gemini_model')
-            ..remove('_gemini_api_base'),
+            ..remove('_gemini_api_base')
+            ..remove('_gemini_synthetic_call_ids'),
       ],
     };
   }

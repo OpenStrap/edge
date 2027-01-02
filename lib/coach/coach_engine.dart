@@ -771,9 +771,15 @@ class CoachEngine {
     final c = client ?? http.Client();
     final ids = <String>[];
     final seen = <String>{};
+    const totalBudget = Duration(seconds: 20);
+    final deadline = DateTime.now().add(totalBudget);
     String? after;
     try {
     do {
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        throw TimeoutException('Models request timed out.', totalBudget);
+      }
       final uri = Uri.parse(isGemini
           ? '$b/models?pageSize=1000${after == null ? '' : '&pageToken=${Uri.encodeQueryComponent(after)}'}'
           : isAnthropic
@@ -789,11 +795,11 @@ class CoachEngine {
             : isAnthropic
                 ? {'x-api-key': apiKey, 'anthropic-version': CoachMessages.kApiVersion}
                 : {'Authorization': 'Bearer $apiKey'});
-      // One budget for the page: headers and body together.
+      // One shared budget for the whole paginated listing: headers and body together.
       final resp = await c
           .send(req)
           .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 20));
+          .timeout(remaining);
       if (resp.statusCode != 200) {
         throw CoachException('Models request failed (${resp.statusCode}): ${_short(resp.body)}');
       }
@@ -903,6 +909,8 @@ class CoachEngine {
           '_gemini_model': reply['_gemini_model'],
         if (reply['_gemini_api_base'] is String)
           '_gemini_api_base': reply['_gemini_api_base'],
+        if (reply['_gemini_synthetic_call_ids'] is List)
+          '_gemini_synthetic_call_ids': reply['_gemini_synthetic_call_ids'],
       };
 
       if (toolCalls.isEmpty) {
