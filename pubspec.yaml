@@ -583,8 +583,9 @@ dependencies:
       # analytics main @ #181 merge (f2bb1ff): resting HR can skip readings with
       # no beats behind them, for kAlgoVersion 164.
       #
-      # analytics PR #183 (feat/cycle-engine): the cycle engine. No stored number
-      # moves. Merge the analytics PR first.
+      # analytics PR #183 (merged to main, this commit is in it): the cycle
+      # engine and nothing else, so no stored number moves. Main also has #174
+      # and #177, which do move sleep and need a kAlgoVersion bump.
       ref: f079aa3d4d90fb22b992c5ba826b8a6f644be6ac
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
