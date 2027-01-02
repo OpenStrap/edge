@@ -536,7 +536,8 @@ void main() {
     // 700, not 701 — the boundary decisecond is read again. Then 701 once the
     // batch came back short, which is what ends the drain.
     expect(cursors, <Object?>[700, 701]);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
+    // The third only checks that nothing is left.
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(3));
     // The cap is on the wire, not left to a default that could drift from the
     // number the advance compares against.
     expect(link.writes.firstWhere((w) => w.$2.first == 0x10).$2[6], 255);
@@ -737,8 +738,8 @@ void main() {
         .whereType<BandNote>()
         .firstWhere((n) => n.key == 'oura_cursor_ds');
     expect(cursor.value, 1101);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(1),
-        reason: 'bytesLeft 0 ends the drain after this batch');
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2),
+        reason: 'bytesLeft 0 is checked once, and a replay is the end');
   });
 
   test('a batch crossing a reboot archives every frame and moves the cursor '
@@ -887,7 +888,7 @@ void main() {
       for (final w in link.writes)
         if (w.$2.first == 0x10) w.$2[2] | (w.$2[3] << 8),
     ];
-    expect(cursors, [700, 701]);
+    expect(cursors, [700, 701, 721]);
     expect(
       events.whereType<BandNote>().any((n) => n.key == 'oura_cursor_stranded'),
       isFalse,
@@ -928,7 +929,7 @@ void main() {
         .where((n) => n.key == 'oura_cursor_ds')
         .map((n) => n.value);
     expect(cursors, [201, 301]);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(3));
   });
 
   test('a summary too short to carry bytes-left still ends the batch', () async {
@@ -943,7 +944,7 @@ void main() {
     });
     expect(events.whereType<SampleBatch>().single.raw, hasLength(1));
     expect(link.logs.any((l) => l.contains('no batch summary')), isFalse);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(1));
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
   });
 
   test('a GetEvent the ring rejects as unsupported ends at once, by name',
@@ -1276,6 +1277,137 @@ void main() {
         return batches[cursor] ?? [_summary(0, 0)];
       };
   final temp = _hex('6c0d');
+  List<int> secondsOf(List<BandEvent> events) => [
+        for (final b in events.whereType<SampleBatch>())
+          for (final s in b.samples) s.tsEpoch,
+      ];
+
+  test('"nothing left" is not taken at its word', () async {
+    const t0 = 1782043215;
+    List<List<int>> big(int ds) => [
+          for (var n = 0; n < 40; n++)
+            _event(kOuraEvtTempPeriod, ds + n * 10, temp),
+          _summary(40, 0),
+        ];
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          startCursorDs: 1001,
+          anchor: (1000, t0),
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+        ),
+        ring({1001: big(2000), 2391: big(3000)}));
+    expect(secondsOf(events), hasLength(80));
+    expect(events.whereType<BandNote>().last.key, 'oura_drain_ok');
+  });
+
+
+  test('a ring that writes as it is read does not hold the sync, and one that '
+      'goes silent once all is read is no failure', () async {
+    var ds = 1000;
+    final (events, link) = await _drive(_adapter(), (i, v) {
+      if (v.first != 0x10) return ring({})(i, v);
+      return [_event(kOuraEvtTempPeriod, ds += 10, temp), _summary(1, 0)];
+    });
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(3));
+    expect(events.whereType<BandNote>().last.key, 'oura_drain_ok');
+
+    var asked = 0;
+    final (silent, _) = await _drive(_adapter(), (i, v) {
+      if (v.first != 0x10) return ring({})(i, v);
+      return asked++ > 0
+          ? const []
+          : [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)];
+    }, tick: const Duration(milliseconds: 2));
+    expect(asked, 2, reason: 'it was asked once more');
+    expect(silent.whereType<BandNote>().last.key, 'oura_drain_ok');
+  });
+
+  /// What the ring answers to its first, second, ... history request, and then
+  /// nothing.
+  Future<List<BandEvent>> answers(List<List<List<int>>> batches) async {
+    var asked = 0;
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          anchor: (900, 1782043215),
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+          analysisPollDelay: Duration.zero,
+        ),
+        (i, v) => v.first != 0x10
+            ? ring({})(i, v)
+            : asked < batches.length
+                ? batches[asked++]
+                : const [],
+        tick: const Duration(milliseconds: 2));
+    return events;
+  }
+
+  String lastNote(List<BandEvent> events) =>
+      events.whereType<BandNote>().last.key;
+
+  test('a check that breaks off midway is not a finished sync', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_event(kOuraEvtTempPeriod, 2000, temp)],
+    ]);
+    expect(lastNote(events), 'oura_no_batch_summary');
+  });
+
+  test('a replay does not end the sync while the night is analysed', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0, progress: 50)],
+      [_event(kOuraEvtTempPeriod, 2000, temp), _summary(1, 0)],
+    ]);
+    expect(
+        events
+            .whereType<BandNote>()
+            .where((n) => n.key == 'oura_cursor_ds')
+            .map((n) => n.value),
+        [1001, 2001]);
+  });
+
+  test('bytes left end the check, even with nothing new in the batch', () async {
+    // The next request after that is an ordinary one: silence is a failure.
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_summary(0, 500)],
+    ]);
+    expect(lastNote(events), 'oura_no_batch_summary');
+  });
+
+  test('a large batch during the analysis starts the small ones over',
+      () async {
+    List<List<int>> small(int ds) =>
+        [_event(kOuraEvtTempPeriod, ds, temp), _summary(1, 0)];
+    final events = await answers([
+      small(1000),
+      small(2000),
+      [_event(kOuraEvtTempPeriod, 3000, temp), _summary(40, 0, progress: 50)],
+      small(4000),
+      small(5000),
+      small(6000),
+    ]);
+    expect(
+        events.whereType<BandNote>().where((n) => n.key == 'oura_cursor_ds'),
+        hasLength(6));
+  });
+
+  test('a frame that is not decoded is kept from a replay too', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [
+        _event(kOuraEvtTempPeriod, 1000, temp),
+        _frame(0x60, [1, 2]), // too short to be a record
+        _summary(2, 0),
+      ],
+    ]);
+    expect(events.whereType<SampleBatch>().last.raw, hasLength(2));
+    expect(lastNote(events), 'oura_drain_ok');
+  });
 
   test('a record with an impossible time is archived and moves nothing',
       () async {
@@ -1729,7 +1861,7 @@ void main() {
         .where((n) => n.key == 'oura_cursor_ds')
         .map((n) => n.value);
     expect(cursors, <Object?>[1301]);
-    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(1));
+    expect(link.writes.where((w) => w.$2.first == 0x10), hasLength(2));
   });
 
   test('a hypnogram no origin ever reaches is dropped, not guessed', () async {
