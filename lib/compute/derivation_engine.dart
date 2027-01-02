@@ -2514,7 +2514,11 @@ const String kAnalyticsPin = '5895975c5135ec9ccd96386b015ed70d6fb332b3';
 // and a faster Zepp OS key exchange with the same keys. NO kAlgoVersion bump:
 // both act when a file is read, so what a sync stored stays as it is, and
 // nothing a WHOOP record goes through changed.
-const String kProtocolPin = '3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8';
+// REPIN @ 0425d01: protocol main, #143 merge. parseV24Contact (#142), stored in
+// `touch_state` and read by nothing; the rest is new Oura, event 63 and R10/R11
+// sub-second decoding unread here. NO kAlgoVersion bump: every field a record
+// already stored decodes the same.
+const String kProtocolPin = '0425d01a43d6a464bbaad56eaf0f5a754b3c68b3';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see

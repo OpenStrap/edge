@@ -52,6 +52,8 @@ Map<String, Object?> _gen4(int ts, {int hr = 60}) => {
   'spo2_ir_raw': 62000 + ts % 11,
   'skin_temp_raw': 1200 + ts % 5,
   'ambient_raw': 300,
+  // 0, 1, 2 and absent: an archived NULL must not come back as 0.
+  'touch_state': const [0, 1, 2, null][(ts ~/ _step) % 4],
   'device_family': 'gen4',
 };
 

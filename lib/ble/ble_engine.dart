@@ -44,6 +44,7 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'package:openstrap_protocol/openstrap_protocol.dart';
 
 import '../data/db.dart';
+import '../data/gen4_touch_state.dart';
 import '../data/models.dart';
 import '../platform/tasker_bridge.dart';
 import '../sync/paired_device.dart' show cleanDeviceLabel;
@@ -318,7 +319,8 @@ Sample? sampleFromGen5Historical(Gen5HistoricalRecord? g) {
 /// Map one decoded gen4 (R24) historical record to a band-agnostic [Sample].
 ///
 /// [inner] is the same buffer [r] was decoded from; its v24 tail, when
-/// present, carries the temperature candidate and the band's sleep flag.
+/// present, carries the temperature candidate and the band's sleep flag. A v24
+/// record also carries the touch sensor's state.
 @visibleForTesting
 Sample sampleFromGen4Historical(R24 r, Uint8List inner) {
   final v24 = parseV24Status(inner);
@@ -362,6 +364,8 @@ Sample sampleFromGen4Historical(R24 r, Uint8List inner) {
     // 4.0. Null for any record without the v24 tail. Corroboration
     // only, never a stage: see Sample.bandSleepState.
     bandSleepState: v24?.activityState.index,
+    // Stored, read by nothing. See Sample.touchState.
+    touchState: gen4TouchStateCode(inner),
   );
 }
 

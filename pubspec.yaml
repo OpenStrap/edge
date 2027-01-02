@@ -296,7 +296,10 @@ dependencies:
       # stage (needs the sleep-start event passed in, see garmin.dart), Garmin
       # minutes count on from the last monitoring record, faster Zepp OS key
       # exchange with the same results.
-      ref: 3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8
+      # protocol main @ #143 merge: parseV24Contact, the WHOOP 4 touch sensor
+      # (#142), which `touch_state` stores. The other additions on the way
+      # (event 63, R10/R11 sub-seconds, Oura commands) are unread here.
+      ref: 0425d01a43d6a464bbaad56eaf0f5a754b3c68b3
   openstrap_analytics:
     git:
       url: https://github.com/OpenStrap/analytics.git
