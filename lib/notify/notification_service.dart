@@ -127,6 +127,10 @@ class NotificationService {
   static const int idLowBattery = 1001;
   static const int idCharging = 1002;
   static const int idOvernightBattery = 1003; // "Charge your strap before bed"
+
+  /// One id per paired ring or watch, [maxWearableCards] of them.
+  static const int idWearableLowBatteryBase = 1100;
+  static const int maxWearableCards = 800;
   static const int idWindDown = 2002; // scheduled daily ("time to sleep")
   static const int idWeeklyRecap = 2003; // scheduled weekly
   static const int idJournalLog = 2004; // scheduled daily ("log your day")

@@ -968,6 +968,10 @@ class HrsLink {
     }
   }
 
+  /// Whether [id] is being forgotten right now: the session that ends for it
+  /// has nothing left to say about the device.
+  static bool isForgetting(String id) => instance._forgetting.containsKey(id);
+
   static Future<void> _forgetDevice(String id) async {
     final row = (await LocalDb.deviceRows())
         .where((r) => r['id'] == id)

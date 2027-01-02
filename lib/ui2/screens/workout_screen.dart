@@ -48,6 +48,7 @@ import '../activity/live.dart';
 import '../activity/picker.dart';
 import '../activity/poster.dart' show PosterStatRow;
 import '../activity/setup.dart';
+import '../activity/strain_planner.dart';
 import '../activity/strength_progress.dart';
 import '../activity/summary.dart';
 import '../activity/tiles.dart' show unrollLng;
@@ -447,14 +448,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> with RevisionReload {
             _tonnageCard(c, p, d),
           ],
         ]),
-        // TS-02 — the door onto the day's own strain trace. `getDayStrain` and
-        // `series.strain_curve` were both fully implemented and read by no
-        // screen. A link, not a card: this tab is about the fortnight, and the
-        // shape of one day belongs behind a tap.
+        // The full day trace stays behind the link.
         action: loc?.workoutTodaysStrainAction ?? "Today's strain",
         onAction: () => Navigator.of(c)
             .push(MaterialPageRoute(builder: (_) => const DayStrainDetail())),
       ),
+      if (!VitalsOnlyMode.instance.on) const ActivityStrainPlanner(),
     ];
   }
 

@@ -18,6 +18,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/profile.dart';
 import 'package:openstrap_edge/compute/quiet_level_seed.dart';
+import 'package:openstrap_edge/compute/strain_duration.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/data/series_codec.dart';
 
@@ -328,9 +329,21 @@ void main() {
     // Guard: the wake series really is that long (no minute carved off).
     for (final (day, n) in const [('2026-05-10', 359), ('2026-05-11', 360)]) {
       final row = await LocalDb.dayResult(day);
-      final series = SeriesCodec.decodePayloadJson(row!['payload_json'])![
-          'series'] as Map;
+      final bundle = SeriesCodec.decodePayloadJson(row!['payload_json'])!;
+      final series = bundle['series'] as Map;
       expect((series['strain_curve'] as List).length, n, reason: day);
+      // A live planner must accept the persisted, coordinator-adjusted load
+      // even when the day is too short to contribute its own quiet level.
+      final scalars = bundle['scalars'] as Map;
+      final basis = StrainBasis.read(bundle['strain_basis'],
+          scalars['trimp_net'] as num?, scalars['strain'] as num?);
+      final rowWake = await LocalDb.wakeDayFeatures(day, kAlgoVersion);
+      final wake = jsonDecode(rowWake!['payload_json'] as String) as Map;
+      expect(wake['strain_basis'], bundle['strain_basis'], reason: day);
+      expect(wake['trimp_net'], scalars['trimp_net'], reason: day);
+      expect(wake['strain'], scalars['strain'], reason: day);
+      expect(basis, isNotNull, reason: day);
+      expect(basis!.options(12, 120).map((r) => r.zone), [2, 3, 4]);
     }
     expect(await _value('2026-05-10', 'quiet_hrr'), isNull);
     // …and still scored, on the prior days' level.

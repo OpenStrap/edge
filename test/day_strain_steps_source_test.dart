@@ -64,9 +64,15 @@ void main() {
     await LocalDb.putWakeDayFeatures(
       dayId: today,
       algoVersion: kAlgoVersion,
-      payloadJson: jsonEncode({'steps': 321}),
+      payloadJson: jsonEncode({
+        'steps': 321, 'strain': 3.2, 'trimp_net': 12,
+        'strain_basis': {'as_of': 123},
+      }),
     );
 
+    final interim = await repo.getStrainPlanner(today);
+    expect(interim, isEmpty, reason: 'wait for the scored day');
+    expect(await repo.getStrainPlanner(yesterday), isEmpty);
     final strain = await repo.getDayStrain(today);
 
     expect(
@@ -112,6 +118,9 @@ void main() {
 
     final strain = await repo.getDayStrain(today);
     expect(strain['steps'], 4321);
+    final planner = await repo.getStrainPlanner(today);
+    expect(planner['strain'], 5.0);
+    expect(planner['strain_basis'], isNull);
   });
 
   test(
