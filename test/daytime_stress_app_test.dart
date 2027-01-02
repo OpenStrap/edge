@@ -45,10 +45,11 @@ class _Broken implements LocalRepository {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
-/// Its notes cannot be written.
+/// Its notes cannot be written, and it takes a second to say so.
 class _Full implements LocalRepository {
   @override
-  Future<void> putStressNote(StressNote note) async => throw StateError('full');
+  Future<void> putStressNote(StressNote note) =>
+      Future.delayed(const Duration(seconds: 1), () => throw StateError('full'));
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
@@ -308,7 +309,8 @@ void main() {
     expect(after, contains(23));
     // Started the day before and ran past midnight.
     expect(read([{'start_ts': at(-2), 'end_ts': at(7)}]), isNot(contains(14)));
-    // Still going.
+    // Still going, two days in.
+    expect(read([{'start_ts': at(-48)}]), isEmpty);
     expect(read([{'start_ts': at(10)}]).last, lessThan(20));
   });
 
@@ -589,6 +591,19 @@ void main() {
     expect(find.textContaining('As much stress'), findsOneWidget);
   });
 
+  testWidgets('a day half stressed, half calm is steady, not unread',
+      (t) async {
+    await show(t, StressScreen(data: StressData(days: [
+      StressDay(_ago(1), [
+        for (var i = 20; i < 30; i++) StressSlot(i, i < 25 ? -.9 : .9, 0),
+      ]),
+    ])));
+    await t.tap(find.bySemanticsLabel('Previous day'));
+    await t.pumpAndSettle();
+    expect(find.text('No reading'), findsNothing);
+    expect(find.text('Steady'), findsNWidgets(2)); // the day, and its total
+  });
+
   testWidgets('a screen reader steps over a gap', (t) async {
     final h = t.ensureSemantics();
     await show(t, StressScreen(data: StressData(days: [
@@ -622,7 +637,14 @@ void main() {
     await t.tap(find.text('Awful'));
     await t.ensureVisible(find.text('Save'));
     await t.tap(find.text('Save'));
+    await t.pump();
+    // Nothing can be changed under the write.
+    bool on(String s) => t.widget<Pressable>(find.ancestor(
+        of: find.text(s), matching: find.byType(Pressable)).first).onTap != null;
+    expect(on('Good'), isFalse);
+    await t.pump(const Duration(seconds: 2));
     await t.pumpAndSettle();
+    expect(on('Good'), isTrue);
     expect(find.textContaining('Could not save it'), findsOneWidget);
     expect(find.text('How did you feel?'), findsOneWidget);
   });

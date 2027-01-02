@@ -41,7 +41,7 @@ List<(int, int)> sleepSpans(String? periodsJson) => [
     ];
 
 /// `[start, end)` of each `sessions` row with the half hour after it. One with
-/// no end yet is still running.
+/// no end yet is still running, so it has none here either.
 List<(int, int)> workoutSpans(List<Map<String, dynamic>> sessions) => [
       for (final w in sessions)
         if (w['start_ts'] case final num start)
@@ -49,7 +49,7 @@ List<(int, int)> workoutSpans(List<Map<String, dynamic>> sessions) => [
             start.toInt(),
             w['end_ts'] is num
                 ? (w['end_ts'] as num).toInt() + kAfterWorkoutSec
-                : start.toInt() + 86400,
+                : 1 << 40,
           ),
     ];
 

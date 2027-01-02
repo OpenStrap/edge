@@ -463,7 +463,10 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
   static StressSlot? _typical(StressDay day) {
     final level = day.level;
     final of = day.slots.where((s) => s.level == level).toList();
-    if (of.isEmpty) return null;
+    // Steady can also be stressed and calm in balance, with no steady half hour.
+    if (of.isEmpty) {
+      return day.slots.isEmpty ? null : StressSlot(0, 0, day.slots.last.lastSec);
+    }
     return StressSlot(0,
         of.fold(0.0, (a, s) => a + s.position) / of.length, of.last.lastSec);
   }
@@ -1230,7 +1233,7 @@ class _NoteSheetState extends State<_NoteSheet> {
         Semantics(
           selected: on,
           child: Pressable(
-            onTap: tap,
+            onTap: _saving ? null : tap,
             semanticLabel: label,
             child: Container(
               constraints: const BoxConstraints(minHeight: S.tap),
