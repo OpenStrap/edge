@@ -202,6 +202,18 @@ void main() {
   // the derivation engine; what it would actually be checking is one line, so
   // this checks that line. Every import path lands rows into a database the
   // live tabs have already finished reading.
+  test('a restore re-arms the reminders once its alarms are loaded', () {
+    // The bedtime follows the alarms, and a backup can bring those alone.
+    final src = File('lib/state/app_state.dart').readAsStringSync();
+    final body = src.split('Future<int> importEdgeBackup(').last;
+    final loaded = body.indexOf('_loadAlarmSchedule(rethrowOnError: true)');
+    final derived = body.indexOf('_derive.finalizeImport(_profile)', loaded);
+    final armed = body.indexOf('_ensureRemindersScheduled()', derived);
+    expect(loaded, greaterThan(0));
+    expect(derived, greaterThan(loaded));
+    expect(armed - derived, inInclusiveRange(0, 400));
+  });
+
   test('every AppState importer raises the signal', () {
     final src = File('lib/state/app_state.dart').readAsStringSync();
     for (final m in const [

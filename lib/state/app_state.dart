@@ -1148,6 +1148,8 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       importRollupError ??= '$e';
     }
+    // The bedtime reminders follow the alarms, which can arrive without settings.
+    unawaited(_ensureRemindersScheduled());
     try {
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) _lastRecTs = recTsHw;
@@ -3965,7 +3967,7 @@ class AppState extends ChangeNotifier {
       // tonight's sweep at 20:00 for a user whose slot is 21:45, off a day
       // that was not over yet.
       final eveningMin = ai.resolvedEveningMin(
-        bedtimeMinOfDay: (await _readCrossdaySummary()).bedtimeMin,
+        bedtimeMinOfDay: _bedtimeTonight(await _readCrossdaySummary()),
       );
       if (ai.eveningEnabled && minOfDay >= eveningMin) {
         want = BriefingPeriod.evening;
@@ -5191,7 +5193,7 @@ class AppState extends ChangeNotifier {
       final meds = await _medScheduleToday(prefs);
       await NotificationCenter.instance.scheduleStandingReminders(
         prefs,
-        bedtimeMinOfDay: cd.bedtimeMin,
+        bedtimeMinOfDay: _bedtimeTonight(cd),
         weeklyFinding: prefs.remindersEnabled
             ? NotificationCenter.weeklyLookbackFinding(cd.recent,
                 today: NotificationCenter.weeklyLookbackEnd(DateTime.now()))
@@ -5231,7 +5233,7 @@ class AppState extends ChangeNotifier {
         ai,
         aiConfigured: aiRemindersConfigured(coachConfig),
         lastNightDataReady: await _lastNightDataReady(cd.recent),
-        bedtimeMinOfDay: cd.bedtimeMin,
+        bedtimeMinOfDay: _bedtimeTonight(cd),
         typicalWakeMinOfDay: cd.wakeMin,
         journalDoneToday: BriefingStore.journalDoneToday(journalSlotLogDay(
             ai, DateTime.now(), Prefs.logDayRollover,
@@ -5246,7 +5248,19 @@ class AppState extends ChangeNotifier {
   /// The resolved nightly-sweep slot (minutes from midnight), same value the
   /// notification and [_maybeGenerateBriefing] use.
   Future<int> eveningSlotMin() async => (await AiPrefs.load())
-      .resolvedEveningMin(bedtimeMinOfDay: (await _readCrossdaySummary()).bedtimeMin);
+      .resolvedEveningMin(bedtimeMinOfDay: _bedtimeTonight(await _readCrossdaySummary()));
+
+  /// The learned bedtime, moved to the alarm that ends the night ahead, if any:
+  /// the reminders must name the time the screens show (`getInsights`). The
+  /// bedtime guard and the morning brief keep the learned times.
+  double? _bedtimeTonight(
+      ({double? bedtimeMin, double? wakeMin, List<Map<String, dynamic>> recent})
+          cd) {
+    final bed = cd.bedtimeMin, wake = cd.wakeMin;
+    final alarm = nextMorningAlarmMin(_alarms, DateTime.now());
+    if (bed == null || wake == null || alarm == null) return bed;
+    return bedtimeForAlarm(bed, wake, alarm);
+  }
 
   /// The last [_readCrossdaySummary] and the `updated_at` it was parsed from.
   (
@@ -7349,9 +7363,12 @@ class AppState extends ChangeNotifier {
       if (_resetOrDisposed(gen)) return;
       final rows = await LocalDb.alarmScheduleRows();
       if (_resetOrDisposed(gen)) return;
+      final changed = !listEquals(_alarms, loaded);
       _alarms = loaded;
       _schedule = fillDefaultAlarmSchedule(
           [for (final r in rows) AlarmScheduleEntry.fromRow(r)]);
+      // The bedtime on screen follows the alarm: re-read it.
+      if (changed) insightsRevision.value++;
     } catch (e) {
       _log('[alarm] schedule load failed: $e');
       if (rethrowOnError) rethrow;

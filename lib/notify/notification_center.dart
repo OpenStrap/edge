@@ -461,13 +461,15 @@ class NotificationCenter {
     }
     if (windDownMin != null) {
       final due = (await _readArmed())[NotificationService.idWindDown];
-      var keep = windDownStands(prefs, windDownMin, due, DateTime.now());
+      var keep = windDownStands(prefs, windDownMin, due, DateTime.now(),
+          bedtimeMin: bedtimeMinOfDay);
       if (keep) {
         // One the OS holds nothing for is armed again.
         final held = await svc.heldIds();
         keep = held == null || held.contains(NotificationService.idWindDown);
       }
-      await _armWindDown(svc, windDownMin, bedtimeMinOfDay!, keep: keep);
+      await _armWindDown(svc, windDownMin, bedtimeMinOfDay!,
+          keep: keep, due: due);
     }
     if (checkIn != null) await _armCheckIn(svc, checkIn);
     await _armMedSlots(svc, meds);
@@ -735,7 +737,8 @@ class NotificationCenter {
   ///
   /// A daily REPEAT is right here (unlike the weekly lookback's one-shot):
   /// the body names a TIME, not one week's facts, so it stays true every day.
-  /// [keep] leaves the registered one alone (see [windDownStands]).
+  /// [keep] leaves the registered one, first due at [due], at its own time
+  /// (see [windDownStands]).
   /// No skip-today: a user who opts in mid-evening should get TONIGHT's
   /// reminder if the slot is still ahead — `nextInstanceOf` already resolves
   /// to the next occurrence strictly after now, and same-id re-scheduling
@@ -745,8 +748,19 @@ class NotificationCenter {
     int minuteOfDay,
     double bedtimeMinOfDay, {
     required bool keep,
+    int? due,
   }) async {
-    if (!keep) {
+    // A kept one still ahead stays at its minute, with the current bedtime: an
+    // alarm set after it was armed moves that.
+    final fire = keep && due != null
+        ? DateTime.fromMillisecondsSinceEpoch(due * 1000)
+        : null;
+    final fireMin =
+        fire == null ? minuteOfDay : fire.hour * 60 + fire.minute;
+    // A minute to spare: once its time passes, scheduling means tomorrow, and
+    // would replace tonight's.
+    final today = DateTime.now();
+    if (!keep || minuteAhead(fireMin, today.hour * 60 + today.minute)) {
       await svc.scheduleDaily(
         id: NotificationService.idWindDown,
         category: NotifCategory.reminders,
@@ -756,8 +770,8 @@ class NotificationCenter {
         // store: this also arms from background paths.
         body: windDownBody(bedtimeMinOfDay,
             scores: !await VitalsOnlyMode.stored()),
-        hour: minuteOfDay ~/ 60,
-        minute: minuteOfDay % 60,
+        hour: fireMin ~/ 60,
+        minute: fireMin % 60,
         route: kRouteBreathing,
       );
     }
@@ -776,20 +790,39 @@ class NotificationCenter {
     unawaited(hueWindDownAt(at));
   }
 
+  /// Whether [min] comes more than a minute after [nowMin], across midnight
+  /// too: within 12 hours it is ahead, further round it has passed.
+  @visibleForTesting
+  static bool minuteAhead(int min, int nowMin) {
+    final ahead = (min - nowMin) % 1440;
+    return ahead > 1 && ahead < 12 * 60;
+  }
+
   /// Whether the registered wind-down, first due at [dueSec], must be left
   /// alone at [now]: [slotMin] has passed, so arming would start tomorrow and
   /// replace tonight's, which can still be waiting on an inexact alarm or on
   /// the later minute it was armed for. Not when that minute is now inside
-  /// quiet hours. The 12 hours let a slot past midnight be re-armed by day.
+  /// quiet hours, or still ahead but after [bedtimeMin], which an alarm can
+  /// move earlier. The 12 hours let a slot past midnight be re-armed by day.
   @visibleForTesting
   static bool windDownStands(
-      NotificationPrefs prefs, int slotMin, int? dueSec, DateTime now) {
+      NotificationPrefs prefs, int slotMin, int? dueSec, DateTime now,
+      {double? bedtimeMin}) {
     if (dueSec == null) return false;
     final past = now.hour * 60 + now.minute - slotMin;
     if (past < 0 || past >= 12 * 60) return false;
     final due = DateTime.fromMillisecondsSinceEpoch(dueSec * 1000);
+    final dueMin = due.hour * 60 + due.minute;
+    // Counted from the slot, so a time past midnight comes after one before it.
+    final dueIn = (dueMin - slotMin) % 1440;
+    if (bedtimeMin != null &&
+        dueIn > past &&
+        dueIn < 12 * 60 && // further round is one that is due already
+        dueIn > (bedtimeMin - slotMin) % 1440) {
+      return false;
+    }
     return dayLabelOf(due).compareTo(dayLabelOf(now)) <= 0 &&
-        !prefs.inQuietHours(due.hour * 60 + due.minute);
+        !prefs.inQuietHours(dueMin);
   }
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the

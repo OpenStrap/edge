@@ -1,3 +1,4 @@
+import 'dart:async' show Timer;
 import 'package:flutter/foundation.dart' show DiagnosticPropertiesBuilder, DoubleProperty;
 import '../skeleton/load_memory.dart';
 import 'sleep_load.dart';
@@ -31,6 +32,7 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart' show displayDay;
 import '../../l10n/decimal_text.dart';
+import '../../state/alarm_schedule.dart' show nextNightTurn;
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../../state/prefs.dart';
@@ -669,6 +671,29 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void reload() => _model.refresh(LoadCause.background);
 
+  // The target bedtime follows the alarm that ends the night ahead, so the tab
+  // re-reads when that is another night, or on resume when the phone slept
+  // through it.
+  Timer? _turn;
+  AppLifecycleListener? _lifecycle;
+  late (DateTime, Duration) _armedFor;
+  // The zone too: another one moves the turn, and can move the alarm.
+  (DateTime, Duration) _nightNow() {
+    final now = DateTime.now();
+    return (nextNightTurn(now), now.timeZoneOffset);
+  }
+
+  void _armTurn() {
+    _turn?.cancel();
+    _armedFor = _nightNow();
+    _turn = Timer(_armedFor.$1.difference(DateTime.now()), _newNight);
+  }
+
+  void _newNight() {
+    _armTurn();
+    _model.refresh(LoadCause.timer);
+  }
+
   late final _model = SleepLoad(
     repo: () => repoOf(context),
     app: () => context.read<AppState?>(),
@@ -803,6 +828,13 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
+    if (revisionReloads) {
+      _armTurn();
+      _lifecycle = AppLifecycleListener(onResume: () {
+        // Armed again either way: a timer stands still in deep sleep.
+        _nightNow() != _armedFor ? _newNight() : _armTurn();
+      });
+    }
     if (widget.data == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -820,6 +852,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
+    _turn?.cancel();
+    _lifecycle?.dispose();
     _model.dispose();
     _scrubT.dispose();
     super.dispose();
