@@ -344,7 +344,7 @@ AutoWakeOnset? detectSleepOnset(
       : null;
 
   AutoWakeOnset? untrusted;
-  var untrustedSec = 0;
+  var lastSpellSec = 0;
   for (var i = 0; i < valid.length; i++) {
     final t = valid[i].minTs;
     final tEnd = t + 20 * 60;
@@ -409,14 +409,14 @@ AutoWakeOnset? detectSleepOnset(
       onset: DateTime.fromMillisecondsSinceEpoch(onsetSec * 1000),
       trusted: _onsetIsTrusted(valid, onsetSec, rhr),
     );
-    if (untrusted == null) {
-      if (candidate.trusted) return candidate;
-      untrusted = candidate;
-      untrustedSec = onsetSec;
-    } else if (candidate.trusted &&
-        _stillSpellEnded(valid, untrustedSec, onsetSec, rhr)) {
+    if (candidate.trusted &&
+        (untrusted == null ||
+            _stillSpellEnded(valid, lastSpellSec, onsetSec, rhr))) {
       return candidate;
     }
+    // Wake evidence only counts after the latest still spell we passed over.
+    untrusted ??= candidate;
+    lastSpellSec = onsetSec;
   }
   return untrusted;
 }

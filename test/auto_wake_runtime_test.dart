@@ -738,6 +738,42 @@ void main() {
       expect(readAutoWakeActivePlan(prefs), isNull);
     });
 
+    test('a missed fire keeps the due plan despite a higher sleep need',
+        () async {
+      final prefs = await SharedPreferences.getInstance();
+      await writeAutoWakeConfig(prefs, _config(maxSleep: 720));
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 21, 40),
+        20,
+        hr: 80,
+        dev: 0.12,
+      );
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 22, 0),
+        100,
+        startCounter: 100000,
+      );
+      final initial = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 2, 0, 0),
+      );
+      final armed = initial.plan!.copyWith(rearmedToDeadline: true);
+      await writeAutoWakeActivePlan(prefs, armed);
+      await LocalDb.putMetricSeriesValue('2026-06-01', 'sleep_need_min', 600);
+
+      final due = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-A',
+        now: armed.deadline.add(const Duration(minutes: 1)),
+      );
+      expect(due.planChanged, isFalse);
+      expect(due.plan, armed);
+      expect(readAutoWakeActivePlan(prefs), armed);
+    });
+
     test('a reset during observation skips the pending plan write', () async {
       final prefs = await SharedPreferences.getInstance();
       await writeAutoWakeConfig(prefs, _config());

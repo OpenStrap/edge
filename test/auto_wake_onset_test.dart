@@ -390,6 +390,38 @@ void main() {
       expect(r.trusted, isFalse);
     });
 
+    test('evening activity does not vouch for a waking after later sleep', () {
+      final b = <AutoWakeMinuteBucket>[];
+      _add(b, DateTime(2026, 6, 1, 20, 0), 20);
+      _add(
+        b,
+        DateTime(2026, 6, 1, 21, 0),
+        30,
+        hr: 80,
+        dev: 0.09,
+        variance: 0.02,
+      );
+      _add(b, DateTime(2026, 6, 1, 23, 0), 180); // data gap before this
+      _add(
+        b,
+        DateTime(2026, 6, 2, 2, 0),
+        10,
+        hr: 80,
+        dev: 0.09,
+        variance: 0.02,
+      );
+      _add(b, DateTime(2026, 6, 2, 2, 10), 50);
+
+      final r = detectSleepOnset(
+        b,
+        personalRhr: 60,
+        eveningStart: evening,
+        now: DateTime(2026, 6, 2, 3, 0),
+      );
+      expect(r!.onset, DateTime(2026, 6, 1, 20, 0));
+      expect(r.trusted, isFalse);
+    });
+
     test('bucket fromRow rejects missing/non-numeric SQL fields', () {
       expect(
         AutoWakeMinuteBucket.tryFromRow({

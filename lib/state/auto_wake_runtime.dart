@@ -286,7 +286,12 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
   }
 
   final withinWatch = !now.isBefore(eveningStart) && now.isBefore(emergencyAt);
-  final shouldObserve = withinWatch && (plan == null || plan.trusted);
+  // An armed deadline that has passed may have rung without the fire event
+  // reaching us: replacing or clearing that plan would ring a second time.
+  final alreadyDue =
+      plan != null && plan.rearmedToDeadline && !plan.deadline.isAfter(now);
+  final shouldObserve =
+      withinWatch && (plan == null || plan.trusted) && !alreadyDue;
 
   if (shouldObserve) {
     // A DB/observation error propagates before touching the stored plan.
