@@ -1215,6 +1215,13 @@ class AppState extends ChangeNotifier {
     var changed = false;
     try {
       final prefs = await SharedPreferences.getInstance();
+      // Cleared before the write, so an app killed mid re-derive still owes the
+      // nights a rescan, even when the switch is back where it started.
+      try {
+        await LocalDb.deleteCursor('baseline_sig');
+      } catch (e) {
+        _log('[settings] rescan not queued: $e');
+      }
       for (final (key, value) in writes) {
         if (!await prefs.setBool(key, value)) {
           _log('[settings] $key not saved');

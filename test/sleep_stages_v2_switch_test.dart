@@ -233,6 +233,15 @@ void main() {
         expect(await rescan(), 1, reason: 'on: $on');
         expect(await rescan(), 0, reason: 'on: $on');
       }
+      // On and off again with no rescan between: still owed one.
+      final app = AppState.forTesting();
+      addTearDown(app.dispose);
+      await app.setSleepStagesV2(true);
+      await app.setSleepStagesV2(false);
+      expect(await LocalDb.getCursor('baseline_sig'), isNull);
+      // Let the re-derives those taps started end before the database closes.
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await DerivationEngine.whileIdle(() async {});
     });
   });
 }

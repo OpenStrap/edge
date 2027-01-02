@@ -48,10 +48,12 @@ device info (OS/model/app version), your phone's and band's battery level,
 whether the band is connected, whether the experimental "New sleep stages"
 switch is on (sent when you change it and, while it is on, each time the app
 opens), and coarse performance timing. It does not
-include the band's serial number or any other hardware identifier. This data is
-handled under Firebase's own privacy and security practices, not a system we
-built or operate ourselves — see Google's Firebase privacy & security
-documentation: https://firebase.google.com/support/privacy.
+include the band's serial number or any other hardware identifier. What goes to
+Firebase is handled under Firebase's own privacy and security practices, not a
+system we built or operate ourselves — see Google's Firebase privacy & security
+documentation: https://firebase.google.com/support/privacy. The App's own error
+and event records, including the "New sleep stages" one, also go to our server
+with the device info above and a random install ID. The same switch stops both.
 
 **Issue reports**
 Settings › Privacy › "Report an issue" lets you send us a problem report. Nothing
