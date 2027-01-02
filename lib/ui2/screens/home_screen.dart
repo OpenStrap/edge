@@ -4314,27 +4314,48 @@ class _HomeScreenState extends State<HomeScreen>
     ];
   }
 
+  /// Built on a wearable's estimated TRIMP: say so.
+  String _trainingKind(AppLocalizations? l, Map<String, dynamic> target) => [
+        l?.homeTraining ?? 'Training',
+        if (target['estimated'] == true) l?.wearableEstimated ?? 'Estimated',
+      ].join(' · ');
+
   Widget _plan(BuildContext c, P p, HomeData d) {
     final l = AppLocalizations.of(c);
-    final rows = <Widget>[];
+    final steps = <Widget>[], strain = <Widget>[], sleep = <Widget>[];
+    // The word this day leads with. Under "Rest today" the same numbers are
+    // limits and not aims, and sleep comes first.
+    // A score that has not settled does not give the word.
+    final rest = d.recoveryState != 'night_in_progress' &&
+        d.recoveryState != 'provisional' &&
+        !d.failedRings.contains(HomeRingKind.recovery) &&
+        readinessBand(d.readiness.value, l).tier == 0;
 
     final stepsLeft = d.steps.value == null || d.stepGoal <= 0
         ? null
         : (d.stepGoal - d.steps.value!).round();
     if (stepsLeft != null && stepsLeft > 0) {
-      rows.add(_row(
+      steps.add(_row(
           c, p,
           LucideIcons.footprints,
           C.green,
           l?.homeStepsLeft(thousands(stepsLeft)) ?? '${thousands(stepsLeft)} steps left',
-          l?.homeMovement ?? 'Movement',
-          l?.homeGoalSteps(thousands(d.stepGoal)) ?? 'Goal ${thousands(d.stepGoal)}',
+          // Not at the end of the row: there it left the words beside it too
+          // little room on a narrow phone.
+          [
+            l?.homeMovement ?? 'Movement',
+            if (rest) l?.homeOptionalToday ?? 'Optional today',
+          ].join(' · '),
+          rest
+              ? ''
+              : (l?.homeGoalSteps(thousands(d.stepGoal)) ??
+                  'Goal ${thousands(d.stepGoal)}'),
           false,
           () => go(c, const MetricDetail('steps')),
         ),
       );
     } else if (stepsLeft != null) {
-      rows.add(_row(c, p, LucideIcons.footprints, C.green,
+      steps.add(_row(c, p, LucideIcons.footprints, C.green,
           l?.homeStepGoalMet ?? 'Step goal met',
           l?.homeMovement ?? 'Movement', l?.actionDone ?? 'Done', true,
           () => go(c, const MetricDetail('steps')),
@@ -4343,13 +4364,33 @@ class _HomeScreenState extends State<HomeScreen>
     }
 
     final target = d.strainTarget;
-    if (target != null && target['value'] is num) {
+    if (rest && target?['high'] is num) {
+      final limit = target!['high'] as num, now = d.strain.value;
+      final high = displayFixed(limit, 1);
+      strain.add(_row(
+          c, p,
+          LucideIcons.zap,
+          C.purple,
+          // Past the limit it cannot be kept any more: say what is true.
+          now != null && now > limit
+              ? (l?.homeWhyStrainTitle ?? 'Strain is above target')
+              : (l?.homeKeepStrainUnder(high) ?? 'Keep strain under $high'),
+          _trainingKind(l, target),
+          now == null
+              ? ''
+              : (l?.homeStrainNow(displayFixed(now, 1)) ??
+                  'Now ${displayFixed(now, 1)}'),
+          false,
+          () => go(c, const DayStrainDetail()),
+        ),
+      );
+    } else if (target != null && target['value'] is num) {
       final aim = target['value'] as num;
       // The strain ring is on this screen now, so a row still saying "aim for
       // 11.4" beside a ring reading 14.2 is a plan the day already overtook.
       // Same shape the step goal above it has always had.
       final met = (d.strain.value ?? -1) >= aim;
-      rows.add(_row(
+      strain.add(_row(
           c, p,
           LucideIcons.zap,
           C.purple,
@@ -4357,11 +4398,7 @@ class _HomeScreenState extends State<HomeScreen>
               ? strainMetTitle(l, target)
               : (l?.homeAimForStrain(displayFixed(aim, 1)) ??
                   'Aim for ${displayFixed(aim, 1)} strain'),
-          // Built on a wearable's estimated TRIMP: say so.
-          [
-            l?.homeTraining ?? 'Training',
-            if (target['estimated'] == true) l?.wearableEstimated ?? 'Estimated',
-          ].join(' · '),
+          _trainingKind(l, target),
           met
               ? (l?.actionDone ?? 'Done')
               : '${_fixed1OrEmpty(target['low'])}–'
@@ -4374,7 +4411,7 @@ class _HomeScreenState extends State<HomeScreen>
 
     final need = d.sleepNeedMin.value;
     if (need != null) {
-      rows.add(_row(
+      sleep.add(_row(
           c, p,
           LucideIcons.bedDouble,
           C.blue,
@@ -4389,6 +4426,9 @@ class _HomeScreenState extends State<HomeScreen>
       );
     }
 
+    final rows = rest
+        ? [...sleep, ...strain, ...steps]
+        : [...steps, ...strain, ...sleep];
     final planBody = rows.isEmpty
         ? StatusCard.forMetric(l?.homeNoPlanTitle ?? 'No plan for today yet', d.sleepNeedMin,
                 // "none are established yet" is the COLD-START reason, and it
@@ -4480,7 +4520,7 @@ class _HomeScreenState extends State<HomeScreen>
         fontWeight: done ? FontWeight.w600 : FontWeight.w400);
     return Pressable(
         onTap: onTap,
-        semanticLabel: '$kind. $title. $meta',
+        semanticLabel: [kind, title, if (meta.isNotEmpty) meta].join('. '),
         child: Padding(
         padding: const EdgeInsets.symmetric(vertical: S.x3),
         child: Row(children: [
@@ -4500,11 +4540,11 @@ class _HomeScreenState extends State<HomeScreen>
                   const SizedBox(height: 2),
                   Text(title, style: F.body.copyWith(color: p.ink)),
                   // At large text it has a line of its own.
-                  if (big) Text(meta, style: metaStyle),
+                  if (big && meta.isNotEmpty) Text(meta, style: metaStyle),
                 ],
           ),
           ),
-          if (!big) ...[
+          if (!big && meta.isNotEmpty) ...[
             const SizedBox(width: S.x2),
             Text(meta, textAlign: TextAlign.right, style: metaStyle),
           ],

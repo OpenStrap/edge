@@ -21232,5 +21232,27 @@
   "importErrorNotWhoop": "This does not look like a WHOOP export. We match the English and French column names for recovery, sleep and workouts. If your export uses another language, download it again with WHOOP set to English.{columns, select, none{} other{ Columns found: {columns}.}}",
   "@importErrorNotWhoop": {"description": "Import report: a CSV without WHOOP's column names. {columns} is the header found, or none.", "placeholders": {"columns": {"type": "String"}}},
   "importErrorBadDates": "{n, plural, one{{n} row skipped: the date could not be read.} other{{n} rows skipped: the date could not be read.}} A spreadsheet can rewrite dates when it saves a file, so import the original export.",
-  "@importErrorBadDates": {"description": "Import report: rows of a WHOOP export skipped because their date is unreadable.", "placeholders": {"n": {"type": "int"}}}
+  "@importErrorBadDates": {"description": "Import report: rows of a WHOOP export skipped because their date is unreadable.", "placeholders": {"n": {"type": "int"}}},
+  "homeKeepStrainUnder": "Keep strain under {high}",
+  "@homeKeepStrainUnder": {
+    "description": "Today's plan on a day Recovery says to rest: the upper end of the strain range, as a limit.",
+    "placeholders": {
+      "high": {
+        "type": "String"
+      }
+    }
+  },
+  "homeStrainNow": "Now {value}",
+  "@homeStrainNow": {
+    "description": "Beside the strain limit on a rest day: the day's strain so far.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "homeOptionalToday": "Optional today",
+  "@homeOptionalToday": {
+    "description": "After the word Movement, above the step goal on a day Recovery says to rest."
+  }
 }
