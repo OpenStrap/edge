@@ -12312,6 +12312,22 @@
   "@deviceActionLogWaterBlurb": {
     "description": "Band double-tap action picker: blurb for log water"
   },
+  "deviceActionCameraShutterLabel": "Take a photo",
+  "@deviceActionCameraShutterLabel": {
+    "description": "Band double-tap action picker: label for camera shutter"
+  },
+  "deviceActionCameraShutterBlurb": "Open the camera and snap one photo.",
+  "@deviceActionCameraShutterBlurb": {
+    "description": "Band double-tap action picker: blurb for camera shutter"
+  },
+  "deviceActionCameraShutterBurstLabel": "3 photos in a row",
+  "@deviceActionCameraShutterBurstLabel": {
+    "description": "Band double-tap action picker: label for camera burst"
+  },
+  "deviceActionCameraShutterBurstBlurb": "Snap three photos one after another.",
+  "@deviceActionCameraShutterBurstBlurb": {
+    "description": "Band double-tap action picker: blurb for camera burst"
+  },
   "deviceActionBroadcastToTaskerLabel": "Broadcast to Tasker",
   "@deviceActionBroadcastToTaskerLabel": {
     "description": "Band double-tap action picker: label for Tasker broadcast (Android only)"

@@ -24,6 +24,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/widgets.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'app_lock.dart';
 import '../exercise3d/clip_store.dart';
@@ -3086,6 +3087,8 @@ class AppState extends ChangeNotifier {
       onMarkMoment: _markMomentFromGesture,
       onWorkoutToggle: _toggleWorkoutFromGesture,
       onLogWater: _logWaterFromGesture,
+      onCameraShutter: _takePhotoFromGesture,
+      onCameraShutterBurst: _takePhotoBurstFromGesture,
     );
     engine = BleEngine(
       onRecord: _onRecord,
@@ -3252,6 +3255,8 @@ class AppState extends ChangeNotifier {
       onMarkMoment: _markMomentFromGesture,
       onWorkoutToggle: _toggleWorkoutFromGesture,
       onLogWater: _logWaterFromGesture,
+      onCameraShutter: _takePhotoFromGesture,
+      onCameraShutterBurst: _takePhotoBurstFromGesture,
     );
     this.engine = engine ??
         BleEngine(
@@ -9444,6 +9449,47 @@ class AppState extends ChangeNotifier {
       await HapticFeedback.mediumImpact();
     } catch (e) {
       _log('[gesture] mark moment failed: $e');
+    }
+  }
+
+  /// Double-tap → open the camera and snap one photo, saved to the gallery.
+  /// Uses image_picker so the OS handles the camera UI + permissions;
+  /// no in-app preview needed for a wrist-triggered action.
+  bool _photoInFlight = false;
+
+  Future<void> _takePhotoFromGesture() async {
+    if (_photoInFlight) return;
+    _photoInFlight = true;
+    try {
+      final picker = ImagePicker();
+      final x = await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
+      if (x != null) {
+        _log('[gesture] photo saved: ${x.path}');
+        await HapticFeedback.mediumImpact();
+      }
+    } catch (e) {
+      _log('[gesture] camera shutter failed: $e');
+    } finally {
+      _photoInFlight = false;
+    }
+  }
+
+  /// Double-tap → snap three photos in a row, each saved to the gallery.
+  Future<void> _takePhotoBurstFromGesture() async {
+    if (_photoInFlight) return;
+    _photoInFlight = true;
+    try {
+      final picker = ImagePicker();
+      for (var i = 0; i < 3; i++) {
+        final x = await picker.pickImage(source: ImageSource.camera, imageQuality: 85);
+        if (x == null) break;
+        _log('[gesture] burst photo ${i + 1}/3 saved: ${x.path}');
+      }
+      await HapticFeedback.mediumImpact();
+    } catch (e) {
+      _log('[gesture] camera burst failed: $e');
+    } finally {
+      _photoInFlight = false;
     }
   }
 }

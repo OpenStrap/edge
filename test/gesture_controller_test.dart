@@ -23,18 +23,16 @@ void main() {
     var momentCalls = 0;
     var workoutCalls = 0;
     var waterCalls = 0;
+    var shutterCalls = 0;
+    var burstCalls = 0;
     final controller = GestureController(
       settings: settings,
       log: (_) {},
-      onMarkMoment: () async {
-        momentCalls++;
-      },
-      onWorkoutToggle: () async {
-        workoutCalls++;
-      },
-      onLogWater: () async {
-        waterCalls++;
-      },
+      onMarkMoment: () async { momentCalls++; },
+      onWorkoutToggle: () async { workoutCalls++; },
+      onLogWater: () async { waterCalls++; },
+      onCameraShutter: () async { shutterCalls++; },
+      onCameraShutterBurst: () async { burstCalls++; },
     );
 
     controller.onEvent(14, now.millisecondsSinceEpoch ~/ 1000, 'first');
@@ -55,5 +53,15 @@ void main() {
     settings.doubleTap = DeviceAction.logWater;
     controller.onEvent(14, now.millisecondsSinceEpoch ~/ 1000, 'third');
     expect(waterCalls, 1);
+
+    now = now.add(const Duration(seconds: 2));
+    settings.doubleTap = DeviceAction.cameraShutter;
+    controller.onEvent(14, now.millisecondsSinceEpoch ~/ 1000, 'fourth');
+    expect(shutterCalls, 1);
+
+    now = now.add(const Duration(seconds: 2));
+    settings.doubleTap = DeviceAction.cameraShutterBurst;
+    controller.onEvent(14, now.millisecondsSinceEpoch ~/ 1000, 'fifth');
+    expect(burstCalls, 1);
   });
 }
