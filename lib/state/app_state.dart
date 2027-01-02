@@ -102,6 +102,8 @@ import '../data/auto_backup.dart' as backup
     show runBackupIfDue, selectedBackupFolder, saveBackupFolder,
         deleteAutomaticBackups, withBackupsQuiescedForReset;
 import 'alarm_schedule.dart';
+import 'auto_wake.dart';
+import 'auto_wake_runtime.dart';
 import 'derive_coordinator.dart';
 import 'gesture_controller.dart';
 import 'live_stream_controller.dart';
@@ -112,6 +114,7 @@ import 'back_to_sleep.dart';
 import '../ui2/activity/live.dart' show LiveDraft;
 import 'workout_controller.dart';
 import 'smart_wake.dart';
+import 'wake_context.dart';
 import 'live_sleep_policy.dart';
 import 'prefs.dart';
 import 'vitals_only.dart';
@@ -2595,6 +2598,12 @@ class AppState extends ChangeNotifier {
       _smartWakeProfileDay = null;
       _smartWakeFiredForEpoch = null;
       _alarmFiredAt = null;
+      _autoWakeConfig = AutoWakeConfig.defaults;
+      _autoWakePlan = null;
+      _autoWakeSpentNight = null;
+      _autoWakeSleepNeed = const AutoWakeSleepNeed(
+          minutes: kAutoWakeDefaultSleepNeedMin, isEstimate: true);
+      _autoWakeLastStoreReconcile = null;
 
       // 4 · the in-memory mirrors of what we just deleted. These are plain
       // fields, restored only by the profile load at launch, so leaving them
@@ -4810,6 +4819,7 @@ class AppState extends ChangeNotifier {
     // Synchronously, before the async read below: this is the moment records
     // became durable, and it is the only path that sees every commit.
     _sync.markSyncActivity();
+    _maybeReconcileAutoWakeFromStore();
     unawaited(() async {
       final recTsHw = await LocalDb.getRecordFrontier();
       if (recTsHw != null && recTsHw > (_lastRecTs ?? 0)) {
@@ -4976,6 +4986,19 @@ class AppState extends ChangeNotifier {
       }
     }
     await _loadAlarmSchedule();
+    _autoWakeConfig = readAutoWakeConfig(alarmPrefs);
+    _autoWakeSpentNight = readAutoWakeSpentNight(alarmPrefs);
+    _autoWakeSleepNeed = await _readAutoWakeSleepNeed();
+    final storedAutoPlan = readAutoWakeActivePlan(alarmPrefs);
+    _autoWakePlan = sanitizeAutoWakeActivePlan(
+      plan: storedAutoPlan,
+      config: _autoWakeConfig,
+      pairedRemoteId: paired?.remoteId,
+      now: DateTime.now(),
+    );
+    if (storedAutoPlan != null && _autoWakePlan == null) {
+      await clearAutoWakeActivePlan(alarmPrefs);
+    }
     await _seedAlarmScheduleFromLegacyIfNeeded();
     // Band-gesture mapping: load the saved action + query native capabilities so the
     // settings UI knows what this platform supports. Best-effort, non-blocking.
@@ -5202,7 +5225,8 @@ class AppState extends ChangeNotifier {
         medDefs: meds.defs,
         medDosesToday: meds.doses,
         armedTonight: _alarmArmedTonight,
-        alarmExpectedTonight: alarmsExpectTonight(_alarms, DateTime.now()),
+        alarmExpectedTonight: alarmsExpectTonight(_alarms, DateTime.now()) ||
+            _autoWakeExpectsTonight(DateTime.now()),
       );
       // The strap-buzz half of the medication reminder, off the SAME schedule
       // read the OS dose slots above were armed from — one read feeds both
@@ -7068,6 +7092,7 @@ class AppState extends ChangeNotifier {
             // An epoch confirms the OLD physical band, never the replacement.
             // Clear persistence before openSession can reload it and skip SET.
             await _clearArmedAlarmState();
+            await _clearAutoWakePlan();
           }
         },
       );
@@ -7190,6 +7215,7 @@ class AppState extends ChangeNotifier {
     // and never receive SET_ALARM. Drop it, in memory too.
     final forgotten = paired?.remoteId ?? (await PairedDevice.load())?.remoteId;
     await _clearArmedAlarmState();
+    await _clearAutoWakePlan();
     if (forgotten != null) {
       // The clear swallows platform errors. If the epoch is still on disk,
       // tag it with the forgotten band so no other band can adopt it.
@@ -7342,6 +7368,64 @@ class AppState extends ChangeNotifier {
   List<AlarmItem> _alarms = const [];
   List<AlarmItem> get alarms => _alarms;
 
+  // ── opt-in Auto Wake (MVP: max sleep for free days) ───────────────────────
+  AutoWakeConfig _autoWakeConfig = AutoWakeConfig.defaults;
+  AutoWakeConfig get autoWakeConfig => _autoWakeConfig;
+  AutoWakeActivePlan? _autoWakePlan;
+  AutoWakeActivePlan? get autoWakePlan => _autoWakePlan;
+  String? _autoWakeSpentNight;
+  String? get autoWakeSpentNight => _autoWakeSpentNight;
+  AutoWakeSleepNeed _autoWakeSleepNeed = const AutoWakeSleepNeed(
+      minutes: kAutoWakeDefaultSleepNeedMin, isEstimate: true);
+  AutoWakeSleepNeed get autoWakeSleepNeed => _autoWakeSleepNeed;
+  DateTime? _autoWakeLastStoreReconcile;
+
+  /// The single resolved next wake target for the Alarm UI, Smart Wake check,
+  /// high-frequency wake window and strap arming (see wake_context.dart).
+  ActiveWakeContext get wakeContext => resolveActiveWakeContext(
+        alarms: _alarms,
+        config: _autoWakeConfig,
+        plan: _autoWakePlan,
+        spentNightLabel: _autoWakeSpentNight,
+        pairedRemoteId: paired?.remoteId,
+        now: DateTime.now(),
+      );
+
+  /// Whether Auto Wake is explicitly enabled with a complete rule.
+  bool get autoWakeEnabled => _autoWakeConfig.isEffective;
+
+  Future<AutoWakeSleepNeed> _readAutoWakeSleepNeed() async {
+    try {
+      final values = await LocalDb.trailingSeriesValues('sleep_need_min', 1);
+      return resolveAutoWakeSleepNeed(
+          values.isEmpty ? null : values.last);
+    } catch (e) {
+      _log('[auto-wake] sleep need read failed: $e');
+      return _autoWakeSleepNeed;
+    }
+  }
+
+  /// Re-read the learned sleep need for the Auto Wake readout (called when the
+  /// Alarm screen opens and after config saves).
+  Future<void> refreshAutoWakeSleepNeed() async {
+    final need = await _readAutoWakeSleepNeed();
+    if (_disposed || need == _autoWakeSleepNeed) return;
+    _autoWakeSleepNeed = need;
+    notifyListeners();
+  }
+
+  Future<void> _clearAutoWakePlan({bool notify = true}) async {
+    final had = _autoWakePlan != null;
+    _autoWakePlan = null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await clearAutoWakeActivePlan(prefs);
+    } catch (e) {
+      _log('[auto-wake] clearing the active plan failed: $e');
+    }
+    if (had && notify && !_disposed) notifyListeners();
+  }
+
   Future<void> _loadAlarmSchedule({
     bool rethrowOnError = false,
     int? resetGeneration,
@@ -7448,6 +7532,36 @@ class AppState extends ChangeNotifier {
   Future<bool> saveAlarm(AlarmItem alarm) =>
       _onceSerial((resetGen) => _saveAlarmLocked(alarm, resetGen));
 
+  /// Create/update the single opt-in Auto Wake rule and re-arm the band
+  /// immediately when connected. A changed rule always clears tonight's
+  /// active plan so a deadline computed under the old rule can never keep
+  /// waking the user; the emergency fallback is re-armed from the new rule.
+  Future<bool> saveAutoWakeConfig(AutoWakeConfig config) =>
+      _onceSerial((resetGen) async {
+        if (_resetOrDisposed(resetGen)) return false;
+        if (config.enabled && !config.isComplete) {
+          throw Exception(
+              'Choose days, a fallback time, max sleep, and a smart wake window first');
+        }
+        final prefs = await SharedPreferences.getInstance();
+        await writeAutoWakeConfig(prefs, config);
+        if (_resetOrDisposed(resetGen)) return false;
+        final changed = config != _autoWakeConfig;
+        if (changed) {
+          await clearAutoWakeActivePlan(prefs);
+          _autoWakePlan = null;
+        }
+        _autoWakeConfig = config;
+        _autoWakeSleepNeed = await _readAutoWakeSleepNeed();
+        if (_resetOrDisposed(resetGen)) return false;
+        notifyListeners();
+        unawaited(_ensureRemindersScheduled());
+        unawaited(_refreshHighFreqWakeWindow());
+        if (!isConnected) return false;
+        // Saving the same rule as a resend path still re-arms optimistically.
+        return _armNextAlarmOccurrence(userSave: true);
+      });
+
   /// Toggle an existing alarm on or off. Reads the current stored row from
   /// SQLite inside the serialized queue so a prior save or delete whose
   /// cache reload failed can never be reverted or resurrected. Re-enabling a
@@ -7513,6 +7627,14 @@ class AppState extends ChangeNotifier {
         if (_resetOrDisposed(resetGen)) return false;
         await _loadAlarmSchedule(rethrowOnError: true);
         if (_resetOrDisposed(resetGen)) return false;
+        if (_autoWakeConfig.enabled || _autoWakePlan != null) {
+          final prefs = await SharedPreferences.getInstance();
+          final next = _autoWakeConfig.copyWith(enabled: false);
+          await writeAutoWakeConfig(prefs, next);
+          await clearAutoWakeActivePlan(prefs);
+          _autoWakeConfig = next;
+          _autoWakePlan = null;
+        }
         notifyListeners();
         unawaited(_ensureRemindersScheduled());
         // The bridge is independent of BLE. A background sync may disarm
@@ -7721,11 +7843,17 @@ class AppState extends ChangeNotifier {
 
   /// Auto-disable any one-time alarms spent at [firedEpoch] (reusing
   /// [loadPersistedAlarms]'s shared cleanup) and re-arm the next alarm.
-  Future<void> _onAlarmFiredRearm(int? firedEpoch) =>
+  Future<void> _onAlarmFiredRearm(int? firedEpoch, {DateTime? firedAt}) =>
       _onceSerial((resetGen) async {
         if (_resetOrDisposed(resetGen)) return;
         try {
           final prefs = await SharedPreferences.getInstance();
+          if (firedAt != null) {
+            await markAutoWakeNightSpent(prefs, firedAt);
+            await clearAutoWakeActivePlan(prefs);
+            _autoWakeSpentNight = autoWakeSpentNightLabel(firedAt);
+            _autoWakePlan = null;
+          }
           final refreshed = await loadPersistedAlarms(
             prefs,
             now: alarmRearmFrom(DateTime.now(), firedEpoch),
@@ -7736,6 +7864,17 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         } catch (e) {
           _log('[alarm] post-fire one-time cleanup failed: $e');
+        }
+        if (_resetOrDisposed(resetGen)) return;
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await _reconcileAutoWakeLocked(
+            prefs: prefs,
+            now: alarmRearmFrom(DateTime.now(), firedEpoch),
+            resetGeneration: resetGen,
+          );
+        } catch (e) {
+          _log('[auto-wake] post-fire reconcile failed: $e');
         }
         if (_resetOrDisposed(resetGen)) return;
         await _rearmAfterExpiry(resetGen, firedEpoch: firedEpoch);
@@ -7791,6 +7930,133 @@ class AppState extends ChangeNotifier {
     });
   }
 
+  /// Recompute tonight's Auto Wake plan from stored data. Must be called
+  /// inside the alarm mutation queue (`_onceSerial`) so it cannot race a
+  /// config save, clear or arm. Returns true when the persisted plan changed.
+  Future<bool> _reconcileAutoWakeLocked({
+    required SharedPreferences prefs,
+    required DateTime now,
+    int? resetGeneration,
+  }) async {
+    final resetGen = resetGeneration ?? ResetGate.generation;
+    if (_disposed ||
+        _resetting ||
+        _replacingBand ||
+        _forgettingBand ||
+        ResetGate.changedSince(resetGen)) {
+      return false;
+    }
+    final owner = paired?.remoteId;
+    if (owner == null) {
+      final had = _autoWakePlan != null || readAutoWakeActivePlan(prefs) != null;
+      await clearAutoWakeActivePlan(prefs);
+      _autoWakeConfig = readAutoWakeConfig(prefs);
+      _autoWakePlan = null;
+      _autoWakeSpentNight = readAutoWakeSpentNight(prefs);
+      if (had) notifyListeners();
+      return had;
+    }
+    final AutoWakeReconcileResult result;
+    try {
+      result = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: owner,
+        now: now,
+        resetGeneration: resetGen,
+      );
+    } catch (e) {
+      // A failed read must leave the existing plan and fallback untouched.
+      _log('[auto-wake] reconcile skipped: $e');
+      return false;
+    }
+    if (_disposed ||
+        paired?.remoteId != owner ||
+        ResetGate.changedSince(resetGen)) {
+      return false;
+    }
+    final changed = result.planChanged ||
+        result.plan != _autoWakePlan ||
+        result.config != _autoWakeConfig ||
+        result.spentNight != _autoWakeSpentNight;
+    _autoWakeConfig = result.config;
+    _autoWakePlan = result.plan;
+    _autoWakeSpentNight = result.spentNight;
+    if (result.plan != null) {
+      _autoWakeSleepNeed = AutoWakeSleepNeed(
+        minutes: result.plan!.sleepNeedMin,
+        isEstimate: result.plan!.sleepNeedIsEstimate,
+      );
+    }
+    if (changed) notifyListeners();
+    return result.planChanged;
+  }
+
+  /// Reconcile Auto Wake after a completed store/backfill (throttled), then
+  /// re-arm if tonight's plan became available or was discarded.
+  void _maybeReconcileAutoWakeFromStore() {
+    if (!_autoWakeConfig.isEffective && _autoWakePlan == null) return;
+    final now = DateTime.now();
+    final last = _autoWakeLastStoreReconcile;
+    if (last != null &&
+        !now.isBefore(last) &&
+        now.difference(last) < const Duration(seconds: 60)) {
+      return;
+    }
+    _autoWakeLastStoreReconcile = now;
+    unawaited(_onceSerial((gen) async {
+      if (_resetOrDisposed(gen) || !isConnected) return;
+      final prefs = await SharedPreferences.getInstance();
+      final changed = await _reconcileAutoWakeLocked(
+        prefs: prefs,
+        now: DateTime.now(),
+        resetGeneration: gen,
+      );
+      if (_resetOrDisposed(gen) || !isConnected) return;
+      if (changed) {
+        unawaited(_refreshHighFreqWakeWindow());
+        await _armNextAlarmOccurrence();
+      }
+    }));
+  }
+
+  Future<void> _updateAutoWakeRearmed(
+    SharedPreferences prefs,
+    int? armedEpoch, {
+    DateTime? now,
+  }) async {
+    if (_autoWakePlan == null) return;
+    try {
+      final updated =
+          await updateAutoWakePlanRearmed(prefs, armedEpoch, now: now);
+      if (updated == null || _disposed) return;
+      final spent = readAutoWakeSpentNight(prefs);
+      final spentChanged = spent != _autoWakeSpentNight;
+      final changed = spentChanged ||
+          updated.rearmedToDeadline != _autoWakePlan?.rearmedToDeadline;
+      _autoWakeSpentNight = spent;
+      _autoWakePlan = updated;
+      if (changed) notifyListeners();
+    } catch (e) {
+      _log('[auto-wake] recording the re-arm state failed: $e');
+    }
+  }
+
+  bool _autoWakeExpectsTonight(DateTime now) {
+    final config = _autoWakeConfig;
+    if (!config.isEffective) return false;
+    final wakeDate = autoWakeMorningOf(now);
+    final label = autoWakeNightLabel(wakeDate);
+    if (_autoWakeSpentNight == label) return false;
+    if (!config.isActiveOnWeekday(wakeDate.weekday)) return false;
+    final plan = _autoWakePlan;
+    if (plan != null &&
+        plan.nightDayLabel == label &&
+        plan.deadline.isAfter(now)) {
+      return true;
+    }
+    return autoWakeEmergencyInstant(config, wakeDate).isAfter(now);
+  }
+
   /// True when the band now holds what the schedule says (armed, disabled,
   /// or already matching); false when offline or a needed write failed.
   /// Sync-initiated re-arm: serialized on the mutation queue and refreshes
@@ -7805,6 +8071,13 @@ class AppState extends ChangeNotifier {
           _log('[alarm] reload before sync arm failed: $e');
           return false;
         }
+        if (_resetOrDisposed(gen)) return false;
+        final prefs = await SharedPreferences.getInstance();
+        await _reconcileAutoWakeLocked(
+          prefs: prefs,
+          now: alarmRearmFrom(DateTime.now(), firedEpoch),
+          resetGeneration: gen,
+        );
         if (_resetOrDisposed(gen)) return false;
         return _armNextAlarmOccurrence(firedEpoch: firedEpoch);
       });
@@ -7854,15 +8127,33 @@ class AppState extends ChangeNotifier {
       final clears = _alarmClears;
       final armedEpoch = _savedAlarm ?? device.alarmEpoch;
       final now = alarmRearmFrom(DateTime.now(), firedEpoch);
-      final result = await armNextAlarm(
-        engine: engine,
+      final wake = resolveActiveWakeContext(
         alarms: _alarms,
+        config: _autoWakeConfig,
+        plan: _autoWakePlan,
+        spentNightLabel: _autoWakeSpentNight,
+        pairedRemoteId: armedFor,
+        now: now,
+      );
+      final result = await armWakeTarget(
+        engine: engine,
+        target: wake.targetArmAt,
         currentArmedEpoch: armedEpoch,
         now: now,
         allowSkewGrace: firedEpoch == null,
         resend: alarmNeedsResend(prefs, armedEpoch) ||
             userSave &&
                 _alarm.isUnconfirmed(DateTime.now().millisecondsSinceEpoch),
+        preserveIf: (armedAt) =>
+            _alarms.any((a) => a.enabled && a.matchesInstant(armedAt)) ||
+            autoWakeArmedInstantIsCurrent(
+              armedAt: armedAt,
+              config: _autoWakeConfig,
+              plan: _autoWakePlan,
+              pairedRemoteId: armedFor,
+              spentNightLabel: _autoWakeSpentNight,
+              now: now,
+            ),
       );
       if (result.failed) return false;
       final held = result.epoch == null && !result.disabled && firedEpoch == null
@@ -7880,6 +8171,7 @@ class AppState extends ChangeNotifier {
           _cancelAlarmRetry();
           _scheduleRearm(graceEnd.difference(now), resetGen, armedFor);
         }
+        await _updateAutoWakeRearmed(prefs, held, now: now);
         return true;
       }
       _cancelAlarmRetry();
@@ -7889,6 +8181,7 @@ class AppState extends ChangeNotifier {
         _clearArmedAlarmState();
         _cancelHueSunrise(); // the bridge's sunrise goes with the alarm
         notifyListeners();
+        await _updateAutoWakeRearmed(prefs, null, now: now);
         return true;
       }
       final epoch = result.epoch;
@@ -7899,10 +8192,14 @@ class AppState extends ChangeNotifier {
           _cancelHueSunrise();
         }
         _scheduleHeldSunrise();
+        await _updateAutoWakeRearmed(prefs, alarmEpoch, now: now);
         return true;
       }
       await _onArmed(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), epoch,
           echoed: result.echoed, armedFor: armedFor, clears: clears);
+      if (paired?.remoteId == armedFor) {
+        await _updateAutoWakeRearmed(prefs, epoch, now: now);
+      }
       return true;
     } catch (e) {
       _log('[alarm] weekly-schedule arm failed: $e');
@@ -8053,9 +8350,28 @@ class AppState extends ChangeNotifier {
       if (!isConnected) return;
       final epoch = alarmEpoch;
       if (epoch == null || epoch == _smartWakeFiredForEpoch) return;
-      final armed = armedSmartWakeWindowForAlarms(
-          epoch: epoch, alarms: _alarms);
-      if (armed == null) return;
+      final now = DateTime.now();
+      final wake = resolveActiveWakeContext(
+        alarms: _alarms,
+        config: _autoWakeConfig,
+        plan: _autoWakePlan,
+        spentNightLabel: _autoWakeSpentNight,
+        pairedRemoteId: paired?.remoteId,
+        now: now,
+      );
+      // The band must actually hold the resolved target; an Auto Wake plan
+      // whose re-arm failed still has the emergency fallback on the strap and
+      // must not buzz for a deadline that was never armed.
+      final targetAt = wake.targetArmAt;
+      final targetEpoch =
+          targetAt == null ? null : targetAt.millisecondsSinceEpoch ~/ 1000;
+      if (targetEpoch == null || targetEpoch != epoch) return;
+      if (wake.smartWindowMinutes <= 0 ||
+          wake.smartWindowStart == null ||
+          wake.smartWindowEnd == null) {
+        return;
+      }
+      final windowEnd = wake.smartWindowEnd!;
       // The arm this detection belongs to. Every asynchronous step below can
       // outlive it (alarm cleared or re-armed, app torn down), so the buzz is
       // gated on it still being current right before it goes out.
@@ -8068,17 +8384,13 @@ class AppState extends ChangeNotifier {
             disposed: _disposed,
             connected: isConnected,
           );
-      final now = DateTime.now();
-      if (!inSmartWakeWindow(
-          windowEnd: armed.windowEnd, minutes: armed.minutes, now: now)) {
-        return;
-      }
+      if (!wake.smartWakeOpenAt(now)) return;
 
       // Q2: journal-aware confounder profile (cached per day). If the
       // alcohol+stress combo is active, early buzz is disabled entirely
       // for this night — the fallback SET_ALARM at window end fires as
       // usual. This is an early return that never touches the fallback.
-      final profile = await _smartWakeConfounderProfile(armed.windowEnd);
+      final profile = await _smartWakeConfounderProfile(windowEnd);
       if (profile.earlyBuzzDisabled) return;
 
       // The recent window is as long as the journal's trend window asks for
@@ -8165,7 +8477,7 @@ class AppState extends ChangeNotifier {
         recent: recentSamples,
         profile: profile,
         baselineHrOverride: baselineHr,
-        windowEnd: armed.windowEnd,
+        windowEnd: windowEnd,
         now: now,
       );
       if (!detected) return;
@@ -8747,6 +9059,15 @@ class AppState extends ChangeNotifier {
     if (_armGen == gen) await prefs.remove('alarm_epoch_confirmed');
     if (_armGen == gen) await prefs.remove('alarm_fired_for_epoch');
     if (_armGen == gen) await prefs.remove('smart_wake_fired_epoch');
+    if (_armGen == gen) {
+      // Cancel-all also turns Auto Wake off (keeping its chosen rule fields so
+      // it can be switched back on) and clears any tonight plan.
+      final next = _autoWakeConfig.copyWith(enabled: false);
+      await writeAutoWakeConfig(prefs, next);
+      await clearAutoWakeActivePlan(prefs);
+      _autoWakeConfig = next;
+      _autoWakePlan = null;
+    }
     // 'alarm_schedule_cleared' tells an import that an empty schedule means
     // "cancelled", not "never set". Marked BEFORE the rows go: a crash
     // between the two leaves a marker over rows (harmless), never an empty
@@ -8836,6 +9157,9 @@ class AppState extends ChangeNotifier {
         // indefinitely — with live "Test buzz"/"Clear" affordances for an alarm
         // that is no longer armed. Clear state AND the persisted epoch.
         final firedEpoch = _savedAlarm ?? device.alarmEpoch;
+        final firedSlot = firedEpoch != null
+            ? DateTime.fromMillisecondsSinceEpoch(firedEpoch * 1000)
+            : DateTime.fromMillisecondsSinceEpoch(wallTs * 1000);
         _clearArmedAlarmState(byBand: true);
         // ...and arm the schedule's next occurrence now (after auto-disabling
         // any one-time alarm that just fired). Otherwise nothing re-arms until
@@ -8843,7 +9167,7 @@ class AppState extends ChangeNotifier {
         // unarmed and Home saying "Set an alarm". Computed past the slot that
         // just fired (see [alarmRearmFrom]) so a strap running slightly fast
         // doesn't re-arm the spent slot.
-        unawaited(_onAlarmFiredRearm(firedEpoch));
+        unawaited(_onAlarmFiredRearm(firedEpoch, firedAt: firedSlot));
         break;
       case AlarmEffect.buzzed:
         _log('[alarm] RUN_ALARM buzz (event $id), armed slot unchanged.');
@@ -8852,6 +9176,7 @@ class AppState extends ChangeNotifier {
         // Same persistence gap on the strap-driven clear (event 59): state was
         // nulled but `alarm_epoch` stayed on disk and came back on next launch.
         _clearArmedAlarmState(byBand: true);
+        unawaited(_clearAutoWakePlan());
         _log('[alarm] cleared (event $id).');
         break;
     }
@@ -8977,11 +9302,34 @@ class AppState extends ChangeNotifier {
   Future<void> _refreshHighFreqWakeWindowOnce() async {
     if (!engine.isConnected) return;
     try {
+      final now = DateTime.now();
+      final wake = resolveActiveWakeContext(
+        alarms: _alarms,
+        config: _autoWakeConfig,
+        plan: _autoWakePlan,
+        spentNightLabel: _autoWakeSpentNight,
+        pairedRemoteId: paired?.remoteId,
+        now: now,
+      );
       final armed = armedSmartWakeWindowForAlarms(
           epoch: alarmEpoch, alarms: _alarms);
+      DateTime? scheduledEnd;
+      var scheduledMinutes = 0;
+      if (wake.smartWindowMinutes > 0 &&
+          wake.smartWindowStart != null &&
+          wake.smartWindowEnd != null) {
+        scheduledEnd = wake.smartWindowEnd;
+        final span = wake.smartWindowEnd!
+            .difference(wake.smartWindowStart!)
+            .inMinutes;
+        scheduledMinutes = span > 0 ? span : wake.smartWindowMinutes;
+      } else if (armed != null) {
+        scheduledEnd = armed.windowEnd;
+        scheduledMinutes = armed.minutes;
+      }
       final plan = await HighFreqWakeWindow.planNow(
-        scheduledWindowEnd: armed?.windowEnd,
-        scheduledWindowMinutes: armed?.minutes ?? 0,
+        scheduledWindowEnd: scheduledEnd,
+        scheduledWindowMinutes: scheduledMinutes,
       );
       final target = plan.targetWake;
       final iosBackgrounded = _background && Platform.isIOS;
@@ -8994,14 +9342,15 @@ class AppState extends ChangeNotifier {
                 // with the last ~3h of nocturnal data before the smart-wake
                 // window opens. Falls back to the shipped 90-min lease when
                 // preSyncAt is null (no plan / outside extended window).
-                lease: plan.leaseFrom(DateTime.now()) ?? HighFreqWakeWindow.lease,
+                lease: plan.leaseFrom(now) ?? HighFreqWakeWindow.lease,
                 source: plan.source,
               )
             : null,
+        autoWakeOnset: wake.needsOnsetWatch,
         iosBackgrounded: iosBackgrounded,
         currentReason: engine.highFreqReason,
         currentUntil: engine.highFreqUntil,
-        now: DateTime.now(),
+        now: now,
       );
       if (req == null) {
         await engine.applyHighFreqWakeWindow(
@@ -9021,6 +9370,7 @@ class AppState extends ChangeNotifier {
       _log(
         '[SYNC] Band prompt: smartWake=${plan.shouldEnable} '
         '(source=${plan.source} samples=${plan.sampleCount}) '
+        'autoWakeWatch=${wake.needsOnsetWatch} '
         'iosBackground=$iosBackgrounded → ${req ?? 'off'}',
       );
     } catch (e) {

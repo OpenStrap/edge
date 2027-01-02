@@ -42,6 +42,9 @@ import '../ecg/ecg_transport.dart';
 import '../notify/notification_center.dart';
 import '../notify/notification_event.dart';
 import '../state/alarm_schedule.dart';
+import '../state/auto_wake.dart';
+import '../state/auto_wake_runtime.dart';
+import '../state/wake_context.dart';
 import 'band_ownership.dart';
 import 'high_freq_wake_window.dart';
 import 'legacy_alarm_sync.dart';
@@ -100,6 +103,13 @@ Future<void> handleHeadlessAlarmEvent(
     return;
   }
   await prefs.setInt('alarm_fired_for_epoch', armed);
+  // Any wake alarm firing spends that noon-to-noon morning for Auto Wake so a
+  // later fallback/plan cannot re-arm a second alarm for the same morning.
+  await prefs.setString(
+    kAutoWakeSpentNightKey,
+    autoWakeSpentNightLabel(DateTime.fromMillisecondsSinceEpoch(armed * 1000)),
+  );
+  await clearAutoWakeActivePlan(prefs);
 }
 
 /// Event writes the engine fired and forgot (its sink is void). The end of a
@@ -138,7 +148,7 @@ Future<void> settleAlarmEvents() async {
 /// is cut short mid-wait nothing is persisted, so the next connect re-arms
 /// instead of deduping on a stale epoch.
 @visibleForTesting
-Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
+Future<AlarmArmResult> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
     Future<bool> Function(int sinceMs) latchedSince, {String? remoteId}) async {
   final armedAtMs = DateTime.now().millisecondsSinceEpoch;
   final result = await arm();
@@ -167,6 +177,7 @@ Future<void> headlessArmAndConfirm(Future<AlarmArmResult> Function() arm,
       ]);
     }
   }
+  return result;
 }
 
 /// Load the local profile (no Provider in the headless isolate).
@@ -395,25 +406,117 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
     epoch: preSyncArmedEpoch,
     alarms: preSyncAlarms,
   );
+  final preSyncConfig = readAutoWakeConfig(preSyncPrefs);
+  final preSyncSpent = readAutoWakeSpentNight(preSyncPrefs);
+  final preSyncAutoPlan = sanitizeAutoWakeActivePlan(
+    plan: readAutoWakeActivePlan(preSyncPrefs),
+    config: preSyncConfig,
+    pairedRemoteId: paired.remoteId,
+    now: preSyncNow,
+  );
+  final wake = resolveActiveWakeContext(
+    alarms: preSyncAlarms,
+    config: preSyncConfig,
+    plan: preSyncAutoPlan,
+    spentNightLabel: preSyncSpent,
+    pairedRemoteId: paired.remoteId,
+    now: preSyncNow,
+  );
+  DateTime? scheduledEnd;
+  var scheduledMinutes = 0;
+  if (wake.smartWindowMinutes > 0 &&
+      wake.smartWindowStart != null &&
+      wake.smartWindowEnd != null) {
+    scheduledEnd = wake.smartWindowEnd;
+    final span =
+        wake.smartWindowEnd!.difference(wake.smartWindowStart!).inMinutes;
+    scheduledMinutes = span > 0 ? span : wake.smartWindowMinutes;
+  } else if (armedWindow != null) {
+    scheduledEnd = armedWindow.windowEnd;
+    scheduledMinutes = armedWindow.minutes;
+  }
   final plan = await HighFreqWakeWindow.planNow(
-    scheduledWindowEnd: armedWindow?.windowEnd,
-    scheduledWindowMinutes: armedWindow?.minutes ?? 0,
+    scheduledWindowEnd: scheduledEnd,
+    scheduledWindowMinutes: scheduledMinutes,
   );
-  await engine.applyHighFreqWakeWindow(
-    enabled: plan.shouldEnable,
-    targetWake: plan.targetWake,
-    // Extended lease (preSyncAt → targetWake) so the pre-window backfill has
-    // data when the smart-wake window opens; falls back to the shipped 90 min.
-    duration: plan.leaseFrom(DateTime.now()) ?? HighFreqWakeWindow.lease,
-    intervalSeconds: 61, // gen5 rejects <= 60
-
-    reason: plan.source,
+  final target = plan.targetWake;
+  final req = BandPromptPolicy.plan(
+    smartWake: plan.shouldEnable && target != null
+        ? BandPromptRequest.smartWake(
+            target: target,
+            lease: plan.leaseFrom(preSyncNow) ?? HighFreqWakeWindow.lease,
+            source: plan.source,
+          )
+        : null,
+    autoWakeOnset: wake.needsOnsetWatch,
+    iosBackgrounded: false,
+    currentReason: engine.highFreqReason,
+    currentUntil: engine.highFreqUntil,
+    now: preSyncNow,
   );
+  if (req == null) {
+    await engine.applyHighFreqWakeWindow(
+      enabled: false,
+      targetWake: null,
+      reason: plan.source,
+    );
+  } else {
+    await engine.applyHighFreqWakeWindow(
+      enabled: true,
+      targetWake: req.until,
+      duration: req.duration,
+      intervalSeconds: req.intervalSeconds,
+      reason: req.reason,
+    );
+  }
   debugPrint(
     '[bgsync] HighFreq wake window: source=${plan.source} '
     'samples=${plan.sampleCount} enabled=${plan.shouldEnable} '
-    'target=${plan.targetWake?.toIso8601String()}',
+    'autoWakeWatch=${wake.needsOnsetWatch} '
+    'target=${req?.until.toIso8601String()}',
   );
+}
+
+/// Reconcile Auto Wake for the headless re-arm without letting a read failure
+/// abort fixed-alarm arming. On failure keeps the persisted Auto Wake state
+/// (sanitized) so the resolver can still arm the next target.
+@visibleForTesting
+Future<({AutoWakeConfig config, AutoWakeActivePlan? plan, String? spentNight})>
+    reconcileHeadlessAutoWake({
+  required SharedPreferences prefs,
+  required String remoteId,
+  required DateTime now,
+  required int resetGeneration,
+}) async {
+  try {
+    final result = await reconcileAutoWakeNight(
+      prefs: prefs,
+      pairedRemoteId: remoteId,
+      now: now,
+      resetGeneration: resetGeneration,
+    );
+    return (
+      config: result.config,
+      plan: result.plan,
+      spentNight: result.spentNight,
+    );
+  } catch (e) {
+    // A failed Auto Wake read must never skip arming fixed alarms. Keep the
+    // persisted Auto Wake state (sanitized) and let the resolver pick the
+    // next target, exactly as the foreground reconcile does.
+    debugPrint('[bgsync] auto-wake reconcile skipped: $e');
+    final config = readAutoWakeConfig(prefs);
+    return (
+      config: config,
+      plan: sanitizeAutoWakeActivePlan(
+        plan: readAutoWakeActivePlan(prefs),
+        config: config,
+        pairedRemoteId: remoteId,
+        now: now,
+      ),
+      spentNight: readAutoWakeSpentNight(prefs),
+    );
+  }
 }
 
 /// Arms the next weekly-schedule occurrence on a headless connection. The band
@@ -458,18 +561,51 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
     final postLoadNow = DateTime.now();
     final finalNow =
         alreadyFired ? alarmRearmFrom(postLoadNow, currentArmed) : postLoadNow;
-    await headlessArmAndConfirm(
-      () => armNextAlarm(
+    final auto = await reconcileHeadlessAutoWake(
+      prefs: prefs,
+      remoteId: remoteId,
+      now: finalNow,
+      resetGeneration: resetGen,
+    );
+    if (ResetGate.changedSince(resetGen)) return;
+    final autoConfig = auto.config;
+    final autoPlan = auto.plan;
+    final autoSpent = auto.spentNight;
+    final wake = resolveActiveWakeContext(
+      alarms: alarms,
+      config: autoConfig,
+      plan: autoPlan,
+      spentNightLabel: autoSpent,
+      pairedRemoteId: remoteId,
+      now: finalNow,
+    );
+    final result = await headlessArmAndConfirm(
+      () => armWakeTarget(
         engine: engine,
-        alarms: alarms,
+        target: wake.targetArmAt,
         currentArmedEpoch: currentArmed,
         now: finalNow,
         allowSkewGrace: !alreadyFired,
         resend: alarmNeedsResend(prefs, currentArmed),
+        preserveIf: (armedAt) =>
+            alarms.any((a) => a.enabled && a.matchesInstant(armedAt)) ||
+            autoWakeArmedInstantIsCurrent(
+              armedAt: armedAt,
+              config: autoConfig,
+              plan: autoPlan,
+              pairedRemoteId: remoteId,
+              spentNightLabel: autoSpent,
+              now: finalNow,
+            ),
       ),
       LocalDb.alarmSetConfirmedSince,
       remoteId: remoteId,
     );
+    if (autoPlan != null) {
+      final armedEpoch =
+          result.disabled ? null : (result.epoch ?? currentArmed);
+      await updateAutoWakePlanRearmed(prefs, armedEpoch, now: finalNow);
+    }
   } catch (e) {
     debugPrint('[bgsync] alarm re-arm skipped: $e');
   }

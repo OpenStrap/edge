@@ -21095,5 +21095,129 @@
   "stressTagOther": "Other",
   "@stressTagOther": {"description": "Note tag"},
   "stressSave": "Save",
-  "@stressSave": {"description": "Button"}
+  "@stressSave": {"description": "Button"},
+  "autoWakeTitle": "Auto Wake",
+  "autoWakeOffSub": "Off · Wake based on your sleep need instead of a fixed time",
+  "autoWakeSummary": "{days} · Max sleep {maxSleep} · Fallback {emergency}",
+  "autoWakeEmergencyLabel": "Emergency fallback",
+  "autoWakeEmergencyHint": "Stays armed until sleep onset is detected and the computed wake time replaces it.",
+  "autoWakeChooseTime": "Choose time",
+  "autoWakeChooseDays": "Choose days",
+  "autoWakeMaxSleepLabel": "Max sleep",
+  "autoWakeHoursOnly": "{hours} h",
+  "autoWakeHoursMinutes": "{hours} h {minutes} min",
+  "autoWakeSleepNeed": "Sleep need: {duration}",
+  "autoWakeSleepNeedEstimate": "Sleep need: {duration} estimate",
+  "autoWakeSafetyNote": "Once the band is connected and confirms it, your emergency fallback stays armed until sleep onset is detected, then the computed wake time replaces it. An early buzz never moves or cancels it.",
+  "autoWakeCompleteHint": "Choose days, a fallback time, max sleep, and a smart wake window to turn Auto Wake on.",
+  "autoWakeEmergencyNote": "Auto Wake · Emergency fallback armed — updates after sleep onset.",
+  "autoWakeEmergencyPending": "Auto Wake · Emergency fallback selected — armed once the band confirms it.",
+  "autoWakePlannedAsleep": "Auto Wake · Asleep since {onset}",
+  "autoWakePlannedWindow": "Light-sleep window {range}",
+  "autoWakeGuaranteedBy": "Guaranteed by {time}",
+  "autoWakeCollisionTitle": "Two wake alarms this morning",
+  "autoWakeCollisionBody": "Fixed at {fixed}, Auto Wake at {autoTime}. The band holds the earlier one: {winner}.",
+  "autoWakeCollisionBodyPending": "Fixed at {fixed}, Auto Wake at {autoTime}. The earlier one will be used: {winner}.",
+  "autoWakeSmartWindowRequired": "Choose a smart wake window (off is fine).",
+  "@autoWakeSummary": {
+    "description": "Auto Wake: autoWakeSummary",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "maxSleep": {
+        "type": "String"
+      },
+      "emergency": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakeHoursOnly": {
+    "description": "Auto Wake: autoWakeHoursOnly",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "@autoWakeHoursMinutes": {
+    "description": "Auto Wake: autoWakeHoursMinutes",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@autoWakeSleepNeed": {
+    "description": "Auto Wake: autoWakeSleepNeed",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakeSleepNeedEstimate": {
+    "description": "Auto Wake: autoWakeSleepNeedEstimate",
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakePlannedAsleep": {
+    "description": "Auto Wake: autoWakePlannedAsleep",
+    "placeholders": {
+      "onset": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakePlannedWindow": {
+    "description": "Auto Wake: autoWakePlannedWindow",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakeGuaranteedBy": {
+    "description": "Auto Wake: autoWakeGuaranteedBy",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakeCollisionBody": {
+    "description": "Auto Wake: autoWakeCollisionBody",
+    "placeholders": {
+      "fixed": {
+        "type": "String"
+      },
+      "autoTime": {
+        "type": "String"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakeCollisionBodyPending": {
+    "description": "Auto Wake: autoWakeCollisionBodyPending",
+    "placeholders": {
+      "fixed": {
+        "type": "String"
+      },
+      "autoTime": {
+        "type": "String"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  }
 }

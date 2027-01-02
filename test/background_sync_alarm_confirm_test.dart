@@ -13,6 +13,7 @@ import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:openstrap_edge/state/alarm_schedule.dart';
+import 'package:openstrap_edge/state/auto_wake.dart';
 import 'package:openstrap_edge/sync/background_sync.dart';
 
 void main() {
@@ -120,6 +121,38 @@ void main() {
     await handleHeadlessAlarmEvent(57, tsSec: armed - 5, remoteId: 'BAND-A');
     prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt('alarm_fired_for_epoch'), armed);
+  });
+
+  test('a fired alarm marks its Auto Wake night spent and clears the plan',
+      () async {
+    const armed = 1750032400;
+    SharedPreferences.setMockInitialValues({
+      'alarm_remote_id': 'BAND-A',
+      'alarm_epoch': armed,
+      'alarm_set_at_ms': (armed - 50) * 1000,
+      kAutoWakeActivePlanKey: '{"stale":"plan"}',
+    });
+    await handleHeadlessAlarmEvent(57, tsSec: armed + 2, remoteId: 'BAND-A');
+    final prefs = await SharedPreferences.getInstance();
+    final slot =
+        DateTime.fromMillisecondsSinceEpoch(armed * 1000);
+    expect(prefs.getString(kAutoWakeSpentNightKey),
+        autoWakeSpentNightLabel(slot));
+    expect(prefs.getString(kAutoWakeActivePlanKey), isNull);
+  });
+
+  test('an afternoon fired alarm does not spend the next morning', () async {
+    final afternoon = DateTime(2026, 6, 6, 15, 0);
+    final armed = afternoon.millisecondsSinceEpoch ~/ 1000;
+    SharedPreferences.setMockInitialValues({
+      'alarm_remote_id': 'BAND-A',
+      'alarm_epoch': armed,
+      'alarm_set_at_ms': (armed - 50) * 1000,
+    });
+    await handleHeadlessAlarmEvent(57, tsSec: armed + 2, remoteId: 'BAND-A');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(kAutoWakeSpentNightKey), '2026-06-06',
+        reason: 'the next morning (2026-06-07) must stay available');
   });
 
   test('a 56 that lands while setAlarm still awaits its reply confirms the arm',

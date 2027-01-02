@@ -202,6 +202,10 @@ const Duration kIosBackgroundPromptLease = Duration(hours: 2);
 /// it to tell its own lease apart from a smart-wake one.
 const String kIosBackgroundPromptReason = 'ios_background';
 
+/// Reason string for the Auto Wake pre-onset watch lease: 15-minute historical
+/// offload cadence from 20:00 local until onset locks or the emergency fallback.
+const String kAutoWakeOnsetPromptReason = 'auto_wake_onset';
+
 /// One requester's ask: program the band to prompt every [intervalSeconds]
 /// for [duration]. [until] is what the engine keeps as `_highFreqUntil` and
 /// compares to decide whether a re-apply is a no-op.
@@ -240,6 +244,17 @@ class BandPromptRequest {
           reason: kIosBackgroundPromptReason,
         );
 
+  /// Auto Wake pre-onset watch: same 15-min cadence / 2 h renewable lease as
+  /// the iOS background keep-alive, with its own reason so the policy can
+  /// renew/cancel it independently.
+  BandPromptRequest.autoWakeOnset(DateTime now)
+      : this(
+          intervalSeconds: kIosBackgroundPromptIntervalSeconds,
+          duration: kIosBackgroundPromptLease,
+          until: now.add(kIosBackgroundPromptLease),
+          reason: kAutoWakeOnsetPromptReason,
+        );
+
   @override
   bool operator ==(Object other) =>
       other is BandPromptRequest &&
@@ -266,12 +281,26 @@ class BandPromptPolicy {
   /// until" guard skips the write; past half-way it is renewed from [now].
   static BandPromptRequest? plan({
     required BandPromptRequest? smartWake,
+    bool autoWakeOnset = false,
     required bool iosBackgrounded,
     required String? currentReason,
     required DateTime? currentUntil,
     required DateTime now,
   }) {
     if (smartWake != null) return smartWake;
+    if (autoWakeOnset) {
+      if (currentReason == kAutoWakeOnsetPromptReason &&
+          currentUntil != null &&
+          currentUntil.difference(now) > kIosBackgroundPromptLease ~/ 2) {
+        return BandPromptRequest(
+          intervalSeconds: kIosBackgroundPromptIntervalSeconds,
+          duration: kIosBackgroundPromptLease,
+          until: currentUntil,
+          reason: kAutoWakeOnsetPromptReason,
+        );
+      }
+      return BandPromptRequest.autoWakeOnset(now);
+    }
     if (!iosBackgrounded) return null;
     if (currentReason == kIosBackgroundPromptReason &&
         currentUntil != null &&
