@@ -214,7 +214,7 @@ void main() {
     try {
       await holdingWrite(() async {
         pending = repo.getDayOverview(_day);
-        expect((await pending!.timeout(_wait))['readiness'], 61);
+        expect((await pending!.timeout(_wait))['readiness']['value'], 61);
         pending = repo.getDayOverview('2026-01-11');
         expect(await pending!.timeout(_wait), isEmpty,
             reason: 'in-flight insert is invisible to the reader');
@@ -230,7 +230,7 @@ void main() {
     await repo.getDayOverview(_day); // establish the first snapshot
     await _putDay('2026-01-11', readiness: 88);
     sql.clear();
-    expect((await repo.getDayOverview('2026-01-11'))['readiness'], 88);
+    expect((await repo.getDayOverview('2026-01-11'))['readiness']['value'], 88);
     await readerQueries('day_result', writer);
   });
 
@@ -336,7 +336,7 @@ void main() {
     };
     final writer = await writerId();
     sql.clear();
-    expect((await repo.getDayOverview(_day))['readiness'], 61);
+    expect((await repo.getDayOverview(_day))['readiness']['value'], 61);
     expect(attempted, greaterThan(0), reason: 'must exercise the failed open');
     expect(sql.where((e) => e.sql.contains('from day_result')).map((e) => e.id),
         everyElement(writer));
@@ -382,7 +382,7 @@ void main() {
     LocalDb.debugReaderOpener = (path) async => candidate =
         await databaseFactory.openDatabase(path,
             options: OpenDatabaseOptions(singleInstance: false));
-    expect((await repo.getDayOverview(_day))['readiness'], 61);
+    expect((await repo.getDayOverview(_day))['readiness']['value'], 61);
     expect(candidate, isNotNull, reason: 'must attempt the second open');
     expect(candidate!.isOpen, isFalse, reason: 'failed candidate must not leak');
     expect(await LocalDb.readExecutor(), same(writer));
@@ -501,7 +501,7 @@ void main() {
     final reader = await LocalDb.readExecutor();
     await LocalDb.importFromDbFile(backup);
     expect(reader.isOpen, isFalse, reason: 'merge invalidates old screen handle');
-    expect((await repo.getDayOverview(_day))['readiness'], 61);
+    expect((await repo.getDayOverview(_day))['readiness']['value'], 61);
   });
 
   test('writer reopen retires an old reader before opening the file again',
@@ -518,7 +518,7 @@ void main() {
     final reopened = await LocalDb.instance;
     expect(identical(reopened, writer), isFalse);
     expect(reader.isOpen, isFalse, reason: 'a reopened writer cannot keep the old reader');
-    expect((await repo.getDayOverview(_day))['readiness'], 61);
+    expect((await repo.getDayOverview(_day))['readiness']['value'], 61);
     expect(identical(await LocalDb.readExecutor(), reader), isFalse);
   });
 

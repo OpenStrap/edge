@@ -3269,7 +3269,7 @@
   "presentationColmiRing": "Anillo Colmi",
   "presentationNoSleepWasScoredForThisDayRestingHR": "no se puntuó ningún sueño para este día — la FC en reposo solo se mide durante un periodo de sueño, nunca en horas de vigilia.",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "Índice de estrés de Baevsky → 0–100; tensión autonómica en reposo (PRV).",
-  "presentationNoReadinessInputsPresentNeverImputed": "no hay entradas de recuperación — \"—\" (nunca se imputan).",
+  "presentationNoReadinessInputsPresentNeverImputed": "Lecturas nocturnas insuficientes.",
   "presentationMETValueYourWeightRefinedByHeartRateOr": "Las calorías son estimaciones basadas en tu peso y en la actividad, tu frecuencia cardíaca o ambas.",
   "presentationMood": "Ánimo",
   "presentationSleepQuality": "Calidad del sueño",

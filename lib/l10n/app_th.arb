@@ -13841,7 +13841,7 @@
   "presentationColmiRing": "แหวน Colmi",
   "presentationNoSleepWasScoredForThisDayRestingHR": "วันนี้ไม่มีการนอนที่คำนวณคะแนนแล้ว HR ขณะพักวัดจากช่วงนอนเท่านั้น ไม่ใช้ชั่วโมงที่ตื่น",
   "presentationBaevskyStressIndex0100RestingAutonomicTensionPRV": "ดัชนีความเครียด Baevsky → 0–100; ความตึงตัวของระบบประสาทอัตโนมัติขณะพัก (PRV)",
-  "presentationNoReadinessInputsPresentNeverImputed": "ไม่มีข้อมูลสำหรับคำนวณ Recovery — “—” (ไม่เติมค่าแทน)",
+  "presentationNoReadinessInputsPresentNeverImputed": "ค่าที่วัดได้ตอนกลางคืนไม่เพียงพอ",
   "presentationMETValueYourWeightRefinedByHeartRateOr": "แคลอรีเป็นค่าประมาณจากน้ำหนักของคุณ ร่วมกับกิจกรรม อัตราการเต้นหัวใจ หรือทั้งสองอย่าง",
   "presentationMood": "อารมณ์",
   "presentationSleepQuality": "คุณภาพการนอน",

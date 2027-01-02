@@ -144,7 +144,7 @@ void main() {
   test('day drill-downs serve the pin, not a later re-derive scalar', () async {
     await seed(nullRow: false, bundleReadiness: 69.0);
     expect((await repo.getDayHeart(today))['recovery'], 22);
-    expect((await repo.getDayOverview(today))['readiness'], 22);
+    expect((await repo.getDayOverview(today))['readiness']['value'], 22);
   });
 
   test('with a NULL stored readiness for the pinned day', () async {

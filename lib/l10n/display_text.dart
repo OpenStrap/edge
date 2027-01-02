@@ -461,6 +461,10 @@ String localizedText(AppLocalizations? l, String text) {
     "Mood" => l.presentationMood,
     "Calories are estimates based on your weight and on the activity, your heart rate, or both." =>
       l.presentationMETValueYourWeightRefinedByHeartRateOr,
+    // whyFromNote turns the analytics note into this sentence; the note's own
+    // wording stays mapped for any caller that shows the note as it is.
+    "Not enough overnight readings." =>
+      l.presentationNoReadinessInputsPresentNeverImputed,
     "no readiness inputs present — \"—\" (never imputed)." =>
       l.presentationNoReadinessInputsPresentNeverImputed,
     "Baevsky Stress Index → 0–100; resting autonomic tension (PRV)." =>
