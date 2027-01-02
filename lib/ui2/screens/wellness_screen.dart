@@ -36,13 +36,13 @@ import '../../l10n/display_text.dart' show localizedText;
 import '../../l10n/app_localizations.dart';
 import '../../models/metric.dart' show whyFromNote;
 import '../../notify/habit_reminders.dart';
+import '../../state/alarm_schedule.dart' show nextNightTurn;
 import '../../state/app_state.dart';
 import '../../state/vitals_only.dart';
 import '../../state/prefs.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import 'driver_breakdown.dart';
-import 'cycle_screen.dart';
 import 'home_screen.dart'
     show
         envValue,
@@ -62,7 +62,7 @@ class WellnessScreen extends StatefulWidget {
   /// as a block inside the Sleep tab rather than a page.
   final bool sleepPlanOnly;
 
-  /// Which section this page is: [habitsTab], [medsTab] or [cycleTab]. Each is
+  /// Which section this page is: [habitsTab] or [medsTab]. Each is
   /// its own page, opened by its own row; the reminders name one too.
   final int tab;
 
@@ -71,7 +71,6 @@ class WellnessScreen extends StatefulWidget {
 
   static const int habitsTab = 2;
   static const int medsTab = 3;
-  static const int cycleTab = 4;
 
   @override
   State<WellnessScreen> createState() => _WellnessScreenState();
@@ -132,6 +131,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   void initState() {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
+    _lifecycle = AppLifecycleListener(onRestart: _onRestart);
     _load(LoadCause.initial);
   }
 
@@ -144,6 +144,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
   void dispose() {
     _model.dispose();
     _boundary?.cancel();
+    _lifecycle.dispose();
     VitalsOnlyMode.instance.removeListener(_onNoScores);
     super.dispose();
   }
@@ -182,7 +183,7 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     final date = todayLabel(now);
     final logDate = logDayLabel(now, Prefs.logDayRollover);
     final about = About.day(_model.key, date, [logDate]);
-    return _model.refresh(about, cause, () async {
+    final outcome = await _model.refresh(about, cause, () async {
       final db = await LocalDb.instance;
 
       final meds = await MedDb.defs(db);
@@ -263,6 +264,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       unawaited(_loadHabitReminders());
       return about;
     });
+    // The dose times are only known now.
+    if (mounted && outcome is RefreshLoaded) {
+      _armBoundary(Prefs.logDayRollover);
+    }
+    return outcome;
   }
 
   // Outside the data-loading gate too: a running timer must stay reachable
@@ -300,9 +306,34 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       );
 
   Timer? _boundary;
+  DateTime? _boundaryAt;
+  Duration? _boundaryZone;
   int _boundaryFor = -1;
+  late final AppLifecycleListener _lifecycle;
 
-  /// Medication follows midnight even when habits roll over later.
+  /// The timer does not run while the phone sleeps, so a boundary passed in
+  /// the background is caught here.
+  void _onRestart() {
+    final at = _boundaryAt;
+    if (at == null) return;
+    final now = DateTime.now();
+    // Another zone moves every boundary, and can move the alarm.
+    if (now.isBefore(at) && now.timeZoneOffset == _boundaryZone) {
+      _armBoundary(Prefs.logDayRollover);
+    } else {
+      _onBoundary();
+    }
+  }
+
+  void _onBoundary() {
+    if (!mounted) return;
+    _boundaryFor = -1;
+    _load(LoadCause.timer);
+    setState(() {});
+  }
+
+  /// Medication follows midnight even when habits roll over later, and an
+  /// upcoming dose turns into a missed one when its time passes.
   void _armBoundary(int rolloverMin) {
     _boundary?.cancel();
     final now = DateTime.now();
@@ -310,12 +341,13 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
     if (!at.isAfter(now)) at = DateTime(now.year, now.month, now.day + 1, 0, rolloverMin);
     final midnight = DateTime(now.year, now.month, now.day + 1);
     if (midnight.isBefore(at)) at = midnight;
-    _boundary = Timer(at.difference(now), () {
-      if (!mounted) return;
-      _boundaryFor = -1;
-      _load(LoadCause.timer);
-      setState(() {});
-    });
+    final turn = nextNightTurn(now); // the target wake follows the alarm
+    if (turn.isBefore(at)) at = turn;
+    final missed = nextMissedAt(_model.last?.slots ?? const [], now);
+    if (missed != null && missed.isBefore(at)) at = missed;
+    _boundaryAt = at;
+    _boundaryZone = now.timeZoneOffset;
+    _boundary = Timer(at.difference(now), _onBoundary);
   }
 
   @override
@@ -364,14 +396,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       c,
       switch (tab) {
         WellnessScreen.habitsTab => l?.wellnessTabHabits ?? 'Habits',
-        WellnessScreen.cycleTab => l?.wellnessTabCycle ?? 'Cycle',
         _ => l?.wellnessTabMedication ?? 'Medication',
       },
       [
         const SizedBox(height: S.x2),
-        if (tab == WellnessScreen.cycleTab)
-          const CycleTab()
-        else if (failed)
+        if (failed)
           _loadFailed(l)
         else
           detailRegion<_WellnessData>(c, _model.key,
@@ -990,8 +1019,9 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
                           'Taken, of those scheduled in the last seven days.',
                       C.blue,
                       // Doses, not days — three a day over a week is 21 of
-                      // them inside a seven-day window.
-                      unit: l?.wellnessDosesUnit ?? 'doses',
+                      // them inside a seven-day window. The key, not the
+                      // translation: Consistency translates it itself.
+                      unit: 'doses',
                     ),
                   ),
           ),
@@ -2319,8 +2349,12 @@ class _JournalFindingsState extends DetailState<JournalFindings, _Findings> {
         ? (l?.wellnessPointUnit ?? 'point')
         : u == 'units'
             ? (l?.wellnessUnitSingular ?? 'unit')
-            // "per cup", but "per ms".
-            : u.length > 2 && u.endsWith('s')
+            // "per cup", but "per ms". A custom unit is the user's own word,
+            // so only a plain English plural loses its s: not "glass".
+            : u.length > 2 &&
+                    u.endsWith('s') &&
+                    !RegExp(r'(s|(ss|x|sh|ch)e)s$').hasMatch(u) &&
+                    (l == null || l.localeName.startsWith('en'))
                 ? u.substring(0, u.length - 1)
                 : localizedText(l, u);
     return (1.0, one);

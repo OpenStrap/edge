@@ -30,10 +30,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier, visibleForTesting;
 
 import '../../data/db.dart';
 import '../../data/models.dart';
+import '../../notify/device_alerts.dart';
 import '../../sync/reset_gate.dart';
 import '../night_stream.dart' show kNightStreamNote;
 import '../sensor_firmware.dart';
@@ -250,6 +251,10 @@ class BandHost {
   int? _lastBeatEndMs;
   final List<ArchiveRecord> _pendingArchive = [];
 
+  /// [SampleBatch.beatSpans] not yet applied. They go with the first commit
+  /// after they arrive, which is never later than the rows they came with.
+  final List<(int, int)> _pendingBeatSpans = [];
+
   Timer? _flushTimer;
   StreamSubscription<BandEvent>? _runSub;
 
@@ -328,8 +333,39 @@ class BandHost {
     }
     await _vendorWrites;
     _reading.value = null;
+    final battery = _batteryPct, readAt = _batteryAtSec;
+    _batteryPct = null;
+    if (battery != null &&
+        // A sync cut short ends on whatever the history held at that point: a
+        // low level from before a charge is not news.
+        (readAt == null ||
+            (_nowSeconds() - readAt).abs() <= kBatteryAlertMaxAgeSec) &&
+        deviceId != LocalDb.kPrimaryDeviceId &&
+        adapter.entry.category == DeviceCategory.wearable &&
+        !ResetGate.changedSince(_resetGeneration)) {
+      try {
+        await onWearableBattery(deviceId, battery);
+      } catch (e) {
+        onLog('[${adapter.id}] battery alert skipped: $e');
+      }
+    }
     await _pokeDerive();
   }
+
+  /// The battery level a wearable's session ended on.
+  int? _batteryPct;
+
+  /// When that level was read, as [BandNote.atSec] has it.
+  int? _batteryAtSec;
+
+  /// The oldest reading worth an alert. An Oura ring logs its level at least
+  /// about once an hour.
+  static const int kBatteryAlertMaxAgeSec = 2 * 3600;
+
+  /// Says so when that level is low.
+  @visibleForTesting
+  static Future<void> Function(String deviceId, int pct) onWearableBattery =
+      DeviceAlerts.wearableSynced;
 
   /// Commit what the session has banked and have it derived, with the session
   /// still running: a night's stream follows the history it fetched. False
@@ -364,7 +400,12 @@ class BandHost {
 
   void _onEvent(BandEvent e) {
     switch (e) {
-      case SampleBatch(:final samples, :final raw, :final ephemeral):
+      case SampleBatch(
+          :final samples,
+          :final raw,
+          :final ephemeral,
+          :final beatSpans
+        ):
         // EPHEMERAL IS NEVER PERSISTED, and this check is the HOST's, not the
         // adapter's promise — the one place that decides what reaches the
         // database is the one place that reads the flag.
@@ -373,6 +414,10 @@ class BandHost {
           return;
         }
         _bufferArchive(raw);
+        // A stretch whose own beats would be refused deletes nothing.
+        final admit = _admitSample;
+        _pendingBeatSpans.addAll(beatSpans.where(
+            (s) => admit == null || (admit(s.$1) && admit(s.$2))));
         for (final s in samples) {
           _bufferSample(s);
         }
@@ -386,9 +431,11 @@ class BandHost {
           onLog('[${adapter.id}] checkpoint failed: $err');
         }).whenComplete(() => _checkpointsInFlight.remove(tracked));
         _checkpointsInFlight.add(tracked);
-      case BandNote(:final key, :final value):
+      case BandNote(:final key, :final value, :final atSec):
         if (key == 'battery' && value is int) {
           unawaited(LocalDb.setDeviceBattery(deviceId, value).catchError((_) {}));
+          _batteryPct = value;
+          _batteryAtSec = atSec;
         }
         if (key == 'firmware' &&
             value is String &&
@@ -715,6 +762,8 @@ class BandHost {
     if (ready.isEmpty && archive.isEmpty) return true;
     final batchRows = [for (final s in ready) (s, _pending.remove(s)!)];
     _pendingArchive.clear();
+    final beatSpans = List<(int, int)>.from(_pendingBeatSpans);
+    _pendingBeatSpans.clear();
     final neutrals = [
       for (final (sec, slot) in batchRows)
         NeutralSample(
@@ -740,6 +789,7 @@ class BandHost {
             deviceId: deviceId,
             deviceFamily: adapter.id,
             neutrals: neutrals,
+            beatSpans: beatSpans,
             archives: archive.isEmpty ? null : archive,
             extraCursors: extra == null || extra.isEmpty ? null : extra,
             onCheckpoint: onLog,
@@ -773,6 +823,7 @@ class BandHost {
       // `DrainController.commit`'s own restore-on-failure.
       _foldBack(batchRows, all: true);
       _pendingArchive.insertAll(0, archive);
+      _pendingBeatSpans.insertAll(0, beatSpans);
       onLog('[${adapter.id}] commit failed, ${batchRows.length} second(s) '
           'and ${archive.length} archived frame(s) re-buffered: $e');
       return false;

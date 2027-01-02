@@ -65,9 +65,6 @@ unkeyed lib/ui2/screens/circadian_detail.dart _CircadianDetailState._stillness C
 unkeyed lib/ui2/screens/circadian_detail.dart _CircadianDetailState.detail ChartFrame e9e0c3374ed7
 unkeyed lib/ui2/screens/coach_figures.dart CoachFigure._frame ChartFrame 6dc6c3e6980a
 unkeyed lib/ui2/screens/coach_figures.dart CoachFigure._kpis SignalCard 1ce00a5ac5df
-unkeyed lib/ui2/screens/cycle_screen.dart _CycleHistoryState._cycleDayChart ChartFrame 0c6555558531
-unkeyed lib/ui2/screens/cycle_screen.dart _CycleHistoryState._lengths ChartFrame 1a041163371a
-unkeyed lib/ui2/screens/cycle_screen.dart _currentCycleChart ChartFrame 73e29d24ff38
 unkeyed lib/ui2/screens/day_timeline.dart dayGraphCard ChartFrame a1bf56e39272
 unkeyed lib/ui2/screens/health_screen.dart _HealthScreenState._hrvPreview ChartFrame 8a3861acc355
 unkeyed lib/ui2/screens/home_screen.dart _CaptionSpec.build Figure d12e5ba10226

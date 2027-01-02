@@ -117,7 +117,7 @@ class TodayStatus {
 
   String? get todayDay => _s['today_day']?.toString();
   String? get activityDay => _s['activity_day']?.toString();
-  String get overnightState => (_s['overnight_state'] ?? 'missing').toString();
+  String? get overnightState => _s['overnight_state']?.toString();
   String? get overnightDay => _s['overnight_day']?.toString();
   bool get showingPriorOvernight => _s['showing_prior_overnight'] == true;
 

@@ -16,6 +16,7 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:http/http.dart' as http;
+import 'package:openstrap_protocol/openstrap_protocol.dart' show Cmd;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -412,6 +413,7 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
   } catch (_) {}
   final state = <String, Object?>{
     'syncStatus': app.status,
+    'sleepStagesV2': app.sleepStagesV2Enabled,
     'syncingNow': app.syncingNow,
     'busy': app.busy,
     'lastDataAt': _iso(app.lastDataAt),
@@ -428,6 +430,7 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
     'syncClockLost': d.syncClockLost,
     'strapNeedsReboot': d.strapNeedsReboot,
     'syncChunkQuarantined': d.syncChunkQuarantined,
+    'syncSaveFailed': d.syncSaveFailed,
     'bandFirmware': d.firmware,
     'initError': app.initError,
     'importRollupError': app.importRollupError,
@@ -444,6 +447,7 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
   // this session kept in memory, oldest first.
   var syncLog = await _recentLog();
   if (syncLog.isEmpty) syncLog = app.logLines.reversed.join('\n');
+  syncLog = redactHardwareIds(syncLog);
   final shot = draft.screenshotPath == null
       ? null
       : await File(draft.screenshotPath!).readAsBytes();
@@ -562,6 +566,47 @@ Future<String> _recentLog() async {
   return utf8.decode(parts.expand((e) => e).toList(), allowMalformed: true);
 }
 
+/// [log] without what identifies one physical device: band serials, Bluetooth
+/// addresses, the per-phone ids iOS uses in their place, and device names (a
+/// default name holds the serial, a chosen one can be the owner's). Lines already on
+/// disk carry them, so this runs on the text, not only where lines are written.
+/// The identity gate's `serial=ok` / `serial=BAD` is a verdict and stays, and
+/// so do GATT service UUIDs.
+@visibleForTesting
+String redactHardwareIds(String log) => log
+    .replaceAll(RegExp(r'\bserial=(?!ok\b|BAD\b|all-zero)\S+'), 'serial=***')
+    .replaceAll(
+        RegExp(r'\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b', caseSensitive: false),
+        '***')
+    .replaceAllMapped(
+        RegExp(r'(autoConnect armed for |already connected to )\S+'),
+        (m) => '${m[1]}***')
+    .replaceAllMapped(
+        RegExp(r'(native name present \(|\bname=|SET_ADVERTISING_NAME → '
+            r'|connecting to )".*"'),
+        (m) => '${m[1]}"***"')
+    // The raw replies that carry the same ids in hex: hello (serial, chip id),
+    // battery pack (address, name) and the advertised name.
+    .replaceAllMapped(
+        RegExp(r'(\[RESP\] op=0x([0-9a-f]+) inner=)[0-9a-f]+'),
+        (m) => _identityReplies.contains(int.parse(m[2]!, radix: 16))
+            ? '${m[1]}***'
+            : m[0]!)
+    .replaceAllMapped(RegExp(r'(\[HELLO gen5\] rev\d+ .*\bbody=)[0-9a-f]+'),
+        (m) => '${m[1]}***');
+
+const _identityReplies = {
+  Cmd.getHelloHarvard,
+  Cmd.getHello,
+  Cmd.getBatteryPackInfo,
+  Cmd.getAdvertisingNameHarvard,
+  Cmd.getCustomAdvertisingName,
+};
+
+/// How long the server keeps a report's title, description and phone details
+/// (the Worker's rowTtlDays). The encrypted file goes sooner.
+const Duration kReportKept = Duration(days: 90);
+
 /// A report the Worker accepted, kept on this phone so it can be deleted.
 class SentReport {
   final String id, deleteToken;
@@ -572,6 +617,8 @@ class SentReport {
         'id': id,
         'deleteToken': deleteToken,
         'expiresAt': expiresAt.toUtc().toIso8601String(),
+        // Marks [expiresAt] as the report's own date, see [loadSentReports].
+        'kept': true,
       };
 
   static SentReport fromJson(Map<String, dynamic> j) => SentReport(
@@ -635,7 +682,12 @@ Future<SentReport> sendReport(Map<String, Object?> serverMeta, File blob,
       } catch (_) {}
       throw ReportSendError(res.statusCode, err);
     }
-    final sent = SentReport.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    // The answer's own expiresAt is only the encrypted file's; the rest stays
+    // on the server, and stays deletable, for [kReportKept].
+    final answer =
+        SentReport.fromJson(jsonDecode(res.body) as Map<String, dynamic>);
+    final sent = SentReport(
+        answer.id, answer.deleteToken, DateTime.now().add(kReportKept));
     // The Worker has the report: a local bookkeeping failure must not look
     // like a failed send (a retry would burn another daily slot).
     try {
@@ -677,6 +729,9 @@ Future<void> deleteReport(SentReport r, {http.Client? client}) async {
 const String _kSentReports = 'issue_reports_sent';
 
 /// Reports sent from this phone that have not expired yet, newest last.
+/// An entry without `kept` was saved by 0.15.0 or older with the encrypted
+/// file's date, 14 days after sending with a database and 30 without. It does
+/// not say which, so 14 is assumed: at worst a report is listed 16 days late.
 Future<List<SentReport>> loadSentReports() async {
   final prefs = await SharedPreferences.getInstance();
   final now = DateTime.now();
@@ -684,12 +739,20 @@ Future<List<SentReport>> loadSentReports() async {
     final list = jsonDecode(prefs.getString(_kSentReports) ?? '[]') as List;
     return [
       for (final e in list)
-        if (SentReport.fromJson((e as Map).cast()).expiresAt.isAfter(now))
-          SentReport.fromJson(e.cast())
+        if (_storedReport((e as Map).cast()) case final r
+            when r.expiresAt.isAfter(now))
+          r
     ];
   } catch (_) {
     return [];
   }
+}
+
+SentReport _storedReport(Map<String, dynamic> j) {
+  final r = SentReport.fromJson(j);
+  if (j['kept'] == true) return r;
+  return SentReport(r.id, r.deleteToken,
+      r.expiresAt.add(kReportKept - const Duration(days: 14)));
 }
 
 Future<void> _store(List<SentReport> list) async {

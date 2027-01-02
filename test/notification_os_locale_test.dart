@@ -47,6 +47,11 @@ void main() {
         await t('Your band is at 12%. Charge it soon.'),
         'Заряд браслета 12%. Скоро зарядите его.',
       );
+      // A wearable's alert carries the name it was paired under.
+      expect(
+        await t('Oura Ring 4 is at 12%. Charge it soon.'),
+        'Oura Ring 4: заряд 12%. Скоро потребуется зарядка.',
+      );
     });
 
     test('english UI and unknown copy pass through unchanged', () async {

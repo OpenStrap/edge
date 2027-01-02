@@ -31,6 +31,10 @@ unsigned IPA instead of using TestFlight, see
 - **iOS:** public TestFlight beta. TestFlight gets new builds first.
 - **Android:** APK on [GitHub Releases](https://github.com/OpenStrap/edge/releases/latest).
   Cut less often, so it can trail TestFlight by a version or two.
+- **Android nightly:** an automatic build of `main` for testers, on the
+  [`nightly` pre-release](https://github.com/OpenStrap/edge/releases/tag/nightly).
+  It installs over the released app. Export the full database first: going back to
+  an older release afterwards is not safe.
 - **F-Droid:** not listed yet. A build recipe that swaps out the Google-backed pieces
   (Firebase, ML Kit barcode scanning, Play Services location) is drafted in
   [docs/fdroid/](fdroid/).

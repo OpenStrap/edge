@@ -12,6 +12,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/data/day_label.dart';
 import 'package:openstrap_edge/data/db.dart';
+import 'package:openstrap_edge/data/local_repository_impl.dart';
 import 'package:openstrap_edge/data/served_readiness.dart';
 import 'package:openstrap_edge/integrations/intervals_icu.dart';
 
@@ -100,6 +101,17 @@ void main() {
           'today_day': today,
         }));
     expect(await servedOvernightRows('rhr', '2000-01-01'), isEmpty);
+    // The metric screen keeps the point and is told it is not final.
+    await LocalDb.putComputeFreshness(
+        'today',
+        jsonEncode({
+          'overnight_recheck_at': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+          'today_day': today,
+          'recovery_state': 'night_in_progress',
+        }));
+    final chart = await LocalRepositoryImpl(getProfileMap: () => const {}).getChart('resting_hr');
+    expect(chart['points'], hasLength(1));
+    expect(chart['night_state'], 'night_in_progress');
     expect(await servedOvernightRows('skin_temp_z', '2000-01-01'), isEmpty);
     final bodies = <Map>[];
     final i = IntervalsIcu(

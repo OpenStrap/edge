@@ -65,6 +65,10 @@ struct WatchMetrics {
 
   static func load() -> WatchMetrics {
     let d = UserDefaults.standard
+    // Under 14 nights the phone sends the count of nights as the fraction, with
+    // the nights needed in `ring_sleep_tile_dashes`. That is not last night's
+    // sleep, so it is not swept.
+    let sleepLearning = (d.object(forKey: "ring_sleep_tile_dashes") as? Int ?? 0) > 0
     return WatchMetrics(
       hasData: d.bool(forKey: "has_data"),
       readiness: d.object(forKey: "readiness") as? Int ?? -1,
@@ -85,7 +89,7 @@ struct WatchMetrics {
       recoveryFrac: d.object(forKey: "ring_recovery_frac") as? Double ?? -1,
       overnightWhy: d.string(forKey: "overnight_why") ?? "",
       vitalsOnly: d.object(forKey: "vitals_only") as? Bool ?? false,
-      sleepAvgFrac: d.object(forKey: "ring_sleep_tile_frac") as? Double ?? -1)
+      sleepAvgFrac: sleepLearning ? -1 : d.object(forKey: "ring_sleep_tile_frac") as? Double ?? -1)
   }
 
   /// No final score yet, but the phone has progress to show: baseline nights
@@ -114,12 +118,14 @@ struct WatchMetrics {
   // "" = no measurement. The score the phone calls READINESS out of 100 is not
   // a percentage and is not called Recovery — one number, one name, one unit.
 
-  /// Strain is a per-day total: -1 once the day it was pushed on is over.
-  private var todayStrain: Double {
-    guard updatedAt > 0 else { return strain }
-    let at = Date(timeIntervalSince1970: Double(updatedAt))
-    return Calendar.current.isDateInToday(at) ? strain : -1
+  private var pushedToday: Bool {
+    guard updatedAt > 0 else { return true }
+    return Calendar.current.isDateInToday(Date(timeIntervalSince1970: Double(updatedAt)))
   }
+  /// Strain is a per-day total: -1 once the day it was pushed on is over.
+  private var todayStrain: Double { pushedToday ? strain : -1 }
+  /// The day's plan or strain target, gone with that day too.
+  var todayCoachLine: String { pushedToday ? coachLine : "" }
   var strainText: String { todayStrain >= 0 ? String(format: "%.1f", todayStrain) : "" }
   var hrvText: String { hrv >= 0 ? "\(hrv)" : "" }
   var rhrText: String { rhr >= 0 ? "\(rhr)" : "" }

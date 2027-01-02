@@ -20,12 +20,9 @@ class _FakeRepo extends LocalRepository {
   var todayRead = false;
 
   @override
-  Future<void> postCycleLog(
-    String date, {
-    String kind = 'start',
-    String? note,
-  }) async {
-    cycleLogs.add('$date:$kind');
+  Future<bool> logPeriod(String date) async {
+    cycleLogs.add(date);
+    return true;
   }
 
   @override
@@ -130,6 +127,43 @@ void expectRefused(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('fenced JSON is drawn only when its type is a figure the app has', () async {
+    const pie = '```json\n{"type":"pie","labels":["a"],"values":[1]}\n```';
+    const gauge = '```json\n{"type":"Gauge","value":40,"max":100}\n```';
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await config.save(
+      api: CoachApi.chatCompletions,
+      baseUrl: 'https://example.test/v1',
+      model: 'test-model',
+    );
+    final engine = CoachEngine(
+      config: config,
+      api: _FakeRepo(),
+      client: _StubClient([
+        {
+          'choices': [
+            {
+              'message': {'role': 'assistant', 'content': 'Split:\n$pie\n$gauge'},
+            },
+          ],
+        },
+      ]),
+    );
+    addTearDown(engine.dispose);
+    final items = <CoachItem>[];
+    await engine.send(
+      'Show me.',
+      onItem: items.add,
+      onStatus: (_) {},
+      confirm: (_) async => false,
+    );
+    expect(items.map((i) => i.render?['type']).nonNulls, ['Gauge']);
+    final text = items.map((i) => i.text).nonNulls.join();
+    expect(text, contains(pie), reason: 'its numbers stay in the reply');
+    expect(text, isNot(contains('Gauge')));
+  });
 
   test('truncated arguments are refused, not run as an empty object', () async {
     expectRefused(await _run('log_period', '{"date":'));

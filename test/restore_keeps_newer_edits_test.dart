@@ -170,6 +170,30 @@ void main() {
     expect((await db.query('sleep_override')).single['onset_ts'], 500);
   });
 
+  test('of two stress notes on one stretch the later edit stays', () async {
+    final db = await LocalDb.instance;
+    Future<void> note(int start, int at) async {
+      await db.delete('stress_note');
+      await db.insert('stress_note', {
+        'start_sec': start, 'end_sec': 5000, 'date': _day, 'mood': 1,
+        'tags_json': '[]', 'updated_at': at,
+      });
+    }
+
+    Future<List<Object?>> starts() async =>
+        [for (final r in await db.query('stress_note')) r['start_sec']];
+    await note(1000, 10);
+    final old = await _snapshot('dose.db');
+    await note(2800, 20);
+    await LocalDb.importFromDbFile(old);
+    expect(await starts(), [2800]);
+    final later = await _snapshot('newer.db');
+    await note(1000, 10);
+    await LocalDb.importFromDbFile(later);
+    expect(await starts(), [2800]);
+    await db.delete('stress_note');
+  });
+
   test('an older backup does not undo a dose marked after it', () async {
     await _clear();
     final db = await LocalDb.instance;

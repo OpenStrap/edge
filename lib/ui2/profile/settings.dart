@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import '../../l10n/display_text.dart';
 import 'step_calibration.dart';
 import 'voice_cues_screen.dart';
@@ -296,6 +298,7 @@ class _MoreSettingsState extends State<MoreSettings>
           a.hrBroadcastBusy,
           a.phoneStepsEnabled,
           a.sleepHmmStagesEnabled,
+          a.sleepStagesV2Enabled,
           a.countRepsEnabled,
           a.telemetryConsent,
           a.healthShareConsent,
@@ -380,6 +383,7 @@ class _MoreSettingsState extends State<MoreSettings>
       onOpenOemAutostart: app.openOemAutostartSettings,
       phoneSteps: app.phoneStepsEnabled,
       sleepHmm: app.sleepHmmStagesEnabled,
+      sleepStagesV2: app.sleepStagesV2Enabled,
       countReps: app.countRepsEnabled,
       showCountReps: !app.isConnected || app.engine.isWhoopLink,
       telemetry: app.telemetryConsent,
@@ -447,6 +451,8 @@ class _MoreSettingsState extends State<MoreSettings>
                       'Allow it in system settings.')));
         }
       },
+      onToggleSleepStagesV2: () =>
+          app.setSleepStagesV2(!app.sleepStagesV2Enabled),
       onToggleSleepHmm: () =>
           app.setSleepHmmStages(!app.sleepHmmStagesEnabled),
       onToggleCountReps: () => app.setCountReps(!app.countRepsEnabled),
@@ -974,6 +980,7 @@ class MoreSettingsView extends StatelessWidget {
 
   /// EXPERIMENTAL HMM sleep staging (PR #628 review) — off by default.
   final bool sleepHmm;
+  final bool sleepStagesV2;
   final bool countReps, showCountReps;
 
   /// The live-workout HR-zone-crossing haptic. Off by default; [zoneAlertZone]
@@ -1054,6 +1061,7 @@ class MoreSettingsView extends StatelessWidget {
       onToggleVitalsOnly,
       onTogglePhoneSteps,
       onToggleSleepHmm,
+      onToggleSleepStagesV2,
       onToggleCountReps,
       onToggleTelemetry,
       onToggleBarcodeLookup,
@@ -1089,6 +1097,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onOpenOemAutostart,
     this.phoneSteps = false,
     this.sleepHmm = false,
+    this.sleepStagesV2 = false,
     this.countReps = false,
     this.showCountReps = true,
     this.telemetry = false,
@@ -1129,6 +1138,7 @@ class MoreSettingsView extends StatelessWidget {
     this.onToggleVitalsOnly,
     this.onTogglePhoneSteps,
     this.onToggleSleepHmm,
+    this.onToggleSleepStagesV2,
     this.onToggleCountReps,
     this.onToggleTelemetry,
     this.onToggleBarcodeLookup,
@@ -1398,6 +1408,13 @@ class MoreSettingsView extends StatelessWidget {
                 // sources and calibration, and re-scoring stored days.
                 if (show(SettingsSection.analytics))
                 settingsGroup(c, l?.profileSettingsAnalytics ?? 'Analytics', [
+                  SetRow(LucideIcons.bedDouble, C.indigo,
+                      l?.settingsSleepStagesV2Title ?? 'New sleep stages',
+                      sub: l?.settingsSleepStagesV2Sub ??
+                          'Experimental. Sorts light, deep and REM a new way.',
+                      toggle: sleepStagesV2,
+                      chevron: false,
+                      onTap: onToggleSleepStagesV2),
                   SetRow(LucideIcons.moonStar, C.indigo,
                       l?.settingsSleepHmmRowTitle ??
                           'Experimental sleep staging (HMM)',
@@ -1687,7 +1704,16 @@ class _NotificationSettingsState extends State<NotificationSettings>
 
   Future<void> _apply(NotificationPrefs next) async {
     setState(() => _prefs = next);
+    // Read now: none of this may be skipped because the screen was left while
+    // the save or the reminder pass was still running.
+    final app = context.read<AppState>();
     await next.save();
+    // the water buzz is an in-memory timer, not an OS slot — re-arm it here or
+    // the switch only takes effect at the next launch.
+    await app.armWaterReminder(next);
+    // the low-battery threshold is restored once per process — push the new
+    // value into the alert pipeline or it applies only after a restart.
+    await app.refreshBatteryThreshold(next);
     // Re-run the scheduler so a switch that was just turned off actually
     // cancels what it was standing for, rather than taking effect at some
     // later resume.
@@ -1697,15 +1723,7 @@ class _NotificationSettingsState extends State<NotificationSettings>
     // only AppState can read either. Calling the centre directly cancels what
     // the switch turned off and arms nothing back, so meds stayed silent until
     // the next foreground pass.
-    if (mounted) await context.read<AppState>().refreshAiReminders();
-    // the water buzz is an in-memory timer, not an OS slot — re-arm it here or
-    // the switch only takes effect at the next launch.
-    if (mounted) await context.read<AppState>().armWaterReminder(next);
-    // the low-battery threshold is restored once per process — push the new
-    // value into the alert pipeline or it applies only after a restart.
-    if (mounted) {
-      await context.read<AppState>().refreshBatteryThreshold(next);
-    }
+    await app.refreshAiReminders();
   }
 
   /// The one contextual moment left where prompting is honest: the user is
@@ -1903,7 +1921,7 @@ class NotificationSettingsView extends StatelessWidget {
                     SetRow(LucideIcons.footprints, C.orange,
                         l?.settingsMovementNudgeRowTitle ?? 'Movement nudge',
                         sub: l?.settingsMovementNudgeRowSub ??
-                            'After two hours without moving, or 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected',
+                            'Two hours after the app last picked up movement from your band, or after 90 minutes at a desk. A phone notification plus a buzz on the band when it’s connected',
                         toggle: prefs.movementEnabled,
                         chevron: false,
                         onTap: () => set(prefs.copyWith(
@@ -2165,6 +2183,7 @@ class EditProfile extends StatelessWidget {
     return EditProfileView(
       initial: app.user ?? const {},
       photo: true,
+      liveWeightKg: () => app.user?['weight_kg'] as num?,
       // The app SHOWED lb and EDITED kg: Health converted on the way out, this
       // form did not convert on the way in, so typing back the 172 lb the app
       // had just printed stored 172 kg.
@@ -2233,7 +2252,9 @@ class EditProfile extends StatelessWidget {
           for (final e in merged.entries)
             if (before[e.key] != e.value) e.key: e.value,
         };
+        final previous = app.user;
         await app.updateProfile(changed);
+        unawaited(app.rederiveAfterBodyEdit(previous));
         return (
           l?.settingsImportUpdated(changes.join(', '), storeName) ??
               'Updated ${changes.join(', ')} from $storeName.',
@@ -2246,6 +2267,7 @@ class EditProfile extends StatelessWidget {
         // profile map is a merge, so writing only what is present would keep
         // a stale value alive and score the day against a body that is no
         // longer described.
+        final previous = app.user;
         await app.updateProfile({
           for (final k in const [
             'name',
@@ -2257,6 +2279,7 @@ class EditProfile extends StatelessWidget {
           ])
             k: fields[k],
         });
+        unawaited(app.rederiveAfterBodyEdit(previous));
         // Awaited: the pop must run while the form still counts as saving, or
         // it asks to discard what was just saved.
         if (c.mounted) await Navigator.of(c).maybePop();
@@ -2283,6 +2306,11 @@ class EditProfileView extends StatefulWidget {
           Function()?
       onImport;
 
+  /// The profile's weight right now. A paired scale can store a weighing while
+  /// the form is open; an untouched weight field saves this, not the value it
+  /// opened with.
+  final num? Function()? liveWeightKg;
+
   /// Show the profile-photo picker. It reads and saves through [AppState],
   /// which the gallery and the golden sweep do not provide.
   final bool photo;
@@ -2293,6 +2321,7 @@ class EditProfileView extends StatefulWidget {
       this.initial = const {},
       this.units,
       this.onImport,
+      this.liveWeightKg,
       this.photo = false});
 
   @override
@@ -2450,8 +2479,10 @@ class _EditProfileViewState extends State<EditProfileView> {
         height.value == null
             ? null
             : _u.heightToCmKeeping(_height.text, _shownHeightCm);
-    final weightKg =
-        weight.value == null
+    final live = widget.liveWeightKg;
+    final weightKg = live != null && _weight.text == _clean[3]
+        ? live()?.toDouble()
+        : weight.value == null
             ? null
             : _u.weightToKgKeeping(_weight.text, _shownWeightKg);
     final off = [

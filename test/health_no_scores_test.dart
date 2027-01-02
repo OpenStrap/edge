@@ -14,10 +14,14 @@ import 'package:openstrap_edge/state/app_state.dart';
 import 'package:openstrap_edge/state/prefs.dart';
 import 'package:openstrap_edge/state/vitals_only.dart';
 import 'package:openstrap_edge/ui2/screens/health_screen.dart';
+import 'package:openstrap_edge/ui2/screens/home_screen.dart' show prettyDay;
 import 'package:openstrap_edge/ui2/ui2.dart';
 
 Future<void> _pump(WidgetTester t,
-    {int tab = 0, List<Finding> findings = const []}) async {
+    {int tab = 0,
+    List<Finding> findings = const [],
+    ExploreData explore =
+        const ExploreData(counts: {'strain': 5, 'trimp': 5})}) async {
   final app = AppState.forTesting();
   addTearDown(app.dispose);
   t.view.physicalSize = const Size(800 * 3, 4000 * 3);
@@ -39,7 +43,7 @@ Future<void> _pump(WidgetTester t,
             },
             findings: findings,
           ),
-          explore: const ExploreData(counts: {'strain': 5, 'trimp': 5}),
+          explore: explore,
         ),
       ),
     ),
@@ -76,6 +80,26 @@ void main() {
     VitalsOnlyMode.instance.set(false);
     await t.pump();
     expect(find.text('Strain'), findsOneWidget);
+  });
+
+  testWidgets('All measures dates a value that is not from today or last night',
+      (t) async {
+    final n = DateTime.now();
+    final yesterday = dayLabelOf(DateTime(n.year, n.month, n.day - 1));
+    await _pump(t,
+        tab: 1,
+        explore: ExploreData(counts: const {
+          'rhr': 5,
+          'rmssd': 5
+        }, latest: {
+          'rhr': (value: 51, day: todayLabel()),
+          'rmssd': (value: 62, day: yesterday),
+        }));
+    final l = AppLocalizations.of(t.element(find.byType(HealthScreen)))!;
+    expect(find.textContaining(' · ${prettyDay(yesterday, l)}'), findsOneWidget,
+        reason: 'the night before last must not read as last night');
+    expect(find.textContaining(' · ${prettyDay(todayLabel(), l)}'), findsNothing,
+        reason: "last night's value carries today's date and stays undated");
   });
 
   testWidgets('Observations drops a low readiness finding', (t) async {

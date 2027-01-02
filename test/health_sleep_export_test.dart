@@ -211,6 +211,16 @@ void main() {
       expect(priorityPath, isNot(contains('shouldAttemptHealthExport(')));
     });
 
+    test('the priority sleep write is skipped once sync is off', () {
+      final source = File('lib/health/health_export.dart').readAsStringSync();
+      final beforeWrite = source.substring(
+        source.indexOf('final found = await findDuePrioritySleepDay('),
+        source.indexOf('await exportPrioritySleepBeforeBulk('),
+      );
+
+      expect(beforeWrite, contains('stillEnabled()'));
+    });
+
     test('priority success leaves shared retry state for the bulk export', () {
       final source = File('lib/health/health_export.dart').readAsStringSync();
       final priorityCallback = source.substring(
@@ -399,8 +409,19 @@ void main() {
           )!;
 
       final clamped = window(DateTime(2026, 8, 9, 23, 30));
-      expect(clamped.start, DateTime(2026, 8, 9, 3));
+      // Reaches back past the onset: an earlier export of this night may have
+      // started at 02:00.
+      expect(clamped.start, DateTime(2026, 8, 8, 12));
       expect(clamped.end, DateTime(2026, 8, 9, 23, 29, 59));
+      // But not into Saturday's night when that one also woke after noon.
+      expect(
+        sleepCleanupWindow(
+          dayStart: DateTime(2026, 8, 9),
+          night: night,
+          previousWake: DateTime(2026, 8, 8, 13),
+        )!.start,
+        DateTime(2026, 8, 8, 13, 0, 1),
+      );
 
       expect(window(null).end, DateTime(2026, 8, 10, 12));
       // An onset inside this night is not a separate night.

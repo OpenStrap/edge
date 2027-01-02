@@ -577,7 +577,8 @@ class NutritionDb {
       'SELECT * FROM food_entry WHERE id IN '
       '(SELECT MAX(id) FROM food_entry GROUP BY label) '
       "${q.isEmpty ? '' : r"AND label LIKE ? ESCAPE '\' "}"
-      'ORDER BY created_at DESC LIMIT ?',
+      // Not created_at: an import stamps every row with the import time.
+      'ORDER BY id DESC LIMIT ?',
       [
         // `%` and `_` are literal text in a food name, not wildcards.
         if (q.isNotEmpty)

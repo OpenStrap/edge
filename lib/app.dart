@@ -206,7 +206,9 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       // repository read) and it is what stops a week-old readiness sitting on
       // a lock screen looking current.
       unawaited(WidgetService.refresh(app.repo));
-      if (app.isPaired) app.openSession();
+      // Also with no band paired: it lifts the background hold on derivation.
+      app.openSession();
+      unawaited(app.syncWearableOnOpen());
       app.startScaleWatcher();
     } else if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
@@ -432,6 +434,7 @@ class _InitFailed extends StatelessWidget {
   Widget build(BuildContext c) {
     final p = P.of(c);
     final app = c.watch<AppState>();
+    final l = AppLocalizations.of(c);
     return Scaffold(
       backgroundColor: p.bg,
       body: SafeArea(
@@ -442,13 +445,13 @@ class _InitFailed extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('OpenStrap could not start',
+                Text(l?.initFailedTitle ?? 'OpenStrap could not start',
                     style: F.t2.copyWith(color: p.ink)),
                 const SizedBox(height: 8),
                 Text(
-                  'Your data is still on this device — nothing was deleted. '
-                  'This is a start-up step failing, and it will fail the same '
-                  'way each launch until it is fixed.',
+                  l?.initFailedBody ??
+                      'Your data is still on this device. Nothing was '
+                          'deleted. A start-up step failed.',
                   style: F.body.copyWith(color: p.ink2, height: 1.5),
                 ),
                 const SizedBox(height: 16),
@@ -460,14 +463,16 @@ class _InitFailed extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: SelectableText(
-                    app.initError ?? 'No error was recorded.',
+                    app.initError ??
+                        l?.initFailedNoError ??
+                        'No error was recorded.',
                     style: F.cap.copyWith(color: p.ink2),
                   ),
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: app.retryInit,
-                  child: const Text('Try again'),
+                  child: Text(l?.homeTryAgain ?? 'Try again'),
                 ),
               ],
             ),
@@ -849,27 +854,29 @@ class _LiveSessionBar extends StatelessWidget {
     final p = P.of(c);
     final app = c.read<AppState>();
     final a = _activityFor(app);
+    final l = AppLocalizations.of(c);
     // A session the app is holding but this build cannot draw — an older
     // build's type key, say. Never nothing: the bar is the ONLY control that
     // can end an open session, and hiding it left the workout open forever
     // with every later one refused. Offer the one action that is certainly
     // right rather than a button that opens the wrong screen.
     if (a == null) {
+      final finish =
+          l?.shellSessionRunningFinish ?? 'Session running — tap to finish';
       return Container(
         decoration: BoxDecoration(
           color: p.card,
           border: Border(top: BorderSide(color: p.line)),
         ),
         child: Pressable(
-          semanticLabel: 'Finish the session that is still running',
+          semanticLabel: finish,
           onTap: () => app.stopWorkout(),
           child: Padding(
             padding:
                 const EdgeInsets.symmetric(horizontal: S.x4, vertical: S.x3),
             child: Row(children: [
               Expanded(
-                child: Text('Session running — tap to finish',
-                    style: F.body.copyWith(color: p.ink)),
+                child: Text(finish, style: F.body.copyWith(color: p.ink)),
               ),
               Icon(LucideIcons.square, size: 18, color: p.ink3),
             ]),
@@ -877,13 +884,15 @@ class _LiveSessionBar extends StatelessWidget {
         ),
       );
     }
+    final name = a.displayName(c);
     return Container(
       decoration: BoxDecoration(
         color: p.card,
         border: Border(top: BorderSide(color: p.line)),
       ),
       child: Pressable(
-        semanticLabel: 'Back to your ${a.name.toLowerCase()} session',
+        semanticLabel:
+            l?.shellBackToSession(name) ?? 'Back to your $name session',
         onTap: () => _resume(c),
         child: Padding(
           padding: const EdgeInsets.symmetric(
@@ -901,12 +910,12 @@ class _LiveSessionBar extends StatelessWidget {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(a.name,
+                    Text(name,
                         style: F.body.copyWith(
                             color: p.ink, fontWeight: FontWeight.w600),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
-                    Text('Session running',
+                    Text(l?.shellSessionRunning ?? 'Session running',
                         style: F.over.copyWith(color: p.ink3)),
                   ]),
             ),

@@ -362,6 +362,12 @@ const int kFutureMargin = 86400; // +1 day
 const int kSessionRangeMargin =
     7 * 86400; // ±7 days around the strap's own range
 
+/// The latest second a stored row may carry and still count as the data edge.
+/// Rows banked while the phone clock ran ahead stay stored but must not
+/// finalize, prune or evict anything once the clock is right again.
+int maxDataEdgeSec() =>
+    DateTime.now().millisecondsSinceEpoch ~/ 1000 + kFutureMargin;
+
 /// True iff [ts] (epoch sec) is a believable record time given wall-clock [wallNow]
 /// and — when known — the strap's own GET_DATA_RANGE window. An absolute
 /// floor/ceiling always applies; if the session range is known we additionally
@@ -563,6 +569,23 @@ class BatteryPolicy {
   static bool acceptsEventReading(int? tsEpoch, int wallNow) {
     if (tsEpoch == null) return true;
     return (wallNow - tsEpoch).abs() <= maxEventAgeSec;
+  }
+}
+
+/// Whether opening the app syncs a wearable-only install, on its own.
+///
+/// The band has its session for this; a ring or watch has a connect-and-drain
+/// that something must start. Opening the app is the moment, but not every
+/// time: each one is a radio session.
+class WearableOpenSync {
+  static const Duration floor = Duration(minutes: 15);
+
+  /// [last] is when the previous one was started. One in the future means the
+  /// clock stepped back, which must not hold the next one off.
+  static bool due(DateTime now, DateTime? last) {
+    if (last == null) return true;
+    final since = now.difference(last);
+    return since.isNegative || since >= floor;
   }
 }
 

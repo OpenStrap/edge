@@ -18,7 +18,7 @@ Everything below is computed and stored on your phone.
 
 ## Health
 
-Heart rate, HRV, sleep staging, recovery/readiness, strain, stress, an HRV spot-check,
+Heart rate, HRV, sleep staging, recovery/readiness, strain, overnight and daytime stress, an HRV spot-check,
 a VO2max estimate, and real-time breathing coherence.
 
 Strain is scored against your own quiet waking heart rate, not a population constant,
@@ -82,7 +82,7 @@ control to tap, on your own data. Start one from **Profile** > **Help**. See
 
 - Trends and history
 - A journal with on-device correlation insights ("what actually moves your numbers")
-- Lab-result CSV import
+- Lab results in the unit your lab prints, markers of your own, and CSV import
 - Cycle tracking
 - A deterministic coach and a bring-your-own-key AI assistant (see
   [guides/AI_COACH.md](../guides/AI_COACH.md))

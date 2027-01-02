@@ -131,6 +131,21 @@ void main() {
     await app.stopWorkout();
   });
 
+  test('opening a movement-sampling window clears the sticky radio fallback',
+      () async {
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    app.engine.state.standardHrFallback = true;
+    app.setMovementSamplingWindow(true);
+    await app.engine.reconcileLiveStreams();
+    expect(app.engine.state.standardHrFallback, isFalse);
+    app.engine.state.standardHrFallback = true;
+    app.setMovementSamplingWindow(false);
+    await app.engine.reconcileLiveStreams();
+    expect(app.engine.state.standardHrFallback, isTrue,
+        reason: 'closing the window is not a request for the stream');
+  });
+
   test('a movement-sampling window is an owner only while open', () {
     final app = AppState.forTesting();
     addTearDown(app.dispose);

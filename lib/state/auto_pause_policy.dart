@@ -17,8 +17,9 @@ class AutoPauseSpeeds {
   final double stop;
   final double resume;
 
-  /// Running, walking, hiking: on foot.
-  static const foot = AutoPauseSpeeds(0.5, 1.0);
+  /// Running, walking, hiking: on foot. A slow uphill hike is 0.8-0.9 m/s and
+  /// must still resume.
+  static const foot = AutoPauseSpeeds(0.5, 0.7);
 
   /// Road and mountain biking: a bike coasting at a light is below this.
   static const ride = AutoPauseSpeeds(1.0, 2.0);

@@ -1007,6 +1007,9 @@ String deviceCategoryBlurb(AppLocalizations? l, BandEntry e) {
       'pebble' => l?.devicePickerBlurbPebble ??
           'Pebble 2 or Pebble 2 SE only. Syncs steps and sleep, and heart '
               'rate on a Pebble 2 (the SE has no heart-rate sensor).',
+      'helio_strap' => l?.devicePickerBlurbHelioStrap ??
+          'An Amazfit Helio Strap. Syncs heart rate, steps, skin temperature '
+              'and sleep. Needs the key from the Zepp app. Experimental.',
       'polar_loop' => l?.devicePickerBlurbPolarLoop ??
           'A Polar Loop or Polar 360. Syncs heart rate, steps and sleep. It '
               'pairs with one phone only: pairing it here takes it out of the '

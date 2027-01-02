@@ -1,12 +1,12 @@
 // live_splits.dart — PURE: the splits of a route still being recorded, with
-// paused time taken out of every split's clock.
+// paused time taken out of every split's clock, and the same rule for a saved
+// route ([withoutPauses]).
 //
 // A thin wrapper over [computeSplits]. Pauses (manual and auto) are removed by
 // sliding every later fix back by the paused time before it, and any segment
 // that touches a pause counts no distance, so walking about while paused does
-// not land in a split with no time attached. Saved splits come from the stored
-// route, which does not keep the pause spans, so they still run on wall time:
-// the two agree only when the session had no pause.
+// not land in a split with no time attached. Saved splits do the same with the
+// spans on the session row; a session saved without them runs on wall time.
 
 import 'route_math.dart';
 import 'route_models.dart';
@@ -41,9 +41,9 @@ LiveSplitView liveSplits(
   List<(int, int)> pausedMs = const [],
 }) {
   if (pts.length < 2 || unitMeters <= 0) return LiveSplitView.empty;
-  final shifted = pausedMs.isEmpty ? pts : _slide(pts, pausedMs);
-  final all = computeSplits(shifted, const [],
-      unitMeters: unitMeters, breakBefore: _touchingPause(pts, pausedMs));
+  final active = withoutPauses(pts, const [], pausedMs);
+  final all = computeSplits(active.pts, const [],
+      unitMeters: unitMeters, breakBefore: active.breaks);
   final done = [for (final s in all) if (s.meters >= unitMeters) s];
   final cur = all.isNotEmpty && all.last.meters < unitMeters ? all.last : null;
   final m = cur?.meters ?? 0.0;
@@ -56,17 +56,33 @@ LiveSplitView liveSplits(
   );
 }
 
-List<RoutePoint> _slide(List<RoutePoint> pts, List<(int, int)> spans) {
+/// A route and its heart rate on the session's own clock: [spans] cut out of
+/// the timestamps, no heart rate from inside them, and [breaks] for the
+/// `breakBefore` of [computeSplits] and [totalDistanceMeters].
+({List<RoutePoint> pts, List<HrSample> hr, Set<int> breaks}) withoutPauses(
+    List<RoutePoint> pts, List<HrSample> hr, List<(int, int)> spans) {
+  if (spans.isEmpty) return (pts: pts, hr: hr, breaks: const {});
   final sorted = [...spans]..sort((a, b) => a.$1.compareTo(b.$1));
-  return [
-    for (final p in pts)
-      RoutePoint(
-        seq: p.seq,
-        tsMs: p.tsMs - _pausedBefore(p.tsMs, sorted),
-        lat: p.lat,
-        lng: p.lng,
-      ),
-  ];
+  return (
+    pts: [
+      for (final p in pts)
+        RoutePoint(
+          seq: p.seq,
+          tsMs: p.tsMs - _pausedBefore(p.tsMs, sorted),
+          lat: p.lat,
+          lng: p.lng,
+          alt: p.alt,
+          accuracy: p.accuracy,
+          speed: p.speed,
+        ),
+    ],
+    hr: [
+      for (final h in hr)
+        if (!sorted.any((s) => h.tsMs >= s.$1 && h.tsMs < s.$2))
+          HrSample(tsMs: h.tsMs - _pausedBefore(h.tsMs, sorted), hr: h.hr),
+    ],
+    breaks: touchingPause(pts, spans),
+  );
 }
 
 int _pausedBefore(int ts, List<(int, int)> sorted) {
@@ -79,7 +95,7 @@ int _pausedBefore(int ts, List<(int, int)> sorted) {
 }
 
 /// Indexes of fixes whose segment from the previous fix overlaps a pause.
-Set<int> _touchingPause(List<RoutePoint> pts, List<(int, int)> spans) {
+Set<int> touchingPause(List<RoutePoint> pts, List<(int, int)> spans) {
   if (spans.isEmpty) return const {};
   return {
     for (var i = 1; i < pts.length; i++)

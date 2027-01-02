@@ -95,7 +95,7 @@ class PebbleLink {
   /// does not connect, whatever its `_deviceId` says.
   int _forgets = 0;
 
-  bool _busy = false;
+  Future<bool>? _inflight;
 
   /// How long one connect stays open before this host tears it down on its
   /// own — see the header on why the adapter's own stream never ends.
@@ -104,13 +104,10 @@ class PebbleLink {
   /// Connect to the paired watch, drive [kPebbleAdapter] for [window], then
   /// disconnect. Returns false when nothing is paired, the connect failed, or
   /// the watch sent nothing for the whole window ([lastSyncHeard]).
-  /// SERIALISED: a second call while one is in flight is a no-op rather than a
-  /// second radio session over the same peripheral.
-  Future<bool> sync({Duration window = _defaultWindow}) {
-    if (_busy) return Future.value(false);
-    _busy = true;
-    return _sync(window).whenComplete(() => _busy = false);
-  }
+  /// SERIALISED: a second call while one is in flight shares its answer rather
+  /// than opening a second radio session over the same peripheral.
+  Future<bool> sync({Duration window = _defaultWindow}) =>
+      _inflight ??= _sync(window).whenComplete(() => _inflight = null);
 
   Future<bool> _sync(Duration window) async {
     // Read before the first await: a "delete everything" that lands while

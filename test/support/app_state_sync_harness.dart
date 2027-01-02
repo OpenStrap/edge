@@ -170,6 +170,9 @@ class SyncFakeEngine extends BleEngine {
   /// Holds every runSync until completed.
   Completer<void>? syncGate;
 
+  /// What disableAlarm answers.
+  bool disableAnswer = true;
+
   /// Holds every armAlarm reply until completed.
   Completer<void>? armGate;
 
@@ -283,6 +286,12 @@ class SyncFakeEngine extends BleEngine {
     events.add('armAlarm:${when.millisecondsSinceEpoch ~/ 1000}');
     if (armGate != null) await armGate!.future;
     return (armed: when, echoed: true);
+  }
+
+  @override
+  Future<bool> disableAlarm({int? id}) async {
+    events.add('disableAlarm');
+    return disableAnswer;
   }
 
   @override

@@ -12,7 +12,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/onehz_pipeline.dart';
 
 void main() {
-  Map<String, dynamic> bundle(List<double> adcHistory) {
+  Map<String, dynamic> bundle(List<double> adcHistory,
+      {String family = 'gen4', int tonight = 30005}) {
     const t0 = 1780000000;
     const n = 6 * 3600;
     return deriveDayBundle(
@@ -25,14 +26,14 @@ void main() {
         sleepRrTsMs: const [],
         sleepRrMs: const [],
         // 60+ valid samples ⇒ today's raw skin-temp ADC mean is computable.
-        sleepSkinTemp: List<int>.filled(60, 30005),
+        sleepSkinTemp: List<int>.filled(60, tonight),
         sleepJson: const {},
         hypnoStages: const [],
         sleepOnsetSec: 0,
         sleepOffsetSec: 0,
         profile: const {},
         skinTempAdcHistory: adcHistory,
-        deviceFamily: 'gen4',
+        deviceFamily: family,
       ).toJson(),
     );
   }
@@ -61,4 +62,15 @@ void main() {
       expect((b['scalars'] as Map)['skin_temp_z'], isNotNull);
     },
   );
+
+  test('a gen5 baseline of alike nights is scored against 0.25 °C, a wider '
+      'one against its own spread', () {
+    num? z(List<double> history) => (bundle(history,
+        family: 'gen5', tonight: 3350)['scalars'] as Map)['skin_temp_z'] as num?;
+    expect(z([3320, 3322, 3325]), closeTo(1.1, 0.01),
+        reason: '+0.3 °C is an ordinary night, not a dozen SD');
+    // Just over 0.1 °C apart, and 0.6 °C warmer: +6 SD on its own spread.
+    expect(z([3280, 3290, 3300]), closeTo(2.4, 0.01));
+    expect(z([3290, 3320, 3350]), closeTo(1, 0.01));
+  });
 }

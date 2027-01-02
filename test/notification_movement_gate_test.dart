@@ -12,9 +12,13 @@
 //   • a query-parameter payload (`?id=`) still matches, because every route
 //     comparison must go through routePath.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/l10n/display_text.dart';
 import 'package:openstrap_edge/notify/notification_event.dart';
 import 'package:openstrap_edge/notify/notification_prefs.dart';
 import 'package:openstrap_edge/notify/tap_router.dart';
@@ -35,6 +39,19 @@ NotificationEvent movementEvent({NotifPriority priority = NotifPriority.normal,
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(const {});
+  });
+
+  test('the scheduled nudge does not claim the user was still', () {
+    // It fires with the app closed, when no movement can have been seen.
+    final src = File('lib/state/app_state.dart').readAsStringSync();
+    final from = src.indexOf('id: NotificationService.idStillness,');
+    final body = RegExp(r"body: '([^']+)'").firstMatch(src.substring(from))![1]!;
+    expect(body.toLowerCase(), isNot(contains('still')));
+    // And that exact sentence is the one the catalogues translate.
+    for (final l in AppLocalizations.supportedLocales) {
+      final text = localizedText(lookupAppLocalizations(l), body);
+      expect(text, l.languageCode == 'en' ? body : isNot(body), reason: '$l');
+    }
   });
 
   group('classOf', () {

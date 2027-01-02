@@ -56,7 +56,8 @@ class HealthConnectSleepWriterTest {
 
         val range = sleepCleanupRange(sessionStart, sessionEnd, berlin, nextOnset = nextOnset)
 
-        assertEquals(sessionStart, range.start)
+        // Reaches back past the onset, to a record written with an earlier one.
+        assertEquals(localInstant(2026, 8, 8, 12, 0), range.start)
         // Exclusive end: the next night's record starts exactly here.
         assertEquals(nextOnset, range.end)
         // An onset inside this night is not a separate night.

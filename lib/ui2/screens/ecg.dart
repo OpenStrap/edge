@@ -45,16 +45,16 @@ bool pairedIsMaverickOf(BuildContext c) {
 }
 
 String ecgCategoryLabel(AppLocalizations? l, EcgCategory c) => switch (c) {
-  EcgCategory.sinusRhythm => l?.ecgCategorySinus ?? 'Sinus rhythm',
-  EcgCategory.lowHeartRate => l?.ecgCategoryLowHr ?? 'Low heart rate',
-  EcgCategory.possibleAfib => l?.ecgCategoryPossibleAfib ?? 'Possible AFib',
+  EcgCategory.sinusRhythm => l?.ecgCategorySinus ?? c.label,
+  EcgCategory.lowHeartRate => l?.ecgCategoryLowHr ?? c.label,
+  EcgCategory.possibleAfib => l?.ecgCategoryPossibleAfib ?? c.label,
   EcgCategory.afibHighHeartRate =>
-    l?.ecgCategoryAfibHighHr ?? 'AFib with high heart rate',
-  EcgCategory.highHeartRate => l?.ecgCategoryHighHr ?? 'High heart rate',
+    l?.ecgCategoryAfibHighHr ?? c.label,
+  EcgCategory.highHeartRate => l?.ecgCategoryHighHr ?? c.label,
   EcgCategory.highHeartRateNoAfib =>
-    l?.ecgCategoryHighHrNoAfib ?? 'High heart rate, no AFib detected',
-  EcgCategory.inconclusive => l?.ecgCategoryInconclusive ?? 'Inconclusive',
-  EcgCategory.unreadable => l?.ecgCategoryUnreadable ?? 'Unreadable',
+    l?.ecgCategoryHighHrNoAfib ?? c.label,
+  EcgCategory.inconclusive => l?.ecgCategoryInconclusive ?? c.label,
+  EcgCategory.unreadable => l?.ecgCategoryUnreadable ?? c.label,
 };
 
 List<String> ecgReasonLabels(AppLocalizations? l, int mask) => [
@@ -767,6 +767,9 @@ class EcgCaptureBody extends StatelessWidget {
           'disconnected' =>
             l?.ecgFailedDisconnected ?? 'The band disconnected.',
           'timeout' => l?.ecgFailedTimeout ?? 'No result within two minutes.',
+          // The phone failed to store something; the band did nothing wrong.
+          'save' || 'guard' =>
+            l?.wellnessCouldNotSave ?? 'Could not save. Try again.',
           'cancelled' || 'paused' || null => '',
           _ =>
             l?.ecgFailedNotAccepted ??

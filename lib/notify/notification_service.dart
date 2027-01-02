@@ -126,6 +126,9 @@ class NotificationService {
   // ── Fixed ids: device alerts + scheduled reminders (disjoint low band) ───────
   static const int idLowBattery = 1001;
   static const int idCharging = 1002;
+  /// One id per paired ring or watch, [maxWearableCards] of them.
+  static const int idWearableLowBatteryBase = 1100;
+  static const int maxWearableCards = 800;
   static const int idWindDown = 2002; // scheduled daily ("time to sleep")
   static const int idWeeklyRecap = 2003; // scheduled weekly
   static const int idJournalLog = 2004; // scheduled daily ("log your day")
@@ -169,9 +172,12 @@ class NotificationService {
   /// is not pending right now (the focus timer, the check-in and the rest are
   /// armed on their own schedule, later than this pass). Without that held
   /// back, a full water and medication band would leave the habit band the
-  /// last 12 and the next one-shot would have nowhere to go.
-  static int habitBudgetFromPending(Set<int> ids) {
-    final others = ids.where((id) => !isHabitSlot(id)).length;
+  /// last 12 and the next one-shot would have nowhere to go. Habit ids in
+  /// [keep] stay where they are, so they count as taken.
+  static int habitBudgetFromPending(Set<int> ids,
+      {Set<int> keep = const {}}) {
+    final others =
+        ids.where((id) => !isHabitSlot(id) || keep.contains(id)).length;
     final notYetArmed = schedulableIds.where((id) => !ids.contains(id)).length;
     return habitBudgetFor(others + notYetArmed);
   }
@@ -179,10 +185,10 @@ class NotificationService {
   /// [habitBudgetFromPending] from the live pending list. When the list cannot
   /// be read the answer is the conservative 4 (what is left with every other
   /// band full), never the full band.
-  Future<int> habitSlotBudget() async {
+  Future<int> habitSlotBudget({Set<int> keep = const {}}) async {
     final ids = await pendingIds();
-    if (ids == null) return 4;
-    return habitBudgetFromPending(ids);
+    if (ids == null) return (4 - keep.length).clamp(0, 4);
+    return habitBudgetFromPending(ids, keep: keep);
   }
 
   /// Slot band [idWaterBase .. idWaterBase + maxWaterSlots) — one daily-repeating
@@ -678,6 +684,8 @@ class NotificationService {
     required String body,
     required DateTime at,
     String? route,
+    // The body is the user's own words: never translated.
+    bool userBody = false,
   }) async {
     try {
       if (!_maySchedule(id)) return false;
@@ -687,7 +695,7 @@ class NotificationService {
       await _plugin.zonedSchedule(
         id,
         osTextIn(loc, title),
-        osTextIn(loc, body),
+        userBody ? body : osTextIn(loc, body),
         when,
         _details(category),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

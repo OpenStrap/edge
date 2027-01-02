@@ -97,6 +97,7 @@ void main() {
         .map((r) => r.title)
         .toList();
     expect(titles, [
+      'New sleep stages',
       'Experimental sleep staging (HMM)',
       'Steps',
       'Step calibration',

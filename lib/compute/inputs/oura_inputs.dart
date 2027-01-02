@@ -193,7 +193,7 @@ Substrate _ouraTempColumns(String deviceId, List<Map<String, Object?>> rows) =>
       const [],
     );
 
-/// `{local day -> last HR or temperature second}` over [deviceId]'s rows:
+/// `{local day -> last HR, temperature or beat second}` over [deviceId]'s rows:
 /// the days this ring alone can put up for derivation.
 Future<Map<String, int>> ouraRecTsMaxByDay(String deviceId) async {
   final out = await sparseHrRecTsMaxByDay(kOuraFamily, deviceId);
@@ -207,15 +207,18 @@ Future<Map<String, int>> ouraRecTsMaxByDay(String deviceId) async {
   }
   // A day the ring recorded only beats on (no HR reading, no temperature) can
   // still build an HR from those beats ([ouraSubstrate]), so it must be put up
-  // for derivation too. One 15-min bucket with at least [_kOuraMinBeats] beats
-  // is the cheap gate for "enough to form a heart rate"; a day under it still
-  // contributes nothing.
+  // for derivation too, by the same rule: [_kOuraMinBeats] plausible beats in
+  // one [kHrCadenceSec] bucket, at the beats' own times.
+  final c = kHrCadenceSec[kOuraFamily]! * 1000;
   final db = await LocalDb.instance;
   for (final r in await db.rawQuery(
-    'SELECT MAX(rec_ts) AS t FROM decoded_rr '
-    'WHERE device_id = ? AND device_family = ? '
-    'GROUP BY rec_ts / 900 HAVING COUNT(*) >= ? ORDER BY t',
-    [deviceId, kOuraFamily, _kOuraMinBeats],
+    'SELECT MAX(COALESCE(beat_ts_ms, rr_ts_ms)) / 1000 AS t FROM decoded_rr '
+    'WHERE device_id = ? AND device_family = ? AND rr_ms BETWEEN ? AND ? '
+    'GROUP BY COALESCE(beat_ts_ms, rr_ts_ms) / ? HAVING COUNT(*) >= ?',
+    [
+      deviceId, kOuraFamily, kMinPlausibleRrMs, kMaxPlausibleRrMs, c, //
+      _kOuraMinBeats,
+    ],
   )) {
     final t = (r['t'] as num).toInt();
     final day = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000));

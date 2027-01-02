@@ -70,6 +70,12 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (battery != null) {
     return l.notifLowBatteryBody(int.parse(battery[1]!));
   }
+  final wearable =
+      RegExp(r'^(.+) is at (\d+)%\. Charge it soon\.$').firstMatch(text);
+  if (wearable != null) {
+    return l.notifWearableLowBatteryBody(
+        wearable[1]!, int.parse(wearable[2]!));
+  }
   // BatteryForecaster.describe. The clock is already formatted for display
   // (12/24-hour, the locale's AM/PM), so it passes through as text; the rate
   // is re-formatted so de/fr/es/ru get their own decimal separator.
@@ -123,6 +129,7 @@ String localizedNotificationText(AppLocalizations? l, String text) {
       if (m == null) return p;
       final n = int.parse(m[2]!);
       return switch (m[1]) {
+        'possible illness signs' => '${l.findingPossibleIllnessTitle} ×$n',
         'resting heart rate raised' => l.notifLookbackIllness(n),
         'unusual physiology' => l.notifLookbackAnomaly(n),
         'elevated skin temperature' => l.notifLookbackTemp(n),
@@ -147,6 +154,12 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (stale != null) {
     return l.notifSyncStaleBody(int.parse(stale[1]!));
   }
+  // ExceptionNotice.title when a night has several findings.
+  final things = RegExp(r'^(\d+) things to look at$').firstMatch(text);
+  if (things != null) {
+    return l.notifFindingsCountTitle(int.parse(things[1]!));
+  }
+  if (text == 'Habit') return l.notifHabitTitle;
   if (localizedAthleteTypeChange(l, text) case final changed?) return changed;
   // The evening sweep notification's body is the finding line itself.
   final sweep = sweepText(l, text);
@@ -200,7 +213,50 @@ String localizedText(AppLocalizations? l, String text) {
   if (hrr != null) return l.activitySummaryHrrValue(hrr[1]!);
   final rating = RegExp(r'^(\d+) of 10$').firstMatch(text);
   if (rating != null) return l.activitySummaryRatingValue(rating[1]!);
+  final bridge = RegExp(
+    r'^Could not reach the bridge at (.+)\. Check the address and that you are on the same Wi-Fi\.$',
+  ).firstMatch(text);
+  if (bridge != null) return l.connectedAppsHueNoAnswerAt(bridge[1]!);
+  final intervals = RegExp(
+    r'^intervals\.icu (?:error (\d+)|(?:wellness push|upload|sign-in) failed \((\d+)\))\.$',
+  ).firstMatch(text);
+  if (intervals != null) {
+    return l.connectedAppsIntervalsError(intervals[1] ?? intervals[2]!);
+  }
+  // The detail is the server's own words, kept as sent.
+  final refused = RegExp(
+    r'^(The bridge refused to link|Hue bridge error|Sign-in failed): (.+)$',
+    dotAll: true,
+  ).firstMatch(text);
+  if (refused != null) {
+    final detail = refused[2]!;
+    return switch (refused[1]!) {
+      'The bridge refused to link' => l.connectedAppsHueLinkRefused(detail),
+      'Hue bridge error' => l.connectedAppsHueBridgeError(detail),
+      _ => l.connectedAppsSignInFailed(detail),
+    };
+  }
   return switch (text) {
+    "intervals.icu rejected that athlete id or API key." =>
+      l.connectedAppsIntervalsKeyRejected,
+    "intervals.icu did not answer. Try again in a moment." =>
+      l.connectedAppsIntervalsNoAnswer,
+    "intervals.icu no longer accepts the sign-in. Reconnect in Settings." =>
+      l.connectedAppsIntervalsSignInEnded,
+    "Sign-in was cancelled." =>
+      l.connectedAppsSignInCancelled,
+    "Sign-in timed out. Try again." =>
+      l.connectedAppsSignInTimedOut,
+    "Could not open the browser." =>
+      l.connectedAppsNoBrowser,
+    "Press the round link button on the bridge, then try again." =>
+      l.connectedAppsHuePressAgain,
+    "Could not reach the Hue bridge. Are you on the same Wi-Fi?" =>
+      l.connectedAppsHueUnreachable,
+    "Hue link expired. Link the bridge again." =>
+      l.connectedAppsHueLinkExpired,
+    "All lights" =>
+      l.connectedAppsHueAllLights,
     "Pace" => l.activitySummaryRoutePace,
     "Elevation" => l.activitySummaryElevationTitle,
     "Volume" => l.strengthProgressVolume,
@@ -262,7 +318,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Recent nights put your resting heart rate above your usual, from one very high night or a few slightly raised ones. One signal: a pattern, not a cause." =>
       l.findingIllnessDetail,
     "Possible illness signs" => l.findingPossibleIllnessTitle,
-    "Two separate checks agree: recent nights put your resting heart rate above your usual, and your skin temperature rose above its usual too. That can be an early sign of illness, but heat, alcohol or a hard day can do the same. Skin temperature here is relative, not a fever reading. Not a diagnosis — if you feel unwell, a thermometer tells you more." =>
+    "Your skin temperature rose above your usual, and recent nights put your resting heart rate or breathing rate above your usual too. That can be an early sign of illness, but heat, alcohol or a hard day can do the same. Skin temperature here is relative, not a fever reading. Not a diagnosis — if you feel unwell, a thermometer tells you more." =>
       l.findingPossibleIllnessDetail,
     "Low recovery" => l.findingLowReadinessTitle,
     "Recovery was in its lowest band. Taken together, that night's signals sat well below your usual." =>
@@ -518,6 +574,10 @@ String localizedText(AppLocalizations? l, String text) {
     "HR recovery" => l.supplementHRRecovery1b0d16,
     "HRV" => l.workoutHrvLabel,
     "HRV stability" => l.supplementHRVStabilitydfdddc,
+    "White blood cells" => l.healthMarkerWbc,
+    "Lymphocytes" => l.healthMarkerLymphocytes,
+    "Alkaline phosphatase" => l.healthMarkerAlp,
+    "Albumin" => l.healthMarkerAlbumin,
     "Haematocrit" => l.supplementHaematocrit2a11fb,
     "Haemoglobin" => l.supplementHaemoglobinc80789,
     "Hard minutes" => l.supplementHardMinutes9feee8,
@@ -711,6 +771,12 @@ String localizedText(AppLocalizations? l, String text) {
     "Time is up." => l.focusTimerDone,
     "No activity recorded today yet." =>
       l.supplementTodayHasNotProducedAnyf103a0,
+    "No skin temperature was recorded for this night." =>
+      l.whySkinTempNotRecorded,
+    "The resting heart rate is outside the range this can use." =>
+      l.whyRestingHrOutOfRange,
+    "This day's estimated energy was above what a day can plausibly burn, so no figure is shown." =>
+      l.whyEnergyAboveCeiling,
     "Beat timing was too noisy to measure HRV for this night." =>
       l.whyHrvTooNoisy,
     "Too few clean beat-to-beat intervals to work this out." =>
@@ -766,15 +832,14 @@ String localizedText(AppLocalizations? l, String text) {
       l.activityZonesNeedsMeasuredMax,
     "This chart only works with the zones we calculate. Clear your own zones to use it." =>
       l.supplementYouHaveSetYourZones535d10,
-    "You've been still for a couple of hours." =>
-      l.supplementYouVeBeenStillForbb79a9,
+    "Get up and move for a few minutes." => l.supplementGetUpAndMove,
     "Your age is not on file, and this is worked out from it." =>
       l.supplementYourAgeIsNotOn9fe209,
     "Your band" => l.dayStepsYourBand,
     "Your band hasn't synced in a while" =>
       l.supplementYourBandHasnTSynced0a4dfd,
     "Your athlete type changed" => l.atypeChangedTitle,
-    "Your beat-to-beat pattern looked irregular today. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
+    "Your beat-to-beat pattern looked irregular. This is a screen, not a diagnosis — see a clinician if you have symptoms." =>
       l.supplementYourBeatToBeatPatternfed8f0,
     "Your height is not on file, and this is worked out from it." =>
       l.supplementYourHeightIsNotOn733908,

@@ -1127,7 +1127,7 @@ const String kHuami2021FetchDataChar = kHuamiActivityDataChar;
 const BandEntry kHelioStrap = BandEntry.notify(
   id: 'helio_strap',
   role: DeviceRole.band,
-  kind: DeviceKind.strap,
+  kind: DeviceKind.band,
   resetSteps: ResetSteps.unverified(
     officialUrl: 'https://support.amazfit.com/en/amazfit_helio_strap/',
   ),

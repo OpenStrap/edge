@@ -11,11 +11,13 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:path_provider/path_provider.dart';
 
 import '../data/day_label.dart';
+import '../ecg/ecg_models.dart' show EcgCategory;
 import '../health/cuff_readings.dart';
 import 'ecg_report.dart' show loadReportContext;
 import 'report_style.dart';
@@ -108,6 +110,16 @@ const _specs = <(String key, String label, String unit, int dec, double scale)>[
   ('steps', 'Steps', '', 0, 1),
 ];
 
+/// One stored ECG reading as the report prints it. A category this version
+/// does not know is left out, never printed as its stored name.
+@visibleForTesting
+String ecgEventText(Map<String, Object?> e) {
+  final c = EcgCategory.parse(e['category'] as String?);
+  return 'ECG reading'
+      '${c != null ? ', band category: ${c.label}' : ''}'
+      '${e['avg_hr'] != null ? ', avg HR ${e['avg_hr']} bpm' : ''}';
+}
+
 Future<File> buildDoctorReport({
   int days = 90,
   DateTime? now,
@@ -163,8 +175,7 @@ Future<File> buildDoctorReport({
     final d = dayLabelOf(DateTime.fromMillisecondsSinceEpoch(
         (e['start_ts'] as int) * 1000));
     if (d.compareTo(from) < 0 || d.compareTo(to) > 0) continue;
-    events.add(DoctorEvent(d, 'ECG reading, band category: ${e['category']}'
-        '${e['avg_hr'] != null ? ', avg HR ${e['avg_hr']} bpm' : ''}'));
+    events.add(DoctorEvent(d, ecgEventText(e)));
   }
   events.sort((a, b) => a.date.compareTo(b.date));
 

@@ -968,8 +968,10 @@ class CoachEngine {
               return '';
             }
           }
-          figures.add(CoachItem.render(j));
-          return '';
+          if (_renderTypes.contains(type)) {
+            figures.add(CoachItem.render(j));
+            return '';
+          }
         }
       } catch (_) {
         // not JSON / not a figure — leave the fence as-is.
@@ -1317,7 +1319,9 @@ class CoachEngine {
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Log period',
             summary: 'Log a period start on $periodDate.', args: args,
-          ), () async { await api.postCycleLog(periodDate, kind: 'start'); return 'Period logged.'; });
+          ), () async => await api.logPeriod(periodDate)
+              ? 'Period logged.'
+              : 'Not logged: that day cannot be the start of a new period.');
         case 'start_workout':
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Start workout',
@@ -1437,15 +1441,17 @@ class CoachEngine {
           if (start == null || end == null) {
             return 'Error: start and end must be ISO local date-times. Nothing was added.';
           }
+          final note = CoachActions.str(args['note']);
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Add to calendar',
             summary: 'Add "${args['title']}" on ${start.toString().substring(0, 16)} '
-                'until ${end.toString().substring(0, 16)}.',
+                'until ${end.toString().substring(0, 16)}.'
+                '${note.isEmpty ? '' : ' Note: "$note".'}',
             args: args,
           ), () => addCalendarEvent(
               title: '${args['title'] ?? 'Recovery'}',
               start: start, end: end,
-              note: args['note'] is String ? args['note'] as String : null));
+              note: note.isEmpty ? null : note));
         case 'set_step_goal':
           return await _action(confirm, ActionRequest(
             tool: name, title: 'Set step goal',

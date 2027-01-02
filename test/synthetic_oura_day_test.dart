@@ -311,9 +311,9 @@ void main() {
     // Skin temperature: ours, the deviation off the ring's own nights.
     expect(cells['skin_temp']!['method'], kOuraSkinMethod);
     // Nights 1-3 at 35.30, 35.40, 35.20 °C (sample SD 0.10), the 4th at
-    // 36.30: one degree over the mean, ten SDs.
-    expect(v('skin_temp'), closeTo(10, 0.05),
-        reason: 'the 4th night is 100 centi-°C over a mean with SD 10');
+    // 36.30: one degree over the mean, on the smallest spread used, 0.25 °C.
+    expect(v('skin_temp'), closeTo(4, 0.05),
+        reason: 'the 4th night is 100 centi-°C over the mean, SD at least 25');
     expect(cells['skin_temp']!['provisional'], isTrue);
     final sc = full['scalars'] as Map;
     expect(sc['skin_temp_adc'], closeTo(3630, 5),

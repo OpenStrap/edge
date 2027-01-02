@@ -122,6 +122,31 @@ void main() {
     expect(await ouraRecTsMaxByDay('edge'), await _oldOura('edge'));
   });
 
+  test('beats alone put a day up, at their own times, when they make a heart rate',
+      () async {
+    final db = await LocalDb.instance;
+    Future<Map<String, int>> days(String id, int rec, List<int> atSec,
+        {int rr = 1000}) async {
+      for (final (i, t) in atSec.indexed) {
+        await db.rawInsert(
+          'INSERT INTO decoded_rr (device_id, ts_ms, rec_ts, beat_index, '
+          'rr_ts_ms, rr_ms, device_family) VALUES (?,?,?,?,?,?,?)',
+          [id, rec * 1000, rec, i, t * 1000, rr, 'oura'],
+        );
+      }
+      return ouraRecTsMaxByDay(id);
+    }
+
+    final mid = DateTime(2026, 6, 2).millisecondsSinceEpoch ~/ 1000;
+    final five = [for (var i = 5; i > 0; i--) mid - i];
+    // The record is stamped after midnight, its beats are the day before's.
+    expect(await days('beats', mid + 1, five), {'2026-06-01': mid - 1});
+    expect(await days('few', mid, five.sublist(1)), isEmpty);
+    expect(await days('wild', mid, five, rr: 3000), isEmpty);
+    expect(await days('split', mid, [for (final t in five) t + 3]), isEmpty,
+        reason: 'neither 5-minute bucket has enough');
+  });
+
   test('a year of 60 s rows stays correct and returns 365 days', () async {
     final db = await LocalDb.instance;
     final start = DateTime(2026, 1, 1).millisecondsSinceEpoch ~/ 1000;

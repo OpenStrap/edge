@@ -12,11 +12,14 @@ import '../coach/coach_config.dart' show CoachConfig;
 import '../notify/notification_prefs.dart' show NotificationPrefs;
 
 const Map<String, String> kPrefsNotBackedUp = {
+  'strain_planner_daily_goal': 'a temporary workout plan for this local day expires at midnight',
   'ui.load_memory.v1': 'anonymous presentation estimates belong to this install',
   'install_device_id': 'identifies this install; a restore must not clone it',
   'paired_remote_id': 'BLE address bonded to this phone; pair again',
   'paired_serial': 'identity mirror of the band paired to this phone',
   'paired_generation': 'hardware generation of the band paired to this phone',
+  'paired_at_ms': 'when the band was paired to this phone; pair again',
+  'paired_band_since': 'BLE handle of the band paired to this phone and when it took over; pair again',
   'paired_worn_on': 'wearing mirror includes a BLE handle; the device-row merge restores the choice',
   'consent_telemetry': 'consent is asked again on each install',
   'consent_health_data': 'consent is asked again on each install',
@@ -39,6 +42,7 @@ const Map<String, String> kPrefsNotBackedUp = {
       'it redirects announcements, updates and uploads',
   'med_slot_armed': 'which reminder ids this phone\'s OS holds and when each '
       'is due; the new phone has armed none of them',
+  'habit_slot_armed': 'as med_slot_armed, for the habit reminders',
   'db.health_ok': 'when this install\'s database last passed its check; a '
       'restored stamp would skip checking the new one',
   'backup.folder': 'storage-access URI permission belongs to this phone',
@@ -63,6 +67,7 @@ const Map<String, String> kPrefsNotBackedUp = {
       'restore onto another phone or band would carry alarms nothing armed',
   'alarm_remote_id': 'identifies the band that received this phone’s alarm; restored schedules arm again',
   'alarm_epoch_confirmed': 'confirmation belongs to an arm on the old band',
+  'alarm_resend_epoch': 'an unanswered cancel on the old band; the restored schedule arms again',
   'alarm_set_at_ms': 'confirmation replay floor for the old band arm',
   'alarm_pending_until': 'pending confirmation window for the old band arm',
   'alarm_latch_alert': 'pending latch alert for the old band arm',
@@ -243,6 +248,7 @@ const Map<String, String> kPrefTypes = {
   'integration_weather_on': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
+  'sleep_stages_v2': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',
   'ui.shell_tab.v2': 'int',
@@ -309,7 +315,10 @@ String? expectedPrefType(String key) {
   return null;
 }
 
-bool _backedUp(String key) => !kPrefsNotBackedUp.containsKey(key);
+bool _backedUp(String key) =>
+    !kPrefsNotBackedUp.containsKey(key) &&
+    // The same latches, one per wearable (`DeviceAlerts`).
+    !key.startsWith('device_alerts.low_armed_mask.');
 
 (String, String)? _encode(Object? value) => switch (value) {
   bool b => ('bool', '$b'),
@@ -320,6 +329,8 @@ bool _backedUp(String key) => !kPrefsNotBackedUp.containsKey(key);
   _ => null,
 };
 
+const _reproKeys = {'repro_state', 'cycle_state'};
+
 /// The profile with its declared reproductive state taken out. The cycle
 /// screen promises that answer never leaves the phone, and every export —
 /// full, settings-only, CSV — reads its settings from here. A profile that
@@ -329,8 +340,8 @@ Object? _withoutReproState(Object? raw) {
   if (raw is! String) return raw;
   try {
     final m = jsonDecode(raw);
-    if (m is! Map || !m.containsKey('repro_state')) return raw;
-    return jsonEncode(Map.of(m)..remove('repro_state'));
+    if (m is! Map || !_reproKeys.any(m.containsKey)) return raw;
+    return jsonEncode(Map.of(m)..removeWhere((k, _) => _reproKeys.contains(k)));
   } catch (_) {
     return raw;
   }
@@ -466,6 +477,15 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         }
         if (!ok) throw StateError('Could not restore preference $key');
         written.add(key);
+      }
+      // One sleep stager at a time. This phone's own choice wins over the
+      // backup's, as for any other setting; otherwise the newer one.
+      const hmm = 'sleep_hmm_stages', v2 = 'sleep_stages_v2';
+      if (prefs.get(hmm) == true && prefs.get(v2) == true) {
+        final key = written.contains(v2) && !written.contains(hmm) ? v2 : hmm;
+        if (!await prefs.setBool(key, false)) {
+          throw StateError('Could not restore preference $key');
+        }
       }
     }
     final needs = <String>[];

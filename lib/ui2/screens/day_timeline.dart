@@ -36,7 +36,7 @@ import '../../compute/inputs/measurement_inputs.dart'
     show bmiScalesOf, nearWeight;
 import '../../compute/profile.dart' show bmiOf;
 import '../../data/coverage_resolver.dart' show OwnedSpan, coverageFromJson, spanAt;
-import '../../data/day_label.dart' show localDayEndSec, todayLabel;
+import '../../data/day_label.dart' show localDayEndSec, localDayStartSec, todayLabel;
 import '../../data/triathlon_store.dart' show kTriathlonDoubleTapEventId;
 import '../../data/db.dart';
 import '../../data/journal_fields.dart';
@@ -691,12 +691,23 @@ class TimelineData {
     // carry a clock. A skipped dose is a real fact with no time attached, so it
     // is not on the axis — see the note at the top of this file.
     final defs = {for (final d in await MedDb.defs(db, activeOnly: false)) d.key: d};
+    // A dose marked on another day has that day's clock, not the time it was
+    // taken, so it goes with the untimed notes.
+    final dayStart = localDayStartSec(day), dayEnd = localDayEndSec(day);
     final taken = <({String label, int at})>[];
+    final takenUntimed = <DayNote>[];
     (await MedDb.dosesForDay(db, day)).forEach((key, slots) {
       for (final row in slots.values) {
         final ts = (row['taken_ts'] as num?)?.toInt();
         if (ts == null) continue;
-        taken.add((label: defs[key]?.label ?? key, at: ts));
+        final label = defs[key]?.label ?? key;
+        if (dayStart != null && dayEnd != null &&
+            (ts < dayStart || ts >= dayEnd)) {
+          takenUntimed.add(DayNote(
+              label, l?.wellnessStateTaken ?? 'taken', LucideIcons.pill));
+          continue;
+        }
+        taken.add((label: label, at: ts));
       }
     });
 
@@ -735,6 +746,7 @@ class TimelineData {
           journalRows: [for (final r in notes) if (r['date'] == day) r],
           l: l,
         ),
+        ...takenUntimed,
         // ONE ROW PER OBSERVATION. Attribution always shown and never
         // abbreviated — a vendor number rendered without its source is a
         // number the user will read as ours. No tier, no confidence, no

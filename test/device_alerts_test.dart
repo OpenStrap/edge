@@ -13,6 +13,10 @@
 // Both fakes are injected, so nothing here touches the platform plugin or real
 // SharedPreferences.
 
+import 'package:openstrap_edge/ble/hrs_link.dart';
+import 'package:openstrap_edge/data/db.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:openstrap_edge/notify/charge_alert_policy.dart';
@@ -35,7 +39,8 @@ class _FakeSink implements DeviceAlertSink {
   /// The gate presented it. A sink that returns FALSE is the dropped case,
   /// which [_DroppingSink] covers.
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
+    if (replace) cancelled.add(e.osId!);
     events.add(e);
     shown.add(_Shown(e.osId!, e.title));
     return true;
@@ -65,7 +70,7 @@ class _ThrowingSink implements DeviceAlertSink {
   int attempts = 0;
 
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
     attempts++;
     throw StateError('unavailable');
   }
@@ -81,15 +86,16 @@ class _ThrowingSink implements DeviceAlertSink {
 /// the drain.
 class _DroppingSink implements DeviceAlertSink {
   int attempts = 0;
+  final List<int> cancelled = [];
 
   @override
-  Future<bool> show(NotificationEvent e) async {
+  Future<bool> show(NotificationEvent e, {bool replace = false}) async {
     attempts++;
     return false;
   }
 
   @override
-  Future<void> cancel(int id) async {}
+  Future<void> cancel(int id) async => cancelled.add(id);
 }
 
 /// A store whose reads always fail — e.g. SharedPreferences unavailable during a
@@ -783,6 +789,18 @@ void main() {
           2);
     });
 
+    test('a dropped alert leaves the earlier card in the tray', () async {
+      final a = alerts();
+      a.onDeviceState(batteryPct: 29);
+      await a.settled;
+      final quiet = _DroppingSink();
+      final b = DeviceAlerts(sink: quiet, store: store);
+      b.onDeviceState(batteryPct: 14);
+      await b.settled;
+      expect(quiet.attempts, 1);
+      expect(quiet.cancelled, isEmpty);
+    });
+
     test('a forgotten band does not leave its spent levels to the next one',
         () async {
       final a = alerts();
@@ -913,6 +931,89 @@ void main() {
 
       final keys = sink.events.map((e) => e.dedupeKey).toSet();
       expect(keys, hasLength(sink.events.length));
+    });
+  });
+
+  group('a paired wearable', () {
+    late _FakeSink sink;
+    late _FakeStore store;
+
+    setUp(() {
+      sink = _FakeSink();
+      store = _FakeStore();
+    });
+
+    // One instance per sync, as production makes them: only the store remembers.
+    Future<void> synced(int pct, {String id = 'oura-1', int card = 1}) async {
+      final a = DeviceAlerts.wearable(id, 'Oura Ring 4',
+          card: card, sink: sink, store: store)
+        ..onDeviceState(batteryPct: pct.toDouble());
+      await a.settled;
+    }
+
+    test('is named, once per level, and again after a charge', () async {
+      await synced(60);
+      expect(sink.events, isEmpty);
+      await synced(14);
+      expect(sink.events.single.body, 'Oura Ring 4 is at 14%. Charge it soon.');
+      expect(sink.events.single.osId, NotificationService.idWearableLowBatteryBase + 1);
+      await synced(13);
+      expect(sink.events, hasLength(1));
+      await synced(90);
+      await synced(12);
+      expect(sink.events, hasLength(2));
+    });
+
+    test('and the band do not spend each other\'s levels', () async {
+      await synced(4);
+      final band = DeviceAlerts(sink: sink, store: store)
+        ..onDeviceState(batteryPct: 4, charging: false);
+      await band.settled;
+      await synced(4, id: 'garmin-1', card: 2);
+      expect(sink.events, hasLength(3));
+      expect(sink.events.map((e) => e.osId).toSet(), hasLength(3),
+          reason: 'a card each: no warning takes another away');
+      expect(sink.countOf(NotificationService.idLowBattery), 1);
+    });
+
+    test('is asked again at the next sync when quiet hours refused it',
+        () async {
+      final quiet = _DroppingSink();
+      final a = DeviceAlerts.wearable('oura-1', 'Oura Ring 4',
+          sink: quiet, store: store)
+        ..onDeviceState(batteryPct: 10);
+      await a.settled;
+      await synced(10);
+      expect(sink.events, hasLength(1));
+    });
+
+    test('has a card of its own, and says nothing while it is forgotten',
+        () async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      await LocalDb.close();
+      LocalDb.dbName = 'device_alerts_wearable_test.db';
+      await databaseFactory.deleteDatabase(
+          p.join(await databaseFactory.getDatabasesPath(), LocalDb.dbName));
+      addTearDown(LocalDb.close);
+      for (final id in ['ring', 'watch']) {
+        await LocalDb.upsertDevice(id: id, adapterId: 'colmi', label: id);
+      }
+      Future<void> ends(String id) =>
+          DeviceAlerts.wearableSynced(id, 4, sink: sink, store: store);
+
+      final forgetting = HrsLink.forgetDevice('ring');
+      await ends('ring');
+      expect(sink.events, isEmpty);
+      await forgetting;
+      expect(HrsLink.isForgetting('ring'), isFalse);
+      await ends('ring');
+      expect(sink.events, isEmpty, reason: 'gone');
+
+      await LocalDb.upsertDevice(id: 'ring-2', adapterId: 'colmi', label: 'R');
+      await ends('ring-2');
+      await ends('watch');
+      expect(sink.events.map((e) => e.osId).toSet(), hasLength(2));
     });
   });
 }
