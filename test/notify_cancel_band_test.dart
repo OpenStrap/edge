@@ -102,6 +102,55 @@ void main() {
     ], ['$habits', '${habits + 1}']);
   });
 
+  // The slot has passed but a later reminder is still ahead tonight. It keeps
+  // its time, and must name the new bedtime, not the one it was armed with.
+  test('a waiting wind-down names the bedtime that is current', () async {
+    final now = DateTime.now();
+    final nowMin = now.hour * 60 + now.minute;
+    final due = now.add(const Duration(minutes: 20));
+    SharedPreferences.setMockInitialValues({
+      'med_slot_armed': [
+        '${NotificationService.idWindDown}:${due.millisecondsSinceEpoch ~/ 1000}',
+      ],
+    });
+    Map<Object?, Object?>? sent;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(ch, (call) async {
+      switch (call.method) {
+        case 'initialize':
+          return true;
+        case 'zonedSchedule':
+          final a = call.arguments as Map;
+          if (a['id'] == NotificationService.idWindDown) sent = a;
+        case 'pendingNotificationRequests':
+          return [
+            {'id': NotificationService.idWindDown},
+          ];
+        case 'getActiveNotifications':
+          return <Object?>[];
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(ch, null));
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    final svc = NotificationService.instance;
+    svc.debugProbePermission = () async => true;
+    addTearDown(() => svc.debugProbePermission = null);
+
+    final bed =
+        (nowMin - 10 + NotificationCenter.windDownBeforeBedMin).toDouble();
+    await NotificationCenter.instance.scheduleStandingReminders(
+        const NotificationPrefs(windDownEnabled: true, quietEnabled: false),
+        bedtimeMinOfDay: bed);
+    expect(sent, isNotNull);
+    expect(sent!['body'], NotificationCenter.windDownBody(bed));
+    final at = DateTime.parse(sent!['scheduledDateTime'] as String);
+    expect(at.minute, due.minute);
+  },
+      // Both times must fall on today.
+      skip: DateTime.now().hour == 23 || DateTime.now().hour == 0);
+
   test('a habit reminder keeps the name the user typed', () async {
     SharedPreferences.setMockInitialValues({'locale_override': 'de'});
     Map<Object?, Object?>? sent;

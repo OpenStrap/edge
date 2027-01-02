@@ -51,6 +51,8 @@ import 'db.dart';
 import 'json_fallback.dart' show crossdayInputFirstDateOf;
 import 'activity_store.dart';
 import '../models/activity_suggestion.dart';
+import '../state/alarm_schedule.dart'
+    show AlarmItem, bedtimeForAlarm, nextMorningAlarmMin;
 import '../health/health_export.dart';
 import '../health/health_nap_export.dart';
 import '../import/whoop_import.dart' show WhoopImporter;
@@ -901,7 +903,31 @@ class LocalRepositoryImpl extends LocalRepository {
     // screens already render honestly — while `stale` carries why, in the
     // spirit of `need_baseline:have=H,need=N`. Serving the old numbers with no
     // marker was the bug.
-    return stale == null ? cd : {'stale': stale};
+    if (stale != null) return {'stale': stale};
+    await _moveSleepTargetsToAlarm(cd);
+    return cd;
+  }
+
+  /// Moves tonight's target bedtime and wake in [cd] to the alarm
+  /// that ends the night. Done on read, not in the stored rollup: an alarm can change at any
+  /// time, the rollup only when a derive lands.
+  Future<void> _moveSleepTargetsToAlarm(Map<String, dynamic> cd) async {
+    final bed = _sub(cd, 'sleep_coach.bedtime.value');
+    final wake = _sub(cd, 'sleep_coach.wake.value');
+    final bedMin = (bed?['bedtime_min_of_day'] as num?)?.toDouble();
+    final wakeMin = (wake?['wake_min_of_day'] as num?)?.toDouble();
+    if (bedMin == null || wakeMin == null) return;
+    final int? alarmMin;
+    try {
+      alarmMin = nextMorningAlarmMin(
+          [for (final r in await LocalDb.alarmRows()) AlarmItem.fromRow(r)],
+          DateTime.now());
+    } catch (_) {
+      return; // the learned times still stand without the alarms
+    }
+    if (alarmMin == null) return;
+    bed!['bedtime_min_of_day'] = bedtimeForAlarm(bedMin, wakeMin, alarmMin);
+    wake!['wake_min_of_day'] = alarmMin.toDouble();
   }
 
   Future<int> _stepGoal() async =>
