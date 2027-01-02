@@ -967,6 +967,7 @@ class _CircleVeil extends CustomPainter implements GuideDecoration {
 /// to touch; the picker below only ever offers what [AppLocalizations]
 /// actually has translations for.
 const Map<String, String> _kLanguageNames = {
+  'ar': 'العربية',
   'en': 'English',
   'es': 'Español',
   'fr': 'Français',

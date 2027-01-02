@@ -29,6 +29,7 @@ class _Repo extends LocalRepository {
 }
 
 const _names = {
+  'ar': 'Arabic',
   'de': 'German',
   'es': 'Spanish',
   'fr': 'French',

@@ -426,7 +426,7 @@ internal object StrapWidgets {
     }
 
     /** The languages the app offers: AppLocalizations.supportedLocales. */
-    private val LANGUAGES = listOf("de", "en", "es", "fr", "hi", "it", "pt", "ru", "th", "zh")
+    private val LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "it", "pt", "ru", "th", "zh")
 
     /**
      * The one language WidgetService.push writes its text in, chosen as

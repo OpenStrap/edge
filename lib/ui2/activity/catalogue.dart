@@ -581,6 +581,7 @@ bool searchHit(String text, String query) {
 }
 
 final _arbExerciseLocalizations = {
+  'ar': lookupAppLocalizations(const Locale('ar')),
   'ru': lookupAppLocalizations(const Locale('ru')),
   'it': lookupAppLocalizations(const Locale('it')),
 };

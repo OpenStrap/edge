@@ -14,6 +14,7 @@ import '../l10n/app_localizations.dart';
 import '../state/locale_controller.dart';
 
 const Map<String, String> _kLanguageNames = {
+  'ar': 'Arabic',
   'de': 'German',
   'es': 'Spanish',
   'fr': 'French',

@@ -215,6 +215,8 @@ void main() {
 
   test('every Pebble locale names the SE limits and watch-reported readings', () {
     const copy = {
+      'ar': ('Pebble 2 فقط. لا يحتوي 2 SE على مستشعر لمعدل ضربات القلب.',
+        'وتعرض Pebble 2 SE بيانات النوم والخطوات الخاصة بالساعة نفسها؛ وبما أنها لا تضم مستشعرًا لمعدل ضربات القلب، فلا يمكن للتطبيق حساب الإجهاد اليومي أو تقدير التعافي منها.'),
       'en': ('Pebble 2 only. The 2 SE has no heart-rate sensor.',
         'Pebble 2 SE shows the watch’s own sleep and steps. It has no heart-rate sensor, so this app cannot calculate daily strain or estimate recovery from it.'),
       'de': ('Nur Pebble 2. Die 2 SE hat keinen Herzfrequenzsensor.',
