@@ -44,7 +44,8 @@ enum CoachApi {
 
   /// Also migrates settings saved before an API choice existed.
   static CoachApi defaultFor(String baseUrl) {
-    final base = baseUrl.trim().isEmpty ? CoachConfig.defaultBaseUrl : baseUrl;
+    final trimmed = baseUrl.trim();
+    final base = trimmed.isEmpty ? CoachConfig.defaultBaseUrl : trimmed;
     final origin = coachEndpointOrigin(base);
     if (origin == 'https://api.openai.com') return responses;
     if (origin == 'https://generativelanguage.googleapis.com' &&

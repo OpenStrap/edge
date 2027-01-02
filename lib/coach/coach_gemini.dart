@@ -11,14 +11,17 @@ class CoachGemini {
   /// True when [base]'s host is Google's Generative Language API host.
   /// Domain-boundary check so a lookalike host never receives `x-goog-api-key`.
   static bool isGeminiHost(String base) {
-    final host = (Uri.tryParse(base)?.host ?? '').toLowerCase();
+    final host = (Uri.tryParse(base.trim())?.host ?? '').toLowerCase();
     return host == 'generativelanguage.googleapis.com';
   }
 
   /// True when [base] points at Google's OpenAI-compatible path rather than
   /// the native Gemini REST API.
   static bool isOpenAiCompatPath(String base) {
-    final path = (Uri.tryParse(base)?.path ?? '').toLowerCase();
+    var path = (Uri.tryParse(base.trim())?.path ?? '').toLowerCase();
+    while (path.endsWith('/')) {
+      path = path.substring(0, path.length - 1);
+    }
     return path == '/v1beta/openai' ||
         path.startsWith('/v1beta/openai/') ||
         path.endsWith('/openai');

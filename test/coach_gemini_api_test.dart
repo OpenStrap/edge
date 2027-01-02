@@ -479,6 +479,12 @@ void main() {
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
       );
       expect(cfg.api, CoachApi.chatCompletions);
+      expect(
+        CoachApi.defaultFor(
+          'https://generativelanguage.googleapis.com/v1beta/openai ',
+        ),
+        CoachApi.chatCompletions,
+      );
 
       await cfg.save(
         baseUrl: CoachGemini.kDefaultBaseUrl,
