@@ -314,7 +314,9 @@ class AutoWakeOnset {
 /// immobile with max accel_dev < 0.14, and has calm low HR (personal RHR when
 /// available, otherwise a >= 4 bpm drop from >= 15 pre-sleep awake minutes).
 /// False onset (getting back up before 90 min) rejects the candidate and keeps
-/// scanning. Missing/thin/ambiguous data returns null, never a guess.
+/// scanning. An untrusted candidate (no awake evidence before it) does not end
+/// the scan either: a later trusted onset wins once the earlier still spell has
+/// clearly ended. Missing/thin/ambiguous data returns null, never a guess.
 AutoWakeOnset? detectSleepOnset(
   List<AutoWakeMinuteBucket> buckets, {
   double? personalRhr,
@@ -341,6 +343,8 @@ AutoWakeOnset? detectSleepOnset(
       ? personalRhr
       : null;
 
+  AutoWakeOnset? untrusted;
+  var untrustedSec = 0;
   for (var i = 0; i < valid.length; i++) {
     final t = valid[i].minTs;
     final tEnd = t + 20 * 60;
@@ -401,12 +405,44 @@ AutoWakeOnset? detectSleepOnset(
         .minTs;
     if (_gotBackUpAfter(valid, onsetSec, nowSec, rhr)) continue;
 
-    return AutoWakeOnset(
+    final candidate = AutoWakeOnset(
       onset: DateTime.fromMillisecondsSinceEpoch(onsetSec * 1000),
       trusted: _onsetIsTrusted(valid, onsetSec, rhr),
     );
+    if (untrusted == null) {
+      if (candidate.trusted) return candidate;
+      untrusted = candidate;
+      untrustedSec = onsetSec;
+    } else if (candidate.trusted &&
+        _stillSpellEnded(valid, untrustedSec, onsetSec, rhr)) {
+      return candidate;
+    }
   }
-  return null;
+  return untrusted;
+}
+
+bool _isAwake(AutoWakeMinuteBucket b, double? rhr) =>
+    b.accelDev >= 0.08 ||
+    b.accelVar >= 0.015 ||
+    (rhr != null && b.hrMean >= rhr + 12.0);
+
+/// >= 30 awake minutes within some 60-minute span between the two onsets. A
+/// shorter night waking (e.g. after a late reconnect in mid-sleep) must not
+/// turn into a new bedtime and push the wake time later.
+bool _stillSpellEnded(
+  List<AutoWakeMinuteBucket> valid,
+  int fromSec,
+  int toSec,
+  double? rhr,
+) {
+  final awake = [
+    for (final b in valid)
+      if (b.minTs > fromSec && b.minTs < toSec && _isAwake(b, rhr)) b.minTs,
+  ];
+  for (var i = 29; i < awake.length; i++) {
+    if (awake[i] - awake[i - 29] < 60 * 60) return true;
+  }
+  return false;
 }
 
 bool _onsetIsTrusted(
@@ -428,14 +464,30 @@ bool _onsetIsTrusted(
   }
   if (onsetSec - pre.last.minTs > 10 * 60) return false;
 
-  var awakeMinutes = 0;
-  for (final b in pre) {
-    final hrWake = rhr != null && b.hrMean >= rhr + 12.0;
-    if (b.accelDev >= 0.08 || b.accelVar >= 0.015 || hrWake) {
-      awakeMinutes++;
-    }
-  }
-  return awakeMinutes >= 10;
+  return pre.where((b) => _isAwake(b, rhr)).length >= 10;
+}
+
+/// Whether the data shows the person got back up after this particular onset.
+/// Used to re-check a stored plan independently of which candidate
+/// [detectSleepOnset] currently returns.
+bool autoWakeOnsetDisproved(
+  List<AutoWakeMinuteBucket> buckets, {
+  required int onsetSec,
+  required DateTime now,
+  double? personalRhr,
+}) {
+  final valid = [
+    for (final b in buckets)
+      if (b.n >= 30) b,
+  ]..sort((a, b) => a.minTs.compareTo(b.minTs));
+  return _gotBackUpAfter(
+    valid,
+    onsetSec,
+    now.millisecondsSinceEpoch ~/ 1000,
+    personalRhr != null && personalRhr.isFinite && personalRhr > 0
+        ? personalRhr
+        : null,
+  );
 }
 
 bool _gotBackUpAfter(

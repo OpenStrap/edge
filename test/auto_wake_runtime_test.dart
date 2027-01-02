@@ -683,6 +683,61 @@ void main() {
       expect(later.planChanged, isFalse);
     });
 
+    test('post-guard backfill that disproves the stored onset clears the plan',
+        () async {
+      final prefs = await SharedPreferences.getInstance();
+      await writeAutoWakeConfig(prefs, _config());
+      for (final day in ['2026-05-28', '2026-05-29', '2026-05-30']) {
+        await LocalDb.putMetricSeriesValue(day, 'rhr', 60);
+      }
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 20, 40),
+        10,
+        hr: 80,
+        dev: 0.09,
+      );
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 20, 50),
+        75,
+        hr: 55,
+        startCounter: 100000,
+      );
+      final initial = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 1, 21, 10),
+      );
+      expect(initial.plan!.onset, DateTime(2026, 6, 1, 20, 50));
+
+      // One backfill brings an earlier untrusted candidate and wake minutes
+      // that disprove the stored 20:50 onset.
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 20, 0),
+        20,
+        hr: 55,
+        startCounter: 200000,
+      );
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 22, 5),
+        10,
+        hr: 80,
+        dev: 0.12,
+        startCounter: 300000,
+      );
+      final later = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 1, 22, 30),
+      );
+      expect(later.planChanged, isTrue);
+      expect(later.plan, isNull);
+      expect(readAutoWakeActivePlan(prefs), isNull);
+    });
+
     test('a reset during observation skips the pending plan write', () async {
       final prefs = await SharedPreferences.getInstance();
       await writeAutoWakeConfig(prefs, _config());

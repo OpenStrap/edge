@@ -344,6 +344,52 @@ void main() {
       expect(r.trusted, isTrue);
     });
 
+    test('an untrusted calm spell does not hide the later real bedtime', () {
+      final b = <AutoWakeMinuteBucket>[];
+      _add(b, DateTime(2026, 6, 1, 20, 0), 25); // quiet on the couch
+      _add(
+        b,
+        DateTime(2026, 6, 1, 20, 25),
+        155,
+        hr: 72,
+        dev: 0.09,
+        variance: 0.02,
+      ); // pottering around
+      _add(b, DateTime(2026, 6, 1, 23, 0), 40); // asleep
+
+      final r = detectSleepOnset(
+        b,
+        personalRhr: 55,
+        eveningStart: evening,
+        now: DateTime(2026, 6, 1, 23, 40),
+      );
+      expect(r!.onset, DateTime(2026, 6, 1, 23, 0));
+      expect(r.trusted, isTrue);
+    });
+
+    test('a brief night waking after a late reconnect stays untrusted', () {
+      final b = <AutoWakeMinuteBucket>[];
+      _add(b, DateTime(2026, 6, 2, 1, 0), 120);
+      _add(
+        b,
+        DateTime(2026, 6, 2, 3, 0),
+        20,
+        hr: 72,
+        dev: 0.09,
+        variance: 0.02,
+      );
+      _add(b, DateTime(2026, 6, 2, 3, 20), 40);
+
+      final r = detectSleepOnset(
+        b,
+        personalRhr: 55,
+        eveningStart: evening,
+        now: DateTime(2026, 6, 2, 4, 0),
+      );
+      expect(r!.onset, DateTime(2026, 6, 2, 1, 0));
+      expect(r.trusted, isFalse);
+    });
+
     test('bucket fromRow rejects missing/non-numeric SQL fields', () {
       expect(
         AutoWakeMinuteBucket.tryFromRow({

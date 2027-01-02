@@ -342,9 +342,16 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
       } else if (plan != null) {
         // False onset (got back up before 90 min) or the qualifying window is
         // gone: discard the plan so the caller puts the fallback back on the band.
-        // Past the guard, a backfill that only surfaces an untrusted onset
-        // does not disprove the locked trusted plan, so keep it.
-        if (beforeGuard || onset == null) {
+        // Past the guard, only wake data against the stored onset itself
+        // discards the locked plan; whatever other candidate the detector now
+        // returns says nothing about it.
+        if (beforeGuard ||
+            autoWakeOnsetDisproved(
+              observation.buckets,
+              onsetSec: plan.onsetTsSec,
+              now: now,
+              personalRhr: observation.personalRhr,
+            )) {
           await clearAutoWakeActivePlan(prefs);
           plan = null;
           planChanged = true;
