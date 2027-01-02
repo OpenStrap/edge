@@ -355,27 +355,24 @@ class _ReadinessDetailState extends DetailState<ReadinessDetail, ReadinessData> 
                     stroke: 14,
                     size: 150,
                   ),
-                  // The ring is a fixed 150 pt; at large text the score and
-                  // its band label were 260 pt taller than its inside and ran
-                  // out of it. They scale down to the ring's inner width
-                  // instead (stroke 14 each side, plus breathing room).
-                  Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Slow(
-                        section: model.key,
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Figure('${v.round()}',
-                              style: F.n48.copyWith(
-                                  color: d.provisional ? p.ink3 : p.ink)),
-                          Text(band.label,
-                              style: F.cap.copyWith(color: p.ink3)),
-                        ]),
-                      ),
+                  RingFigure(
+                    size: 150,
+                    stroke: 14,
+                    child: Slow(
+                      section: model.key,
+                      child: Figure('${v.round()}',
+                          style: F.n48.copyWith(
+                              color: d.provisional ? p.ink3 : p.ink)),
                     ),
                   ),
                 ]),
+              ),
+              const SizedBox(height: S.x2),
+              Slow(
+                section: model.key,
+                child: Text(band.label,
+                    textAlign: TextAlign.center,
+                    style: F.cap.copyWith(color: p.ink3)),
               ),
               // Mounted without a line too: a region that came with the line
               // would show it at once, while the score is still under ink.

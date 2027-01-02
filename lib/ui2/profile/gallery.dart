@@ -433,6 +433,8 @@ Map<String, Widget> componentCases() => {
       // The way into Profile from every tab's header. No AppState here, so
       // it draws the plain glyph rather than an initial.
       'profile_avatar': const ProfileButton(),
+      'ring_figure':
+          const RingFigure(size: 84, stroke: 8, child: Text('72', style: F.n24)),
       // The same circle at Edit profile's size, and the picker around it.
       // No AppState: the glyph and "Add photo", never a stored photo.
       'avatar_circle': const AvatarCircle(size: 88),
