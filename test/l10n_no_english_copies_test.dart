@@ -16,7 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// placeholder-only patterns, brand names, units and abbreviations, or words
 /// that are spelled the same in that language.
 final _sameOnPurpose = <String>{
-  for (final code in ['de', 'es', 'fr', 'hi', 'ru', 'th', 'zh'])
+  for (final code in ['ar', 'de', 'es', 'fr', 'hi', 'ru', 'th', 'zh'])
     '$code:logFoodPillOpenFoodFacts', // a product name
   // Placeholder-only patterns: no words of their own.
   for (final code in ['de', 'es', 'fr', 'hi', 'ru'])
@@ -25,7 +25,7 @@ final _sameOnPurpose = <String>{
   for (final code in ['de', 'es', 'fr', 'hi', 'th', 'zh'])
     '$code:exerciseCatalogueName',
   'th:activityCatalogueName',
-  for (final code in ['de', 'es', 'hi', 'ru', 'th']) '$code:slotColumnReason',
+  for (final code in ['ar', 'de', 'es', 'hi', 'ru', 'th']) '$code:slotColumnReason',
   for (final code in ['de', 'es', 'hi', 'ru', 'th'])
     '$code:slotCapabilityStatus',
   'es:flashFileInfo',
@@ -75,7 +75,7 @@ final _sameOnPurpose = <String>{
   // placeholder-only patterns: the smart wake interval and its range-only
   // variant carry no words of their own (the brand name around them is
   // localized where the language has one)
-  for (final code in ['de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh'])
+  for (final code in ['ar', 'de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh'])
     '$code:alarmSmartWakeRange',
   // the German brand name the feature carries in every German sentence
   'de:alarmSmartWakeRangeOnly',

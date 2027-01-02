@@ -8,10 +8,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const _locales = ['en', 'de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh'];
+const _locales = ['ar', 'en', 'de', 'es', 'fr', 'hi', 'it', 'pt', 'ru', 'th', 'zh'];
 
 // The word for "recovery" in each locale's own copy.
 const _recovery = {
+  'ar': 'التعافي',
   'en': 'recovery',
   'de': 'Erholung',
   'es': 'recuperación',
@@ -26,6 +27,7 @@ const _recovery = {
 
 // Words that only make sense with a table in view.
 const _both = {
+  'ar': 'كلاهما',
   'en': 'Both',
   'de': 'beides',
   'es': 'Ambos',

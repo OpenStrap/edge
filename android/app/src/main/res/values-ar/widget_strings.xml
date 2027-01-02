@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_openstrap_description">التعافي والإجهاد والنوم في لمحة واحدة.</string>
+    <string name="widget_vitals_label">المؤشرات الحيوية</string>
+    <string name="widget_vitals_description">معدل ضربات القلب أثناء الراحة وHRV والنوم مقارنة بمعدلك المعتاد.</string>
+    <string name="widget_battery_label">بطارية السوار</string>
+    <string name="widget_battery_description">نسبة بطارية سوارك منذ آخر اتصال.</string>
+    <string name="widget_sleep_label">النوم</string>
+    <string name="widget_sleep_picker_label">الليلة الماضية</string>
+    <string name="widget_sleep_description">مدة نومك مقارنة بالاحتياج الذي تعلّمه التطبيق.</string>
+    <string name="widget_overnight_label">خلال الليل</string>
+    <string name="widget_overnight_description">HRV الليلة الماضية مقارنة بمعدلك المعتاد، ومعدل ضربات القلب أثناء الراحة.</string>
+    <string name="widget_hrv_label">HRV</string>
+    <string name="widget_rhr_label">النبض أثناء الراحة</string>
+    <string name="widget_recovery_label">التعافي</string>
+    <string name="widget_strain_label">الإجهاد</string>
+    <string name="widget_sleep_efficient">كفاءة %1$d%%</string>
+    <string name="widget_not_measured">غير مُقاس</string>
+    <string name="widget_hrv_base">المعتاد %1$d مللي ثانية</string>
+    <string name="widget_band">السوار</string>
+    <string name="widget_battery_never">لم يتم الاتصال بعد</string>
+    <string name="widget_battery_last_known">آخر قراءة</string>
+    <string name="widget_nodata_title">لا توجد بيانات حديثة</string>
+    <string name="widget_nodata_body">افتح OpenStrap وزامن سوارك.</string>
+    <string name="tracking_notification_text">إبقاء سوارك متزامنًا</string>
+    <string name="tracking_channel_description">يبقي سوارك متزامنًا في الخلفية</string>
+</resources>

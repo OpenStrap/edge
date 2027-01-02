@@ -426,7 +426,7 @@ internal object StrapWidgets {
     }
 
     /** The languages the app offers: AppLocalizations.supportedLocales. */
-    private val LANGUAGES = listOf("de", "en", "es", "fr", "hi", "it", "pt", "ru", "th", "zh")
+    private val LANGUAGES = listOf("ar", "de", "en", "es", "fr", "hi", "it", "pt", "ru", "th", "zh")
 
     /**
      * The one language WidgetService.push writes its text in, chosen as
@@ -448,7 +448,9 @@ internal object StrapWidgets {
         val config = Configuration(context.resources.configuration)
         val phone = config.locales
         val code = widgetLanguage(saved, (0 until phone.size()).map { phone[it].language })
-        config.setLocale(Locale.forLanguageTag(code))
+        val locale = Locale.forLanguageTag(code)
+        config.setLocale(locale)
+        config.setLayoutDirection(locale)
         return context.createConfigurationContext(config)
     }
 

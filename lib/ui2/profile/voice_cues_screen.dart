@@ -17,6 +17,7 @@ import 'profile.dart' show SetRow, settingsGroup;
 
 /// Native names for the app's own locales; anything else shows its code.
 const _langNames = {
+  'ar': 'العربية',
   'en': 'English',
   'de': 'Deutsch',
   'es': 'Español',
