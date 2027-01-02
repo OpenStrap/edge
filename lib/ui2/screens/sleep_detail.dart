@@ -828,7 +828,8 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (revisionReloads) {
       _armMidnight();
       _lifecycle = AppLifecycleListener(onResume: () {
-        if (_dayNow() != _armedOn) _newDay();
+        // Armed again on the same day too: a timer stands still in deep sleep.
+        _dayNow() != _armedOn ? _newDay() : _armMidnight();
       });
     }
     if (widget.data == null) {
