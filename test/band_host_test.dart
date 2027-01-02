@@ -461,6 +461,65 @@ void main() {
       expect(host.sessionFailed, isTrue);
     });
   });
+
+  test('a wearable\'s session reports the last battery level it read, once',
+      () async {
+    final was = BandHost.onWearableBattery;
+    final seen = <(String, int)>[];
+    BandHost.onWearableBattery = (id, pct) async => seen.add((id, pct));
+    addTearDown(() => BandHost.onWearableBattery = was);
+
+    // Its history replays older readings: 9 % was hours ago, before a charge.
+    final host =
+        BandHost(adapter: _BatteryAdapter(const [9, 80]), deviceId: 'ring-1');
+    await host.run(ReplayBandLink());
+    expect(seen, isEmpty);
+    await host.stop();
+    await host.stop();
+    expect(seen, [('ring-1', 80)]);
+
+    // Out of its history, only a recent one is news.
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    for (final (at, says) in [
+      (now - 3600, true),
+      (now - 3 * 3600, false),
+      (0, false),
+    ]) {
+      seen.clear();
+      final h = BandHost(
+          adapter: _BatteryAdapter(const [9], atSec: at), deviceId: 'ring-1');
+      await h.run(ReplayBandLink());
+      await h.stop();
+      expect(seen, says ? [('ring-1', 9)] : isEmpty, reason: 'read at $at');
+    }
+    seen.clear();
+
+    final none =
+        BandHost(adapter: _BatteryAdapter(const []), deviceId: 'ring-1');
+    await none.run(ReplayBandLink());
+    await none.stop();
+    expect(seen, isEmpty);
+  });
+}
+
+/// A wearable that reports battery [levels], oldest first.
+class _BatteryAdapter extends BandAdapter {
+  final List<int> levels;
+  final int? atSec;
+  _BatteryAdapter(this.levels, {this.atSec});
+
+  @override
+  BandEntry get entry => kPebble;
+
+  @override
+  Map<InputSignal, Duration> get signals => const {};
+
+  @override
+  Stream<BandEvent> run(BandLink link) async* {
+    for (final v in levels) {
+      yield BandNote('battery', v, atSec);
+    }
+  }
 }
 
 /// Minimal adapter for the checkpoint-contract tests: one batch with one

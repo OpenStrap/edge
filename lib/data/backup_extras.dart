@@ -12,6 +12,7 @@ import '../coach/coach_config.dart' show CoachConfig;
 import '../notify/notification_prefs.dart' show NotificationPrefs;
 
 const Map<String, String> kPrefsNotBackedUp = {
+  'strain_planner_daily_goal': 'a temporary workout plan for this local day expires at midnight',
   'ui.load_memory.v1': 'anonymous presentation estimates belong to this install',
   'install_device_id': 'identifies this install; a restore must not clone it',
   'paired_remote_id': 'BLE address bonded to this phone; pair again',
@@ -247,6 +248,7 @@ const Map<String, String> kPrefTypes = {
   'integration_weather_on': 'bool',
   'sleep.bedtime_guard_enabled': 'bool',
   'sleep_hmm_stages': 'bool',
+  'sleep_stages_v2': 'bool',
   'theme_choice': 'string',
   'ui.shell_tab': 'int',
   'ui.shell_tab.v2': 'int',
@@ -313,7 +315,10 @@ String? expectedPrefType(String key) {
   return null;
 }
 
-bool _backedUp(String key) => !kPrefsNotBackedUp.containsKey(key);
+bool _backedUp(String key) =>
+    !kPrefsNotBackedUp.containsKey(key) &&
+    // The same latches, one per wearable (`DeviceAlerts`).
+    !key.startsWith('device_alerts.low_armed_mask.');
 
 (String, String)? _encode(Object? value) => switch (value) {
   bool b => ('bool', '$b'),
@@ -470,6 +475,15 @@ Future<ImportSummary> restoreBackupPrefs(String path, Map<String, int> counts, {
         }
         if (!ok) throw StateError('Could not restore preference $key');
         written.add(key);
+      }
+      // One sleep stager at a time. This phone's own choice wins over the
+      // backup's, as for any other setting; otherwise the newer one.
+      const hmm = 'sleep_hmm_stages', v2 = 'sleep_stages_v2';
+      if (prefs.get(hmm) == true && prefs.get(v2) == true) {
+        final key = written.contains(v2) && !written.contains(hmm) ? v2 : hmm;
+        if (!await prefs.setBool(key, false)) {
+          throw StateError('Could not restore preference $key');
+        }
       }
     }
     final needs = <String>[];

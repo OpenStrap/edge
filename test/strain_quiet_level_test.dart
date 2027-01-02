@@ -64,9 +64,10 @@ const _profile30 = Profile(ageYears: 30, sex: 'm', weightKg: 75, heightCm: 178);
   required List<double> quietHrrHistory,
   Profile profile = _profile,
   double restingHr = 55,
+  Map<String, dynamic>? existing,
 }) {
   final scalars = <String, dynamic>{};
-  final bundle = <String, dynamic>{};
+  final bundle = existing ?? <String, dynamic>{};
   DerivationEngine.applyDayActivity(
     bundle: bundle,
     scalars: scalars,
@@ -116,6 +117,14 @@ Map<String, dynamic> _pipeline(
     ).toJson());
 
 void main() {
+  test('a scored day without valid zone edges drops its old planner rates', () {
+    final r = _run(_daySub(),
+        quietHrrHistory: List.filled(7, 0.20),
+        existing: {'strain_basis': {'as_of': _t0}});
+    expect(r.scalars['strain'], isNotNull);
+    expect(r.bundle.containsKey('strain_basis'), isFalse);
+  });
+
   group('the day is priced on its own trailing quiet level', () {
     test('no prior levels: strain abstains with the baseline grammar', () {
       final r = _run(_daySub(), quietHrrHistory: const []);

@@ -1,5 +1,30 @@
 {
   "@@locale": "th",
+  "plannerWaiting": "ค่าประมาณจะแสดงเมื่อคำนวณ Strain ของวันนี้เสร็จแล้ว",
+  "plannerCalculating": "กำลังคำนวณ Strain ของวันนี้ เวลาที่คาดไว้จะอัปเดตโดยอัตโนมัติ",
+  "plannerReadError": "โหลด Strain ของวันนี้ไม่ได้",
+  "plannerZonesMissing": "ผลวิเคราะห์วันนี้ไม่มีข้อมูล HR Zone",
+  "plannerRebuild": "มีคะแนนของวันนี้แล้ว แต่ขาดรายละเอียดการคำนวณ สามารถคำนวณใหม่ได้ที่ โปรไฟล์ → การวิเคราะห์ → วิเคราะห์ทั้งหมดอีกครั้ง",
+  "plannerMismatch": "คะแนนของวันนี้ไม่ตรงกับรายละเอียดการคำนวณ การซิงค์อีกครั้งอาจช่วยได้",
+  "plannerTime": "ค่าล่าสุดอยู่นอกช่วงเวลาของวันนี้ เมื่อมีค่าปัจจุบันจะแสดงเวลาประมาณอีกครั้ง",
+  "plannerTarget": "เป้าหมาย Strain",
+  "plannerAsOf": "ใช้ข้อมูลถึง {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "กำลังเรียนรู้ค่า HR ปกติของคุณในช่วงที่ทำกิจกรรมเบา ๆ",
+  "plannerStale": "ซิงค์เพื่อรวมกิจกรรมล่าสุด",
+  "plannerCoach": "โค้ช",
+  "plannerReset": "ใช้เป้าหมายของโค้ช",
+  "plannerSet": "เมื่อมีเป้าหมายแล้วจะประเมินเวลาฝึกได้",
+  "plannerChoose": "เวลาโดยประมาณเพื่อให้ถึงเป้าหมาย",
+  "plannerLate": "เกินวันนี้",
+  "plannerFlat": "Strain ไม่เพิ่มขึ้น",
+  "plannerNote": "การประมาณนี้ถือว่า HR คงที่และไม่รวมกิจกรรมอื่น",
   "profileTitle": "โปรไฟล์",
   "@profileTitle": {
     "description": "Profile screen header."
@@ -15382,6 +15407,7 @@
       }
     }
   },
+  "notifWearableLowBatteryBody": "{name} เหลือ {percent}% ควรชาร์จเร็ว ๆ นี้",
   "notifLowBatteryBody": "แบตเตอรี่สายรัดเหลือ {percent}% ควรชาร์จเร็ว ๆ นี้",
   "@notifLowBatteryBody": {
     "description": "OS notification body when the band's battery is low.",
@@ -16197,6 +16223,14 @@
         "type": "String"
       }
     }
+  },
+  "settingsSleepStagesV2Title": "ระยะการนอนแบบใหม่",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "ทดลองใช้ แบ่งหลับตื้น หลับลึก และ REM ด้วยวิธีใหม่",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
   },
   "settingsSleepHmmRowTitle": "การแบ่งระยะการนอนแบบทดลอง (HMM)",
   "@settingsSleepHmmRowTitle": {

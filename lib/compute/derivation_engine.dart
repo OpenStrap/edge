@@ -96,6 +96,7 @@ import 'substrate_union.dart';
 import 'derive_prepare.dart';
 import 'hr_dip_baseline.dart';
 import 'onehz_pipeline.dart';
+import 'strain_duration.dart';
 import 'step_cadence.dart';
 import 'profile.dart';
 import 'substrate.dart';
@@ -2164,9 +2165,14 @@ import 'vendor_sleep.dart';
 // dip was still going at the end of the data gives way to a night that ends
 // later, even a shorter one, so a mid-night sync can no longer hold the day on
 // the evening before. Nights without either keep their numbers.
-// 164 → 165: each WHOOP day also stores `daytime_beats`, the 5-min beat sums the
+// 164 → 165: retain the load split and zone rates for the day planner.
+// Measured scores and the saved-session floor are unchanged.
+// 165 → 166: an Oura ring times the same beats on two light sensors, and both
+// were stored on top of each other. One sensor stands per five minutes now, so
+// HRV, breathing rate and stress move on ring days. Nothing moves without a ring.
+// 166 → 167: each WHOOP day also stores `daytime_beats`, the 5-min beat sums the
 // daytime stress screen reads. No stored number moves.
-const int kAlgoVersion = 165;
+const int kAlgoVersion = 167;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2429,8 +2435,9 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // same.
 // REPIN @ 75219ea: analytics main, #175 merge (wrist motion confirms breathing), for v162.
 // REPIN @ f2bb1ff: analytics main, #181 merge (HR with no beats behind it), for v164.
-// REPIN @ a0a938a: analytics main, #182 merge (daytime stress), for v165.
-const String kAnalyticsPin = 'a0a938afaf2d7b126ef1d74db80534213e8713aa';
+// REPIN @ f49df4b: analytics main, #185 (sleepStagesV2, off by default). No
+// stored number moves, so no bump. Holds #182 (daytime stress) too, for v167.
+const String kAnalyticsPin = 'f49df4b61c1d843894bfc2631a2edb0f409f2e83';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -3629,6 +3636,9 @@ class CompactResult {
 /// The experimental HMM sleep staging switch (Settings), default off.
 const kSleepHmmStagesPref = 'sleep_hmm_stages';
 
+/// The newer light / deep / REM split (Settings), default off.
+const kSleepStagesV2Pref = 'sleep_stages_v2';
+
 /// The observation of the night [onsetSec, offsetSec): the recorded one whose
 /// staged window overlaps it most, or null when none does. An observation with
 /// no window (an older analytics) never matches, and the night folds nothing
@@ -3948,13 +3958,15 @@ class DerivationEngine {
   /// classifier inside [deriveDayBundle]. Read from the pref on every pass so
   /// the foreground engine and every headless one agree, and a toggle takes
   /// effect without a relaunch. Any failure reads as off.
-  static Future<bool> _hmmStagesOn() async {
+  static Future<bool> _hmmStagesOn() => _switchOn(kSleepHmmStagesPref);
+
+  static Future<bool> _switchOn(String key) async {
     try {
       // reload(): a headless isolate caches its instance, so without it a
       // toggle made in the app is not seen until that isolate restarts.
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
-      return prefs.getBool(kSleepHmmStagesPref) ?? false;
+      return prefs.getBool(key) ?? false;
     } catch (_) {
       return false;
     }
@@ -4244,6 +4256,7 @@ class DerivationEngine {
     final head = [
       'v${debugFingerprintAlgoVersion ?? kAlgoVersion}',
       if (await _hmmStagesOn()) 'hmm',
+      if (await _switchOn(kSleepStagesV2Pref)) 'stages2',
       // Holds the day unfinalized, so the day has one more derive to run.
       if (await LocalDb.archiveRedriveUnfinished()) 'replaying',
       dataNowSec,
@@ -6927,7 +6940,14 @@ class DerivationEngine {
     beginWearableDayIndexPass();
     try {
       await refreshSessionSensorSources(); // as [run] does
-      final sig = await _baselineSignature();
+      // A changed sleep stages switch is owed to finalized nights too. Here it
+      // survives a kill, a failed write or a restore that the re-derive after
+      // the tap never saw. Empty with both off, so nothing else rescans.
+      final stager = [
+        if (await _hmmStagesOn()) 'hmm|',
+        if (await _switchOn(kSleepStagesV2Pref)) 'stages2|',
+      ].join();
+      final sig = '$stager${await _baselineSignature()}';
       final prev = await LocalDb.getCursor('baseline_sig');
       // Older builds could stamp a failed signature at the retry cap.
       // A partial pass may also have rewritten days before the baseline
@@ -7117,7 +7137,8 @@ class DerivationEngine {
         } else {
           await LocalDb.setCursor(_baselineQuietCursor,
               jsonEncode(post.quietWindowEntries()));
-          await _saveRescanSignature(await _baselineSignature());
+          await _saveRescanSignature(
+              '$stager${await _baselineSignature()}');
         }
       }
       await LocalDb.refreshComputeFreshness();
@@ -7883,6 +7904,7 @@ class DerivationEngine {
       // forced window.
       sleepSource: day.sleepSource,
       useHmmStages: day.useHmmStages,
+      useStagesV2: await _switchOn(kSleepStagesV2Pref),
       deviceLnRmssd: deviceRmssd?.lnRmssd,
       deviceRmssdRefusal: deviceRmssd?.refusal,
     );
@@ -7980,6 +8002,10 @@ class DerivationEngine {
       returnedNight?.clear();
     }
     debugOnNightBundle?.call(withHistory, bundle);
+    // Inspect the complete worker output before consuming transient zone
+    // edges. Only the priced rates belong in the persisted day.
+    final plannerEdges = (bundle.remove('planner_edges') as List?)
+        ?.cast<double>() ?? const <double>[];
     // Readiness came back absent for TODAY specifically (not a historical
     // backfill day, which would just be noise) — log why. This ran inside
     // Isolate.run so it couldn't call Firebase itself; it just returned the
@@ -8336,6 +8362,7 @@ class DerivationEngine {
       }
       final napEdits = await ActivityStore.napEdits(reviewDb, day.date);
       final blocksInput = _DayBlocksInput(
+        plannerEdges: plannerEdges,
         ceilingReuse: ceilingReuse,
         daySub: daySub,
         napSub: day.napSub,
@@ -8647,6 +8674,8 @@ class DerivationEngine {
     var importIncomplete = _importIncomplete;
     var importNoProfile = profile.sex == null;
     if (!secondHalfOk) {
+      // A late failure can leave a partially applied planner snapshot.
+      bundle.remove('strain_basis');
       final existing = await LocalDb.dayResult(day.date);
       final prev =
           existing == null ? null : _decodeBundle(existing['payload_json']);
@@ -9178,6 +9207,8 @@ class DerivationEngine {
           e.key == 'wear_edge_sec' ||
           e.key == 'import_snapshot' ||
           e.key == 'import_incomplete' ||
+          // Planner rates and balance must come from the same pass as strain.
+          e.key == 'strain_basis' ||
           e.key == 'import_no_profile' ||
           // Written beside `max_hr_used`, which is always fresh: absent there
           // says that one is the age estimate.
@@ -10740,6 +10771,7 @@ class DerivationEngine {
     required int dayStartSec,
     required int dayCalendarEndSec,
     required int dataNowSec,
+    List<double> plannerEdges = const [],
     double? restingHr,
     List<double> rhrHistory = const [],
     double? dynFloorG,
@@ -10769,6 +10801,7 @@ class DerivationEngine {
     final wake = _buildWakeDayFeatures(
       daySub,
       profile,
+      plannerEdges: plannerEdges,
       motion: motion,
       sleepOnsetSec: sleepOnsetSec,
       sleepOffsetSec: sleepOffsetSec,
@@ -10977,6 +11010,12 @@ class DerivationEngine {
     // a training-load (CTL/ATL) read wants instead of gross TRIMP.
     scMap?['quiet_hrr'] = (wake['quiet_hrr'] as num?)?.toDouble();
     scMap?['trimp_net'] = (wake['trimp_net'] as num?)?.toDouble();
+    final basis = wake['strain_basis'];
+    if (basis == null) {
+      bundle.remove('strain_basis');
+    } else {
+      bundle['strain_basis'] = basis;
+    }
     final calories = (wake['calories'] as num?)?.toDouble();
     if (calories != null) scMap?['calories'] = calories;
     final steps = (wake['steps'] as num?)?.toDouble();
@@ -11542,6 +11581,7 @@ class DerivationEngine {
   static Map<String, dynamic> _buildWakeDayFeatures(
     Substrate daySub,
     Profile profile, {
+    required List<double> plannerEdges,
     required List<ana.MotionMinute> motion,
     required int sleepOnsetSec,
     required int sleepOffsetSec,
@@ -11824,6 +11864,20 @@ class DerivationEngine {
       'strain': strain,
       'quiet_hrr': quietToday,
       'trimp_net': net?.net,
+      // Publish one consistent snapshot for both interim and settled days.
+      if (net != null && quiet.present && sex != null)
+        'strain_basis': ?strainBasis(
+          observed: perMin,
+          scored: net,
+          restingHr: rhrStrain,
+          maxHr: hrMax,
+          quietHrr: quiet.value!.hrr,
+          sex: _workoutSex(sex) == 'female' ? ana.Sex.female : ana.Sex.male,
+          lower: plannerEdges,
+          asOf: wakeSeries.keys.last * 60,
+          settled: quiet.value!.settled,
+        ),
+      if (plannerEdges.isEmpty) 'planner_no_zones': true,
       // Machine-readable reason `strain` is null (see `strainAbsent`). Null
       // when a strain WAS produced.
       'strain_absent': strain == null ? strainAbsent : null,
@@ -13345,6 +13399,7 @@ class DerivationEngine {
       // NOT `inp.dayEndSec` — that is the data edge. See `applyDayActivity`.
       dayCalendarEndSec: localNextMidnightSecForDayLabel(inp.date),
       dataNowSec: inp.dataNowSec,
+      plannerEdges: inp.plannerEdges,
       restingHr: inp.rhr ?? inp.rhrFallback,
       rhrHistory: inp.rhrHistory,
       dynFloorG: inp.dynFloorG,
@@ -14170,6 +14225,7 @@ class _DayBlocksInput {
   /// Prior nights' median resting HR, for strain, energy and workout detection
   /// on a day with no night of its own ([rhrFallbackFromHistory]).
   final double? rhrFallback;
+  final List<double> plannerEdges;
 
   /// Prior nights' resting HR, so strain is scored against the same slow
   /// reference the quiet level was measured on ([ana.steadyRestingHr]). Empty
@@ -14270,6 +14326,7 @@ class _DayBlocksInput {
     this.napExcludeEndSec,
     required this.rhr,
     this.rhrFallback,
+    required this.plannerEdges,
     this.rhrHistory = const [],
     required this.maxHrUsed,
     required this.liveStepsReal,

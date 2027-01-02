@@ -26,6 +26,14 @@ Map<String, dynamic> crossDayWith(Object? strainCoachValue) => {
 };
 
 void main() {
+  test('the planner and Today share only the current day’s coach target', () {
+    final rollup = crossDayWith({'target_min': 9.0, 'target_max': 11.0});
+    expect(coachForDay(rollup, '2026-08-02'), isNull);
+    rollup['built_for_day'] = '2026-08-01';
+    expect(coachForDay(rollup, '2026-08-02'), isNull);
+    expect(coachForDay(rollup, '2026-08-01')?['strain_target']['value'], 10);
+  });
+
   group('coachToday — cross-day strain_coach → coach.strain_target', () {
     test('maps the band onto the value/low/high shape CoachData reads', () {
       final coach = coachToday(
