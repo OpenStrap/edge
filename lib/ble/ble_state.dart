@@ -1513,12 +1513,39 @@ class AlarmConfirmation {
   /// extended deadline here, while `setAtMs` stays the real arm time.
   int? pendingUntilMs;
 
+  // The last event 56 fed to [onEvent], whatever it did to the arm held at
+  // the time: when it came in (wall ms), its own stamp (wall sec, null when
+  // unplaceable) and the wake time its body names (null when not read).
+  int? _set56AtMs;
+  int? _set56TsSec;
+  int? _set56Epoch;
+
   /// Record a SET write (awaiting the strap's confirmation event).
-  void set(int epoch, int nowMs) {
+  ///
+  /// [sentAtMs] is the wall-ms from just before the SET went to the band. A
+  /// band can send its 56 ahead of the SET reply (a WHOOP 5.0 does), and the
+  /// caller only gets here once the reply is back: that 56 reached [onEvent]
+  /// while the previous arm, or none, was held. Given [sentAtMs], a 56 that
+  /// came in since then confirms this arm under the rules a later one meets:
+  /// a body has to name [epoch], a bare stamp must not sit further back than
+  /// [replaySlackSec] before the write. Without [sentAtMs] the arm starts
+  /// unconfirmed, as a re-stamp of the same arm must.
+  void set(int epoch, int nowMs, {int? sentAtMs}) {
     targetEpoch = epoch;
-    confirmed = false;
+    confirmed = sentAtMs != null && _early56Names(epoch, sentAtMs);
     setAtMs = nowMs;
     pendingUntilMs = null;
+    // Used or not, that 56 belongs to the write that just came back.
+    _set56AtMs = null;
+  }
+
+  bool _early56Names(int epoch, int sentAtMs) {
+    final at = _set56AtMs;
+    if (at == null || at < sentAtMs) return false;
+    final named = _set56Epoch;
+    if (named != null) return (named - epoch).abs() <= payloadSlackSec;
+    final ts = _set56TsSec;
+    return ts == null || ts >= sentAtMs ~/ 1000 - replaySlackSec;
   }
 
   /// Record an explicit disable/clear.
@@ -1527,6 +1554,7 @@ class AlarmConfirmation {
     confirmed = false;
     setAtMs = null;
     pendingUntilMs = null;
+    _set56AtMs = null;
   }
 
   /// SET written but not yet confirmed AND still inside the grace window.
@@ -1613,6 +1641,11 @@ class AlarmConfirmation {
     final setAtSec = setAtMs == null ? null : setAtMs! ~/ 1000;
     switch (id) {
       case kEvtSet:
+        // Kept for [set]: this 56 may belong to a SET whose reply is not
+        // back yet, and that arm is not the one held here.
+        _set56AtMs = nowMs;
+        _set56TsSec = known ? tsSec : null;
+        _set56Epoch = payloadEpoch;
         // A 56 names the wake time it latched. The strap queues its events
         // while the link is busy (a stalled offload held them 30+ s), so the
         // stamp can't tell a late genuine 56 from a replay — the epoch can.
@@ -1652,6 +1685,9 @@ class AlarmConfirmation {
         confirmed = false;
         targetEpoch = null;
         setAtMs = null;
+        // A clear after a 56 outranks it: a SET still in flight waits for a
+        // 56 of its own.
+        _set56AtMs = null;
         lastEventId = id;
         return AlarmEffect.cleared;
       default:

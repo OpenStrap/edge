@@ -9240,16 +9240,26 @@ class BleEngine {
   }) async =>
       (await armAlarm(when, index: index, haptics: haptics)).armed;
 
+  /// Wall-ms of the last SET_ALARM_TIME write by [armAlarm], null while none
+  /// has gone out in the current call. An event 56 that came in before it
+  /// belongs to an earlier alarm, even when it arrived during this arm's
+  /// clock bootstrap.
+  int? lastAlarmSetWriteMs;
+
   /// [setAlarm], plus whether the reply echoed exactly the wake time we sent
   /// (strap frame): the strap itself reported what it stored, so the arm is
   /// confirmed without waiting for event 56. Returned per call, not kept on
   /// the engine, so an arm that gets no reply can never inherit another
   /// arm's echo.
+  ///
+  /// [lastAlarmSetWriteMs] is reset on entry and stamped right before the
+  /// SET_ALARM_TIME write, after the gen5 clock bootstrap.
   Future<({DateTime? armed, bool echoed})> armAlarm(
     DateTime when, {
     int index = 0,
     List<int>? haptics,
   }) async {
+    lastAlarmSetWriteMs = null;
     final isGen5 = _session?.band.isGen5 ?? false;
     if (isGen5) {
       // SET_CLOCK before SET_ALARM. Await the reply so the
@@ -9282,6 +9292,7 @@ class BleEngine {
       index: index,
       haptics: haptics,
     );
+    lastAlarmSetWriteMs = DateTime.now().millisecondsSinceEpoch;
     final out = await _sendAwaited(Cmd.setAlarmTime, payload);
     // rev-1 has no slot byte — payload[1] there is an epoch byte, so only the
     // gen5 rich body logs an idx.

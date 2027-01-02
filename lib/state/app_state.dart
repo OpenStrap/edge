@@ -7902,7 +7902,10 @@ class AppState extends ChangeNotifier {
         return true;
       }
       await _onArmed(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), epoch,
-          echoed: result.echoed, armedFor: armedFor, clears: clears);
+          echoed: result.echoed,
+          armedFor: armedFor,
+          clears: clears,
+          sentAtMs: engine.lastAlarmSetWriteMs);
       return true;
     } catch (e) {
       _log('[alarm] weekly-schedule arm failed: $e');
@@ -8288,7 +8291,10 @@ class AppState extends ChangeNotifier {
       throw Exception('Alarm not set');
     }
     await _onArmed(armed, armed.millisecondsSinceEpoch ~/ 1000,
-        echoed: echoed, armedFor: armedFor, clears: clears);
+        echoed: echoed,
+        armedFor: armedFor,
+        clears: clears,
+        sentAtMs: engine.lastAlarmSetWriteMs);
   }
 
   /// Shared bookkeeping for anything that just armed the band: optimistic
@@ -8305,10 +8311,16 @@ class AppState extends ChangeNotifier {
   /// the reply was pending), this arm is dropped: persisting it would save an
   /// ownerless epoch that any later band reads as its own and is then never
   /// armed. [clears] is [_alarmClears] from the same moment.
+  ///
+  /// [sentAtMs] is the wall-ms of the SET_ALARM_TIME write. A WHOOP 5.0
+  /// sends event 56 ahead of the SET reply, so that 56 is handled before this
+  /// runs; [AlarmConfirmation.set] uses [sentAtMs] to keep it, and the arm is
+  /// then finished as confirmed, like an echoed one.
   Future<void> _onArmed(DateTime when, int epoch,
       {bool echoed = false,
       required String? armedFor,
-      required int clears}) async {
+      required int clears,
+      int? sentAtMs}) async {
     if (clears != _alarmClears) {
       _log('[alarm] cleared while this arm was waiting for its reply; '
           'not recording it.');
@@ -8327,7 +8339,12 @@ class AppState extends ChangeNotifier {
     _savedAlarm = epoch;
     device.alarmEpoch = epoch; // optimistic display
     final setAtMs = DateTime.now().millisecondsSinceEpoch;
-    _alarm.set(epoch, setAtMs); // await event 56
+    _alarm.set(epoch, setAtMs, sentAtMs: sentAtMs); // await event 56
+    if (_alarm.confirmed) {
+      // Event 56 beat the SET reply: confirmed now, same as an echoed reply.
+      _log('[alarm] ALARM_SET came in before the SET reply: arm confirmed.');
+      echoed = true;
+    }
     if (echoed) _alarm.confirmed = true;
     _alarmAutoRetried = false; // a fresh arm gets its one retry
     _alarmGraceExtensions = 0;
