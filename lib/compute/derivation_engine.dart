@@ -13675,6 +13675,9 @@ class DerivationEngine {
           [for (final t in minuteTs) (t, t + 60)],
           cumulativeCounterModulus:
               ana.calibrationFor(_stepCounterModulus, s.deviceFamily),
+          // Steps per minute: a minute read across a missing record holds the
+          // steps of more than 60 s.
+          perSeconds: 60,
         );
         if (ticks != null) {
           final walks = ana.autoDetectWalks(

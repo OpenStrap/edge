@@ -15,15 +15,19 @@ const _profile = Profile(
     ageYears: 30, weightKg: 75, heightCm: 178, sex: 'm', restingHrManual: 55);
 
 /// 08:00-14:00 at 70 bpm, with a walk at 95 bpm and 114 steps/min from 10:00
-/// to 10:40, on a band with ([family] gen5) or without a step counter.
-Future<Map> _derive(int dayOfMonth, String family) async {
+/// to 10:40, on a band with ([family] gen5) or without a step counter. With
+/// [holes], the records from 5 s before to 4 s after each minute line are
+/// missing.
+Future<Map> _derive(int dayOfMonth, String family,
+    {double stepsPerSec = 1.9, bool holes = false}) async {
   int at(int h, int m) =>
       DateTime(2025, 6, dayOfMonth, h, m).millisecondsSinceEpoch ~/ 1000;
   final batch = (await LocalDb.instance).batch();
   var steps = 0.0;
   for (var t = at(8, 0); t < at(14, 0); t++) {
     final walking = t >= at(10, 0) && t < at(10, 40);
-    if (walking) steps += 1.9;
+    if (walking) steps += stepsPerSec;
+    if (holes && (t % 60 >= 55 || t % 60 <= 4)) continue;
     batch.insert('decoded_onehz', {
       'device_id': LocalDb.kPrimaryDeviceId,
       'ts_ms': t * 1000,
@@ -68,6 +72,13 @@ void main() {
     expect(walk['duration_min'], closeTo(40, 1));
     expect(walk['avg_bpm'], 95);
     expect(walk.containsKey('hrr_bpm'), isFalse);
+  });
+
+  test('missing records do not make a slower walk brisk', () async {
+    // 90 steps/min. Read across a 10 s hole, a minute holds the steps of 70 s.
+    final found = (await _derive(15, 'gen5', stepsPerSec: 1.5, holes: true))[
+        'workout_suggestions'];
+    expect(found, isEmpty);
   });
 
   test('a band without a step counter suggests nothing', () async {
