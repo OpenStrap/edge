@@ -769,7 +769,7 @@ void main() {
       'documented boundary is the notification',
       () async {
     // NO REASSEMBLY ACROSS NOTIFICATIONS, pinned as today's documented
-    // behaviour: one notification carries exactly one frame, and no capture
+    // behaviour: one notification carries whole frames, and no capture
     // in this project shows a frame split across notifications. A split
     // header or payload is therefore an UNRECOGNISED delivery: the first
     // fragment banks nothing (its declared length runs past the end), and

@@ -77,6 +77,21 @@ Uint8List ouraAuthResponse(List<int> key, List<int> nonce) {
   return out;
 }
 
+/// One notification as the frames it carries, each as its own bytes, or null
+/// when whole frames do not fill it exactly. 52,253 packed notifications off a
+/// Gen 3 ring all did, so anything else means the split is not to be trusted.
+List<Uint8List>? splitOuraNotification(List<int> v) {
+  final out = <Uint8List>[];
+  var off = 0;
+  for (final f in parseOuraFrames(v)) {
+    // The payload of an extended event starts at byte 1, not 2.
+    final end = off + (f.tag == kOuraEvtExtended ? 1 : 2) + f.payload.length;
+    out.add(Uint8List.fromList(v.sublist(off, end)));
+    off = end;
+  }
+  return out.isNotEmpty && off == v.length ? out : null;
+}
+
 /// One Oura session.
 ///
 /// NOT const and not a registry singleton, because it needs three things a
@@ -298,27 +313,25 @@ class OuraAdapter extends BandAdapter {
 
   @override
   Stream<BandEvent> run(BandLink link) async* {
-    // Third element is the notification bytes AS DELIVERED: `raw_archive`'s
-    // copy, kept alongside the parsed frame, and only on one frame per
-    // notification. See `_collectBatch` for why re-deriving loses bytes.
+    // Third element is the frame's bytes AS DELIVERED: `raw_archive`'s copy,
+    // kept alongside the parsed frame. See `_collectBatch` for why re-deriving
+    // loses bytes.
     final inbox = Inbox<(int, OuraFrame, Uint8List?)>();
+    // A notification came that its frames do not fill exactly.
+    var misfit = false;
     final sub = link.notify(kOuraNotifyChar).listen(
           (rec) {
-            // ONE notification carries exactly ONE frame (`parseOuraFrame`'s
-            // contract). The ring may append bytes past the declared length;
-            // the parser ignores them, and so does this callback: they are
-            // never read as a second frame. A notification that cannot be a
-            // frame (too short, or a length running past the end) is dropped,
-            // not decoded, so no samples are invented. Bundled delivery
-            // (protocol `parseOuraFrames`) is unverified on hardware and is
-            // deliberately not used here: a wrong walk corrupts silently,
-            // a dropped tail shows on the first real capture.
-            //
-            // The archived raw bytes are the WHOLE notification as the radio
-            // delivered it, trailing bytes included, so a future decoder can
-            // still see them.
-            final f = parseOuraFrame(rec.$2);
-            if (f != null) inbox.add((rec.$1, f, Uint8List.fromList(rec.$2)));
+            // Each frame goes on with its own bytes, so `raw_archive` holds
+            // one row per frame, under that frame's tag. A notification the
+            // frames do not fill exactly is read by its first one only, whole
+            // bytes kept, and one that cannot be a frame (too short, or a
+            // length running past the end) is dropped: nothing is invented.
+            final frames = splitOuraNotification(rec.$2);
+            if (frames == null) misfit = true;
+            for (final bytes in frames ?? [Uint8List.fromList(rec.$2)]) {
+              final f = parseOuraFrame(bytes);
+              if (f != null) inbox.add((rec.$1, f, bytes));
+            }
           },
           onDone: inbox.close,
           onError: (Object _) => inbox.close(),
@@ -356,7 +369,13 @@ class OuraAdapter extends BandAdapter {
       // never a substitute for having none), so every reading this session
       // sees is held in `_held` and stamped only if a stored anchor from an
       // earlier session covers it.
-      if (!await link.write(kOuraCommandChar, ouraCmdSetNotifyFlags(0x3f))) {
+      //
+      // 0xff lets the ring pack several frames into one notification; 0x3f
+      // sends them one by one. A night of history took 89 s packed and 229 s
+      // not, on a Gen 3 ring. Seen on that ring only, so the first
+      // notification that does not split cleanly puts 0x3f back, below.
+      var packed = true;
+      if (!await link.write(kOuraCommandChar, ouraCmdSetNotifyFlags(0xff))) {
         link.log('oura: notify-flag write refused; ending the drain.');
         // The user-facing category: the link took the write refusal. A
         // subscription/setup failure is not "could not reach the ring" and
@@ -390,6 +409,7 @@ class OuraAdapter extends BandAdapter {
         // cursor advance below compares the batch's own count against this
         // number, and two copies of it that could drift is a silent skip.
         final req = ouraCmdGetEvents(cursor, maxEvents: _kMaxEventsPerBatch);
+        misfit = false;
         if (!await link.write(kOuraCommandChar, req)) {
           link.log('oura: history request refused; ending the drain.');
           yield const BandNote('oura_write_refused');
@@ -397,6 +417,20 @@ class OuraAdapter extends BandAdapter {
         }
         final (got, :silent) = await _collectBatch(link, inbox,
             first: checking ? replyTimeout : firstFrameTimeout);
+        // Frames may have been lost in that notification, the summary too.
+        // Nothing of the batch is stored yet, so it is read again from the
+        // same cursor, one frame per notification from here on.
+        if (packed && misfit) {
+          link.log('oura: a notification did not split into whole frames; '
+              'reading one frame at a time.');
+          packed = false;
+          if (!await link.write(
+              kOuraCommandChar, ouraCmdSetNotifyFlags(0x3f))) {
+            yield const BandNote('oura_write_refused');
+            return;
+          }
+          continue;
+        }
         // No summary = the batch never ended. Leave the cursor put; the next
         // sync re-reads from the last confirmed boundary. `_collectBatch`
         // already logged why. The user-facing category: a protocol timeout /
@@ -671,7 +705,7 @@ class OuraAdapter extends BandAdapter {
         link.log('oura: ring rejected GetEvent (0x10) as unsupported.');
         return (null, silent: false);
       }
-      // The bytes AS THE RADIO DELIVERED THEM, once per notification, decoded
+      // The bytes AS THE RADIO DELIVERED THEM, once per frame, decoded
       // or not (an extended event is archived without being decoded). Not
       // re-encoded from the parsed frame: a future decoder for the
       // still-undecoded event types needs what the radio saw, and

@@ -57,7 +57,7 @@
 // the wire came from a builder that exists. Three commands here write ring
 // state, and none erases anything. The key install (0x24, pairing only, never
 // on the existing-key path) writes a credential. On every sync, after auth,
-// `OuraAdapter.run` also writes SetNotification (0x1c, notify mask 0x3f) and
+// `OuraAdapter.run` also writes SetNotification (0x1c, notify mask 0xff) and
 // SyncTime (0x12, the RTC set to now with the phone's UTC offset); both are
 // preconditions of a history drain. The pairing handshake on the existing-key
 // path writes nothing but the auth exchange.
@@ -961,7 +961,7 @@ class OuraLink {
   /// banked now so a decoder written once their layout is known can be run
   /// over them.
   ArchiveRecord? _buildArchiveRow(List<int> bytes, int capturedAtMs) {
-    // One row per notification, tagged by its one frame (`parseOuraFrame`).
+    // One row per frame: the adapter has split the notification already.
     final tag = parseOuraFrame(bytes)?.tag;
     if (tag == null) return null;
     return ArchiveRecord(
