@@ -2178,7 +2178,13 @@ import 'vendor_sleep.dart';
 // night open because the band called part of it still (analytics#174), so some
 // detected nights end earlier, and an awakening over 90 min inside a typed or
 // confirmed night is wake (analytics#177). Nights with neither keep their numbers.
-const int kAlgoVersion = 168;
+// 168 → 169: walk suggestions. On a band with a step counter (gen5),
+// `workout_suggestions` can gain brisk walks that stay under the detector's
+// heart-rate gate: 20 minutes or more at 100 steps/min or more
+// (`autoDetectWalks`, analytics#172, already in the pin). A walk that overlaps
+// a saved workout or a bout found by heart rate is left out. gen4 has no step
+// counter, so nothing moves there, and no other number moves.
+const int kAlgoVersion = 169;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -13491,6 +13497,7 @@ class DerivationEngine {
       dayEndSec: inp.dayEndSec,
       dataNowSec: inp.dataNowSec,
       askEdgeSec: inp.napDataEdgeSec,
+      counterProfile: inp.counterProfile,
     );
     // [] means "ran, found nothing" (the 1-min columns read it as a measured
     // 0). When detection was skipped write an explicit null, not an absent key:
@@ -13581,6 +13588,7 @@ class DerivationEngine {
     required int dataNowSec,
     // How far the data reaches while more can still arrive; null holds nothing.
     int? askEdgeSec,
+    StepCalibrationProfile? counterProfile,
   }) {
     try {
       final n = s.length;
@@ -13656,6 +13664,49 @@ class DerivationEngine {
           if (r.tauSec != null) 'hrr_tau_s': r.tauSec!.round(),
         });
       }
+      // Brisk walks stay under the detector's heart-rate gate; the band's own
+      // step counter sees them. No HRR here: once saved, a walk gets it like any
+      // session.
+      if (rhr != null) {
+        final from = s.tsSec.first ~/ 60, to = s.tsSec.last ~/ 60;
+        final minuteTs = [for (var m = from; m <= to; m++) m * 60];
+        final ticks = counterTicksPerWindow(
+          s,
+          [for (final t in minuteTs) (t, t + 60)],
+          cumulativeCounterModulus:
+              ana.calibrationFor(_stepCounterModulus, s.deviceFamily),
+          // Steps per minute: a minute read across a missing record holds the
+          // steps of more than 60 s.
+          perSeconds: 60,
+        );
+        if (ticks != null) {
+          final walks = ana.autoDetectWalks(
+            minuteTs: minuteTs,
+            minuteSteps: [
+              for (final t in ticks)
+                t == null ? null : applyStepCalibration(t, counterProfile),
+            ],
+            hrTs: hrTs,
+            hrBpm: hrBpm,
+            excludeSpans: [
+              ...savedSpans,
+              for (final b in bouts)
+                ana.SavedWorkoutSpan(b.startSec, b.endSec),
+            ],
+          ).value;
+          for (final w in walks ?? const <ana.DetectedWorkout>[]) {
+            boutJson.add({
+              'start': w.startSec,
+              'end': w.endSec,
+              'avg_bpm': w.avgBpm,
+              'peak_bpm': w.peakBpm,
+              'duration_min': w.durationMin,
+              'sport': w.sport,
+            });
+          }
+          boutJson.sort((a, b) => (a['start'] as int).compareTo(b['start'] as int));
+        }
+      }
       // Also fill HRR for already-saved sessions (manual/live) retrospectively
       // from the substrate around each session's end — so the workout detail
       // screen shows HRR without buffering 60 s after a live stop.
@@ -13691,25 +13742,25 @@ class DerivationEngine {
       // and opens the screen on it, so a second copy of the format here would
       // drift into a prompt that silently never fires again.
       String sugId(int startSec) => '$date:$startSec';
-      if (bouts.isNotEmpty) {
-        for (final b in bouts) {
+      if (boutJson.isNotEmpty) {
+        for (final b in boutJson) {
           // The detector joins effort that resumes within restBridgeMaxS, so a
           // bout this fresh may still be going. Asked now, "yes" saves a cut
           // workout and the rest of it is never offered.
           if (askEdgeSec != null &&
-              askEdgeSec - b.endSec <= ana.AutoWorkoutDetector.restBridgeMaxS) {
+              askEdgeSec - (b['end'] as int) <= ana.AutoWorkoutDetector.restBridgeMaxS) {
             held = true;
             continue;
           }
           toPersist.add({
-            'id': sugId(b.startSec),
+            'id': sugId(b['start'] as int),
             'date': date,
-            'start_ts': b.startSec,
-            'end_ts': b.endSec,
-            'avg_bpm': b.avgBpm,
-            'peak_bpm': b.peakBpm,
-            'duration_min': b.durationMin,
-            'sport': b.sport,
+            'start_ts': b['start'],
+            'end_ts': b['end'],
+            'avg_bpm': b['avg_bpm'],
+            'peak_bpm': b['peak_bpm'],
+            'duration_min': b['duration_min'],
+            'sport': b['sport'],
             'dismissed': 0,
           });
         }

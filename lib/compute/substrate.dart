@@ -1050,12 +1050,18 @@ bool _allAsleep(Set<int> asleepMinutes, int fromTs, int toTs) {
 /// not see it end to end: no record within [maxGapSec] of an edge, or a record
 /// gap over [maxGapSec] or a dropped reset inside it. Null overall when the
 /// family has no counter.
+///
+/// The two records a window is read across can lie up to [maxGapSec] outside
+/// it, so its count can hold the ticks of a longer stretch. With [perSeconds]
+/// each count is scaled from the time between those two records to that many
+/// seconds, for a caller that reads it as a rate.
 List<int?>? counterTicksPerWindow(
   Substrate sub,
   List<(int, int)> windows, {
   required int? cumulativeCounterModulus,
   int maxStepsPerSecond = 5,
   int maxGapSec = 60,
+  int? perSeconds,
 }) {
   final wrap = cumulativeCounterModulus;
   if (wrap == null || wrap <= 0) return null;
@@ -1091,7 +1097,10 @@ List<int?>? counterTicksPerWindow(
         if (i0 < 0 || i1 >= ts.length) return null;
         if (start - ts[i0] > maxGapSec || ts[i1] - end > maxGapSec) return null;
         if (breaks[i1] != breaks[i0]) return null;
-        return cum[i1] - cum[i0];
+        final ticks = cum[i1] - cum[i0];
+        final span = ts[i1] - ts[i0];
+        if (perSeconds == null || span <= 0) return ticks;
+        return (ticks * perSeconds / span).round();
       }(),
   ];
 }

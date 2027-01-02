@@ -349,7 +349,8 @@ class _DetectedActivitiesScreenState extends State<DetectedActivitiesScreen>
           mergeWith: run.sublist(1),
           start: DateTime.fromMillisecondsSinceEpoch(first.startTs * 1000),
           end: DateTime.fromMillisecondsSinceEpoch(run.last.endTs * 1000),
-          activity: run.map((s) => activityByName(s.sport)).nonNulls.firstOrNull,
+          // A cooldown walk must not name the whole workout.
+          activity: run.map((s) => activityByName(s.sport)).toSet().singleOrNull,
           title: l?.activityMergeTitle ?? 'Merge workouts',
         ),
       ),
@@ -807,8 +808,15 @@ class ActivityProposalCard extends StatelessWidget {
             style: F.body.copyWith(color: p.ink2),
           ),
           Text(
-            l?.activityLengthMinutes(suggestion.durationMin) ??
-                '${suggestion.durationMin} min',
+            [
+              l?.activityLengthMinutes(suggestion.durationMin) ??
+                  '${suggestion.durationMin} min',
+              // Confirm saves it under this name, so it has to show.
+              ?activityByName(suggestion.sport)?.displayName(c),
+            ].join(' · '),
+            // One line, so a long name does not push the log form off screen.
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: F.cap.copyWith(color: p.ink3),
           ),
           if (!nap &&
