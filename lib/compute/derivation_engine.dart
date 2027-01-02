@@ -2426,7 +2426,9 @@ bool stripLegacyGen4Temp(Map<String, dynamic> payload, num? algoVersion) {
 // same.
 // REPIN @ 75219ea: analytics main, #175 merge (wrist motion confirms breathing), for v162.
 // REPIN @ f2bb1ff: analytics main, #181 merge (HR with no beats behind it), for v164.
-const String kAnalyticsPin = 'f2bb1ff18ddbc2f718b95238e76f6b823bd61242';
+// REPIN @ f49df4b: analytics main, #185 (sleepStagesV2, off by default). No
+// stored number moves, so no bump.
+const String kAnalyticsPin = 'f49df4b61c1d843894bfc2631a2edb0f409f2e83';
 // Repinned to analytics main's tip, which carries BOTH PR #72 (hrv_freq
 // Welch gap guard) and PR #73 (overreachingConjunction rhr quantum guard) —
 // the two independent kAlgoVersion bumps above (93 and 94). Verified both
@@ -6916,7 +6918,14 @@ class DerivationEngine {
     beginWearableDayIndexPass();
     try {
       await refreshSessionSensorSources(); // as [run] does
-      final sig = await _baselineSignature();
+      // A changed sleep stages switch is owed to finalized nights too. Here it
+      // survives a kill, a failed write or a restore that the re-derive after
+      // the tap never saw. Empty with both off, so nothing else rescans.
+      final stager = [
+        if (await _hmmStagesOn()) 'hmm|',
+        if (await _switchOn(kSleepStagesV2Pref)) 'stages2|',
+      ].join();
+      final sig = '$stager${await _baselineSignature()}';
       final prev = await LocalDb.getCursor('baseline_sig');
       // Older builds could stamp a failed signature at the retry cap.
       // A partial pass may also have rewritten days before the baseline
@@ -7106,7 +7115,8 @@ class DerivationEngine {
         } else {
           await LocalDb.setCursor(_baselineQuietCursor,
               jsonEncode(post.quietWindowEntries()));
-          await _saveRescanSignature(await _baselineSignature());
+          await _saveRescanSignature(
+              '$stager${await _baselineSignature()}');
         }
       }
       await LocalDb.refreshComputeFreshness();

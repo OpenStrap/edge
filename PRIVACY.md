@@ -46,7 +46,8 @@ Settings › Privacy › "Crash reports", which stops any further collection
 immediately. It never includes your health data — only crash reports, basic
 device info (OS/model/app version), your phone's and band's battery level,
 whether the band is connected, whether the experimental "New sleep stages"
-switch is on, and coarse performance timing. It does not
+switch is on (sent when you change it and, while it is on, each time the app
+opens), and coarse performance timing. It does not
 include the band's serial number or any other hardware identifier. This data is
 handled under Firebase's own privacy and security practices, not a system we
 built or operate ourselves — see Google's Firebase privacy & security

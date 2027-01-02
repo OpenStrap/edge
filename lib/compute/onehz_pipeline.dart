@@ -804,7 +804,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       if (replaced == null) 'staging_fallback': 'v2_unavailable',
     };
     d = replaced ?? d;
-  } else if (d.useHmmStages && d.hypnoStages.isNotEmpty) {
+  } else if (d.useHmmStages && !d.useStagesV2 && d.hypnoStages.isNotEmpty) {
     final observedSec = d.hypnoStages.where((s) =>
         s == 'light' || s == 'nrem' || s == 'deep' || s == 'rem' ||
         s == 'wake').length;

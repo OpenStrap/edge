@@ -1174,12 +1174,12 @@ class AppState extends ChangeNotifier {
   }
 
   /// Toggle the experimental HMM sleep staging.
-  Future<bool> setSleepHmmStages(bool on) => _setSleepStaging(
-      hmm: on, v2: on ? false : sleepStagesV2Enabled);
+  Future<bool> setSleepHmmStages(bool on) =>
+      _setSleepStaging(kSleepHmmStagesPref, on);
 
   /// Toggle the newer light / deep / REM split.
-  Future<bool> setSleepStagesV2(bool on) => _setSleepStaging(
-      hmm: on ? false : sleepHmmStagesEnabled, v2: on);
+  Future<bool> setSleepStagesV2(bool on) =>
+      _setSleepStaging(kSleepStagesV2Pref, on);
 
   /// Whether the switch is on, and nothing about the nights.
   void _recordSleepStagesV2(String from) {
@@ -1190,37 +1190,56 @@ class AppState extends ChangeNotifier {
         context: {'on': sleepStagesV2Enabled ? 1 : 0, 'from': from});
   }
 
+  Future<void> _stagingWrites = Future.value();
+
+  /// One tap at a time, so two quick ones cannot both end up on.
+  Future<bool> _setSleepStaging(String stager, bool on) {
+    final done = _stagingWrites.then((_) => _writeSleepStaging(stager, on));
+    _stagingWrites = done;
+    return done;
+  }
+
   /// One stager at a time. The fields move only once the pref writes are
   /// accepted, since the engine reads the prefs: a failed write leaves the
   /// switches showing what the engine will actually use. Then every day still
   /// on disk is re-derived, so the change shows up on recent nights rather than
   /// only on the next one.
-  Future<bool> _setSleepStaging({required bool hmm, required bool v2}) async {
+  Future<bool> _writeSleepStaging(String stager, bool on) async {
+    final hmm = stager == kSleepHmmStagesPref;
+    // The other one goes off first: a failure between the two leaves neither.
+    final writes = [
+      if (on && (hmm ? sleepStagesV2Enabled : sleepHmmStagesEnabled))
+        (hmm ? kSleepStagesV2Pref : kSleepHmmStagesPref, false),
+      (stager, on),
+    ];
+    var changed = false;
     try {
       final prefs = await SharedPreferences.getInstance();
-      // The switch going off first: a failure between the two leaves neither.
-      final writes = [
-        if (hmm != sleepHmmStagesEnabled) (kSleepHmmStagesPref, hmm),
-        if (v2 != sleepStagesV2Enabled) (kSleepStagesV2Pref, v2),
-      ]..sort((a, b) => a.$2 == b.$2 ? 0 : (a.$2 ? 1 : -1));
-      for (final (key, on) in writes) {
-        if (!await prefs.setBool(key, on)) {
+      for (final (key, value) in writes) {
+        if (!await prefs.setBool(key, value)) {
           _log('[settings] $key not saved');
           return false;
         }
+        changed = true;
         if (key == kSleepHmmStagesPref) {
-          sleepHmmStagesEnabled = on;
+          sleepHmmStagesEnabled = value;
         } else {
-          sleepStagesV2Enabled = on;
+          sleepStagesV2Enabled = value;
           _recordSleepStagesV2('switch');
         }
       }
+      return true;
     } catch (e) {
       _log('[settings] sleep staging switch not saved: $e');
       return false;
     } finally {
       notifyListeners();
+      // Also when only the first write went through: that one counts.
+      if (changed) _restageStoredNights();
     }
+  }
+
+  void _restageStoredNights() {
     // run(force: true) skips finalized nights; rederiveDays does not.
     unawaited(() async {
       try {
@@ -1232,7 +1251,6 @@ class AppState extends ChangeNotifier {
         _log('[settings] sleep staging re-derive failed: $e');
       }
     }());
-    return true;
   }
 
   /// "Apple Health" (iOS) or "Health Connect" (Android).
@@ -2307,6 +2325,7 @@ class AppState extends ChangeNotifier {
       telemetryConsent = false;
       healthShareConsent = false;
       sleepHmmStagesEnabled = false;
+      sleepStagesV2Enabled = false;
       countRepsEnabled = false;
       TelemetryService.instance.applyConsent(false);
       HealthUploader.instance.deviceId = null; // maybeUpload bails without one

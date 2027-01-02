@@ -16202,7 +16202,7 @@
   "@settingsSleepStagesV2Title": {
     "description": "Title of the switch that turns on the newer light / deep / REM split."
   },
-  "settingsSleepStagesV2Sub": "ทดลองใช้ แบ่งหลับตื้น หลับลึก และ REM ด้วยวิธีใหม่ เวลานอนรวมเท่าเดิม",
+  "settingsSleepStagesV2Sub": "ทดลองใช้ แบ่งหลับตื้น หลับลึก และ REM ด้วยวิธีใหม่",
   "@settingsSleepStagesV2Sub": {
     "description": "Line under the newer sleep stages switch in Settings."
   },

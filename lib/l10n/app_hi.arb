@@ -3435,7 +3435,7 @@
   "@settingsSleepStagesV2Title": {
     "description": "Title of the switch that turns on the newer light / deep / REM split."
   },
-  "settingsSleepStagesV2Sub": "प्रायोगिक। हल्की, गहरी और REM नींद को नए तरीके से बाँटता है। सोने का कुल समय वही रहता है।",
+  "settingsSleepStagesV2Sub": "प्रायोगिक। हल्की, गहरी और REM नींद को नए तरीके से बाँटता है।",
   "@settingsSleepStagesV2Sub": {
     "description": "Line under the newer sleep stages switch in Settings."
   },

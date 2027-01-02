@@ -17110,7 +17110,7 @@
   "@settingsSleepStagesV2Title": {
     "description": "Title of the switch that turns on the newer light / deep / REM split."
   },
-  "settingsSleepStagesV2Sub": "Experimental. Sorts light, deep and REM a new way. Time asleep stays the same.",
+  "settingsSleepStagesV2Sub": "Experimental. Sorts light, deep and REM a new way.",
   "@settingsSleepStagesV2Sub": {
     "description": "Line under the newer sleep stages switch in Settings."
   },

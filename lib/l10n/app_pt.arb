@@ -3432,7 +3432,7 @@
   "@settingsSleepStagesV2Title": {
     "description": "Title of the switch that turns on the newer light / deep / REM split."
   },
-  "settingsSleepStagesV2Sub": "Experimental. Separa o sono leve, profundo e REM de outra forma. O tempo de sono não muda.",
+  "settingsSleepStagesV2Sub": "Experimental. Separa o sono leve, profundo e REM de outra forma.",
   "@settingsSleepStagesV2Sub": {
     "description": "Line under the newer sleep stages switch in Settings."
   },

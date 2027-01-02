@@ -4,8 +4,16 @@ import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/compute/derivation_engine.dart';
 import 'package:openstrap_edge/compute/onehz_pipeline.dart';
+import 'package:openstrap_edge/compute/profile.dart';
+import 'package:openstrap_edge/data/backup_extras.dart';
+import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/app_state.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'support/app_state_derive_harness.dart'
+    show deriveDbSetUp, deriveDbTearDown;
 
 const _t0 = 1577923200, _n = 6 * 3600;
 
@@ -125,8 +133,12 @@ void main() {
   });
 
   test("a device's own stages are left alone", () {
-    expect(_sleep(_night(source: 'vendor_staged')).containsKey('staging_method'),
-        isFalse);
+    for (final hmm in [false, true]) {
+      expect(
+          _sleep(_night(source: 'vendor_staged', hmm: hmm))
+              .containsKey('staging_method'),
+          isFalse);
+    }
   });
 
   test('with both switches set the newer one is used', () {
@@ -147,5 +159,80 @@ void main() {
     expect(await app.setSleepHmmStages(true), isTrue);
     expect(app.sleepStagesV2Enabled, isFalse);
     expect(prefs.getBool(kSleepStagesV2Pref), isFalse);
+  });
+
+  test('two quick taps still leave one switch on', () async {
+    SharedPreferences.setMockInitialValues({});
+    final app = AppState.forTesting();
+    addTearDown(app.dispose);
+    await Future.wait([app.setSleepHmmStages(true), app.setSleepStagesV2(true)]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(kSleepHmmStagesPref), isFalse);
+    expect(prefs.getBool(kSleepStagesV2Pref), isTrue);
+    expect(app.sleepHmmStagesEnabled, isFalse);
+    expect(app.sleepStagesV2Enabled, isTrue);
+  });
+
+  group('with a database', () {
+    const name = 'sleep_stages_v2_switch.db';
+    setUp(() => deriveDbSetUp(name));
+    tearDown(() => deriveDbTearDown(name));
+
+    Future<(bool?, bool?)> restore(
+        Map<String, Object> phone, Map<String, bool> backup) async {
+      SharedPreferences.setMockInitialValues(phone);
+      final path =
+          p.join(await databaseFactory.getDatabasesPath(), 'stages_backup.db');
+      await databaseFactory.deleteDatabase(path);
+      addTearDown(() => databaseFactory.deleteDatabase(path));
+      final src = await databaseFactory.openDatabase(path);
+      await src.execute('CREATE TABLE backup_prefs (key, type, value)');
+      for (final e in backup.entries) {
+        await src.insert('backup_prefs',
+            {'key': e.key, 'type': 'bool', 'value': '${e.value}'});
+      }
+      await src.close();
+      await restoreBackupPrefs(path, {}, freshInstall: phone.isEmpty);
+      final prefs = await SharedPreferences.getInstance();
+      return (
+        prefs.getBool(kSleepHmmStagesPref),
+        prefs.getBool(kSleepStagesV2Pref)
+      );
+    }
+
+    test('a restore never leaves both on', () async {
+      expect(
+          await restore({kSleepHmmStagesPref: true}, {kSleepStagesV2Pref: true}),
+          (true, false));
+      expect(
+          await restore({kSleepStagesV2Pref: true}, {kSleepHmmStagesPref: true}),
+          (false, true));
+      expect(
+          await restore(
+              {}, {kSleepStagesV2Pref: true, kSleepHmmStagesPref: false}),
+          (false, true));
+    });
+
+    test('a changed switch is owed to the recent nights, once', () async {
+      final sec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await (await LocalDb.instance).insert('decoded_onehz', {
+        'device_id': LocalDb.kPrimaryDeviceId,
+        'rec_ts': sec,
+        'ts_ms': sec * 1000,
+        'counter': 37,
+        'hr': 63,
+      });
+      Future<int> rescan() => DerivationEngine().rescanRecent(const Profile());
+      await rescan();
+      expect(await rescan(), 0);
+      expect(await LocalDb.getCursor('baseline_sig'),
+          isNot(contains('stages2')));
+      final prefs = await SharedPreferences.getInstance();
+      for (final on in [true, false]) {
+        await prefs.setBool(kSleepStagesV2Pref, on);
+        expect(await rescan(), 1, reason: 'on: $on');
+        expect(await rescan(), 0, reason: 'on: $on');
+      }
+    });
   });
 }

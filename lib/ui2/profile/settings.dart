@@ -1411,8 +1411,7 @@ class MoreSettingsView extends StatelessWidget {
                   SetRow(LucideIcons.bedDouble, C.indigo,
                       l?.settingsSleepStagesV2Title ?? 'New sleep stages',
                       sub: l?.settingsSleepStagesV2Sub ??
-                          'Experimental. Sorts light, deep and REM a new way. '
-                              'Time asleep stays the same',
+                          'Experimental. Sorts light, deep and REM a new way.',
                       toggle: sleepStagesV2,
                       chevron: false,
                       onTap: onToggleSleepStagesV2),

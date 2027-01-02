@@ -3435,7 +3435,7 @@
   "@settingsSleepStagesV2Title": {
     "description": "Title of the switch that turns on the newer light / deep / REM split."
   },
-  "settingsSleepStagesV2Sub": "实验功能。用新方法划分浅睡、深睡和 REM，总睡眠时长不变。",
+  "settingsSleepStagesV2Sub": "实验功能。用新方法划分浅睡、深睡和 REM。",
   "@settingsSleepStagesV2Sub": {
     "description": "Line under the newer sleep stages switch in Settings."
   },
