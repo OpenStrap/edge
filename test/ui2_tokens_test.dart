@@ -210,6 +210,10 @@ void main() {
 /// this list fails the test above, so the choice has to be made rather than
 /// drifted into.
 const _notComponents = {
+  // Activity's planner reads the daily repository and owns a midnight timer
+  // and a persisted target. Editing it in the gallery would change today's
+  // target. strain_planner_screen_test.dart pumps both with isolated prefs.
+  'ActivityStrainPlanner', 'StrainPlanner',
   // Ghost run: live panel and summary cards read old routes through a loader
   // and own a race (GhostPanel is pumped by test/ghost_live_test.dart).
   'GhostLive', 'GhostPanel', 'GhostSummary', 'GhostSummaryCard',
@@ -223,6 +227,9 @@ const _notComponents = {
   'CompareDays',
   // shell and routing
   'AppShell', 'Domain', 'GalleryScreen',
+  // Stress: a pushed screen that loads its days through the repository (pumped
+  // by test/daytime_stress_app_test.dart).
+  'StressScreen',
   // The streak screen: a pushed page around StreakSheetBody, which the
   // gallery holds (streak_gallery_screens.dart); pumped by
   // test/ui2/streak_screen_test.dart.
@@ -394,7 +401,8 @@ const _notComponents = {
   'DeviceSlotCard',
   // tabs and drill-downs
   'HomeScreen', 'HealthScreen', 'WorkoutScreen', 'NutritionScreen',
-  'WellnessScreen', 'CycleTab', 'MetricDetail', 'ReadinessDetail',
+  'WellnessScreen', 'CycleScreen', 'CycleApplies',
+  'CycleHomeRow', 'CycleHealthRow', 'MetricDetail', 'ReadinessDetail',
   'SleepDetail', 'SleepTab', 'CircadianDetail', 'DayStrainDetail',
   'DayStepsDetail',
   'ZonesDetail',

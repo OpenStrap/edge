@@ -40,7 +40,10 @@ body:
     id: version
     attributes:
       label: App version
-      description: Profile → scroll to the bottom, or the release you installed.
+      description: >-
+        Profile → scroll to the bottom, or the release you installed. On a
+        nightly build, copy it whole: the date and commit are part of it
+        (0.15.0-20270101.g7f96f37).
       placeholder: "0.9.20"
     validations:
       required: true

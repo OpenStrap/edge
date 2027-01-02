@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">ultimo valore noto</string>
     <string name="widget_nodata_title">Nessun dato recente</string>
     <string name="widget_nodata_body">Apri OpenStrap e sincronizza la fascia.</string>
+    <string name="tracking_notification_text">Sincronizzazione della fascia attiva</string>
+    <string name="tracking_channel_description">Mantiene sincronizzata la fascia in background</string>
 </resources>
