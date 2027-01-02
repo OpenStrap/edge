@@ -617,6 +617,19 @@ void main() {
     expect(find.textContaining('As much stress'), findsOneWidget);
   });
 
+  testWidgets('a full day with two slivers fits the week bars', (t) async {
+    await show(t, StressScreen(data: StressData(days: [
+      StressDay(_ago(0), [
+        for (var i = 20; i < 36; i++) StressSlot(i, -.9, 0),
+        const StressSlot(36, .9, 0, readings: 1),
+        const StressSlot(37, 0, 0, readings: 1),
+      ]),
+    ])));
+    await t.tap(find.text('Week'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a week or month with nothing read is not zero stress',
       (t) async {
     for (final tab in [1, 2]) {

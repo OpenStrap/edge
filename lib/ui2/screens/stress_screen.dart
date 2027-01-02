@@ -662,8 +662,8 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
                             for (final x in _order)
                               if (e.minutes(x) > 0)
                                 Container(
-                                  height: math.max(
-                                      6, 190 * e.minutes(x) / tallest),
+                                  // 6 and a 2 px gap each, and the rest shared.
+                                  height: 6 + 176 * e.minutes(x) / tallest,
                                   margin: const EdgeInsets.only(top: 2),
                                   decoration: BoxDecoration(
                                       color: _hue(x).mark(p),
