@@ -1,5 +1,30 @@
 {
   "@@locale": "zh",
+  "plannerWaiting": "当日消耗计算完成后将显示预计用时。",
+  "plannerCalculating": "正在计算当日消耗，预计用时将自动更新。",
+  "plannerReadError": "无法加载当日消耗。",
+  "plannerZonesMissing": "今天的分析缺少心率区间。",
+  "plannerRebuild": "已有今天的分数，但缺少计算明细。可通过“个人资料 → 分析 → 重新分析全部”重新计算。",
+  "plannerMismatch": "今天的分数与计算明细不符。重新同步可能会解决此问题。",
+  "plannerTime": "最近一次读数不在今天的时间范围内。收到当前读数后将恢复估算。",
+  "plannerTarget": "消耗目标",
+  "plannerAsOf": "基于截至 {time} 的读数",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "仍在了解你在平静时段的通常心率。",
+  "plannerStale": "同步后将计入最近的活动。",
+  "plannerCoach": "教练",
+  "plannerReset": "使用教练目标",
+  "plannerSet": "设定目标后即可估算训练时长。",
+  "plannerChoose": "达到目标的预计用时",
+  "plannerLate": "今天内无法达到",
+  "plannerFlat": "消耗不会增加",
+  "plannerNote": "假设心率保持稳定，估算时不计入其他活动。",
   "profileTitle": "个人资料",
   "profileMyDevices": "我的设备",
   "profileLanguage": "语言",
@@ -2720,6 +2745,7 @@
   "notifRecoveryReadyBody": "恢复 {score}。",
   "notifRecoveryReadySleptBody": "恢复 {score}，睡眠 {hours} 小时 {minutes} 分钟。",
   "notifStepGoalBody": "你走了约 {steps} 步，达到或超过 {goal} 步的目标。",
+  "notifWearableLowBatteryBody": "{name} 电量为 {percent}%，请尽快充电。",
   "notifLowBatteryBody": "手环电量 {percent}%。请尽快充电。",
   "settingsBedtimeGuardRowTitle": "睡前守护",
   "settingsBedtimeGuardRowSub": "在平时就寝时间后的3小时内，心率比静息心率高15至44次/分并持续10分钟时震动。锻炼期间不会震动。仅依据心率。 需要应用保持运行且手环已连接。每晚最多提醒两次。",

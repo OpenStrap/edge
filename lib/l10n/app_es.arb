@@ -1,5 +1,30 @@
 {
   "@@locale": "es",
+  "plannerWaiting": "Las estimaciones aparecerán cuando se calcule el esfuerzo de hoy.",
+  "plannerCalculating": "Se está calculando el esfuerzo de hoy. Los tiempos se actualizarán automáticamente.",
+  "plannerReadError": "No se pudo cargar el esfuerzo de hoy.",
+  "plannerZonesMissing": "Faltan las zonas de frecuencia cardíaca en el análisis de hoy.",
+  "plannerRebuild": "La puntuación de hoy está disponible, pero faltan los datos del cálculo. Puedes recuperarlos en Perfil → Análisis → Reanalizar todo.",
+  "plannerMismatch": "La puntuación de hoy y los datos del cálculo no coinciden. Volver a sincronizar puede resolverlo.",
+  "plannerTime": "La última lectura queda fuera del día de hoy. Las estimaciones volverán cuando haya una lectura actual.",
+  "plannerTarget": "Objetivo de esfuerzo",
+  "plannerAsOf": "Lecturas hasta las {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Aún se está calculando tu frecuencia cardíaca habitual en momentos de calma.",
+  "plannerStale": "Sincroniza para incluir la actividad más reciente.",
+  "plannerCoach": "Coach",
+  "plannerReset": "Usar objetivo del coach",
+  "plannerSet": "Con un objetivo se puede estimar el tiempo de entrenamiento.",
+  "plannerChoose": "Tiempo estimado para alcanzar tu objetivo",
+  "plannerLate": "Más allá de hoy",
+  "plannerFlat": "Sin esfuerzo adicional",
+  "plannerNote": "Las estimaciones suponen una frecuencia cardíaca constante y excluyen otras actividades.",
   "profileTitle": "Perfil",
   "profileMyDevices": "Mis dispositivos",
   "profileLanguage": "Idioma",
@@ -2750,6 +2775,7 @@
   "notifRecoveryReadyBody": "Recuperación {score}.",
   "notifRecoveryReadySleptBody": "Recuperación {score}, dormiste {hours} h {minutes} min.",
   "notifStepGoalBody": "Llegaste a unos {steps} pasos, al menos tu objetivo de {goal}.",
+  "notifWearableLowBatteryBody": "{name} está al {percent} %. Cárgalo pronto.",
   "notifLowBatteryBody": "Tu banda está al {percent} %. Cárgala pronto.",
   "settingsBedtimeGuardRowTitle": "Guardián de la hora de dormir",
   "settingsBedtimeGuardRowSub": "Vibra si tu frecuencia cardíaca se mantiene entre 15 y 44 lpm sobre la de reposo durante 10 minutos, en las 3 horas posteriores a tu hora habitual de acostarte. No durante entrenamientos. Solo frecuencia cardíaca. Necesita la app en ejecución y la banda conectada. Como máximo dos avisos por noche.",
