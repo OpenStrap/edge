@@ -31,4 +31,15 @@ void main() {
     expect(save, contains('openOutputStream(uri, "wt")'));
     expect(save, isNot(contains('openOutputStream(uri, "w")')));
   });
+
+  test('the activity hosts the fragment that reports a back swipe', () {
+    const dir = 'android/app/src/main/kotlin/wtf/openstrap/openstrap_edge/';
+    final activity = File('${dir}MainActivity.kt').readAsStringSync();
+    expect(activity, contains('BackSwipeFragment::class.java, cachedEngineId'));
+    final fragment = File('${dir}BackSwipeFragment.kt').readAsStringSync();
+    for (final step in ['start', 'update', 'cancel', 'commit']) {
+      expect(fragment, contains('${step}BackGesture'),
+          reason: 'without it the page does not follow the finger');
+    }
+  });
 }

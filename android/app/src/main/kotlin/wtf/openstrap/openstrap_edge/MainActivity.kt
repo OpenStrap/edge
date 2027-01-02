@@ -6,7 +6,11 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
+import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.android.RenderMode
+import io.flutter.embedding.android.TransparencyMode
 import io.flutter.embedding.engine.FlutterEngineCache
 import io.flutter.plugin.common.MethodChannel
 
@@ -42,6 +46,22 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun getCachedEngineId(): String = EdgeApplication.ENGINE_ID
     override fun shouldDestroyEngineWithHost(): Boolean = false
+
+    /** What the base class builds, with [BackSwipeFragment] in place of its own. */
+    override fun createFlutterFragment(): FlutterFragment {
+        val surface = renderMode == RenderMode.surface
+        val opaque = backgroundMode == BackgroundMode.opaque
+        return FlutterFragment.CachedEngineFragmentBuilder(
+            BackSwipeFragment::class.java, cachedEngineId)
+            .renderMode(renderMode)
+            .transparencyMode(if (opaque) TransparencyMode.opaque else TransparencyMode.transparent)
+            .handleDeeplinking(shouldHandleDeeplinking())
+            .shouldAttachEngineToActivity(shouldAttachEngineToActivity())
+            .destroyEngineWithFragment(shouldDestroyEngineWithHost())
+            .shouldDelayFirstAndroidViewDraw(surface)
+            .shouldAutomaticallyHandleOnBackPressed(true)
+            .build()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Read BEFORE ensureEngine: true means this Activity attaches to a Dart side
