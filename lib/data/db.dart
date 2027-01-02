@@ -18319,23 +18319,32 @@ class LocalDb {
   // ── lab results ───────────────────────────────────────────────────────────
 
   /// Upsert one result. Idempotent on (marker, date drawn), so re-entering a
-  /// value corrects it instead of stacking a near-duplicate.
+  /// value corrects it instead of stacking a near-duplicate. [newMarker] is the
+  /// definition of the marker when it is logged for the first time: both rows
+  /// land or neither does.
   static Future<void> putLabResult({
     required String marker,
     required String takenOn,
     required double value,
     required String unit,
     String note = '',
+    Map<String, dynamic>? newMarker,
   }) async {
     final db = await instance;
-    await db.insert('lab_result', {
-      'marker': marker,
-      'taken_on': takenOn,
-      'value': value,
-      'unit': unit,
-      'note': note,
-      'updated_at': DateTime.now().millisecondsSinceEpoch,
-    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      if (newMarker != null) {
+        await txn.insert('lab_marker_def', {...newMarker, 'created_at': now});
+      }
+      await txn.insert('lab_result', {
+        'marker': marker,
+        'taken_on': takenOn,
+        'value': value,
+        'unit': unit,
+        'note': note,
+        'updated_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
   }
 
   static Future<void> deleteLabResult(String marker, String takenOn) async {

@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">आख़िरी ज्ञात</string>
     <string name="widget_nodata_title">हाल का कोई डेटा नहीं</string>
     <string name="widget_nodata_body">OpenStrap खोलें और अपना बैंड सिंक करें।</string>
+    <string name="tracking_notification_text">आपका बैंड सिंक रखा जा रहा है</string>
+    <string name="tracking_channel_description">बैकग्राउंड में आपके बैंड को सिंक रखता है</string>
 </resources>

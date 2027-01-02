@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">最后已知</string>
     <string name="widget_nodata_title">暂无最新数据</string>
     <string name="widget_nodata_body">打开 OpenStrap 并同步你的手环。</string>
+    <string name="tracking_notification_text">正在保持手环同步</string>
+    <string name="tracking_channel_description">在后台保持手环同步</string>
 </resources>
