@@ -202,6 +202,29 @@ void main() {
     }
   });
 
+  test('only the minutes read are counted', () {
+    final six = StressDay('d', [
+      for (var i = 20; i < 26; i++) StressSlot(i, -.9, 0, readings: 1),
+    ]);
+    expect(six.minutes(_Day.stressed), 30);
+    expect(six.readMin, 30);
+    expect(six.runMin(six.stressedRuns.single), 30);
+    expect(six.level, isNot(_Day.stressed));
+    // And a stored day counts its blocks, one to each of six half hours.
+    final beats = jsonDecode(_stored(_ago(0), (_) => 30)) as Map;
+    final seen = <int>{};
+    final one = [
+      for (final b in beats['blocks'] as List)
+        if (seen.length < 6 && seen.add(((b as Map)['t'] as int) ~/ 1800)) b,
+    ];
+    final today = stressDays([
+      for (var i = 20; i >= 1; i--) (_ago(i), _stored(_ago(i), _usual(_ago(i)))),
+      (_ago(0), jsonEncode({...beats, 'blocks': one})),
+    ], from: _ago(0)).single;
+    expect(today.slots, hasLength(6));
+    expect(today.readMin, 30);
+  });
+
   test('another strap is not compared with, and a week is needed', () {
     final mine = [
       for (var i = 6; i >= 0; i--) (_ago(i), _stored(_ago(i), _usual(_ago(i)))),
@@ -611,7 +634,7 @@ void main() {
       (t) async {
     await show(t, StressScreen(data: StressData(days: [
       StressDay(_ago(1), [
-        for (var i = 20; i < 30; i++) StressSlot(i, i < 25 ? -.9 : .9, 0),
+        for (var i = 20; i < 26; i++) StressSlot(i, i < 23 ? -.9 : .9, 0),
       ]),
     ])));
     await t.tap(find.bySemanticsLabel('Previous day'));

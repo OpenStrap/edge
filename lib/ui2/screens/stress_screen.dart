@@ -526,7 +526,7 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
       {required bool open}) {
     final p = P.of(c);
     final l = AppLocalizations.of(c);
-    final length = hm((r.end - r.start) * kStressSlotMin);
+    final length = hm(day.runMin(r));
     final note = stressNoteOn(
         d.notes, day.day, day.secAt(r.start), day.secAt(r.end));
     final said = [
@@ -701,7 +701,7 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
   Widget _weekRow(BuildContext c, StressDay e, {bool longest = false}) {
     final l = AppLocalizations.of(c);
     final runs = [...e.stressedRuns]
-      ..sort((a, b) => (b.end - b.start).compareTo(a.end - a.start));
+      ..sort((a, b) => e.runMin(b).compareTo(e.runMin(a)));
     return _row(c,
         title: _weekday(e.day, l),
         sub: longest && runs.isNotEmpty
@@ -844,7 +844,7 @@ class _StressScreenState extends DetailState<StressScreen, StressData>
       seen[w]++;
       for (final s in e.slots) {
         if (s.level != DaytimeStressLevel.stressed) continue;
-        total[part(s.index)][w] += kStressSlotMin;
+        total[part(s.index)][w] += s.minutes;
         hit[part(s.index)][w].add(e.day);
       }
     }

@@ -19,9 +19,9 @@ const int kStressBaselineDays = 30;
 /// Five weeks, what the month view shows, and as far back as the day arrows go.
 const int kStressScreenDays = 35;
 
-/// Minutes of stress, or of calm, that make it the day's own level on the month
-/// view. On recorded days 2 h marked half of them stressed, 3 h a third.
-const int kStressDayMin = 180;
+/// Minutes read as stress, or as calm, that make it the day's own level on the
+/// month view. On recorded days it marks about one in five stressed.
+const int kStressDayMin = 120;
 
 /// Steady is within this of the middle (`DaytimeStressReading.position`).
 const double _steadyWithin = 0.4;
@@ -58,7 +58,8 @@ List<(int, int)> workoutSpans(List<Map<String, dynamic>> sessions) => [
 
 /// One half hour that had at least one reading.
 class StressSlot {
-  const StressSlot(this.index, this.position, this.lastSec);
+  const StressSlot(this.index, this.position, this.lastSec,
+      {this.readings = 6});
 
   /// Half hours since local midnight, 0..47.
   final int index;
@@ -68,6 +69,12 @@ class StressSlot {
 
   /// When the last reading in it starts, unix seconds.
   final int lastSec;
+
+  /// How many 5-min readings it holds; 6 is all of it.
+  final int readings;
+
+  /// The part of it that was read. Every total counts this, never the half hour.
+  int get minutes => readings * daytimeBlockSec ~/ 60;
 
   DaytimeStressLevel get level => position < -_steadyWithin
       ? DaytimeStressLevel.stressed
@@ -92,9 +99,13 @@ class StressDay {
   final bool learning;
 
   int minutes(DaytimeStressLevel l) =>
-      slots.where((s) => s.level == l).length * kStressSlotMin;
+      slots.fold(0, (a, s) => s.level == l ? a + s.minutes : a);
 
-  int get readMin => slots.length * kStressSlotMin;
+  int get readMin => slots.fold(0, (a, s) => a + s.minutes);
+
+  /// Minutes read inside [r].
+  int runMin(StressRun r) => slots.fold(0,
+      (a, s) => s.index >= r.start && s.index < r.end ? a + s.minutes : a);
 
   /// What the day was overall; null with no readings.
   DaytimeStressLevel? get level {
@@ -195,6 +206,7 @@ List<StressSlot> _slots(Iterable<(int, double)> readings) {
         i,
         by[i]!.fold(0.0, (a, r) => a + r.$2) / by[i]!.length,
         by[i]!.last.$1,
+        readings: by[i]!.length,
       ),
   ];
 }
