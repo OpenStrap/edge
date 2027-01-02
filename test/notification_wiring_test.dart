@@ -184,10 +184,27 @@ void main() {
     int due(int d, int h, int m) =>
         DateTime(2026, 4, d, h, m).millisecondsSinceEpoch ~/ 1000;
     bool stands(int slot, int? dueSec, int h, int m,
-            {NotificationPrefs p = prefs}) =>
+            {NotificationPrefs p = prefs, double? bed}) =>
         NotificationCenter.windDownStands(
-            p, slot, dueSec, DateTime(2026, 4, 15, h, m));
+            p, slot, dueSec, DateTime(2026, 4, 15, h, m), bedtimeMin: bed);
     const slot = 21 * 60 + 30;
+
+    test('one still ahead does not stand once an alarm moves the bedtime '
+        'before it', () {
+      // Armed for 21:30. Slot now 20:00, bedtime 20:45.
+      expect(stands(20 * 60, due(15, 21, 30), 20, 30, bed: 20 * 60 + 45),
+          isFalse);
+      // Nor as the daily repeat armed days ago.
+      expect(stands(20 * 60, due(11, 21, 30), 20, 30, bed: 20 * 60 + 45),
+          isFalse);
+      // Still before the bedtime, or past midnight: left alone.
+      expect(stands(20 * 60, due(15, 20, 40), 20, 30, bed: 20 * 60 + 45),
+          isTrue);
+      expect(stands(21 * 60, due(15, 21, 30), 21, 5, bed: 15), isTrue);
+      // Its time has come: it may be waiting on an inexact alarm.
+      expect(stands(20 * 60, due(15, 20, 30), 20, 50, bed: 20 * 60 + 45),
+          isTrue);
+    });
 
     test('a pass just after the slot leaves tonight\'s alone', () {
       expect(stands(slot, due(15, 21, 30), 21, 33), isTrue);

@@ -461,7 +461,8 @@ class NotificationCenter {
     }
     if (windDownMin != null) {
       final due = (await _readArmed())[NotificationService.idWindDown];
-      var keep = windDownStands(prefs, windDownMin, due, DateTime.now());
+      var keep = windDownStands(prefs, windDownMin, due, DateTime.now(),
+          bedtimeMin: bedtimeMinOfDay);
       if (keep) {
         // One the OS holds nothing for is armed again.
         final held = await svc.heldIds();
@@ -793,16 +794,25 @@ class NotificationCenter {
   /// alone at [now]: [slotMin] has passed, so arming would start tomorrow and
   /// replace tonight's, which can still be waiting on an inexact alarm or on
   /// the later minute it was armed for. Not when that minute is now inside
-  /// quiet hours. The 12 hours let a slot past midnight be re-armed by day.
+  /// quiet hours, or still ahead but after [bedtimeMin], which an alarm can
+  /// move earlier. The 12 hours let a slot past midnight be re-armed by day.
   @visibleForTesting
   static bool windDownStands(
-      NotificationPrefs prefs, int slotMin, int? dueSec, DateTime now) {
+      NotificationPrefs prefs, int slotMin, int? dueSec, DateTime now,
+      {double? bedtimeMin}) {
     if (dueSec == null) return false;
     final past = now.hour * 60 + now.minute - slotMin;
     if (past < 0 || past >= 12 * 60) return false;
     final due = DateTime.fromMillisecondsSinceEpoch(dueSec * 1000);
+    final dueMin = due.hour * 60 + due.minute;
+    if (bedtimeMin != null &&
+        dueMin > now.hour * 60 + now.minute &&
+        (dueMin - slotMin) % 1440 >
+            (bedtimeMin - slotMin) % 1440) {
+      return false;
+    }
     return dayLabelOf(due).compareTo(dayLabelOf(now)) <= 0 &&
-        !prefs.inQuietHours(due.hour * 60 + due.minute);
+        !prefs.inQuietHours(dueMin);
   }
 
   /// The wind-down copy. Names the LEARNED bedtime, not the slot plus the
