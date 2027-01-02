@@ -21097,7 +21097,7 @@
   "stressSave": "Save",
   "@stressSave": {"description": "Button"},
   "autoWakeTitle": "Auto Wake",
-  "autoWakeOffSub": "Off · Wake after your sleep need instead of a fixed time",
+  "autoWakeOffSub": "Off · Wake based on your sleep need instead of a fixed time",
   "autoWakeSummary": "{days} · Max sleep {maxSleep} · Fallback {emergency}",
   "autoWakeEmergencyLabel": "Emergency fallback",
   "autoWakeEmergencyHint": "Stays armed until sleep onset is detected and the computed wake time replaces it.",

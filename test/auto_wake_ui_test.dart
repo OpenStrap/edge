@@ -54,7 +54,7 @@ void main() {
     );
     expect(find.text('Auto Wake'), findsOneWidget);
     expect(
-      find.text('Off · Wake after your sleep need instead of a fixed time'),
+      find.text('Off · Wake based on your sleep need instead of a fixed time'),
       findsOneWidget,
     );
 

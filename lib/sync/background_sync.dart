@@ -604,7 +604,7 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
     if (autoPlan != null) {
       final armedEpoch =
           result.disabled ? null : (result.epoch ?? currentArmed);
-      await updateAutoWakePlanRearmed(prefs, armedEpoch);
+      await updateAutoWakePlanRearmed(prefs, armedEpoch, now: finalNow);
     }
   } catch (e) {
     debugPrint('[bgsync] alarm re-arm skipped: $e');

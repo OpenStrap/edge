@@ -1053,7 +1053,7 @@ class _AutoWakeCard extends StatelessWidget {
     final String sub;
     if (!enabled || !config.isComplete) {
       sub = l?.autoWakeOffSub ??
-          'Off · Wake after your sleep need instead of a fixed time';
+          'Off · Wake based on your sleep need instead of a fixed time';
     } else {
       final days = AlarmScreenView._daysSummary(
           c, alarmDaysFromMask(config.weekdaysMask));

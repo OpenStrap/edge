@@ -8021,14 +8021,19 @@ class AppState extends ChangeNotifier {
 
   Future<void> _updateAutoWakeRearmed(
     SharedPreferences prefs,
-    int? armedEpoch,
-  ) async {
+    int? armedEpoch, {
+    DateTime? now,
+  }) async {
     if (_autoWakePlan == null) return;
     try {
-      final updated = await updateAutoWakePlanRearmed(prefs, armedEpoch);
+      final updated =
+          await updateAutoWakePlanRearmed(prefs, armedEpoch, now: now);
       if (updated == null || _disposed) return;
-      final changed =
+      final spent = readAutoWakeSpentNight(prefs);
+      final spentChanged = spent != _autoWakeSpentNight;
+      final changed = spentChanged ||
           updated.rearmedToDeadline != _autoWakePlan?.rearmedToDeadline;
+      _autoWakeSpentNight = spent;
       _autoWakePlan = updated;
       if (changed) notifyListeners();
     } catch (e) {
@@ -8166,7 +8171,7 @@ class AppState extends ChangeNotifier {
           _cancelAlarmRetry();
           _scheduleRearm(graceEnd.difference(now), resetGen, armedFor);
         }
-        await _updateAutoWakeRearmed(prefs, held);
+        await _updateAutoWakeRearmed(prefs, held, now: now);
         return true;
       }
       _cancelAlarmRetry();
@@ -8176,7 +8181,7 @@ class AppState extends ChangeNotifier {
         _clearArmedAlarmState();
         _cancelHueSunrise(); // the bridge's sunrise goes with the alarm
         notifyListeners();
-        await _updateAutoWakeRearmed(prefs, null);
+        await _updateAutoWakeRearmed(prefs, null, now: now);
         return true;
       }
       final epoch = result.epoch;
@@ -8187,13 +8192,13 @@ class AppState extends ChangeNotifier {
           _cancelHueSunrise();
         }
         _scheduleHeldSunrise();
-        await _updateAutoWakeRearmed(prefs, alarmEpoch);
+        await _updateAutoWakeRearmed(prefs, alarmEpoch, now: now);
         return true;
       }
       await _onArmed(DateTime.fromMillisecondsSinceEpoch(epoch * 1000), epoch,
           echoed: result.echoed, armedFor: armedFor, clears: clears);
       if (paired?.remoteId == armedFor) {
-        await _updateAutoWakeRearmed(prefs, epoch);
+        await _updateAutoWakeRearmed(prefs, epoch, now: now);
       }
       return true;
     } catch (e) {

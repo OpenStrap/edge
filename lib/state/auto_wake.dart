@@ -132,8 +132,10 @@ class AutoWakeConfig {
   };
 
   factory AutoWakeConfig.fromJson(Map<String, dynamic> json) {
+    final version = _asInt(json['version']) ?? kAutoWakeConfigVersion;
+    if (version != kAutoWakeConfigVersion) return AutoWakeConfig.defaults;
     final parsed = AutoWakeConfig(
-      version: _asInt(json['version']) ?? kAutoWakeConfigVersion,
+      version: version,
       enabled: json['enabled'] == true,
       weekdaysMask: (_asInt(json['weekdaysMask']) ?? 0) & _kEveryDayMask,
       emergencyHour: _asInt(json['emergencyHour']),
@@ -153,7 +155,10 @@ class AutoWakeConfig {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
-      return AutoWakeConfig.fromJson(decoded.cast<String, dynamic>());
+      final map = decoded.cast<String, dynamic>();
+      final version = _asInt(map['version']) ?? kAutoWakeConfigVersion;
+      if (version != kAutoWakeConfigVersion) return null;
+      return AutoWakeConfig.fromJson(map);
     } catch (_) {
       return null;
     }
@@ -720,6 +725,8 @@ class AutoWakeActivePlan {
   };
 
   static AutoWakeActivePlan? tryFromJson(Map<String, dynamic> json) {
+    final version = _asInt(json['version']) ?? kAutoWakeActivePlanVersion;
+    if (version != kAutoWakeActivePlanVersion) return null;
     final label = json['nightDayLabel'];
     final onset = _asInt(json['onsetTsSec']);
     final trusted = json['trusted'];
@@ -747,7 +754,7 @@ class AutoWakeActivePlan {
     final owner = json['armedRemoteId'];
     if (owner != null && owner is! String) return null;
     return AutoWakeActivePlan(
-      version: _asInt(json['version']) ?? kAutoWakeActivePlanVersion,
+      version: version,
       nightDayLabel: label,
       onsetTsSec: onset,
       trusted: trusted,

@@ -12,6 +12,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/auto_wake.dart';
 import 'package:openstrap_edge/state/auto_wake_runtime.dart';
+import 'package:openstrap_edge/state/wake_context.dart';
 import 'package:openstrap_edge/sync/reset_gate.dart';
 
 AutoWakeConfig _config({
@@ -185,6 +186,7 @@ void main() {
       final rearmed = await updateAutoWakePlanRearmed(
         prefs,
         plan.deadlineEpoch,
+        now: DateTime(2026, 6, 2, 1),
       );
       expect(rearmed!.rearmedToDeadline, isTrue);
       expect(readAutoWakeActivePlan(prefs)!.rearmedToDeadline, isTrue);
@@ -192,8 +194,10 @@ void main() {
       final notRearmed = await updateAutoWakePlanRearmed(
         prefs,
         plan.emergencyEpoch,
+        now: DateTime(2026, 6, 2, 1),
       );
       expect(notRearmed!.rearmedToDeadline, isFalse);
+      expect(readAutoWakeSpentNight(prefs), isNull);
 
       await clearAutoWakeActivePlan(prefs);
       expect(readAutoWakeActivePlan(prefs), isNull);
@@ -207,6 +211,101 @@ void main() {
         '2026-06-02',
         reason: 'an afternoon alarm spends only its own calendar day',
       );
+    });
+
+    test('replacing an armed deadline after it passed marks the day spent',
+        () async {
+      final prefs = await SharedPreferences.getInstance();
+      final plan = AutoWakeActivePlan(
+        nightDayLabel: '2026-06-02',
+        onsetTsSec: DateTime(2026, 6, 1, 23).millisecondsSinceEpoch ~/ 1000,
+        trusted: true,
+        windowStartEpoch:
+            DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+        deadlineEpoch: DateTime(2026, 6, 2, 7).millisecondsSinceEpoch ~/ 1000,
+        emergencyEpoch: DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+        sleepNeedMin: 480,
+        sleepNeedIsEstimate: false,
+        armedRemoteId: 'BAND-A',
+        rearmedToDeadline: true,
+      );
+      await writeAutoWakeActivePlan(prefs, plan);
+      final tomorrow = DateTime(2026, 6, 3, 10).millisecondsSinceEpoch ~/ 1000;
+      final updated = await updateAutoWakePlanRearmed(
+        prefs,
+        tomorrow,
+        now: DateTime(2026, 6, 2, 7, 2),
+      );
+      expect(updated!.rearmedToDeadline, isFalse);
+      expect(readAutoWakeSpentNight(prefs), '2026-06-02');
+      final wake = resolveActiveWakeContext(
+        alarms: const [],
+        config: _config(),
+        plan: updated,
+        spentNightLabel: readAutoWakeSpentNight(prefs),
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 2, 7, 2),
+      );
+      expect(wake.targetArmAt, DateTime(2026, 6, 3, 10));
+    });
+
+    test('replacing the target before the deadline keeps recovery', () async {
+      final prefs = await SharedPreferences.getInstance();
+      final plan = AutoWakeActivePlan(
+        nightDayLabel: '2026-06-02',
+        onsetTsSec: DateTime(2026, 6, 1, 23).millisecondsSinceEpoch ~/ 1000,
+        trusted: true,
+        windowStartEpoch:
+            DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+        deadlineEpoch: DateTime(2026, 6, 2, 7).millisecondsSinceEpoch ~/ 1000,
+        emergencyEpoch: DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+        sleepNeedMin: 480,
+        sleepNeedIsEstimate: false,
+        armedRemoteId: 'BAND-A',
+        rearmedToDeadline: true,
+      );
+      await writeAutoWakeActivePlan(prefs, plan);
+      final updated = await updateAutoWakePlanRearmed(
+        prefs,
+        DateTime(2026, 6, 3, 10).millisecondsSinceEpoch ~/ 1000,
+        now: DateTime(2026, 6, 2, 6),
+      );
+      expect(updated!.rearmedToDeadline, isFalse);
+      expect(readAutoWakeSpentNight(prefs), isNull);
+    });
+
+    test('a never-armed passed deadline keeps today fallback selection',
+        () async {
+      final prefs = await SharedPreferences.getInstance();
+      final plan = AutoWakeActivePlan(
+        nightDayLabel: '2026-06-02',
+        onsetTsSec: DateTime(2026, 6, 1, 23).millisecondsSinceEpoch ~/ 1000,
+        trusted: true,
+        windowStartEpoch:
+            DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+        deadlineEpoch: DateTime(2026, 6, 2, 7).millisecondsSinceEpoch ~/ 1000,
+        emergencyEpoch: DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+        sleepNeedMin: 480,
+        sleepNeedIsEstimate: false,
+        armedRemoteId: 'BAND-A',
+      );
+      await writeAutoWakeActivePlan(prefs, plan);
+      final updated = await updateAutoWakePlanRearmed(
+        prefs,
+        plan.emergencyEpoch,
+        now: DateTime(2026, 6, 2, 7, 2),
+      );
+      expect(updated!.rearmedToDeadline, isFalse);
+      expect(readAutoWakeSpentNight(prefs), isNull);
+      final wake = resolveActiveWakeContext(
+        alarms: const [],
+        config: _config(),
+        plan: updated,
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 2, 7, 2),
+      );
+      expect(wake.source, WakeSource.autoEmergency);
+      expect(wake.targetArmAt, DateTime(2026, 6, 2, 10));
     });
   });
 
@@ -528,6 +627,61 @@ void main() {
         expect(readAutoWakeActivePlan(prefs), isNull);
       },
     );
+
+    test('post-guard backfill with only an untrusted onset keeps the plan',
+        () async {
+      final prefs = await SharedPreferences.getInstance();
+      await writeAutoWakeConfig(prefs, _config());
+      for (final day in ['2026-05-28', '2026-05-29', '2026-05-30']) {
+        await LocalDb.putMetricSeriesValue(day, 'rhr', 60);
+      }
+      // Awake 20:40–20:49, asleep from 20:50 through 22:20.
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 20, 40),
+        10,
+        perMinute: 60,
+        hr: 80,
+        dev: 0.09,
+      );
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 20, 50),
+        91,
+        perMinute: 60,
+        hr: 55,
+        dev: 0.01,
+        startCounter: 100000,
+      );
+      final initial = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 1, 21, 10),
+      );
+      expect(initial.plan, isNotNull);
+      expect(initial.plan!.onset, DateTime(2026, 6, 1, 20, 50));
+      expect(initial.plan!.trusted, isTrue);
+
+      // Backfill earlier sleep 20:00–20:19: the detector surfaces that
+      // earlier onset, but it is untrusted and must not clear the locked plan.
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 20, 0),
+        20,
+        perMinute: 60,
+        hr: 55,
+        dev: 0.01,
+        startCounter: 200000,
+      );
+      final later = await reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 1, 22, 30),
+      );
+      expect(later.plan, isNotNull);
+      expect(later.plan!.onset, DateTime(2026, 6, 1, 20, 50));
+      expect(later.planChanged, isFalse);
+    });
 
     test('a reset during observation skips the pending plan write', () async {
       final prefs = await SharedPreferences.getInstance();

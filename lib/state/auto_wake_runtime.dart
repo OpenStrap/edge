@@ -299,12 +299,13 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
     // Before the 90-minute guard the detector runs on whatever data exists.
     // After it, only re-evaluate when a late backfill actually supplied the
     // validation span; an empty/thin read must not erase a locked plan.
+    final bool beforeGuard;
     final bool canEvaluate;
     if (plan == null) {
+      beforeGuard = true;
       canEvaluate = true;
     } else {
-      final beforeGuard =
-          now.isBefore(plan.onset.add(kAutoWakeKeepPlanAfter));
+      beforeGuard = now.isBefore(plan.onset.add(kAutoWakeKeepPlanAfter));
       canEvaluate =
           beforeGuard || _falseOnsetSpanObserved(plan, observation);
     }
@@ -341,9 +342,13 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
       } else if (plan != null) {
         // False onset (got back up before 90 min) or the qualifying window is
         // gone: discard the plan so the caller puts the fallback back on the band.
-        await clearAutoWakeActivePlan(prefs);
-        plan = null;
-        planChanged = true;
+        // Past the guard, a backfill that only surfaces an untrusted onset
+        // does not disprove the locked trusted plan, so keep it.
+        if (beforeGuard || onset == null) {
+          await clearAutoWakeActivePlan(prefs);
+          plan = null;
+          planChanged = true;
+        }
       }
     }
   }
@@ -376,11 +381,24 @@ bool _falseOnsetSpanObserved(
 /// actually holds. Returns the updated stored plan (or null when none).
 Future<AutoWakeActivePlan?> updateAutoWakePlanRearmed(
   SharedPreferences prefs,
-  int? armedEpoch,
-) async {
+  int? armedEpoch, {
+  DateTime? now,
+}) async {
   final plan = readAutoWakeActivePlan(prefs);
   if (plan == null) return null;
   final rearmed = armedEpoch != null && plan.deadlineEpoch == armedEpoch;
+  // Replacing an armed deadline after it has already passed (e.g. the fire
+  // event was missed and the resolver moved on to tomorrow) must not clear the
+  // rearmed flag and re-open today's emergency fallback. Persist the old
+  // morning as spent first; before the deadline keep recovery behaviour intact.
+  if (!rearmed &&
+      plan.rearmedToDeadline &&
+      !plan.deadline.isAfter(now ?? DateTime.now())) {
+    final current = readAutoWakeSpentNight(prefs);
+    if (current == null || current.compareTo(plan.nightDayLabel) < 0) {
+      await prefs.setString(kAutoWakeSpentNightKey, plan.nightDayLabel);
+    }
+  }
   if (plan.rearmedToDeadline == rearmed) return plan;
   final updated = plan.copyWith(rearmedToDeadline: rearmed);
   await writeAutoWakeActivePlan(prefs, updated);

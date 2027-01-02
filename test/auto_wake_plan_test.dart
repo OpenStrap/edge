@@ -82,6 +82,12 @@ void main() {
         expect(extra.weekdaysMask, 0x7F);
       },
     );
+
+    test('unsupported serialized version is discarded', () {
+      final future = _config().copyWith(version: 99);
+      expect(AutoWakeConfig.tryParse(future.encode()), isNull);
+      expect(AutoWakeConfig.fromJson(future.toJson()).isEffective, isFalse);
+    });
   });
 
   group('sleep need and personal RHR', () {
@@ -361,6 +367,10 @@ void main() {
       expect(AutoWakeActivePlan.tryFromJson(badOwner), isNull);
       final badTrusted = plan.toJson()..['trusted'] = 'yes';
       expect(AutoWakeActivePlan.tryFromJson(badTrusted), isNull);
+      expect(
+        AutoWakeActivePlan.tryParse(plan.copyWith(version: 99).encode()),
+        isNull,
+      );
     });
 
     test('sameWindowAs ignores only the rearm bookkeeping flag', () {

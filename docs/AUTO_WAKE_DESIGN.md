@@ -220,7 +220,7 @@ class ActiveWakeContext {
 
 Uses existing tokens only (`P.of(c)`, `C.*`, `F.*`, `S.*`, `R.*`, `Surface`, `Section`, `SetRow`, `Pill`, `StatusCard`, `BigButton`, `Motion`). All copy lives in `lib/l10n/app_*.arb`.
 
-1. **Entry point (off by default):** Compact `Surface` card below Alarms with `SetRow` (*"Auto Wake"* — *"Off · Wake after your sleep need instead of a fixed time"*). When enabled, summarises active days, max sleep, emergency fallback and the sleep-need readout (`"Sleep need: 7 h 45 min"` or `"8 h 00 min estimate"`).
+1. **Entry point (off by default):** Compact `Surface` card below Alarms with `SetRow` (*"Auto Wake"* — *"Off · Wake based on your sleep need instead of a fixed time"*). When enabled, summarises active days, max sleep, emergency fallback and the sleep-need readout (`"Sleep need: 7 h 45 min"` or `"8 h 00 min estimate"`).
 2. **Setup / Editor Bottom Sheet (matching `_AlarmEditorSheet`):**
    - Weekday chips (Mon–Sun) — required.
    - **Emergency fallback time** picker — required (starts unset `"Choose time"`).
