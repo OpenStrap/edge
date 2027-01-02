@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'coach_chatgpt.dart';
+import 'coach_gemini.dart';
 
 /// The origin (`scheme://host[:port]`) [url] resolves to, or the trimmed
 /// string itself when it doesn't parse as an http(s) URI with a host.
@@ -33,7 +34,10 @@ enum CoachApi {
 
   /// Anthropic's native Messages API: Anthropic itself, and gateways that
   /// serve Claude only on `/messages`.
-  messages('messages');
+  messages('messages'),
+
+  /// Google's native Gemini API (`generateContent`) on Google AI Studio.
+  gemini('generateContent');
 
   const CoachApi(this.endpoint);
   final String endpoint;
@@ -41,9 +45,13 @@ enum CoachApi {
   /// Also migrates settings saved before an API choice existed.
   static CoachApi defaultFor(String baseUrl) {
     final base = baseUrl.trim().isEmpty ? CoachConfig.defaultBaseUrl : baseUrl;
-    return coachEndpointOrigin(base) == 'https://api.openai.com'
-        ? responses
-        : chatCompletions;
+    final origin = coachEndpointOrigin(base);
+    if (origin == 'https://api.openai.com') return responses;
+    if (origin == 'https://generativelanguage.googleapis.com' &&
+        !CoachGemini.isOpenAiCompatPath(base)) {
+      return gemini;
+    }
+    return chatCompletions;
   }
 }
 
@@ -367,6 +375,7 @@ class CoachConfig extends ChangeNotifier {
       'responses' => CoachApi.responses,
       'chatCompletions' => CoachApi.chatCompletions,
       'messages' => CoachApi.messages,
+      'gemini' => CoachApi.gemini,
       _ => CoachApi.defaultFor(_baseUrl),
     };
     _model = prefs.getString(_kModel) ?? '';

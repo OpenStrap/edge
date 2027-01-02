@@ -1131,6 +1131,7 @@ List<_Preset> _presets(BuildContext c) {
     _Preset('LM Studio', local, 'http://localhost:1234/v1', local: true),
     _Preset('OpenAI', 'api.openai.com', 'https://api.openai.com/v1'),
     _Preset('Anthropic', 'api.anthropic.com', 'https://api.anthropic.com/v1'),
+    _Preset('Google Gemini', 'generativelanguage.googleapis.com', 'https://generativelanguage.googleapis.com/v1beta'),
     _Preset('OpenRouter', 'openrouter.ai', 'https://openrouter.ai/api/v1'),
   ];
 }
@@ -1961,6 +1962,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                       value: CoachApi.messages,
                                       child: Text('Messages (Anthropic)'),
                                     ),
+                                    DropdownMenuItem(
+                                      value: CoachApi.gemini,
+                                      child: Text('Gemini (Google AI)'),
+                                    ),
                                   ],
                                   onChanged: (api) {
                                     if (api == null || api == _api) return;
@@ -1998,7 +2003,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                         label: _isLocal
                             ? (l?.coachApiKeyLocalLabel ?? 'API key (not needed locally)')
                             : (l?.coachApiKeyLabel ?? 'API key'),
-                        hint: 'sk-…',
+                        hint: _api == CoachApi.gemini ? 'AIza…' : 'sk-…',
                       ),
                       if (coachEndpointOrigin(_base.text.trim()) == 'https://openrouter.ai') ...[
                         const SizedBox(height: S.x3),

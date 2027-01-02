@@ -57,6 +57,7 @@ Future<void> _chooseApi(WidgetTester tester, CoachApi api) async {
       CoachApi.responses => 'Responses',
       CoachApi.chatCompletions => 'Chat Completions',
       CoachApi.messages => 'Messages (Anthropic)',
+      CoachApi.gemini => 'Gemini (Google AI)',
     }).last,
   );
   await tester.pumpAndSettle();
@@ -129,6 +130,7 @@ void main() {
       'LM Studio': CoachApi.chatCompletions,
       'OpenAI': CoachApi.responses,
       'Anthropic': CoachApi.chatCompletions,
+      'Google Gemini': CoachApi.gemini,
       'OpenRouter': CoachApi.chatCompletions,
     }.entries) {
       await _chooseApi(
