@@ -1323,6 +1323,23 @@ void main() {
     }
   });
 
+  test('a clock set with a reading after it is not the one a ring writes as '
+      'it starts, however soon the start comes', () async {
+    const t0 = 1782043215;
+    final (events, _) = await _drive(
+        _adapter(),
+        ring({
+          0: [
+            _event(kOuraEvtTimeSync, 1000, _syncBody(t0)),
+            _event(kOuraEvtTempPeriod, 1100, temp),
+            _event(kOuraEvtRingStart, 1200, const [4, 0, 0, 0, 0x00]),
+            _event(kOuraEvtTempPeriod, 1250, temp),
+            _summary(4, 0),
+          ],
+        }));
+    expect(secondsOf(events), [t0 + 10]);
+  });
+
   test('a refused clock set just before a ring start still dates what was '
       'read before it', () async {
     const t0 = 1782043215;
@@ -1363,18 +1380,6 @@ void main() {
         }));
     expect(secondsOf(events), [t0 + 90]);
   });
-
-  // Ring batches by the cursor they are asked from, then replays.
-  List<List<int>> Function(int, List<int>) ring(
-          Map<int, List<List<int>>> batches) =>
-      (i, v) {
-        if (v.first == 0x2f && v[2] == 0x2b) return [_nonceReply];
-        if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
-        if (v.first != 0x10) return const [];
-        final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
-        return batches[cursor] ?? [_summary(0, 0)];
-      };
-  final temp = _hex('6c0d');
 
   test('a record with an impossible time is archived and moves nothing',
       () async {

@@ -201,6 +201,18 @@ class OuraAdapter extends BandAdapter {
   /// was read before the ring went off.
   ((int, int)?, bool, int?)? _beforeSync;
 
+  /// The records that hold a measurement. Others (debug text, state) may be
+  /// written while the ring starts, so they say nothing about [_beforeSync].
+  static const Set<int> _readingTags = {
+    kOuraEvtTemp,
+    kOuraEvtTempPeriod,
+    kOuraEvtHrv,
+    kOuraEvtAohr,
+    kOuraEvtSpo2,
+    kOuraEvtIbiAmplitude,
+    kOuraEvtGreenIbiQuality,
+  };
+
   /// How long before its start record a ring writes that `time_sync`, at most:
   /// one tick on a Gen 3 ring.
   static const int _kBootSyncDs = 600;
@@ -778,6 +790,11 @@ class OuraAdapter extends BandAdapter {
           yield const BandNote('oura_anchor', null);
         }
         continue;
+      }
+      // A reading after the last `time_sync` means the ring went on running:
+      // that record is not the one a ring writes as it starts.
+      if (a != null && e.tsDs > a.$1 && _readingTags.contains(e.tag)) {
+        _beforeSync = null;
       }
       switch (e.tag) {
         case kOuraEvtTimeSync:
