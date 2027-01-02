@@ -70,6 +70,12 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (battery != null) {
     return l.notifLowBatteryBody(int.parse(battery[1]!));
   }
+  final wearable =
+      RegExp(r'^(.+) is at (\d+)%\. Charge it soon\.$').firstMatch(text);
+  if (wearable != null) {
+    return l.notifWearableLowBatteryBody(
+        wearable[1]!, int.parse(wearable[2]!));
+  }
   // BatteryForecaster.describe. The clock is already formatted for display
   // (12/24-hour, the locale's AM/PM), so it passes through as text; the rate
   // is re-formatted so de/fr/es/ru get their own decimal separator.
@@ -567,6 +573,10 @@ String localizedText(AppLocalizations? l, String text) {
     "HR recovery" => l.supplementHRRecovery1b0d16,
     "HRV" => l.workoutHrvLabel,
     "HRV stability" => l.supplementHRVStabilitydfdddc,
+    "White blood cells" => l.healthMarkerWbc,
+    "Lymphocytes" => l.healthMarkerLymphocytes,
+    "Alkaline phosphatase" => l.healthMarkerAlp,
+    "Albumin" => l.healthMarkerAlbumin,
     "Haematocrit" => l.supplementHaematocrit2a11fb,
     "Haemoglobin" => l.supplementHaemoglobinc80789,
     "Hard minutes" => l.supplementHardMinutes9feee8,

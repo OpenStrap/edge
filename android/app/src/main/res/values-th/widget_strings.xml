@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">ล่าสุดที่ทราบ</string>
     <string name="widget_nodata_title">ไม่มีข้อมูลล่าสุด</string>
     <string name="widget_nodata_body">เปิด OpenStrap แล้วซิงค์สายรัดของคุณ</string>
+    <string name="tracking_notification_text">กำลังซิงค์สายรัดของคุณ</string>
+    <string name="tracking_channel_description">ซิงค์สายรัดของคุณในเบื้องหลัง</string>
 </resources>

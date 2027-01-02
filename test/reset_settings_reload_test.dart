@@ -16,6 +16,7 @@ void main() {
     expect(clear, greaterThan(0));
     expect(bump, greaterThan(clear));
     expect(body, contains('_alarms = const []'));
+    expect(body, contains('sleepStagesV2Enabled = false'));
     expect(body.indexOf('notificationRelay.reloadFromPrefs()'),
         greaterThan(clear));
     // The water buzz re-arms from memory, so it reads the cleared switch too.

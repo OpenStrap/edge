@@ -22,4 +22,6 @@
     <string name="widget_battery_last_known">último valor conhecido</string>
     <string name="widget_nodata_title">Nenhum dado recente</string>
     <string name="widget_nodata_body">Abra o OpenStrap e sincronize sua pulseira.</string>
+    <string name="tracking_notification_text">Mantendo sua pulseira sincronizada</string>
+    <string name="tracking_channel_description">Mantém sua pulseira sincronizada em segundo plano</string>
 </resources>

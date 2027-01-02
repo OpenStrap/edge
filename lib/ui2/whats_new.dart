@@ -74,6 +74,9 @@ Future<void> maybeShowWhatsNew(BuildContext context,
   // Shell gone while the version resolved: leave the marker alone so the sheet
   // can still show next launch.
   if (!context.mounted) return;
+  // A nightly (0.15.0-20270101.g7f96f37) has no notes. Recording it would show
+  // the release's notes again to someone who goes back to that release.
+  if (current.contains('-')) return;
   final seen = Prefs.getString(Prefs.whatsNewSeenVersion, '');
   final show = whatsNewToShow(
     seen: seen,

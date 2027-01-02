@@ -413,6 +413,7 @@ Future<({File zip, Map<String, Object?> meta})> _collectReport(
   } catch (_) {}
   final state = <String, Object?>{
     'syncStatus': app.status,
+    'sleepStagesV2': app.sleepStagesV2Enabled,
     'syncingNow': app.syncingNow,
     'busy': app.busy,
     'lastDataAt': _iso(app.lastDataAt),
