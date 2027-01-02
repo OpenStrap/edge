@@ -1054,7 +1054,7 @@
   "@devicePickerBlurbBand": {
     "description": "Category row subtitle for the WHOOP band."
   },
-  "devicePickerBlurbRing": "แหวน Oura ไม่ต้องสมัครสมาชิก Oura",
+  "devicePickerBlurbRing": "แหวน Oura ไม่ต้องสมัครสมาชิก Oura ทดลอง",
   "@devicePickerBlurbRing": {
     "description": "Category row subtitle for the Oura ring."
   },
@@ -15371,6 +15371,9 @@
     "description": "Reset help for WHOOP 5.0 / MG, step 3."
   },
   "pairResetWhoop5Step4": "กลับมาที่นี่แล้วลองอีกครั้ง",
+  "pairResetOuraStep1": "ชาร์จแหวนสักครู่ เปิดแอป Oura แล้วปล่อยให้ซิงค์จนเสร็จ",
+  "pairResetOuraStep2": "ในแอป Oura แตะเมนู (มุมบนซ้าย) จากนั้น My Devices แล้วเลือก Factory reset",
+  "pairResetOuraStep3": "ในการตั้งค่า Bluetooth ของโทรศัพท์ ให้ลบ Oura Ring แล้วจับคู่ที่นี่",
   "@pairResetWhoop5Step4": {
     "description": "Reset help for WHOOP 5.0 / MG, step 4."
   },
@@ -17231,6 +17234,7 @@
   "pairErrStrapNoAnswer": "สายรัดไม่ตอบสนอง ให้อยู่ใกล้ๆ แล้วลองอีกครั้ง",
   "pairErrBluetoothBusy": "มีเซ็นเซอร์อื่นกำลังใช้ Bluetooth ของโทรศัพท์นี้ ลองจับคู่อีกครั้งในอีกสักครู่",
   "pairErrRingConnect": "เชื่อมต่อแหวนไม่ได้",
+  "pairErrRingBond": "โทรศัพท์จับคู่กับแหวนไม่สำเร็จ โปรดยอมรับคำขอจับคู่ Bluetooth บนโทรศัพท์แล้วลองอีกครั้ง",
   "pairErrRingService": "อุปกรณ์นี้ไม่มีบริการแหวนที่แอปนี้ใช้",
   "pairErrWrongDevice": "อุปกรณ์ตอบสนอง แต่ไม่ใช่ {label} ไม่มีการบันทึกใดๆ",
   "pairErrNoPpi": "เซ็นเซอร์ Polar นี้ไม่ส่ง PPI ผ่าน PMD ให้จับคู่เป็น {label} แทน ไม่มีการบันทึกใดๆ",

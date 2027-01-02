@@ -18,7 +18,7 @@ import '../substrate.dart';
 import '../vendor_sleep.dart';
 import 'canonical.dart';
 import 'garmin_inputs.dart';
-import 'oura_inputs.dart' show kRrRingMethod, nightBeatOwner;
+import 'oura_inputs.dart' show kOuraFamily, kRrRingMethod, nightBeatOwner;
 
 /// The wearables that can bank raw seconds of their own.
 const Set<String> kRawFamilies = {
@@ -26,6 +26,12 @@ const Set<String> kRawFamilies = {
   kHelioFamily,
   kGarminFamily,
 };
+
+/// Wearables whose beats arrive in different records than their heart rate, so
+/// an HR-only second must leave that second's beats in place: they were banked
+/// by a separate event (Oura's green-IBI beats vs its AOHR readings), not by
+/// the HR sample, and a whole-second clear would drop a committed batch's beats.
+const Set<String> kSeparateBeatFamilies = {kOuraFamily};
 
 /// The night's accel must cover this much, and at least half of those seconds
 /// must carry a heart rate: the stager reads both.

@@ -356,6 +356,13 @@ class OuraAdapter extends BandAdapter {
       // never a substitute for having none), so every reading this session
       // sees is held in `_held` and stamped only if a stored anchor from an
       // earlier session covers it.
+      // 0x3f is the single-frame mask: the ring sends one <=20-byte frame per
+      // notification, which is exactly what this callback's `parseOuraFrame`
+      // reads. Masks that set the top bits (seen: 0xff) make the ring bundle
+      // several frames into one notification, and this single-frame read would
+      // keep only the first and silently drop the rest. Bundling is a worthwhile
+      // speed-up (it needs `parseOuraFrames` here and in `_buildArchiveRow`), but
+      // it is a separate change, not a side effect of a wider mask.
       if (!await link.write(kOuraCommandChar, ouraCmdSetNotifyFlags(0x3f))) {
         link.log('oura: notify-flag write refused; ending the drain.');
         // The user-facing category: the link took the write refusal. A
@@ -836,14 +843,16 @@ class OuraAdapter extends BandAdapter {
                 rmssd.reduce((a, b) => a + b) / rmssd.length, 'ms'));
           }
         case kOuraEvtAohr:
-          // A burst of readings seconds apart: one heart rate, their mean.
-          final xs = [
-            for (final (bpm, _) in decodeAohr(e) ?? const <(int, int)>[])
-              if (_plausibleBpm(bpm)) bpm,
-          ];
-          if (xs.isNotEmpty) {
-            _heldHr.add(
-                (e.tsDs, (xs.reduce((a, b) => a + b) / xs.length).round()));
+          // A burst of readings 1920 ms apart, the last ending at the event.
+          // Each is stamped at its OWN time (event minus `msBeforeEvent`), not
+          // all at the event: stamping the mean at event time put every sample
+          // of a burst up to ~count*1.92 s late. `tsDs` is deciseconds, so the
+          // millisecond offset is divided by 100 and rounded (<=50 ms/sample).
+          for (final (msBefore, bpm, _)
+              in decodeAohrTimed(e) ?? const <(int, int, int)>[]) {
+            if (_plausibleBpm(bpm)) {
+              _heldHr.add((e.tsDs - (msBefore / 100).round(), bpm));
+            }
           }
         case kOuraEvtSpo2:
           final xs = decodeSpo2(e);

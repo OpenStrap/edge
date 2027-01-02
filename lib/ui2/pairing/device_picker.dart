@@ -991,7 +991,7 @@ String deviceCategoryBlurb(AppLocalizations? l, BandEntry e) {
       'gen4' || 'gen5' => l?.devicePickerBlurbBand ??
           'The strap this app is built around. WHOOP 4 or 5.',
       'oura' => l?.devicePickerBlurbRing ??
-          'An Oura ring. No Oura subscription needed.',
+          'An Oura ring. No Oura subscription needed. Experimental.',
       'polar_pmd' => l?.devicePickerBlurbPolarPmd ??
           'A Polar Verity Sense or OH1. Beat timing measured optically, '
               'streamed during a workout, same as a chest strap.',

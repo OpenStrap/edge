@@ -46,6 +46,9 @@ String pairErrorText(AppLocalizations? l, String error) {
     'Could not connect to that ring.' => l.pairErrRingConnect,
     'That device does not expose the ring service this app speaks.' =>
       l.pairErrRingService,
+    'The phone could not pair with the ring. Accept the Bluetooth pairing '
+            'request on the phone and try again.' =>
+      l.pairErrRingBond,
     _ => null,
   };
   if (fixed != null) return fixed;

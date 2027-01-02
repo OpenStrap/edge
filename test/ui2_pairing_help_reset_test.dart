@@ -254,14 +254,13 @@ void main() {
       expect(find.byKey(const ValueKey('pairing-mode-link-gen5')), findsNothing);
     });
 
-    testWidgets('unverified (Oura): the general steps and the maker page, no badge', (t) async {
-      final links = _Links();
-      await section(t, kOura, links: links);
+    testWidgets('specific (Oura): its own steps, no orange note, no maker link', (t) async {
+      await section(t, kOura);
       expect(find.text('Not confirmed yet'), findsNothing);
+      expect(find.byKey(const ValueKey('pairing-mode-step-oura-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('pairing-mode-step-oura-3')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('pairing-mode-link-oura')));
-      await t.pumpAndSettle();
-      expect(links.opened, [kOura.resetSteps!.officialUrl]);
+      expect(find.textContaining('Factory reset'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pairing-mode-link-oura')), findsNothing);
     });
 
     testWidgets('no official site (a generic strap): one line, no steps, no link', (t) async {

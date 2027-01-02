@@ -1910,7 +1910,8 @@ void main() {
             // Two 5-minute pairs, the second ending at the event; a zero
             // RMSSD is no reading.
             _event(kOuraEvtHrv, 7000, [52, 40, 54, 0]),
-            // A burst: one HR, the mean; a zero bpm is no reading.
+            // A burst: each reading stamped at its own time; a zero bpm is
+            // no reading.
             _event(kOuraEvtAohr, 8000, [1, 0, 3, 70, 1, 0, 0, 74, 1]),
             _event(kOuraEvtSpo2, 9000, [0, 96, 98, 0xff]),
             _event(kOuraEvtSpo2, 9010, [0, 97, 40]),
@@ -1926,7 +1927,10 @@ void main() {
     expect({for (final s in samples) if (s.hr != null) s.tsEpoch: s.hr}, {
       1782043215 + 600 - 300: 52,
       1782043215 + 600: 54,
-      1782043215 + 700: 72,
+      // The AOHR burst: 70 stamped 3.8 s before the event, 74 at it; the
+      // middle zero bpm is dropped. (Was one averaged 72 at the event.)
+      1782043215 + 696: 70,
+      1782043215 + 700: 74,
     });
     final beat = samples.singleWhere((s) => s.rrMs.isNotEmpty);
     expect(beat.rrMs, List.filled(5, 1000),

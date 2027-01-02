@@ -29,7 +29,8 @@ Future<void> _openBand(WidgetTester t, BandEntry entry) async {
 void _expectKeyBeforeReset(WidgetTester t) {
   final guidance = find.text(_ouraKey);
   expect(guidance, findsOneWidget);
-  final reset = find.text('Open the maker’s app and remove this device from it.');
+  final reset = find.text(
+      'Charge the ring for a minute, open the Oura app, and let it finish syncing.');
   expect(reset, findsOneWidget, reason: 'new-key reset path stays available');
   expect(t.getTopLeft(guidance).dy, lessThan(t.getTopLeft(reset).dy));
 }

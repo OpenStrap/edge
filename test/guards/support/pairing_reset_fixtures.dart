@@ -65,7 +65,6 @@ const Set<String> kResearchGapIds = <String>{'ble_hrs'};
 const Set<String> kPairingFollowUp = <String>{
   'gen4',
   'ble_hrs',
-  'oura',
   'polar_loop',
   'polar_pmd',
   'coros',

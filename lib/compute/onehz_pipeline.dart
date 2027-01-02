@@ -357,6 +357,9 @@ class DayBundleInput {
   // ── DAY span (wake → next wake) 1 Hz substrate ────────────────────────────
   final List<int> dayTsSec;
   final List<int> dayHr; // 0 = off-skin
+  /// [dayHr] with only what the device read, 0 where its beats filled a gap.
+  /// Null when it read all of it. Strain, zones and calories rest on this one.
+  final List<int>? dayHrRead;
   // Day-span RR (beat-end epoch ms + interval ms) for the 24/7 irregular-rhythm
   // screen. Sparse (0–4 beats/s); empty when no RR was captured.
   final List<double> dayRrTsMs;
@@ -492,6 +495,7 @@ class DayBundleInput {
     required this.date,
     required this.dayTsSec,
     required this.dayHr,
+    this.dayHrRead,
     this.dayRrTsMs = const [],
     this.dayRrMs = const [],
     required this.sleepTsSec,
@@ -535,6 +539,7 @@ class DayBundleInput {
     'step_spans': stepSpans,
     'day_ts': dayTsSec,
     'day_hr': dayHr,
+    if (dayHrRead != null) 'day_hr_read': dayHrRead,
     'day_rr_ts_ms': dayRrTsMs,
     'day_rr_ms': dayRrMs,
     'sleep_ts': sleepTsSec,
@@ -595,6 +600,7 @@ class DayBundleInput {
       date: m['date'] as String,
       dayTsSec: ints('day_ts'),
       dayHr: ints('day_hr'),
+      dayHrRead: m['day_hr_read'] == null ? null : ints('day_hr_read'),
       dayRrTsMs: dbls('day_rr_ts_ms'),
       dayRrMs: dbls('day_rr_ms'),
       sleepTsSec: ints('sleep_ts'),
@@ -717,6 +723,7 @@ class DayBundleInput {
     date: date,
     dayTsSec: dayTsSec,
     dayHr: dayHr,
+    dayHrRead: dayHrRead,
     dayRrTsMs: dayRrTsMs,
     dayRrMs: dayRrMs,
     sleepTsSec: sleepTsSec,
@@ -2482,7 +2489,8 @@ class _WakeMinuteHr {
 
 List<_WakeMinuteHr> _perMinuteWakeSeries(DayBundleInput d) {
   final w = wakeMinuteHr(d.dayTsSec, d.dayHr, d.deviceFamily,
-      d.sleepOnsetSec, d.sleepOffsetSec, d.tonightSleepOnsetSec);
+      d.sleepOnsetSec, d.sleepOffsetSec, d.tonightSleepOnsetSec,
+      read: d.dayHrRead);
   return [
     for (var i = 0; i < w.keys.length; i++)
       _WakeMinuteHr(w.keys[i] * 60, w.hr[i])
@@ -2491,15 +2499,27 @@ List<_WakeMinuteHr> _perMinuteWakeSeries(DayBundleInput d) {
 
 /// Per-minute mean of valid HR over the wake span, with the bucket keys
 /// (epoch-seconds ~/ 60). One rule for the bundle's wake series and the
-/// engine's wake-day features.
+/// engine's wake-day features. With [read] ([DayBundleInput.dayHrRead]) only
+/// those readings count, and none do when beats filled most of the wake span:
+/// the few left would price a whole day off its odd minutes.
 ({List<int> keys, List<double> hr}) wakeMinuteHr(
   List<int> tsSec,
   List<int> hr,
   String? deviceFamily,
   int sleepOnsetSec,
   int sleepOffsetSec,
-  int tonightSleepOnsetSec,
-) {
+  int tonightSleepOnsetSec, {
+  List<int>? read,
+}) {
+  if (read != null) {
+    final all = wakeMinuteHr(tsSec, hr, deviceFamily, sleepOnsetSec,
+        sleepOffsetSec, tonightSleepOnsetSec);
+    final own = wakeMinuteHr(tsSec, read, deviceFamily, sleepOnsetSec,
+        sleepOffsetSec, tonightSleepOnsetSec);
+    return own.keys.length * 2 < all.keys.length
+        ? (keys: const [], hr: const [])
+        : own;
+  }
   bool asleep(int t) =>
       (t >= sleepOnsetSec && t < sleepOffsetSec) ||
       (tonightSleepOnsetSec > 0 && t >= tonightSleepOnsetSec);

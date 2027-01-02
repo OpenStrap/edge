@@ -74,7 +74,8 @@ import 'inputs/garmin_inputs.dart'
         kOneHzRunGapSec,
         kWearableFamilies,
         methodFamily;
-import 'inputs/oura_inputs.dart' show kOuraFamily, ouraStrapOwnsNight;
+import 'inputs/oura_inputs.dart' 
+    show kOuraFamily, ouraReadHr, ouraStrapOwnsNight;
 import 'inputs/raw_inputs.dart' show rawNightBlock;
 import 'inputs/ultrahuman_inputs.dart' show ultrahumanDayBlock;
 import 'hr_max.dart'
@@ -2178,7 +2179,13 @@ import 'vendor_sleep.dart';
 // night open because the band called part of it still (analytics#174), so some
 // detected nights end earlier, and an awakening over 90 min inside a typed or
 // confirmed night is wake (analytics#177). Nights with neither keep their numbers.
-const int kAlgoVersion = 168;
+// 168 → 169: an Oura ring's day. A 5-minute bucket with beats and no heart
+// rate reading takes one from its beats, and a burst of readings counts as one,
+// so day HR, wear time and circadian derive. Strain and calories rest on the
+// ring's own readings, and stay absent when beats filled most of the waking
+// day. The night the ring staged is served as its sleep window. No other device's output moves, so
+// on the freeze fixtures only the version stamp moves.
+const int kAlgoVersion = 169;
 
 /// First algo version whose gen4 skin temp comes from u16@72. Older gen4 (or
 /// unstamped) days hold u16@68 counts and stay out of baselines and records.
@@ -2521,7 +2528,10 @@ const String kAnalyticsPin = 'cefa1d54bbdc3d70ac1db2dcff2e2ed5efcb68bd';
 // and a faster Zepp OS key exchange with the same keys. NO kAlgoVersion bump:
 // both act when a file is read, so what a sync stored stays as it is, and
 // nothing a WHOOP record goes through changed.
-const String kProtocolPin = '3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8';
+// REPIN @ 71f8cb1: protocol #145, the Oura decoders (timed aohr, sleep-temp /
+// sleep-period / bedtime) on top of the same tree. Oura-only; the 169 bump
+// above covers the day-HR/strain change that reads them.
+const String kProtocolPin = '71f8cb1b07585975e74f14aacf6d0bfe656e2983';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see
@@ -7869,6 +7879,7 @@ class DerivationEngine {
       date: day.date,
       dayTsSec: daySub.tsSec,
       dayHr: daySub.hr,
+      dayHrRead: ouraReadHr(daySub),
       stepSpans: stepSpans,
       dayRrTsMs: daySub.rrTsMs,
       dayRrMs: daySub.rrMs,
@@ -10545,7 +10556,7 @@ class DerivationEngine {
     int tonightSleepOnsetSec = 0,
   }) =>
       wakeMinuteHr(s.tsSec, s.hr, s.deviceFamily, sleepOnsetSec,
-          sleepOffsetSec, tonightSleepOnsetSec);
+          sleepOffsetSec, tonightSleepOnsetSec, read: ouraReadHr(s));
 
   /// Test seam for [_perMinuteMeanWake] on a day with no sleep in it.
   @visibleForTesting

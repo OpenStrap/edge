@@ -1383,7 +1383,7 @@
   "@devicePickerBlurbBand": {
     "description": "Category row subtitle for the WHOOP band."
   },
-  "devicePickerBlurbRing": "An Oura ring. No Oura subscription needed.",
+  "devicePickerBlurbRing": "An Oura ring. No Oura subscription needed. Experimental.",
   "@devicePickerBlurbRing": {
     "description": "Category row subtitle for the Oura ring."
   },
@@ -16273,6 +16273,18 @@
   "@pairResetWhoop5Step4": {
     "description": "Reset help for WHOOP 5.0 / MG, step 4."
   },
+  "pairResetOuraStep1": "Charge the ring for a minute, open the Oura app, and let it finish syncing.",
+  "@pairResetOuraStep1": {
+    "description": "Reset help for the Oura ring, step 1: sync before reset."
+  },
+  "pairResetOuraStep2": "In the Oura app, tap the menu (top-left), then My Devices, then Factory reset.",
+  "@pairResetOuraStep2": {
+    "description": "Reset help for the Oura ring, step 2: the factory-reset path."
+  },
+  "pairResetOuraStep3": "In your phone’s Bluetooth settings, remove the Oura Ring. Then pair it here.",
+  "@pairResetOuraStep3": {
+    "description": "Reset help for the Oura ring, step 3: forget the old Bluetooth pairing."
+  },
   "pairResetGenericStep1": "Open the maker’s app and remove this device from it.",
   "@pairResetGenericStep1": {
     "description": "General reset help for a device, step 1."
@@ -19896,6 +19908,10 @@
   "pairErrStrapNoAnswer": "The strap didn’t answer. Make sure it’s close by and try again.",
   "pairErrBluetoothBusy": "Another sensor is using this phone’s Bluetooth right now. Try pairing again in a moment.",
   "pairErrRingConnect": "Could not connect to that ring.",
+  "pairErrRingBond": "The phone could not pair with the ring. Accept the Bluetooth pairing request on the phone and try again.",
+  "@pairErrRingBond": {
+    "description": "Pairing error shown when the Android system bond with the ring was declined or failed."
+  },
   "pairErrRingService": "That device does not expose the ring service this app speaks.",
   "pairErrWrongDevice": "That device answered, but it is not a {label}. Nothing was saved.",
   "@pairErrWrongDevice": {"placeholders": {"label": {"type": "String"}}},

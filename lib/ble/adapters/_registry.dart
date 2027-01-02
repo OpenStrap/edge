@@ -883,7 +883,11 @@ const BandEntry kOura = BandEntry.notify(
   id: 'oura',
   role: DeviceRole.band,
   kind: DeviceKind.ring,
-  resetSteps: ResetSteps.unverified(
+  resetSteps: ResetSteps.specific(<String>[
+    'pairResetOuraStep1',
+    'pairResetOuraStep2',
+    'pairResetOuraStep3',
+  ],
     officialUrl:
         'https://support.ouraring.com/hc/en-us/articles/360025446854-Factory-Reset-an-Oura-Product',
   ),
