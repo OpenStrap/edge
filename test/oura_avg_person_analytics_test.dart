@@ -1,12 +1,12 @@
 // An average healthy 35-year-old on an Oura ring, minted as ring records,
 // synced through the real adapter and derived by the real engine. Prints what
 // comes out, and holds the day to it: heart rate all day (from beats where
-// there is no reading), the ring's own sleep window, strain, calories and
-// circadian rhythm served.
+// there is no reading), the ring's own sleep window and circadian rhythm
+// served; strain and calories off its readings, and absent without them.
 //
-// DAYS=n (default 7). AOHR=1 (default): daytime HR arrives as 0x86 bursts.
-// AOHR=0: daytime arrives only as 0x80 green-IBI bursts, which open_oura
-// says is what DAYTIME_HR emits. Synthetic (rule R6): not a real ring.
+// DAYS=n (default 7). Run twice: with daytime HR as 0x86 bursts, and with only
+// 0x80 beats by day, as a Gen 3 ring sent it. Synthetic (rule R6): not a real
+// ring.
 // ignore_for_file: avoid_print
 import 'dart:convert';
 import 'dart:io';
@@ -25,7 +25,6 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'support/fake_oura_ring.dart';
 
 final int _n = int.parse(Platform.environment['DAYS'] ?? '7');
-final bool _aohr = (Platform.environment['AOHR'] ?? '1') == '1';
 const _ringId = 'oura-avg';
 const _key = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 const _profile = Profile(ageYears: 35, weightKg: 72, heightCm: 174, sex: 'm');
@@ -41,11 +40,18 @@ const List<(int, int)> _night = [
 ];
 
 void main() {
-  test('average person on an Oura ring', () async {
+  for (final aohr in [true, false]) {
+    test('average person on an Oura ring, daytime ${aohr ? 'readings' : 'beats only'}',
+        () => _run(aohr),
+        timeout: const Timeout(Duration(minutes: 9)));
+  }
+}
+
+Future<void> _run(bool aohr) async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     await LocalDb.close();
-    LocalDb.dbName = 'oura_avg_person.db';
+    LocalDb.dbName = 'oura_avg_person_$aohr.db';
     final dir = await databaseFactory.getDatabasesPath();
     await databaseFactory.deleteDatabase(p.join(dir, LocalDb.dbName));
 
@@ -148,7 +154,7 @@ void main() {
           ev(t + i ~/ 2, (ds) => FakeOuraRing.greenIbi(ds, seven));
         }
         sentBeats += 14;
-        if (_aohr) {
+        if (aohr) {
           ev(t + 20, (ds) => FakeOuraRing.aohr(ds,
               beats: [for (var i = 0; i < 5; i++) (bpm.round(), 1)]));
         }
@@ -192,7 +198,7 @@ void main() {
     final hrRows =
         await one('SELECT COUNT(*) FROM decoded_onehz WHERE hr > 0');
     final rrRows = await one('SELECT COUNT(*) FROM decoded_rr');
-    print('AOHR=$_aohr days=$_n events=${events.length} '
+    print('AOHR=$aohr days=$_n events=${events.length} '
         'hrRows=$hrRows beats sent=$sentBeats stored=$rrRows '
         'truthRmssd=${math.sqrt(sleepBeatSq / sleepBeatN).toStringAsFixed(1)}');
     expect(hrRows as int, greaterThan(50 * _n));
@@ -235,13 +241,23 @@ void main() {
         (strain[workout] ??= []).add(cells['strain']!['value'] as num);
       }
       if (id == last) {
-        for (final row in ['strain', 'calories', 'circadian']) {
-          expect(cells[row]!['class'], 'ours', reason: row);
+        for (final row in ['strain', 'calories']) {
+          expect(cells[row]!['class'], aohr ? 'ours' : 'unavailable',
+              reason: row);
         }
+        expect(cells['circadian']!['class'], 'ours');
+        // Awake 07:00-23:00, so the peak is mid-afternoon.
+        expect(cells['circadian']!['value'], closeTo(15, 2));
       }
       // Day 2 is a cold start (no quiet level yet), so day 5 is the workout
       // held to a figure.
-      if (workout && id == '2026-10-05') {
+      if (!aohr) {
+        // Not in the table, and not in what health export reads either.
+        for (final k in ['strain', 'trimp', 'calories', 'calories_total']) {
+          expect(sc[k], isNull, reason: '$id $k');
+        }
+      }
+      if (aohr && workout && id == '2026-10-05') {
         expect(cells['calories']!['value'], greaterThan(200), reason: id);
       }
       print('$id day: ${[
@@ -255,8 +271,8 @@ void main() {
         print('CROSSDAY ${jsonEncode(await crossDayAsOf(id))}');
       }
     }
+    if (!aohr) return;
     expect(strain[true]!.reduce(math.min),
         greaterThan((strain[false] ?? [0]).reduce(math.max)),
         reason: 'a workout day outstrains a rest day');
-  }, timeout: const Timeout(Duration(minutes: 9)));
 }

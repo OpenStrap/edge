@@ -124,7 +124,9 @@ Future<Substrate> sparseHrSubstrate(
     [deviceId, family, from, to],
   );
   if (stored.isEmpty) return Substrate.empty;
-  final rows = thinToCadence(stored, kHrCadenceSec[family]!);
+  final rows = thinToCadence(stored, kHrCadenceSec[family]!,
+      // A ring's burst is one reading taken a few times over, seconds apart.
+      minRows: family == kOuraFamily ? 2 : _kDenseBucketRows);
   // A device that stores temperature as its own records (the Helio's rounds
   // start on their own seconds) has readings on rows with no HR, which the
   // query above drops. Each such reading joins the HR row of the same
@@ -161,7 +163,8 @@ const int _kDenseBucketRows = 30;
 /// every second must not outweigh the rest of the day. Rows already at the
 /// device's own cadence come back untouched.
 List<Map<String, Object?>> thinToCadence(
-    List<Map<String, Object?>> rows, int cadenceSec) {
+    List<Map<String, Object?>> rows, int cadenceSec,
+    {int minRows = _kDenseBucketRows}) {
   int bucket(Map<String, Object?> r) =>
       (r['rec_ts'] as num).toInt() ~/ cadenceSec;
   num mean(Iterable<num> v) => v.reduce((a, b) => a + b) / v.length;
@@ -173,7 +176,7 @@ List<Map<String, Object?>> thinToCadence(
     }
     final run = rows.sublist(i, j);
     i = j;
-    if (run.length < _kDenseBucketRows) {
+    if (run.length < minRows) {
       out.addAll(run);
       continue;
     }

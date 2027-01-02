@@ -551,6 +551,12 @@ class OuraLink {
           _device = device;
           await _awaitAdapterOn();
           await device.connect(timeout: const Duration(seconds: 20));
+          // Forgotten or reset while connecting: that teardown had no link to
+          // drop yet, so this one is dropped here.
+          if (_forgets != forgets || ResetGate.changedSince(_resetGen)) {
+            await device.disconnect(queue: false);
+            return false;
+          }
           // Android: ensure an OS-level bond before any command. The ring
           // gates its commands behind an encrypted link, so an unbonded link
           // has the handshake and ACKs

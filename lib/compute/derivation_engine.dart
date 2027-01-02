@@ -74,7 +74,8 @@ import 'inputs/garmin_inputs.dart'
         kOneHzRunGapSec,
         kWearableFamilies,
         methodFamily;
-import 'inputs/oura_inputs.dart' show kOuraFamily, ouraStrapOwnsNight;
+import 'inputs/oura_inputs.dart' 
+    show kOuraFamily, ouraReadHr, ouraStrapOwnsNight;
 import 'inputs/raw_inputs.dart' show rawNightBlock;
 import 'inputs/ultrahuman_inputs.dart' show ultrahumanDayBlock;
 import 'hr_max.dart'
@@ -2180,8 +2181,9 @@ import 'vendor_sleep.dart';
 // confirmed night is wake (analytics#177). Nights with neither keep their numbers.
 // 168 → 169: an Oura ring's day. A 5-minute bucket with beats and no heart
 // rate reading takes one from its beats, and a burst of readings counts as one,
-// so day HR, wear time, circadian, strain and calories derive; the night the
-// ring staged is served as its sleep window. No other device's output moves, so
+// so day HR, wear time and circadian derive. Strain and calories rest on the
+// ring's own readings, and stay absent when beats filled most of the waking
+// day. The night the ring staged is served as its sleep window. No other device's output moves, so
 // on the freeze fixtures only the version stamp moves.
 const int kAlgoVersion = 169;
 
@@ -7877,6 +7879,7 @@ class DerivationEngine {
       date: day.date,
       dayTsSec: daySub.tsSec,
       dayHr: daySub.hr,
+      dayHrRead: ouraReadHr(daySub),
       stepSpans: stepSpans,
       dayRrTsMs: daySub.rrTsMs,
       dayRrMs: daySub.rrMs,
@@ -10553,7 +10556,7 @@ class DerivationEngine {
     int tonightSleepOnsetSec = 0,
   }) =>
       wakeMinuteHr(s.tsSec, s.hr, s.deviceFamily, sleepOnsetSec,
-          sleepOffsetSec, tonightSleepOnsetSec);
+          sleepOffsetSec, tonightSleepOnsetSec, read: ouraReadHr(s));
 
   /// Test seam for [_perMinuteMeanWake] on a day with no sleep in it.
   @visibleForTesting
