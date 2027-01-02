@@ -329,6 +329,8 @@ bool _backedUp(String key) =>
   _ => null,
 };
 
+const _reproKeys = {'repro_state', 'cycle_state'};
+
 /// The profile with its declared reproductive state taken out. The cycle
 /// screen promises that answer never leaves the phone, and every export —
 /// full, settings-only, CSV — reads its settings from here. A profile that
@@ -338,8 +340,8 @@ Object? _withoutReproState(Object? raw) {
   if (raw is! String) return raw;
   try {
     final m = jsonDecode(raw);
-    if (m is! Map || !m.containsKey('repro_state')) return raw;
-    return jsonEncode(Map.of(m)..remove('repro_state'));
+    if (m is! Map || !_reproKeys.any(m.containsKey)) return raw;
+    return jsonEncode(Map.of(m)..removeWhere((k, _) => _reproKeys.contains(k)));
   } catch (_) {
     return raw;
   }

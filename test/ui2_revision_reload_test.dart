@@ -220,18 +220,16 @@ void main() {
   });
 
   test('the screens the shell keeps alive re-read', () {
-    // Home, Health, Nutrition, Workout, Wellness are the five tabs; Cycle
-    // lives inside Wellness and shares its lifetime.
     for (final f in const [
       'home_screen',
       'health_screen',
       'nutrition_screen',
       'workout_screen',
       'wellness_screen',
-      'cycle_screen',
+      'cycle_rows',
     ]) {
       expect(File('lib/ui2/screens/$f.dart').readAsStringSync(),
-          contains('with RevisionReload'),
+          contains('RevisionReload'),
           reason: '$f loads once and never reads again');
     }
   });

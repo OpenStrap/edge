@@ -438,6 +438,10 @@ class Motion {
   static const syncToast = Duration(minutes: 2);
   static const secondBuzz = Duration(seconds: 1);
 
+  /// How long Undo stays after an answer on Home; longer with a screen reader.
+  static const undoHold = Duration(seconds: 4);
+  static const undoHoldA11y = Duration(seconds: 15);
+
   /// One live-guide step's dim fading in, linearly (owner, 2026-11-14: 800 ms). The
   /// placeholders are there at once; only the dim ramps. Gated by reduced motion
   /// like the rest (the guide then shows the finished state at once).

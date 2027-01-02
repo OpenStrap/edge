@@ -42,7 +42,6 @@ import '../../state/prefs.dart';
 import '../ui2.dart';
 import 'detail_load.dart';
 import 'driver_breakdown.dart';
-import 'cycle_screen.dart';
 import 'home_screen.dart'
     show
         envValue,
@@ -62,7 +61,7 @@ class WellnessScreen extends StatefulWidget {
   /// as a block inside the Sleep tab rather than a page.
   final bool sleepPlanOnly;
 
-  /// Which section this page is: [habitsTab], [medsTab] or [cycleTab]. Each is
+  /// Which section this page is: [habitsTab] or [medsTab]. Each is
   /// its own page, opened by its own row; the reminders name one too.
   final int tab;
 
@@ -71,7 +70,6 @@ class WellnessScreen extends StatefulWidget {
 
   static const int habitsTab = 2;
   static const int medsTab = 3;
-  static const int cycleTab = 4;
 
   @override
   State<WellnessScreen> createState() => _WellnessScreenState();
@@ -391,15 +389,11 @@ class _WellnessScreenState extends State<WellnessScreen> with RevisionReload {
       c,
       switch (tab) {
         WellnessScreen.habitsTab => l?.wellnessTabHabits ?? 'Habits',
-        WellnessScreen.cycleTab => l?.wellnessTabCycle ?? 'Cycle',
         _ => l?.wellnessTabMedication ?? 'Medication',
       },
       [
         const SizedBox(height: S.x2),
-        if (tab == WellnessScreen.cycleTab)
-          // Keyed by day: past midnight it mounts again and reads the new day.
-          CycleTab(key: ValueKey(_date))
-        else if (failed)
+        if (failed)
           _loadFailed(l)
         else
           detailRegion<_WellnessData>(c, _model.key,
