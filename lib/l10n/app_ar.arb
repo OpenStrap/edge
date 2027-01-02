@@ -3919,7 +3919,7 @@
   "wellnessHourLater": "ساعة لاحقة",
   "wellnessPointUnit": "نقطة",
   "wellnessNotEnoughWeeksTitle": "لا توجد أسابيع كافية بعد",
-  "wellnessNotEnoughWeeksBody": "تتطلب مقارنة أيام الأسبوع السبعة ثمانية أسابيع على الأقل، بحيث يتضمن كل منها خمسة أيام من كل يوم أسبوع.",
+  "wellnessNotEnoughWeeksBody": "تتطلب مقارنة أيام الأسبوع السبعة ثمانية أسابيع على الأقل، مع توفر خمسة أيام من كل يوم أسبوع خلال هذه المدة.",
   "wellnessNoDayStandsOutTitle": "لا يبرز أي يوم من الأسبوع",
   "wellnessNoDayStandsOutBody": "لا يختلف أي يوم من أيام الأسبوع بوضوح عن الأيام الأخرى.",
   "wellnessWeekdayHeadline": "{weekday}: يكون التعافي {direction} بمقدار {delta} عن معدلك المعتاد",
@@ -8364,7 +8364,7 @@
       }
     }
   },
-  "guideHrZonesStep2": "مرّر للأسفل إلى **{section}** وانقر على **{action}** على اليمين.",
+  "guideHrZonesStep2": "مرّر للأسفل إلى **{section}** وانقر على **{action}** على اليسار.",
   "@guideHrZonesStep2": {
     "placeholders": {
       "section": {
@@ -9439,7 +9439,7 @@
   "coachNotesSaveFailed": "لم تُحفظ الملاحظة. عدّلها للمحاولة مرة أخرى.",
   "guideCoachTitle": "كيفية إعداد المدرّب الذكي",
   "guideCoachIntro": "اربط المدرّب بنموذج: نموذج على حاسوبك الشخصي، أو خطة ChatGPT الخاصة بك، أو مزوّد بمفتاحك الخاص.",
-  "guideCoachStep1": "انقر على أيقونة ملفك الشخصي في أعلى اليمين (**{profile}**).",
+  "guideCoachStep1": "انقر على أيقونة ملفك الشخصي في أعلى اليسار (**{profile}**).",
   "@guideCoachStep1": {
     "placeholders": {
       "profile": {

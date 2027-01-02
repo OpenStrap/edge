@@ -47,10 +47,10 @@ void main() {
     expect(ar.homeRingRecovery, 'التعافي');
     expect(ar.homeRingStrain, 'الإجهاد');
     expect(ar.workoutTrainingLoad, 'حمل التدريب');
-    expect(ar.activityCatalogueName('krunning', 'Running'), isNot('Running'));
+    expect(ar.activityCatalogueName('krunning', 'Running'), 'الجري');
     expect(ar.activityCatalogueName('custom', 'My sport'), 'My sport');
     final bench = exerciseByKey('bench_press')!;
-    expect(bench.labelFor('ar'), isNot(bench.label));
+    expect(bench.labelFor('ar'), 'ضغط البنش');
     for (final n in [0, 1, 2, 5, 14]) {
       expect(ar.calmBreathingMinutesSemantic(n), contains('$n'));
       expect(ar.investigateDroppedThin(n), contains('$n'));
