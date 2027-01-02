@@ -7854,7 +7854,6 @@ class AppState extends ChangeNotifier {
       final clears = _alarmClears;
       final armedEpoch = _savedAlarm ?? device.alarmEpoch;
       final now = alarmRearmFrom(DateTime.now(), firedEpoch);
-      final sentAtMs = DateTime.now().millisecondsSinceEpoch;
       final result = await armNextAlarm(
         engine: engine,
         alarms: _alarms,
@@ -7906,7 +7905,7 @@ class AppState extends ChangeNotifier {
           echoed: result.echoed,
           armedFor: armedFor,
           clears: clears,
-          sentAtMs: sentAtMs);
+          sentAtMs: engine.lastAlarmSetWriteMs);
       return true;
     } catch (e) {
       _log('[alarm] weekly-schedule arm failed: $e');
@@ -8279,7 +8278,6 @@ class AppState extends ChangeNotifier {
     // engine reports armed (null = write never reached the band).
     final armedFor = paired?.remoteId;
     final clears = _alarmClears;
-    final sentAtMs = DateTime.now().millisecondsSinceEpoch;
     final (:armed, :echoed) = await engine.armAlarm(when);
     if (armed == null) {
       // Do NOT persist or start the confirmation machine, or we'd strand a
@@ -8296,7 +8294,7 @@ class AppState extends ChangeNotifier {
         echoed: echoed,
         armedFor: armedFor,
         clears: clears,
-        sentAtMs: sentAtMs);
+        sentAtMs: engine.lastAlarmSetWriteMs);
   }
 
   /// Shared bookkeeping for anything that just armed the band: optimistic
@@ -8314,7 +8312,7 @@ class AppState extends ChangeNotifier {
   /// ownerless epoch that any later band reads as its own and is then never
   /// armed. [clears] is [_alarmClears] from the same moment.
   ///
-  /// [sentAtMs] is the wall-ms from just before the SET went out. A WHOOP 5.0
+  /// [sentAtMs] is the wall-ms of the SET_ALARM_TIME write. A WHOOP 5.0
   /// sends event 56 ahead of the SET reply, so that 56 is handled before this
   /// runs; [AlarmConfirmation.set] uses [sentAtMs] to keep it, and the arm is
   /// then finished as confirmed, like an echoed one.

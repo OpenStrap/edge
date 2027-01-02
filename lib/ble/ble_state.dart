@@ -1537,8 +1537,6 @@ class AlarmConfirmation {
     pendingUntilMs = null;
     // Used or not, that 56 belongs to the write that just came back.
     _set56AtMs = null;
-    _set56TsSec = null;
-    _set56Epoch = null;
   }
 
   bool _early56Names(int epoch, int sentAtMs) {
@@ -1556,6 +1554,7 @@ class AlarmConfirmation {
     confirmed = false;
     setAtMs = null;
     pendingUntilMs = null;
+    _set56AtMs = null;
   }
 
   /// SET written but not yet confirmed AND still inside the grace window.
@@ -1686,6 +1685,9 @@ class AlarmConfirmation {
         confirmed = false;
         targetEpoch = null;
         setAtMs = null;
+        // A clear after a 56 outranks it: a SET still in flight waits for a
+        // 56 of its own.
+        _set56AtMs = null;
         lastEventId = id;
         return AlarmEffect.cleared;
       default:

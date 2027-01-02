@@ -27,15 +27,25 @@ class _EventFirstEngine extends BleEngine {
   /// Stamp for the 56; null stamps it now.
   int? eventTsSec;
 
+  /// True: the 56 comes in during the clock bootstrap, before the SET write.
+  bool eventBeforeWrite = false;
+
+  void _event() =>
+      // No body check, as on a WHOOP 5 today.
+      app.debugHandleAlarmEvent(56, tsSec: eventTsSec, bodyVerified: false);
+
   @override
   Future<({DateTime? armed, bool echoed})> armAlarm(DateTime when,
       {int index = 0, List<int>? haptics}) async {
     armed.add(when);
-    await Future<void>.delayed(Duration.zero);
-    if (eventFirst) {
-      // No body check, as on a WHOOP 5 today.
-      app.debugHandleAlarmEvent(56, tsSec: eventTsSec, bodyVerified: false);
+    lastAlarmSetWriteMs = null;
+    if (eventBeforeWrite) {
+      _event();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
     }
+    lastAlarmSetWriteMs = DateTime.now().millisecondsSinceEpoch;
+    await Future<void>.delayed(Duration.zero);
+    if (eventFirst && !eventBeforeWrite) _event();
     await Future<void>.delayed(Duration.zero);
     return (armed: when, echoed: false);
   }
@@ -73,15 +83,45 @@ void main() {
 
     test('a replacement arm keeps its own early 56, not the old arm\'s state',
         () {
-      final a = AlarmConfirmation()..set(wake - 3600, sentMs - 600000);
-      a.onEvent(AlarmConfirmation.kEvtSet, sentMs - 599000,
-          tsSec: sentSec - 599);
-      expect(a.confirmed, isTrue);
+      AlarmConfirmation oldArmConfirmed() {
+        final a = AlarmConfirmation()..set(wake - 3600, sentMs - 600000);
+        a.onEvent(AlarmConfirmation.kEvtSet, sentMs - 599000,
+            tsSec: sentSec - 599);
+        expect(a.confirmed, isTrue);
+        return a;
+      }
+
+      // Without a 56 of its own the replacement does not inherit the old
+      // arm's confirmation.
+      final bare = oldArmConfirmed()
+        ..set(wake, sentMs + 151, sentAtMs: sentMs);
+      expect(bare.confirmed, isFalse);
+      expect(bare.targetEpoch, wake);
+
       // New SET goes out; its 56 lands while the old arm is still held.
+      final a = oldArmConfirmed();
       a.onEvent(AlarmConfirmation.kEvtSet, sentMs + 150, tsSec: sentSec);
       a.set(wake, sentMs + 151, sentAtMs: sentMs);
       expect(a.confirmed, isTrue);
       expect(a.targetEpoch, wake);
+    });
+
+    test('a clear after the early 56 drops it: 56, 59, then the reply', () {
+      final a = AlarmConfirmation();
+      a.onEvent(AlarmConfirmation.kEvtSet, sentMs + 150, tsSec: sentSec);
+      expect(
+          a.onEvent(AlarmConfirmation.kEvtDisabled, sentMs + 160,
+              tsSec: sentSec),
+          AlarmEffect.cleared);
+      a.set(wake, sentMs + 170, sentAtMs: sentMs);
+      expect(a.confirmed, isFalse);
+      expect(a.isPending(sentMs + 1000), isTrue);
+
+      final b = AlarmConfirmation();
+      b.onEvent(AlarmConfirmation.kEvtSet, sentMs + 150, tsSec: sentSec);
+      b.disable();
+      b.set(wake, sentMs + 170, sentAtMs: sentMs);
+      expect(b.confirmed, isFalse);
     });
 
     test('a 56 from before the write does not confirm', () {
@@ -206,6 +246,17 @@ void main() {
       expect(r.app.alarmPending, isTrue);
       r.app.debugHandleAlarmEvent(56, bodyVerified: false);
       expect(r.app.alarmConfirmed, isTrue);
+    });
+
+    test('a 56 from the clock bootstrap, before the SET write, does not '
+        'confirm', () async {
+      final r = rig();
+      r.engine.eventBeforeWrite = true;
+
+      await r.app.setAlarm(DateTime.now().add(const Duration(hours: 8)));
+
+      expect(r.app.alarmConfirmed, isFalse);
+      expect(r.app.alarmPending, isTrue);
     });
 
     test('a replayed 56 during the write does not confirm the new arm',

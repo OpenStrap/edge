@@ -644,6 +644,24 @@ void main() {
       expect(r.echoed, isTrue);
     });
 
+    test('the write time is stamped at the SET write, after the clock '
+        'bootstrap', () async {
+      final atWrite = <int, int?>{};
+      late final _Link link;
+      link = _Link(replyTo: (seq, opcode) {
+        atWrite[opcode] = link.engine.lastAlarmSetWriteMs;
+        return opcode == proto.Cmd.setAlarmTime
+            ? echoReply(seq, opcode, 1750000010, 0x0a)
+            : null;
+      });
+      final before = DateTime.now().millisecondsSinceEpoch;
+      await link.engine.armAlarm(lowByteWake);
+      expect(atWrite.containsKey(proto.Cmd.setClock), isTrue);
+      expect(atWrite[proto.Cmd.setClock], isNull,
+          reason: 'the SET has not gone out yet');
+      expect(atWrite[proto.Cmd.setAlarmTime], greaterThanOrEqualTo(before));
+    });
+
     test('an echo of a different wake time is accepted but not a confirmation',
         () async {
       final link = _Link(
