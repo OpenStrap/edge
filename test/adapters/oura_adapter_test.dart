@@ -1228,7 +1228,67 @@ void main() {
           ? const []
           : [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)];
     }, tick: const Duration(milliseconds: 2));
+    expect(asked, 2, reason: 'it was asked once more');
     expect(silent.whereType<BandNote>().last.key, 'oura_drain_ok');
+  });
+
+  /// What the ring answers to its first, second, ... history request, and then
+  /// nothing.
+  Future<List<BandEvent>> answers(List<List<List<int>>> batches) async {
+    var asked = 0;
+    final (events, _) = await _drive(
+        OuraAdapter(
+          key: _kKey,
+          anchor: (900, 1782043215),
+          confirmTimeout: _kFast,
+          replyTimeout: _kFast,
+          analysisPollDelay: Duration.zero,
+        ),
+        (i, v) => v.first != 0x10
+            ? ring({})(i, v)
+            : asked < batches.length
+                ? batches[asked++]
+                : const [],
+        tick: const Duration(milliseconds: 2));
+    return events;
+  }
+
+  String lastNote(List<BandEvent> events) =>
+      events.whereType<BandNote>().last.key;
+
+  test('a check that breaks off midway is not a finished sync', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_event(kOuraEvtTempPeriod, 2000, temp)],
+    ]);
+    expect(lastNote(events), 'oura_no_batch_summary');
+  });
+
+  test('a replay does not end the sync while the night is analysed', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0, progress: 50)],
+      [_event(kOuraEvtTempPeriod, 2000, temp), _summary(1, 0)],
+    ]);
+    expect(
+        events
+            .whereType<BandNote>()
+            .where((n) => n.key == 'oura_cursor_ds')
+            .map((n) => n.value),
+        [1001, 2001]);
+  });
+
+  test('a frame that is not decoded is kept from a replay too', () async {
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [
+        _event(kOuraEvtTempPeriod, 1000, temp),
+        _frame(0x60, [1, 2]), // too short to be a record
+        _summary(2, 0),
+      ],
+    ]);
+    expect(events.whereType<SampleBatch>().last.raw, hasLength(2));
+    expect(lastNote(events), 'oura_drain_ok');
   });
 
 
