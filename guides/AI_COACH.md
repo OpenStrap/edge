@@ -133,6 +133,7 @@ provider works — here are common base URLs:
 | Mistral | `https://api.mistral.ai/v1` |
 | DeepSeek | `https://api.deepseek.com/v1` |
 | xAI (Grok) | `https://api.x.ai/v1` |
+| AI API (aiapi.network) | `https://api.aiapi.network/v1` |
 | Google (Gemini) | `https://generativelanguage.googleapis.com/v1beta/openai` |
 | Ollama (self-hosted) | `http://YOUR_SERVER_IP:11434/v1` |
 | LM Studio (self-hosted) | `http://YOUR_SERVER_IP:1234/v1` |
