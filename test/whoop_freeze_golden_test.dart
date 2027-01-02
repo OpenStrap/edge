@@ -189,7 +189,9 @@ Future<void> _seedHistory(String family) async {
 }
 
 /// `sessions` columns only a person fills in, never the derive.
-const _typedOnSession = {'load_kg', 'body_kg', 'entered_distance_m'};
+const _typedOnSession = {
+  'load_kg', 'body_kg', 'entered_distance_m', 'pauses_json', //
+};
 
 /// Everything the derive stored for the window, wall-clock stamps
 /// (`computed_at` and the like) dropped: those are when, not what.

@@ -18,6 +18,11 @@ import '../data/day_label.dart' show dayLabelOf;
 /// The physical band that received the persisted SET_ALARM.
 const kAlarmRemoteId = 'alarm_remote_id';
 
+/// `alarm_resend_epoch` is an armed epoch whose cancel the band never answered:
+/// it may or may not still hold it, so the next connect sends the alarm again.
+bool alarmNeedsResend(SharedPreferences prefs, int? armedEpoch) =>
+    armedEpoch != null && prefs.getInt('alarm_resend_epoch') == armedEpoch;
+
 /// CLAIM(alarm-band-ownership): a tagged arm is usable only by its band.
 /// Legacy arms are bound before replacement commits [replacement alarm tests].
 int? persistedAlarmEpoch(SharedPreferences prefs, String? remoteId) {
@@ -63,6 +68,9 @@ Future<bool> saveArmedAlarmEpoch(
   if (stillCurrent != null && !stillCurrent()) return false;
   if (!await prefs.setInt('alarm_epoch', epoch)) {
     throw StateError('Could not save the armed alarm.');
+  }
+  if (prefs.containsKey('alarm_resend_epoch')) {
+    await prefs.remove('alarm_resend_epoch');
   }
   return true;
 }
@@ -836,6 +844,36 @@ bool alarmsExpectTonight(List<AlarmItem> alarms, DateTime now) {
   if (hit == null) return false;
   return alarmArmsTonight(hit.at.millisecondsSinceEpoch ~/ 1000, now);
 }
+
+/// Until this hour the night ahead still ends this morning: someone up past
+/// midnight has not been to bed yet. From then on it ends tomorrow.
+const int kNightTurnsHour = 5;
+
+/// When the night ahead next becomes another one.
+DateTime nextNightTurn(DateTime now) => DateTime(now.year, now.month,
+    now.hour < kNightTurnsHour ? now.day : now.day + 1, kNightTurnsHour);
+
+/// Minute of day of the first enabled alarm of the morning that ends the night
+/// ahead (midnight to noon), or null. Narrower than [alarmsExpectTonight]: an
+/// alarm later today, for a nap or a pill, does not end the night ahead. One
+/// that has rung keeps its place until [nextNightTurn], so the answer changes
+/// only there.
+int? nextMorningAlarmMin(List<AlarmItem> alarms, DateTime now) {
+  final turn = nextNightTurn(now);
+  // Strictly after its start: step back to keep an alarm at 00:00 itself.
+  final midnight = DateTime(turn.year, turn.month, turn.day)
+      .subtract(const Duration(milliseconds: 1));
+  final at = nextAlarmHit(alarms, midnight)?.at;
+  if (at == null || !at.isBefore(DateTime(turn.year, turn.month, turn.day, 12))) {
+    return null;
+  }
+  return at.hour * 60 + at.minute;
+}
+
+/// The learned bedtime moved to an alarm: the same time in bed, ending at
+/// [alarmMin] instead of [wakeMin]. Minutes of day.
+double bedtimeForAlarm(double bedtimeMin, double wakeMin, int alarmMin) =>
+    (bedtimeMin + alarmMin - wakeMin) % 1440;
 
 /// Whether two or more distinct future alarm times fall on the same local
 /// calendar day within the next 7 days — used to surface an honest note that

@@ -35,6 +35,7 @@ Map<String, dynamic> _day({
   bool illness = false,
   bool anomaly = false,
   bool temp = false,
+  bool watch = false,
 }) =>
     {
       'date': date,
@@ -43,6 +44,7 @@ Map<String, dynamic> _day({
       'illness': illness,
       'anomaly': anomaly,
       'temp': temp,
+      'illness_watch': watch,
     };
 
 void main() {
@@ -179,15 +181,45 @@ void main() {
     });
   });
 
+  test('a minute after midnight is ahead of one before it', () {
+    expect(NotificationCenter.minuteAhead(10, 23 * 60 + 40), isTrue);
+    expect(NotificationCenter.minuteAhead(21 * 60, 20 * 60), isTrue);
+    expect(NotificationCenter.minuteAhead(20 * 60 + 1, 20 * 60), isFalse);
+    expect(NotificationCenter.minuteAhead(19 * 60, 20 * 60), isFalse);
+    expect(NotificationCenter.minuteAhead(23 * 60 + 40, 10), isFalse);
+  });
+
   group('windDownStands', () {
     const prefs = NotificationPrefs(windDownEnabled: true);
     int due(int d, int h, int m) =>
         DateTime(2026, 4, d, h, m).millisecondsSinceEpoch ~/ 1000;
     bool stands(int slot, int? dueSec, int h, int m,
-            {NotificationPrefs p = prefs}) =>
+            {NotificationPrefs p = prefs, double? bed}) =>
         NotificationCenter.windDownStands(
-            p, slot, dueSec, DateTime(2026, 4, 15, h, m));
+            p, slot, dueSec, DateTime(2026, 4, 15, h, m), bedtimeMin: bed);
     const slot = 21 * 60 + 30;
+
+    test('one still ahead does not stand once an alarm moves the bedtime '
+        'before it', () {
+      // Armed for 21:30. Slot now 20:00, bedtime 20:45.
+      expect(stands(20 * 60, due(15, 21, 30), 20, 30, bed: 20 * 60 + 45),
+          isFalse);
+      // Nor as the daily repeat armed days ago.
+      expect(stands(20 * 60, due(11, 21, 30), 20, 30, bed: 20 * 60 + 45),
+          isFalse);
+      // Nor one past midnight, later than the clock only by wrapping.
+      expect(stands(20 * 60, due(15, 0, 30), 20, 30, bed: 20 * 60 + 45),
+          isFalse);
+      // Still before the bedtime, or past midnight: left alone.
+      expect(stands(20 * 60, due(15, 20, 40), 20, 30, bed: 20 * 60 + 45),
+          isTrue);
+      expect(stands(21 * 60, due(15, 21, 30), 21, 5, bed: 15), isTrue);
+      // Its time has come: it may be waiting on an inexact alarm.
+      expect(stands(20 * 60, due(15, 19, 0), 20, 30, bed: 20 * 60 + 45),
+          isTrue);
+      expect(stands(20 * 60, due(15, 20, 30), 20, 50, bed: 20 * 60 + 45),
+          isTrue);
+    });
 
     test('a pass just after the slot leaves tonight\'s alone', () {
       expect(stands(slot, due(15, 21, 30), 21, 33), isTrue);
@@ -315,6 +347,18 @@ void main() {
       ]);
       expect(f, contains('resting heart rate raised ×2'));
       expect(f, contains('elevated skin temperature ×1'));
+    });
+
+    test('a possible illness night is counted once, not again as its parts', () {
+      expect(find([_day(date: ago(2), watch: true), _day(date: ago(1))]),
+          'This week flagged: possible illness signs ×1. Details live on Health.');
+      final f = find([
+        _day(date: ago(4), watch: true, illness: true),
+        _day(date: ago(3), illness: true, temp: true),
+        _day(date: ago(2), illness: true),
+      ]);
+      expect(f, contains('possible illness signs ×2, resting heart rate raised ×1.'));
+      expect(f, isNot(contains('temperature')));
     });
 
     test('a quiet week with stable RHR says nothing', () {

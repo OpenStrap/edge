@@ -52,7 +52,8 @@ void main() {
   });
 
   test('a stale off-then-on does not resurrect a removed symptom', () async {
-    await LocalDb.putCycleSymptoms(day, ['cramps', 'headache']);
+    await LocalDb.toggleCycleSymptom(day, 'cramps');
+    await LocalDb.toggleCycleSymptom(day, 'headache');
     await Future.wait([
       LocalDb.toggleCycleSymptom(day, 'cramps'),
       LocalDb.toggleCycleSymptom(day, 'bloating'),
@@ -61,7 +62,8 @@ void main() {
   });
 
   test('a toggle keeps the day\'s note', () async {
-    await LocalDb.putCycleSymptoms(day, ['cramps'], note: 'imported');
+    await LocalDb.addCycleSymptomIfAbsent(await LocalDb.instance, day, ['cramps'],
+        note: 'imported');
     await LocalDb.toggleCycleSymptom(day, 'headache');
     final r = await _row(day);
     expect(r?['note'], 'imported');

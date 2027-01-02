@@ -103,6 +103,7 @@ import '../skeleton/async_section.dart';
 import '../guides/help_entry.dart';
 import '../yearwrap/wrap_entry.dart';
 import 'ai_briefing.dart' show AiBriefingScreen;
+import 'cycle_rows.dart' show CycleHomeRow, cycleOn;
 import 'day_timeline.dart' show DayTimelineScreen;
 import 'health_screen.dart' show skinTempText;
 import 'log_sheet.dart' show logRow;
@@ -110,6 +111,7 @@ import 'metric_detail.dart';
 import 'readiness_detail.dart';
 import 'sleep_detail.dart';
 import 'sleep_live_tap.dart' show SleepLiveTap;
+import 'stress_screen.dart' show ActiveStressCard;
 
 // ═══════════════════ shared plumbing ═══════════════════
 
@@ -1686,9 +1688,13 @@ String? recoveryStateWord(Object? state, AppLocalizations? l) =>
 /// "Syncing". Scores mode keeps the recovery ring's own word, so one card
 /// does not say two things about one night.
 String _nightWord(HomeData d, AppLocalizations? l, {bool noScores = false}) =>
-    noScores && d.recoveryState == 'night_in_progress'
+    nightStateWord(d.recoveryState, l, noScores: noScores);
+
+String nightStateWord(Object? state, AppLocalizations? l,
+        {bool noScores = false}) =>
+    noScores && state == 'night_in_progress'
         ? (l?.devicesSyncing ?? 'Syncing')
-        : (recoveryStateWord(d.recoveryState, l) ??
+        : (recoveryStateWord(state, l) ??
             l?.homeRecoveryFinishingUp ??
             'Finishing up');
 
@@ -3796,7 +3802,10 @@ class _HomeScreenState extends State<HomeScreen>
               ),
 
         const SizedBox(height: S.x3),
+        // Not const, see there.
+        if (isToday) ActiveStressCard(),
       ],
+      if (isToday && cycleOn(c)) const Fast(child: CycleHomeRow()),
       if (!bare) ...[
         const _RecoveryStallCard(),
         const YearWrapCard(),

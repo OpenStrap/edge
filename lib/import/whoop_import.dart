@@ -810,13 +810,15 @@ class WhoopImporter {
   /// and puts the offset they were recorded in in a separate column.
   static const List<String> _zoneCols = ['cycle timezone', 'timezone'];
 
-  /// "UTC+01:00" / "UTC-0800" / "GMT+5:30" / "+01:00" / "UTC" → its offset
+  /// "UTC+01:00" / "UTC-0800" / "GMT+5:30" / "+01:00" / "UTC" / "UTCZ" → its offset
   /// from UTC; null for anything else (blank, an IANA name we can't resolve
   /// without a tz database), which falls back to the phone's own zone.
   @visibleForTesting
   static Duration? zoneOffset(String tz) {
     final t = tz.trim().toUpperCase();
-    if (t == 'UTC' || t == 'GMT' || t == 'Z') return Duration.zero;
+    if (t == 'UTC' || t == 'GMT' || t == 'Z' || t == 'UTCZ') {
+      return Duration.zero;
+    }
     final m = RegExp(r'^(?:UTC|GMT)?\s*([+-])(\d{1,2})(?::?(\d{2}))?$').firstMatch(t);
     if (m == null) return null;
     final h = int.parse(m.group(2)!);

@@ -580,10 +580,18 @@ dependencies:
       # analytics main @ #175 merge (75219ea): wrist motion can confirm the
       # breathing on a night the RMSSD jitter gate refused, for kAlgoVersion 162.
       #
-      # analytics PR #172 (feat/walk-suggestions @ cd3af98): main @ 75219ea plus
-      # `autoDetectWalks` and nothing else, for kAlgoVersion 163. Merge the
-      # analytics PR first, then pin its merge commit here.
-      ref: cd3af98e470ab3a2426dc6367952b3c966cc4eb7
+      # analytics main @ #181 merge (f2bb1ff): resting HR can skip readings with
+      # no beats behind them, for kAlgoVersion 164.
+      #
+      # analytics feat/cycle-and-stages: #185's own commit (f49df4b:
+      # sleepStagesV2, called only when the Settings switch is on, and daytime
+      # stress (#182), for kAlgoVersion 167) plus #183 (the cycle engine). No
+      # stored number moves. Analytics main also holds #174 and #177, which
+      # change stored nights: taking those needs a kAlgoVersion bump of its own.
+      #
+      # analytics main @ #187 merge (cefa1d5): the first-night illness watch, and
+      # the #174 and #177 held back above, for kAlgoVersion 168.
+      ref: cefa1d54bbdc3d70ac1db2dcff2e2ed5efcb68bd
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

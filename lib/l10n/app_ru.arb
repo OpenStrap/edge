@@ -1,5 +1,30 @@
 {
   "@@locale": "ru",
+  "plannerWaiting": "Оценки появятся после расчёта нагрузки за сегодня.",
+  "plannerCalculating": "Нагрузка за сегодня ещё рассчитывается. Оценки времени обновятся автоматически.",
+  "plannerReadError": "Не удалось загрузить нагрузку за сегодня.",
+  "plannerZonesMissing": "В сегодняшнем анализе нет пульсовых зон.",
+  "plannerRebuild": "Оценка за сегодня доступна, но не хватает данных расчёта. Их можно восстановить в разделе «Профиль → Аналитика → Пересчитать всё».",
+  "plannerMismatch": "Оценка за сегодня не соответствует данным расчёта. Может помочь повторная синхронизация.",
+  "plannerTime": "Последнее измерение выходит за пределы текущего дня. Оценки появятся после получения актуальных данных.",
+  "plannerTarget": "Цель по нагрузке",
+  "plannerAsOf": "По данным до {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Пока определяем ваш обычный пульс в спокойные периоды.",
+  "plannerStale": "Синхронизируйте данные, чтобы учесть недавнюю активность.",
+  "plannerCoach": "Тренер",
+  "plannerReset": "Использовать цель тренера",
+  "plannerSet": "Чтобы оценить время тренировки, нужна цель.",
+  "plannerChoose": "Примерное время до цели",
+  "plannerLate": "После полуночи",
+  "plannerFlat": "Без роста нагрузки",
+  "plannerNote": "Расчёт предполагает постоянный пульс и не учитывает другую активность.",
   "profileTitle": "Профиль",
   "profileMyDevices": "Мои устройства",
   "profileLanguage": "Язык",
@@ -168,7 +193,7 @@
   "dataBackUpNow": "Создать копию сейчас",
   "dataBringDataInGroup": "Импорт данных",
   "dataImportFile": "Импортировать файл",
-  "dataImportFileSub": "Резервная копия или экспорт OpenStrap, экспорт сырых данных датчиков или CSV другого производителя. Дни, уже измеренные браслетом, никогда не перезаписываются",
+  "dataImportFileSub": "Экспорт WHOOP (CSV или ZIP), резервная копия или CSV с сырыми данными NOOP либо резервная копия или экспорт базы данных (.db) OpenStrap. Дни, уже измеренные браслетом, никогда не перезаписываются",
   "dataFromYourPhone": "С телефона",
   "dataFromYourPhoneSub": "Пульс в покое, артериальное давление, глюкоза и температура тела.",
   "dataRebuildGroup": "Пересчёт",
@@ -628,7 +653,7 @@
   "welcomeSetUpMyBand": "Настроить браслет",
   "welcomeImporting": "Импорт…",
   "welcomeBringMyHistoryFirst": "Сначала импортировать историю",
-  "welcomeImportFooterNote": "Выгрузка датчиков, резервная копия OpenStrap или CSV производителя. Импортированные дни учитываются в обычном диапазоне и не заменяют дни, измеренные браслетом.",
+  "welcomeImportFooterNote": "Экспорт WHOOP (CSV или ZIP), резервная копия или CSV с сырыми данными NOOP либо резервная копия или экспорт базы данных (.db) OpenStrap. Импортированные дни учитываются в обычном диапазоне и не заменяют дни, измеренные браслетом.",
   "welcomeChoosePassphrase": "Задайте парольную фразу",
   "welcomePassphrase": "Парольная фраза",
   "welcomePassphraseCreateNote": "Без неё файл не открыть. Ни аккаунта, ни сервера с копией нет, поэтому забытый пароль означает потерю резервной копии.",
@@ -2602,123 +2627,89 @@
   },
   "metricDetailNormalRangeSection": "Ваш обычный диапазон",
   "metricDetailWhatMovesItSection": "Что связано с изменениями",
-  "cycleRemoveLogTitle": "Удалить {date}?",
-  "@cycleRemoveLogTitle": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleRemoveLogBody": "День цикла, фаза и следующая предполагаемая дата рассчитываются по отмеченным дням. Отметить можно только сегодня, поэтому эту запись нельзя будет восстановить.",
   "cycleWhatAppliesToYou": "Что относится к вам",
+  "cycleNatural": "Естественный цикл",
+  "cycleNoPeriodsNow": "Сейчас нет месячных",
+  "cycleNoPeriodsWho": "Беременность, после родов или нет цикла",
+  "cycleShowsFertile": "Показывает следующие месячные и фертильные дни",
+  "cycleShowsBleed": "Показывает следующее кровотечение, без фертильных дней",
+  "cycleShowsNothing": "Ничего не ожидается",
+  "cycleShowsPeriod": "Показывает следующие месячные, без фертильных дней",
+  "cycleDayOfPeriod": "{n}-й день месячных",
+  "@cycleDayOfPeriod": {"placeholders": {"n": {"type": "int"}}},
+  "cycleMaybeDayOfPeriod": "Вероятно, {n}-й день месячных",
+  "@cycleMaybeDayOfPeriod": {"placeholders": {"n": {"type": "int"}}},
+  "cycleUsuallyDays": "{n, plural, one{Обычно {n} день} few{Обычно {n} дня} many{Обычно {n} дней} other{Обычно {n} дня}}",
+  "@cycleUsuallyDays": {"placeholders": {"n": {"type": "int"}}},
+  "cycleYourMonth": "Ваш месяц",
+  "cycleLogNext": "Отметьте следующие месячные, чтобы увидеть, что впереди",
+  "cycleAddLast": "Добавьте последние месячные, чтобы увидеть, что впереди",
+  "cycleLaterThanUsual": "{n, plural, one{Месячные на {n} день позже обычного} few{Месячные на {n} дня позже обычного} many{Месячные на {n} дней позже обычного} other{Месячные на {n} дня позже обычного}}",
+  "@cycleLaterThanUsual": {"placeholders": {"n": {"type": "int"}}},
+  "cycleUsuallyBetween": "Обычно между {a} и {b}",
+  "@cycleUsuallyBetween": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "cycleAnyDay": "Месячные могут начаться в любой день",
+  "cycleNextIn": "Следующие месячные через {a}–{b} дн.",
+  "@cycleNextIn": {"placeholders": {"a": {"type": "int"}, "b": {"type": "int"}}},
+  "cycleDateRange": "{a} – {b}",
+  "@cycleDateRange": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "cyclePeriod": "Месячные",
+  "cycleProbablyPeriod": "Вероятно, месячные",
+  "cycleExpectedPeriod": "Ожидаемые месячные",
+  "cycleFertileKey": "Фертильные дни, примерно. Не для контрацепции.",
+  "cycleAskStarted": "Месячные начались?",
+  "cycleYesToday": "Да, сегодня",
+  "cycleStartedEarlier": "Начались раньше",
+  "cycleWhenLast": "Когда были последние месячные?",
+  "cyclePickDate": "Выбрать дату",
+  "cycleAskOver": "Месячные закончились?",
+  "cycleTodayIsDay": "Сегодня {n}-й день.",
+  "@cycleTodayIsDay": {"placeholders": {"n": {"type": "int"}}},
+  "cycleYesOver": "Да, закончились",
+  "cycleStillGoing": "Ещё идут",
+  "cycleTapStart": "Нажмите на день, когда они начались",
+  "cycleSpotting": "Мазня",
+  "cycleLight": "Слабые",
+  "cycleMedium": "Средние",
+  "cycleHeavy": "Сильные",
+  "cycleSymptoms": "Симптомы",
+  "cycleBleeding": "Кровотечение",
+  "cycleIsOver": "Месячные закончились",
+  "cycleEndedHere": "Закончились в этот день",
+  "cycleStillOn": "Они ещё идут",
+  "cycleNoPeriodDay": "В этот день месячных нет",
+  "cycleAskTomorrow": "Ничего страшного. Спросим снова завтра.",
+  "cycleFertileDay": "Вероятно, фертильный день. Не для контрацепции.",
+  "cycleFertileDayAhead": "Вероятно, фертильный день. Секс может привести к беременности. Не для контрацепции.",
+  "cycleProbablyStill": "Месячные, вероятно, ещё будут идти.",
+  "cycleCouldStart": "Месячные могут начаться в этот день.",
+  "cycleUsuallyStarts": "Месячные обычно начинаются примерно сейчас.",
+  "cycleNothingForDay": "Для этого дня нечего показать.",
+  "cycleNoPeriodOnDay": "В этот день месячных не было.",
+  "cycleTooFar": "Слишком далеко, чтобы сказать.",
+  "cycleExtendToday": "Месячные ещё идут",
+  "cycleExtendDay": "В этот день месячные ещё шли",
+  "cycleStartToday": "Месячные начались",
+  "cycleStartDay": "Месячные начались в этот день",
+  "cycleIsBack": "Месячные вернулись",
+  "cycleFertileAlert": "Напоминание о фертильных днях",
+  "cycleFertileAlertSub": "На главной, раз за цикл",
+  "cycleUndo": "Отменить",
+  "cycleHomeStarted": "Месячные начались?",
+  "cycleHomeOver": "Месячные закончились?",
+  "cycleHomeLater": "Позже обычного",
+  "cycleAddBleeding": "Добавить кровотечение",
+  "cycleFertileToday": "Фертильные дни могут начаться сегодня",
+  "cycleFertileStarted": "Фертильные дни могли начаться",
+  "cycleFertileEstimate": "Примерно {a} – {b}. Не для контрацепции.",
+  "@cycleFertileEstimate": {"placeholders": {"a": {"type": "String"}, "b": {"type": "String"}}},
+  "cyclePeriodAdded": "Месячные добавлены",
+  "cyclePeriodEnded": "Месячные завершены",
+  "cycleAskTomorrowShort": "Спросим завтра",
+  "cycleNextPeriod": "Следующие месячные",
+  "cycleAnyDayShort": "В любой день",
   "cyclePreferNotToSay": "Не указывать",
-  "cyclePreferNotToSayWhy": "Приложение не определяет фазу.",
-  "cycleReproCyclingLabel": "У меня естественный цикл",
-  "cycleReproCyclingWhy": "Определяет фазу по записанным началам цикла.",
   "cycleReproContraceptionLabel": "Гормональная контрацепция",
-  "cycleReproContraceptionWhy": "Нет овуляции как точки отсчёта, поэтому фаза не определяется. Кровотечения по-прежнему записываются.",
-  "cycleReproNoneLabel": "Беременность, после родов или без цикла",
-  "cycleReproNoneWhy": "Без фазы и следующей предполагаемой даты. Биометрические данные по-прежнему отображаются.",
-  "cycleReproNotSet": "Не задано",
-  "cycleTrackingOffTitle": "Отслеживание цикла выключено",
-  "cycleTrackingOffBody": "Отмечайте начало менструации, чтобы считать день цикла.",
-  "cycleTurnOnTracking": "Включить отслеживание цикла",
-  "cycleNoPeriodTitle": "Менструация пока не записана",
-  "cycleNoPeriodBody": "Подсчёт по записанным вами дням.",
-  "cycleLogPeriodButton": "Записать начало менструации сегодня",
-  "cycleLogKindStart": "Начало",
-  "cycleLogKindEnd": "Конец",
-  "cycleAcrossCyclesTitle": "По вашим циклам",
-  "cycleUnitCompleteCycle": "полный цикл",
-  "cycleUnitCompleteCycles": "полных циклов",
-  "cycleOpenAction": "Открыть",
-  "cycleWhatYouNoticedToday": "Что вы заметили сегодня",
-  "cycleLoggedDays": "Дни с записями",
-  "cycleReproOptionalHint": "Необязательно. Пока вы не выберете, приложение не показывает фазу.",
-  "cycleTurnOffTracking": "Выключить отслеживание цикла",
-  "cycleDayInThisCycle": "День цикла",
-  "cycleCountedFromLastStart": "от последнего записанного начала",
-  "cycleOfAboutDays": "из примерно {days}",
-  "@cycleOfAboutDays": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cyclePhaseMenstrual": "Менструальная",
-  "cyclePhaseFollicular": "Фолликулярная",
-  "cyclePhaseOvulation": "Период овуляции",
-  "cyclePhaseLuteal": "Лютеиновая",
-  "cycleNextPeriodBetween": "Следующая менструация ожидается между",
-  "cycleNextPeriodAround": "Следующая менструация ожидается около",
-  "cycleFromOneMeasuredGap": "по единственному измеренному промежутку: он не показывает изменчивость вашего цикла",
-  "cyclePastEndOfIt": "после конца диапазона прошло {days} дн. · ",
-  "@cyclePastEndOfIt": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleInsideItNow": "вы сейчас в этом периоде · ",
-  "cycleInDaysRange": "через {lo}–{hi} дн. · ",
-  "@cycleInDaysRange": {
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleHalfOfMeasuredGaps": "половина из {n} измеренных промежутков попала в диапазон такой ширины",
-  "@cycleHalfOfMeasuredGaps": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLeadDaysLate": "позже на {days} дн. · ",
-  "@cycleLeadDaysLate": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLeadToday": "сегодня · ",
-  "cycleLeadInDays": "через {days} дн. · ",
-  "@cycleLeadInDays": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleWhatYouUsuallyNotice": "Что вы обычно замечаете",
-  "cycleSymptomShapeSummary": "В каждой строке — сколько раз это отмечено в неделях цикла с 1 по 4+, от отмеченных вами начал. Отмеченные дни по неделям: {daysByWeek}. Всё за {cycles, plural, one{{cycles} цикл} few{{cycles} цикла} many{{cycles} циклов} other{{cycles} цикла}}.",
-  "@cycleSymptomShapeSummary": {
-    "placeholders": {
-      "daysByWeek": {
-        "type": "String"
-      },
-      "cycles": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleRemoveLoggedDay": "Удалить {date}",
-  "@cycleRemoveLoggedDay": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
   "cycleSymptomCramps": "спазмы",
   "cycleSymptomHeadache": "головная боль",
   "cycleSymptomBloating": "вздутие",
@@ -2727,17 +2718,7 @@
   "cycleSymptomAcne": "акне",
   "cycleSymptomTenderBreasts": "болезненность груди",
   "cycleSymptomNausea": "тошнота",
-  "cycleThisCycle": "Этот цикл",
-  "cycleByDayOfYourCycle": "По дням цикла",
-  "cycleHowLongCyclesBeen": "Длительность ваших циклов",
-  "cycleRestingHeartRate": "Пульс в покое",
-  "cycleUnitBpm": "уд/мин",
-  "cycleHrvRmssdTitle": "ВСР",
   "cycleUnitMs": "мс",
-  "cycleNotEnoughDescribeDayTitle": "Пока недостаточно циклов для описания дня",
-  "cycleNotEnoughDescribeDayBody": "Каждая точка — центральное значение одного и того же дня как минимум двух ваших циклов. Пока ни для одной точки нет двух циклов.",
-  "cycleOwnPastCyclesDescribed": "Описание ваших прошлых циклов. Дни, до которых дошёл только один цикл, пустые.",
-  "cycleDayOneLabel": "День 1",
   "cycleDayNLabel": "День {n}",
   "@cycleDayNLabel": {
     "placeholders": {
@@ -2746,129 +2727,7 @@
       }
     }
   },
-  "cycleMiddleOfNCycles": "Центральное значение по {n, plural, one{{n} циклу} few{{n} циклам} many{{n} циклам} other{{n} цикла}} для каждого дня.",
-  "@cycleMiddleOfNCycles": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleMiddleOfRangeCycles": "Центральное значение от {lo} до {hi} циклов для каждого дня.",
-  "@cycleMiddleOfRangeCycles": {
-    "placeholders": {
-      "lo": {
-        "type": "int"
-      },
-      "hi": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNotEnoughCompareTitle": "Недостаточно циклов для сравнения одного и того же дня",
-  "cycleCompareBodyGeneric": "Сегодняшний день сравнивается с тем же днём ваших предыдущих циклов. Нужны три цикла, которые дошли до этого дня.",
-  "cycleCompareBodyWithDay": "Сегодняшний день сравнивается с тем же днём ваших предыдущих циклов. Нужны три цикла, которые дошли до дня {day}.",
-  "@cycleCompareBodyWithDay": {
-    "placeholders": {
-      "day": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleNightOfLabel": "Ночь на {date}",
-  "@cycleNightOfLabel": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleCompareHrvLabel": "ВСР",
-  "cycleCompareLine": "{label}: {z1} относительно последних 3 недель, {z2} относительно дня {cycleDay} в последних {n} циклах.",
-  "@cycleCompareLine": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "z1": {
-        "type": "String"
-      },
-      "z2": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      },
-      "cycleDay": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthsTitle": "Длительность циклов и опубликованный диапазон",
-  "cycleLengthsBody": "Выключено, пока вы не включите. Показывает дни между отмеченными началами рядом с опубликованным диапазоном для взрослых, и только.",
-  "cycleShowIt": "Показать",
-  "cycleNotEnoughLoggedTitle": "Пока недостаточно записанных циклов",
-  "cycleNotEnoughLoggedBody": "Нужна длительная история: пока {n} из {total} промежутков. Это примерно год записей каждого начала.",
-  "@cycleNotEnoughLoggedBody": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleGapTitle": "В записях начала циклов есть пробел",
-  "cycleGapBody": "Одно начало отмечено позже чем через {days} дн. после предыдущего. Пропуск записи и длинный цикл выглядят одинаково, поэтому график не строится.",
-  "@cycleGapBody": {
-    "placeholders": {
-      "days": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleDaysBetweenStarts": "Дни между записанными началами",
   "cycleUnitDays": "дней",
-  "cycleLegendYourCycles": "Ваши циклы",
-  "cycleLegendPublishedRange": "Опубликованный диапазон",
-  "cycleTwoLinesFootnote": "Две линии обозначают {low} и {high} дн.",
-  "@cycleTwoLinesFootnote": {
-    "placeholders": {
-      "low": {
-        "type": "int"
-      },
-      "high": {
-        "type": "int"
-      }
-    }
-  },
-  "cycleLengthChangesReasons": "Длительность цикла меняется по многим причинам: щитовидная железа, стресс, вес, контрацепция, СПКЯ. Это повод спросить врача, а не ответ.",
-  "cycleHideLengths": "Скрыть длительность циклов",
-  "cycleDescriptiveOnly": "Только описание.",
-  "cycleNotEnoughDerivedNights": "За этот цикл пока мало ночей с оценкой",
-  "cycleMdcNoteInsideSpread": " Все дни здесь в пределах вашего обычного разброса между ночами: наибольший разрыв — {s}, а {n} — наименьшее реальное изменение.",
-  "@cycleMdcNoteInsideSpread": {
-    "placeholders": {
-      "s": {
-        "type": "String"
-      },
-      "n": {
-        "type": "String"
-      }
-    }
-  },
-  "cycleMdcNoteVaries": " Ваши ночи сами по себе различаются на {n}, поэтому меньшие различия между днями неразличимы. Наибольший разрыв здесь — {s}.",
-  "@cycleMdcNoteVaries": {
-    "placeholders": {
-      "n": {
-        "type": "String"
-      },
-      "s": {
-        "type": "String"
-      }
-    }
-  },
   "healthTabOverview": "Обзор",
   "healthTabExplore": "Подробнее",
   "healthTabTrends": "Динамика",
@@ -2887,7 +2746,6 @@
   "healthTryAgain": "Повторить",
   "healthWhatVitals": "показатели",
   "healthWhatLabResults": "результаты анализов",
-  "cycleWhatCycleData": "данные цикла",
   "healthMeasuresUnit": "измерения",
   "healthRowRestingHr": "Пульс в покое",
   "healthRowHrv": "ВСР",
@@ -3191,6 +3049,25 @@
     }
   },
   "healthRemoveMarkerBody": "Показатель исчезнет из списка, и вводить его будет нельзя. Измеренные значения не удаляются: для него нет результатов.",
+  "healthOwnMarker": "Свой показатель",
+  "healthOwnMarkerName": "Название показателя",
+  "healthUnitLabel": "Единица измерения",
+  "healthOwnMarkerLow": "Нижняя граница (необязательно)",
+  "healthOwnMarkerHigh": "Верхняя граница (необязательно)",
+  "healthOwnMarkerIncomplete": "Показателю нужны название и единица измерения. Ничего не сохранено.",
+  "healthOwnMarkerTaken": "{marker} уже есть в списке. Ничего не сохранено.",
+  "@healthOwnMarkerTaken": {
+    "placeholders": {
+      "marker": {
+        "type": "String"
+      }
+    }
+  },
+  "healthOwnMarkerRangeError": "Для диапазона нужны два числа, сначала меньшее, или оставьте оба поля пустыми. Ничего не сохранено.",
+  "healthMarkerWbc": "Лейкоциты",
+  "healthMarkerLymphocytes": "Лимфоциты",
+  "healthMarkerAlp": "Щелочная фосфатаза",
+  "healthMarkerAlbumin": "Альбумин",
   "healthMarkerLabel": "Показатель",
   "healthValueUnit": "Значение ({unit})",
   "@healthValueUnit": {
@@ -5439,7 +5316,7 @@
   "settingsWeeklyLookbackRowSub": "Вечером в воскресенье и только при наличии наблюдений за неделю. Большинство недель проходят без уведомления",
   "settingsDetectedWorkoutsRowTitle": "Обнаруженные тренировки",
   "settingsMovementNudgeRowTitle": "Напоминание подвигаться",
-  "settingsMovementNudgeRowSub": "После двух часов без движения или 90 минут за столом. Уведомление на телефоне и вибрация подключённого браслета",
+  "settingsMovementNudgeRowSub": "Через два часа после последнего движения, которое приложение получило от браслета, или после 90 минут за столом. Уведомление на телефоне и вибрация подключённого браслета",
   "settingsWindDownRowTitle": "Подготовка ко сну",
   "settingsWindDownRowSub": "Примерно за 45 минут до времени сна, определённого по вашим ночам, вне тихих часов. Появляется примерно после недели ношения",
   "settingsStepGoalAlertsRowTitle": "Цель по шагам",
@@ -5587,6 +5464,9 @@
   "bandStatusRepairNeededReason": "Браслет отклоняет ключ шифрования телефона, поэтому данные не передаются. Записи на браслете в сохранности; сопрягите его заново.",
   "bandStatusReconnectPausedFix": "Если пауза повторится, забудьте браслет в настройках Bluetooth телефона, затем выполните сопряжение здесь заново",
   "bandStatusRepairFix": "Забудьте браслет в настройках Bluetooth телефона, затем выполните сопряжение здесь заново",
+  "bandStatusSaveFailedTitle": "Телефон не смог сохранить записи браслета",
+  "bandStatusSaveFailedReason": "Возможно, память телефона заполнена. Записи по-прежнему хранятся на браслете.",
+  "bandStatusSaveFailedFix": "Освободите место на телефоне. Следующая синхронизация повторит попытку сама.",
   "bandStatusSyncStuckTitle": "Передача одного пакета записей не завершается",
   "bandStatusSyncStuckReason": "Браслет снова и снова отправляет тот же пакет: подтверждение приложения не доходит. Ничего не потеряно, всё уже сохранено здесь.",
   "bandStatusSyncStuckFix": "Переподключите браслет; если завтра повторится, выполните сопряжение заново",
@@ -6589,7 +6469,7 @@
   "supplementWorking13b7bf": "Выполнение…",
   "supplementYouHaveNoWakeAlarmaf3d5a": "На эту ночь не установлен будильник пробуждения.",
   "supplementYouHaveSetYourZones535d10": "Этот график работает только с зонами, которые рассчитываем мы. Очистите свои зоны, чтобы пользоваться им.",
-  "supplementYouVeBeenStillForbb79a9": "Вы почти не двигались около двух часов.",
+  "supplementGetUpAndMove": "Встаньте и подвигайтесь несколько минут.",
   "supplementYourAgeIsNotOn9fe209": "Возраст не указан, а он нужен для расчёта.",
   "supplementYourBandHasnTSynced0a4dfd": "Браслет давно не синхронизировался",
   "supplementYourBeatToBeatPatternfed8f0": "Межударные интервалы выглядели нерегулярными. Это предварительная проверка, а не диагноз: при симптомах обратитесь к врачу.",
@@ -7706,6 +7586,17 @@
       }
     }
   },
+  "notifWearableLowBatteryBody": "{name}: заряд {percent}%. Скоро потребуется зарядка.",
+  "@notifWearableLowBatteryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "notifLowBatteryBody": "Заряд браслета {percent}%. Скоро зарядите его.",
   "@notifLowBatteryBody": {
     "placeholders": {
@@ -8268,6 +8159,14 @@
     }
   },
   "guideExpandAccordion": "Развернуть {title}",
+  "settingsSleepStagesV2Title": "Новые фазы сна",
+  "@settingsSleepStagesV2Title": {
+    "description": "Title of the switch that turns on the newer light / deep / REM split."
+  },
+  "settingsSleepStagesV2Sub": "Экспериментально. По-новому делит сон на лёгкий, глубокий и REM.",
+  "@settingsSleepStagesV2Sub": {
+    "description": "Line under the newer sleep stages switch in Settings."
+  },
   "settingsSleepHmmRowTitle": "Экспериментальное определение стадий сна (HMM)",
   "@settingsSleepHmmRowTitle": {
     "description": "Title of the experimental HMM sleep staging toggle in Settings."
@@ -9886,7 +9785,7 @@
   "bpLoadFailed": "Не удалось прочитать измерения давления.",
   "bpLoadFailedWhy": "Они по-прежнему сохранены. Попробуйте прочитать их ещё раз.",
   "findingPossibleIllnessTitle": "Возможные признаки болезни",
-  "findingPossibleIllnessDetail": "Две независимые проверки совпадают: в последние ночи пульс в покое выше обычного, и температура кожи тоже поднялась выше обычного. Это может быть ранним признаком болезни, но жара, алкоголь или тяжёлый день могут дать то же самое. Температура кожи здесь относительная, это не измерение жара. Это не диагноз: если вы чувствуете себя плохо, точнее покажет термометр.",
+  "findingPossibleIllnessDetail": "Температура кожи поднялась выше обычного, и в последние ночи пульс в покое или частота дыхания тоже выше обычного. Это может быть ранним признаком болезни, но жара, алкоголь или тяжёлый день могут дать то же самое. Температура кожи здесь относительная, это не измерение жара. Это не диагноз: если вы чувствуете себя плохо, точнее покажет термометр.",
   "dataExportWhatGroup": "Что экспортировать",
   "dataExportScopeFull": "Вся база данных",
   "dataExportScopeFullSub": "Все данные и настройки в одном файле — для переезда на новый телефон или переустановки. Пароли, ключи сопряжения, блокировка приложения, чаты с тренером и ещё несколько настроек остаются здесь",
@@ -11057,5 +10956,76 @@
   "importErrorNotWhoop": "Это не похоже на экспорт WHOOP. Мы распознаём английские и французские названия столбцов для восстановления, сна и тренировок. Если ваш экспорт на другом языке, скачайте его снова, переключив WHOOP на английский.{columns, select, none{} other{ Найденные столбцы: {columns}.}}",
   "@importErrorNotWhoop": {"placeholders": {"columns": {"type": "String"}}},
   "importErrorBadDates": "{n, plural, one{Пропущена {n} строка: не удалось прочитать дату.} few{Пропущены {n} строки: не удалось прочитать дату.} many{Пропущено {n} строк: не удалось прочитать дату.} other{Пропущено {n} строки: не удалось прочитать дату.}} Редактор таблиц может изменить даты при сохранении файла, поэтому импортируйте исходный экспорт.",
-  "@importErrorBadDates": {"placeholders": {"n": {"type": "int"}}}
+  "@importErrorBadDates": {"placeholders": {"n": {"type": "int"}}},
+  "stressActive": "Стресс сейчас",
+  "stressCalm": "Спокойствие",
+  "stressSteady": "Ровно",
+  "stressStressed": "Стресс",
+  "stressLearning": "Знакомимся с вами",
+  "stressLearningSub": "Будет готово через несколько дней ношения",
+  "stressNoReading": "Нет данных",
+  "stressTabDay": "День",
+  "stressTabWeek": "Неделя",
+  "stressTabMonth": "Месяц",
+  "stressPrevDay": "Предыдущий день",
+  "stressNextDay": "Следующий день",
+  "stressYourDay": "Ваш день",
+  "stressBreathing": "Дыхание 4-7-8",
+  "stressTimes": "Периоды стресса",
+  "stressRange": "{from} – {to}",
+  "@stressRange": {"placeholders": {"from": {"type": "String"}, "to": {"type": "String"}}},
+  "stressRangeNow": "С {from}",
+  "@stressRangeNow": {"placeholders": {"from": {"type": "String"}}},
+  "stressSoFar": "Пока {time}",
+  "@stressSoFar": {"placeholders": {"time": {"type": "String"}}},
+  "stressForTime": "Стресс {time}",
+  "@stressForTime": {"placeholders": {"time": {"type": "String"}}},
+  "stressAddNote": "Добавить заметку",
+  "stressWeekLess": "На {time} меньше стресса",
+  "@stressWeekLess": {"placeholders": {"time": {"type": "String"}}},
+  "stressWeekMore": "На {time} больше стресса",
+  "@stressWeekMore": {"placeholders": {"time": {"type": "String"}}},
+  "stressWeekSame": "Столько же стресса",
+  "stressThanLastWeek": "чем к этому времени на прошлой неделе",
+  "stressAsLastWeek": "как к этому времени на прошлой неделе",
+  "stressWeekTotal": "{time} стресса",
+  "@stressWeekTotal": {"placeholders": {"time": {"type": "String"}}},
+  "stressLast7": "за последние 7 дней",
+  "stressMostOn": "Больше всего стресса",
+  "stressCalmestOn": "Спокойнее всего",
+  "stressLongest": "Самый долгий: {range}",
+  "@stressLongest": {"placeholders": {"range": {"type": "String"}}},
+  "stressMonthDays": "{count, plural, one{{count} день со стрессом} few{{count} дня со стрессом} many{{count} дней со стрессом} other{{count} дня со стрессом}}",
+  "@stressMonthDays": {"placeholders": {"count": {"type": "int"}}},
+  "stressLast5Weeks": "за последние 5 недель",
+  "stressWhen": "Когда это бывает",
+  "stressMostlyMorning": "Чаще всего: {day}, утро",
+  "@stressMostlyMorning": {"placeholders": {"day": {"type": "String"}}},
+  "stressMostlyMidday": "Чаще всего: {day}, полдень",
+  "@stressMostlyMidday": {"placeholders": {"day": {"type": "String"}}},
+  "stressMostlyAfternoon": "Чаще всего: {day}, день",
+  "@stressMostlyAfternoon": {"placeholders": {"day": {"type": "String"}}},
+  "stressMostlyEvening": "Чаще всего: {day}, вечер",
+  "@stressMostlyEvening": {"placeholders": {"day": {"type": "String"}}},
+  "stressMorning": "Утро",
+  "stressMidday": "Полдень",
+  "stressAfternoon": "День",
+  "stressEvening": "Вечер",
+  "stressInNotes": "В ваших заметках",
+  "stressHowFeel": "Как вы себя чувствовали?",
+  "stressMoodAwful": "Ужасно",
+  "stressMoodBad": "Плохо",
+  "stressMoodOkay": "Нормально",
+  "stressMoodGood": "Хорошо",
+  "stressMoodGreat": "Отлично",
+  "stressWhatGoing": "Что происходило?",
+  "stressTagWork": "Работа",
+  "stressTagMeeting": "Встреча",
+  "stressTagTravel": "Поездка",
+  "stressTagCaffeine": "Кофеин",
+  "stressTagArgument": "Ссора",
+  "stressTagExcited": "Волнение",
+  "stressTagUnwell": "Нездоровится",
+  "stressTagOther": "Другое",
+  "stressSave": "Сохранить"
 }

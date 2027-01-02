@@ -37,17 +37,22 @@ import '../compute/onehz_pipeline.dart'
     show kUnknownAbsenceNote, needInputNote, skinTempAbsentNote;
 import '../compute/profile.dart';
 import '../compute/quiet_level.dart';
+import '../compute/stress_day.dart';
 import '../compute/vendor_sleep.dart'
     show vendorHypnogram, vendorSleepMinutes, vendorStageMinutes;
 import 'package:openstrap_protocol/openstrap_protocol.dart' as proto;
 import 'session_load.dart';
 import 'package:openstrap_analytics/onehz.dart' as ana;
+import 'package:openstrap_analytics/onehz.dart' show CycleMode, cycleDayOf;
 
+import 'cycle_store.dart';
 import 'day_label.dart';
 import 'db.dart';
 import 'json_fallback.dart' show crossdayInputFirstDateOf;
 import 'activity_store.dart';
 import '../models/activity_suggestion.dart';
+import '../state/alarm_schedule.dart'
+    show AlarmItem, bedtimeForAlarm, nextMorningAlarmMin;
 import '../health/health_export.dart';
 import '../health/health_nap_export.dart';
 import '../import/whoop_import.dart' show WhoopImporter;
@@ -56,6 +61,7 @@ import '../ble/adapters/_registry.dart' show kBandRegistry;
 import 'local_repository.dart';
 import 'year_wrap_rows.dart';
 import 'series_codec.dart';
+import '../gps/live_splits.dart' show withoutPauses;
 import '../gps/route_models.dart';
 import '../gps/route_math.dart' as rmath;
 
@@ -806,9 +812,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // their day, but an earlier day's readiness must not set this target.
       // Nor may a night still settling: its partial readiness is withheld
       // above, so the target built from it is too.
-      'coach': !nightSettling && cd?['built_for_day'] == todayDay
-          ? coachToday(cd)
-          : null,
+      'coach': nightSettling ? null : coachForDay(cd, todayDay),
       'load': cd?['load'],
       'readiness_breakdown': cd?['readiness_glassbox'],
       'regularity': cd?['regularity'],
@@ -899,7 +903,31 @@ class LocalRepositoryImpl extends LocalRepository {
     // screens already render honestly — while `stale` carries why, in the
     // spirit of `need_baseline:have=H,need=N`. Serving the old numbers with no
     // marker was the bug.
-    return stale == null ? cd : {'stale': stale};
+    if (stale != null) return {'stale': stale};
+    await _moveSleepTargetsToAlarm(cd);
+    return cd;
+  }
+
+  /// Moves tonight's target bedtime and wake in [cd] to the alarm
+  /// that ends the night. Done on read, not in the stored rollup: an alarm can change at any
+  /// time, the rollup only when a derive lands.
+  Future<void> _moveSleepTargetsToAlarm(Map<String, dynamic> cd) async {
+    final bed = _sub(cd, 'sleep_coach.bedtime.value');
+    final wake = _sub(cd, 'sleep_coach.wake.value');
+    final bedMin = (bed?['bedtime_min_of_day'] as num?)?.toDouble();
+    final wakeMin = (wake?['wake_min_of_day'] as num?)?.toDouble();
+    if (bedMin == null || wakeMin == null) return;
+    final int? alarmMin;
+    try {
+      alarmMin = nextMorningAlarmMin(
+          [for (final r in await LocalDb.alarmRows()) AlarmItem.fromRow(r)],
+          DateTime.now());
+    } catch (_) {
+      return; // the learned times still stand without the alarms
+    }
+    if (alarmMin == null) return;
+    bed!['bedtime_min_of_day'] = bedtimeForAlarm(bedMin, wakeMin, alarmMin);
+    wake!['wake_min_of_day'] = alarmMin.toDouble();
   }
 
   Future<int> _stepGoal() async =>
@@ -1917,6 +1945,61 @@ class LocalRepositoryImpl extends LocalRepository {
   }
 
   @override
+  Future<List<StressDay>> getDaytimeStress({int days = 1}) async {
+    final rows = await LocalDb.recentDaytimeBeats(days + kStressBaselineDays);
+    if (rows.isEmpty) return const [];
+    final stored = [for (final r in rows) (r.$1, r.$2)];
+    final oldest = localDayStartSec(rows.first.$1) ?? 0;
+    final away = [
+      for (final r in rows) ...sleepSpans(r.$3),
+      ...workoutSpans(
+          await LocalDb.sessionsEndingAfter(oldest - kAfterWorkoutSec)),
+    ];
+    // A day costs tens of ms (it reads its whole baseline), so five weeks are
+    // split over four isolates.
+    final parts = days < 8 ? 1 : 4;
+    final size = (days / parts).ceil();
+    final out = await Future.wait([
+      for (var end = days; end > 0; end -= size)
+        _stressPart(stored, away, _daysAgo(end - 1),
+            _daysAgo(math.max(0, end - size))),
+    ]);
+    return [for (final part in out) ...part];
+  }
+
+  static Future<List<StressDay>> _stressPart(
+          List<(String, String?)> stored, List<(int, int)> away, String from,
+          String to) =>
+      Isolate.run(() => stressDays(
+          [for (final d in stored) if (d.$1.compareTo(to) <= 0) d],
+          from: from, away: away));
+
+  static String _daysAgo(int n) {
+    final t = DateTime.now();
+    return dayLabelOf(DateTime(t.year, t.month, t.day - n));
+  }
+
+  @override
+  Future<List<StressNote>> getStressNotes({required int days}) async => [
+        for (final r in await LocalDb.stressNotesSince(_daysAgo(days - 1)))
+          StressNote((r['start_sec'] as num).toInt(),
+              (r['end_sec'] as num).toInt(), r['date'] as String,
+              mood: (r['mood'] as num?)?.toInt(),
+              tags: (jsonDecode(r['tags_json'] as String) as List)
+                  .whereType<String>()
+                  .toList()),
+      ];
+
+  @override
+  Future<void> putStressNote(StressNote note) =>
+      LocalDb.putStressNote(
+          startSec: note.startSec,
+          endSec: note.endSec,
+          date: note.day,
+          mood: note.mood,
+          tags: note.tags);
+
+  @override
   Future<List<double>> sleepNightsBefore(String day, int n) =>
       // tst_min, the series the Sleep trend plots; measured nights only.
       LocalDb.trailingSeriesValues('tst_min', n, before: day);
@@ -1947,6 +2030,24 @@ class LocalRepositoryImpl extends LocalRepository {
       out.add(v.round());
     }
     return out;
+  }
+
+  // Time estimates need today's own scored day. The interim wake row
+  // can already contain a zero before today's analysis is committed.
+  @override
+  Future<Map<String, dynamic>> getStrainPlanner(String date) async {
+    if (!_isTodayLabel(date)) return const {};
+    final b = await _bundle(date);
+    if (b == null) return const {};
+    return {
+      'strain': _scalar(b, 'strain'),
+      'strain_basis': b['strain_basis'],
+      'strain_net': _scalar(b, 'trimp_net'),
+      // Home's own target, so one withheld there is not offered here.
+      'strain_goal': ((await getToday())['coach'] as Map?)?['strain_target'],
+      'note': _absentNote(b, 'strain'),
+      'planner_no_zones': b['zone_lower_bpm'] == null,
+    };
   }
 
   @override
@@ -2302,7 +2403,12 @@ class LocalRepositoryImpl extends LocalRepository {
       // Splits are only stored for a workout that had a heart rate.
       if (s['meters'] == null && s['routed'] == 1) {
         final points = await _sessionRoutePoints(s['id'] as String);
-        if (points != null) s['meters'] = rmath.totalDistanceMeters(points);
+        if (points != null) {
+          final active = withoutPauses(
+              points, const [], await _sessionPauses(s['id'] as String));
+          s['meters'] = rmath.totalDistanceMeters(active.pts,
+              breakBefore: active.breaks);
+        }
       }
       s['meters'] ??= s['entered_distance_m'];
     }
@@ -2438,16 +2544,10 @@ class LocalRepositoryImpl extends LocalRepository {
     // #448: every derive writes today's readiness, partial night or not, and a
     // held night has no pin yet. Leave today's point out while getToday holds
     // it back, or the chart plots the number the ring above it refuses.
-    String? heldDay;
-    if (key == 'readiness') {
-      final fresh = await _freshness('today');
-      final recheckAt = (fresh?['overnight_recheck_at'] as num?)?.toInt();
-      if (recheckAt != null &&
-          _nowSec() < recheckAt &&
-          fresh?['today_day']?.toString() == _todayLocalLabel()) {
-        heldDay = _todayLocalLabel();
-      }
-    }
+    final nightHeld = await _nightHeld();
+    final fresh = nightHeld ? await _freshness('today') : null;
+    final heldDay =
+        key == 'readiness' && nightHeld ? _todayLocalLabel() : null;
 
     // ONE read of metric_series_version, two consumers. `_algoBreaks` used to
     // fetch it privately; `coverage_devices` rides on the same rows because it
@@ -2496,6 +2596,10 @@ class LocalRepositoryImpl extends LocalRepository {
                   : stored[d],
             },
       ],
+      // Today's night while it is still settling, in Home's own words for it.
+      // The point above stays: a night's screen that is about today shows it
+      // marked, and one about history leaves it out.
+      'night_state': fresh?['recovery_state'],
       // L4 — THE DENOMINATOR. Worn minutes for the same days, so a long trend
       // can be read against how much of it was actually measured instead of
       // being an attendance chart wearing a physiology label. Deliberately
@@ -2778,6 +2882,13 @@ class LocalRepositoryImpl extends LocalRepository {
       for (final r in rows)
         r['id']: ?_bankedSeconds(r),
     };
+    // The join below reads the whole window, pauses included; the banked
+    // figures leave them out.
+    final paused = {
+      for (final r in rows)
+        if (r['avg_hr'] != null && pauseSpansOf(r['pauses_json']).isNotEmpty)
+          r['id'],
+    };
 
     // Per-session HR aggregates from the 1 Hz substrate (one indexed join).
     // Sessions have no avg_hr column — without this every workout looked like
@@ -2798,6 +2909,7 @@ class LocalRepositoryImpl extends LocalRepository {
         final raw = rawBySession[w['id']];
         final b = banked[w['id']];
         if (b != null && (s?['covered'] ?? s?['n'] ?? 0) < b) continue;
+        if (paused.contains(w['id'])) continue;
         // Same abstention as the peak: an all-junk window has no mean either.
         final sqlMaxOk =
             s != null && (s['max_hr'] ?? 0) >= kHrFloorBpm;
@@ -2924,7 +3036,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // Reuse the rows the rescore above already read for this exact window
       // rather than scanning it a second time on every detail open.
       final hrRows =
-          rescored.hrRows ?? await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+          rescored.hrRows ?? await _activeHr(row, startTs, endTs);
       // Fewer seconds than the banked trace was built from = the prune cutoff
       // has cut into this window and only its tail is left. Redrawing from that
       // would swap the full session for its cooldown, so serve the banked trace
@@ -2944,7 +3056,8 @@ class LocalRepositoryImpl extends LocalRepository {
           !_headPruned(row, hrRows)) {
         w.addAll(_sessionTrace(ts, hr, startTs, endTs,
             row['device_family'] as String?, await _zoneAnchors(),
-            caps: _cadencesOf(hrRows)));
+            caps: _cadencesOf(hrRows),
+            pausedSec: _pausedSec(row, startTs, endTs)));
         // Weighted the same way the scorer and the list weight it.
         final avg = spans != null
             ? [for (var i = 0; i < hr.length; i++) hr[i] * spans[i]]
@@ -2989,6 +3102,7 @@ class LocalRepositoryImpl extends LocalRepository {
     String? deviceFamily,
     _ZoneAnchors anchors, {
     List<int>? caps,
+    int pausedSec = 0,
   }) {
     final w = <String, dynamic>{};
     w['hr'] = _minuteHrCurve(ts, hr);
@@ -3019,7 +3133,7 @@ class LocalRepositoryImpl extends LocalRepository {
         : sampleSpansSec(ts, capsSec: caps, endSec: endTs)
             .fold<int>(0, (a, b) => a + b);
     w['trace_seconds'] = covered;
-    final windowSec = endTs - startTs;
+    final windowSec = endTs - startTs - pausedSec;
     if (windowSec > 0) {
       w['trace_coverage_pct'] = math.min(
         100,
@@ -3486,7 +3600,7 @@ class LocalRepositoryImpl extends LocalRepository {
   static Future<void> _assertRecomputable(
       Map<String, dynamic> existing, int startTs, int endTs) async {
     if (!_hasBankedScore(existing)) return;
-    if ((await LocalDb.hrSamplesInRange(startTs, endTs - 1)).isEmpty) {
+    if ((await _activeHr(existing, startTs, endTs)).isEmpty) {
       throw const ManualWindowException(
           ManualWindowError.scoreNotRecomputable);
     }
@@ -3500,7 +3614,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // nearly always carry a trace).
     final banked = _bankedSeconds(existing);
     if (banked != null && oStart != null && oEnd != null && oEnd > oStart) {
-      final rows = await LocalDb.hrSamplesInRange(oStart, oEnd - 1);
+      final rows = await _activeHr(existing, oStart, oEnd);
       if (_coveredSeconds(rows, oEnd) < banked || _headPruned(existing, rows)) {
         throw const ManualWindowException(
             ManualWindowError.scoreNotRecomputable);
@@ -3571,6 +3685,29 @@ class LocalRepositoryImpl extends LocalRepository {
   static bool _coversWindow(ManualSessionStats stats, int windowSec) =>
       windowSec > 0 && stats.coveredSec >= (windowSec * 0.9).floor();
 
+  /// The heart rate of [startTs, endTs) outside the pauses stored on [row].
+  // ponytail: judged by a sample's own stamp, so a wearable's minute HR can
+  // reach up to a minute into a pause; split its span if that shows.
+  static Future<List<Map<String, dynamic>>> _activeHr(
+      Map<String, dynamic>? row, int startTs, int endTs) async {
+    final rows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+    final spans = pauseSpansOf(row?['pauses_json']);
+    if (spans.isEmpty) return rows;
+    return [
+      for (final r in rows)
+        if (!spans.any((s) =>
+            (r['rec_ts'] as num) * 1000 >= s.$1 &&
+            (r['rec_ts'] as num) * 1000 < s.$2))
+          r,
+    ];
+  }
+
+  static int _pausedSec(Map<String, dynamic>? row, int startTs, int endTs) =>
+      pausedSecIn(pauseSpansOf(row?['pauses_json']), startTs, endTs);
+
+  static Future<List<(int, int)>> _sessionPauses(String id) async =>
+      pauseSpansOf((await LocalDb.session(id))?['pauses_json']);
+
   static List<int> _cadencesOf(List<Map<String, dynamic>> rows) => [
         for (final r in rows) kHrCadenceSec[r['source']] ?? 1,
       ];
@@ -3601,7 +3738,8 @@ class LocalRepositoryImpl extends LocalRepository {
     if (invalid != null) throw ManualWindowException(invalid);
 
     // windows are half-open [start, end): a sample stamped at end is not ours
-    final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+    final hrRows = await _activeHr(existing, startTs, endTs);
+    final activeSec = endTs - startTs - _pausedSec(existing, startTs, endTs);
     final hrTs = [for (final e in hrRows) (e['rec_ts'] as num).toInt()];
     final hrBpm = [for (final e in hrRows) (e['hr'] as num).toInt()];
 
@@ -3627,6 +3765,7 @@ class LocalRepositoryImpl extends LocalRepository {
       hrBpm: hrBpm,
       hrCadenceSec: _cadencesOf(hrRows),
       endSec: endTs,
+      pauses: pauseSpansOf(existing?['pauses_json']),
       profile: profile,
       hrMax: _profileMaxHr(deviceFamily)?.toDouble(),
       restingHr: restingHr,
@@ -3666,7 +3805,7 @@ class LocalRepositoryImpl extends LocalRepository {
     // A scored import that covers too little is removed again by the caller,
     // so it retires nothing.
     final kept = source != kScoredImportSessionSource ||
-        (!stats.isUnscored && _coversWindow(stats, endTs - startTs));
+        (!stats.isUnscored && _coversWindow(stats, activeSec));
     var wrote = true;
     if (suggestion != null) {
       wrote = await ActivityStore(await LocalDb.instance).confirm(suggestion,
@@ -3713,7 +3852,7 @@ class LocalRepositoryImpl extends LocalRepository {
     return {
       'workout_id': row['id'],
       'unscored': stats.isUnscored,
-      'covers_window': _coversWindow(stats, endTs - startTs),
+      'covers_window': _coversWindow(stats, activeSec),
       'hr_samples': stats.hrSampleCount,
     };
   }
@@ -3779,7 +3918,9 @@ class LocalRepositoryImpl extends LocalRepository {
       }
       // Returned to the caller: `getWorkout` enriches from the SAME 1 Hz window
       // straight after this, and a two-hour session is ~7200 rows to scan twice.
-      final hrRows = await LocalDb.hrSamplesInRange(startTs, endTs - 1);
+      // Outside its pauses, as the live tally counted it.
+      final hrRows = await _activeHr(row, startTs, endTs);
+      final pausedSec = _pausedSec(row, startTs, endTs);
       // Thinner than the banked trace = the prune cut into the window and only
       // its tail is left; scoring that would overwrite the full-window max and
       // avg HR with the tail's, with no rows left to restore them from.
@@ -3811,6 +3952,7 @@ class LocalRepositoryImpl extends LocalRepository {
         hrBpm: hrBpm,
         hrCadenceSec: _cadencesOf(hrRows),
         endSec: endTs,
+        pauses: pauseSpansOf(row['pauses_json']),
         profile: profile,
         hrMax: hrMaxForSession,
         restingHr: restingHrForSession,
@@ -3827,7 +3969,7 @@ class LocalRepositoryImpl extends LocalRepository {
       // "Complete" = the whole window was handed over: the seconds the samples
       // stand for (one each at 1 Hz, a minute each for a wearable's minute
       // HR) against the window; 90% absorbs the usual handful of drops.
-      final windowSec = endTs - startTs;
+      final windowSec = endTs - startTs - pausedSec;
       final complete = _coversWindow(stats, windowSec);
 
       final merged = reconcileSessionScore(
@@ -3930,6 +4072,7 @@ class LocalRepositoryImpl extends LocalRepository {
           row['device_family'] as String?,
           await _zoneAnchors(),
           caps: _cadencesOf(hrRows),
+          pausedSec: pausedSec,
         );
         // The post-end recovery window is outside the session and outside the
         // rows read above, so it costs one more bounded (~205 s) read — only on
@@ -4224,22 +4367,23 @@ class LocalRepositoryImpl extends LocalRepository {
   ) async {
     try {
       if (!await LocalDb.sessionHasRoute(id)) return;
-      final points = await _sessionRoutePoints(id);
-      if (points == null) {
+      final stored = await _sessionRoutePoints(id);
+      if (stored == null) {
         await LocalDb.putWorkoutSplits(id, const []);
         return;
       }
-      final hr = [
+      final (pts: points, :hr, :breaks) = withoutPauses(stored, [
         for (final r in hrRows)
           HrSample(
             tsMs: (r['rec_ts'] as num).toInt() * 1000,
             hr: (r['hr'] as num).toInt(),
           ),
-      ];
+      ], await _sessionPauses(id));
       final splits = rmath.computeSplits(
         points,
         hr,
         unitMeters: rmath.kMetersPerKm,
+        breakBefore: breaks,
       );
       if (splits.isEmpty) return;
       // Splits are CONTIGUOUS in time by construction (each one starts where
@@ -4295,17 +4439,17 @@ class LocalRepositoryImpl extends LocalRepository {
       // pad: after a workout is shortened, points outside its window must not
       // make kms (single or joined) it no longer holds, and a 5 s overhang
       // could still complete the last one.
-      final points = await _sessionRoutePoints(id, exactWindow: true);
-      if (points == null) return null;
-      final hr = [
+      final stored = await _sessionRoutePoints(id, exactWindow: true);
+      if (stored == null) return null;
+      final (pts: points, :hr, :breaks) = withoutPauses(stored, [
         for (final r in hrRows)
           HrSample(
             tsMs: (r['rec_ts'] as num).toInt() * 1000,
             hr: (r['hr'] as num).toInt(),
           ),
-      ];
+      ], await _sessionPauses(id));
       final splits = rmath.computeSplits(points, hr,
-          unitMeters: rmath.kMetersPerKm);
+          unitMeters: rmath.kMetersPerKm, breakBefore: breaks);
       // Full splits only — a trailing partial km has no fixed distance to
       // divide a duration by, so its "speed" is just noise.
       // Running pace only: a walked or hiked km is not a valid bout for the
@@ -4428,17 +4572,23 @@ class LocalRepositoryImpl extends LocalRepository {
         ),
     ];
 
+    // The line is the whole recording; its distance and splits leave out what
+    // was covered while paused, as the session's time does.
+    final active = withoutPauses(points, hr, await _sessionPauses(id));
     return WorkoutRoute(
       sessionId: id,
       points: points,
       hr: hr,
-      distanceMeters: rmath.totalDistanceMeters(points),
-      movingSec: rmath.movingSeconds(points),
-      splitsKm: rmath.computeSplits(points, hr, unitMeters: rmath.kMetersPerKm),
+      distanceMeters: rmath.totalDistanceMeters(active.pts,
+          breakBefore: active.breaks),
+      movingSec: rmath.movingSeconds(active.pts),
+      splitsKm: rmath.computeSplits(active.pts, active.hr,
+          unitMeters: rmath.kMetersPerKm, breakBefore: active.breaks),
       splitsMi: rmath.computeSplits(
-        points,
-        hr,
+        active.pts,
+        active.hr,
         unitMeters: rmath.kMetersPerMile,
+        breakBefore: active.breaks,
       ),
     );
   }
@@ -4902,268 +5052,39 @@ class LocalRepositoryImpl extends LocalRepository {
     return dayLabelOf(DateTime(now.year, now.month, now.day - days));
   }
 
-  // ── menstrual cycle — local log + honest phase/prediction ───────────────────
+  // ── menstrual cycle ─────────────────────────────────────────────────────────
 
   @override
-  Future<Map<String, dynamic>> getCycle() async {
-    final profile = getProfileMap();
-    final enabled = profile?['track_cycle'] == true;
-    // WH-07 — DECLARED reproductive state. The app never guesses it, and unset
-    // is not "assume she cycles": it is the conservative reading, which means
-    // no phase. A phase needs an ovulation to count from and we do not measure
-    // one — under hormonal contraception there isn't one at all. What survives
-    // every state is arithmetic over her own logged dates and the biometric
-    // overlay, because neither assumes anything about what her body is doing.
-    //
-    // This is a feature that makes the app say LESS. It is never pregnancy
-    // support and never contraception support.
-    final repro = profile?['repro_state'] as String?;
-    final phaseOk = repro == 'cycling';
-    // 'none' covers pregnant / postpartum / not currently cycling: there is no
-    // next period to predict, so we do not print a date for one.
-    final predictOk = repro != 'none';
-    if (!enabled) {
-      return {
-        'enabled': false,
-        'note': 'Enable cycle tracking in your profile.',
-      };
-    }
-    final rows = await LocalDb.cycleLogs(); // oldest first
-    final logs = [
-      for (final r in rows) {'date': r['date'], 'kind': r['kind']},
-    ];
-    // A start dated after today (a mistyped date through the coach) is not a
-    // period that happened: counting from it gives a cycle day of 0 or less
-    // and passes every phase check as 'menstrual'.
-    final todayLabel = _todayLocalLabel();
-    final startDates = [
-      for (final r in rows)
-        if (r['kind'] == 'start' &&
-            (r['date'] as String).compareTo(todayLabel) <= 0)
-          r['date'] as String,
-    ];
-
-    // WH-09 — MEDIAN gap, and the spread around it.
-    //
-    // The mean rounded to one date was a precision we never had: one mis-tapped
-    // start drags it, and printing a single day hides how wide her own gaps
-    // actually are. Median is the robust centre; the UNSCALED MAD is the half
-    // width of the band half her gaps fell inside, which is a claim the data
-    // supports and a claim we can print. It is embarrassingly wide for an
-    // irregular cycler, and that width IS the answer.
-    //
-    // One gap has no spread — MAD of a single number is 0, which would print
-    // the same false single date wearing a range's clothes. So the band needs
-    // two gaps (three logged starts); below that the screen says a point and
-    // says why it can't say a width.
-    double? medianLength, gapSpread, longestGap;
-    var gapCount = 0;
-    if (startDates.length >= 2) {
-      final gaps = <double>[];
-      for (var i = 1; i < startDates.length; i++) {
-        final a = DateTime.tryParse(startDates[i - 1]);
-        final b = DateTime.tryParse(startDates[i]);
-        if (a != null && b != null) {
-          gaps.add(calendarDaysBetween(a, b).toDouble());
-        }
-      }
-      if (gaps.isNotEmpty) {
-        gapCount = gaps.length;
-        medianLength = ana.median(gaps);
-        longestGap = gaps.reduce(math.max);
-        if (gaps.length >= 2) gapSpread = ana.mad(gaps, scaled: false);
-      }
-    }
-
-    final lastStartStr = startDates.isEmpty ? null : startDates.last;
-    final lastStart = lastStartStr == null
-        ? null
-        : DateTime.tryParse(lastStartStr);
-    final today = DateTime.now();
-    int? cycleDay;
-    if (lastStart != null) {
-      cycleDay = calendarDaysBetween(lastStart, today) + 1; // day 1 = start day
-    }
-
-    String? predictedNext, predictedFrom, predictedTo;
-    num? daysUntilNext;
-    if (predictOk && lastStart != null && medianLength != null) {
-      // Calendar days, not Duration(days:): a 25 h fall-back day inside the
-      // span lands a Duration add at 23:00 the day before.
-      DateTime plusDays(int n) =>
-          DateTime(lastStart.year, lastStart.month, lastStart.day + n);
-      final n = medianLength.round();
-      final next = plusDays(n);
-      predictedNext = dayLabelOf(next);
-      daysUntilNext = calendarDaysBetween(today, next);
-      if (gapSpread != null) {
-        final w = gapSpread.round();
-        predictedFrom = dayLabelOf(plusDays(n - w));
-        predictedTo = dayLabelOf(plusDays(n + w));
-      }
-    }
-
-    // Phase — only when the median length is known (else honest unknown).
-    //
-    // WH-09: THERE IS NO FERTILE WINDOW HERE ANY MORE. It was `ovDay ± 2` where
-    // `ovDay = median − 14`, i.e. a textbook population constant printed as her
-    // own dates with "Not contraception." underneath. We do not measure
-    // ovulation, so we do not date it. Do not put it back.
-    //
-    // A cycle shorter than the 10-day ovulation floor makes the clamp bounds
-    // cross — `clamp(10, 8)` THROWS ArgumentError (lowerLimit > upperLimit),
-    // and it threw straight out of getCycle() so the entire cycle screen
-    // errored instead of degrading. Two logged `start` markers 8 days apart is
-    // enough: a mis-tap the user then corrected, or a genuinely short cycle.
-    // Below the floor there is no defensible day to split on, so be honest —
-    // leave `phase: 'unknown'` (prediction / cycleDay / the biometric overlay
-    // still render).
-    String phase = 'unknown';
-    final ovDay = (medianLength == null || medianLength.round() < 10)
-        ? null
-        : (medianLength - 14).round().clamp(10, medianLength.round());
-    // Past the longest cycle she has ever logged, the last start is no basis
-    // for a phase (a late period, or she stopped logging): stay unknown.
-    if (phaseOk &&
-        ovDay != null &&
-        cycleDay != null &&
-        lastStart != null &&
-        cycleDay <= longestGap! + 1) {
-      if (cycleDay <= 5) {
-        phase = 'menstrual';
-      } else if (cycleDay < ovDay) {
-        phase = 'follicular';
-      } else if (cycleDay <= ovDay + 1) {
-        phase = 'ovulation';
-      } else {
-        phase = 'luteal';
-      }
-    }
-
-    // NO ovulation estimate. `menstrualCoverline` is unit-agnostic and cannot
-    // check what it is handed; this called it with skin-temp Z-SCORES while
-    // leaving `threshold` at its 1.0 default, which is the classic 3-over-6
-    // rule's ~0.2 °F reinterpreted as a full standard deviation above the max
-    // of the prior six nights. The dates it produced were not wrong by a
-    // little, and nothing rendered them anyway.
-    //
-    // Restoring it needs a threshold defensible in z, on this sensor, with a
-    // stated basis — not a number chosen to make events appear. Until then the
-    // key does not exist, because absent-forever is deleted, not explained.
-    // See docs/internal/UI_ROADMAP.md.
-    // Biometric overlay across the cycle — how resting HR / HRV / skin-temp shift
-    // (descriptive context; the prediction is from logged periods, not these).
-    //
-    // WH-02 — EVERY logged start, not just the last one. `cycle_day` used to be
-    // counted from `lastStart` for every row in the window, so a day that fell
-    // inside an older cycle came back numbered past that cycle's own length
-    // ("cycle day 97") and only the newest cycle could ever be drawn. Each day
-    // is now placed against the start that actually preceded it, and carries
-    // the INDEX of that start, so "the same day of a different cycle" is a
-    // thing the caller can express at all. Days before the first logged start
-    // carry neither key — there is no cycle to number them in, and a day 0 or a
-    // negative day is a fabricated position, not an absent one.
-    final cycleStarts = <DateTime>[
-      for (final s in startDates)
-        if (DateTime.tryParse(s) case final d?) DateTime(d.year, d.month, d.day),
-    ]..sort();
-    final overlay = <Map<String, dynamic>>[];
-    // Three scalars per day, read in SQL. Decoding 120 full bundles here ran on
-    // the UI isolate and repeated after every derive pass while this tab sat
-    // in the shell's IndexedStack.
-    final derived = await LocalDb.recentDayScalars(
-      120,
-      const ['rhr', 'rmssd', 'skin_temp_z'],
-    );
-    if (derived.isNotEmpty) {
-      // recentDerivedDays is newest-first; coverline wants oldest-first.
-      final ordered = derived.reversed.toList();
-      final dates = <String>[];
-      final temps = <double?>[];
-      for (final r in ordered) {
-        final dt = r['date'] as String;
-        dates.add(dt);
-        final z = (r['skin_temp_z'] as num?)?.toDouble();
-        temps.add(z);
-        // (cycle index, cycle day) for this row — see WH-02 above.
-        int? cd, ci;
-        final d = DateTime.tryParse(dt);
-        if (d != null) {
-          final day = DateTime(d.year, d.month, d.day);
-          final i = cycleStarts.lastIndexWhere((s) => !s.isAfter(day));
-          if (i >= 0) {
-            ci = i;
-            cd = calendarDaysBetween(cycleStarts[i], day) + 1;
-          }
-        }
-        overlay.add({
-          'date': dt,
-          'cycle_day': ?cd,
-          'cycle_index': ?ci,
-          'resting_hr': (r['rhr'] as num?)?.toDouble(),
-          'hrv_rmssd': (r['rmssd'] as num?)?.toDouble(),
-          'skin_temp_idx': z,
-        });
-      }
-    }
-
-    final confidence = (startDates.length / 3.0).clamp(0.0, 1.0);
-
-    return {
-      'enabled': true,
-      // Null = never declared. Stays out of every export: it lives in the
-      // profile prefs, and `kCsvExportExclusions` keeps the whole profile out.
-      'repro_state': repro,
-      'phase': phase,
-      'cycle_day': cycleDay,
-      'days_until_next': daysUntilNext,
-      'predicted_next': predictedNext,
-      // The band half her gaps fell inside. Null until two gaps exist.
-      'predicted_from': predictedFrom,
-      'predicted_to': predictedTo,
-      'gap_n': gapCount,
-      'median_length': medianLength,
-      'note': null,
-      'confidence': confidence,
-      'logs': logs,
-      'overlay': overlay,
-    };
+  Future<CycleRecord> getCycle() async {
+    final today = cycleDayOf(_todayLocalLabel());
+    return cycleRecordOf(await LocalDb.cycleLogs(),
+        await LocalDb.cycleSymptoms(), getProfileMap(), today,
+        nights: await cycleNights(today));
   }
 
   @override
-  Future<void> postCycleLog(
-    String date, {
-    String kind = 'start',
-    String? note,
-  }) async {
-    await LocalDb.putCycleLog(date, kind, note: note);
+  Future<void> saveCycle(CycleRecord before, CycleRecord after) =>
+      saveCycleRecord(before, after, saveProfileFields);
+
+  @override
+  Future<bool> logPeriod(String date) async {
+    final today = cycleDayOf(_todayLocalLabel()), day = cycleDayOf(date);
+    final was = await getCycle();
+    if (!was.log.canStart(day, today)) return false;
+    var now = was;
+    // A period after she paused: she is back.
+    if (was.log.mode == CycleMode.none && day >= was.log.pausedOn!) {
+      now = was.withLog(was.log.withMode(was.log.modeBefore, today));
+    }
+    await saveCycle(was, now.withLog(now.log.start(day, now.view(today))));
+    return true;
   }
 
   @override
-  Future<void> deleteCycleLog(String date) async =>
-      LocalDb.deleteCycleLog(date);
-
-  @override
-  Future<void> postCycleSymptoms(
-    String date,
-    List<String> symptoms, {
-    String? note,
-  }) async => LocalDb.putCycleSymptoms(date, symptoms, note: note);
-
-  @override
-  Future<List<String>> toggleCycleSymptom(String date, String symptom) async =>
-      LocalDb.toggleCycleSymptom(date, symptom);
-
-  @override
-  Future<Map<String, List<String>>> getCycleSymptoms() async {
-    final rows = await LocalDb.cycleSymptoms();
-    final out = <String, List<String>>{};
-    for (final r in rows) {
-      final d = r['date'] as String?;
-      if (d == null) continue;
-      out[d] = _decodeStrList(r['symptoms_json']);
-    }
-    return out;
+  Future<List<String>> toggleCycleSymptom(String date, String symptom) async {
+    final now = await LocalDb.toggleCycleSymptom(date, symptom);
+    cycleChanged.value++;
+    return now;
   }
 
   // ── live HRV spot-check (on-device decode + HRV) ────────────────────────────
@@ -5507,6 +5428,10 @@ class _ObservedCeiling {
         'held_seconds': ?heldSeconds,
       };
 }
+
+/// A prior day's recommendation expires even if the rollup is still cached.
+Map<String, dynamic>? coachForDay(Map<String, dynamic>? rollup, String day) =>
+    rollup?['built_for_day'] == day ? coachToday(rollup) : null;
 
 /// The /today `coach` block, bridging the cross-day strain target onto the
 /// shape [CoachData] reads. Pure + public so the seam is unit-testable.

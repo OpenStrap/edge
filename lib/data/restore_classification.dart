@@ -65,6 +65,7 @@ const kRestoreClassification = <String, RestoreClass>{
   'journal_field_def': RestoreClass.merge,
   'cycle_log': RestoreClass.merge,
   'cycle_symptom': RestoreClass.merge,
+  'stress_note': RestoreClass.merge,
   'lab_result': RestoreClass.merge,
   'lab_marker_def': RestoreClass.merge,
   'med_def': RestoreClass.merge,

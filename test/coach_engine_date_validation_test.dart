@@ -40,8 +40,9 @@ class _FakeRepo extends LocalRepository {
   }
 
   @override
-  Future<void> postCycleLog(String date, {String kind = 'start', String? note}) async {
+  Future<bool> logPeriod(String date) async {
     cycleDate = date;
+    return true;
   }
 }
 

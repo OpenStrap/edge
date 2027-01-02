@@ -24,6 +24,7 @@ import '../../data/db.dart' show LocalDb;
 import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../state/app_state.dart';
+import '../../state/vitals_only.dart';
 import '../ui2.dart';
 import 'advanced.dart';
 import 'custom_chart_math.dart' show medianOf;
@@ -539,6 +540,16 @@ class MetricData {
   final String? hrvRefusal;
   final String? hrvRefusalDay;
 
+  /// `recovery_state` while today's night is still settling, so today's point
+  /// can still move; null once it is final and on a daytime metric.
+  final String? nightState;
+
+  /// [series] without a night that is still settling: history, averages and
+  /// the usual range are read off finished nights only.
+  List<ChartPoint> get settled => nightState == null
+      ? series
+      : [for (final p in series) if (daysBehind(p.t) != 0) p];
+
   const MetricData({
     this.series = const [],
     this.wear = const [],
@@ -553,6 +564,7 @@ class MetricData {
     this.baselines,
     this.hrvRefusal,
     this.hrvRefusalDay,
+    this.nightState,
   });
 
   static Future<MetricData> load(
@@ -605,6 +617,15 @@ class MetricData {
         }
       } catch (_) {}
     }
+    // As Home greys them: with Vitals only a confirmed wake is final already.
+    // Readiness is not here, `getChart` serves its pin or leaves it out.
+    final night = chart['night_state'];
+    final nightState = night is String &&
+            key != 'readiness' &&
+            !kDaytimeMetricKeys.contains(key) &&
+            (!VitalsOnlyMode.instance.on || night == 'night_in_progress')
+        ? night
+        : null;
     final coverage = _coverageOf(chart['coverage_devices']);
     final recording = _coverageOf(chart['coverage_recording']);
     return MetricData(
@@ -624,6 +645,7 @@ class MetricData {
       baselines: baselines,
       hrvRefusal: hrvRefusal,
       hrvRefusalDay: hrvRefusalDay,
+      nightState: nightState,
     );
   }
 }
@@ -1005,13 +1027,15 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         ],
         detailBody(c, (r) {
         final d = r.data;
-        final all = d.series;
+        final all = d.settled;
         final win = _windows[_range.clamp(0, _offered(d) - 1)];
         // Dense: one slot per calendar day in the window, `null` where no day
         // derived. The painter breaks the line at a null rather than joining
         // over it, and the axis labels can be dated because the slots ARE the
         // dates.
-        final series = denseDays(all, win, asOf: _asOf = DateTime.now());
+        // Today alone still shows an unfinished night, marked as one.
+        final series = denseDays(win == 1 ? d.series : all, win,
+            asOf: _asOf = DateTime.now());
         final vals = [for (final v in series) ?v];
         // Last night WAS measured and refused. "Not produced a value yet"
         // promises a number that is not coming; say why it is blank instead.
@@ -1094,10 +1118,11 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
         // highest would all be that same number. The normal range is a
         // property of your history, not of the window — so on Today it reads
         // the whole series.
-        Section(
-            l?.metricDetailNormalRangeSection ?? 'Your normal range',
-            _range3(c, spec, win == 1 ? valuesOf(all) : vals, d.percentile,
-                all.isEmpty ? null : all.last.t)),
+        if (all.isNotEmpty)
+          Section(
+              l?.metricDetailNormalRangeSection ?? 'Your normal range',
+              _range3(c, spec, win == 1 ? valuesOf(all) : vals,
+                  d.nightState == null ? d.percentile : null, all.last.t)),
         if (d.movers.isNotEmpty)
           Section(l?.metricDetailWhatMovesItSection ?? 'What moves it',
               _movers(c, d.movers)),
@@ -1390,7 +1415,12 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
           alignment: Alignment.centerLeft,
           child: Text(
             win == 1
-                ? (l?.metricDetailToday ?? 'Today')
+                ? [
+                    l?.metricDetailToday ?? 'Today',
+                    if (d.nightState != null)
+                      nightStateWord(d.nightState, l,
+                          noScores: VitalsOnlyMode.instance.on),
+                  ].join(' · ')
                 : (l?.metricDetailDailyAverage(vals.length, win) ??
                     'Daily average · ${vals.length} of $win days'),
             style: F.cap.copyWith(color: p.ink3),
@@ -1412,7 +1442,8 @@ class _MetricDetailState extends DetailState<MetricDetail, _MetricReading> {
           ),
         ],
         if (win > 1) ..._refusedLatest(p, l, d),
-        if (band != null) ...[
+        // No verdict on a number that can still move.
+        if (band != null && (win > 1 || d.nightState == null)) ...[
           const SizedBox(height: S.x2),
           Align(
             alignment: Alignment.centerLeft,

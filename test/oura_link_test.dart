@@ -187,6 +187,147 @@ void main() {
         {'oura_evt_0x42', 'oura_evt_0x69'});
   });
 
+  /// Six beats of 1000 ms, as an infrared (`0x60`) event.
+  List<int> irBeats(int ds) =>
+      _event(kOuraEvtIbiAmplitude, ds, [...List.filled(6, 125), ...List.filled(8, 0)]);
+
+  test('a re-read replaces beats stored in seconds it leaves empty, inside its '
+      'own stretch and for its own ring only', () async {
+    const syncUnix = 1782043215;
+    Future<void> store(String device, int sec) async {
+      final db = await LocalDb.instance;
+      await db.insert('decoded_rr', {
+        'device_id': device,
+        'ts_ms': sec * 1000,
+        'rec_ts': sec,
+        'beat_index': 0,
+        'rr_ts_ms': sec * 1000,
+        'rr_ms': 900,
+      });
+    }
+
+    await store(_deviceId, syncUnix + 3); // the other sensor's, in between
+    await store(_deviceId, syncUnix + 60); // after the stretch
+    await store(_deviceId, syncUnix - 60); // before it
+    await store('another', syncUnix + 3);
+    await _run([
+      [
+        _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix)),
+        irBeats(1010),
+        irBeats(1070),
+        _summary(3, 0),
+      ]
+    ]);
+    final db = await LocalDb.instance;
+    final rows = await db.query('decoded_rr', orderBy: 'device_id, ts_ms');
+    int beatsAt(String device, int sec) => rows
+        .where((r) => r['device_id'] == device && r['ts_ms'] == sec * 1000)
+        .length;
+    expect(beatsAt(_deviceId, syncUnix + 3), 0);
+    expect(beatsAt(_deviceId, syncUnix + 1), 6);
+    expect(beatsAt(_deviceId, syncUnix + 7), 6);
+    expect(beatsAt(_deviceId, syncUnix + 60), 1);
+    expect(beatsAt(_deviceId, syncUnix - 60), 1);
+    expect(beatsAt('another', syncUnix + 3), 1);
+  });
+
+  test('a later batch clears its first second too, and beats before a clock '
+      'reset clear theirs', () async {
+    const syncUnix = 1782043215;
+    final db = await LocalDb.instance;
+    // Old beats of the other sensor: in the second batch's first second, which
+    // only an unusable event starts, and between two events before the reset.
+    for (final sec in [syncUnix + 20, syncUnix + 43]) {
+      await db.insert('decoded_rr', {
+        'device_id': _deviceId,
+        'ts_ms': sec * 1000,
+        'rec_ts': sec,
+        'beat_index': 0,
+        'rr_ts_ms': sec * 1000,
+        'rr_ms': 900,
+      });
+    }
+    // One clean 1000 ms beat, green: outvoted by the infrared after it.
+    List<int> green(int ds) =>
+        _event(kOuraEvtGreenIbiQuality, ds, [125, kOuraIbiQualityGood << 3]);
+    await _run([
+      [
+        _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix)),
+        irBeats(1010),
+        irBeats(1070),
+        _summary(3, 1),
+      ],
+      [
+        green(1200),
+        irBeats(1300),
+        irBeats(1400),
+        irBeats(1460),
+        _event(kOuraEvtRingStart, 5, [0, 0, 0, 0, 2]),
+        _summary(5, 0),
+      ],
+    ]);
+    final secs = [
+      for (final r in await db.query('decoded_rr'))
+        if (r['rr_ms'] == 900) (r['ts_ms'] as int) ~/ 1000 - syncUnix
+    ];
+    expect(secs, isEmpty);
+  });
+
+  test('a clock correction does not delete beats the batch before wrote',
+      () async {
+    const syncUnix = 1782043215;
+    await _run([
+      [
+        _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix)),
+        irBeats(1010),
+        irBeats(1079), // second +7
+        _summary(3, 1),
+      ],
+      [
+        // Two seconds back: +6 and +8, either side of it.
+        _event(kOuraEvtTimeSync, 1100, _syncBody(syncUnix + 8)),
+        irBeats(1080),
+        irBeats(1100),
+        _summary(4, 0),
+      ],
+    ]);
+    final db = await LocalDb.instance;
+    final secs = {
+      for (final r in await db.query('decoded_rr'))
+        (r['ts_ms'] as int) ~/ 1000 - syncUnix
+    };
+    expect(secs, containsAll([1, 6, 7, 8]));
+  });
+
+  test('a ring is asked for its whole history once more, and only once',
+      () async {
+    const id = 'ring-reread';
+    await LocalDb.setCursor('oura_cursor_ds:$id', '500');
+    await LocalDb.setCursor('oura_anchor:$id', '1000,1782043215');
+    await OuraLink.instance.rereadTwoSensorBeats(id);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$id'), 0);
+    expect(await LocalDb.getCursor('oura_anchor:$id'), isNull);
+    await LocalDb.setCursor('oura_cursor_ds:$id', '700');
+    await OuraLink.instance.rereadTwoSensorBeats(id);
+    expect(await LocalDb.getCursorInt('oura_cursor_ds:$id'), 700);
+  });
+
+  test('and it is a sync that asks for it', () async {
+    FlutterSecureStorage.setMockInitialValues(
+        {'oura_pairing_key:$_deviceId': '00112233445566778899aabbccddeeff'});
+    await LocalDb.upsertDevice(
+        id: _deviceId,
+        adapterId: kOura.id,
+        remoteId: 'AA:AA:AA:AA:AA:AA',
+        label: 'Ring');
+    for (final (before, after) in [('500', 0), ('700', 700)]) {
+      await LocalDb.setCursor('oura_cursor_ds:$_deviceId', before);
+      // No radio here, so it goes no further than the connect.
+      expect(await OuraLink.instance.sync(), isFalse);
+      expect(await LocalDb.getCursorInt('oura_cursor_ds:$_deviceId'), after);
+    }
+  });
+
   test('a measured time_sync is what stamps the batch carrying it', () async {
     const syncUnix = 1782043215;
     final r = await _run([
@@ -1001,7 +1142,9 @@ void main() {
         if (v.first == 0x2f && v[2] == 0x2d) return [_authOk];
         if (v.first == 0x10) {
           final cursor = v[2] | (v[3] << 8) | (v[4] << 16) | (v[5] << 24);
-          // The other ring starts from ITS OWN cursor: zero.
+          // The other ring starts from ITS OWN cursor: zero. Then one ask
+          // past what it gave, to check nothing is left.
+          if (cursor == 201) return [_summary(0, 0)];
           expect(cursor, 0,
               reason: 'the new ring\'s first ask is from ITS zero — the '
                   'old ring\'s 5000 bookmark never leaked across ids');

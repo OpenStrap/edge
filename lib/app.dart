@@ -208,6 +208,7 @@ class _OpenStrapAppState extends State<OpenStrapApp> with WidgetsBindingObserver
       unawaited(WidgetService.refresh(app.repo));
       // Also with no band paired: it lifts the background hold on derivation.
       app.openSession();
+      unawaited(app.syncWearableOnOpen());
       app.startScaleWatcher();
     } else if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||

@@ -455,8 +455,9 @@ class DayBundleInput {
   final double dayConfidence;
   final List<String> dayFlags;
 
-  /// The day's resolved `live_coverage` spans as `[startSec, endSec, steps]`
-  /// — credited, never raw rows (band/phone overlap already settled). The
+  /// The day's step answer as `[startSec, endSec, steps]` spans
+  /// (`DerivationEngine.energyStepSpans`) — credited, never raw rows
+  /// (band/phone/counter overlap already settled). The
   /// energy mirror prices sub-flex-gate walking minutes off these, through
   /// the SAME `cadenceSpmForMinutes` mapping the coordinator's canonical
   /// `wakeDayEnergy` pass uses, so the early read and the derived day bill
@@ -481,6 +482,11 @@ class DayBundleInput {
   /// of using the coordinator-supplied [hypnoStages]. Off by default so the
   /// shipped heuristic stays the source of truth until the HMM is validated.
   final bool useHmmStages;
+
+  /// Opt in, default off: sort the asleep seconds into light / deep / REM with
+  /// `sleepStagesV2`. Awake and unobserved seconds stay as they were. Wins over
+  /// [useHmmStages] when both are set.
+  final bool useStagesV2;
 
   const DayBundleInput({
     required this.date,
@@ -521,6 +527,7 @@ class DayBundleInput {
     this.sleepSource = 'auto',
     this.stepSpans = const [],
     this.useHmmStages = false,
+    this.useStagesV2 = false,
   });
 
   Map<String, dynamic> toJson() => {
@@ -562,6 +569,7 @@ class DayBundleInput {
     'device_family': deviceFamily,
     'sleep_source': sleepSource,
     'use_hmm_stages': useHmmStages,
+    if (useStagesV2) 'use_stages_v2': true,
   };
 
   static DayBundleInput fromJson(Map<String, dynamic> m) {
@@ -627,6 +635,7 @@ class DayBundleInput {
       deviceFamily: m['device_family'] as String?,
       sleepSource: m['sleep_source'] as String? ?? 'auto',
       useHmmStages: m['use_hmm_stages'] as bool? ?? false,
+      useStagesV2: m['use_stages_v2'] == true,
       stepSpans: [
         for (final r in (m['step_spans'] as List? ?? const []))
           [for (final v in (r as List)) (v as num).toInt()],
@@ -643,7 +652,7 @@ class DayBundleInput {
   /// efficiency. Figures `segmentSleep` derives that edge does not recompute
   /// here are dropped rather than left describing the old labels. Null when
   /// the labels hold no sleep at all: the caller keeps the original night.
-  DayBundleInput? withHypnoStages(List<String> stages, {bool atypical = false, double? enmoMedian}) {
+  DayBundleInput? withHypnoStages(List<String> stages, {bool atypical = false, double? enmoMedian, String source = 'hmm'}) {
     var light = 0, deep = 0, rem = 0, wake = 0, unobserved = 0;
     var firstSleep = -1, lastSleep = -1;
     for (var i = 0; i < stages.length; i++) {
@@ -674,11 +683,15 @@ class DayBundleInput {
     }
     final observedSec = stages.length - unobserved;
     final json = {...sleepJson}
-      ..remove('sustained_awakenings')
-      ..remove('longest_sleep_run_sec')
       ..remove('light_range_sec')
       ..remove('deep_range_sec')
       ..remove('rem_range_sec');
+    // v2 never moves a wake second, so these two still describe the night.
+    if (source != 'v2') {
+      json
+        ..remove('sustained_awakenings')
+        ..remove('longest_sleep_run_sec');
+    }
     json
       ..['tst_sec'] = tst
       ..['waso_sec'] = waso
@@ -688,7 +701,7 @@ class DayBundleInput {
       ..['rem_sec'] = rem
       ..['wake_sec'] = wake
       ..['efficiency_pct'] = observedSec > 0 ? 100.0 * tst / observedSec : null
-      ..['stager_source'] = 'hmm'
+      ..['stager_source'] = source
       // Multi-night calibration flag: tonight's baseline deviated >2 robust z
       // from the user's long-term baseline (illness, alcohol, travel...) —
       // the staging is still published, but consumers can treat it as lower
@@ -739,6 +752,7 @@ class DayBundleInput {
     deviceFamily: deviceFamily,
     sleepSource: sleepSource,
     useHmmStages: useHmmStages,
+    useStagesV2: useStagesV2,
   );
   }
 }
@@ -777,7 +791,20 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // not watch stays unobserved. The night's accounting is then recomputed
   // from the final labels and the night is tagged `stager_source: hmm`.
   var stagingProvenance = const <String, Object>{};
-  if (d.useHmmStages && d.hypnoStages.isNotEmpty) {
+  if (d.useStagesV2 &&
+      d.hypnoStages.isNotEmpty &&
+      // A device's own stages are its answer, not ours to re-sort.
+      d.sleepSource != 'vendor_staged') {
+    final labels = _stagesV2(d);
+    final replaced =
+        labels == null ? null : d.withHypnoStages(labels, source: 'v2');
+    stagingProvenance = {
+      'staging_method': 'v2',
+      'staging_effective_method': replaced == null ? 'cardio' : 'v2',
+      if (replaced == null) 'staging_fallback': 'v2_unavailable',
+    };
+    d = replaced ?? d;
+  } else if (d.useHmmStages && !d.useStagesV2 && d.hypnoStages.isNotEmpty) {
     final observedSec = d.hypnoStages.where((s) =>
         s == 'light' || s == 'nrem' || s == 'deep' || s == 'rem' ||
         s == 'wake').length;
@@ -846,11 +873,14 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final wornMin = wornMinuteBuckets.length;
 
   // ── HR over the SLEEP WINDOW (RHR / dip night-side) ────────────────────────
-  final sleepHr = [for (final h in d.sleepHr) h.toDouble()];
   // The clock for that series — parallel by construction (both are `Substrate`
   // columns, 1:1 with `tsSec`). Seconds as doubles because that is what the
   // analytics window helpers take.
   final sleepTs = [for (final t in d.sleepTsSec) t.toDouble()];
+  // A loose band keeps reporting an HR after it stops finding beats, and the
+  // overnight low lands on it: readings with no beats behind them read 0 here.
+  final sleepHr = beatBackedHr([for (final h in d.sleepHr) h.toDouble()],
+      sleepTs, d.sleepRrMs, d.sleepRrTsMs);
 
   // ── RR over the SLEEP WINDOW → cleaned NN → HRV (the V2 fix) ───────────────
   // HRV/RHR are rest/sleep-only per the catalog. Running correctRr+hrvTime over
@@ -937,6 +967,12 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   final sessionDetail = sleepSessionRmssdMetric.value;
   final sleepSessionRmssd =
       sleepSessionRmssdMetric.present ? sessionDetail!.rmssd : null;
+  // The beats `sdnn_window` reads: the night's own unless some windows are
+  // over-counted. Those have to go BEFORE the correction, because its clock
+  // sums RR and so stretches over doubled beats instead of showing them.
+  final kept = withoutOverCountedWindows(d.sleepRrMs, d.sleepRrTsMs,
+      startSec: d.sleepOnsetSec, endSec: d.sleepOffsetSec);
+  final sdnnNight = kept == null ? corrected : nightRrBatch(kept.$1, kept.$2);
   final hrvF = nn.length >= 20
       ? nightMemo('frequency', artifactFraction, () {
           if (streams != null) return streams.nightHrvFreq(artifactFraction);
@@ -1191,7 +1227,16 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // oscillating between two adjacent ADC counts has a nonzero but
     // sub-quantum SD, which standardizes ordinary quantization noise into
     // an inflated z. Below 1 ADC count of dispersion, abstain instead.
-    if (sd != null && sd >= 1) skinTempZ = (skinTempBanked - base) / sd;
+    //
+    // Only gen4 (and an unstamped night, most likely one) is in counts. Every
+    // other family is in centi-°C, where 1 is 0.01 °C and refuses nothing, and
+    // a few alike nights gave a spread far under the real night-to-night one
+    // (near 0.3 °C, see below). The spread is taken as at least 0.25 °C there.
+    // ESTIMATE, on the low side of that so a real rise still shows.
+    final counts = d.deviceFamily == null || d.deviceFamily == 'gen4';
+    if (sd != null && sd >= (counts ? 1.0 : 0.01)) {
+      skinTempZ = (skinTempBanked - base) / (counts ? sd : math.max(sd, 25.0));
+    }
   }
 
   // WHOOP 5 stores skin temperature in real °C (centi-°C in this array), so
@@ -1738,6 +1783,7 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     ...stagingProvenance,
     // Present only when the experimental re-staging labelled this night (PR
     // #628), so a night of the shipped stager is stored exactly as before.
+    if (d.sleepJson['stager_source'] == 'v2') 'stager_source': 'v2',
     if (d.sleepJson['stager_source'] == 'hmm') ...{
       'stager_source': 'hmm',
       // Forward the atypical-night (outlier) flag alongside, so the persisted
@@ -1913,9 +1959,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
   // HR series (parallel to sleepTsSec); null when no valid sleep HR.
   int? nadirTs;
   {
-    var lo = 1 << 30;
-    for (var i = 0; i < d.sleepHr.length && i < d.sleepTsSec.length; i++) {
-      final h = d.sleepHr[i];
+    var lo = double.infinity;
+    for (var i = 0; i < sleepHr.length && i < d.sleepTsSec.length; i++) {
+      final h = sleepHr[i];
       if (h > 0 && h < lo) {
         lo = h;
         nadirTs = d.sleepTsSec[i];
@@ -2074,6 +2120,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // strap — and `decoded_onehz` is pruned at `rawRetentionDays`, so the
     // derived day is the only place that provenance survives a quiet week.
     'device_family': d.deviceFamily,
+    // Keep fractional thresholds until the final scorer prices whole bpm.
+    if (zoneSet != null)
+      'planner_edges': [for (final z in zoneSet.zones) z.lower],
     'zone_source': zoneSet?.source,
     'zone_max_hr': zoneSet == null ? null : _round(zoneSet.maxHr, 0),
     'zone_lower_bpm': zoneSet == null
@@ -2191,10 +2240,11 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
       // NN). The whole-night `sdnn` above folds hours of HR drift into the
       // spread (~2x on a real night), which is not what Apple Health's HRV
       // SDNN means; this is what the iOS export writes. Absent with the
-      // headline RMSSD's own refusal of an over-counted stream.
+      // headline RMSSD's own refusal of an over-counted stream, and without
+      // the over-counted windows the headline drops from a kept one.
       'sdnn_window': rrCov?.overCounted == true
           ? null
-          : sleepSdnnIndex(nn, nnTimes),
+          : sleepSdnnIndex(sdnnNight.nn, sdnnNight.nnTimesMs),
       // CV-03 — deceleration capacity (ms). Personal trend only: PRSA anchors on
       // decelerations and pulse-arrival jitter attenuates DC by an amount that
       // varies with signal quality night to night, so a rising line can be a
@@ -2530,6 +2580,49 @@ List<Map<String, num>> _strainCurve(
   ];
 }
 
+/// The raw (rr, beat end) streams without the 5-minute session windows that
+/// bank more beat-time than they last, or null when there are none. The same
+/// windows and ceiling as `sleepSessionRmssdDetail`, so the SDNN index and the
+/// headline RMSSD leave out the same stretches.
+(List<double>, List<double>)? withoutOverCountedWindows(
+  List<double> rrMs,
+  List<double> rrTsMs, {
+  required int startSec,
+  required int endSec,
+}) {
+  const windowSec = 300;
+  if (rrMs.length != rrTsMs.length) return null;
+  final windows = <int, List<int>>{};
+  for (var i = 0; i < rrMs.length; i++) {
+    if (!rrTsMs[i].isFinite) return null;
+    final ts = (rrTsMs[i] / 1000.0).round();
+    if (ts < startSec || ts >= endSec) continue;
+    (windows[(ts - startSec) ~/ windowSec] ??= []).add(i);
+  }
+  // Beat-time an interval counts for: a glitch outside 300-2400 ms is none.
+  double banked(int i) => rrMs[i] >= 300 && rrMs[i] <= 2400 ? rrMs[i] : 0;
+  final dropped = <int>{};
+  windows.forEach((w, beats) {
+    final from = startSec + w * windowSec;
+    final sec = math.min(from + windowSec, endSec) - from;
+    var sum = 0.0;
+    var first = beats.first;
+    for (final i in beats) {
+      if (rrTsMs[i] < rrTsMs[first]) first = i;
+      sum += banked(i);
+    }
+    // The earliest beat's own interval began before the window did.
+    if (sum > kRrCoverageCeiling * (sec * 1000 + banked(first))) {
+      dropped.addAll(beats);
+    }
+  });
+  if (dropped.isEmpty) return null;
+  return (
+    [for (var i = 0; i < rrMs.length; i++) if (!dropped.contains(i)) rrMs[i]],
+    [for (var i = 0; i < rrMs.length; i++) if (!dropped.contains(i)) rrTsMs[i]],
+  );
+}
+
 /// SDNN index over the night: the arithmetic mean of the SDNNs of consecutive
 /// 5-minute windows of cleaned NN (Task Force of the ESC/NASPE 1996, "SDNN
 /// index"). Windows are counted from the first beat, as `hrvTime` segments
@@ -2789,6 +2882,25 @@ List<double> _rmssdPerSecond(
     out[i] = math.sqrt(sumSq / diffs);
   }
   return out;
+}
+
+/// The night through `sleepStagesV2`, or null when it has too few beats.
+List<String>? _stagesV2(DayBundleInput d) {
+  final n = d.sleepTsSec.length;
+  final xyz = d.sleepAccel;
+  final moved = xyz.length == 3 && xyz.every((a) => a.length == n);
+  final none = moved ? const <double>[] : List<double>.filled(n, 0);
+  return sleepStagesV2(
+    labels: d.hypnoStages,
+    onsetSec: d.sleepOnsetSec,
+    tsSec: d.sleepTsSec,
+    hr: d.sleepHr,
+    ax: moved ? xyz[0] : none,
+    ay: moved ? xyz[1] : none,
+    az: moved ? xyz[2] : none,
+    rrMs: d.sleepRrMs,
+    rrTsMs: d.sleepRrTsMs,
+  );
 }
 
 /// EXPERIMENTAL HMM/Viterbi re-staging (gated by [DayBundleInput.useHmmStages]).

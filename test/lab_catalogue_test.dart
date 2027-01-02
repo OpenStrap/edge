@@ -5,8 +5,11 @@
 // alarms — so these tests are mostly about the ranges being coherent, applied
 // to the right sex, and absent rather than guessed when there isn't one.
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openstrap_edge/data/lab_catalogue.dart';
+import 'package:openstrap_edge/l10n/app_localizations.dart';
+import 'package:openstrap_edge/l10n/display_text.dart';
 
 void main() {
   group('the catalogue', () {
@@ -38,6 +41,18 @@ void main() {
         for (final r in m.ranges) {
           expect(r.low, lessThan(r.high),
               reason: '${m.key} has a range that excludes everything');
+        }
+      }
+    });
+
+    test('a marker spelled out in English has a name in other languages', () {
+      for (final code in ['it', 'ru']) {
+        final l = lookupAppLocalizations(Locale(code));
+        for (final m in kLabMarkers) {
+          // Abbreviations (MCV, TSH, ApoB, hs-CRP) are the same everywhere.
+          if (!RegExp(r'^[A-Z][a-z]{3}').hasMatch(m.label)) continue;
+          expect(localizedText(l, m.label), isNot(m.label),
+              reason: '${m.key} in $code');
         }
       }
     });
@@ -83,6 +98,44 @@ void main() {
       expect(glucose.judgesUnit(' mg/dL '), isTrue);
       expect(glucose.judgesUnit(null), isTrue);
       expect(glucose.judgesUnit(''), isTrue);
+    });
+
+    test('the interval is converted to a listed unit, never guessed', () {
+      LabRefRange? r(String key, String? unit, {String? sex}) =>
+          kLabMarkersByKey[key]!.rangeIn(unit, sex: sex);
+      // The intervals labs print for these in the other unit.
+      expect((r('glucose_fasting', 'mmol/L')!.low,
+          r('glucose_fasting', 'mmol/L')!.high), (3.9, 5.5));
+      expect(r('cholesterol_total', 'mmol/L')!.high, 5.2);
+      expect(r('ldl', 'mmol/L')!.high, 2.6);
+      expect(r('triglycerides', 'mmol/L')!.high, 1.7);
+      expect((r('albumin', 'g/L')!.low, r('albumin', 'g/L')!.high), (34, 54));
+      expect((r('wbc', '/µL')!.low, r('wbc', '/µL')!.high), (4500, 11000));
+      expect((r('hba1c', 'mmol/mol')!.low, r('hba1c', 'mmol/mol')!.high),
+          (20, 38));
+      expect(r('vitamin_d', 'nmol/L')!.low, 75);
+      expect((r('creatinine', 'µmol/L', sex: 'm')!.low,
+          r('creatinine', 'µmol/L', sex: 'm')!.high), (65, 119));
+
+      expect(r('glucose_fasting', 'mg/dL')!.high, 99);
+      expect(r('glucose_fasting', null)!.high, 99);
+      expect(r('glucose_fasting', 'mg/dl'), isNull);
+      expect(r('glucose_fasting', 'g/L'), isNull);
+      expect(r('creatinine', 'µmol/L'), isNull, reason: 'still needs a sex');
+    });
+
+    test('a converted interval stays an interval, and units are not repeated',
+        () {
+      for (final m in kLabMarkers) {
+        final units = [m.unit, for (final u in m.otherUnits) u.unit];
+        expect(units.toSet().length, units.length, reason: m.key);
+        for (final u in m.otherUnits) {
+          for (final sex in ['m', 'f']) {
+            final r = m.rangeIn(u.unit, sex: sex)!;
+            expect(r.low, lessThan(r.high), reason: '${m.key} in ${u.unit}');
+          }
+        }
+      }
     });
   });
 
@@ -173,6 +226,9 @@ void main() {
     test('custom keys are prefixed so a future built-in cannot adopt them', () {
       expect(customLabMarkerKey('Lp(a)'), 'custom_lp_a');
       expect(customLabMarkerKey('  Free  T3 '), 'custom_free_t3');
+      // Not 'custom_' for both, which would be one marker.
+      expect(customLabMarkerKey('Альбумин'), 'custom_альбумин');
+      expect(customLabMarkerKey('白蛋白'), 'custom_白蛋白');
       expect(
         customLabMarkerKey('Ferritin'),
         isNot(anyOf(kLabMarkers.map((m) => m.key))),

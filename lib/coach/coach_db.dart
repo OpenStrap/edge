@@ -94,6 +94,7 @@ class CoachDb {
     // derived / user tables
     'day_result', 'metric_series', 'baselines', 'derived_day', 'sessions',
     'notifications', 'journal', 'cycle_log', 'cycle_symptom', 'notif_fired',
+    'stress_note',
     'sleep_override', 'sleep_session_candidates', 'wake_day_features',
     'workout_suggestions', 'workout_route', 'live_coverage',
     'session_score_mask', 'session_sensor',

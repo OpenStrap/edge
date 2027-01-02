@@ -34,7 +34,8 @@ void main() {
     return (b['scalars'] as Map).cast<String, dynamic>();
   }
 
-  const history = [995.0, 1000.0, 1005.0, 998.0, 1002.0];
+  // centi-°C: nights about 0.4 °C apart, above the 0.1 °C spread floor.
+  const history = [950.0, 1000.0, 1050.0, 980.0, 1020.0];
 
   test('a night with half of it cold is not banked and gets no z', () {
     final temps = [
@@ -60,9 +61,9 @@ void main() {
 
   test('a night that passes the gate banks its settled mean, not the raw one',
       () {
-    // 15% of the night reads 250 counts low (warm-up after charging). That is
+    // 15% of the night reads 2.5 °C low (warm-up after charging). That is
     // over the 0.80 gate, so the night counts — but the cold samples must not
-    // be averaged into it: the raw mean is 962.5, ~10 SD below this baseline.
+    // be averaged into it: the raw mean is 962.5, ~1 SD below this baseline.
     final temps = [
       ...List<int>.filled(60, 750),
       ...List<int>.filled(340, 1000),

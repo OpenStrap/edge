@@ -1,4 +1,5 @@
-<?xml version="1.0" encoding="utf-8"?><!-- Widget-picker labels/descriptions, and the words the widgets draw. -->
+<?xml version="1.0" encoding="utf-8"?><!-- Widget-picker labels/descriptions, the words the widgets draw,
+     and the sync notification's text (tracking_*). -->
 <resources>
     <string name="widget_openstrap_label" translatable="false">OpenStrap</string>
     <string name="widget_openstrap_description">Recovery, strain and sleep at a glance.</string>
@@ -23,4 +24,6 @@
     <string name="widget_battery_last_known">last known</string>
     <string name="widget_nodata_title">No recent data</string>
     <string name="widget_nodata_body">Open OpenStrap and sync your band.</string>
+    <string name="tracking_notification_text">Keeping your strap in sync</string>
+    <string name="tracking_channel_description">Keeps your strap syncing in the background</string>
 </resources>

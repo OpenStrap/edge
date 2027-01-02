@@ -218,6 +218,15 @@ class OuraAdapter extends BandAdapter {
   /// for an origin. Same lifecycle as [_held].
   final List<(int ds, int bpm)> _heldHr = [];
   final List<(int ds, List<int> ibis)> _heldBeats = [];
+
+  /// First and last beat event of each batch, for [SampleBatch.beatSpans].
+  final List<(int fromDs, int toDs)> _heldBeatSpans = [];
+
+  /// The last second any span before reached. A batch that starts at or before
+  /// it (a clock correction can move one back) must leave those seconds alone:
+  /// the batches before just wrote beats there. Null before the
+  /// first one, whose first second the sync before may have written.
+  int? _beatSpanEnd;
   final List<(int ds, String key, num value, String unit)> _heldValues = [];
 
   /// Hypnogram pages waiting for an origin, keyed by (sleep period, page
@@ -253,6 +262,30 @@ class OuraAdapter extends BandAdapter {
   /// ponytail: a fixed cap (~10 s at 500 ms); raise it if a real ring needs
   /// longer to finish a night.
   static const int _kMaxAnalysisPolls = 20;
+
+  /// Whether [ds] is a time this ring's counter can have reached. A damaged
+  /// record would otherwise carry the bookmark years ahead, and the next sync
+  /// would read everything again. Wide on purpose: a new
+  /// ring's counter can be weeks ahead of the clock.
+  bool _reachable(int ds) {
+    if (ds > _kMaxUptimeDs) return false;
+    final a = _anchor;
+    // A saved origin says nothing about a whole history read again, which may
+    // start in an earlier boot whose counter had gone further.
+    if (a == null || (!_anchorFromRun && startCursorDs == 0)) return true;
+    final since = nowSeconds() - a.$2;
+    return ds <= a.$1 + (since > 0 ? since : 0) * 10 + _kMaxAheadDs;
+  }
+
+  /// Ten years, and half a year, in deciseconds. The counter goes on after a
+  /// flat battery, so a ring bought years ago can be that far; the tag's 32
+  /// bits end at 13.6 years.
+  static const int _kMaxUptimeDs = 10 * 365 * 864000;
+  static const int _kMaxAheadDs = 180 * 864000;
+
+  /// Whether the current origin puts [ds] after now: nothing was measured then.
+  bool _inFuture(int ds) =>
+      (_anchorUnixFor(ds) ?? 0) > nowSeconds() + 300;
 
   /// The Unix second [ds] falls on, or null when no origin is known.
   int? _anchorUnixFor(int ds) {
@@ -291,7 +324,15 @@ class OuraAdapter extends BandAdapter {
           onError: (Object _) => inbox.close(),
         );
     try {
-      final auth = await _authenticate(link, inbox);
+      var auth = await _authenticate(link, inbox);
+      if (auth == _AuthOutcome.noChallenge) {
+        // The first request can go unanswered on a link that is only just up;
+        // asked again, the ring answers. Once only, and only while no
+        // challenge came: a second challenge voids the first one, which
+        // [_authenticate] sorts out if both turn up after all.
+        link.log('oura: asking for the challenge again.');
+        auth = await _authenticate(link, inbox);
+      }
       if (auth != _AuthOutcome.ok) {
         if (auth == _AuthOutcome.refused) {
           // The user-facing category: the ring rejected the key. Deliberately
@@ -338,6 +379,10 @@ class OuraAdapter extends BandAdapter {
       var cursor = startCursorDs;
       var steps = 0;
       var polls = 0;
+      // Small batches read since the ring last said it had more, and whether
+      // the next one only checks that nothing is left.
+      var tail = 0;
+      var checking = false;
       // A misbehaving ring that answers every request with the same batch would
       // otherwise spin here forever on a live radio.
       for (var batch = 0; batch < 5000; batch++) {
@@ -350,16 +395,26 @@ class OuraAdapter extends BandAdapter {
           yield const BandNote('oura_write_refused');
           return;
         }
-        final got = await _collectBatch(link, inbox);
+        final (got, :silent) = await _collectBatch(link, inbox,
+            first: checking ? replyTimeout : firstFrameTimeout);
         // No summary = the batch never ended. Leave the cursor put; the next
         // sync re-reads from the last confirmed boundary. `_collectBatch`
         // already logged why. The user-facing category: a protocol timeout /
         // incomplete answer, the ring connected and authenticated.
         if (got == null) {
+          if (checking && silent) {
+            // All the ring had announced is stored already. A batch that broke
+            // off, or a refusal, is still the failure it is.
+            yield const BandNote('oura_drain_ok');
+            return;
+          }
           yield const BandNote('oura_no_batch_summary');
           return;
         }
         final s = got.summary;
+        // Only the request right after a "nothing left" is a check.
+        checking = false;
+        if (s.bytesLeft > 0 || s.received >= _kTailBatch) tail = 0;
 
         // EVERY EVENT BELOW THE BOOKMARK, and the newest short of the one
         // just before it: the ring rebooted (its decisecond counter is an
@@ -398,7 +453,7 @@ class OuraAdapter extends BandAdapter {
           // Frames that decoded to nothing (extended tags, odd lengths) are
           // still banked; a stale exit must not drop them. Re-reads are
           // idempotent, so stepping the cursor over them again is harmless.
-          if (got.events.isEmpty && got.raw.isNotEmpty) {
+          if (got.raw.length > got.events.length) {
             yield SampleBatch(const [], raw: got.raw);
           }
           if (s.bytesLeft > 0) {
@@ -498,6 +553,15 @@ class OuraAdapter extends BandAdapter {
           await Future<void>.delayed(analysisPollDelay);
           continue;
         }
+        // "Nothing left" is not always true: a Gen 3 ring on 3.4.3 can
+        // say it after the first batch, with a night still to come. So ask
+        // once more. The same ring also writes a few records at every request,
+        // so after a few small batches the rest is left to the next sync.
+        if (s.received < _kTailBatch) tail++;
+        if (tail < _kMaxTailBatches) {
+          checking = true;
+          continue;
+        }
         yield const BandNote('oura_drain_ok');
         return;
       }
@@ -505,6 +569,11 @@ class OuraAdapter extends BandAdapter {
       await sub.cancel();
     }
   }
+
+  /// A batch under this size after "nothing left" is what the ring writes as it
+  /// is read, and how many of them in a row end the drain.
+  static const int _kTailBatch = 32;
+  static const int _kMaxTailBatches = 3;
 
   /// Nonce, encrypt, answer. [ok] is the only way a session may carry on —
   /// a session that continues unauthenticated gets `auth required` to every
@@ -524,20 +593,34 @@ class OuraAdapter extends BandAdapter {
         ?.$2;
     if (challenge == null) {
       link.log('oura: no authentication challenge.');
-      return _AuthOutcome.silent;
+      return _AuthOutcome.noChallenge;
     }
     if (ouraIsUnsupported(challenge, 0x2f)) {
       link.log('oura: ring rejected auth (0x2f) as unsupported.');
       return _AuthOutcome.silent;
     }
-    final answer = ouraAuthResponse(key, ouraAuthNonce(challenge)!);
-    if (!await link.write(kOuraCommandChar, ouraCmdAuthenticate(answer))) {
-      return _AuthOutcome.silent;
+    var nonce = ouraAuthNonce(challenge)!;
+    OuraFrame? reply;
+    // Twice at most: when the first request's challenge came late, the one
+    // answered here is already void and its refusal says nothing about the
+    // key. The ring sent the newer challenge before that refusal (it had the
+    // request before the proof), so one that is there is answered instead,
+    // and a refusal with none is about the key.
+    for (var proof = 0; proof < 2; proof++) {
+      if (!await link.write(
+          kOuraCommandChar, ouraCmdAuthenticate(ouraAuthResponse(key, nonce)))) {
+        return _AuthOutcome.silent;
+      }
+      Uint8List? newer;
+      reply = (await inbox.firstWhere((r) {
+        newer = ouraAuthNonce(r.$2) ?? newer;
+        return ouraAuthResult(r.$2) != null || ouraIsUnsupported(r.$2, 0x2f);
+      }, replyTimeout))
+          ?.$2;
+      final next = newer;
+      if (next == null || reply == null || ouraAuthResult(reply) == 0) break;
+      nonce = next;
     }
-    final reply = (await inbox.firstWhere(
-            (r) => ouraAuthResult(r.$2) != null || ouraIsUnsupported(r.$2, 0x2f),
-            replyTimeout))
-        ?.$2;
     if (reply != null && ouraIsUnsupported(reply, 0x2f)) {
       link.log('oura: ring rejected auth (0x2f) as unsupported.');
       return _AuthOutcome.silent;
@@ -559,8 +642,10 @@ class OuraAdapter extends BandAdapter {
   }
 
   /// Read frames until the batch summary arrives. Null (after logging why)
-  /// when the batch never ended.
-  Future<_Batch?> _collectBatch(BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox) async {
+  /// when the batch never ended; `silent` when not one frame of it came.
+  Future<(_Batch?, {bool silent})> _collectBatch(
+      BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox,
+      {required Duration first}) async {
     final events = <OuraEvent>[];
     final raw = <Uint8List>[];
     var lastDs = 0;
@@ -570,21 +655,21 @@ class OuraAdapter extends BandAdapter {
     // outer `batch < 5000` guard in `run`.
     for (var frame = 0; frame < 5000; frame++) {
       final rec =
-          await inbox.next(frame == 0 ? firstFrameTimeout : replyTimeout);
+          await inbox.next(frame == 0 ? first : replyTimeout);
       if (rec == null) {
         link.log('oura: no batch summary within the reply window.');
-        return null;
+        return (null, silent: frame == 0);
       }
       final (_, f, rawBytes) = rec;
       final summary = parseBatchSummary(f);
-      if (summary != null) return _Batch(events, raw, lastDs, summary);
+      if (summary != null) return (_Batch(events, raw, lastDs, summary), silent: false);
       if (ouraIsAuthRequired(f)) {
         link.log('oura: the ring asked for authentication mid-drain.');
-        return null;
+        return (null, silent: false);
       }
       if (ouraIsUnsupported(f, 0x10)) {
         link.log('oura: ring rejected GetEvent (0x10) as unsupported.');
-        return null;
+        return (null, silent: false);
       }
       // The bytes AS THE RADIO DELIVERED THEM, once per notification, decoded
       // or not (an extended event is archived without being decoded). Not
@@ -594,11 +679,15 @@ class OuraAdapter extends BandAdapter {
       if (rawBytes != null) raw.add(rawBytes);
       final e = parseOuraEvent(f);
       if (e == null) continue;
+      if (!_reachable(e.tsDs)) {
+        link.log('oura: a record with an impossible time is only archived.');
+        continue;
+      }
       events.add(e);
       lastDs = e.tsDs;
     }
     link.log('oura: no batch summary within the reply window.');
-    return null;
+    return (null, silent: false);
   }
 
   /// Turn one collected batch into events for the host, IN DELIVERY ORDER.
@@ -625,6 +714,31 @@ class OuraAdapter extends BandAdapter {
       spo2.clear();
       spo2Ds = null;
     }
+    // The ring times the same heart twice, on two light sensors. Together
+    // they hold each beat twice, so each stretch keeps one of them.
+    final beats = <(int ds, bool green, List<int> ibis)>[];
+    void flushBeats() {
+      if (beats.isEmpty) return;
+      _heldBeatSpans.add((beats.first.$1, beats.last.$1));
+      _heldBeats.addAll(ouraBeatsOfOneSensor(beats));
+      beats.clear();
+    }
+    // In seconds, off the origin their beats are stamped with.
+    final spans = <(int, int)>[];
+    void stampBeatSpans() {
+      final a = _anchor;
+      if (a == null) return;
+      for (final (fromDs, toDs) in _heldBeatSpans) {
+        var from = _secondOf(a, fromDs);
+        final to = _secondOf(a, toDs);
+        final end = _beatSpanEnd ?? from;
+        if (from <= end) from = end + 1;
+        if (from <= to) spans.add((from, to));
+        _beatSpanEnd = to > end ? to : end;
+      }
+      _heldBeatSpans.clear();
+    }
+
     int? skipReason;
     for (final e in got.events) {
       if (e.tsDs == skipDs) continue;
@@ -637,12 +751,14 @@ class OuraAdapter extends BandAdapter {
       if (e.tag == kOuraEvtRingStart &&
           (ouraRingStartResetsClock(e) || (a != null && e.tsDs < a.$1))) {
         flushSpo2();
+        flushBeats();
         // A persisted anchor of a KNOWN boot never saw the boot being closed
         // here (it is this start's boot or a later one): those readings are
         // dropped, not stamped with it. An anchor of unknown boot (saved before
         // boots were tracked) stamps what was held, as it always did.
         if (_anchorFromRun || _anchorBoot == null) {
           _stampHeld(samples, stageEpochs, hypnogram, values);
+          stampBeatSpans();
         }
         // It cannot reach past this start either way.
         if (!_anchorFromRun) _anchor = null;
@@ -650,6 +766,7 @@ class OuraAdapter extends BandAdapter {
         _held.clear();
         _heldHr.clear();
         _heldBeats.clear();
+        _heldBeatSpans.clear();
         _heldValues.clear();
         _heldStages.clear();
         _anchorFromRun = false;
@@ -694,7 +811,9 @@ class OuraAdapter extends BandAdapter {
           final d = decodeDebugData(e.body);
           if (d == null) break;
           if (d.text != null) link.log('oura fw: ${d.text}');
-          if (d.batteryPct != null) yield BandNote('battery', d.batteryPct);
+          if (d.batteryPct != null) {
+            yield BandNote('battery', d.batteryPct, _anchorUnixFor(e.tsDs) ?? 0);
+          }
           if (d.batteryMv != null) yield BandNote('battery_mv', d.batteryMv);
         case kOuraEvtHrv:
           // One pair per 5-minute window, the last ending as the event is
@@ -734,12 +853,14 @@ class OuraAdapter extends BandAdapter {
           }
           if (spo2.isNotEmpty) spo2Ds ??= e.tsDs;
         case kOuraEvtIbiAmplitude:
-          _holdBeats(e.tsDs, decodeIbiAmplitude(e) ?? const []);
+          final run = _trailingBeats(decodeIbiAmplitude(e) ?? const []);
+          if (run.isNotEmpty) beats.add((e.tsDs, false, run));
         case kOuraEvtGreenIbiQuality:
-          _holdBeats(e.tsDs, [
+          final run = _trailingBeats([
             for (final (ibi, q) in decodeGreenIbiQuality(e) ?? const <(int, int)>[])
               q == kOuraIbiQualityGood ? ibi : 0,
           ]);
+          if (run.isNotEmpty) beats.add((e.tsDs, true, run));
         case kOuraEvtSleepPhaseDetails:
         case kOuraEvtSleepPhaseData:
           // The ring's own staging, one page of the night's buffer. Pages 0..35
@@ -752,6 +873,7 @@ class OuraAdapter extends BandAdapter {
       }
     }
     flushSpo2();
+    flushBeats();
     _stampHeld(samples, stageEpochs, hypnogram, values);
     if (skipReason != null && !_syncedThisSession) {
       link.log('oura: the ring skipped the clock set (reason $skipReason).');
@@ -776,18 +898,23 @@ class OuraAdapter extends BandAdapter {
     // one that was not. Steps, motion and raw PPG live in here undecoded, and
     // that is the point: the bytes are banked now so a decoder written once
     // their layout is known can be run over them (owner rulings R1-R3).
-    yield SampleBatch(samples, raw: got.raw);
+    stampBeatSpans();
+    yield SampleBatch(samples, raw: got.raw, beatSpans: spans);
   }
 
-  /// The trailing run of plausible intervals in [ibis], held to be timed
-  /// back from [ds]: a beat before an implausible one (or an unclean one,
+  /// The second a beat event at [ds] is stored under, off origin [a].
+  static int _secondOf((int, int) a, int ds) =>
+      (a.$2 * 1000 + (ds - a.$1) * 100) ~/ 1000;
+
+  /// The trailing run of plausible intervals in [ibis], to be timed back from
+  /// the event's stamp: a beat before an implausible one (or an unclean one,
   /// passed as 0) cannot be placed.
-  void _holdBeats(int ds, List<int> ibis) {
+  static List<int> _trailingBeats(List<int> ibis) {
     var i = ibis.length;
     while (i > 0 && _plausibleIbi(ibis[i - 1])) {
       i--;
     }
-    if (i < ibis.length) _heldBeats.add((ds, ibis.sublist(i)));
+    return ibis.sublist(i);
   }
 
   /// Stamp everything the current origin can reach: held readings and held
@@ -801,6 +928,11 @@ class OuraAdapter extends BandAdapter {
     List<VendorEpoch> hypnogram,
     List<Observation> values,
   ) {
+    // The host refuses a reading from the future; these do not pass by it.
+    if (_anchor != null) {
+      _heldValues.removeWhere((h) => _inFuture(h.$1));
+      _heldStages.removeWhere((_, h) => _inFuture(h.$1));
+    }
     _held.removeWhere((h) {
       final unix = _anchorUnixFor(h.$1);
       if (unix == null) return false;
@@ -885,6 +1017,24 @@ class OuraAdapter extends BandAdapter {
   }
 }
 
+/// [beats] (in delivery order) with one light sensor per five minutes of ring
+/// time: the one that timed more beats, ties to infrared (`0x60`), which runs
+/// all night. The green one (`0x80`) then stands where only it ran, by day.
+/// Laid together, ten December days off a Gen 3 ring put up to 124 % of an
+/// hour's time into an hour; one sensor at a time never passes 100 %.
+List<(int ds, List<int> ibis)> ouraBeatsOfOneSensor(
+    List<(int ds, bool green, List<int> ibis)> beats) {
+  final lead = <int, int>{};
+  for (final (ds, green, ibis) in beats) {
+    lead.update(ds ~/ 3000, (n) => n + (green ? ibis.length : -ibis.length),
+        ifAbsent: () => green ? ibis.length : -ibis.length);
+  }
+  return [
+    for (final (ds, green, ibis) in beats)
+      if (green == lead[ds ~/ 3000]! > 0) (ds, ibis),
+  ];
+}
+
 /// A heart rate a heart has: anything else is a reading of nothing, or a
 /// layout read wrong.
 bool _plausibleBpm(int bpm) => bpm >= 25 && bpm <= 230;
@@ -913,9 +1063,12 @@ enum _AuthOutcome {
   /// The ring EXPLICITLY rejected the key (its own refusal frame).
   refused,
 
-  /// No answer, a refused write, a missing challenge: everything that is NOT
-  /// the ring's own verdict.
+  /// No answer or a refused write: everything that is NOT the ring's own
+  /// verdict, but for [noChallenge].
   silent,
+
+  /// The ring sent no challenge to answer: safe to ask again.
+  noChallenge,
 }
 
 /// The ring's 2-bit stage code in our `stages4` words, or null for a code we

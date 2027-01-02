@@ -483,6 +483,68 @@ void main() {
         contains('sug-thin-import'));
   });
 
+  test('time, heart rate, distance and splits all leave a stored pause out',
+      () async {
+    // 10 min at 150, a 10 min pause walked about at 110, 10 min at 150.
+    final start = sessionStart - 2 * 86400;
+    final samples = [
+      for (var i = 0; i < 1800; i++)
+        _sample(start + i, start + i, i >= 600 && i < 1200 ? 110 : 150),
+    ];
+    await LocalDb.commitSyncBatch(
+        [for (final s in samples) _raw(s.tsEpoch, s.counter)], samples,
+        deviceFamily: 'gen4');
+    Future<void> save(String id, String? pauses) => LocalDb.putSession({
+          'id': id,
+          'start_ts': start,
+          'end_ts': start + 1800,
+          'type': 'run',
+          'status': 'done',
+          'duration_min': pauses == null ? 30 : 20,
+          'source': 'manual',
+          'device_family': 'gen4',
+          'pauses_json': pauses,
+          'created_at': start * 1000,
+        });
+    // About 3.5 m a second throughout, the pause included.
+    await LocalDb.appendRoutePoints('w-paused', [
+      for (var i = 0; i <= 180; i++)
+        RoutePoint(
+                seq: i,
+                tsMs: (start + i * 10) * 1000,
+                lat: 51.5,
+                lng: -0.12 + i * 0.0005)
+            .toRow('w-paused'),
+    ]);
+
+    await save('w-paused', null);
+    final whole = await repo.getWorkout('w-paused');
+    final wholeM = (await repo.getWorkoutRoute('w-paused'))!.distanceMeters;
+
+    await save('w-paused',
+        '[[${(start + 600) * 1000},${(start + 1200) * 1000}]]');
+    final w = await repo.getWorkout('w-paused');
+    expect(w['avg_hr'], 150);
+    expect(w['calories'], lessThan(whole['calories'] as num));
+    expect((w['zone_min'] as List).fold<num>(0, (a, b) => a + (b as num)),
+        closeTo(20, 0.5));
+    expect(w['trace_coverage_pct'], 100);
+    final list = (await repo.getWorkouts())['workouts'] as List;
+    expect(list.singleWhere((e) => e['id'] == 'w-paused')['avg_hr'], 150);
+
+    final route = (await repo.getWorkoutRoute('w-paused'))!;
+    expect(route.points, hasLength(181), reason: 'the line stays whole');
+    expect(route.distanceMeters, closeTo(wholeM * 2 / 3, 80));
+    expect(route.splitsKm.fold<double>(0, (a, s) => a + s.meters),
+        closeTo(route.distanceMeters, 1));
+    expect(route.splitsKm.fold<int>(0, (a, s) => a + s.durationSec),
+        closeTo(1200, 5));
+    expect(
+        (await LocalDb.workoutSplits('w-paused'))
+            .fold<double>(0, (a, s) => a + (s['meters'] as num)),
+        closeTo(route.distanceMeters, 1));
+  });
+
   group('GPS routes follow the session window', () {
     // A run tracked for 90 min, one fix every 30 s heading due east.
     Future<void> seedRoute(String id, int start, int seconds) async {

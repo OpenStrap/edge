@@ -584,6 +584,9 @@ enum _HpsTerminalKind {
   /// burst, so without ending the task the band re-offers the marker every
   /// ~2.5 s indefinitely and the idle watchdog never gets to fire.
   noDurableProgress,
+
+  /// The phone keeps failing to store the burst (storage full).
+  commitFailed,
 }
 
 class _HpsTerminal {
@@ -2979,6 +2982,7 @@ class BleEngine {
         blocker: _blocker,
         autoReconnectPaused: state.autoReconnectPaused,
         needsRepairGuide: state.needsRepairGuide,
+        syncSaveFailed: state.syncSaveFailed,
         syncChunkQuarantined: state.syncChunkQuarantined,
         strapNeedsReboot: state.strapNeedsReboot,
         syncClockLost: state.syncClockLost,
@@ -7384,15 +7388,14 @@ class BleEngine {
     required int droppedThisBurst,
   }) async {
     // Store what did arrive, without the token.
-    final durable = await d.commit(null);
-    if (!durable) {
-      _log('[SYNC] short-count burst ALSO failed to commit — bouncing the '
-          'link so the next session retries from a clean batch.');
-      if (!_sessionIsStale(session)) {
-        _bounceLink();
-      }
+    final stored = await d.flushCounted();
+    if (stored == null) {
+      _log('[SYNC] short-count burst ALSO failed to commit — nothing ACKed.');
+      await _onCommitFailed(d, session);
       return;
     }
+    // Nothing buffered means nothing was written: no proof storage is back.
+    if (stored > 0) _noteCommitSaved();
     if (_sessionIsStale(session)) return;
     // The task ended while the commit was parked — this continuation may not
     // send a result or an abort on behalf of a task that is over.
@@ -7500,6 +7503,50 @@ class BleEngine {
         ));
   }
 
+  /// Durable commits that failed in a row. Lives across reconnects: each
+  /// bounce starts a new session, so a per-session count would never grow.
+  int _commitFailures = 0;
+  static const int _maxCommitFailureBounces = 2;
+
+  /// A burst could not be stored. Never ACKed, so the band still holds it.
+  ///
+  /// The first failures bounce the link rather than retry in place: a commit
+  /// that failed on a large batch (the observed production OOM inside
+  /// commitSyncBatch) only gets bigger if we keep appending to the same
+  /// buffer. A reconnect drops the buffer, and the band re-delivers from its
+  /// un-advanced cursor.
+  ///
+  /// When it keeps failing (phone storage full) that was an endless reconnect
+  /// and re-flood every ~2 s. So drop the buffer and end the history task on
+  /// the live link instead, and say so: the next scheduled sync tries again.
+  Future<void> _onCommitFailed(DrainController d, _Session session) async {
+    if (_sessionIsStale(session)) return;
+    _commitFailures++;
+    if (_commitFailures <= _maxCommitFailureBounces) {
+      _bounceLink();
+      return;
+    }
+    _log('[SYNC] $_commitFailures commits failed in a row — not bouncing '
+        'again; the next scheduled sync retries.');
+    d.discardOpenChunk();
+    if (!state.syncSaveFailed) {
+      state.syncSaveFailed = true;
+      onState(state);
+    }
+    await _endHistoryTaskWithAbort(
+      session: session,
+      kind: _HpsTerminalKind.commitFailed,
+      reason: 'durable_commit_failed',
+    );
+  }
+
+  void _noteCommitSaved() {
+    _commitFailures = 0;
+    if (!state.syncSaveFailed) return;
+    state.syncSaveFailed = false;
+    onState(state);
+  }
+
   Future<void> _refuseHistoryEndTrim(
     TrimAckVerdict verdict, {
     required DrainController d,
@@ -7570,8 +7617,7 @@ class BleEngine {
         // path where records existed nowhere, permanently and silently.
         _log(
           '[SYNC] DURABLE COMMIT FAILED for token=$tokenHex — NOT ACKing (the '
-          'band must keep this chunk). Records were re-buffered; bouncing the '
-          'link so the next session retries the commit from a clean batch.',
+          'band must keep this chunk).',
         );
         await _bestEffortLedgerWrite(() => LocalDb.upsertSyncLedgerEntry(
           chunkId: 'batch:$tokenHex',
@@ -7580,13 +7626,7 @@ class BleEngine {
           lastError: 'durable_commit_failed',
           metaPatch: {'batch_id': batchId, 'records': d.records},
         ));
-        // Bounce rather than retry in place: a commit that failed on a large
-        // batch (the observed production OOM inside commitSyncBatch) only gets
-        // bigger if we keep appending to the same buffer. A reconnect drops
-        // the buffer, and the band re-delivers from its un-advanced cursor.
-        if (!_sessionIsStale(session)) {
-          _bounceLink();
-        }
+        await _onCommitFailed(d, session);
         return;
       case TrimAckVerdict.blockedNoDurableProgress:
         // Gate rejected every historical sample this burst and nothing was
@@ -8061,6 +8101,7 @@ class BleEngine {
       // re-delivers the chunk. Echo the 8-byte slice the band acks verbatim —
       // a mangled echo is the "Groundhog Day" re-flood bug.
       final durable = await d.commit(m.token); // raw+samples+cursor, atomic
+      if (durable) _noteCommitSaved();
       // The task ended while the commit was parked (idle-watchdog abort above
       // all): the rows are durable — that is never undone — but this
       // continuation may not ACK for a task that is over. The band was told to
