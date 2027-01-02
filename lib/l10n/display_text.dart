@@ -317,7 +317,7 @@ String localizedText(AppLocalizations? l, String text) {
     "Recent nights put your resting heart rate above your usual, from one very high night or a few slightly raised ones. One signal: a pattern, not a cause." =>
       l.findingIllnessDetail,
     "Possible illness signs" => l.findingPossibleIllnessTitle,
-    "Two separate checks agree: recent nights put your resting heart rate above your usual, and your skin temperature rose above its usual too. That can be an early sign of illness, but heat, alcohol or a hard day can do the same. Skin temperature here is relative, not a fever reading. Not a diagnosis — if you feel unwell, a thermometer tells you more." =>
+    "Your skin temperature rose above your usual, and your resting heart rate or breathing rate did too. That can be an early sign of illness, but heat, alcohol or a hard day can do the same. Skin temperature here is relative, not a fever reading. Not a diagnosis — if you feel unwell, a thermometer tells you more." =>
       l.findingPossibleIllnessDetail,
     "Low recovery" => l.findingLowReadinessTitle,
     "Recovery was in its lowest band. Taken together, that night's signals sat well below your usual." =>

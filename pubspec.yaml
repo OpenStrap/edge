@@ -588,7 +588,10 @@ dependencies:
       # stress (#182), for kAlgoVersion 167) plus #183 (the cycle engine). No
       # stored number moves. Analytics main also holds #174 and #177, which
       # change stored nights: taking those needs a kAlgoVersion bump of its own.
-      ref: 5895975c5135ec9ccd96386b015ed70d6fb332b3
+      #
+      # analytics main @ #187 merge (cefa1d5): the first-night illness watch, and
+      # the #174 and #177 held back above, for kAlgoVersion 168.
+      ref: cefa1d54bbdc3d70ac1db2dcff2e2ed5efcb68bd
 
   # BLE — flutter_blue_plus is the maintained cross-platform GATT client.
   flutter_blue_plus: ^1.36.8

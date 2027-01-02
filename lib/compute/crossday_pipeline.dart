@@ -193,7 +193,7 @@ Map<String, dynamic> buildCrossDayBundle(
   // the z had already been scored against a baseline holding the earlier fever
   // nights, so the temp term shrank night over night and a sustained rise
   // could fall out of the two-night persistence run.
-  final anomaly = perMethod((own) => ana.multivariateAnomaly(dates, [
+  List<ana.AnomalyFeatures> features(bool Function(int i) own) => [
         for (var i = 0; i < n; i++)
           own(i)
               ? ana.AnomalyFeatures(
@@ -203,7 +203,9 @@ Map<String, dynamic> buildCrossDayBundle(
                   resp: settled(i, respList[i]),
                 )
               : const ana.AnomalyFeatures(),
-      ]));
+      ];
+  final anomaly =
+      perMethod((own) => ana.multivariateAnomaly(dates, features(own)));
 
   // ── CTL/ATL/TSB training load from the daily-TRIMP series ──────────────────
   // `ctlAtlTsb` is an EWMA that treats its input as ONE SAMPLE PER CALENDAR DAY
@@ -231,6 +233,11 @@ Map<String, dynamic> buildCrossDayBundle(
   final tempIllness = ana.tempIllnessFlag(dates, [
     for (var i = 0; i < n; i++) settled(i, tempAlertList[i]),
   ], luteal: luteal);
+
+  // ── first-night illness watch: temp up WITH resting HR or breathing ────────
+  // The ones above wait for more nights; this one answers on the night itself.
+  final illnessWatch = perMethod(
+      (own) => ana.illnessWatch(dates, features(own), luteal: luteal));
 
   // ── circadian: mid-sleep, free/work split, jetlag, chronotype, sleep debt ──
   // mid-sleep epoch = (onset+wake)/2; local clock-hours in [0,24) via mod-day.
@@ -696,6 +703,8 @@ Map<String, dynamic> buildCrossDayBundle(
   // still has a raw value, but the flag saw null and held it normal.
   final latestTemp =
       at(tempIllness, newestScored((i) => tempAlertList[i] != null));
+  final latestWatch =
+      at(illnessWatch, newestScored((i) => illnessWatch[i].score != null));
 
   // per-day flags (for notifications / trends): asleep/illness/anomaly/temp,
   // plus the nightly RESTING HR the "your resting HR trend shifted" CUSUM
@@ -725,6 +734,7 @@ Map<String, dynamic> buildCrossDayBundle(
       'temp':
           i < tempIllness.length &&
           tempIllness[i].flag == ana.TempFlag.elevated,
+      'illness_watch': illnessWatch[i].flagged,
     });
   }
 
@@ -734,6 +744,7 @@ Map<String, dynamic> buildCrossDayBundle(
     'illness': latestIllness?.toJson(),
     'anomaly': latestAnomaly?.toJson(),
     'temp_illness': latestTemp?.toJson(),
+    'illness_watch': latestWatch?.toJson(),
     'load': load.toJson((v) => v.toJson()),
     // `value.pairs[]` carries the two night labels (SLP-08) alongside the
     // headline SRI — same arithmetic, decomposed.

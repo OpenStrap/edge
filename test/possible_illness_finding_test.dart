@@ -25,11 +25,13 @@ Map<String, dynamic> _cd({
   String anomalyDate = _night,
   String? temp, // 'elevated' | 'lutealConfound' | 'normal' | null
   String tempDate = _night,
+  String? watch, // the night the first-night watch flagged
 }) =>
     {
       if (illness != null) 'illness': {'date': illnessDate, 'state': illness},
       'anomaly': {'date': anomalyDate, 'flagged': anomaly},
       if (temp != null) 'temp_illness': {'date': tempDate, 'flag': temp},
+      if (watch != null) 'illness_watch': {'date': watch, 'flagged': true},
       'recent': [
         {'date': _night, 'unsettled': false},
         {'date': _today, 'unsettled': true},
@@ -125,6 +127,49 @@ void main() {
       () {
     expect(_kinds(crossDayAlertFindings(_cd(temp: 'elevated'))),
         [FindingKind.tempElevated]);
+  });
+
+  group('the first-night watch', () {
+    test('is the same finding, before the others have answered', () {
+      expect(
+          crossDayAlertFindings(
+              _cd(illness: 'green', temp: 'normal', watch: _night)),
+          const [Finding(FindingKind.possibleIllness, _night)]);
+    });
+
+    test('takes in what the others say about the same night', () {
+      for (final temp in ['normal', 'elevated']) {
+        expect(
+            crossDayAlertFindings(
+                _cd(illness: 'red', temp: temp, watch: _night)),
+            const [Finding(FindingKind.possibleIllness, _night)]);
+      }
+    });
+
+    test('leaves another night alone', () {
+      expect(
+          crossDayAlertFindings(_cd(
+              illness: 'red', illnessDate: '2026-09-30', watch: _night)),
+          const [
+            Finding(FindingKind.possibleIllness, _night),
+            Finding(FindingKind.illness, '2026-09-30'),
+          ]);
+    });
+
+    test('a quiet night adds nothing, and the log reads it too', () {
+      expect(
+          crossDayAlertFindings({
+            'illness_watch': {'date': _night, 'flagged': false},
+          }),
+          isEmpty);
+      expect(
+          findingsHistory({
+            'recent': [
+              {'date': _night, 'unsettled': false, 'illness_watch': true},
+            ],
+          }),
+          const [Finding(FindingKind.possibleIllness, _night)]);
+    });
   });
 
   group('the push', () {
