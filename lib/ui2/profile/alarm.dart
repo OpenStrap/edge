@@ -424,6 +424,11 @@ class AlarmScreenView extends StatelessWidget {
         wake.targetArmAt != null &&
         at.millisecondsSinceEpoch ~/ 1000 ==
             wake.targetArmAt!.millisecondsSinceEpoch ~/ 1000;
+    // Only an arm still ahead of us AND confirmed by the band may claim the
+    // alarm is on the strap; pending/unknown/offline reads are honest targets.
+    final armedConfirmed = at != null &&
+        state == AlarmArmState.confirmed &&
+        at.isAfter(currentNow);
     // Turned off, deleted or changed here, but the band was not told yet.
     final stale = at != null &&
         at.isAfter(currentNow) &&
@@ -521,8 +526,11 @@ class AlarmScreenView extends StatelessWidget {
                             wake.source == WakeSource.autoEmergency) ...[
                           const SizedBox(height: S.x3),
                           _AutoWakeNoteLine(
-                            l?.autoWakeEmergencyNote ??
-                                'Auto Wake · Emergency fallback armed — updates after sleep onset.',
+                            state == AlarmArmState.confirmed && at.isAfter(n)
+                                ? (l?.autoWakeEmergencyNote ??
+                                    'Auto Wake · Emergency fallback armed — updates after sleep onset.')
+                                : (l?.autoWakeEmergencyPending ??
+                                    'Auto Wake · Emergency fallback selected — armed once the band confirms it.'),
                           ),
                         ] else if (armedSmartWakeWindowForAlarms(
                                 epoch: at.millisecondsSinceEpoch ~/ 1000,
@@ -563,14 +571,25 @@ class AlarmScreenView extends StatelessWidget {
                 if (wake.collision case final collision?) ...[
                   StatusCard(
                     l?.autoWakeCollisionTitle ?? 'Two wake alarms this morning',
-                    l?.autoWakeCollisionBody(
-                          _hhmm(collision.fixedAt),
-                          _hhmm(collision.autoAt),
-                          _hhmm(collision.winnerAt),
-                        ) ??
-                        'Fixed at ${_hhmm(collision.fixedAt)}, Auto Wake at '
-                            '${_hhmm(collision.autoAt)}. The band holds the '
-                            'earlier one: ${_hhmm(collision.winnerAt)}.',
+                    (armedConfirmed &&
+                            at.millisecondsSinceEpoch ~/ 1000 ==
+                                collision.winnerAt.millisecondsSinceEpoch ~/ 1000)
+                        ? (l?.autoWakeCollisionBody(
+                              _hhmm(collision.fixedAt),
+                              _hhmm(collision.autoAt),
+                              _hhmm(collision.winnerAt),
+                            ) ??
+                            'Fixed at ${_hhmm(collision.fixedAt)}, Auto Wake at '
+                                '${_hhmm(collision.autoAt)}. The band holds the '
+                                'earlier one: ${_hhmm(collision.winnerAt)}.')
+                        : (l?.autoWakeCollisionBodyPending(
+                              _hhmm(collision.fixedAt),
+                              _hhmm(collision.autoAt),
+                              _hhmm(collision.winnerAt),
+                            ) ??
+                            'Fixed at ${_hhmm(collision.fixedAt)}, Auto Wake at '
+                                '${_hhmm(collision.autoAt)}. The earlier one '
+                                'will be used: ${_hhmm(collision.winnerAt)}.'),
                     icon: LucideIcons.alarmClock,
                   ),
                   const SizedBox(height: S.x4),
@@ -1394,7 +1413,7 @@ class _AutoWakeEditorSheetState extends State<_AutoWakeEditorSheet> {
                             const SizedBox(height: S.x1),
                             Text(
                               l?.autoWakeEmergencyHint ??
-                                  "Only used if sleep onset isn't detected or the band disconnects.",
+                                  'Stays armed until sleep onset is detected and the computed wake time replaces it.',
                               style: F.cap.copyWith(color: p.ink3),
                             ),
                           ],
@@ -1483,7 +1502,7 @@ class _AutoWakeEditorSheetState extends State<_AutoWakeEditorSheet> {
               const SizedBox(height: S.x3),
               Text(
                 l?.autoWakeSafetyNote ??
-                    'The band always keeps a real alarm: your emergency fallback until sleep onset is detected, then the computed wake time. An early buzz never moves or cancels it.',
+                    'Once the band is connected and confirms it, your emergency fallback stays armed until sleep onset is detected, then the computed wake time replaces it. An early buzz never moves or cancels it.',
                 style: F.cap.copyWith(color: p.ink3),
               ),
               if (!_canSave) ...[

@@ -36,9 +36,10 @@ workday/latest-time mode is deliberately deferred until this mode works well.
 
 1. **Max sleep duration (free-day mode):**
    - User picks active weekdays + **Max sleep** (e.g. `10 h`) +
-     **Emergency fallback time** (e.g. `10:00`, explicitly labelled *"Only used
-     if sleep onset isn't detected or the band disconnects"*) + Smart Wake
-     window.
+     **Emergency fallback time** (e.g. `10:00`, explicitly labelled *"Stays
+     armed until sleep onset is detected and the computed wake time replaces
+     it"*) + Smart Wake window. A disconnect does not restore the fallback
+     after a trusted onset has already re-armed the computed deadline.
    - Before onset (or if onset is **untrusted** due to a BLE gap / missing
      awake evidence): strap holds `emergencyAt` untouched.
    - After a **trusted** onset: cap is `onset + maxSleep`; the computed
@@ -102,8 +103,8 @@ Mirrors `alarm_epoch`, `alarm_remote_id`, and `smart_wake_fired_epoch` in `lib/d
 
 | Key (`kPrefsNotBackedUp`) | Purpose | Invalidation |
 |---|---|---|
-| `auto_wake.active_plan` | JSON of tonight's computed `AutoWakeActivePlan`: `nightDayLabel` (local wake morning `'YYYY-MM-DD'`), `onsetTsSec`, `trusted`, `windowStartEpoch`, `deadlineEpoch`, `emergencyEpoch`, `sleepNeedMin`, `sleepNeedIsEstimate`, `armedRemoteId`, `rearmedToDeadline` | Cleared when `nightDayLabel` passes, band is forgotten/replaced (`armedRemoteId != paired.remoteId`), config changes/disables, false-onset discard triggers, or alarm fires |
-| `auto_wake.spent_night` | Local noon-to-noon night label (`'YYYY-MM-DD'`) of the morning whose alarm already fired | Prevents Auto Wake from arming a second alarm (e.g. the fallback after the planned deadline, or after an earlier fixed alarm) on the same morning |
+| `auto_wake.active_plan` | JSON of tonight's computed `AutoWakeActivePlan`: `nightDayLabel` (local wake morning `'YYYY-MM-DD'`), `onsetTsSec`, `trusted`, `windowStartEpoch`, `deadlineEpoch`, `emergencyEpoch`, `sleepNeedMin`, `sleepNeedIsEstimate`, `armedRemoteId`, `rearmedToDeadline` | Cleared when `nightDayLabel` passes (a plan whose deadline or fallback is still ahead stays valid past local noon until then), band is forgotten/replaced (`armedRemoteId != paired.remoteId`), config changes/disables, false-onset discard triggers, or alarm fires |
+| `auto_wake.spent_night` | Local calendar date (`'YYYY-MM-DD'`) of the wake whose alarm already fired — the same identity the resolver keys Auto Wake mornings by | Prevents Auto Wake from arming a second alarm (e.g. the fallback after the planned deadline, or after an earlier fixed alarm) on the same morning; an afternoon alarm spends only its own day, never the next morning's Auto Wake |
 
 ---
 
@@ -150,12 +151,16 @@ SELECT
     + (AVG(ay*ay) - AVG(ay)*AVG(ay))
     + (AVG(az*az) - AVG(az)*AVG(az)) AS accel_var
 FROM decoded_onehz
-WHERE rec_ts >= ? AND rec_ts <= ?
+WHERE device_id = ? AND rec_ts >= ? AND rec_ts <= ?
   AND hr IS NOT NULL AND hr > 30 AND hr < 200
   AND ax IS NOT NULL AND ay IS NOT NULL AND az IS NOT NULL
 GROUP BY (rec_ts / 60)
 ORDER BY min_ts ASC
 ```
+
+The `device_id` filter keeps the aggregate on the primary band (`''`): an
+imported second device (e.g. an overlapping Polar Loop recording) must never
+contribute samples or accel variance to the armed strap's minute buckets.
 
 Pure detector `detectSleepOnset(List<AutoWakeMinuteBucket> buckets, {double? personalRhr, required DateTime eveningStart, required DateTime now})`:
 
@@ -168,7 +173,7 @@ Pure detector `detectSleepOnset(List<AutoWakeMinuteBucket> buckets, {double? per
      - When `personalRhr != null` (median of `LocalDb.trailingSeriesValues('rhr', 14)`, `>= 3` nights): window median `hr_mean <= personalRhr + 8 bpm` AND 90th percentile `<= personalRhr + 16 bpm`.
      - When `personalRhr == null` (new user): require `>= 15` valid pre-sleep awake minutes in `[eveningStart, t)` and `windowMedianHr <= awakeMedianHr - 4.0 bpm` (never invent `60 bpm`).
 4. **Trust flag (`trusted`):** `true` iff `>= 10` valid minutes in `[t - 60m, t)` showed clear wakefulness (`accel_dev >= 0.08` OR `accel_var >= 0.015` OR `(personalRhr != null && hr_mean >= personalRhr + 12)`) with no data gap `> 10 min` immediately before `t`.
-5. **False-onset / got-back-up guard:** Scan `[t + 20m, min(now, t + 90m)]`. If `>= 10` minutes in any 15-min span show sustained wakefulness (`accel_dev >= 0.10` AND `(personalRhr == null || hr_mean >= personalRhr + 15)`), reject `t` and keep scanning (if already re-armed to a plan, revert strap to `emergencyAt` and clear `active_plan`). After `90 min` of sleep (`KEEP_PLAN_AFTER`), brief night wakings keep the plan.
+5. **False-onset / got-back-up guard:** Scan `[t + 20m, min(now, t + 90m)]`. If `>= 10` minutes in any 15-min span show sustained wakefulness (`accel_dev >= 0.10` AND `(personalRhr == null || hr_mean >= personalRhr + 15)`), reject `t` and keep scanning (if already re-armed to a plan, revert strap to `emergencyAt` and clear `active_plan`). After `90 min` of sleep (`KEEP_PLAN_AFTER`), brief night wakings keep the plan; a late backfill that completes the first-90-minute validation span is still evaluated.
 6. **Abstain on ambiguity:** Missing/thin data or no qualifying window ⇒ return `null` ⇒ strap stays on `emergencyAt`.
 
 ---
@@ -223,9 +228,9 @@ Uses existing tokens only (`P.of(c)`, `C.*`, `F.*`, `S.*`, `R.*`, `Surface`, `Se
    - **Smart Wake window** (`Off / 15 / 30 / 45 / 60 min` chips) — required choice.
    - Plain-language safety note explaining the untouched strap fallback.
 3. **Honest Hero Card States (aligned with `AlarmArmState`):**
-   - **`autoEmergency`:** Emergency time + `AlarmArmState` pill + *"Auto Wake · Emergency fallback armed — updates after sleep onset."*
+   - **`autoEmergency`:** Emergency time + `AlarmArmState` pill + *"Auto Wake · Emergency fallback armed — updates after sleep onset."* only while `AlarmArmState.confirmed && at.isAfter(now)`; otherwise the pending wording (*"Emergency fallback selected — armed once the band confirms it."*) is shown.
    - **`autoPlanned`:** Computed deadline + `AlarmArmState` pill + *"Auto Wake · Asleep since HH:MM · Light-sleep window HH:MM–HH:MM · Guaranteed by HH:MM"* (promise gated on `AlarmArmState.confirmed && at.isAfter(now)`).
-   - **Collision:** `StatusCard` stating which alarm is earlier and armed on the band.
+   - **Collision:** `StatusCard` stating which alarm is earlier; the *"band holds the earlier one"* wording is gated on a confirmed arm matching the winner, otherwise it says *"The earlier one will be used"*.
 
 ---
 
@@ -240,7 +245,7 @@ Uses existing tokens only (`P.of(c)`, `C.*`, `F.*`, `S.*`, `R.*`, `Surface`, `Se
 | Late reconnect mid-sleep (no prior awake window) | `trusted == false` → plan never locked; strap keeps `emergencyAt` |
 | User gets back up `< 90 min` after tentative onset | Onset discarded → plan cleared and strap re-armed back to `emergencyAt` / earlier fixed alarm |
 | `_checkSmartWake` early buzz / throw | `engine.runAlarm()` only; never touches `SET_ALARM` / `DISABLE_ALARM`; `smart_wake_fired_epoch` prevents double buzz |
-| Any alarm fires (fixed, emergency or planned) | Its noon-to-noon night is marked spent and the active plan cleared; no second Auto Wake alarm that same morning |
+| Any alarm fires (fixed, emergency or planned) | Its local calendar date is marked spent and the active plan cleared; no second Auto Wake alarm that same morning, and an afternoon alarm never spends the next morning |
 | DST spring-forward / fall-back | Local calendar `DateTime(y, m, d, h, min)` for wall-clock anchors; elapsed duration only for `onset + sleepNeed` / `onset + maxSleep` |
 | Re-arm BLE write fails | `rearmedToDeadline` remains `false`; UI stays honest (`AlarmArmState.unknown` / previous arm) and retries on next sync |
 

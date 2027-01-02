@@ -162,48 +162,60 @@ void main() {
   );
 
   testWidgets('emergency fallback hero note and no stale warning', (t) async {
-    await t.pumpWidget(
-      _app(
-        AlarmScreenView(
-          armedAt: DateTime(2026, 6, 2, 10),
-          state: AlarmArmState.confirmed,
-          connected: true,
-          now: DateTime(2026, 6, 1, 21),
-          autoWake: _config(),
-          onSaveAutoWake: (_) async {},
-        ),
-      ),
-    );
+    Widget view(AlarmArmState state) => _app(
+          AlarmScreenView(
+            armedAt: DateTime(2026, 6, 2, 10),
+            state: state,
+            connected: true,
+            now: DateTime(2026, 6, 1, 21),
+            autoWake: _config(),
+            onSaveAutoWake: (_) async {},
+          ),
+        );
+    await t.pumpWidget(view(AlarmArmState.confirmed));
     expect(find.textContaining('Emergency fallback armed'), findsOneWidget);
     expect(find.text('The band still has an old alarm'), findsNothing);
+
+    await t.pumpWidget(view(AlarmArmState.unknown));
+    expect(find.textContaining('Emergency fallback armed'), findsNothing);
+    expect(
+      find.textContaining('Emergency fallback selected'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('collision surfaces both times and says which one wins', (
     t,
   ) async {
-    await t.pumpWidget(
-      _app(
-        AlarmScreenView(
-          armedAt: DateTime(2026, 6, 2, 7, 30),
-          state: AlarmArmState.confirmed,
-          connected: true,
-          now: DateTime(2026, 6, 1, 21),
-          alarms: const [
-            AlarmItem(
-              id: 'fixed',
-              hour: 7,
-              minute: 30,
-              weekdaysMask: kAlarmEveryDayMask,
-            ),
-          ],
-          autoWake: _config(),
-          onSaveAutoWake: (_) async {},
-        ),
-      ),
-    );
+    Widget view(AlarmArmState state) => _app(
+          AlarmScreenView(
+            armedAt: DateTime(2026, 6, 2, 7, 30),
+            state: state,
+            connected: true,
+            now: DateTime(2026, 6, 1, 21),
+            alarms: const [
+              AlarmItem(
+                id: 'fixed',
+                hour: 7,
+                minute: 30,
+                weekdaysMask: kAlarmEveryDayMask,
+              ),
+            ],
+            autoWake: _config(),
+            onSaveAutoWake: (_) async {},
+          ),
+        );
+    await t.pumpWidget(view(AlarmArmState.confirmed));
     expect(find.text('Two wake alarms this morning'), findsOneWidget);
     expect(find.textContaining('Fixed at 07:30'), findsOneWidget);
     expect(find.textContaining('Auto Wake at 10:00'), findsOneWidget);
     expect(find.textContaining('earlier one: 07:30'), findsOneWidget);
+
+    await t.pumpWidget(view(AlarmArmState.unknown));
+    expect(find.textContaining('band holds'), findsNothing);
+    expect(
+      find.textContaining('earlier one will be used: 07:30'),
+      findsOneWidget,
+    );
   });
 }

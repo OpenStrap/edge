@@ -107,7 +107,7 @@ Future<void> handleHeadlessAlarmEvent(
   // later fallback/plan cannot re-arm a second alarm for the same morning.
   await prefs.setString(
     kAutoWakeSpentNightKey,
-    autoWakeAlarmNightLabel(DateTime.fromMillisecondsSinceEpoch(armed * 1000)),
+    autoWakeSpentNightLabel(DateTime.fromMillisecondsSinceEpoch(armed * 1000)),
   );
   await clearAutoWakeActivePlan(prefs);
 }
@@ -477,6 +477,48 @@ Future<void> prepareHeadlessLink(BleEngine engine, PairedDevice paired) async {
   );
 }
 
+/// Reconcile Auto Wake for the headless re-arm without letting a read failure
+/// abort fixed-alarm arming. On failure keeps the persisted Auto Wake state
+/// (sanitized) so the resolver can still arm the next target.
+@visibleForTesting
+Future<({AutoWakeConfig config, AutoWakeActivePlan? plan, String? spentNight})>
+    reconcileHeadlessAutoWake({
+  required SharedPreferences prefs,
+  required String remoteId,
+  required DateTime now,
+  required int resetGeneration,
+}) async {
+  try {
+    final result = await reconcileAutoWakeNight(
+      prefs: prefs,
+      pairedRemoteId: remoteId,
+      now: now,
+      resetGeneration: resetGeneration,
+    );
+    return (
+      config: result.config,
+      plan: result.plan,
+      spentNight: result.spentNight,
+    );
+  } catch (e) {
+    // A failed Auto Wake read must never skip arming fixed alarms. Keep the
+    // persisted Auto Wake state (sanitized) and let the resolver pick the
+    // next target, exactly as the foreground reconcile does.
+    debugPrint('[bgsync] auto-wake reconcile skipped: $e');
+    final config = readAutoWakeConfig(prefs);
+    return (
+      config: config,
+      plan: sanitizeAutoWakeActivePlan(
+        plan: readAutoWakeActivePlan(prefs),
+        config: config,
+        pairedRemoteId: remoteId,
+        now: now,
+      ),
+      spentNight: readAutoWakeSpentNight(prefs),
+    );
+  }
+}
+
 /// Arms the next weekly-schedule occurrence on a headless connection. The band
 /// holds one armed epoch, so every connect path has to re-arm or the day after
 /// a fired alarm stays unarmed. Never throws.
@@ -519,14 +561,16 @@ Future<void> rearmHeadlessAlarm(BleEngine engine, PairedDevice paired) async {
     final postLoadNow = DateTime.now();
     final finalNow =
         alreadyFired ? alarmRearmFrom(postLoadNow, currentArmed) : postLoadNow;
-    final autoResult = await reconcileAutoWakeNight(
+    final auto = await reconcileHeadlessAutoWake(
       prefs: prefs,
-      pairedRemoteId: remoteId,
+      remoteId: remoteId,
       now: finalNow,
+      resetGeneration: resetGen,
     );
-    final autoConfig = autoResult.config;
-    final autoPlan = autoResult.plan;
-    final autoSpent = autoResult.spentNight;
+    if (ResetGate.changedSince(resetGen)) return;
+    final autoConfig = auto.config;
+    final autoPlan = auto.plan;
+    final autoSpent = auto.spentNight;
     final wake = resolveActiveWakeContext(
       alarms: alarms,
       config: autoConfig,

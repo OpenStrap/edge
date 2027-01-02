@@ -89,6 +89,16 @@ class ActiveWakeContext {
     needsOnsetWatch: false,
   );
 
+  /// Whether the resolved early-buzz window is open at [now]. Uses the
+  /// resolved [smartWindowStart]/[smartWindowEnd] span so a capped Auto Wake
+  /// window (e.g. 30 min although 60 were requested) never opens early.
+  bool smartWakeOpenAt(DateTime now) {
+    final start = smartWindowStart;
+    final end = smartWindowEnd;
+    if (smartWindowMinutes <= 0 || start == null || end == null) return false;
+    return !now.isBefore(start) && now.isBefore(end);
+  }
+
   @override
   String toString() =>
       'ActiveWakeContext($source, target: $targetArmAt, '
@@ -278,7 +288,7 @@ bool autoWakeArmedInstantIsCurrent({
 }) {
   if (config == null || !config.isEffective) return false;
   final armedSec = armedAt.millisecondsSinceEpoch ~/ 1000;
-  final nightLabel = autoWakeAlarmNightLabel(armedAt);
+  final nightLabel = autoWakeSpentNightLabel(armedAt);
   if (spentNightLabel == nightLabel) return false;
   final validPlan =
       plan != null &&

@@ -618,6 +618,16 @@ String autoWakeAlarmNightLabel(DateTime instant) {
       : dayLabelOf(DateTime(local.year, local.month, local.day + 1));
 }
 
+/// Local `YYYY-MM-DD` calendar date of the wake that fired, used to mark that
+/// morning spent. Unlike [autoWakeAlarmNightLabel]'s noon-to-noon identity
+/// this is the same date the resolver keys Auto Wake mornings by, so an
+/// afternoon fixed alarm (e.g. a 15:00 nap alarm) or a 13:00 fallback spends
+/// only its own day and can never consume the next morning's Auto Wake.
+String autoWakeSpentNightLabel(DateTime instant) {
+  final local = instant.isUtc ? instant.toLocal() : instant;
+  return dayLabelOf(local);
+}
+
 /// Strict local midnight parse of a `YYYY-MM-DD` label.
 DateTime? autoWakeParseDayLabel(String? label) {
   if (label == null || label.length != 10) return null;

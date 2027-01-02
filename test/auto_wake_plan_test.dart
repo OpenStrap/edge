@@ -296,6 +296,23 @@ void main() {
       );
     });
 
+    test('spent night label uses the local calendar date of the wake', () {
+      expect(
+        autoWakeSpentNightLabel(DateTime(2026, 6, 2, 7, 30)),
+        '2026-06-02',
+      );
+      expect(
+        autoWakeSpentNightLabel(DateTime(2026, 6, 2, 13, 0)),
+        '2026-06-02',
+        reason: 'an afternoon fallback must not spend the next morning',
+      );
+      expect(
+        autoWakeSpentNightLabel(DateTime(2026, 6, 2, 15, 0)),
+        '2026-06-02',
+        reason: 'an afternoon fixed alarm spends only its own day',
+      );
+    });
+
     test('DST week keeps the wall-clock emergency time', () {
       // Europe/US spring-forward days exist in local time; constructing via
       // the calendar fields preserves the wall-clock time rather than adding

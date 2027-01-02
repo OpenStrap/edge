@@ -3945,12 +3945,12 @@ class LocalDb {
       '(AVG(ay * ay) - AVG(ay) * AVG(ay)) + '
       '(AVG(az * az) - AVG(az) * AVG(az)) AS accel_var '
       'FROM decoded_onehz '
-      'WHERE rec_ts >= ? AND rec_ts <= ? '
+      'WHERE device_id = ? AND rec_ts >= ? AND rec_ts <= ? '
       'AND hr IS NOT NULL AND hr > 30 AND hr < 200 '
       'AND ax IS NOT NULL AND ay IS NOT NULL AND az IS NOT NULL '
       'GROUP BY (rec_ts / 60) '
       'ORDER BY min_ts ASC',
-      [sinceEpochSec, untilEpochSec],
+      [kPrimaryDeviceId, sinceEpochSec, untilEpochSec],
     );
   }
 

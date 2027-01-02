@@ -33,6 +33,9 @@ final _sameOnPurpose = <String>{
   for (final code in ['de', 'fr', 'hi', 'th']) '$code:zoneRowsRange',
   for (final code in ['es', 'fr']) '$code:zoneRowsMinutes',
   for (final code in ['es', 'fr']) '$code:activityLengthMinutes',
+  // Auto Wake duration readout: h/min are the written unit abbreviations.
+  for (final code in ['de', 'es', 'fr', 'it', 'pt'])
+    '$code:autoWakeHoursMinutes',
   for (final code in ['es', 'fr']) '$code:activityPickerKcalPer30',
   for (final code in ['es', 'fr']) '$code:investigateSd1Sd224h',
   'de:supplementVitaminD25OHacb2ca',

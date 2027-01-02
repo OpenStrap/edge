@@ -25,11 +25,13 @@ const _autoWakeKeys = [
   'autoWakeSafetyNote',
   'autoWakeCompleteHint',
   'autoWakeEmergencyNote',
+  'autoWakeEmergencyPending',
   'autoWakePlannedAsleep',
   'autoWakePlannedWindow',
   'autoWakeGuaranteedBy',
   'autoWakeCollisionTitle',
   'autoWakeCollisionBody',
+  'autoWakeCollisionBodyPending',
   'autoWakeSmartWindowRequired',
 ];
 
@@ -81,6 +83,7 @@ void main() {
         'autoWakeSummary',
         'autoWakeSafetyNote',
         'autoWakeCollisionBody',
+        'autoWakeCollisionBodyPending',
       ]) {
         expect(arb[key], isNot(en[key]), reason: '$code:$key');
       }
@@ -103,6 +106,11 @@ void main() {
       expect(l.autoWakePlannedAsleep('22:00'), contains('22:00'), reason: code);
       expect(
         l.autoWakeCollisionBody('07:30', '10:00', '07:30'),
+        contains('10:00'),
+        reason: code,
+      );
+      expect(
+        l.autoWakeCollisionBodyPending('07:30', '10:00', '07:30'),
         contains('10:00'),
         reason: code,
       );

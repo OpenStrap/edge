@@ -137,8 +137,22 @@ void main() {
     final slot =
         DateTime.fromMillisecondsSinceEpoch(armed * 1000);
     expect(prefs.getString(kAutoWakeSpentNightKey),
-        autoWakeAlarmNightLabel(slot));
+        autoWakeSpentNightLabel(slot));
     expect(prefs.getString(kAutoWakeActivePlanKey), isNull);
+  });
+
+  test('an afternoon fired alarm does not spend the next morning', () async {
+    final afternoon = DateTime(2026, 6, 6, 15, 0);
+    final armed = afternoon.millisecondsSinceEpoch ~/ 1000;
+    SharedPreferences.setMockInitialValues({
+      'alarm_remote_id': 'BAND-A',
+      'alarm_epoch': armed,
+      'alarm_set_at_ms': (armed - 50) * 1000,
+    });
+    await handleHeadlessAlarmEvent(57, tsSec: armed + 2, remoteId: 'BAND-A');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(kAutoWakeSpentNightKey), '2026-06-06',
+        reason: 'the next morning (2026-06-07) must stay available');
   });
 
   test('a 56 that lands while setAlarm still awaits its reply confirms the arm',

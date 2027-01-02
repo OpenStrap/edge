@@ -140,6 +140,42 @@ void main() {
     });
 
     test(
+      'capped Auto Wake window opens at the resolved start, not minutes',
+      () {
+        // onset 23:00 + 480 min need = 07:00 earliest, capped at 480 min max
+        // sleep → deadline 07:00; 60-min requested window is capped to 30 min
+        // → resolved start 06:30, while smartWindowMinutes stays 60.
+        final plan = AutoWakeActivePlan(
+          nightDayLabel: '2026-06-02',
+          onsetTsSec: DateTime(2026, 6, 1, 23).millisecondsSinceEpoch ~/ 1000,
+          trusted: true,
+          windowStartEpoch:
+              DateTime(2026, 6, 2, 6, 30).millisecondsSinceEpoch ~/ 1000,
+          deadlineEpoch: DateTime(2026, 6, 2, 7).millisecondsSinceEpoch ~/ 1000,
+          emergencyEpoch:
+              DateTime(2026, 6, 2, 10).millisecondsSinceEpoch ~/ 1000,
+          sleepNeedMin: 480,
+          sleepNeedIsEstimate: false,
+          armedRemoteId: 'BAND-A',
+          rearmedToDeadline: true,
+        );
+        final c = resolveActiveWakeContext(
+          alarms: const [],
+          config: _config(smart: 60),
+          plan: plan,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 2, 6),
+        );
+        expect(c.source, WakeSource.autoPlanned);
+        expect(c.smartWindowMinutes, 60);
+        expect(c.smartWindowStart, DateTime(2026, 6, 2, 6, 30));
+        expect(c.smartWakeOpenAt(DateTime(2026, 6, 2, 6, 15)), isFalse);
+        expect(c.smartWakeOpenAt(DateTime(2026, 6, 2, 6, 30)), isTrue);
+        expect(c.smartWakeOpenAt(DateTime(2026, 6, 2, 7)), isFalse);
+      },
+    );
+
+    test(
       'un-rearmed deadline inside 5 min keeps the emergency fallback target',
       () {
         final deadline = DateTime(2026, 6, 2, 7, 30);
@@ -338,6 +374,24 @@ void main() {
           now: DateTime(2026, 6, 2, 6),
         ),
         isFalse,
+      );
+      // A 13:00 emergency fallback keeps its own calendar date identity.
+      final afternoon = AutoWakeConfig(
+        enabled: true,
+        weekdaysMask: 0x7F,
+        emergencyHour: 13,
+        emergencyMinute: 0,
+        maxSleepMinutes: 600,
+        smartWindowMinutes: 30,
+      );
+      expect(
+        autoWakeArmedInstantIsCurrent(
+          armedAt: DateTime(2026, 6, 2, 13),
+          config: afternoon,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 2, 10),
+        ),
+        isTrue,
       );
     });
   });

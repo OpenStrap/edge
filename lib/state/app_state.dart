@@ -7851,7 +7851,7 @@ class AppState extends ChangeNotifier {
           if (firedAt != null) {
             await markAutoWakeNightSpent(prefs, firedAt);
             await clearAutoWakeActivePlan(prefs);
-            _autoWakeSpentNight = autoWakeAlarmNightLabel(firedAt);
+            _autoWakeSpentNight = autoWakeSpentNightLabel(firedAt);
             _autoWakePlan = null;
           }
           final refreshed = await loadPersistedAlarms(
@@ -7871,6 +7871,7 @@ class AppState extends ChangeNotifier {
           await _reconcileAutoWakeLocked(
             prefs: prefs,
             now: alarmRearmFrom(DateTime.now(), firedEpoch),
+            resetGeneration: resetGen,
           );
         } catch (e) {
           _log('[auto-wake] post-fire reconcile failed: $e');
@@ -7935,8 +7936,14 @@ class AppState extends ChangeNotifier {
   Future<bool> _reconcileAutoWakeLocked({
     required SharedPreferences prefs,
     required DateTime now,
+    int? resetGeneration,
   }) async {
-    if (_disposed || _resetting || _replacingBand || _forgettingBand) {
+    final resetGen = resetGeneration ?? ResetGate.generation;
+    if (_disposed ||
+        _resetting ||
+        _replacingBand ||
+        _forgettingBand ||
+        ResetGate.changedSince(resetGen)) {
       return false;
     }
     final owner = paired?.remoteId;
@@ -7955,13 +7962,18 @@ class AppState extends ChangeNotifier {
         prefs: prefs,
         pairedRemoteId: owner,
         now: now,
+        resetGeneration: resetGen,
       );
     } catch (e) {
       // A failed read must leave the existing plan and fallback untouched.
       _log('[auto-wake] reconcile skipped: $e');
       return false;
     }
-    if (_disposed || paired?.remoteId != owner) return false;
+    if (_disposed ||
+        paired?.remoteId != owner ||
+        ResetGate.changedSince(resetGen)) {
+      return false;
+    }
     final changed = result.planChanged ||
         result.plan != _autoWakePlan ||
         result.config != _autoWakeConfig ||
@@ -7997,6 +8009,7 @@ class AppState extends ChangeNotifier {
       final changed = await _reconcileAutoWakeLocked(
         prefs: prefs,
         now: DateTime.now(),
+        resetGeneration: gen,
       );
       if (_resetOrDisposed(gen) || !isConnected) return;
       if (changed) {
@@ -8058,6 +8071,7 @@ class AppState extends ChangeNotifier {
         await _reconcileAutoWakeLocked(
           prefs: prefs,
           now: alarmRearmFrom(DateTime.now(), firedEpoch),
+          resetGeneration: gen,
         );
         if (_resetOrDisposed(gen)) return false;
         return _armNextAlarmOccurrence(firedEpoch: firedEpoch);
@@ -8347,7 +8361,9 @@ class AppState extends ChangeNotifier {
       final targetEpoch =
           targetAt == null ? null : targetAt.millisecondsSinceEpoch ~/ 1000;
       if (targetEpoch == null || targetEpoch != epoch) return;
-      if (wake.smartWindowMinutes <= 0 || wake.smartWindowEnd == null) {
+      if (wake.smartWindowMinutes <= 0 ||
+          wake.smartWindowStart == null ||
+          wake.smartWindowEnd == null) {
         return;
       }
       final windowEnd = wake.smartWindowEnd!;
@@ -8363,10 +8379,7 @@ class AppState extends ChangeNotifier {
             disposed: _disposed,
             connected: isConnected,
           );
-      if (!inSmartWakeWindow(
-          windowEnd: windowEnd, minutes: wake.smartWindowMinutes, now: now)) {
-        return;
-      }
+      if (!wake.smartWakeOpenAt(now)) return;
 
       // Q2: journal-aware confounder profile (cached per day). If the
       // alcohol+stress combo is active, early buzz is disabled entirely

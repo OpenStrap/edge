@@ -9,6 +9,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/db.dart';
+import '../sync/reset_gate.dart';
 import 'auto_wake.dart';
 
 /// Load the backed-up Auto Wake rule (malformed/absent → strict defaults off).
@@ -48,16 +49,17 @@ String? readAutoWakeSpentNight(SharedPreferences prefs) {
   return autoWakeParseDayLabel(raw) != null ? raw : null;
 }
 
-/// Mark the noon-to-noon night of a fired alarm as spent so Auto Wake never
+/// Mark the local calendar date of a fired alarm as spent so Auto Wake never
 /// arms a second alarm for the same morning (e.g. fallback after the planned
-/// deadline or an earlier fixed alarm already woke the user).
+/// deadline or an earlier fixed alarm already woke the user). Afternoon alarms
+/// therefore consume only their own day, never the next morning's Auto Wake.
 Future<void> markAutoWakeNightSpent(
   SharedPreferences prefs,
   DateTime firedAt,
 ) async {
   await prefs.setString(
     kAutoWakeSpentNightKey,
-    autoWakeAlarmNightLabel(firedAt),
+    autoWakeSpentNightLabel(firedAt),
   );
 }
 
@@ -75,8 +77,25 @@ AutoWakeActivePlan? sanitizeAutoWakeActivePlan({
     return null;
   }
   if (!plan.trusted) return null;
-  final wakeDate = autoWakeMorningOf(now);
-  if (plan.nightDayLabel != autoWakeNightLabel(wakeDate)) return null;
+  final wakeDate = autoWakeParseDayLabel(plan.nightDayLabel);
+  if (wakeDate == null) return null;
+  final cycleDate = autoWakeMorningOf(now);
+  final sameCycle =
+      autoWakeNightLabel(wakeDate) == autoWakeNightLabel(cycleDate);
+  if (!sameCycle) {
+    // At local noon the cycle rolls to tomorrow's morning. Keep a plan whose
+    // own wake morning just rolled over while its deadline (or the emergency
+    // fallback that follows it) is still ahead, so a pending 12:30 deadline
+    // is not rejected at 12:00.
+    final nextDay = DateTime(wakeDate.year, wakeDate.month, wakeDate.day + 1);
+    final rolledOver =
+        autoWakeNightLabel(nextDay) == autoWakeNightLabel(cycleDate);
+    final expectedEmergency = autoWakeEmergencyInstant(config, wakeDate);
+    if (!rolledOver ||
+        (!plan.deadline.isAfter(now) && !expectedEmergency.isAfter(now))) {
+      return null;
+    }
+  }
   if (!config.isActiveOnWeekday(wakeDate.weekday)) return null;
   final expectedEmergency = autoWakeEmergencyInstant(config, wakeDate);
   if (expectedEmergency.millisecondsSinceEpoch ~/ 1000 != plan.emergencyEpoch) {
@@ -93,7 +112,9 @@ class AutoWakeNightObservation {
   final AutoWakeOnset? onset;
   final AutoWakeSleepNeed sleepNeed;
   final double? personalRhr;
-  final int bucketCount;
+  final List<AutoWakeMinuteBucket> buckets;
+
+  int get bucketCount => buckets.length;
 
   const AutoWakeNightObservation({
     required this.nightDayLabel,
@@ -102,7 +123,7 @@ class AutoWakeNightObservation {
     required this.onset,
     required this.sleepNeed,
     required this.personalRhr,
-    required this.bucketCount,
+    required this.buckets,
   });
 }
 
@@ -111,10 +132,11 @@ class AutoWakeNightObservation {
 Future<AutoWakeNightObservation> observeAutoWakeNight({
   required AutoWakeConfig config,
   required DateTime now,
+  DateTime? wakeDate,
 }) async {
-  final wakeDate = autoWakeMorningOf(now);
-  final eveningStart = autoWakeEveningStartFor(wakeDate);
-  final emergencyAt = autoWakeEmergencyInstant(config, wakeDate);
+  final wakeMorning = wakeDate ?? autoWakeMorningOf(now);
+  final eveningStart = autoWakeEveningStartFor(wakeMorning);
+  final emergencyAt = autoWakeEmergencyInstant(config, wakeMorning);
   final nowSec = now.millisecondsSinceEpoch ~/ 1000;
   final eveningSec = eveningStart.millisecondsSinceEpoch ~/ 1000;
 
@@ -142,13 +164,13 @@ Future<AutoWakeNightObservation> observeAutoWakeNight({
   );
 
   return AutoWakeNightObservation(
-    nightDayLabel: autoWakeNightLabel(wakeDate),
+    nightDayLabel: autoWakeNightLabel(wakeMorning),
     eveningStart: eveningStart,
     emergencyAt: emergencyAt,
     onset: onset,
     sleepNeed: sleepNeed,
     personalRhr: personalRhr,
-    bucketCount: buckets.length,
+    buckets: buckets,
   );
 }
 
@@ -188,8 +210,9 @@ class AutoWakeReconcileResult {
 ///
 /// - Disabled/incomplete config, an inactive weekday, a spent morning, a stale
 ///   or wrong-band plan → plan cleared.
-/// - Within the evening window [20:00, emergencyAt), and not already past the
-///   90-minute false-onset guard, run the detector.
+/// - Within the evening window [20:00, emergencyAt), run the detector; past
+///   the 90-minute false-onset guard only re-evaluate when a late backfill
+///   supplied the validation span (an empty/thin read keeps a locked plan).
 /// - Trusted onset → compute and persist the plan (`rearmedToDeadline: false`),
 ///   preserving an identical plan's bookkeeping; the caller re-arms the band.
 /// - Lost/false onset before the 90-minute guard → clear the plan so the
@@ -203,10 +226,19 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
   required SharedPreferences prefs,
   required String? pairedRemoteId,
   required DateTime now,
+  int? resetGeneration,
 }) async {
+  final resetGen = resetGeneration ?? ResetGate.generation;
   final config = readAutoWakeConfig(prefs);
   final storedPlan = readAutoWakeActivePlan(prefs);
   final spentNight = readAutoWakeSpentNight(prefs);
+  AutoWakeReconcileResult aborted() => AutoWakeReconcileResult(
+        config: config,
+        plan: null,
+        spentNight: spentNight,
+        planChanged: false,
+      );
+  if (ResetGate.changedSince(resetGen)) return aborted();
   var plan = sanitizeAutoWakeActivePlan(
     plan: storedPlan,
     config: config,
@@ -228,7 +260,11 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
     );
   }
 
-  final wakeDate = autoWakeMorningOf(now);
+  // A plan retained past local noon belongs to the wake morning it was
+  // computed for, not to tomorrow's cycle.
+  final planDate =
+      plan == null ? null : autoWakeParseDayLabel(plan.nightDayLabel);
+  final wakeDate = planDate ?? autoWakeMorningOf(now);
   final nightLabel = autoWakeNightLabel(wakeDate);
   final activeDay = config.isActiveOnWeekday(wakeDate.weekday);
   final eveningStart = autoWakeEveningStartFor(wakeDate);
@@ -250,49 +286,65 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
   }
 
   final withinWatch = !now.isBefore(eveningStart) && now.isBefore(emergencyAt);
-  final withinFalseOnsetGuard =
-      plan != null &&
-      plan.trusted &&
-      now.isBefore(plan.onset.add(kAutoWakeKeepPlanAfter));
-  final shouldDetect = withinWatch && (plan == null || withinFalseOnsetGuard);
+  final shouldObserve = withinWatch && (plan == null || plan.trusted);
 
-  if (shouldDetect) {
+  if (shouldObserve) {
     // A DB/observation error propagates before touching the stored plan.
-    final observation = await observeAutoWakeNight(config: config, now: now);
-    final onset = observation.onset;
-    if (onset != null && onset.trusted) {
-      final computed = autoWakeComputedPlanFromObservation(
-        config: config,
-        observation: observation,
-      )!;
-      if (autoWakeDeadlineIsArmable(computed.deadline, now)) {
-        final candidate = AutoWakeActivePlan(
-          nightDayLabel: nightLabel,
-          onsetTsSec: onset.onset.millisecondsSinceEpoch ~/ 1000,
-          trusted: true,
-          windowStartEpoch: computed.windowStart.millisecondsSinceEpoch ~/ 1000,
-          deadlineEpoch: computed.deadline.millisecondsSinceEpoch ~/ 1000,
-          emergencyEpoch: emergencyAt.millisecondsSinceEpoch ~/ 1000,
-          sleepNeedMin: computed.sleepNeedMin,
-          sleepNeedIsEstimate: computed.sleepNeedIsEstimate,
-          armedRemoteId: pairedRemoteId,
-          rearmedToDeadline: false,
-        );
-        if (plan == null || !plan.sameWindowAs(candidate)) {
-          plan = candidate;
-          await writeAutoWakeActivePlan(prefs, plan);
-          planChanged = true;
+    final observation = await observeAutoWakeNight(
+      config: config,
+      now: now,
+      wakeDate: wakeDate,
+    );
+    if (ResetGate.changedSince(resetGen)) return aborted();
+    // Before the 90-minute guard the detector runs on whatever data exists.
+    // After it, only re-evaluate when a late backfill actually supplied the
+    // validation span; an empty/thin read must not erase a locked plan.
+    final bool canEvaluate;
+    if (plan == null) {
+      canEvaluate = true;
+    } else {
+      final beforeGuard =
+          now.isBefore(plan.onset.add(kAutoWakeKeepPlanAfter));
+      canEvaluate =
+          beforeGuard || _falseOnsetSpanObserved(plan, observation);
+    }
+    if (canEvaluate) {
+      final onset = observation.onset;
+      if (onset != null && onset.trusted) {
+        final computed = autoWakeComputedPlanFromObservation(
+          config: config,
+          observation: observation,
+        )!;
+        if (autoWakeDeadlineIsArmable(computed.deadline, now)) {
+          final candidate = AutoWakeActivePlan(
+            nightDayLabel: nightLabel,
+            onsetTsSec: onset.onset.millisecondsSinceEpoch ~/ 1000,
+            trusted: true,
+            windowStartEpoch:
+                computed.windowStart.millisecondsSinceEpoch ~/ 1000,
+            deadlineEpoch: computed.deadline.millisecondsSinceEpoch ~/ 1000,
+            emergencyEpoch: emergencyAt.millisecondsSinceEpoch ~/ 1000,
+            sleepNeedMin: computed.sleepNeedMin,
+            sleepNeedIsEstimate: computed.sleepNeedIsEstimate,
+            armedRemoteId: pairedRemoteId,
+            rearmedToDeadline: false,
+          );
+          if (plan == null || !plan.sameWindowAs(candidate)) {
+            plan = candidate;
+            await writeAutoWakeActivePlan(prefs, plan);
+            planChanged = true;
+          }
         }
+        // Deadline at/imminent (<= now + 5 min): never send a past SET_ALARM.
+        // Keep an existing plan (it may already be armed and about to fire),
+        // otherwise leave the emergency fallback in place.
+      } else if (plan != null) {
+        // False onset (got back up before 90 min) or the qualifying window is
+        // gone: discard the plan so the caller puts the fallback back on the band.
+        await clearAutoWakeActivePlan(prefs);
+        plan = null;
+        planChanged = true;
       }
-      // Deadline at/imminent (<= now + 5 min): never send a past SET_ALARM.
-      // Keep an existing plan (it may already be armed and about to fire),
-      // otherwise leave the emergency fallback in place.
-    } else if (plan != null) {
-      // False onset (got back up before 90 min) or the qualifying window is
-      // gone: discard the plan so the caller puts the fallback back on the band.
-      await clearAutoWakeActivePlan(prefs);
-      plan = null;
-      planChanged = true;
     }
   }
 
@@ -302,6 +354,22 @@ Future<AutoWakeReconcileResult> reconcileAutoWakeNight({
     spentNight: spentNight,
     planChanged: planChanged,
   );
+}
+
+/// Whether the observation carries enough valid buckets across the false-onset
+/// validation span `[onset + 20 min, onset + 90 min]` to act on a late
+/// backfill. Below that, abstain rather than discarding a locked plan.
+bool _falseOnsetSpanObserved(
+  AutoWakeActivePlan plan,
+  AutoWakeNightObservation observation,
+) {
+  final start = plan.onsetTsSec + 20 * 60;
+  final end = plan.onsetTsSec + kAutoWakeKeepPlanAfter.inSeconds;
+  var n = 0;
+  for (final b in observation.buckets) {
+    if (b.minTs >= start && b.minTs <= end) n++;
+  }
+  return n >= 10;
 }
 
 /// Update the plan's `rearmedToDeadline` flag from the epoch the strap

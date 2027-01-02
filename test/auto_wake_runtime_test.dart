@@ -12,6 +12,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:openstrap_edge/data/db.dart';
 import 'package:openstrap_edge/state/auto_wake.dart';
 import 'package:openstrap_edge/state/auto_wake_runtime.dart';
+import 'package:openstrap_edge/sync/reset_gate.dart';
 
 AutoWakeConfig _config({
   int mask = 0x7F,
@@ -114,6 +115,21 @@ void main() {
           'ay': null,
           'az': null,
         });
+        // Another device's overlapping recording (e.g. a Polar Loop import)
+        // must not contribute to the primary band's minute aggregate.
+        for (var s = 0; s < 10; s++) {
+          final recTs = firstSec + s;
+          await db.insert('decoded_onehz', {
+            'device_id': 'POLAR-LOOP',
+            'ts_ms': recTs * 1000,
+            'rec_ts': recTs,
+            'counter': 9100 + s,
+            'hr': 150.0,
+            'ax': 1.0,
+            'ay': 1.0,
+            'az': 1.0,
+          });
+        }
 
         final rows = await LocalDb.onehzMinuteBucketsBetween(
           firstSec,
@@ -185,6 +201,12 @@ void main() {
       await markAutoWakeNightSpent(prefs, DateTime(2026, 6, 2, 6, 30));
       expect(readAutoWakeSpentNight(prefs), '2026-06-02');
       expect(prefs.getString(kAutoWakeSpentNightKey), '2026-06-02');
+      await markAutoWakeNightSpent(prefs, DateTime(2026, 6, 2, 15, 0));
+      expect(
+        readAutoWakeSpentNight(prefs),
+        '2026-06-02',
+        reason: 'an afternoon alarm spends only its own calendar day',
+      );
     });
   });
 
@@ -378,6 +400,169 @@ void main() {
         isNull,
         reason: 'after noon the cycle belongs to the next morning',
       );
+    });
+
+    test(
+      'a pending plan with a deadline after noon survives past noon',
+      () async {
+        final wakeWeekday = DateTime(2026, 6, 2).weekday;
+        final lateConfig = _config(mask: 1 << (wakeWeekday - 1), eh: 13, em: 0);
+        final latePlan = AutoWakeActivePlan(
+          nightDayLabel: '2026-06-02',
+          onsetTsSec: DateTime(2026, 6, 2, 4).millisecondsSinceEpoch ~/ 1000,
+          trusted: true,
+          windowStartEpoch:
+              DateTime(2026, 6, 2, 12).millisecondsSinceEpoch ~/ 1000,
+          deadlineEpoch:
+              DateTime(2026, 6, 2, 12, 30).millisecondsSinceEpoch ~/ 1000,
+          emergencyEpoch:
+              DateTime(2026, 6, 2, 13).millisecondsSinceEpoch ~/ 1000,
+          sleepNeedMin: 480,
+          sleepNeedIsEstimate: false,
+          armedRemoteId: 'BAND-A',
+        );
+        expect(
+          sanitizeAutoWakeActivePlan(
+            plan: latePlan,
+            config: lateConfig,
+            pairedRemoteId: 'BAND-A',
+            now: DateTime(2026, 6, 2, 12, 15),
+          ),
+          latePlan,
+        );
+        expect(
+          sanitizeAutoWakeActivePlan(
+            plan: latePlan,
+            config: lateConfig,
+            pairedRemoteId: 'BAND-A',
+            now: DateTime(2026, 6, 2, 13, 5),
+          ),
+          isNull,
+          reason: 'deadline and emergency fallback have both passed',
+        );
+      },
+    );
+
+    test(
+      'reconcile keeps a post-noon deadline plan when tomorrow is inactive',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final wakeWeekday = DateTime(2026, 6, 2).weekday;
+        await writeAutoWakeConfig(
+          prefs,
+          _config(mask: 1 << (wakeWeekday - 1), eh: 13, em: 0),
+        );
+        final plan = AutoWakeActivePlan(
+          nightDayLabel: '2026-06-02',
+          onsetTsSec: DateTime(2026, 6, 2, 4).millisecondsSinceEpoch ~/ 1000,
+          trusted: true,
+          windowStartEpoch:
+              DateTime(2026, 6, 2, 12).millisecondsSinceEpoch ~/ 1000,
+          deadlineEpoch:
+              DateTime(2026, 6, 2, 12, 30).millisecondsSinceEpoch ~/ 1000,
+          emergencyEpoch:
+              DateTime(2026, 6, 2, 13).millisecondsSinceEpoch ~/ 1000,
+          sleepNeedMin: 480,
+          sleepNeedIsEstimate: false,
+          armedRemoteId: 'BAND-A',
+          rearmedToDeadline: true,
+        );
+        await writeAutoWakeActivePlan(prefs, plan);
+
+        final r = await reconcileAutoWakeNight(
+          prefs: prefs,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 2, 12, 15),
+        );
+        expect(r.plan, plan);
+        expect(r.planChanged, isFalse);
+        expect(readAutoWakeActivePlan(prefs), plan);
+      },
+    );
+
+    test(
+      'late backfill inside the 90-minute guard rejects a false onset',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        await writeAutoWakeConfig(prefs, _config());
+        await _addMinutes(
+          db,
+          DateTime(2026, 6, 1, 21, 40),
+          20,
+          hr: 80,
+          dev: 0.12,
+        );
+        await _addMinutes(
+          db,
+          DateTime(2026, 6, 1, 22, 0),
+          41,
+          hr: 58,
+          dev: 0.01,
+          startCounter: 100000,
+        );
+        final initial = await reconcileAutoWakeNight(
+          prefs: prefs,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 1, 23),
+        );
+        expect(initial.plan, isNotNull);
+        expect(initial.plan!.onset, DateTime(2026, 6, 1, 22));
+
+        // Awake minutes 75–89 arrive late; the next reconcile is past the 90-min
+        // wall-clock guard and must still evaluate the completed span.
+        await _addMinutes(
+          db,
+          DateTime(2026, 6, 1, 23, 15),
+          15,
+          hr: 80,
+          dev: 0.12,
+          startCounter: 300000,
+        );
+        final late = await reconcileAutoWakeNight(
+          prefs: prefs,
+          pairedRemoteId: 'BAND-A',
+          now: DateTime(2026, 6, 1, 23, 31),
+        );
+        expect(late.planChanged, isTrue);
+        expect(late.plan, isNull);
+        expect(readAutoWakeActivePlan(prefs), isNull);
+      },
+    );
+
+    test('a reset during observation skips the pending plan write', () async {
+      final prefs = await SharedPreferences.getInstance();
+      await writeAutoWakeConfig(prefs, _config());
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 21, 40),
+        20,
+        hr: 80,
+        dev: 0.12,
+      );
+      await _addMinutes(
+        db,
+        DateTime(2026, 6, 1, 22, 0),
+        41,
+        hr: 58,
+        dev: 0.01,
+        startCounter: 100000,
+      );
+      final gen = ResetGate.generation;
+      final pending = reconcileAutoWakeNight(
+        prefs: prefs,
+        pairedRemoteId: 'BAND-A',
+        now: DateTime(2026, 6, 1, 23),
+        resetGeneration: gen,
+      );
+      ResetGate.enter();
+      try {
+        final r = await pending;
+        expect(r.plan, isNull);
+        expect(r.planChanged, isFalse);
+        expect(readAutoWakeActivePlan(prefs), isNull);
+      } finally {
+        ResetGate.leave();
+      }
     });
   });
 }

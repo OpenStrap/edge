@@ -21100,7 +21100,7 @@
   "autoWakeOffSub": "Off · Wake after your sleep need instead of a fixed time",
   "autoWakeSummary": "{days} · Max sleep {maxSleep} · Fallback {emergency}",
   "autoWakeEmergencyLabel": "Emergency fallback",
-  "autoWakeEmergencyHint": "Only used if sleep onset isn't detected or the band disconnects.",
+  "autoWakeEmergencyHint": "Stays armed until sleep onset is detected and the computed wake time replaces it.",
   "autoWakeChooseTime": "Choose time",
   "autoWakeChooseDays": "Choose days",
   "autoWakeMaxSleepLabel": "Max sleep",
@@ -21108,14 +21108,16 @@
   "autoWakeHoursMinutes": "{hours} h {minutes} min",
   "autoWakeSleepNeed": "Sleep need: {duration}",
   "autoWakeSleepNeedEstimate": "Sleep need: {duration} estimate",
-  "autoWakeSafetyNote": "The band always keeps a real alarm: your emergency fallback until sleep onset is detected, then the computed wake time. An early buzz never moves or cancels it.",
+  "autoWakeSafetyNote": "Once the band is connected and confirms it, your emergency fallback stays armed until sleep onset is detected, then the computed wake time replaces it. An early buzz never moves or cancels it.",
   "autoWakeCompleteHint": "Choose days, a fallback time, max sleep, and a smart wake window to turn Auto Wake on.",
   "autoWakeEmergencyNote": "Auto Wake · Emergency fallback armed — updates after sleep onset.",
+  "autoWakeEmergencyPending": "Auto Wake · Emergency fallback selected — armed once the band confirms it.",
   "autoWakePlannedAsleep": "Auto Wake · Asleep since {onset}",
   "autoWakePlannedWindow": "Light-sleep window {range}",
   "autoWakeGuaranteedBy": "Guaranteed by {time}",
   "autoWakeCollisionTitle": "Two wake alarms this morning",
   "autoWakeCollisionBody": "Fixed at {fixed}, Auto Wake at {autoTime}. The band holds the earlier one: {winner}.",
+  "autoWakeCollisionBodyPending": "Fixed at {fixed}, Auto Wake at {autoTime}. The earlier one will be used: {winner}.",
   "autoWakeSmartWindowRequired": "Choose a smart wake window (off is fine).",
   "@autoWakeSummary": {
     "description": "Auto Wake: autoWakeSummary",
@@ -21192,6 +21194,20 @@
   },
   "@autoWakeCollisionBody": {
     "description": "Auto Wake: autoWakeCollisionBody",
+    "placeholders": {
+      "fixed": {
+        "type": "String"
+      },
+      "autoTime": {
+        "type": "String"
+      },
+      "winner": {
+        "type": "String"
+      }
+    }
+  },
+  "@autoWakeCollisionBodyPending": {
+    "description": "Auto Wake: autoWakeCollisionBodyPending",
     "placeholders": {
       "fixed": {
         "type": "String"
