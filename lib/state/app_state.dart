@@ -5250,14 +5250,14 @@ class AppState extends ChangeNotifier {
   Future<int> eveningSlotMin() async => (await AiPrefs.load())
       .resolvedEveningMin(bedtimeMinOfDay: _bedtimeTonight(await _readCrossdaySummary()));
 
-  /// The learned bedtime, moved to tomorrow morning's alarm when one is set:
+  /// The learned bedtime, moved to the alarm that ends the night ahead, if any:
   /// the reminders must name the time the screens show (`getInsights`). The
   /// bedtime guard and the morning brief keep the learned times.
   double? _bedtimeTonight(
       ({double? bedtimeMin, double? wakeMin, List<Map<String, dynamic>> recent})
           cd) {
     final bed = cd.bedtimeMin, wake = cd.wakeMin;
-    final alarm = tomorrowMorningAlarmMin(_alarms, DateTime.now());
+    final alarm = nextMorningAlarmMin(_alarms, DateTime.now());
     if (bed == null || wake == null || alarm == null) return bed;
     return bedtimeForAlarm(bed, wake, alarm);
   }

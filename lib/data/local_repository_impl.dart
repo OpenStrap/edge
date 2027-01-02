@@ -52,7 +52,7 @@ import 'json_fallback.dart' show crossdayInputFirstDateOf;
 import 'activity_store.dart';
 import '../models/activity_suggestion.dart';
 import '../state/alarm_schedule.dart'
-    show AlarmItem, bedtimeForAlarm, tomorrowMorningAlarmMin;
+    show AlarmItem, bedtimeForAlarm, nextMorningAlarmMin;
 import '../health/health_export.dart';
 import '../health/health_nap_export.dart';
 import '../import/whoop_import.dart' show WhoopImporter;
@@ -908,8 +908,8 @@ class LocalRepositoryImpl extends LocalRepository {
     return cd;
   }
 
-  /// Moves tonight's target bedtime and wake in [cd] to tomorrow morning's
-  /// alarm. Done on read, not in the stored rollup: an alarm can change at any
+  /// Moves tonight's target bedtime and wake in [cd] to the alarm
+  /// that ends the night. Done on read, not in the stored rollup: an alarm can change at any
   /// time, the rollup only when a derive lands.
   Future<void> _moveSleepTargetsToAlarm(Map<String, dynamic> cd) async {
     final bed = _sub(cd, 'sleep_coach.bedtime.value');
@@ -919,7 +919,7 @@ class LocalRepositoryImpl extends LocalRepository {
     if (bedMin == null || wakeMin == null) return;
     final int? alarmMin;
     try {
-      alarmMin = tomorrowMorningAlarmMin(
+      alarmMin = nextMorningAlarmMin(
           [for (final r in await LocalDb.alarmRows()) AlarmItem.fromRow(r)],
           DateTime.now());
     } catch (_) {

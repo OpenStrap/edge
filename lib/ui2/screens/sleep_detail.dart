@@ -32,6 +32,7 @@ import '../../data/local_repository.dart';
 import '../../l10n/app_localizations.dart';
 import '../../l10n/date_text.dart' show displayDay;
 import '../../l10n/decimal_text.dart';
+import '../../state/alarm_schedule.dart' show nextNightTurn;
 import '../../state/app_state.dart';
 import '../../state/locale_controller.dart';
 import '../../state/prefs.dart';
@@ -670,24 +671,26 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void reload() => _model.refresh(LoadCause.background);
 
-  // The target bedtime follows tomorrow morning's alarm, so the tab re-reads at
-  // midnight, or on resume when the phone slept through it.
-  Timer? _midnight;
+  // The target bedtime follows the alarm that ends the night ahead, so the tab
+  // re-reads when that is another night, or on resume when the phone slept
+  // through it.
+  Timer? _turn;
   AppLifecycleListener? _lifecycle;
-  late (String, Duration) _armedOn;
-  // The zone too: another one moves midnight, and can move the alarm.
-  (String, Duration) _dayNow() => (todayLabel(), DateTime.now().timeZoneOffset);
-
-  void _armMidnight() {
-    _midnight?.cancel();
-    _armedOn = _dayNow();
+  late (DateTime, Duration) _armedFor;
+  // The zone too: another one moves the turn, and can move the alarm.
+  (DateTime, Duration) _nightNow() {
     final now = DateTime.now();
-    _midnight = Timer(
-        DateTime(now.year, now.month, now.day + 1).difference(now), _newDay);
+    return (nextNightTurn(now), now.timeZoneOffset);
   }
 
-  void _newDay() {
-    _armMidnight();
+  void _armTurn() {
+    _turn?.cancel();
+    _armedFor = _nightNow();
+    _turn = Timer(_armedFor.$1.difference(DateTime.now()), _newNight);
+  }
+
+  void _newNight() {
+    _armTurn();
     _model.refresh(LoadCause.timer);
   }
 
@@ -826,10 +829,10 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     super.initState();
     VitalsOnlyMode.instance.addListener(_onNoScores);
     if (revisionReloads) {
-      _armMidnight();
+      _armTurn();
       _lifecycle = AppLifecycleListener(onResume: () {
-        // Armed again on the same day too: a timer stands still in deep sleep.
-        _dayNow() != _armedOn ? _newDay() : _armMidnight();
+        // Armed again either way: a timer stands still in deep sleep.
+        _nightNow() != _armedFor ? _newNight() : _armTurn();
       });
     }
     if (widget.data == null) {
@@ -849,7 +852,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   @override
   void dispose() {
     VitalsOnlyMode.instance.removeListener(_onNoScores);
-    _midnight?.cancel();
+    _turn?.cancel();
     _lifecycle?.dispose();
     _model.dispose();
     _scrubT.dispose();

@@ -24,8 +24,8 @@ class _BedtimeRepo extends LoadingTabsRepo {
 
 void main() {
   // why: CodeRabbit on #1490: the target bedtime follows tomorrow morning's
-  // alarm, so it changes at midnight with no database change to say so.
-  testWidgets('the Sleep tab re-reads the bedtime at midnight', (t) async {
+  // alarm, so it changes overnight with no database change to say so.
+  testWidgets('the Sleep tab re-reads the bedtime when the night turns', (t) async {
     final repo = _BedtimeRepo();
     await mountLoadingTab(t, repo, const SleepDetail(embedded: true));
     expect(find.textContaining('9:45'), findsWidgets);

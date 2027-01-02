@@ -415,7 +415,7 @@ void main() {
     });
   });
 
-  group('tomorrowMorningAlarmMin', () {
+  group('nextMorningAlarmMin', () {
     // Friday 2026-03-06, 21:00.
     final friday = DateTime(2026, 3, 6, 21);
     const weekdays = AlarmItem(
@@ -424,23 +424,47 @@ void main() {
         id: '$date $hour', hour: hour, minute: minute, onceDate: date);
 
     test('a weekday alarm counts the evening before, not on Friday', () {
-      expect(tomorrowMorningAlarmMin(const [weekdays], friday), isNull);
+      expect(nextMorningAlarmMin(const [weekdays], friday), isNull);
       expect(
-          tomorrowMorningAlarmMin(const [weekdays], DateTime(2026, 3, 8, 21)),
+          nextMorningAlarmMin(const [weekdays], DateTime(2026, 3, 8, 21)),
           7 * 60);
     });
 
     test('an alarm later today does not hide or replace the morning one', () {
       final pill = once('2026-03-06', 23);
-      expect(tomorrowMorningAlarmMin([pill], friday), isNull);
+      expect(nextMorningAlarmMin([pill], friday), isNull);
       expect(
-          tomorrowMorningAlarmMin([pill, once('2026-03-07', 6, 30)], friday),
+          nextMorningAlarmMin([pill, once('2026-03-07', 6, 30)], friday),
           6 * 60 + 30);
     });
 
+    test('past midnight the night ahead still ends this morning', () {
+      final early = once('2026-03-06', 7); // Friday
+      final later = once('2026-03-07', 9);
+      int? at(int h, int m) =>
+          nextMorningAlarmMin([early, later], DateTime(2026, 3, 6, h, m));
+      expect(nextMorningAlarmMin([early], DateTime(2026, 3, 5, 23)), 7 * 60);
+      expect(at(0, 10), 7 * 60);
+      expect(at(4, 59), 7 * 60);
+      expect(at(5, 0), 9 * 60);
+      // Tomorrow's is not tonight's.
+      expect(nextMorningAlarmMin([later], DateTime(2026, 3, 6, 0, 10)), isNull);
+      // One that has rung is over.
+      expect(
+          nextMorningAlarmMin(
+              [once('2026-03-06', 3)], DateTime(2026, 3, 6, 3, 30)),
+          isNull);
+    });
+
+    test('the night turns at five, across a month end', () {
+      expect(nextNightTurn(DateTime(2026, 3, 31, 23)), DateTime(2026, 4, 1, 5));
+      expect(nextNightTurn(DateTime(2026, 4, 1, 0, 10)), DateTime(2026, 4, 1, 5));
+      expect(nextNightTurn(DateTime(2026, 4, 1, 5)), DateTime(2026, 4, 2, 5));
+    });
+
     test('midnight is in, noon is out', () {
-      expect(tomorrowMorningAlarmMin([once('2026-03-07', 0)], friday), 0);
-      expect(tomorrowMorningAlarmMin([once('2026-03-07', 12)], friday), isNull);
+      expect(nextMorningAlarmMin([once('2026-03-07', 0)], friday), 0);
+      expect(nextMorningAlarmMin([once('2026-03-07', 12)], friday), isNull);
     });
 
     test('the bedtime wraps across midnight both ways', () {

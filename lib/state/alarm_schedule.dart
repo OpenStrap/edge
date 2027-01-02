@@ -845,16 +845,24 @@ bool alarmsExpectTonight(List<AlarmItem> alarms, DateTime now) {
   return alarmArmsTonight(hit.at.millisecondsSinceEpoch ~/ 1000, now);
 }
 
-/// Minute of day of the first enabled alarm tomorrow morning (midnight to noon
-/// of the day after [now]), or null. Narrower than [alarmsExpectTonight]: an
+/// Until this hour the night ahead still ends this morning: someone up past
+/// midnight has not been to bed yet. From then on it ends tomorrow.
+const int kNightTurnsHour = 5;
+
+/// When the night ahead next becomes another one.
+DateTime nextNightTurn(DateTime now) => DateTime(now.year, now.month,
+    now.hour < kNightTurnsHour ? now.day : now.day + 1, kNightTurnsHour);
+
+/// Minute of day of the first enabled alarm of the morning that ends the night
+/// ahead (midnight to noon), or null. Narrower than [alarmsExpectTonight]: an
 /// alarm later today, for a nap or a pill, does not end the night ahead.
-int? tomorrowMorningAlarmMin(List<AlarmItem> alarms, DateTime now) {
-  final midnight = DateTime(now.year, now.month, now.day + 1);
-  // nextAlarmHit is strictly after its start: step back to keep 00:00 itself.
-  final at = nextAlarmHit(
-          alarms, midnight.subtract(const Duration(milliseconds: 1)))
-      ?.at;
-  if (at == null || !at.isBefore(DateTime(now.year, now.month, now.day + 1, 12))) {
+int? nextMorningAlarmMin(List<AlarmItem> alarms, DateTime now) {
+  final turn = nextNightTurn(now);
+  // Strictly after its start: step back to keep an alarm at 00:00 itself.
+  final midnight = DateTime(turn.year, turn.month, turn.day)
+      .subtract(const Duration(milliseconds: 1));
+  final at = nextAlarmHit(alarms, midnight.isAfter(now) ? midnight : now)?.at;
+  if (at == null || !at.isBefore(DateTime(turn.year, turn.month, turn.day, 12))) {
     return null;
   }
   return at.hour * 60 + at.minute;
