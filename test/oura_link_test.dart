@@ -91,12 +91,14 @@ List<List<int>> Function(int, List<int>) _ring(List<List<List<int>>> batches) {
   };
 }
 
-Future<ReplayBandLinkResult> _run(List<List<List<int>>> batches) async {
+Future<ReplayBandLinkResult> _run(List<List<List<int>>> batches,
+    {Duration timeouts = const Duration(seconds: 30)}) async {
   final link = await OuraLink.instance.ingestForTest(
     _deviceId,
     _key,
     _ring(batches),
     nowSeconds: () => _nowSec,
+    timeouts: timeouts,
   );
   final db = await LocalDb.instance;
   return ReplayBandLinkResult(
@@ -160,31 +162,73 @@ void main() {
     }
   });
 
-  test(
-      'trailing bytes after a valid frame are not a second frame, and the '
-      'raw_archive row keeps them byte-exact',
-      () async {
-    // One notification carries exactly one frame; the ring may append bytes
-    // past the declared length. Here the trailing bytes look like a whole
-    // second temperature frame. Checked on the actual `raw_archive` and
-    // `decoded_onehz` rows: one temperature second, not two, and one archive
-    // row holding the whole notification as delivered.
+  test('frames packed in one notification are each read, and each archived '
+      'under its own tag', () async {
     const syncUnix = 1782043215;
     final anchor = _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix));
     final temp = _event(kOuraEvtTempPeriod, 1100, _hex(_temp3436));
-    final trailing = _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436));
-    final withTrailing = <int>[...temp, ...trailing];
+    final next = _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436));
     final r = await _run([
-      [anchor, withTrailing, _summary(2, 0)]
+      [<int>[...anchor, ...temp, ...next, ..._summary(3, 0)]]
     ]);
-    expect(r.onehz, hasLength(1),
-        reason: 'the trailing bytes are not read as a second record');
-    expect(r.archive, hasLength(2));
-    final hexes = r.archive.map((a) => a['hex']).toSet();
-    expect(hexes, {_hexOf(anchor), _hexOf(withTrailing)},
-        reason: 'one row per notification, trailing bytes kept');
+    expect(r.onehz, hasLength(2));
+    expect(r.archive, hasLength(3));
+    expect(r.archive.map((a) => a['hex']).toSet(),
+        {_hexOf(anchor), _hexOf(temp), _hexOf(next)},
+        reason: 'one row per frame, byte-exact');
     expect(r.archive.map((a) => a['reason']).toSet(),
         {'oura_evt_0x42', 'oura_evt_0x69'});
+  });
+
+  test('a batch with bytes its frames do not fill is read again one frame at a '
+      'time, and stored once', () async {
+    const syncUnix = 1782043215;
+    final anchor = _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix));
+    final temp = _event(kOuraEvtTempPeriod, 1100, _hex(_temp3436));
+    final next = _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436));
+    // One byte no frame accounts for, so where the frames lie is not known.
+    final r = await _run([
+      [anchor, <int>[...temp, ...next, 0x69], _summary(3, 0)],
+      [anchor, temp, next, _summary(3, 0)],
+    ]);
+    expect([for (final w in r.writes) if (w.first == 0x1c) w],
+        [ouraCmdSetNotifyFlags(0xff), ouraCmdSetNotifyFlags(0x3f)]);
+    final asked = [for (final w in r.writes) if (w.first == 0x10) w];
+    expect(asked[1], asked[0], reason: 'the same bookmark is asked from');
+    expect(r.onehz, hasLength(2));
+    expect(r.archive.map((a) => a['hex']).toList()..sort(),
+        [_hexOf(anchor), _hexOf(temp), _hexOf(next)]..sort());
+  });
+
+  test('a batch whose end was lost in such a notification is read again too',
+      () async {
+    final anchor = _event(kOuraEvtTimeSync, 1000, _syncBody(1782043215));
+    final temp = _event(kOuraEvtTempPeriod, 1100, _hex(_temp3436));
+    final r = await _run([
+      [anchor, <int>[...temp, ..._summary(2, 0), 0x69]],
+      [anchor, temp, _summary(2, 0)],
+    ], timeouts: const Duration(milliseconds: 200));
+    expect(r.onehz, hasLength(1));
+    expect(r.archive, hasLength(2));
+  });
+
+  test('one frame at a time, trailing bytes are not a second frame, and the '
+      'raw_archive row keeps them', () async {
+    const syncUnix = 1782043215;
+    final anchor = _event(kOuraEvtTimeSync, 1000, _syncBody(syncUnix));
+    final odd = <int>[
+      ..._event(kOuraEvtTempPeriod, 1100, _hex(_temp3436)),
+      ..._event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+      0x69,
+    ];
+    // Sent the same way both times: it is asked for again once only.
+    final batch = [anchor, odd, _summary(2, 0)];
+    final r = await _run([batch, batch]);
+    expect(r.writes.where((w) => w.first == 0x1c), hasLength(2));
+    expect(r.onehz, hasLength(1),
+        reason: 'the trailing bytes are not read as a second record');
+    expect(r.archive.map((a) => a['hex']).toSet(),
+        {_hexOf(anchor), _hexOf(odd)});
   });
 
   /// Six beats of 1000 ms, as an infrared (`0x60`) event.
@@ -391,13 +435,13 @@ void main() {
     // 19 declared bytes: past the 18 a standard event can carry, so nothing in
     // it is trusted for decoding. The bytes are banked all the same.
     final overLong = _frame(0x60, List<int>.filled(19, 0x11));
-    final r = await _run([
-      [
-        _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
-        overLong,
-        _summary(1, 0),
-      ],
-    ]);
+    final batch = [
+      _event(kOuraEvtTempPeriod, 1200, _hex(_temp3436)),
+      overLong,
+      _summary(1, 0),
+    ];
+    // Twice: it does not split into frames, so the batch is asked for again.
+    final r = await _run([batch, batch]);
     expect(r.archive, hasLength(2));
     final row = r.archive.singleWhere((a) => a['reason'] == 'oura_evt_0x60');
     expect(row['packet_type'], 0x60);
