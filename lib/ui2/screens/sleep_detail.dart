@@ -674,11 +674,13 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
   // midnight, or on resume when the phone slept through it.
   Timer? _midnight;
   AppLifecycleListener? _lifecycle;
-  late String _armedOn;
+  late (String, Duration) _armedOn;
+  // The zone too: another one moves midnight, and can move the alarm.
+  (String, Duration) _dayNow() => (todayLabel(), DateTime.now().timeZoneOffset);
 
   void _armMidnight() {
     _midnight?.cancel();
-    _armedOn = todayLabel();
+    _armedOn = _dayNow();
     final now = DateTime.now();
     _midnight = Timer(
         DateTime(now.year, now.month, now.day + 1).difference(now), _newDay);
@@ -826,8 +828,7 @@ class _SleepDetailState extends State<SleepDetail> with RevisionReload {
     if (revisionReloads) {
       _armMidnight();
       _lifecycle = AppLifecycleListener(onResume: () {
-        // Armed again on the same day too: the phone may have changed zone.
-        todayLabel() != _armedOn ? _newDay() : _armMidnight();
+        if (_dayNow() != _armedOn) _newDay();
       });
     }
     if (widget.data == null) {

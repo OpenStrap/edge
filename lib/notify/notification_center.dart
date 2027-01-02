@@ -760,7 +760,7 @@ class NotificationCenter {
     // A minute to spare: once its time passes, scheduling means tomorrow, and
     // would replace tonight's.
     final today = DateTime.now();
-    if (!keep || fireMin > today.hour * 60 + today.minute + 1) {
+    if (!keep || minuteAhead(fireMin, today.hour * 60 + today.minute)) {
       await svc.scheduleDaily(
         id: NotificationService.idWindDown,
         category: NotifCategory.reminders,
@@ -790,6 +790,14 @@ class NotificationCenter {
     unawaited(hueWindDownAt(at));
   }
 
+  /// Whether [min] comes more than a minute after [nowMin], across midnight
+  /// too: within 12 hours it is ahead, further round it has passed.
+  @visibleForTesting
+  static bool minuteAhead(int min, int nowMin) {
+    final ahead = (min - nowMin) % 1440;
+    return ahead > 1 && ahead < 12 * 60;
+  }
+
   /// Whether the registered wind-down, first due at [dueSec], must be left
   /// alone at [now]: [slotMin] has passed, so arming would start tomorrow and
   /// replace tonight's, which can still be waiting on an inexact alarm or on
@@ -809,6 +817,7 @@ class NotificationCenter {
     final dueIn = (dueMin - slotMin) % 1440;
     if (bedtimeMin != null &&
         dueIn > past &&
+        dueIn < 12 * 60 && // further round is one that is due already
         dueIn > (bedtimeMin - slotMin) % 1440) {
       return false;
     }

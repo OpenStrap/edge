@@ -179,6 +179,14 @@ void main() {
     });
   });
 
+  test('a minute after midnight is ahead of one before it', () {
+    expect(NotificationCenter.minuteAhead(10, 23 * 60 + 40), isTrue);
+    expect(NotificationCenter.minuteAhead(21 * 60, 20 * 60), isTrue);
+    expect(NotificationCenter.minuteAhead(20 * 60 + 1, 20 * 60), isFalse);
+    expect(NotificationCenter.minuteAhead(19 * 60, 20 * 60), isFalse);
+    expect(NotificationCenter.minuteAhead(23 * 60 + 40, 10), isFalse);
+  });
+
   group('windDownStands', () {
     const prefs = NotificationPrefs(windDownEnabled: true);
     int due(int d, int h, int m) =>
@@ -205,6 +213,8 @@ void main() {
           isTrue);
       expect(stands(21 * 60, due(15, 21, 30), 21, 5, bed: 15), isTrue);
       // Its time has come: it may be waiting on an inexact alarm.
+      expect(stands(20 * 60, due(15, 19, 0), 20, 30, bed: 20 * 60 + 45),
+          isTrue);
       expect(stands(20 * 60, due(15, 20, 30), 20, 50, bed: 20 * 60 + 45),
           isTrue);
     });
