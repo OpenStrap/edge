@@ -500,7 +500,7 @@
   "@dataImportFile": {
     "description": "Row title."
   },
-  "dataImportFileSub": "ข้อมูลสำรองหรือไฟล์ส่งออกของ OpenStrap ไฟล์ส่งออกเซ็นเซอร์ดิบ หรือ CSV จากผู้ผลิตอื่น วันที่สายรัดวัดไว้แล้วจะไม่ถูกเขียนทับ",
+  "dataImportFileSub": "ไฟล์ส่งออกของ WHOOP (CSV หรือ ZIP) ข้อมูลสำรองหรือ CSV ดิบของ NOOP หรือข้อมูลสำรองหรือไฟล์ส่งออกฐานข้อมูล (.db) ของ OpenStrap วันที่สายรัดวัดไว้แล้วจะไม่ถูกเขียนทับ",
   "@dataImportFileSub": {
     "description": "Row sub."
   },
@@ -1365,7 +1365,7 @@
   "@welcomeBringMyHistoryFirst": {
     "description": "Button label: idle."
   },
-  "welcomeImportFooterNote": "ไฟล์เซ็นเซอร์ ข้อมูลสำรอง OpenStrap หรือ CSV จากผู้ผลิต วันที่นำเข้าช่วยสร้างช่วงปกติของคุณ และไม่เขียนทับวันที่สายรัดวัดไว้แล้ว",
+  "welcomeImportFooterNote": "ไฟล์ส่งออกของ WHOOP (CSV หรือ ZIP) ข้อมูลสำรองหรือ CSV ดิบของ NOOP หรือข้อมูลสำรองหรือไฟล์ส่งออกฐานข้อมูล (.db) ของ OpenStrap วันที่นำเข้าช่วยสร้างช่วงปกติของคุณ และไม่เขียนทับวันที่สายรัดวัดไว้แล้ว",
   "@welcomeImportFooterNote": {
     "description": "Footer note about imports."
   },
