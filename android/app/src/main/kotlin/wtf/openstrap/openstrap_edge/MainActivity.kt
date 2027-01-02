@@ -38,6 +38,9 @@ class MainActivity : FlutterFragmentActivity() {
 
         /** The action flutter_local_notifications puts on a notification tap. */
         private const val SELECT_NOTIFICATION = "SELECT_NOTIFICATION"
+
+        /** Dart side: lib/theme/theme_controller.dart. */
+        private const val WINDOW_CHANNEL = "openstrap/window"
     }
 
     override fun getCachedEngineId(): String = EdgeApplication.ENGINE_ID
@@ -55,6 +58,12 @@ class MainActivity : FlutterFragmentActivity() {
         activityAttached = true
         clearPendingHeadlessBoot()
         super.onCreate(savedInstanceState)
+        // A new window starts with white status icons, and Dart does not repeat a
+        // style it has already sent.
+        if (engineOutlivedActivity) {
+            MethodChannel(engine.dartExecutor.binaryMessenger, WINDOW_CHANNEL)
+                .invokeMethod("created", null)
+        }
         // Opened again from the launcher after the app was closed: the retained engine
         // still has whatever screen was on top (issue #650), where iOS — whose process
         // ends — would start fresh on the saved tab. Ask Dart to close those screens.
