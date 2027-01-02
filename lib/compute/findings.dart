@@ -108,9 +108,9 @@ class Finding {
         // fever, because the band reads skin temperature relative to your own
         // nights, not core temperature.
         FindingKind.possibleIllness =>
-          'Your skin temperature rose above your usual, and your resting '
-              'heart rate or breathing rate did too. That can be an early '
-              'sign of illness, but heat, '
+          'Your skin temperature rose above your usual, and recent nights put '
+              'your resting heart rate or breathing rate above your usual too. '
+              'That can be an early sign of illness, but heat, '
               'alcohol or a hard day can do the same. Skin temperature here is '
               'relative, not a fever reading. Not a diagnosis — if you feel '
               'unwell, a thermometer tells you more.',
@@ -160,6 +160,12 @@ Finding? lowReadinessFinding(String date, double? readiness) =>
     (readiness != null && readiness < kLowReadiness)
         ? Finding(FindingKind.lowReadiness, date, score: readiness.round())
         : null;
+
+/// Whether a `recent[]` night is a [FindingKind.possibleIllness]: the first-night
+/// watch flagged it, or the illness and temperature detectors both did.
+bool isPossibleIllness(Map night) =>
+    night['illness_watch'] == true ||
+    night['illness'] == true && night['temp'] == true;
 
 /// Every finding the rollup holds, newest day first, and within a day in the
 /// order the detectors are listed above.
@@ -227,9 +233,7 @@ List<Finding> findingsHistory(
     final date = r['date'] as String;
     // Same rule as the push ([corroboratedIllness]): both on the same day
     // read as one finding, so the log and the notification name it alike.
-    // The first-night watch is the same finding, a night or more sooner.
-    final both = r['illness_watch'] == true ||
-        r['illness'] == true && r['temp'] == true;
+    final both = isPossibleIllness(r);
     if (both) {
       out.add(Finding(FindingKind.possibleIllness, date));
     } else if (r['illness'] == true) {

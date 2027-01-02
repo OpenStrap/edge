@@ -4435,7 +4435,7 @@
   "bpLoadFailed": "无法读取血压读数。",
   "bpLoadFailedWhy": "它们仍已保存。请再试一次读取。",
   "findingPossibleIllnessTitle": "可能的生病迹象",
-  "findingPossibleIllnessDetail": "你的皮肤温度升到了平时水平之上，静息心率或呼吸频率也升高了。这可能是生病的早期迹象，但炎热、饮酒或劳累的一天也会带来同样的变化。这里的皮肤温度是相对值，不是发烧读数。这不是诊断——如果感觉不适，用体温计测量能告诉你更多。",
+  "findingPossibleIllnessDetail": "你的皮肤温度升到了平时水平之上，最近几晚的静息心率或呼吸频率也高于平时。这可能是生病的早期迹象，但炎热、饮酒或劳累的一天也会带来同样的变化。这里的皮肤温度是相对值，不是发烧读数。这不是诊断——如果感觉不适，用体温计测量能告诉你更多。",
   "dataExportWhatGroup": "导出内容",
   "dataExportScopeFull": "完整数据库",
   "dataExportScopeFullSub": "所有数据和设置都在一个文件中，用于换新手机或重新安装。密码、配对密钥、应用锁、教练对话和其他少数设置会留在本机",

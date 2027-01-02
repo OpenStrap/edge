@@ -4435,7 +4435,7 @@
   "bpLoadFailed": "No se pudieron leer las lecturas de presión arterial.",
   "bpLoadFailedWhy": "Siguen guardadas. Intenta leerlas de nuevo.",
   "findingPossibleIllnessTitle": "Posibles señales de enfermedad",
-  "findingPossibleIllnessDetail": "Tu temperatura de la piel subió por encima de lo habitual, y también tu frecuencia cardíaca en reposo o tu frecuencia respiratoria. Puede ser una señal temprana de enfermedad, pero el calor, el alcohol o un día duro pueden provocar lo mismo. Aquí la temperatura de la piel es relativa, no una medida de fiebre. No es un diagnóstico: si te encuentras mal, un termómetro te dirá más.",
+  "findingPossibleIllnessDetail": "Tu temperatura de la piel subió por encima de lo habitual, y las últimas noches también sitúan tu frecuencia cardíaca en reposo o tu frecuencia respiratoria por encima de lo habitual. Puede ser una señal temprana de enfermedad, pero el calor, el alcohol o un día duro pueden provocar lo mismo. Aquí la temperatura de la piel es relativa, no una medida de fiebre. No es un diagnóstico: si te encuentras mal, un termómetro te dirá más.",
   "dataExportWhatGroup": "Qué exportar",
   "dataExportScopeFull": "Base de datos completa",
   "dataExportScopeFullSub": "Todos tus datos y ajustes en un archivo, para pasar a otro teléfono o reinstalar. Las contraseñas, claves de emparejamiento, el bloqueo de la app, los chats del coach y algunos otros ajustes se quedan aquí",

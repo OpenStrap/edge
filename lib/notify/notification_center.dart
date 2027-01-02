@@ -33,6 +33,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../ai/ai_prefs.dart';
 import '../ai/reminder_plan.dart';
+import '../compute/findings.dart' show isPossibleIllness;
 import '../data/day_label.dart';
 import '../data/journal_fields.dart';
 import '../data/med_store.dart';
@@ -886,10 +887,15 @@ class NotificationCenter {
 
     // Medical flags, counted per kind. These reuse the same detectors the
     // daily health exception fires on — the weekly note only SUMMARIZES them.
-    final illness = days.where((d) => d['illness'] == true).length;
+    // A night counted as possible illness is not counted again as its parts,
+    // the same as in the alert and the log.
+    final possible = days.where(isPossibleIllness).length;
+    final single = days.where((d) => !isPossibleIllness(d));
+    final illness = single.where((d) => d['illness'] == true).length;
     final anomaly = days.where((d) => d['anomaly'] == true).length;
-    final temp = days.where((d) => d['temp'] == true).length;
+    final temp = single.where((d) => d['temp'] == true).length;
     final parts = <String>[];
+    if (possible > 0) parts.add('possible illness signs ×$possible');
     if (illness > 0) parts.add('resting heart rate raised ×$illness');
     if (anomaly > 0) parts.add('unusual physiology ×$anomaly');
     if (temp > 0) parts.add('elevated skin temperature ×$temp');

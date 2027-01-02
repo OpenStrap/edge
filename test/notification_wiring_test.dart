@@ -35,6 +35,7 @@ Map<String, dynamic> _day({
   bool illness = false,
   bool anomaly = false,
   bool temp = false,
+  bool watch = false,
 }) =>
     {
       'date': date,
@@ -43,6 +44,7 @@ Map<String, dynamic> _day({
       'illness': illness,
       'anomaly': anomaly,
       'temp': temp,
+      'illness_watch': watch,
     };
 
 void main() {
@@ -315,6 +317,18 @@ void main() {
       ]);
       expect(f, contains('resting heart rate raised ×2'));
       expect(f, contains('elevated skin temperature ×1'));
+    });
+
+    test('a possible illness night is counted once, not again as its parts', () {
+      expect(find([_day(date: ago(2), watch: true), _day(date: ago(1))]),
+          'This week flagged: possible illness signs ×1. Details live on Health.');
+      final f = find([
+        _day(date: ago(4), watch: true, illness: true),
+        _day(date: ago(3), illness: true, temp: true),
+        _day(date: ago(2), illness: true),
+      ]);
+      expect(f, contains('possible illness signs ×2, resting heart rate raised ×1.'));
+      expect(f, isNot(contains('temperature')));
     });
 
     test('a quiet week with stable RHR says nothing', () {
