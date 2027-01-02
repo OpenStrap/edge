@@ -379,6 +379,10 @@ class OuraAdapter extends BandAdapter {
       var cursor = startCursorDs;
       var steps = 0;
       var polls = 0;
+      // Small batches read since the ring last said it had more, and whether
+      // the next one only checks that nothing is left.
+      var tail = 0;
+      var checking = false;
       // A misbehaving ring that answers every request with the same batch would
       // otherwise spin here forever on a live radio.
       for (var batch = 0; batch < 5000; batch++) {
@@ -391,16 +395,26 @@ class OuraAdapter extends BandAdapter {
           yield const BandNote('oura_write_refused');
           return;
         }
-        final got = await _collectBatch(link, inbox);
+        final (got, :silent) = await _collectBatch(link, inbox,
+            first: checking ? replyTimeout : firstFrameTimeout);
         // No summary = the batch never ended. Leave the cursor put; the next
         // sync re-reads from the last confirmed boundary. `_collectBatch`
         // already logged why. The user-facing category: a protocol timeout /
         // incomplete answer, the ring connected and authenticated.
         if (got == null) {
+          if (checking && silent) {
+            // All the ring had announced is stored already. A batch that broke
+            // off, or a refusal, is still the failure it is.
+            yield const BandNote('oura_drain_ok');
+            return;
+          }
           yield const BandNote('oura_no_batch_summary');
           return;
         }
         final s = got.summary;
+        // Only the request right after a "nothing left" is a check.
+        checking = false;
+        if (s.bytesLeft > 0 || s.received >= _kTailBatch) tail = 0;
 
         // EVERY EVENT BELOW THE BOOKMARK, and the newest short of the one
         // just before it: the ring rebooted (its decisecond counter is an
@@ -439,7 +453,7 @@ class OuraAdapter extends BandAdapter {
           // Frames that decoded to nothing (extended tags, odd lengths) are
           // still banked; a stale exit must not drop them. Re-reads are
           // idempotent, so stepping the cursor over them again is harmless.
-          if (got.events.isEmpty && got.raw.isNotEmpty) {
+          if (got.raw.length > got.events.length) {
             yield SampleBatch(const [], raw: got.raw);
           }
           if (s.bytesLeft > 0) {
@@ -539,6 +553,15 @@ class OuraAdapter extends BandAdapter {
           await Future<void>.delayed(analysisPollDelay);
           continue;
         }
+        // "Nothing left" is not always true: a Gen 3 ring on 3.4.3 can
+        // say it after the first batch, with a night still to come. So ask
+        // once more. The same ring also writes a few records at every request,
+        // so after a few small batches the rest is left to the next sync.
+        if (s.received < _kTailBatch) tail++;
+        if (tail < _kMaxTailBatches) {
+          checking = true;
+          continue;
+        }
         yield const BandNote('oura_drain_ok');
         return;
       }
@@ -546,6 +569,11 @@ class OuraAdapter extends BandAdapter {
       await sub.cancel();
     }
   }
+
+  /// A batch under this size after "nothing left" is what the ring writes as it
+  /// is read, and how many of them in a row end the drain.
+  static const int _kTailBatch = 32;
+  static const int _kMaxTailBatches = 3;
 
   /// Nonce, encrypt, answer. [ok] is the only way a session may carry on —
   /// a session that continues unauthenticated gets `auth required` to every
@@ -614,8 +642,10 @@ class OuraAdapter extends BandAdapter {
   }
 
   /// Read frames until the batch summary arrives. Null (after logging why)
-  /// when the batch never ended.
-  Future<_Batch?> _collectBatch(BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox) async {
+  /// when the batch never ended; `silent` when not one frame of it came.
+  Future<(_Batch?, {bool silent})> _collectBatch(
+      BandLink link, Inbox<(int, OuraFrame, Uint8List?)> inbox,
+      {required Duration first}) async {
     final events = <OuraEvent>[];
     final raw = <Uint8List>[];
     var lastDs = 0;
@@ -625,21 +655,21 @@ class OuraAdapter extends BandAdapter {
     // outer `batch < 5000` guard in `run`.
     for (var frame = 0; frame < 5000; frame++) {
       final rec =
-          await inbox.next(frame == 0 ? firstFrameTimeout : replyTimeout);
+          await inbox.next(frame == 0 ? first : replyTimeout);
       if (rec == null) {
         link.log('oura: no batch summary within the reply window.');
-        return null;
+        return (null, silent: frame == 0);
       }
       final (_, f, rawBytes) = rec;
       final summary = parseBatchSummary(f);
-      if (summary != null) return _Batch(events, raw, lastDs, summary);
+      if (summary != null) return (_Batch(events, raw, lastDs, summary), silent: false);
       if (ouraIsAuthRequired(f)) {
         link.log('oura: the ring asked for authentication mid-drain.');
-        return null;
+        return (null, silent: false);
       }
       if (ouraIsUnsupported(f, 0x10)) {
         link.log('oura: ring rejected GetEvent (0x10) as unsupported.');
-        return null;
+        return (null, silent: false);
       }
       // The bytes AS THE RADIO DELIVERED THEM, once per notification, decoded
       // or not (an extended event is archived without being decoded). Not
@@ -657,7 +687,7 @@ class OuraAdapter extends BandAdapter {
       lastDs = e.tsDs;
     }
     link.log('oura: no batch summary within the reply window.');
-    return null;
+    return (null, silent: false);
   }
 
   /// Turn one collected batch into events for the host, IN DELIVERY ORDER.
