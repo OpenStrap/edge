@@ -5310,5 +5310,13 @@
   "stressTagExcited": "उत्साह",
   "stressTagUnwell": "तबीयत ठीक नहीं",
   "stressTagOther": "अन्य",
-  "stressSave": "सहेजें"
+  "stressSave": "सहेजें",
+  "devicesDataAccess": "डेटा एक्सेस",
+  "devicesDataAccessSub": "WHOOP सर्टिफ़िकेट का बचा हुआ समय। इसके बिना बैंड अपनी रिकॉर्डिंग भेजना बंद कर सकता है।",
+  "devicesDataAccessUnderDay": "एक दिन से कम",
+  "devicesDataAccessLocked": "लॉक है",
+  "devicesDataAccessLockedSub": "जब तक WHOOP सर्टिफ़िकेट रिन्यू नहीं करता, बैंड अपनी रिकॉर्डिंग रोककर रखता है। OpenStrap इसे रिन्यू नहीं कर सकता।",
+  "notifDataAccessTitle": "बैंड का डेटा जल्द रुक सकता है",
+  "notifDataAccessWeekBody": "आपके बैंड के WHOOP सर्टिफ़िकेट में एक हफ़्ते से कम समय बचा है। इसके बिना बैंड अपनी रिकॉर्डिंग भेजना बंद कर सकता है।",
+  "notifDataAccessDayBody": "आपके बैंड के WHOOP सर्टिफ़िकेट में एक दिन से कम समय बचा है। इसके बिना बैंड अपनी रिकॉर्डिंग भेजना बंद कर सकता है।"
 }

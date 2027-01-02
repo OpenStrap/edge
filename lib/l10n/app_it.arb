@@ -5310,5 +5310,13 @@
   "stressTagExcited": "Entusiasmo",
   "stressTagUnwell": "Malessere",
   "stressTagOther": "Altro",
-  "stressSave": "Salva"
+  "stressSave": "Salva",
+  "devicesDataAccess": "Accesso ai dati",
+  "devicesDataAccessSub": "Tempo rimasto al certificato WHOOP. Senza, la fascia può smettere di inviare le registrazioni.",
+  "devicesDataAccessUnderDay": "Meno di un giorno",
+  "devicesDataAccessLocked": "Bloccato",
+  "devicesDataAccessLockedSub": "La fascia trattiene le registrazioni finché WHOOP non rinnova il certificato. OpenStrap non può rinnovarlo.",
+  "notifDataAccessTitle": "I dati della fascia potrebbero fermarsi",
+  "notifDataAccessWeekBody": "Al certificato WHOOP della tua fascia resta meno di una settimana. Senza, la fascia può smettere di inviare le registrazioni.",
+  "notifDataAccessDayBody": "Al certificato WHOOP della tua fascia resta meno di un giorno. Senza, la fascia può smettere di inviare le registrazioni."
 }

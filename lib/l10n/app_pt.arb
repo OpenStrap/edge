@@ -5296,5 +5296,13 @@
   "stressTagExcited": "Empolgação",
   "stressTagUnwell": "Mal-estar",
   "stressTagOther": "Outro",
-  "stressSave": "Salvar"
+  "stressSave": "Salvar",
+  "devicesDataAccess": "Acesso aos dados",
+  "devicesDataAccessSub": "Tempo restante do certificado da WHOOP. Sem ele, a pulseira pode parar de enviar as gravações.",
+  "devicesDataAccessUnderDay": "Menos de um dia",
+  "devicesDataAccessLocked": "Bloqueado",
+  "devicesDataAccessLockedSub": "A pulseira retém as gravações até a WHOOP renovar o certificado. O OpenStrap não consegue renová-lo.",
+  "notifDataAccessTitle": "Os dados da pulseira podem parar em breve",
+  "notifDataAccessWeekBody": "O certificado da WHOOP na sua pulseira vence em menos de uma semana. Sem ele, a pulseira pode parar de enviar as gravações.",
+  "notifDataAccessDayBody": "O certificado da WHOOP na sua pulseira vence em menos de um dia. Sem ele, a pulseira pode parar de enviar as gravações."
 }

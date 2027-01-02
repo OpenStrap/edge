@@ -17854,5 +17854,13 @@
   "stressTagExcited": "ตื่นเต้น",
   "stressTagUnwell": "ไม่สบาย",
   "stressTagOther": "อื่น ๆ",
-  "stressSave": "บันทึก"
+  "stressSave": "บันทึก",
+  "devicesDataAccess": "การเข้าถึงข้อมูล",
+  "devicesDataAccessSub": "เวลาที่เหลือของใบรับรอง WHOOP หากไม่มีใบรับรอง สายรัดอาจหยุดส่งข้อมูลที่บันทึกไว้",
+  "devicesDataAccessUnderDay": "ไม่ถึงหนึ่งวัน",
+  "devicesDataAccessLocked": "ถูกล็อก",
+  "devicesDataAccessLockedSub": "สายรัดจะไม่ส่งข้อมูลที่บันทึกไว้จนกว่า WHOOP จะต่ออายุใบรับรอง OpenStrap ต่ออายุให้ไม่ได้",
+  "notifDataAccessTitle": "ข้อมูลจากสายรัดอาจหยุดเร็ว ๆ นี้",
+  "notifDataAccessWeekBody": "ใบรับรอง WHOOP ในสายรัดของคุณเหลือไม่ถึงหนึ่งสัปดาห์ หากไม่มีใบรับรอง สายรัดอาจหยุดส่งข้อมูลที่บันทึกไว้",
+  "notifDataAccessDayBody": "ใบรับรอง WHOOP ในสายรัดของคุณเหลือไม่ถึงหนึ่งวัน หากไม่มีใบรับรอง สายรัดอาจหยุดส่งข้อมูลที่บันทึกไว้"
 }

@@ -5310,5 +5310,13 @@
   "stressTagExcited": "Excitation",
   "stressTagUnwell": "Pas en forme",
   "stressTagOther": "Autre",
-  "stressSave": "Enregistrer"
+  "stressSave": "Enregistrer",
+  "devicesDataAccess": "Accès aux données",
+  "devicesDataAccessSub": "Durée restante du certificat WHOOP. Sans lui, le bracelet peut cesser d’envoyer ses enregistrements.",
+  "devicesDataAccessUnderDay": "Moins d’un jour",
+  "devicesDataAccessLocked": "Bloqué",
+  "devicesDataAccessLockedSub": "Le bracelet retient ses enregistrements tant que WHOOP n’a pas renouvelé le certificat. OpenStrap ne peut pas le renouveler.",
+  "notifDataAccessTitle": "Les données du bracelet pourraient bientôt s’arrêter",
+  "notifDataAccessWeekBody": "Il reste moins d’une semaine au certificat WHOOP de votre bracelet. Sans lui, le bracelet peut cesser d’envoyer ses enregistrements.",
+  "notifDataAccessDayBody": "Il reste moins d’un jour au certificat WHOOP de votre bracelet. Sans lui, le bracelet peut cesser d’envoyer ses enregistrements."
 }

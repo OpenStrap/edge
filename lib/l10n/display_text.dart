@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show NumberFormat;
+import '../notify/data_access_alert.dart';
 import 'app_localizations.dart';
 import 'athlete_type_text.dart';
 import 'sweep_text.dart';
@@ -70,6 +71,9 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (battery != null) {
     return l.notifLowBatteryBody(int.parse(battery[1]!));
   }
+  if (text == kDataAccessTitle) return l.notifDataAccessTitle;
+  if (text == kDataAccessWeekBody) return l.notifDataAccessWeekBody;
+  if (text == kDataAccessDayBody) return l.notifDataAccessDayBody;
   final wearable =
       RegExp(r'^(.+) is at (\d+)%\. Charge it soon\.$').firstMatch(text);
   if (wearable != null) {

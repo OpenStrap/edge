@@ -2521,7 +2521,9 @@ const String kAnalyticsPin = 'cefa1d54bbdc3d70ac1db2dcff2e2ed5efcb68bd';
 // and a faster Zepp OS key exchange with the same keys. NO kAlgoVersion bump:
 // both act when a file is read, so what a sync stored stays as it is, and
 // nothing a WHOOP record goes through changed.
-const String kProtocolPin = '3685e5bf16a3ac28c2e397b14a3c19cb34fc92f8';
+// REPIN @ 4d1e4a7: protocol feat/gen5-hello-lock-state (#151), GET_HELLO
+// revision 3. NO kAlgoVersion bump: link state only, no stored row reads it.
+const String kProtocolPin = '4d1e4a7469a99663931a802e91be35e4c8655b3d';
 
 // Fold idempotency, the minimum-nights warm-up, and legacy-payload handling
 // all live in SleepProfilePolicy (pure, unit-tested) — see

@@ -5310,5 +5310,13 @@
   "stressTagExcited": "Aufgeregt",
   "stressTagUnwell": "Unwohl",
   "stressTagOther": "Sonstiges",
-  "stressSave": "Speichern"
+  "stressSave": "Speichern",
+  "devicesDataAccess": "Datenzugriff",
+  "devicesDataAccessSub": "Restzeit des WHOOP-Zertifikats. Ohne es kann das Band aufhören, seine Aufzeichnungen zu senden.",
+  "devicesDataAccessUnderDay": "Unter einem Tag",
+  "devicesDataAccessLocked": "Gesperrt",
+  "devicesDataAccessLockedSub": "Das Band hält seine Aufzeichnungen zurück, bis WHOOP das Zertifikat erneuert. OpenStrap kann es nicht erneuern.",
+  "notifDataAccessTitle": "Banddaten könnten bald ausbleiben",
+  "notifDataAccessWeekBody": "Das WHOOP-Zertifikat auf deinem Band läuft in weniger als einer Woche ab. Ohne es kann das Band aufhören, seine Aufzeichnungen zu senden.",
+  "notifDataAccessDayBody": "Das WHOOP-Zertifikat auf deinem Band läuft in weniger als einem Tag ab. Ohne es kann das Band aufhören, seine Aufzeichnungen zu senden."
 }

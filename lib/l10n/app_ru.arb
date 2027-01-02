@@ -11027,5 +11027,13 @@
   "stressTagExcited": "Волнение",
   "stressTagUnwell": "Нездоровится",
   "stressTagOther": "Другое",
-  "stressSave": "Сохранить"
+  "stressSave": "Сохранить",
+  "devicesDataAccess": "Доступ к данным",
+  "devicesDataAccessSub": "Оставшийся срок сертификата WHOOP. Без него браслет может перестать передавать записи.",
+  "devicesDataAccessUnderDay": "Меньше дня",
+  "devicesDataAccessLocked": "Заблокирован",
+  "devicesDataAccessLockedSub": "Браслет не отдаёт записи, пока WHOOP не продлит сертификат. OpenStrap не может его продлить.",
+  "notifDataAccessTitle": "Данные с браслета могут скоро прекратиться",
+  "notifDataAccessWeekBody": "Срок сертификата WHOOP на вашем браслете истекает меньше чем через неделю. Без него браслет может перестать передавать записи.",
+  "notifDataAccessDayBody": "Срок сертификата WHOOP на вашем браслете истекает меньше чем через день. Без него браслет может перестать передавать записи."
 }

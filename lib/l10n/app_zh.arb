@@ -5310,5 +5310,13 @@
   "stressTagExcited": "兴奋",
   "stressTagUnwell": "身体不适",
   "stressTagOther": "其他",
-  "stressSave": "保存"
+  "stressSave": "保存",
+  "devicesDataAccess": "数据访问",
+  "devicesDataAccessSub": "WHOOP 证书的剩余时间。证书失效后，手环可能会停止发送记录。",
+  "devicesDataAccessUnderDay": "不到一天",
+  "devicesDataAccessLocked": "已锁定",
+  "devicesDataAccessLockedSub": "在 WHOOP 更新证书之前，手环不会交出记录。OpenStrap 无法更新该证书。",
+  "notifDataAccessTitle": "手环数据可能很快中断",
+  "notifDataAccessWeekBody": "手环上的 WHOOP 证书剩余不到一周。证书失效后，手环可能会停止发送记录。",
+  "notifDataAccessDayBody": "手环上的 WHOOP 证书剩余不到一天。证书失效后，手环可能会停止发送记录。"
 }
