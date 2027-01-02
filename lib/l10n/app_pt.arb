@@ -1,5 +1,30 @@
 {
   "@@locale": "pt",
+  "plannerWaiting": "As estimativas aparecerão após o cálculo do esforço de hoje.",
+  "plannerCalculating": "O esforço de hoje ainda está sendo calculado. Os tempos serão atualizados automaticamente.",
+  "plannerReadError": "Não foi possível carregar o esforço de hoje.",
+  "plannerZonesMissing": "Faltam as zonas de frequência cardíaca na análise de hoje.",
+  "plannerRebuild": "A pontuação de hoje está disponível, mas faltam os dados do cálculo. É possível recuperá-los em Perfil → Análises → Reanalisar tudo.",
+  "plannerMismatch": "A pontuação de hoje não corresponde aos dados do cálculo. Uma nova sincronização pode resolver isso.",
+  "plannerTime": "A última leitura está fora do dia de hoje. As estimativas voltarão quando houver uma leitura atual.",
+  "plannerTarget": "Meta de esforço",
+  "plannerAsOf": "Leituras até {time}",
+  "@plannerAsOf": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "plannerCalibrating": "Ainda estamos estimando sua frequência cardíaca habitual nos momentos de calma.",
+  "plannerStale": "Sincronize para incluir atividades mais recentes.",
+  "plannerCoach": "Coach",
+  "plannerReset": "Usar meta do coach",
+  "plannerSet": "Uma meta permite estimar o tempo de treino.",
+  "plannerChoose": "Tempo estimado para atingir a meta",
+  "plannerLate": "Depois de hoje",
+  "plannerFlat": "Sem esforço adicional",
+  "plannerNote": "As estimativas pressupõem frequência cardíaca constante e excluem outras atividades.",
   "profileTitle": "Perfil",
   "profileMyDevices": "Meus dispositivos",
   "profileLanguage": "Idioma",
@@ -2744,6 +2769,7 @@
   "notifRecoveryReadyBody": "Recuperação {score}.",
   "notifRecoveryReadySleptBody": "Recuperação {score}, dormiu {hours}h {minutes}min.",
   "notifStepGoalBody": "Você chegou a cerca de {steps} passos, igual ou acima da sua meta de {goal}.",
+  "notifWearableLowBatteryBody": "{name} está em {percent}%. Carregue em breve.",
   "notifLowBatteryBody": "Sua pulseira está com {percent}%. Carregue logo.",
   "settingsBedtimeGuardRowTitle": "Vigia da hora de dormir",
   "settingsBedtimeGuardRowSub": "Vibra se sua frequência cardíaca ficar de 15 a 44 bpm acima do repouso por 10 minutos, a qualquer momento nas 3 horas depois da sua hora habitual de dormir. Não durante treinos. Usa só a frequência cardíaca. Precisa do app aberto e da pulseira conectada. No máximo dois alertas por noite.",

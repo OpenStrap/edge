@@ -63,6 +63,7 @@ import '../ble/pebble_link.dart' show PebbleLink;
 import '../ble/polar_loop_link.dart' show PolarLoopLink;
 import '../ble/ultrahuman_link.dart' show UltrahumanLink;
 import '../cloud/companion_client.dart';
+import '../compute/accepted_naps.dart' show coversHalfOfNap;
 import '../compute/derivation_engine.dart';
 import '../compute/derive_scheduler.dart';
 import '../compute/inputs/garmin_inputs.dart' show isWearableFamily;
@@ -118,6 +119,7 @@ import '../ble/adapters/signals.dart' show InputSignal;
 import '../ui2/activity/favorites.dart' show FavoriteActivities;
 import '../ui2/activity/tiles.dart' show clearTileCache;
 import '../ui2/profile/devices.dart' show liveSources, rankSources;
+import '../data/activity_store.dart' show ActivityStore;
 import '../data/db.dart';
 import '../data/disk_space.dart' show freeDiskBytes;
 import '../data/storage_operation.dart' show withStorageOperation;
@@ -165,7 +167,7 @@ import '../notify/tap_router.dart';
 import '../notify/focus_timer.dart';
 import '../notify/water_buzzer.dart';
 import '../sync/background_sync.dart'
-    show checkSyncStaleness, loadPersistedAlarms;
+    show checkSyncStaleness, loadPersistedAlarms, syncPairedWearables;
 import '../sync/band_ownership.dart';
 import '../sync/high_freq_wake_window.dart';
 import '../sync/ios_bg_task.dart';
@@ -177,6 +179,7 @@ import '../sync/sync_policy.dart'
     show
         BandPromptPolicy,
         BandPromptRequest,
+        WearableOpenSync,
         recordTimestampUntrusted;
 import '../sync/update_service.dart';
 import '../telemetry/telemetry_service.dart';
@@ -625,6 +628,9 @@ class AppState extends ChangeNotifier {
   String? _wearableAdapter;
   String? get wearableAdapter => _wearableAdapter;
 
+  /// Its device id, so one ring replacing another of the same make is seen.
+  String? _wearableId;
+
   /// Bumped by every [refreshWearableSource] and by a reset, so only the
   /// newest read may write [_wearableSource].
   int _wearableSourceSeq = 0;
@@ -642,10 +648,46 @@ class AppState extends ChangeNotifier {
     final adapter = (handle ?? '').isEmpty ? null : active?.$2;
     final on = adapter != null;
     if (seq != _wearableSourceSeq) return;
+    final id = on ? active?.$1 : null;
+    final other = on && id != _wearableId;
+    _wearableId = id;
+    // Read at launch, or just paired: neither has synced it yet, and the
+    // floor is about the device before it.
+    if (other) {
+      _wearableOpenSyncAt = null;
+      unawaited(Future(syncWearableOnOpen));
+    }
     if (on == _wearableSource && adapter == _wearableAdapter) return;
     _wearableSource = on;
     _wearableAdapter = adapter;
     if (!_disposed) notifyListeners();
+  }
+
+  DateTime? _wearableOpenSyncAt;
+
+  /// Sync the paired wearable because the app was opened (or it was just
+  /// paired). Without this only a pull on Home, its Sync button or a
+  /// background wake ever did, so a ring's night was missing until asked for.
+  ///
+  /// Wearable-only installs: with a band, its own session drains on opening
+  /// and the wearables follow in the background wakes. Quiet on failure: the
+  /// user asked for nothing, and the Sync button says what went wrong.
+  Future<void> syncWearableOnOpen({
+    Future<void> Function() sync = syncPairedWearables,
+    DateTime Function() clock = DateTime.now,
+  }) async {
+    if (_disposed || _resetting) return;
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return; // headless or behind another app; opening it calls this again
+    }
+    if (isPaired || !_wearableSource) return;
+    if (!WearableOpenSync.due(clock(), _wearableOpenSyncAt)) return;
+    _wearableOpenSyncAt = clock();
+    try {
+      await sync();
+    } catch (e) {
+      _log('[wearable] sync on open failed: $e');
+    }
   }
 
   /// Sensors paired ALONGSIDE the primary band — a chest strap, a ring.
@@ -2511,6 +2553,7 @@ class AppState extends ChangeNotifier {
       // a wiped install out of the welcome screen until the next refresh.
       _wearableSource = false;
       _wearableAdapter = null;
+      _wearableId = null;
       _wearableSourceSeq++; // an in-flight refresh must not restore it
       // The sensor rows went with the wipe, which fires no row event. Left
       // here, a deleted ring refused the next wearable's pairing.
@@ -4298,7 +4341,8 @@ class AppState extends ChangeNotifier {
     // Under the nap lock, like the live tap: an hour counts as a nap or as the
     // night, never both.
     await HealthNapExporter.shared.synchronized(() async {
-      if (await _overlapsNap(onsetSec, offsetSec)) {
+      if (await _overlapsNap(onsetSec, offsetSec,
+          correctingNight: true)) {
         throw SleepCorrectionUnavailable(date, napOverlap: true);
       }
       await _storeSleepOverride(date, onsetSec, offsetSec,
@@ -4455,17 +4499,25 @@ class AppState extends ChangeNotifier {
       n['source'] == 'manual' || n['source'] == 'confirmed';
 
   /// Whether a kept nap on any day the stretch touches covers part of it.
-  Future<bool> _overlapsNap(int startSec, int endSec) async {
+  Future<bool> _overlapsNap(int startSec, int endSec,
+      {bool correctingNight = false}) async {
     for (final day in {
       for (final t in [startSec, endSec])
         dayLabelOf(DateTime.fromMillisecondsSinceEpoch(t * 1000)),
     }) {
       for (final n in await LocalDb.napEdits(day)) {
-        if (_isKeptNap(n) &&
-            (n['start_ts'] as num) < endSec &&
-            (n['end_ts'] as num) > startSec) {
-          return true;
+        if (!_isKeptNap(n)) continue;
+        final start = n['start_ts'] as int, end = n['end_ts'] as int;
+        if (start >= endSec || end <= startSec) continue;
+        // The proposed night will absorb this automatic nap (#1496). Keep
+        // its row so it can reappear if the night is later shortened.
+        if (correctingNight &&
+            n['source'] == 'confirmed' &&
+            ActivityStore.snapshotOf(n['payload_json'])?['auto_logged'] == true &&
+            coversHalfOfNap(start, end, startSec, endSec)) {
+          continue;
         }
+        return true;
       }
     }
     return false;

@@ -487,6 +487,9 @@ class Motion {
   /// tick is how thirteen ungated tickers happened last time.
   static const tick = Duration(seconds: 1);
 
+  /// Refresh the remaining whole minutes in the day, including at midnight.
+  static const strainPlannerTick = Duration(minutes: 1);
+
   /// One full breath cycle for the paced-breathing ring — 5 s in, 5 s out is
   /// the pace the breathing session already uses. The PHASE is still owned by
   /// the screen (see `BreathRing.t`); this is only how long a cycle lasts, and

@@ -74,6 +74,12 @@ String localizedNotificationText(AppLocalizations? l, String text) {
   if (text == kDataAccessTitle) return l.notifDataAccessTitle;
   if (text == kDataAccessWeekBody) return l.notifDataAccessWeekBody;
   if (text == kDataAccessDayBody) return l.notifDataAccessDayBody;
+  final wearable =
+      RegExp(r'^(.+) is at (\d+)%\. Charge it soon\.$').firstMatch(text);
+  if (wearable != null) {
+    return l.notifWearableLowBatteryBody(
+        wearable[1]!, int.parse(wearable[2]!));
+  }
   // BatteryForecaster.describe. The clock is already formatted for display
   // (12/24-hour, the locale's AM/PM), so it passes through as text; the rate
   // is re-formatted so de/fr/es/ru get their own decimal separator.

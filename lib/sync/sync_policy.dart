@@ -572,6 +572,23 @@ class BatteryPolicy {
   }
 }
 
+/// Whether opening the app syncs a wearable-only install, on its own.
+///
+/// The band has its session for this; a ring or watch has a connect-and-drain
+/// that something must start. Opening the app is the moment, but not every
+/// time: each one is a radio session.
+class WearableOpenSync {
+  static const Duration floor = Duration(minutes: 15);
+
+  /// [last] is when the previous one was started. One in the future means the
+  /// clock stepped back, which must not hold the next one off.
+  static bool due(DateTime now, DateTime? last) {
+    if (last == null) return true;
+    final since = now.difference(last);
+    return since.isNegative || since >= floor;
+  }
+}
+
 class BackfillPolicy {
   static const double periodicFloorSeconds = 900.0;
 

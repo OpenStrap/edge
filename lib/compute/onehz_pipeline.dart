@@ -2093,6 +2093,9 @@ Map<String, dynamic> _deriveDayBundle(Map<String, dynamic> inputJson,
     // strap — and `decoded_onehz` is pruned at `rawRetentionDays`, so the
     // derived day is the only place that provenance survives a quiet week.
     'device_family': d.deviceFamily,
+    // Keep fractional thresholds until the final scorer prices whole bpm.
+    if (zoneSet != null)
+      'planner_edges': [for (final z in zoneSet.zones) z.lower],
     'zone_source': zoneSet?.source,
     'zone_max_hr': zoneSet == null ? null : _round(zoneSet.maxHr, 0),
     'zone_lower_bpm': zoneSet == null
