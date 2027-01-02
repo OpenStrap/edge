@@ -195,10 +195,11 @@ class OuraAdapter extends BandAdapter {
   /// now reaching, so it must not stamp the older boot's held readings.
   bool _anchorFromRun = false;
 
-  /// What [_anchor] was before the last `time_sync` replaced it. The one a ring
-  /// writes as it starts comes just before its start record, and must not date
-  /// what was read before the ring went off.
-  (int ds, int unix)? _anchorBefore;
+  /// What [_anchor], [_anchorFromRun] and [_anchorBoot] were before the last
+  /// `time_sync` of this boot; null when there was none. The one a ring writes
+  /// as it starts comes just before its start record, and must not date what
+  /// was read before the ring went off.
+  ((int, int)?, bool, int?)? _beforeSync;
 
   /// How long before its start record a ring writes that `time_sync`, at most:
   /// one tick on a Gen 3 ring.
@@ -706,18 +707,23 @@ class OuraAdapter extends BandAdapter {
       // the origin means the same thing (the counter went backwards).
       final a = _anchor;
       if (e.tag == kOuraEvtRingStart) {
-        final restarted =
-            ouraRingStartResetsClock(e) || (a != null && e.tsDs < a.$1);
         flushSpo2();
         flushBeats();
-        if (!restarted &&
-            _anchorFromRun &&
+        final before = _beforeSync;
+        if (before != null &&
             a != null &&
+            e.tsDs >= a.$1 &&
             e.tsDs - a.$1 <= _kBootSyncDs) {
-          final before = _anchorBefore;
-          _anchor = before != null && before.$1 <= e.tsDs ? before : null;
+          _anchor = before.$1;
+          _anchorFromRun = before.$2;
+          _anchorBoot = before.$3;
         }
-        _anchorBefore = null;
+        _beforeSync = null;
+        // Told by the origin of the boot being closed, not by the ring's own
+        // `time_sync`, which already has the new counter.
+        final closing = _anchor;
+        final restarted = ouraRingStartResetsClock(e) ||
+            (closing != null && e.tsDs < closing.$1);
         // A persisted anchor of a KNOWN boot never saw the boot being closed
         // here (it is this start's boot or a later one): those readings are
         // dropped, not stamped with it. An anchor of unknown boot (saved before
@@ -751,7 +757,7 @@ class OuraAdapter extends BandAdapter {
           if (unix == null) break;
           // A better origin for this record, every one after it in this boot,
           // and everything still held from it.
-          _anchorBefore = _anchor;
+          _beforeSync = (_anchor, _anchorFromRun, _anchorBoot);
           _anchor = (e.tsDs, unix);
           _anchorFromRun = true;
           _anchorBoot = _bootStartDs;

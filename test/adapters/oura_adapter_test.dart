@@ -1300,6 +1300,46 @@ void main() {
     }
   });
 
+  test('the clock record a ring writes as it starts is not used when the '
+      'counter restarts either', () async {
+    const t0 = 1782043215;
+    const t1 = t0 + 5000;
+    // With the reset bit, and with only the counter to tell.
+    for (final bit in [0x02, 0x00]) {
+      final (events, _) = await _drive(
+          _adapter(),
+          ring({
+            0: [
+              _event(kOuraEvtTimeSync, 1000, _syncBody(t0)),
+              _event(kOuraEvtTempPeriod, 1900, temp),
+              _event(kOuraEvtTimeSync, 5, _syncBody(t0 + 7)),
+              _event(kOuraEvtRingStart, 6, [4, 0, 0, 0, bit]),
+              _event(kOuraEvtTempPeriod, 50, temp),
+              _event(kOuraEvtTimeSync, 100, _syncBody(t1)),
+              _summary(6, 0),
+            ],
+          }));
+      expect(secondsOf(events), [t0 + 90, t1 - 5], reason: 'bit: $bit');
+    }
+  });
+
+  test('a refused clock set just before a ring start still dates what was '
+      'read before it', () async {
+    const t0 = 1782043215;
+    final (events, _) = await _drive(
+        _adapter(),
+        ring({
+          0: [
+            _event(kOuraEvtTempPeriod, 1900, temp),
+            _event(kOuraEvtTimeSyncSkipped, 1990,
+                _hex('4fd2376a00000000') + const [0x0b, 0x01]),
+            _event(kOuraEvtRingStart, 2001, const [4, 0, 0, 0, 0x00]),
+            _event(kOuraEvtTempPeriod, 2050, temp),
+            _summary(4, 0),
+          ],
+        }));
+    expect(secondsOf(events), [t0 - 9]);
+  });
 
   test('a saved origin dates what was read before a flat battery, not after',
       () async {
@@ -1323,7 +1363,6 @@ void main() {
         }));
     expect(secondsOf(events), [t0 + 90]);
   });
-
 
   test('a skip of a clock set whose time_sync also arrived is not reported',
       () async {
