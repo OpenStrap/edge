@@ -271,7 +271,10 @@ configure:
   keychain/keystore and sent only to OpenAI. If you choose the Messages
   (Anthropic) API, the same coach requests, and the model list when you tap
   List models, go to the Messages endpoint at the address you entered, with
-  your key sent to that address only.
+  your key sent to that address only. If you choose the Gemini (Google AI) API,
+  the same coach requests, and the model list when you tap List models, go to
+  the Gemini endpoint at the address you entered, with your key sent in the
+  `x-goog-api-key` header to that address only.
 - **Health app integration** — if you enable it, the App can write derived
   daily metrics to Apple Health or Google Health Connect, which are controlled
   by your device's own OS-level health app, not by us. The App can also *read*

@@ -13,7 +13,11 @@ class CoachChatCompletions {
           Map<String, dynamic>.from(message as Map)
             ..remove('_responses_output')
             ..remove('_responses_model')
-            ..remove('_responses_api_base'),
+            ..remove('_responses_api_base')
+            ..remove('_gemini_parts')
+            ..remove('_gemini_model')
+            ..remove('_gemini_api_base')
+            ..remove('_gemini_synthetic_call_ids'),
       ],
     };
   }

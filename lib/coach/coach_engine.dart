@@ -37,6 +37,7 @@ import '../integrations/weather.dart';
 import 'coach_config.dart';
 import 'coach_apple.dart';
 import 'coach_db.dart';
+import 'coach_gemini.dart';
 import 'coach_prompt.dart';
 import 'coach_messages.dart';
 import 'coach_responses.dart';
@@ -761,38 +762,68 @@ class CoachEngine {
     // Anthropic's native Models API authenticates with x-api-key +
     // anthropic-version (a bearer token is rejected) and paginates with
     // has_more/last_id, but its response shape (data[].id) matches OpenAI's.
-    final isAnthropic = api == CoachApi.messages || _isAnthropicHost(b);
+    final isGemini = api == CoachApi.gemini ||
+        (api == null &&
+            CoachGemini.isGeminiHost(b) &&
+            !CoachGemini.isOpenAiCompatPath(b));
+    final isAnthropic =
+        !isGemini && (api == CoachApi.messages || _isAnthropicHost(b));
     final c = client ?? http.Client();
     final ids = <String>[];
     final seen = <String>{};
+    const totalBudget = Duration(seconds: 20);
+    final deadline = DateTime.now().add(totalBudget);
     String? after;
     try {
     do {
-      final uri = Uri.parse(isAnthropic
-          ? '$b/models?limit=1000${after == null ? '' : '&after_id=$after'}'
-          : '$b/models');
+      final remaining = deadline.difference(DateTime.now());
+      if (remaining <= Duration.zero) {
+        throw TimeoutException('Models request timed out.', totalBudget);
+      }
+      final uri = Uri.parse(isGemini
+          ? '$b/models?pageSize=1000${after == null ? '' : '&pageToken=${Uri.encodeQueryComponent(after)}'}'
+          : isAnthropic
+              ? '$b/models?limit=1000${after == null ? '' : '&after_id=$after'}'
+              : '$b/models');
       // dart:io drops Authorization on a cross-origin redirect but forwards
-      // custom headers, so x-api-key would follow a redirect to another
-      // host. Don't follow one: a 3xx fails like any other non-200.
+      // custom headers, so x-api-key / x-goog-api-key would follow a redirect
+      // to another host. Don't follow one: a 3xx fails like any other non-200.
       final req = http.Request('GET', uri)
-        ..followRedirects = !isAnthropic
-        ..headers.addAll(isAnthropic
-            ? {'x-api-key': apiKey, 'anthropic-version': CoachMessages.kApiVersion}
-            : {'Authorization': 'Bearer $apiKey'});
-      // One budget for the page: headers and body together.
+        ..followRedirects = !isAnthropic && !isGemini
+        ..headers.addAll(isGemini
+            ? {'x-goog-api-key': apiKey}
+            : isAnthropic
+                ? {'x-api-key': apiKey, 'anthropic-version': CoachMessages.kApiVersion}
+                : {'Authorization': 'Bearer $apiKey'});
+      // One shared budget for the whole paginated listing: headers and body together.
       final resp = await c
           .send(req)
           .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 20));
+          .timeout(remaining);
       if (resp.statusCode != 200) {
         throw CoachException('Models request failed (${resp.statusCode}): ${_short(resp.body)}');
       }
       final j = jsonDecode(resp.body);
-      final data = (j['data'] as List?) ?? const [];
-      ids.addAll(data
-          .map((e) => (e as Map)['id']?.toString() ?? '')
-          .where((s) => s.isNotEmpty));
-      after = (isAnthropic && j['has_more'] == true) ? j['last_id']?.toString() : null;
+      if (isGemini) {
+        final models = (j['models'] as List?) ?? const [];
+        for (final entry in models) {
+          if (entry is! Map) continue;
+          final methods = entry['supportedGenerationMethods'];
+          if (methods is List && !methods.contains('generateContent')) {
+            continue;
+          }
+          final rawName = entry['name']?.toString() ?? '';
+          final name = CoachGemini.normalizeModelName(rawName);
+          if (name.isNotEmpty) ids.add(name);
+        }
+        after = j['nextPageToken']?.toString();
+      } else {
+        final data = (j['data'] as List?) ?? const [];
+        ids.addAll(data
+            .map((e) => (e as Map)['id']?.toString() ?? '')
+            .where((s) => s.isNotEmpty));
+        after = (isAnthropic && j['has_more'] == true) ? j['last_id']?.toString() : null;
+      }
       // A cursor that doesn't move (or a runaway listing) would page forever:
       // stop on a repeat, or after 50 pages.
       if (after != null && (after.isEmpty || !seen.add(after) || seen.length >= 50)) {
@@ -872,6 +903,14 @@ class CoachEngine {
           '_responses_model': reply['_responses_model'],
         if (reply['_responses_api_base'] is String)
           '_responses_api_base': reply['_responses_api_base'],
+        if (reply['_gemini_parts'] is List)
+          '_gemini_parts': reply['_gemini_parts'],
+        if (reply['_gemini_model'] is String)
+          '_gemini_model': reply['_gemini_model'],
+        if (reply['_gemini_api_base'] is String)
+          '_gemini_api_base': reply['_gemini_api_base'],
+        if (reply['_gemini_synthetic_call_ids'] is List)
+          '_gemini_synthetic_call_ids': reply['_gemini_synthetic_call_ids'],
       };
 
       if (toolCalls.isEmpty) {
@@ -1063,6 +1102,7 @@ class CoachEngine {
         CoachApi.responses => CoachResponses.request(body, apiBase: replayBase),
         CoachApi.chatCompletions => CoachChatCompletions.request(body),
         CoachApi.messages => CoachMessages.request(body),
+        CoachApi.gemini => CoachGemini.request(body, apiBase: apiBase),
       };
       if (chatgpt) body = chatGptRequest(body);
       // Recent Claude models reject sampling params with a 400, on Anthropic's
@@ -1095,12 +1135,18 @@ class CoachEngine {
       // forwards custom headers across origins (it strips only
       // Authorization), so x-api-key must not ride a redirect: a 3xx fails
       // like any other non-200.
-      final req = http.Request('POST', Uri.parse('$apiBase/${api.endpoint}'))
-        ..followRedirects = api != CoachApi.messages
+      final uri = api == CoachApi.gemini
+          ? CoachGemini.generateContentUri(apiBase, model)
+          : Uri.parse('$apiBase/${api.endpoint}');
+      final req = http.Request('POST', uri)
+        ..followRedirects = api != CoachApi.messages && api != CoachApi.gemini
         ..headers.addAll({
-          // The Messages API authenticates with x-api-key, and a bearer
-          // token is read as an OAuth token there, so send exactly one.
-          if (bearer != null && api == CoachApi.messages)
+          // The Messages API authenticates with x-api-key, Gemini with
+          // x-goog-api-key, and a bearer token is read differently there, so
+          // send exactly one.
+          if (bearer != null && api == CoachApi.gemini)
+            'x-goog-api-key': bearer
+          else if (bearer != null && api == CoachApi.messages)
             'x-api-key': bearer
           else if (bearer != null)
             'Authorization': 'Bearer $bearer',
@@ -1139,6 +1185,8 @@ class CoachEngine {
         CoachApi.chatCompletions => CoachChatCompletions.reply(
             j.cast<String, dynamic>()),
         CoachApi.messages => CoachMessages.reply(j.cast<String, dynamic>()),
+        CoachApi.gemini => CoachGemini.reply(
+            j.cast<String, dynamic>(), model, apiBase: apiBase),
       };
     } on FormatException catch (e) {
       throw CoachException(e.message);

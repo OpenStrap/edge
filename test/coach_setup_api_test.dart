@@ -57,6 +57,7 @@ Future<void> _chooseApi(WidgetTester tester, CoachApi api) async {
       CoachApi.responses => 'Responses',
       CoachApi.chatCompletions => 'Chat Completions',
       CoachApi.messages => 'Messages (Anthropic)',
+      CoachApi.gemini => 'Gemini (Google AI)',
     }).last,
   );
   await tester.pumpAndSettle();
@@ -129,6 +130,7 @@ void main() {
       'LM Studio': CoachApi.chatCompletions,
       'OpenAI': CoachApi.responses,
       'Anthropic': CoachApi.chatCompletions,
+      'Google Gemini': CoachApi.gemini,
       'OpenRouter': CoachApi.chatCompletions,
     }.entries) {
       await _chooseApi(
@@ -496,6 +498,41 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(config.model, 'gpt-4o');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('toggling /openai on the Gemini URL updates the API without clearing the key', (
+    tester,
+  ) async {
+    final config = CoachConfig();
+    addTearDown(config.dispose);
+    await _mount(tester, config);
+
+    await _preset(tester, 'Google Gemini');
+    expect(_selectedApi(tester), CoachApi.gemini);
+    await _enter(tester, 'API key', 'AIzaKeepMe');
+
+    await _enter(
+      tester,
+      'Base URL',
+      'https://generativelanguage.googleapis.com/v1beta/openai',
+    );
+    expect(_selectedApi(tester), CoachApi.chatCompletions);
+    expect(
+      tester.widget<TextField>(_textField('API key')).controller?.text,
+      'AIzaKeepMe',
+    );
+
+    await _enter(
+      tester,
+      'Base URL',
+      'https://generativelanguage.googleapis.com/v1beta',
+    );
+    expect(_selectedApi(tester), CoachApi.gemini);
+    expect(
+      tester.widget<TextField>(_textField('API key')).controller?.text,
+      'AIzaKeepMe',
+    );
     expect(tester.takeException(), isNull);
   });
 }

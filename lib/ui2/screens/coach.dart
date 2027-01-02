@@ -1131,6 +1131,7 @@ List<_Preset> _presets(BuildContext c) {
     _Preset('LM Studio', local, 'http://localhost:1234/v1', local: true),
     _Preset('OpenAI', 'api.openai.com', 'https://api.openai.com/v1'),
     _Preset('Anthropic', 'api.anthropic.com', 'https://api.anthropic.com/v1'),
+    _Preset('Google Gemini', 'generativelanguage.googleapis.com', 'https://generativelanguage.googleapis.com/v1beta'),
     _Preset('OpenRouter', 'openrouter.ai', 'https://openrouter.ai/api/v1'),
   ];
 }
@@ -1209,6 +1210,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   /// that clearing the field programmatically doesn't erase the record of an
   /// origin change still needing [_pendingKeyDelete] applied.
   late String _keyOrigin;
+  late CoachApi _defaultApi;
 
   /// True once the base URL has moved to a different origin than [_keyOrigin]
   /// and no replacement key has been typed since. [_save] must force-delete
@@ -1246,6 +1248,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
     _model = cfg.savedModel;
     _modelPicked = false;
     _keyOrigin = coachEndpointOrigin(cfg.baseUrl);
+    _defaultApi = CoachApi.defaultFor(cfg.baseUrl);
     // The base URL decides which preset is lit and whether a key is needed, and
     // the search box filters the list — both are read during build, so both
     // have to rebuild it (both listeners call setState).
@@ -1300,16 +1303,17 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
   /// re-entering it.
   void _onBaseChanged() {
     final origin = coachEndpointOrigin(_base.text);
+    final nextDefault = CoachApi.defaultFor(_base.text);
     if (origin != _keyOrigin) {
       _keyOrigin = origin;
-      final next = CoachApi.defaultFor(_base.text);
+      _defaultApi = nextDefault;
       // A row picked from the old list goes with the API it was picked under;
       // a typed or saved id stays, as when the API is changed by hand.
-      if (next != _api) {
+      if (nextDefault != _api) {
         if (_modelPicked) _model = '';
         _modelPicked = false;
       }
-      _api = next;
+      _api = nextDefault;
       // A list fetched from the old endpoint names models the new one may
       // not serve. The selected model itself stays, shown under the Model
       // field, so a same-provider URL edit doesn't force retyping it.
@@ -1327,6 +1331,18 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
       if (!_saving && origin == coachEndpointOrigin(cfg.baseUrl)) {
         _key.text = cfg.apiKey ?? '';
         _pendingKeyDelete = false;
+        _msg = null;
+      }
+    } else if (nextDefault != _defaultApi) {
+      // Same origin, but the path crossed a protocol boundary (e.g. Gemini's
+      // native `/v1beta` vs OpenAI-compatible `/v1beta/openai`). Keep the API
+      // key, and switch the format to match the new path.
+      _defaultApi = nextDefault;
+      if (nextDefault != _api) {
+        if (_modelPicked) _model = '';
+        _modelPicked = false;
+        _api = nextDefault;
+        _models = const [];
         _msg = null;
       }
     }
@@ -1961,6 +1977,10 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                                       value: CoachApi.messages,
                                       child: Text('Messages (Anthropic)'),
                                     ),
+                                    DropdownMenuItem(
+                                      value: CoachApi.gemini,
+                                      child: Text('Gemini (Google AI)'),
+                                    ),
                                   ],
                                   onChanged: (api) {
                                     if (api == null || api == _api) return;
@@ -1998,7 +2018,7 @@ class _CoachSetupState extends State<CoachSetup> with WidgetsBindingObserver {
                         label: _isLocal
                             ? (l?.coachApiKeyLocalLabel ?? 'API key (not needed locally)')
                             : (l?.coachApiKeyLabel ?? 'API key'),
-                        hint: 'sk-…',
+                        hint: _api == CoachApi.gemini ? 'AIza…' : 'sk-…',
                       ),
                       if (coachEndpointOrigin(_base.text.trim()) == 'https://openrouter.ai') ...[
                         const SizedBox(height: S.x3),
