@@ -1370,6 +1370,32 @@ void main() {
         [1001, 2001]);
   });
 
+  test('bytes left end the check, even with nothing new in the batch', () async {
+    // The next request after that is an ordinary one: silence is a failure.
+    final events = await answers([
+      [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],
+      [_summary(0, 500)],
+    ]);
+    expect(lastNote(events), 'oura_no_batch_summary');
+  });
+
+  test('a large batch during the analysis starts the small ones over',
+      () async {
+    List<List<int>> small(int ds) =>
+        [_event(kOuraEvtTempPeriod, ds, temp), _summary(1, 0)];
+    final events = await answers([
+      small(1000),
+      small(2000),
+      [_event(kOuraEvtTempPeriod, 3000, temp), _summary(40, 0, progress: 50)],
+      small(4000),
+      small(5000),
+      small(6000),
+    ]);
+    expect(
+        events.whereType<BandNote>().where((n) => n.key == 'oura_cursor_ds'),
+        hasLength(6));
+  });
+
   test('a frame that is not decoded is kept from a replay too', () async {
     final events = await answers([
       [_event(kOuraEvtTempPeriod, 1000, temp), _summary(1, 0)],

@@ -388,6 +388,9 @@ class OuraAdapter extends BandAdapter {
           return;
         }
         final s = got.summary;
+        // Only the request right after a "nothing left" is a check.
+        checking = false;
+        if (s.bytesLeft > 0 || s.received >= _kTailBatch) tail = 0;
 
         // EVERY EVENT BELOW THE BOOKMARK, and the newest short of the one
         // just before it: the ring rebooted (its decisecond counter is an
@@ -446,7 +449,6 @@ class OuraAdapter extends BandAdapter {
             return;
           }
           if (s.sleepAnalysisProgress > 0 && polls++ < _kMaxAnalysisPolls) {
-            checking = false; // the answer to a poll may take its time
             await Future<void>.delayed(analysisPollDelay);
             continue;
           }
@@ -519,16 +521,11 @@ class OuraAdapter extends BandAdapter {
           }
         }
         yield BandNote('oura_cursor_ds', persist);
-        if (s.bytesLeft > 0) {
-          tail = 0;
-          checking = false;
-          continue;
-        }
+        if (s.bytesLeft > 0) continue;
         // Nothing left NOW, but the ring is still analysing the night: its
         // newest sleep events are not written yet. Ask again shortly from the
         // new cursor instead of leaving them to the next sync.
         if (s.sleepAnalysisProgress > 0 && polls++ < _kMaxAnalysisPolls) {
-          checking = false; // the answer to a poll may take its time
           await Future<void>.delayed(analysisPollDelay);
           continue;
         }
@@ -536,7 +533,7 @@ class OuraAdapter extends BandAdapter {
         // say it after the first batch, with a night still to come. So ask
         // once more. The same ring also writes a few records at every request,
         // so after a few small batches the rest is left to the next sync.
-        tail = s.received < _kTailBatch ? tail + 1 : 0;
+        if (s.received < _kTailBatch) tail++;
         if (tail < _kMaxTailBatches) {
           checking = true;
           continue;
